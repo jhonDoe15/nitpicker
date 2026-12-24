@@ -2,6 +2,7 @@ import { containedValues } from '../../analysis/static-shapes.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { chainOf, depthFirst } from '../../typed/node-views.mts';
+import { chainEnd } from '../../../../../../../shared/traversal.mts';
 import { calleeNameOf } from '../../typed/syntax-views.mts';
 
 const { DefinitionType } = TSESLint.Scope;
@@ -39,12 +40,8 @@ function isValueWrapper(node: TSESTree.Node): node is ValueWrapper {
   );
 }
 
-function lastOf(start: TSESTree.Node, next: (node: TSESTree.Node) => TSESTree.Node | undefined) {
-  return chainOf(start, next).at(-1) ?? start;
-}
-
 function isStaticChain(node: TSESTree.Node): boolean {
-  const end = lastOf(node, (current) =>
+  const end = chainEnd(node, (current) =>
     current.type === AST_NODE_TYPES.MemberExpression && !current.computed
       ? current.object
       : undefined,
@@ -63,7 +60,7 @@ function isPlainKey(property: TSESTree.Property | TSESTree.MemberExpression): bo
 }
 
 function memberRoot(node: TSESTree.Node): TSESTree.Identifier | undefined {
-  const end = lastOf(node, (current) =>
+  const end = chainEnd(node, (current) =>
     current.type === AST_NODE_TYPES.MemberExpression && isPlainKey(current)
       ? current.object
       : undefined,
@@ -71,14 +68,16 @@ function memberRoot(node: TSESTree.Node): TSESTree.Identifier | undefined {
   return end.type === AST_NODE_TYPES.Identifier ? end : undefined;
 }
 
+function assignedRight(node: TSESTree.Node): TSESTree.Node | undefined {
+  return node.type === AST_NODE_TYPES.AssignmentExpression ? node.right : undefined;
+}
+
 function assignmentChain(node: TSESTree.Node): TSESTree.Node[] {
-  return chainOf(node, (current) =>
-    current.type === AST_NODE_TYPES.AssignmentExpression ? current.right : undefined,
-  );
+  return chainOf(node, assignedRight);
 }
 
 function isFreshObject(init: TSESTree.Node): boolean {
-  const value = assignmentChain(init).at(-1) ?? init;
+  const value = chainEnd(init, assignedRight);
   if (value.type !== AST_NODE_TYPES.CallExpression) {
     return FRESH_VALUES.has(value.type);
   }
@@ -97,10 +96,11 @@ function isTopLevel(variable: TSESLint.Scope.Variable): boolean {
 
 function isLocalDefinition(context: SourceContext, identifier: TSESTree.Identifier): boolean {
   const variable = findVariable(context, identifier, identifier.name);
-  const definition = variable?.defs.at(0);
-  if (variable === undefined || definition === undefined || !isTopLevel(variable)) {
-    return false;
-  }
+  const definition = variable && isTopLevel(variable) ? variable.defs.at(0) : undefined;
+  return definition !== undefined && isDefinedHere(definition);
+}
+
+function isDefinedHere(definition: TSESLint.Scope.Definition): boolean {
   if (
     definition.type === DefinitionType.FunctionName ||
     definition.type === DefinitionType.ClassName
@@ -124,7 +124,7 @@ function isStaticTemplate(value: TSESTree.Node): boolean {
 }
 
 function isDefinitionLeaf(value: TSESTree.Node): boolean {
-  const inner = lastOf(value, (current) =>
+  const inner = chainEnd(value, (current) =>
     isValueWrapper(current) ? current.expression : undefined,
   );
   if (inner.type === AST_NODE_TYPES.Identifier || inner.type === AST_NODE_TYPES.MemberExpression) {
@@ -177,16 +177,21 @@ function isExportedValue(value: TSESTree.Node): boolean {
   );
 }
 
-function isDescriptorCall(context: SourceContext, call: TSESTree.CallExpression): boolean {
-  const { callee } = call;
-  const [target, ...rest] = call.arguments;
+function isGlobalDescriptor(context: SourceContext, callee: TSESTree.Node): boolean {
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
     callee.object.type === AST_NODE_TYPES.Identifier &&
     callee.object.name === GLOBAL_OBJECT &&
     (findVariable(context, callee.object, GLOBAL_OBJECT)?.defs.length ?? 0) === 0 &&
     callee.property.type === AST_NODE_TYPES.Identifier &&
-    DESCRIPTOR_CALLS.has(callee.property.name) &&
+    DESCRIPTOR_CALLS.has(callee.property.name)
+  );
+}
+
+function isDescriptorCall(context: SourceContext, call: TSESTree.CallExpression): boolean {
+  const [target, ...rest] = call.arguments;
+  return (
+    isGlobalDescriptor(context, call.callee) &&
     target !== undefined &&
     isLocalMember(context, target) &&
     rest.every((argument) => isDefinitionValue(argument))

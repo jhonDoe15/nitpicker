@@ -1,18 +1,18 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, nameOf, type SourceCode } from '../../typed/node-views.mts';
-import { functionName, isFunctionNode, type FunctionNode } from '../scope/close-scopes.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { functionName, type FunctionNode } from '../scope/close-scopes.mts';
 import { isOneTimeName } from '../shared/per-item.mts';
 import {
   calleeProperty,
   enclosingMethod,
-  hookCallbackOf,
+  insideHookCallback,
   isConstructorFunction,
   nearestFunction,
   reactComponent,
 } from '../shared/scopes.mts';
 import { debounceName } from './debounce-calls.mts';
 
-const KEEPERS = new Set<string>([
+const KEEPERS = new Set<string | undefined>([
   'useMemo',
   'useCallback',
   'useRef',
@@ -30,28 +30,23 @@ function returned(call: TSESTree.CallExpression): boolean {
   );
 }
 
-function keptByHook(call: TSESTree.CallExpression, component: FunctionNode): boolean {
+function storedInRef(call: TSESTree.CallExpression): boolean {
   const { parent } = call;
-  if (parent.type === AST_NODE_TYPES.CallExpression && KEEPERS.has(calleeProperty(parent) ?? '')) {
-    return true;
-  }
-  const stored =
+  return (
     parent.type === AST_NODE_TYPES.AssignmentExpression &&
     parent.right === call &&
     parent.left.type === AST_NODE_TYPES.MemberExpression &&
-    nameOf(parent.left.property) === 'current';
-  if (stored) {
-    return true;
-  }
-  for (const ancestor of ancestorsOf(call)) {
-    if (ancestor === component) {
-      return false;
-    }
-    if (isFunctionNode(ancestor) && KEEPERS.has(hookCallbackOf(ancestor) ?? '')) {
-      return true;
-    }
-  }
-  return false;
+    nameOf(parent.left.property) === 'current'
+  );
+}
+
+function passedToKeeper(call: TSESTree.CallExpression): boolean {
+  const { parent } = call;
+  return parent.type === AST_NODE_TYPES.CallExpression && KEEPERS.has(calleeProperty(parent));
+}
+
+function keptByHook(call: TSESTree.CallExpression, component: FunctionNode): boolean {
+  return passedToKeeper(call) || storedInRef(call) || insideHookCallback(call, component, KEEPERS);
 }
 
 function perCallInClass(call: TSESTree.CallExpression): boolean {
@@ -67,10 +62,13 @@ function perCallInClass(call: TSESTree.CallExpression): boolean {
   );
 }
 
-function invokedLocally(sourceCode: SourceCode, call: TSESTree.CallExpression): boolean {
+function invokedLocally(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  host: FunctionNode,
+): boolean {
   const { parent } = call;
-  const host = nearestFunction(call);
-  const name = host === undefined ? undefined : functionName(host);
+  const name = functionName(host);
   if (
     parent.type !== AST_NODE_TYPES.VariableDeclarator ||
     (name !== undefined && isOneTimeName(name))
@@ -119,7 +117,7 @@ export const rule: TSESLint.RuleModule<'perCall'> = {
         const perCall =
           immediatelyInvoked(call) ||
           (component === undefined
-            ? perCallInClass(call) || invokedLocally(context.sourceCode, call)
+            ? perCallInClass(call) || invokedLocally(context.sourceCode, call, handler)
             : !keptByHook(call, component));
         if (perCall) {
           context.report({ node: call, messageId: 'perCall', data: { name } });

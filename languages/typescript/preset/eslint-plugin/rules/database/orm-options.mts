@@ -166,10 +166,7 @@ function isKnexShaped(context: Context, object: TSESTree.Node): boolean {
 }
 
 function isMikroOrmShaped(context: Context, object: TSESTree.Node): boolean {
-  return (
-    hasKey(context, object, 'dbName') ||
-    (hasKey(context, object, 'driver') && hasKey(context, object, 'entities'))
-  );
+  return hasKey(context, object, 'dbName');
 }
 
 function isOrmCallArgument(object: TSESTree.ObjectExpression): boolean {
@@ -177,12 +174,10 @@ function isOrmCallArgument(object: TSESTree.ObjectExpression): boolean {
   if (call.type !== AST_NODE_TYPES.CallExpression && call.type !== AST_NODE_TYPES.NewExpression) {
     return false;
   }
-  if (!call.arguments.includes(object)) {
-    return false;
-  }
   return (
-    ORM_CALLS.has(calleeLabel(call)) ||
-    (call.type === AST_NODE_TYPES.NewExpression && ORM_CONSTRUCTORS.has(constructedName(call)))
+    call.arguments.includes(object) &&
+    (ORM_CALLS.has(calleeLabel(call)) ||
+      (call.type === AST_NODE_TYPES.NewExpression && ORM_CONSTRUCTORS.has(constructedName(call))))
   );
 }
 
@@ -197,14 +192,17 @@ function factoryOf(object: TSESTree.ObjectExpression): TSESTree.Node | undefined
     : undefined;
 }
 
+function factoryProperty(object: TSESTree.ObjectExpression): TSESTree.Property | undefined {
+  const property = factoryOf(object)?.parent;
+  return property?.type === AST_NODE_TYPES.Property && staticKey(property) === 'useFactory'
+    ? property
+    : undefined;
+}
+
 export function factoryCall(
   object: TSESTree.ObjectExpression,
 ): TSESTree.CallExpression | undefined {
-  const property = factoryOf(object)?.parent;
-  const call =
-    property?.type === AST_NODE_TYPES.Property && staticKey(property) === 'useFactory'
-      ? property.parent.parent
-      : undefined;
+  const call = factoryProperty(object)?.parent.parent;
   return call?.type === AST_NODE_TYPES.CallExpression &&
     calleeLabel(call)?.endsWith(ASYNC_ROOT) === true
     ? call

@@ -41,12 +41,14 @@ function isOpen(context: RuleContext, node: TSESTree.Node): boolean {
   return !(isPlainValue(node) || isEncodedText(context.sourceCode.getText(node)));
 }
 
+function startsWithUrlName(template: TSESTree.TemplateLiteral): boolean {
+  return template.expressions.slice(0, 1).some((first) => URL_NAME.test(String(lastNameOf(first))));
+}
+
 function looksLikeUrl(template: TSESTree.TemplateLiteral): boolean {
   const texts = template.quasis.map((_, index) => quasiText(template, index));
   const [first = ''] = texts;
-  const anchored =
-    SCHEME_START.test(first) ||
-    (first === '' && URL_NAME.test(lastNameOf(template.expressions[0] ?? template) ?? ''));
+  const anchored = SCHEME_START.test(first) || (first === '' && startsWithUrlName(template));
   return !texts.some((text) => /\s/u.test(text)) && (anchored || QUERY_VALUE_START.test(first));
 }
 
@@ -62,9 +64,7 @@ function queryReports(context: RuleContext, template: TSESTree.TemplateLiteral):
 
 function segmentReports(context: RuleContext, template: TSESTree.TemplateLiteral): Report[] {
   const [first = ''] = template.quasis.map((_, index) => quasiText(template, index));
-  const anchored =
-    SCHEME_START.test(first) ||
-    URL_NAME.test(lastNameOf(template.expressions[0] ?? template) ?? '');
+  const anchored = SCHEME_START.test(first) || startsWithUrlName(template);
   return template.expressions.flatMap((expression, index) =>
     anchored &&
     index > 0 &&
@@ -77,25 +77,30 @@ function segmentReports(context: RuleContext, template: TSESTree.TemplateLiteral
   );
 }
 
-function isQueryFree(context: RuleContext, base: TSESTree.Node | undefined): boolean {
-  const value = base === undefined ? undefined : resolveConstant(context, base);
-  if (value?.type === AST_NODE_TYPES.TemplateLiteral) {
+function isQueryFree(context: RuleContext, base: TSESTree.Node): boolean {
+  const value = resolveConstant(context, base);
+  if (value.type === AST_NODE_TYPES.TemplateLiteral) {
     return value.quasis.every((_, index) => !quasiText(value, index).includes('?'));
   }
   const text = stringValue(value);
   return text !== undefined && !text.includes('?');
 }
 
-function appendedQuery(context: RuleContext, template: TSESTree.TemplateLiteral): Report[] {
-  const [base] = template.expressions;
-  const names = base === undefined ? [] : leafNamesOf(base);
-  return quasiText(template, 0) === '' &&
-    quasiText(template, 1).startsWith('?') &&
+function isExtensibleLink(context: RuleContext, base: TSESTree.Node): boolean {
+  const names = leafNamesOf(base);
+  return (
     names.some((name) => LINK_NAME.test(name)) &&
     !names.some((name) => FIXED_BASE_NAME.test(name) || CONSTANT_NAME.test(name)) &&
     !isQueryFree(context, base)
-    ? [{ node: template, messageId: 'appendedQuery' }]
-    : [];
+  );
+}
+
+function appendedQuery(context: RuleContext, template: TSESTree.TemplateLiteral): Report[] {
+  const appends = quasiText(template, 0) === '' && quasiText(template, 1).startsWith('?');
+  return template.expressions
+    .slice(0, 1)
+    .filter((base) => appends && isExtensibleLink(context, base))
+    .map(() => ({ node: template, messageId: 'appendedQuery' as const }));
 }
 
 function credentialReports(context: RuleContext, template: TSESTree.TemplateLiteral): Report[] {
@@ -116,23 +121,29 @@ function isParsedPathname(node: TSESTree.Node): boolean {
   return (
     node.type === AST_NODE_TYPES.MemberExpression &&
     lastNameOf(node) === 'pathname' &&
-    /url|uri/iu.test(lastNameOf(node.object) ?? '')
+    /url|uri/iu.test(String(lastNameOf(node.object)))
   );
+}
+
+function isRawPath(node: TSESTree.Node): boolean {
+  const name = String(lastNameOf(node));
+  return PATH_NAME.test(name) && !FIXED_BASE_NAME.test(name) && !isParsedPathname(node);
 }
 
 function relativeStart(node: TSESTree.NewExpression): Report[] {
   const [target, base] = node.arguments;
-  const [first] = target?.type === AST_NODE_TYPES.TemplateLiteral ? target.expressions : [];
-  return target?.type === AST_NODE_TYPES.TemplateLiteral &&
-    base !== undefined &&
-    isUrlConstructor(node.callee) &&
-    quasiText(target, 0) === '' &&
-    first !== undefined &&
-    PATH_NAME.test(lastNameOf(first) ?? '') &&
-    !FIXED_BASE_NAME.test(lastNameOf(first) ?? '') &&
-    !isParsedPathname(first)
-    ? [{ node: target, messageId: 'relativeStart' }]
-    : [];
+  if (
+    target?.type !== AST_NODE_TYPES.TemplateLiteral ||
+    base === undefined ||
+    !isUrlConstructor(node.callee) ||
+    quasiText(target, 0) !== ''
+  ) {
+    return [];
+  }
+  return target.expressions
+    .slice(0, 1)
+    .filter(isRawPath)
+    .map(() => ({ node: target, messageId: 'relativeStart' }));
 }
 
 export const rule: TSESLint.RuleModule<MessageId> = {

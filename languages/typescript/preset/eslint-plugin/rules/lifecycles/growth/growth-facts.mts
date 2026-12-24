@@ -6,13 +6,14 @@ import {
   type FunctionNode,
   type NonRoot,
 } from '../scope/close-scopes.mts';
+import { matches } from '../shared/scopes.mts';
 import { useKind, type AddUse } from '../scope/collections.mts';
 
 export type Container = TSESTree.ClassBody | FunctionNode;
 export type GrowingAdd = AddUse & { readonly use: NonRoot };
 
 const REGISTRATION_NAME = /^(?:init|register)|^on\w*Init/u;
-const BOUNDING_READS = new Set<string>(['size', 'length']);
+const BOUNDING_READS = new Set<string | undefined>(['size', 'length']);
 
 function adderOf(use: NonRoot): FunctionNode | undefined {
   return ancestorsOf(use).find(isFunctionNode);
@@ -24,7 +25,7 @@ function isConstructor(fn: FunctionNode | undefined): boolean {
 
 function nameOfAdder(use: NonRoot): string | undefined {
   const adder = adderOf(use);
-  return adder === undefined ? undefined : functionName(adder);
+  return adder && functionName(adder);
 }
 
 function isLiteralKey(add: AddUse): boolean {
@@ -67,7 +68,7 @@ export function growingAdds(uses: readonly NonRoot[], container: Container): Gro
     })
     .filter(({ use }) => persists(adderOf(use), container))
     .filter((add) => !isLiteralKey(add))
-    .filter(({ use }) => !REGISTRATION_NAME.test(nameOfAdder(use) ?? ''));
+    .filter(({ use }) => !matches(REGISTRATION_NAME, nameOfAdder(use)));
 }
 
 function removesIn(use: NonRoot): boolean {
@@ -79,7 +80,7 @@ function removesIn(use: NonRoot): boolean {
 
 function boundsSize(use: NonRoot): boolean {
   const found = useKind(use);
-  return found.kind === 'read' && BOUNDING_READS.has(found.method ?? '');
+  return found.kind === 'read' && BOUNDING_READS.has(found.method);
 }
 
 export function isRemoved(uses: readonly NonRoot[]): boolean {
@@ -105,6 +106,6 @@ export function isLongLived(container: Container, closers: readonly FunctionNode
   return (
     closers.length > 0 ||
     declaration.decorators.length > 0 ||
-    SERVICE_NAME.test(declaration.id?.name ?? '')
+    matches(SERVICE_NAME, declaration.id?.name)
   );
 }

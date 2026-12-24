@@ -27,11 +27,11 @@ function syncMemberMethod(callee: TSESTree.Node, bindings: ModuleBindings): stri
   if (
     callee.type !== AST_NODE_TYPES.MemberExpression ||
     callee.computed ||
-    !SYNC_MEMBER_NAMES.has(nameOf(callee.property) ?? '')
+    !SYNC_MEMBER_NAMES.has(String(nameOf(callee.property)))
   ) {
     return undefined;
   }
-  return SYNC_MEMBERS.get(importedCalleeName(callee.object, bindings) ?? '');
+  return SYNC_MEMBERS.get(String(importedCalleeName(callee.object, bindings)));
 }
 
 export function calleeMethod(callee: TSESTree.Node, bindings: ModuleBindings): string | undefined {

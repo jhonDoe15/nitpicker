@@ -27,7 +27,7 @@ export function listener(call: TSESTree.CallExpression): ChildListener | undefin
   if (
     callee.type !== AST_NODE_TYPES.MemberExpression ||
     callee.computed ||
-    !LISTENERS.has(nameOf(callee.property) ?? '') ||
+    !LISTENERS.has(String(nameOf(callee.property))) ||
     event?.type !== AST_NODE_TYPES.Literal ||
     typeof event.value !== 'string'
   ) {
@@ -36,30 +36,48 @@ export function listener(call: TSESTree.CallExpression): ChildListener | undefin
   return { event: event.value, handler, receiver: callee.object };
 }
 
-function isChildCall(node: TSESTree.Node | undefined, bindings: ModuleBindings): boolean {
+type Child = {
+  readonly node: TSESTree.Node;
+  readonly text: string | undefined;
+  readonly call: TSESTree.CallExpression;
+};
+
+function childCall(
+  node: TSESTree.Node | undefined,
+  bindings: ModuleBindings,
+): TSESTree.CallExpression | undefined {
   const call = node === undefined ? undefined : unwrapped(node);
-  return (
-    call?.type === AST_NODE_TYPES.CallExpression &&
-    CHILD_CALLS.has(importedCalleeName(call.callee, bindings) ?? '')
-  );
+  return call?.type === AST_NODE_TYPES.CallExpression &&
+    CHILD_CALLS.has(String(importedCalleeName(call.callee, bindings)))
+    ? call
+    : undefined;
+}
+
+function declaredChild(
+  sourceCode: SourceCode,
+  node: TSESTree.Identifier,
+  bindings: ModuleBindings,
+): Child | undefined {
+  const declarator = variableNamed(sourceCode, node)?.defs[0]?.node;
+  if (declarator?.type !== AST_NODE_TYPES.VariableDeclarator) {
+    return undefined;
+  }
+  const call = childCall(declarator.init ?? undefined, bindings);
+  return call === undefined ? undefined : { node: declarator, text: node.name, call };
 }
 
 export function childOf(
   sourceCode: SourceCode,
   receiver: TSESTree.Node,
   bindings: ModuleBindings,
-): { readonly node: TSESTree.Node; readonly text: string | undefined } | undefined {
+): Child | undefined {
   const node = unwrapped(receiver);
-  if (isChildCall(node, bindings)) {
-    return { node, text: undefined };
+  const call = childCall(node, bindings);
+  if (call !== undefined) {
+    return { node, text: undefined, call };
   }
-  if (node.type !== AST_NODE_TYPES.Identifier) {
-    return undefined;
-  }
-  const declarator = variableNamed(sourceCode, node)?.defs[0]?.node;
-  return declarator?.type === AST_NODE_TYPES.VariableDeclarator &&
-    isChildCall(declarator.init ?? undefined, bindings)
-    ? { node: declarator, text: node.name }
+  return node.type === AST_NODE_TYPES.Identifier
+    ? declaredChild(sourceCode, node, bindings)
     : undefined;
 }
 
@@ -67,36 +85,51 @@ export function enclosingFunction(node: TSESTree.Node): TSESTree.Node | undefine
   return ancestorsOf(node).find(isFunctionNode);
 }
 
+const COLLECTORS = new Set(['push', 'concat', 'add']);
+
+function assignedName(node: TSESTree.Node): string | undefined {
+  if (node.type === AST_NODE_TYPES.AssignmentExpression) {
+    return nameOf(node.left);
+  }
+  const callee = node.type === AST_NODE_TYPES.CallExpression ? node.callee : undefined;
+  return callee?.type === AST_NODE_TYPES.MemberExpression &&
+    COLLECTORS.has(String(nameOf(callee.property)))
+    ? nameOf(callee.object)
+    : undefined;
+}
+
 function assignedNames(scope: TSESTree.Node): string[] {
-  return [...depthFirst(scope, nodeChildren)].flatMap((node) => {
-    if (node.type === AST_NODE_TYPES.AssignmentExpression) {
-      return [nameOf(node.left) ?? ''];
-    }
-    const callee = node.type === AST_NODE_TYPES.CallExpression ? node.callee : undefined;
-    return callee?.type === AST_NODE_TYPES.MemberExpression &&
-      ['push', 'concat', 'add'].includes(nameOf(callee.property) ?? '')
-      ? [nameOf(callee.object) ?? '']
-      : [];
-  });
+  return [...depthFirst(scope, nodeChildren)]
+    .map(assignedName)
+    .filter((name) => name !== undefined);
+}
+
+function isOutputStream(sourceCode: SourceCode, node: TSESTree.Node, child: string): boolean {
+  return OUTPUT_STREAMS.has(sourceCode.getText(node).replace(`${child}.`, ''));
+}
+
+function outputListenerNames(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  child: string,
+): string[] {
+  const heard = listener(call);
+  return heard?.event === 'data' &&
+    isOutputStream(sourceCode, heard.receiver, child) &&
+    sourceCode.getText(heard.receiver).startsWith(`${child}.`) &&
+    heard.handler !== undefined
+    ? assignedNames(heard.handler)
+    : [];
 }
 
 function outputAssignments(sourceCode: SourceCode, node: TSESTree.Node, child: string): string[] {
-  const heard = node.type === AST_NODE_TYPES.CallExpression ? listener(node) : undefined;
-  if (
-    heard?.event === 'data' &&
-    OUTPUT_STREAMS.has(sourceCode.getText(heard.receiver).replace(`${child}.`, '')) &&
-    sourceCode.getText(heard.receiver).startsWith(`${child}.`) &&
-    heard.handler !== undefined
-  ) {
-    return assignedNames(heard.handler);
+  if (node.type === AST_NODE_TYPES.CallExpression) {
+    return outputListenerNames(sourceCode, node, child);
   }
-  if (
-    node.type === AST_NODE_TYPES.ForOfStatement &&
-    OUTPUT_STREAMS.has(sourceCode.getText(node.right).replace(`${child}.`, ''))
-  ) {
-    return assignedNames(node.body);
-  }
-  return [];
+  return node.type === AST_NODE_TYPES.ForOfStatement &&
+    isOutputStream(sourceCode, node.right, child)
+    ? assignedNames(node.body)
+    : [];
 }
 
 export function collectedOutput(
@@ -107,7 +140,7 @@ export function collectedOutput(
   const names = [...depthFirst(scope, nodeChildren)].flatMap((node) =>
     outputAssignments(sourceCode, node, child),
   );
-  return new Set(names.filter((name) => name !== ''));
+  return new Set(names);
 }
 
 export function usesAny(handler: TSESTree.Node | undefined, names: ReadonlySet<string>): boolean {
@@ -149,10 +182,8 @@ function isQuiet(value: TSESTree.Node): boolean {
   );
 }
 
-export function discardsOutput(child: { readonly node: TSESTree.Node }): boolean {
-  const node = child.node.type === AST_NODE_TYPES.VariableDeclarator ? child.node.init : child.node;
-  const call = node === null ? undefined : unwrapped(node);
-  const options = call?.type === AST_NODE_TYPES.CallExpression ? call.arguments.at(-1) : undefined;
+export function discardsOutput({ call }: { readonly call: TSESTree.CallExpression }): boolean {
+  const options = call.arguments.at(-1);
   return (
     options?.type === AST_NODE_TYPES.ObjectExpression &&
     options.properties.some(

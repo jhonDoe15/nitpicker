@@ -1,11 +1,21 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { memberName, outerOf, someNode } from '../../collections/costly-forms/repeated-runs.mts';
-import { ancestorsOf, contains, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, contains, type SourceCode } from '../../typed/node-views.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
 import { readsName } from '../early-exits/early-guards.mts';
 import { isFsRead } from '../early-exits/pure-work.mts';
 import { isFsCall } from '../repeated-calls/call-shapes.mts';
 import { pushLoopFiller, readAllInit } from './filled-lists.mts';
+
+function forEachPass(parent: TSESTree.MemberExpression): TSESTree.Node | undefined {
+  const call = outerOf(parent).parent;
+  return call?.type === AST_NODE_TYPES.CallExpression &&
+    call.parent.type === AST_NODE_TYPES.ExpressionStatement &&
+    memberName(parent) === 'forEach' &&
+    call.arguments.length === 1
+    ? call.arguments[0]
+    : undefined;
+}
 
 function singlePass(use: TSESTree.Node): TSESTree.Node | undefined {
   const outer = outerOf(use);
@@ -13,15 +23,8 @@ function singlePass(use: TSESTree.Node): TSESTree.Node | undefined {
   if (parent?.type === AST_NODE_TYPES.ForOfStatement && parent.right === outer) {
     return parent.body;
   }
-  if (parent?.type !== AST_NODE_TYPES.MemberExpression || parent.object !== outer) {
-    return undefined;
-  }
-  const call = outerOf(parent).parent;
-  return call?.type === AST_NODE_TYPES.CallExpression &&
-    call.parent.type === AST_NODE_TYPES.ExpressionStatement &&
-    memberName(parent) === 'forEach' &&
-    call.arguments.length === 1
-    ? call.arguments[0]
+  return parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === outer
+    ? forEachPass(parent)
     : undefined;
 }
 
@@ -35,7 +38,7 @@ function writesFiles(sourceCode: SourceCode, pass: TSESTree.Node): boolean {
     const callee = unwrapped(node.callee);
     const name = callee.type === AST_NODE_TYPES.Identifier ? callee.name : memberName(callee);
     return (
-      WRITES.test(name ?? '') || (isFsCall(sourceCode, callee) && !isFsRead(sourceCode, callee))
+      WRITES.test(String(name)) || (isFsCall(sourceCode, callee) && !isFsRead(sourceCode, callee))
     );
   });
 }
@@ -60,6 +63,63 @@ function repeatedAgain(use: TSESTree.Node, declarator: TSESTree.Node): boolean {
   );
 }
 
+type NamedDeclarator = TSESTree.VariableDeclarator & { readonly id: TSESTree.Identifier };
+
+function filledBy(
+  sourceCode: SourceCode,
+  { id, parent }: NamedDeclarator,
+  initial: TSESTree.Node,
+): TSESTree.ForOfStatement | undefined {
+  if (initial.type !== AST_NODE_TYPES.ArrayExpression || initial.elements.length > 0) {
+    return undefined;
+  }
+  const statements: readonly TSESTree.Node[] =
+    'body' in parent.parent && Array.isArray(parent.parent.body) ? parent.parent.body : [];
+  return pushLoopFiller(sourceCode, statements[statements.indexOf(parent) + 1], id.name);
+}
+
+function soleUse(
+  sourceCode: SourceCode,
+  declarator: NamedDeclarator,
+  filler: TSESTree.Node | undefined,
+): TSESTree.Node | undefined {
+  const uses = sourceCode
+    .getDeclaredVariables(declarator)
+    .flatMap((variable) => variable.references)
+    .filter(
+      (reference) =>
+        !reference.init && (filler === undefined || !contains(filler, reference.identifier)),
+    );
+  return uses.length === 1 ? uses[0]?.identifier : undefined;
+}
+
+function isOnlyPass(
+  sourceCode: SourceCode,
+  declarator: NamedDeclarator,
+  use: TSESTree.Node,
+): boolean {
+  const pass = singlePass(use);
+  return (
+    pass !== undefined &&
+    !readsName(pass, declarator.id.name) &&
+    !writesFiles(sourceCode, pass) &&
+    !repeatedAgain(use, declarator)
+  );
+}
+
+function readsAllFirst(sourceCode: SourceCode, declarator: NamedDeclarator, init: TSESTree.Node) {
+  const filler = filledBy(sourceCode, declarator, unwrapped(init));
+  if (filler === undefined && !readAllInit(sourceCode, init)) {
+    return false;
+  }
+  const use = soleUse(sourceCode, declarator, filler);
+  return use !== undefined && isOnlyPass(sourceCode, declarator, use);
+}
+
+function isNamed(declarator: TSESTree.VariableDeclarator): declarator is NamedDeclarator {
+  return declarator.id.type === AST_NODE_TYPES.Identifier;
+}
+
 export const rule: TSESLint.RuleModule<'readAll'> = {
   meta: {
     type: 'suggestion',
@@ -76,35 +136,13 @@ export const rule: TSESLint.RuleModule<'readAll'> = {
     const { sourceCode } = context;
     return {
       VariableDeclarator(declarator) {
-        const { id, init, parent } = declarator;
-        if (id.type !== AST_NODE_TYPES.Identifier || init === null || parent.kind !== 'const') {
+        const { init, parent } = declarator;
+        if (!isNamed(declarator) || init === null || parent.kind !== 'const') {
           return;
         }
-        const statements: readonly TSESTree.Node[] =
-          'body' in parent.parent && Array.isArray(parent.parent.body) ? parent.parent.body : [];
-        const initial = unwrapped(init);
-        const filler =
-          initial.type === AST_NODE_TYPES.ArrayExpression && initial.elements.length === 0
-            ? pushLoopFiller(sourceCode, statements[statements.indexOf(parent) + 1], id.name)
-            : undefined;
-        if (filler === undefined && !readAllInit(sourceCode, init)) {
-          return;
-        }
-        const uses = (variableNamed(sourceCode, id)?.references ?? []).filter(
-          (reference) =>
-            !reference.init && (filler === undefined || !contains(filler, reference.identifier)),
-        );
-        const [only] = uses;
-        const pass =
-          uses.length === 1 && only !== undefined ? singlePass(only.identifier) : undefined;
-        if (
-          pass !== undefined &&
-          only !== undefined &&
-          !readsName(pass, id.name) &&
-          !writesFiles(sourceCode, pass) &&
-          !repeatedAgain(only.identifier, declarator)
-        ) {
-          context.report({ node: declarator, messageId: 'readAll', data: { name: id.name } });
+        if (readsAllFirst(sourceCode, declarator, init)) {
+          const data = { name: declarator.id.name };
+          context.report({ node: declarator, messageId: 'readAll', data });
         }
       },
     };

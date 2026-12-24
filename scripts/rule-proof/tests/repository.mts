@@ -29,6 +29,8 @@ if (args.includes('effects')) {
 if (args.includes('--rules') && after('--rules').split(',').includes('typed-only')) {
   process.exit(2);
 }
+const provided = args.includes('--main-classpath') && after('--main-classpath').split(path.delimiter)
+  .some((jar) => fs.readFileSync(jar, 'utf8') === 'PROVIDER');
 const rules = args.includes('--rules') ? after('--rules').split(',') : known;
 const findings = [];
 const handBacks = [];
@@ -39,7 +41,7 @@ for (const file of fs.readFileSync(after('--files'), 'utf8').split('\\n').filter
     if (text.includes('UNREADABLE')) handBacks.push({ file, reason: 'no-types', rules: ['*'] });
     if (text.includes('UNTYPED') && rules.includes('todo')) handBacks.push({ file, reason: 'no-types', rules: ['todo'] });
     for (const rule of rules) {
-      if (text.includes(rule.toUpperCase())) {
+      if (!provided && text.includes(rule.toUpperCase())) {
         findings.push({ file: read, rule, line: index + 1, column: 1, message: rule + ' here' });
       }
     }

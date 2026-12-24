@@ -27,18 +27,34 @@ function isLocation(node: TSESTree.Node): boolean {
   );
 }
 
-export function attributeSink(node: TSESTree.JSXAttribute): Sink | undefined {
-  const name = node.name.type === AST_NODE_TYPES.JSXIdentifier ? node.name.name : '';
-  const tag = elementName(node.parent);
-  const value =
-    node.value?.type === AST_NODE_TYPES.JSXExpressionContainer ? node.value.expression : undefined;
-  const matches =
+function isUrlAttribute(name: string, tag: string): boolean {
+  return (
     (name === 'href' && (ANCHOR_ELEMENTS.has(tag) || LINK_COMPONENT.test(tag))) ||
     (name === 'src' && EMBED_ELEMENTS.has(tag)) ||
-    ((name === 'action' || name === 'formAction') && FORM_ELEMENTS.has(tag));
-  return matches && value !== undefined && value.type !== AST_NODE_TYPES.JSXEmptyExpression
+    ((name === 'action' || name === 'formAction') && FORM_ELEMENTS.has(tag))
+  );
+}
+
+function embeddedValue(node: TSESTree.JSXAttribute): TSESTree.Expression | undefined {
+  return node.value?.type === AST_NODE_TYPES.JSXExpressionContainer &&
+    node.value.expression.type !== AST_NODE_TYPES.JSXEmptyExpression
+    ? node.value.expression
+    : undefined;
+}
+
+export function attributeSink(node: TSESTree.JSXAttribute): Sink | undefined {
+  const name = node.name.type === AST_NODE_TYPES.JSXIdentifier ? node.name.name : '';
+  const value = embeddedValue(node);
+  return value !== undefined && isUrlAttribute(name, elementName(node.parent))
     ? { value }
     : undefined;
+}
+
+function leavesPage(callee: TSESTree.MemberExpression): boolean {
+  const method = String(nameOf(callee.property));
+  const opensWindow =
+    method === 'open' && !isLocation(callee.object) && nameOf(callee.object) === 'window';
+  return opensWindow || (NAVIGATION_METHODS.has(method) && isLocation(callee.object));
 }
 
 export function callSink(node: TSESTree.CallExpression): Sink | undefined {
@@ -47,17 +63,12 @@ export function callSink(node: TSESTree.CallExpression): Sink | undefined {
   if (
     callee.type !== AST_NODE_TYPES.MemberExpression ||
     callee.computed ||
-    argument === undefined
+    argument === undefined ||
+    argument.type === AST_NODE_TYPES.SpreadElement
   ) {
     return undefined;
   }
-  const method = nameOf(callee.property) ?? '';
-  const opensWindow =
-    method === 'open' && !isLocation(callee.object) && nameOf(callee.object) === 'window';
-  const navigates = NAVIGATION_METHODS.has(method) && isLocation(callee.object);
-  return (opensWindow || navigates) && argument.type !== AST_NODE_TYPES.SpreadElement
-    ? { value: argument }
-    : undefined;
+  return leavesPage(callee) ? { value: argument } : undefined;
 }
 
 export function assignmentSink(node: TSESTree.AssignmentExpression): Sink | undefined {

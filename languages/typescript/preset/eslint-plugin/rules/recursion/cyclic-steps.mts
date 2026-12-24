@@ -1,5 +1,7 @@
 import type TypeScript from 'typescript';
 import { innermostExpression, ts } from '../typed/typescript-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 export type Step = { readonly via: string };
 
@@ -55,23 +57,30 @@ function isParam(expression: TypeScript.Expression, scope: Scope): boolean {
   return ts.isIdentifier(inner) && scope.checker.getSymbolAtLocation(inner) === scope.param;
 }
 
+function accessed(expression: TypeScript.Expression): TypeScript.Expression | undefined {
+  return ts.isPropertyAccessExpression(expression) || ts.isElementAccessExpression(expression)
+    ? unwrap(expression.expression)
+    : undefined;
+}
+
+function accessPath(expression: TypeScript.Expression): {
+  readonly root: TypeScript.Expression;
+  readonly names: readonly string[];
+} {
+  const start = unwrap(expression);
+  const chain = chainOf(start, accessed);
+  const names = chain.flatMap((current) =>
+    ts.isPropertyAccessExpression(current) ? [current.name.text] : [],
+  );
+  return { root: lastOf(chain, start), names: names.toReversed() };
+}
+
 function chainStep(expression: TypeScript.Expression, scope: Scope): Step | undefined {
-  const names: string[] = [];
-  const pending = [unwrap(expression)];
-  for (const current of pending) {
-    if (ts.isPropertyAccessExpression(current)) {
-      names.unshift(current.name.text);
-    }
-    if (ts.isPropertyAccessExpression(current) || ts.isElementAccessExpression(current)) {
-      pending.push(unwrap(current.expression));
-    }
-  }
-  const root = pending.at(-1);
+  const { root, names } = accessPath(expression);
   const known = names.some(
     (name) => CYCLIC_PROPERTIES.has(name) || (scope.isType && TYPE_PROPERTIES.has(name)),
   );
-  return root !== undefined &&
-    ts.isIdentifier(root) &&
+  return ts.isIdentifier(root) &&
     scope.checker.getSymbolAtLocation(root) === scope.param &&
     names.length > 0 &&
     known
@@ -79,18 +88,23 @@ function chainStep(expression: TypeScript.Expression, scope: Scope): Step | unde
     : undefined;
 }
 
-function callbackReceiver(declaration: TypeScript.Declaration): TypeScript.Expression | undefined {
-  const fn = ts.isParameter(declaration) ? declaration.parent : undefined;
-  const call =
-    fn !== undefined && (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))
-      ? fn.parent
-      : undefined;
-  return call !== undefined &&
-    ts.isCallExpression(call) &&
-    ts.isPropertyAccessExpression(call.expression) &&
+function iteratedBy(
+  call: TypeScript.CallExpression,
+  callback: TypeScript.Node,
+): TypeScript.Expression | undefined {
+  return ts.isPropertyAccessExpression(call.expression) &&
     ITERATORS.has(call.expression.name.text) &&
-    call.arguments[0] === declaration.parent
+    call.arguments[0] === callback
     ? call.expression.expression
+    : undefined;
+}
+
+function callbackReceiver(
+  declaration: TypeScript.ParameterDeclaration,
+): TypeScript.Expression | undefined {
+  const fn = declaration.parent;
+  return (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && ts.isCallExpression(fn.parent)
+    ? iteratedBy(fn.parent, fn)
     : undefined;
 }
 

@@ -10,7 +10,7 @@ const LOOPS = new Set<string>([
   AST_NODE_TYPES.WhileStatement,
   AST_NODE_TYPES.DoWhileStatement,
 ]);
-const ITERATORS = new Set<string>([
+const ITERATORS = new Set<string | undefined>([
   'forEach',
   'map',
   'flatMap',
@@ -61,7 +61,7 @@ export function insideLoop(node: TSESTree.Node, boundary: TSESTree.Node): boolea
       isFunctionNode(ancestor) &&
       ancestor.parent.type === AST_NODE_TYPES.CallExpression &&
       ancestor.parent.callee.type === AST_NODE_TYPES.MemberExpression &&
-      ITERATORS.has(nameOf(ancestor.parent.callee.property) ?? '')
+      ITERATORS.has(nameOf(ancestor.parent.callee.property))
     ) {
       return true;
     }
@@ -83,8 +83,8 @@ export function calleeProperty(call: TSESTree.CallExpression): string | undefine
   return callee.type === AST_NODE_TYPES.Identifier ? callee.name : undefined;
 }
 
-function isHookName(name: string | undefined): boolean {
-  return name !== undefined && HOOK_NAME.test(name);
+export function matches(pattern: RegExp, name: string | undefined): boolean {
+  return name !== undefined && pattern.test(name);
 }
 
 function isComponentOrHook(fn: FunctionNode): boolean {
@@ -92,7 +92,7 @@ function isComponentOrHook(fn: FunctionNode): boolean {
   if (name === undefined || isMethodFunction(fn)) {
     return false;
   }
-  if (isHookName(name)) {
+  if (matches(HOOK_NAME, name)) {
     return true;
   }
   return (
@@ -101,12 +101,12 @@ function isComponentOrHook(fn: FunctionNode): boolean {
       (node) =>
         node.type === AST_NODE_TYPES.JSXElement ||
         node.type === AST_NODE_TYPES.JSXFragment ||
-        (node.type === AST_NODE_TYPES.CallExpression && isHookName(calleeProperty(node))),
+        (node.type === AST_NODE_TYPES.CallExpression && matches(HOOK_NAME, calleeProperty(node))),
     )
   );
 }
 
-export function hookCallbackOf(fn: FunctionNode): string | undefined {
+function hookCallbackOf(fn: FunctionNode): string | undefined {
   const { parent } = fn;
   return parent.type === AST_NODE_TYPES.CallExpression && parent.arguments[0] === fn
     ? calleeProperty(parent)
@@ -117,4 +117,20 @@ export function reactComponent(node: TSESTree.Node): FunctionNode | undefined {
   return ancestorsOf(node)
     .filter(isFunctionNode)
     .find((fn) => isComponentOrHook(fn));
+}
+
+export function insideHookCallback(
+  node: TSESTree.Node,
+  boundary: FunctionNode,
+  hooks: ReadonlySet<string | undefined>,
+): boolean {
+  for (const ancestor of ancestorsOf(node)) {
+    if (ancestor === boundary) {
+      return false;
+    }
+    if (isFunctionNode(ancestor) && hooks.has(hookCallbackOf(ancestor))) {
+      return true;
+    }
+  }
+  return false;
 }

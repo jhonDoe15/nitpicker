@@ -68,12 +68,7 @@ function rootOf(node: TSESTree.Node): TSESTree.Node | undefined {
   return memberChain(node).at(-1);
 }
 
-function isDocument(sourceCode: SourceCode, node: TSESTree.Node): boolean {
-  const value = unwrapped(node);
-  if (value.type === AST_NODE_TYPES.Identifier) {
-    const variable = variableNamed(sourceCode, value);
-    return value.name === 'document' && (variable === undefined || variable.defs.length === 0);
-  }
+function isGlobalDocument(value: TSESTree.Node): boolean {
   return (
     value.type === AST_NODE_TYPES.MemberExpression &&
     !value.computed &&
@@ -82,6 +77,15 @@ function isDocument(sourceCode: SourceCode, node: TSESTree.Node): boolean {
     value.object.type === AST_NODE_TYPES.Identifier &&
     ['window', 'globalThis'].includes(value.object.name)
   );
+}
+
+function isDocument(sourceCode: SourceCode, node: TSESTree.Node): boolean {
+  const value = unwrapped(node);
+  if (value.type === AST_NODE_TYPES.Identifier) {
+    const variable = variableNamed(sourceCode, value);
+    return value.name === 'document' && (variable === undefined || variable.defs.length === 0);
+  }
+  return isGlobalDocument(value);
 }
 
 export function isDocumentLookup(sourceCode: SourceCode, call: TSESTree.Node): boolean {
@@ -115,41 +119,60 @@ function ownedName(sourceCode: SourceCode, target: TSESTree.Node, boundary: TSES
   return variable !== undefined && declaredInside(variable, boundary);
 }
 
-function isPlainData(declarator: TSESTree.Node | undefined): boolean {
-  const init =
-    declarator?.type === AST_NODE_TYPES.VariableDeclarator && declarator.init !== null
-      ? unwrapped(declarator.init)
-      : undefined;
+function isNewData(node: TSESTree.Node): boolean {
   return (
-    init?.type === AST_NODE_TYPES.ArrayExpression ||
-    init?.type === AST_NODE_TYPES.ObjectExpression ||
-    (init?.type === AST_NODE_TYPES.NewExpression &&
-      init.callee.type === AST_NODE_TYPES.Identifier &&
-      DATA_TYPES.has(init.callee.name))
+    node.type === AST_NODE_TYPES.NewExpression &&
+    node.callee.type === AST_NODE_TYPES.Identifier &&
+    DATA_TYPES.has(node.callee.name)
   );
 }
 
-function changesPage(sourceCode: SourceCode, node: TSESTree.Node, boundary: TSESTree.Node) {
-  if (node.type === AST_NODE_TYPES.AwaitExpression || node.type === AST_NODE_TYPES.NewExpression) {
-    return node.type === AST_NODE_TYPES.AwaitExpression;
-  }
-  if (node.type === AST_NODE_TYPES.AssignmentExpression) {
-    return (
-      !ownedName(sourceCode, node.left, boundary) &&
-      (DOM_CHANGES.has(memberName(node.left) ?? '') || !ownedRoot(sourceCode, rootOf(node.left)))
-    );
-  }
-  if (node.type !== AST_NODE_TYPES.CallExpression || isDocumentLookup(sourceCode, node)) {
+function isPlainData(declarator: TSESTree.Node | undefined): boolean {
+  if (declarator?.type !== AST_NODE_TYPES.VariableDeclarator || declarator.init === null) {
     return false;
   }
+  const init = unwrapped(declarator.init);
+  return (
+    init.type === AST_NODE_TYPES.ArrayExpression ||
+    init.type === AST_NODE_TYPES.ObjectExpression ||
+    isNewData(init)
+  );
+}
+
+function assignmentChanges(
+  sourceCode: SourceCode,
+  node: TSESTree.AssignmentExpression,
+  boundary: TSESTree.Node,
+) {
+  return (
+    !ownedName(sourceCode, node.left, boundary) &&
+    (DOM_CHANGES.has(String(memberName(node.left))) || !ownedRoot(sourceCode, rootOf(node.left)))
+  );
+}
+
+function callChanges(sourceCode: SourceCode, node: TSESTree.CallExpression) {
   const callee = unwrapped(node.callee);
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return !(PURE_FUNCTIONS.has(callee.name) && ownedRoot(sourceCode, callee));
   }
   return (
     callee.type !== AST_NODE_TYPES.MemberExpression ||
-    DOM_CHANGES.has(memberName(callee) ?? '') ||
+    DOM_CHANGES.has(String(memberName(callee))) ||
     !ownedRoot(sourceCode, rootOf(callee.object))
+  );
+}
+
+function changesPage(sourceCode: SourceCode, node: TSESTree.Node, boundary: TSESTree.Node) {
+  if (node.type === AST_NODE_TYPES.AwaitExpression) {
+    return true;
+  }
+  if (node.type === AST_NODE_TYPES.AssignmentExpression) {
+    return assignmentChanges(sourceCode, node, boundary);
+  }
+  return (
+    node.type === AST_NODE_TYPES.CallExpression &&
+    !isDocumentLookup(sourceCode, node) &&
+    callChanges(sourceCode, node)
   );
 }
 

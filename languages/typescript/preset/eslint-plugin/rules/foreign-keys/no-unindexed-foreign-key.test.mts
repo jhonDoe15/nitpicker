@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll } from 'vitest';
+import { afterAll, expect, it } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './no-unindexed-foreign-key.mts';
 import { schemaProject } from './test-support/schema-projects.mts';
@@ -27,8 +27,13 @@ const monorepo = schemaProject({
   'packages/db/package.json': manifest(['typeorm']),
   'packages/billing/migrations/1_init.sql': 'create table invoices (id int);\n',
 });
+const deeplyMigrated = schemaProject({
+  'package.json': manifest(POSTGRES),
+  'a/b/c/d/e/migrations/1_init.sql': 'create table invoices (id int);\n',
+});
+const broken = schemaProject({ 'package.json': '{ "dependencies":' });
 afterAll(() => {
-  for (const root of [postgres, migrated, mysql, sqlite, mssql, monorepo]) {
+  for (const root of [postgres, migrated, mysql, sqlite, mssql, monorepo, deeplyMigrated, broken]) {
     rmSync(root, { recursive: true, force: true });
   }
 });
@@ -104,10 +109,25 @@ const ORDER = `${TYPEORM}@Entity() class Order { @ManyToOne(() => Customer) cust
 const BOOK = `${MIKRO}@Entity() class Book { @ManyToOne(() => Author) author!: Author; }`;
 const LINES = `${DRIZZLE}export const lines = pgTable('lines', { id: integer('id').primaryKey(), orderId: integer('order_id').references(() => orders.id) });`;
 
+const COLUMN = "orderId: integer('order_id').references(() => orders.id)";
+const extra = (config: string) =>
+  `${DRIZZLE}export const lines = pgTable('lines', { ${COLUMN} }, ${config});`;
+const order = (decorators: string, member: string) =>
+  `${TYPEORM}@Entity() ${decorators} class Order { ${member} }`;
+const RELATION = '@ManyToOne(() => Customer) customer: Customer;';
+
 const tester = typescriptRuleTester();
 
 tester.run('no-unindexed-foreign-key', rule, {
   valid: [
+    at(postgres, extra('(t) => [primaryKey(t.orderId)]')),
+    at(postgres, extra('(t) => [, index().on(t.orderId)]')),
+    at(postgres, order('', `static { init(); } @Index() ${RELATION}`)),
+    at(postgres, order('', '@ManyToOne(() => Customer) [dynamic]: Customer;')),
+    at(
+      postgres,
+      `${MIKRO}@Entity() class Book { @ManyToOne(() => Author, { joinColumn: 'writer_id' }) author!: Author; @Property({ fieldName: 'writer_id', index: true }) writer!: number; }`,
+    ),
     at(
       postgres,
       `${TYPEORM}@Entity() class Order { @Index() @ManyToOne(() => Customer) customer: Customer; }`,
@@ -237,6 +257,7 @@ tester.run('no-unindexed-foreign-key', rule, {
       `${MIKRO}import { EntitySchema } from '@mikro-orm/core';\nexport const Book = new EntitySchema({ name: 'Book', properties: { author: { kind: 'm:1', entity: 'Author' } } });`,
     ),
     at(migrated, ORDER),
+    at(deeplyMigrated, ORDER),
     at(migrated, LINES),
     at(mysql, ORDER),
     at(sqlite, BOOK),
@@ -317,6 +338,16 @@ tester.run('no-unindexed-foreign-key', rule, {
         '@ManyToOne(() => Author, { index: true })',
       ),
     ),
+    ...[
+      order("@Index([, 'customer'])", RELATION),
+      order('@Index((o) => [])', RELATION),
+      order('@Index((o) => ({ number: 1 }))', RELATION),
+    ].map((code) => suggested('TypeORM', 'customer', typeormSuggestion(code))),
+    at(broken, ORDER, [{ messageId: 'TypeORM', data: { property: 'customer', columns: '' } }]),
+    suggested('TypeORM', 'customer', {
+      code: order('', `@sealed ${RELATION}`),
+      output: order('', `@Index() @sealed ${RELATION}`),
+    }),
     drizzle('orderId', LINES),
     drizzle(
       'orderId',
@@ -342,9 +373,34 @@ tester.run('no-unindexed-foreign-key', rule, {
       'orderId',
       `${DRIZZLE}export const lines = pgTable('lines', { orderId: integer('order_id').references(() => orders.id), id: integer('id') }, (t) => [index().on(t.id, t.orderId)]);`,
     ),
+    ...[
+      '(t) => {}',
+      '() => [index().on(orderId)]',
+      '(t) => [index().on(other.orderId)]',
+      '({ ...columns }) => [index().on(columns.orderId)]',
+      '({ orderId }) => [index().on(sql`lower(${orderId})`)]',
+      "(t) => [index('lines_order')]",
+      '(t) => [shared, check("positive", sql`x`)]',
+      '(t) => [primaryKey({ columns: [, t.orderId] })]',
+    ].map((config) => drizzle('orderId', extra(config))),
+    drizzle(
+      'orderId',
+      `import pgTable from 'drizzle-orm/pg-core';\nexport const lines = pgTable('lines', { ${COLUMN} });`,
+    ),
+    drizzle('orderId', extra("(t) => [index.call(null, 'lines_order').on(t.orderId)]")),
+    drizzle(
+      'orderId',
+      `import table from 'drizzle-orm/pg-core';\nexport const lines = table.pgTable('lines', { ${COLUMN} });`,
+    ),
     drizzle(
       'orderId, shopId',
       `${DRIZZLE}export const lines = pgTable('lines', { orderId: integer('order_id'), shopId: integer('shop_id') }, (t) => [foreignKey({ columns: [t.orderId, t.shopId], foreignColumns: [orders.id, orders.shopId] }), index().on(t.shopId)]);`,
     ),
   ],
+});
+
+it('refuses to write a fixture file outside the project', () => {
+  expect(() => schemaProject({ '../outside.ts': '' })).toThrow(
+    new RangeError('../outside.ts is outside the project'),
+  );
 });

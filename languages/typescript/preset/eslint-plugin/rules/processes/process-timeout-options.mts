@@ -53,13 +53,7 @@ function expandOptions(context: SourceContext, entry: Entry, call: TSESTree.Node
       })),
     };
   }
-  return {
-    unknown:
-      value !== undefined &&
-      !isUndefined(context, value) &&
-      !(value.type === AST_NODE_TYPES.Literal && value.value === null),
-    properties: [],
-  };
+  return { unknown: value !== undefined && !isNothing(context, value), properties: [] };
 }
 
 function optionReader(

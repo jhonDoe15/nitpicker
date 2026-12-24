@@ -41,6 +41,8 @@ tester.run('no-empty-every-signal', rule, {
       '}\ndeclare function markUnrelated(): void;',
     'declare const o: { items: Tool[] };\n' +
       'const allDone = o.items.length > 0 && o.items.every((t) => t.status === "x");',
+    'export function f(tools: Tool[]) { if (tools[0]) { const allDone = tools.every((t) => t.status === "x"); return allDone; } return false; }',
+    'export function f(tools: Tool[]) { const report = { "tools ok": tools.every((t) => t.status === "x") }; return report; }',
   ].map((body) => typed(`${HEADER}${body}`)),
   invalid: [
     typed(
@@ -87,6 +89,34 @@ tester.run('no-empty-every-signal', rule, {
       `${HEADER}export class A { tools: Tool[] = []; run() { const allDone = this.tools.every((t) => t.status ` +
         `=== "x"); return allDone; } }`,
       found('this.tools'),
+    ),
+    typed(
+      `${HEADER}export function f(tools: Tool[]) { let allDone = false; allDone = tools.every((t) => t.status === "x"); return allDone; }`,
+      found('tools'),
+    ),
+    typed(
+      `${HEADER}export function f(tools: Tool[], state: { allDone?: boolean }) { state.allDone = tools.every((t) => t.status === "x"); }`,
+      found('tools'),
+    ),
+    typed(
+      `${HEADER}export function f(tools: Tool[]) { return { allDone: tools.every((t) => t.status === "x") }; }`,
+      found('tools'),
+    ),
+    typed(
+      `${HEADER}export function f(o?: { items: Tool[] }) { const allDone = (o?.items).every((t) => t.status === "x"); return allDone; }`,
+      found('o?.items'),
+    ),
+    typed(
+      `${HEADER}export function f(tools: Tool[], key: "at") { tools[key === "at" ? "at" : key](0); const allDone = tools.every((t) => t.status === "x"); return allDone; }`,
+      found('tools'),
+    ),
+    typed(
+      `${HEADER}declare function make(): (x: Tool[]) => void;\nexport function f(tools: Tool[]) { make()(tools); const allDone = tools.every((t) => t.status === "x"); return allDone; }`,
+      found('tools'),
+    ),
+    typed(
+      `${HEADER}declare function isEmpty(x: Tool[]): boolean;\nexport function f(tools: Tool[], other: Tool[]) { isEmpty(other); const allDone = tools.every((t) => t.status === "x"); return allDone; }`,
+      found('tools'),
     ),
   ],
 });

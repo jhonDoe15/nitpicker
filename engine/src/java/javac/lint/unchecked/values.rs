@@ -1,7 +1,7 @@
 //! The values of a file the gate looks at: each must have a type the engine knows, and a value whose type holds a raw
 //! type must be used where javac does no unchecked conversion or call (`uses`). Calls and creations must resolve.
 use super::Unchecked;
-use super::uses::{Use, use_of};
+use super::uses::{Use, passed, use_of};
 use crate::engine::source::parent;
 use crate::java::types::expr::{Receiver, unwrap};
 use crate::java::types::model::{Method, Type};
@@ -24,8 +24,8 @@ pub fn value(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
                 Some(object) => receiver(unchecked, object)?,
                 None => false,
             };
-            if call.raw && unchecked_member(&call.method) {
-                return Some("an unchecked call of a member of a raw type");
+            if let Some(why) = call.raw.then(|| passed::raw_call(unchecked, node, &call)).flatten() {
+                return Some(why);
             }
             let returned = through || call.raw || unchecked.holds_raw(&call.method.generic_returns) || getter_of_class(&call.method);
             if returned { result(unchecked, node) } else { None }
@@ -36,8 +36,11 @@ pub fn value(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
             }
             let Some(call) = resolver.resolve_constructor(node) else { return Some("a constructor the engine does not resolve") };
             let raw = call.raw || created_raw(unchecked, node);
-            if raw && unchecked_member(&call.method) && has_arguments(node) {
-                return Some("an unchecked call of a constructor of a raw type");
+            if raw && node.child_by_field_name("object").is_some() {
+                return Some("an inner class of a raw type created through an instance");
+            }
+            if let Some(why) = raw.then(|| passed::raw_call(unchecked, node, &call)).flatten() {
+                return Some(why);
             }
             if raw { result(unchecked, node) } else { None }
         }
@@ -94,7 +97,7 @@ fn result(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
 
 /// The object a member is used on. A class is fine; a value must be known, and is `true` when its type holds a raw type.
 /// Nothing comes back, through `?`, when the member use makes the file go to javac: through a value the engine does not
-/// know, or through a raw type whose member javac calls unchecked (checked by the caller with `unchecked_member`).
+/// know.
 fn receiver(unchecked: &Unchecked, object: Node) -> Option<bool> {
     let object = unwrap(object);
     if matches!(object.kind(), "this" | "super") {
@@ -107,21 +110,12 @@ fn receiver(unchecked: &Unchecked, object: Node) -> Option<bool> {
     }
 }
 
-/// A member whose parameter types are not their own erasure: javac warns when it is called through a raw type.
-pub fn unchecked_member(method: &Method) -> bool {
-    !method.is_static && method.generic_parameters.iter().zip(&method.parameters).any(|(generic, erased)| generic != erased)
-}
-
 /// `new ArrayList(..)`: a generic class created without type arguments or a diamond.
-fn created_raw(unchecked: &Unchecked, creation: Node) -> bool {
+pub fn created_raw(unchecked: &Unchecked, creation: Node) -> bool {
     let lint = unchecked.lint;
     creation.child_by_field_name("type").is_some_and(|written| {
         matches!(written.kind(), "type_identifier" | "scoped_type_identifier") && super::super::raw::raw_name(lint.index, unchecked.resolver, lint.file, written).is_some()
     })
-}
-
-fn has_arguments(creation: Node) -> bool {
-    creation.child_by_field_name("arguments").is_some_and(|list| list.named_child_count() > 0)
 }
 
 /// `getClass()` gives `Class<? extends |T|>`, which holds a raw type for a generic class.

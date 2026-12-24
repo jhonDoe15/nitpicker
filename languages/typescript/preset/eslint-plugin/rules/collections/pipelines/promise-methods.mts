@@ -44,6 +44,32 @@ function awaitedSteps(
   );
 }
 
+function soleElement(
+  elements: TSESTree.ArrayExpression['elements'],
+): TSESTree.Expression | undefined {
+  const [only] = elements;
+  return elements.length === 1 && only?.type !== AST_NODE_TYPES.SpreadElement
+    ? (only ?? undefined)
+    : undefined;
+}
+
+function singleSteps(
+  context: Context,
+  call: TSESTree.CallExpression,
+  { method, elements }: { method: string; elements: TSESTree.ArrayExpression['elements'] },
+): Step[] {
+  const only = soleElement(elements);
+  const advice = SINGLE_ADVICE.get(method);
+  return only !== undefined && advice !== undefined
+    ? [
+        suggestible(
+          { node: call, messageId: 'singlePromise', data: { method, advice } },
+          { messageId: 'awaitPromise', plan: awaitPromiseFix(context, call, only) },
+        ),
+      ]
+    : [];
+}
+
 export function promiseSteps(context: Context, call: TSESTree.CallExpression): Step[] {
   const method = promiseMethod(call);
   const [list] = call.arguments;
@@ -58,21 +84,7 @@ export function promiseSteps(context: Context, call: TSESTree.CallExpression): S
     (element): element is TSESTree.AwaitExpression =>
       element?.type === AST_NODE_TYPES.AwaitExpression,
   );
-  if (awaited.length > 0) {
-    return awaitedSteps(context, call, { method, awaited });
-  }
-  const [only] = list.elements;
-  const advice = SINGLE_ADVICE.get(method);
-  return list.elements.length === 1 &&
-    only !== null &&
-    only !== undefined &&
-    only.type !== AST_NODE_TYPES.SpreadElement &&
-    advice !== undefined
-    ? [
-        suggestible(
-          { node: call, messageId: 'singlePromise', data: { method, advice } },
-          { messageId: 'awaitPromise', plan: awaitPromiseFix(context, call, only) },
-        ),
-      ]
-    : [];
+  return awaited.length > 0
+    ? awaitedSteps(context, call, { method, awaited })
+    : singleSteps(context, call, { method, elements: list.elements });
 }

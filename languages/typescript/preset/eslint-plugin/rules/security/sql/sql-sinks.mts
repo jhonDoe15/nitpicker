@@ -98,10 +98,10 @@ function builderStep(context: Context, node: TSESTree.Node): TSESTree.Node | und
 
 function isQueryBuilder(context: Context, node: TSESTree.Node): boolean {
   const start = unwrapped(resolveConstant(context, unwrapped(node)));
-  const last = chainOf(start, (current) => builderStep(context, current)).at(-1);
-  if (last === undefined) {
-    return false;
-  }
+  const last = chainOf(start, (current) => builderStep(context, current)).reduce(
+    (_outer, inner) => inner,
+    start,
+  );
   if (last.type === AST_NODE_TYPES.Identifier) {
     return BUILDER_NAME.test(last.name) || hasBuilderType(context, last);
   }
@@ -111,27 +111,30 @@ function isQueryBuilder(context: Context, node: TSESTree.Node): boolean {
   return created || hasBuilderType(context, last);
 }
 
+function isRawCall(callee: TSESTree.MemberExpression, name: string | undefined): boolean {
+  if (RAW_METHODS.has(name)) {
+    return true;
+  }
+  const owner = ownerName(callee);
+  return (
+    (name === 'raw' && RAW_OWNER.test(owner ?? '')) ||
+    (name === 'literal' && LITERAL_OWNER.test(owner ?? ''))
+  );
+}
+
 function builderSink(
   context: Context,
   callee: TSESTree.MemberExpression,
   name: string | undefined,
 ): Sink | undefined {
-  if (RAW_METHODS.has(name)) {
+  if (isRawCall(callee, name)) {
     return 'raw';
   }
-  const owner = ownerName(callee);
-  if (
-    (name === 'raw' && RAW_OWNER.test(owner ?? '')) ||
-    (name === 'literal' && LITERAL_OWNER.test(owner ?? ''))
-  ) {
-    return 'raw';
-  }
-  const builder =
-    (CLAUSE_METHODS.has(name) || ORDER_METHODS.has(name)) && isQueryBuilder(context, callee.object);
-  if (!builder) {
+  const clause = CLAUSE_METHODS.has(name);
+  if (!((clause || ORDER_METHODS.has(name)) && isQueryBuilder(context, callee.object))) {
     return undefined;
   }
-  return CLAUSE_METHODS.has(name) ? 'clause' : 'order';
+  return clause ? 'clause' : 'order';
 }
 
 function sinkOf(

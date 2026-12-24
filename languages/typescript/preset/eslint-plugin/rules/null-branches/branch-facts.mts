@@ -45,7 +45,7 @@ export function branchFacts(
 ): BranchFacts {
   const nodes = nodesWithin(branch);
   const standIns = nodes.filter(
-    (node) =>
+    (node): node is TSESTree.CallExpression =>
       node.type === AST_NODE_TYPES.CallExpression &&
       !node.arguments.some((argument) => mentionsKey(argument, key)),
   );
@@ -57,12 +57,6 @@ export function branchFacts(
     initialises: nodes.some(
       (node) => node.type === AST_NODE_TYPES.CallExpression && !isPlaceholderCall(node),
     ),
-    callees: new Set(
-      standIns.flatMap((node) =>
-        node.type === AST_NODE_TYPES.CallExpression
-          ? [environment.sourceCode.getText(node.callee)]
-          : [],
-      ),
-    ),
+    callees: new Set(standIns.map((node) => environment.sourceCode.getText(node.callee))),
   };
 }

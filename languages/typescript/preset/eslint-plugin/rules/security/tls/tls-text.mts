@@ -68,24 +68,29 @@ function consumer(node: TextNode): Consumer {
   return { owner, holder: index === 0 ? node : owners[index - 1] };
 }
 
-function isLookup({ owner, holder }: Consumer): boolean {
-  if (owner === undefined) {
-    return false;
-  }
-  if (owner.type === AST_NODE_TYPES.BinaryExpression || owner.type === AST_NODE_TYPES.SwitchCase) {
-    return true;
-  }
-  if (owner.type === AST_NODE_TYPES.MemberExpression) {
+function isLookupUse({ owner, holder }: Consumer): boolean {
+  if (owner?.type === AST_NODE_TYPES.MemberExpression) {
     return owner.object === holder && LOOKUPS.has(memberName(owner));
   }
-  if (owner.type === AST_NODE_TYPES.NewExpression) {
-    return COLLECTIONS.has(nameOf(owner.callee));
-  }
   return (
-    owner.type === AST_NODE_TYPES.CallExpression &&
+    owner?.type === AST_NODE_TYPES.CallExpression &&
     owner.callee !== holder &&
     LOOKUPS.has(callName(owner))
   );
+}
+
+function isLookup(used: Consumer): boolean {
+  const { owner } = used;
+  if (
+    owner?.type === AST_NODE_TYPES.BinaryExpression ||
+    owner?.type === AST_NODE_TYPES.SwitchCase
+  ) {
+    return true;
+  }
+  if (owner?.type === AST_NODE_TYPES.NewExpression) {
+    return COLLECTIONS.has(nameOf(owner.callee));
+  }
+  return isLookupUse(used);
 }
 
 function reachesLauncher({ owner }: Consumer): boolean {

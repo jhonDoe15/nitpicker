@@ -51,37 +51,63 @@ function isIndexParameter(sourceCode: SourceCode, identifier: TSESTree.Identifie
   );
 }
 
-export function membershipScan(
-  sourceCode: SourceCode,
-  call: TSESTree.CallExpression,
-): Finding | undefined {
+type Scan = {
+  readonly receiver: TSESTree.Identifier;
+  readonly method: string;
+  readonly value: TSESTree.Expression;
+};
+
+function soleValue(call: TSESTree.CallExpression): TSESTree.Expression | undefined {
+  const [value] = call.arguments;
+  return call.arguments.length === 1 && value?.type !== AST_NODE_TYPES.SpreadElement
+    ? value
+    : undefined;
+}
+
+function scanCall(sourceCode: SourceCode, call: TSESTree.CallExpression): Scan | undefined {
   const callee = unwrapped(call.callee);
   const method = callee.type === AST_NODE_TYPES.MemberExpression ? memberName(callee) : undefined;
-  const [value] = call.arguments;
+  const value = soleValue(call);
   if (
     callee.type !== AST_NODE_TYPES.MemberExpression ||
     method === undefined ||
     !SCANS.has(method) ||
-    call.arguments.length !== 1 ||
-    value === undefined ||
-    value.type === AST_NODE_TYPES.SpreadElement
+    value === undefined
   ) {
     return undefined;
   }
   const receiver = unwrapped(callee.object);
-  if (receiver.type !== AST_NODE_TYPES.Identifier || !isArrayBinding(sourceCode, receiver)) {
+  return receiver.type === AST_NODE_TYPES.Identifier && isArrayBinding(sourceCode, receiver)
+    ? { receiver, method, value }
+    : undefined;
+}
+
+function isRepeatedScan(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  { boundary, value }: { readonly boundary: TSESTree.Node; readonly value: TSESTree.Node },
+): boolean {
+  const role = repeatedRole(call, boundary);
+  return (
+    role !== undefined &&
+    role !== 'handler' &&
+    !onlyFixedRepeats(call, boundary) &&
+    readsElement(sourceCode, value, call) &&
+    !isDedupeComparison(call, (identifier) => isIndexParameter(sourceCode, identifier))
+  );
+}
+
+export function membershipScan(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+): Finding | undefined {
+  const scan = scanCall(sourceCode, call);
+  if (scan === undefined) {
     return undefined;
   }
+  const { receiver, method, value } = scan;
   const boundary = receiverBoundary(sourceCode, receiver);
-  const role = boundary === undefined ? undefined : repeatedRole(call, boundary);
-  if (
-    boundary === undefined ||
-    role === undefined ||
-    role === 'handler' ||
-    onlyFixedRepeats(call, boundary) ||
-    !readsElement(sourceCode, value, call) ||
-    isDedupeComparison(call, (identifier) => isIndexParameter(sourceCode, identifier))
-  ) {
+  if (boundary === undefined || !isRepeatedScan(sourceCode, call, { boundary, value })) {
     return undefined;
   }
   return {

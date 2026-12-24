@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { type FixedProject, useFixtureProjects } from '../test-support/fixture-project.mts';
+import {
+  type FixedProject,
+  SCAFFOLD,
+  useFixtureProjects,
+} from '../test-support/fixture-project.mts';
 import { noDefaultExportRecipe as recipe } from './no-default-export.mts';
 
 const projects = useFixtureProjects();
@@ -8,8 +12,6 @@ const RULE = 'eslint/nitpicker/no-default-export';
 function fix(files: Record<string, string>, changed: string[]): FixedProject {
   return projects.fix(files, { recipe, rule: RULE, changed });
 }
-
-const SCAFFOLD = { 'package.json': expect.any(String), 'tsconfig.json': expect.any(String) };
 
 describe('noDefaultExportRecipe on each form of default export', () => {
   it.each([

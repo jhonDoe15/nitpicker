@@ -84,7 +84,7 @@ function isStoringCall(parent: TSESTree.Node, child: TSESTree.Node): boolean {
   const member = calledMember(parent);
   return (
     member !== undefined &&
-    STORING_METHODS.has(memberName(member) ?? '') &&
+    STORING_METHODS.has(String(memberName(member))) &&
     parent.arguments.at(-1) === child
   );
 }

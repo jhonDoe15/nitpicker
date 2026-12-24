@@ -160,12 +160,15 @@ function isSafeText(context: Context, node: TSESTree.Node): boolean {
 }
 
 function isCaught(node: TSESTree.Node): boolean {
-  return ancestorsOf(node).some(
-    (parent, index, chain) =>
-      parent.type === AST_NODE_TYPES.TryStatement &&
-      parent.handler !== null &&
-      (chain[index - 1] ?? node) === parent.block,
-  );
+  const chain = [node, ...ancestorsOf(node)];
+  return chain
+    .slice(1)
+    .some(
+      (parent, index) =>
+        parent.type === AST_NODE_TYPES.TryStatement &&
+        parent.handler !== null &&
+        chain[index] === parent.block,
+    );
 }
 
 export const rule: TSESLint.RuleModule<MessageId> = {

@@ -82,7 +82,10 @@ function aliasIn(
 }
 
 const allowedMembers = [
+  `${SUM}\n  total(items: Item[]): void { return; }`,
   `${SUM}\n  "of"(items: Item[]): number { return this.sum(items); }`,
+  `${SUM}\n  total(items: Item[]): number { return this.missing(items); }`,
+  `${SUM}\n  total(items: Item[]): void { this.sum(items); return; }`,
   `${SUM}\n  total(@inject() items: Item[]): number { return this.sum(items); }`,
   `${SUM}\n  async total(items: Item[]): Promise<void> { this.sum(items); }`,
   `${SUM}\n  total(items: Item[]): number { return this.sum(items); }\n  total(items: Item[], more: number): number { return this.sum(items) + more; }`,
@@ -168,7 +171,27 @@ tester.run('no-forwarding-method-alias', rule, {
     ),
   ],
   invalid: [
+    typed(
+      `${HEADER}export class Cart {\n${SUM}\n${TOTAL}\n  all(items: Item[]): number { return this.sum(items); }\n}\n`,
+      ['total', 'all'].map((name) => ({
+        messageId: 'forwardingMethodAlias',
+        data: { name, target: 'sum' },
+      })),
+    ),
+    aliasIn(`  @track\n  sum(items: Item[]): number { return this.total(items); }\n${TOTAL}`, [
+      'total',
+      'sum',
+    ]),
     aliasIn(`${SUM}\n${TOTAL}`, ['total', 'sum']),
+    aliasIn(`  sum(items: Item[]) { return items.length; }\n${TOTAL}`, ['total', 'sum']),
+    aliasIn(`${SUM}\n${TOTAL}\n  [Symbol.iterator](): Iterator<Item> { return [][0]; }`, [
+      'total',
+      'sum',
+    ]),
+    aliasIn(`${SUM}\n${TOTAL}\n  @track\n  other(): number { return this.total([]); }`, [
+      'total',
+      'sum',
+    ]),
     aliasIn(`${TOTAL}\n${SUM}`, ['total', 'sum']),
     aliasIn(`${SUM}\n  total(items: Item[]) { return this.sum(items); }`, ['total', 'sum']),
     aliasIn(
@@ -369,4 +392,9 @@ describe('generated code', () => {
       expect(aliasMessages(ALIAS_SOURCE, file, config).messages).toEqual([]);
     },
   );
+});
+
+typescriptRuleTester().run('no-forwarding-method-alias without type information', rule, {
+  valid: [`export class Cart {\n${SUM}\n${TOTAL}\n}`],
+  invalid: [],
 });

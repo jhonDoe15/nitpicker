@@ -63,6 +63,19 @@ tester.run('settle-pending-on-close', rule, {
       filename,
       code: 'const pending = new Map<string, () => void>(); export function send(id, cb) { pending.set(id, cb); }',
     },
+    inClass(
+      'items = new Map(); add(id, e) { this.items.set(id, { ...e, [id]: 1, 2: 3 }); } close() { this.items.clear(); }',
+    ),
+    inClass('seen = new Set(); add() { this.seen.add(); } close() { this.seen.clear(); }'),
+    inClass(
+      'pending = new Map<string, { [key: string]: number }>(); close() { this.pending.clear(); }',
+    ),
+    inClass(
+      'pending = new Map(); send(id, cb) { this.pending.set(id, cb); } close() { const all = this.pending.values(); all.forEach((p) => p(new Error("x"))); }',
+    ),
+    inClass(
+      'pending = new Map(); send(id, cb) { this.pending.set(id, cb); } close() { const all = this.pending.values(); rejectAll(all); }',
+    ),
   ],
   invalid: [
     bad(inClass, `pending = new Map<string, any>(); ${SEND} close() { this.pending.clear(); }`),
@@ -105,5 +118,39 @@ tester.run('settle-pending-on-close', rule, {
         },
       ],
     },
+    bad(
+      inClass,
+      "pending = new Map(); send(id, a, b) { this.pending.set(id, { 'resolve': a, 'reject': b }); } close() { this.pending.clear(); }",
+    ),
+    bad(
+      inClass,
+      'waiting = new Map(); send(id) { this.waiting.set(id, new Deferred()); } close() { this.waiting.clear(); }',
+    ),
+    bad(
+      inClass,
+      'waiting: Map<string, Deferred>; constructor() { this.waiting = new Map(); } close() { this.waiting.clear(); }',
+    ),
+    bad(
+      inClass,
+      'pending = new Map(); send(id, cb) { this.pending.set(id, cb); } close() { this.pending.size; this.pending.clear(); }',
+    ),
+    bad(
+      inClass,
+      'pending = new Map(); send(id, cb) { this.pending.set(id, cb); } close() { const all = this.pending.values(); for (const x of others) { x(); } for (const p of all) { log(p); } all.map((p) => p.id); all.reverse(); this.pending.clear(); }',
+    ),
+  ],
+});
+
+tester.run('settle-pending-on-close deferred calls', rule, {
+  valid: [],
+  invalid: [
+    bad(
+      inClass,
+      'pending = new Map(); send(id) { this.pending.set(id, deferred()); } close() { this.pending.clear(); }',
+    ),
+    bad(
+      inClass,
+      'pending = new Map(); send(id) { this.pending.set(id, promises.defer()); } close() { this.pending.clear(); }',
+    ),
   ],
 });

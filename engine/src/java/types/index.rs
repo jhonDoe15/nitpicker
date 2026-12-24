@@ -687,9 +687,9 @@ impl TypeIndex {
             .collect()
     }
 
-    fn arguments_at(&self, name: &str, arguments: &[Type], target: &str, depth: u8) -> Option<Vec<Type>> {
+    fn arguments_at(&self, name: &str, arguments: &[Type], target: &str, bounded: bool, depth: u8) -> Option<Vec<Type>> {
         if name.contains('&') && name != target {
-            return name.split('&').find_map(|part| self.arguments_at(part, &[], target, depth + 1));
+            return name.split('&').find_map(|part| self.arguments_at(part, &[], target, bounded, depth + 1));
         }
         let info = self.get(name);
         let map = info.map(|info| self.bindings(info, arguments)).unwrap_or_default();
@@ -702,8 +702,8 @@ impl TypeIndex {
         if depth > 24 {
             return None;
         }
-        info?.generic_supers.iter().find_map(|ancestor| match ancestor.substitute(&map) {
-            Type::Class(next, given) => self.arguments_at(&next, &given, target, depth + 1),
+        info.map(|info| info.supers(bounded))?.iter().find_map(|ancestor| match ancestor.substitute(&map) {
+            Type::Class(next, given) => self.arguments_at(&next, &given, target, bounded, depth + 1),
             _ => None,
         })
     }
@@ -711,9 +711,23 @@ impl TypeIndex {
     /// The type arguments a type has when seen as one of its supertypes: ArrayList<String> as Iterable gives [String].
     pub fn arguments_as(&self, kind: &Type, target: &str) -> Option<Vec<Type>> {
         match kind {
-            Type::Class(name, arguments) => self.arguments_at(name, arguments, target, 0),
+            Type::Class(name, arguments) => self.arguments_at(name, arguments, target, false, 0),
             _ => None,
         }
+    }
+
+    /// `arguments_as` with the bounded wildcards the supertypes on the way are written with.
+    pub fn declared_arguments_as(&self, kind: &Type, target: &str) -> Option<Vec<Type>> {
+        match kind {
+            Type::Class(name, arguments) => self.arguments_at(name, arguments, target, true, 0),
+            _ => None,
+        }
+    }
+
+    /// `interface_map` with the bounded wildcards the supertypes on the way are written with.
+    pub fn declared_map(&self, receiver: &Type, declaring: &str) -> HashMap<String, Type> {
+        let Some(info) = self.get(declaring) else { return HashMap::new() };
+        self.bindings(info, &self.declared_arguments_as(receiver, declaring).unwrap_or_default())
     }
 
     /// What the type parameters of `declaring` stand for when a member is used through `receiver`.

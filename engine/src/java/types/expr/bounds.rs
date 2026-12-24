@@ -74,7 +74,7 @@ impl Resolver<'_> {
     }
 
     /// Collects the bounds of the variable, and tells whether all of them could be read.
-    fn bounds_of(&self, usage: Node, variable: &str, depth: usize, found: &mut Vec<Type>) -> bool {
+    pub(super) fn bounds_of(&self, usage: Node, variable: &str, depth: usize, found: &mut Vec<Type>) -> bool {
         let Some(parameter) = type_parameter(self.file, usage, variable).filter(|_| depth < CHAIN) else { return false };
         let list = children(parameter).into_iter().find(|child| child.kind() == "type_bound");
         list.map(named_children).unwrap_or_default().into_iter().all(|part| match self.generic_type_node(part) {
@@ -87,6 +87,15 @@ impl Resolver<'_> {
             }
             _ => false,
         })
+    }
+}
+
+impl Resolver<'_> {
+    /// The bounds a type variable in scope is written with, as they stand; nothing when it is not in scope or one of
+    /// them is not known.
+    pub fn written_bounds(&self, usage: Node, variable: &str) -> Option<Vec<Type>> {
+        let list = children(type_parameter(self.file, usage, variable)?).into_iter().find(|child| child.kind() == "type_bound");
+        list.map(named_children).unwrap_or_default().into_iter().map(|part| self.generic_type_node(part)).collect()
     }
 }
 

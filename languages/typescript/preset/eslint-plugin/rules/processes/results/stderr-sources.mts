@@ -27,7 +27,7 @@ function isResultCall({ bindings }: Sources, node: TSESTree.Node | undefined): b
   if (call.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
-  const method = calleeMethod(call.callee, bindings) ?? '';
+  const method = String(calleeMethod(call.callee, bindings));
   return RESULT_CALLS.has(method) || (awaited && PROMISE_CALLS.has(method));
 }
 
@@ -62,7 +62,7 @@ function callbackStderr({ bindings }: Sources, definition: TSESLint.Scope.Defini
     fn.params[2] === definition.name &&
     call.type === AST_NODE_TYPES.CallExpression &&
     call.arguments.at(-1) === fn &&
-    PROMISE_CALLS.has(calleeMethod(call.callee, bindings) ?? '')
+    PROMISE_CALLS.has(String(calleeMethod(call.callee, bindings)))
   );
 }
 

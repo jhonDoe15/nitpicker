@@ -32,7 +32,9 @@ const COMMAND_ONLY = new Set(['execSync', 'exec', 'execaCommand', 'execaCommandS
 const EXECA_DEFAULT = '100,000,000 bytes';
 const NODE_DEFAULT = '1 MiB (1,048,576 bytes)';
 
-function lastCallback(call: TSESTree.CallExpression): TSESTree.Node | undefined {
+type Callback = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
+
+function lastCallback(call: TSESTree.CallExpression): Callback | undefined {
   const last = call.arguments.at(-1);
   return isFunctionNode(last) ? last : undefined;
 }
@@ -41,32 +43,31 @@ function shapeOf(
   context: SourceContext,
   call: TSESTree.CallExpression,
   method: string,
-): OutputShape | 'callback' | undefined {
+): OutputShape | Callback | undefined {
   if (TEXT_CALLS.has(method)) {
     return 'text';
   }
   if (CALLBACK_CALLS.has(method)) {
-    if (lastCallback(call) !== undefined) {
-      return 'callback';
-    }
-    return isAwaited(context, call) ? 'result' : undefined;
+    const callback = lastCallback(call);
+    return callback ?? (isAwaited(context, call) ? 'result' : undefined);
   }
   return RESULT_CALLS.has(method) ? 'result' : undefined;
 }
 
 function callbackReads(
   context: SourceContext,
-  call: TSESTree.CallExpression,
+  callback: Callback,
 ): { readonly read: boolean; readonly parsed: boolean } {
-  const callback = lastCallback(call);
-  const output = isFunctionNode(callback) ? callback.params[1] : undefined;
-  if (callback === undefined || output?.type !== AST_NODE_TYPES.Identifier) {
+  const output = callback.params[1];
+  if (output?.type !== AST_NODE_TYPES.Identifier) {
     return { read: false, parsed: false };
   }
-  const variable = context.sourceCode
+  const uses = context.sourceCode
     .getDeclaredVariables(callback)
-    .find((item) => item.name === output.name);
-  const uses = variable?.references.filter((reference) => reference.isRead()) ?? [];
+    .filter((item) => item.name === output.name)
+    .slice(0, 1)
+    .flatMap((variable) => variable.references)
+    .filter((reference) => reference.isRead());
   return {
     read: uses.length > 0,
     parsed: uses.some(({ identifier }) => textParsedWhole(context, identifier)),
@@ -134,6 +135,43 @@ function outputGrows(
   );
 }
 
+type Call = { readonly method: string; readonly bindings: ModuleBindings };
+
+function readLimit(
+  context: SourceContext,
+  node: TSESTree.CallExpression,
+  method: string,
+): { readonly limit: Limit; readonly parsed: boolean } | undefined {
+  const shape = shapeOf(context, node, method);
+  if (shape === undefined) {
+    return undefined;
+  }
+  const limit = bufferLimit(context, node, method);
+  if (limit === UNKNOWN_LIMIT || limit === NO_LIMIT) {
+    return undefined;
+  }
+  const reads =
+    typeof shape === 'string' ? outputReads(context, node, shape) : callbackReads(context, shape);
+  return reads.read ? { limit, parsed: reads.parsed } : undefined;
+}
+
+function check(
+  context: Readonly<TSESLint.RuleContext<MessageIds, []>>,
+  node: TSESTree.CallExpression,
+  { method, bindings }: Call,
+): void {
+  const found = readLimit(context, node, method);
+  if (found === undefined) {
+    return;
+  }
+  const data = { method, limit: found.limit?.text ?? defaultLimit(method) };
+  if (outputGrows(context, node, { method, bindings })) {
+    context.report({ node, messageId: 'growingOutput', data });
+  } else if (found.limit !== undefined && found.parsed) {
+    context.report({ node, messageId: 'sizedParse', data });
+  }
+}
+
 export const rule: TSESLint.RuleModule<MessageIds> = {
   meta: {
     type: 'problem',
@@ -153,24 +191,8 @@ export const rule: TSESLint.RuleModule<MessageIds> = {
     return trackedBindings('promisified-imports-and-aliases', (current) => ({
       CallExpression(node) {
         const method = calleeMethod(node.callee, current());
-        const shape = method === undefined ? undefined : shapeOf(context, node, method);
-        if (method === undefined || shape === undefined) {
-          return;
-        }
-        const limit = bufferLimit(context, node, method);
-        if (limit === UNKNOWN_LIMIT || limit === NO_LIMIT) {
-          return;
-        }
-        const reads =
-          shape === 'callback' ? callbackReads(context, node) : outputReads(context, node, shape);
-        if (!reads.read) {
-          return;
-        }
-        const data = { method, limit: limit?.text ?? defaultLimit(method) };
-        if (outputGrows(context, node, { method, bindings: current() })) {
-          context.report({ node, messageId: 'growingOutput', data });
-        } else if (limit !== undefined && reads.parsed) {
-          context.report({ node, messageId: 'sizedParse', data });
+        if (method !== undefined) {
+          check(context, node, { method, bindings: current() });
         }
       },
     }));

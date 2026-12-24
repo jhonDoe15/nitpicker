@@ -28,7 +28,7 @@ function reachable(call: TSESTree.Node): TSESTree.Node[] {
 }
 
 function indentOf(sourceCode: SourceCode, statement: TSESTree.Node): string | undefined {
-  const line = sourceCode.lines[statement.loc.start.line - 1] ?? '';
+  const line = String(sourceCode.lines[statement.loc.start.line - 1]);
   const before = line.slice(0, statement.loc.start.column);
   return /^[ \t]*$/u.test(before) ? before : undefined;
 }

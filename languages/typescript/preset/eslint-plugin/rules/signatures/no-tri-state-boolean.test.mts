@@ -46,9 +46,11 @@ tester.run('no-tri-state-boolean', rule, {
       code: '/** @typedef {object} Options\n * @property {boolean} [verbose] */\n',
       options: [{ jsdoc: true }],
     },
+    'export function run(...flags: (boolean | undefined)[]) { return flags; }',
   ],
   invalid: [
     flagged('export type Options = { force?: boolean };', '`force`'),
+    flagged('export class Check { [Symbol.iterator]?: boolean; }', '`this member`'),
     flagged('export function run(options: { force?: boolean }) { return options; }', '`force`'),
     flagged('export class Check { enabled?: boolean; }', '`enabled`'),
     flagged('export function run(force: boolean | undefined) { return force; }', '`force`'),

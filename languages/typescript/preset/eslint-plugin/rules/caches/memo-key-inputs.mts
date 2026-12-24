@@ -25,18 +25,7 @@ const IGNORED_NAMES = /^(logger|log|signal|abortSignal|ctx|context|ct|cancellati
 const IGNORED_TYPES = /\b(Logger|AbortSignal|Context|CancellationToken)\b/;
 const LOG_ROOTS = new Set(['log', 'logger', 'console']);
 
-function isKeyBuilder(node: TSESTree.Node): boolean {
-  const value = unwrapped(node);
-  if (value.type === AST_NODE_TYPES.TemplateLiteral) {
-    return value.expressions.length > 0;
-  }
-  if (value.type === AST_NODE_TYPES.BinaryExpression) {
-    return value.operator === '+';
-  }
-  if (value.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
-  const callee = value.callee;
+function isJoinOrStringify(callee: TSESTree.Node): boolean {
   if (
     callee.type !== AST_NODE_TYPES.MemberExpression ||
     callee.property.type !== AST_NODE_TYPES.Identifier
@@ -50,6 +39,17 @@ function isKeyBuilder(node: TSESTree.Node): boolean {
     callee.object.type === AST_NODE_TYPES.Identifier &&
     callee.object.name === 'JSON';
   return joined || stringified;
+}
+
+function isKeyBuilder(node: TSESTree.Node): boolean {
+  const value = unwrapped(node);
+  if (value.type === AST_NODE_TYPES.TemplateLiteral) {
+    return value.expressions.length > 0;
+  }
+  if (value.type === AST_NODE_TYPES.BinaryExpression) {
+    return value.operator === '+';
+  }
+  return value.type === AST_NODE_TYPES.CallExpression && isJoinOrStringify(value.callee);
 }
 
 function callRootName(call: TSESTree.CallExpression): string | undefined {
@@ -105,30 +105,36 @@ function keyDeclarator(
   return isKeyBuilder(node.init) ? { name: node.id.name, init: node.init } : undefined;
 }
 
-function cacheCalls(variable: Variable, method: ReadonlySet<string>) {
+type MethodCall = TSESTree.CallExpression & { readonly callee: TSESTree.MemberExpression };
+
+function isMethodCall(
+  call: TSESTree.CallExpression,
+  methods: ReadonlySet<string>,
+): call is MethodCall {
+  const { callee } = call;
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    methods.has(callee.property.name)
+  );
+}
+
+function cacheCalls(variable: Variable, methods: ReadonlySet<string>): MethodCall[] {
   return variable.references.flatMap((reference) => {
     const argument = reference.identifier;
     const call = argument.parent;
-    if (call.type !== AST_NODE_TYPES.CallExpression || call.arguments[0] !== argument) {
-      return [];
-    }
-    const callee = call.callee;
-    const named =
-      callee.type === AST_NODE_TYPES.MemberExpression &&
-      !callee.computed &&
-      callee.property.type === AST_NODE_TYPES.Identifier &&
-      method.has(callee.property.name);
-    return named ? [call] : [];
+    const keyed = call.type === AST_NODE_TYPES.CallExpression && call.arguments[0] === argument;
+    return keyed && isMethodCall(call, methods) ? [call] : [];
   });
 }
 
 function outlivesCall(
   sourceCode: SourceCode,
-  call: TSESTree.CallExpression,
+  call: MethodCall,
   scope: TSESLint.Scope.Scope,
 ): boolean {
-  const start =
-    call.callee.type === AST_NODE_TYPES.MemberExpression ? call.callee.object : call.callee;
+  const start = call.callee.object;
   const shared = start.type === AST_NODE_TYPES.MemberExpression;
   const root = memberRoot(start);
   if (root.type === AST_NODE_TYPES.ThisExpression) {
@@ -201,10 +207,8 @@ function returnsCached(
   );
 }
 
-function receiverText(sourceCode: SourceCode, call: TSESTree.CallExpression): string | undefined {
-  return call.callee.type === AST_NODE_TYPES.MemberExpression
-    ? sourceCode.getText(call.callee.object)
-    : undefined;
+function receiverText(sourceCode: SourceCode, call: MethodCall): string {
+  return sourceCode.getText(call.callee.object);
 }
 
 type CacheContext = {
@@ -215,24 +219,21 @@ type CacheContext = {
   readonly keyInputs: ReadonlyMap<Variable, unknown>;
 };
 
-function isClearedInFile(sourceCode: SourceCode, receiver: string | undefined): boolean {
-  return (
-    receiver !== undefined &&
-    [...depthFirst<TSESTree.Node>(sourceCode.ast, nodeChildren)].some(
-      (node) =>
-        node.type === AST_NODE_TYPES.CallExpression &&
-        node.callee.type === AST_NODE_TYPES.MemberExpression &&
-        node.callee.property.type === AST_NODE_TYPES.Identifier &&
-        node.callee.property.name === 'clear' &&
-        sourceCode.getText(node.callee.object) === receiver,
-    )
+function isClearedInFile(sourceCode: SourceCode, receiver: string): boolean {
+  return [...depthFirst<TSESTree.Node>(sourceCode.ast, nodeChildren)].some(
+    (node) =>
+      node.type === AST_NODE_TYPES.CallExpression &&
+      node.callee.type === AST_NODE_TYPES.MemberExpression &&
+      node.callee.property.type === AST_NODE_TYPES.Identifier &&
+      node.callee.property.name === 'clear' &&
+      sourceCode.getText(node.callee.object) === receiver,
   );
 }
 
 function missingFor(
   context: CacheContext,
-  setter: TSESTree.CallExpression,
-  readers: readonly TSESTree.CallExpression[],
+  setter: MethodCall,
+  readers: readonly MethodCall[],
 ): MissingInput | undefined {
   const { sourceCode, fn, scope, parameters, keyInputs } = context;
   const receiver = receiverText(sourceCode, setter);

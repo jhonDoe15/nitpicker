@@ -66,10 +66,7 @@ type Wrapping = {
 
 const GROUP_KILL = /process\.kill\(\s*-|taskkill|tree-?kill/iu;
 
-function isLauncher(command: string | undefined): boolean {
-  if (command === undefined) {
-    return false;
-  }
+function isLauncher(command: string): boolean {
   const name = baseName(command);
   return LAUNCHERS.has(name.toLowerCase()) || SCRIPT.test(name);
 }
@@ -90,18 +87,21 @@ function given(node: TSESTree.Node | undefined): boolean {
   return !(node.type === AST_NODE_TYPES.Literal && node.value === null);
 }
 
-function hasDeadline(context: SourceContext, options: TSESTree.Node | undefined): boolean {
-  const [timeout, signal, cancel] = DEADLINE_KEYS.map((key) => optionValue(context, options, key));
-  if (!(timeout?.known && signal?.known && cancel?.known)) {
+function isTimed(context: SourceContext, node: TSESTree.Node | undefined): boolean {
+  if (!given(node)) {
     return false;
   }
-  const limit =
-    timeout.value === undefined
-      ? undefined
-      : constantNumber(context, resolveConstant(context, timeout.value));
-  const timed =
-    given(timeout.value) && (limit === undefined || (Number.isFinite(limit) && limit > 0));
-  return timed || given(signal.value) || given(cancel.value);
+  const limit = constantNumber(context, resolveConstant(context, node));
+  return limit === undefined || (Number.isFinite(limit) && limit > 0);
+}
+
+function hasDeadline(context: SourceContext, options: TSESTree.Node | undefined): boolean {
+  const lookups = DEADLINE_KEYS.map((key) => optionValue(context, options, key));
+  const [timeout, ...signals] = lookups.flatMap((lookup) => (lookup.known ? [lookup] : []));
+  return (
+    lookups.every((lookup) => lookup.known) &&
+    (isTimed(context, timeout?.value) || signals.some(({ value }) => given(value)))
+  );
 }
 
 const POSIX_SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
@@ -124,18 +124,22 @@ function runsScript(tokens: readonly string[]): boolean {
   return subcommand !== undefined && SCRIPT_RUNS.has(subcommand);
 }
 
-function startsWrapper(command: string | undefined, tokens: readonly string[]): boolean {
-  if (command !== undefined && PACKAGE_MANAGERS.has(baseName(command).toLowerCase())) {
-    return runsScript(tokens);
-  }
-  return isLauncher(command);
+function startsWrapper(command: string, tokens: readonly string[]): boolean {
+  return PACKAGE_MANAGERS.has(baseName(command).toLowerCase())
+    ? runsScript(tokens)
+    : isLauncher(command);
+}
+
+function words(text: string): { readonly first: string; readonly rest: string[] } {
+  const all = text.trim().split(/\s+/u);
+  return { first: all.slice(0, 1).join(''), rest: all.slice(1) };
 }
 
 function scriptWraps(script: string | undefined): boolean {
   if (script === undefined || script.trim() === '') {
     return false;
   }
-  const [first, ...rest] = script.trim().split(/\s+/u);
+  const { first, rest } = words(script);
   return isCompound(script) || startsWrapper(first, rest);
 }
 
@@ -159,7 +163,7 @@ function shellWrapper(text: string | undefined): string | undefined {
   if (isCompound(text)) {
     return 'a shell';
   }
-  const [first, ...rest] = text.trim().split(/\s+/u);
+  const { first, rest } = words(text);
   return fileWrapper(first, rest);
 }
 
@@ -169,7 +173,7 @@ function shellOptionWrapper(
   options: TSESTree.Node | undefined,
 ): string | undefined {
   const shell = literalOption(context, options, 'shell');
-  const text = staticText(context, call.arguments[0], ' X ') ?? '';
+  const text = String(staticText(context, call.arguments[0], ' X '));
   return shell !== undefined && shell !== false && isCompound(text) ? 'a shell' : undefined;
 }
 

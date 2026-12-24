@@ -4,6 +4,7 @@ import { suggestible } from '../../fixes/support/descriptors.mts';
 import {
   findVariable,
   isFunctionNode,
+  referencesOf,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
 import { ancestorsOf, chainOf } from '../typed/node-views.mts';
@@ -41,9 +42,9 @@ function declaredOutside(context: SourceContext, target: TSESTree.Node, fn: Func
   return declaration !== undefined && !ancestorsOf(declaration).includes(fn) && declaration !== fn;
 }
 
-function isStoreCall(node: TSESTree.Node, value: TSESTree.Node): boolean {
+function isStoreCall(node: TSESTree.Node | undefined, value: TSESTree.Node): boolean {
   return (
-    node.type === AST_NODE_TYPES.CallExpression &&
+    node?.type === AST_NODE_TYPES.CallExpression &&
     node.callee.type === AST_NODE_TYPES.MemberExpression &&
     !node.callee.computed &&
     node.callee.property.name === 'set' &&
@@ -52,18 +53,14 @@ function isStoreCall(node: TSESTree.Node, value: TSESTree.Node): boolean {
 }
 
 function handedOut(node: TSESTree.Node, fn: FunctionNode): boolean {
-  const value =
-    chainOf<TSESTree.Node>(node, (link) =>
-      link.parent?.type === AST_NODE_TYPES.Property && link.parent.value === link
-        ? link.parent.parent
-        : undefined,
-    ).at(-1) ?? node;
+  const value = chainOf<TSESTree.Node>(node, (link) =>
+    link.parent?.type === AST_NODE_TYPES.Property && link.parent.value === link
+      ? link.parent.parent
+      : undefined,
+  ).reduce((_inner, outer) => outer, node);
   const { parent } = value;
-  if (parent === undefined) {
-    return false;
-  }
   return (
-    parent.type === AST_NODE_TYPES.ReturnStatement ||
+    parent?.type === AST_NODE_TYPES.ReturnStatement ||
     (parent === fn && fn.body === value) ||
     isStoreCall(parent, value)
   );
@@ -79,12 +76,23 @@ function inReturnedFunction(
 }
 
 function escapes(context: SourceContext, target: TSESTree.Node, fn: FunctionNode): boolean {
-  const variable =
-    target.type === AST_NODE_TYPES.Identifier
-      ? findVariable(context, target, target.name)
-      : undefined;
-  return (variable?.references ?? []).some(
+  const references =
+    target.type === AST_NODE_TYPES.Identifier ? referencesOf(context, target, target.name) : [];
+  return references.some(
     ({ identifier }) => handedOut(identifier, fn) || inReturnedFunction(identifier, fn),
+  );
+}
+
+function keptByAssignment(
+  context: SourceContext,
+  assignment: TSESTree.AssignmentExpression,
+  fn: FunctionNode,
+): boolean {
+  return (
+    KEEPING_OPERATORS.has(assignment.operator) ||
+    assignment.left.type === AST_NODE_TYPES.MemberExpression ||
+    declaredOutside(context, assignment.left, fn) ||
+    escapes(context, assignment.left, fn)
   );
 }
 
@@ -96,15 +104,11 @@ function kept(context: SourceContext, node: Call, fn: FunctionNode): boolean {
   if (parent.type === AST_NODE_TYPES.VariableDeclarator && parent.init === node) {
     return escapes(context, parent.id, fn);
   }
-  if (parent.type === AST_NODE_TYPES.AssignmentExpression && parent.right === node) {
-    return (
-      KEEPING_OPERATORS.has(parent.operator) ||
-      parent.left.type === AST_NODE_TYPES.MemberExpression ||
-      declaredOutside(context, parent.left, fn) ||
-      escapes(context, parent.left, fn)
-    );
-  }
-  return false;
+  return (
+    parent.type === AST_NODE_TYPES.AssignmentExpression &&
+    parent.right === node &&
+    keptByAssignment(context, parent, fn)
+  );
 }
 
 function isIife(fn: FunctionNode): boolean {
@@ -152,8 +156,7 @@ function usedThrough(context: SourceContext, node: Call): TSESTree.MemberExpress
   ) {
     return [];
   }
-  const references = findVariable(context, parent.id, parent.id.name)?.references ?? [];
-  return references
+  return referencesOf(context, parent.id, parent.id.name)
     .filter(({ identifier }) => identifier !== parent.id)
     .map(({ identifier }) => memberOf(identifier))
     .filter((member) => member !== undefined);

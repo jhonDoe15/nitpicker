@@ -52,7 +52,7 @@ function readsTarget(area: TSESTree.Node, target: TSESTree.Node): boolean {
     const owner = member === undefined ? undefined : unwrapped(member.object);
     return (
       member !== undefined &&
-      PROBES.has(memberName(member) ?? '') &&
+      PROBES.has(String(memberName(member))) &&
       owner?.type === AST_NODE_TYPES.Identifier &&
       wanted.type === AST_NODE_TYPES.Identifier &&
       owner.name === wanted.name

@@ -29,6 +29,13 @@ const MESSAGE =
   '{"rule":"shallow-module","paths":["src/service.rs"],"reason":"..."} to "exceptions" in ' +
   'nitpicker.config.json.';
 
+const REPEATED_MESSAGE =
+  '2 decisions over Method treat `Card` and `Paypal` as one case: src/lib.rs:4, ' +
+  'src/service.rs:4. That grouping is a rule of its own: online already answers it next to ' +
+  'Method; call it from the other places. If this is intended, add ' +
+  '{"rule":"repeated-policy-decision","paths":["src/lib.rs"],"reason":"..."} to "exceptions" in ' +
+  'nitpicker.config.json.';
+
 describe('rustDepthFindings', () => {
   it('reports a shallow Rust module as a report-only structure finding', () => {
     const [finding, ...rest] = rustDepthFindings({ depth: [ROW] }, [SERVICE], {});
@@ -69,10 +76,14 @@ describe('rustDepthFindings', () => {
     const report = { design: { types: [type], callables } };
     const [finding, ...rest] = rustDepthFindings(report, [SERVICE, lib], {});
     expect(rest).toEqual([]);
-    expect(finding).toMatchObject({
+    expect(finding).toEqual({
+      tool: 'structure',
       rule: 'repeated-policy-decision',
       path: lib.path,
+      identity: 'shop::Method|Card,Paypal',
+      message: REPEATED_MESSAGE,
       classification: 'descriptive',
+      location: { line: 1 },
     });
   });
 

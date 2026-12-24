@@ -12,6 +12,7 @@ type FunctionNode = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpressi
 type MessageId = 'concat' | 'copy' | 'loopConcat' | 'pushOntoArray';
 type Docs = { readonly requiresTypeChecking: boolean };
 type Context = Readonly<TSESLint.RuleContext<MessageId, []>>;
+type Reducer = { readonly node: FunctionNode; readonly start: TSESTree.Node | undefined };
 type LoopSite = {
   readonly loop?: TSESTree.Node | undefined;
   readonly callback?: TSESTree.Node | undefined;
@@ -27,13 +28,13 @@ function isFunction(node: TSESTree.Node | undefined): node is FunctionNode {
   );
 }
 
-function reducerOf(call: TSESTree.CallExpression): FunctionNode | undefined {
-  const [callback] = call.arguments;
+function reducerOf(call: TSESTree.CallExpression): Reducer | undefined {
+  const [callback, start] = call.arguments;
   const method =
     call.callee.type === AST_NODE_TYPES.MemberExpression ? nameOf(call.callee.property) : undefined;
   const isReduce = method !== undefined && REDUCERS.has(method);
   return isReduce && isFunction(callback) && callback.params[0]?.type === AST_NODE_TYPES.Identifier
-    ? callback
+    ? { node: callback, start }
     : undefined;
 }
 
@@ -68,16 +69,19 @@ function outsideDefinition(
     : undefined;
 }
 
+function selfConcatTarget(node: TSESTree.AssignmentExpression): TSESTree.Identifier | undefined {
+  const { left, right, operator } = node;
+  return operator === '=' && left.type === AST_NODE_TYPES.Identifier && isConcatOf(right, left.name)
+    ? left
+    : undefined;
+}
+
 function loopCopyVariable(
   context: Context,
   node: TSESTree.AssignmentExpression,
 ): TSESLint.Scope.Variable | undefined {
-  const { left, right, operator } = node;
-  if (
-    operator !== '=' ||
-    left.type !== AST_NODE_TYPES.Identifier ||
-    !isConcatOf(right, left.name)
-  ) {
+  const left = selfConcatTarget(node);
+  if (left === undefined) {
     return undefined;
   }
   const found = enclosingLoop(node, context);
@@ -89,45 +93,49 @@ function loopCopyVariable(
     : undefined;
 }
 
-function reducerStart(reducer: FunctionNode): TSESTree.Node | undefined {
-  const call = reducer.parent;
-  return call.type === AST_NODE_TYPES.CallExpression ? call.arguments[1] : undefined;
+function accumulatorReceiver(
+  node: TSESTree.CallExpression,
+  reducer: Reducer,
+): TSESTree.Identifier | undefined {
+  const object =
+    node.callee.type === AST_NODE_TYPES.MemberExpression ? node.callee.object : undefined;
+  const first = reducer.node.params[0];
+  return object?.type === AST_NODE_TYPES.Identifier &&
+    first?.type === AST_NODE_TYPES.Identifier &&
+    isConcatOf(node, first.name)
+    ? object
+    : undefined;
+}
+
+function enclosingReducer(node: TSESTree.Node, reducers: readonly Reducer[]): Reducer | undefined {
+  return reducers.findLast((candidate) => contains(candidate.node, node));
 }
 
 function reduceConcatReducer(
   context: Context,
   node: TSESTree.CallExpression,
-  reducers: readonly FunctionNode[],
+  reducers: readonly Reducer[],
 ): FunctionNode | undefined {
-  const object =
-    node.callee.type === AST_NODE_TYPES.MemberExpression ? node.callee.object : undefined;
-  const reducer =
-    object?.type === AST_NODE_TYPES.Identifier
-      ? reducers.findLast((candidate) => contains(candidate, node))
-      : undefined;
-  const first = reducer?.params[0];
-  const accumulator = first?.type === AST_NODE_TYPES.Identifier ? first.name : undefined;
-  const holds =
-    accumulator !== undefined &&
-    object !== undefined &&
-    isConcatOf(node, accumulator) &&
-    isArrayValue(context, object, reducer && reducerStart(reducer));
-  return holds ? reducer : undefined;
+  const reducer = enclosingReducer(node, reducers);
+  const object = reducer && accumulatorReceiver(node, reducer);
+  return object !== undefined && isArrayValue(context, object, reducer?.start)
+    ? reducer?.node
+    : undefined;
 }
 
 function reduceCopy(
   context: Context,
   node: TSESTree.CallExpression,
-  reducers: readonly FunctionNode[],
+  reducers: readonly Reducer[],
 ): string | undefined {
-  const reducer = reducers.findLast((candidate) => contains(candidate, node));
+  const reducer = enclosingReducer(node, reducers);
   if (reducer === undefined) {
     return undefined;
   }
-  const found = accumulatorCopy(node, reducer);
+  const found = accumulatorCopy(node, reducer.node);
   const holds =
     found !== undefined &&
-    (!found.needsArray || isArrayValue(context, found.receiver, reducerStart(reducer)));
+    (!found.needsArray || isArrayValue(context, found.receiver, reducer.start));
   return holds ? found.copy : undefined;
 }
 
@@ -153,7 +161,7 @@ export const rule: TSESLint.RuleModule<MessageId, [], Docs> = {
     },
   },
   create(context) {
-    const reducers: FunctionNode[] = [];
+    const reducers: Reducer[] = [];
     return {
       CallExpression(node) {
         const reducer = reducerOf(node);

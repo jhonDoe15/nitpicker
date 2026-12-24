@@ -1,11 +1,6 @@
 import type { TSESLint } from '@typescript-eslint/utils';
-import {
-  cookiePrefix,
-  extensionLookup,
-  handSplit,
-  nameLookup,
-  valueComparison,
-} from './header-forms.mts';
+import { handSplit, valueComparison } from './header-forms.mts';
+import { cookiePrefix, extensionLookup, nameLookup } from './lookup-forms.mts';
 import type { HttpMessageId } from './origins/http-origins.mts';
 import { urlCase } from './url-parts.mts';
 

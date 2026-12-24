@@ -36,6 +36,7 @@
   "scripts": {
     "test": "vitest run --config vitest.config.mts",
     "check": "node scripts/check.mts",
+    "check:coverage": "node scripts/check/coverage-check.mts",
     "gen:checks": "node scripts/gen-checks.mts",
     "gen:schema": "node scripts/schema/gen-config-schema.mts",
     "gen:rules": "node scripts/reference/gen-rules.mjs",

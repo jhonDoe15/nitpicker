@@ -26,13 +26,17 @@ function checksKey(root: TSESTree.Node): boolean {
 
 const MISSING_REPORT = /missing|required|not (?:provided|given|found|set)/iu;
 
-function reportsMissing(scope: TypedFacts, root: TSESTree.Node): boolean {
+function lastTaken(root: TSESTree.Node): TSESTree.Node | undefined {
   const { parent } = root;
   const taken =
     parent?.type === AST_NODE_TYPES.IfStatement && parent.test === root
       ? parent.consequent
       : undefined;
-  const last = taken?.type === AST_NODE_TYPES.BlockStatement ? taken.body.at(-1) : taken;
+  return taken?.type === AST_NODE_TYPES.BlockStatement ? taken.body.at(-1) : taken;
+}
+
+function reportsMissing(scope: TypedFacts, root: TSESTree.Node): boolean {
+  const last = lastTaken(root);
   return (
     last?.type === AST_NODE_TYPES.ThrowStatement ||
     (last?.type === AST_NODE_TYPES.ReturnStatement &&
@@ -41,15 +45,20 @@ function reportsMissing(scope: TypedFacts, root: TSESTree.Node): boolean {
   );
 }
 
-export function isUnknownIndexTest(scope: TypedFacts, node: TSESTree.BinaryExpression): boolean {
+function dynamicIndex(node: TSESTree.BinaryExpression): TSESTree.MemberExpression | undefined {
   const { left } = node;
-  if (
-    !OPERATORS.has(node.operator) ||
-    !isAbsent(node.right) ||
-    left.type !== AST_NODE_TYPES.MemberExpression ||
-    !left.computed ||
-    left.property.type === AST_NODE_TYPES.Literal
-  ) {
+  return OPERATORS.has(node.operator) &&
+    isAbsent(node.right) &&
+    left.type === AST_NODE_TYPES.MemberExpression &&
+    left.computed &&
+    left.property.type !== AST_NODE_TYPES.Literal
+    ? left
+    : undefined;
+}
+
+export function isUnknownIndexTest(scope: TypedFacts, node: TSESTree.BinaryExpression): boolean {
+  const left = dynamicIndex(node);
+  if (left === undefined) {
     return false;
   }
   const { services } = scope;
