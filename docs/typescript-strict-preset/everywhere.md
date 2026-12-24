@@ -1204,7 +1204,7 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   with the type checker first, a call whose receiver type or declaration comes from a database
   package (`pg`, `mysql2`, `mongodb`, `mongoose`, `redis`, `ioredis`, `typeorm`, `sequelize`,
   `knex`, `drizzle-orm`, `@prisma/client`, `better-sqlite3`, `@aws-sdk/client-dynamodb` and
-  similar) is a query, and one from `node:http`/`https`, `axios`, `got`, `undici`, `ky`,
+  similar, or a Prisma client generated into the project's own source) is a query, and one from `node:http`/`https`, `axios`, `got`, `undici`, `ky`,
   `superagent`, `@grpc/grpc-js` or another `@aws-sdk` client is a request, when it returns a
   promise or takes a callback (so `repository.create(...)`, which only builds an entity, is not
   one). A query builder of `knex`, `mongoose`, `kysely`, `objection` or `drizzle-orm` counts only
@@ -1425,7 +1425,10 @@ find(...) }`, judged by the classes and object literals that implement it outsid
   publishes after is still a dual write. A publish inside a Sequelize `transaction.afterCommit(...)`
   hook, or after an awaited transaction callback or a `commit` that every write is inside, gets its
   own message: it no longer publishes a rolled-back change, but a crash after the commit still
-  loses the message. Write the message to an outbox table in the same transaction and let a relay
+  loses the message. A publish inside a transaction that is still open and also holds a
+  write through its client (`tx`, `manager`, a query runner) gets a message of its own too: a
+  consumer that starts before the commit does not find the change, and after a rollback it acts on
+  one that never happened. Write the message to an outbox table in the same transaction and let a relay
   publish it, or use change data capture or a database-backed queue.
 - `nitpicker/no-query-per-parent`: a GraphQL field resolver that calls a database or remote function once per
   parent object, when the parent type is returned as a list somewhere in the schema, is reported: a list of N
