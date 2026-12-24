@@ -68,10 +68,6 @@ function covered(covers: RuleCatalog['covers'], file: string, name: string): boo
   return covers.has(file) && covers.get(file)?.has(name) !== true;
 }
 
-function runsRule({ definitions, covers }: RuleCatalog, file: string, name: string): boolean {
-  return definitions.has(name) || covered(covers, file, name);
-}
-
 function mergedProperties(base: readonly XmlElement[], over: readonly XmlElement[]): XmlElement[] {
   const names = new Set(over.map(({ attrs }) => attrs['name']));
   return [...base.filter(({ attrs }) => !names.has(attrs['name'])), ...over];
@@ -150,7 +146,7 @@ function splitProjectRule(
   if (definition === undefined) {
     return covered(catalog.mainCovers, file, name)
       ? { kept: [], replaced: [], main: [[name, rule]] }
-      : { kept: [rule], replaced: runsRule(catalog, file, name) ? [name] : [] };
+      : { kept: [rule], replaced: covered(catalog.covers, file, name) ? [name] : [] };
   }
   const merged = projectWins
     ? overlay(definition.element, rule)
