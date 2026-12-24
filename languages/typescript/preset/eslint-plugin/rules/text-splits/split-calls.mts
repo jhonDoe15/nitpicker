@@ -33,15 +33,18 @@ export function unchained(node: TSESTree.Node): TSESTree.Node {
   return node;
 }
 
+function isSplit(callee: TSESTree.Node): callee is TSESTree.MemberExpression {
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    callee.property.name === 'split'
+  );
+}
+
 export function splitCallOf(context: SourceContext, node: TSESTree.Node): SplitCall | undefined {
   const call = unchained(node);
-  if (
-    call.type !== AST_NODE_TYPES.CallExpression ||
-    call.callee.type !== AST_NODE_TYPES.MemberExpression ||
-    call.callee.computed ||
-    call.callee.property.type !== AST_NODE_TYPES.Identifier ||
-    call.callee.property.name !== 'split'
-  ) {
+  if (call.type !== AST_NODE_TYPES.CallExpression || !isSplit(call.callee)) {
     return undefined;
   }
   const [first, limit] = call.arguments;

@@ -11,22 +11,28 @@ function startsUnset({ init }: TSESTree.VariableDeclarator): boolean {
   return init === null || (init.type === AST_NODE_TYPES.Identifier && init.name === 'undefined');
 }
 
+function declaredUnset(
+  { defs }: TSESLint.Scope.Variable,
+  teardown: TSESTree.Node,
+): TSESTree.BindingName | undefined {
+  const [definition, ...more] = defs;
+  return more.length === 0 &&
+    definition?.type === DefinitionType.Variable &&
+    definition.parent.kind !== 'const' &&
+    startsUnset(definition.node) &&
+    definition.node.id === definition.name &&
+    !contains(teardown, definition.node)
+    ? definition.node.id
+    : undefined;
+}
+
 function unsetUntilLater(variable: TSESLint.Scope.Variable, teardown: TSESTree.Node): boolean {
-  const [definition, ...more] = variable.defs;
-  if (
-    more.length > 0 ||
-    definition?.type !== DefinitionType.Variable ||
-    definition.parent.kind === 'const' ||
-    !startsUnset(definition.node) ||
-    definition.node.id !== definition.name ||
-    contains(teardown, definition.node)
-  ) {
-    return false;
-  }
+  const declared = declaredUnset(variable, teardown);
   const writes = variable.references.filter(
-    (reference) => reference.isWrite() && reference.identifier !== definition.name,
+    (reference) => reference.isWrite() && reference.identifier !== declared,
   );
   return (
+    declared !== undefined &&
     writes.length > 0 &&
     writes.every((write) => !contains(teardown, write.identifier) && inSetup(write.identifier)) &&
     !writes.some((write) => setByOuterSetup(write.identifier, teardown))

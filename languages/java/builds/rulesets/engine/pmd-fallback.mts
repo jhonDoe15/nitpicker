@@ -1,11 +1,6 @@
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import {
-  runEngineSync,
-  type EngineLog,
-  type EngineRun,
-} from '../../../../../shared/engine/engine-run.mts';
-import { TOOL_TIMEOUT_MS } from '../../../../../shared/processes/deadlines.mts';
+import type { EngineLog } from '../../../../../shared/engine/engine-run.mts';
 import { HAND_BACK_RULE, type EngineFinding } from '../../../../../shared/engine/engine-rows.mts';
 import { messageOf } from '../../../../../shared/values/readers.mts';
 import { engineReadsJdk } from '../../../../../shared/engine/engine-binary.mts';
@@ -13,6 +8,7 @@ import {
   NO_ENGINE_REASON,
   noJdkReason,
 } from '../../../../../shared/engine/notices/engine-notices.mts';
+import { loadFailure, type LoadCheck, type LoadCheckPlan } from './load/pmd-load-check.mts';
 import type { EngineRule } from './pmd-rule-parts.mts';
 import {
   wholeRunOnEngine,
@@ -21,8 +17,6 @@ import {
   type Split,
   type SplitPlan,
 } from './pmd-splits.mts';
-
-export type LoadCheck = (java: string, argumentList: readonly string[]) => EngineRun;
 
 type StopPlan = SplitPlan & LoadCheckPlan;
 export type EngineStop = {
@@ -133,48 +127,3 @@ export function unavailableReason(
   }
   return engineReadsJdk(plan.javaHome) ? undefined : noJdkReason(plan.javaHome);
 }
-
-const LOAD_CHECK_REPORT = 'pmd-load-check.txt';
-const LOAD_CHECK_FILES = 'pmd-load-check-files.txt';
-const ERROR_LINE = 'ERROR';
-
-export function loadCheckJava(javaHome: string): string {
-  return path.join(javaHome, 'bin', 'java');
-}
-
-export function spawnedLoadCheck(java: string, argumentList: readonly string[]): EngineRun {
-  return runEngineSync(argumentList, { binary: java, timeoutMs: TOOL_TIMEOUT_MS });
-}
-
-function loadFailure(
-  { reportDir, javaHome, pmdClasspath }: LoadCheckPlan,
-  rulesets: readonly string[],
-  check: LoadCheck,
-): string | undefined {
-  const report = path.join(reportDir, LOAD_CHECK_REPORT);
-  const files = path.join(reportDir, LOAD_CHECK_FILES);
-  writeFileSync(files, '');
-  try {
-    const { status, stderr } = check(loadCheckJava(javaHome), [
-      ...['-cp', pmdClasspath.join(path.delimiter), 'net.sourceforge.pmd.cli.PmdCli', 'check'],
-      ...['--no-cache', '--no-progress', '--format', 'text', '--report-file', report],
-      ...['--rulesets', rulesets.join(','), '--file-list', files],
-    ]);
-    if (status === 0) {
-      return undefined;
-    }
-    const line =
-      stderr.split('\n').find((text) => text.includes(ERROR_LINE)) ??
-      `exit status ${String(status)}`;
-    return `PMD does not load ${rulesets.join(', ')}: ${line.trim()}`;
-  } finally {
-    rmSync(report, { force: true });
-    rmSync(files, { force: true });
-  }
-}
-
-type LoadCheckPlan = {
-  readonly reportDir: string;
-  readonly javaHome: string;
-  readonly pmdClasspath: readonly string[];
-};

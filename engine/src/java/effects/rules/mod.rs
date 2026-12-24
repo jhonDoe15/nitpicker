@@ -45,7 +45,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     summaries.compute(program);
     let known = summaries.clone();
     program.set_io(Rc::new(move |program, flow, index| {
-        flow.call(index).is_some_and(|call| known.kind(program, &call.owner, &call.name, &call.desc).is_some())
+        flow.call(index).is_some_and(|call| known.may(program, &call.owner, &call.name, &call.desc))
     }));
     // The loop rule alone leaves out the branches a literal argument rules out.
     let pruning = Summaries::pruning(loop_io::runs::classifier());
