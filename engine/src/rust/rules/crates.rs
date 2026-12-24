@@ -6,6 +6,7 @@ use crate::rust::crates::{Cache, Model};
 use crate::rust::rules::support::{View, bound, declaration};
 use crate::rust::tree::RustTree;
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 #[cfg(test)]
@@ -70,6 +71,17 @@ pub(in crate::rust) fn resolved_type<'f>(view: &View<'f>, model: &Model<'f>, id:
     let (start, end) = (view.nodes[id as usize].start, view.nodes[id as usize].end);
     let node = view.file.tree.root_node().named_descendant_for_byte_range(start, end)?;
     model.resolve_type(node, written)
+}
+
+pub fn definition(view: &View, id: u32) -> Option<(PathBuf, String)> {
+    let path = if view.kind(id) == "generic_type" { view.field(id, "type")? } else { id };
+    let written = written(view, path)?;
+    if generic(view, id, written) {
+        return None;
+    }
+    let (start, end) = (view.nodes[path as usize].start, view.nodes[path as usize].end);
+    let node = view.file.tree.root_node().named_descendant_for_byte_range(start, end)?;
+    model_of(view.file).definition(node, written)
 }
 
 /// The canonical path of the item whose name is the node `id`.

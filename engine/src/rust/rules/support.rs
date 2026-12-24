@@ -25,6 +25,10 @@ impl<'f> View<'f> {
         View { file, tree: RustTree::shared(file) }
     }
 
+    pub fn apart(file: &'f SourceFile) -> View<'f> {
+        View { file, tree: Rc::new(RustTree::of(file)) }
+    }
+
     pub fn text(&self, id: u32) -> &'f str {
         self.tree.source(&self.file.text, id)
     }
@@ -179,7 +183,7 @@ pub fn outer_function(view: &View, node: u32) -> Option<u32> {
     None
 }
 
-fn holder_value(view: &View, holder: u32) -> Option<u32> {
+pub fn holder_value(view: &View, holder: u32) -> Option<u32> {
     let grandparent = |node: u32| view.parent(node).and_then(|outer| view.parent(outer));
     match view.kind(holder) {
         "let_declaration" | "let_condition" | "for_expression" => view.field(holder, "value"),

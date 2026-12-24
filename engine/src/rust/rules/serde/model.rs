@@ -82,13 +82,13 @@ impl Serde {
             if let Some((_, serde)) = built {
                 return serde.clone();
             }
-            let serde = Rc::new(Serde::build(view));
+            let serde = Rc::new(Serde::read(view));
             *last = Some((tree, serde.clone()));
             serde
         })
     }
 
-    fn build(view: &View) -> Serde {
+    pub fn read(view: &View) -> Serde {
         let mut containers = Vec::new();
         let mut imports = Vec::new();
         for node in view.all() {

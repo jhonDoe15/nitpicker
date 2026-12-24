@@ -1,0 +1,214 @@
+{
+  "3fc6cc76f3bd": {
+    "verdict": "true",
+    "reason": "`ApConfig`: the access point's error page is no such object, so its status ends as a decode error; the later commit adds error_for_status to this call."
+  },
+  "6ca2eca2abb0": {
+    "verdict": "true",
+    "reason": "`SystemInfo`: the access point's error page is no such object, so its status ends as a decode error; the later commit adds error_for_status to this call."
+  },
+  "938b74e0b87f": {
+    "verdict": "true",
+    "reason": "`TagDatabasePage`: the access point's error page is no such object, so its status ends as a decode error; the later commit adds error_for_status to this call."
+  },
+  "2a630afd8e85": {
+    "verdict": "true",
+    "reason": "`TagDatabasePage`: the access point's error page is no such object, so its status ends as a decode error; the later commit adds error_for_status to this call."
+  },
+  "495b3cacb998": {
+    "verdict": "true",
+    "reason": "`Vec<Runner>`: A rejected token gives an error object, which fails to read as a list with 'Failed to deserialize runners'; the later commit adds the status check."
+  },
+  "13cd29e16def": {
+    "verdict": "true",
+    "reason": "`OllamaTagsResponse`: Ollama answers an unknown model with 404 and an error object, reported here as a protocol error; the later commit adds the status check."
+  },
+  "247fbc8e96a3": {
+    "verdict": "true",
+    "reason": "`OllamaChatResponse`: Ollama answers an unknown model with 404 and an error object, reported here as a protocol error; the later commit adds the status check."
+  },
+  "c2cc8748b24b": {
+    "verdict": "true",
+    "reason": "`FlutterReleasesResponse`: An error page of the release server fails as 'Failed to parse Flutter releases JSON'; the later commit adds the status check."
+  },
+  "6ba5a9407474": {
+    "verdict": "true",
+    "reason": "`Value`: A refused token exchange ends as 'missing access_token in Google response'; the later commit adds the status check."
+  },
+  "04230e1738db": {
+    "verdict": "true",
+    "reason": "`Value`: An error answer has no content key, so the function returns an empty string as success; the later commit adds the status check."
+  },
+  "1cbea30adbb3": {
+    "verdict": "true",
+    "reason": "`serde_json::Value`: A rejected admin secret ends as 'response missing api_key'; the later commit adds the status check."
+  },
+  "0c4507bddbff": {
+    "verdict": "true",
+    "reason": "`SkillsShSearchResponse`: A failed marketplace request is reported as 'Failed to parse' and its status is lost; the later commit adds the status check."
+  },
+  "20615da8d39b": {
+    "verdict": "true",
+    "reason": "`SkillsShSearchResponse`: A failed marketplace request is reported as 'Failed to parse' and its status is lost; the later commit adds the status check."
+  },
+  "dfc27e07738d": {
+    "verdict": "true",
+    "reason": "`SmitheryServersResponse`: A failed marketplace request is reported as 'Failed to parse' and its status is lost; the later commit adds the status check."
+  },
+  "aed8fbe6e903": {
+    "verdict": "true",
+    "reason": "`SmitheryServersResponse`: A failed marketplace request is reported as 'Failed to parse' and its status is lost; the later commit adds the status check."
+  },
+  "608c2aff2a70": {
+    "verdict": "true",
+    "reason": "`SmitherySkillsResponse`: A failed marketplace request is reported as 'Failed to parse' and its status is lost; the later commit adds the status check."
+  },
+  "f358c7de3d1d": {
+    "verdict": "true",
+    "reason": "`SmitheryServersResponse`: A failed marketplace request is reported as 'Failed to parse' and its status is lost; the later commit adds the status check."
+  },
+  "00421cce92f3": {
+    "verdict": "true",
+    "reason": "`SmitherySkillsResponse`: A failed marketplace request is reported as 'Failed to parse' and its status is lost; the later commit adds the status check."
+  },
+  "358a12fe4771": {
+    "verdict": "true",
+    "reason": "`SmitheryServersResponse`: A failed marketplace request is reported as 'Failed to parse' and its status is lost; the later commit adds the status check."
+  },
+  "0d3eeff43e0c": {
+    "verdict": "true",
+    "reason": "`AlienvaultResult`: The source's rate limit or server error is returned as a decode error with no status."
+  },
+  "afc82a21d77f": {
+    "verdict": "true",
+    "reason": "`Option<Vec<CertSpotterResult>>`: The source's rate limit or server error is returned as a decode error with no status."
+  },
+  "82cb1220686c": {
+    "verdict": "true",
+    "reason": "`Option<Vec<CrtshResult>>`: The source's rate limit or server error is returned as a decode error with no status."
+  },
+  "0595a6dd76c1": {
+    "verdict": "true",
+    "reason": "`Option<AuthResp>`: The source's rate limit or server error is returned as a decode error with no status."
+  },
+  "bd90aae6e499": {
+    "verdict": "true",
+    "reason": "`Option<FacebookResult>`: The source's rate limit or server error is returned as a decode error with no status."
+  },
+  "885056e96f02": {
+    "verdict": "true",
+    "reason": "`SearchId`: The source's rate limit or server error is returned as a decode error with no status."
+  },
+  "ca48ae209c51": {
+    "verdict": "true",
+    "reason": "`ThreatCrowdResult`: The source's rate limit or server error is returned as a decode error with no status."
+  },
+  "15381768cd80": {
+    "verdict": "true",
+    "reason": "`Option<ThreatminerResult>`: The source's rate limit or server error is returned as a decode error with no status."
+  },
+  "158269c05625": {
+    "verdict": "true",
+    "reason": "`Option<UrlScanResult>`: The source's rate limit or server error is returned as a decode error with no status."
+  },
+  "87ebc5924d36": {
+    "verdict": "true",
+    "reason": "`VirustotalResult`: The source's rate limit or server error is returned as a decode error with no status."
+  },
+  "bd1e5bbc8d07": {
+    "verdict": "true",
+    "reason": "`ApiCreds`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "bdfdf1c1c0a4": {
+    "verdict": "true",
+    "reason": "`ApiCreds`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "d7dc8bf26b5b": {
+    "verdict": "true",
+    "reason": "`ApiKeysResponse`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "18b85c916667": {
+    "verdict": "true",
+    "reason": "`MidpointResponse`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "afe7d57d44bb": {
+    "verdict": "true",
+    "reason": "`HashMap<String, Decimal>`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "d5ffa74db204": {
+    "verdict": "true",
+    "reason": "`PriceResponse`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "c68c3846ee81": {
+    "verdict": "true",
+    "reason": "`HashMap<String, HashMap<Side, Decimal>>`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "12347e6d8777": {
+    "verdict": "true",
+    "reason": "`SpreadResponse`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "94ec352e361f": {
+    "verdict": "true",
+    "reason": "`HashMap<String, Decimal>`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "1babb6883c13": {
+    "verdict": "true",
+    "reason": "`TickSizeResponse`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "780c24ef1839": {
+    "verdict": "true",
+    "reason": "`NegRiskResponse`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "0337124ea8d6": {
+    "verdict": "true",
+    "reason": "`OrderBookSummary`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "3efc03a54305": {
+    "verdict": "true",
+    "reason": "`Vec<OrderBookSummary>`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "284bcf961b73": {
+    "verdict": "true",
+    "reason": "`HashMap<String, bool>`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "0f8b975ef9dd": {
+    "verdict": "true",
+    "reason": "`MarketsResponse`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "e22e2a0d2d0c": {
+    "verdict": "true",
+    "reason": "`SimplifiedMarketsResponse`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "e6f7141f6ebf": {
+    "verdict": "true",
+    "reason": "`MarketsResponse`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "748664e113f0": {
+    "verdict": "true",
+    "reason": "`SimplifiedMarketsResponse`: The API answers a bad request with 4xx and an error object, which the caller sees only as a decode error."
+  },
+  "6e52d513a816": {
+    "verdict": "true",
+    "reason": "`serde_json::Value`: A 404 or 401 answer is returned as a decode error or a missing key, with no status."
+  },
+  "300649c41c41": {
+    "verdict": "true",
+    "reason": "`ClientRegistrationResponse`: A 404 or 401 answer is returned as a decode error or a missing key, with no status."
+  },
+  "2fedd9aa51fb": {
+    "verdict": "true",
+    "reason": "`MistralListModelResponse`: A 404 or 401 answer is returned as a decode error or a missing key, with no status."
+  },
+  "c6e5a1059d94": {
+    "verdict": "true",
+    "reason": "`IndexedRouteMap`: The other requests of the file check is_success; this one gives a decode error for a 4xx answer."
+  },
+  "afa911c99fa6": {
+    "verdict": "true",
+    "reason": "`Response`: An error page of the download server fails as a decode error with no status."
+  },
+  "b2242a1aafdb": {
+    "verdict": "true",
+    "reason": "`XtreamSeriesInfoResponse`: Every field is optional, so an error object reads as a series with no episodes."
+  }
+}
