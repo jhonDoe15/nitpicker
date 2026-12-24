@@ -3,7 +3,14 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { TOOL_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
-import { fieldOf, listOf, numberOr, parseJson, textOf } from '../../shared/values/readers.mts';
+import {
+  fieldOf,
+  listOf,
+  numberOr,
+  parseJson,
+  textOf,
+  textsOf,
+} from '../../shared/values/readers.mts';
 import { callFor, MAX_OUTPUT, type Call, type Selection, type Target } from './calls.mts';
 import type { Checkout } from './sources.mts';
 
@@ -20,6 +27,8 @@ export type Observation = {
   readonly unread: readonly string[];
 };
 
+const EVERY_RULE = '*';
+const PROVEN: Selection = 'proven';
 const REPORT_EXIT_STATUSES: readonly number[] = [0, 3];
 
 function sourceOf(found: Checkout, className: string, fileName: string): string {
@@ -49,8 +58,16 @@ function reported(found: Checkout, file: string): string {
   return `base/${based}`;
 }
 
-function unreadOf(report: unknown): string[] {
+function knownLimit(handBack: unknown): boolean {
+  return (
+    textOf(fieldOf(handBack, 'reason')) === 'no-types' &&
+    !textsOf(fieldOf(handBack, 'rules')).includes(EVERY_RULE)
+  );
+}
+
+function unreadOf(report: unknown, proven: boolean): string[] {
   return listOf(fieldOf(report, 'handBacks'))
+    .filter((handBack) => proven || !knownLimit(handBack))
     .map(
       (handBack) => `${textOf(fieldOf(handBack, 'file'))} (${textOf(fieldOf(handBack, 'reason'))})`,
     )
@@ -67,16 +84,23 @@ function effectsFindings(found: Checkout, report: unknown): Finding[] {
   }));
 }
 
-function reportFindings(found: Checkout, report: unknown): Finding[] {
+const PRESET_PREFIX = /^nitpicker\//u;
+
+function ruleId(proven: readonly string[], reported: string): string {
+  const short = reported.replace(PRESET_PREFIX, '');
+  return proven.includes(short) ? short : reported;
+}
+
+function reportFindings(found: Checkout, report: unknown, rules: readonly string[]): Finding[] {
   return listOf(fieldOf(report, 'findings'))
     .map((row) => ({
       file: reported(found, textOf(fieldOf(row, 'file'))),
-      rule: textOf(fieldOf(row, 'rule')),
+      rule: ruleId(rules, textOf(fieldOf(row, 'rule'))),
       line: numberOr(fieldOf(row, 'line'), 0),
       column: numberOr(fieldOf(row, 'column'), 0),
       message: textOf(fieldOf(row, 'message')),
     }))
-    .filter((finding) => !finding.rule.startsWith('_'));
+    .filter((finding) => !finding.rule.startsWith('_') || rules.includes(finding.rule));
 }
 
 function withCall<Result>(
@@ -106,11 +130,11 @@ export function observe(target: Target, selection: Selection): Observation {
     }
     const report = parseJson(readFileSync(out, 'utf8'));
     const read = proof.runner === 'effects' ? effectsFindings : reportFindings;
-    const proven = selection === 'proven';
-    const findings = read(found, report).filter(
+    const proven = selection === PROVEN;
+    const findings = read(found, report, proof.rules).filter(
       (finding) => proof.rules.includes(finding.rule) === proven,
     );
-    return { findings, unread: unreadOf(report) };
+    return { findings, unread: unreadOf(report, proven) };
   });
 }
 
@@ -119,7 +143,7 @@ export function instructions(target: Target): number {
   if (proof.runner === 'script') {
     throw new Error(`${proof.id}: instructions are counted for the engine only`);
   }
-  return withCall(target, 'proven', ({ args }) => {
+  return withCall(target, PROVEN, ({ args }) => {
     const tool = ['--tool=callgrind', '--callgrind-out-file=/dev/null'];
     const run = spawnSync(engine.valgrind, [...tool, engine.binary, ...args], {
       cwd: found.dir,

@@ -101,8 +101,11 @@ function commonFacts(factsList: readonly (readonly Fact[])[]): Fact[] {
       texts.filter((text) => text !== undefined),
       (text) => text,
     );
-    const [modal, members] = [...counts].toSorted((a, b) => b[1].length - a[1].length)[0] ?? [];
-    return members !== undefined && members.length >= COMMON_SHARE * factsList.length
+    const [modal, members] = [...counts].reduce<readonly [string | undefined, readonly string[]]>(
+      (most, group) => (group[1].length > most[1].length ? group : most),
+      [undefined, []],
+    );
+    return modal !== undefined && members.length >= COMMON_SHARE * factsList.length
       ? [{ label, text: modal }]
       : [];
   });

@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceCode } from '../../typed/node-views.mts';
+import { clippedText } from '../../text-truncation/clipped-text.mts';
 
 const MAX_SHOWN = 40;
 
@@ -22,5 +23,5 @@ export function useText(node: TSESTree.Node, sourceCode: SourceCode): string {
     expression.type === AST_NODE_TYPES.ForOfStatement
       ? `for (… of ${sourceCode.getText(node)})`
       : sourceCode.getText(expression).replace(/\s+/gu, ' ');
-  return text.length > MAX_SHOWN ? `${text.slice(0, MAX_SHOWN)}...` : text;
+  return clippedText(text, MAX_SHOWN);
 }

@@ -36,7 +36,7 @@ type CaseEvidence = {
   readonly unread: readonly string[];
 };
 
-type Status = 'supported' | 'supported-seeded-only' | 'not-supported';
+type Status = 'supported' | 'supported-seeded-only' | 'fact-holds' | 'not-supported';
 
 export type Evidence = {
   readonly id: string;
@@ -88,7 +88,7 @@ export function keyed(
     });
 }
 
-function onSpot(finding: Keyed, spots: readonly Spot[]): boolean {
+export function onSpot(finding: Finding, spots: readonly Spot[]): boolean {
   return spots.some(
     ({ file, lines: [first, last] }) =>
       finding.file === file && finding.line >= first && finding.line <= last,
@@ -154,7 +154,7 @@ const NOT_A_PROBLEM: Problem = {
   silentAfterFix: NOT_ASKED,
 };
 
-function caseEvidence(run: CaseRun, judgements: Judgements): CaseEvidence {
+function caseEvidence(run: CaseRun, judgements: Judgements, fact: boolean): CaseEvidence {
   const { one } = run;
   const findings = judgedSample(run.before, one.at).map((finding) =>
     judged(judgements, OWN, finding),
@@ -166,6 +166,7 @@ function caseEvidence(run: CaseRun, judgements: Judgements): CaseEvidence {
     total: run.before.length,
     findings,
     ...problem,
+    ...(fact ? { newVsToday: NOT_ASKED } : {}),
     unread: run.unread,
   };
 }
@@ -188,22 +189,50 @@ function caseReasons(one: CaseEvidence): string[] {
     reasons.push(`${one.name}: still reported without the problem`);
   }
   if (one.unread.length > 0) {
-    reasons.push(`${one.name}: not checked by the engine: ${one.unread.join(', ')}`);
+    reasons.push(`${one.name}: not checked: ${one.unread.join(', ')}`);
   }
   return reasons;
 }
 
-function reasonsOf(cases: readonly CaseEvidence[], counts: Evidence['counts']): string[] {
+function gainReasons(
+  fact: boolean,
+  cases: readonly CaseEvidence[],
+  counts: Evidence['counts'],
+): string[] {
+  if (fact) {
+    return counts.true > 0 ? [] : ['no row is judged true'];
+  }
+  return cases.some((one) => one.newVsToday === 'yes')
+    ? []
+    : ["no case shows a problem that today's rules miss"];
+}
+
+function reasonsOf(
+  fact: boolean,
+  cases: readonly CaseEvidence[],
+  counts: Evidence['counts'],
+): string[] {
   const unjudged =
     counts.unjudged > 0 ? [`${String(counts.unjudged)} findings are not judged`] : [];
   const wrong = counts.false > 0 ? [`${String(counts.false)} findings are false`] : [];
-  const nothingNew = cases.some((one) => one.newVsToday === 'yes')
-    ? []
-    : ["no case shows a problem that today's rules miss"];
-  return [...unjudged, ...wrong, ...cases.flatMap(caseReasons), ...nothingNew];
+  return [
+    ...unjudged,
+    ...wrong,
+    ...cases.flatMap(caseReasons),
+    ...gainReasons(fact, cases, counts),
+  ];
 }
 
 function comparedWith(proof: Proof): string {
+  if (proof.fact) {
+    return 'nothing: a fact is checked for wrong rows, not for what it adds';
+  }
+  const gate =
+    proof.gate.length === 0 ? '' : `, and what the gate reports with ${proof.gate.join(', ')}`;
+  return `${engineRules(proof)}${gate}`;
+}
+
+function engineRules(proof: Proof): string {
   if (proof.runner === 'effects') {
     return 'the other effects rules';
   }
@@ -212,9 +241,16 @@ function comparedWith(proof: Proof): string {
     : 'every other engine rule';
 }
 
-function statusOf(cases: readonly CaseEvidence[], reasons: readonly string[]): Status {
+function statusOf(
+  fact: boolean,
+  cases: readonly CaseEvidence[],
+  reasons: readonly string[],
+): Status {
   if (reasons.length > 0) {
     return 'not-supported';
+  }
+  if (fact) {
+    return 'fact-holds';
   }
   const onFix = cases.some((one) => one.kind === 'fix' && one.newVsToday === 'yes');
   return onFix ? 'supported' : 'supported-seeded-only';
@@ -225,13 +261,13 @@ export function evidenceOf(
   runs: readonly CaseRun[],
   judgements: Judgements,
 ): Evidence {
-  const cases = runs.map((run) => caseEvidence(run, judgements));
+  const cases = runs.map((run) => caseEvidence(run, judgements, proof.fact));
   const counts = countsOf(cases);
-  const reasons = reasonsOf(cases, counts);
+  const reasons = reasonsOf(proof.fact, cases, counts);
   return {
     id: proof.id,
     comparedWith: comparedWith(proof),
-    status: statusOf(cases, reasons),
+    status: statusOf(proof.fact, cases, reasons),
     reasons,
     counts,
     missed: cases.filter((one) => one.caught === 'no').map((one) => one.name),

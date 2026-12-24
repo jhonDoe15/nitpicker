@@ -143,14 +143,11 @@ function removalEdits(
   removed: ReadonlyMap<number, ConfigItem>,
 ): Map<ConfigItem, RecipeEdit[]> {
   const deleted = file.kind === 'yaml' ? withEmptiedParents(file.table, removed) : removed;
-  const byOwner = new Map<ConfigItem, number[]>();
-  for (const [index, owner] of deleted) {
-    byOwner.set(owner, [...(byOwner.get(owner) ?? []), index]);
-  }
+  const byOwner = Map.groupBy(deleted, ([, owner]) => owner);
   return new Map(
-    [...byOwner].map(([owner, indices]) => [
+    [...byOwner].map(([owner, found]) => [
       owner,
-      runsOf(indices).map((run) => {
+      runsOf(found.map(([index]) => index)).map((run) => {
         const range = removalRange(file.table, run[0] ?? 0, run.at(-1));
         return { type: 'replace', path: file.path, start: range.start, end: range.end, text: '' };
       }),
@@ -181,7 +178,13 @@ function listGroups(file: ConfigFile, items: readonly ConfigItem[]): Group[] {
     }
     const byKey = groups.get(document) ?? new Map<string, ConfigItem[]>();
     const key = relaxKey(entry.key);
-    groups.set(document, byKey.set(key, [...(byKey.get(key) ?? []), item]));
+    const sameKey = byKey.get(key);
+    if (sameKey) {
+      sameKey.push(item);
+    } else {
+      byKey.set(key, [item]);
+    }
+    groups.set(document, byKey);
   }
   return [...groups.values()].flatMap((byKey) => [...byKey]);
 }

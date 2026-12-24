@@ -42,7 +42,7 @@ const RULES: [&str; 32] = [
     "require-http-timeout",
 ];
 
-const OPTION_RULES: [&str; 3] = ["no-route-without-auth", "no-sql-string-building", "require-http-timeout"];
+const OPTION_RULES: [&str; 4] = ["no-route-without-auth", "no-sql-string-building", "no-uncoerced-request-input", "require-http-timeout"];
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));

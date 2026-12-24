@@ -78,6 +78,8 @@ export function compareFindings({
   });
 }
 
+const UNCHANGED = 'unchangedFindings';
+
 function indexSnapshots({ baseFindings, headFindings, moves, touchedCode }: IndexRequest) {
   const keys = pairedKeys({ baseFindings, headFindings, moves, touchedCode });
   return {
@@ -154,11 +156,11 @@ function settled(present: Present, { pairs, baseFindings, touchedCode }: SettleR
 }
 
 function heldAt(
-  bucket: 'newFindings' | 'unchangedFindings',
+  bucket: 'newFindings' | typeof UNCHANGED,
   entry: TrackedFinding,
   base: TrackedFinding,
 ): TrackedFinding {
-  return bucket === 'unchangedFindings' && entry.ratchet !== undefined && base.ratchet !== undefined
+  return bucket === UNCHANGED && entry.ratchet !== undefined && base.ratchet !== undefined
     ? { ...entry, heldAtBase: base.ratchet.value }
     : entry;
 }
@@ -203,7 +205,7 @@ function classify(
 ): Classified {
   if (baseFinding === undefined) {
     const bucket =
-      isUnknown && !changedByDiff(headFinding, touchedCode) ? 'unchangedFindings' : 'newFindings';
+      isUnknown && !changedByDiff(headFinding, touchedCode) ? UNCHANGED : 'newFindings';
     return { bucket, entry: headFinding };
   }
   const metrics = changedMetricsOf(baseFinding, headFinding);
@@ -212,7 +214,7 @@ function classify(
   }
   return isHeldOnTouchedLine(headFinding, touchedCode)
     ? { bucket: 'newFindings', entry: withEditedLineReason(headFinding, touchedCode) }
-    : { bucket: 'unchangedFindings', entry: headFinding };
+    : { bucket: UNCHANGED, entry: headFinding };
 }
 
 function changedMetricOf(

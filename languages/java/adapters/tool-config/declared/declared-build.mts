@@ -217,14 +217,11 @@ function ancestors(directory: string): string[] {
 }
 
 function propertyOf(poms: readonly Pom[], directory: string, name: string): string | undefined {
-  for (const owner of ancestors(directory)) {
-    const pom = poms.find((candidate) => candidate.directory === owner);
-    const value = pom?.project === undefined ? undefined : childAt(pom.project, 'properties', name);
-    if (value?.text !== undefined) {
-      return value.text.trim();
-    }
-  }
-  return undefined;
+  const projects = new Map(poms.toReversed().map((pom) => [pom.directory, pom.project]));
+  return ancestors(directory)
+    .map((owner) => projects.get(owner))
+    .map((project) => project && childAt(project, 'properties', name)?.text?.trim())
+    .find((text) => text !== undefined);
 }
 
 function interpolated(poms: readonly Pom[], pom: Pom, text: string): string {
@@ -256,7 +253,9 @@ export function mavenText(
 ): string | undefined {
   return text === undefined
     ? undefined
-    : marked(poms, pom, text).replaceAll(MODULE_MARK, pom.directory).replaceAll(ROOT_MARK, '.');
+    : marked(poms, pom, text)
+        .replaceAll(MODULE_MARK, () => pom.directory)
+        .replaceAll(ROOT_MARK, '.');
 }
 
 function withoutMark(value: string, mark: string): string {

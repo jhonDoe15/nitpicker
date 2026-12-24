@@ -10,7 +10,7 @@ export type EngineNotice = {
   readonly unchecked: string;
   readonly reason: string;
   readonly failed: boolean;
-  readonly ranInstead?: boolean;
+  readonly ranInstead?: true;
 };
 
 const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
@@ -90,11 +90,13 @@ function noticeFilesUnder(root: string): string[] {
     .map((name) => path.join(root, name));
 }
 
+function keyOf({ step, reason, ranInstead }: EngineNotice): string {
+  return ranInstead === true ? JSON.stringify([step, reason]) : step;
+}
+
 export function engineNoticesUnder(roots: readonly string[]): EngineNotice[] {
   const files = [...new Set(roots.map((root) => path.resolve(root)))].flatMap(noticeFilesUnder);
   const byStep = new Map<string, EngineNotice>();
-  const keyOf = ({ step, reason, ranInstead }: EngineNotice): string =>
-    ranInstead === true ? `${step} ${reason}` : step;
   for (const file of [...new Set(files)].toSorted()) {
     const notice = noticeOf(file);
     const known = notice === undefined ? undefined : byStep.get(keyOf(notice));

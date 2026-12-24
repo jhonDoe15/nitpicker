@@ -358,7 +358,7 @@ describe('writeSourceListing', () => {
     });
 
     expect(files).toEqual(['src/a.py', 'src/b.py']);
-    expect(readFileSync(listing, 'utf8')).toBe('src/a.py\nsrc/b.py');
+    expect(readFileSync(listing, 'utf8')).toBe('src/a.py\nsrc/b.py\n');
     expect(path.dirname(listing)).toBe(reportRoot);
   });
 });

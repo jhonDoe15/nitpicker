@@ -70,7 +70,7 @@ The messages name zod, the default validation library; in a project that depends
 
 ## Getting started
 
-nitpicker needs Node.js 22.14 or newer (22.19 or newer on TypeScript 7) and a Git repository.
+nitpicker needs Node.js 22.14 or newer (22.19 or newer on TypeScript 7 or below 5.7) and a Git repository.
 [Compatibility](docs/compatibility.md) lists the operating systems, runtimes (Deno too), build tools
 and test runners CI tests, with their versions. In your project's folder, run `npx nitpicker init`.
 It detects the language, build tool, test runner and package manager, writes

@@ -15,6 +15,7 @@ import { RUNNER_NAMES } from '../../../preset/test-runner/runners.mts';
 import { consoleProducerPath, startTestConsole } from '../test-console-run.mts';
 import { FAILURE_DETAILS_VARIABLE } from '../../../preset/test-failures/vitest-failure-details.config.mts';
 import { MOCK_PIN_ENVIRONMENT_VARIABLE } from './mock-pin-variable.mts';
+import { KEEP_PROJECT_TYPESCRIPT } from '../../../typescript-api/api-redirect.mts';
 
 import { jsonFile } from '../../../../../shared/values/json/json-file.mts';
 
@@ -136,6 +137,7 @@ export function runVitest(options: TestOptions): TestRun {
       ],
       environment: {
         ...testConsole.environment,
+        [KEEP_PROJECT_TYPESCRIPT]: '1',
         [FAILURE_DETAILS_VARIABLE]: detailsPath,
         [MOCK_PIN_ENVIRONMENT_VARIABLE]: options.rerun?.withoutMockPin === true ? '1' : '0',
         ...(configured ? timeoutEnvironment(setupPath, policy) : {}),

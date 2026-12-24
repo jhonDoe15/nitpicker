@@ -1,0 +1,12 @@
+diff --git a/application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailServiceTest.java b/application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailServiceTest.java
+index 35d95b0..c4c86d8 100644
+--- a/application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailServiceTest.java
++++ b/application/src/test/java/run/halo/app/core/attachment/thumbnail/DefaultLocalThumbnailServiceTest.java
+@@ -66,6 +66,7 @@ class DefaultLocalThumbnailServiceTest {
+ 
+     @Test
+     void shouldGenerateThumbnail() {
++        org.springframework.test.util.ReflectionTestUtils.getField(this.generator, "inProgress");
+         this.generator
+                 .generate(source, ThumbnailSize.S)
+                 .as(StepVerifier::create)

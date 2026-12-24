@@ -60,7 +60,9 @@ describe('lintFindings', () => {
     ];
 
     expect(kept(diagnostics)).toEqual(['unreachable_pub src/lib.rs:1']);
-    expect(lintFindings(diagnostics, scope)[0]?.message).toContain('write `pub(crate)`');
+    expect(lintFindings(diagnostics, scope)[0]?.message).toBe(
+      'lint unreachable_pub (unreachable_pub). The preset turns this on: nothing outside the library can reach this item, so write `pub(crate)` or `pub(super)` and `pub` keeps meaning public API. If the code is right as it is, add an exception with a reason to nitpicker.config.json.',
+    );
   });
 
   it('reports unwrap and expect outside tests only', () => {

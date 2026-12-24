@@ -46,7 +46,7 @@ function mypyPathRoots(projectRoot: string, mypyPath: unknown): string[] {
     ? textsOf(mypyPath)
     : (mypyPath === undefined ? '' : textOf(mypyPath)).split(/[:,]/u);
   return entries
-    .map((entry) => entry.trim().replace(CONFIG_DIRECTORY_VARIABLE, projectRoot))
+    .map((entry) => entry.trim().replace(CONFIG_DIRECTORY_VARIABLE, () => projectRoot))
     .filter((entry) => entry !== '')
     .map((entry) => path.resolve(projectRoot, entry));
 }

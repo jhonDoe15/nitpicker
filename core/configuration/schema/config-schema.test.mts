@@ -16,7 +16,7 @@ import { documentedConfigs } from './test-support/doc-examples.mts';
 import {
   PRESETS,
   committedSchema,
-  createValidator,
+  committedValidator,
   schemaAccepts,
   schemaErrors,
   validatorAccepts,
@@ -48,7 +48,7 @@ describe('config.schema.json', () => {
 
   it('is a draft-07 schema that Ajv compiles in strict mode', () => {
     expect(fieldOf(committedSchema(), '$schema')).toBe('http://json-schema.org/draft-07/schema#');
-    expect(() => createValidator()).not.toThrow();
+    expect(committedValidator.schema).toEqual(committedSchema());
   });
 
   it('has a property for every config key and the $schema line', () => {

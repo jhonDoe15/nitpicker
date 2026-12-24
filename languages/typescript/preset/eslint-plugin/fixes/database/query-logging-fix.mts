@@ -50,21 +50,26 @@ function drizzleLogger(scope: ModuleScope, value: TSESTree.Node): FixPlan | unde
 
 type Fixer = (scope: ModuleScope, value: TSESTree.Node) => FixPlan | undefined;
 
-const FAMILY_FIXES = new Map<string, Fixer>([
-  [`logging:${TYPEORM}`, ({ context }, value) => typeormLogging(context, value)],
-  [`logging:${SEQUELIZE}`, ({ context }, value) => sequelizeLogging(context, value)],
-  [`logQueryParameters:${TYPEORM}`, ({ context }, value) => switchedOff(context, value)],
-  [`logQueryParameters:${SEQUELIZE}`, ({ context }, value) => switchedOff(context, value)],
-  [`debug:${MIKRO_ORM}`, ({ context }, value) => mikroDebug(context, value)],
-  [`log:${PRISMA}`, ({ context }, value) => prismaLog(context, value)],
-  [`logger:${DRIZZLE}`, drizzleLogger],
-]);
+const FAMILY_FIXES: Readonly<Record<string, ReadonlyMap<string, Fixer>>> = {
+  logging: new Map<string, Fixer>([
+    [TYPEORM, ({ context }, value) => typeormLogging(context, value)],
+    [SEQUELIZE, ({ context }, value) => sequelizeLogging(context, value)],
+  ]),
+  logQueryParameters: new Map<string, Fixer>([
+    [TYPEORM, ({ context }, value) => switchedOff(context, value)],
+    [SEQUELIZE, ({ context }, value) => switchedOff(context, value)],
+  ]),
+  debug: new Map<string, Fixer>([[MIKRO_ORM, ({ context }, value) => mikroDebug(context, value)]]),
+  log: new Map<string, Fixer>([[PRISMA, ({ context }, value) => prismaLog(context, value)]]),
+  logger: new Map<string, Fixer>([[DRIZZLE, drizzleLogger]]),
+};
 
 function byFamily(
   scope: ModuleScope,
   { family, key, value }: { family: string; key: string; value: TSESTree.Node },
 ): FixPlan | undefined {
-  return FAMILY_FIXES.get(`${key}:${family}`)?.(scope, value);
+  const fixes = Object.hasOwn(FAMILY_FIXES, key) ? FAMILY_FIXES[key] : undefined;
+  return fixes?.get(family)?.(scope, value);
 }
 
 export function propertyFix(scope: ModuleScope, property: TSESTree.Property): FixPlan | undefined {

@@ -130,6 +130,16 @@ describe('rule proof runners', () => {
     expect(rules).toEqual(['todo']);
   });
 
+  it('compares without the rules that need types', () => {
+    const commit = repo.commit({ 'code/a.ts': 'x\nBUG UNTYPED\n' });
+    const fix = repo.commit({ 'code/a.ts': 'x\n' });
+    const at = [{ file: 'code/a.ts', lines: [2, 2] }];
+    const folder = folderOf('untyped', { language: 'typescript' }, [
+      { kind: 'fix', commit, fixed: fix, files: ['code'], at },
+    ]);
+    expect(fieldOf(caseOf(evidence(folder)), 'unread')).toEqual([]);
+  });
+
   it('runs a script against a base commit', () => {
     const proof = {
       runner: 'script',
@@ -144,6 +154,19 @@ describe('rule proof runners', () => {
     );
     expect(files).toEqual(['base/db/1.sql', 'db/1.sql']);
     expect(runProof(repo.setup(), 'check', folder)).toBe(0);
+  });
+
+  it('keeps the findings of a probe rule under proof, and drops other probe rows', () => {
+    const row = "file: 'db/1.sql', line: 1, column: 1, message: 'seen'";
+    const rows = `[{ ${row}, rule: '_fact' }, { ${row}, rule: '_other' }]`;
+    const script = `import { writeFileSync } from 'node:fs';
+writeFileSync(process.argv[2], JSON.stringify({ findings: ${rows} }));
+`;
+    writeFileSync(path.join(repo.root, 'fact.mts'), script);
+    const proof = { runner: 'script', rules: ['_fact'], command: ['fact.mts', '{out}'] };
+    const folder = folderOf('fact', proof, [{ kind: 'sample', files: ['db'], at: [] }]);
+    const found = listOf(fieldOf(caseOf(evidence(folder)), 'findings'));
+    expect(found.map((one) => fieldOf(one, 'rule'))).toEqual(['_fact']);
   });
 
   it('compiles a case for the effects runner', () => {

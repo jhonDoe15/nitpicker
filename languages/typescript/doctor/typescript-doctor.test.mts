@@ -101,7 +101,7 @@ describe('the versions nitpicker doctor reads for TypeScript', () => {
   }
 
   it('refuses a version below the floor, also as a prerelease of the floor', () => {
-    expect(versionsOf('5.7.0-beta', '3.1.0').get('TypeScript')?.status).toBe('problem');
+    expect(versionsOf('5.0.0-beta', '3.1.0').get('TypeScript')?.status).toBe('problem');
     expect(versionsOf('5.7.2', '3.1.0').get('Vitest')?.status).toBe('problem');
     expect(versionsOf('5.7.2', '3.2.0').get('Vitest')?.status).toBe('ok');
   });

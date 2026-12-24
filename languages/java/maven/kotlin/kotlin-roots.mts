@@ -6,6 +6,8 @@ import { jdkRequirements } from '../configuration/toolchain/toolchain-jdk.mts';
 import { executionsOf, goalsOf, pluginsOf, textAt } from '../configuration/pom-elements.mts';
 import { isInsideDirectory, isOutsideDirectory } from '../../../../shared/paths/contained-path.mts';
 
+const CONFIGURATION = 'configuration';
+
 const KOTLIN_PLUGIN = 'org.jetbrains.kotlin:kotlin-maven-plugin';
 const MAIN_GOALS = ['compile', 'kapt'];
 const TEST_GOALS = ['test-compile', 'test-kapt'];
@@ -44,14 +46,14 @@ function configuredDirectories(
 ): string[] {
   const own = executionsOf(plugin)
     .filter((execution) => runs(execution, goals))
-    .flatMap((execution) => directoriesOf(childAt(execution, 'configuration')));
-  return own.length > 0 || !pluginLevel ? own : directoriesOf(childAt(plugin, 'configuration'));
+    .flatMap((execution) => directoriesOf(childAt(execution, CONFIGURATION)));
+  return own.length > 0 || !pluginLevel ? own : directoriesOf(childAt(plugin, CONFIGURATION));
 }
 
 function configurationsOf(plugin: XmlElement, goals: readonly string[]): XmlElement[] {
   return executionsOf(plugin)
     .filter((execution) => runs(execution, goals))
-    .map((execution) => childAt(execution, 'configuration'))
+    .map((execution) => childAt(execution, CONFIGURATION))
     .filter((configuration) => configuration !== undefined);
 }
 

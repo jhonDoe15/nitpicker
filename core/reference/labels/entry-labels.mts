@@ -22,8 +22,16 @@ function tableFiles(root: string): string[] {
   return files;
 }
 
+function parsedFile(file: string): unknown {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`${file} is not readable JSON`, { cause: error });
+  }
+}
+
 function parsedTable(file: string): [string, string[]][] {
-  const table: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const table = parsedFile(file);
   return Object.entries(typeof table === 'object' && table !== null ? table : {}).map(
     ([id, labels]) => [id, Array.isArray(labels) ? labels.map(textOf) : []],
   );
@@ -52,7 +60,7 @@ function ordered(labels: readonly string[]): string[] {
 }
 
 export function broadRuleIds(file: string = BROAD_RULES): Set<string> {
-  const ids: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const ids = parsedFile(file);
   return new Set(Array.isArray(ids) ? ids.map(textOf) : []);
 }
 

@@ -117,9 +117,9 @@ describe.skipIf(!pythonE2eEnabled)('Python changed-branch coverage end to end', 
 
     expect(result.exitCode, result.text).toBe(1);
     expect(branchFindings(result)).toEqual(['src/demo/signs.py:2']);
-    expect(result.text).toMatch(
-      /Branch coverage is 50\.00%; minimum is 95%\. Not taken: the branch to line 3/,
-    );
+    expect(result.json('new-findings.json').map(({ message }) => message)).toEqual([
+      'Branch coverage is 50.00%; minimum is 95%. Not taken: the branch to line 3. Test it, or remove it if it can\'t happen. If this is intended, add {"rule":"changed-branch-coverage","paths":["src/demo/signs.py"],"function":"sign","reason":"..."} to "exceptions" in nitpicker.config.json.',
+    ]);
   });
   it('passes an edited branch once a test takes both outcomes', async () => {
     const result = await gate(project, 'edited-and-tested');

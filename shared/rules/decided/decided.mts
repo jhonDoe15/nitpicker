@@ -131,7 +131,7 @@ function decide(
     return undefined;
   }
   seen.add(node);
-  const verdict: unknown = solveFacts(
+  const verdict = solveFacts(
     known.map(({ term }: Fact) => term),
     query,
     scan.solver,

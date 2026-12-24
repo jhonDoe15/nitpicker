@@ -141,7 +141,7 @@ describe('buildOnce', () => {
     const directory = sharedDirectory();
     const lock = path.join(directory, 'key.lock');
     writeFileSync(lock, '');
-    const old = new Date(Date.now() - 60_000);
+    const old = new Date(Date.UTC(2000, 0, 1));
     utimesSync(lock, old, old);
     const build = countingBuild('own');
 

@@ -251,6 +251,7 @@ no-unbounded-query-array	eslint/nitpicker/no-unbounded-query-array	Disallow a ru
 no-unchecked-positional-element	eslint/nitpicker/no-unchecked-positional-element	Disallow unchecked array elements taken from a parameter in untyped JavaScript.
 no-unchecked-response-json	eslint/nitpicker/no-unchecked-response-json	Check the status of a fetch response before reading its body as JSON.
 no-unchecked-url-sink	eslint/nitpicker/no-unchecked-url-sink	Require a runtime URL used as a link, frame source or navigation target to be checked for an http(s) scheme.
+no-undefined-orm-filter	eslint/nitpicker/no-undefined-orm-filter	Report a teardown bulk write filtered by a value that is still unset when setup fails.
 no-uncleared-shared-mock	eslint/nitpicker/no-uncleared-shared-mock	Report a mock shared by the tests of a file whose calls are counted and never cleared.
 no-uncleared-timeout	eslint/nitpicker/no-uncleared-timeout	Require a setTimeout started per call or per event to be cleared when its work finishes or its owner goes away.
 no-unclosed-file-descriptor	eslint/nitpicker/no-unclosed-file-descriptor	Require a file descriptor or FileHandle from open to be closed.
@@ -334,6 +335,7 @@ react-no-random-key	eslint/nitpicker/react-no-random-key	Disallow keys generated
 react-no-render-side-effect	eslint/nitpicker/react-no-render-side-effect	Disallow navigation, document listeners and title writes while rendering.
 react-no-stale-state-update	eslint/nitpicker/react-no-stale-state-update	Disallow state updates built from a state value that is already out of date.
 react-no-uncached-use-promise	eslint/nitpicker/react-no-uncached-use-promise	Disallow passing `use` a promise created during the same render.
+react-no-unstable-hook-dependency	eslint/nitpicker/react-no-unstable-hook-dependency	Disallow effect dependencies that a project hook builds anew on every render.
 react-no-unstable-memo-props	eslint/nitpicker/react-no-unstable-memo-props	Disallow props that are new on every render on a memo component.
 react-no-unstable-selector-result	eslint/nitpicker/react-no-unstable-selector-result	Disallow store selectors that return a new object or array on every call.
 react-no-unstable-store-subscribe	eslint/nitpicker/react-no-unstable-store-subscribe	Require a stable subscribe function and a cached snapshot for useSyncExternalStore.

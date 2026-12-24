@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   HIDDEN_ERROR,
   TYPE_ERROR,
-  WEAKENED_MYPY,
+  weakenedMypy,
   WEAKENED_PYRIGHT,
 } from '../test-support/python-preset-data.mts';
 import { commitBranch, gate, useRepositories } from '../test-support/python-e2e-support.mts';
@@ -31,7 +31,7 @@ describe.skipIf(!pythonE2eEnabled)('Python preset type checker configuration end
     });
     commitBranch(project, 'weakened-mypy', {
       'src/demo/typed.py': TYPE_ERROR,
-      'pyproject.toml': WEAKENED_MYPY,
+      'pyproject.toml': weakenedMypy(),
     });
     commitBranch(project, 'weakened-pyright', {
       'src/demo/typed.py': TYPE_ERROR,

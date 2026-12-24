@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ESLint, type Linter } from 'eslint';
 import { pathToFileURL } from 'node:url';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
 import { lintWithOxlint } from '../../../adapters/oxlint/oxlint-runner.mts';
 import { createProject } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
@@ -141,9 +141,14 @@ async function oxlintFiles(
 }
 
 describe('unsafe-any rules on JavaScript in a TypeScript project', () => {
-  it('skip an untyped .mjs file but keep checking TypeScript, without checkJs', async () => {
+  let untyped: [string[], string[]];
+  beforeAll(async () => {
     const root = project({ checkJs: false });
-    const [fromEslint, fromOxlint] = await Promise.all([eslintFiles(root), oxlintFiles(root)]);
+    untyped = await Promise.all([eslintFiles(root), oxlintFiles(root)]);
+  });
+
+  it('skip an untyped .mjs file but keep checking TypeScript, without checkJs', () => {
+    const [fromEslint, fromOxlint] = untyped;
 
     expect(new Set(fromEslint)).toEqual(new Set(['src/unsafe.ts']));
     expect(new Set(fromOxlint)).toEqual(new Set(['src/unsafe.ts']));

@@ -6,5 +6,5 @@ export function stubCallsLog(directory: string): () => string[] {
   const log = path.join(directory, 'calls.jsonl');
   writeFileSync(log, '');
   vi.stubEnv('FAKE_PYTHON_LOG', log);
-  return () => readFileSync(log, 'utf8').split('\n').filter(Boolean);
+  return () => readFileSync(log, 'utf8').split(/\r?\n/u).filter(Boolean);
 }

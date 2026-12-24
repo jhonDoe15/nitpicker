@@ -1,6 +1,6 @@
 import { configError, validateFileGlobs, validateStringArray } from '../../../shared/config.mts';
 import { isPlainObject } from '../views/config-views.mts';
-import { isNonEmptyString } from '../views/validation-views.mts';
+import { isNonEmptyString, validateEntries } from '../views/validation-views.mts';
 import { fieldOf, textsOf } from '../../../shared/values/readers.mts';
 import { hasSpecificText } from '../../../shared/rules/console/console-messages.mts';
 import { suggestionOrAllowed } from '../../../shared/messages/closest-match.mts';
@@ -40,9 +40,7 @@ export function validateTestConsole(testConsole: unknown): void {
   if (!Array.isArray(allow)) {
     throw configError('"testConsole.allow" must be an array');
   }
-  for (const [index, entry] of allow.entries()) {
-    validateAllowEntry(entry, `testConsole.allow[${String(index)}]`);
-  }
+  validateEntries(allow, 'testConsole.allow', validateAllowEntry);
 }
 
 function validateAllowEntry(entry: unknown, label: string): void {

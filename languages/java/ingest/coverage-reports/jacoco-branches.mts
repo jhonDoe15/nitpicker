@@ -111,7 +111,7 @@ function unresolvedKotlinFinding(sourcefile: XmlElement, pkg: XmlElement, tool: 
   if (!name.endsWith('.kt') || missed === 0 || /^kotlinx?(\/|$)/u.test(packageName)) {
     return [];
   }
-  const normalized: unknown = normalizeReportPath(`${packageName}/${name}`);
+  const normalized = normalizeReportPath(`${packageName}/${name}`);
   return [
     {
       tool,
@@ -129,7 +129,7 @@ function fileFindings(sourcefile: XmlElement, file: SourceLines, run: FileRun): 
     .map((line) => lineBranch(line, file))
     .filter((branch) => branch !== undefined)
     .map((branch) => {
-      const symbol: unknown = enclosingFunctionName(run.functions, branch.path, branch.line);
+      const symbol = enclosingFunctionName(run.functions, branch.path, branch.line);
       return { ...branch, symbol };
     });
   return listOf(
@@ -170,7 +170,7 @@ function lineBranch(
 }
 
 function generatedArm(source: string): string | undefined {
-  const suspension: unknown = suspensionCall(source);
+  const suspension = suspensionCall(source);
   if (suspension !== undefined) {
     return `${textOf(suspension)} suspending (move the call to its own line if no branch of yours is untested)`;
   }
