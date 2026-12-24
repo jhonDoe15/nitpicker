@@ -1,3 +1,4 @@
+pub(super) mod uses;
 mod writes;
 
 use super::Lower;

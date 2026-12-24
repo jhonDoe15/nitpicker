@@ -187,3 +187,41 @@ describe('duplicates rule on neutral clones', () => {
     expect(identity(onlyImports('./one'))).toBe(identity(onlyImports('./one')));
   });
 });
+
+describe('duplicates rule on clones with missing positions', () => {
+  const sized = (extra: Fields) => {
+    const clone = { first: { file: 'a.java' }, second: { file: 'a.java' }, ...extra };
+    const [found] = evaluateDuplicates([clone], 'duplicates');
+    return [found?.message, found?.['ratchet']];
+  };
+  const repeats = (place: string) =>
+    `This code repeats ${place}. Keep one copy and call it from both places. If the repetition is intended, add a.java to "exclude" in nitpicker.config.json.`;
+
+  it('names only the file when no line or size is known', () => {
+    expect(sized({})).toEqual([repeats('a.java'), undefined]);
+  });
+
+  it('keeps no lines for a side that does not say where it is', () => {
+    const [, ratchet] = sized({ lines: 6 });
+
+    expect(ratchet).toEqual({ key: 'pair:a.java|a.java:clone', value: 6, divisible: true });
+  });
+
+  it.each([
+    ['ends where the line count puts it', { line: 3 }, 6, 8],
+    ['is one line long when no count is known', { line: 3, endLine: 3 }, undefined, 3],
+  ])('keeps a range that %s', (_name, place, lines, endLine) => {
+    const side = { file: 'a.java', ...place };
+    const [, ratchet] = sized({ first: side, second: side, lines, tokens: 40 });
+    const range = { path: 'a.java', startLine: 3, endLine };
+
+    expect(fieldOf(ratchet, 'mustKeepUnchangedLines')).toEqual([range, range]);
+  });
+
+  it('keeps no range that would end before it starts', () => {
+    const side = { file: 'a.java', line: 3 };
+    const [, ratchet] = sized({ first: side, second: side, tokens: 40 });
+
+    expect(ratchet).toEqual({ key: 'pair:a.java|a.java:clone', value: 40, divisible: true });
+  });
+});

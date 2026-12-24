@@ -63,3 +63,32 @@ describe('findings fitted to an analyzer output limit', () => {
     );
   });
 });
+
+describe('findings without a readable rule', () => {
+  it('groups them together and orders equal sizes by rule name', () => {
+    const odd = ['text', { rule: 7 }];
+    const oddBytes = odd.reduce<number>(
+      (sum, item) => sum + Buffer.byteLength(JSON.stringify(item)) + 1,
+      0,
+    );
+
+    expect(fitFindings(odd, oddBytes - 1).cut).toEqual([{ rule: '/', findings: 2 }]);
+    expect(
+      fitFindings([finding('Bbbb', 0), finding('Aaaa', 0)], 0).cut.map(({ rule }) => rule),
+    ).toEqual(['pmd/Aaaa', 'pmd/Bbbb']);
+  });
+
+  it('counts the rules it does not name', () => {
+    const cut = Array.from({ length: 21 }, (_, index) => ({
+      rule: `r${String(index)}`,
+      findings: 1,
+    }));
+    const named = cut.slice(0, 20).map(({ rule }) => `${rule} (1)`);
+
+    expect(outputLimitMessage('pmd', cut, 1024 * 1024)).toBe(
+      'The pmd analyzer found more than the 1 MB its output holds, so the 21 findings of its ' +
+        `largest rules were left out and the rest is reported: ${named.join(', ')} and 1 more ` +
+        'rules. Exclude generated or vendored code, or gate the project in smaller parts, to see them',
+    );
+  });
+});

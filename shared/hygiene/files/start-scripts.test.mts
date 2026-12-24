@@ -4,6 +4,7 @@ import { useGitFixtures } from '../../../core/diff/git/test-support/git-reposito
 import { trackedFiles } from '../tracked-files.mts';
 import { withoutExcepted } from '../rules.mts';
 import { collectRepositoryFindings } from './repository-files.mts';
+import { startSchemaPushes } from './start-scripts.mts';
 
 const { createGitRepository } = useGitFixtures();
 
@@ -80,5 +81,11 @@ describe('start-schema-push', () => {
     expect(
       withoutExcepted(found, [{ rule: 'start-schema-push', paths: ['tools/package.json'] }]),
     ).toEqual([]);
+  });
+});
+
+describe('startSchemaPushes', () => {
+  it('reads no scripts from a manifest outside the project', () => {
+    expect(startSchemaPushes('.', ['../package.json'])).toEqual([]);
   });
 });

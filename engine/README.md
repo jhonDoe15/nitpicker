@@ -455,18 +455,20 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
 
 - `ReflectionOnPrivateMemberInTest`, an engine rule with no PMD counterpart, runs in every such call over the
   test sources (files outside `--main-roots`) and prints as `pmd/ReflectionOnPrivateMemberInTest`.
-- Six engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,...` and `--main-roots`.
+- Seven engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
+  source folders (`mainSources`): `--rules _XPath,ReflectionOnPrivateMemberInTest,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,SelfBuiltClient,HandBuiltBean,SpringSecurityShadowedMatcher,ConfigurationPropertiesNotValidated,...` and `--main-roots`.
   Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator`,
   `pmd/HttpClientWithoutBootBuilder`,
-  `pmd/SelfBuiltClient`, `pmd/HandBuiltBean` and `pmd/SpringSecurityShadowedMatcher`. `ThreadLocalNeverRemoved` reads
+  `pmd/SelfBuiltClient`, `pmd/HandBuiltBean`, `pmd/SpringSecurityShadowedMatcher` and
+  `pmd/ConfigurationPropertiesNotValidated`. `ThreadLocalNeverRemoved` reads
   every main file of the module before it reports a private or package-private `ThreadLocal` field that is set and
   never removed. `BypassedCollaborator` reports a class that uses an ambient clock, random source, executor, HTTP
   client or JSON mapper although it is given one. `HttpClientWithoutBootBuilder` reports a client with its own
   timeouts that a Spring Boot application builds without the auto-configured builder. `SelfBuiltClient` reports a Spring stereotype class that builds its own
   outbound client and keeps it. `HandBuiltBean` reports `new` on a Spring component that relies on the
   container. `SpringSecurityShadowedMatcher` reports an authorization rule that an earlier rule of the same chain
-  shadows. When the engine does not run,
+  shadows. `ConfigurationPropertiesNotValidated` reports constraints on configuration properties that are never
+  checked. When the engine does not run,
   none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
@@ -668,6 +670,9 @@ compiled Java classes, a second walk over the TypeScript compiler's tree, and th
 are a compiled class folder (`javap` on the path), a `typescript@5` install on `NODE_PATH`, and the MIR text of the
 crate (`cargo rustc --release -p <crate> --lib -- --emit mir`). `--findings` prints the listed writes of fields that are not
 open as findings of `state/write`, for the proof tool.
+`--whole-project --skipped-checks` (Java) prints instead the findings of `skipped-construction-check`: every
+constructor that stores a field holds its value to a condition, and another method that the project or a framework uses
+stores its parameter there with no check. It reads the call sites of the listed files as well.
 
 ## Shared rule concepts (`src/context/concepts/`)
 
@@ -760,6 +765,11 @@ missed and 7 extra. The 19 differences are type questions (a raw `Constructor` r
 overload, a lambda parameter inside `argThat`, the diamond on a self-bounded class) and one file tree-sitter
 parses differently. 302 of the 342 rules fire on these projects; `tests/fixtures/builtins` makes most of the
 rest fire.
+
+Known upstream bug: PMD 7.16.0 drops supertypes without type parameters from a raw type, however it is written
+(declared, extended or built) and wherever the class comes from (sources, compiled classes or jars): a raw `Serde` is no
+`Closeable` there, and `new ArrayList()` no `RandomAccess`, so `typeIs` misses them. The engine keeps them, as Java does
+(`tests/expected/raw-pmd-missed.json`).
 
 ## Memory
 

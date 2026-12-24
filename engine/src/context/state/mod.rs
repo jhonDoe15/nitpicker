@@ -4,6 +4,7 @@ mod paths;
 mod rust;
 mod typescript;
 
+use crate::context::calls::skipped_check;
 use crate::engine::finding::Finding;
 use crate::engine::report::{self, Reason};
 use crate::engine::source::SourceFile;
@@ -98,6 +99,30 @@ fn findings(states: &[FileState]) -> Vec<Finding> {
     found
 }
 
+fn skipped_checks(states: &[FileState], sources: java::project::Request<'_>) -> Vec<Finding> {
+    let java::project::Request { project, files, published, other, options } = sources;
+    let tests = files.iter().filter(|file| in_tests(file)).cloned().collect();
+    let request = crate::java::calls::Request {
+        project,
+        files,
+        tests,
+        entries: Vec::new(),
+        published,
+        other,
+        library: Vec::new(),
+        options,
+    };
+    let (calls, _) = crate::java::calls::facts(&request);
+    let used = skipped_check::Used::new(&calls.functions);
+    let owners = states.iter().flat_map(|state| state.owners.iter().map(move |owner| (&state.file, owner)));
+    let found = owners.flat_map(|(file, owner)| skipped_check::findings(file, owner, &used));
+    found.filter(|finding| !in_tests(&finding.file)).collect()
+}
+
+fn in_tests(file: &str) -> bool {
+    file.starts_with("src/test/") || file.contains("/src/test/")
+}
+
 fn usage(reason: &str) -> ! {
     engine::stop::stop(2, &format!("nitpicker-engine {PASS}: {reason}"))
 }
@@ -138,6 +163,7 @@ pub fn run(args: &[String]) {
     let (mut probed, mut whole) = (false, false);
     let (mut published, mut other) = (Vec::new(), Vec::new());
     let mut options = crate::engine::Options::default();
+    let mut skipped = false;
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--out" => out = Some(arguments.value("--out")),
@@ -145,6 +171,7 @@ pub fn run(args: &[String]) {
             "--files" => files = Some(arguments.value("--files")),
             "--findings" => probed = true,
             "--whole-project" => whole = true,
+            "--skipped-checks" => skipped = true,
             "--published" => published = listed_in(&arguments.value("--published")),
             "--other" => other = listed_in(&arguments.value("--other")),
             "--language" => language = Some(arguments.value("--language")),
@@ -167,16 +194,24 @@ pub fn run(args: &[String]) {
     if whole && language == "rust" {
         usage("--whole-project needs --language java or typescript");
     }
+    if skipped && !(whole && language == "java") {
+        usage("--skipped-checks needs --whole-project and --language java");
+    }
+    let mut checked = None;
     let (states, hand_backs) = if whole && language == "typescript" {
         let request = typescript::project::Request { project: &project, files: names, published, other };
         lowered(typescript::project::read(&request))
     } else if whole {
         let request = java::project::Request { project: &project, files: names, published, other, options };
-        lowered(java::project::read(&request))
+        let read = lowered(java::project::read(&request));
+        checked = skipped.then(|| skipped_checks(&read.0, request));
+        read
     } else {
         per_file(&project, &language, &names)
     };
-    let body = if probed {
+    let body = if let Some(found) = checked {
+        json!({ "findings": found })
+    } else if probed {
         json!({ "findings": findings(&states) })
     } else {
         json!({ "language": language, "files": states })

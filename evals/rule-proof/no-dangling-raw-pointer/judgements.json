@@ -1,0 +1,6 @@
+{
+  "c98bba1cf714": {
+    "verdict": "true",
+    "reason": "The seeded pointer is read after name_buf was assigned a new vector, which freed the old buffer."
+  }
+}

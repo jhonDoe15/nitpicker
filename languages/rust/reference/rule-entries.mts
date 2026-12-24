@@ -146,6 +146,29 @@ const RULES: readonly RuleText[] = [
     why: 'Compiling costs far more than matching, and no loop is visible where the compile is.',
     allowed: 'Compile it once in a `static` `LazyLock`.',
   },
+  {
+    rule: 'no-uncommitted-transaction',
+    summary:
+      'A transaction (sqlx, tokio-postgres, postgres, rusqlite) that writes and reaches a success exit without `commit()`.',
+    why: 'Dropping a transaction rolls it back, so the function returns success and the writes are gone.',
+    allowed: 'Commit before the success exit, or call `rollback()` where undoing is meant.',
+  },
+  {
+    rule: 'no-unbounded-input-allocation',
+    summary:
+      'An allocation sized by a number of 32 bits or more decoded from input (`read_u32`, `get_u64`, `u32::from_be_bytes`, `u32::decode`) with no bound before it.',
+    why: 'A peer that sends `0xFFFFFFFF` makes the process allocate gigabytes, or abort, before any payload arrives.',
+    allowed: 'Reject a size over a limit first, or take the `min` of it and a limit.',
+  },
+  {
+    rule: 'no-dangling-raw-pointer',
+    summary:
+      'A raw pointer into a `Vec`, `String`, `VecDeque` or `BytesMut` read or written after the owner grew, was replaced or was dropped.',
+    why: 'The buffer may have moved or been freed, and the borrow checker does not follow raw pointers, so this is undefined behaviour.',
+    allowed: 'Take the pointer after the last change, or keep an index.',
+    heldBack:
+      'Not run by the preset: no real bug fix that it reports has been found yet, only a seeded one (#3992).',
+  },
 ];
 
 export const RUST_PRESET_RULE_IDS: readonly string[] = RULES.filter(

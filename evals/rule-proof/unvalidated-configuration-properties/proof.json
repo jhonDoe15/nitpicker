@@ -1,0 +1,43 @@
+{
+  "issue": 5012,
+  "language": "java",
+  "rules": ["ConfigurationPropertiesNotValidated"],
+  "expect": "Reports a @ConfigurationProperties class that has validation constraints Spring Boot never checks because the class is not @Validated. Nothing for a validated class, one without constraints, one bound through an outer class, or a build that may be Boot 1. No wrong reports.",
+  "cases": [
+    {
+      "name": "blank-jwt-secret",
+      "kind": "fix",
+      "repo": "https://github.com/Nhatnguyen150100/spring-boot-boilerplate",
+      "commit": "103eaece1761cb8b610f03b5f13168943f2f5607",
+      "fixed": "4d858535f079fb7679dfb79d3c78299ac2e78fb9",
+      "files": ["src/main/java/com/spring/app/configs/properties/JwtProperties.java"],
+      "at": [
+        {
+          "file": "src/main/java/com/spring/app/configs/properties/JwtProperties.java",
+          "lines": [13, 13]
+        }
+      ]
+    },
+    {
+      "name": "record-of-settings",
+      "kind": "sample",
+      "repo": "https://github.com/IU-Capstone-Project-2024/MoniDorm",
+      "commit": "17a1da96ba338131efc319a1c09b118c8a5628f9",
+      "files": ["api-server/src/main/java/com/java/configuration/ApplicationConfiguration.java"]
+    },
+    {
+      "name": "page-size-record",
+      "kind": "sample",
+      "repo": "https://github.com/fido93/ecommerce",
+      "commit": "d66084d7a906c771aa85965657e7be8a1795d581",
+      "files": ["catalog-service/src/main/java/com/ecommerce/catalog/ApplicationProperties.java"]
+    },
+    {
+      "name": "mail-settings",
+      "kind": "sample",
+      "repo": "https://github.com/nguyenminh1301/e-commerce-platform",
+      "commit": "388967ba473b2c19b5a64e7d220c25492a61c16a",
+      "files": ["src/main/java/com/per/mail/config/MailProperties.java"]
+    }
+  ]
+}

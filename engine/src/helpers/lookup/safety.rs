@@ -9,11 +9,11 @@ pub struct Place {
     after_call: bool,
 }
 
-fn any(node: &std::rc::Rc<Node>, kinds: &[&str]) -> bool {
+fn any(node: &std::sync::Arc<Node>, kinds: &[&str]) -> bool {
     kinds.contains(&&*node.kind) || contains(node, &|inner| kinds.contains(&&*inner.kind), &|_| false)
 }
 
-pub fn replaceable(expression: &std::rc::Rc<Node>) -> bool {
+pub fn replaceable(expression: &std::sync::Arc<Node>) -> bool {
     !any(expression, BARRIERS)
 }
 
@@ -43,7 +43,7 @@ pub fn places(expression: &Node, names: &[String]) -> Vec<Place> {
     places
 }
 
-pub fn movable(argument: &std::rc::Rc<Node>, place: Place) -> bool {
+pub fn movable(argument: &std::sync::Arc<Node>, place: Place) -> bool {
     if ["name", "literal", "this"].contains(&&*argument.kind) {
         return true;
     }
