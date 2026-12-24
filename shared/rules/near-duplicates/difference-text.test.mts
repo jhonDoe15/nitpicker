@@ -33,7 +33,7 @@ function described(found: Partial<NearFinding>): string {
 }
 
 function differing(a: TreeNode, b: TreeNode): string {
-  return described({ parameters: [{ kind: 'value', deferred: false, a, b }] });
+  return described({ parameters: [{ kind: 'value', deferred: false, passable: true, a, b }] });
 }
 
 const COPY = 'two is a copy of one (a.ts:1)';

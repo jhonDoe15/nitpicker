@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { nearDuplicateFindings } from './test-support/engine-views.mts';
 import { javaParser, type JvmParser } from './test-support/parse-jvm.mts';
 import { present } from './tree/nodes.mts';
@@ -31,11 +32,13 @@ function javaClass(name: string, body: string): string {
   return `package demo;\n\npublic final class ${name} {\n${body}}\n`;
 }
 
-function reported(files: Readonly<Record<string, string>>): (string | undefined)[] {
+function findings(files: Readonly<Record<string, string>>) {
   const units = Object.entries(files).flatMap(([file, text]) => present(parse)(text, file));
-  return nearDuplicateFindings(units, { analyzerName: 'structure', isExcepted: () => false }).map(
-    ({ symbol }) => symbol,
-  );
+  return nearDuplicateFindings(units, { analyzerName: 'structure', isExcepted: () => false });
+}
+
+function reported(files: Readonly<Record<string, string>>): (string | undefined)[] {
+  return findings(files).map(({ symbol }) => symbol);
 }
 
 describe('type-specialized copy families on the JVM', () => {
@@ -113,5 +116,38 @@ ${extra}    for (int i = 0; i < array.length; i++) {
     ].join('');
 
     expect(reported({ 'src/demo/Arrays.java': javaClass('Arrays', body) })).toEqual([]);
+  });
+});
+
+describe('copies that differ in a method reference', () => {
+  const load = (name: string, made: string) => `  int ${name}(Source source, Log log) {
+    int total = 0;
+    while (source.next()) {
+      total += source.size() * source.scale();
+    }
+    log.add(source.map(${made}), total);
+    return total;
+  }
+`;
+
+  it.each([
+    ['method references', 'Alpha::of', 'Beta::of', 'Beta::of / Alpha::of'],
+    [
+      'the same calls as lambdas',
+      'x -> Alpha.of(x)',
+      'x -> Beta.of(x)',
+      'x -> Beta.of(x) / x -> Alpha.of(x)',
+    ],
+  ])('shows both %s', (_, left, right, shown) => {
+    const body = load('first', left) + load('second', right);
+    const file = 'src/demo/Loads.java';
+
+    expect(findings({ [file]: javaClass('Loads', body) }).map(({ message }) => message)).toEqual([
+      [
+        `Loads.second(Source,Log) is a copy of Loads.first(Source,Log) (${file}:4) apart from 1 value (${shown}).`,
+        'Extract one function that takes the differing values as parameters, and call it from both places.',
+        exceptionHint('near-duplicate', file),
+      ].join(' '),
+    ]);
   });
 });

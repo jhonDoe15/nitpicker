@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { classLimitFindings } from '../../../../shared/rules/size/class-limits.mts';
 import { inModule } from '../../builds/paths/module-path.mts';
-import { forwarderCounts } from './forwarder-counts.mts';
+import { forwarderCounts } from './forwarders/forwarder-counts.mts';
 import { inheritanceDepths } from './inheritance.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../shared/values/readers.mts';

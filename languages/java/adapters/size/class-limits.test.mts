@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readClassLimitFindings } from './class-limits.mts';
-import { forwarderCounts } from './forwarder-counts.mts';
+import { forwarderCounts } from './forwarders/forwarder-counts.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { findingsOf } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../shared/values/readers.mts';

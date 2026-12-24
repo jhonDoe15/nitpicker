@@ -92,7 +92,9 @@ pub fn run(rest: &[String]) {
     }
     let paths: Vec<PathBuf> = given.files.iter().map(|(path, _)| PathBuf::from(path)).collect();
     let only = (!named.is_empty()).then_some(named.as_slice());
-    let result = engine::runner::run(&paths, &Rust, only, min_tokens, &engine::Options::default());
+    let mut options = engine::Options::default();
+    options.language_mut::<super::Settings>().tests = std::sync::Arc::new(super::test_modules::TestModules::of(&paths));
+    let result = engine::runner::run(&paths, &Rust, only, min_tokens, &options);
     let shown = |path: &str| given.files.iter().find(|(read, _)| read == path).map_or(path.to_string(), |(_, shown)| shown.clone());
     let format = report::Format::given();
     if format == report::Format::Legacy {
@@ -181,9 +183,17 @@ fn each<T: Send>(files: &[(String, String)], command: &'static str, work: impl F
 /// function as `structure::Function` describes it.
 pub fn structure(rest: &[String]) {
     let started = Instant::now();
-    let given = given("rust-structure", rest, &[]);
+    let mut rest = rest.to_vec();
+    let only_tests = rest.iter().any(|argument| argument == "--test-files");
+    rest.retain(|argument| argument != "--test-files");
+    let given = given("rust-structure", &rest, &[]);
     let paths: Vec<PathBuf> = given.files.iter().map(|(path, _)| PathBuf::from(path)).collect();
     let tests = super::test_modules::TestModules::of(&paths);
+    if only_tests {
+        let declared: Vec<&String> = given.files.iter().filter(|(path, _)| tests.holds(std::path::Path::new(path))).map(|(_, shown)| shown).collect();
+        args::emit(given.out.as_deref(), &serde_json::json!({ "testFiles": declared }).to_string());
+        return;
+    }
     let counted = each(&given.files, "rust-structure", |file, shown| {
         let functions: Vec<_> = super::structure::functions_in(file, tests.holds(std::path::Path::new(&file.path))).into_iter().map(|function| super::structure::Function { source: shown.to_string(), ..function }).collect();
         (file.text.lines().count(), functions)

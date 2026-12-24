@@ -1,0 +1,10 @@
+{
+  "c67ccdb2d052": {
+    "verdict": "true",
+    "reason": "The recovery mail is sent on a virtual thread; the project's fix adds timeout(5000) to this verify."
+  },
+  "d56eff083e0e": {
+    "verdict": "true",
+    "reason": "The recovery mail is sent on a virtual thread; the project's fix adds timeout(5000) to this verify."
+  }
+}

@@ -24,7 +24,7 @@ import type {
 
 const CLONE_ANALYZER_MINIMUM = { lines: 5, tokens: 100, exactTokens: 50 };
 const SHOWN_TEXT = 40;
-const TYPES_ARE_NOT_VALUES = /\.(?:rs|java|kts?|go)$/u;
+const SHOWN_BEFORE = 12;
 const NORMALIZED_LITERALS = new Set<string | undefined>(['string', 'number', 'char']);
 
 const FIXES: Readonly<Record<string, string>> = {
@@ -59,6 +59,10 @@ function withoutSharedPrefix(value: string, other: string): string {
   return own.slice(cut);
 }
 
+function placeOf({ kind, start }: TreeNode): string {
+  return start === undefined ? `the ${kind}` : `the ${kind} on line ${String(start)}`;
+}
+
 function holeText(node: TreeNode, other: TreeNode): string {
   if (node.kind === 'none') {
     return 'nothing';
@@ -69,9 +73,25 @@ function holeText(node: TreeNode, other: TreeNode): string {
   if (node.kind === 'name' && node.text === other.text) {
     return withoutSharedPrefix(node.value ?? '', other.value ?? '');
   }
-  return node.text === undefined
-    ? `the ${node.kind} on line ${String(node.start)}`
-    : shortText(node.text, SHOWN_TEXT);
+  return node.text === undefined ? placeOf(node) : shortText(node.text, SHOWN_TEXT);
+}
+
+function textFromDifference(node: TreeNode, other: TreeNode): string {
+  const own = Array.from(node.value ?? '');
+  const theirs = Array.from(other.value ?? '');
+  const first = own.findIndex((character, index) => character !== theirs[index]);
+  const start = Math.max(0, (first === -1 ? own.length : first) - SHOWN_BEFORE);
+  return `...${shortText(own.slice(start).join(''), SHOWN_TEXT)}`;
+}
+
+function holeTexts(here: TreeNode, there: TreeNode): string {
+  const texts = [holeText(here, there), holeText(there, here)];
+  const [own, other] = texts;
+  if (own !== other) {
+    return texts.join(' / ');
+  }
+  const cut = [textFromDifference(here, there), textFromDifference(there, here)];
+  return (cut[0] === cut[1] ? [placeOf(here), placeOf(there)] : cut).join(' / ');
 }
 
 function holeList(parameters: readonly NearHole[], side: number): string {
@@ -79,15 +99,13 @@ function holeList(parameters: readonly NearHole[], side: number): string {
     parameters.map((parameter) => {
       const [here, there]: [TreeNode, TreeNode] =
         side === 0 ? [parameter.a, parameter.b] : [parameter.b, parameter.a];
-      return `${holeText(here, there)} / ${holeText(there, here)}`;
+      return holeTexts(here, there);
     }),
   );
 }
 
-function differingParts(parameters: readonly NearHole[], file: string): [string, number][] {
-  const types = TYPES_ARE_NOT_VALUES.test(file)
-    ? parameters.filter(({ a }) => a.kind === 'type').length
-    : 0;
+function differingParts(parameters: readonly NearHole[]): [string, number][] {
+  const types = parameters.filter(({ passable }) => !passable).length;
   const parts: [string, number][] = [
     ['value', parameters.length - types],
     ['type', types],
@@ -101,10 +119,10 @@ function countedParts(parts: readonly [string, number][]): string {
     .join(' and ');
 }
 
-function fixOf({ verdict, parameters = [] }: NearFinding, file: string): string {
+function fixOf({ verdict, parameters = [] }: NearFinding): string {
   const key =
     verdict === 'parameterizable'
-      ? differingParts(parameters, file)
+      ? differingParts(parameters)
           .map(([noun]) => `${noun}s`)
           .join(',')
       : verdict;
@@ -121,7 +139,7 @@ function differenceOf(finding: NearFinding, [here, other]: NearPair): string {
   }
   if (finding.verdict === 'parameterizable') {
     const parameters = finding.parameters ?? [];
-    return `apart from ${countedParts(differingParts(parameters, here.file))} (${holeList(parameters, here.side)})`;
+    return `apart from ${countedParts(differingParts(parameters))} (${holeList(parameters, here.side)})`;
   }
   const run = present(finding.run);
   return `in lines ${lines(present(run[here.side]))} here and ${lines(present(run[other.side]))} there`;
@@ -186,7 +204,7 @@ function nearDuplicateFinding(
       name: here.name,
       other: `${other.name} (${other.file}:${String(other.start)})`,
       difference: differenceOf(finding, pair),
-      fix: fixOf(finding, here.file).replace('{run}', () => String(run)),
+      fix: fixOf(finding).replace('{run}', () => String(run)),
     },
   });
 }

@@ -1,0 +1,25 @@
+diff --git a/shenyu-admin/src/main/java/org/apache/shenyu/admin/model/vo/DetailVO.java b/shenyu-admin/src/main/java/org/apache/shenyu/admin/model/vo/DetailVO.java
+index 656bfb3..bf719b2 100644
+--- a/shenyu-admin/src/main/java/org/apache/shenyu/admin/model/vo/DetailVO.java
++++ b/shenyu-admin/src/main/java/org/apache/shenyu/admin/model/vo/DetailVO.java
+@@ -237,6 +237,20 @@ public class DetailVO {
+                 .build();
+     }
+     
++    static DetailVO orEmpty(final DetailDO row) {
++        if (row == null) {
++            return new DetailVO();
++        }
++        return DetailVO.builder().id(row.getId())
++                .example(row.getExample())
++                .valueDesc(row.getValueDesc())
++                .fieldValue(row.getFieldValue())
++                .fieldId(row.getFieldId())
++                .dateUpdated(row.getDateUpdated())
++                .dateCreated(row.getDateCreated())
++                .build();
++    }
++
+     /**
+      * DetailVOBuilder.
+      */

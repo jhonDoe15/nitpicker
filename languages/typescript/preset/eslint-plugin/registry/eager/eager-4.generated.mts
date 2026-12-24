@@ -1,3 +1,4 @@
+import { rule as ruleReactNoUnstableSelectorResult } from '../../rules/react/stores/react-no-unstable-selector-result.mts';
 import { rule as ruleReactNoUnstableStoreSubscribe } from '../../rules/react/stores/react-no-unstable-store-subscribe.mts';
 import { rule as ruleReactPureStateUpdater } from '../../rules/react/state/react-pure-state-updater.mts';
 import { rule as ruleReactSingleStylingApproach } from '../../rules/react/react-single-styling-approach.mts';
@@ -34,6 +35,7 @@ import { rule as ruleUnboundedReactiveFanOut } from '../../rules/concurrency/rea
 import { rule as ruleUntestedRoundTrip } from '../../rules/round-trips/untested-round-trip.mts';
 
 export const partRules = {
+  'react-no-unstable-selector-result': ruleReactNoUnstableSelectorResult,
   'react-no-unstable-store-subscribe': ruleReactNoUnstableStoreSubscribe,
   'react-pure-state-updater': ruleReactPureStateUpdater,
   'react-single-styling-approach': ruleReactSingleStylingApproach,

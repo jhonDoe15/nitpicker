@@ -1,0 +1,256 @@
+import {
+  AST_NODE_TYPES as AST,
+  ASTUtils,
+  type TSESLint,
+  type TSESTree,
+} from '@typescript-eslint/utils';
+import { childNodes, isFunctionNode, parentOf, type Bindings } from './syntax.mts';
+
+const ROUTE = 'route';
+const METHODS: ReadonlySet<string> = new Set([
+  'all',
+  'delete',
+  'get',
+  'head',
+  'options',
+  'patch',
+  'post',
+  'put',
+  ROUTE,
+  'use',
+]);
+
+export type Step =
+  | { kind: 'parser'; call: TSESTree.CallExpression }
+  | { kind: typeof ROUTE; call: TSESTree.CallExpression; handlers: TSESTree.Node[] }
+  | { kind: 'use'; handlers: TSESTree.Node[] }
+  | { kind: 'scoped' }
+  | { kind: 'passed'; callee: TSESTree.Node };
+
+export type App = { router: boolean; parserElsewhere: boolean; steps: Step[] };
+
+type Placed = { call: TSESTree.CallExpression; step: Step };
+
+function isPath(node: TSESTree.Node): boolean {
+  const pending = [node];
+  return pending.every((next) => {
+    if (next.type === AST.Literal) {
+      return typeof next.value === 'string' && (next.value.startsWith('/') || next.value === '*');
+    }
+    if (next.type === AST.ArrayExpression) {
+      const elements = next.elements.filter((element) => element !== null);
+      for (const element of elements) {
+        pending.push(element);
+      }
+      return elements.length === next.elements.length;
+    }
+    return next.type === AST.TemplateLiteral;
+  });
+}
+
+function propertyName(callee: TSESTree.Node): string | undefined {
+  return callee.type === AST.MemberExpression
+    ? (ASTUtils.getPropertyName(callee) ?? undefined)
+    : undefined;
+}
+
+function objectName(callee: TSESTree.Node): string | undefined {
+  return callee.type === AST.MemberExpression && callee.object.type === AST.Identifier
+    ? callee.object.name
+    : undefined;
+}
+
+function parses(argument: TSESTree.Node, parsers: ReadonlySet<string>): boolean {
+  if (argument.type !== AST.CallExpression) {
+    return false;
+  }
+  const { callee } = argument;
+  if (callee.type === AST.MemberExpression) {
+    const method = propertyName(callee);
+    return parsers.has(objectName(callee) ?? '') && (method === 'json' || method === 'urlencoded');
+  }
+  return (
+    callee.type === AST.Identifier && ['json', 'urlencoded', 'bodyParser'].includes(callee.name)
+  );
+}
+
+function stepOf(call: TSESTree.CallExpression, method: string, parsers: ReadonlySet<string>): Step {
+  const first = call.arguments[0];
+  const pathed = first !== undefined && isPath(first);
+  const handlers: TSESTree.Node[] = call.arguments.slice(pathed ? 1 : 0);
+  if (method === ROUTE) {
+    return { kind: ROUTE, call, handlers: [call] };
+  }
+  const parsing = handlers.filter((handler) => parses(handler, parsers)).length;
+  if (method === 'use' && parsing > 0 && (pathed || parsing < handlers.length)) {
+    return { kind: 'scoped' };
+  }
+  const router = handlers.some(
+    (handler) => handler.type === AST.Identifier && handler.name.toLowerCase().includes('rout'),
+  );
+  if (method !== 'use' || pathed || router) {
+    return { kind: ROUTE, call, handlers };
+  }
+  return handlers.some((handler) => parses(handler, parsers))
+    ? { kind: 'parser', call }
+    : { kind: 'use', handlers };
+}
+
+function registration(
+  call: TSESTree.CallExpression,
+  app: string,
+  parsers: ReadonlySet<string>,
+): Step | undefined {
+  const { callee } = call;
+  if (callee.type === AST.MemberExpression && !callee.computed && objectName(callee) === app) {
+    const method = propertyName(callee) ?? '';
+    const registers =
+      METHODS.has(method) && call.arguments.length > (method === 'use' || method === ROUTE ? 0 : 1);
+    return registers ? stepOf(call, method, parsers) : undefined;
+  }
+  const handed = call.arguments.some(
+    (given) => given.type === AST.Identifier && given.name === app,
+  );
+  const serves =
+    callee.type === AST.Identifier && ['createServer', 'request'].includes(callee.name);
+  return handed && !serves ? { kind: 'passed', callee } : undefined;
+}
+
+type Source = Readonly<TSESLint.SourceCode>;
+
+function ancestorsOf(source: Source, node: TSESTree.Node): TSESTree.Node[] {
+  return source.getAncestors(node).toReversed();
+}
+
+function blockOf(source: Source, call: TSESTree.Node): TSESTree.Node | undefined {
+  const at = ancestorsOf(source, call).find(
+    (up) =>
+      up.type !== AST.AwaitExpression &&
+      up.type !== AST.VariableDeclarator &&
+      up.type !== AST.VariableDeclaration,
+  );
+  const block = at?.type === AST.ExpressionStatement ? parentOf(at) : at;
+  return block?.type === AST.Program || block?.type === AST.BlockStatement ? block : undefined;
+}
+
+function isConditional(up: TSESTree.Node): boolean {
+  const statement =
+    up.type.endsWith('Statement') &&
+    up.type !== AST.ExpressionStatement &&
+    up.type !== AST.BlockStatement;
+  if (statement || !isFunctionNode(up)) {
+    return statement;
+  }
+  const parent = parentOf(up);
+  return parent?.type !== AST.CallExpression || parent.callee !== up;
+}
+
+function inOrder(source: Source, call: TSESTree.Node, home: TSESTree.Node): boolean {
+  const block = blockOf(source, call);
+  if (block === undefined || (block !== home && !ancestorsOf(source, block).includes(home))) {
+    return false;
+  }
+  const ancestors = ancestorsOf(source, call);
+  const end = ancestors.indexOf(home);
+  return !ancestors.slice(0, end === -1 ? ancestors.length : end).some(isConditional);
+}
+
+function createsApp(init: TSESTree.Node | undefined, express: ReadonlySet<string>): boolean {
+  if (init?.type !== AST.CallExpression) {
+    return false;
+  }
+  if (init.callee.type === AST.MemberExpression) {
+    return propertyName(init.callee) === 'Router' && express.has(objectName(init.callee) ?? '');
+  }
+  return init.callee.type === AST.Identifier && express.has(init.callee.name);
+}
+
+function homeOf(declarator: TSESTree.VariableDeclarator): TSESTree.Node | undefined {
+  const home = parentOf(declarator.parent);
+  return home?.type === AST.ExportNamedDeclaration ? parentOf(home) : home;
+}
+
+const FOLLOWED: ReadonlySet<string> = new Set([
+  AST.MemberExpression,
+  AST.CallExpression,
+  AST.ReturnStatement,
+  AST.ExportDefaultDeclaration,
+  AST.ExportSpecifier,
+]);
+
+function isExports(target: TSESTree.Node): boolean {
+  const object = objectName(target);
+  return object === 'module' || object === 'exports';
+}
+
+function onlyFollowed(nodes: readonly TSESTree.Node[], name: string): boolean {
+  let declared = 0;
+  const followed = nodes.every((node) => {
+    if (node.type !== AST.Identifier || node.name !== name) {
+      return true;
+    }
+    const parent = parentOf(node);
+    if (parent?.type === AST.VariableDeclarator && parent.id === node) {
+      declared += 1;
+      return true;
+    }
+    if (parent?.type === AST.AssignmentExpression) {
+      return isExports(parent.left);
+    }
+    return parent !== undefined && FOLLOWED.has(parent.type);
+  });
+  return followed && declared === 1;
+}
+
+function createsRouter(init: TSESTree.Node | undefined): boolean {
+  if (init?.type !== AST.CallExpression) {
+    return false;
+  }
+  const name = init.callee.type === AST.Identifier ? init.callee.name : propertyName(init.callee);
+  return name === 'Router';
+}
+
+function boundTo(bindings: Bindings, module: string): string[] {
+  return [...bindings].filter(([, bound]) => bound === module).map(([name]) => name);
+}
+
+export function apps(source: Source, program: TSESTree.Program, bindings: Bindings): App[] {
+  const keys = source.visitorKeys;
+  const express = new Set(boundTo(bindings, 'express'));
+  if (express.size === 0) {
+    return [];
+  }
+  const parsers = new Set([...express, ...boundTo(bindings, 'body-parser')]);
+  const nodes = [...childNodes(program, keys)];
+  const calls = nodes.filter((node) => node.type === AST.CallExpression);
+  const parserElsewhere = calls.some(
+    (call) => parses(call, parsers) && parentOf(call)?.type !== AST.CallExpression,
+  );
+  return nodes.flatMap((node) => {
+    if (node.type !== AST.VariableDeclarator || node.id.type !== AST.Identifier) {
+      return [];
+    }
+    const home = homeOf(node);
+    const { name } = node.id;
+    if (
+      home === undefined ||
+      !createsApp(node.init ?? undefined, express) ||
+      !onlyFollowed(nodes, name)
+    ) {
+      return [];
+    }
+    const placed: Placed[] = calls
+      .flatMap((call) => {
+        const step = registration(call, name, parsers);
+        return step === undefined ? [] : [{ call, step }];
+      })
+      .toSorted((left, right) => left.call.range[0] - right.call.range[0]);
+    const ordered = placed.every(
+      ({ call, step }) => step.kind === 'passed' || inOrder(source, call, home),
+    );
+    const steps = placed.map(({ step }) => step);
+    return ordered
+      ? [{ router: createsRouter(node.init ?? undefined), parserElsewhere, steps }]
+      : [];
+  });
+}
