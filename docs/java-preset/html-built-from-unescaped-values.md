@@ -18,7 +18,7 @@ rule, so it runs the same on Gradle and Maven builds. The finding is on the mark
   declaration and assignment in the file (`other.name = ...` included) sets to a string literal only, and a name
   that every declaration in the file types with an enum of the same file that does not override `toString`. Text inside `new ...Exception(...)`,
   a logger call (`log.warn`) or `Assert` is a message and is not reported, and neither is a component tag such as
-  `<Link`. Building the page with a template engine that escapes (Thymeleaf, `kotlinx.html`) never matches.
+  `<Link`. A `<word>` after a `--flag` in usage text (`--out <dir>`) is a placeholder, not markup. Building the page with a template engine that escapes (Thymeleaf, `kotlinx.html`) never matches.
 - **Not covered:** test sources and files under `exclude`; markup built across several statements (`StringBuilder`
   appends) and a value escaped in another method.
 

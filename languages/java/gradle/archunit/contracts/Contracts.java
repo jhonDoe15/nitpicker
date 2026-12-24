@@ -57,7 +57,7 @@ final class Contracts {
     boolean handler = takesRequestFirst(method) || isOutboundClient(method.getOwner());
     boolean webEntry = handler && InfrastructureTypes.TRANSPORT.equals(kind);
     boolean clientEntity = (Spring.isResponseEntity(leaked) || leaked.getName().equals("org.springframework.http.HttpEntity"))
-        && Spring.usesHttpClient(method.getOwner());
+        && Outbound.of(method.getOwner(), Spring.isResponseEntity(leaked)).contains(method);
     if (kind == null || webEntry || clientEntity || coveredElsewhere(face, kind, method.getOwner(), leaked)) {
       return;
     }
