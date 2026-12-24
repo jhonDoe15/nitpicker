@@ -12,6 +12,8 @@ pub struct ClosedSet {
     pub file: String,
     /// The members are written with the name of the set: `Status.Open`.
     pub qualified: bool,
+    /// The property that tells the objects of a union apart.
+    pub tag: Option<String>,
 }
 
 /// What a value is declared as.
@@ -39,8 +41,19 @@ impl Over {
     }
 }
 
+/// Where an unnamed member goes.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Form {
+    #[default]
+    Default,
+    LastBranch,
+    NoBranch,
+}
+
+/// A `switch`, a chain of `if`s or a nested conditional.
 #[derive(Clone, Debug, Default)]
 pub struct Switch {
+    pub form: Form,
     pub file: String,
     /// The line of the default arm.
     pub line: usize,
@@ -117,6 +130,17 @@ static SAID: LazyLock<Regex> = LazyLock::new(|| {
     .expect("pattern")
 });
 
+static SLOT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\$\{([^}]*)\}").expect("pattern"));
+
+/// The code without its texts, keeping what a template puts into one.
+fn code(written: &str) -> String {
+    let kept = |text: &regex::Captures| match text[0].starts_with('`') {
+        true => SLOT.captures_iter(&text[0]).map(|slot| format!(" {} ", &slot[1])).collect(),
+        false => "''".to_string(),
+    };
+    TEXT.replace_all(written, kept).into_owned()
+}
+
 fn is_loud(code: &str) -> bool {
     let says = |text: regex::Match| text.as_str().split_whitespace().count() > 2 && SAID.is_match(text.as_str());
     TEXT.find_iter(code).any(says) || LOUD.is_match(&TEXT.replace_all(code, "''"))
@@ -135,9 +159,15 @@ impl Switch {
         is_loud(&self.fallback) || is_loud(&self.after)
     }
 
-    /// The default works with the value itself, as in `default: return titleCase(status)`.
+    /// The fallback works with the value itself, as in `default: return titleCase(status)`; a text that only spells
+    /// its name is no use of it.
     pub fn passes_on(&self) -> bool {
-        mentions(&self.fallback, &self.value)
+        mentions(&code(&self.fallback), &self.value)
+    }
+
+    /// The fallback works with the object that holds the value.
+    pub fn passes_on_holder(&self) -> bool {
+        self.value.rsplit_once('.').is_some_and(|(holder, _)| mentions(&code(&self.fallback), holder))
     }
 
     pub fn names_all(&self, members: &[String]) -> bool {
