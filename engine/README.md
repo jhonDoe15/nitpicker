@@ -1243,6 +1243,7 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
 | a turbofish in the path of a struct pattern: `m::B::<F> { x }` | the turbofish |
 | a higher-ranked bound behind a `+`: `impl A + for<'a> B<'a>` | `for<'a>` |
 | a function or macro named like a primitive type: `char::<_, E>('#')`, `str![..]` | the last letter becomes `_`; rules still read the real name |
+| `safe fn`, `safe static` and `unsafe static` in an `extern` block | `safe`, `unsafe` |
 
 - `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above; `--depth` adds the code
   model's row of each module, the design facts and the repeated conditions, `--imports` one row per import from a

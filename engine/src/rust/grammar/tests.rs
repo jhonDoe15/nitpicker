@@ -40,6 +40,8 @@ fn valid_rust_the_grammar_rejects_is_read() {
         "fn a() -> impl A + for<'a> B<'a> {}",
         "fn a(x: &(dyn A + for<'a, 'b> Fn(&'a P, &'b P) -> P)) {}",
         "fn a(#[files(\"x\")] #[case] p: P, #[case] #[b] q: Q) {}",
+        "unsafe extern \"C\" { safe fn a(); pub safe static B: u8; unsafe static C: u8; }",
+        "unsafe extern { safe fn a(); }",
         "type A = fn(#[a] #[b] u8);",
         "fn a<T: Fn() -> P, const N: usize>(#[a] #[b] p: T) {}",
     ];
@@ -50,7 +52,7 @@ fn valid_rust_the_grammar_rejects_is_read() {
 
 #[test]
 fn a_file_that_is_no_rust_stays_unread() {
-    for source in ["fn a() { let B { #[cfg(test)] x, y } = ; }", "fn a() { let B { #[cfg(test)] x = z; }"] {
+    for source in ["fn a() { let B { #[cfg(test)] x, y } = ; }", "fn a() { let B { #[cfg(test)] x = z; }", "safe fn a() {}", "impl S { safe fn a() {} }"] {
         assert!(!is_read(source), "{source}");
     }
 }

@@ -12,7 +12,7 @@ use lexer::Tokens;
 use std::ops::Range;
 
 /// What every mask starts from: without one of these there is nothing to change.
-const SIGNS: &[&str] = &["#", "::", "!", "for"];
+const SIGNS: &[&str] = &["#", "::", "!", "for", "safe", "unsafe"];
 
 /// The text with the constructs masked that are valid Rust and that the grammar rejects, or `None` when it has none.
 pub fn masked(text: &str) -> Option<String> {
@@ -42,6 +42,8 @@ fn mask(tokens: &Tokens, at: usize) -> Option<Mask> {
         "#" if next == "[" => attribute(tokens, at),
         "{" if patterns::is_struct_pattern(tokens, at) => return patterns::turbofish(tokens, at).map(|(first, last)| blank(tokens, first, last)),
         "for" if next == "<" && tokens.before(at, 1) == "+" => tokens.generics_end(at + 1),
+        "safe" if matches!(next, "fn" | "static") && is_foreign(tokens, at) => Some(at),
+        "unsafe" if next == "static" && is_foreign(tokens, at) => Some(at),
         name if PRIMITIVES.contains(&name) && names_no_type(tokens, at) => {
             let end = tokens.bytes(at, at).end;
             return Some(Mask { bytes: end - 1..end, with: b'_' });
@@ -62,6 +64,12 @@ fn names_no_type(tokens: &Tokens, at: usize) -> bool {
         "!" => matches!(tokens.at(at + 2), "(" | "[" | "{"),
         _ => false,
     }
+}
+
+/// Whether a token stands directly in the body of an `extern` block.
+fn is_foreign(tokens: &Tokens, at: usize) -> bool {
+    let body = tokens.around(at).filter(|open| tokens.at(*open) == "{");
+    body.is_some_and(|open| tokens.before(open, 1) == "extern" || tokens.before(open, 2) == "extern")
 }
 
 /// The last token of an attribute that stands where the grammar takes none: on a field of a struct pattern, or on a
