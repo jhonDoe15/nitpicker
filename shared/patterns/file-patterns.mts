@@ -1,0 +1,12 @@
+export const CODE_FILE = /\.[cm]?[jt]sx?$/u;
+export const SCRIPT_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
+export const JAVASCRIPT_FILE = /\.[cm]?jsx?$/u;
+export const TYPESCRIPT_FILE = /\.[cm]?tsx?$/u;
+export const PLAIN_SCRIPT_FILE = /\.[cm]?[jt]s$/u;
+export const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
+export const TYPE_TEST_FILE = /\.(?:test|spec)-d\.[cm]?[jt]sx?$/u;
+export const PACKAGE_MANIFEST_PATH = /(?:^|\/)package\.json$/u;
+export const DEPENDENCY_FOLDER_PATH = /(?:^|\/)node_modules\//u;
+export const TEST_SUPPORT_FOLDER_PATH = /(?:^|\/)test-support\//u;
+export const DOMAIN_FOLDER_PATH = /(?:^|\/)features\/[^/]+\/domain\//u;
+export const DRIVE_ROOT = /^[A-Za-z]:\//u;

@@ -22,6 +22,7 @@ const COVERAGE_CONFIGURATION_FILES = [
   'shared/head-policy.mjs',
   'shared/policy.mjs',
   'languages/typescript/adapters/test-runners/v8-coverage/loaded-sources.cjs',
+  'languages/typescript/adapters/patterns/node-patterns.cjs',
   'languages/typescript/adapters/test-runners/vitest/test-timeouts-setup.mjs',
   ...TEST_RUNNER_CONFIGURATION_FILES,
   'languages/typescript/preset/defaults/vitest.quality.config.ts',

@@ -19,8 +19,8 @@ import {
   isListenMethod,
 } from './emitter-modules.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
+import { TYPESCRIPT_FILE } from '../../../../../../shared/patterns/file-patterns.mts';
 
-const TYPESCRIPT_FILE = /\.[cm]?tsx?$/u;
 const MODULE_PATH = /\/node_modules\/(?:@types\/)?((?:@[^/]+\/)?[^/]+)\//gu;
 const MAX_BASES = 32;
 

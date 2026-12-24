@@ -9,6 +9,7 @@ import {
   type Fix,
   type Planned,
 } from './core-recipe-facts.mts';
+import { SCRIPT_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
 type CoreEdit = { readonly start: number; readonly end: number; readonly text: string };
 export type CorePlan = { readonly edits: readonly CoreEdit[] } | { readonly declined: string };
@@ -40,7 +41,6 @@ function typescriptParser(): Parser {
   }
   return parser;
 }
-const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 
 function lint(name: string, text: string, { rule, options }: CoreRecipe) {
   const linter = new TSESLint.Linter({ configType: 'flat' });
@@ -131,7 +131,7 @@ export function coreRuleRecipe(
       const planned = files
         .filter(
           ({ path: name }) =>
-            SOURCE_FILE.test(name) && inputs.isExcepted?.(recipe.rule, name) !== true,
+            SCRIPT_FILE.test(name) && inputs.isExcepted?.(recipe.rule, name) !== true,
         )
         .map((file) => fileFixes(recipe, file));
       return {

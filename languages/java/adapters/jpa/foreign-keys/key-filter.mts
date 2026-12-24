@@ -5,10 +5,10 @@ import { blankLiterals } from '../../review-rules/java-sources.mts';
 import { braceDepths } from '../fetches/graph-texts.mts';
 import { classIndex, readSource, superclassOf } from '../jpa-source-filters.mts';
 import { FOREIGN_KEY_RULE, foreignKeyGate } from './key-gate.mts';
+import { CLASS_DECLARATION_NAME } from '../../../../../shared/patterns/text-patterns.mts';
 
 const pathInside: (root: string, file: string) => string | undefined = insideProject;
 const MAX_ANCESTORS = 12;
-const CLASS_NAME = /\bclass\s+(\w+)/gu;
 const ENTITY = /@\s*(?:[\w.]*\.)?Entity\b/u;
 const OWN_TABLES = /@\s*(?:[\w.]*\.)?Inheritance\s*\([^)]*\b(?:JOINED|TABLE_PER_CLASS)\b/u;
 function offsetOfLine(text: string, line: number): number {
@@ -22,7 +22,7 @@ function ownerAt(source: string, line: number): string | undefined {
   const text = blankLiterals(source);
   const depths = braceDepths(text);
   const offset = offsetOfLine(text, line);
-  const owners = [...text.matchAll(CLASS_NAME)].filter((match) => {
+  const owners = [...text.matchAll(CLASS_DECLARATION_NAME)].filter((match) => {
     const open = text.indexOf('{', match.index);
     return (
       open >= 0 &&

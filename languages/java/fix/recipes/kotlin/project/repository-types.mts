@@ -1,5 +1,6 @@
 import { escapeRegExp } from '../shared/kotlin-scan.mts';
 import { projectLines } from '../../../project/project-lines.mts';
+import { COMMENT_LINE } from '../../../../../../shared/patterns/text-patterns.mts';
 
 const SOURCES = ['*.kt', '*.java'];
 const HEADER_LINES = 4;
@@ -11,7 +12,6 @@ const BATCH_BASES = new Set([
 const NESTING = [1, 2, 3, 4, 5, 6];
 const GENERICS = /<[^<>]*>/gu;
 const CHUNK_BREAK = /^--$/u;
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u;
 const LINE_COMMENT = /\/\/.*$|\/\*.*?\*\//gu;
 
 export type RepositoryTypes = { readonly hasBatchCalls: (type: string) => boolean };

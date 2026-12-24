@@ -10,6 +10,7 @@ import {
   dataFileKind,
 } from '../../conventions/measures/data-conventions.mts';
 import { readHeadPolicy } from '../../preset/head-policy.mts';
+import { SCRIPT_FILE } from '../../../../shared/patterns/file-patterns.mts';
 
 type Conventions = Readonly<Record<string, unknown>>;
 type LayerSettings = {
@@ -31,8 +32,6 @@ const followedPrettierOptions: (conventions: Conventions) => Prettier.Options =
   untypedFollowedPrettierOptions;
 const prettierConventionOptions: (conventions: Conventions) => Prettier.Options =
   untypedPrettierConventionOptions;
-
-const CODE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 
 export async function layeredPrettierOptions(
   prettier: Pick<typeof Prettier, 'resolveConfig'>,
@@ -81,7 +80,7 @@ function conventionOptions(
   { followed }: { readonly followed: boolean },
 ): Prettier.Options {
   const conventions = fieldsOf(readHeadPolicy().conventions);
-  if (CODE_FILE.test(relativePath)) {
+  if (SCRIPT_FILE.test(relativePath)) {
     return followed ? followedPrettierOptions(conventions) : prettierConventionOptions(conventions);
   }
   const kind = dataFileKind(relativePath);
