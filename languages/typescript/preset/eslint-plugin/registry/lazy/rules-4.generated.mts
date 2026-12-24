@@ -1,6 +1,9 @@
 type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
 
 export const partLoaders: RuleLoaders = {
+  'react-no-unstable-store-subscribe': () =>
+    import('../../rules/react/stores/react-no-unstable-store-subscribe.mts'),
+  'react-pure-state-updater': () => import('../../rules/react/state/react-pure-state-updater.mts'),
   'react-single-styling-approach': () =>
     import('../../rules/react/react-single-styling-approach.mts'),
   'react-test-no-implementation-details': () =>

@@ -29,6 +29,9 @@ ruleTester.run('no-malformed-query-text', rule, {
     "let q = ''; if (x) q = 'SELECT * FROM t WHERE a =';",
     "qb.append(' AND a = ').append(value);",
     "function f() { return ' AND a = '; }",
+    "factory()('SELECT * FROM t WHERE a = ');",
+    "const q = 'SELECT * FROM t WHERE a = ' + `${id}`;",
+    'latex`\\unicode`;',
   ]),
   invalid: failing([
     "function f() { let where = ''; if (group) { where += ' AND group_id LIKE '; params.push(group); } return where; }",

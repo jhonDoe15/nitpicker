@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, type SourceContext } from '../analysis/constant-resolution.mts';
+import type { SourceContext } from '../analysis/constant-resolution.mts';
 import { ASSERTION_FORMS, unwrapOf } from '../typed/syntax-views.mts';
 import { nameOf } from '../typed/node-views.mts';
 
@@ -17,15 +17,20 @@ function capturesParts(separator: TSESTree.Node | undefined): boolean {
   );
 }
 
+function isLimitedSplit({ callee, arguments: args }: TSESTree.CallExpression): boolean {
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    nameOf(callee.property) === 'split' &&
+    args.length === 2 &&
+    !capturesParts(args[0])
+  );
+}
+
 function limitOf(node: TSESTree.CallExpression): number | undefined {
-  const { callee, arguments: args } = node;
-  const [separator, limit] = args;
+  const [, limit] = node.arguments;
   if (
-    callee.type !== AST_NODE_TYPES.MemberExpression ||
-    callee.computed ||
-    nameOf(callee.property) !== 'split' ||
-    args.length !== 2 ||
-    capturesParts(separator) ||
+    !isLimitedSplit(node) ||
     limit?.type !== AST_NODE_TYPES.Literal ||
     typeof limit.value !== 'number' ||
     !Number.isInteger(limit.value)
@@ -35,24 +40,34 @@ function limitOf(node: TSESTree.CallExpression): number | undefined {
   return limit.value >= MIN_LIMIT ? limit.value : undefined;
 }
 
-function readsLast(node: TSESTree.Node, limit: number): boolean {
-  const user: TSESTree.Node | undefined = node.parent;
-  if (user === undefined) {
-    return false;
-  }
-  if (user.type === AST_NODE_TYPES.MemberExpression && user.object === node) {
-    if (user.computed) {
-      return user.property.type === AST_NODE_TYPES.Literal && user.property.value === limit - 1;
-    }
-    return (
-      (nameOf(user.property) === 'pop' || nameOf(user.property) === 'at') &&
-      readsLastCall(user, limit)
-    );
+function memberReadsLast(user: TSESTree.MemberExpression, limit: number): boolean {
+  if (user.computed) {
+    return user.property.type === AST_NODE_TYPES.Literal && user.property.value === limit - 1;
   }
   return (
-    user.type === AST_NODE_TYPES.VariableDeclarator &&
+    (nameOf(user.property) === 'pop' || nameOf(user.property) === 'at') &&
+    readsLastCall(user, limit)
+  );
+}
+
+function readsLast(node: TSESTree.Node, limit: number): boolean {
+  const user: TSESTree.Node | undefined = node.parent;
+  if (user?.type === AST_NODE_TYPES.MemberExpression && user.object === node) {
+    return memberReadsLast(user, limit);
+  }
+  return (
+    user?.type === AST_NODE_TYPES.VariableDeclarator &&
     user.init === node &&
     destructuresLast(user.id, limit)
+  );
+}
+
+function isMinusOne(index: TSESTree.Node | undefined): boolean {
+  return (
+    index?.type === AST_NODE_TYPES.UnaryExpression &&
+    index.operator === '-' &&
+    index.argument.type === AST_NODE_TYPES.Literal &&
+    index.argument.value === 1
   );
 }
 
@@ -64,14 +79,7 @@ function readsLastCall(member: TSESTree.MemberExpression, limit: number): boolea
   if (nameOf(member.property) === 'pop') {
     return call.arguments.length === 0;
   }
-  const [index] = call.arguments;
-  return (
-    index?.type === AST_NODE_TYPES.UnaryExpression &&
-    index.operator === '-' &&
-    index.argument.type === AST_NODE_TYPES.Literal &&
-    index.argument.value === 1 &&
-    limit >= MIN_LIMIT
-  );
+  return isMinusOne(call.arguments[0]) && limit >= MIN_LIMIT;
 }
 
 function destructuresLast(pattern: TSESTree.Node, limit: number): boolean {
@@ -93,7 +101,9 @@ function bindingOf(node: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 function variableReads(context: SourceContext, id: TSESTree.Identifier, limit: number): boolean {
-  const references = findVariable(context, id, id.name)?.references ?? [];
+  const references = context.sourceCode
+    .getDeclaredVariables(id.parent)
+    .flatMap((variable) => variable.references);
   return references.some(({ identifier, init }) => !init && readsLast(identifier, limit));
 }
 

@@ -9,6 +9,13 @@ const error = [{ messageId: 'allInterfaces' as const }];
 
 tester.run('no-listen-on-all-interfaces', rule, {
   valid: [
+    { filename, code: `${HTTP}const fs = require('node:fs');\nfs.listen(port);` },
+    { filename, code: `${HTTP}http[factory](h).listen(port);` },
+    { filename, code: `${HTTP}new http[factory](h).listen(port);` },
+    { filename, code: `${HTTP}makeServers()[0].listen(port);` },
+    { filename, code: `${HTTP}server.listen(port);` },
+    { filename, code: `${HTTP}function start(server) { server.listen(port); }` },
+    { filename, code: `${HTTP}const a = b; const b = a; a.listen(port);` },
     {
       filename,
       code: `${HTTP}const callbackServer = http.createServer(h); callbackServer.listen(port, 'localhost', () => open(url));`,
@@ -112,5 +119,19 @@ tester.run('no-listen-on-all-interfaces', rule, {
       code: `import { app } from 'electron';\n${HTTP}const server = http.createServer(h); server.listen(5000);`,
     },
     { filename, code: "import Koa from 'koa';\nconst app = new Koa();\napp.listen(port);" },
+    {
+      filename: plain,
+      code: `${HTTP}const startOauth = () => { const s = http.createServer(h); s.listen(port); };`,
+    },
+    {
+      filename: plain,
+      code: `${HTTP}class Flow { login() { const s = http.createServer(h); s.listen(port); } }`,
+    },
+    { filename, code: `${HTTP}const s = await http.createServer(h); s.listen(port);` },
+    { filename, code: `${HTTP}(await http.createServer(h)).listen(port);` },
+    {
+      filename,
+      code: "import express from 'express';\nconst app = express(); app.use(mw).listen(port);",
+    },
   ].map((entry) => ({ ...entry, errors: error })),
 });

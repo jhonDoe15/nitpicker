@@ -186,3 +186,25 @@ tester.run('react-no-unstable-memo-props', rule, {
     ),
   ],
 });
+
+tester.run('react-no-unstable-memo-props with unusual attribute values', rule, {
+  valid: ['return <Row style={/* none */} />;', 'return <Row style={globalStyle} />;'].map(
+    (body) => ({ filename, code: inList(body) }),
+  ),
+  invalid: [invalid('return <Row icon=<span /> />;', 'Row', `\`icon\` (${ELEMENT})`)],
+});
+
+const broken = path.join(root, 'broken');
+mkdirSync(path.join(broken, 'src/ui'), { recursive: true });
+writeFileSync(path.join(broken, 'package.json'), '{ not json');
+
+tester.run('react-no-unstable-memo-props beside an unreadable manifest', rule, {
+  valid: [],
+  invalid: [
+    {
+      filename: path.join(broken, 'src/ui/list.tsx'),
+      code: `import { memo } from 'react';\nconst Local = memo(function Local() { return <li />; });\nexport function List({ pick }) { return <Local onPick={() => pick(1)} />; }`,
+      errors: [{ messageId: 'unstableProps' }],
+    },
+  ],
+});

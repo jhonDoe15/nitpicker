@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../../security/security-values.mts';
 import { estreeCallView } from '../../support/io/call-views.mts';
 import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { contains, nameOf } from '../../typed/node-views.mts';
 import { calleeName, isFunction } from '../../typed/syntax-views.mts';
 import {
@@ -116,14 +117,17 @@ function hasForeignKey(call: Call, items: ReadonlySet<string>, keys: VisitorKeys
     );
 }
 
-function isCarried(call: Call, keys: VisitorKeys): boolean {
-  const top = chainFrom(call).at(-1) ?? call;
+function assignedTo(call: Call): TSESTree.Node | undefined {
+  const top = lastOf(chainFrom(call), call);
   const value = top.parent?.type === AST_NODE_TYPES.AwaitExpression ? top.parent : top;
   const holder = value.parent;
-  const target =
-    holder?.type === AST_NODE_TYPES.AssignmentExpression && holder.right === value
-      ? holder.left
-      : undefined;
+  return holder?.type === AST_NODE_TYPES.AssignmentExpression && holder.right === value
+    ? holder.left
+    : undefined;
+}
+
+function isCarried(call: Call, keys: VisitorKeys): boolean {
+  const target = assignedTo(call);
   return (
     target?.type === AST_NODE_TYPES.Identifier &&
     chainArguments(call).some((argument) => referencedNames(argument, keys).has(target.name))
@@ -132,7 +136,7 @@ function isCarried(call: Call, keys: VisitorKeys): boolean {
 
 function isRead(call: Call, context: Context): boolean {
   const method = estreeCallView(call, context).method;
-  return method !== undefined && READ_WORDS.has(wordsOf(method)[0] ?? '');
+  return method !== undefined && READ_WORDS.has(String(wordsOf(method)[0]));
 }
 
 export function adviceOf(call: Call, found: EnclosingLoop, context: Context): Advice {

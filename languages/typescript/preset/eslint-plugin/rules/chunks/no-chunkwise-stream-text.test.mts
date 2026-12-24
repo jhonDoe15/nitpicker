@@ -30,6 +30,14 @@ type Invalid = { readonly code: string; readonly id: 'collected' | 'decoded' | '
 
 const INVALID: readonly Invalid[] = [
   {
+    code: 'const state = { out: "" }; child.stdout.on("data", (chunk) => { state.out += chunk; });',
+    id: 'collected',
+  },
+  {
+    code: 'let out = ""; socket.on("data", (chunk: Buffer | string) => { out += chunk; });',
+    id: 'collected',
+  },
+  {
     code: 'let out = ""; child.stdout.on("data", (chunk) => { out += chunk; });',
     id: 'collected',
   },
@@ -98,6 +106,11 @@ tester.run('no-chunkwise-stream-text', rule, {
     'let out = ""; (async () => { for await (const chunk of Readable.from(["a"])) { out += chunk; } })();',
     'const source = Readable.from(["a"]); let out = ""; source.on("data", (chunk) => { out += chunk; });',
     'let out = ""; (async () => { for await (const chunk of fs.createReadStream("x", "utf8")) { out += chunk; } })();',
+    'const holder: { frame?: Uint8Array } = {}; (async () => { for await (holder.frame of frames) log(holder.frame); })();',
+    'let out = ""; for (const part of ["a", "b"]) { out += part; }',
+    'let last = ""; child.stdout.on("data", (chunk) => { last = chunk; });',
+    'declare const collect: (chunk: Buffer) => void; child.stdout.on("data", collect);',
+    'child.stdout.on("data", () => { done(); });',
   ].map(body),
   invalid: INVALID.map(({ code, id }) => ({ ...body(code), errors: [kinds(id)] })),
 });

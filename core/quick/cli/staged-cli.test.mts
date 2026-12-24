@@ -155,8 +155,8 @@ describe('nitpicker --staged', () => {
     writeFiles(project.root, { 'src/main/staged.ts': dirty('staged-finding') });
     const indexFile = path.join(makeTemporaryRoot('nitpicker-staged-index-'), 'index');
     process.env['GIT_INDEX_FILE'] = indexFile;
-    fixtureGit(project.root, ['read-tree', 'HEAD']);
-    fixtureGit(project.root, ['add', '--', 'src/main/staged.ts']);
+    fixtureGit(project.root, ['read-tree', 'HEAD'], { indexFile });
+    fixtureGit(project.root, ['add', '--', 'src/main/staged.ts'], { indexFile });
 
     const { exitCode } = await run(project, ['--staged'], { GIT_INDEX_FILE: indexFile });
 

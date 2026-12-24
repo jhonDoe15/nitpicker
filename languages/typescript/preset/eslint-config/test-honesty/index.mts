@@ -138,6 +138,8 @@ function honestyRulesBlock(
       'nitpicker/no-weak-assertion': ERROR,
       'nitpicker/no-fixed-port-in-tests': ERROR,
       'nitpicker/no-unhandled-request-passthrough': ERROR,
+      'nitpicker/no-moving-image-in-tests': ERROR,
+      'nitpicker/no-inherited-git-environment': ERROR,
       'nitpicker/no-listing-order-in-assertions': ERROR,
       'nitpicker/no-wall-clock-bound-in-tests': ERROR,
       ...matcherRules(runner),
@@ -171,6 +173,8 @@ function setupFileBlocks(setupFiles: string[]) {
       rules: {
         'nitpicker/no-production-imports-in-setup-files': ERROR,
         'nitpicker/no-unhandled-request-passthrough': ERROR,
+        'nitpicker/no-moving-image-in-tests': ERROR,
+        'nitpicker/no-inherited-git-environment': ERROR,
       },
     },
   ];

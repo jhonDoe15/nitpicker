@@ -27,6 +27,11 @@ const MARKERS = new Set([
   'paginateListObjectVersions',
 ]);
 const SEARCH_LIMITS = new Set(['LIMIT', 'limit']);
+const RESULT_WRAPPERS = new Set<AST_NODE_TYPES>([
+  AST_NODE_TYPES.AwaitExpression,
+  AST_NODE_TYPES.ChainExpression,
+  AST_NODE_TYPES.TSNonNullExpression,
+]);
 const RESULT_PARTS = new Set(['promise', 'KeyCount', 'Contents', 'length']);
 const TEST_OPERATORS = new Set(['>', '>=', '<', '<=', '===', '!==', '==', '!=']);
 
@@ -42,9 +47,8 @@ function namesIn(root: Node): Set<string> {
   return names;
 }
 
-function scopeOf(node: Node): Node {
-  const ancestors = ancestorsOf(node);
-  return ancestors.find((each) => isFunctionNode(each)) ?? ancestors.at(-1) ?? node;
+function scopeOf(sourceCode: SourceCode, node: Node): Node {
+  return ancestorsOf(node).find((each) => isFunctionNode(each)) ?? sourceCode.ast;
 }
 
 function objectKeys(node: Node | undefined): Set<string> | undefined {
@@ -67,30 +71,32 @@ function objectKeys(node: Node | undefined): Set<string> | undefined {
   return keys;
 }
 
-function passesResult(parent: Node | undefined, current: Node): parent is Node {
+function isResultPart(parent: TSESTree.MemberExpression, current: Node): boolean {
   return (
-    parent !== undefined &&
-    (parent.type === AST_NODE_TYPES.AwaitExpression ||
-      parent.type === AST_NODE_TYPES.ChainExpression ||
-      parent.type === AST_NODE_TYPES.TSNonNullExpression ||
-      (parent.type === AST_NODE_TYPES.CallExpression && parent.callee === current) ||
-      (parent.type === AST_NODE_TYPES.MemberExpression &&
-        parent.object === current &&
-        !parent.computed &&
-        parent.property.type === AST_NODE_TYPES.Identifier &&
-        RESULT_PARTS.has(parent.property.name)))
+    parent.object === current &&
+    !parent.computed &&
+    parent.property.type === AST_NODE_TYPES.Identifier &&
+    RESULT_PARTS.has(parent.property.name)
+  );
+}
+
+function passesResult(parent: Node, current: Node): boolean {
+  return (
+    RESULT_WRAPPERS.has(parent.type) ||
+    (parent.type === AST_NODE_TYPES.CallExpression && parent.callee === current) ||
+    (parent.type === AST_NODE_TYPES.MemberExpression && isResultPart(parent, current))
   );
 }
 
 function climbResult(node: Node): Node {
-  const chain: Node[] = [node];
-  for (const current of chain) {
-    const parent = current.parent ?? undefined;
-    if (passesResult(parent, current)) {
-      chain.push(parent);
+  let current = node;
+  for (const parent of ancestorsOf(node)) {
+    if (!passesResult(parent, current)) {
+      break;
     }
+    current = parent;
   }
-  return chain.at(-1) ?? node;
+  return current;
 }
 
 function isPresenceTest(node: Node): boolean {
@@ -130,7 +136,7 @@ function isUnpaged(sourceCode: SourceCode, node: Node, input: Node | undefined):
   if (keys?.has('MaxKeys') === true || keys?.has('maxKeys') === true) {
     return false;
   }
-  const names = namesIn(scopeOf(node));
+  const names = namesIn(scopeOf(sourceCode, node));
   return ![...MARKERS].some((marker) => names.has(marker));
 }
 
@@ -144,6 +150,22 @@ function isSearchCall(callee: Node): boolean {
     callee.object.property.type === AST_NODE_TYPES.Identifier &&
     callee.object.property.name === 'ft'
   );
+}
+
+function isClientListing(callee: Node, input: Node | undefined): boolean {
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    CLIENT_CALLS.has(callee.property.name) &&
+    input?.type === AST_NODE_TYPES.ObjectExpression
+  );
+}
+
+function isUnlimited(options: Node | undefined): boolean {
+  const keys = objectKeys(options);
+  const limited = [...SEARCH_LIMITS].some((limit) => keys?.has(limit) === true);
+  return !limited && (options === undefined || keys !== undefined);
 }
 
 export const rule: TSESLint.RuleModule<MessageId> = {
@@ -176,22 +198,14 @@ export const rule: TSESLint.RuleModule<MessageId> = {
       CallExpression(node) {
         const callee = unwrapped(node.callee);
         const [first, second, third] = node.arguments;
-        const client =
-          callee.type === AST_NODE_TYPES.MemberExpression &&
-          !callee.computed &&
-          callee.property.type === AST_NODE_TYPES.Identifier &&
-          CLIENT_CALLS.has(callee.property.name) &&
-          first?.type === AST_NODE_TYPES.ObjectExpression;
-        if (client && isUnpaged(context.sourceCode, node, first)) {
+        if (isClientListing(callee, first) && isUnpaged(context.sourceCode, node, first)) {
           context.report({ node, messageId: 'listing' });
           return;
         }
         if (!isSearchCall(callee) || second === undefined) {
           return;
         }
-        const options = objectKeys(third);
-        const limited = [...SEARCH_LIMITS].some((limit) => options?.has(limit) === true);
-        if (!limited && (third === undefined || options !== undefined)) {
+        if (isUnlimited(third)) {
           context.report({ node, messageId: 'search' });
         }
       },

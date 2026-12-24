@@ -6,7 +6,7 @@ import {
 } from '@typescript-eslint/utils';
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { ts } from '../typed/typescript-views.mts';
+import { aliasedSymbolAt, ts } from '../typed/typescript-views.mts';
 import { typeServices } from '../security/security-values.mts';
 import { decoratorNames, isNestController } from '../contracts/decorators.mts';
 import { infrastructureOf, packageOf } from '../contracts/infrastructure-types.mts';
@@ -50,12 +50,12 @@ function signatureTypes(
   checker: TypeScript.TypeChecker,
   declaration: TypeScript.SignatureDeclaration,
 ): TypeScript.Type[] {
-  const signature = checker.getSignatureFromDeclaration(declaration);
-  if (signature === undefined) {
-    return [];
-  }
-  const { parameters, returns } = callSignatureTypes(checker, signature);
-  return [...parameters, returns];
+  return [checker.getSignatureFromDeclaration(declaration)]
+    .filter((signature) => signature !== undefined)
+    .flatMap((signature) => {
+      const { parameters, returns } = callSignatureTypes(checker, signature);
+      return [...parameters, returns];
+    });
 }
 
 function isTransportObject(checker: TypeScript.TypeChecker, expression: TypeScript.Node): boolean {
@@ -64,21 +64,22 @@ function isTransportObject(checker: TypeScript.TypeChecker, expression: TypeScri
   );
 }
 
+function isPlatformFile(program: TypeScript.Program, file: TypeScript.SourceFile): boolean {
+  return (
+    packageOf(file.fileName) === 'next' ||
+    program.isSourceFileDefaultLibrary(file) ||
+    packageOf(file.fileName) === 'typescript'
+  );
+}
+
 function isStaticSender(program: TypeScript.Program, expression: TypeScript.Node): boolean {
-  const checker = program.getTypeChecker();
-  const symbol = checker.getSymbolAtLocation(expression);
-  const target =
-    symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0
-      ? checker.getAliasedSymbol(symbol)
-      : symbol;
+  const target = aliasedSymbolAt(program.getTypeChecker(), expression);
   const file = target?.declarations?.[0]?.getSourceFile();
   return (
     target !== undefined &&
     STATIC_SENDERS.has(target.name) &&
     file !== undefined &&
-    (packageOf(file.fileName) === 'next' ||
-      program.isSourceFileDefaultLibrary(file) ||
-      packageOf(file.fileName) === 'typescript')
+    isPlatformFile(program, file)
   );
 }
 

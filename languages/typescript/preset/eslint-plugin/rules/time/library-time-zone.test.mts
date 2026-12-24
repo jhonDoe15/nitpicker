@@ -1,3 +1,8 @@
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './no-local-time-zone.mts';
 
@@ -43,8 +48,18 @@ tester.run('no-local-time-zone on date libraries', rule, {
     `${MOMENT}export const now = (zone: string) => moment.tz(zone).format();`,
     `${MOMENT}export const now = () => moment.utc().startOf('day');`,
     "const dayjs = require('dayjs');\nexport const now = () => dayjs().utc();",
+    `${LUXON}export const at = (name: 'now') => DateTime[name]();`,
+    `${FNS}import * as zones from '@date-fns/tz';\nexport const start = (ms: number) => startOfDay(new zones.TZDate(ms, 'UTC'));`,
   ],
   invalid: [
+    invalid(
+      `${DAYJS}export const at = (method: 'utc') => dayjs()[method]().format();`,
+      'dayjsLocal',
+    ),
+    invalid(
+      "import { startOfToday } from 'date-fns';\nexport const today = () => startOfToday();",
+      'dateFnsLocal',
+    ),
     invalid(`${LUXON}export const now = () => DateTime.now();`, 'luxonLocal', {
       name: 'DateTime.now',
     }),
@@ -133,3 +148,46 @@ tester.run('no-local-time-zone on date libraries', rule, {
     ),
   ],
 });
+
+const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-library-time-zone-')));
+writeFileSync(
+  path.join(root, 'tsconfig.json'),
+  JSON.stringify({
+    compilerOptions: { strict: true, noEmit: true, types: [], lib: ['ES2022'] },
+    include: ['src'],
+  }),
+);
+mkdirSync(path.join(root, 'src'));
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+const DECLARED = `${FNS}class TZDate extends Date {}\n`;
+
+function typed(declarations: string, parameter: string) {
+  const code = `${DECLARED}${declarations}export const start = (value: ${parameter}) => startOfDay(value);`;
+  const filename = path.join(root, `src/case-${randomUUID()}.ts`);
+  writeFileSync(filename, code);
+  return { filename, code };
+}
+
+const LOCAL = [{ messageId: 'dateFnsLocal' }];
+
+typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root }).run(
+  'no-local-time-zone on date arguments that carry their zone in the type',
+  rule,
+  {
+    valid: [
+      typed('', 'TZDate'),
+      typed('', 'Readonly<TZDate>'),
+      typed('', 'TZDate | null'),
+      typed('', 'TZDate | undefined'),
+    ],
+    invalid: [
+      { ...typed('', 'Date'), errors: LOCAL },
+      { ...typed('', 'number'), errors: LOCAL },
+      { ...typed('', 'Readonly<Date>'), errors: LOCAL },
+      { ...typed('type Box<T> = T;\n', 'Box<Date>'), errors: LOCAL },
+    ],
+  },
+);

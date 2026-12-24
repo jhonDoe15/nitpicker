@@ -15,17 +15,20 @@ function isListCallback(node: TSESTree.Node): boolean {
   if (!isFunction(node) || call?.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
-  const { callee } = call;
-  const method =
-    callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed
-      ? nameOf(callee.property)
-      : undefined;
+  return receivesEachItem(call, node);
+}
+
+function receivesEachItem(
+  { callee, arguments: args }: TSESTree.CallExpression,
+  callback: TSESTree.Node,
+): boolean {
+  if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
+    return false;
+  }
+  const method = String(nameOf(callee.property));
   return (
-    (method !== undefined && listMethods.has(method) && call.arguments[0] === node) ||
-    (method === 'from' &&
-      callee.type === AST_NODE_TYPES.MemberExpression &&
-      nameOf(callee.object) === 'Array' &&
-      call.arguments[1] === node)
+    (listMethods.has(method) && args[0] === callback) ||
+    (method === 'from' && nameOf(callee.object) === 'Array' && args[1] === callback)
   );
 }
 

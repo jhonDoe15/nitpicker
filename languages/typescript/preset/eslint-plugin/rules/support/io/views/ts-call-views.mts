@@ -13,8 +13,7 @@ import {
   type Step,
 } from './call-shapes.mts';
 
-export type TsCall =
-  TypeScript.CallExpression | TypeScript.NewExpression | TypeScript.TaggedTemplateExpression;
+export type TsCall = TypeScript.CallExpression | TypeScript.TaggedTemplateExpression;
 
 const MAX_RESOLVE_DEPTH = 4;
 
@@ -157,6 +156,6 @@ export function tsCallView(
   const chain = chainLinks<TypeScript.Node, TypeScript.Identifier>(tsCallee(call), tsStep);
   const args = ts.isTaggedTemplateExpression(call)
     ? [{ type: 'text' as const, text: tsTemplateText(call.template) }]
-    : (call.arguments?.map((argument) => tsArgument(argument, checker)) ?? []);
+    : call.arguments.map((argument) => tsArgument(argument, checker));
   return viewOf(chain, args);
 }

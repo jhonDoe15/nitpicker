@@ -2,7 +2,7 @@ import type { TSESLint } from '@typescript-eslint/utils';
 import { afterAll } from 'vitest';
 import { typedCases } from '../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { hasNeverFalsyItems } from './array-items.mts';
+import { hasNeverFalsyItems, hasSingleItemType } from './array-items.mts';
 
 const rule: TSESLint.RuleModule<'answer'> = {
   meta: { type: 'problem', schema: [], messages: { answer: '{{answer}}' } },
@@ -74,5 +74,29 @@ typescriptRuleTester().run('hasNeverFalsyItems without types', rule, {
       code: `${PROBE} const xs = [{ a: 1 }]; probe(xs);`,
       errors: [{ messageId: 'answer', data: { answer: 'unknown' } }],
     },
+  ],
+});
+
+const singleItem: TSESLint.RuleModule<'answer'> = {
+  meta: { type: 'problem', schema: [], messages: { answer: '{{answer}}' } },
+  create(context) {
+    return {
+      'CallExpression[callee.name="probe"] > :first-child'(
+        node: Parameters<typeof hasSingleItemType>[1],
+      ) {
+        const answer = String(hasSingleItemType(context, node));
+        context.report({ node, messageId: 'answer', data: { answer } });
+      },
+    };
+  },
+};
+
+tester.run('hasSingleItemType', singleItem, {
+  valid: [],
+  invalid: [
+    answers('declare const xs: string[];', 'true'),
+    answers('declare const xs: (string | number)[];', 'false'),
+    answers('declare const xs: [string, number];', 'false'),
+    answers('declare const xs: string;', 'false'),
   ],
 });

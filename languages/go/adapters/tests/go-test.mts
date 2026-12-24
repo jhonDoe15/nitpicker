@@ -13,7 +13,7 @@ import {
   raceUnavailable,
   writeRaceCheck,
 } from '../race/race-run.mts';
-import { meaningfulLines, parseTestEvents } from './test-events.mts';
+import { meaningfulLines, parseTestEvents } from '../test-output/test-events.mts';
 import type { FindingRow, GoContext, GoSettings, TestRun } from '../go-types.mts';
 
 type Failure = TestRun['failures'][number];

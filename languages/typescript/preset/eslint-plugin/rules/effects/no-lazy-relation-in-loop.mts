@@ -31,22 +31,26 @@ type Finding = Relation & { readonly origin: string; readonly query: QueryOrigin
 
 const THEN_STEPS = new Set(['then', 'catch', 'finally']);
 
-function loopItem(found: EnclosingLoop): LoopItem | undefined {
-  if (found.loop?.type === AST_NODE_TYPES.ForOfStatement) {
-    const { left, right } = found.loop;
-    const declared =
-      left.type === AST_NODE_TYPES.VariableDeclaration ? left.declarations[0].id : left;
-    return { declared, iterable: right, loop: found.loop };
-  }
-  const { callback } = found;
-  if (callback === undefined) {
-    return undefined;
-  }
-  const call = callback.parent;
-  const callee = call.type === AST_NODE_TYPES.CallExpression ? call.callee : undefined;
-  return callee?.type === AST_NODE_TYPES.MemberExpression
-    ? { declared: callback.params[0], iterable: callee.object, loop: callback }
+function forOfItem(loop: TSESTree.ForOfStatement): LoopItem {
+  const { left, right } = loop;
+  const declared =
+    left.type === AST_NODE_TYPES.VariableDeclaration ? left.declarations[0].id : left;
+  return { declared, iterable: right, loop };
+}
+
+function callbackItem(callback: EnclosingLoop['callback']): LoopItem | undefined {
+  const call = callback?.parent;
+  return callback !== undefined &&
+    call?.type === AST_NODE_TYPES.CallExpression &&
+    call.callee.type === AST_NODE_TYPES.MemberExpression
+    ? { declared: callback.params[0], iterable: call.callee.object, loop: callback }
     : undefined;
+}
+
+function loopItem(found: EnclosingLoop): LoopItem | undefined {
+  return found.loop?.type === AST_NODE_TYPES.ForOfStatement
+    ? forOfItem(found.loop)
+    : callbackItem(found.callback);
 }
 
 function iteratedItem(context: Context, identifier: TSESTree.Node): LoopItem | undefined {
@@ -84,30 +88,35 @@ function passedItem(
   return item === undefined ? undefined : { item, reference: call.callee, index };
 }
 
+function destructuredName(declarator: TSESTree.Node, binding: TSESTree.Node) {
+  if (
+    declarator.type !== AST_NODE_TYPES.VariableDeclarator ||
+    declarator.id.type !== AST_NODE_TYPES.ObjectPattern ||
+    declarator.init === null
+  ) {
+    return undefined;
+  }
+  const property = declarator.id.properties.find(
+    (each): each is TSESTree.Property =>
+      each.type === AST_NODE_TYPES.Property && !each.computed && each.value === binding,
+  );
+  const name = property === undefined ? undefined : nameOf(property.key);
+  return name === undefined ? undefined : { name, source: declarator.init };
+}
+
 function destructuredRelation(
   context: Context,
   services: Services,
   identifier: TSESTree.Identifier,
 ): Found | undefined {
   const definition = findVariable(context, identifier, identifier.name)?.defs[0];
-  const declarator = definition?.node;
-  if (
-    definition === undefined ||
-    declarator?.type !== AST_NODE_TYPES.VariableDeclarator ||
-    declarator.id.type !== AST_NODE_TYPES.ObjectPattern ||
-    declarator.init === null
-  ) {
+  const found =
+    definition === undefined ? undefined : destructuredName(definition.node, definition.name);
+  if (found === undefined) {
     return undefined;
   }
-  const source = declarator.init;
-  const property = declarator.id.properties.find(
-    (each): each is TSESTree.Property =>
-      each.type === AST_NODE_TYPES.Property && !each.computed && each.value === definition.name,
-  );
-  const name = property === undefined ? undefined : nameOf(property.key);
-  const item = name === undefined ? undefined : iteratedItem(context, source);
-  const relation =
-    item === undefined || name === undefined ? undefined : lazyBinding(services, source, name);
+  const item = iteratedItem(context, found.source);
+  const relation = item === undefined ? undefined : lazyBinding(services, found.source, found.name);
   return item === undefined || relation === undefined ? undefined : { item, relation };
 }
 
@@ -148,7 +157,7 @@ function thenedAccess(call: TSESTree.CallExpression): TSESTree.Node | undefined 
   const { callee } = call;
   return callee.type === AST_NODE_TYPES.MemberExpression &&
     !callee.computed &&
-    THEN_STEPS.has(nameOf(callee.property) ?? '')
+    THEN_STEPS.has(String(nameOf(callee.property)))
     ? callee.object
     : undefined;
 }

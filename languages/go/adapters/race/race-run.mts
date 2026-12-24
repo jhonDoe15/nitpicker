@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildFlags } from '../build/go-vet.mts';
 import { execute } from '../execution/go-process.mts';
-import { parseEventLines, parseTestEvents } from '../tests/test-events.mts';
+import { parseEventLines, parseTestEvents } from '../test-output/test-events.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import type {
   GoContext,

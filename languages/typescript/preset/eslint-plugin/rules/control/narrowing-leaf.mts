@@ -1,5 +1,6 @@
 import { chainOf } from '../typed/node-views.mts';
 import { foldTerm, key, type Term } from '../analysis/logic/term-views.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 type Leaf = { readonly term: Term };
 
@@ -11,10 +12,8 @@ function isNegation(term: Term): boolean {
 }
 
 function strippedOfNegations(term: Term): Term {
-  return (
-    chainOf(term, (current) => (isNegation(current) ? current.children[0] : undefined)).at(-1) ??
-    term
-  );
+  const chain = chainOf(term, (current) => (isNegation(current) ? current.children[0] : undefined));
+  return lastOf(chain, term);
 }
 
 function bareReference(term: Term): Term | undefined {
