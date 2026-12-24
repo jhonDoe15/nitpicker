@@ -1,3 +1,5 @@
+import { textAt } from '../../reuse/source/jvm-members.mts';
+import { lineAt } from '../max-value-sums/source/positions.mts';
 import { isTrivialValue as untypedIsTrivialValue } from '../../../../../shared/rules/copied-constants/copied-constants.mts';
 import type { Parsed, Token } from '../../reuse/jvm-reuse-types.mts';
 import type { Literal, TestLiteral } from './constant-types.mts';
@@ -74,7 +76,7 @@ function isAnnotationName(token: Token | undefined): boolean {
 function closingParen(tokens: readonly Token[], open: number): number {
   let depth = 0;
   for (const at of indexes(open, Math.min(tokens.length, open + ANNOTATION_WINDOW))) {
-    depth += DEPTH_STEP.get(tokens[at]?.text ?? '') ?? 0;
+    depth += DEPTH_STEP.get(textAt(tokens, at)) ?? 0;
     if (depth === 0) {
       return at;
     }
@@ -119,37 +121,24 @@ function isNegation(tokens: readonly Token[], index: number): boolean {
   );
 }
 
-function breaksLine(earlier: Token, later: Token, kotlin: boolean): boolean {
+function continuesPast(tokens: readonly Token[], earlier: number, kotlin: boolean): boolean {
   return (
     kotlin &&
-    earlier.line < later.line &&
-    !CONTINUES_AFTER.has(earlier.text) &&
-    !CONTINUES_BEFORE.has(later.text)
+    lineAt(tokens, earlier) < lineAt(tokens, earlier + 1) &&
+    !CONTINUES_AFTER.has(textAt(tokens, earlier)) &&
+    !CONTINUES_BEFORE.has(textAt(tokens, earlier + 1))
   );
-}
-
-function isBoundary(
-  token: Token | undefined,
-  neighbour: Token | undefined,
-  { kotlin, backward }: { kotlin: boolean; backward: boolean },
-): boolean {
-  if (token === undefined || neighbour === undefined) {
-    return false;
-  }
-  if (STATEMENT_ENDS.has(token.text)) {
-    return true;
-  }
-  return backward ? breaksLine(token, neighbour, kotlin) : breaksLine(neighbour, token, kotlin);
 }
 
 function statementStart(tokens: readonly Token[], index: number, kotlin: boolean): number {
   const from = Math.max(0, index - STATEMENT_WINDOW);
   let depth = 0;
   for (const at of indexes(from, index).toReversed()) {
-    if (depth === 0 && isBoundary(tokens[at], tokens[at + 1], { kotlin, backward: true })) {
+    const text = textAt(tokens, at);
+    if (depth === 0 && (STATEMENT_ENDS.has(text) || continuesPast(tokens, at, kotlin))) {
       return at + 1;
     }
-    depth = Math.max(0, depth - (DEPTH_STEP.get(tokens[at]?.text ?? '') ?? 0));
+    depth = Math.max(0, depth - (DEPTH_STEP.get(text) ?? 0));
   }
   return from;
 }
@@ -158,10 +147,11 @@ function statementEnd(tokens: readonly Token[], index: number, kotlin: boolean):
   const to = Math.min(tokens.length, index + STATEMENT_WINDOW);
   let depth = 0;
   for (const at of indexes(index + 1, to)) {
-    if (depth === 0 && isBoundary(tokens[at], tokens[at - 1], { kotlin, backward: false })) {
+    const text = textAt(tokens, at);
+    if (depth === 0 && (STATEMENT_ENDS.has(text) || continuesPast(tokens, at - 1, kotlin))) {
       return at;
     }
-    depth = Math.max(0, depth + (DEPTH_STEP.get(tokens[at]?.text ?? '') ?? 0));
+    depth = Math.max(0, depth + (DEPTH_STEP.get(text) ?? 0));
   }
   return to;
 }
@@ -193,7 +183,7 @@ export function testLiterals(parsed: Parsed, { kotlin }: { kotlin: boolean }): T
       : [
           {
             value,
-            line: tokens[index]?.line ?? 0,
+            line: lineAt(tokens, index),
             names: () => statementNames(tokens, index, kotlin),
             scope: () => scopeOf(index),
           },
