@@ -86,7 +86,7 @@ function mavenProject(modules: readonly string[]) {
   };
 }
 
-describe.skipIf(!enabled || !engineOn)('the build index of a Gradle build', () => {
+describe.skipIf(!(enabled && engineOn))('the build index of a Gradle build', () => {
   it.each([
     ['every module whole', [], []],
     [
@@ -113,11 +113,11 @@ describe.skipIf(!enabled || !engineOn)('the build index of a Gradle build', () =
         })),
       );
     },
-    240_000,
+    180_000,
   );
 });
 
-describe.skipIf(!enabled || !engineOn)('the build index of a whole Gradle run', () => {
+describe.skipIf(!(enabled && engineOn))('the build index of a whole Gradle run', () => {
   const settings = "include 'lib', 'app'\n";
   const build = (app: string) =>
     "subprojects { apply plugin: 'java'; repositories { mavenCentral() } }\n" +
@@ -152,7 +152,7 @@ describe.skipIf(!enabled || !engineOn)('the build index of a whole Gradle run', 
         ),
       }),
     ).toEqual(whole);
-  }, 300_000);
+  }, 180_000);
 
   it('knows that a module needs another whose classes it takes as files', () => {
     const root = projectWith({
@@ -169,7 +169,7 @@ describe.skipIf(!enabled || !engineOn)('the build index of a whole Gradle run', 
     });
 
     expect(gradleIndex(root)).toEqual([{ id: ':lib', unknown: 'module :app is not in the index' }]);
-  }, 240_000);
+  }, 180_000);
 
   it('does not call a module whole when one of its source sets was not compiled', () => {
     const root = projectWith({
@@ -185,10 +185,10 @@ describe.skipIf(!enabled || !engineOn)('the build index of a whole Gradle run', 
       { id: ':app', unknown: 'module :app is not whole' },
       { id: ':lib', unknown: 'module :app is not whole' },
     ]);
-  }, 240_000);
+  }, 180_000);
 });
 
-describe.skipIf(!enabled || !engineOn)('the build index of a Maven build', () => {
+describe.skipIf(!(enabled && engineOn))('the build index of a Maven build', () => {
   it.each([
     ['every module whole', [], null],
     [
@@ -216,6 +216,6 @@ describe.skipIf(!enabled || !engineOn)('the build index of a Maven build', () =>
         { id: 'lib', unknown: unknownLib },
       ]);
     },
-    300_000,
+    180_000,
   );
 });

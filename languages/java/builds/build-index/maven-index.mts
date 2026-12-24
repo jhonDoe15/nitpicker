@@ -66,12 +66,15 @@ function inactiveModules(mavenRoot: string, reactor: readonly MavenModule[]): st
     .map((directory) => path.relative(mavenRoot, directory).replaceAll('\\', '/'));
 }
 
-function moduleOf(module: MavenModule, planned: PlannedModule): IndexModule {
+function rootsOf(module: MavenModule, name: 'sourceRoots' | 'testSourceRoots'): string[] {
   const kotlin = module['kotlin'];
-  const rootsOf = (name: string): string[] => [
+  return [
     ...textsOf(module[name]),
     ...(kotlin === undefined ? [] : textsOf(fieldOf(kotlin, name))),
   ];
+}
+
+function moduleOf(module: MavenModule, planned: PlannedModule): IndexModule {
   const mainGenerated = foldersIn(path.join(module.buildDirectory, 'generated-sources'));
   const testGenerated = foldersIn(path.join(module.buildDirectory, 'generated-test-sources'));
   return {
@@ -81,13 +84,13 @@ function moduleOf(module: MavenModule, planned: PlannedModule): IndexModule {
       {
         role: 'main',
         classes: [textOf(module['outputDirectory'])],
-        sources: [...rootsOf('sourceRoots'), ...mainGenerated],
+        sources: [...rootsOf(module, 'sourceRoots'), ...mainGenerated],
         generated: mainGenerated,
       },
       {
         role: 'test',
         classes: [textOf(module['testOutputDirectory'])],
-        sources: [...rootsOf('testSourceRoots'), ...testGenerated],
+        sources: [...rootsOf(module, 'testSourceRoots'), ...testGenerated],
         generated: testGenerated,
       },
     ],

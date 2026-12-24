@@ -5,9 +5,10 @@ import { useTempProjects } from '../../../../shared/test-support/temp-projects.m
 import { parseJson } from '../../../../shared/values/readers.mts';
 import { indexGradleBuild } from './gradle-index.mts';
 import { indexMavenBuild } from './maven-index.mts';
-import { indexBuild, type Runner } from './index-run.mts';
+import { INDEX_REPORT, indexBuild, type Runner } from './index-run.mts';
 
-const sent = { runs: [] as { requests: string[]; plan: string }[], status: 0 };
+type Sent = { readonly runs: { requests: string[]; plan: string }[]; status: number };
+const sent: Sent = { runs: [], status: 0 };
 
 const engine: Runner = (argumentList) => {
   const inbox = argumentList.at(-1) ?? '';
@@ -85,8 +86,8 @@ describe('indexBuild', () => {
     ['there is no engine', { NITPICKER_ENGINE: 'off' }],
     ['engine sessions are off', { NITPICKER_NO_ENGINE_SESSIONS: '1' }],
   ])('runs nothing and removes an old report when %s', (_name, extra) => {
-    const root = projectWith({ engine: '', 'build-index.json': '{}' });
-    const report = path.join(root, 'build-index.json');
+    const root = projectWith({ engine: '', [INDEX_REPORT]: '{}' });
+    const report = path.join(root, INDEX_REPORT);
 
     indexBuild(
       { planned: [], modules: [module(root)], report },
@@ -147,7 +148,7 @@ describe('indexGradleBuild', () => {
     expect(sentPlans()).toEqual([
       {
         modules: plan.map(({ id, needs }) => ({ id, needs })),
-        report: path.join(root, 'build-index.json'),
+        report: path.join(root, INDEX_REPORT),
       },
     ]);
   });
@@ -203,7 +204,7 @@ describe('indexMavenBuild', () => {
 
     const annotations = path.join(root, 'app/target/generated-sources/annotations');
     expect(sentRequests()).toEqual([
-      expect.objectContaining({
+      {
         id: 'app',
         needs: ['lib'],
         published: true,
@@ -220,7 +221,8 @@ describe('indexMavenBuild', () => {
           },
           { role: 'test', classes: [], sources: [], generated: [] },
         ],
-      }),
+        resources: [],
+      },
     ]);
     expect(sentPlans()).toEqual([
       {
@@ -229,7 +231,7 @@ describe('indexMavenBuild', () => {
           { id: 'app', needs: ['lib'] },
           { id: 'profile:extra', needs: ['lib', 'app'] },
         ],
-        report: path.join(root, 'target/nitpicker/build-index.json'),
+        report: path.join(root, 'target/nitpicker', INDEX_REPORT),
       },
     ]);
   });

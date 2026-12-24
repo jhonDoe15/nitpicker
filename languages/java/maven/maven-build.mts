@@ -245,10 +245,7 @@ function presetInWork(
   } = options;
   const run = mavenRunOf(projectRoot, options);
   const request = { policy, environment, configs, work, onModules };
-  const { modules, reactor, built, scope, kotlin, timedOut, failed, ...prepared } = prepare(
-    run,
-    request,
-  );
+  const { modules, scope, kotlin, timedOut, failed, ...prepared } = prepare(run, request);
   const hosts = startJavaToolHosts({
     work,
     modules: modules.length,
@@ -268,19 +265,19 @@ function presetInWork(
         policy,
         kotlin,
         work,
-        project: guardProject(projectRoot, policy, built),
+        project: guardProject(projectRoot, policy, prepared.built),
       }),
     hosts,
   );
-  indexMavenBuild({ mavenRoot: run.mavenRoot, reactor, built, checked: modules }, environment);
+  indexMavenBuild({ ...run, ...prepared, checked: modules }, environment);
   return {
     moduleDirs: modules.map((module) => module.basedir),
     testsFailures: [...testsFailures, ...timedOut],
     formatAdvice: fieldOf(fieldOf(kotlin, 'options'), 'advice'),
     notAffected: scope.notAffected,
     failedModules: failed,
-    complete: holdsWholeReactor({ reactor: built, checked: modules }),
-    unseenModules: missesUsers({ reactor: built, failed: failed.length, projectRoot }),
+    complete: holdsWholeReactor({ reactor: prepared.built, checked: modules }),
+    unseenModules: missesUsers({ reactor: prepared.built, failed: failed.length, projectRoot }),
   };
 }
 

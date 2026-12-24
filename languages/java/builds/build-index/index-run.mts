@@ -4,6 +4,7 @@ import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { runEngineSync, type EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
 import { sessionsTurnedOff } from '../../../../shared/engine/module/session/build-sessions.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import { messageOf } from '../../../../shared/values/readers.mts';
 
@@ -30,9 +31,9 @@ export type BuildIndex = {
   readonly report: string;
 };
 
-const present = (folders: readonly string[]): string[] => [
-  ...new Set(folders.filter((folder) => existsSync(folder))),
-];
+function present(folders: readonly string[]): string[] {
+  return [...new Set(folders.filter((folder) => existsSync(folder)))];
+}
 
 function request(module: IndexModule): IndexModule {
   return {
@@ -49,10 +50,8 @@ function request(module: IndexModule): IndexModule {
 
 function writeInbox(folder: string, { planned, modules, report }: BuildIndex): void {
   for (const [at, module] of modules.entries()) {
-    writeFileSync(
-      path.join(folder, `${String(at)}.index-module.json`),
-      `${JSON.stringify(request(module))}\n`,
-    );
+    const file = insideFolder(folder, `${String(at)}.index-module.json`, 'index request');
+    writeFileSync(file, `${JSON.stringify(request(module))}\n`);
   }
   const plan = { modules: planned.map(({ id, needs }) => ({ id, needs })), report };
   writeFileSync(path.join(folder, 'finish'), `${JSON.stringify(plan)}\n`);
