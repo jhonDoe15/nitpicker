@@ -11,6 +11,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'When nothing sets the key, two parts of the program run with two values.',
     'Give the setting one default, in its configuration file or in one constant both reads use.',
   ],
+  'unread-setting': [
+    'A setting that is declared and bound, and that nothing in the build or repository reads: a field of a Spring `@ConfigurationProperties` type, or an environment variable in a zod or `createEnv` schema.',
+    'Whoever sets it sees no effect and no error, and it stays in every example file and document.',
+    'Use the setting where it was meant to apply, or delete it.',
+  ],
   'crap-score-limit': [
     'A function whose CRAP score (its complexity combined with how little of it the tests cover) is at or above the limit.',
     'Complex code that tests do not cover is the code most likely to break unnoticed.',

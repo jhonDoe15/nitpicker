@@ -122,6 +122,19 @@ fn a_null_check_and_an_own_description_do_not_read_a_setting() {
 }
 
 #[test]
+fn a_startup_log_or_a_service_holding_the_settings_reads_nothing_more() {
+    let logged = SHOP.replace(
+        "public int getRetryLimit()",
+        "void print() { System.out.println(currency + \" \" + retryLimit); }\npublic int getRetryLimit()",
+    );
+    reported("logged", &logged, READER, &["shop.retry-limit"]);
+    let service = "class Prices { private final Shop shop; protected Shop seen; Prices(Shop shop) { this.shop = shop; seen = shop; } \
+        String money() { return shop.getCurrency(); } } \
+        class Desk { Runnable open(Shop shop) { Prices prices = new Prices(shop); Object any = prices; return () -> prices.money(); } }";
+    reported("service", SHOP, service, &["shop.retry-limit"]);
+}
+
+#[test]
 fn a_setting_read_in_any_way_is_not_reported() {
     let users = [
         "int limit(Shop shop) { return shop.getRetryLimit(); }",

@@ -15,9 +15,8 @@ const scratch = mkdtempSync(path.join(tmpdir(), 'nitpicker-unread-setting-'));
 function compile(files: readonly string[]): string {
   const classes = path.join(scratch, 'classes');
   mkdirSync(classes);
-  const lombok = classpath.split(path.delimiter).filter((jar) => jar.includes('lombok'));
-  const processors = lombok.length === 0 ? ['-proc:none'] : ['-processorpath', lombok.join(':')];
-  const options = ['-nowarn', '-parameters', '-g', '-d', classes, '-cp', classpath, ...processors];
+  const given = ['-cp', classpath, '-processorpath', classpath];
+  const options = ['-nowarn', '-parameters', '-g', '-d', classes, ...given];
   const run = spawnSync('javac', [...options, ...files], { cwd: projectRoot, encoding: 'utf8' });
   if (run.status !== 0) {
     throw new Error(run.stderr);

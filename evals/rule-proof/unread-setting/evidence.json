@@ -1,0 +1,93 @@
+{
+  "id": "unread-setting",
+  "comparedWith": "every other engine rule",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 2,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "couchbase-jks-password",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "984566f19cce",
+          "rule": "unread-setting",
+          "file": "spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/couchbase/CouchbaseProperties.java",
+          "line": 161,
+          "message": "The setting spring.couchbase.authentication.jks.private-key-password is bound to org.springframework.boot.autoconfigure.couchbase.CouchbaseProperties$Authentication$Jks#privateKeyPassword, and nothing in the build reads it, so changing it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "4f0964fdbc19",
+          "rule": "NullAway",
+          "file": "spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/couchbase/CouchbaseProperties.java",
+          "line": 161,
+          "message": "[NullAway] @NonNull field 'CouchbaseProperties$Authentication$Jks.privateKeyPassword' not initialized",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "conductor-redis-limit",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "d6586f5f4c55",
+          "rule": "unread-setting",
+          "file": "redis-concurrency-limit/src/main/java/com/netflix/conductor/redis/limit/config/RedisConcurrentExecutionLimitProperties.java",
+          "line": 31,
+          "message": "The setting conductor.redis-concurrent-execution-limit.password is bound to com.netflix.conductor.redis.limit.config.RedisConcurrentExecutionLimitProperties#password, and nothing in the build reads it, so changing it does nothing. Use it where it was meant to apply, or delete it.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "shenyu-sync-http",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "spring-boot-admin-ui",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

@@ -12,6 +12,7 @@ export const STATED_RULE_IDS = {
   conflictingDefault: 'conflicting-default',
   repeatedConversion: 'repeated-conversion',
   repeatedHookLogic: 'repeated-hook-logic',
+  unreadSetting: 'unread-setting',
 };
 
 const SCRIPT_JAVA_AND_RUST: LanguageColumns = {
@@ -71,6 +72,25 @@ function conflictingDefault(id: string): RuleEntry {
     enforcedBy: {
       typescript: false,
       javascript: false,
+      java: true,
+      kotlin: false,
+      python: false,
+      go: false,
+      rust: false,
+    },
+    reportOnly: true,
+  };
+}
+
+function unreadSetting(id: string): RuleEntry {
+  return {
+    id,
+    check: CHECK,
+    limit:
+      'report-only: a setting that is declared and bound, and that nothing reads. Java: a field of a Spring `@ConfigurationProperties` type, over the whole build; silent when a module is published or could not be read, when the object is handed on whole, and when a placeholder, SpEL expression or condition names the key. TypeScript and JavaScript: an environment variable that a zod object parsed from `process.env`, or a `createEnv` call, lists in the same file, over the whole repository; any mention in code, tests, scripts, patches and components is a read, while `.env` files, documentation, type declarations and lines that only set the variable are not; silent when the parsed object is listed, spread, serialised or handed to code outside the repository, when code builds the name from parts, when the name starts with the name of a dependency or of the platform, when it is marked deprecated, when the package publishes the schema and when a git submodule is not checked out',
+    enforcedBy: {
+      typescript: true,
+      javascript: true,
       java: true,
       kotlin: false,
       python: false,
@@ -166,5 +186,6 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
     },
     repeatedHookLogic(ids.repeatedHookLogic),
     conflictingDefault(ids.conflictingDefault),
+    unreadSetting(ids.unreadSetting),
   ];
 }

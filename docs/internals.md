@@ -393,7 +393,7 @@ target type.
 
 `nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules <ids>]` reads the listed
 TypeScript, JavaScript, Java and Rust files and writes `repeated-format`, `restated-list`, `second-library`,
-`restated-schema`, `repeated-hook-logic` and `conflicting-default` findings; each carries `data.subject` (the `/pattern/flags`, the restating
+`restated-schema`, `repeated-hook-logic`, `conflicting-default` and `unread-setting` findings; each carries `data.subject` (the `/pattern/flags`, the restating
 declaration's name, or the module, key and default), which the finding's identity hashes.
 Test folders and files, generated files and Rust `#[cfg(test)]` and test-attributed items are not read, and files compare only within one
 language family and one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or
@@ -443,6 +443,20 @@ language family and one package (the nearest folder with a `package.json`, `pom.
 - Values are compared by meaning: letter case, `-` and `_`, `on`/`yes` and `off`/`no`, numbers, durations (`5s`,
   `PT5S`, `5000`), sizes and spaces in lists. The default most reads use is the usual one; on a tie it is the
   first by file and line. One finding names the first read of each other default.
+- A setting (`settings/`) is a capitalised key of a zod object that is parsed from `process.env`, `import.meta.env` or
+  `Bun.env`, or of the `server`, `client` and `shared` groups of a `createEnv` call; objects are followed through
+  constants, spreads and `.extend`, `.merge` and `.and` within the file. Only the listed files declare settings, but
+  every file of the repository (the folder with `.git`, else the outermost `package.json`) is searched for reads,
+  build output and `node_modules` aside. A name in a code file, test, patch or component is a read; in a configuration
+  file or shell script only an expansion such as `$KEY` is, and not on a line that sets the same key. `.env` files,
+  documentation and declaration files are not searched. Text such as `_PORT` beside a `${}` or a quote reads every key
+  with that ending.
+- The parsed object is followed (`settings/objects/`) through constants, returned values, exports, re-exports, imports
+  and the parameters of functions the repository declares. Listing its keys, spreading it into something else or
+  giving it to a function the repository does not declare silences the schema; `env[name]` does not, since the name is
+  written somewhere. Tests are not followed. A key whose first word names a dependency (`SENTRY_` with
+  `@sentry/nextjs`) or the platform (`NODE_`, `AWS_`) is left alone, as are published packages and a repository with a
+  submodule that is not checked out.
 
 ## Facts schema (`shared/rules/facts/`)
 

@@ -1701,6 +1701,7 @@
                     "repeated-conversion",
                     "repeated-hook-logic",
                     "conflicting-default",
+                    "unread-setting",
                     "list-item-fetch"
                   ]
                 }
@@ -1978,6 +1979,7 @@
                     "repeated-conversion",
                     "repeated-hook-logic",
                     "conflicting-default",
+                    "unread-setting",
                     "list-item-fetch"
                   ]
                 }
@@ -2239,6 +2241,7 @@
                             "structure/repeated-conversion",
                             "repeated-hook-logic",
                             "structure/repeated-hook-logic",
+                            "unread-setting",
                             "list-item-fetch",
                             "structure/list-item-fetch",
                             "folder-depth-limit",
@@ -2568,6 +2571,7 @@
                             "structure/repeated-conversion",
                             "repeated-hook-logic",
                             "structure/repeated-hook-logic",
+                            "unread-setting",
                             "list-item-fetch",
                             "structure/list-item-fetch",
                             "folder-depth-limit",
@@ -3280,6 +3284,7 @@
                             "structure/repeated-conversion",
                             "repeated-hook-logic",
                             "structure/repeated-hook-logic",
+                            "unread-setting",
                             "list-item-fetch",
                             "structure/list-item-fetch",
                             "folder-depth-limit",
@@ -3551,6 +3556,7 @@
                             "structure/repeated-conversion",
                             "repeated-hook-logic",
                             "structure/repeated-hook-logic",
+                            "unread-setting",
                             "list-item-fetch",
                             "structure/list-item-fetch",
                             "unused-dependency",
@@ -3944,6 +3950,7 @@
         "structure/repeated-hook-logic",
         "conflicting-default",
         "structure/conflicting-default",
+        "unread-setting",
         "list-item-fetch",
         "structure/list-item-fetch"
       ]

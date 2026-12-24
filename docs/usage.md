@@ -2219,6 +2219,11 @@ remove it. The same rules run on every preset whose column in the
   another name, when it can call the original. The finding names which copy to keep.
 - `conflicting-default` (Java): one property or environment variable that one module reads with two
   different literal defaults, such as `@Value("${upload.limit:10}")` and `${upload.limit:100}`.
+- `unread-setting` (Java, TypeScript and JavaScript): a setting that is declared and bound, and that
+  nothing reads, so setting it does nothing. Java looks at the fields of `@ConfigurationProperties`
+  types over the [whole build](java-preset/spring-configuration-files.md); TypeScript and JavaScript
+  look at the environment variables that a `createEnv` call or a zod object parsed from
+  `process.env` lists, over the whole repository.
 - `second-library` (TypeScript, JavaScript, Java and Rust): a file that imports a second library for
   a job that most of the package does with another one, such as Day.js beside date-fns.
 - `list-item-fetch` (TypeScript and JavaScript): a list whose rows each ask TanStack Query or SWR for
