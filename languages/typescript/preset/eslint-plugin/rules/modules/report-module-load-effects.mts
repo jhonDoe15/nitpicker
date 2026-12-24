@@ -126,22 +126,30 @@ function isNodeSyncCall(node: CallLike, syncBindings: ModuleBindings): boolean {
   return importedCalleeName(node.callee, syncBindings)?.endsWith('Sync') === true;
 }
 
-function importTimeEffect(node: CallLike, syncBindings: ModuleBindings): string | undefined {
-  if (node.type === AST_NODE_TYPES.NewExpression) {
-    const name = calleeText(node.callee);
-    const isClock = name === 'Date' && node.arguments.length === 0;
-    return name !== undefined && (isClock || EFFECT_CONSTRUCTORS.has(name))
-      ? `new ${name}()`
-      : undefined;
-  }
-  const text = calleeText(node.callee);
+function constructorEffect(node: TSESTree.NewExpression): string | undefined {
+  const name = calleeText(node.callee);
+  const isClock = name === 'Date' && node.arguments.length === 0;
+  return name !== undefined && (isClock || EFFECT_CONSTRUCTORS.has(name))
+    ? `new ${name}()`
+    : undefined;
+}
+
+function isEffectCall(text: string | undefined): boolean {
   const name = text?.split('.').at(-1);
   const root = text?.split('.')[0];
-  const isEffect =
+  return (
     (EFFECT_CALLEES.has(name) && (text === name || GLOBAL_OBJECTS.has(root))) ||
     EFFECT_MEMBER_CALLS.has(text) ||
-    isNodeSyncCall(node, syncBindings) ||
-    text?.startsWith('process.') === true;
+    text?.startsWith('process.') === true
+  );
+}
+
+function importTimeEffect(node: CallLike, syncBindings: ModuleBindings): string | undefined {
+  if (node.type === AST_NODE_TYPES.NewExpression) {
+    return constructorEffect(node);
+  }
+  const text = calleeText(node.callee);
+  const isEffect = isEffectCall(text) || isNodeSyncCall(node, syncBindings);
   return text !== undefined && isEffect ? `${text}()` : undefined;
 }
 

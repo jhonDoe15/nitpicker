@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { copiedConstantMessage } from './copied-constants.mts';
+
+describe('the message about a copied constant', () => {
+  it('keeps a braced word of the pinned test that names no value', () => {
+    const message = copiedConstantMessage({
+      names: ['LIMIT'],
+      owner: 'app/limits.py',
+      literal: { kind: 'string', value: 'ten' },
+      pin: 'see {nowhere}',
+    });
+
+    expect(message).toBe(
+      'This literal copies LIMIT from app/limits.py: when LIMIT changes, the test keeps checking the old ' +
+        'value or stops testing the case it was written for. Use LIMIT (or build the text from it). ' +
+        'If the value is a contract the test pins on purpose, assert it next to the constant: see {nowhere}.',
+    );
+  });
+});

@@ -31,11 +31,12 @@ export const MODELLED_DESIGN_RULES: string[] = [...DESIGN_RULES, ...MODEL_DESIGN
 
 const ALL_DESIGN_RULES: string[] = Object.values(DESIGN_RULE_IDS);
 
-const DESIGN_LISTS = ['modules', 'types', 'callables'];
+const MODULES = 'modules';
+const DESIGN_LISTS = [MODULES, 'types', 'callables'];
 const MODEL_LISTS: Readonly<Record<string, readonly string[]>> = {
-  [DESIGN_RULE_IDS.shallowModule]: ['modules', 'depth'],
-  [DESIGN_RULE_IDS.unusedResult]: ['modules', 'unused'],
-  [DESIGN_RULE_IDS.needlessParameter]: ['modules', 'needless'],
+  [DESIGN_RULE_IDS.shallowModule]: [MODULES, 'depth'],
+  [DESIGN_RULE_IDS.unusedResult]: [MODULES, 'unused'],
+  [DESIGN_RULE_IDS.needlessParameter]: [MODULES, 'needless'],
 };
 
 export const DESIGN_RULE_LISTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
@@ -54,9 +55,11 @@ const GO_DESIGN_RULES = new Set<string>([
   DESIGN_RULE_IDS.foreignStateDecision,
 ]);
 
+const PARTIAL = 'partial';
+
 const MODEL_LANGUAGES: LanguageColumns = {
   typescript: true,
-  javascript: 'partial',
+  javascript: PARTIAL,
   java: true,
   python: false,
   kotlin: false,
@@ -66,7 +69,7 @@ const MODEL_LANGUAGES: LanguageColumns = {
 
 const TYPESCRIPT_AND_JAVA: LanguageColumns = {
   typescript: true,
-  javascript: 'partial',
+  javascript: PARTIAL,
   java: true,
   python: false,
   kotlin: false,
@@ -91,7 +94,7 @@ export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = 
     rule,
     OWN_LANGUAGE_COLUMNS[rule] ?? {
       typescript: true,
-      javascript: 'partial',
+      javascript: PARTIAL,
       java: true,
       python: true,
       kotlin: true,

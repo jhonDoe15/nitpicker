@@ -93,6 +93,14 @@ const RULES: readonly RuleText[] = [
     allowed: 'Add a per-call counter to the name, or make a new folder for each call.',
   },
   {
+    rule: 'no-moving-image-in-tests',
+    summary:
+      'A test starts a testcontainers image that a registry publishes, such as `redis` or `postgres`, at the tag `latest`.',
+    why: 'The registry decides which version runs, so the same commit starts passing or failing when a new image is published.',
+    allowed:
+      'Name the version you test against, such as `with_tag("17.2")`, or keep the one the module image pins.',
+  },
+  {
     rule: 'no-http-client-without-timeout',
     summary:
       'A `reqwest` async client or a `ureq` agent built in a file that sets no time limit anywhere.',
@@ -200,6 +208,7 @@ export const RUST_PRESET_RULE_IDS: readonly string[] = RULES.filter(
 
 /** The rules that judge test code, which every other rule leaves out. */
 export const RUST_TEST_RULE_IDS: readonly string[] = [
+  'no-moving-image-in-tests',
   'no-shared-temp-path-in-tests',
   'no-test-without-assertion',
   'no-sleep-before-assertion-in-tests',

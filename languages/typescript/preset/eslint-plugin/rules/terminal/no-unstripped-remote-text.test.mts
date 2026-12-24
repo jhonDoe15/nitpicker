@@ -64,3 +64,32 @@ tester.run('no-unstripped-remote-text', rule, {
     flagged('import.meta.hot.on("vite:console", ({ text }) => console.log(text));'),
   ],
 });
+
+const socket = (event: string, handler: string) => `ws.on(${event}, ${handler});`;
+
+tester.run('no-unstripped-remote-text sources', rule, {
+  valid: [
+    allowed('console[how](await (await fetch(u)).text());'),
+    allowed('console.log((await load())());'),
+    allowed('console.log((await factory()()).data);'),
+    allowed('console.log((await res[how]()).data);'),
+    allowed('const a = await fetch(u); console.log(a[how]);'),
+    allowed('const { [key]: value } = await fetch(u); console.log(value);'),
+    allowed(socket('"message"', 'onMessage')),
+    allowed(socket('event', 'function () { console.log("x"); }')),
+    allowed(socket('"message"', '(first, data) => console.log(`${data}`)')),
+    allowed('ws.on("message", ...[(data) => console.log(`${data}`)]);'),
+    allowed('getSocket()().on("message", (data) => console.log(`${data}`));'),
+    allowed('function handle(data) { console.log(`${data}`); }'),
+    allowed(
+      'const a = fetch(u); const b = a; const c = b; const d = c; const e = d; const f = e; const g = f; console.log(g.data);',
+    ),
+  ],
+  invalid: [
+    flagged('console.log(String(await (await fetch(u)).text()));'),
+    flagged('const { name } = await (await fetch(u)).json(); console.log(name);'),
+    flagged('console.log((await (await fetch(u)).text()));'),
+    flagged(socket('event', '(data) => console.log(`${data}`)')),
+    flagged(socket('"message"', '({ text }) => console.log(text)')),
+  ],
+});

@@ -1,3 +1,4 @@
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { rule } from './no-unversioned-orm-entity.mts';
 
@@ -29,7 +30,16 @@ const SEQUELIZE = [
   'Voucher.init({}, { sequelize, tableName: "vouchers", version: false });',
 ].join('\n');
 
+const DECORATED_SEQUELIZE = [
+  "import { Model } from 'sequelize-typescript';",
+  'declare function Table(options?: object): ClassDecorator;',
+  '@Table({}) export class Parcel extends Model { declare total: number; }',
+  '@Table({ version: true }) export class Crate extends Model { declare total: number; }',
+  'export class Draft { total = 0; }',
+].join('\n');
+
 const { tester, typed } = typedIoProject('unversioned-entity', STORE, {
+  'table-store.ts': DECORATED_SEQUELIZE,
   'mikro-store.ts': MIKRO,
   'sequelize-store.ts': SEQUELIZE,
 });
@@ -38,6 +48,7 @@ const HEADER = [
   "import { Plain, Locked, Child, NotMapped } from './store';",
   "import { Ledger, Booked } from './mikro-store';",
   "import { Invoice, Receipt } from './sequelize-store';",
+  "import { Parcel, Crate, Draft } from './table-store';",
   'declare function repo<T>(): { findOne(id: number): Promise<T | null>; find(): Promise<T[]>; save(row: unknown): Promise<unknown> };',
   'declare function locked<T>(): { findOne(options: object): Promise<T | null>; save(row: unknown): Promise<unknown> };',
   'declare const em: { flush(): Promise<void>; findOne<T>(entity: new () => T, id: number): Promise<T | null> };',
@@ -52,6 +63,19 @@ const bad = (body: string, messageId: string, entity: string) => ({
 
 tester.run('no-unversioned-orm-entity', rule, {
   valid: [
+    inRun(
+      'const row = await repo<Plain>()[pick()](1); row!.balance = 1; await repo<Plain>().save(row);',
+    ),
+    inRun(
+      'const load = async (): Promise<Plain> => new Plain(); const row = await load(); row.balance = 1; await repo<Plain>().save(row);',
+    ),
+    inRun(
+      'const row = await repo<Crate>().findOne(1); row!.total = 1; await repo<Crate>().save(row);',
+    ),
+    inRun(
+      'const row = await repo<Draft>().findOne(1); row!.total = 1; await repo<Draft>().save(row);',
+    ),
+    inRun('const row = await repo<Plain>().findOne(1); row!.balance = 1; await row![pick()]();'),
     inRun(
       "const row = await locked<Plain>().findOne({ where: { id: 1 }, lock: { mode: 'pessimistic_write' } }); row!.balance = 1; await locked<Plain>().save(row);",
     ),
@@ -82,6 +106,11 @@ tester.run('no-unversioned-orm-entity', rule, {
   ],
   invalid: [
     bad(
+      'const row = await repo<Parcel>().findOne(1); row!.total = 1; await repo<Parcel>().save(row);',
+      'sequelize',
+      'Parcel',
+    ),
+    bad(
       'const row = await locked<Plain>().findOne({ [Math.random()]: 1, 2: 3 }); row!.balance = 1; await locked<Plain>().save(row);',
       'typeorm',
       'Plain',
@@ -107,4 +136,13 @@ tester.run('no-unversioned-orm-entity', rule, {
       'Invoice',
     ),
   ],
+});
+
+typescriptRuleTester().run('no-unversioned-orm-entity without types', rule, {
+  valid: [
+    {
+      code: 'async function run() { const row = await repo.findOne(1); row.balance = 1; await repo.save(row); }',
+    },
+  ],
+  invalid: [],
 });

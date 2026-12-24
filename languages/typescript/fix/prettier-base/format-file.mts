@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import type * as prettier from 'prettier';
 import {
   ignoreOptions,
@@ -36,7 +37,7 @@ function optionsFor(formatter: typeof prettier, { input, layers }: Run, relative
 }
 
 function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
+  return stripVTControlCharacters(error instanceof Error ? error.message : String(error));
 }
 
 export async function formatOne(

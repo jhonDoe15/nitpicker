@@ -1,3 +1,4 @@
+import { messageOf } from '../../../shared/values/readers.mts';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
 import { detectProject, detectProjectAs } from '../detection/detect-project.mts';
 import { type ExistingConfig, existingConfig, placeConfig } from '../files/config-file.mts';
@@ -70,7 +71,7 @@ export function setUpMember(member: Member, nodeVersion: string, shared = false)
       ? detectProjectAs(member.absolute, member.preset)
       : detectProject(member.absolute);
   } catch (error) {
-    return { member, error: error instanceof Error ? error.message : String(error) };
+    return { member, error: messageOf(error) };
   }
   const peers = planPeers(member.absolute, project, nodeVersion);
   const config = shared ? undefined : memberConfig(member, project);

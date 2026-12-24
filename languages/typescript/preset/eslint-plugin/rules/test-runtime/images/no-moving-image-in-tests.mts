@@ -1,19 +1,14 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, resolveConstant, stringValue } from '../../analysis/constant-resolution.mts';
+import { PUBLISHED_IMAGES } from './published-images.mts';
 
 type Context = Readonly<TSESLint.RuleContext<'moving', []>>;
 
-const IMAGE_ID = /^[\da-f]{12,}$/iu;
 const MOCKS = /(?:vi|jest)\.mock\((['"])testcontainers\1/u;
-const UNTAGGED = /^([a-zA-Z0-9.-]+(:\d+)?\/)?([a-z0-9._-]+\/)*[a-z][a-z0-9._-]*$/u;
 
-function moves(name: string): boolean {
-  return (
-    !name.includes('@') &&
-    !name.startsWith('localhost/') &&
-    !IMAGE_ID.test(name) &&
-    (name.endsWith(':latest') || UNTAGGED.test(name))
-  );
+function unpinned(name: string): boolean {
+  const short = name.replace(/^docker\.io\/(library\/)?/u, '').replace(/:latest$/u, '');
+  return PUBLISHED_IMAGES.has(short);
 }
 
 function fromLibrary(source: string): boolean {
@@ -63,26 +58,8 @@ export const rule: TSESLint.RuleModule<'moving'> = {
     if (MOCKS.test(context.sourceCode.text)) {
       return {};
     }
-    const built = new Set<string>();
-    const found: { readonly argument: TSESTree.Node; readonly name: string }[] = [];
     function textOf(node: TSESTree.Node): string | undefined {
       return stringValue(resolveConstant(context, node));
-    }
-    function recordBuild(node: TSESTree.CallExpression): void {
-      const [first] = node.arguments;
-      const { callee } = node;
-      if (
-        first &&
-        context.sourceCode.text.includes('fromDockerfile') &&
-        callee.type === AST_NODE_TYPES.MemberExpression &&
-        callee.property.type === AST_NODE_TYPES.Identifier &&
-        callee.property.name === 'build'
-      ) {
-        const name = textOf(first);
-        if (name !== undefined) {
-          built.add(name);
-        }
-      }
     }
     function check(callee: TSESTree.Node | null, args: TSESTree.CallExpressionArgument[]): void {
       const [argument, ...others] = args;
@@ -90,8 +67,8 @@ export const rule: TSESLint.RuleModule<'moving'> = {
         return;
       }
       const name = textOf(argument);
-      if (name !== undefined && moves(name)) {
-        found.push({ argument, name });
+      if (name !== undefined && unpinned(name)) {
+        context.report({ node: argument, messageId: 'moving' });
       }
     }
     return {
@@ -99,16 +76,8 @@ export const rule: TSESLint.RuleModule<'moving'> = {
         check(node.callee, node.arguments);
       },
       CallExpression(node) {
-        recordBuild(node);
         if (node.callee.type === AST_NODE_TYPES.Super) {
           check(superClassOf(node), node.arguments);
-        }
-      },
-      'Program:exit'() {
-        for (const { argument, name } of found) {
-          if (!built.has(name)) {
-            context.report({ node: argument, messageId: 'moving' });
-          }
         }
       },
     };

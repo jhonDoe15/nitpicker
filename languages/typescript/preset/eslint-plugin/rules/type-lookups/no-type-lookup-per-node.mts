@@ -28,7 +28,7 @@ function innermost(statement: TSESTree.Statement): TSESTree.Statement {
       ? current.body[0]
       : undefined,
   );
-  return chain.at(-1) ?? statement;
+  return chain.reduce((_, next) => next, statement);
 }
 
 function isExit(statement: TSESTree.Statement): boolean {
@@ -46,7 +46,7 @@ function exitValue(statement: TSESTree.Statement): TSESTree.Node | undefined {
 function followingStatements(declarator: TSESTree.VariableDeclarator): TSESTree.Statement[] {
   const declaration = declarator.parent;
   const block = declaration.parent;
-  if (block.type !== AST_NODE_TYPES.BlockStatement && block.type !== AST_NODE_TYPES.Program) {
+  if (block.type !== AST_NODE_TYPES.BlockStatement) {
     return [];
   }
   const statements: readonly TSESTree.Node[] = block.body;
@@ -67,25 +67,26 @@ function isCheapDeclaration(scope: TestScope, statement: TSESTree.Statement): bo
   );
 }
 
+function isEarlyExit(scope: TestScope, statement: TSESTree.Statement): boolean {
+  if (statement.type !== AST_NODE_TYPES.IfStatement || statement.alternate !== null) {
+    return false;
+  }
+  const value = exitValue(statement.consequent);
+  return (
+    isExit(statement.consequent) &&
+    isSyntaxOnly(scope, statement.test) &&
+    (value === undefined || isSyntaxOnly(scope, value))
+  );
+}
+
 function earlyTestAfter(scope: TestScope, declarator: TSESTree.VariableDeclarator): boolean {
   if (isInnerLoopExit(declarator, scope.walk.body)) {
     return false;
   }
-  for (const statement of followingStatements(declarator)) {
-    if (isCheapDeclaration(scope, statement)) {
-      continue;
-    }
-    if (statement.type !== AST_NODE_TYPES.IfStatement || statement.alternate !== null) {
-      return false;
-    }
-    const value = exitValue(statement.consequent);
-    return (
-      isExit(statement.consequent) &&
-      isSyntaxOnly(scope, statement.test) &&
-      (value === undefined || isSyntaxOnly(scope, value))
-    );
-  }
-  return false;
+  const next = followingStatements(declarator).find(
+    (statement) => !isCheapDeclaration(scope, statement),
+  );
+  return next !== undefined && isEarlyExit(scope, next);
 }
 
 function findingFor(context: Context, walk: Walk, { call, method }: Lookup) {
@@ -93,7 +94,7 @@ function findingFor(context: Context, walk: Walk, { call, method }: Lookup) {
   const scope: TestScope = {
     context,
     walk,
-    lookupName: declarator?.id.type === AST_NODE_TYPES.Identifier ? declarator.id.name : undefined,
+    lookupName: declarator?.id.name,
   };
   if (declarator !== undefined && earlyTestAfter(scope, declarator)) {
     return { messageId: 'beforeTest' as const, method };

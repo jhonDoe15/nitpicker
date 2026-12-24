@@ -1,17 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { depthFirst, isNode, objectChildren } from '../../rules/typed/node-views.mts';
+import { statementsOf } from '../../rules/presence/conditions.mts';
 
 type SourceCode = Readonly<TSESLint.SourceCode>;
-
-function statementsOf(container: TSESTree.Node | undefined): readonly TSESTree.Node[] {
-  if (
-    container?.type === AST_NODE_TYPES.BlockStatement ||
-    container?.type === AST_NODE_TYPES.Program
-  ) {
-    return container.body;
-  }
-  return container?.type === AST_NODE_TYPES.SwitchCase ? container.consequent : [];
-}
 
 function laterStatements(statement: TSESTree.Node): readonly TSESTree.Node[] {
   const body = statementsOf(statement.parent);

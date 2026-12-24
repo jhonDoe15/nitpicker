@@ -110,7 +110,8 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   older run). The `keep-clean` workflow is the exception: it finishes a started run. For now, the
   only pull request that runs CI is the one from `integration` into `main`.
   A pull request into `integration` merges without a CI run of its own: run the focused local checks
-  before it merges, and fix forward what the `integration` run finds.
+  and, for a code change, `npm run check:coverage` before it merges, and fix forward what the
+  `integration` run finds.
 - Review before merging. A pull request that changes rule or other program logic gets two
   independent adversarial reviews: one tries to break it with real reproductions, the other checks
   it against these rules, compares the docs with the code, and looks at maintainability. A

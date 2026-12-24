@@ -14,6 +14,7 @@ const valid = {
 describe('checkRecipe', () => {
   it.each([
     [{ id: '' }, 'Recipe  has no id'],
+    [{ id: undefined }, 'Recipe (no id) has no id'],
     [{ rules: [] }, 'Recipe demo lists no rules'],
     [{ rules: [{ tool: 'demo' }] }, 'Recipe demo lists a rule without a tool and a rule id'],
     [{ presets: [] }, 'Recipe demo lists no presets'],

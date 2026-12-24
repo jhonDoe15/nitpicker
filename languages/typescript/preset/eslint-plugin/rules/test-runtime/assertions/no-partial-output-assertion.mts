@@ -1,4 +1,4 @@
-import { containedValues } from '../../analysis/static-shapes.mts';
+import { containedValues, isKnownArray } from '../../analysis/static-shapes.mts';
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isExpectCall, memberName } from '../../analysis/test-code-analysis.mts';
 import { chainOf } from '../../typed/node-views.mts';
@@ -42,7 +42,15 @@ function isPositiveExpectation(callee: TSESTree.MemberExpression): boolean {
   return startsFromExpect(callee) && !isNegatedExpectation(callee);
 }
 
-function isPartialAssertion(node: TSESTree.CallExpression): node is MemberCall {
+function expectedSubject(callee: TSESTree.MemberExpression): TSESTree.Node | undefined {
+  const root = matcherChain(callee).at(-1);
+  return root?.type === AST_NODE_TYPES.CallExpression ? root.arguments[0] : undefined;
+}
+
+function isPartialAssertion(
+  node: TSESTree.CallExpression,
+  isArray: (subject: TSESTree.Node | undefined) => boolean,
+): node is MemberCall {
   const callee = node.callee;
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
     return false;
@@ -51,7 +59,10 @@ function isPartialAssertion(node: TSESTree.CallExpression): node is MemberCall {
   if (matcher === undefined || !PARTIAL_MATCHERS.has(matcher)) {
     return false;
   }
-  if (matcher === 'toContain' && !isTextArgument(node.arguments[0])) {
+  if (
+    matcher === 'toContain' &&
+    (!isTextArgument(node.arguments[0]) || isArray(expectedSubject(callee)))
+  ) {
     return false;
   }
   if (matcher === 'toMatch' && !isFragmentMatch(node.arguments[0])) {
@@ -103,11 +114,17 @@ function isPartialMatcherAssertion(node: TSESTree.CallExpression): node is Membe
   );
 }
 
-function verdictOf(node: TSESTree.CallExpression): AssertionVerdict {
-  if (isPartialAssertion(node)) {
+function verdictOf(
+  node: TSESTree.CallExpression,
+  context: Readonly<TSESLint.RuleContext<string, readonly unknown[]>>,
+): AssertionVerdict {
+  function isArray(subject: TSESTree.Node | undefined): boolean {
+    return isKnownArray(context, subject);
+  }
+  if (isPartialAssertion(node, isArray)) {
     return 'partialOutput';
   }
-  return isPartialMatcherAssertion(node) ? 'partialMatcher' : runnerAssertionVerdict(node);
+  return isPartialMatcherAssertion(node) ? 'partialMatcher' : runnerAssertionVerdict(node, isArray);
 }
 
 function reportedNode(node: TSESTree.CallExpression): TSESTree.Node {
@@ -131,7 +148,7 @@ export const rule: TSESLint.RuleModule<'partialOutput' | 'partialMatcher'> = {
   create(context) {
     return {
       CallExpression(node) {
-        const messageId = verdictOf(node);
+        const messageId = verdictOf(node, context);
         if (messageId === undefined) {
           return;
         }

@@ -1,3 +1,4 @@
+import { textOf } from '../../../../shared/values/readers.mts';
 import type { Formatter } from '../../typed/command-types.mts';
 
 export function withLineEndingsOf(source: string, formatted: string): string {
@@ -14,7 +15,7 @@ export function keepingLineEndings(format: Formatter): Formatter {
       formatted: new Map(
         [...outcome.formatted].map(([name, text]): [string, string] => [
           name,
-          withLineEndingsOf(sources.get(name) ?? '', text),
+          withLineEndingsOf(textOf(sources.get(name)), text),
         ]),
       ),
     };

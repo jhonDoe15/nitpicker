@@ -1,6 +1,6 @@
 import { reportingProgress } from './diff/execution/progress.mts';
 import { runScheduler } from './diff/execution/run-analyzers.mts';
-import type { Cli, CliInput } from './cli-context.mts';
+import type { Cli, CliInput, TextOutput } from './cli-context.mts';
 
 const HELP_ALIAS = '-h';
 
@@ -12,7 +12,11 @@ function isTerminal(stream: object): boolean {
   return 'isTTY' in stream && stream.isTTY === true;
 }
 
-type Host = Pick<NodeJS.Process, 'argv' | 'env' | 'stdin' | 'stdout' | 'stderr'>;
+type Host = Pick<NodeJS.Process, 'argv' | 'env'> & {
+  readonly stdin: object;
+  readonly stdout: TextOutput;
+  readonly stderr: TextOutput;
+};
 
 export function withCliDefaults(options: CliInput, host: Host): Omit<Cli, 'indexFile'> {
   const stderr = options.stderr ?? host.stderr;

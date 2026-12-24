@@ -2,12 +2,12 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, depthFirst, nameOf, type SourceCode } from '../../typed/node-views.mts';
 import { childrenOf } from '../scope/close-owners.mts';
 import { isCloseName, type FunctionNode, functionName } from '../scope/close-scopes.mts';
-import { calleeProperty, callsIn, enclosingMethod } from '../shared/scopes.mts';
+import { calleeProperty, callsIn, enclosingMethod, matches } from '../shared/scopes.mts';
 
 const STORE_TYPE = /\b(DisposableStore|CompositeDisposable|DisposableCollection)\b/u;
 const CREATED_BY = /^(on[A-Z]|toDisposable$|addDisposableListener$)/u;
-const RELEASING = new Set<string>(['clear', 'delete', 'deleteAndLeak', 'remove']);
-const RELEASES = new Set<string>([
+const RELEASING = new Set<string | undefined>(['clear', 'delete', 'deleteAndLeak', 'remove']);
+const RELEASES = new Set<string | undefined>([
   'dispose',
   'clear',
   'off',
@@ -41,17 +41,26 @@ function isStoreField(
   );
 }
 
-function createdInCall(argument: TSESTree.Node | undefined): boolean {
-  if (argument === undefined) {
-    return false;
-  }
+function createdInCall(argument: TSESTree.Node): boolean {
   if (argument.type === AST_NODE_TYPES.NewExpression) {
     return true;
   }
   return (
-    argument.type === AST_NODE_TYPES.CallExpression &&
-    CREATED_BY.test(calleeProperty(argument) ?? '')
+    argument.type === AST_NODE_TYPES.CallExpression && matches(CREATED_BY, calleeProperty(argument))
   );
+}
+
+function storeAddition(
+  { sourceCode, classBody }: { sourceCode: SourceCode; classBody: TSESTree.ClassBody },
+  callee: TSESTree.MemberExpression,
+  argument: TSESTree.Node,
+): Registration | undefined {
+  const field = thisField(callee.object);
+  return field !== undefined &&
+    nameOf(callee.property) === 'add' &&
+    isStoreField(classBody, field, sourceCode)
+    ? { store: `this.${field}`, label: `this.${field}.add(...)`, argument }
+    : undefined;
 }
 
 export function registrationOf(
@@ -64,20 +73,14 @@ export function registrationOf(
   if (
     callee.type !== AST_NODE_TYPES.MemberExpression ||
     callee.computed ||
+    argument === undefined ||
     !createdInCall(argument)
   ) {
     return undefined;
   }
-  if (thisField(callee) === '_register' && argument !== undefined) {
-    return { store: 'this._register', label: 'this._register(...)', argument };
-  }
-  const field = thisField(callee.object);
-  return field !== undefined &&
-    nameOf(callee.property) === 'add' &&
-    argument !== undefined &&
-    isStoreField(classBody, field, sourceCode)
-    ? { store: `this.${field}`, label: `this.${field}.add(...)`, argument }
-    : undefined;
+  return thisField(callee) === '_register'
+    ? { store: 'this._register', label: 'this._register(...)', argument }
+    : storeAddition({ sourceCode, classBody }, callee, argument);
 }
 
 function assignedField(call: TSESTree.CallExpression): string | undefined {
@@ -104,7 +107,7 @@ export function replacesPrevious(call: TSESTree.CallExpression, method: TSESTree
     guarded ||
     callsIn(method).some(
       (other) =>
-        RELEASES.has(calleeProperty(other) ?? '') &&
+        RELEASES.has(calleeProperty(other)) &&
         other.callee.type === AST_NODE_TYPES.MemberExpression &&
         mentionsField(other.callee.object, field),
     )
@@ -123,7 +126,7 @@ function releasesStore(
   return (
     call.callee.type === AST_NODE_TYPES.MemberExpression &&
     texts.includes(sourceCode.getText(call.callee.object)) &&
-    RELEASING.has(calleeProperty(call) ?? '')
+    RELEASING.has(calleeProperty(call))
   );
 }
 

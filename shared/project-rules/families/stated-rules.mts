@@ -1,4 +1,4 @@
-import type { RuleEntry, RuleKeys } from '../typed/rule-types.mts';
+import type { LanguageColumns, RuleEntry, RuleKeys } from '../typed/rule-types.mts';
 
 const CHECK = 'structure';
 
@@ -11,6 +11,16 @@ export const STATED_RULE_IDS = {
   repeatedCondition: 'repeated-condition',
   conflictingDefault: 'conflicting-default',
   repeatedConversion: 'repeated-conversion',
+};
+
+const SCRIPT_JAVA_AND_RUST: LanguageColumns = {
+  typescript: true,
+  javascript: true,
+  java: true,
+  kotlin: false,
+  python: false,
+  go: false,
+  rust: true,
 };
 
 function helperCopy(id: string): RuleEntry {
@@ -58,15 +68,7 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
       check: CHECK,
       limit:
         'report-only: one regex with the same pattern and flags written in two or more production files of one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or `Cargo.toml`): a regex literal or `new RegExp` of strings, Java `Pattern.compile` and Rust `Regex::new` of a string; a pattern under 12 characters, with fewer than 4 characters of its own, or that is one plain word with anchors states no format and is left out',
-      enforcedBy: {
-        typescript: true,
-        javascript: true,
-        java: true,
-        kotlin: false,
-        python: false,
-        go: false,
-        rust: true,
-      },
+      enforcedBy: SCRIPT_JAVA_AND_RUST,
       reportOnly: true,
     },
     {
@@ -90,15 +92,7 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
       check: CHECK,
       limit:
         'report-only: a production file that imports a second library for a job (dates, HTTP requests, data validation, application state, logging, JSON, command line arguments) that another library of the same package already does in more files; a tie, type-only imports, files that import both, adapters, build scripts and configuration files, and a date library a picker of the package requires are left alone',
-      enforcedBy: {
-        typescript: true,
-        javascript: true,
-        java: true,
-        kotlin: false,
-        python: false,
-        go: false,
-        rust: true,
-      },
+      enforcedBy: SCRIPT_JAVA_AND_RUST,
       reportOnly: true,
     },
     helperCopy(ids.helperCopy),

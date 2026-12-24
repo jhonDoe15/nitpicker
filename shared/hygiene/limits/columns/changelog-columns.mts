@@ -1,5 +1,6 @@
 import { lineAt } from '../scanning/scan.mts';
 import type { ColumnDeclaration, PendingColumn } from '../fact-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 const XML_TABLE = /<(createTable|addColumn)\s([^>]*)>([\s\S]*?)<\/\1>/gu;
 const XML_COLUMN = /<column\s([^>]*)>/gu;
@@ -21,8 +22,8 @@ function width(pattern: RegExp, text: string): number | undefined {
 function attributesOf(tag: string): Map<string, string> {
   return new Map(
     [...tag.matchAll(XML_ATTRIBUTE)].map(([, name, value]): [string, string] => [
-      name ?? '',
-      value ?? '',
+      textOf(name),
+      textOf(value),
     ]),
   );
 }
@@ -33,11 +34,11 @@ function tableOf(attributes: ReadonlyMap<string, string>): string | undefined {
 
 export function xmlColumns(file: string, text: string): ColumnDeclaration[] {
   const created = [...text.matchAll(XML_TABLE)].flatMap((table): PendingColumn[] => {
-    const tableName = tableOf(attributesOf(table[2] ?? ''));
-    const content = table[3] ?? '';
+    const tableName = tableOf(attributesOf(textOf(table[2])));
+    const content = textOf(table[3]);
     const contentStart = table.index + table[0].indexOf(content);
     return [...content.matchAll(XML_COLUMN)].map((column) => {
-      const attributes = attributesOf(column[1] ?? '');
+      const attributes = attributesOf(textOf(column[1]));
       return {
         table: tableName,
         column: attributes.get('name'),
@@ -48,7 +49,7 @@ export function xmlColumns(file: string, text: string): ColumnDeclaration[] {
     });
   });
   const modified = [...text.matchAll(XML_MODIFY)].map((modify): PendingColumn => {
-    const attributes = attributesOf(modify[1] ?? '');
+    const attributes = attributesOf(textOf(modify[1]));
     return {
       table: tableOf(attributes),
       column: attributes.get('columnName'),
@@ -74,7 +75,7 @@ export function alembicColumns(file: string, text: string): ColumnDeclaration[] 
         : [
             {
               table,
-              column: altered[1] ?? '',
+              column: textOf(altered[1]),
               width: width(ALEMBIC_TYPE, alteredText),
               file,
               line,
@@ -83,8 +84,8 @@ export function alembicColumns(file: string, text: string): ColumnDeclaration[] 
     }
     return [...rest.matchAll(ALEMBIC_COLUMN)].map((column) => ({
       table,
-      column: column[1] ?? '',
-      width: width(ALEMBIC_TYPE, column[2] ?? ''),
+      column: textOf(column[1]),
+      width: width(ALEMBIC_TYPE, textOf(column[2])),
       file,
       line,
     }));

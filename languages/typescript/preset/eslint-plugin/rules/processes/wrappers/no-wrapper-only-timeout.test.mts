@@ -71,3 +71,14 @@ tester.run('no-wrapper-only-timeout', rule, {
     ),
   ],
 });
+
+tester.run('no-wrapper-only-timeout unreadable commands', rule, {
+  valid: [
+    `${CP} export const run = (command) => execSync(command, { timeout: 1000 });`,
+    `${CP} export const run = (command) => spawnSync(command, [], { shell: true, timeout: 1000 });`,
+    `${CP} spawnSync('bash', ['-c'], { timeout: 1000 });`,
+    `${CP} execSync('git status', { timeout: null });`,
+    "import spawn from 'cross-spawn'; spawn.sync('node', ['x.js'], { timeout: 1000 });",
+  ],
+  invalid: [],
+});

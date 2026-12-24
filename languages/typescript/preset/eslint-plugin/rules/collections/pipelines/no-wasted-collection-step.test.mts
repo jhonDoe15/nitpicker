@@ -13,6 +13,10 @@ tester.run('no-wasted-collection-step', rule, {
     'const first = items.find((item) => item.paid);',
     'const paid = items.filter((item) => item.paid); use(paid[0], paid.length);',
     'const second = items.filter((item) => item.paid)[1];',
+    'items.filter((item) => item.paid)[0] = replacement;',
+    'const none = items.filter()[0];',
+    'const none = items.filter(undefined)[0];',
+    'if (items.find()) { run(); }',
     'const last = items.filter((item) => item.paid).at(-1);',
     'const found = items.find((item) => item.paid); use(found);',
     'const hit = items.find((item) => item.paid) ?? fallback;',
@@ -69,6 +73,7 @@ tester.run('no-wasted-collection-step', rule, {
       code: 'const first = items.filter((item) => item.paid).at(0);',
       errors: [error('filterFirst')],
     },
+    { code: 'const first = items.filter(isPaid)[0];', errors: [error('filterFirst')] },
     {
       code: 'const paid = items.find((item) => item.paid) !== undefined;',
       errors: [error('findAsBoolean')],

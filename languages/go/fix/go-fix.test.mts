@@ -203,7 +203,16 @@ describe('--fix --dry-run for Go', () => {
     expect(read(repository, 'a.go')).toBe('package  a\n');
     expect(toolErrors).toEqual([]);
     expect(dryRun?.fixes).toEqual([{ tool: 'gofmt', safety: 'safe', files: ['a.go'] }]);
-    expect(dryRun?.patch.toString('utf8')).toContain('-package  a\n+package a\n');
+    expect(dryRun?.patch.toString('utf8').split('\n')).toEqual([
+      'diff --git a/a.go b/a.go',
+      'index c4d2799..2a93cde 100644',
+      '--- a/a.go',
+      '+++ b/a.go',
+      '@@ -1 +1 @@',
+      '-package  a',
+      '+package a',
+      '',
+    ]);
   });
 });
 

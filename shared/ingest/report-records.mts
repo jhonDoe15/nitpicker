@@ -11,6 +11,7 @@ import type {
   XmlScan,
   XmlStack,
 } from './typed/xml-types.mts';
+import { textOf } from '../values/readers.mts';
 
 export type { XmlElement } from './typed/xml-types.mts';
 export { normalizeReportPath } from './paths/report-path.mts';
@@ -157,7 +158,7 @@ export function parseXml(text: string): XmlElement {
     consumeXmlTag(match, { stack, text, contentStarts });
   }
   if (stack.length !== 1) {
-    throw new TypeError(`XML element <${stack.at(-1)?.name ?? ''}> is not closed`);
+    throw new TypeError(`XML element <${textOf(stack.at(-1)?.name)}> is not closed`);
   }
   const [documentElement] = root.children;
   if (documentElement === undefined) {
@@ -205,8 +206,8 @@ function openElement(
 
 function parseAttributes(source: string | undefined): Record<string, string> {
   const attrs: Record<string, string> = {};
-  for (const match of (source ?? '').matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-    attrs[match[1] ?? ''] = decodeEntities(match[2] ?? match[3] ?? '');
+  for (const match of textOf(source).matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    attrs[textOf(match[1])] = decodeEntities(textOf(match[2] ?? match[3]));
   }
   return attrs;
 }
@@ -249,7 +250,7 @@ export function childrenAt(
   ...names: readonly string[]
 ): XmlElement[] {
   const parent = childAt(element, ...names.slice(0, -1));
-  return parent === undefined ? [] : childrenNamed(parent, names.at(-1) ?? '');
+  return parent === undefined ? [] : names.slice(-1).flatMap((name) => childrenNamed(parent, name));
 }
 
 function consumeXmlTag(match: RegExpExecArray, { stack, text, contentStarts }: XmlScan): void {

@@ -89,7 +89,7 @@ function expandedCall(call: FlowNode, scope: PredicateScope): FlowNode | undefin
   if (!keeps) {
     return undefined;
   }
-  return first.helper === undefined ? deeper : { ...deeper, helper: first.helper };
+  return { ...deeper, helper: present(first.helper) };
 }
 
 export function withPredicates(

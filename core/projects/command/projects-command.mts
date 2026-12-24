@@ -12,9 +12,11 @@ import {
   type ProjectsOptions,
 } from './projects-arguments.mts';
 import { listingJson, listingText, type Listing } from './projects-listing.mts';
+import { present } from '../../../shared/near-duplicates/tree/nodes.mts';
 import type { TextOutput } from '../../cli-context.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import type { MonorepoPlan } from '../project-types.mts';
+import { textOf } from '../../../shared/values/readers.mts';
 
 type ProjectsCli = {
   readonly arguments_: readonly string[];
@@ -65,23 +67,26 @@ function monorepoListing(plan: MonorepoPlan, options: ProjectsOptions, cli: Proj
   });
   return {
     source: plan.source,
-    selectedBy: selectedBy(options, comparison.base?.baseRef),
+    selectedBy: selectedBy(options, comparison.base),
     projects: rows.map(({ project, selection }) => ({
       path: project.path,
       preset: project.preset,
       origin: String(project.origin),
       selected: selection.selected,
-      reason: selection.reason ?? '',
+      reason: textOf(selection.reason),
     })),
     outside,
   };
 }
 
-function selectedBy(options: ProjectsOptions, baseRef: string | undefined): string {
+function selectedBy(
+  options: ProjectsOptions,
+  base: { readonly baseRef: string } | undefined,
+): string {
   if (options.projectPaths.length > 0) {
     return '--project';
   }
-  return options.all ? '--all' : `the change against ${baseRef ?? 'the base'}`;
+  return options.all ? '--all' : `the change against ${present(base).baseRef}`;
 }
 
 export function runProjectsCommand(cli: ProjectsCli): number {

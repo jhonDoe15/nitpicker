@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isSupported } from './peer-support.mts';
 import { firstVersionIn, rangesOverlap, satisfiesRange } from './version-range.mts';
 
 describe('satisfiesRange', () => {
@@ -53,5 +54,17 @@ describe('rangesOverlap', () => {
     expect(rangesOverlap('>=5', '^6.0.0 || ^7.0.0')).toBe(true);
     expect(rangesOverlap('^5.4.0', '^6.0.0 || ^7.0.0')).toBe(false);
     expect(rangesOverlap('~6.1.0', '^6.4.0')).toBe(false);
+  });
+});
+
+describe('isSupported', () => {
+  it.each([
+    ['5.1.0', '>=5', true],
+    ['4.9.9', '>=5', false],
+    ['5.0.0-beta.1', '*', true],
+    ['5.0.0-beta.1', '>=4', true],
+    ['4.0.0-beta.1', '>=4', false],
+  ])('judges the installed %s against %s as %s', (installed, range, expected) => {
+    expect(isSupported('any', { installed }, range)).toBe(expected);
   });
 });

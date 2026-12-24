@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
 import { descendantsOf, parentOf, ts, withoutParentheses } from '../typed/typescript-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
-import { chainOf } from '../typed/node-views.mts';
+import { chainEnd } from '../../../../../../shared/traversal.mts';
 
 const wordsOf: (name: string) => string[] = untypedWordsOf;
 const INCLUDING = new Set(['including', 'include', 'includes', 'with']);
@@ -24,8 +24,8 @@ export type ParameterSlot = {
 
 function namesIncludeDeleted(name: string): boolean {
   const words = wordsOf(name);
-  const last = words.length - (COLLECTION_NOUNS.has(words.at(-1) ?? '') ? 1 : 0);
-  return words[last - 1] === 'deleted' && INCLUDING.has(words[last - 2] ?? '');
+  const last = words.length - (COLLECTION_NOUNS.has(String(words.at(-1))) ? 1 : 0);
+  return words[last - 1] === 'deleted' && INCLUDING.has(String(words[last - 2]));
 }
 
 function declarationOf(
@@ -56,12 +56,16 @@ function chainParts(node: TypeScript.Node): TypeScript.Node[] {
       ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'from';
     return from ? [...node.arguments] : [node.expression];
   }
-  const inner =
+  return isWrappedExpression(node) ? [node.expression] : [];
+}
+
+function isWrappedExpression(node: TypeScript.Node) {
+  return (
     ts.isParenthesizedExpression(node) ||
     ts.isNonNullExpression(node) ||
     ts.isAsExpression(node) ||
-    ts.isElementAccessExpression(node);
-  return inner ? [node.expression] : [];
+    ts.isElementAccessExpression(node)
+  );
 }
 
 type Step = { readonly node: TypeScript.Node; readonly depth: number };
@@ -105,8 +109,7 @@ function innerReceiver(node: TypeScript.Expression): TypeScript.Expression | und
 }
 
 function passedThrough(receiver: TypeScript.Expression): TypeScript.Expression {
-  const start = withoutParentheses(receiver);
-  return chainOf(start, innerReceiver).at(-1) ?? start;
+  return chainEnd(withoutParentheses(receiver), innerReceiver);
 }
 
 export function parameterSlot(
@@ -115,12 +118,11 @@ export function parameterSlot(
 ): ParameterSlot | undefined {
   const node = passedThrough(receiver);
   const declaration = ts.isIdentifier(node) ? declarationOf(checker, node) : undefined;
-  const owner = declaration === undefined ? undefined : parentOf(declaration);
-  if (declaration === undefined || !ts.isParameter(declaration) || owner === undefined) {
+  if (declaration === undefined || !ts.isParameter(declaration)) {
     return undefined;
   }
-  const position = ts.isFunctionLike(owner) ? owner.parameters.indexOf(declaration) : -1;
-  return position < 0 ? undefined : { owner, position };
+  const owner = declaration.parent;
+  return { owner, position: owner.parameters.indexOf(declaration) };
 }
 
 type Passes = { calls: number; including: number };
@@ -170,13 +172,21 @@ function recordCall(scan: Scan, call: TypeScript.CallExpression): void {
     return;
   }
   const positions = scan.sites.get(owner) ?? new Map<number, Passes>();
+  countPasses(scan.checker, positions, call);
+  scan.sites.set(owner, positions);
+}
+
+function countPasses(
+  checker: TypeScript.TypeChecker,
+  positions: Map<number, Passes>,
+  call: TypeScript.CallExpression,
+): void {
   for (const [position, argument] of call.arguments.entries()) {
     const passes = positions.get(position) ?? { calls: 0, including: 0 };
     passes.calls += 1;
-    passes.including += expressionIncludesDeleted(scan.checker, argument) ? 1 : 0;
+    passes.including += expressionIncludesDeleted(checker, argument) ? 1 : 0;
     positions.set(position, passes);
   }
-  scan.sites.set(owner, positions);
 }
 
 export function recordCallSites(scan: Scan, file: TypeScript.SourceFile): void {

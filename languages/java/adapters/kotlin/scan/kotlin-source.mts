@@ -7,6 +7,7 @@ import {
 } from './lexing/skipped-spans.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import type { Span } from './typed/rule-shapes.mts';
 import type { Literal, Range, ScanState, Scanned, StackEntry } from './typed/scan-shapes.mts';
 
 export {
@@ -234,6 +235,12 @@ export function literalAt(scanned: Scanned, offset: number): Literal | undefined
 
 export function literalsIn(scanned: Scanned, from: number, to: number): Literal[] {
   return scanned.literals.filter(({ start, end }) => start >= from && end <= to);
+}
+
+export function insideLiteral(scanned: Scanned, part: Span, offset: number): boolean {
+  return literalsIn(scanned, part.start, part.end).some(
+    ({ start, end }) => start < offset && offset < end,
+  );
 }
 
 export function lineAt(code: string, start: number): string {

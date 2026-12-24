@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunction as isFunctionNode, type FunctionNode } from '../../typed/syntax-views.mts';
 import { nameOf, nodeChildren, scopeChain, type SourceCode } from '../../typed/node-views.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 export type NonRoot = Exclude<TSESTree.Node, TSESTree.Program>;
 type Wrapper =
@@ -23,10 +24,10 @@ const CLOSE_NAMES = new Set<string>([
   'onApplicationShutdown',
   'beforeApplicationShutdown',
 ]);
-const SYMBOL_DISPOSERS: Readonly<Record<string, string>> = {
-  dispose: DISPOSE,
-  asyncDispose: DISPOSE,
-};
+const SYMBOL_DISPOSERS = new Map<string | undefined, string>([
+  ['dispose', DISPOSE],
+  ['asyncDispose', DISPOSE],
+]);
 function isWrapper(node: TSESTree.Node): node is Wrapper {
   return (
     node.type === AST_NODE_TYPES.TSAsExpression ||
@@ -48,12 +49,11 @@ export function chainEnd<Item>(start: Item, next: (current: Item) => Item | unde
       chain.push(following);
     }
   }
-  return chain.at(-1) ?? start;
+  return lastOf(chain, start);
 }
 
 function symbolDisposer(key: TSESTree.MemberExpression): string | undefined {
-  const name = nameOf(key.property) ?? '';
-  return Object.hasOwn(SYMBOL_DISPOSERS, name) ? SYMBOL_DISPOSERS[name] : undefined;
+  return SYMBOL_DISPOSERS.get(nameOf(key.property));
 }
 
 function keyName(key: TSESTree.Node, computed: boolean): string | undefined {
@@ -69,30 +69,36 @@ function keyName(key: TSESTree.Node, computed: boolean): string | undefined {
   return undefined;
 }
 
+function isKeyed(
+  node: TSESTree.Node,
+): node is TSESTree.MethodDefinition | TSESTree.Property | TSESTree.PropertyDefinition {
+  return (
+    node.type === AST_NODE_TYPES.MethodDefinition ||
+    node.type === AST_NODE_TYPES.Property ||
+    node.type === AST_NODE_TYPES.PropertyDefinition
+  );
+}
+
+function boundName(fn: FunctionNode, parent: TSESTree.Node): string | undefined {
+  if (parent.type === AST_NODE_TYPES.VariableDeclarator && parent.init === fn) {
+    return nameOf(parent.id);
+  }
+  if (parent.type === AST_NODE_TYPES.AssignmentExpression && parent.right === fn) {
+    const { left } = parent;
+    return nameOf(left.type === AST_NODE_TYPES.MemberExpression ? left.property : left);
+  }
+  return undefined;
+}
+
 export function functionName(fn: FunctionNode): string | undefined {
   if (fn.id) {
     return fn.id.name;
   }
   const { parent } = fn;
-  if (
-    parent.type === AST_NODE_TYPES.MethodDefinition ||
-    parent.type === AST_NODE_TYPES.Property ||
-    parent.type === AST_NODE_TYPES.PropertyDefinition
-  ) {
+  if (isKeyed(parent)) {
     return parent.value === fn ? keyName(parent.key, parent.computed) : undefined;
   }
-  if (parent.type === AST_NODE_TYPES.VariableDeclarator && parent.init === fn) {
-    return nameOf(parent.id);
-  }
-  if (parent.type === AST_NODE_TYPES.AssignmentExpression && parent.right === fn) {
-    return (
-      nameOf(parent.left) ??
-      (parent.left.type === AST_NODE_TYPES.MemberExpression
-        ? nameOf(parent.left.property)
-        : undefined)
-    );
-  }
-  return undefined;
+  return boundName(fn, parent);
 }
 
 export function isCloseName(name: string | undefined): boolean {

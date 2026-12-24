@@ -1,14 +1,12 @@
-import { sourceOf as sourceOfUntyped } from './integration-tests.mts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import {
   childrenNamed,
   parseXml,
   type XmlElement,
 } from '../../../../shared/ingest/report-records.mts';
-import { sourceLocator as sourceLocatorUntyped } from '../reporting/kotlin-reports.mts';
 import { pathInside as pathInsideUntyped } from '../review-rules/java-sources.mts';
 import { TEST_RESULTS_DIRECTORY } from './slow-tests.mts';
-import type { Locate } from './typed/locate-type.mts';
+import { testClassLocator } from './sources/test-class-sources.mts';
 
 type ConsoleEntry = {
   readonly className: string;
@@ -16,9 +14,6 @@ type ConsoleEntry = {
   readonly messages: string[];
 };
 
-const sourceOf: (locate: Locate, className: string) => string | undefined = sourceOfUntyped;
-const sourceLocator: (projectRoot: string, sourceRoots: readonly string[]) => Locate =
-  sourceLocatorUntyped;
 const pathInside: (base: string, relative: string) => string = pathInsideUntyped;
 
 const REDIRECTED_OUTPUT = /^(.+)-output\.txt$/u;
@@ -111,11 +106,11 @@ export function readConsoleEntries({
   projectRoot: string;
   testRoots: readonly string[];
 }): { file: string; test: string; messages: string[] }[] {
-  const locate = sourceLocator(projectRoot, testRoots);
+  const locateClass = testClassLocator(projectRoot, testRoots);
   return readEntries(reportRoot)
     .filter(({ messages }) => messages.length > 0)
     .map(({ className, test, messages }) => ({
-      file: sourceOf(locate, className) ?? '.',
+      file: locateClass(className) ?? '.',
       test,
       messages,
     }));

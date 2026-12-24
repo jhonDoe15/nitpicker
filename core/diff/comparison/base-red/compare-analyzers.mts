@@ -1,3 +1,4 @@
+import { messageOf } from '../../../../shared/values/readers.mts';
 import { compareFindings } from '../compare.mts';
 import type { TouchedCode } from '../model/finding-types.mts';
 import type { Moves, MoveFields } from '../moved-names/declared/move-types.mts';
@@ -211,7 +212,7 @@ function compareOrReportError(context: ComparedContext): FindingComparison {
     toolErrors.push({
       tool: name,
       snapshot: 'comparison',
-      message: plainText(error instanceof Error ? error.message : String(error)),
+      message: plainText(messageOf(error)),
     });
     return emptyComparison();
   }

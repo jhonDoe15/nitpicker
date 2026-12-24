@@ -10,6 +10,7 @@ import {
 } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { unwrapped } from '../../security/security-values.mts';
+import { outermostWrapper } from '../../analysis/ancestry.mts';
 
 export { contains, memberName, unwrapped };
 
@@ -60,13 +61,7 @@ const LISTENER_METHODS = new Set([
 ]);
 
 export function outerOf(node: TSESTree.Node): TSESTree.Node {
-  return (
-    chainOf<TSESTree.Node>(node, (current) =>
-      current.parent !== undefined && WRAPPERS.has(current.parent.type)
-        ? current.parent
-        : undefined,
-    ).at(-1) ?? node
-  );
+  return outermostWrapper(node, WRAPPERS);
 }
 
 export function memberChain(node: TSESTree.Node): TSESTree.Node[] {
@@ -91,15 +86,20 @@ export function methodCallOn(node: TSESTree.Node): MethodUse | undefined {
     : { name: memberName(member), member };
 }
 
-export function callbackRole(fn: TSESTree.Node): Role | undefined {
-  const call = outerOf(fn).parent;
+function receivingMethod(fn: TSESTree.Node): string | undefined {
+  const argument = outerOf(fn);
+  const call = argument.parent;
   const args: readonly TSESTree.Node[] =
     call?.type === AST_NODE_TYPES.CallExpression ? call.arguments : [];
-  if (call?.type !== AST_NODE_TYPES.CallExpression || !args.includes(outerOf(fn))) {
-    return undefined;
-  }
-  const member = calledMember(call);
-  const name = member === undefined ? undefined : memberName(member);
+  const member =
+    call?.type === AST_NODE_TYPES.CallExpression && args.includes(argument)
+      ? calledMember(call)
+      : undefined;
+  return member && memberName(member);
+}
+
+export function callbackRole(fn: TSESTree.Node): Role | undefined {
+  const name = receivingMethod(fn);
   if (name === undefined) {
     return undefined;
   }
@@ -189,11 +189,17 @@ export function referencesName(node: TSESTree.Node, name: string): boolean {
   return someNode(node, (child) => child.type === AST_NODE_TYPES.Identifier && child.name === name);
 }
 
+function isInlineFunction(
+  node: TSESTree.Node | undefined,
+): node is TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression {
+  return (
+    node?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+    node?.type === AST_NODE_TYPES.FunctionExpression
+  );
+}
+
 export function returnedExpression(fn: TSESTree.Node | undefined): TSESTree.Node | undefined {
-  if (
-    fn?.type !== AST_NODE_TYPES.ArrowFunctionExpression &&
-    fn?.type !== AST_NODE_TYPES.FunctionExpression
-  ) {
+  if (!isInlineFunction(fn)) {
     return undefined;
   }
   if (fn.body.type !== AST_NODE_TYPES.BlockStatement) {
@@ -206,10 +212,7 @@ export function returnedExpression(fn: TSESTree.Node | undefined): TSESTree.Node
 }
 
 export function singleParameter(fn: TSESTree.Node | undefined): string | undefined {
-  if (
-    fn?.type !== AST_NODE_TYPES.ArrowFunctionExpression &&
-    fn?.type !== AST_NODE_TYPES.FunctionExpression
-  ) {
+  if (!isInlineFunction(fn)) {
     return undefined;
   }
   const [parameter] = fn.params;

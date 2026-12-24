@@ -168,7 +168,7 @@ function assertDeclaredPackage({ name, installed, declared, isPeer }: DeclaredCh
 }
 
 function declaredPackage(name: string, specifier: string | undefined): Declared {
-  const alias = /^npm:(?<name>@?[^@]+)@(?<version>.+)$/u.exec(specifier ?? '');
+  const alias = /^npm:(?<name>@?[^@]+)@(?<version>.+)$/u.exec(textOf(specifier));
   return alias === null
     ? { name, version: specifier }
     : { name: textOf(alias.groups?.['name']), version: textOf(alias.groups?.['version']) };

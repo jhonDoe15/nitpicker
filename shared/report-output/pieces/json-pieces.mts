@@ -1,5 +1,6 @@
 import { appendAll } from '../../lists/lists.mts';
 import { flattened } from './piece-frames.mts';
+import { fieldsOf } from '../../values/readers.mts';
 const SPLIT_ITEMS = 256;
 const MAX_SPLIT_DEPTH = 8;
 const WRITE_BATCH_CHARACTERS = 1024 * 1024;
@@ -61,8 +62,8 @@ function splits(value: unknown): boolean {
   return false;
 }
 
-function membersOf(value: Readonly<Record<string, unknown>>): Members {
-  return Object.entries(value).filter(([, item]) => !isOmittedMember(item));
+function membersOf(value: unknown): Members {
+  return Object.entries(fieldsOf(value)).filter(([, item]) => !isOmittedMember(item));
 }
 
 function leafText(value: unknown, space: string): string {
@@ -97,7 +98,7 @@ function* compactValue(value: unknown): Generator<Piece> {
     yield leafText(value, '');
   } else if (Array.isArray(value)) {
     yield* compactArray(value);
-  } else if (isPlainRecord(value)) {
+  } else {
     yield* compactObject(membersOf(value));
   }
 }
@@ -123,7 +124,7 @@ function* prettyObject(members: Members, indent: string): Generator<Piece> {
     yield `${index === 0 ? '' : ','}\n${inner}${JSON.stringify(key)}: `;
     yield { child: item, indent: inner };
   }
-  yield members.length === 0 ? '}' : `\n${indent}}`;
+  yield `\n${indent}}`;
 }
 
 function* prettyValue(value: unknown, indent: string): Generator<Piece> {
@@ -131,7 +132,7 @@ function* prettyValue(value: unknown, indent: string): Generator<Piece> {
     yield leafText(value, INDENT).replaceAll('\n', () => `\n${indent}`);
   } else if (Array.isArray(value)) {
     yield* prettyArray(value, indent);
-  } else if (isPlainRecord(value)) {
+  } else {
     yield* prettyObject(membersOf(value), indent);
   }
 }

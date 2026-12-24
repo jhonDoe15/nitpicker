@@ -15,25 +15,34 @@ export type Lookup = {
 const MAPS = new Set(['Map', 'WeakMap', 'ReadonlyMap']);
 
 export function unwrap(node: TSESTree.Node): TSESTree.Node {
-  const chain = chainOf<TSESTree.Node>(node, (current) =>
+  return chainOf<TSESTree.Node>(node, (current) =>
     current.type === AST_NODE_TYPES.ChainExpression ||
     current.type === AST_NODE_TYPES.TSNonNullExpression ||
     current.type === AST_NODE_TYPES.TSAsExpression
       ? current.expression
       : undefined,
-  );
-  return chain.at(-1) ?? node;
+  ).reduce((_outer, inner) => inner, node);
 }
 
-function methodCall(node: TSESTree.Node, name: string): TSESTree.CallExpression | undefined {
+type MethodCall = {
+  readonly call: TSESTree.CallExpression;
+  readonly receiver: TSESTree.Expression;
+  readonly first: TSESTree.Expression;
+};
+
+function methodCall(node: TSESTree.Node, name: string): MethodCall | undefined {
   const call = unwrap(node);
-  return call.type === AST_NODE_TYPES.CallExpression &&
-    call.callee.type === AST_NODE_TYPES.MemberExpression &&
-    !call.callee.computed &&
-    nameOf(call.callee.property) === name &&
-    call.arguments.length >= 1 &&
-    call.arguments[0]?.type !== AST_NODE_TYPES.SpreadElement
-    ? call
+  if (call.type !== AST_NODE_TYPES.CallExpression) {
+    return undefined;
+  }
+  const { callee } = call;
+  const [first] = call.arguments;
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    nameOf(callee.property) === name &&
+    first !== undefined &&
+    first.type !== AST_NODE_TYPES.SpreadElement
+    ? { call, receiver: callee.object, first }
     : undefined;
 }
 
@@ -49,21 +58,13 @@ function mapValueType(scope: Facts, receiver: TSESTree.Node): TypeScript.Type | 
 }
 
 export function lookupOf(scope: Facts, node: TSESTree.Node): Lookup | undefined {
-  const call = methodCall(node, 'get');
-  if (call === undefined || call.arguments.length !== 1) {
+  const found = methodCall(node, 'get');
+  if (found === undefined || found.call.arguments.length !== 1) {
     return undefined;
   }
-  const { callee } = call;
-  const key = call.arguments[0];
-  const valueType =
-    callee.type === AST_NODE_TYPES.MemberExpression && key !== undefined
-      ? mapValueType(scope, callee.object)
-      : undefined;
-  return callee.type === AST_NODE_TYPES.MemberExpression &&
-    key !== undefined &&
-    valueType !== undefined
-    ? { receiver: callee.object, key, valueType }
-    : undefined;
+  const { receiver, first: key } = found;
+  const valueType = mapValueType(scope, receiver);
+  return valueType === undefined ? undefined : { receiver, key, valueType };
 }
 
 export function boundLookup(scope: Facts, node: TSESTree.Node): Lookup | undefined {
@@ -80,13 +81,12 @@ export function boundLookup(scope: Facts, node: TSESTree.Node): Lookup | undefin
 
 function isStoreOf(
   scope: Facts,
-  call: TSESTree.CallExpression,
+  { receiver, first }: MethodCall,
   target: { readonly receiver: string; readonly key: string },
 ): boolean {
   return (
-    call.callee.type === AST_NODE_TYPES.MemberExpression &&
-    plainText(call.callee.object, scope.sourceCode) === target.receiver &&
-    plainText(call.arguments[0] ?? call, scope.sourceCode) === target.key
+    plainText(receiver, scope.sourceCode) === target.receiver &&
+    plainText(first, scope.sourceCode) === target.key
   );
 }
 
@@ -102,9 +102,9 @@ export function storeCalls(
   const candidates = region.flatMap((root) => [...depthFirst<TSESTree.Node>(root, syntaxChildren)]);
   const stores: TSESTree.CallExpression[] = [];
   for (const candidate of candidates) {
-    const call = methodCall(candidate, 'set');
-    if (call !== undefined && call === candidate && isStoreOf(scope, call, target)) {
-      stores.push(call);
+    const found = methodCall(candidate, 'set');
+    if (found !== undefined && found.call === candidate && isStoreOf(scope, found, target)) {
+      stores.push(found.call);
     }
   }
   return stores;

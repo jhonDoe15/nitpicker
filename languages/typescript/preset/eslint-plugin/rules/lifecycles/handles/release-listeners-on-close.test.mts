@@ -53,6 +53,9 @@ tester.run('release-listeners-on-close', rule, {
       filename: '/repo/src/main/composition/root.ts',
       code: 'process.on("SIGTERM", () => {}); class A { close() {} }',
     },
+    factory(
+      'function start() { this.socket.on("data", handle); } function stop() {} return { start, stop };',
+    ),
   ],
   invalid: [
     bad(inClass, `${LISTEN} close() { this.stopped = true; }`, 'listener'),
@@ -75,5 +78,6 @@ tester.run('release-listeners-on-close', rule, {
       'let timer; function start() { timer = setInterval(() => {}, 10); } function close() {} return { start, close };',
       'timer',
     ),
+    bad(inClass, 'start() { this.client.socket.on("data", this.onData); } close() {}', 'listener'),
   ],
 });

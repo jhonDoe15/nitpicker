@@ -2,23 +2,15 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
 import { ancestorsOf, depthFirst, nameOf, nodeChildren } from '../typed/node-views.mts';
-import {
-  annotationOf,
-  moduleBindingsOf,
-  moduleRef,
-  typeImportsOf,
-  typeName,
-} from './origins/module-refs.mts';
+import { moduleBindingsOf, moduleRef, typeImportsOf } from './origins/module-refs.mts';
+import { injected, madeBy, parameterOrigin, typeOrigin } from './origins/instances.mts';
 import type {
-  ClientSpec,
   CreationNode,
   Env,
   Goal,
-  InstanceOrigin,
   Link,
   MaybeOrigin,
   Origins,
-  Ref,
   SpecOf,
 } from './origins/origin-types.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
@@ -43,61 +35,6 @@ export function skipped(node: TSESTree.Node | undefined): TSESTree.Node | undefi
 
 export function descendants(root: TSESTree.Node): Iterable<TSESTree.Node> {
   return depthFirst(root, nodeChildren);
-}
-
-function matchesMaker(spec: ClientSpec, name: string | undefined): boolean {
-  return name !== undefined && (spec.makers.has(name) || spec.makerPattern?.test(name) === true);
-}
-
-function matchesType(spec: ClientSpec, name: string | undefined): boolean {
-  return (
-    name !== undefined &&
-    (spec.makers.has(name) || spec.types.has(name) || spec.typePattern?.test(name) === true)
-  );
-}
-
-function instance(spec: ClientSpec, ref: Ref, creation: CreationNode | undefined): InstanceOrigin {
-  return { source: ref.source, spec, instance: true, creation };
-}
-
-function typeOrigin(env: Env, annotation: TSESTree.TSTypeAnnotation | undefined): MaybeOrigin {
-  const type = typeName(annotation);
-  const ref = type === undefined ? undefined : env.typeImports.get(type.owner ?? type.name ?? '');
-  const spec = ref === undefined ? undefined : env.clientSpec(ref.source);
-  const wantedName = type?.owner === undefined ? ref?.imported : type.name;
-  return ref !== undefined && spec !== undefined && matchesType(spec, wantedName)
-    ? instance(spec, ref, undefined)
-    : undefined;
-}
-
-function parameterOrigin(env: Env, name: TSESTree.Node): MaybeOrigin {
-  const parameter = name.type === AST_NODE_TYPES.AssignmentPattern ? name.left : name;
-  const typed =
-    name.type === AST_NODE_TYPES.Identifier || name.type === AST_NODE_TYPES.AssignmentPattern;
-  return typeOrigin(env, typed ? annotationOf(parameter) : undefined);
-}
-
-function madeBy(
-  env: Env,
-  site: { readonly target: TSESTree.Node; readonly call: CreationNode },
-  base: MaybeOrigin,
-): MaybeOrigin {
-  const { target, call } = site;
-  if (base?.instance === true) {
-    const name = target.type === AST_NODE_TYPES.MemberExpression ? memberName(target) : undefined;
-    return name !== undefined && base.spec.derivers.has(name) ? base : undefined;
-  }
-  const isIdentifier = target.type === AST_NODE_TYPES.Identifier;
-  const ref = isIdentifier ? moduleRef(env, target, target.name) : base;
-  const member = target.type === AST_NODE_TYPES.MemberExpression ? memberName(target) : undefined;
-  const name = isIdentifier ? ref?.imported : member;
-  const spec = ref === undefined ? undefined : env.clientSpec(ref.source);
-  const isDefault = ref?.imported === 'default' && isIdentifier;
-  return ref !== undefined &&
-    spec !== undefined &&
-    (matchesMaker(spec, name) || (isDefault && spec.makers.has('default')))
-    ? instance(spec, ref, call)
-    : undefined;
 }
 
 function memberOf(base: MaybeOrigin, member: TSESTree.MemberExpression): MaybeOrigin {
@@ -132,15 +69,10 @@ function follow(pending: Goal[], goal: Goal, link: Link): void {
 
 type Frame = { readonly env: Env; readonly pending: Goal[]; readonly goal: Goal };
 
-function expandIdentifier({ env, pending, goal }: Frame, identifier: TSESTree.Identifier): void {
-  const ref = moduleRef(env, identifier, identifier.name);
-  if (ref !== undefined) {
-    const spec = env.clientSpec(ref.source);
-    goal.value = spec === undefined ? undefined : { ...ref, spec };
-    return;
-  }
-  const variable = findVariable(env.context, identifier, identifier.name);
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined;
+function expandDefinition(
+  { env, pending, goal }: Frame,
+  definition: TSESLint.Scope.Definition | undefined,
+): void {
   if (definition?.type === DefinitionType.Parameter) {
     goal.value = parameterOrigin(env, definition.name);
   } else if (
@@ -154,7 +86,28 @@ function expandIdentifier({ env, pending, goal }: Frame, identifier: TSESTree.Id
   }
 }
 
+function expandIdentifier(frame: Frame, identifier: TSESTree.Identifier): void {
+  const { env, goal } = frame;
+  const ref = moduleRef(env, identifier, identifier.name);
+  if (ref !== undefined) {
+    const spec = env.clientSpec(ref.source);
+    goal.value = spec === undefined ? undefined : { ...ref, spec };
+    return;
+  }
+  const variable = findVariable(env.context, identifier, identifier.name);
+  expandDefinition(frame, variable?.defs.length === 1 ? variable.defs[0] : undefined);
+}
+
 type Candidate = { readonly value: MaybeOrigin; readonly next: TSESTree.Node | undefined };
+
+function assignedCandidate(node: TSESTree.Node, key: string): Candidate | undefined {
+  return node.type === AST_NODE_TYPES.AssignmentExpression &&
+    node.left.type === AST_NODE_TYPES.MemberExpression &&
+    node.left.object.type === AST_NODE_TYPES.ThisExpression &&
+    memberName(node.left) === key
+    ? { value: undefined, next: node.right }
+    : undefined;
+}
 
 function fieldCandidate(env: Env, node: TSESTree.Node, key: string): Candidate | undefined {
   if (
@@ -167,12 +120,7 @@ function fieldCandidate(env: Env, node: TSESTree.Node, key: string): Candidate |
   if (node.type === AST_NODE_TYPES.TSParameterProperty && nameOf(node.parameter) === key) {
     return { value: parameterOrigin(env, node.parameter), next: undefined };
   }
-  const assigns =
-    node.type === AST_NODE_TYPES.AssignmentExpression &&
-    node.left.type === AST_NODE_TYPES.MemberExpression &&
-    node.left.object.type === AST_NODE_TYPES.ThisExpression &&
-    memberName(node.left) === key;
-  return assigns ? { value: undefined, next: node.right } : undefined;
+  return assignedCandidate(node, key);
 }
 
 function expandField({ env, pending, goal }: Frame, member: TSESTree.MemberExpression): void {
@@ -197,25 +145,6 @@ function expandMember(frame: Frame, member: TSESTree.MemberExpression): void {
   } else {
     follow(pending, goal, { node: member.object, combine: (base) => memberOf(base, member) });
   }
-}
-
-function injected(env: Env, call: CreationNode, target: TSESTree.Identifier): MaybeOrigin {
-  const definition = findVariable(env.context, target, target.name)?.defs[0];
-  const angular =
-    definition?.type === DefinitionType.ImportBinding &&
-    definition.parent.type === AST_NODE_TYPES.ImportDeclaration
-      ? definition.parent.source.value
-      : undefined;
-  const [token] = call.arguments;
-  const ref =
-    token?.type === AST_NODE_TYPES.Identifier ? env.typeImports.get(token.name) : undefined;
-  const spec = ref === undefined ? undefined : env.clientSpec(ref.source);
-  return angular === '@angular/core' &&
-    ref !== undefined &&
-    spec !== undefined &&
-    matchesType(spec, ref.imported)
-    ? instance(spec, ref, call)
-    : undefined;
 }
 
 function expandCall({ env, pending, goal }: Frame, call: CreationNode): void {

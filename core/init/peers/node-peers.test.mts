@@ -32,6 +32,7 @@ describe('required Node peers', () => {
     ['jest', ['jest']],
     ['mocha', ['mocha']],
     ['node', []],
+    [undefined, []],
   ])('adds the %s runner packages to the common ones', (runner, extra) => {
     expect(requiredNodePeers(runner)).toEqual(['nitpicker', 'typescript', '@types/node', ...extra]);
   });
@@ -273,6 +274,10 @@ describe('TypeScript 7 on an older Node.js', () => {
 });
 
 describe('the Vite ranges of the Vitest majors', () => {
+  it('keep the known ones when the installed Vitest names no Vite peer', () => {
+    expect(Object.keys(vitestPeers({ version: '9.0.0' })).map(Number)).toEqual([3, 4, 5]);
+  });
+
   it('come from the installed Vitest for its own major', () => {
     const own: unknown = createRequire(import.meta.url)('vitest/package.json');
     const major = Number(textOf(fieldOf(own, 'version')).split('.')[0]);

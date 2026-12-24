@@ -14,7 +14,7 @@ function messageOf(error: unknown): string {
 }
 
 function firstLine(text: string): string {
-  return (text.trim().split('\n', 1)[0] ?? '').trim();
+  return text.trim().split('\n', 1).join('').trim();
 }
 
 function innerErrors(error: unknown): unknown[] {

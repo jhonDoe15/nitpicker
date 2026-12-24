@@ -3,6 +3,7 @@ import {
   type Analyzer,
   type ProfiledAnalyzer,
 } from '../../../shared/values/analyzers.mts';
+import { listOf } from '../../../shared/values/readers.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
 import { applyAnalyzerTimeouts as untypedApplyAnalyzerTimeouts } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
@@ -69,5 +70,5 @@ export function applyLegacyInventory(
   legacyInventory: string | undefined,
 ): ProfiledAnalyzer[] {
   const result = callUntyped(typescriptRuntime.applyLegacyInventory, analyzers, legacyInventory);
-  return Array.isArray(result) ? result.filter(isProfiled) : [];
+  return listOf(result).filter(isProfiled);
 }

@@ -47,6 +47,15 @@ describe('what a lockfile change reaches', () => {
     expect(impact).toEqual(new Map([['.', 'uv.lock: x 1 -> 2']]));
   });
 
+  it('reaches nothing in a python project the lock does not list', () => {
+    const impact = impactOfEdit(
+      { 'pyproject.toml': '[project]\nname = "other"\n', 'uv.lock': uv('1') },
+      { file: 'uv.lock', text: uv('2'), preset: 'python' },
+    );
+
+    expect(impact).toStrictEqual(new Map());
+  });
+
   it('cannot tell when a project does not say what it needs', () => {
     const edits = [
       impactOfEdit(

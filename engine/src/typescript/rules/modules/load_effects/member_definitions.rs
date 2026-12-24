@@ -169,10 +169,16 @@ fn is_export_link(scopes: &Scopes, node: Node) -> bool {
     has_operator(node, "AssignmentExpression", &["="]) && node.node("left").is_some_and(|left| is_export_target(scopes, left))
 }
 
+fn writes_member(node: Node) -> bool {
+    node.node("left").is_some_and(|left| left.is("MemberExpression"))
+}
+
 pub fn is_constant_export(scopes: &Scopes, expression: Node) -> bool {
     let chain = assignment_chain(expression);
     let Some((value, links)) = chain.split_last() else { return false };
-    !links.is_empty() && links.iter().all(|link| is_export_link(scopes, *link)) && is_exported_value(*value)
+    links.iter().all(|link| is_export_link(scopes, *link))
+        && links.iter().any(|link| writes_member(*link))
+        && is_exported_value(*value)
 }
 
 pub fn is_member_definition(scopes: &Scopes, expression: Node) -> bool {

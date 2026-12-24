@@ -1,15 +1,16 @@
 import { smallest } from '../../../lists/lists.mts';
 import type { Replacement } from './typed/extract-types.mts';
+import { textOf } from '../../../values/readers.mts';
 
 const LEADING_SPACE = /^[ \t]*/u;
 
 export function indentOf(text: string, offset: number): string {
   const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
-  return LEADING_SPACE.exec(text.slice(lineStart, offset))?.[0] ?? '';
+  return textOf(LEADING_SPACE.exec(text.slice(lineStart, offset))?.[0]);
 }
 
 function indentWidth(line: string): number {
-  return (LEADING_SPACE.exec(line)?.[0] ?? '').length;
+  return textOf(LEADING_SPACE.exec(line)?.[0]).length;
 }
 
 function dedented(text: string, width: number): string {

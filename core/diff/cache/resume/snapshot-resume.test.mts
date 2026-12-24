@@ -89,6 +89,11 @@ describe('an --all run after an unfinished one', () => {
     expect(resumed.reports.get('stopping')?.findings).toEqual([]);
     expect(resumed.toolErrors).toEqual([]);
     expect(existsSync(path.join(root, 'cache', 'resume'))).toBe(true);
+
+    const whole = await snapshotRun(root, lines);
+
+    expect([...whole.reports.keys()].toSorted()).toEqual(['fast', 'stopping']);
+    expect(whole.skipped).toEqual(new Map());
     expect(readdirSync(path.join(root, 'cache', 'resume'))).toHaveLength(1);
   });
 });

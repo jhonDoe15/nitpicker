@@ -93,3 +93,55 @@ ruleTester.run('no-null-branch-fall-through message', rule, {
     },
   ],
 });
+
+const handled = 'if (x == null) { log("none"); }';
+
+function inFunction(rest: string, guard = handled): string {
+  return `function f(x, items) { ${guard} ${rest} }`;
+}
+
+function fallsThrough(code: string) {
+  return { code, errors: [{ messageId: 'fallsThrough' as const }] };
+}
+
+ruleTester.run('no-null-branch-fall-through later statements', rule, {
+  valid: cases([
+    inFunction('for (; x; ) { x.run(); }'),
+    inFunction('({ x } = items); return x.name;'),
+    inFunction('[x] = items; return x.name;'),
+    inFunction('let copy; copy = x; return copy;'),
+    inFunction('const copy = x; return copy;'),
+    inFunction('items[x?.name] = 1;'),
+    inFunction('if (ready) if (x == null) { log("none"); } return x.name;', ''),
+    inFunction('if (x?.ready) { run(x.name); }'),
+    inFunction('return x.name;', 'if (undefined == null) { log("none"); }'),
+    inFunction('return x.name;', 'if (x == items) { log("none"); }'),
+    inFunction('return x.name;', 'if (x == null || items == null) { log("none"); }'),
+    'class A { f() { if (this.x == null) { out.push(label); } return this.x.name; } }',
+    'class A { f() { if (this.x == null) { out.push(); } return this.x.name; } }',
+    'class A { f() { if (this.x == null) { handlers[0](); } return this.x.name; } }',
+    'export const stop = () => { throw new Error("x"); }; const { z } = y; function f(x) { if (x == null) { stop(); } return x.name; }',
+  ]),
+  invalid: [
+    fallsThrough(inFunction('for (;;) { x.run(); }')),
+    fallsThrough(inFunction('items?.[x]; return x.name;')),
+    fallsThrough(
+      'class A { f() { if (this.x == null) { out.push(`null`); } return this.x.name; } }',
+    ),
+    fallsThrough(
+      'class A { f() { if (this.x == null) { out.push("null"); } return this.x.name; } }',
+    ),
+    fallsThrough('function f(x) { if (x == null) { log(1); } return { name: x.name, [key]: 1 }; }'),
+    fallsThrough(inFunction('let first; [first] = x;')),
+    fallsThrough(inFunction('return x.name;', 'if (null == x) { log("none"); }')),
+    fallsThrough(inFunction('return x.name;', 'if (x == null) { out.push("null"); }')),
+    fallsThrough(inFunction('return x.name;', 'if (x == void 0) { log("none"); }')),
+    fallsThrough(
+      'export { a }; let b; function f(x) { if (x == null) { log(1); } return x.name; }',
+    ),
+    fallsThrough('class A { f() { if (this.#item == null) { log(1); } return this.#item.name; } }'),
+    fallsThrough(
+      'function f(x) { if (x == null) { log(1); } return { [x.id]: 1, [x.name]() {} }; }',
+    ),
+  ],
+});

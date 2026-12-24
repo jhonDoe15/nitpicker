@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, depthFirst, nameOf, type SourceCode } from '../../typed/node-views.mts';
 import { astChildren, isFunctionNode, unwrapExpression, type NonRoot } from './close-scopes.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type Variable = TSESLint.Scope.Variable;
 export type BindingNode =
@@ -40,8 +41,8 @@ const { DefinitionType } = TSESLint.Scope;
 const ARRAY = 'Array';
 const DELETE = 'delete';
 const COLLECTION_TYPES = new Set<string>(['Map', 'Set', ARRAY, 'Record']);
-const ADDING = new Set<string>(['set', 'add', 'push', 'unshift']);
-const REMOVING = new Set<string>([DELETE, 'clear', 'splice', 'shift', 'pop']);
+const ADDING = new Set<string | undefined>(['set', 'add', 'push', 'unshift']);
+const REMOVING = new Set<string | undefined>([DELETE, 'clear', 'splice', 'shift', 'pop']);
 
 function constructed(expression: TSESTree.Node): string | undefined {
   const value = unwrapExpression(expression);
@@ -145,23 +146,26 @@ function outer(use: NonRoot): NonRoot {
       chain.push(node.parent);
     }
   }
-  return chain.at(-1) ?? use;
+  return lastOf(chain, use);
 }
 
-function memberUse(parent: TSESTree.MemberExpression): Use {
-  const method = nameOf(parent.property) ?? '';
-  const call = parent.parent;
-  const isCall = call.type === AST_NODE_TYPES.CallExpression && call.callee === parent;
-  if (isCall && ADDING.has(method)) {
+function calledUse(call: TSESTree.CallExpression, method: string): Use {
+  if (ADDING.has(method)) {
     return { kind: 'add', call, method };
   }
-  if (isCall && REMOVING.has(method)) {
-    return { kind: 'remove', call, method };
+  return REMOVING.has(method) ? { kind: 'remove', call, method } : { kind: 'read', call, method };
+}
+
+function memberUse(parent: TSESTree.MemberExpressionNonComputedName): Use {
+  const method = parent.property.name;
+  const call = parent.parent;
+  if (call.type === AST_NODE_TYPES.CallExpression && call.callee === parent) {
+    return calledUse(call, method);
   }
   if (method === 'length' && call.type === AST_NODE_TYPES.AssignmentExpression) {
-    return { kind: 'remove', call, method: 'length' };
+    return { kind: 'remove', call, method };
   }
-  return { kind: 'read', call: isCall ? call : undefined, method };
+  return { kind: 'read', method };
 }
 
 function indexedUse(parent: TSESTree.MemberExpression): Use {

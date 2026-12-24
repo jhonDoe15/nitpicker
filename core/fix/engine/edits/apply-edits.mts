@@ -2,7 +2,7 @@ import { sourceOf } from './check-fixes.mts';
 import { checkRealPath } from './real-paths.mts';
 import { created, holds, removed, replaced, untracked } from './file-records.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
-import { messageOf } from '../../../../shared/values/readers.mts';
+import { messageOf, textOf } from '../../../../shared/values/readers.mts';
 import { errorCode } from '../../typed/error-text.mts';
 import type {
   EditContext,
@@ -58,7 +58,7 @@ function applyTextEdits(
     return replaced(
       file,
       expected,
-      composed(context.snapshot.read(name) ?? '', edits.filter(isReplace)),
+      composed(textOf(context.snapshot.read(name)), edits.filter(isReplace)),
     );
   }
   if (whole.type === 'write') {

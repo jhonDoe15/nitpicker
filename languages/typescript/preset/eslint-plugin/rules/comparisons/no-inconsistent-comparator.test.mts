@@ -72,3 +72,31 @@ tester.run('no-inconsistent-comparator', rule, {
     never('[...ids].sort((a, b) => (a < b ? -1 : 1));'),
   ],
 });
+
+const byOrder = '(a, b) => (a < b ? -1 : 1)';
+
+tester.run('no-inconsistent-comparator sources and branches', rule, {
+  valid: [
+    `[...new Set(items)].sort(${byOrder});`,
+    `Array.from(new Set(items)).sort(${byOrder});`,
+    `Object.keys(table).sort(${byOrder});`,
+    `Array.from(table.keys()).sort(${byOrder});`,
+    'Object.entries(table).sort((a, b) => (a[0] < b[0] ? -1 : 1));',
+    'items.sort((a, b) => { if (!a || !b) { return; } return a - b; });',
+  ],
+  invalid: [
+    never(`[first, second].sort(${byOrder});`),
+    never(`[...heads, ...tails].sort(${byOrder});`),
+    never(`Array.from().sort(${byOrder});`),
+    never(`Array.from(items).sort(${byOrder});`),
+    never(`items.keys(1).sort(${byOrder});`),
+    never(`loadItems().sort(${byOrder});`),
+    never(`new Map(pairs).sort(${byOrder});`),
+    never('Object.entries(table).sort((a, b) => (a[1] < b[1] ? -1 : 1));'),
+    asymmetric(
+      'items.sort((a, b) => { if (null === a.v || null === b.v) { return 1; } return a.v - b.v; });',
+    ),
+    asymmetric('items.sort((a, b) => (undefined !== a && undefined !== b ? a - b : 1));'),
+    asymmetric('items.sort((a, b) => { if (!a || !b) { return 1; } else { return a - b; } });'),
+  ],
+});

@@ -47,22 +47,22 @@ function fileCallName(node: TSESTree.CallExpression): string | undefined {
   const owner = callee.object;
   const ownerName =
     owner.type === AST_NODE_TYPES.MemberExpression ? nameOf(owner.object) : nameOf(owner);
-  return FILE_OWNERS.has(ownerName ?? '') ? nameOf(callee.property) : undefined;
+  return FILE_OWNERS.has(String(ownerName)) ? nameOf(callee.property) : undefined;
+}
+
+function probeModeName(mode: TSESTree.Node | undefined): string | undefined {
+  return mode && nameOf(mode.type === AST_NODE_TYPES.MemberExpression ? mode.property : mode);
 }
 
 export function existenceCheckedPath(node: TSESTree.Node): TSESTree.Node | undefined {
   const value = unwrapOf(node, [...ASSERTION_FORMS, AST_NODE_TYPES.AwaitExpression]);
   const [path, mode] = value.type === AST_NODE_TYPES.CallExpression ? value.arguments : [];
-  const modeName =
-    mode === undefined
-      ? undefined
-      : nameOf(mode.type === AST_NODE_TYPES.MemberExpression ? mode.property : mode);
   if (
     value.type !== AST_NODE_TYPES.CallExpression ||
-    !EXISTENCE_CALLS.has(fileCallName(value) ?? '') ||
+    !EXISTENCE_CALLS.has(String(fileCallName(value))) ||
     path === undefined ||
     path.type === AST_NODE_TYPES.SpreadElement ||
-    NON_PROBE_MODES.has(modeName ?? '')
+    NON_PROBE_MODES.has(String(probeModeName(mode)))
   ) {
     return undefined;
   }
@@ -71,7 +71,7 @@ export function existenceCheckedPath(node: TSESTree.Node): TSESTree.Node | undef
 
 export function readCallPath(node: TSESTree.CallExpression): TSESTree.Node | undefined {
   const [path] = node.arguments;
-  return READ_CALLS.has(fileCallName(node) ?? '') && path?.type !== AST_NODE_TYPES.SpreadElement
+  return READ_CALLS.has(String(fileCallName(node))) && path?.type !== AST_NODE_TYPES.SpreadElement
     ? path
     : undefined;
 }
@@ -96,7 +96,7 @@ function rootsOf(node: TSESTree.Node): string[] {
   for (const current of pending) {
     const value = unwrapOf(current, ASSERTION_FORMS);
     if (value.type === AST_NODE_TYPES.MemberExpression) {
-      names.push(...(value.computed ? [] : [nameOf(value.property) ?? '']));
+      names.push(...(value.computed ? [] : [String(nameOf(value.property))]));
       pending.push(value.object);
     } else if (value.type === AST_NODE_TYPES.Identifier) {
       names.push(value.name);
@@ -107,15 +107,18 @@ function rootsOf(node: TSESTree.Node): string[] {
 
 const PATH_PARAMETER = /(?:file|path|filename)$/iu;
 
+function isIterationCallback(holder: TSESTree.Node): boolean {
+  return (
+    holder.type === AST_NODE_TYPES.CallExpression &&
+    holder.callee.type === AST_NODE_TYPES.MemberExpression &&
+    ITERATION_CALLS.has(String(nameOf(holder.callee.property)))
+  );
+}
+
 function isIterationVariable(context: SourceContext, node: TSESTree.Identifier): boolean {
   const [definition] = findVariable(context, node, node.name)?.defs ?? [];
   if (definition?.type === TSESLint.Scope.DefinitionType.Parameter) {
-    const holder = definition.node.parent;
-    const iterated =
-      holder.type === AST_NODE_TYPES.CallExpression &&
-      holder.callee.type === AST_NODE_TYPES.MemberExpression &&
-      ITERATION_CALLS.has(nameOf(holder.callee.property) ?? '');
-    return iterated || PATH_PARAMETER.test(node.name);
+    return isIterationCallback(definition.node.parent) || PATH_PARAMETER.test(node.name);
   }
   return (
     definition?.type === TSESLint.Scope.DefinitionType.Variable &&

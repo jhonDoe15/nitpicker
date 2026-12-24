@@ -37,6 +37,17 @@ function isFunction(node: MaybeNode): node is FunctionNode {
   );
 }
 
+function boundName(
+  binding: NonNullable<ReturnType<typeof libraryBinding>>,
+  base: TSESTree.Identifier,
+  member: TSESTree.MemberExpression | undefined,
+): string | undefined {
+  if (member === undefined) {
+    return binding.name ?? base.name;
+  }
+  return binding.name === undefined ? staticKeyName(member) : undefined;
+}
+
 function importedName(sourceCode: SourceCode, callee: MaybeNode): string | undefined {
   const member = callee?.type === AST_NODE_TYPES.MemberExpression ? callee : undefined;
   const base = member === undefined ? callee : member.object;
@@ -44,13 +55,7 @@ function importedName(sourceCode: SourceCode, callee: MaybeNode): string | undef
     return undefined;
   }
   const binding = libraryBinding(variableOf(sourceCode, base), DRIZZLE);
-  if (binding === undefined) {
-    return undefined;
-  }
-  if (member === undefined) {
-    return binding.name ?? base.name;
-  }
-  return binding.name === undefined ? staticKeyName(member) : undefined;
+  return binding === undefined ? undefined : boundName(binding, base, member);
 }
 
 function methodName(call: TSESTree.CallExpression): string | undefined {

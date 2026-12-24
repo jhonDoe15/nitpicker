@@ -1,3 +1,4 @@
+import { BLOCK_COMMENT } from '../../../../../../../shared/patterns/text-patterns.mts';
 const HEX_BODY = '(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})';
 const HEX = `#${HEX_BODY}(?![\\w-])`;
 const CASELESS_HEX = '#(?:[\\da-f]{8}|[\\da-f]{6}|[\\da-f]{3,4})';
@@ -29,7 +30,6 @@ const namedColorDeclaration = new RegExp(
   `(?:^|[;{\\s])${NAMED_COLOR_PROPERTY}\\s*:\\s*([a-zA-Z]+)\\s*(?:!important\\s*)?(?=[;}]|$)`,
   'gu',
 );
-const blockComment = /\/\*[\s\S]*?\*\//gu;
 const urlReference = /url\([^)]*\)/giu;
 
 const NAMED_COLORS = new Set(
@@ -93,7 +93,7 @@ export function findColor(
   { whole, css, style, colorPosition }: ColorContext,
 ): string | undefined {
   const withoutUrls = rawText.replaceAll(urlReference, '');
-  const text = css ? withoutUrls.replaceAll(blockComment, '') : withoutUrls;
+  const text = css ? withoutUrls.replaceAll(BLOCK_COMMENT, '') : withoutUrls;
   const looseContext = css || style || colorPosition;
   const wholeMatch = whole ? wholeColor(text.trim(), looseContext) : undefined;
   return wholeMatch ?? innerColor(text, css, looseContext);

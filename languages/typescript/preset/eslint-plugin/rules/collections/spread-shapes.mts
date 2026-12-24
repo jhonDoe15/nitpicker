@@ -37,7 +37,7 @@ function isNumber(node: TSESTree.Node | undefined): boolean {
   return literal?.type === AST_NODE_TYPES.Literal && typeof literal.value === 'number';
 }
 
-function isBoundingSlice(array: TSESTree.ArrayExpression): boolean {
+function sliceCall(array: TSESTree.ArrayExpression): TSESTree.CallExpression | undefined {
   const member = array.parent;
   const call = member.parent;
   if (
@@ -48,6 +48,14 @@ function isBoundingSlice(array: TSESTree.ArrayExpression): boolean {
     call?.type !== AST_NODE_TYPES.CallExpression ||
     call.callee !== member
   ) {
+    return undefined;
+  }
+  return call;
+}
+
+function isBoundingSlice(array: TSESTree.ArrayExpression): boolean {
+  const call = sliceCall(array);
+  if (call === undefined) {
     return false;
   }
   const [start, end] = call.arguments;

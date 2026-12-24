@@ -3,6 +3,7 @@ import { memberName } from '../../collections/costly-forms/repeated-runs.mts';
 import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { soleReturnedValue, unwrapped, isFunction } from '../../typed/syntax-views.mts';
 import { isFsRead } from '../early-exits/pure-work.mts';
+import { chainEnd } from '../../../../../../../shared/traversal.mts';
 
 const READS = new Set(['readFile', 'readFileSync', 'readJson', 'readJsonSync']);
 
@@ -20,27 +21,33 @@ export function isJsonParse(sourceCode: SourceCode, callee: TSESTree.Node): bool
   return isGlobalJson(sourceCode, owner) && memberName(callee) === 'parse';
 }
 
-export function isInputRead(sourceCode: SourceCode, node: TSESTree.Node | undefined): boolean {
-  const pending = [node];
-  for (const item of pending) {
-    const value = item === undefined ? undefined : unwrapped(item);
-    if (value?.type === AST_NODE_TYPES.AwaitExpression) {
-      pending.push(value.argument);
-      continue;
-    }
-    if (value?.type !== AST_NODE_TYPES.CallExpression) {
-      return false;
-    }
-    const callee = unwrapped(value.callee);
-    if (isJsonParse(sourceCode, callee)) {
-      pending.push(value.arguments[0]);
-      continue;
-    }
-    const name =
-      callee.type === AST_NODE_TYPES.Identifier ? callee.name : (memberName(callee) ?? '');
-    return READS.has(name) && isFsRead(sourceCode, callee);
+function isReadCall(sourceCode: SourceCode, callee: TSESTree.Node): boolean {
+  return isFsRead(sourceCode, callee, READS);
+}
+
+function parsedOrAwaited(
+  sourceCode: SourceCode,
+  value: TSESTree.Node,
+): TSESTree.Node | boolean | undefined {
+  if (value.type === AST_NODE_TYPES.AwaitExpression) {
+    return value.argument;
   }
-  return false;
+  if (value.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const callee = unwrapped(value.callee);
+  return isJsonParse(sourceCode, callee) ? value.arguments[0] : isReadCall(sourceCode, callee);
+}
+
+export function isInputRead(sourceCode: SourceCode, node: TSESTree.Node | undefined): boolean {
+  if (node === undefined) {
+    return false;
+  }
+  const end = chainEnd(node, (item) => {
+    const step = parsedOrAwaited(sourceCode, unwrapped(item));
+    return typeof step === 'boolean' ? undefined : step;
+  });
+  return parsedOrAwaited(sourceCode, unwrapped(end)) === true;
 }
 
 export function readsPerElement(sourceCode: SourceCode, fn: TSESTree.Node | undefined): boolean {

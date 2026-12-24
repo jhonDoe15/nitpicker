@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { largest, sharedPrefixLength } from '../../../../shared/lists/lists.mts';
+import { present } from '../../../../shared/near-duplicates/tree/nodes.mts';
 
 const NAMED_SOURCES = /\.(java|kt|groovy|scala|py)$/u;
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
@@ -90,7 +91,7 @@ function namePairs(
   const to = nameSegments(newPath, oldExtension);
   const pairs =
     from.length === 1
-      ? topLevelPairs({ name: from[0] ?? '', to, packageDirs, extension: oldExtension, newPath })
+      ? topLevelPairs({ name: present(from[0]), to, packageDirs, extension: oldExtension, newPath })
       : Array.from({ length: from.length - 1 }, (_, index) =>
           pairAt(from, to, from.length - index),
         ).filter(isMovedPair);
@@ -178,7 +179,7 @@ function matchingRootLength(
   const lengths = Array.from({ length: to.length }, (_, length) => length);
   if (oldRoot.length === 0) {
     const keepsTopName = lengths.filter((length) => to[length] === firstName);
-    return keepsTopName.length === 1 ? (keepsTopName[0] ?? 0) : 0;
+    return keepsTopName.length === 1 ? present(keepsTopName[0]) : 0;
   }
   const scored = lengths.map((length) => ({
     length,
@@ -257,7 +258,7 @@ function remapPrefix(
     .find(({ key }) => moves.has(key.replaceAll('/', '.')));
   return found === undefined
     ? undefined
-    : (moves.get(found.key.replaceAll('/', '.')) ?? '').replaceAll('.', () => separator) +
+    : present(moves.get(found.key.replaceAll('/', '.'))).replaceAll('.', () => separator) +
         token.slice(found.end);
 }
 
@@ -284,8 +285,9 @@ export function remapBareNames(text: string, bare: ReadonlyMap<string, string>):
   }
   const subject = remapSubject(text, bare);
   return subject.includes('(')
-    ? subject.replace(BARE_DESCRIPTOR, (whole: string, name: string) =>
-        bare.has(name) ? `L${(bare.get(name) ?? '').replaceAll('.', '/')};` : whole,
-      )
+    ? subject.replace(BARE_DESCRIPTOR, (whole: string, name: string) => {
+        const renamed = bare.get(name);
+        return renamed === undefined ? whole : `L${renamed.replaceAll('.', '/')};`;
+      })
     : subject;
 }

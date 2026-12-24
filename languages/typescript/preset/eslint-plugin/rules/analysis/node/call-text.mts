@@ -14,11 +14,13 @@ export function calleeName(callee: TSESTree.Node): string | undefined {
   return undefined;
 }
 
+function templateText(node: TSESTree.TemplateLiteral): string | undefined {
+  return node.expressions.length === 0 ? (node.quasis[0]?.value.cooked ?? undefined) : undefined;
+}
+
 export function literalText(node: TSESTree.Node | undefined): string | undefined {
-  if (node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'string') {
-    return node.value;
+  if (node?.type === AST_NODE_TYPES.Literal) {
+    return typeof node.value === 'string' ? node.value : undefined;
   }
-  return node?.type === AST_NODE_TYPES.TemplateLiteral && node.expressions.length === 0
-    ? (node.quasis[0]?.value.cooked ?? undefined)
-    : undefined;
+  return node?.type === AST_NODE_TYPES.TemplateLiteral ? templateText(node) : undefined;
 }

@@ -46,25 +46,16 @@ function methodJob(method: TSESTree.MethodDefinition, bindings: Bindings): strin
   return isProcessor ? 'queue processor `process`' : undefined;
 }
 
-function callbackJob(fn: Callback, bindings: Bindings): string | undefined {
-  const call = fn.parent;
-  if (call.type === AST_NODE_TYPES.NewExpression) {
-    const worker = call.callee.type === AST_NODE_TYPES.Identifier && call.callee.name === 'Worker';
-    return worker &&
-      call.arguments[1] === fn &&
-      ['bullmq', 'bull'].includes(bindings.get('Worker')?.module ?? '')
-      ? 'queue worker'
-      : undefined;
-  }
-  if (
-    call.type !== AST_NODE_TYPES.CallExpression ||
-    call.callee.type !== AST_NODE_TYPES.MemberExpression ||
-    call.callee.computed ||
-    call.arguments[1] !== fn
-  ) {
-    return undefined;
-  }
-  const { callee } = call;
+function workerJob(fn: Callback, call: TSESTree.NewExpression, bindings: Bindings) {
+  const worker = call.callee.type === AST_NODE_TYPES.Identifier && call.callee.name === 'Worker';
+  return worker &&
+    call.arguments[1] === fn &&
+    ['bullmq', 'bull'].includes(bindings.get('Worker')?.module ?? '')
+    ? 'queue worker'
+    : undefined;
+}
+
+function scheduledJob(callee: TSESTree.MemberExpression, bindings: Bindings) {
   const method = nameOf(callee.property);
   const modules = new Set([...bindings.values()].map(({ module }) => module));
   if (method === 'define' && modules.has('agenda')) {
@@ -73,6 +64,19 @@ function callbackJob(fn: Callback, bindings: Bindings): string | undefined {
   const root =
     callee.object.type === AST_NODE_TYPES.Identifier ? bindings.get(callee.object.name) : undefined;
   return method === 'schedule' && root?.module === 'node-cron' ? 'node-cron task' : undefined;
+}
+
+function callbackJob(fn: Callback, bindings: Bindings): string | undefined {
+  const call = fn.parent;
+  if (call.type === AST_NODE_TYPES.NewExpression) {
+    return workerJob(fn, call, bindings);
+  }
+  return call.type === AST_NODE_TYPES.CallExpression &&
+    call.callee.type === AST_NODE_TYPES.MemberExpression &&
+    !call.callee.computed &&
+    call.arguments[1] === fn
+    ? scheduledJob(call.callee, bindings)
+    : undefined;
 }
 
 export function jobKind(fn: Callback, program: TSESTree.Program): string | undefined {

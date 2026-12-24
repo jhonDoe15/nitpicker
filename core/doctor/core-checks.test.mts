@@ -68,7 +68,7 @@ describe('the checks every preset gets from nitpicker doctor', () => {
 });
 
 describe('the versions a tool reports', () => {
-  const command = { args: ['--version'], pattern: /tool (\d+(?:\.\d+)+)/u };
+  const command = { args: ['--version'], pattern: /tool (\d+(?:\.\d+)+)/u, shell: false };
 
   it.skipIf(process.platform === 'win32')('reads them, and refuses a tool that fails', () => {
     expect(reportedVersion(script('versioned', 'echo tool 1.2.3'), command)).toBe('1.2.3');
@@ -82,5 +82,28 @@ describe('the versions a tool reports', () => {
     expect(versionFound('maven', { version: '3.6.0', at: 'mvn' }).status).toBe('problem');
     expect(versionFound('python', { version: '3.9.1', at: 'python' }).status).toBe('skipped');
     expect(versionFound('go', { version: undefined, at: 'go' }).status).toBe('ok');
+  });
+});
+
+describe('the engine check on a host without an engine binary', () => {
+  it('names the platform and says which rules do not run', () => {
+    const engineHost = { platform: 'linux', arch: 'x64', root, exists: () => false };
+    const found = coreChecks({ projectRoot: root, config: {}, environment: {}, engineHost }).find(
+      ({ name }) => name === 'engine',
+    );
+
+    expect(found?.found).toBe(
+      `no binary for ${process.platform}-${process.arch}; the rules that run on the engine do not run`,
+    );
+  });
+});
+
+describe('a tool that fails without a word', () => {
+  it('is reported with its status', () => {
+    const command = { args: ['-e', 'process.exit(3)'], pattern: /x/u, shell: false };
+
+    expect(() => reportedVersion(process.execPath, command)).toThrow(
+      `${process.execPath} cannot start: status 3`,
+    );
   });
 });

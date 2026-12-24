@@ -36,7 +36,7 @@ export function isTypeQuery(node: TSESTree.Node): boolean {
   const callee = call.type === AST_NODE_TYPES.CallExpression ? unwrapped(call.callee) : undefined;
   return (
     callee?.type === AST_NODE_TYPES.MemberExpression &&
-    TYPE_QUERIES.has(memberName(callee) ?? '') &&
+    TYPE_QUERIES.has(String(memberName(callee))) &&
     CHECKER.test(receiverName(callee))
   );
 }

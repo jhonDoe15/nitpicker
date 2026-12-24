@@ -48,17 +48,19 @@ function everyCall(node: TSESTree.CallExpression): TSESTree.MemberExpression | u
     : undefined;
 }
 
-function assignedName(node: TSESTree.Node): string | undefined {
+type EverySite = TSESTree.CallExpression | TSESTree.ChainExpression;
+
+function writtenName(left: TSESTree.Expression): string | undefined {
+  return nameOf(left.type === AST_NODE_TYPES.MemberExpression ? left.property : left);
+}
+
+function assignedName(node: EverySite): string | undefined {
   const { parent } = node;
-  if (parent === undefined) {
-    return undefined;
-  }
   if (parent.type === AST_NODE_TYPES.VariableDeclarator && parent.init === node) {
     return nameOf(parent.id);
   }
   if (parent.type === AST_NODE_TYPES.AssignmentExpression && parent.right === node) {
-    const { left } = parent;
-    return nameOf(left.type === AST_NODE_TYPES.MemberExpression ? left.property : left);
+    return writtenName(parent.left);
   }
   return parent.type === AST_NODE_TYPES.Property && parent.value === node
     ? nameOf(parent.key)

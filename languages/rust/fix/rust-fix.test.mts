@@ -185,7 +185,9 @@ describe('--fix for Rust', () => {
     });
 
     expect(result.fixedFiles).toEqual([]);
-    expect(result.notes).toEqual([expect.stringContaining('fix the error and run it again')]);
+    expect(result.notes).toEqual([
+      'cargo fmt lists no file of a crate with a syntax error, so --fix --all left such a crate as it is: fix the error and run it again',
+    ]);
   });
 
   it('names a file rustfmt cannot parse and leaves it as it is', async () => {
@@ -239,7 +241,16 @@ describe('--fix --dry-run for Rust', () => {
     expect(result.dryRun?.fixes).toEqual([
       { tool: 'rustfmt', safety: 'safe', files: ['src/lib.rs'] },
     ]);
-    expect(result.dryRun?.patch.toString('utf8')).toContain('-pub  fn a() {}\n+pub fn a() {}\n');
+    expect(result.dryRun?.patch.toString('utf8').split('\n')).toEqual([
+      'diff --git a/src/lib.rs b/src/lib.rs',
+      'index 8e5fec7..82a3da1 100644',
+      '--- a/src/lib.rs',
+      '+++ b/src/lib.rs',
+      '@@ -1 +1 @@',
+      '-pub  fn a() {}',
+      '+pub fn a() {}',
+      '',
+    ]);
   });
 });
 

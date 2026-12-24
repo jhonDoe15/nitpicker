@@ -259,7 +259,7 @@ function toolPrecedence(
   return chosen.length === 0
     ? undefined
     : Object.fromEntries(
-        chosen.map((tool) => [tool, (values.get(precedenceOption(tool)) ?? '').split(',')]),
+        chosen.map((tool) => [tool, textOf(values.get(precedenceOption(tool))).split(',')]),
       );
 }
 

@@ -3,6 +3,7 @@
 use super::filled_keys::filled_without_joined_keys;
 use super::key_shapes::composite_parts;
 use super::part_types::{PartKind, has_string_index, part_kind, receiver_type_name};
+use super::path_keys::is_path_key;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::resolve_constant;
 use crate::typescript::rules::support::scope::Scopes;
@@ -63,7 +64,8 @@ impl<'s> Keys<'_, '_, 's> {
     fn key_of(&self, node: Node<'s>) -> Option<Node<'s>> {
         if node.is("CallExpression") {
             let key = node.list("arguments").first().copied().flatten().filter(|key| !key.is("SpreadElement"))?;
-            return (self.is_keyed_call(node) && !self.is_foreign_lookup(node)).then_some(key);
+            let stored_path = || node.node("callee").and_then(|callee| callee.node("object")).is_some_and(|object| is_path_key(self.scopes, object, key));
+            return (self.is_keyed_call(node) && !self.is_foreign_lookup(node) && !stored_path()).then_some(key);
         }
         let left = node.node("left").filter(|left| node.is("AssignmentExpression") && left.is("MemberExpression") && left.flag("computed"))?;
         let indexed = left.node("object").is_some_and(|object| has_string_index(&mut self.types.borrow_mut(), object));

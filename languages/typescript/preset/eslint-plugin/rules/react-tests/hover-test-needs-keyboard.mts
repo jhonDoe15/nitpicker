@@ -72,7 +72,7 @@ function typesKeyTokens(call: TSESTree.CallExpression): boolean {
     }
     return (
       argument.type === AST_NODE_TYPES.TemplateLiteral &&
-      argument.quasis.some((quasi) => KEY_TOKEN.test(quasi.value.cooked ?? ''))
+      argument.quasis.some((quasi) => KEY_TOKEN.test(String(quasi.value.cooked)))
     );
   });
 }
