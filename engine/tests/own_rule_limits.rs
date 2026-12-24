@@ -1,10 +1,10 @@
-//! Which collections `UnboundedCollectionField` counts as growing for the life of the process.
+//! What counts as having a limit or an order: collections, pages of rows and lists in a query.
 use std::path::Path;
 use std::process::Command;
 
 fn locations(rule: &str, fixture: &str) -> Vec<String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-growth-{fixture}-{}.json", std::process::id()));
+    let out = std::env::temp_dir().join(format!("nitpicker-engine-limits-{fixture}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["--format", "legacy"])
         .arg(root.join("fixtures/own-rule-fp").join(fixture))
@@ -45,4 +45,20 @@ fn a_collection_grows_when_input_adds_keys_and_nothing_drops_them() {
         "Shared.java:12",
     ];
     assert_eq!(locations("UnboundedCollectionField", "growing"), expected);
+}
+
+/// A page of a repository method needs an order in the method name, its query or the request, unless it is always the
+/// first page. MongoDB queries, MyBatis placeholders and a query text built from literals are read too.
+#[test]
+fn a_page_of_rows_needs_an_order_wherever_it_is_asked_for() {
+    let expected = [
+        "BuiltPages.java:12",
+        "BuiltPages.java:26",
+        "BuiltPages.java:45",
+        "OrderPages.java:27",
+        "OrderPages.java:31",
+        "OrderPages.java:35",
+        "OrderPages.java:40",
+    ];
+    assert_eq!(locations("UnorderedQuery", "row-pages"), expected);
 }
