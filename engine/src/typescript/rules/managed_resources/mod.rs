@@ -1,5 +1,6 @@
 //! `no-managed-resource-construction-outside-composition-roots`: long-lived resources (services, clients, pools,
-//! servers and the like) are built only in the composition root and passed in as parameters.
+//! servers and the like) are built only in the composition root and passed in as parameters. A construction that is
+//! only the default of a parameter is allowed (#5064): a caller can already pass another one.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::composition_root::is_composition_root;
 use crate::typescript::rules::support::view::Node;
@@ -50,6 +51,20 @@ fn is_resource_factory_call(callee: Node, name: &str) -> bool {
         })
 }
 
+/// Whether the node is the default value of a function's parameter, also inside a destructured one.
+fn parameter_default(node: Node) -> bool {
+    let is_default = node.parent().is_some_and(|parent| {
+        parent.is("AssignmentPattern") && parent.node("right").is_some_and(|right| right.start() == node.start())
+    });
+    is_default
+        && node
+            .ancestors()
+            .find(|at| {
+                !matches!(at.kind(), "AssignmentPattern" | "ObjectPattern" | "ArrayPattern" | "Property" | "TSParameterProperty")
+            })
+            .is_some_and(|at| at.kind().contains("Function"))
+}
+
 fn finding(node: Node) -> Option<String> {
     let callee = node.node("callee")?;
     let name = callee_name(callee)?;
@@ -67,7 +82,11 @@ pub fn check(context: &mut Context) {
         return;
     }
     let found: Vec<(u32, u32, String)> =
-        view.nodes().filter_map(|node| finding(node).map(|text| (node.start(), node.end(), text))).collect();
+        view
+        .nodes()
+        .filter(|node| !parameter_default(*node))
+        .filter_map(|node| finding(node).map(|text| (node.start(), node.end(), text)))
+        .collect();
     for (start, end, text) in found {
         context.report_range(RULE, start, Some(end), text);
     }
