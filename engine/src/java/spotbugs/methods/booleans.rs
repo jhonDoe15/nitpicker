@@ -13,7 +13,7 @@
 //! high priority. `OptionalInt`, `OptionalLong` and `OptionalDouble` do not count.
 use super::documented;
 use super::super::{Context, folds, hardened, names, nulls, place};
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{children, named_children, parent, unparenthesized};
 use crate::java::types::model::Type;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
@@ -21,19 +21,9 @@ use tree_sitter::Node;
 pub const PATTERN: &str = "NP_BOOLEAN_RETURN_NULL";
 pub const OPTIONAL: &str = "NP_OPTIONAL_RETURN_NULL";
 
-fn unwrapped(mut node: Node) -> Node {
-    while node.kind() == "parenthesized_expression" {
-        match named_children(node).into_iter().next() {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
 /// Whether the value goes straight to the return when it is `null`.
 fn direct_null(context: &Context, node: Node) -> bool {
-    let node = unwrapped(node);
+    let node = unparenthesized(node);
     match node.kind() {
         "null_literal" => true,
         "ternary_expression" => {
