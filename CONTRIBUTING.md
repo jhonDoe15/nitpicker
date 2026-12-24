@@ -344,6 +344,13 @@ CI (the `typescript` workflow) runs:
 GitHub does not start a pull request run while the pull request has a merge conflict, so resolve it
 before adding the label.
 
+The Go programs (`languages/go/inspect`, `languages/go/lint`) and the Python rules and fixers
+(`languages/python`) are projects of their own, each with its preset in a `nitpicker.config.json`.
+The `self-gate-helpers` jobs run nitpicker inside each folder that the change touches, held to the
+changed code, with mutation testing off, and the required `self-gate` check needs them. To run one
+locally: `cd languages/python && node ../../core/cli.mts --base origin/integration`. The Java
+helpers (`languages/java/gradle`) have no build of their own yet and are not checked (#5109).
+
 The self-gate runs the pull request's own code and workflow, so changes to `.github/workflows/`,
 `core/`, `package.json` and `nitpicker.config.json` need a careful review whatever the gate says.
 
