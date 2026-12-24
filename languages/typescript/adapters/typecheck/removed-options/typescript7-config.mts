@@ -9,7 +9,8 @@ import {
   removedOptions,
   type Typescript7Overrides,
 } from '../../../typescript-api/typescript7-options.mts';
-import { fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
+import { loadsEveryTypesPackage } from '../project-defaults/default-types.mts';
+import { fieldOf, fieldsOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { RUN_FILE_PREFIX } from '../../../../../shared/project-files/folders/entry-digests.mts';
 
@@ -39,7 +40,13 @@ export function typescript7Overrides(
   ts: typeof TypeScript = typescriptApi(),
 ): Typescript7Overrides | undefined {
   const options = parsedOptions(configPath, ts);
-  return options === undefined ? undefined : optionOverrides(options);
+  if (options === undefined) {
+    return undefined;
+  }
+  const overrides = optionOverrides(options);
+  return options.types === undefined && loadsEveryTypesPackage(configPath)
+    ? { set: { ...overrides?.set, types: ['*'] }, unset: overrides?.unset ?? [] }
+    : overrides;
 }
 
 export function changedByTypescript7(
@@ -96,6 +103,7 @@ function writeTranslated(file: string, text: string): WriteOutcome {
 }
 
 export function withTypescript7Config<T>(configPath: string, run: (project: string) => T): T {
+  const ts = typescriptApi();
   const overrides = typescript7Overrides(configPath);
   if (overrides === undefined) {
     return run(configPath);
@@ -104,9 +112,11 @@ export function withTypescript7Config<T>(configPath: string, run: (project: stri
     path.dirname(configPath),
     `${RUN_FILE_PREFIX}typescript7-${String(process.pid)}.tsconfig.json`,
   );
+  const { config } = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
   const written = writeTranslated(
     translated,
     JSON.stringify({
+      references: fieldOf(config, 'references'),
       extends: `./${path.basename(configPath)}`,
       compilerOptions: {
         ...overrides.set,
