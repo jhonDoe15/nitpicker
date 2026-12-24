@@ -1,3 +1,4 @@
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
 export function containedPath(
@@ -33,4 +34,8 @@ export function isInsideDirectory(parent: string, directory: string): boolean {
 export function isOutsideDirectory(parent: string, directory: string): boolean {
   const relative = path.relative(parent, directory);
   return relative !== '' && (relative.startsWith('..') || path.isAbsolute(relative));
+}
+
+export function realPath(file: string): string {
+  return existsSync(file) ? realpathSync.native(file) : file;
 }

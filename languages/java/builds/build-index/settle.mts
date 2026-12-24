@@ -1,13 +1,10 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { realPath } from '../../../../shared/paths/contained-path.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 
 type Line = { readonly source: string; readonly line: number };
-
-function real(file: string): string {
-  return existsSync(file) ? realpathSync.native(file) : file;
-}
 
 function boundedIn(report: string): Line[] {
   if (!existsSync(report)) {
@@ -15,7 +12,7 @@ function boundedIn(report: string): Line[] {
   }
   return listOf(fieldOf(parseJson(readFileSync(report, 'utf8')), 'boundedThreadLocals')).map(
     (entry) => ({
-      source: real(textOf(fieldOf(entry, 'source'))),
+      source: realPath(textOf(fieldOf(entry, 'source'))),
       line: Number(fieldOf(entry, 'line')),
     }),
   );
@@ -35,7 +32,7 @@ export function settledByIndex<Finding extends JavaFinding>(
     ) {
       return true;
     }
-    const file = real(path.resolve(projectRoot, finding.path));
+    const file = realPath(path.resolve(projectRoot, finding.path));
     return !bounded.some((entry) => entry.source === file && entry.line === line);
   });
 }
