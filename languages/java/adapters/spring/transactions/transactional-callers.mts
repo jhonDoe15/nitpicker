@@ -6,7 +6,7 @@ import {
   readJavaSource,
   sourceFilesUnder,
 } from '../../review-rules/java-sources.mts';
-import { TRANSACTIONAL, prefixOf } from './inherited-transactions.mts';
+import { prefixOf } from './inherited-transactions.mts';
 import { indexCalls } from './call-sites.mts';
 import { bodyOf, delimiterStacks, nameAfter } from './bodies/method-bodies.mts';
 import { reachedThroughProxy } from './proxy/proxied-methods.mts';
@@ -80,9 +80,6 @@ function kindOf(header: string, kotlin: boolean): BodyKind {
 }
 
 function runsIn(header: string, text: string): StepOutcome {
-  if (!TRANSACTIONAL.test(header)) {
-    return undefined;
-  }
   const annotation = TRANSACTIONAL_ARGUMENTS.exec(header);
   if (annotation === null) {
     return undefined;
