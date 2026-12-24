@@ -32,6 +32,17 @@ pub struct Walker<'f> {
     bound: HashSet<String>,
 }
 
+/// The names a pattern declares: every plain name outside the types it matches.
+fn declared_in(file: &SourceFile, grammar: &Grammar, pattern: Node, found: &mut HashSet<String>) {
+    if pattern.kind() == grammar.identifier {
+        found.insert(file.text_of(pattern).to_string());
+    }
+    let matched = grammar.pattern_type.and_then(|field| pattern.child_by_field_name(field));
+    for child in children(pattern).into_iter().filter(|child| Some(*child) != matched) {
+        declared_in(file, grammar, child, found);
+    }
+}
+
 /// The names the declaring nodes under `node` declare.
 fn declared(file: &SourceFile, grammar: &Grammar, node: Node) -> HashSet<String> {
     let mut found = HashSet::new();
@@ -42,11 +53,7 @@ fn declared(file: &SourceFile, grammar: &Grammar, node: Node) -> HashSet<String>
             None => None,
         };
         if let Some(pattern) = pattern {
-            walk(pattern, |name| {
-                if name.kind() == grammar.identifier {
-                    found.insert(file.text_of(name).to_string());
-                }
-            });
+            declared_in(file, grammar, pattern, &mut found);
         }
     });
     found
