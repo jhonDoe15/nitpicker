@@ -1775,6 +1775,10 @@ failed ones into one `tool-error` finding per step (rule `engine-unavailable`, p
 code 2. A module the engine hands back on purpose (exit status 3, a project's own ruleset or configuration, files
 it cannot parse) still runs the original tool and writes no notice.
 
+A Java check that runs in the analyzer's own process (`shallow-module`, `near-duplicate-search`, `stated-values`,
+`java-repeats`) writes no file: `buildFindings` opens the scope described below with `withEngineNoticesSync` and adds
+its notices to the same run notes and findings.
+
 The TypeScript steps run in the analyzer's own process, so they hand their notice back without a file:
 `noteMissingEngine` and `noteFailedEngine` (`shared/engine/notices/notice-scope.mts`) add it to the scope that
 `withEngineNotices` opens with `AsyncLocalStorage` (one store per process, kept on `globalThis`, so a policy module
@@ -1789,8 +1793,9 @@ building a JavaScript compiler program; `runTypedCheckParts` answers each part w
 `notice-scope.mts`),
 `typescript-structure` (`engineStepOutput` in `shared/engine/engine-files.mts` answers `UNANSWERED` before it lists
 the files, so the metrics have no functions or classes, the reuse facts are empty and the Node structure analyzer
-reads no file, not even one whose path holds a tab) and `near-duplicate-search` (the near-duplicate check
-finds no pair). The hand-backs stay: a typed check whose config is not at the project root, exit status 3 (types
+reads no file, not even one whose path holds a tab), `near-duplicate-search` (the near-duplicate check
+finds no pair), `shallow-module` (`modelDepth` gives no rows) and `call-sites` (`callRows` gives none, so the
+unused-result, needless-parameter, repeated-caller-step and unread-result-field rules find nothing). The hand-backs stay: a typed check whose config is not at the project root, exit status 3 (types
 unavailable) or no TypeScript 7 compiler runs on the JavaScript compiler, and, with the engine there, a file the
 structure engine cannot read (or whose path holds a tab or a line break) is read by the Node analyzer. The import
 scans and sibling files of the unused-API workspace (`engineOutput` without a step, `sibling-engine.mts`) pick the

@@ -11,6 +11,8 @@ import {
 } from '../engine-run.mts';
 import { readJson } from '../../values/json/json-read.mts';
 import { writeLines } from '../../filesystem.mts';
+import { noteFailedEngine, noteMissingEngine } from '../notices/notice-scope.mts';
+import type { NoticeStep } from '../notices/engine-notices.mts';
 import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
 
 export type EngineFactsRequest = {
@@ -51,4 +53,19 @@ export function engineFacts(
   hooks: EngineHooks = {},
 ): unknown {
   return engineAnswer(command, request, hooks).value;
+}
+
+export function notedFacts(
+  step: NoticeStep,
+  command: readonly string[],
+  request: EngineFactsRequest,
+  hooks: EngineHooks = {},
+): unknown {
+  const { value, ended } = engineAnswer(command, request, hooks);
+  if (ended === NOT_FOUND) {
+    noteMissingEngine(step);
+  } else if (value === undefined) {
+    noteFailedEngine(step, command[0] ?? '', ended);
+  }
+  return value;
 }

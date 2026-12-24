@@ -4,7 +4,15 @@ import path from 'node:path';
 import type { EngineHooks } from '../engine-run.mts';
 import { fieldOf, listOf } from '../../values/readers.mts';
 import { removeQuietly } from '../../values/cleanup/remove-quietly.mts';
-import { type EngineFactsRequest, engineFacts } from './engine-facts.mts';
+import { type EngineFactsRequest, notedFacts } from './engine-facts.mts';
+
+const CALL_STEP = {
+  step: 'call-sites',
+  tool: 'structure',
+  label: 'another check',
+  unchecked:
+    'The unused-result, needless-parameter, repeated-caller-step and unread-result-field rules',
+};
 
 export type CallFactsRequest = EngineFactsRequest & {
   readonly tests: readonly string[];
@@ -38,7 +46,7 @@ export function callRows(
       writeFileSync(listed, text);
       command.push(flag, listed);
     }
-    const facts = engineFacts(command, request, hooks);
+    const facts = notedFacts(CALL_STEP, command, request, hooks);
     return {
       unused: listOf(fieldOf(facts, 'unusedResults')),
       needless: listOf(fieldOf(facts, 'needlessParameters')),

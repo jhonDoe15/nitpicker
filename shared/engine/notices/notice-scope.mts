@@ -96,14 +96,26 @@ type Noticed<Value> = {
   readonly failures: readonly Finding[];
 };
 
+function noticed<Value>(
+  value: Value,
+  notices: ReadonlyMap<string, EngineNotice>,
+  tool: string | undefined,
+): Noticed<Value> {
+  const sorted = [...notices.values()]
+    .map((notice) => (tool === undefined ? notice : { ...notice, tool }))
+    .toSorted((left, right) => left.step.localeCompare(right.step));
+  return { value, runNotes: engineRunNotes(sorted), failures: engineFailureFindings(sorted) };
+}
+
 export async function withEngineNotices<Value>(
   run: () => Promise<Value>,
   tool?: string,
 ): Promise<Noticed<Value>> {
   const notices = new Map<string, EngineNotice>();
-  const value = await scopes.run(notices, run);
-  const sorted = [...notices.values()]
-    .map((notice) => (tool === undefined ? notice : { ...notice, tool }))
-    .toSorted((left, right) => left.step.localeCompare(right.step));
-  return { value, runNotes: engineRunNotes(sorted), failures: engineFailureFindings(sorted) };
+  return noticed(await scopes.run(notices, run), notices, tool);
+}
+
+export function withEngineNoticesSync<Value>(run: () => Value): Noticed<Value> {
+  const notices = new Map<string, EngineNotice>();
+  return noticed(scopes.run(notices, run), notices, undefined);
 }
