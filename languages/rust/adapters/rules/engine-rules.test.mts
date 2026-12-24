@@ -89,6 +89,22 @@ describe('rustRuleFindings', () => {
     expect(rows[0]?.identity).toMatch(/^[0-9a-f]+:occurrence:1$/u);
   });
 
+  it('lists an unused public item without failing the run', () => {
+    const found = ['no-unused-public-item', 'no-unchecked-byte-slice'].map((rule) => ({
+      file: 'src/lib.rs',
+      rule,
+      line: 1,
+      column: 4,
+      message: 'Found.',
+    }));
+    const rows = rustRuleFindings(context(process.execPath), [LIB], { run: reporting(found, []) });
+
+    expect(rows.map(({ rule, classification }) => [rule, classification])).toEqual([
+      ['no-unused-public-item', 'descriptive'],
+      ['no-unchecked-byte-slice', 'enforceable'],
+    ]);
+  });
+
   it('runs the rules on tests on test code that declares a test, uses the temp folder or runs git', () => {
     const calls: string[][] = [];
     const tests = { ...TESTS, text: 'std::env::temp_dir();\n' };
