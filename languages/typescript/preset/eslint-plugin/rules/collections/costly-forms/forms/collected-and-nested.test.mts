@@ -5,7 +5,7 @@ import { listAsMap, nestedLookup, reported, silent } from './marked-cases.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-costly-collection-form: a list searched by key while it is collected', rule, {
+tester.run('no-costly-collection-form: collected lists and loops in loops', rule, {
   valid: [
     silent(
       'the collected list is sorted while it grows, so its order is used',
@@ -62,64 +62,6 @@ tester.run('no-costly-collection-form: a list searched by key while it is collec
   return groups;
 }`,
     ),
-  ],
-  invalid: [
-    reported(
-      'totals per key collected in forEach',
-      `export function perProduct(orders: Order[]) {
-  const groups: Group[] = [];
-  orders.forEach((order) => {
-    const group = «groups.find((item) => item.productId === order.productId);
-    if (group) group.total += order.total;
-    else groups.push({ productId: order.productId, total: order.total });
-  });
-  return groups;
-}`,
-      listAsMap('groups', 'productId'),
-    ),
-    reported(
-      'rows joined in reduce',
-      `export function join(rows: Row[]): Summary[] {
-  return rows.reduce((all, { tag, ...row }) => {
-    const known = «all.find((entry) => entry.id === row.id);
-    if (known) known.tags.push(tag);
-    else all.push({ id: row.id, tags: [tag] });
-    return all;
-  }, [] as Summary[]);
-}`,
-      listAsMap('all', 'id'),
-    ),
-    reported(
-      'an item built in a variable before it is added',
-      `export function unique(orders: Order[]) {
-  const buyers: Buyer[] = [];
-  for (const { userId } of orders) {
-    if («buyers.some((buyer) => buyer.userId === userId)) continue;
-    const buyer = { userId, since: today() };
-    buyers.push(buyer);
-  }
-  return buyers;
-}`,
-      listAsMap('buyers', 'userId'),
-    ),
-    reported(
-      'the position looked up before the item is replaced',
-      `export function latest(events: Event[]) {
-  const last: Last[] = [];
-  for (const event of events) {
-    const at = «last.findIndex((item) => item.key === event.key);
-    if (at === -1) last.push({ key: event.key, event });
-    else last[at] = { key: event.key, event };
-  }
-  return last;
-}`,
-      listAsMap('last', 'key'),
-    ),
-  ],
-});
-
-tester.run('no-costly-collection-form: a loop in a loop that only looks for a match', rule, {
-  valid: [
     silent(
       'the inner list belongs to the element',
       `export function pay(orders: Order[]) {
@@ -206,6 +148,57 @@ export function kinds(orders: Order[]) {
   ],
   invalid: [
     reported(
+      'totals per key collected in forEach',
+      `export function perProduct(orders: Order[]) {
+  const groups: Group[] = [];
+  orders.forEach((order) => {
+    const group = «groups.find((item) => item.productId === order.productId);
+    if (group) group.total += order.total;
+    else groups.push({ productId: order.productId, total: order.total });
+  });
+  return groups;
+}`,
+      listAsMap('groups', 'productId'),
+    ),
+    reported(
+      'rows joined in reduce',
+      `export function join(rows: Row[]): Summary[] {
+  return rows.reduce((all, { tag, ...row }) => {
+    const known = «all.find((entry) => entry.id === row.id);
+    if (known) known.tags.push(tag);
+    else all.push({ id: row.id, tags: [tag] });
+    return all;
+  }, [] as Summary[]);
+}`,
+      listAsMap('all', 'id'),
+    ),
+    reported(
+      'an item built in a variable before it is added',
+      `export function unique(orders: Order[]) {
+  const buyers: Buyer[] = [];
+  for (const { userId } of orders) {
+    if («buyers.some((buyer) => buyer.userId === userId)) continue;
+    const buyer = { userId, since: today() };
+    buyers.push(buyer);
+  }
+  return buyers;
+}`,
+      listAsMap('buyers', 'userId'),
+    ),
+    reported(
+      'the position looked up before the item is replaced',
+      `export function latest(events: Event[]) {
+  const last: Last[] = [];
+  for (const event of events) {
+    const at = «last.findIndex((item) => item.key === event.key);
+    if (at === -1) last.push({ key: event.key, event });
+    else last[at] = { key: event.key, event };
+  }
+  return last;
+}`,
+      listAsMap('last', 'key'),
+    ),
+    reported(
       'for...of in for...of',
       `export function pairs(users: User[], orders: Order[]) {
   const result = [];
@@ -278,8 +271,9 @@ export function kinds(orders: Order[]) {
 const EXCEPTION = 'An exception fits only for a list that always stays a handful of items.';
 
 it('says how to keep collected items and how to join two lists', () => {
-  expect(rule.meta.messages).toMatchObject({
-    listAsMap: `\`{{name}}\` is appended to and searched by \`{{key}}\`, so every search scans everything collected so far. Keep the items in a \`Map\` keyed by \`{{key}}\`: \`get\` to find and \`set\` to add (\`[...map.values()]\` gives the items back in insertion order). ${EXCEPTION}`,
-    nestedLookup: `This loop walks all of \`{{name}}\` for every element only to find the items whose \`{{key}}\` matches. Build a \`Map\` keyed by \`{{key}}\` once, before the outer loop (\`Map.groupBy\` when several items can match), and use \`get\`. ${EXCEPTION}`,
-  });
+  const { messages } = rule.meta;
+  expect([messages.listAsMap, messages.nestedLookup]).toEqual([
+    `\`{{name}}\` is appended to and searched by \`{{key}}\`, so every search scans everything collected so far. Keep the items in a \`Map\` keyed by \`{{key}}\`: \`get\` to find and \`set\` to add (\`[...map.values()]\` gives the items back in insertion order). ${EXCEPTION}`,
+    `This loop walks all of \`{{name}}\` for every element only to find the items whose \`{{key}}\` matches. Build a \`Map\` keyed by \`{{key}}\` once, before the outer loop (\`Map.groupBy\` when several items can match), and use \`get\`. ${EXCEPTION}`,
+  ]);
 });
