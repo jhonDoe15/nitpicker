@@ -15,11 +15,11 @@ import {
   type CruiseReport,
   type CruiseSummary,
   type CruiseViolation,
-  type AdapterOutput,
   existingRoots,
   loadDependencyGraph,
   sharedReachPath,
 } from './typed/static-checks.mts';
+import { type AdapterOutput } from './typed/output/adapter-output.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import { withTypeScriptHint } from './hints/tool-failure-hint.mts';
 import { REACH_THROUGH_SHARED_RULE } from '../preset/architecture/strict-boundary-rules.mts';
@@ -28,6 +28,7 @@ import {
   compactJsonLines,
   writePieces,
 } from '../../../shared/report-output/pieces/json-pieces.mts';
+import { DRIVE_ROOT } from '../../../shared/patterns/file-patterns.mts';
 
 type ViolationText = {
   readonly violation: CruiseViolation;
@@ -183,7 +184,7 @@ function displayedPath(value: string): string {
 }
 
 function isInSnapshot(value: string): boolean {
-  return !(value.startsWith('../') || path.posix.isAbsolute(value) || /^[A-Za-z]:\//.test(value));
+  return !(value.startsWith('../') || path.posix.isAbsolute(value) || DRIVE_ROOT.test(value));
 }
 
 function canonicalCycle(value: unknown): string[] | undefined {

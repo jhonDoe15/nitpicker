@@ -33,10 +33,13 @@ import {
 } from '../typed/scope-views.mts';
 import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
 
+const ERROR = 'error';
+
 export { isReactProject } from '../scope-support.mts';
 
 const typedRuleIds = typedReactXRules.map((name) => `react-x/${name}`);
-const untypedThirdPartyRuleIds = thirdPartyReactRuleIds.filter((id) => !typedRuleIds.includes(id));
+const typedRules = new Set(typedRuleIds);
+const untypedThirdPartyRuleIds = thirdPartyReactRuleIds.filter((id) => !typedRules.has(id));
 
 const stylingApproachFor: (input: {
   projectRoot: string;
@@ -96,18 +99,18 @@ export async function reactSyntaxConfigFor(
       ...reactVersionSettings(react.major),
       plugins: { nitpicker: nitpickerRules, ...reactPlugins },
       rules: {
-        'react-hooks/rules-of-hooks': 'error',
-        'react-hooks/exhaustive-deps': 'error',
+        'react-hooks/rules-of-hooks': ERROR,
+        'react-hooks/exhaustive-deps': ERROR,
         ...Object.fromEntries(
-          [...nitpickerReactRuleIds, ...untypedThirdPartyRuleIds].map((id) => [id, 'error']),
+          [...nitpickerReactRuleIds, ...untypedThirdPartyRuleIds].map((id) => [id, ERROR]),
         ),
         ...accessibilityRuleOptions,
-        'nitpicker/no-runtime-exclusive-props-check': 'error',
-        'nitpicker/react-no-effect-derived-state': 'error',
-        'nitpicker/react-no-effect-data-fetching': 'error',
-        'nitpicker/react-no-hardcoded-colors': 'error',
+        'nitpicker/no-runtime-exclusive-props-check': ERROR,
+        'nitpicker/react-no-effect-derived-state': ERROR,
+        'nitpicker/react-no-effect-data-fetching': ERROR,
+        'nitpicker/react-no-hardcoded-colors': ERROR,
         'nitpicker/react-single-styling-approach': [
-          'error',
+          ERROR,
           { approach: react.styling ?? defaultStylingApproach },
         ],
       },
@@ -118,7 +121,7 @@ export async function reactSyntaxConfigFor(
       plugins: { nitpicker: nitpickerRules, 'testing-library': testingLibraryPlugin },
       settings: testingLibrarySettings,
       rules: {
-        ...Object.fromEntries(reactTestRuleIds.map((id) => [id, 'error'])),
+        ...Object.fromEntries(reactTestRuleIds.map((id) => [id, ERROR])),
         ...(react.reactNative === true ? { 'testing-library/no-test-id-queries': 'off' } : {}),
         ...(react.autoCleanup === false ? { 'testing-library/no-manual-cleanup': 'off' } : {}),
       },
@@ -155,13 +158,13 @@ async function reactTypedConfigFor(layout: ResolvedLayout, platform: string | un
       ...platformSettings(platform),
       plugins: { '@typescript-eslint': tseslint.plugin, 'react-x': reactPlugins['react-x'] },
       rules: {
-        ...(layout.javascript ? {} : Object.fromEntries(typedRuleIds.map((id) => [id, 'error']))),
+        ...(layout.javascript ? {} : Object.fromEntries(typedRuleIds.map((id) => [id, ERROR]))),
         '@typescript-eslint/no-confusing-void-expression': [
-          'error',
+          ERROR,
           { ignoreVoidReturningFunctions: true },
         ],
         '@typescript-eslint/no-misused-promises': [
-          'error',
+          ERROR,
           { checksVoidReturn: { attributes: false } },
         ],
       },

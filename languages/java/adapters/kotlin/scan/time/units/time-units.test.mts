@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lineOf, scanKotlinSource } from '../../typed/typed-scan.mts';
 import { timeUnitMismatches } from './time-units.mts';
+import { kotlinTokens } from './kotlin-tokens.mts';
 
 function found(lines: string[], imports: string[] = []) {
   const header = imports.map((line) => `${line}\n`).join('');
@@ -147,5 +148,12 @@ describe('timeUnitMismatches', () => {
     expect(
       found([`fun deep(timeoutMs: Long) = ${'('.repeat(depth)}1${')'.repeat(depth)}`]),
     ).toEqual([]);
+  });
+
+  it('keeps the F digits of hexadecimal literals', () => {
+    const values = kotlinTokens('0x1F 0xFFL 0x0fu 1.5f 10L 1_000F')
+      .filter(({ kind }) => kind === 'num')
+      .map(({ value }) => value);
+    expect(values).toEqual([31, 255, 15, 1.5, 10, 1000]);
   });
 });

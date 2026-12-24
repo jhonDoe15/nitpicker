@@ -15,6 +15,7 @@ import path from 'node:path';
 import { ancestorDirectories, pathInside } from '../../../../../shared/filesystem.mts';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
+import { withoutRemovedOptions } from '../../typecheck/removed-options/inherited-config.mts';
 import { fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 import type { Override, Partition, Translation } from '../plan/oxlint-shapes.mts';
 import { materializedDirectory } from './oxlint-inline-config.mts';
@@ -132,10 +133,10 @@ function lintTypeScriptConfig(projectConfigPath: string, stage: string): string 
     projectConfigPath,
     readFileSync(projectConfigPath, 'utf8'),
   );
-  const config = fieldsOf(parsed.config);
   if (parsed.error !== undefined) {
     throw new Error(`Lint TypeScript config ${projectConfigPath} is not valid JSON`);
   }
+  const config = withoutRemovedOptions(fieldsOf(parsed.config), projectConfigPath);
   const rebased = {
     ...config,
     ...(config['extends'] === undefined

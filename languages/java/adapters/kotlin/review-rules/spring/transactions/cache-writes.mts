@@ -40,13 +40,17 @@ function isA(view: SpringView, type: string | undefined, fqns: Fqns): boolean {
   return type !== undefined && view.is(type, fqns);
 }
 
+function managerIn(receiver: string | undefined): string | undefined {
+  return GET_CACHE.exec(receiver ?? '')?.[1];
+}
+
 function springCacheWrite(view: SpringView, invocation: InvocationFact): boolean {
   if (!SPRING_CACHE_WRITES.has(invocation.name)) {
     return false;
   }
   const receiver = view.receiverOf(invocation);
   const at = { scope: receiver?.scope ?? invocation.scope };
-  const manager = GET_CACHE.exec(receiver?.text ?? '')?.[1];
+  const manager = managerIn(receiver?.text);
   return (
     isA(view, typeAt(view, at, receiver?.text), SPRING_CACHE) ||
     isA(view, typeAt(view, at, manager), CACHE_MANAGER)
@@ -77,6 +81,12 @@ function fromWrite(view: SpringView, invocation: InvocationFact): boolean {
   });
 }
 
+function fieldType(view: SpringView, scopeId: number, name: string): string | undefined {
+  const owner = view.chain(scopeId).find(({ k }) => k === 'class')?.qualified;
+  const property = view.memberPropertiesOf(owner).find((entry) => entry.name === name);
+  return property?.type ?? property?.initializer;
+}
+
 function memoField(view: SpringView, invocation: InvocationFact): boolean {
   const receiver = (invocation.receiver ?? '').replace(THIS, '');
   if (
@@ -86,24 +96,52 @@ function memoField(view: SpringView, invocation: InvocationFact): boolean {
   ) {
     return false;
   }
-  const owner = view.chain(invocation.scope).find(({ k }) => k === 'class')?.qualified;
-  const property = view.memberPropertiesOf(owner).find(({ name }) => name === receiver);
-  const type = property?.type ?? property?.initializer;
+  const type = fieldType(view, invocation.scope, receiver);
   return type !== undefined && MAP_TYPES.has(typeName(type));
 }
 
-function localCacheWrite(view: SpringView, invocation: InvocationFact): boolean {
-  const viewOf = AS_MAP.exec(invocation.receiver ?? '')?.[1];
+function isLocalCache(
+  view: SpringView,
+  invocation: InvocationFact,
+  text: string | undefined,
+): boolean {
+  return isA(view, typeAt(view, invocation, text), LOCAL_CACHES);
+}
+
+function directWrite(view: SpringView, invocation: InvocationFact): boolean {
   return (
-    (LOCAL_CACHE_WRITES.has(invocation.name) &&
-      isA(view, typeAt(view, invocation, invocation.receiver), LOCAL_CACHES)) ||
-    (VIEW_WRITES.has(invocation.name) &&
-      isA(view, typeAt(view, invocation, viewOf), LOCAL_CACHES)) ||
-    (invocation.name === 'get' &&
-      invocation.arguments.length === 2 &&
-      isA(view, typeAt(view, invocation, invocation.receiver), LOCAL_CACHES) &&
-      fromWrite(view, invocation)) ||
-    (MEMO_WRITES.has(invocation.name) && memoField(view, invocation) && fromWrite(view, invocation))
+    LOCAL_CACHE_WRITES.has(invocation.name) && isLocalCache(view, invocation, invocation.receiver)
+  );
+}
+
+function mapViewWrite(view: SpringView, invocation: InvocationFact): boolean {
+  return (
+    VIEW_WRITES.has(invocation.name) &&
+    isLocalCache(view, invocation, AS_MAP.exec(invocation.receiver ?? '')?.[1])
+  );
+}
+
+function loadingWrite(view: SpringView, invocation: InvocationFact): boolean {
+  return (
+    invocation.name === 'get' &&
+    invocation.arguments.length === 2 &&
+    isLocalCache(view, invocation, invocation.receiver) &&
+    fromWrite(view, invocation)
+  );
+}
+
+function memoWrite(view: SpringView, invocation: InvocationFact): boolean {
+  return (
+    MEMO_WRITES.has(invocation.name) && memoField(view, invocation) && fromWrite(view, invocation)
+  );
+}
+
+function localCacheWrite(view: SpringView, invocation: InvocationFact): boolean {
+  return (
+    directWrite(view, invocation) ||
+    mapViewWrite(view, invocation) ||
+    loadingWrite(view, invocation) ||
+    memoWrite(view, invocation)
   );
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
-import { javaExtractNearDuplicateRecipe as recipe } from '../near-duplicate-extract.mts';
+import { javaExtractInProcess as recipe } from '../test-support/in-process/java-recipe.mts';
 import { type AdapterOverrides, filesOf } from '../test-support/cross-sources.mts';
 
 function reasons(files: readonly RecipeSource[]) {

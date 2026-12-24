@@ -3,6 +3,7 @@ import path from 'node:path';
 import type TypeScript from 'typescript';
 import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { DEPENDENCY_FOLDER_PATH } from '../../../../shared/patterns/file-patterns.mts';
 
 export const PROJECT_TSCONFIG = 'tsconfig.json';
 
@@ -97,7 +98,6 @@ export function isSolutionTsconfig(config: unknown): boolean {
 }
 
 const PROJECT_CONFIG = /(?:^|\/)tsconfig\.json$/u;
-const DEPENDENCY_FOLDER = /(?:^|\/)node_modules\//u;
 
 function referencedConfigs(projectRoot: string, config: string): string[] {
   return referencedTsconfigs(path.join(projectRoot, config)).map((file) =>
@@ -113,7 +113,7 @@ export function projectTsconfigs(
   const isHidden = hiddenFile ?? (() => false);
   const found = new Set(
     files.filter(
-      (file) => PROJECT_CONFIG.test(file) && !DEPENDENCY_FOLDER.test(file) && !isHidden(file),
+      (file) => PROJECT_CONFIG.test(file) && !DEPENDENCY_FOLDER_PATH.test(file) && !isHidden(file),
     ),
   );
   for (const config of found) {

@@ -56,7 +56,7 @@ export function fileEntry({
   const owner = packagesInfo.packageOf(fileName);
   const relative = toPosix(path.relative(owner?.dir ?? projectRoot, fileName));
   const projectRelative = toPosix(path.relative(projectRoot, fileName));
-  const insideProject = !projectRelative.startsWith('..') && !path.isAbsolute(projectRelative);
+  const insideProject = !(projectRelative.startsWith('..') || path.isAbsolute(projectRelative));
   const isSupport =
     isSupportPath(relative, layout) || (insideProject && isSupportPath(projectRelative, layout));
   return {

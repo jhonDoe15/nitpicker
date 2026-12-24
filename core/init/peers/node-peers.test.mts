@@ -109,10 +109,10 @@ describe('missing Node peers', () => {
   });
 
   it.each([
-    ['an installed TypeScript 5.6', installed('typescript', '5.6.3')],
+    ['an installed TypeScript 4.7', installed('typescript', '4.7.4')],
     [
-      'a declared TypeScript 5.6',
-      { 'package.json': '{"devDependencies":{"typescript":"~5.6.2"}}' },
+      'a declared TypeScript 4.7',
+      { 'package.json': '{"devDependencies":{"typescript":"~4.7.2"}}' },
     ],
   ])('asks for TypeScript again over %s, older than nitpicker reads', (_name, files) => {
     expect(addedPeers(project(files), 'node')).toEqual([NITPICKER, TYPESCRIPT, '@types/node']);
@@ -135,10 +135,19 @@ describe('missing Node peers', () => {
     expect(addedPeers(project(files), 'node')).toEqual([NITPICKER, '@types/node']);
   });
 
+  it.each([
+    ['22.14.0', [NITPICKER, 'typescript@^6 <6.1.0', '@types/node']],
+    ['22.19.0', [NITPICKER, '@types/node']],
+  ])('counts TypeScript 5.6 as too old only on Node.js %s without the redirect', (node, added) => {
+    const root = project(installed('typescript', '5.6.3'));
+
+    expect(addedPeers(root, 'node', node)).toEqual(added);
+  });
+
   it('judges the installed TypeScript over the declared range', () => {
     const root = project({
       'package.json': '{"devDependencies":{"typescript":"^6"}}',
-      ...installed('typescript', '5.6.3'),
+      ...installed('typescript', '4.7.4'),
     });
 
     expect(addedPeers(root, 'node')).toEqual([NITPICKER, TYPESCRIPT, '@types/node']);
@@ -288,5 +297,15 @@ describe('the lowest clause of a supported range', () => {
     ['', undefined],
   ])('takes %j as %j', (range, clause) => {
     expect(lowestClause(range)).toBe(clause);
+  });
+});
+
+describe('a Vite that is declared but not installed', () => {
+  it('blocks a new Vitest when no supported Vitest can run with it', () => {
+    const root = project({ 'package.json': '{"devDependencies":{"vite":"^4.0.0"}}' });
+
+    expect(nodePeerNeeds(root, ['vitest']).add).toEqual([]);
+    expect(nodePeerNeeds(root, ['vitest']).blockers).toHaveLength(1);
+    expect(nodePeerNeeds(project(installed('vite', '4.0.0')), ['vitest']).blockers).toHaveLength(1);
   });
 });

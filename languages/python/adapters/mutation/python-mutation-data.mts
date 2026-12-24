@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { SUPPORTED_MUTMUT } from '../../ingest/mutmut.mts';
-import { fieldOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, parseNamedJson } from '../../../../shared/values/readers.mts';
 import { insideProject } from '../../libraries/project-files.mts';
 import { JSON_NULL } from '../analysis/typed/json-null.mts';
 import type { JsonNull } from '../analysis/typed/python-graph-types.mts';
@@ -30,8 +30,9 @@ function exitCodeOf(code: unknown): ExitCode {
 }
 
 function readExitCodes(file: string, mutantsDirectory: string): ExitCodes {
-  const meta: unknown = JSON.parse(
+  const meta = parseNamedJson(
     readFileSync(insideProject(mutantsDirectory, `${file}${META_SUFFIX}`), 'utf8'),
+    `${file}${META_SUFFIX}`,
   );
   const exitCodes = fieldOf(meta, 'exit_code_by_key');
   if (typeof exitCodes !== 'object' || exitCodes === null) {

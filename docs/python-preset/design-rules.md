@@ -6,7 +6,8 @@ The shared deep-module design rules (`mutable-state-escape`, `context-threading`
 `protocol-contract`, `forwarding-chain`, `disjoint-consumer-groups`, `data-clump`,
 `repeated-policy-decision` and `foreign-state-decision`, listed in [`spec/checks.md`](../../spec/checks.md))
 run on Python sources. They are report-only, except `mutable-state-escape` and `protocol-contract` (a
-call that breaks a `protocols` contract), which fail. Test files, generated files and files matched by `exclude` are not judged.
+call that breaks a `protocols` contract), which fail. Test files, generated files and files matched by `exclude` are not judged. In `foreign-state-decision` a
+`@property` counts only when it returns a stored attribute; one that computes an answer is behaviour.
 
 The rules read facts that the rules script produces from the same `ast` parse as its other checks,
 so they need no extra tool and no import of your code. The producer follows what it can prove from

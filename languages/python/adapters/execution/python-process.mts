@@ -13,6 +13,7 @@ import type {
   SpawnFunction,
   SpawnResult,
 } from './typed/process-types.mts';
+import { processEnvironment } from './process-environment.config.mts';
 
 const troubleshoot: (message: string, anchor: string) => string = withTroubleshooting;
 function isSpawn(value: unknown): value is SpawnFunction {
@@ -48,7 +49,7 @@ export function execute(
   const spawn = isSpawn(context.spawn) ? context.spawn : spawnWithOutputFile;
   return spawn(launch.command, launch.args, {
     cwd: cwd ?? context.projectRoot,
-    env: { ...defaultEnv, ...process.env, ...launch.env, ...context.env, ...env },
+    env: { ...defaultEnv, ...processEnvironment(), ...launch.env, ...context.env, ...env },
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT_BYTES,
     timeout,
@@ -87,7 +88,7 @@ export function run(
     ...environment
   }: RunOptions,
 ): SpawnResult {
-  const result = execute(context, command, { timeout: timeoutMs, ...environment });
+  const result = execute(context, command, { ...environment, timeout: timeoutMs });
   if (result.error !== undefined || !isAccepted(accepted, result)) {
     throw failure({ context, command, result, rule, timeoutMs, notFoundHint });
   }

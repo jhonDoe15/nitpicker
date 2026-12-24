@@ -1,4 +1,6 @@
 //! `filtered-lists.mts`: which of two lists paired by position was filtered on one side only.
+pub mod aligned;
+
 use super::pairing::callee_name_of;
 use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name, some_node};
 use crate::typescript::rules::repeated_work::{first_def, is_const_declarator, plain, text_of};
@@ -193,4 +195,34 @@ fn is_table_name(name: &str) -> bool {
 pub fn is_fixed_table(scopes: &Scopes, node: Node) -> bool {
     let value = plain(node);
     (value.is("Identifier") && is_table_name(&value.name().unwrap_or_default())) || source_of(scopes, value).is("ArrayExpression")
+}
+
+fn rules_out_shorter(text: &str, statement: Node, items: &str, pool: &str) -> bool {
+    if !statement.is("IfStatement") || !statement.node("consequent").is_some_and(leaves) {
+        return false;
+    }
+    let Some(test) = statement.node("test").filter(|test| test.is("BinaryExpression")) else { return false };
+    let (Some(left), Some(right)) = (test.node("left"), test.node("right")) else { return false };
+    let (longer, shorter) = match test.text("operator").as_deref() {
+        Some(">") => (left, right),
+        Some("<") => (right, left),
+        _ => return false,
+    };
+    text_of(text, longer) == format!("{items}.length") && text_of(text, shorter) == format!("{pool}.length")
+}
+
+/// `isDealtFromPool`: a filtered constant pool that an earlier exit proves is as long as the list paired with it.
+pub fn is_dealt_from_pool<'s>(scopes: &Scopes<'_, 's>, text: &str, items: Node<'s>, pool: Node<'s>) -> bool {
+    let Some(member) = filter_of(scopes, pool).and_then(called_member) else { return false };
+    if !member.node("object").is_some_and(|object| is_fixed_table(scopes, object)) {
+        return false;
+    }
+    if is_fixed_table(scopes, items) || filter_of(scopes, items).is_some() {
+        return false;
+    }
+    let (Some(first), Some(second)) = (list_of(scopes, items), list_of(scopes, pool)) else { return false };
+    let (items_text, pool_text) = (text_of(text, items), text_of(text, pool));
+    statements_before(items)
+        .into_iter()
+        .any(|statement| rules_out_shorter(text, statement, items_text, pool_text) && !may_change(scopes, [first, second], statement))
 }

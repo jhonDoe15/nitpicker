@@ -23,7 +23,9 @@ function projectFile(projectRoot: string, name: unknown): string | undefined {
   return relatives.find((relative) => !(relative.startsWith('..') || path.isAbsolute(relative)));
 }
 
-export function passedRuns(report: TestReport | undefined, projectRoot: string): TestRunTime[] {
+type TestResults = Pick<TestReport, 'testResults'>;
+
+export function passedRuns(report: TestResults | undefined, projectRoot: string): TestRunTime[] {
   const results: readonly TestFileResult[] = Array.isArray(report?.testResults)
     ? report.testResults
     : [];

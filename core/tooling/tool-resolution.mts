@@ -1,5 +1,6 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { fieldOf, textOf } from '../../shared/values/readers.mts';
+import { shippedCompilerManifest } from './compilers/shipped-compiler.mts';
 import { findPackageJSON } from './package-lookup/package-json.mts';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -60,6 +61,10 @@ function owningTool(name: string, { projectRoot, packageRoot }: OwnerRequest): O
 }
 
 function packageFileOf(name: string, from: string): string | undefined {
+  const shipped = shippedCompilerManifest(name, from);
+  if (shipped !== undefined) {
+    return shipped;
+  }
   try {
     return findPackageJSON(name, pathToFileURL(path.join(from, PACKAGE_MANIFEST)).href);
   } catch (error) {
@@ -83,7 +88,10 @@ function installedTool(name: string, { owningManifest, owningPeers, from }: Owni
   const version = assertDeclaredPackage({
     name,
     installed,
-    declared: declaredPackage(name, owningManifest.dependencies?.[name]),
+    declared: declaredPackage(
+      name,
+      owningManifest.dependencies?.[name] ?? owningManifest.devDependencies?.[name],
+    ),
     isPeer: owningPeers.has(name),
   });
   return { root, version };

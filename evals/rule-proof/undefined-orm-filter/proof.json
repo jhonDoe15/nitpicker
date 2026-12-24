@@ -1,0 +1,51 @@
+{
+  "issue": 5008,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["no-undefined-orm-filter"],
+  "expect": "Reports teardown bulk writes filtered by a variable that is unassigned when setup fails. No wrong reports.",
+  "cases": [
+    {
+      "name": "audit-teardown",
+      "kind": "fix",
+      "repo": "https://github.com/SinghVishwajeet9/Kolumna",
+      "commit": "30eb6e1bf3676605519e8911bec0dd6e37af2cc5",
+      "fixed": "d9155151e93d873cff24eb50d9003dbee81dfd8a",
+      "files": ["apps/api/tests/audit.test.ts"],
+      "at": [
+        {
+          "file": "apps/api/tests/audit.test.ts",
+          "lines": [32, 34]
+        }
+      ]
+    },
+    {
+      "name": "newsletter-teardown",
+      "kind": "fix",
+      "repo": "https://github.com/nasifjihan/ecom",
+      "commit": "4e3b0d3287222e8e2a9b94b49cafee4368702dd0",
+      "fixed": "99023be86db7a1d0a7c5282aef37866d34171840",
+      "files": ["apps/api/tests/integration/customers-newsletter.db.test.ts"],
+      "at": [
+        {
+          "file": "apps/api/tests/integration/customers-newsletter.db.test.ts",
+          "lines": [61, 63]
+        }
+      ]
+    },
+    {
+      "name": "nested-class-teardown",
+      "kind": "sample",
+      "repo": "https://github.com/ivohofland/fair.yoga",
+      "commit": "4741429ebb1487106d649799aff16fd22e61b39f",
+      "files": ["tests/integration/classes-api.test.ts"]
+    }
+  ]
+}

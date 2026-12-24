@@ -1,6 +1,7 @@
 //! `no-filtered-positional-pairing`: a filtered list paired by position with a list not filtered the same way.
 //! Ported from `no-filtered-positional-pairing.mts`.
-use super::filtered::filtered_one_side;
+use super::filtered::aligned::{is_mapped_from, is_sequence_equality};
+use super::filtered::{filtered_one_side, is_dealt_from_pool};
 use super::positional::{counted_loop, indexed_lists};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::invariance::is_plain_path;
@@ -20,7 +21,10 @@ fn callback_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, call: Node<'s>) -> 
     let name = index.name()?;
     indexed_lists(scopes, text, &name, callback)
         .into_iter()
-        .find_map(|other| filtered_one_side(scopes, text, receiver, other, call).filter(|_| text_of(text, other) != text_of(text, receiver)))
+        .find_map(|other| {
+            let dealt = || is_dealt_from_pool(scopes, text, receiver, other);
+            filtered_one_side(scopes, text, receiver, other, call).filter(|_| text_of(text, other) != text_of(text, receiver) && !dealt() && !is_mapped_from(scopes, other, receiver, 0) && !is_sequence_equality(text, call, other))
+        })
 }
 
 pub fn callee_name_of(callee: Node) -> Option<String> {

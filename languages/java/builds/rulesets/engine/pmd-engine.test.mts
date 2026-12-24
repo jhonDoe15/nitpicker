@@ -1,3 +1,4 @@
+import { MAIN_SOURCE_RULES } from './pmd-rule-parts.mts';
 import { contextMarkRules } from './marks/context-marks.mts';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -8,7 +9,7 @@ import { parseJson } from '../../../../../shared/values/readers.mts';
 import {
   ENGINE_LOG,
   ENGINE_SARIF,
-  MAIN_SOURCE_RULES,
+  PRIVATE_REFLECTION_RULE,
   enginePlanOf,
   pmdRulesetsWithEngine,
 } from './pmd-engine.mts';
@@ -96,7 +97,7 @@ describe('pmdRulesetsWithEngine', () => {
       'java',
       ...plan.sources,
       '--rules',
-      '_XPath',
+      '_XPath,ReflectionOnPrivateMemberInTest',
       '--classpath',
       plan.auxClasspath,
       ...['--xpath-rules', path.join(plan.reportDir, 'pmd-engine-rules.json')],
@@ -167,7 +168,7 @@ describe('pmdRulesetsWithEngine', () => {
 
     const argumentList = started[0]?.argumentList ?? [];
     expect(argumentList.slice(plan.sources.length + 1, plan.sources.length + 5)).toEqual([
-      ...['--rules', ['_XPath', ...MAIN_SOURCE_RULES].join(',')],
+      ...['--rules', ['_XPath', PRIVATE_REFLECTION_RULE, ...MAIN_SOURCE_RULES].join(',')],
       ...['--main-roots', mainSources.join(path.delimiter)],
     ]);
     const sarif = parseJson(readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8'));

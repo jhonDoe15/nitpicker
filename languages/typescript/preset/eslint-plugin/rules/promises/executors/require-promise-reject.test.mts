@@ -15,6 +15,8 @@ const ignored = (name: string) => [
 
 tester.run('require-promise-reject', rule, {
   valid: [
+    'import { spawn } from "node:child_process"; export function run(out) { return new Promise((resolve) => { const child = spawn("x"); child.on("error", (error) => { out.push(error); }); child.on("close", () => resolve(out)); }); }',
+    'import * as cp from "child_process"; const child = cp.fork("x"); export function run(out) { return new Promise((resolve) => { child.on("error", (error) => { out.push(error); }); child.on("close", resolve); }); }',
     'export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));',
     'export const tick = () => new Promise((resolve) => { process.nextTick(resolve); });',
     'export const later = () => new Promise((resolve) => globalThis.setTimeout(() => resolve(1), 5));',
@@ -49,6 +51,18 @@ tester.run('require-promise-reject', rule, {
     `export function shown() { return new Promise((resolve) => document.addEventListener('visibilitychange', () => resolve())); }`,
   ],
   invalid: [
+    {
+      code: 'import { spawn } from "node:child_process"; export function run() { return new Promise((resolve) => { const child = spawn("x"); child.on("close", resolve); }); }',
+      errors: missing,
+    },
+    {
+      code: 'export function run(open, out) { return new Promise((resolve) => { const source = open(); source.on("error", (error) => { out.push(error); }); source.on("close", resolve); }); }',
+      errors: missing,
+    },
+    {
+      code: 'import { spawn } from "node:child_process"; export function run(out) { return new Promise((resolve) => { const child = spawn("x"); child.on("error", (error) => { out.push(error); }); child.on("message", resolve); }); }',
+      errors: missing,
+    },
     {
       code: 'export function body(s) { const chunks = []; return new Promise((resolve) => { s.on("data", (chunk) => chunks.push(chunk)); s.on("end", () => resolve(chunks)); }); }',
       errors: [{ messageId: 'missingReject', data: { source: "`s.on('end')`" } }],

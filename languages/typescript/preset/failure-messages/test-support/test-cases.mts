@@ -1,5 +1,5 @@
 import type { FailureMessageCase } from './typed/case-types.mts';
-import tseslint from 'typescript-eslint';
+import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { strictProductionRules } from '../../eslint-config/strict.mts';
 import { strictTestsConfig } from '../../eslint-config/strict-tests.mts';
@@ -7,7 +7,7 @@ import { strictTestsConfig } from '../../eslint-config/strict-tests.mts';
 const productionRulesConfig = [
   {
     files: ['src/**/*.ts'],
-    languageOptions: { parser: tseslint.parser },
+    languageOptions: { parser: typescriptParser },
     plugins: { nitpicker: nitpickerRules },
     rules: strictProductionRules,
   },
@@ -16,7 +16,7 @@ const productionRulesConfig = [
 const partialAssertionConfig = [
   {
     files: ['test/**/*.test.ts'],
-    languageOptions: { parser: tseslint.parser },
+    languageOptions: { parser: typescriptParser },
     plugins: { nitpicker: nitpickerRules },
     rules: { 'nitpicker/no-partial-output-assertion': 'error' },
   },

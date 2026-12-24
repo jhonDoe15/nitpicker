@@ -17,16 +17,20 @@ type Listed = { readonly tool: string; readonly raw: string; readonly summary: s
 const LISTING = new URL('./lint-rules.json', import.meta.url);
 const GUIDE = 'docs/go-preset.md';
 const OWN_TOOL = 'go-rules';
+const OWN_PAGE = 'go-nitpicker';
+const FIX_WAY_OUT = 'Run `npx nitpicker --fix`.';
+const ONE_LAYOUT =
+  'One layout for every file, so that reviews are about the code and not its formatting.';
 
 const PAGE_OF_TOOL: Readonly<Record<string, string>> = {
   vet: 'go-vet',
   staticcheck: 'go-staticcheck',
-  [OWN_TOOL]: 'go-nitpicker',
-  build: 'go-nitpicker',
-  race: 'go-nitpicker',
-  gofmt: 'go-nitpicker',
-  gofumpt: 'go-nitpicker',
-  goimports: 'go-nitpicker',
+  [OWN_TOOL]: OWN_PAGE,
+  build: OWN_PAGE,
+  race: OWN_PAGE,
+  gofmt: OWN_PAGE,
+  gofumpt: OWN_PAGE,
+  goimports: OWN_PAGE,
 };
 const LINTER_PAGE = 'go-linters';
 const BESIDE_THE_LINT_PROGRAM = [
@@ -41,9 +45,9 @@ const ALLOWED_BESIDE: Readonly<Record<string, string>> = {
   'deadcode/unreachable-func': 'Delete it, or call it.',
   'build/compile-error': 'Fix the compile error; nothing else is checked until it builds.',
   'race/data-race': 'Synchronise the access with a mutex, a channel or an atomic value.',
-  'gofmt/format': 'Run `npx nitpicker --fix`.',
-  'gofumpt/format': 'Run `npx nitpicker --fix`.',
-  'goimports/format': 'Run `npx nitpicker --fix`.',
+  'gofmt/format': FIX_WAY_OUT,
+  'gofumpt/format': FIX_WAY_OUT,
+  'goimports/format': FIX_WAY_OUT,
 };
 
 const WHY: Readonly<Record<string, string>> = {
@@ -59,10 +63,9 @@ const WHY: Readonly<Record<string, string>> = {
   deadcode: 'A function that nothing reaches is code to read and maintain for no effect.',
   build: 'Code that does not compile cannot be run, tested or analysed.',
   race: 'A data race gives results that depend on timing, and the race detector saw this one happen.',
-  gofmt: 'One layout for every file, so that reviews are about the code and not its formatting.',
-  gofumpt: 'One layout for every file, so that reviews are about the code and not its formatting.',
-  goimports:
-    'One layout for every file, so that reviews are about the code and not its formatting.',
+  gofmt: ONE_LAYOUT,
+  gofumpt: ONE_LAYOUT,
+  goimports: ONE_LAYOUT,
 };
 const CATALOG_WHY = 'The Go preset turns this linter on for a mistake `go vet` does not look for.';
 

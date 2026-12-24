@@ -34,6 +34,7 @@ import { withInverseOneToOneAdvice } from '../../jpa/inverse-one-to-one.mts';
 import { withoutBackReferences } from '../../jpa/back-references/back-references.mts';
 import { withoutMysqlSequenceIds } from '../../jpa/sequence-ids.mts';
 import { withoutSpringCoveredReads } from '../../spring/configuration/covered-reads.mts';
+import { withoutIdleFileStreams } from './releases/file-streams.mts';
 import { withoutIdleSecurity } from '../../security/decisions/security-decisions.mts';
 import { withPmdLevels } from './pmd-levels.mts';
 import { withGenericPackagesOnce } from './grouped-findings/generic-packages.mts';
@@ -165,7 +166,8 @@ function withOneAliasRule(log: Fields): Fields {
 function pmdFindings(raw: SarifLog, context: SarifContext): unknown {
   const { projectRoot } = context;
   const sourceText = sourceTextReader(projectRoot);
-  const prepared = preparedReport(raw, context, (result) => {
+  const current = withoutIdleFileStreams(raw, fieldOf(context['manifest'], 'compiler'));
+  const prepared = preparedReport(current, context, (result) => {
     const text = optionalText(fieldOf(result.message, 'text'));
     return text === undefined ? undefined : withoutLineReferences(text);
   });

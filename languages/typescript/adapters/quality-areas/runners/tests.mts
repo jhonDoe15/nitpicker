@@ -18,7 +18,10 @@ import { runProjectTests } from '../../test-runners/run-project-tests.mts';
 import { projectTestRunner } from '../../test-runners/typed/runner-tools.mts';
 import { RUNNER_NAMES } from '../../../preset/test-runner/runners.mts';
 import { mockPinVerdict } from '../../test-runners/mock-pin-rerun.mts';
-import { hasProjectTests, projectTestFiles } from '../../test-runners/test-run.mts';
+import {
+  hasProjectTests,
+  projectTestFiles,
+} from '../../test-runners/selection/project-test-files.mts';
 import {
   TESTS_FAILED_SKIPPED_RULE,
   TESTS_NOT_RUN_RULE,

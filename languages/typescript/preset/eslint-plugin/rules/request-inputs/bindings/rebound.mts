@@ -1,12 +1,14 @@
 import type TypeScript from 'typescript';
 import { ts } from '../../typed/typescript-views.mts';
+import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 function binds(name: TypeScript.BindingName, text: string): boolean {
   const pending = [name];
   for (const each of pending) {
     if (!ts.isIdentifier(each)) {
-      pending.push(
-        ...each.elements.flatMap((element) => (ts.isBindingElement(element) ? [element.name] : [])),
+      appendAll(
+        pending,
+        each.elements.flatMap((element) => (ts.isBindingElement(element) ? [element.name] : [])),
       );
     }
   }

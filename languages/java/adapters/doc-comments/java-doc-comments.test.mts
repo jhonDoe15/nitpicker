@@ -393,3 +393,22 @@ describe('javaDocComments', () => {
     expect(javaDocComments(source)[0]?.lines).toEqual(['Sums.</pre> more']);
   });
 });
+
+describe('members that look like declarations', () => {
+  const inType = (kind: string, member: string) =>
+    [kind + ' A {', '  /** D. */', '  ' + member, '}'].join('\n');
+
+  it.each([
+    [
+      'a parameter without a name',
+      inType('class', 'void m(List<String>);'),
+      [[2, 'A.m(List<String>)']],
+    ],
+    ['a statement', inType('class', 'return;'), []],
+    ['an enum constant with a value', inType('enum', 'ONE = 1;'), []],
+    ['a field with a block', inType('class', 'int x { }'), []],
+    ['a type without a body', ['/** D. */', 'class A;'].join('\n'), [[1, 'A']]],
+  ])('reads %s', (_name, source, expected) => {
+    expect(declared(source)).toEqual(expected);
+  });
+});

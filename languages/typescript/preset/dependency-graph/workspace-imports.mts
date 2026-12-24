@@ -71,14 +71,14 @@ function entryTargets(fields: PackageFields, subpath: string): string[] {
       exported !== null && typeof exported === 'object' ? fieldOf(exported, key) : undefined;
     return [...stringLeaves(named), subpath];
   }
+  const dot = fieldOf(exported, '.');
   const root =
-    typeof exported === 'string' || Array.isArray(exported) || fieldOf(exported, '.') === undefined
-      ? exported
-      : fieldOf(exported, '.');
+    typeof exported === 'string' || Array.isArray(exported) || dot === undefined ? exported : dot;
   const hasSubpaths =
-    root !== null && typeof root === 'object' && !Array.isArray(root)
-      ? Object.keys(root).some((key) => key.startsWith('./'))
-      : false;
+    root !== null &&
+    typeof root === 'object' &&
+    !Array.isArray(root) &&
+    Object.keys(root).some((key) => key.startsWith('./'));
   return [
     ...(hasSubpaths ? [] : stringLeaves(root)),
     ...ENTRY_FIELDS.map((field) => fields[field]),

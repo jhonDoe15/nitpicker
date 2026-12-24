@@ -86,7 +86,7 @@ describe('duplicate-code report', () => {
     const { result, report } = analyzeFixture('clones');
 
     expect(result.status, result.stderr || result.stdout).toBe(0);
-    expect(report?.duplicates.length).toBeGreaterThan(0);
+    expect(report?.duplicates).toHaveLength(1);
     expect(report?.statistics.total.clones).toBeGreaterThan(0);
   });
 

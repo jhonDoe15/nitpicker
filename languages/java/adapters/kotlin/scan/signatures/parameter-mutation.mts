@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { PARAMETER_MUTATION } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, splitArguments } from '../kotlin-source.mts';
@@ -76,14 +77,14 @@ function aliasesOf(body: string, name: string): string[] {
     'gm',
   );
   return [...body.matchAll(pattern)]
-    .map((match) => match[1] ?? '')
+    .map((match) => textOf(match[1]))
     .filter((alias) => alias !== name);
 }
 
 function lambdaScopes(body: string, name: string): Range[] {
   const parameter = new RegExp(String.raw`(?<![\w.])${escapeRegExp(name)}(?!\w)`);
   return [...body.matchAll(/\{([\w\s,:<>?()]*)->/g)]
-    .filter((header) => parameter.test(header[1] ?? ''))
+    .filter((header) => parameter.test(textOf(header[1])))
     .map((header) => ({ from: header.index, to: closingIndex(body, header.index) }));
 }
 
@@ -92,7 +93,7 @@ function localScopes(body: string, name: string): Range[] {
   return [
     ...body.matchAll(new RegExp(String.raw`\b(?:val|var)\s+${escapeRegExp(name)}\b`, 'g')),
   ].map((declaration) => {
-    const open = enclosing[declaration.index] ?? -1;
+    const open = Number(enclosing[declaration.index]);
     return { from: declaration.index, to: open === -1 ? body.length : closingIndex(body, open) };
   });
 }

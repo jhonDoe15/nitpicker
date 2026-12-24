@@ -105,7 +105,7 @@ export function chainStart(code: string, start: number): number {
       pending.push(segment.start);
     }
   }
-  return pending.at(-1) ?? start;
+  return pending.reduce((_, position) => position, start);
 }
 
 function declaredKinds(code: string): Kinds {

@@ -117,7 +117,8 @@ pub fn check(context: &mut Context) {
             }
         }
     }
-    for located in found {
+    let casts_only = context.setting(&format!("{RULE}.casts-only")) == Some("true");
+    for located in found.into_iter().filter(|located| !casts_only || located.finding.problem.cast) {
         let start = start_of(&tree, located.finding.node);
         let (_, end) = tree.span(located.finding.node);
         context.report_range(RULE, start, Some(end), message(&located));

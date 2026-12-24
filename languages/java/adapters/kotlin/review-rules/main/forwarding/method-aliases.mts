@@ -2,7 +2,7 @@ import { METHOD_ALIAS_RULE } from '../../../../../catalog/kotlin/rules/review-ru
 import type { ClassFact, FunctionFact, KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
 import { compactType } from '../../kotlin-facts.mts';
-import { forwardsArguments, isPlainForwarder } from './forwarding-shape.mts';
+import { forwardsArguments, isPlainForwarder, type Forwarder } from './forwarding-shape.mts';
 
 const MESSAGE = `This method only passes its parameters, in order, to another method of the same class. Call that method directly and delete the alias.`;
 const RENAME_MESSAGE = `This method only passes its parameters, in order, to a less visible method of the same class. Rename that method to this method's name and delete the alias.`;
@@ -29,7 +29,7 @@ function isMemberOf(fn: FunctionFact, owners: Map<string, ClassFact>): boolean {
   );
 }
 
-function isCandidate(fn: FunctionFact, owners: Map<string, ClassFact>): boolean {
+function isCandidate(fn: FunctionFact, owners: Map<string, ClassFact>): fn is Forwarder {
   return (
     isMemberOf(fn, owners) &&
     fn.parameters.every(({ annotations = [] }) => annotations.length === 0) &&
@@ -37,10 +37,9 @@ function isCandidate(fn: FunctionFact, owners: Map<string, ClassFact>): boolean 
   );
 }
 
-function passesInOrder(fn: FunctionFact): boolean {
+function passesInOrder(fn: Forwarder): boolean {
   const { forward } = fn;
   return (
-    forward !== undefined &&
     !forward.typeArguments &&
     forward.name !== fn.name &&
     (forward.qualifier === undefined || forward.qualifier === 'this') &&
@@ -92,8 +91,8 @@ function isAlias(file: KotlinFile, fn: FunctionFact, owners: Map<string, ClassFa
   return isCandidate(fn, owners) && passesInOrder(fn) && aliasTarget(file, fn) !== undefined;
 }
 
-function aliasTarget(file: KotlinFile, fn: FunctionFact): FunctionFact | undefined {
-  const [target, ...others] = siblingsNamed(file, fn, fn.forward?.name ?? '');
+function aliasTarget(file: KotlinFile, fn: Forwarder): FunctionFact | undefined {
+  const [target, ...others] = siblingsNamed(file, fn, fn.forward.name);
   return target !== undefined &&
     others.length === 0 &&
     siblingsNamed(file, fn, fn.name).length === 1 &&
@@ -132,7 +131,7 @@ export function methodAliasFindings(
     .flatMap((file) => {
       const owners = memberOwners(file);
       return file.functions
-        .filter((fn) => isCandidate(fn, owners) && passesInOrder(fn))
+        .filter((fn): fn is Forwarder => isCandidate(fn, owners) && passesInOrder(fn))
         .flatMap((fn) => {
           const target = aliasTarget(file, fn);
           return target !== undefined && isLaterOfMutual({ file, owners }, fn, target)

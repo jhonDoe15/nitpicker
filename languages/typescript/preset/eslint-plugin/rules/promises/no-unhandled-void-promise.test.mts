@@ -98,6 +98,9 @@ const catching = (body: string) =>
 tester.run('no-unhandled-void-promise', rule, {
   valid: [
     typed(
+      `class Reports { ${catching('await report(id);').replace('async function', 'async')} }\nexport function start(reports: Reports | undefined) { void reports?.send('a'); void reports?.['send']('a'); void reports?.['send' as const]('a'); }`,
+    ),
+    typed(
       'const send = (async (id: string) => { try { await report(id); } catch (error) { logger.error(error); } });\nexport function start() { void send("a"); }',
     ),
     typed(`${catching('await report(id);')}\nexport function start() { void send('a'); }`),
@@ -146,6 +149,10 @@ tester.run('no-unhandled-void-promise', rule, {
     ),
   ],
   invalid: [
+    typed(
+      `class Reports { async send(id: string) { await report(id); } }\nexport function start(reports: Reports | undefined) { void reports?.['send']('a'); }`,
+      { invalid: true },
+    ),
     typed(
       `async function send(id: string) { try { count(); } finally { logger.error(id); } }\nexport function start() { void send('a'); }`,
       { invalid: true },

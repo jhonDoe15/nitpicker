@@ -50,6 +50,7 @@ return (
                                             [*[1][pmd-java:typeIs('java.util.regex.Pattern')]])]
     [descendant-or-self::*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
        [not(@Name = $constants)][not(matches(@Name, '^[A-Z][A-Z0-9_]*$'))]
+       [not(. is $argument and matches(@Name, '(regex|regexp|pattern|expression)$', 'i'))]
        [not(pmd-java:typeIs('java.lang.Number') or pmd-java:typeIs('java.lang.Boolean')
             or pmd-java:typeIs('java.lang.Character') or pmd-java:typeIs('int')
             or pmd-java:typeIs('long') or pmd-java:typeIs('short') or pmd-java:typeIs('byte')

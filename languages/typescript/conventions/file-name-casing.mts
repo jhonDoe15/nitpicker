@@ -1,11 +1,11 @@
 import { hasField } from '../../../shared/values/readers.mts';
 import { escapeRegExp as untypedEscapeRegExp } from '../../../shared/paths/glob.mts';
 import { FIXTURE_PATH } from '../preset/layout.mts';
+import { SCRIPT_FILE } from '../../../shared/patterns/file-patterns.mts';
 
 const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
 
 const SOURCE_FILES = ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'];
-const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const FRAMEWORK_PREFIX = /^[_+$@(#~]/;
 const ROUTE_SYNTAX = /[[\]]|_$/;
 const GENERATED_NAME = /\.(?:graphql|gql)\.[^/]+$/;
@@ -134,7 +134,7 @@ function fileNameVote(text: string | undefined, file: string | undefined): strin
 export function folderCasing(file: string, siblingNames: readonly string[]): string | undefined {
   const own = fileNameParts(file).name;
   const votes = siblingNames
-    .filter((name) => name !== own && SOURCE_FILE.test(name))
+    .filter((name) => name !== own && SCRIPT_FILE.test(name))
     .map((name) => fileNameVote(undefined, name))
     .filter((vote): vote is string => vote !== undefined);
   if (votes.length < MIN_FOLDER_VOTES) {

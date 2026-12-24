@@ -249,7 +249,9 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
         wrapper,
         [
           '#!/bin/sh',
-          'case " $* " in *" _SpotBugs "*) echo broken >&2; exit 3;; esac',
+          'broken() { echo broken >&2; exit 3; }',
+          'for last; do :; done',
+          'case " $* " in *" _SpotBugs "*) broken;; *" java-module "*) grep -q _SpotBugs "$last" && broken;; esac',
           `exec "${findEngine(process.env) ?? ''}" "$@"`,
           '',
         ].join('\n'),

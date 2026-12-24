@@ -22,6 +22,7 @@ on:
       - 'package-lock.json'
       - '.github/python-e2e-constraints.txt'
       - '.github/maven-retries.txt'
+      - '.github/maven-central-mirror.gradle'
       - 'scripts/ci/**'
       - '.github/workflows/platforms.yml'
   pull_request:
@@ -316,7 +317,7 @@ jobs:
           current="typescript@6.0.3"
           runner="vitest@4.1.11 @vitest/coverage-v8@4.1.11"
           sample typescript-now typescript "$(command -v node)" "$current" $runner
-          sample typescript-floor typescript "$(command -v node)" typescript@5.7.2 $runner
+          sample typescript-floor typescript "$(command -v node)" typescript@5.0.4 $runner
           compare typescript
           sample vitest-now typescript "$(command -v node)" "$current" $runner
           sample vitest-floor typescript "$(command -v node)" "$current" vitest@3.2.0 @vitest/coverage-v8@3.2.0
@@ -368,8 +369,9 @@ jobs:
           cache-provider: basic
           cache-disabled: true
       - run: |
-          mkdir -p "$HOME/.gradle"
+          mkdir -p "$HOME/.gradle/init.d"
           echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >> "$HOME/.gradle/gradle.properties"
+          cp .github/maven-central-mirror.gradle "$HOME/.gradle/init.d/"
       - name: Lowest Gradle gives the findings of Gradle 8
         run: |
           NITPICKER_GRADLE="$REFERENCE_GRADLE" node scripts/platforms/smoke.mts gradle --output reports/floors/gradle

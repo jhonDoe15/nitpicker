@@ -4,6 +4,7 @@ import type { FakeCall } from '../typed/fake-call.mts';
 import { parsePyright } from '../typed/json-views.mts';
 import { err, exists, lines, out, read, readOr, valueOf, write } from './call.mts';
 
+const VERSION_FLAG = '--version';
 const PYRIGHT_REPORT_FAILURE = 1;
 const RUFF_UNPARSABLE_STATUS = 2;
 const BLACK_UNPARSABLE_STATUS = 123;
@@ -61,7 +62,7 @@ function formatStatus(
 
 export function ruff(call: FakeCall): void {
   const { args, result } = call;
-  if (args[0] === '--version') {
+  if (args[0] === VERSION_FLAG) {
     out(call, 'ruff 0.9.9\n');
   } else if (args[0] === 'rule') {
     if (exists(call, 'ruff-rules.json')) {
@@ -94,7 +95,7 @@ export function ruff(call: FakeCall): void {
 
 export function black(call: FakeCall): void {
   const { args, cwd, result } = call;
-  if (args[0] === '--version') {
+  if (args[0] === VERSION_FLAG) {
     out(call, 'black, 24.1.0 (compiled: yes)\n');
     return;
   }
@@ -114,7 +115,7 @@ export function black(call: FakeCall): void {
 
 export function mypy(call: FakeCall): void {
   const { args, result } = call;
-  if (args[0] === '--version') {
+  if (args[0] === VERSION_FLAG) {
     out(call, `mypy ${lines(call, 'mypy-version.txt')[0] ?? '1.13.0'} (compiled: yes)\n`);
     return;
   }
@@ -125,7 +126,7 @@ export function mypy(call: FakeCall): void {
 
 export function pyright(call: FakeCall): void {
   const { tool, args, cwd, result } = call;
-  if (args[0] === '--version') {
+  if (args[0] === VERSION_FLAG) {
     out(call, PYRIGHT_VERSIONS[tool] ?? '');
     return;
   }
@@ -142,7 +143,7 @@ export function pyright(call: FakeCall): void {
 
 export function lintImports(call: FakeCall): void {
   const { args, result } = call;
-  if (args[0] === '--version') {
+  if (args[0] === VERSION_FLAG) {
     out(call, 'lint-imports, version 2.5\n');
     return;
   }

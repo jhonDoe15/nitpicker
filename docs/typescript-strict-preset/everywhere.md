@@ -354,6 +354,8 @@ readFileSync(x))` or an empty array that the next statement fills in a `for...of
   not reported. Allowed form: get the group once and push onto it, creating it with `[v]` when it is
   missing. `nitpicker/no-accumulating-spread` reports the same copy when the accumulator is a
   variable; this rule is separate because oxlint's native port of that rule does not see groups.
+  One copy per group is not reported: a loop or `forEach` over a `Map` that writes each group
+  under the `Map`'s own, never reassigned key.
 - `nitpicker/no-loop-invariant-copy`: a full copy of a value that does not change in a loop, stored
   on every pass of it, in all production code (not in tests). It reports `[...shared]`,
   `shared.slice()`, `Array.from(shared)`, `{ ...shared }`, `new Map(shared)`, `new Set(shared)`,
@@ -410,6 +412,10 @@ readFileSync(x))` or an empty array that the next statement fills in a `for...of
   pairs, or keep a placeholder for the dropped entries. Also not reported: two lists paired after an
   earlier `if (a.length !== b.length)` that returns, throws, breaks or continues, where every use of either list after it,
   or in another function, only reads it, and at most one of the lists is filtered.
+  Also not reported: items paired with a filtered constant pool after an earlier exit that proves
+  the pool is at least as long, when neither list changes afterwards.
+  Nor a list computed from `filtered.map(...)` paired with `filtered`, or two sequences compared
+  item by item after their lengths.
 - `nitpicker/no-replacing-collection-merge`: maps of collections merged by replacing the collection
   of a key that an earlier source already filled, in all production code (not in tests). It reports
   `all.set(key, values)` where `[key, values]` are the entries of the inner loop (`for (const [key,
@@ -703,6 +709,8 @@ serialize a BigInt`) or a `Map`, `Set`, `WeakMap`, `WeakSet` or `RegExp` (each b
   source, then validate the parsed value. An exception fits a function whose contract is to throw on bad input. The
   rule reads no types. It sits next to `nitpicker/no-handwritten-boundary-guard`: a schema check after an unguarded
   `JSON.parse` still crashes on malformed text.
+  A parse also counts as handled when it runs in a callback that a wrapper only calls inside its
+  `try`, or in a function of the file that is only called inside `try` blocks that do not rethrow.
 - `nitpicker/no-time-only-unique-name`: a temp directory, file name or record id whose only varying part is the
   current time (`Date.now()`, `new Date()` and its `toISOString()`, `getTime()` and other calls, `performance.now()`,
   also through `String(...)`, `.toString(36)`, `.slice(...)`, `Math.floor(...)` and a `const` variable), so two calls
@@ -821,6 +829,7 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   sibling also calls and that calls both of them back. A turn that comes in through the unguarded entry is never
   refused, so nested input redoes the whole recursion on every turn. Allowed form: check the same guard in every entry
   point, or route the entry point through the guarded one.
+  A function whose only callers are the guarded function and itself is not another entry.
 - `nitpicker/no-cache-after-guard-fallback`: a recursive function (directly, or through other functions of the file,
   also when passed as a callback) that returns early when a guard `has` its parameter or refuses to `add` it, and later
   `set`s the same parameter in another map. A deeper turn may have returned the fallback, so the stored answer may be
@@ -891,9 +900,12 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   (`x1`/`x2`, `start_a`/`start_b`) and the pairs `left`/`right` and `lhs`/`rhs`
   stay quiet; `max` passed into `min` is reported, once per swapped pair. A pair is reported when the two
   arguments are exchanged (`clamp(value, max, min)`), or when a name moved to a later slot and the argument in
-  its own slot is not named like any parameter (`pipe_(pipe, docs, kwargs)`); a name that moved to an earlier
-  slot and a recursive call (`walk(child, node)`) are not reported, and neither is a JSDoc function type. The allowed form is the arguments in the order of the parameters. The same
-  form runs as `swapped-arguments` (Python) and Error Prone `ArgumentSelectionDefectChecker` (Java).
+  its own slot is not named like any parameter (`pipe_(pipe, docs, kwargs)`) and the two parameters have
+  different type annotations; a name that moved to an earlier slot, a recursive call (`walk(child, node)`), a
+  moved constant (`OPTIONS`) and a moved name between parameters with the same or no annotation are not
+  reported, and neither is a JSDoc function type. The allowed form is the arguments in the order of the parameters. The same
+  check runs as `swapped-arguments` (Python) and Error Prone `ArgumentSelectionDefectChecker` (Java), which
+  do not make these moved-name exceptions.
 - `nitpicker/no-interpolated-log-message` (needs pino, bunyan or winston in `package.json`): a log call
   (`trace` to `fatal`) whose message is a template literal with expressions or a `+` concatenation with a
   non-literal part. The message is the first argument, or the second when the first is an object (pino and
@@ -948,7 +960,7 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   outside a nested `try` with its own `catch`, and no `return` inside the `try` hands back a promise
   without `await` (that rejection would skip the `catch`). The function may be declared in the same
   file, imported, a method reached through a named property such as `this.send` or `client['send']`
-  (only literal keys count: `this[name]()` with a computed key is still reported),
+  also behind `?.` (only literal keys count: `this[name]()` with a computed key is still reported),
   or written inline as `void (async () => { ... })()`.
   Node.js exits on an unhandled rejection by default, so `void report(id)` on a call that can reject,
   on a method known only through an interface, or on a promise variable is reported. A
@@ -1087,6 +1099,8 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   subscription, a server push channel) from one that must answer, so no exception would make the
   finding right. The adapter (`REPORT_ONLY_RULES` in `languages/typescript/adapters/eslint/normalize.mjs`)
   records it as a design note for review.
+  A `close` listener on a `node:child_process` child that also has an `error` listener is settled,
+  since Node emits `close` after a failed spawn.
 - Bounded fan-out (`nitpicker/unbounded-fan-out`): `Promise.all` and `allSettled` (`any` and `race` are not reported: bounding them changes what they return)
   (also through a `const P = Promise` alias) over `xs.map(...)`, `xs.flatMap(...)`,
   `Array.from(xs, ...)`, `Array.from({ length: xs.length }, ...)`, a `const` holding one of those,
@@ -1828,7 +1842,8 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   fine when it is joined onto the directory that was listed
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of
 await readdir(dir))`, `opendir` and `Dirent.name`); joined onto another base, or with another
-  parameter after it, it is still reported.
+  parameter after it, it is still reported. An entry of a list of text literals, written in place or held
+  in a `const` that is not exported and only iterated, is also fine (`NAMES.map((name) => path.join(dir, name))`).
 - `nitpicker/no-prefix-without-boundary` (production code): a text prefix, suffix or substring check on a
   path, route, package or host, where a sibling that only shares the text passes. It reports
   `a.startsWith(b)` when `b` is named like a path (`base`, `rootDir`, `basePath`, `packageName`, `route`,
@@ -1845,6 +1860,8 @@ await readdir(dir))`, `opendir` and `Dirent.name`); joined onto another base, or
   (a deliberate text prefix), and so is a `startsWith` with a position. The guard of `nitpicker/no-unsafe-path-join`
   covers only the check in front of an `fs` call; this rule covers URL paths, route matching, module ids,
   package names and domains. The same form runs as `pmd/AffixWithoutBoundary` (Java and Kotlin).
+  A prefix taken from a list the file builds, never changes or hands on, and whose every element
+  ends with a boundary is bounded.
 - `nitpicker/no-unanchored-affix-replace` (production code): `x.replace(pattern, replacement)` with a string
   pattern (not `replaceAll`, not a regular expression) that removes a suffix or prefix, where the first occurrence
   anywhere is replaced: a constant that looks like a file or URL suffix with an empty replacement
@@ -1856,6 +1873,7 @@ await readdir(dir))`, `opendir` and `Dirent.name`); joined onto another base, or
   value, including the body of an `if` on that check, a `.map` after a `.filter` with the check, and a receiver that was
   built with that suffix (`` `${id}.json` ``). The same form
   runs as `pmd/AffixRemovedByReplace` (Java and Kotlin).
+  A constant that holds a regular expression is not a string pattern.
 - `nitpicker/no-case-mismatched-lookup` (production code): a lookup (`includes`, `has`, `get`, `indexOf`,
   `delete`) with a key from `toLowerCase()` or `toUpperCase()` (also the locale forms) in a collection that is not
   normalized the same way: an array, `new Set([...])` or `new Map([[...]])` of string literals of which one is not
@@ -1978,7 +1996,11 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
     name (`'md5'`, `'SHA-1'`, `'RSA-SHA1'`), not a prefix such as `'md5-calculator'`. HMAC-SHA1
     (`createHmac('sha1')`, `HmacSHA1`, subtle `{ name: 'HMAC', hash: 'SHA-1' }`, TOTP options with
     `digits` or `period`) is allowed, since HMAC does not rest on collision resistance and TOTP and
-    OAuth 1.0a fix it; HMAC-MD5 is reported with its own message. Allowed: `createHash('sha256')` or
+    OAuth 1.0a fix it; HMAC-MD5 is reported with its own message. A `createHash`,
+    `crypto.hash` or `digest` call in a function named for a cache key, shard, partition, bucket, dedup or stable
+    id is allowed when nothing in the function or the names around it speaks of a secret, since the id must stay
+    the same across releases. Signing and key derivation are still reported. Unlike the Java preset, a digest fed
+    into a name-based UUID is not allowed by itself. Allowed: `createHash('sha256')` or
     stronger, `createHmac('sha256', key)`, and `scrypt`, argon2 or bcrypt for passwords.
   - `nitpicker/no-disabled-tls-verification`: `rejectUnauthorized: false`, `strictSSL: false`,
     `sslValidate: false`, a `rejectUnauthorized` set from the environment or a condition
@@ -2189,6 +2211,8 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   T>`), an annotation on `let`, a value that is `any` or `unknown` (`JSON.parse`, `await res.json()`), and a predicate
   call on a union it narrows. Allowed forms: let TypeScript infer the type, check it with `satisfies Record<string,
   Handler>` instead, and call the predicate where the value arrives unparsed.
+  Not reported: an annotation without which a later use of the value does not type check, and a
+  dictionary whose keys are read through a `??`, `||` or conditional alias.
 - Effect-TS idioms (production files), only where the nearest `package.json` with dependencies, or the root one,
   depends on `effect` or `@effect/schema`:
   - `nitpicker/effect-no-manual-error-tag`: a `_tag` comparison with a string, or a `switch` on `_tag`, inside a
@@ -2448,6 +2472,7 @@ express()`, `express.Router()`, `new Router()`, also through a chain such as
   a value of fixed shape (a summary, a config, a `const` set to an object literal or a string), a list cut with
   `slice` first, and an array literal of fixed items. Write one element per line (JSON Lines) or in batches, and read
   the file back line by line.
+  A list cut with `slice(0, N)` to a fixed length, and what is built from it, is bounded.
 - A list that grows with the input is not mapped into a new array only to be walked once
   (`nitpicker/no-mapped-copy-for-single-pass`, production files). The copy and every object in it stay alive next to
   the original until the walk ends, long enough to reach the old generation: with 360,000 findings each report file
@@ -2835,6 +2860,7 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `kotlin-source/PairSplitDropsRest` (Kotlin), `pair-split-drops-rest` (Python, with `partition` and `split(sep,
 1)` as the allowed forms) and `go-rules/pair-split-drops-rest` (Go, with `strings.Cut`), which skip the same
   clock-like names.
+  In TypeScript, reading one part of coordinates (`coordinates.split(':')[1]`, a `gav`) is not reported.
 - `nitpicker/no-ambiguous-lookup-key` (type-aware): a key of `Map` or `WeakMap` `set`, `get`, `has` and
   `delete`, of `Set` `add`, `has` and `delete`, or a computed key written into a `Record<string, ...>`
   (`groups[key] ??= []`), built from runtime values with a delimiter: a template with two or more
@@ -2847,6 +2873,9 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
   `toString()` of a value typed `number | bigint`, or a key that holds `Date.now()`, `Math.random()` or a
   generated id, since it is unique anyway. The same form runs as `pmd/DelimitedLookupKey` (Java),
   `delimited-lookup-key` (Python) and `go-rules/delimited-lookup-key` (Go).
+  A lookup is not reported when the collection is built in the file, is not handed to another
+  function and no value stored in it is joined here (literal ids or strings read from outside).
+  NUL is a safe delimiter.
 - `nitpicker/no-host-port-colon-split`: `host.split(':')` (with or without a limit) or
   `host.slice(0, host.indexOf(':'))` on a value named `host`, `hostname`, `authority`, `origin` or `*Host` (also
   as a property), or on a read of the `host`, `x-forwarded-host` or `:authority` header (`req.get('host')`,
@@ -3220,6 +3249,8 @@ const v = m.get(k)!;`) and `key in record` or `Object.hasOwn(record, key)` for t
   form: a function (`text.replace(pattern, () => value)`) or escaping the dollars. Without types (plain
   JavaScript without JSDoc) the rule sees nothing. The same form runs as `expanding-replacement` (Python and
   Go) and `pmd/ExpandingReplacement` (Java and Kotlin).
+  Text the file wrote itself keeps its `$` sequences: `String.raw`, and entries of constant tables
+  that the file never changes or hands on.
 - `nitpicker/no-unescaped-html-interpolation`: a template literal or `+` chain that holds an HTML tag (`<div`,
   `</a>`, `<td>`) and interpolates a value that is not escaped. A `<`, `&` or quote in a name, a title or a
   message breaks the markup or injects a tag into a page, an email or a report. Not reported: a literal, a
@@ -3231,6 +3262,7 @@ const v = m.get(k)!;`) and `key in record` or `Object.hasOwn(record, key)` for t
   (`<Link`) and a tagged template. Allowed form: escape each value (`escapeHtml(title)`) or build the page with a templating
   library that escapes. The same form runs as `unescaped-html-value` (Python and Go) and
   `pmd/UnescapedHtmlValue` (Java and Kotlin).
+  A `<word>` that follows a `--flag` in usage text is a placeholder, not markup.
 - `nitpicker/no-compatibility-shim`: a doc comment with a `@deprecated` tag, and an exported
   `const Old = New`, `type Old = New` or `export { New as Old }` whose target `New` is also
   exported from the same module (two public names for one thing). Generic aliases, aliases of

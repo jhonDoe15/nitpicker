@@ -82,3 +82,25 @@ describe('reportDryRun', () => {
     );
   });
 });
+
+describe('reportDryRun of fixes of findings', () => {
+  it('names the recipe of each finding, and the tool of a rewrite without one', () => {
+    const lines: string[] = [];
+    const finding = { tool: 'demo', rule: 'shout', path: 'a.txt', line: 2 };
+
+    reportDryRun({ write: (text: string) => lines.push(text) }, outputRoot(), {
+      patch: Buffer.alloc(0),
+      fixes: [
+        { safety: 'safe', files: ['a.txt'], finding, alsoFindings: [{ ...finding, line: 3 }] },
+        { safety: 'safe', files: ['b.txt', 'c.txt'] },
+      ],
+    });
+
+    expect(lines[0]).toBe(
+      'Fixes that --fix would apply (dry run, nothing was written to your files): 3\n' +
+        '  a.txt:2 demo/shout (recipe, safe)\n' +
+        '  a.txt:3 demo/shout (recipe, safe)\n' +
+        '  fixer would rewrite b.txt, c.txt\n',
+    );
+  });
+});

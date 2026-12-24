@@ -6,7 +6,9 @@ import { detectEnvironment, openEnvironment } from '../adapters/execution/python
 import type { Launcher } from '../adapters/typed/environment/launcher-types.mts';
 import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 
-const NEEDED_TOOLS = ['python', 'ruff', 'coverage'];
+const PYTHON = 'python';
+
+const NEEDED_TOOLS = [PYTHON, 'ruff', 'coverage'];
 
 function starts(launcher: Launcher, tool: string, { projectRoot, environment }: DoctorProject) {
   const { command, args, env } = launcher.launch(tool, ['--version']);
@@ -27,14 +29,14 @@ function launcherOf({ projectRoot, config }: DoctorProject) {
 
 function interpreterCheck(project: DoctorProject): DoctorCheck {
   return checked('Python', '"python.environment" in the config', () => {
-    const { command, args, env } = launcherOf(project).launcher.launch('python', ['--version']);
+    const { command, args, env } = launcherOf(project).launcher.launch(PYTHON, ['--version']);
     const version = reportedVersion(command, {
       args,
       pattern: /Python (\d+(?:\.\d+)+)/u,
       cwd: project.projectRoot,
       environment: { ...project.environment, ...env },
     });
-    return versionFound('python', { version, at: command });
+    return versionFound(PYTHON, { version, at: command });
   });
 }
 

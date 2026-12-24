@@ -64,7 +64,9 @@ function ancestorsUpToRepository(start: string): string[] {
   for (const directory of directories) {
     const parent = path.dirname(directory);
     const isRepositoryRoot = existsSync(path.join(directory, '.git'));
-    if (parent !== directory && !isRepositoryRoot) directories.push(parent);
+    if (parent !== directory && !isRepositoryRoot) {
+      directories.push(parent);
+    }
   }
   return directories;
 }
@@ -104,7 +106,9 @@ function isPublished(manifest: Manifest): boolean {
 
 function packageEntry(directory: string): PublishableEntry | undefined {
   const manifest = readManifest(directory);
-  if (typeof manifest.name !== 'string') return undefined;
+  if (typeof manifest.name !== 'string') {
+    return undefined;
+  }
   return { dir: directory, name: manifest.name, manifest, published: isPublished(manifest) };
 }
 

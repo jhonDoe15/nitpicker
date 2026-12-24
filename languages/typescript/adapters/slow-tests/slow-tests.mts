@@ -61,7 +61,7 @@ function isEdited({
 }
 
 function slowRuns(
-  report: TestReport,
+  report: Pick<TestReport, 'testResults'>,
   { options, limits, exceptions, layout }: SlowTestSettings,
 ): TestRunTime[] {
   const budget = slowTestBudget(limits);
@@ -106,7 +106,7 @@ function findingsFor(run: TestRunTime, { options, limits, layout }: SlowTestSett
 
 export async function readSlowTestFindings(
   options: TestOptions,
-  report: TestReport,
+  report: Pick<TestReport, 'testResults'>,
   retime: Retime = retimeWithoutCoverage,
 ): Promise<Finding[]> {
   if (options.snapshot === 'base') {

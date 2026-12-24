@@ -133,6 +133,10 @@ export function chainOf<Node>(
   return nodes;
 }
 
+export function chainEnd<Node>(start: Node, next: (node: Node) => Node | undefined): Node {
+  return chainOf(start, next).reduce((_, current) => current, start);
+}
+
 export function parentDirectory(directory: string): string | undefined {
   const parent = path.dirname(directory);
   return parent === directory ? undefined : parent;

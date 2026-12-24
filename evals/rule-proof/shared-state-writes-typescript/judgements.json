@@ -1,0 +1,174 @@
+{
+  "01d9f6a0bb09": {
+    "verdict": "true",
+    "reason": "The line writes #mutationCache: `this.#mutationCache = config.mutationCache || new MutationCache()`."
+  },
+  "02fadca4a9b1": {
+    "verdict": "true",
+    "reason": "The line writes #client: `this.#client = config.client`."
+  },
+  "08aea608906e": {
+    "verdict": "true",
+    "reason": "The line writes #client: `this.#client = config.client`."
+  },
+  "0c66b20d1ee0": {
+    "verdict": "true",
+    "reason": "The line writes #options: `this.#options = options`."
+  },
+  "0e002630325a": {
+    "verdict": "true",
+    "reason": "The line writes #client: `this.#client = client`."
+  },
+  "1477a6c0d34a": {
+    "verdict": "true",
+    "reason": "It declares the field with an initial value on the lines below: `#currentResult: MutationObserverResult<`."
+  },
+  "1487a0930ca2": {
+    "verdict": "true",
+    "reason": "The line writes name: `override name = 'CustomError' as const`."
+  },
+  "1b46d20f78fe": {
+    "verdict": "true",
+    "reason": "The line writes name: `override name = 'CustomError' as const`."
+  },
+  "1bda2cb5c0df": {
+    "verdict": "true",
+    "reason": "The line writes #trackedProps: `#trackedProps = new Set<keyof QueryObserverResult>()`."
+  },
+  "1cd8eecc313a": {
+    "verdict": "true",
+    "reason": "The line writes optionalRemoveSpy: `optionalRemoveSpy = vi.fn<() => void>()`."
+  },
+  "1df5acca0f6d": {
+    "verdict": "true",
+    "reason": "The line writes queryHash: `this.queryHash = config.queryHash`."
+  },
+  "2050fd9e21bb": {
+    "verdict": "true",
+    "reason": "The line writes #online: `this.#online = online`."
+  },
+  "235ed30e2a59": {
+    "verdict": "true",
+    "reason": "The line writes #defaultOptions: `this.#defaultOptions = config.defaultOptions || {}`."
+  },
+  "244a43f6380d": {
+    "verdict": "true",
+    "reason": "The line writes #mountCount: `this.#mountCount = 0`."
+  },
+  "244f3c3922a6": {
+    "verdict": "true",
+    "reason": "The line writes #currentQueryInitialState: `#currentQueryInitialState: QueryState<TQueryData, TError> = undefined!`."
+  },
+  "24663f39f5e4": {
+    "verdict": "true",
+    "reason": "The line writes #unsubscribeFocus: `this.#unsubscribeFocus = focusManager.subscribe(async (focused) => {`."
+  },
+  "248746cdff88": {
+    "verdict": "true",
+    "reason": "The line writes #queries: `this.#queries = queries`."
+  },
+  "249de92de668": {
+    "verdict": "true",
+    "reason": "The line writes #lastQueryHashes: `this.#lastQueryHashes = queryHashes`."
+  },
+  "28d8a462f223": {
+    "verdict": "true",
+    "reason": "The line writes #setup: `this.#setup = setup`."
+  },
+  "2a5bd0cd434f": {
+    "verdict": "true",
+    "reason": "The line writes options: `this.options = { ...this.#defaultOptions, ...options }`."
+  },
+  "2a7d64546eb4": {
+    "verdict": "true",
+    "reason": "The line writes #fetchPromise: `this.#fetchPromise = fetchPromise`."
+  },
+  "2b2dafa60d4c": {
+    "verdict": "true",
+    "reason": "A constructor parameter property is assigned when the object is built: `public options: QueryObserverOptions<`."
+  },
+  "2c80937d9c05": {
+    "verdict": "true",
+    "reason": "The line writes #result: `this.#result[index] = result`."
+  },
+  "2d7d88a069b7": {
+    "verdict": "true",
+    "reason": "The line writes name: `override name = 'CustomError' as const`."
+  },
+  "2ddf93724a65": {
+    "verdict": "true",
+    "reason": "The line writes #setup: `this.#setup = setup`."
+  },
+  "2eaf1dfd3773": {
+    "verdict": "true",
+    "reason": "The line writes config: `constructor(public config: MutationCacheConfig = {}) {`."
+  },
+  "305d8819f487": {
+    "verdict": "true",
+    "reason": "The line writes #retryer: `const retryer = (this.#retryer = createRetryer({`."
+  },
+  "319416858d4b": {
+    "verdict": "true",
+    "reason": "The line writes config: `constructor(public config: QueryCacheConfig = {}) {`."
+  },
+  "32b9f89697d9": {
+    "verdict": "true",
+    "reason": "The line writes #unsubscribeFocus: `this.#unsubscribeFocus = undefined`."
+  },
+  "342853594495": {
+    "verdict": "true",
+    "reason": "The line writes #observers: `this.#observers = []`."
+  },
+  "3b5b5a069ccb": {
+    "verdict": "true",
+    "reason": "The line writes #retryer: `this.#retryer = undefined`."
+  },
+  "3ca20b22345c": {
+    "verdict": "true",
+    "reason": "The line writes #client: `this.#client = client`."
+  },
+  "3f1338cc47ab": {
+    "verdict": "true",
+    "reason": "The line writes #abortSignalConsumed: `this.#abortSignalConsumed = true`."
+  },
+  "4fc61f376058": {
+    "verdict": "true",
+    "reason": "The line writes state: `this.state = config.state || getDefaultState()`."
+  },
+  "561d8312e7e2": {
+    "verdict": "true",
+    "reason": "The line writes options: `this.options = options`."
+  },
+  "58ddf0154441": {
+    "verdict": "true",
+    "reason": "The line writes #retryer: `const retryer = (this.#retryer = createRetryer({`."
+  },
+  "65b624212aff": {
+    "verdict": "true",
+    "reason": "The line writes #observers: `this.#observers.push(observer)`."
+  },
+  "6927518ad6a4": {
+    "verdict": "true",
+    "reason": "The line writes #observers: `this.#observers = this.#observers.filter((x) => x !== observer)`."
+  },
+  "6a9910bd7dd3": {
+    "verdict": "true",
+    "reason": "The line writes #observers: `this.#observers = []`."
+  },
+  "8c4925e6c9cc": {
+    "verdict": "true",
+    "reason": "The line writes mutationId: `this.mutationId = config.mutationId`."
+  },
+  "e0bf9a00d2e3": {
+    "verdict": "true",
+    "reason": "The line writes state: `this.state = reducer(this.state)`."
+  },
+  "e78eefdef363": {
+    "verdict": "true",
+    "reason": "The line writes options: `mutation.options = mutation.options`."
+  },
+  "fc11591a9fa7": {
+    "verdict": "true",
+    "reason": "The line writes #mutationCache: `this.#mutationCache = config.mutationCache`."
+  }
+}

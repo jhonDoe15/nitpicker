@@ -1,8 +1,11 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { pythonUsable } from '../../metrics/python-helpers.mts';
+import { pythonUsable } from '../../metrics/test-support/metrics-project.mts';
 import { designRulesOf } from '../../../../shared/project-rules/design/design-rules.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
-import { designFacts } from './test-support/design-harness.mts';
+import { designFacts, designFactsIn } from './test-support/design-harness.mts';
 import type { DesignFacts } from './typed/design-fact-types.mts';
 
 type FindingRow = {
@@ -56,6 +59,68 @@ describe.skipIf(!pythonUsable())('the shared design rules over Python facts', ()
       ],
       ['repeated-policy-decision', 'shop/model.py', 'shop/model.py#Status|OPEN,PAID', DESCRIPTIVE],
     ]);
+  });
+
+  it('counts a property in a foreign decision only when it returns a stored attribute', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-design-properties-'));
+    writeFileSync(
+      path.join(root, 'model.py'),
+      [
+        'class Account:',
+        '    def __init__(self, tier, balance):',
+        '        self._tier = tier',
+        '        self._balance = balance',
+        '',
+        '    @property',
+        '    def tier(self):',
+        '        return self._tier',
+        '',
+        '    @property',
+        '    def balance(self):',
+        '        "The stored balance."',
+        '        return self._balance',
+        '',
+        '    @property',
+        '    def overdrawn(self):',
+        '        return self._balance < 0',
+        '',
+        '    def charge(self, amount):',
+        '        self._balance -= amount',
+      ].join('\n'),
+    );
+    writeFileSync(
+      path.join(root, 'policy.py'),
+      [
+        'from model import Account',
+        '',
+        '',
+        'def premium(account: Account):',
+        "    return 1 if account.tier == 'gold' and account.balance > 0 else 0",
+        '',
+        '',
+        'def upgrade(account: Account):',
+        "    return 2 if account.tier == 'gold' and account.balance > 9 else 0",
+        '',
+        '',
+        'def warn(account: Account):',
+        "    return 3 if account.tier == 'gold' and account.overdrawn else 0",
+        '',
+        '',
+        'def block(account: Account):',
+        "    return 4 if account.tier == 'gold' and account.overdrawn else 0",
+      ].join('\n'),
+    );
+    const found = factFindings(designFactsIn(root), {
+      language: 'python',
+      analyzerName: 'python',
+      policy: {},
+      rules: designRulesOf('python'),
+    });
+    rmSync(root, { recursive: true, force: true });
+
+    expect(
+      found.filter(({ rule }) => rule === 'foreign-state-decision').map(({ identity }) => identity),
+    ).toEqual(['model.py#Account|balance,tier']);
   });
 
   it('fails each caller that mutates a private field through a returned value', () => {

@@ -6,7 +6,7 @@ use crate::java::bytecode::code::Operand;
 use crate::java::bytecode::descriptor;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
-use uses::Use;
+pub(super) use uses::Use;
 
 const LISTS: &[&str] = &["java/util/ArrayList", "java/util/LinkedList"];
 const ADDS: &[&str] = &["add", "addAll", "addFirst", "addLast"];
