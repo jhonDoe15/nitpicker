@@ -93,6 +93,14 @@ const RULES: readonly RuleText[] = [
     allowed: 'Add a per-call counter to the name, or make a new folder for each call.',
   },
   {
+    rule: 'no-http-client-without-timeout',
+    summary:
+      'A `reqwest` async client or a `ureq` agent built in a file that sets no time limit anywhere.',
+    why: 'A server that stops answering keeps the request, and the task that waits for it, forever. `reqwest::blocking` clients stop after 30 seconds on their own and are not reported.',
+    allowed:
+      '`.timeout(..)`, or `.connect_timeout(..)` with `.read_timeout(..)` for long downloads. Any time limit in the same file silences the rule; a limit set only in another file is not seen.',
+  },
+  {
     rule: 'no-shadowed-untagged-variant',
     summary:
       'A variant of a `#[serde(untagged)]` enum that an earlier variant always wins: every object it reads also reads as the earlier one, or the earlier one wraps a catch-all (`serde_json::Value`, `toml::Value`, `IgnoredAny`).',

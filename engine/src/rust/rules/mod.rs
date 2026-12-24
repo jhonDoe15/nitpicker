@@ -11,6 +11,7 @@ pub mod state;
 pub mod support;
 pub mod temp;
 pub mod text;
+pub mod timeouts;
 pub mod wiring;
 
 use crate::engine::FileRule;
@@ -36,6 +37,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(order::hash::HashOrderOutput),
         Box::new(temp::shared_path::SharedTempPath),
         Box::new(flags::BooleanFlagParameter::default()),
+        Box::new(timeouts::client::ClientWithoutTimeout),
     ]
 }
 
