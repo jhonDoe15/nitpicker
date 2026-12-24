@@ -270,9 +270,8 @@ const inactiveRuleIds = [
         (id) => !(booleanCasts && id === 'nitpicker/no-uncoerced-request-input'),
       )),
 ];
-const applicableExceptions = policy.exceptions.filter(
-  ({ rule }) => !inactiveRuleIds.includes(rule),
-);
+const inactive = new Set(inactiveRuleIds);
+const applicableExceptions = policy.exceptions.filter(({ rule }) => !inactive.has(rule));
 
 export default applyRuleExceptions(
   applyJavascriptDialect([...presetConfig, ...scriptRuleEntries(selectedFiles)], policy),

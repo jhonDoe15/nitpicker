@@ -1,3 +1,4 @@
+import { addToGroup } from '../../../lists/lists.mts';
 import path from 'node:path';
 import { isMigrationFile } from '../../migrations/migration-files.mts';
 import { makeFact } from '../scanning/facts.mts';
@@ -11,7 +12,7 @@ function folderGroups(files: readonly string[]): string[][] {
   const groups = new Map<string, string[]>();
   for (const file of naturalOrder(files)) {
     const folder = path.posix.dirname(file);
-    groups.set(folder, [...(groups.get(folder) ?? []), file]);
+    addToGroup(groups, folder, file);
   }
   return [...groups.values()];
 }

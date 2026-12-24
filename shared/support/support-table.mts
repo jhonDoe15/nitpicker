@@ -43,11 +43,11 @@ export const SUPPORT = {
   typescript: {
     name: 'TypeScript',
     preset: 'TypeScript, JavaScript',
-    floor: '5.7',
+    floor: '5.0',
     below: 'refused',
-    effect: 'the run stops before any check',
+    effect: 'the run stops before any check; below 5.7 it also needs Node.js 22.19',
     detect: "the project's installed typescript package",
-    ci: floorJob('5.7.2'),
+    ci: floorJob('5.0.4'),
   },
   vitest: {
     name: 'Vitest',

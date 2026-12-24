@@ -9,7 +9,7 @@ import {
 import type { ConventionDefinition } from '../../../../shared/values/config-types.mts';
 import { defined } from '../../builds/test-support/defined.mts';
 import { MIN_FILES } from '../../catalog/conventions/convention-files.mts';
-import { nitpickerAssertionNames } from './assertion-helpers.mts';
+import { nitpickerAssertionNames } from './assertion-evidence.mts';
 
 type Files = Record<string, string>;
 

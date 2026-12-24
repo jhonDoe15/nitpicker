@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceContext } from '../analysis/constant-resolution.mts';
-import { isEntryOfListedBase } from '../analysis/node/listed-entries.mts';
+import { isEntryOfListedBase, isListedConstant } from '../analysis/node/listed-entries.mts';
 import { isPathBuilder } from '../analysis/node/listed-entry-sources.mts';
 import {
   importedCalleeName,
@@ -175,7 +175,10 @@ function isTaintedSegment(
   segment: Node | undefined,
 ): boolean {
   return (
-    segment !== undefined && !isEntryOfListedBase(scope, base, segment) && isTainted(scope, segment)
+    segment !== undefined &&
+    !isListedConstant(scope, segment) &&
+    !isEntryOfListedBase(scope, base, segment) &&
+    isTainted(scope, segment)
   );
 }
 

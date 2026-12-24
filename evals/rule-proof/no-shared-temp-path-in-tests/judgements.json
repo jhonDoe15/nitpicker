@@ -1,0 +1,10 @@
+{
+  "cf7df5f5e7fb": {
+    "verdict": "true",
+    "reason": "Both tests reach one helper that names the file from the same arguments and removes it; this failed on CI and was fixed by a per-call counter."
+  },
+  "29a2e8caa791": {
+    "verdict": "true",
+    "reason": "Both tests lint through one helper that writes and removes a file named only from the process id and shared arguments."
+  }
+}

@@ -181,10 +181,11 @@ function partialUnion(
   const type = services.getTypeAtLocation(subject);
   const members = literalMembers(type).map((member) => member.value);
   const compared = new Set(comparisons.map(({ value }) => value));
+  const known = new Set(members);
   const isSubset =
     members.length >= MINIMUM_MEMBERS &&
     compared.size < members.length &&
-    [...compared].every((value) => members.includes(value));
+    [...compared].every((value) => known.has(value));
   const alias = declaredAliasOf(services, subject, type);
   const flagged =
     isSubset &&

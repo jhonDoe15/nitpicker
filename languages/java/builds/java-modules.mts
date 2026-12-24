@@ -44,8 +44,8 @@ function prefixOf(projectRoot: string, moduleDir: string): string {
 }
 
 function inModulePath(prefix: string, relativePath: string): string {
-  const joined: unknown = inModule(prefix, relativePath);
-  return String(joined);
+  const joined = inModule(prefix, relativePath);
+  return joined;
 }
 
 export function prefixedFinding(finding: JavaFinding, prefix: string): JavaFinding {
@@ -71,7 +71,7 @@ export function prefixedFinding(finding: JavaFinding, prefix: string): JavaFindi
 }
 
 function readManifest(moduleDir: string, reportDirectory: string): unknown {
-  const manifest: unknown = resolveInside(moduleDir, `${reportDirectory}/manifest.json`);
+  const manifest = resolveInside(moduleDir, `${reportDirectory}/manifest.json`);
   if (typeof manifest !== 'string') {
     throw new Error(`The Maven report directory ${reportDirectory} is outside ${moduleDir}`);
   }
@@ -95,7 +95,7 @@ function moduleReport(
 }
 
 function readModule(moduleDir: string, options: ReportOptions): ModuleFindings {
-  const read: unknown = readJavaFindings(moduleDir, {
+  const read = readJavaFindings(moduleDir, {
     ...options,
     requireKotlin: false,
     ...moduleReport(moduleDir, options.reportDirectory),

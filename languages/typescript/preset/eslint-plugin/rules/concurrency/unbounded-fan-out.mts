@@ -135,7 +135,7 @@ export function reportSites(
   for (const { collection, worker } of at.sites) {
     const found = remoteIn(scope, worker);
     const text = textOf(collection);
-    const key = `${String(found?.operation)}|${text}`;
+    const key = JSON.stringify([found?.operation, text]);
     if (found === undefined || reported.has(key) || isFixedCollection(context, collection)) {
       continue;
     }

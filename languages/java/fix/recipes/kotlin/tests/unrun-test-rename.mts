@@ -79,7 +79,7 @@ function mentioned(sources: readonly Source[], name: string, except: string): bo
 
 function renameable({ sources, source, read }: Context, simple: string, target: string): boolean {
   const { path, text } = source;
-  const to = path.replace(new RegExp(`${escapeRegExp(simple)}\\.kt$`, 'u'), `${target}.kt`);
+  const to = path.replace(new RegExp(`${escapeRegExp(simple)}\\.kt$`, 'u'), () => `${target}.kt`);
   const { code } = scanKotlinSource(text);
   const inCode = [...code.matchAll(codeWord(simple, 'gu'))].length;
   const inText = [...text.matchAll(wordPattern(simple, 'gu'))].length;
@@ -106,7 +106,7 @@ function renameFix(context: Context): RecipeFix[] {
   if (!renameable(context, simple, target)) {
     return [];
   }
-  const to = path.replace(new RegExp(`${escapeRegExp(simple)}\\.kt$`, 'u'), `${target}.kt`);
+  const to = path.replace(new RegExp(`${escapeRegExp(simple)}\\.kt$`, 'u'), () => `${target}.kt`);
   return [
     {
       finding: { ...RULE, path, line: 1 },

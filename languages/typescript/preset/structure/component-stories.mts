@@ -148,7 +148,7 @@ function findingsFor(
     const name = exported === DEFAULT_EXPORT ? stem : exported;
     const story = file.replace(
       /[^/]+$/u,
-      `${fileHasStem ? stem : name}.stories${path.posix.extname(file)}`,
+      () => `${fileHasStem ? stem : name}.stories${path.posix.extname(file)}`,
     );
     return {
       tool: analyzerName,

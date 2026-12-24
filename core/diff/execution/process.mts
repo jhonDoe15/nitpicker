@@ -197,6 +197,8 @@ function scheduleForceKill(run: RunningTask): NodeJS.Timeout {
   return timer;
 }
 
+const TERMINATION = 'termination';
+
 function createTaskController(run: RunningTask, task: AnalyzerTask): TaskController {
   const errors = new Map<string, unknown>();
   const state: { settled: boolean; forceKillTimeout: NodeJS.Timeout | undefined } = {
@@ -207,14 +209,18 @@ function createTaskController(run: RunningTask, task: AnalyzerTask): TaskControl
     terminate(timeoutError(task));
   }, task.timeoutMs);
   function terminate(error: Error): void {
-    if (errors.has('termination')) return;
-    errors.set('termination', error);
+    if (errors.has(TERMINATION)) {
+      return;
+    }
+    errors.set(TERMINATION, error);
     clearTimeout(timeout);
     run.signal('SIGTERM');
     state.forceKillTimeout = scheduleForceKill(run);
   }
   function finish(operation: () => void): void {
-    if (state.settled) return;
+    if (state.settled) {
+      return;
+    }
     state.settled = true;
     clearTimeout(timeout);
     clearTimeout(state.forceKillTimeout);
@@ -224,7 +230,7 @@ function createTaskController(run: RunningTask, task: AnalyzerTask): TaskControl
   return {
     terminate,
     finish,
-    error: () => errors.get('termination') ?? errors.get('child'),
+    error: () => errors.get(TERMINATION) ?? errors.get('child'),
     recordError(error: unknown): void {
       errors.set('child', error);
     },

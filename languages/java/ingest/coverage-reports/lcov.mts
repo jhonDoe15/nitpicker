@@ -53,7 +53,7 @@ function parseRecords(text: string, root: string | undefined): LcovRecord[] {
 
 function startRecord(line: string, root: string | undefined): LcovRecord {
   return {
-    path: normalizeReportPath(line.slice(3), root),
+    path: normalizeReportPath(line.slice('SF:'.length), root),
     lines: new Map(),
     functions: new Map(),
   };

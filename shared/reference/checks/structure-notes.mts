@@ -142,6 +142,16 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Another install keeps its tables in another schema, or has another database name or roles.',
     'Leave the schema out, target the current database, and leave out the owner or use `CURRENT_USER`.',
   ],
+  'migration-changed': [
+    'A migration the base branch already has, edited, renamed or deleted by the change.',
+    'A database that ran it keeps the old result or refuses to start, while a new database gets the new one.',
+    'Restore the file and add a new migration.',
+  ],
+  'migration-not-null': [
+    'A new migration that adds a `NOT NULL` column with no value for existing rows.',
+    'It passes on an empty test database and fails on deploy as soon as the table has a row.',
+    'Give the column a `DEFAULT`, or add it nullable, fill it and then set `NOT NULL`.',
+  ],
   'foreign-key-index': [
     'A foreign key a migration (SQL, Liquibase or Alembic) or an sqlc schema file adds, or a Prisma relation, with no index that starts with its columns, in a project that does not use MySQL or MariaDB.',
     'PostgreSQL does not index a foreign-key column by itself, so deleting a referenced row and every join or lookup by the column scan the whole table.',
@@ -241,6 +251,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A TypeScript union that writes out the strings of a constant array, `Set` or string enum, or a Java string list that writes out the constants of an enum, when one file can see the other.',
     'A value added to one of the two is silently missing from the other.',
     'Derive one from the other: `type Role = (typeof ROLES)[number]`, or build the Java list from `values()`.',
+  ],
+  'second-library': [
+    'A file that imports a second library for a job that another library of the package does in more files, such as Day.js beside date-fns.',
+    'Every reader has to know both, and the same helper gets written once for each.',
+    'Use the library most files already use. Adapters and files that import both are not reported.',
   ],
   'repeated-key-table': [
     'A top-level constant object literal, or an object literal directly inside one, whose values are all of one kind and whose keys are all but one or two of a key set that the tables of four or more other modules spell out in full.',

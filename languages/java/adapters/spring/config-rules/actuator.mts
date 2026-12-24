@@ -5,6 +5,8 @@ import { isTestOrLocal, isTrue } from './profiles.mts';
 import { placeholderDefault } from '../spring-secrets.mts';
 import type { ConfigEntry, ConfigRule } from '../typed/config-types.mts';
 
+const UNRESTRICTED = 'unrestricted';
+
 const EXPOSURE = relaxKey('management.endpoints.web.exposure.include');
 const DEFAULT_ACCESS = relaxKey('management.endpoints.access.default');
 const SENSITIVE_ENDPOINTS = new Set([
@@ -27,8 +29,8 @@ const SENSITIVE_ENDPOINTS = new Set([
   'threaddump',
 ]);
 const OPEN_ACCESS = new Map<string, ReadonlySet<string>>([
-  [relaxKey('management.endpoint.shutdown.access'), new Set(['unrestricted'])],
-  [relaxKey('management.endpoint.heapdump.access'), new Set(['unrestricted', 'readonly'])],
+  [relaxKey('management.endpoint.shutdown.access'), new Set([UNRESTRICTED])],
+  [relaxKey('management.endpoint.heapdump.access'), new Set([UNRESTRICTED, 'readonly'])],
 ]);
 const SHUTDOWN_SWITCHES = new Set(
   ['management.endpoint.shutdown.enabled', 'management.endpoints.enabled-by-default'].map(relaxKey),
@@ -57,7 +59,7 @@ function exposureProblem(entry: ConfigEntry): string | undefined {
 
 function accessProblem(entry: ConfigEntry, key: string): string | undefined {
   const value = valueOf(entry).replaceAll(/[-_]/g, '');
-  if (key === DEFAULT_ACCESS && value === 'unrestricted') {
+  if (key === DEFAULT_ACCESS && value === UNRESTRICTED) {
     return `Leave ${entry.key} unset, or set it to read-only, and open single endpoints with management.endpoint.<id>.access; unrestricted also opens the shutdown and heapdump endpoints.`;
   }
   if (OPEN_ACCESS.get(key)?.has(value)) {

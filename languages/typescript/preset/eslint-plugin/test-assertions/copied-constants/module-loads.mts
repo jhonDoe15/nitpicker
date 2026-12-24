@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { literalText } from '../../rules/analysis/node/call-text.mts';
+import { addToGroup } from '../../../../../../shared/lists/lists.mts';
 
 export type ModuleLoad = {
   readonly specifier: string;
@@ -45,7 +46,7 @@ function boundNames(
       !property.computed
     ) {
       const name = keyName(property.key);
-      names.set(name, [...(names.get(name) ?? []), bound.name]);
+      addToGroup(names, name, bound.name);
     }
   }
   return names;
@@ -87,7 +88,7 @@ export function importedModule(statement: TSESTree.ImportDeclaration): ModuleLoa
         specifier.imported.type === AST_NODE_TYPES.Identifier
           ? specifier.imported.name
           : specifier.imported.value;
-      names.set(imported, [...(names.get(imported) ?? []), specifier.local.name]);
+      addToGroup(names, imported, specifier.local.name);
     }
   }
   return { specifier: statement.source.value, names, whole };

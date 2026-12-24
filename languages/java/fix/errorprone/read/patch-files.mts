@@ -5,6 +5,7 @@ import { type Hunk, parseUnifiedDiff } from '../patch/unified-diff.mts';
 import type { Diagnostic } from './label-hunks.mts';
 import type { LineSpan } from '../../../../../core/fix/lines/line-map.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
+import { readJsonFile } from '../../../../../shared/filesystem.mts';
 
 type Entry<T> = readonly [string, T];
 
@@ -70,7 +71,7 @@ function editsOf(message: string): LineSpan[] | undefined {
 }
 
 function reportEntries(reportFile: string, projectRoot: string): Entry<Diagnostic[]>[] {
-  const report: unknown = JSON.parse(readFileSync(reportFile, 'utf8'));
+  const report: unknown = readJsonFile(reportFile);
   if (!Array.isArray(report)) {
     throw new TypeError(`${reportFile} does not hold a list of Error Prone diagnostics`);
   }

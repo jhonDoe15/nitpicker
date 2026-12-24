@@ -82,12 +82,12 @@ describe('common layout', () => {
       builtIn,
     );
     const knipGlobs = outputGlobs(textsOf(fieldOf(parseJson(read('knip.json')), 'ignore')));
-    expect(knipGlobs).not.toHaveLength(0);
+    expect(knipGlobs).toEqual(['coverage/**', 'reports/quality/**']);
     expect(knipGlobs.filter((glob) => !builtIn.includes(glob))).toEqual([]);
     const vitestGlobs = [...read('vitest.quality.config.ts').matchAll(/'(\w+\/\*\*)'/gu)].map(
       ([, glob]) => String(glob),
     );
-    expect(vitestGlobs).not.toHaveLength(0);
+    expect(vitestGlobs).toEqual(['dist/**', 'build/**', 'generated/**']);
     expect(vitestGlobs.filter((glob) => !builtIn.includes(glob))).toEqual([]);
   });
   it('selects both conventional source and test locations without treating colocated tests as source', () => {

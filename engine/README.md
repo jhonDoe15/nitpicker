@@ -453,12 +453,15 @@ generated rulesets. The engine reads the same source folders and class path file
 on (`--jdk`), and takes PMD's `--suppress-marker` as its own `--suppress-marker`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
-- Two engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
-  source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved,BypassedCollaborator` and `--main-roots`.
-  Their rows print as `pmd/ThreadLocalNeverRemoved` and `pmd/BypassedCollaborator`. `ThreadLocalNeverRemoved` reads
+- Three engine rules with no PMD counterpart run in the same engine call when the plan lists the module's main
+  source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved,BypassedCollaborator,HttpClientWithoutBootBuilder,...` and `--main-roots`.
+  Their rows print as `pmd/ThreadLocalNeverRemoved`, `pmd/BypassedCollaborator` and
+  `pmd/HttpClientWithoutBootBuilder`. `ThreadLocalNeverRemoved` reads
   every main file of the module before it reports a private or package-private `ThreadLocal` field that is set and
   never removed. `BypassedCollaborator` reports a class that uses an ambient clock, random source, executor, HTTP
-  client or JSON mapper although it is given one. When the engine does not run, neither rule runs: PMD has no
+  client or JSON mapper although it is given one. `HttpClientWithoutBootBuilder` reports a client with its own
+  timeouts that a Spring Boot application builds without the auto-configured builder. When the engine does not run,
+  none of them runs: PMD has no
   implementation of them.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
@@ -657,8 +660,8 @@ and why a field is `open` (a write may exist that is not listed). `docs/internal
 fields; `tests/state_*.rs` cover them. `parity/state/` checks the listed writes against the `putfield` instructions of
 compiled Java classes, a second walk over the TypeScript compiler's tree, and the Rust compiler's MIR. Their inputs
 are a compiled class folder (`javap` on the path), a `typescript@5` install on `NODE_PATH`, and the MIR text of the
-crate (`cargo rustc --release -p <crate> --lib -- --emit mir`). The Java probe
-rule `_StateWrites` reports the listed writes of fields that are not open.
+crate (`cargo rustc --release -p <crate> --lib -- --emit mir`). `--findings` prints the listed writes of fields that are not
+open as findings of `state/write`, for the proof tool.
 
 ## Shared rule concepts (`src/context/concepts/`)
 

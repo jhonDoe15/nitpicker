@@ -104,7 +104,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `mutant-nocoverage`, `stability-direction`, and the dead-code findings `files`,
   `exports` and `types`, plus the reuse rules (`shared-used-by-one-feature`, `duplicate-definition`,
   `sibling-copy-edit`, `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`,
-  `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `redefined-library-component`,
+  `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `second-library`, `redefined-library-component`,
   `new-icon-asset`),
   the unused-API rules and `component-story-missing`, which come from the `coupling` and `structure` checks, not from
   ESLint; the JavaScript preset runs them too. The structure, CRAP and coverage rules take an optional `function`
@@ -126,7 +126,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   the rules take exceptions like the file limits.
 - The reuse rules (`shared-used-by-one-feature`, `duplicate-definition`, `sibling-copy-edit`,
   `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
-  `repeated-format`, `restated-list`, `redefined-library-component`, `new-icon-asset`) come from the
+  `repeated-format`, `restated-list`, `second-library`, `redefined-library-component`, `new-icon-asset`) come from the
   `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the
   JavaScript preset runs them too.
 - `layout.sharedRoots` and `layout.featureRoots` (folder globs, default `<sourceRoot>/main/shared` and

@@ -20,7 +20,6 @@ function namesSeparator(node: TSESTree.Node): boolean {
   return name !== undefined && wordsOf(name).some((word) => SEPARATOR_WORDS.has(word));
 }
 
-type Pending = { readonly node: TSESTree.Node; readonly depth: number };
 type Step = { readonly ends: boolean; readonly next: readonly TSESTree.Node[] };
 
 const SEPARATOR_STEP: Step = { ends: true, next: [] };
@@ -89,21 +88,27 @@ function boundaryStep(context: SourceContext, resolved: TSESTree.Node): Step {
   return resolved.type === AST_NODE_TYPES.Identifier ? assignedStep(context, resolved) : PLAIN_STEP;
 }
 
+function levelBelow(
+  context: SourceContext,
+  level: ReadonlySet<TSESTree.Node>,
+): ReadonlySet<TSESTree.Node> | undefined {
+  const steps = [...level].map((item) => boundaryStep(context, resolveConstant(context, item)));
+  return steps.some(({ ends }) => ends) ? undefined : new Set(steps.flatMap(({ next }) => next));
+}
+
 export function endsWithBoundary(context: SourceContext, node: TSESTree.Node): boolean {
-  const pending: Pending[] = [{ node, depth: 0 }];
-  for (const item of pending) {
-    if (item.depth > MAX_DEPTH) {
-      return true;
+  const levels: ReadonlySet<TSESTree.Node>[] = [new Set([node])];
+  for (const level of levels) {
+    const below = levelBelow(context, level);
+    if (below === undefined || below.size === 0) {
+      return below === undefined;
     }
-    const step = boundaryStep(context, resolveConstant(context, item.node));
-    if (step.ends) {
-      return true;
+    if (levels.length > MAX_DEPTH) {
+      break;
     }
-    for (const next of step.next) {
-      pending.push({ node: next, depth: item.depth + 1 });
-    }
+    levels.push(below);
   }
-  return false;
+  return true;
 }
 
 const LEADING_BOUNDARY = /^[.@/]/u;

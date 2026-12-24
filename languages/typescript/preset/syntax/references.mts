@@ -2,6 +2,7 @@ import type TypeScript from 'typescript';
 import { ts } from './typed/typescript-compiler.mts';
 import { cachedValue } from '../../../../shared/values/caching/cached-value.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
+import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type Matcher = (node: TypeScript.Node) => boolean;
 
@@ -125,7 +126,7 @@ export function referenceMembers(
 export function referencePositions(sourceFile: TypeScript.SourceFile): Map<string, number[]> {
   const positions = new Map<string, number[]>();
   for (const node of fileNodes(sourceFile).filter(ts.isIdentifier).filter(isReference)) {
-    positions.set(node.text, [...(positions.get(node.text) ?? []), node.getStart(sourceFile)]);
+    addToGroup(positions, node.text, node.getStart(sourceFile));
   }
   return positions;
 }
