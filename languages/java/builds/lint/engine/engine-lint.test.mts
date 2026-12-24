@@ -197,6 +197,7 @@ describe('engineLint', () => {
   it('does not stand in for another javac version, Lombok without classes or an option it does not model', () => {
     const lombok = project();
     writeFiles(lombok.basedir, { 'lib/lombok-1.18.36.jar': '' });
+    mkdirSync(lombok.classDirectory, { recursive: true });
 
     expect(engineLintReason(project('23.0.1'))).toBe(
       'the lint compile runs javac 23, and the engine matches javac 17, 21 and 25',

@@ -62,6 +62,12 @@ function inBuildSession(log: EngineLintHooks['log']): EngineStart {
   };
 }
 
+function lacksLombokClasses(plan: LintPlan): boolean {
+  return (
+    lombokPath(plan).length > 0 && filesEndingWith([plan.classDirectory], '.class').length === 0
+  );
+}
+
 export function engineLintReason(plan: LintPlan): string | undefined {
   const home = javacHome(plan.javac);
   if (home === undefined || !engineReadsJdk(home)) {
@@ -72,10 +78,7 @@ export function engineLintReason(plan: LintPlan): string | undefined {
     const runs = major === undefined ? 'an unknown javac' : `javac ${String(major)}`;
     return `the lint compile runs ${runs}, and the engine matches javac ${matchedJavac()}`;
   }
-  if (
-    lombokPath(plan).length > 0 &&
-    filesEndingWith([plan.classDirectory], '.class').length === 0
-  ) {
+  if (lacksLombokClasses(plan)) {
     return 'Lombok runs in the lint compile, and there are no class files with what it writes';
   }
   const unsupported = unsupportedArgument(lintCompatible(lintCompiler(plan).args));
