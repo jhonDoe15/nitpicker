@@ -137,3 +137,52 @@ tester.run(
     ],
   },
 );
+
+const AXIOS = 'import axios from "axios"; ';
+
+tester.run(
+  'require-http-timeout on less direct clients',
+  withoutFixes(ruleModule(requireHttpTimeout)),
+  {
+    valid: [
+      'export const get = (text) => fetch(`data:text/plain,${text}`);',
+      'import axios from "axios"; export const get = (url) => axios({ url, timeout: 5000 });',
+      'import http from "node:http"; export const get = (url) => http.get("http://api.test").setTimeout(5000);',
+      'import { Agent, setGlobalDispatcher } from "undici"; setGlobalDispatcher(new Agent({ headersTimeout: 5000 })); export const get = (url) => fetch(url);',
+    ],
+    invalid: [
+      {
+        code: 'import http from "node:http"; export const get = (url) => http.get("http://api.test").end();',
+        errors: missing('http.get()'),
+      },
+      {
+        code: 'import fetch from "cross-fetch"; export const get = (url) => fetch(url);',
+        errors: missing('fetch()'),
+      },
+      {
+        code: 'export const get = (url) => require("axios").get(url);',
+        errors: missing('axios.get()'),
+      },
+      {
+        code: `${AXIOS}const options = { baseURL: "/api" }; options.timeout = undefined; export const get = (url) => axios.get(url, options);`,
+        errors: missing('axios.get()'),
+      },
+      {
+        code: 'import { setGlobalDispatcher } from "undici"; setGlobalDispatcher(sharedAgent); export const get = (url) => fetch(url);',
+        errors: missing('fetch()'),
+      },
+      {
+        code: 'import { Agent, setGlobalDispatcher } from "undici"; setGlobalDispatcher(new Agent()); export const get = (url) => fetch(url);',
+        errors: missing('fetch()'),
+      },
+      {
+        code: `${AXIOS}export const client = wrap(axios.create());`,
+        errors: missing('axios.create()'),
+      },
+      {
+        code: `${AXIOS}const client = axios.create(); export const get = (url) => client.get(url, { timeout: 5000 }); export default client;`,
+        errors: missing('axios.create()'),
+      },
+    ],
+  },
+);

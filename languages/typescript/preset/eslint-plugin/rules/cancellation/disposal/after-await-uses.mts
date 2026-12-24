@@ -25,7 +25,7 @@ const RESOURCE_CALLS = new Set<string>([
   'createTerminal',
 ]);
 
-export type Use = { readonly node: TSESTree.Node; readonly kind: string };
+export type Use = { readonly node: TSESTree.Node; readonly kind: 'event' | 'resource' };
 
 export function nodesOf(root: TSESTree.Node): readonly TSESTree.Node[] {
   return nodesWithoutNested(root, FUNCTIONS, syntaxChildren);
@@ -52,19 +52,31 @@ function memberResource(name: string, receiver: TSESTree.Expression): boolean {
   );
 }
 
-function useOf(node: TSESTree.Node): Use | undefined {
-  const name = node.type === AST_NODE_TYPES.CallExpression ? calleeName(node.callee) : undefined;
-  if (node.type !== AST_NODE_TYPES.CallExpression || name === undefined) {
-    return undefined;
-  }
+function startsResource(
+  node: TSESTree.CallExpression,
+  name: string,
+  member: TSESTree.MemberExpression | undefined,
+): boolean {
+  const started =
+    member === undefined ? RESOURCE_CALLS.has(name) : memberResource(name, member.object);
+  const awaited = TIMERS.has(name) && node.parent.type === AST_NODE_TYPES.AwaitExpression;
+  return started && !awaited;
+}
+
+function callUse(node: TSESTree.CallExpression, name: string): Use | undefined {
   const member = node.callee.type === AST_NODE_TYPES.MemberExpression ? node.callee : undefined;
   if (member !== undefined && EVENT_METHODS.has(name) && rootsAtThis(member.object)) {
     return { node, kind: 'event' };
   }
-  const started =
-    member === undefined ? RESOURCE_CALLS.has(name) : memberResource(name, member.object);
-  const awaited = TIMERS.has(name) && node.parent.type === AST_NODE_TYPES.AwaitExpression;
-  return started && !awaited ? { node, kind: 'resource' } : undefined;
+  return startsResource(node, name, member) ? { node, kind: 'resource' } : undefined;
+}
+
+function useOf(node: TSESTree.Node): Use | undefined {
+  if (node.type !== AST_NODE_TYPES.CallExpression) {
+    return undefined;
+  }
+  const name = calleeName(node.callee);
+  return name === undefined ? undefined : callUse(node, name);
 }
 
 function isGuard(node: TSESTree.Node, flags: ReadonlySet<string>): boolean {

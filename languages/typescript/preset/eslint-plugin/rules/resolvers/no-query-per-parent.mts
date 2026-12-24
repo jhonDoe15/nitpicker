@@ -14,19 +14,26 @@ type Call = TSESTree.CallExpression | TSESTree.TaggedTemplateExpression;
 const LOADER_WORDS = /loader|cache/iu;
 const LOADER_METHODS = new Set(['load', 'loadMany']);
 
+function segmentOf(node: TSESTree.Node): string {
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return node.computed ? '' : node.property.name;
+  }
+  return node.type === AST_NODE_TYPES.Identifier ? node.name : '';
+}
+
 function namesOf(call: Call): string[] {
   const names: string[] = [];
   const pending: TSESTree.Node[] = [
     call.type === AST_NODE_TYPES.CallExpression ? call.callee : call.tag,
   ];
   for (const current of pending) {
-    if (current.type === AST_NODE_TYPES.MemberExpression) {
-      names.push(current.computed ? '' : (nameOf(current.property) ?? ''));
-      pending.push(current.object);
-    } else if (current.type === AST_NODE_TYPES.CallExpression) {
+    if (current.type === AST_NODE_TYPES.CallExpression) {
       pending.push(current.callee);
-    } else {
-      names.push(current.type === AST_NODE_TYPES.Identifier ? current.name : '');
+      continue;
+    }
+    names.push(segmentOf(current));
+    if (current.type === AST_NODE_TYPES.MemberExpression) {
+      pending.push(current.object);
     }
   }
   return names;
@@ -50,18 +57,23 @@ function isBatched(call: Call): boolean {
   return LOADER_METHODS.has(method) || owners.some((name) => LOADER_WORDS.test(name));
 }
 
-function reportedCalls(context: Context, fn: Callback): Call[] {
-  return callsWithin(fn.body, context.sourceCode.visitorKeys).filter((call) => {
+type Effect = NonNullable<ReturnType<typeof ioEffect>>;
+
+function isPerParent(context: Context, call: Call, effect: Effect): boolean {
+  const outer = chainOuterCall(call);
+  return (
+    effect.kind !== 'message' &&
+    !isBatched(call) &&
+    !isPrismaBatched(call, context) &&
+    enclosingLoop(call, context) === undefined &&
+    (outer === undefined || ioKind(outer, context) !== effect.kind)
+  );
+}
+
+function reportedCalls(context: Context, fn: Callback): { call: Call; effect: Effect }[] {
+  return callsWithin(fn.body, context.sourceCode.visitorKeys).flatMap((call) => {
     const effect = ioEffect(call, context);
-    const outer = chainOuterCall(call);
-    return (
-      effect !== undefined &&
-      effect.kind !== 'message' &&
-      !isBatched(call) &&
-      !isPrismaBatched(call, context) &&
-      enclosingLoop(call, context) === undefined &&
-      (outer === undefined || ioKind(outer, context) !== effect.kind)
-    );
+    return effect !== undefined && isPerParent(context, call, effect) ? [{ call, effect }] : [];
   });
 }
 
@@ -93,11 +105,7 @@ export const rule: TSESLint.RuleModule<
       if (site === undefined || !isListParent(site.parent, context)) {
         return;
       }
-      for (const call of reportedCalls(context, site.fn)) {
-        const effect = ioEffect(call, context);
-        if (effect === undefined) {
-          continue;
-        }
+      for (const { call, effect } of reportedCalls(context, site.fn)) {
         context.report({
           node: call,
           messageId: 'perParent',

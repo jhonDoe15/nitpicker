@@ -14,6 +14,18 @@ function declaratorsOf(program: TSESTree.Program): TSESTree.VariableDeclarator[]
   );
 }
 
+function addProperty(bindings: ModuleBindings, property: TSESTree.Property): void {
+  const key = staticKey(property);
+  if (property.value.type !== AST_NODE_TYPES.Identifier || key === undefined) {
+    return;
+  }
+  if (key === DEFAULT) {
+    bindings.namespaces.add(property.value.name);
+  } else {
+    bindings.named.set(property.value.name, key);
+  }
+}
+
 function addLoaded(bindings: ModuleBindings, declarator: TSESTree.VariableDeclarator): void {
   const { id } = declarator;
   if (id.type === AST_NODE_TYPES.Identifier) {
@@ -21,14 +33,8 @@ function addLoaded(bindings: ModuleBindings, declarator: TSESTree.VariableDeclar
     return;
   }
   for (const property of id.type === AST_NODE_TYPES.ObjectPattern ? id.properties : []) {
-    if (property.type !== AST_NODE_TYPES.Property) {
-      continue;
-    }
-    const key = staticKey(property);
-    if (key === DEFAULT && property.value.type === AST_NODE_TYPES.Identifier) {
-      bindings.namespaces.add(property.value.name);
-    } else if (key !== undefined && property.value.type === AST_NODE_TYPES.Identifier) {
-      bindings.named.set(property.value.name, key);
+    if (property.type === AST_NODE_TYPES.Property) {
+      addProperty(bindings, property);
     }
   }
 }
@@ -71,10 +77,16 @@ export function annotationOf(node: TSESTree.Node): TSESTree.TSTypeAnnotation | u
     : undefined;
 }
 
-export function typeName(annotation: TSESTree.TSTypeAnnotation | undefined): TypeName | undefined {
+function referencedType(
+  annotation: TSESTree.TSTypeAnnotation | undefined,
+): TSESTree.Node | undefined {
   const outer = annotation?.typeAnnotation;
   const inner: unknown = outer === undefined ? undefined : Reflect.get(outer, 'typeAnnotation');
-  const reference = isNode(inner) ? inner : outer;
+  return isNode(inner) ? inner : outer;
+}
+
+export function typeName(annotation: TSESTree.TSTypeAnnotation | undefined): TypeName | undefined {
+  const reference = referencedType(annotation);
   const name = reference?.type === AST_NODE_TYPES.TSTypeReference ? reference.typeName : undefined;
   if (name?.type === AST_NODE_TYPES.TSQualifiedName) {
     return { owner: nameOf(name.left), name: name.right.name };

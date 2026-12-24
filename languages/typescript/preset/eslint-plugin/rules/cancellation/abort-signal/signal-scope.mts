@@ -7,7 +7,7 @@ const { DefinitionType, ScopeType } = TSESLint.Scope;
 
 export type Signals = {
   readonly checker: TypeScript.TypeChecker | undefined;
-  readonly typeOf: (node: TSESTree.Node) => TypeScript.Type;
+  readonly typeOf: ((node: TSESTree.Node) => TypeScript.Type) | undefined;
 };
 
 const UNTYPED_NAMES = new Set<string>(['signal', 'abortSignal']);
@@ -23,7 +23,7 @@ function isSignalVariable(variable: TSESLint.Scope.Variable, signals: Signals): 
   if (definition === undefined || definition.name.type !== AST_NODE_TYPES.Identifier) {
     return false;
   }
-  if (signals.checker !== undefined) {
+  if (signals.typeOf !== undefined) {
     return isSignalType(signals.typeOf(definition.name));
   }
   return (

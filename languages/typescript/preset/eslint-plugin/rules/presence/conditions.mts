@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+import { ancestorsOf, chainOf, nameOf } from '../typed/node-views.mts';
 export { plainText } from '../typed/node-views.mts';
 
 const FILTERS = new Set(['filter', 'find', 'findLast', 'some', 'every']);
@@ -23,8 +23,13 @@ function isTransparent(parent: TSESTree.Node): boolean {
 type Link = { readonly child: TSESTree.Node; readonly parent: TSESTree.Node };
 
 function links(node: TSESTree.Node): Link[] {
-  const chain = [node, ...ancestorsOf(node)];
-  return chain.slice(1).map((parent, index) => ({ child: chain[index] ?? node, parent }));
+  const found: Link[] = [];
+  let child = node;
+  for (const parent of ancestorsOf(node)) {
+    found.push({ child, parent });
+    child = parent;
+  }
+  return found;
 }
 
 function isBooleanArgument(parent: TSESTree.Node, child: TSESTree.Node): boolean {
@@ -84,14 +89,15 @@ export function presenceRoot(node: TSESTree.Node): TSESTree.Node | undefined {
   return undefined;
 }
 
-export function siblingsAfter(node: TSESTree.Node): TSESTree.Node[] {
-  const holder = node.parent;
-  let list: readonly TSESTree.Node[] = [];
+function statementsOf(holder: TSESTree.Node | undefined): readonly TSESTree.Node[] {
   if (holder?.type === AST_NODE_TYPES.BlockStatement || holder?.type === AST_NODE_TYPES.Program) {
-    list = holder.body;
-  } else if (holder?.type === AST_NODE_TYPES.SwitchCase) {
-    list = holder.consequent;
+    return holder.body;
   }
+  return holder?.type === AST_NODE_TYPES.SwitchCase ? holder.consequent : [];
+}
+
+export function siblingsAfter(node: TSESTree.Node): TSESTree.Node[] {
+  const list = statementsOf(node.parent);
   return list.slice(list.indexOf(node) + 1);
 }
 
@@ -101,5 +107,7 @@ export function enclosingStatement(node: TSESTree.Node): TSESTree.Node {
     AST_NODE_TYPES.Program,
     AST_NODE_TYPES.SwitchCase,
   ]);
-  return [node, ...ancestorsOf(node)].find((item) => holders.has(item.parent?.type ?? '')) ?? node;
+  return chainOf<TSESTree.Node>(node, (current) =>
+    current.parent !== undefined && !holders.has(current.parent.type) ? current.parent : undefined,
+  ).reduce((_inner, outer) => outer, node);
 }

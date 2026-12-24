@@ -26,7 +26,6 @@ type Loop = {
 };
 type Step = { readonly sites: Site[]; readonly next: TSESTree.Node[] };
 
-const COMBINATORS = new Set(['all', 'allSettled']);
 const MAPPERS = new Set(['map', 'flatMap']);
 const SIZES = new Set(['length', 'size']);
 const MAX_DEPTH = 4;
@@ -36,21 +35,29 @@ function isGlobalPromise(context: Context, node: TSESTree.Node): boolean {
   return (
     target.type === AST_NODE_TYPES.Identifier &&
     target.name === 'Promise' &&
-    (findVariable(context, target, 'Promise')?.defs.length ?? 0) === 0
+    !findVariable(context, target, 'Promise')?.defs.length
   );
 }
+
+export type CombinatorName = 'Promise.all' | 'Promise.allSettled';
+
+const COMBINATORS: ReadonlyMap<string, CombinatorName> = new Map([
+  ['all', 'Promise.all'],
+  ['allSettled', 'Promise.allSettled'],
+]);
 
 export function combinatorName(
   context: Context,
   call: TSESTree.CallExpression,
-): string | undefined {
+): CombinatorName | undefined {
   const callee = skipped(call.callee);
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
     return undefined;
   }
   const name = memberName(callee);
-  return name !== undefined && COMBINATORS.has(name) && isGlobalPromise(context, callee.object)
-    ? `Promise.${name}`
+  const combinator = name === undefined ? undefined : COMBINATORS.get(name);
+  return combinator !== undefined && isGlobalPromise(context, callee.object)
+    ? combinator
     : undefined;
 }
 
@@ -93,28 +100,36 @@ export function workerOf(
     : undefined;
 }
 
+function isArrayFrom(callee: TSESTree.MemberExpression): boolean {
+  const owner = skipped(callee.object);
+  return (
+    owner.type === AST_NODE_TYPES.Identifier &&
+    owner.name === 'Array' &&
+    memberName(callee) === 'from'
+  );
+}
+
+function generated(context: Context, call: TSESTree.CallExpression): Site[] {
+  const [source, callback] = call.arguments;
+  const worker = workerOf(context, callback);
+  if (source === undefined || worker === undefined) {
+    return [];
+  }
+  const length = lengthOf(source);
+  const sized = length === undefined ? undefined : sizeOwner(context, length);
+  return [{ collection: sized ?? source, worker }];
+}
+
 function mapped(context: Context, call: TSESTree.CallExpression): Site[] {
   const callee = skipped(call.callee);
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
     return [];
   }
   const worker = workerOf(context, call.arguments[0]);
-  const owner = skipped(callee.object);
   if (MAPPERS.has(memberName(callee) ?? '') && worker !== undefined) {
     return [{ collection: callee.object, worker }];
   }
-  const isFrom =
-    owner.type === AST_NODE_TYPES.Identifier &&
-    owner.name === 'Array' &&
-    memberName(callee) === 'from';
-  const fromWorker = isFrom ? workerOf(context, call.arguments[1]) : undefined;
-  if (fromWorker === undefined) {
-    return [];
-  }
-  const length = lengthOf(call.arguments[0]);
-  const sized = length === undefined ? undefined : sizeOwner(context, length);
-  const collection = sized ?? call.arguments[0];
-  return collection === undefined ? [] : [{ collection, worker: fromWorker }];
+  return isArrayFrom(callee) ? generated(context, call) : [];
 }
 
 function countedCollection(
@@ -166,13 +181,18 @@ function enclosingLoop(context: Context, node: TSESTree.Node): Loop | undefined 
   return undefined;
 }
 
-function pushSite(context: Context, identifier: TSESTree.Node): Site | undefined {
+function pushCall(identifier: TSESTree.Node): TSESTree.CallExpression | undefined {
   const member = identifier.parent;
   if (member?.type !== AST_NODE_TYPES.MemberExpression || memberName(member) !== 'push') {
     return undefined;
   }
   const call = member.parent;
-  if (call.type !== AST_NODE_TYPES.CallExpression) {
+  return call.type === AST_NODE_TYPES.CallExpression ? call : undefined;
+}
+
+function pushSite(context: Context, identifier: TSESTree.Node): Site | undefined {
+  const call = pushCall(identifier);
+  if (call === undefined) {
     return undefined;
   }
   const loop = enclosingLoop(context, call);
@@ -231,7 +251,7 @@ export function mappings(context: Context, node: TSESTree.Node): Site[] {
 
 function runsInside(node: TSESTree.Node, root: TSESTree.Node): boolean {
   const path = chainOf<TSESTree.Node>(node, (current) => current.parent);
-  const inside = path.slice(1, path.includes(root) ? path.indexOf(root) : undefined);
+  const inside = path.slice(1, path.indexOf(root));
   return inside.every(
     (current) => !isFunctionNode(current) || current.parent.type === AST_NODE_TYPES.CallExpression,
   );
@@ -241,12 +261,12 @@ export function callsOf(worker: Worker): readonly Invocation[] {
   if (worker.calls !== undefined) {
     return worker.calls;
   }
-  const body = worker.fn === undefined ? worker.expression : worker.fn.body;
-  if (body === undefined) {
-    return [];
-  }
-  return [...descendants(body)].filter(
-    (node): node is TSESTree.CallExpression =>
-      node.type === AST_NODE_TYPES.CallExpression && runsInside(node, body),
-  );
+  return [worker.fn?.body ?? worker.expression]
+    .filter((body) => body !== undefined)
+    .flatMap((body) =>
+      [...descendants(body)].filter(
+        (node): node is TSESTree.CallExpression =>
+          node.type === AST_NODE_TYPES.CallExpression && runsInside(node, body),
+      ),
+    );
 }

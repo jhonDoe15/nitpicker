@@ -46,6 +46,10 @@ tester.run('no-truncating-pair-split', rule, {
       '=',
     ),
     flagged(
+      'export function f(a: string) { return a.startsWith("--") ? a.split("=")[1] : ""; }',
+      '=',
+    ),
+    flagged(
       'export function f(a: string) { return a.startsWith("x:") ? a.split("=")[1] : ""; }',
       '=',
     ),

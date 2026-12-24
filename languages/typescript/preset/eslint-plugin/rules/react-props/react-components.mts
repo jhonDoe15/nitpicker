@@ -42,18 +42,20 @@ function functionName(fn: FunctionNode): string | undefined {
   return fn.id?.name ?? declaratorOf(fn)?.id.name;
 }
 
+function branchesOf(node: TSESTree.Node): TSESTree.Node[] {
+  if (node.type === AST_NODE_TYPES.ConditionalExpression) {
+    return [node.consequent, node.alternate];
+  }
+  return node.type === AST_NODE_TYPES.LogicalExpression ? [node.left, node.right] : [];
+}
+
 function isJsxValue(expression: TSESTree.Node | undefined): boolean {
-  const pending = [expression];
+  const pending = expression === undefined ? [] : [expression];
   for (const node of pending) {
-    if (node?.type === AST_NODE_TYPES.JSXElement || node?.type === AST_NODE_TYPES.JSXFragment) {
+    if (node.type === AST_NODE_TYPES.JSXElement || node.type === AST_NODE_TYPES.JSXFragment) {
       return true;
     }
-    if (node?.type === AST_NODE_TYPES.ConditionalExpression) {
-      pending.push(node.consequent, node.alternate);
-    }
-    if (node?.type === AST_NODE_TYPES.LogicalExpression) {
-      pending.push(node.left, node.right);
-    }
+    pending.push(...branchesOf(node));
   }
   return false;
 }
