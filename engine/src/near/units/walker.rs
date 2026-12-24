@@ -3,7 +3,7 @@
 use super::grammar::{Fold, Grammar, Part, Shape, Value};
 use super::tree::{TreeNode, none, short_text};
 use super::{Unit, UnitNames, token_count};
-use crate::engine::source::{SourceFile, named_children, walk};
+use crate::engine::source::{SourceFile, children, named_children, walk};
 use std::collections::HashSet;
 use tree_sitter::Node;
 
@@ -88,9 +88,10 @@ impl Walker<'_> {
         tree
     }
 
-    /// The named children of `node` the unit reads.
+    /// The children of `node` the unit reads: the named ones and the grammar's wildcard.
     pub fn kids<'t>(&self, node: Node<'t>) -> Vec<Node<'t>> {
-        named_children(node).into_iter().filter(|kid| !self.grammar.skipped.contains(&kid.kind())).collect()
+        let read = |kid: &Node| (kid.is_named() || self.grammar.wildcard == Some(kid.kind())) && !self.grammar.skipped.contains(&kid.kind());
+        children(node).into_iter().filter(read).collect()
     }
 
     pub fn name(&self, node: Node) -> TreeNode {
@@ -114,7 +115,6 @@ impl Walker<'_> {
             Part::Body(field) => self.body(node, field),
             Part::Type(field) => self.type_of(node, field),
             Part::Child(at) => nth(self.kids(node), *at),
-            Part::Named(at) => nth(named_children(node), *at),
             Part::This => self.at("this", node, Vec::new()),
             Part::Absent => none(),
             Part::Each(field) => return node.child_by_field_name(field).map(|list| self.kids(list).into_iter().map(|kid| self.expression(kid)).collect()).unwrap_or_default(),
