@@ -115,7 +115,11 @@ describe('rustDepthFindings', () => {
         '{"rule":"repeated-condition","paths":["src/service.rs"],"reason":"..."} ' +
         'to "exceptions" in nitpicker.config.json.',
       classification: 'enforceable',
-      anchor: { key: '_()|_()', moveKey: 'Cache on()|off()' },
+      anchor: {
+        key: 'on()|off()',
+        otherKeys: ['Cache off() _()', 'Cache on() _()'],
+        moveKey: 'Cache on()|off()',
+      },
       location: { line: 7 },
     });
     const exceptions = [{ rule: row.rule, paths: [SERVICE.path], reason: 'two owners' }];
