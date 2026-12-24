@@ -70,5 +70,15 @@ it('leaves out walks over a converted tree and reports every walk that may read 
     'return current.children[0];',
     'return current.children[0];',
     'export const structural = (value: { children: readonly Shape[]; text: string }) => value.children[0];',
+    'export const named = (holder: Holder, name: string) => holder[name].children[0];',
+    "export const spelled = (holder: Holder) => holder['shape'].children[0];",
+    'export const whole = (shapes: Shape[]) => shapes.children[0];',
+    'export const keys = (value: keyof Shape) => value.children[0];',
+    'export const qualified = (value: Parser.Shape) => value.children[0];',
+    'export const indexed = (value: { [name: string]: unknown }) => value.children[0];',
+    'export const inferred = () => unannotated().children[0];',
+    'return current.children[0];',
+    'return current.children[0];',
+    'return shape.children[0];',
   ]);
 });

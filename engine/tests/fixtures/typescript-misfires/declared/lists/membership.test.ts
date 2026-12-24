@@ -1,7 +1,9 @@
-import type { Ids, Listed, OtherIds, Wrapped } from './values';
+import type { Ids, Keys, Listed, Rows, OtherIds, Wrapped } from './values';
 import { NAMES, RENAMED, COPIED, DECLARED, TEXT, changing } from './values';
 import { arrow, either, idsOf, inferred, later, laterInferred, linesOf } from './values';
 import { again, endless, missing, namesOf, nothing, sometimes, steps, text, textsOf } from './values';
+import { AMBIENT, LOOPED, 'quoted names' as QUOTED } from './values';
+import { PLAIN } from './plain.js';
 import fallback from './values';
 import * as all from './values';
 import { fromPackage } from 'some-package';
@@ -37,7 +39,18 @@ export async function results(ready: boolean) {
   expect(idsOf([])!).toContain('a');
 }
 
-export function reported(listed: Listed, ready: boolean) {
+export function spelled(rows: Rows) {
+  expect(rows).toContain('a');
+  expect(QUOTED).toContain('a');
+  expect(PLAIN).toContain('a');
+}
+
+export function reported(listed: Listed, ready: boolean, keys: Keys, member: all.Ids) {
+  expect().toContain('a');
+  expect(keys).toContain('a');
+  expect(member).toContain('a');
+  expect(AMBIENT).toContain('a');
+  expect(LOOPED).toContain('a');
   expect(listed).toContain('a');
   expect(listed.ids).toContain('a');
   expect(TEXT).toContain('a');

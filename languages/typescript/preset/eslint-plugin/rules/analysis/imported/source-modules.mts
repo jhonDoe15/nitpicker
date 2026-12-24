@@ -1,10 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { parseForESLint } from '@typescript-eslint/parser';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { SourceCode as ParsedSourceCode } from 'eslint';
 import { resolveModuleSpecifier as untypedResolve } from '../../../../modules/module-resolution.mts';
-import { readTextFile } from '../../react/support/file-reads.mts';
 import { readStamped, type StampedCache } from '../../react/support/typed-sources.mts';
-import { nameOf, type FileContext } from '../../typed/node-views.mts';
+import { nameText, type FileContext } from '../../typed/node-views.mts';
 import { findVariable, soleDefinition } from '../constant-resolution.mts';
 
 type Resolution = { readonly kind: string; readonly path?: string };
@@ -29,11 +29,12 @@ function isSourceCode(value: unknown): value is TSESLint.SourceCode {
   return value instanceof ParsedSourceCode;
 }
 
-type ParsedText =
-  { readonly kind: 'parsed'; readonly sourceCode: unknown } | { readonly kind: 'malformed' };
+type ParsedFile =
+  { readonly kind: 'parsed'; readonly sourceCode: unknown } | { readonly kind: 'unusable' };
 
-function parsedText(text: string, filename: string): ParsedText {
+function parsedFile(filename: string): ParsedFile {
   try {
+    const text = readFileSync(filename, 'utf8');
     const parsed = parseForESLint(text, {
       filePath: TYPED_FILE.test(filename) ? filename : `${filename}.tsx`,
       ecmaFeatures: { jsx: !PLAIN_TYPED_FILE.test(filename) },
@@ -46,23 +47,18 @@ function parsedText(text: string, filename: string): ParsedText {
     const sourceCode: unknown = Reflect.construct(ParsedSourceCode, [{ ...parsed, text }]);
     return { kind: 'parsed', sourceCode };
   } catch {
-    return { kind: 'malformed' };
+    return { kind: 'unusable' };
   }
 }
 
 function parsedModule(filename: string): FileContext | undefined {
-  const read = readTextFile(filename);
-  const parsed = read.kind === 'read' ? parsedText(read.text, filename) : undefined;
-  return parsed?.kind === 'parsed' && isSourceCode(parsed.sourceCode)
+  const parsed = parsedFile(filename);
+  return parsed.kind === 'parsed' && isSourceCode(parsed.sourceCode)
     ? { sourceCode: parsed.sourceCode, filename }
     : undefined;
 }
 
 const modules: StampedCache<FileContext | undefined> = new Map();
-
-function moduleName(node: TSESTree.Node): string | undefined {
-  return node.type === AST_NODE_TYPES.Literal ? String(node.value) : nameOf(node);
-}
 
 function importOf({ node, type, parent }: TSESLint.Scope.Definition): Import | undefined {
   if (
@@ -72,8 +68,7 @@ function importOf({ node, type, parent }: TSESLint.Scope.Definition): Import | u
   ) {
     return undefined;
   }
-  const name = moduleName(node.imported);
-  return name === undefined ? undefined : { specifier: parent.source.value, name };
+  return { specifier: parent.source.value, name: nameText(node.imported) };
 }
 
 type NamedExport = { readonly local: string; readonly source: string | undefined };
@@ -83,9 +78,9 @@ function namedExport({ sourceCode }: FileContext, name: string): NamedExport | u
     (statement) => statement.type === AST_NODE_TYPES.ExportNamedDeclaration,
   );
   for (const { specifiers, source } of statements) {
-    const found = specifiers.find(({ exported }) => moduleName(exported) === name);
+    const found = specifiers.find(({ exported }) => nameText(exported) === name);
     if (found !== undefined) {
-      return { local: moduleName(found.local) ?? name, source: source?.value };
+      return { local: nameText(found.local), source: source?.value };
     }
   }
   return undefined;

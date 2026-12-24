@@ -5,6 +5,7 @@ import { buildsArray } from '../static-shapes.mts';
 import {
   depthFirst,
   isIdentifierNamed,
+  nameOf,
   nodeChildren,
   nodesWithoutNested,
   type FileContext,
@@ -48,20 +49,21 @@ function shapeOfAll(candidate: Candidate, nodes: readonly TSESTree.Node[]): Shap
   return nodes.length === 0 ? OTHER : nodes.map((node) => ({ ...candidate, node }));
 }
 
+function wrappedType(candidate: Candidate, type: TSESTree.TSTypeReference) {
+  const name = nameOf(type.typeName);
+  const isWrapped = name === 'Readonly' || (name === 'Promise' && candidate.awaited);
+  return isWrapped ? type.typeArguments?.params[0] : undefined;
+}
+
 function referenceShape(candidate: Candidate, type: TSESTree.TSTypeReference): Shape {
-  const { typeName, typeArguments } = type;
-  const name = typeName.type === AST_NODE_TYPES.Identifier ? typeName.name : '';
-  const [argument] = typeArguments?.params ?? [];
-  if (
-    argument !== undefined &&
-    (name === 'Readonly' || (name === 'Promise' && candidate.awaited))
-  ) {
-    return [{ ...candidate, node: argument }];
+  const wrapped = wrappedType(candidate, type);
+  if (wrapped !== undefined) {
+    return [{ ...candidate, node: wrapped }];
   }
-  if (LIST_TYPE_NAMES.has(name)) {
+  if (LIST_TYPE_NAMES.has(nameOf(type.typeName))) {
     return ARRAY;
   }
-  const alias = declarationAt(candidate.module, typeName);
+  const alias = declarationAt(candidate.module, type.typeName);
   return alias?.definition.node.type === AST_NODE_TYPES.TSTypeAliasDeclaration
     ? [{ ...candidate, module: alias.module, node: alias.definition.node.typeAnnotation }]
     : OTHER;

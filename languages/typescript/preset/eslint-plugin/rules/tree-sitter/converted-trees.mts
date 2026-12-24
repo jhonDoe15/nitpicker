@@ -3,7 +3,7 @@ import { declaredTypeOf, memberKey } from '../analysis/imported/declared-types.m
 import { nameOf, type FileContext } from '../typed/node-views.mts';
 import { grammarPackagesInSource, isTreeSitterBinding } from './tree-sitter-module.mts';
 
-const PARSER_NODE_MEMBERS = new Set([
+const PARSER_NODE_MEMBERS = new Set<string | undefined>([
   'child',
   'childCount',
   'firstChild',
@@ -24,7 +24,7 @@ const PARSER_NODE_MEMBERS = new Set([
 ]);
 
 function isParserNodeMember(member: TSESTree.TypeElement): boolean {
-  const name = memberKey(member) ?? '';
+  const name = memberKey(member);
   return (
     PARSER_NODE_MEMBERS.has(name) ||
     (name === 'type' &&

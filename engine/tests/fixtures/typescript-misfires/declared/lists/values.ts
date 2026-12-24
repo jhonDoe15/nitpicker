@@ -15,6 +15,11 @@ export { NAMES as RENAMED };
 export { namesOf as textsOf } from './helpers';
 export { namesOf };
 export { Ids as OtherIds };
+export { LOOPED } from './values';
+export { NAMES as 'quoted names' };
+export declare const AMBIENT;
+export type Rows = Array<string>;
+export type Keys = keyof Listed;
 
 export function idsOf(rows: { id: string }[]): Ids {
   return [];

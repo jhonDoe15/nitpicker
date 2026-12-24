@@ -6,7 +6,7 @@ import { ELEMENT, isConstAssertion, keyOf, memberStep, type Step } from './membe
 import { constantValue, declarationAt, declarationOf, type Place } from './source-modules.mts';
 
 const MAX_STEPS = 50;
-export const LIST_TYPE_NAMES: ReadonlySet<string> = new Set(['Array', 'ReadonlyArray']);
+export const LIST_TYPE_NAMES: ReadonlySet<string | undefined> = new Set(['Array', 'ReadonlyArray']);
 export const EMPTY_TYPES: ReadonlySet<string> = new Set(['TSUndefinedKeyword', 'TSNullKeyword']);
 
 const PATTERNS = new Set<string>(['ArrayPattern', 'AssignmentPattern', 'ObjectPattern']);
@@ -26,6 +26,8 @@ const MEMBER_TYPES = new Set<string>([
 
 type Route = Place & { readonly steps: readonly Step[] };
 
+type ObjectType =
+  TSESTree.TSInterfaceDeclaration | TSESTree.TSIntersectionType | TSESTree.TSTypeLiteral;
 type Member = Place & { readonly node: TSESTree.TypeElement };
 export type DeclaredType =
   { readonly package: string } | { readonly members: readonly TSESTree.TypeElement[] };
@@ -50,29 +52,35 @@ function nameRoute(route: Route, identifier: TSESTree.Identifier): Route | undef
   );
 }
 
-function patternRoute(route: Route): Route | undefined {
-  const { node } = route;
-  if (
-    (node.type === AST_NODE_TYPES.Identifier ||
-      node.type === AST_NODE_TYPES.ObjectPattern ||
-      node.type === AST_NODE_TYPES.ArrayPattern) &&
-    node.typeAnnotation !== undefined
-  ) {
-    return { ...route, node: node.typeAnnotation.typeAnnotation };
-  }
-  const { parent } = node;
-  if (parent?.type === AST_NODE_TYPES.AssignmentPattern) {
-    return { ...route, node: parent };
-  }
-  if (parent?.type === AST_NODE_TYPES.Property) {
-    return toward(route, keyOf(parent), parent.parent);
-  }
-  if (parent?.type === AST_NODE_TYPES.ArrayPattern) {
-    return toward(route, ELEMENT, parent);
-  }
-  return parent?.type === AST_NODE_TYPES.VariableDeclarator
-    ? declaratorRoute(route, parent)
+function annotationOf(node: TSESTree.Node): TSESTree.TypeNode | undefined {
+  return node.type === AST_NODE_TYPES.Identifier ||
+    node.type === AST_NODE_TYPES.ObjectPattern ||
+    node.type === AST_NODE_TYPES.ArrayPattern
+    ? node.typeAnnotation?.typeAnnotation
     : undefined;
+}
+
+function holderRoute(route: Route, holder: TSESTree.Node): Route | undefined {
+  if (holder.type === AST_NODE_TYPES.AssignmentPattern) {
+    return { ...route, node: holder };
+  }
+  if (holder.type === AST_NODE_TYPES.Property) {
+    return toward(route, keyOf(holder), holder.parent);
+  }
+  if (holder.type === AST_NODE_TYPES.ArrayPattern) {
+    return toward(route, ELEMENT, holder);
+  }
+  return holder.type === AST_NODE_TYPES.VariableDeclarator
+    ? declaratorRoute(route, holder)
+    : undefined;
+}
+
+function patternRoute(route: Route): Route | undefined {
+  const { parent } = route.node;
+  const annotation = annotationOf(route.node);
+  return annotation === undefined
+    ? parent && holderRoute(route, parent)
+    : { ...route, node: annotation };
 }
 
 function callRoute(route: Route, call: TSESTree.CallExpression): Route | undefined {
@@ -95,16 +103,8 @@ function listRoute(route: Route, { elements }: TSESTree.ArrayExpression): Route 
     : { ...route, node: single, steps: route.steps.slice(1) };
 }
 
-function referenceRoute(route: Route, type: TSESTree.TSTypeReference): Route | undefined {
-  const name = nameOf(type.typeName) ?? '';
-  const [argument] = type.typeArguments?.params ?? [];
-  if (argument !== undefined && name === 'Readonly') {
-    return { ...route, node: argument };
-  }
-  if (argument !== undefined && LIST_TYPE_NAMES.has(name)) {
-    return listTypeRoute(route, argument);
-  }
-  const declaration = declarationAt(route.module, type.typeName);
+function declaredRoute(route: Route, name: TSESTree.EntityName): Route | undefined {
+  const declaration = declarationAt(route.module, name);
   if (declaration === undefined) {
     return undefined;
   }
@@ -115,6 +115,20 @@ function referenceRoute(route: Route, type: TSESTree.TSTypeReference): Route | u
   return declared.type === AST_NODE_TYPES.TSInterfaceDeclaration
     ? { ...route, module: declaration.module, node: declared }
     : undefined;
+}
+
+function referenceRoute(
+  route: Route,
+  { typeName, typeArguments }: TSESTree.TSTypeReference,
+): Route | undefined {
+  const name = nameOf(typeName);
+  const argument = typeArguments?.params[0];
+  if (argument !== undefined && name === 'Readonly') {
+    return { ...route, node: argument };
+  }
+  return argument !== undefined && LIST_TYPE_NAMES.has(name)
+    ? listTypeRoute(route, argument)
+    : declaredRoute(route, typeName);
 }
 
 function listTypeRoute(route: Route, element: TSESTree.TypeNode): Route | undefined {
@@ -177,42 +191,42 @@ function nextRoute(route: Route): Route | undefined {
   return typeRoute(route) ?? valueRoute(route);
 }
 
-function partsOf({ node }: Place): readonly TSESTree.Node[] | undefined {
+function partsOf(node: ObjectType): readonly TSESTree.Node[] | undefined {
   if (node.type === AST_NODE_TYPES.TSIntersectionType) {
     return node.types;
   }
-  if (node.type === AST_NODE_TYPES.TSInterfaceDeclaration) {
-    return node.extends.length === 0 ? node.body.body : undefined;
+  if (node.type === AST_NODE_TYPES.TSTypeLiteral) {
+    return node.members;
   }
-  return node.type === AST_NODE_TYPES.TSTypeLiteral ? node.members : undefined;
+  return node.extends.length === 0 ? node.body.body : undefined;
 }
 
-function isMember(place: Place): place is Member {
+function isMember<Held extends Place>(place: Held): place is Held & Member {
   return MEMBER_TYPES.has(place.node.type);
 }
 
-function isObjectType({ type }: TSESTree.Node): boolean {
-  return OBJECT_TYPES.has(type);
+function isObjectType(node: TSESTree.Node): node is ObjectType {
+  return OBJECT_TYPES.has(node.type);
+}
+
+function partRoutes(route: Route): Route[] | undefined {
+  if (isObjectType(route.node)) {
+    return partsOf(route.node)?.map((node) => ({ ...route, node }));
+  }
+  const next = nextRoute(route);
+  return next && [next];
 }
 
 function membersOf(place: Place): Member[] | undefined {
   const pending: Route[] = [{ ...place, steps: [] }];
-  const members: Member[] = [];
   for (const route of pending) {
-    if (isMember(route)) {
-      members.push(route);
-      continue;
-    }
-    const parts = isObjectType(route.node)
-      ? partsOf(route)?.map((node) => ({ ...route, node }))
-      : [nextRoute(route)];
-    const known = parts?.filter((part) => part !== undefined);
-    if (known === undefined || known.length !== parts?.length || pending.length > MAX_PARTS) {
+    const parts = isMember(route) ? [] : partRoutes(route);
+    if (parts === undefined || pending.length > MAX_PARTS) {
       return undefined;
     }
-    appendAll(pending, known);
+    appendAll(pending, parts);
   }
-  return members;
+  return pending.filter(isMember);
 }
 
 export function memberKey(member: TSESTree.TypeElement): string | undefined {
