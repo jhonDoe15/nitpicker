@@ -8,13 +8,12 @@ import { escapeRegExp, isToolInstalled, resolveTool } from '../typed/tooling.mts
 import { packageHasJavaScriptApi } from '../../typescript-api/api-redirect.mts';
 import { chainOf, isTypeScriptApi, parentOf, typescriptApi } from '../typed/typescript-program.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { valueOr } from '../../../../shared/values/attempt/attempt.mts';
 import {
   nativeDiagnostics,
   ownNativeDiagnostics,
   settledDiagnostics,
 } from './native-diagnostics.mts';
-import { settledByOwnCompiler } from './interop/namespace-imports.mts';
+import { withoutInteropErrors } from './interop/namespace-imports.mts';
 import { servedCollected } from './served/served-diagnostics.mts';
 import { reportedPreEmitDiagnostics } from './reported/reported-requests.mts';
 import {
@@ -44,8 +43,6 @@ export type PreEmitResult = {
   readonly diagnostics: Diagnostics;
   readonly files?: ProgramFiles | undefined;
 };
-
-type NativeResult = PreEmitResult & { readonly callingFiles?: ReadonlySet<string> };
 
 export type PreEmitRequest = {
   readonly ts: typeof TypeScript;
@@ -139,6 +136,20 @@ async function bundledDiagnostics(request: BundledRequest): ReturnType<typeof na
   });
 }
 
+async function interopCorrected(request: BundledRequest): ReturnType<typeof nativeDiagnostics> {
+  const { configPath, reportsFile } = request;
+  const withoutInterop = hasNoInterop(configPath);
+  return withTypescript7Options(configPath, async () => {
+    const native = await bundledDiagnostics(request);
+    return withoutInterop && native.unsupported !== true && native.callsNamespace === true
+      ? {
+          ...native,
+          diagnostics: withoutInteropErrors(native.diagnostics, { configPath, reportsFile }),
+        }
+      : native;
+  });
+}
+
 async function engineDiagnostics(request: PreEmitRequest): Promise<PreEmitResult> {
   const { ts, engine, configPath, projectRoot, projectNative, scopedConfigPath, reportsFile } =
     request;
@@ -149,10 +160,10 @@ async function engineDiagnostics(request: PreEmitRequest): Promise<PreEmitResult
     const rewritten = projectNative === undefined && changedByTypescript7(configPath);
     const bundledRequest = { ...request, compiler, environment, rewritten, tsserverPath };
     const native = await (projectNative === undefined
-      ? withTypescript7Options(configPath, async () => bundledDiagnostics(bundledRequest))
+      ? interopCorrected(bundledRequest)
       : bundledDiagnostics(bundledRequest));
     if (native.unsupported !== true) {
-      return projectNative === undefined ? withOwnInterop(native, request) : native;
+      return { diagnostics: native.diagnostics, files: native.files };
     }
   }
   if (projectNative !== undefined) {
@@ -166,22 +177,6 @@ async function engineDiagnostics(request: PreEmitRequest): Promise<PreEmitResult
     });
   }
   return { diagnostics: projectDiagnostics(ts, { configPath, projectRoot, reportsFile }) };
-}
-
-function withOwnInterop(
-  { callingFiles, ...native }: NativeResult,
-  { ts, configPath, projectRoot, reportsFile }: PreEmitRequest,
-): PreEmitResult {
-  if (callingFiles === undefined || !hasNoInterop(configPath)) {
-    return native;
-  }
-  const own = valueOr(
-    () => projectDiagnostics(ts, { configPath, projectRoot, reportsFile }),
-    undefined,
-  );
-  return own === undefined
-    ? native
-    : { ...native, diagnostics: settledByOwnCompiler(native.diagnostics, own, callingFiles) };
 }
 
 function compilerServer(

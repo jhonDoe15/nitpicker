@@ -99,7 +99,7 @@ export type NativeOutcome =
   | {
       readonly diagnostics: readonly TypeScript.Diagnostic[];
       readonly files?: ProgramFiles | undefined;
-      readonly callingFiles?: ReadonlySet<string>;
+      readonly callsNamespace?: boolean;
       readonly unsupported?: undefined;
     }
   | {

@@ -23,7 +23,7 @@ import {
   withoutRootConfigLocation,
 } from './native-api.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
-import { filesCallingNamespaces } from './interop/namespace-imports.mts';
+import { namesNamespaceImport } from './interop/namespace-imports.mts';
 import { reportedOf } from './reported/reported-files.mts';
 import { asksGlobalDiagnostics } from './globals/global-diagnostics.mts';
 import { checkedRequests, reportedFileNames } from './reported/reported-requests.mts';
@@ -212,7 +212,8 @@ export function settledDiagnostics(
     return { unsupported: true };
   }
   const reported = reportedOf(diagnostics, reportsFile);
-  return { ...shapedDiagnostics(ts, reported), files, ...filesCallingNamespaces(reported) };
+  const callsNamespace = reported.some(namesNamespaceImport);
+  return { ...shapedDiagnostics(ts, reported), files, callsNamespace };
 }
 
 function ownDiagnostics(

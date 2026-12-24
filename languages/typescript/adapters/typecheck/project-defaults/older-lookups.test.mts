@@ -1,5 +1,4 @@
 import path from 'node:path';
-import type TypeScript from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { temporaryProjectMaker } from '../../../../../core/test-support/temporary-roots.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
@@ -8,19 +7,6 @@ import { preEmitDiagnostics } from '../typescript-program.mts';
 const writtenProject = temporaryProjectMaker('nitpicker-older-lookups-');
 
 const COMMONJS = { module: 'commonjs', target: 'es2020' };
-
-function compilerOf(version: string): typeof TypeScript {
-  const ts = typescriptApi();
-  return version.startsWith('6.')
-    ? ts
-    : {
-        ...ts,
-        parseJsonConfigFileContent: (json: unknown, ...rest) => {
-          const parsed = ts.parseJsonConfigFileContent(json, ...rest);
-          return { ...parsed, options: { esModuleInterop: false, ...parsed.options } };
-        },
-      };
-}
 
 async function check(
   version: string,
@@ -38,7 +24,7 @@ async function check(
   });
   const projectRoot = path.join(root, 'packages/app');
   const diagnostics = await preEmitDiagnostics({
-    ts: compilerOf(version),
+    ts: typescriptApi(),
     engine: 'native',
     configPath: path.join(projectRoot, 'tsconfig.json'),
     configName: 'tsconfig.json',
@@ -121,6 +107,19 @@ describe('a callable module imported as a namespace', () => {
     const off = { ...COMMONJS, esModuleInterop: false, ignoreDeprecations: '6.0' };
 
     expect(byName(await check('6.0.3', off, files))).toEqual([...REAL, 'other.ts:95 TS2322']);
+  });
+
+  it('leaves an error only TypeScript 7 reports as it is without such a call', async () => {
+    const unset = { ...COMMONJS, strict: undefined };
+    const untyped = 'export function untyped(value) { return value; }\n';
+
+    expect(
+      await check('5.9.3', unset, {
+        ...files,
+        'packages/app/src/calls.ts': `${files['packages/app/src/calls.ts']}${untyped}`,
+        'packages/app/src/other.ts': untyped,
+      }),
+    ).toEqual(['calls.ts:164 TS7006', 'other.ts:24 TS7006', 'calls.ts:133 TS2345']);
   });
 
   it.each([

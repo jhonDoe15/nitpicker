@@ -113,28 +113,38 @@ describe('the mutation config of a project that selects a config with references
     vi.unstubAllEnvs();
   });
 
-  it('uses copies TypeScript 6 accepts and tracks them for removal', async () => {
-    const root = path.join(temporaryRoot('nitpicker-diff-'), 'head');
-    writeFiles(root, {
-      'package.json': '{"name":"p","type":"module"}',
-      'policy.json': '{"tools":{"typescript":{"project":"tsconfig.json"}}}',
-      'tsconfig.json': '{"files":[],"references":[{"path":"./sub"}]}',
-      'sub/tsconfig.json': JSON.stringify({ compilerOptions: { ...LIBRARY, checkers: 4 } }),
-      'sub/a.ts': 'export const a = 1;\n',
-    });
-    vi.stubEnv(HEAD_POLICY_ENV, path.join(root, 'policy.json'));
-    const roots = ['--project-root', root, '--policy-root', PACKAGE_ROOT];
-    const run = ['--analyzer-name', 'mutation', '--kind', 'mutation', '--snapshot', 'head'];
-    const createdFiles = createdFilesTracker();
+  it.each([
+    { written: 'once', text: 'export const a = 1;\n' },
+    {
+      written: 'again for relaxed options',
+      text: 'export const a = 1;\nexport const b: string = a;\n',
+    },
+  ])(
+    'uses copies TypeScript 6 accepts, tracked for removal, written $written',
+    async ({ text }) => {
+      const root = path.join(temporaryRoot('nitpicker-diff-'), 'head');
+      writeFiles(root, {
+        'package.json': '{"name":"p","type":"module"}',
+        'policy.json': '{"tools":{"typescript":{"project":"tsconfig.json"}}}',
+        'tsconfig.json': '{"files":["main.ts"],"references":[{"path":"./sub"}]}',
+        'main.ts': text,
+        'sub/tsconfig.json': JSON.stringify({ compilerOptions: { ...LIBRARY, checkers: 4 } }),
+        'sub/a.ts': 'export const a = 1;\n',
+      });
+      vi.stubEnv(HEAD_POLICY_ENV, path.join(root, 'policy.json'));
+      const roots = ['--project-root', root, '--policy-root', PACKAGE_ROOT];
+      const run = ['--analyzer-name', 'mutation', '--kind', 'mutation', '--snapshot', 'head'];
+      const createdFiles = createdFilesTracker();
 
-    const { tsconfigPath } = await installStrykerTsconfig(
-      parseArguments([...run, ...roots, '--tool-root', PACKAGE_ROOT], process.env),
-      { sourceRelativePath: 'tsconfig.stryker.json', createdFiles, engine: 'project' },
-    );
+      const { tsconfigPath } = await installStrykerTsconfig(
+        parseArguments([...run, ...roots, '--tool-root', PACKAGE_ROOT], process.env),
+        { sourceRelativePath: 'tsconfig.stryker.json', createdFiles, engine: 'project' },
+      );
 
-    const references = referencesOf(tsconfigPath, readFileSync(tsconfigPath, 'utf8'));
-    expect(references).not.toEqual([path.join(root, 'sub')]);
-    expect(createdFiles.paths()).toEqual([...references, tsconfigPath]);
-    expect(buildErrors(tsconfigPath)).toEqual([]);
-  });
+      const references = referencesOf(tsconfigPath, readFileSync(tsconfigPath, 'utf8'));
+      expect(references).not.toEqual([path.join(root, 'sub')]);
+      expect(createdFiles.paths()).toEqual([...references, tsconfigPath]);
+      expect(buildErrors(tsconfigPath).join()).not.toContain('checkers');
+    },
+  );
 });

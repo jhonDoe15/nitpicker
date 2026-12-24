@@ -79,15 +79,17 @@ describe('a message without the types a compiler could cut short', () => {
     expect(identified(message)).toBe(message);
   });
 
-  it('keeps only what comes before the first path of a type that is cut or could be', () => {
+  it('keeps a type that is cut or could be only through its first whole reference', () => {
     const long = `Map<${imported('a')}, ${'x'.repeat(100)}>`;
+    const deep = `${imported(`${'folder/'.repeat(40)}a`)}, string]`;
 
     expect(identified(`Type 'Set<${imported('a')} | ...' is not 'string'.`)).toBe(
-      `Type 'Set<import("' is not 'string'.`,
+      `Type 'Set<${imported('a')}' is not 'string'.`,
     );
     expect(identified(`Type '${long}' is not 'string'.`)).toBe(
-      `Type 'Map<import("' is not 'string'.`,
+      `Type 'Map<${imported('a')}' is not 'string'.`,
     );
+    expect(identified(`Type '[${deep}'.`)).toBe(`Type '[import("'.`);
     expect(identified(`Type '[import("C:/chec...'.\n  Next line.`)).toBe(
       `Type '[import("'.\n  Next line.`,
     );
