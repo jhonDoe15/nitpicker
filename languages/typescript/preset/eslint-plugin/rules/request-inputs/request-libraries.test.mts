@@ -33,6 +33,9 @@ tester.run('no-uncoerced-request-input on request schemas', rule, {
     `${HONO}${ZOD}export const route = zValidator('json', z.object({ limit: z.number() }));`,
     `${ZOD}export const route = { schema: { body: z.object({ limit: z.number() }) } };`,
     `export const route = { schema: { querystring: { type: 'object', properties: { limit: { type: 'integer' } } } } };`,
+    `${ZOD}export function show(c) { return z.object({ page: z.number() }).parse(c.req.toString()); }`,
+    `${ZOD}export function show(req) { return z.object({ page: z.number() }).parse(req.constructor); }`,
+    `${ZOD}export const route = { schema: { toString: z.object({ page: z.number() }) } };`,
     `import { parse } from './schemas';\nexport function list(req) { return parse(req.query); }`,
   ],
   invalid: [
