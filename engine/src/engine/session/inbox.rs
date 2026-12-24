@@ -4,11 +4,14 @@
 //! renaming it to `<id>.<suffix>.taken` and answers with `<id>.answer.json` (renamed from `.part` once whole). A file
 //! named `finish` ends the session once every request is answered. `engine/README.md` describes the files.
 use crate::engine::stop::Stop;
+use callers::Caller;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+pub mod callers;
 
 const SESSION: &str = "session.json";
 const ALIVE: &str = "alive";
@@ -57,24 +60,26 @@ impl Inbox {
         Ok(Inbox { folder: folder.to_path_buf(), beating })
     }
 
-    /// Claims the requests that arrived, oldest first: their ids and the paths they are read from now.
-    pub fn take(&self, suffix: &str) -> Vec<(String, PathBuf)> {
-        let ending = format!(".{suffix}");
+    /// Claims the requests that arrived, by kind (the place of their suffix in `suffixes`) and oldest first: their
+    /// kinds, their ids and the paths they are read from now.
+    pub fn take(&self, suffixes: &[&str]) -> Vec<(usize, String, PathBuf)> {
         let Ok(listed) = std::fs::read_dir(&self.folder) else { return Vec::new() };
-        let mut found: Vec<(SystemTime, String, PathBuf)> = listed
+        let mut found: Vec<(usize, SystemTime, String, PathBuf)> = listed
             .flatten()
             .filter_map(|entry| {
                 let name = entry.file_name().to_string_lossy().into_owned();
-                let id = name.strip_suffix(&ending)?.to_string();
-                Some((entry.metadata().and_then(|metadata| metadata.modified()).unwrap_or(UNIX_EPOCH), id, entry.path()))
+                let of = |suffix: &&str| name.strip_suffix(suffix)?.strip_suffix('.');
+                let (kind, id) = suffixes.iter().enumerate().find_map(|(kind, suffix)| Some((kind, of(suffix)?)))?;
+                let id = id.to_string();
+                Some((kind, entry.metadata().and_then(|metadata| metadata.modified()).unwrap_or(UNIX_EPOCH), id, entry.path()))
             })
             .collect();
         found.sort();
         found
             .into_iter()
-            .filter_map(|(_, id, path)| {
+            .filter_map(|(kind, _, id, path)| {
                 let taken = PathBuf::from(format!("{}.taken", path.display()));
-                std::fs::rename(&path, &taken).ok().map(|()| (id, taken))
+                std::fs::rename(&path, &taken).ok().map(|()| (kind, id, taken))
             })
             .collect()
     }
@@ -137,12 +142,14 @@ pub fn submit(folder: &Path, suffix: &str, request: &str) -> Result<(), String> 
     let session = std::fs::read_to_string(folder.join(SESSION)).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
     let pid = session.and_then(|session| session["pid"].as_u64());
     let id = format!("{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_nanos()));
+    let caller = Caller::announce(folder, &id);
     let path = folder.join(format!("{id}.{suffix}"));
     write_whole(&path, request).map_err(|problem| format!("cannot write in {}: {problem}", folder.display()))?;
     let answer = folder.join(format!("{id}{ANSWER}"));
     let mut pause = Duration::from_millis(2);
     loop {
         if let Some(found) = read_answer(&answer) {
+            caller.served();
             return found;
         }
         if let Err(problem) = alive(folder, pid) {
@@ -162,4 +169,26 @@ fn read_answer(answer: &Path) -> Option<Result<(), String>> {
         Some("done") => Ok(()),
         _ => Err(format!("the session could not serve it: {}", answer["reason"].as_str().unwrap_or("no reason given"))),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requests_are_taken_by_kind_and_then_by_age() {
+        let folder = std::env::temp_dir().join(format!("np-inbox-take-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("folder");
+        let inbox = Inbox { folder: folder.clone(), beating: Arc::new(AtomicBool::new(false)) };
+        for (age, name) in ["x.two.json", "b.one.json", "a.one.json", "a.answer.json", "c.one.json.part"].iter().enumerate() {
+            let file = std::fs::File::create(folder.join(name)).expect("file");
+            file.set_modified(UNIX_EPOCH + Duration::from_secs(1000 + age as u64)).expect("time");
+        }
+        let suffixes = ["one.json", "two.json"];
+        let taken: Vec<(usize, String)> = inbox.take(&suffixes).into_iter().map(|(kind, id, _)| (kind, id)).collect();
+        assert_eq!(taken, [(0, "b".into()), (0, "a".into()), (1, "x".into())]);
+        assert!(inbox.take(&suffixes).is_empty());
+        let _ = std::fs::remove_dir_all(folder);
+    }
 }

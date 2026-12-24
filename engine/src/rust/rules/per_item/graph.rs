@@ -34,14 +34,13 @@ impl Facts {
     }
 }
 
-fn unambiguous(mut files: BTreeMap<String, Facts>) -> BTreeMap<String, Facts> {
+pub fn declared_twice<'n>(names: impl Iterator<Item = &'n String>) -> HashSet<String> {
     let mut seen = HashSet::new();
-    let mut twice = HashSet::new();
-    for name in files.values().flat_map(|facts| &facts.declared) {
-        if !seen.insert(name.clone()) {
-            twice.insert(name.clone());
-        }
-    }
+    names.filter(|name| !seen.insert(*name)).cloned().collect()
+}
+
+fn unambiguous(mut files: BTreeMap<String, Facts>) -> BTreeMap<String, Facts> {
+    let twice = declared_twice(files.values().flat_map(|facts| &facts.declared));
     for facts in files.values_mut() {
         facts.calls.retain(|(_, called)| !twice.contains(called));
         facts.in_loops.retain(|(called, _)| !twice.contains(called));

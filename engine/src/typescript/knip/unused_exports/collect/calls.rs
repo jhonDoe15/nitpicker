@@ -4,7 +4,6 @@
 use super::declarators::required_by;
 use super::{Collector, DEFAULT, How, element_expression, string_value};
 use crate::typescript::knip::unused_exports::imports::{Phase, Site};
-use crate::typescript::resolve::Resolution;
 use oxc_ast::ast::{
     Argument, ArrowFunctionExpression, BindingPattern, CallExpression, Expression, ImportDeclaration,
     ImportDeclarationSpecifier, ModuleExportName, ObjectPropertyKind, PropertyKey, TaggedTemplateExpression,
@@ -194,11 +193,7 @@ impl Collector<'_> {
 
     /// An import with `IMPORT_FLAGS.ENTRY`.
     fn add_entry(&mut self, specifier: &str, at: u32) {
-        match self.modules.classify(specifier, self.file) {
-            Resolution::Project(target) => self.facts.entries.push(target),
-            Resolution::Unsure => self.unsure("a file of a child_process call"),
-            _ => {}
-        }
+        self.facts.entries.extend(self.target(specifier));
         self.add_import(specifier, None, None, None, How::Plain, Site::new(at, false, Phase::Walk));
     }
 

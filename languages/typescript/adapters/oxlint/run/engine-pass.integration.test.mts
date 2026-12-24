@@ -196,10 +196,12 @@ describe('typed plugin rules handed to the engine', () => {
   );
 });
 
-const booleanPolicy = typedPolicy.replace(
-  "rules: { 'nitpicker/no-mutating-method-in-domain': 'error' }",
-  "rules: { 'nitpicker/simpler-boolean-logic': 'error', 'nitpicker/shorter-boolean-logic': 'error' }",
-);
+const booleanPolicy = typedPolicy
+  .replace("files: ['src/**/*.ts']", "files: ['{src,tools}/**/*.ts']")
+  .replace(
+    "rules: { 'nitpicker/no-mutating-method-in-domain': 'error' }",
+    "rules: { 'nitpicker/simpler-boolean-logic': 'error', 'nitpicker/shorter-boolean-logic': 'error' }",
+  );
 
 const booleanLogic = [
   'export function same(ready: boolean): boolean {',
@@ -207,6 +209,15 @@ const booleanLogic = [
   '}',
   'export function narrower(a: boolean, b: boolean): boolean {',
   '  return (a && b) || (a && !b);',
+  '}',
+].join('\n');
+
+const comparisonLogic = [
+  'export function differs(a: number, b: number): boolean {',
+  '  return !(a === b);',
+  '}',
+  'export function narrower(a: number, b: number): boolean {',
+  '  return (a === 1 && b === 2) || (a === 1 && b !== 2);',
   '}',
 ].join('\n');
 
@@ -219,8 +230,13 @@ describe('boolean-logic rules handed to the engine', () => {
       include: ['src/**/*.ts'],
     }),
     'src/logic.ts': booleanLogic,
+    'tools/logic.ts': comparisonLogic,
   });
   removedAfterAll(booleanRoot);
+  const reported = [
+    '2 | 10 | nitpicker/simpler-boolean-logic',
+    '5 | 10 | nitpicker/shorter-boolean-logic',
+  ];
 
   it.skipIf(findEngine(process.env) === undefined || nativeCompilerPath() === undefined)(
     'run with the types of the file and replay without the residual ESLint pass',
@@ -241,11 +257,24 @@ describe('boolean-logic rules handed to the engine', () => {
         messages.map(({ ruleId, line, column }) => [line, column, ruleId].join(' | ')),
       );
 
-      expect(lines.sort()).toEqual([
-        '2 | 10 | nitpicker/simpler-boolean-logic',
-        '5 | 10 | nitpicker/shorter-boolean-logic',
-      ]);
+      expect(lines.sort()).toEqual(reported);
       expect(staged.flat()).toEqual([]);
+    },
+  );
+
+  it.skipIf(findEngine(process.env) === undefined || nativeCompilerPath() === undefined)(
+    'run without types on a file outside the TypeScript project',
+    async () => {
+      const results = await lintProject({
+        root: booleanRoot,
+        patterns: ['tools/**/*.ts'],
+        projectConfigName: 'tsconfig.json',
+      });
+      const lines = results.flatMap(({ messages }) =>
+        messages.map(({ ruleId, line, column }) => [line, column, ruleId].join(' | ')),
+      );
+
+      expect(lines.sort()).toEqual(reported);
     },
   );
 });

@@ -250,6 +250,15 @@ describe('neutralGit', () => {
   });
 });
 
+describe('the ignored folders inside some folders', () => {
+  it('names the ignored folder around them, where Git ends with an internal error', () => {
+    const root = gitProject({ '.gitignore': 'a/\nd/e/\n', 'a/b/one.ts': '', 'd/e/two.ts': '' });
+
+    expect(ignoredFolders(root, ['a/b'])).toEqual(['a']);
+    expect(ignoredFolders(root, ['d'])).toEqual(['d/e']);
+  });
+});
+
 describe('the listing of a repository in an unusual state', () => {
   it('lists a file with unresolved merge stages once', () => {
     const root = gitProject({ 'f.txt': 'base\n' });

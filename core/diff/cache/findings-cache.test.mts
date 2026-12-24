@@ -52,6 +52,10 @@ describe('cache key', () => {
       'near-duplicate engine being off',
       { environment: { ...ENGINE, NITPICKER_NEAR_DUPLICATE_ENGINE: 'off' } },
     ],
+    [
+      'dead-code engine being off',
+      { environment: { ...ENGINE, NITPICKER_DEAD_CODE_ENGINE: 'off' } },
+    ],
   ])('changes with the %s', (_label, change) => {
     expect(cacheKey({ ...key, ...change })).not.toBe(cacheKey(key));
   });

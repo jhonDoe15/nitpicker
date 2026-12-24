@@ -30,7 +30,7 @@ const TYPE_SYNTAX: [&str; 6] =
 
 struct Scan<'s> {
     source: &'s str,
-    types: &'s RefCell<Types>,
+    types: Option<&'s RefCell<Types>>,
     type_syntax: Vec<(u32, u32)>,
     comments: Vec<(u32, u32)>,
     found: Vec<(Found, Option<String>)>,
@@ -41,11 +41,11 @@ fn holds_any((start, end): (u32, u32), inner: &[(u32, u32)]) -> bool {
 }
 
 /// `booleanTypes`: a name, member read or call whose type is `boolean` or a union of boolean types only.
-fn is_boolean_typed(types: &RefCell<Types>, node: Node) -> bool {
+fn is_boolean_typed(types: Option<&RefCell<Types>>, node: Node) -> bool {
     if !TYPE_PROBES.contains(&node.kind()) {
         return false;
     }
-    let mut types = types.borrow_mut();
+    let Some(mut types) = types.map(RefCell::borrow_mut) else { return false };
     let Some(kind) = types.type_at(node.start(), node.end()) else {
         types.refuse("the compiler has no type for a part of a boolean condition");
         return false;
@@ -138,7 +138,8 @@ fn message(found: &Found) -> String {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
+    let Some((view, _)) = context.estree else { return };
+    let types = context.types;
     if view.nodes().any(nested_too_deep) {
         return;
     }
@@ -153,7 +154,7 @@ pub fn check(context: &mut Context) {
         if is_checked_expression(node) {
             scan.check_expression(node, &mut seen);
         }
-        if types.borrow().refused.is_some() {
+        if types.is_some_and(|types| types.borrow().refused.is_some()) {
             return;
         }
     }

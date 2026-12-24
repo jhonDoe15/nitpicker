@@ -16,6 +16,7 @@ const GOOGLE_CHECKS = [
   '  <module name="TreeWalker">',
   '    <module name="GoogleNonConstantFieldName"/>',
   '    <module name="MethodName"><property name="format" value="^[a-z]$"/></module>',
+  '    <module name="IllegalTokenText"><property name="format" value="x"/></module>',
   '    <module name="TodoComment"><property name="id" value="TodoFormat"/></module>',
   '  </module>',
   '</module>',

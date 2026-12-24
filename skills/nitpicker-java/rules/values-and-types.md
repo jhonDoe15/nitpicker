@@ -195,7 +195,9 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   sub-result (`pmd/RepeatedCall`); declare a local after the early exit that does not read it
   (`pmd/WorkBeforeEarlyExit`); and read and handle one file at a time instead of reading every file
   into a list that is walked once (`pmd/ReadAllBeforePass`). Walk a directory with `Files.find` or
-  `Files.walkFileTree` when you need the kind or size of each entry (`pmd/StatPerListedEntry`).
+  `Files.walkFileTree` when you need the kind or size of each entry (`pmd/StatPerListedEntry`), with
+  `FileVisitOption.FOLLOW_LINKS` when linked files count: without it a symbolic link is described as a
+  link, and with it the walk also enters linked folders.
 - Index an unchanging field collection once (a `Map` by the compared value, filled where the field is
   filled) instead of scanning it in a method called from a loop or many places
   (`pmd/ScanPerCallOverFixedCollection`), and create a cache once for the unit its answers hold for,

@@ -71,7 +71,7 @@ function repositoryDigest(repositoryRoot: string, skipped: readonly string[]): s
       '--no-ext-diff',
       '--',
       '.',
-      ...exclusions.map((excluded) => `:(exclude)${excluded}`),
+      ...exclusions.map((excluded) => `:(exclude,literal)${excluded}`),
     ]),
   );
   for (const file of untrackedFiles(repositoryRoot, exclusions)) {

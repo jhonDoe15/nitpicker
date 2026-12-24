@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
-import { familyTasks } from './maven-module.mts';
+import { familyTasks, spotbugsTask } from './maven-module.mts';
 import { buildAndTest } from '../quick/maven-test-phase.mts';
 import { type ModuleDescription, reactorModules } from '../typed/module-description.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
@@ -150,6 +150,35 @@ describe('familyTasks', () => {
       ['runCheckstyle', request.checkstyle],
       ['runStructure', request.structure],
     ]);
+  });
+});
+
+describe('spotbugsTask', () => {
+  it.each([
+    [
+      { auxClasspath: ['/classes'], spotbugsModule: { id: 'java' } },
+      'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
+    ],
+    [{ spotbugsModule: { id: 'java' } }, undefined],
+  ])('leaves a module with Kotlin sources to SpotBugs: %j', (kotlin, reason) => {
+    const environment = { JAVA_HOME: '/jdk' };
+    const { options } = spotbugsTask(
+      {},
+      { kotlin, classpaths: { mainCompile: ['/m2/a.jar'] }, projectRoot: '/repo', environment },
+    );
+
+    expect(fieldOf(options, 'leftBecause')).toBe(reason);
+    expect(fieldOf(options, 'engine')).toEqual(
+      reason === undefined ? { compileClasspath: ['/m2/a.jar'], environment } : undefined,
+    );
+  });
+
+  it('gives SpotBugs no engine without an environment', () => {
+    const tasks = [undefined, null].map((environment) =>
+      spotbugsTask({}, { kotlin: {}, classpaths: {}, projectRoot: '/repo', environment }),
+    );
+
+    expect(tasks.map(({ options }) => fieldOf(options, 'engine'))).toEqual([undefined, undefined]);
   });
 });
 

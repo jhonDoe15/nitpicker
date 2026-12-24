@@ -1,0 +1,54 @@
+{
+  "issue": 3998,
+  "language": "rust",
+  "rules": ["no-unflushed-async-writer"],
+  "expect": "Reports a Tokio file or buffered writer dropped after its last write, which nothing the engine runs today reports. No wrong reports.",
+  "cases": [
+    {
+      "name": "databend-local-put",
+      "kind": "fix",
+      "repo": "https://github.com/databendlabs/databend",
+      "commit": "4e8f8849a0fa2e458ac20ad4a2eb4d3ef218b27b",
+      "fixed": "908f0b425f08145a569c7f8f9f279b6abf3d07d1",
+      "files": ["common/dal/Cargo.toml", "common/dal/src/impls/local.rs"],
+      "at": [
+        {
+          "file": "common/dal/src/impls/local.rs",
+          "lines": [95, 95]
+        },
+        {
+          "file": "common/dal/src/impls/local.rs",
+          "lines": [119, 119]
+        }
+      ]
+    },
+    {
+      "name": "nym-replay-filter",
+      "kind": "sample",
+      "repo": "https://github.com/nymtech/nym",
+      "commit": "053a6e54c18c2dbe81a3bb22889266f64bb425d2",
+      "files": ["nym-node/Cargo.toml", "nym-node/src/node/replay_protection/background_task.rs"]
+    },
+    {
+      "name": "windmill-docker-config",
+      "kind": "sample",
+      "repo": "https://github.com/windmill-labs/windmill",
+      "commit": "be4474ba0ac5627ffdffb0f00ed9a887121ded23",
+      "files": ["backend/windmill-worker/Cargo.toml", "backend/windmill-worker/src/docker_v2.rs"]
+    },
+    {
+      "name": "modrinth-fetch",
+      "kind": "sample",
+      "repo": "https://github.com/modrinth/code",
+      "commit": "40db6f53103793ff08b8b725e09094a7091bba91",
+      "files": ["packages/app-lib/Cargo.toml", "packages/app-lib/src/util/fetch.rs"]
+    },
+    {
+      "name": "crates-io-smoke-test",
+      "kind": "sample",
+      "repo": "https://github.com/rust-lang/crates.io",
+      "commit": "71b54c207f4895063d8dd03655b336cf37768f53",
+      "files": ["crates/crates_io_smoke_test/Cargo.toml", "crates/crates_io_smoke_test/src/main.rs"]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type TypeScript from 'typescript';
+import { runTemporaryFolder } from '../../../../../../shared/processes/run-folder/run-folder.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { runEngineSync } from '../../../../../../shared/engine/engine-run.mts';
 import { IMPORT_SCANS_VARIABLE } from '../../../../../../shared/engine/import-scans/import-scans-folder.mts';
@@ -100,7 +100,7 @@ export function engineSiblingFiles(request: EngineSiblingRequest): string[] | un
     checkNotRequired(environment, 'there is no engine binary');
     return undefined;
   }
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-siblings-'));
+  const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-siblings-'));
   try {
     return answerIn(folder, binary, request);
   } finally {

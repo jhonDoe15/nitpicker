@@ -21,7 +21,7 @@ export const WRITE_HEAD = [
   '',
 ].join('\n');
 
-const WRITE_HEAD_WITH_IN = WRITE_HEAD.replace('{ Repository }', '{ Repository, In }');
+export const WRITE_HEAD_WITH_IN = WRITE_HEAD.replace('{ Repository }', '{ Repository, In }');
 
 export function writeCases(project: Project): HeadedCases {
   return headedCases(project, {

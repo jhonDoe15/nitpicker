@@ -66,7 +66,7 @@ async function unusedFiles(
     baselineRoot: undefined,
     baselineMovesFile: undefined,
     mutationScope: undefined,
-    environment: {},
+    environment: process.env,
   });
   return findings
     .filter(({ rule }) => rules.includes(rule))

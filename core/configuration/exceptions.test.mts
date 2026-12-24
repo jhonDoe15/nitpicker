@@ -36,6 +36,49 @@ describe('hygiene exceptions', () => {
   );
 });
 
+describe('exceptions for a rule the preset does not run', () => {
+  const validated = (preset: string | undefined, rule: string) => () =>
+    validateConfig({
+      ...(preset === undefined ? {} : { preset }),
+      exceptions: [{ rule, paths: ['src/**'], reason: 'Fixture' }],
+    });
+
+  it.each([
+    ['typescript', 'integer-slip'],
+    [undefined, 'integer-slip'],
+    ['javascript', 'structure/integer-slip'],
+    ['java', 'structure/lossy-json-type'],
+    ['kotlin', 'structure/refused-member'],
+  ])('refuses, with the %s preset, %s', (preset, rule) => {
+    expect(validated(preset, rule)).toThrow(
+      `is "${rule}", which is not supported with "preset": "${preset ?? 'typescript'}": ` +
+        'that preset does not run the rule, so the exception would lift nothing',
+    );
+  });
+
+  it.each([
+    ['java', 'lossy-json-type'],
+    ['go', 'shallow-module'],
+    ['rust', 'data-clump'],
+  ])('leaves out of the rules it names, with the %s preset, %s', (preset, rule) => {
+    const refusal = validated(preset, rule);
+
+    expect(refusal).toThrow('or one of function-lines-limit');
+    expect(refusal).not.toThrow(new RegExp(`or one of .*\\b${rule}\\b`, 'u'));
+  });
+
+  it.each([
+    ['java', 'integer-slip'],
+    ['kotlin', 'integer-slip'],
+    ['kotlin', 'unread-setting'],
+    ['go', 'integer-slip'],
+    ['rust', 'shallow-module'],
+    ['javascript', 'lossy-json-type'],
+  ])('takes, with the %s preset, %s', (preset, rule) => {
+    expect(validated(preset, rule)).not.toThrow();
+  });
+});
+
 describe('package exceptions', () => {
   const entry = (fields: Readonly<Record<string, unknown>>) => ({
     paths: ['package.json'],
