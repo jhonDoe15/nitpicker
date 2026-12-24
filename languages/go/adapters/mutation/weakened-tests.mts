@@ -1,3 +1,4 @@
+import { excerpt } from '../../../../shared/values/text/cut.mts';
 import { mutantRuleId } from '../../../../shared/policy.mts';
 import { hash } from '../../../../shared/rules/finding-parts.mts';
 import { baselineRun, packagesOf, runMutant, runnersOf, testersOf } from './mutation-run.mts';
@@ -70,9 +71,7 @@ function baseTwins(
 }
 
 function inlineCode(value: unknown): string {
-  const text = String(value).replaceAll(/\s+/gu, ' ').trim();
-  const points = Array.from(text);
-  const shown = points.length > CODE_LIMIT ? `${points.slice(0, CODE_LIMIT).join('')}…` : text;
+  const shown = excerpt(value, CODE_LIMIT);
   return shown === '' ? "`''` (nothing)" : `\`${shown}\``;
 }
 

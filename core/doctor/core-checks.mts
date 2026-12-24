@@ -12,7 +12,7 @@ import { misnamedConfigNotes } from '../configuration/environment/misnamed-confi
 import { presetAnalyzers } from '../configuration/preset-analyzers.mts';
 import { assertProjectPeers } from '../init/preflight/project-peers.mts';
 import { isFile } from '../../shared/filesystem.mts';
-import { fieldOf, textOf } from '../../shared/values/readers.mts';
+import { textOf } from '../../shared/values/readers.mts';
 import { checked, ok, versionFound, whenStarts } from './doctor-checks.mts';
 import type { DoctorCheck, DoctorProject } from './doctor-types.mts';
 

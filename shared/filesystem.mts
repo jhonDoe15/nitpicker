@@ -148,8 +148,9 @@ export function writeLines<T>(
   file: string,
   items: readonly T[],
   lineOf: (item: T) => string,
+  flag: 'w' | 'wx' = 'w',
 ): void {
-  const descriptor = openSync(file, 'w');
+  const descriptor = openSync(file, flag);
   try {
     for (const item of items) {
       writeSync(descriptor, `${lineOf(item)}\n`);

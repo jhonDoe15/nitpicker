@@ -35,11 +35,16 @@ describe('stated value findings', () => {
   };
 
   it('reports an engine row as a report-only finding', () => {
-    expect(statedValueFindings(request, answering([ROW]))).toMatchObject([
+    expect(statedValueFindings(request, answering([ROW]))).toEqual([
       {
         tool: 'structure',
         rule: 'repeated-format',
         path: 'src/a.ts',
+        identity: 'repeated-format:6b2c235e1fb1ed0d8cce73cb',
+        message:
+          'The regex `x` is also written in src/b.ts. If this is intended, add ' +
+          '{"rule":"repeated-format","paths":["src/a.ts"],"reason":"..."} ' +
+          'to "exceptions" in nitpicker.config.json.',
         classification: 'descriptive',
         location: { line: 3 },
       },
@@ -52,14 +57,15 @@ describe('stated value findings', () => {
   });
 
   it('accepts an exception entry and names the presets that run each rule', () => {
-    expect(SHARED_EXCEPTION_RULES).toEqual(
-      expect.arrayContaining(['repeated-format', 'restated-list']),
-    );
+    const accepted = new Set<string>(SHARED_EXCEPTION_RULES);
+    expect(['repeated-format', 'restated-list'].filter((rule) => !accepted.has(rule))).toEqual([]);
     const columns = statedRules(STATED_RULE_IDS).map((rule) => rule.enforcedBy);
-    expect(columns).toMatchObject([
-      { typescript: true, kotlin: false, rust: true },
-      { javascript: false, java: true, python: false },
-      { javascript: true, kotlin: false, rust: true },
+    const none = { kotlin: false, python: false, go: false };
+    const withRust = { ...none, typescript: true, javascript: true, java: true, rust: true };
+    expect(columns).toEqual([
+      withRust,
+      { ...none, typescript: true, javascript: false, java: true, rust: false },
+      withRust,
     ]);
   });
 

@@ -1,6 +1,7 @@
-import { closeSync, mkdtempSync, openSync, rmSync, writeSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { writeLines } from '../filesystem.mts';
 import { findEngine } from '../engine/engine-binary.mts';
 import { engineEnvironment } from '../engine/engine-environment.config.mts';
 import { readEngineLinesSync } from '../engine/engine-rows.mts';
@@ -104,24 +105,13 @@ function pairsOf(list: readonly PreparedUnit[], found: readonly [number, number]
     .map((key) => [present(list[Math.floor(key / count)]), present(list[key % count])]);
 }
 
-function writeLines(file: string, values: readonly unknown[]): void {
-  const descriptor = openSync(file, 'w');
-  try {
-    for (const value of values) {
-      writeSync(descriptor, `${JSON.stringify(value)}\n`);
-    }
-  } finally {
-    closeSync(descriptor);
-  }
-}
-
 function writeInput(
   file: string,
   values: readonly unknown[],
   environment: Environment,
 ): string | undefined {
   try {
-    writeLines(file, values);
+    writeLines(file, values, (value) => JSON.stringify(value));
     return undefined;
   } catch (error) {
     const reason = `its input could not be written: ${String(error)}`;

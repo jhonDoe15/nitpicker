@@ -1,4 +1,4 @@
-import type { RuleEntry, RuleKeys } from '../typed/rule-types.mts';
+import type { LanguageColumns, RuleEntry, RuleKeys } from '../typed/rule-types.mts';
 
 export const STATED_RULE_IDS = {
   repeatedFormat: 'repeated-format',
@@ -6,27 +6,31 @@ export const STATED_RULE_IDS = {
   secondLibrary: 'second-library',
 };
 
+const CHECK = 'structure';
+
+const SCRIPT_JAVA_AND_RUST: LanguageColumns = {
+  typescript: true,
+  javascript: true,
+  java: true,
+  kotlin: false,
+  python: false,
+  go: false,
+  rust: true,
+};
+
 export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] {
   return [
     {
       id: ids.repeatedFormat,
-      check: 'structure',
+      check: CHECK,
       limit:
         'report-only: one regex with the same pattern and flags written in two or more production files of one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or `Cargo.toml`): a regex literal or `new RegExp` of strings, Java `Pattern.compile` and Rust `Regex::new` of a string; a pattern under 12 characters, with fewer than 4 characters of its own, or that is one plain word with anchors states no format and is left out',
-      enforcedBy: {
-        typescript: true,
-        javascript: true,
-        java: true,
-        kotlin: false,
-        python: false,
-        go: false,
-        rust: true,
-      },
+      enforcedBy: SCRIPT_JAVA_AND_RUST,
       reportOnly: true,
     },
     {
       id: ids.restatedList,
-      check: 'structure',
+      check: CHECK,
       limit:
         'report-only: a TypeScript union of 3 or more strings that equals a constant array, `Set` or string enum, or a Java `List.of`, `Set.of`, `Arrays.asList` or array of 3 or more strings that equals the constants of an enum, when both are in one file or one file imports the other (Java: or both are in one folder)',
       enforcedBy: {
@@ -42,18 +46,10 @@ export function statedRules(ids: RuleKeys<typeof STATED_RULE_IDS>): RuleEntry[] 
     },
     {
       id: ids.secondLibrary,
-      check: 'structure',
+      check: CHECK,
       limit:
         'report-only: a production file that imports a second library for a job (dates, HTTP requests, data validation, application state, logging, JSON, command line arguments) that another library of the same package already does in more files; a tie, type-only imports, files that import both, adapters, build scripts and configuration files, and a date library a picker of the package requires are left alone',
-      enforcedBy: {
-        typescript: true,
-        javascript: true,
-        java: true,
-        kotlin: false,
-        python: false,
-        go: false,
-        rust: true,
-      },
+      enforcedBy: SCRIPT_JAVA_AND_RUST,
       reportOnly: true,
     },
   ];

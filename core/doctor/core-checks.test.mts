@@ -68,7 +68,7 @@ describe('the checks every preset gets from nitpicker doctor', () => {
 });
 
 describe('the versions a tool reports', () => {
-  const command = { args: ['--version'], pattern: /tool (\d+(?:\.\d+)+)/u };
+  const command = { args: ['--version'], pattern: /tool (\d+(?:\.\d+)+)/u, shell: false };
 
   it.skipIf(process.platform === 'win32')('reads them, and refuses a tool that fails', () => {
     expect(reportedVersion(script('versioned', 'echo tool 1.2.3'), command)).toBe('1.2.3');

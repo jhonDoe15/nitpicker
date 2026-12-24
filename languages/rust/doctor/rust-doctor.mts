@@ -8,6 +8,7 @@ export function rustDoctor({ projectRoot }: DoctorProject): readonly DoctorCheck
         args: ['--version'],
         pattern: /^cargo (\S+)/mu,
         cwd: projectRoot,
+        shell: false,
       });
       return versionFound('rust', { version, at: 'cargo' });
     }),
