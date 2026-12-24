@@ -130,17 +130,28 @@ impl Serde {
     }
 }
 
-/// The names one `use` path brings in, its spaces taken out and ` as ` written `@`:
-/// `a::{b, c@d}` brings `b` and `d`. Globs and nested lists bring nothing the reading can name.
+/// The names one `use` path brings in, its spaces taken out and ` as ` written `@`: `a::{b, c@d, e::{f}}` brings
+/// `b`, `d` and `f`. A glob brings nothing the reading can name.
 fn brought(path: &str) -> Vec<(String, String)> {
-    let Some((prefix, list)) = path.split_once("::{") else {
+    let Some((prefix, list)) = path.split_once('{') else {
         return one(path).into_iter().collect();
     };
     let list = list.strip_suffix('}').unwrap_or_default();
-    if list.contains('{') {
-        return Vec::new();
-    }
-    list.split(',').filter_map(|part| one(&format!("{prefix}::{part}"))).collect()
+    parts(list).into_iter().flat_map(|part| brought(&format!("{prefix}{part}"))).collect()
+}
+
+/// The entries of a `use` list, split at the commas outside its nested lists.
+fn parts(list: &str) -> Vec<&str> {
+    let mut depth = 0usize;
+    let split = list.split(|letter: char| {
+        match letter {
+            '{' => depth += 1,
+            '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        letter == ',' && depth == 0
+    });
+    split.filter(|part| !part.is_empty()).collect()
 }
 
 fn one(path: &str) -> Option<(String, String)> {

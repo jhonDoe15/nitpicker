@@ -160,3 +160,31 @@ fn an_impl_that_derive_gives_is_reported() {
 fn an_impl_that_does_anything_else_is_left_alone() {
     assert_eq!(lines(&HandwrittenDerive, "src/a.rs", OWN), Vec::<usize>::new());
 }
+
+const NESTED: &str = r#"
+use std::{hash::{Hash as Digest, Hasher}, fmt::{self}};
+use {core::clone::Clone, crate::{traits::{Copy}, other::*}};
+#[derive(PartialEq, Eq)]
+pub struct A(u32);
+impl Digest for A {
+    fn hash<H: Hasher>(&self, state: &mut H) { self.0.hash(state); }
+}
+#[derive(PartialEq, Eq)]
+pub struct B(u32);
+impl Hash for B {
+    fn hash<H: Hasher>(&self, state: &mut H) { self.0.hash(state); }
+}
+impl Clone for B {
+    fn clone(&self) -> Self { B(self.0) }
+}
+#[derive(Clone)]
+pub struct C(u32);
+impl Copy for C {}
+"#;
+
+#[test]
+fn a_trait_is_known_through_a_nested_use_list() {
+    let plain = NESTED.replace("Hash as Digest", "Hash").replace("impl Digest", "impl Hash");
+    assert_eq!(lines(&HandwrittenDerive, "src/a.rs", &plain), vec![6, 11, 14]);
+    assert_eq!(lines(&HandwrittenDerive, "src/a.rs", NESTED), vec![14]);
+}

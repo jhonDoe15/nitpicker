@@ -195,7 +195,7 @@ enum Twice { Raw(Shared), Number(u64) }
 
 #[test]
 fn catch_all_types_are_found_through_the_files_use_lines() {
-    assert_eq!(lines(&ShadowedUntaggedVariant, "src/a.rs", IMPORTS), [9, 12]);
+    assert_eq!(lines(&ShadowedUntaggedVariant, "src/a.rs", IMPORTS), [9, 12, 15]);
 }
 
 const SKIPPED: &str = r#"
