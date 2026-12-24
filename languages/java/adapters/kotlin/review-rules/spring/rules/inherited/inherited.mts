@@ -11,8 +11,6 @@ import type {
   SpringView,
 } from '../../typed/spring-shapes.mts';
 
-type OwnFunctions = (found: ProjectClass) => readonly FunctionFact[];
-
 const NOT_INHERITED = new Set(['abstract', 'private']);
 
 function withClassesAbove(view: SpringView, declared: ClassFact): ProjectClass[] {
@@ -31,8 +29,9 @@ function withClassesAbove(view: SpringView, declared: ClassFact): ProjectClass[]
   return found;
 }
 
-const functionsIn: OwnFunctions = ({ file, declared }) =>
-  file.functions.filter(({ owner }) => owner === declared.qualified);
+function functionsIn({ file, declared }: ProjectClass): FunctionFact[] {
+  return file.functions.filter(({ owner }) => owner === declared.qualified);
+}
 
 function carries(
   view: SpringView,
@@ -51,17 +50,21 @@ function isInherited({ modifiers, visibility }: FunctionFact): boolean {
   return visibility !== 'private' && !modifiers.some((modifier) => NOT_INHERITED.has(modifier));
 }
 
+function slotOf({ name, parameters }: FunctionFact): string {
+  return `${name}:${String(parameters.length)}`;
+}
+
 export function declaresBean(view: SpringView, declared: ClassFact): boolean {
   const redeclared = new Set<string>();
   return withClassesAbove(view, declared).some((found, depth) => {
     const own = functionsIn(found);
     const declares = own.some(
       (fn) =>
-        (depth === 0 || (isInherited(fn) && !redeclared.has(fn.name))) &&
+        (depth === 0 || (isInherited(fn) && !redeclared.has(slotOf(fn)))) &&
         carries(view, { file: found.file, holder: fn }, BEAN),
     );
-    for (const { name } of own) {
-      redeclared.add(name);
+    for (const fn of own) {
+      redeclared.add(slotOf(fn));
     }
     return declares;
   });
@@ -81,6 +84,7 @@ export function runsAsync(view: SpringView, fn: FunctionFact): boolean {
           (above) =>
             above.name === fn.name &&
             above.parameters.length === 0 &&
+            above.visibility !== 'private' &&
             carries(view, { file: found.file, holder: above }, ASYNC),
         ),
     )

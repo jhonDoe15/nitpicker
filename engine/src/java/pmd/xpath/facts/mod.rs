@@ -15,7 +15,7 @@ mod lock_sections;
 mod locks;
 mod polling;
 mod role;
-mod spring_methods;
+mod spring;
 
 /// The code that runs as one piece: a method, constructor, initializer or field initializer.
 #[derive(Clone, Default, PartialEq)]

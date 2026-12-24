@@ -1,4 +1,4 @@
-use super::super::eval::Machine;
+use crate::java::pmd::xpath::eval::Machine;
 use crate::java::pmd::tree::ROOT;
 
 const BEAN: &str = "org.springframework.context.annotation.Bean";

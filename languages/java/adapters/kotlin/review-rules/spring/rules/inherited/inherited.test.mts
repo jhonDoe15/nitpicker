@@ -5,6 +5,7 @@ import {
   fn,
   importOf,
   klass,
+  parameter,
   springFindings,
   type Loose,
 } from '../../spring-test-facts.mts';
@@ -71,6 +72,13 @@ describe('SpringLiteConfiguration with inherited bean methods', () => {
     },
   );
 
+  it('reports a bean method that the class only overloads', () => {
+    const bean = fn('build', { owner: 'Base', annotationEntries: [annotation('Bean')] });
+    const overload = fn('build', { owner: 'Ledger', parameters: [parameter('size', 'Int')] });
+
+    expect(reported(bean, [overload])).toEqual([3]);
+  });
+
   it('skips a bean method that the class declares again without the annotation', () => {
     const bean = fn('build', { owner: 'Base', annotationEntries: [annotation('Bean')] });
 
@@ -101,8 +109,12 @@ describe('SpringScheduledFixedDelay with inherited @Async', () => {
     expect(linesOf('SpringScheduledFixedDelay', own, above)).toEqual([7]);
   });
 
-  it('skips a fixed rate when another method above is @Async', () => {
-    const other = fn('push', { owner: 'Base', annotationEntries: [annotation('Async')] });
+  it.each([
+    ['push', 'public'],
+    ['poll', 'private'],
+  ])('skips a fixed rate when %s above is @Async and %s', (name, visibility) => {
+    const async = { owner: 'Base', visibility, annotationEntries: [annotation('Async')] };
+    const other = fn(name, async);
 
     expect(
       linesOf('SpringScheduledFixedDelay', own, { classes: [klass('Base')], functions: [other] }),
