@@ -16,6 +16,9 @@ const SEPARATOR: &str = ",";
 /// Items that bind a name in the scope they are written in.
 const ITEMS: &[&str] = &["struct_item", "enum_item", "union_item", "trait_item", "type_item", "function_item", "const_item", "static_item", "macro_definition", "mod_item"];
 
+/// Items that take a name only where a value is read: a path's first segment never names one.
+const VALUES: &[&str] = &["function_item", "const_item", "static_item"];
+
 #[derive(Default)]
 pub struct Scope {
     /// The names the scope's own items take: types, functions, constants, macros and modules.
@@ -52,6 +55,20 @@ pub fn of(file: &SourceFile, holder: Node) -> Scope {
                 }
             }
             _ => {}
+        }
+    }
+    scope
+}
+
+/// The scope of a block given as its items, each with its kind, its text and its name: a block in the arguments of a
+/// macro has no node that `of` could read. `rooted` leaves out what cannot be the first segment of a longer path.
+pub(in crate::rust) fn of_items<'t>(items: impl Iterator<Item = (&'t str, &'t str, Option<&'t str>)>, rooted: bool) -> Scope {
+    let mut scope = Scope::default();
+    for (kind, text, name) in items {
+        if kind == "use_declaration" {
+            uses(&tokens(text), &mut scope);
+        } else if ITEMS.contains(&kind) && !(rooted && VALUES.contains(&kind)) {
+            scope.items.extend(name.map(plain));
         }
     }
     scope
