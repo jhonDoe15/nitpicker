@@ -81,7 +81,8 @@ const MUTATORS = new Set([
   'minusAssign',
 ]);
 const THIS = /^this\./u;
-const SINGLETON = /^(?:""|"singleton"|"application"|(?:[\w.]+\.)?SCOPE_(?:SINGLETON|APPLICATION))$/u;
+const SINGLETON =
+  /^(?:""|"singleton"|"application"|(?:[\w.]+\.)?SCOPE_(?:SINGLETON|APPLICATION))$/u;
 const SCOPE_NAMES = new Set([undefined, 'value', 'scopeName']);
 
 function classHas(view: SpringView, declared: ClassFact, fqns: Fqns): boolean {
