@@ -10,6 +10,7 @@ import {
   testEnvironment,
   testsRan,
 } from './python-test-runner.mts';
+import { writeCoverageJson } from './unmeasured-coverage.mts';
 import { insideProject } from '../../libraries/project-files.mts';
 import { writeCoverageConfig } from '../configuration/coverage-config/python-coverage-config.mts';
 import { failedTests, readJunit } from '../test-runs/junit-results.mts';
@@ -87,7 +88,11 @@ export function test(context: ToolContext): ToolOutcome {
   try {
     testFailures = failuresOf(context, { command, result });
     combineCoverageData(context, config);
-    writeCoverageReport(context, { config, measured: sources.length > 0 });
+    writeCoverageReport(context, {
+      config,
+      sources,
+      testsPassed: result.status !== TESTS_FAILED_EXIT,
+    });
   } catch (error) {
     throw new TestRunError(
       error,
@@ -99,16 +104,20 @@ export function test(context: ToolContext): ToolOutcome {
 
 function writeCoverageReport(
   context: ToolContext,
-  { config, measured }: { readonly config: string; readonly measured: boolean },
+  {
+    config,
+    sources,
+    testsPassed,
+  }: {
+    readonly config: string;
+    readonly sources: readonly string[];
+    readonly testsPassed: boolean;
+  },
 ): void {
   const report = path.join(context.reportRoot, COVERAGE_REPORT);
-  if (!measured) {
+  if (sources.length === 0) {
     writeFileSync(report, EMPTY_COVERAGE_REPORT);
     return;
   }
-  run(
-    context,
-    [COVERAGE, 'json', RCFILE, config, '-o', report, '--fail-under=0', '--ignore-errors'],
-    { rule: 'coverage-failed' },
-  );
+  writeCoverageJson(context, { config, report, sources, testsPassed });
 }

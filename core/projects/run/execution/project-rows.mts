@@ -66,6 +66,13 @@ async function runSelected(
   }
 }
 
+function worktreeSharedWith(
+  shared: SharedBase | undefined,
+  project: PlanProject,
+): SharedWorktree | undefined {
+  return shared?.sharers.has(project.path) === true ? shared.worktree : undefined;
+}
+
 export function extrasOf(
   project: PlanProject,
   {
@@ -88,10 +95,8 @@ export function extrasOf(
       sharedBase: comparison.base,
       baseConfigOverlay: baseProject?.overlay,
       projectKey: project.folder === project.path ? undefined : project.path,
-      sharedBaseWorktree:
-        sharedBase?.sharers.has(project.path) === true ? sharedBase.worktree : undefined,
-      sharedHeadWorktree:
-        sharedHead?.sharers.has(project.path) === true ? sharedHead.worktree : undefined,
+      sharedBaseWorktree: worktreeSharedWith(sharedBase, project),
+      sharedHeadWorktree: worktreeSharedWith(sharedHead, project),
     },
   };
 }

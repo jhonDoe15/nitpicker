@@ -119,19 +119,13 @@ function entityName(
   if (
     orm !== 'Mongoose' ||
     symbol.name !== MONGOOSE_DOCUMENT ||
-    packageOfSymbol(symbol) !== 'mongoose'
+    packageOfSymbol(symbol) !== 'mongoose' ||
+    !isReference(type)
   ) {
     return symbol.name;
   }
-  const model = typeArgumentsOf(checker, type)[MONGOOSE_DOC_TYPE]?.getSymbol();
+  const model = checker.getTypeArguments(type)[MONGOOSE_DOC_TYPE]?.getSymbol();
   return model === undefined || model.name.startsWith('__') ? symbol.name : model.name;
-}
-
-function typeArgumentsOf(
-  checker: TypeScript.TypeChecker,
-  type: TypeScript.Type,
-): readonly TypeScript.Type[] {
-  return isReference(type) ? checker.getTypeArguments(type) : [];
 }
 
 function entityOf(checker: TypeScript.TypeChecker, type: TypeScript.Type): Entity | undefined {

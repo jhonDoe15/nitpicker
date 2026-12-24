@@ -26,4 +26,6 @@ class Item {
     boolean equals(Item first, Item second) { return false; }
     boolean isLoose() { return false; }
     int compareTo(Item other) { return 0; }
+    @Override public boolean equals(Object other) { return other instanceof Item; }
+    @Override public int hashCode() { return 0; }
 }

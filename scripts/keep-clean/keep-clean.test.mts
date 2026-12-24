@@ -20,11 +20,9 @@ function checked(
   {
     toolErrors = [],
     report = '',
-    testResults = true,
   }: {
     readonly toolErrors?: readonly unknown[];
     readonly report?: string;
-    readonly testResults?: boolean;
   } = {},
 ) {
   const root = project({
@@ -34,8 +32,7 @@ function checked(
     'areas.json': JSON.stringify(AREAS),
   });
   const write = vi.fn<(text: string) => void>();
-  const run = { stderr: { write }, testResults };
-  const code = keepCleanCommand([root, path.join(root, 'areas.json')], run);
+  const code = keepCleanCommand([root, path.join(root, 'areas.json')], { stderr: { write } });
   return { code, write };
 }
 
@@ -88,23 +85,22 @@ describe('keeping cleaned areas clean', () => {
     );
   });
 
-  it('fails on what was not checked: a crashed rule, a skipped step or missing results', () => {
+  it('fails on what was not checked: a crashed rule or a skipped step', () => {
     const skipped = 'structure (head): Metrics did not run: no engine.';
     const crash = { ...finding('eslint-lint', '.', 'descriptive'), rule: 'rule-crashed' };
 
     const { code, write } = checked([{ ...crash, message: 'x crashed' }], {
       report: `scripts/a: did not run: kept\n\nNotes:\n${skipped}\ntests (head): fine\n`,
-      testResults: false,
     });
 
     expect(code).toBe(1);
     expect(write).toHaveBeenCalledExactlyOnceWith(
-      `Areas that were clean have findings again:\ncoverage and CRAP did not run: there are no test results\n${skipped}\nx crashed\n`,
+      `Areas that were clean have findings again:\n${skipped}\nx crashed\n`,
     );
   });
 
   it('asks for the report folder and reads only lists of areas', () => {
-    expect(() => keepCleanCommand([], { stderr: process.stderr, testResults: true })).toThrow(
+    expect(() => keepCleanCommand([], { stderr: process.stderr })).toThrow(
       'Name the report folder',
     );
     expect(() => readAreas({ pendingRules: [1] })).toThrow('pendingRules');
@@ -113,6 +109,6 @@ describe('keeping cleaned areas clean', () => {
   it('reads the committed list of clean areas', () => {
     const empty = project({ 'findings.json': '[]', 'tool-errors.json': '[]', 'report.txt': '' });
 
-    expect(keepCleanCommand([empty], { stderr: process.stderr, testResults: true })).toBe(0);
+    expect(keepCleanCommand([empty], { stderr: process.stderr })).toBe(0);
   });
 });

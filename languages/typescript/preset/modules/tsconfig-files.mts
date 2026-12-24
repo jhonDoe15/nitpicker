@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
+import { knownToTypescript7 } from '../../typescript-api/typescript7-options.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { DEPENDENCY_FOLDER_PATH } from '../../../../shared/patterns/file-patterns.mts';
 
@@ -142,7 +143,9 @@ export function tsconfigProblems(configFile: string): string[] {
   const { error } = typescript.readConfigFile(configFile, (name) => typescript.sys.readFile(name));
   const problems =
     error === undefined
-      ? parsedTsconfig(configFile).errors.filter(({ code }) => code !== NO_INPUTS)
+      ? knownToTypescript7(typescript, parsedTsconfig(configFile).errors).filter(
+          ({ code }) => code !== NO_INPUTS,
+        )
       : [error];
   return problems.map((problem) =>
     typescript.flattenDiagnosticMessageText(problem.messageText, '\n'),

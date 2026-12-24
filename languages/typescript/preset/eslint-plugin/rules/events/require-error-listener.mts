@@ -161,14 +161,18 @@ function checkAssignment(scope: EmitterScope, node: TSESTree.AssignmentExpressio
   }
 }
 
+function isThisParameter(param: TSESTree.Parameter): boolean {
+  return param.type === AST_NODE_TYPES.Identifier && param.name === 'this';
+}
+
 function checkConnection(scope: EmitterScope, node: CallLike): void {
   const listener = connectionListener(scope, node);
-  const socket = listener?.params[0];
+  const socket = listener?.params.find((param) => !isThisParameter(param));
   if (listener === undefined || socket?.type !== AST_NODE_TYPES.Identifier) {
     return;
   }
   const declared = scope.context.sourceCode.getDeclaredVariables(listener);
-  for (const variable of declared.filter((entry) => entry.name === socket.name).slice(0, 1)) {
+  for (const variable of declared.filter((entry) => entry.identifiers.includes(socket))) {
     check(scope, { node: socket, name: socket.name, references: variableReferences(variable) });
   }
 }

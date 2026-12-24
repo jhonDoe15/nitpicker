@@ -1,89 +1,113 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { contains } from '../../typed/node-views.mts';
 import { openRepeat, type Repeat } from '../support/loop-invariance.mts';
 
 type Node = TSESTree.Node;
+type Definition = TSESLint.Scope.Definition;
 
 const MAP_TYPES = new Set(['Map', 'ReadonlyMap']);
 const MAX_DEPTH = 4;
 
 function aliasedType(context: SourceContext, name: string, from: Node): Node | undefined {
-  const definition = findVariable(context, from, name)?.defs[0]?.node as Node | undefined;
+  const definition: Node | undefined = findVariable(context, from, name)?.defs[0]?.node;
   return definition?.type === AST_NODE_TYPES.TSTypeAliasDeclaration
     ? definition.typeAnnotation
     : undefined;
 }
 
-function isMapType(context: SourceContext, type: Node | undefined, depth = 0): boolean {
-  if (
-    type?.type !== AST_NODE_TYPES.TSTypeReference ||
-    type.typeName.type !== AST_NODE_TYPES.Identifier
-  ) {
-    return false;
-  }
-  const { name } = type.typeName;
-  return (
-    MAP_TYPES.has(name) ||
-    (depth < MAX_DEPTH && isMapType(context, aliasedType(context, name, type), depth + 1))
-  );
-}
-
-function returnTypeOf(context: SourceContext, callee: Node): Node | undefined {
-  if (callee.type !== AST_NODE_TYPES.Identifier) {
-    return undefined;
-  }
-  const definition = findVariable(context, callee, callee.name)?.defs[0];
-  const node = definition?.node as Node | undefined;
-  if (node?.type === AST_NODE_TYPES.FunctionDeclaration) {
-    return node.returnType?.typeAnnotation;
-  }
-  if (node?.type !== AST_NODE_TYPES.VariableDeclarator) {
-    return undefined;
-  }
-  const written =
-    node.id.type === AST_NODE_TYPES.Identifier ? node.id.typeAnnotation?.typeAnnotation : undefined;
-  if (written?.type === AST_NODE_TYPES.TSFunctionType) {
-    return written.returnType?.typeAnnotation;
-  }
-  return node.init?.type === AST_NODE_TYPES.ArrowFunctionExpression
-    ? node.init.returnType?.typeAnnotation
+function typeNameOf(type: Node | undefined): TSESTree.Identifier | undefined {
+  return type?.type === AST_NODE_TYPES.TSTypeReference &&
+    type.typeName.type === AST_NODE_TYPES.Identifier
+    ? type.typeName
     : undefined;
 }
 
-function isMap(context: SourceContext, node: Node, depth = 0): boolean {
-  if (depth > MAX_DEPTH) {
-    return false;
+function isMapType(context: SourceContext, type: Node | undefined): boolean {
+  const names = [typeNameOf(type)];
+  for (const name of names) {
+    if (name === undefined) {
+      return false;
+    }
+    if (MAP_TYPES.has(name.name)) {
+      return true;
+    }
+    if (names.length <= MAX_DEPTH) {
+      names.push(typeNameOf(aliasedType(context, name.name, name)));
+    }
   }
+  return false;
+}
+
+function annotationOf(name: Node | undefined): Node | undefined {
+  return name?.type === AST_NODE_TYPES.Identifier ? name.typeAnnotation?.typeAnnotation : undefined;
+}
+
+function declaratorReturnType({ id, init }: TSESTree.VariableDeclarator): Node | undefined {
+  const written = annotationOf(id);
+  if (written?.type === AST_NODE_TYPES.TSFunctionType) {
+    return written.returnType?.typeAnnotation;
+  }
+  return init?.type === AST_NODE_TYPES.ArrowFunctionExpression
+    ? init.returnType?.typeAnnotation
+    : undefined;
+}
+
+function definitionOf(context: SourceContext, node: Node): Definition | undefined {
+  return node.type === AST_NODE_TYPES.Identifier
+    ? findVariable(context, node, node.name)?.defs[0]
+    : undefined;
+}
+
+function returnTypeOf(context: SourceContext, callee: Node): Node | undefined {
+  const node: Node | undefined = definitionOf(context, callee)?.node;
+  if (node?.type === AST_NODE_TYPES.FunctionDeclaration) {
+    return node.returnType?.typeAnnotation;
+  }
+  return node?.type === AST_NODE_TYPES.VariableDeclarator ? declaratorReturnType(node) : undefined;
+}
+
+function buildsMap(context: SourceContext, node: Node): boolean {
   if (node.type === AST_NODE_TYPES.NewExpression) {
     return node.callee.type === AST_NODE_TYPES.Identifier && node.callee.name === 'Map';
   }
-  if (node.type === AST_NODE_TYPES.CallExpression) {
-    return isMapType(context, returnTypeOf(context, node.callee));
-  }
-  if (node.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  const definition = findVariable(context, node, node.name)?.defs[0];
-  const name = definition?.name as TSESTree.Identifier | undefined;
-  if (isMapType(context, name?.typeAnnotation?.typeAnnotation)) {
-    return true;
-  }
-  const declared = definition?.node as Node | undefined;
   return (
-    declared?.type === AST_NODE_TYPES.VariableDeclarator &&
-    declared.id === name &&
-    declared.init !== null &&
-    isMap(context, declared.init, depth + 1)
+    node.type === AST_NODE_TYPES.CallExpression &&
+    isMapType(context, returnTypeOf(context, node.callee))
   );
+}
+
+function initializerOf(definition: Definition | undefined): Node | undefined {
+  const node: Node | undefined = definition?.node;
+  return node?.type === AST_NODE_TYPES.VariableDeclarator && node.id === definition?.name
+    ? (node.init ?? undefined)
+    : undefined;
+}
+
+function isMap(context: SourceContext, start: Node): boolean {
+  const values = [start];
+  for (const value of values) {
+    if (buildsMap(context, value)) {
+      return true;
+    }
+    const definition = definitionOf(context, value);
+    if (isMapType(context, annotationOf(definition?.name))) {
+      return true;
+    }
+    const init = initializerOf(definition);
+    if (init !== undefined && values.length <= MAX_DEPTH) {
+      values.push(init);
+    }
+  }
+  return false;
 }
 
 function keyOfForOf(context: SourceContext, loop: TSESTree.ForOfStatement): Node | undefined {
   const { left, right } = loop;
   const pattern =
-    left.type === AST_NODE_TYPES.VariableDeclaration ? left.declarations[0]?.id : undefined;
+    left.type === AST_NODE_TYPES.VariableDeclaration ? left.declarations[0].id : undefined;
   return pattern?.type === AST_NODE_TYPES.ArrayPattern && isMap(context, right)
-    ? (pattern.elements[0] ?? undefined)
+    ? [pattern.elements[0]].find((element) => element !== null)
     : undefined;
 }
 
@@ -106,9 +130,7 @@ function loopKey(context: SourceContext, { node }: Repeat): Node | undefined {
 }
 
 function declarationOf(context: SourceContext, target: Node): Node | undefined {
-  return target.type === AST_NODE_TYPES.Identifier
-    ? (findVariable(context, target, target.name)?.defs[0]?.name as Node | undefined)
-    : undefined;
+  return definitionOf(context, target)?.name;
 }
 
 function runsOnce(context: SourceContext, repeat: Repeat, target: Node): boolean {
@@ -119,10 +141,10 @@ function runsOnce(context: SourceContext, repeat: Repeat, target: Node): boolean
 
 function isReassigned(context: SourceContext, key: TSESTree.Identifier): boolean {
   const variable = findVariable(context, key, key.name);
-  const declared = variable?.defs[0]?.name as Node | undefined;
+  const declared = variable?.defs[0]?.name;
   return (
     variable?.references.some(
-      (reference) => reference.isWrite() && (reference.identifier as Node) !== declared,
+      (reference) => reference.isWrite() && reference.identifier !== declared,
     ) === true
   );
 }

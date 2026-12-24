@@ -39,16 +39,35 @@ function isValueEquality([left, right]: Sides, scope: FlowScope): boolean {
   );
 }
 
+function equalsCallee(call: FlowNode): FlowNode | undefined {
+  const [callee] = call.children;
+  const isEquals = callee?.kind === 'member' && callee.value === 'equals';
+  return call.kind === 'call' && isEquals ? callee : undefined;
+}
+
+function isObjectsClass(owner: FlowNode | undefined): boolean {
+  return owner?.kind === 'name' && owner.binding === 'free' && owner.value === OBJECTS;
+}
+
+function argumentSides(passed: readonly FlowNode[]): Sides | undefined {
+  return passed.length === 2 ? [present(passed[0]), present(passed[1])] : undefined;
+}
+
+function receiverSides(
+  owner: FlowNode | undefined,
+  passed: readonly FlowNode[],
+): Sides | undefined {
+  return passed.length === 1 && owner !== undefined ? [owner, present(passed[0])] : undefined;
+}
+
 function equalsSides(call: FlowNode): Sides | undefined {
-  const [callee, ...passed] = call.children;
-  if (call.kind !== 'call' || callee?.kind !== 'member' || callee.value !== 'equals') {
+  const callee = equalsCallee(call);
+  if (callee === undefined) {
     return undefined;
   }
+  const passed = call.children.slice(1);
   const [owner] = callee.children;
-  if (owner?.kind === 'name' && owner.binding === 'free' && owner.value === OBJECTS) {
-    return passed.length === 2 ? [present(passed[0]), present(passed[1])] : undefined;
-  }
-  return passed.length === 1 && owner !== undefined ? [owner, present(passed[0])] : undefined;
+  return isObjectsClass(owner) ? argumentSides(passed) : receiverSides(owner, passed);
 }
 
 function equalityOf(call: FlowNode, scope: FlowScope): FlowNode | undefined {

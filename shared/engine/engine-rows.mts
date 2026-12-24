@@ -1,7 +1,7 @@
 import { closeSync, createReadStream, openSync, readFileSync, readSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
-import { textOf } from '../values/readers.mts';
+import { listOf, textOf } from '../values/readers.mts';
 import { lintRows } from './report/engine-report.mts';
 
 const CHUNK_BYTES = 1024 * 1024;
@@ -33,12 +33,8 @@ function endOf(line: unknown, column: unknown): Pick<EngineFinding, 'end'> {
   return typeof line === 'number' && typeof column === 'number' ? { end: { line, column } } : {};
 }
 
-function cellsOf(row: unknown): readonly unknown[] {
-  return Array.isArray(row) ? row : [];
-}
-
 function conditionsOf(cell: unknown): Pick<EngineFinding, 'conditions'> {
-  const conditions = cellsOf(cell).map((pair) => cellsOf(pair).map(String));
+  const conditions = listOf(cell).map((pair) => listOf(pair).map(String));
   return conditions.length === 0
     ? {}
     : { conditions: conditions.map(([kind = '', value = '']) => [kind, value] as const) };
@@ -52,7 +48,7 @@ function offeredOf(fix: unknown, suggest: unknown): Pick<EngineFinding, 'offered
 
 function findingOf(row: unknown): EngineFinding {
   const [file, rule, line, column, message, endLine, endColumn, conditions, fix, suggest] =
-    cellsOf(row);
+    listOf(row);
 
   if (
     typeof file !== 'string' ||

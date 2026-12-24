@@ -4,6 +4,7 @@ mod formats;
 mod hooks;
 mod libraries;
 mod lists;
+mod provided;
 mod settings;
 mod shapes;
 mod trees;
@@ -18,7 +19,14 @@ use std::path::Path;
 
 const COMMAND: &str = "stated-values";
 const RULES: &[&str] = &[
-    formats::RULE, lists::RULE, libraries::RULE, shapes::RULE, defaults::RULE, hooks::RULE, settings::RULE,
+    formats::RULE,
+    lists::RULE,
+    libraries::RULE,
+    shapes::RULE,
+    defaults::RULE,
+    hooks::RULE,
+    provided::RULE,
+    settings::RULE,
 ];
 
 fn finding(file: &str, (line, column): (usize, usize), rule: &str, subject: String, message: String) -> Finding {
@@ -76,6 +84,7 @@ fn read_tree(
     trees::read(&file, rust, stated);
     if !rust {
         defaults::java::read(&file, stated);
+        provided::java::read(&file, stated);
     }
     Ok(())
 }
@@ -140,6 +149,9 @@ pub fn run(args: &[String]) {
     }
     if rules.iter().any(|rule| rule == settings::RULE) {
         found.extend(settings::findings(Path::new(&project), &names));
+    }
+    if rules.iter().any(|rule| rule == provided::RULE) {
+        found.extend(provided::findings(Path::new(&project), &stated));
     }
     found.sort();
     let findings: Vec<Value> = found

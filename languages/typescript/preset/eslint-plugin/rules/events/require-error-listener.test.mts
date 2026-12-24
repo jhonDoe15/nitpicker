@@ -73,6 +73,10 @@ const leaks: CaseRow[] = [
     missing('socket'),
   ],
   [
+    'import net from "node:net"; export function serve() { return net.createServer(function (this: net.Server, socket) { socket.write("hi"); }); }',
+    missing('socket'),
+  ],
+  [
     'import net from "node:net"; const CONNECTION = "connection"; export function serve() { const server = net.createServer(); server.on(CONNECTION, (socket) => socket.write("hi")); return server; }',
     missing('socket'),
   ],
@@ -177,6 +181,8 @@ tester.run('require-error-listener', rule, {
     'import { createClient } from "redis"; export class Cache { #client = createClient(); start() { this.#client.on("error", fail); } }',
     'import { createServer } from "node:net"; export function serve() { return createServer((socket) => { socket.on("error", fail); socket.pipe(socket); }); }',
     'import net from "node:net"; export function serve() { const server = net.createServer(); server.on("connection", (socket) => { socket.on("error", fail); }); return server; }',
+    'import net from "node:net"; export function serve() { return net.createServer(function (this: net.Server, socket) { socket.on("error", fail); }); }',
+    'import net from "node:net"; export function serve() { return net.createServer(function (this: net.Server) { this.close(); }); }',
     'import http from "node:http"; export function serve(app) { const server = http.createServer(app); server.listen(3000); }',
     'import { PassThrough } from "node:stream"; export function tee(out) { const copy = new PassThrough(); copy.pipe(out); copy.end("x"); }',
     'import { connect } from "node:net"; export function open(port) { const socket = connect(port).setTimeout(5).on("error", fail); socket.write("x"); }',
@@ -196,10 +202,17 @@ tester.run('require-error-listener', rule, {
 });
 
 tester.run('require-error-listener on a callback named like its socket parameter', rule, {
-  valid: [],
+  valid: [
+    'import net from "net"; net.createServer(function s(s) { s.on("error", f); }).on("error", f).listen(1);',
+    'import net from "net"; function s(s) { s.on("error", f); } net.createServer(s).on("error", f).listen(1);',
+  ],
   invalid: [
     {
       code: 'import net from "net"; net.createServer(function s(s) { s.write("a"); }).on("error", f).listen(1);',
+      errors: missing('s'),
+    },
+    {
+      code: 'import net from "net"; net.createServer(function s(s) { s.write("a"); }).on("error", f); s.on("error", f);',
       errors: missing('s'),
     },
   ],

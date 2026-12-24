@@ -138,6 +138,10 @@ describe('needless public types', () => {
       },
     ],
     [
+      'a Groovy source names it',
+      { extra: { 'src/it/groovy/T.groovy': 'package it\nimport shop.price.Rounding\n' } },
+    ],
+    [
       'it is serialized without a version',
       {
         helper: helper(

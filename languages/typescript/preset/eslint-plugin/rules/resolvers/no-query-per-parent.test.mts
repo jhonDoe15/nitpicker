@@ -278,5 +278,8 @@ typescriptRuleTester().run('no-query-per-parent shapes', rule, {
     map('view.db.prisma.$queryRaw`SELECT 1`'),
     map('this.#ownerRepository.findOne(view.ownerId)'),
     map('db.users[view.kind].findMany()'),
+    map('ownerRepository.createQueryBuilder().relation("posts").of(view).loadMany()'),
+    map('ownerRepository.createQueryBuilder().where("a").getMany()'),
+    map('ownerRepository.createQueryBuilder().where("a").andWhere("b").getMany()'),
   ].map((code) => ({ code, errors: [{ messageId: 'perParent' }] })),
 });

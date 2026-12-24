@@ -287,6 +287,7 @@ describe('no-uncollected-tests in a workspace', () => {
 tester.run('no-real-time-random-or-network under every runner', noRealTimeRandomOrNetwork, {
   valid: [
     "it('x', () => { jest.useFakeTimers(); jest.setSystemTime(0); expect(Date.now()).toBe(0); });",
+    "it('x', () => { vi.useFakeTimers({ ...base, [mode]: 1, 'toFake': ['Date', , kind] }); expect(Date.now()).toBe(0); });",
     "import { mock } from 'node:test'; it('x', () => { mock.timers.enable({ apis: ['Date'] }); assert.equal(Date.now(), 0); });",
     "it('x', () => { const clock = sinon.useFakeTimers(); assert.equal(Date.now(), 0); clock.restore(); });",
     "import { mock } from 'node:test'; it('x', () => { mock.method(Math, 'random', () => 0.5); assert.equal(Math.random(), 0.5); });",

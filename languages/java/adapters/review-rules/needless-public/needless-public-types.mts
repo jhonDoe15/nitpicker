@@ -3,15 +3,8 @@ import path from 'node:path';
 import { NEEDLESS_PUBLIC_RULE, TEST_ONLY_TOOL } from '../../../catalog/rules/review-rule-names.mts';
 import { outerClass } from '../../../ingest/class-names.mts';
 import { allowedForm, messageFields } from '../../../../../shared/policy.mts';
-import {
-  blankComments,
-  blankLiterals,
-  packageOf,
-  pathInside,
-  sourceFilesUnder,
-} from '../java-sources.mts';
-import { readProjectTexts, testRootsOf, type ProjectText } from '../project-texts.mts';
-import { ownFilesOf } from '../../../builds/paths/module-path.mts';
+import { packageOf, pathInside, sourceFilesUnder } from '../java-sources.mts';
+import type { ProjectText } from '../project-texts.mts';
 import {
   readCompleteProjects,
   type ReadProject,
@@ -19,12 +12,15 @@ import {
 } from '../test-only/test-only-classes.mts';
 import { scannedSubtypes } from '../test-only/scanned-subtypes.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
-import { parseSource, type DeclaredType, type ParsedSource } from './public-declarations.mts';
-import { namedOutside, type TypeName } from './outside-names.mts';
+import {
+  wholeBuild,
+  wholeBuildFindings,
+  type Declaration,
+  type WholeBuild,
+} from '../whole-build/whole-build.mts';
+import { namedOutside } from './outside-names.mts';
 import { frameworkShaped } from './framework-shapes.mts';
 
-type Source = ParsedSource & { readonly file: string; readonly project: ReadProject };
-type Declaration = TypeName & { readonly source: Source; readonly type: DeclaredType };
 type Finding = JavaFinding & { readonly location: { readonly line: number } };
 type Options = {
   readonly projects: readonly ReportProject[];
@@ -36,64 +32,6 @@ const JAVA = '.java';
 const APPLICATION = 'org.springframework.boot.autoconfigure.SpringBootApplication';
 const MODULE_DESCRIPTOR = 'module-info.java';
 const EXPORTED = /^\s*exports\s+([\w.]+)/gmu;
-const SKIPPED = new Set(['.git', '.gradle', 'node_modules']);
-const GENERATED = /^\.\.(?:\/|$)|(?:^|\/)build(?:\/|$)/u;
-
-function codeFilesUnder(folder: string): string[] {
-  return sourceFilesUnder(folder, [JAVA, '.kt'], { skipped: SKIPPED, includeIgnored: true });
-}
-
-function relativeTo(projectRoot: string, file: string): string {
-  return path.relative(projectRoot, file).replaceAll('\\', '/');
-}
-
-function sourcesOf(projectRoot: string, project: ReadProject): Source[] {
-  return project.sourceRoots
-    .filter((root) => !GENERATED.test(root))
-    .flatMap((root) =>
-      codeFilesUnder(pathInside(projectRoot, root)).filter(
-        ownFilesOf(projectRoot, root, testRootsOf(project)),
-      ),
-    )
-    .filter((file) => file.endsWith(JAVA))
-    .map((file) => ({
-      ...parseSource(readFileSync(file, 'utf8')),
-      file: relativeTo(projectRoot, file),
-      project,
-    }));
-}
-
-function declarationsOf(sources: readonly Source[]): Declaration[] {
-  return sources.flatMap((source) =>
-    source.types.map((type) => ({
-      className: source.packageName === '' ? type.name : `${source.packageName}.${type.name}`,
-      packageName: source.packageName,
-      simpleName: type.name,
-      source,
-      type,
-    })),
-  );
-}
-
-function allTexts(projectRoot: string, read: readonly ReadProject[]): ProjectText[] {
-  const resources = readProjectTexts(
-    projectRoot,
-    read.map((project) => ({
-      ...project,
-      sourceRoots: [],
-      kotlinSourceRoots: [],
-    })),
-  ).filter(({ code }) => code === undefined);
-  const code = codeFilesUnder(path.resolve(projectRoot)).map((file) => {
-    const raw = readFileSync(file, 'utf8');
-    return {
-      file: relativeTo(projectRoot, file),
-      code: blankLiterals(raw),
-      named: blankComments(raw),
-    };
-  });
-  return [...resources, ...code];
-}
 
 function kotlinPackages(texts: readonly ProjectText[]): Set<string> {
   return new Set(
@@ -174,17 +112,17 @@ function finding({ source, type, className }: Declaration): Finding {
   };
 }
 
-function judged(projectRoot: string, read: readonly ReadProject[]): Declaration[] {
-  const sources = read.flatMap((project) => sourcesOf(projectRoot, project));
-  const all = declarationsOf(sources);
-  const isApplication = sources.some(
-    ({ hasMain, imports }) => hasMain || imports.includes(APPLICATION),
-  );
+function judged(build: WholeBuild): Declaration[] {
+  const { projectRoot, projects: read } = build;
+  const isApplication = build
+    .sources()
+    .some(({ hasMain, imports }) => hasMain || imports.includes(APPLICATION));
   if (!isApplication) {
     return [];
   }
+  const all = build.declarations();
   const { outside, inside } = edgeUses(read);
-  const texts = allTexts(projectRoot, read);
+  const texts = build.texts();
   const byName = new Map(all.map((declaration) => [declaration.className, declaration]));
   const used = new Set([...outside, ...namedOutside(texts, byName)]);
   const annotated = all.filter(({ source }) => source.annotated).map(({ className }) => className);
@@ -209,16 +147,8 @@ function judged(projectRoot: string, read: readonly ReadProject[]): Declaration[
 
 export function readNeedlessPublicTypeFindings(
   projectRoot: string,
-  { projects, unseenModules }: Options,
-  read: readonly ReadProject[] = readCompleteProjects(projects),
+  options: Options,
+  build: WholeBuild = wholeBuild(projectRoot, readCompleteProjects(options.projects)),
 ): Finding[] {
-  if (unseenModules || read.length < projects.length) {
-    return [];
-  }
-  return judged(projectRoot, read)
-    .map(finding)
-    .toSorted(
-      (left, right) =>
-        left.path.localeCompare(right.path) || left.location.line - right.location.line,
-    );
+  return wholeBuildFindings(build, options, (read) => judged(read).map(finding));
 }

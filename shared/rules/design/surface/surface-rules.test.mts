@@ -4,6 +4,9 @@ import type { DesignCallable } from '../typed/design-types.mts';
 
 type Fields = { readonly [field: string]: unknown };
 
+const UNNAMED_CLUMP =
+  'The parameters `city: string`, `street: string`, `weight: number` and `zip: string` travel together through 3 functions: f1 (src/a/bill.ts:2), f0 (src/a/ship.ts:2), f2 (src/b/label.ts:2). Give them one value type that owns their rules and pass that instead. If this is intended, add {"rule":"data-clump","paths":["src/a/bill.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.';
+
 const address = ['street', 'city', 'zip'].map((name) => ({ name, type: 'string' }));
 
 function shipping(extra: Fields = {}) {
@@ -29,9 +32,7 @@ describe('data-clump', () => {
         line: 2,
       },
     ]);
-    expect(findings[0]?.message).toBe(
-      'The parameters `city: string`, `street: string`, `weight: number` and `zip: string` travel together through 3 functions: f1 (src/a/bill.ts:2), f0 (src/a/ship.ts:2), f2 (src/b/label.ts:2). Give them one value type that owns their rules and pass that instead. If this is intended, add {"rule":"data-clump","paths":["src/a/bill.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
-    );
+    expect(findings[0]?.message).toBe(UNNAMED_CLUMP);
   });
 
   it('names an existing type that has the fields', () => {
@@ -67,7 +68,7 @@ describe('data-clump', () => {
       },
       'data-clump',
     );
-    expect(finding?.message).toContain('Give them one value type that owns their rules');
+    expect(finding?.message).toBe(UNNAMED_CLUMP);
   });
 
   it.each<[string, Fields]>([
@@ -157,7 +158,9 @@ describe('disjoint-consumer-groups', () => {
       },
       'disjoint-consumer-groups',
     );
-    expect(finding?.message).toContain('serves 2 separate groups');
+    expect(finding?.message).toBe(
+      'Orders serves 2 separate groups of callers that each use fields of their own: `cancel` and `create` (used by src/admin/undo.ts, src/checkout/buy.ts); `exportCsv` and `exportPdf` (used by src/reports/export.ts). Each caller still depends on all of Orders; give each group its own smaller module or interface. If this is intended, add {"rule":"disjoint-consumer-groups","paths":["src/orders/orders.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
+    );
   });
 
   it('passes a class where only one group does work, such as settings read in two places', () => {
@@ -165,8 +168,11 @@ describe('disjoint-consumer-groups', () => {
     expect(designRun(consumers(settings), 'disjoint-consumer-groups')).toEqual([]);
   });
 
-  it('passes a group with a single member that makes a call', () => {
-    const extra = [{}, {}, {}, { calls: [] }];
+  it.each([
+    ['lists no call', []],
+    ['has no list of calls', undefined],
+  ])('passes a group of two when one member %s', (_, calls) => {
+    const extra = [{}, {}, {}, { calls }];
     expect(designRun(consumers(extra), 'disjoint-consumer-groups')).toEqual([]);
   });
 

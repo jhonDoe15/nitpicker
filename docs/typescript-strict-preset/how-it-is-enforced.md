@@ -108,7 +108,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `exports` and `types`, plus the reuse rules (`shared-used-by-one-feature`, `duplicate-definition`,
   `sibling-copy-edit`, `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`,
   `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`,
-  `unread-setting`, `second-library`, `helper-copy`,
+  `unread-setting`, `second-library`, `library-copy`, `helper-copy`,
   `redefined-library-component`, `new-icon-asset`), `list-item-fetch`,
   the unused-API rules and `component-story-missing`, which come from the `coupling` and `structure` checks, not from
   ESLint; the JavaScript preset runs them too. The structure, CRAP and coverage rules take an optional `function`
@@ -132,7 +132,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
 - The reuse rules (`shared-used-by-one-feature`, `duplicate-definition`, `sibling-copy-edit`,
   `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
   `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`,
-  `unread-setting`, `second-library`, `helper-copy`, `redefined-library-component`,
+  `unread-setting`, `second-library`, `library-copy`, `helper-copy`, `redefined-library-component`,
   `new-icon-asset`) and
   `list-item-fetch` come from the `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the
   JavaScript preset runs them too.

@@ -1,6 +1,6 @@
 import { outputRootFor } from '../../diff/reporting/reporters.mts';
 import { enclosingMember } from '../plan/enclosing.mts';
-import { undeclaredHint, writeUndeclaredProjects } from './messages.mts';
+import { undeclaredHint, writeUndeclaredProjects } from '../messages/messages.mts';
 import type { Inspection, MonorepoCli, MonorepoPlan, PlanProject } from '../project-types.mts';
 
 type Enclosing = {

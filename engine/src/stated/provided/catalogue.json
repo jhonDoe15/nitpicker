@@ -1,0 +1,175 @@
+{
+  "script": [
+    {
+      "does": "escapes text for a regular expression",
+      "parameters": ["text"],
+      "marks": ["replace"],
+      "bodies": [
+        "(text) => text.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')",
+        "(text) => text.replaceAll(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')",
+        "(text) => text.replace(/[.*+?^${}()|[\\]\\\\]/g, String.raw`\\$&`)",
+        "(text) => text.replaceAll(/[.*+?^${}()|[\\]\\\\]/g, String.raw`\\$&`)",
+        "(text) => text.replace(/([.*+?^${}()|[\\]\\\\])/g, '\\\\$1')",
+        "(text) => text.replace(/[.*+?^${}()|[\\]\\\\]/g, (found) => `\\\\${found}`)",
+        "(text) => text.replace(/[.*+?^${}()|[\\]\\\\]/g, (found) => '\\\\' + found)"
+      ],
+      "libraries": [
+        {
+          "module": "lodash-es",
+          "function": "escapeRegExp",
+          "since": "4.0.0"
+        },
+        {
+          "module": "lodash",
+          "function": "escapeRegExp",
+          "since": "4.0.0"
+        },
+        {
+          "module": "es-toolkit",
+          "function": "escapeRegExp",
+          "since": "1.20.0"
+        },
+        {
+          "module": "lodash.escaperegexp",
+          "function": "default",
+          "since": "4.0.0"
+        }
+      ]
+    },
+    {
+      "does": "escapes text for HTML",
+      "parameters": ["text"],
+      "marks": ["&quot;"],
+      "bodies": [
+        "(text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;')",
+        "(text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\"', '&quot;').replaceAll('\\'', '&#39;')",
+        "(text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;').replace(/\"/g, '&quot;')",
+        "(text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\\'', '&#39;').replaceAll('\"', '&quot;')",
+        "(text) => text.replace(/&/g, '&amp;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;')",
+        "(text) => text.replaceAll('&', '&amp;').replaceAll('\"', '&quot;').replaceAll('\\'', '&#39;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')",
+        "(text) => text.replace(/&/g, '&amp;').replace(/\"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;')",
+        "(text) => text.replaceAll('&', '&amp;').replaceAll('\"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\\'', '&#39;')",
+        "(text) => text.replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/\"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')",
+        "(text) => text.replaceAll('&', '&amp;').replaceAll('\\'', '&#39;').replaceAll('\"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')"
+      ],
+      "libraries": [
+        {
+          "module": "lodash-es",
+          "function": "escape",
+          "since": "4.17.0"
+        },
+        {
+          "module": "lodash",
+          "function": "escape",
+          "since": "4.17.0"
+        },
+        {
+          "module": "es-toolkit",
+          "function": "escape",
+          "since": "1.20.0"
+        }
+      ]
+    },
+    {
+      "does": "splits a list into chunks",
+      "parameters": ["list", "size"],
+      "marks": [".slice("],
+      "bodies": [
+        "(items, size) => { const chunks = []; for (let at = 0; at < items.length; at += size) { chunks.push(items.slice(at, at + size)); } return chunks; }",
+        "(items, size) => { const chunks = []; for (let at = 0; at < items.length; at += size) { const chunk = items.slice(at, at + size); chunks.push(chunk); } return chunks; }",
+        "(items, size) => { const chunks = []; for (let at = 0; at < items.length; at = at + size) { chunks.push(items.slice(at, at + size)); } return chunks; }",
+        "(items, size) => { const chunks = []; let at = 0; while (at < items.length) { chunks.push(items.slice(at, (at += size))); } return chunks; }",
+        "(items, size) => Array.from({ length: Math.ceil(items.length / size) }, (_, at) => items.slice(at * size, (at + 1) * size))",
+        "(items, size) => Array.from({ length: Math.ceil(items.length / size) }, (_, at) => items.slice(at * size, at * size + size))"
+      ],
+      "libraries": [
+        {
+          "module": "lodash-es",
+          "function": "chunk",
+          "since": "4.0.0"
+        },
+        {
+          "module": "lodash",
+          "function": "chunk",
+          "since": "4.0.0"
+        },
+        {
+          "module": "es-toolkit",
+          "function": "chunk",
+          "since": "1.0.2"
+        },
+        {
+          "module": "lodash.chunk",
+          "function": "default",
+          "since": "4.0.0"
+        }
+      ]
+    }
+  ],
+  "java": [
+    {
+      "does": "tests for blank text",
+      "names": ["blank"],
+      "parameters": ["text"],
+      "marks": ["isBlank()"],
+      "bodies": ["text == null || text.isBlank()", "!(text != null && !text.isBlank())"],
+      "libraries": [
+        {
+          "module": "org.apache.commons.lang3.StringUtils",
+          "function": "isBlank"
+        }
+      ]
+    },
+    {
+      "does": "tests for text that is not blank",
+      "names": ["blank", "text", "present"],
+      "parameters": ["text"],
+      "marks": ["isBlank()"],
+      "bodies": ["text != null && !text.isBlank()", "!(text == null || text.isBlank())"],
+      "libraries": [
+        {
+          "module": "org.apache.commons.lang3.StringUtils",
+          "function": "isNotBlank"
+        },
+        {
+          "module": "org.springframework.util.StringUtils",
+          "function": "hasText"
+        }
+      ]
+    },
+    {
+      "does": "tests for empty text",
+      "names": ["empty"],
+      "parameters": ["text"],
+      "marks": ["isEmpty()", "length()"],
+      "bodies": ["text == null || text.isEmpty()", "text == null || text.length() == 0"],
+      "libraries": [
+        {
+          "module": "org.apache.commons.lang3.StringUtils",
+          "function": "isEmpty"
+        }
+      ]
+    },
+    {
+      "does": "tests for text that is not empty",
+      "names": ["empty", "length", "present"],
+      "parameters": ["text"],
+      "marks": ["isEmpty()", "length()"],
+      "bodies": [
+        "text != null && !text.isEmpty()",
+        "text != null && text.length() > 0",
+        "!(text == null || text.isEmpty())"
+      ],
+      "libraries": [
+        {
+          "module": "org.apache.commons.lang3.StringUtils",
+          "function": "isNotEmpty"
+        },
+        {
+          "module": "org.springframework.util.StringUtils",
+          "function": "hasLength"
+        }
+      ]
+    }
+  ]
+}

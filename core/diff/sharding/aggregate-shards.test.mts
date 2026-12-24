@@ -71,6 +71,19 @@ describe('quality shard aggregation', () => {
       }),
     ).toThrow('Quality shard 1 ran the analyzers, but another shard found no changes');
   });
+  it('fails when git cannot start in the live project', () => {
+    const fixture = createFixture();
+    writeShard(fixture.inputRoot, 0, { tools: [], carried: { noChanges: true } });
+
+    expect(() =>
+      aggregate({
+        ...fixture,
+        analyzers: [analyzer('first')],
+        shardCount: 1,
+        liveProjectRoot: path.join(fixture.inputRoot, 'missing'),
+      }),
+    ).toThrow('ENOENT');
+  });
   it('merges complete shards into one ordered report and final gate', () => {
     const fixture = createFixture();
     const analyzers = [

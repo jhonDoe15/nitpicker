@@ -118,16 +118,23 @@ function remainingOptions(commandArguments: readonly string[]): CommandOptions {
   return options;
 }
 
+function validateVerify({ verify, fix }: ParsedArguments): void {
+  if (verify === undefined) {
+    return;
+  }
+  if (!fix) {
+    throw new Error('--verify only works with --fix: use nitpicker --fix --verify full');
+  }
+  if (!VERIFY_MODES.includes(verify)) {
+    throw new Error(`--verify takes ${VERIFY_MODES.join(' or ')}, not ${verify}`);
+  }
+}
+
 function validateFixOptions(options: ParsedArguments): void {
   if (options.dryRun && !options.fix) {
     throw new Error('--dry-run only works with --fix: use nitpicker --fix --dry-run');
   }
-  if (options.verify !== undefined && !options.fix) {
-    throw new Error('--verify only works with --fix: use nitpicker --fix --verify full');
-  }
-  if (options.verify !== undefined && !VERIFY_MODES.includes(options.verify)) {
-    throw new Error(`--verify takes ${VERIFY_MODES.join(' or ')}, not ${options.verify}`);
-  }
+  validateVerify(options);
   const unnamed = options.fix ? options.ruleFilters.filter((rule) => !EXACT_RULE.test(rule)) : [];
   if (unnamed.length > 0) {
     throw new Error(
@@ -159,9 +166,12 @@ function validateModes(options: ParsedArguments): void {
     );
   }
   validateFixOptions(options);
-  if (!options.all) {
-    return;
+  if (options.all) {
+    validateWholeProject(options);
   }
+}
+
+function validateWholeProject(options: ParsedArguments): void {
   if (options.fix && options.ruleFilters.length === 0) {
     throw new Error(
       '--fix --all rewrites the whole project, so it needs the rule to fix: use nitpicker --fix --all --rule <tool/rule>',

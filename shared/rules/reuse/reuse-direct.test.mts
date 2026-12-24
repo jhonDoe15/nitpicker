@@ -42,6 +42,34 @@ describe('the fix for a private copy of exported definitions', () => {
   });
 });
 
+describe('a name one module defines twice', () => {
+  const twice = (overloads: boolean) => ({
+    path: 'a.ts',
+    packageRoot: '',
+    definitions: ['first', 'second'].map((key) => ({
+      ...definition('a.ts', true, key),
+      overloads,
+    })),
+  });
+  const imports: FactImport[] = ['a.ts', 'b.ts'].map((to) => ({
+    from: 'main.ts',
+    to,
+    names: [{ name: 'limit' }],
+  }));
+  const paths = (overloads: boolean) =>
+    exportedNameCollisionFindings([twice(overloads), moduleOf('b.ts', true)], imports, CONTEXT).map(
+      ({ path }) => path,
+    );
+
+  it('collides with another module under that name', () => {
+    expect(paths(false)).toEqual(['a.ts', 'b.ts']);
+  });
+
+  it('is left alone when every definition of it is an overload', () => {
+    expect(paths(true)).toEqual([]);
+  });
+});
+
 describe('re-exports that lead back to their start', () => {
   const reexport = (from: string, to: string): FactImport => ({
     from,

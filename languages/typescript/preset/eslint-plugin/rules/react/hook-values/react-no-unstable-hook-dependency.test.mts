@@ -1,39 +1,8 @@
-import { createReactRuleTester, filename } from '../test-support/tester.mts';
+import { createReactRuleTester } from '../test-support/tester.mts';
+import { ACTS, FRESH, invalid, valid } from './test-support/panel-cases.mts';
 import { rule } from './react-no-unstable-hook-dependency.mts';
 
 const tester = createReactRuleTester();
-
-function inPanel(hooks: string, body: string) {
-  return `import { useEffect, useLayoutEffect, useMemo, useCallback, useState, useRef } from 'react';
-${hooks}
-export function Panel() {
-  const [rows, setRows] = useState([]);
-  const previous = useRef(null);
-  ${body}
-  return <div />;
-}`;
-}
-
-const FRESH = 'function useFilters() { const status = useStatus(); return { status }; }';
-const ACTS = 'const filters = useFilters(); useEffect(() => { fetch(filters); }, [filters]);';
-
-function valid(hooks: string, body = ACTS) {
-  return { filename, code: inPanel(hooks, body) };
-}
-
-function invalid(
-  hooks: string,
-  body = ACTS,
-  { kind = 'object', name = 'filters', action = 'fetch' } = {},
-) {
-  const stabiliser = kind === 'function' ? 'useCallback' : 'useMemo';
-  const data = { hook: 'useFilters', kind, name, action, stabiliser };
-  return {
-    filename,
-    code: inPanel(hooks, body),
-    errors: [{ messageId: 'unstableDependency' as const, data }],
-  };
-}
 
 tester.run('react-no-unstable-hook-dependency', rule, {
   valid: [

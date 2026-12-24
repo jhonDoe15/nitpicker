@@ -111,15 +111,10 @@ fn check_field<'a, 'v>(found: &mut Vec<Found>, env: &Env<'a, 'v>, node: Node<'v>
 
 fn check_connection<'a, 'v>(found: &mut Vec<Found>, env: &Env<'a, 'v>, node: Node<'v>) {
     let Some(listener) = connection_listener(env, node) else { return };
-    let Some(socket) = listener.nodes("params").first().copied().filter(|socket| socket.is("Identifier")) else { return };
+    let is_this = |param: &Node| param.is("Identifier") && param.name().as_deref() == Some("this");
+    let Some(socket) = listener.nodes("params").into_iter().find(|param| !is_this(param)).filter(|socket| socket.is("Identifier")) else { return };
     let name = name_of(Some(socket)).unwrap_or_default();
-    let own_name = listener.node("id").filter(|id| id.name().as_deref() == Some(name.as_str()));
-    let references = match own_name {
-        Some(id) => variable_references(env, id, None),
-        None if name == "this" => Some(Vec::new()),
-        None => variable_references(env, socket, None),
-    };
-    if let Some(references) = references {
+    if let Some(references) = variable_references(env, socket, None) {
         report_unhandled(found, env, socket, &name, &references);
     }
 }

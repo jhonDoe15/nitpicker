@@ -76,6 +76,16 @@ const DEFAULTS_READ_ONLY_JAVA = {
   evidence: /if !rust \{\s*defaults::java::read/u,
 };
 
+const LIBRARY_COPIES_NOT_READ_IN_RUST = {
+  file: 'engine/src/stated/mod.rs',
+  evidence: /if !rust \{\s*defaults::java::read[^}]*provided::java::read/u,
+};
+
+const LIBRARY_COPIES_NEED_WRITTEN_TYPES = {
+  file: 'engine/src/stated/provided/script.rs',
+  evidence: /parameter\.type_annotation\.as_ref\(\)\?/u,
+};
+
 const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   rust: {
     ...RUST_STRUCTURE_NOT_RUN,
@@ -87,6 +97,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
     'conflicting-default': DEFAULTS_READ_ONLY_JAVA,
     'unread-setting': SETTINGS_READ_ONLY_IN_SCRIPTS,
+    'library-copy': LIBRARY_COPIES_NOT_READ_IN_RUST,
   },
   typescript: {
     'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE,
@@ -98,10 +109,6 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'helper-copy': HELPERS_READ_ONLY_TYPESCRIPT,
     'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,
     'repeated-hook-logic': HOOKS_READ_ONLY_IN_TYPESCRIPT,
-    'public-alternative-bypass': {
-      file: 'languages/java/adapters/reuse/jvm-reuse-facts.mts',
-      evidence: /kotlin \? kotlinEntryPointFindings/u,
-    },
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
   },
   kotlin: {
@@ -115,6 +122,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
     'helper-copy': KOTLIN_FILES_NOT_READ,
     'conflicting-default': KOTLIN_FILES_NOT_READ,
     'unread-setting': KOTLIN_FILES_NOT_READ,
+    'library-copy': KOTLIN_FILES_NOT_READ,
     'type-only-production-dependency': JVM_RUNTIME_EDGES_ONLY,
   },
   go: {
@@ -134,6 +142,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
   },
   javascript: {
     'restated-list': UNIONS_ONLY_IN_TYPESCRIPT,
+    'library-copy': LIBRARY_COPIES_NEED_WRITTEN_TYPES,
     'repeated-condition': REPEATS_READ_ONLY_IN_JAVA,
     'repeated-conversion': REPEATS_READ_ONLY_IN_JAVA,
     'restated-schema': SCHEMAS_READ_ONLY_IN_TYPESCRIPT,

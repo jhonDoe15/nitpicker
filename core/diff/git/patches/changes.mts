@@ -65,13 +65,13 @@ function pathCount(status: string): number {
   if (status === '') {
     return -1;
   }
-  return status.startsWith('R') || status.startsWith('C') ? 2 : 1;
+  return status.startsWith('R') ? 2 : 1;
 }
 
 function recordChange(changes: RepositoryChanges, { status, paths }: ChangeEntry): void {
   const normalized = paths.map(normalizeGitPath);
   const [first = '', second = ''] = normalized;
-  for (const touched of status.startsWith('C') ? [second] : normalized) {
+  for (const touched of normalized) {
     changes.touched.add(touched);
   }
   const recorders = new Map<string, () => unknown>([

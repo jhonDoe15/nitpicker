@@ -92,6 +92,10 @@ export function escapingNames(tree: TreeNode): Set<string> {
   return new Set([...captured, ...addressed]);
 }
 
+function assignedRole(assignment: TreeNode): Role {
+  return assignment.value === '=' ? WRITE : 'update';
+}
+
 function targetRole(node: TreeNode, index: number, role: Role): Role {
   if (node.kind === 'expression' && role !== 'read') {
     return role;
@@ -100,7 +104,7 @@ function targetRole(node: TreeNode, index: number, role: Role): Role {
     return WRITE;
   }
   if (node.kind === 'assign' && index === 0) {
-    return node.value === '=' ? WRITE : 'update';
+    return assignedRole(node);
   }
   return node.kind === 'update' ? 'update' : 'read';
 }

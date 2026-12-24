@@ -41,6 +41,8 @@ tester.run('unbounded-fan-out', rule, {
     'for (let i = 0; i < urls.length; i += 20) { const chunk = urls.slice(i, i + 20); await Promise.all(chunk.map((url) => fetch(url))); }',
     'import { chunk } from "lodash"; for (const part of chunk(urls, 20)) { await Promise.all(part.map((url) => fetch(url))); }',
     'await Promise.all(Array.from({ length: 3 }, () => fetch(url)));',
+    'const URLS = ["a", "b"]; await Promise.all(Array.from(URLS).map((url) => fetch(url)));',
+    'const spec = { length: workers }; await Promise.all(Array.from(spec).map(() => fetch(url)));',
     'import pLimit from "p-limit"; const limit = pLimit(8); await Promise.all(urls.map((url) => limit(() => fetch(url))));',
     'import pLimit from "p-limit"; const limit = pLimit(8); await Promise.all(urls.map(async (url) => { const response = await limit(() => fetch(url)); return response.json(); }));',
     'import PQueue from "p-queue"; const queue = new PQueue({ concurrency: 4 }); await Promise.all(urls.map((url) => queue.add(() => fetch(url))));',
@@ -80,6 +82,20 @@ tester.run('unbounded-fan-out', rule, {
     'import Redis from "ioredis"; const redis = new Redis(); await Promise.all(keys.map((key) => redis.get(key)));',
   ],
   invalid: [
+    {
+      code: 'const spec = { length: urls.length }; await Promise.all(Array.from(spec).map(() => fetch(url)));',
+      errors: unbounded,
+    },
+    ...[
+      'const parts = 3; for (const part of parts)',
+      'for (const part of chunks()())',
+      'for (const part of chunks["of"](urls, 20))',
+      'for (const part of chunk(urls))',
+      'for (const part of rest)',
+    ].map((loop) => ({
+      code: `${loop} { await Promise.all(part.map((url) => fetch(url))); }`,
+      errors: unbounded,
+    })),
     {
       code: 'import OpenAI from "openai"; const ai = new OpenAI(); await Promise.all(prompts.map((prompt) => ai.chat.completions.create({ prompt })));',
       errors: error({ operation: 'ai.chat.completions.create()', collection: 'prompts' }),

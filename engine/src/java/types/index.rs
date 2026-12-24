@@ -49,6 +49,7 @@ pub struct TypeIndex {
     checked: std::sync::RwLock<HashMap<String, bool>>,
     /// Per method name and number of parameters: the source classes that declare such an instance method.
     declaring: OnceLock<HashMap<(String, usize), Vec<String>>>,
+    value_classes: OnceLock<Vec<String>>,
     /// The one read of the class files for the marks, the guards and the wildcard names; see `class_scan`.
     scan: OnceLock<class_scan::ClassScan>,
     /// The request's narrowing of `_ErrorProne` (`None`: every check): the scan reads wildcard names only for
@@ -850,6 +851,20 @@ impl TypeIndex {
         }
         let declaring = self.declaring.get_or_init(|| self.declaring_in_sources());
         declaring.get(&(name.to_string(), parameters)).is_some_and(|found| self.overrides(found, class))
+    }
+
+    /// Whether a class of the run's sources below `class` compares by value: it declares `equals` or inherits it from
+    /// a class, which `overridden_in_sources` does not see when that class is not below `class` itself.
+    pub fn compared_by_value_in_sources(&self, class: &str) -> bool {
+        if !self.settled {
+            return self.overrides(&self.value_classes_in_sources(), class);
+        }
+        self.overrides(self.value_classes.get_or_init(|| self.value_classes_in_sources()), class)
+    }
+
+    fn value_classes_in_sources(&self) -> Vec<String> {
+        let ready = self.classes.values().filter_map(|slot| if let Slot::Ready(class) = slot { Some(class) } else { None });
+        ready.filter(|class| super::identity::inherits_equals(self, &class.name)).map(|class| class.name.clone()).collect()
     }
 
     fn overrides(&self, declaring: &[String], class: &str) -> bool {

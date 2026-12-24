@@ -43,6 +43,7 @@ describe('nitpicker with "preset": "python" and function structure', () => {
           fn('ghost', 0, { file: 'src/demo/b.py' }),
         ]),
         'coverage-data.json': coverageOf('value', 'fresh'),
+        'coverage-omitted.txt': 'src/demo/b.py\n',
       });
       commit(root, 'add new functions, touch the legacy one');
       const added = await run(root);

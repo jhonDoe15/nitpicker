@@ -229,6 +229,9 @@ pub fn read(path: &str, source: &str, stated: &mut Stated) -> Result<(), String>
         let mut blocks = Vec::new();
         super::hooks::read(path, source, &|at| reader.place(at), &mut blocks);
         reader.stated.blocks = blocks;
+        let mut copies = Vec::new();
+        super::provided::read(path, source, &|at| reader.place(at), &mut copies);
+        reader.stated.copies = copies;
         Ok(())
     })
 }
