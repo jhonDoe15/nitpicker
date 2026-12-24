@@ -38,7 +38,7 @@ function enclosingFunction(call: TSESTree.CallExpression): TSESTree.Node | undef
     if (current.type === AST_NODE_TYPES.TryStatement) {
       return undefined;
     }
-    if (current.parent !== undefined) {
+    if (current.type !== AST_NODE_TYPES.Program) {
       chain.push(current.parent);
     }
   }
