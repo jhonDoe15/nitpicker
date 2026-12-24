@@ -10,6 +10,7 @@ mod glob;
 mod inputs;
 pub mod installed;
 pub mod picomatch;
+mod resolve;
 pub mod scripts;
 mod table;
 pub mod unused_exports;
