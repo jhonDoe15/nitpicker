@@ -1,3 +1,4 @@
+mod fixed_paths;
 pub mod query;
 mod report;
 mod session;

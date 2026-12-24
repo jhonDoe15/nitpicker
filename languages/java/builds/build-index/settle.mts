@@ -6,33 +6,33 @@ import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 
 type Line = { readonly source: string; readonly line: number };
 
-function boundedIn(report: string): Line[] {
-  if (!existsSync(report)) {
-    return [];
-  }
-  return listOf(fieldOf(parseJson(readFileSync(report, 'utf8')), 'boundedThreadLocals')).map(
-    (entry) => ({
+const SETTLED = [
+  { key: 'boundedThreadLocals', tool: 'errorprone', rule: 'ThreadLocalUsage' },
+  { key: 'fixedPaths', tool: 'pmd', rule: 'PathFromParameter' },
+];
+
+function linesOf(report: string): (key: string) => Line[] {
+  const facts = existsSync(report) ? parseJson(readFileSync(report, 'utf8')) : undefined;
+  return (key) =>
+    listOf(fieldOf(facts, key)).map((entry) => ({
       source: realPath(textOf(fieldOf(entry, 'source'))),
       line: Number(fieldOf(entry, 'line')),
-    }),
-  );
+    }));
 }
 
 export function settledByIndex<Finding extends JavaFinding>(
   findings: readonly Finding[],
   { projectRoot, report }: { readonly projectRoot: string; readonly report: string },
 ): Finding[] {
-  const bounded = boundedIn(report);
+  const lines = linesOf(report);
+  const settled = SETTLED.map((entry) => ({ ...entry, lines: lines(entry.key) }));
   return findings.filter((finding) => {
     const line = finding.location?.line;
-    if (
-      finding.tool !== 'errorprone' ||
-      finding.rule !== 'ThreadLocalUsage' ||
-      line === undefined
-    ) {
+    const known = settled.find(({ tool, rule }) => finding.tool === tool && finding.rule === rule);
+    if (known === undefined || line === undefined) {
       return true;
     }
     const file = realPath(path.resolve(projectRoot, finding.path));
-    return !bounded.some((entry) => entry.source === file && entry.line === line);
+    return !known.lines.some((entry) => entry.source === file && entry.line === line);
   });
 }

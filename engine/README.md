@@ -288,6 +288,13 @@ the class files and, for names only the source shows, from the source files. Gra
 build tool is done, in one `session` run of its own that ends after the build phase (`docs/internals.md`). The report's
 `boundedThreadLocals` lists the lines of final instance `ThreadLocal` fields of classes that are only created while
 static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
+`fixedPaths` (`fixed_paths/`, #4273) lists the lines that build a path from parameters no caller passes input to; Gradle
+and Maven runs drop `PathFromParameter` there. Every call in the build outside tests must pass a literal, a constant, a
+system property or environment variable of a literal name, a `+` or `?:` of these, or a parameter that is itself so. A
+method keeps its finding when its module is published or not whole, when a string or resource names it, when a method
+reference takes it, when it or a method it overrides carries an annotation other than `@Deprecated` or `@Transactional`,
+when its class carries one a framework may call through or extends a type outside the build, when it is a setter or
+assigns the parameter, and when only tests call it.
 `openBodies` lists the class methods with a body that a class of the build other than a test overrides, and the types declared
 twice or extended by such a type; the loop rule asks it about a client of another module (`effects/rules/loop_io/plain.rs`).
 
