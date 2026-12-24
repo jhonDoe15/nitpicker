@@ -42,6 +42,7 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/domain/no-mutating-method-in-domain.mts'),
   'no-nan-only-check': () => import('../../rules/numbers/no-nan-only-check.mts'),
   'no-negative-count': () => import('../../rules/counts/no-negative-count.mts'),
+  'no-nested-client-retry': () => import('../../rules/clients/retries/no-nested-client-retry.mts'),
   'no-newline-only-line-split': () =>
     import('../../rules/line-splits/no-newline-only-line-split.mts'),
   'no-node-process-per-test': () =>
@@ -157,6 +158,4 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/byte-limits/no-string-length-as-byte-count.mts'),
   'no-subtree-search-per-ancestor': () =>
     import('../../rules/repeated-work/ancestors/no-subtree-search-per-ancestor.mts'),
-  'no-surrogate-splitting-cut': () =>
-    import('../../rules/text-truncation/no-surrogate-splitting-cut.mts'),
 };

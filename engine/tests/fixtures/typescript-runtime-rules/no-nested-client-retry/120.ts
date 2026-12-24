@@ -1,0 +1,1 @@
+import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime"; import pRetry from "p-retry"; const bedrock = new BedrockRuntimeClient({}); await pRetry(() => bedrock.send(new Message({ modelId })));

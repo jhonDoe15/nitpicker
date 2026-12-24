@@ -1,0 +1,1 @@
+import OpenAI from "openai"; import pRetry, { AbortError } from "p-retry"; const client = new OpenAI({ apiKey }); import { backOff } from "exponential-backoff"; import retry from "async-retry"; await backOff(() => client.chat.completions.create({ model, messages }), { retry: (error, attempt) => attempt < 4 && error.status === 429 });

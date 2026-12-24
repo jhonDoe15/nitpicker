@@ -1,0 +1,1 @@
+import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime"; import pRetry from "p-retry"; process.env.AWS_MAX_ATTEMPTS = "1"; const bedrock = new BedrockRuntimeClient({}); await pRetry(() => bedrock.send(new ConverseCommand({ modelId })));

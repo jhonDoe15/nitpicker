@@ -1,0 +1,1 @@
+import pRetry from "p-retry"; import OpenAI from "openai"; const client = made(); function made() { if (off) { return; } return new OpenAI(); } await pRetry(() => client.chat.completions.create({ model, messages }));
