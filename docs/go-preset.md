@@ -909,7 +909,7 @@ Findings are `facts/decided-condition`, `facts/duplicate-branch`, `facts/near-du
 - `integer-slip` reads a difference of integers compared with 0 by order (`a-b > 0`, which wraps
   for `int64` and for any unsigned type; `a-b == 0` is always the same as `a == b`) and a remainder
   tested against a positive value (`x%2 == 1` misses a negative `x`), for parameters never
-  reassigned and with the guards before it known; sizes from `len` and `cap` are bounded. Each
+  reassigned and with the guards before it known; sizes from `len` and `cap` are bounded, at most 2^48. Each
   integer is read at its declared width (`int` is 64 bits), a local has no known range and is
   skipped, and `math.Abs` is a float function, so it has no slip.
 - `duplicate-branch` compares the cases of a `select`, and reads the `if` chains and `switch`es for

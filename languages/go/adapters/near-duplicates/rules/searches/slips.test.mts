@@ -150,6 +150,9 @@ describe('integer-slip on Go constants and conversions', () => {
         'func roomier(a int8, s []int) bool {',
         '\treturn cap(s)-int(a) > 0',
         '}',
+        'func fetched(a int8) bool {',
+        '\treturn len(get())-int(a) > 0',
+        '}',
       ]),
     ).toEqual([]);
   });
@@ -160,9 +163,13 @@ describe('integer-slip on Go constants and conversions', () => {
         'func shorter(a int32, s []int) bool {',
         '\treturn int32(len(s))-a > 0',
         '}',
+        'func fewer(a int32, b box) bool {',
+        '\treturn int32(len(b.items))-a > 0',
+        '}',
       ]),
     ).toEqual([
       '4: `int32(len(s))-a > 0` does not compare the operands: the subtraction overflows for len(s) = 0, a = -2147483648',
+      '7: `int32(len(b.items))-a > 0` does not compare the operands: the subtraction overflows for len(b.items) = 0, a = -2147483648',
     ]);
   });
 });

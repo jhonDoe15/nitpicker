@@ -30,6 +30,7 @@ const EXPRESSION = 'expression';
 const ARITHMETIC_KINDS = new Set(['binary', 'unary', 'conditional', EXPRESSION]);
 const OPTIONS = { nonZeroDivisors: true };
 const LARGEST_GO_SIZE = 2n ** 48n;
+const MEMBER_READ = /\((?!call )(?<field>[\w$]+) (?<owner>[\w$.]+)\)/gu;
 const GO_SIZE_CALL = /\(call free:(?<builtin>len|cap) (?<of>[^()\s]+)\)/gu;
 
 function numberLike(
@@ -45,8 +46,13 @@ function compared(operator: string, left: Term, right: Term): Term {
 
 function shownInputs(found: string): string {
   const named = found.replaceAll(/\b(?:name|member|index|call|this):"(?:bound:)?([^"]*)"/gu, '$1');
-  const shown = named.replaceAll(GO_SIZE_CALL, '$<builtin>($<of>)');
+  const shown = membersRead(named).replaceAll(GO_SIZE_CALL, '$<builtin>($<of>)');
   return shown === '' ? 'some inputs' : shown;
+}
+
+function membersRead(found: string): string {
+  const read = found.replaceAll(MEMBER_READ, '$<owner>.$<field>');
+  return read === found ? found : membersRead(read);
 }
 
 function differenceQuery(candidate: Candidate<'difference'>, scope: FlowScope): Query | undefined {
@@ -150,11 +156,12 @@ function probed(candidate: SlipCandidate, scan: Scan, facts: readonly Fact[]): S
     return [];
   }
   const known = facts.map((fact) => fact.term);
-  const found = counterexampleSync(
-    scan.scope.go ? [...known, ...sizeBounds(query.holds)] : known,
-    query.holds,
-    { ...OPTIONS, budget: scan.solver },
-  );
+  const bounds = scan.scope.go ? sizeBounds(query.holds) : [];
+  const found = counterexampleSync([...known, ...bounds], query.holds, {
+    ...OPTIONS,
+    sameCalls: bounds.length > 0,
+    budget: scan.solver,
+  });
   return found === undefined
     ? []
     : [{ node: candidate.node, subject: query.phrase(valueText(found)), fix: query.fix }];

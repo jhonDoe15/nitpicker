@@ -16,8 +16,11 @@ function shown(encoding: Explained, constant: Z3Expression, model: Z3Model): str
 }
 
 function isNotANumber(encoding: Explained, name: string, model: Z3Model): boolean {
-  const flag = encoding.atoms.get(`not-a-number:${name}`);
-  return flag !== undefined && shown(encoding, flag, model) === 'true';
+  const [flag, truth] = [`not-a-number:${name}`, `truth:${name}`].map((id) => {
+    const atom = encoding.atoms.get(id);
+    return atom === undefined ? undefined : shown(encoding, atom, model);
+  });
+  return flag === 'true' && truth !== 'true';
 }
 
 function shownAtoms(encoding: Explained, model: Z3Model): string[] {

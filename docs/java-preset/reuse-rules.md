@@ -81,7 +81,8 @@ object`. Instance methods are left to the duplicates check, as class methods are
   `&&` and `||`, the test of
   a counted `for` loop or Kotlin `until`, `..` and `downTo` range, the branches of a ternary, and
   facts about names a lambda captures when they cannot change; `equals` and `Objects.equals` on a
-  string, a boolean or an enum constant count as `==`, and a local declared or assigned a literal
+  string, a boolean or an enum constant, and on an `Integer`, `Long` or `Character` given a literal
+  of its own type, count as `==`, and a local declared or assigned a literal
   equals it until the next write) and asks
   the solver whether the condition can still be both true and false. Only a proof reports: always
   false is dead code, always true a redundant check, and the message names the guard that decides
