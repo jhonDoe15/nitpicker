@@ -3,6 +3,8 @@ import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-p
 import { gradleTokens } from '../../builds/narrowing/gradle-script.mts';
 import { textsOf } from '../../../../shared/values/readers.mts';
 
+const REPOSITORIES = 'repositories';
+
 type Blocks = readonly (readonly string[])[];
 type ParseState = {
   readonly path: string[];
@@ -18,11 +20,11 @@ type ResolutionSettings = {
   readonly text: string;
 };
 
-const SETTINGS_BLOCKS: Blocks = [['dependencyResolutionManagement', 'repositories']];
+const SETTINGS_BLOCKS: Blocks = [['dependencyResolutionManagement', REPOSITORIES]];
 const BUILD_BLOCKS: Blocks = [
-  ['repositories'],
-  ['allprojects', 'repositories'],
-  ['subprojects', 'repositories'],
+  [REPOSITORIES],
+  ['allprojects', REPOSITORIES],
+  ['subprojects', REPOSITORIES],
 ];
 const SOURCES = [
   { name: 'settings.gradle.kts', kotlin: true, blocks: SETTINGS_BLOCKS },

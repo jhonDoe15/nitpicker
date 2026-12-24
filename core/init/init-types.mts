@@ -1,10 +1,10 @@
-export type PackageManager = {
+export type PackageCommands = {
   readonly run: string;
   readonly install: string;
   readonly add: string;
 };
 
-export type NodeManager = PackageManager & {
+export type NodeTooling = PackageCommands & {
   readonly name: string | undefined;
   readonly root: string;
   readonly locked: boolean;
@@ -17,7 +17,7 @@ export type InitProject = {
   readonly preset: string;
   readonly summary: string;
   readonly notes: readonly string[];
-  readonly packageManager?: NodeManager;
+  readonly packageManager?: NodeTooling;
   readonly testRunner?: string;
   readonly typeChecker?: string;
   readonly tool?: string;

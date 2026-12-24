@@ -1,3 +1,4 @@
+import { addToGroup } from '../../lists/lists.mts';
 import path from 'node:path';
 import { guidePages, guideText } from './guide-pages.mts';
 
@@ -52,7 +53,7 @@ function readGuideTables(guide: string): Map<string, Record<string, string>[]> {
   for (const row of rowsOf(guide)) {
     const first = Object.values(row)[0] ?? '';
     for (const [, id = ''] of first.matchAll(CODE_ID)) {
-      byId.set(id, [...(byId.get(id) ?? []), row]);
+      addToGroup(byId, id, row);
     }
   }
   return byId;

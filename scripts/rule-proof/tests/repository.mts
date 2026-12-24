@@ -36,6 +36,7 @@ for (const file of fs.readFileSync(after('--files'), 'utf8').split('\\n').filter
   if (!/\\.(java|rs|ts|sql)$/.test(read)) continue;
   fs.readFileSync(read, 'utf8').split('\\n').forEach((text, index) => {
     if (text.includes('UNREADABLE')) handBacks.push({ file, reason: 'no-types' });
+    if (text.includes('UNTYPED') && rules.includes('todo')) handBacks.push({ file, reason: 'no-types' });
     for (const rule of rules) {
       if (text.includes(rule.toUpperCase())) {
         findings.push({ file: read, rule, line: index + 1, column: 1, message: rule + ' here' });

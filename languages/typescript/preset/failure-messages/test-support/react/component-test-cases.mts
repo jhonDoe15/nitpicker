@@ -1,9 +1,12 @@
+const ROLE_QUERY = 'screen.getByRole';
+const RENDER_HOOK_HINT = '`renderHook`';
+
 export const componentTestCases = [
-  ['test id query names the accessible role', "screen.getByTestId('save');", 'screen.getByRole'],
+  ['test id query names the accessible role', "screen.getByTestId('save');", ROLE_QUERY],
   [
     'container query names the accessible role',
     "const { container } = render(<Panel />); container.querySelector('.save');",
-    'screen.getByRole',
+    ROLE_QUERY,
   ],
   ['fireEvent names userEvent', "fireEvent.click(screen.getByRole('button'));", 'await user.click'],
   [
@@ -37,17 +40,17 @@ export const componentTestCases = [
     "await userEvent.hover(screen.getByRole('button'));",
     'await user.tab()',
   ],
-  ['hook spy names renderHook', "vi.spyOn(React, 'useState');", '`renderHook`'],
+  ['hook spy names renderHook', "vi.spyOn(React, 'useState');", RENDER_HOOK_HINT],
   ['hook spy names what the user sees', "vi.spyOn(React, 'useState');", 'what the user sees'],
   [
     'hook spy on a namespace import names renderHook',
     "import * as R from 'react'; jest.spyOn(R, 'useEffect');",
-    '`renderHook`',
+    RENDER_HOOK_HINT,
   ],
   [
     'destructured query names screen',
     "const { getByRole } = render(<Panel />); getByRole('button');",
-    'screen.getByRole',
+    ROLE_QUERY,
   ],
   [
     'destructured query names within',
@@ -57,7 +60,7 @@ export const componentTestCases = [
   [
     'react module mock names renderHook',
     "vi.mock('react', () => ({ useState: vi.fn() }));",
-    '`renderHook`',
+    RENDER_HOOK_HINT,
   ],
   [
     'act around render names a direct call',

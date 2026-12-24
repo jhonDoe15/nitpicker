@@ -19,6 +19,8 @@ import type { Environment } from '../../../../shared/processes/environment.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textListsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
+const GRADLE_PROPERTIES = 'gradle.properties';
+
 type ToolSpec = { readonly coordinates: string; readonly transitive: boolean };
 export type Tools = Readonly<Record<string, ToolSpec>>;
 export type Classpaths = Record<string, readonly string[]>;
@@ -74,10 +76,10 @@ function writeResolutionBuild(projectRoot: string, directory: string): string[] 
   }
   writeFileSync(containedPath(directory, settings.file), settings.text);
   copyFileSync(FIX_TOOLS_BUILD, containedPath(directory, 'build.gradle'));
-  const properties: string = containedPath(projectRoot, 'gradle.properties');
-  rmSync(containedPath(directory, 'gradle.properties'), { force: true });
+  const properties: string = containedPath(projectRoot, GRADLE_PROPERTIES);
+  rmSync(containedPath(directory, GRADLE_PROPERTIES), { force: true });
   if (existsSync(properties)) {
-    copyFileSync(properties, containedPath(directory, 'gradle.properties'));
+    copyFileSync(properties, containedPath(directory, GRADLE_PROPERTIES));
   }
   return settings.sources;
 }

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   childAt,
@@ -7,6 +7,7 @@ import {
   type XmlElement,
 } from '../../../shared/ingest/report-records.mts';
 import { classifyExpression, REJECTED } from './license-rule.mts';
+import { isFile } from '../../../shared/filesystem.mts';
 
 const LICENSE_NAMES: readonly (readonly [RegExp, string])[] = [
   [
@@ -61,7 +62,7 @@ function ownPom(jar: string): { file: string; artifact: string; version: string 
 }
 
 function readProject(file: string): XmlElement | undefined {
-  return existsSync(file) ? parseXml(readFileSync(file, 'utf8')) : undefined;
+  return isFile(file) ? parseXml(readFileSync(file, 'utf8')) : undefined;
 }
 
 function licenseNames(project: XmlElement): (string | undefined)[] {

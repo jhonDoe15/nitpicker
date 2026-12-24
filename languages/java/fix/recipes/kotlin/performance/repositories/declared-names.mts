@@ -1,5 +1,6 @@
 import type { RepositoryTypes } from '../../project/repository-types.mts';
 import { escapeRegExp } from '../../shared/kotlin-scan.mts';
+import { memoized } from '../../../../../../../shared/values/caching/memoized.mts';
 
 type Binding =
   | { readonly kind: 'typed'; readonly type: string }
@@ -70,6 +71,8 @@ function baseName(type: string): string {
   return bare.slice(bare.lastIndexOf('.') + 1);
 }
 
+const simpleName = memoized(baseName);
+
 function reactiveFile(code: string): boolean {
   return REACTIVE.test(code);
 }
@@ -77,7 +80,7 @@ function reactiveFile(code: string): boolean {
 function repositoryTypeOf(code: string, name: string): string | undefined {
   const types = new Set(
     bindingsOf(code, name).map((binding) =>
-      binding.kind === 'typed' && !binding.type.endsWith('?') ? baseName(binding.type) : '',
+      binding.kind === 'typed' && !binding.type.endsWith('?') ? simpleName(binding.type) : '',
     ),
   );
   const [type = ''] = types;
@@ -95,7 +98,7 @@ export function isIterableName(code: string, name: string): boolean {
     bindings.length > 0 &&
     bindings.every((binding) => {
       if (binding.kind === 'typed') {
-        return !binding.type.endsWith('?') && ITERABLE_TYPES.has(baseName(binding.type));
+        return !binding.type.endsWith('?') && ITERABLE_TYPES.has(simpleName(binding.type));
       }
       return binding.kind === 'inferred' && ITERABLE_INITIALIZER.test(binding.initializer);
     })

@@ -6,7 +6,7 @@ import { exceptionHint } from '../../../../../../shared/hygiene/rules.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { rule } from './no-dev-dependency-in-production.mts';
 import { packageNameOf } from './package-manifest.mts';
-import { isTestSupportFile } from './test-support.mts';
+import { isTestSupportFile } from './support-files.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-dev-dependency-'));
 afterAll(() => {

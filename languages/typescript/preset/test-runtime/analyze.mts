@@ -123,7 +123,7 @@ function referencedBridges(
 }
 
 function modulesOf(graph: Graph | undefined): readonly GraphModule[] {
-  const modules: unknown = graph?.modules;
+  const modules = graph?.modules;
   if (!Array.isArray(modules)) {
     throw new TypeError('Expected a dependency-cruiser graph with a modules array');
   }

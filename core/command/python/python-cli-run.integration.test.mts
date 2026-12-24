@@ -117,8 +117,9 @@ describe('nitpicker with "preset": "python" running the project', () => {
     const result = await run(root);
 
     expect(result.exitCode).toBe(2);
-    expect(result.output.err).toMatch(
-      /^nitpicker failed: nitpicker.config.json: "layout.sourceRoots" is not supported with "preset": "python"/,
+    expect(result.output.err).toBe(
+      'nitpicker failed: nitpicker.config.json: "layout.sourceRoots" is not supported with "preset": "python": ' +
+        'it describes TypeScript source folders. Layout keys with python: sharedRoots, featureRoots\n',
     );
   });
   it('gates a snapshot with --all', async () => {
@@ -139,7 +140,9 @@ describe('nitpicker with "preset": "python" running the project', () => {
     });
 
     expect(exitCode).toBe(1);
-    expect(out.text).toMatch(/^Format with ruff: ruff format --isolated /);
+    expect(out.text.split('\n')[0]).toBe(
+      "Format with ruff: ruff format --isolated --target-version py38 --line-length 88 --config 'format.quote-style = \"double\"' --config 'indent-width = 4' .",
+    );
     expect(maskedDiagnostics(out.text.replace(/^Format with ruff: .*\n/, ''))).toBe(
       [
         '',

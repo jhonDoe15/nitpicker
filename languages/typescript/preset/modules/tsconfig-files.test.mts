@@ -33,7 +33,7 @@ describe('checksJavascript', () => {
     });
 
     expect([
-      checksJavascript(path.join(root, 'tsconfig.json')),
+      checksJavascript(path.join(root, PROJECT_TSCONFIG)),
       checksJavascript(path.join(root, 'plain/tsconfig.json')),
     ]).toEqual([true, false]);
   });
@@ -53,7 +53,7 @@ describe('projectTsconfigs', () => {
 
     expect(
       projectTsconfigs(root, Object.keys(files), (file) => file.startsWith('vendor/')),
-    ).toEqual(['config/app.json', 'packages/shared/tsconfig.json', 'tsconfig.json']);
+    ).toEqual(['config/app.json', 'packages/shared/tsconfig.json', PROJECT_TSCONFIG]);
   });
 });
 
@@ -76,7 +76,7 @@ describe('tsconfigProblems', () => {
   const problemsOf = (files: Files) => {
     const root = temporaryRoot('nitpicker-tsconfig-problems-');
     writeFiles(root, files);
-    return { root, problems: tsconfigProblems(path.join(root, 'tsconfig.json')) };
+    return { root, problems: tsconfigProblems(path.join(root, PROJECT_TSCONFIG)) };
   };
 
   it('reports invalid JSON, a missing extends target and an unknown option', () => {

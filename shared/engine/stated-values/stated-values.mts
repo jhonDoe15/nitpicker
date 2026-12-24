@@ -12,8 +12,8 @@ import { noteEngineFailure, noteMissingEngine } from '../notices/notice-scope.mt
 const STEP = {
   step: 'stated-values',
   tool: 'structure',
-  label: 'the repeated format and list check',
-  unchecked: 'Regexes written in several files and lists written out twice',
+  label: 'the check for repeated formats, restated lists and second libraries',
+  unchecked: 'Regexes written in several files, lists written out twice and second libraries',
 };
 
 export type StatedValuesRequest = {

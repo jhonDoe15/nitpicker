@@ -9,6 +9,8 @@ import { resolveInside } from './source-files.mts';
 import { measureCrap } from './measure.mts';
 import { reportFunctionsOf } from './report-functions.mts';
 
+const LISTED_FUNCTIONS = 20;
+
 const STDOUT = 1;
 const TYPESCRIPT_EXTENSIONS = ['ts', 'tsx', 'mts', 'cts'];
 
@@ -53,7 +55,7 @@ writeSync(
   STDOUT,
   formatOutput(JSON.stringify({ output: config.outputPath, ...report.summary }, null, 2)) + '\n',
 );
-for (const entry of functions.slice(0, 20)) {
+for (const entry of functions.slice(0, LISTED_FUNCTIONS)) {
   writeSync(STDOUT, scoreLine(entry));
 }
 

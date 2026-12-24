@@ -1,13 +1,13 @@
 import type { CaseRow, FailureMessageCase } from '../typed/case-types.mts';
 import { listOf } from '../../../../../../shared/values/readers.mts';
-import tseslint from 'typescript-eslint';
+import * as typescriptParser from '@typescript-eslint/parser';
 import { resolveLayout } from '../../../layout.mts';
 import { strictTestConfigFor } from '../../../eslint-config/strict-tests.mts';
 import { testHonestyConfigFor } from '../../../eslint-config/test-honesty/index.mts';
 
 const layout = resolveLayout();
 const config = [
-  { languageOptions: { parser: tseslint.parser } },
+  { languageOptions: { parser: typescriptParser } },
   ...strictTestConfigFor(layout),
   ...listOf(
     Reflect.apply(testHonestyConfigFor, undefined, [layout, { setupFiles: ['test/setup.ts'] }]),

@@ -1,3 +1,4 @@
+import { addToGroup } from '../../lists/lists.mts';
 import { partnerLimit } from '../thresholds/partner-limit.mts';
 import { THRESHOLDS } from '../thresholds/thresholds.mts';
 import { compareText } from '../tree/keys.mts';
@@ -24,7 +25,7 @@ function logicGroups(units: readonly PreparedUnit[]): number[][] {
   for (const [position, unit] of units.entries()) {
     const key = logicKey(unit);
     if (key !== undefined) {
-      members.set(key, [...(members.get(key) ?? []), position]);
+      addToGroup(members, key, position);
     }
   }
   return [...members.values()].filter((group) => group.length > 1);

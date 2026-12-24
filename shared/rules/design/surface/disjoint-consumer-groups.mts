@@ -2,7 +2,7 @@ import { DESIGN_RULE_IDS } from '../../../project-rules/design/design-rules.mts'
 import { quoted } from '../design-finding.mts';
 import { listSites } from '../design-index.mts';
 import { byText } from '../../../text-order/by-text.mts';
-import { appendAll, reachableFrom } from '../../../lists/lists.mts';
+import { addToGroup, appendAll, reachableFrom } from '../../../lists/lists.mts';
 import type { Finding } from '../../../values/findings.mts';
 import type {
   DesignCall,
@@ -130,7 +130,7 @@ function joinByConsumers(used: readonly string[], consumers: Consumers, sets: Li
   const byFile = new Map<string, string[]>();
   for (const id of used) {
     for (const file of consumers.get(id) ?? []) {
-      byFile.set(file, [...(byFile.get(file) ?? []), id]);
+      addToGroup(byFile, file, id);
     }
   }
   for (const ids of byFile.values()) {
@@ -143,7 +143,7 @@ function joinByResources(used: readonly string[], index: DesignIndex, sets: Link
   for (const id of used) {
     const member = index.callable(id);
     for (const resource of member === undefined ? [] : internalResources(member, index)) {
-      holders.set(resource, [...(holders.get(resource) ?? []), id]);
+      addToGroup(holders, resource, id);
     }
   }
   for (const ids of holders.values()) {

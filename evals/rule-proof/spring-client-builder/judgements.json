@@ -1,0 +1,10 @@
+{
+  "c22b985d2731": {
+    "verdict": "true",
+    "reason": "A payment client with its own timeouts built without Boot's builder; the fix commit injects RestClient.Builder."
+  },
+  "351784ccac31": {
+    "verdict": "true",
+    "reason": "A @Bean client with its own request factory built without Boot's builder, so it sent no trace context; the fix commit injects RestClient.Builder."
+  }
+}

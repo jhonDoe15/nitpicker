@@ -33,6 +33,8 @@ const LOCAL_DEFAULT_BRANCHES = ['main', 'master'];
 const INTEGRATION_BRANCH = 'integration';
 const UPSTREAM_REMOTE = 'upstream';
 const ORIGIN_REMOTE = 'origin';
+const REV_PARSE = 'rev-parse';
+const QUIET = '--quiet';
 const UNRESOLVED_DISTANCE: Distance = {
   ahead: Number.MAX_SAFE_INTEGER,
   behind: Number.MAX_SAFE_INTEGER,
@@ -111,7 +113,7 @@ function remoteBase(repositoryRoot: string, remotes: readonly string[]): BaseCho
   const remote = remoteNameOf(remotes);
   const remoteHead = gitOrUndefined(repositoryRoot, [
     'symbolic-ref',
-    '--quiet',
+    QUIET,
     `refs/remotes/${remote}/HEAD`,
   ])?.trim();
   if (remoteHead?.startsWith('refs/remotes/') === true) {
@@ -216,7 +218,7 @@ function localBranchBase(
   if (local === undefined) {
     return undefined;
   }
-  const baseRef = git(repositoryRoot, ['rev-parse', '--abbrev-ref', local]).trim();
+  const baseRef = git(repositoryRoot, [REV_PARSE, '--abbrev-ref', local]).trim();
   return { baseRef, source: 'local-branch' };
 }
 
@@ -229,7 +231,7 @@ function remoteGap(remotes: readonly string[]): string {
   if (remotes.length === 0) {
     return 'no remote';
   }
-  if (!remotes.includes(ORIGIN_REMOTE) && !remotes.includes(UPSTREAM_REMOTE)) {
+  if (!(remotes.includes(ORIGIN_REMOTE) || remotes.includes(UPSTREAM_REMOTE))) {
     return `no origin or upstream remote (remotes: ${remotes.join(', ')})`;
   }
   const remote = remoteNameOf(remotes);
@@ -237,7 +239,7 @@ function remoteGap(remotes: readonly string[]): string {
 }
 
 function currentBranch(repositoryRoot: string): string | undefined {
-  const ref = gitOrUndefined(repositoryRoot, ['symbolic-ref', '--quiet', 'HEAD'])?.trim();
+  const ref = gitOrUndefined(repositoryRoot, ['symbolic-ref', QUIET, 'HEAD'])?.trim();
   return ref?.startsWith(BRANCH_REF_PREFIX) === true
     ? ref.slice(BRANCH_REF_PREFIX.length)
     : undefined;
@@ -266,16 +268,11 @@ function notCheckedOutCommit(repositoryRoot: string, configuredBase: string): st
 }
 
 function symbolicName(repositoryRoot: string, ref: string): string | undefined {
-  return gitOrUndefined(repositoryRoot, ['rev-parse', '--symbolic-full-name', ref])?.trim();
+  return gitOrUndefined(repositoryRoot, [REV_PARSE, '--symbolic-full-name', ref])?.trim();
 }
 
 export function commitOf(repositoryRoot: string, ref: string): string | undefined {
-  return gitOrUndefined(repositoryRoot, [
-    'rev-parse',
-    '--verify',
-    '--quiet',
-    `${ref}^{commit}`,
-  ])?.trim();
+  return gitOrUndefined(repositoryRoot, [REV_PARSE, '--verify', QUIET, `${ref}^{commit}`])?.trim();
 }
 
 function branchName(target: string): string {

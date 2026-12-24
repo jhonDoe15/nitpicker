@@ -55,7 +55,8 @@ export function withFourSpaces(root: string): void {
       throw new Error(`${file} leaves ${base}`);
     }
     if (source.endsWith('.java')) {
-      writeFileSync(source, readFileSync(source, 'utf8').replaceAll(/^( +)/gmu, '$1$1'));
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(source));
+      writeFileSync(source, text.replaceAll(/^( +)/gmu, '$1$1'));
     }
   }
 }

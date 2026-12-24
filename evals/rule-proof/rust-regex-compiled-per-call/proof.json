@@ -1,9 +1,7 @@
 {
   "issue": 4989,
   "language": "rust",
-  "rules": [
-    "no-regex-compiled-per-call"
-  ],
+  "rules": ["no-regex-compiled-per-call"],
   "expect": "Reports a constant pattern compiled inside a function that a loop or iterator closure calls. Silent once the pattern is stored in a static. No wrong reports on the sample. Loops that compile in their own body stay with clippy regex_creation_in_loops.",
   "cases": [
     {
@@ -12,16 +10,11 @@
       "repo": "https://github.com/dandavison/delta",
       "commit": "1380ef6dfbafe0598a46bdd7a4a7608c794c9621",
       "fixed": "2cb3e403e802250308ef05e37e33105ad68eaef6",
-      "files": [
-        "src/edits.rs"
-      ],
+      "files": ["src/edits.rs"],
       "at": [
         {
           "file": "src/edits.rs",
-          "lines": [
-            81,
-            81
-          ]
+          "lines": [81, 81]
         }
       ]
     },
@@ -30,10 +23,7 @@
       "kind": "sample",
       "repo": "https://github.com/atuinsh/atuin",
       "commit": "7a11740fd1e1252e9180b2db32fe7499d601140e",
-      "files": [
-        "crates/atuin-common/src",
-        "crates/atuin-client/src"
-      ]
+      "files": ["crates/atuin-common/src", "crates/atuin-client/src"]
     }
   ]
 }

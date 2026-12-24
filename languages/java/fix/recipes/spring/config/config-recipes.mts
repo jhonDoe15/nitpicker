@@ -26,13 +26,11 @@ function recipePlan(rule: string): (input: RecipePlanInput) => RecipePlan {
     const targets = springConfigTargets({ projectRoot, files }).filter(
       (target) => target.rule === rule,
     );
-    const paths = [...new Set(targets.map(({ path: name }) => name))];
-    const results = paths.map((name) =>
+    const byPath = Map.groupBy(targets, ({ path: name }) => name);
+    const results = [...byPath].map(([name, inFile]) =>
       fixesFor(
         configFile({ path: name, text: read(name) ?? '' }),
-        targets
-          .filter((target) => target.path === name)
-          .map((target) => ({ target, op: operationFor(target) })),
+        inFile.map((target) => ({ target, op: operationFor(target) })),
       ),
     );
     return {

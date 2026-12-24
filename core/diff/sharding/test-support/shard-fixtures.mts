@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { useGitFixtures } from '../../git/test-support/git-repository.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 
@@ -134,7 +135,7 @@ export function writeShard(
     carried = {},
   }: ShardOptions,
 ): void {
-  const shardRoot = path.join(inputRoot, String(index));
+  const shardRoot = insideFolder(inputRoot, String(index), 'Shard');
   mkdirSync(shardRoot, { recursive: true });
   writeJson(
     path.join(shardRoot, 'summary.json'),
