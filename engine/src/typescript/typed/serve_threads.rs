@@ -1,7 +1,8 @@
-//! `typescript-typed-serve` runs each call on a thread of its own as soon as it arrives. All of them ask the same
-//! compiler, so answers come in the order the calls finish; the caller bounds how many it sends at once.
+//! `typescript-typed-serve` runs each call on a thread of its own as soon as it arrives, so answers come in the order
+//! the calls finish; the caller bounds how many it sends at once. A compiler answers one call at a time: a call takes
+//! the idle one, which keeps the files earlier calls parsed, or starts another, and one stays for the next call.
 use super::idle::{Quiet, grace};
-use super::{Answer, Kept, SHARING, answer_numbered, compiler_of, job_of, server_for};
+use super::{Answer, Kept, answer_numbered, job_of};
 use std::io::{BufRead, Write};
 use std::sync::Mutex;
 
@@ -9,26 +10,26 @@ use std::sync::Mutex;
 /// (`{"status": 0, "stderr": "...", "id": 1}`), until the input ends.
 pub fn serve(input: impl BufRead, output: impl Write + Send) -> std::io::Result<()> {
     let output = Mutex::new(output);
-    let shared = Mutex::new(None);
+    let idle = Mutex::new(None);
     let quiet = Quiet::default();
     std::thread::scope(|scope| {
         let _watching = quiet.watching();
         if let Some(grace) = grace() {
-            let (quiet, shared) = (&quiet, &shared);
-            scope.spawn(move || quiet.watch(grace, || release_idle(shared)));
+            let (quiet, idle) = (&quiet, &idle);
+            scope.spawn(move || quiet.watch(grace, || release_idle(idle)));
         }
         for line in input.lines() {
             let line = line?;
-            let (output, shared) = (&output, &shared);
+            let (output, idle) = (&output, &idle);
             let call = quiet.begin();
             scope.spawn(move || {
-                SHARING.with(|sharing| sharing.set(true));
-                let (answer, kept) = served(&line, shared);
+                let (answer, kept) = served(&line, idle);
                 if let Ok(mut output) = output.lock() {
                     let written = writeln!(output, "{}", serde_json::to_string(&answer).expect("json")).and_then(|()| output.flush());
                     drop(written);
                 }
-                drop((answer, kept));
+                let spare = keep(idle, kept);
+                drop((answer, spare));
                 crate::release_freed_memory();
                 drop(call);
             });
@@ -37,56 +38,38 @@ pub fn serve(input: impl BufRead, output: impl Write + Send) -> std::io::Result<
     })
 }
 
-/// Closes the project the run's compiler still holds when no call uses it.
-fn release_idle(shared: &Mutex<Option<Kept>>) {
-    let idle = shared.lock().ok().and_then(|current| current.as_ref().and_then(|kept| kept.server.joined_if_idle()));
-    if let Some(mut server) = idle {
-        let closed = server.close_idle();
-        if crate::engine::settings::debugging("trace") {
-            eprintln!("typed server: let go of the last project: {closed:?}");
-        }
+/// Closes the project the idle compiler still holds. A call that arrives meanwhile waits for it.
+pub(super) fn release_idle(idle: &Mutex<Option<Kept>>) {
+    let Ok(mut idle) = idle.lock() else { return };
+    let Some(kept) = idle.as_mut() else { return };
+    let closed = kept.server.close();
+    if crate::engine::settings::debugging("trace") {
+        eprintln!("typed server: let go of the last project: {closed:?}");
     }
 }
 
-fn identity(kept: Option<&Kept>) -> Option<(std::path::PathBuf, u32)> {
-    kept.map(|kept| (kept.compiler.clone(), kept.server.channel.process_id()))
-}
-
-/// The run's compiler, started for the job's compiler and tsconfig when there is none or it stopped. Later calls
-/// wait only for the start, not for the job.
-fn current(shared: &Mutex<Option<Kept>>, job: &super::Job) -> Option<Kept> {
-    let mut current = shared.lock().ok()?;
-    let usable = current.as_mut().is_some_and(|kept| kept.server.channel.is_usable());
-    let stopped = if usable { None } else { current.take() };
-    if current.is_none() {
-        if let Some((compiler, project)) = compiler_of(job) {
-            let mut none = None;
-            if let Ok((server, version)) = server_for(&compiler, &project, &mut none) {
-                *current = Some(Kept::new(&compiler, version, server));
-            }
-        }
-    }
-    let another = current.as_ref().and_then(Kept::another);
-    drop(current);
-    drop(stopped);
-    another
-}
-
-/// Answers one call on its own server of the run's compiler, and hands back that server to drop once the answer is
-/// written. A call that ends on another compiler (it named another one, or the run's stopped) makes that one the run's
-/// compiler; a call that left the compiler unfit, as a type check that failed part way does, retires it.
-fn served(line: &str, shared: &Mutex<Option<Kept>>) -> (Answer, Option<Kept>) {
+/// Answers one call on the idle compiler, or on one it starts, and hands back the compiler it ended with.
+fn served(line: &str, idle: &Mutex<Option<Kept>>) -> (Answer, Option<Kept>) {
     let job = match job_of(line) {
         Ok(job) => job,
         Err(refused) => return (refused, None),
     };
-    let mut kept = current(shared, &job);
-    let started = identity(kept.as_ref());
+    let mut kept = idle.lock().ok().and_then(|mut idle| idle.take());
     let answer = answer_numbered(job, &mut kept);
-    if identity(kept.as_ref()) != started {
-        let next = kept.take().map(Kept::idle);
-        let replaced = shared.lock().ok().filter(|current| identity(current.as_ref()) == started).map(|mut current| std::mem::replace(&mut *current, next));
-        drop(replaced);
-    }
     (answer, kept)
+}
+
+/// Makes the compiler a call ended with the idle one, unless it is unfit or another is idle already; gives back the
+/// one to stop.
+pub(super) fn keep(idle: &Mutex<Option<Kept>>, kept: Option<Kept>) -> Option<Kept> {
+    let mut kept = kept?;
+    if !kept.server.channel.is_usable() {
+        return Some(kept);
+    }
+    let Ok(mut idle) = idle.lock() else { return Some(kept) };
+    if idle.is_some() {
+        return Some(kept);
+    }
+    *idle = Some(kept);
+    None
 }
