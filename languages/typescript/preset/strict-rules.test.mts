@@ -26,12 +26,12 @@ describe('strict rule ids', () => {
       ...strictEslintRuleIds,
       ...listOf(strictBoundaryRules()).map((rule) => textOf(fieldOf(rule, 'name'))),
     ];
-    expect(rules).not.toHaveLength(0);
+    expect(rules).toContain('curly');
     expect(rules.filter((rule) => !isTypescriptStrictRule(rule))).toEqual([]);
   });
 
   it('recognises every React rule as strict without listing it among the always-on rules', () => {
-    expect(reactRuleIds).not.toHaveLength(0);
+    expect(reactRuleIds).toContain('nitpicker/react-no-effect-derived-state');
     expect(reactRuleIds.filter((rule) => !isTypescriptStrictRule(rule))).toEqual([]);
     expect(reactRuleIds.filter((rule) => strictEslintRuleIds.includes(rule))).toEqual([]);
   });

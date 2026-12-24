@@ -35,14 +35,20 @@ function relativeTo(state: ReferenceState, specifier: string): string {
 
 function escapeTemplate(template: TypeScript.TemplateExpression, state: ReferenceState): void {
   const prefix = template.head.text;
-  if (!prefix.startsWith('.')) return;
+  if (!prefix.startsWith('.')) {
+    return;
+  }
   const directory = relativeTo(state, prefix);
   escapeFiles(state, (fileName) => fileName.startsWith(directory));
 }
 
 function globPatterns(argument: TypeScript.Expression | undefined): string[] {
-  if (argument === undefined) return [];
-  if (ts.isStringLiteralLike(argument)) return [argument.text];
+  if (argument === undefined) {
+    return [];
+  }
+  if (ts.isStringLiteralLike(argument)) {
+    return [argument.text];
+  }
   return ts.isArrayLiteralExpression(argument)
     ? argument.elements.filter(ts.isStringLiteralLike).map(({ text }) => text)
     : [];
@@ -66,7 +72,13 @@ export function handleModuleLoad(
   const isGlob = isImportMetaGlob(callee);
   const isTemplate = specifier !== undefined && ts.isTemplateExpression(specifier);
   const isLiteral = specifier !== undefined && ts.isStringLiteralLike(specifier);
-  if (isGlob) escapeGlob(call, state);
-  if (!isGlob && isTemplate) escapeTemplate(specifier, state);
-  if (!isGlob && isLiteral) escapeModule(state.checker.getSymbolAtLocation(specifier), state);
+  if (isGlob) {
+    escapeGlob(call, state);
+  }
+  if (!isGlob && isTemplate) {
+    escapeTemplate(specifier, state);
+  }
+  if (!isGlob && isLiteral) {
+    escapeModule(state.checker.getSymbolAtLocation(specifier), state);
+  }
 }

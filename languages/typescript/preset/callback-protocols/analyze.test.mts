@@ -19,87 +19,85 @@ function rules(source: string): string[] {
 }
 
 describe('callback protocol architecture rules', () => {
-  it('applies configured callback roles independently of API or consumer names', () => {
-    expect(
-      rules(`class Arbitrary {
+  it.each([
+    [
+      'applies configured callback roles independently of API or consumer names',
+      `class Arbitrary {
       store = new WorkLoop({
         produce: () => this.read(),
         settled: (result) => consume(result),
         externalCommit: () => publish()
       });
       read() { return this.store.snapshot(); }
-    }`),
-    ).toEqual([
-      'source-loader-does-not-merge-published-state',
-      'correlated-callback-declares-correlation-input',
-      'publication-owner-does-not-commit-external-state',
-    ]);
-  });
-
-  it('follows method references, callback aliases, bound methods, and option spreads', () => {
-    expect(
-      rules(`class Arbitrary {
+    }`,
+      [
+        'source-loader-does-not-merge-published-state',
+        'correlated-callback-declares-correlation-input',
+        'publication-owner-does-not-commit-external-state',
+      ],
+    ],
+    [
+      'follows method references, callback aliases, bound methods, and option spreads',
+      `class Arbitrary {
       produce = this.first.bind(this);
       settings = {produce: this.produce, settled: this.finish};
       store = new WorkLoop({...this.settings});
       first() { return this.second(); }
       second() { const alias = this.store; return alias.snapshot(); }
       finish(outcome) { consume(outcome); }
-    }`),
-    ).toEqual([
-      'source-loader-does-not-merge-published-state',
-      'correlated-callback-declares-correlation-input',
-    ]);
-  });
-
-  it('follows local callback references and target parameters through function calls', () => {
-    expect(
-      rules(`function transform(target) { return target.snapshot(); }
+    }`,
+      [
+        'source-loader-does-not-merge-published-state',
+        'correlated-callback-declares-correlation-input',
+      ],
+    ],
+    [
+      'follows local callback references and target parameters through function calls',
+      `function transform(target) { return target.snapshot(); }
       const produce = () => transform(result);
       const result = new WorkLoop({produce});
-    `),
-    ).toEqual(['source-loader-does-not-merge-published-state']);
-  });
-
-  it('recognizes imported API aliases and computed snapshot access', () => {
-    expect(
-      rules(`import {WorkLoop as Renamed} from 'library';
+    `,
+      ['source-loader-does-not-merge-published-state'],
+    ],
+    [
+      'recognizes imported API aliases and computed snapshot access',
+      `import {WorkLoop as Renamed} from 'library';
       class Arbitrary {
         store = new Renamed({produce: () => this['store']['snapshot']()});
       }
-    `),
-    ).toEqual(['source-loader-does-not-merge-published-state']);
-  });
-
-  it('does not infer callback roles from method names or reject accepted metadata reads', () => {
-    expect(
-      rules(`class Arbitrary {
+    `,
+      ['source-loader-does-not-merge-published-state'],
+    ],
+    [
+      'does not infer callback roles from method names or reject accepted metadata reads',
+      `class Arbitrary {
       store = new WorkLoop({
         produce: () => this.source.snapshot(this.store.get('accepted-etag')),
         settled: (result, correlation) => this.accept(result, correlation)
       });
       loadAnything() { return this.store.snapshot(); }
       accept(result, correlation) { use(result, correlation); }
-    }`),
-    ).toEqual([]);
-  });
-
-  it('does not confuse another instance or a shadowed local variable with the target', () => {
-    expect(
-      rules(`const other = externalSource;
+    }`,
+      [],
+    ],
+    [
+      'does not confuse another instance or a shadowed local variable with the target',
+      `const other = externalSource;
       const produce = () => { const result = other; return result.snapshot(); };
       const result = new WorkLoop({produce});
-    `),
-    ).toEqual([]);
-  });
-
-  it('terminates recursive helper inspection and reports the reachable read once', () => {
-    expect(
-      rules(`class Arbitrary {
+    `,
+      [],
+    ],
+    [
+      'terminates recursive helper inspection and reports the reachable read once',
+      `class Arbitrary {
       store = new WorkLoop({produce: () => this.recursive()});
       recursive() { this.recursive(); return this.store.snapshot(); }
-    }`),
-    ).toEqual(['source-loader-does-not-merge-published-state']);
+    }`,
+      ['source-loader-does-not-merge-published-state'],
+    ],
+  ])('%s', (_name, source, expected) => {
+    expect(rules(source)).toEqual(expected);
   });
 
   it('scans every production source under the root without a consumer allowlist', () => {

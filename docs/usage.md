@@ -4725,8 +4725,8 @@ after another), and they must pass for coverage, CRAP and mutation to run.
   each test, the sinon doubles (clocks from `sinon.useFakeTimers()` included) that test and its
   `beforeEach` hooks made; doubles a `before` hook made stay until the suite calls
   `sinon.restore()`. Mutation uses Stryker's Mocha runner with the options Mocha itself merges
-  from the script, `.mocharc.*` and `package.json`; Stryker's Mocha runner supports Mocha up to 11,
-  so on Mocha 12 mutation is skipped with a notice while coverage and CRAP still run.
+  from the script, `.mocharc.*` and `package.json`; Stryker's Mocha runner supports Mocha up to 12,
+  so on a newer Mocha mutation is skipped with a notice while coverage and CRAP still run.
 
 For `node:test` and Mocha, nitpicker reads coverage from V8 (`NODE_V8_COVERAGE`) and maps it to
 branches the way Vitest's coverage does, so a finding names the same `if`, `?:` or `??` arm. When a

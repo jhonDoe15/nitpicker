@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { ESLint } from 'eslint';
-import { afterAll, describe, expect, it } from 'vitest';
+import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { normalizeEslintResults } from '../../../adapters/eslint/normalize.mts';
 import { lintWithOxlint } from '../../../adapters/oxlint/oxlint-runner.mts';
@@ -116,14 +116,22 @@ export function describeEngineParity(options: ParityOptions): void {
       rmSync(root, { recursive: true, force: true });
     });
 
-    it(options.itTitle, async () => {
+    let linted: Promise<
+      [Awaited<ReturnType<typeof oxlintFindings>>, Awaited<ReturnType<ESLint['lintFiles']>>]
+    >;
+    beforeAll(async () => {
       const runEslintCli = options.typeAwareFallback
         ? (files: readonly string[]) => eslintFor(root).lintFiles([...files])
         : () => [];
-      const [fromOxlint, fromEslint] = await Promise.all([
+      linted = Promise.all([
         oxlintFindings(root, options.environment, runEslintCli),
         eslintFor(root).lintFiles(PATTERNS),
       ]);
+      await linted;
+    });
+
+    it(options.itTitle, async () => {
+      const [fromOxlint, fromEslint] = await linted;
       expect(located(findingsOf(root, fromEslint), options.rule)).toEqual(parityCase.expected);
       expect(located(fromOxlint, options.rule)).toEqual(parityCase.expected);
     });

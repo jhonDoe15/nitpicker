@@ -25,7 +25,7 @@ export function itemWork(loop: LoopNode, context: Context): Work[] {
 }
 
 function rethrows(handler: TSESTree.Node): boolean {
-  const body: unknown = 'body' in handler ? handler.body : undefined;
+  const body = 'body' in handler ? handler.body : undefined;
   const statements: unknown[] =
     isNode(body) && body.type === AST_NODE_TYPES.BlockStatement ? body.body : [body];
   return statements.some(

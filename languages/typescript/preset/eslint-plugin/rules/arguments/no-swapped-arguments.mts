@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import type TypeScript from 'typescript';
 import { typedScopeOf } from '../promises/cannot-reject.mts';
 import { ts } from '../typed/typescript-views.mts';
-import { findSwaps } from './swapped-names.mts';
+import { findSwaps, type Parameter } from './swapped-names.mts';
 import { isProjectFile } from '../analysis/mutation/caller-objects.mts';
 
 type Docs = { readonly requiresTypeChecking: boolean };
@@ -37,7 +37,7 @@ function isProjectSource(program: TypeScript.Program, file: TypeScript.SourceFil
 }
 
 type Callee = {
-  readonly names: string[];
+  readonly parameters: Parameter[];
   readonly declaration: TypeScript.SignatureDeclaration;
 };
 
@@ -54,16 +54,16 @@ function calleeOf(
   ) {
     return undefined;
   }
-  const names: string[] = [];
+  const parameters: Parameter[] = [];
   for (const parameter of declaration.parameters) {
     if (parameter.dotDotDotToken !== undefined || !ts.isIdentifier(parameter.name)) {
       break;
     }
     if (parameter.name.text !== 'this') {
-      names.push(parameter.name.text);
+      parameters.push({ name: parameter.name.text, type: parameter.type?.getText() ?? '' });
     }
   }
-  return { names, declaration };
+  return { parameters, declaration };
 }
 
 export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {
@@ -101,7 +101,7 @@ export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {
       if (callee === undefined) {
         return;
       }
-      const parameters = callee.names;
+      const { parameters } = callee;
       const recursive = context.sourceCode
         .getAncestors(call)
         .some((ancestor) => services.esTreeNodeToTSNodeMap.get(ancestor) === callee.declaration);
@@ -111,9 +111,9 @@ export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {
           messageId: 'swappedArguments',
           data: {
             passed: given[swap.index] ?? '',
-            slot: parameters[swap.index] ?? '',
+            slot: parameters[swap.index]?.name ?? '',
             other: given[swap.other] ?? '',
-            otherSlot: parameters[swap.other] ?? '',
+            otherSlot: parameters[swap.other]?.name ?? '',
           },
         });
       }

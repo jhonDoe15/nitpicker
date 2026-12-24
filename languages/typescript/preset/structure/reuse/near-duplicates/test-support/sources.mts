@@ -116,7 +116,9 @@ const BUTTON_SIDES: [string, string, string][] = [
 ];
 
 export const JSX_COPIES = BUTTON_SIDES.map(([name, side, keys]) =>
-  BUTTON.replaceAll('{Name}', name).replaceAll('{side}', side).replaceAll('{keys}', keys),
+  BUTTON.replaceAll('{Name}', () => name)
+    .replaceAll('{side}', () => side)
+    .replaceAll('{keys}', () => keys),
 ).join('');
 
 export const UNIT_FORMS = `

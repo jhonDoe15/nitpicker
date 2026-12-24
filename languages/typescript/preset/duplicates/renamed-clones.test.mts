@@ -2,7 +2,7 @@ import type { PackageAnalyzer } from '../diff/typed/analyzer-types.mts';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { runAnalyzers } from '../../../../core/diff/execution/run-analyzers.mts';
 import { withDefaultAnalyzerParallelism as untypedWithDefaultAnalyzerParallelism } from '../../../../core/diff/execution/test-support/analyzer-parallelism.mts';
 import type { Finding } from '../../adapters/static-checks/shared.mts';
@@ -360,6 +360,10 @@ function expectedClone({
 }
 
 describe('clones whose names and literals were renamed', () => {
+  beforeAll(async () => {
+    await foundClones();
+  });
+
   it('runs without a tool error', async () => {
     expect((await foundClones()).toolErrors).toEqual([]);
   });

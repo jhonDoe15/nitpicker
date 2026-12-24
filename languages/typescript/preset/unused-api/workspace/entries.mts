@@ -10,9 +10,13 @@ const MANIFEST_ENTRY_FIELDS = ['source', 'types', 'typings', 'module', 'main'];
 const FALLBACK_ROOTS = ['src', '.'];
 
 function exportChildren(value: unknown, includeSubpaths: boolean): unknown[] {
-  if (value === null || typeof value !== 'object') return [];
+  if (value === null || typeof value !== 'object') {
+    return [];
+  }
   const root = !includeSubpaths && Object.hasOwn(value, '.') ? fieldOf(value, '.') : value;
-  if (typeof root === 'string') return [root];
+  if (typeof root === 'string') {
+    return [root];
+  }
   return Object.entries(fieldsOf(root))
     .filter(([key]) => includeSubpaths || !key.startsWith('.'))
     .map(([, target]) => target);

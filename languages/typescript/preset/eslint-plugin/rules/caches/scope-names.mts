@@ -8,6 +8,7 @@ import {
   type SourceCode,
 } from '../typed/node-views.mts';
 import type { FunctionNode } from '../typed/syntax-views.mts';
+import { addToGroup } from '../../../../../../shared/lists/lists.mts';
 
 export type Variable = TSESLint.Scope.Variable;
 export type { FunctionNode };
@@ -128,7 +129,7 @@ export function reachedVariables(
   for (const item of reached) {
     const variable = resolve(item);
     if (variable !== undefined) {
-      found.set(variable, [...(found.get(variable) ?? []), item.identifier]);
+      addToGroup(found, variable, item.identifier);
     }
   }
   return found;
