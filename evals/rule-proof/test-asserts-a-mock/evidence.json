@@ -1,0 +1,134 @@
+{
+  "id": "test-asserts-a-mock",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 8,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "seeded-mock",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "2b653e3f9521",
+          "rule": "test-asserts-a-mock",
+          "file": "src/test/java/com/thealgorithms/conversions/TemperatureConverterTest.java",
+          "line": 58,
+          "message": "This asserts what the mock readings returns, so it passes whatever the code under test does. Assert what production code returned or changed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "shenyu-apollo",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "ad459f868bf3",
+          "rule": "test-asserts-a-mock",
+          "file": "shenyu-admin-listener/shenyu-admin-listener-apollo/src/test/java/org/apache/shenyu/admin/listener/apollo/ApolloClientTest.java",
+          "line": 69,
+          "message": "This asserts what the mock apolloClient returns, so it passes whatever the code under test does. Assert what production code returned or changed.",
+          "verdict": "true"
+        },
+        {
+          "key": "702975b858c3",
+          "rule": "test-asserts-a-mock",
+          "file": "shenyu-admin-listener/shenyu-admin-listener-apollo/src/test/java/org/apache/shenyu/admin/listener/apollo/ApolloDataChangedInitTest.java",
+          "line": 72,
+          "message": "This asserts what the mock apolloDataChangedInit returns, so it passes whatever the code under test does. Assert what production code returned or changed.",
+          "verdict": "true"
+        },
+        {
+          "key": "2b08f3793f8f",
+          "rule": "test-asserts-a-mock",
+          "file": "shenyu-admin-listener/shenyu-admin-listener-apollo/src/test/java/org/apache/shenyu/admin/listener/apollo/ApolloDataChangedInitTest.java",
+          "line": 96,
+          "message": "This asserts what the mock apolloDataChangedInit returns, so it passes whatever the code under test does. Assert what production code returned or changed.",
+          "verdict": "true"
+        },
+        {
+          "key": "fa43e6bb8ce4",
+          "rule": "test-asserts-a-mock",
+          "file": "shenyu-registry/shenyu-registry-apollo/src/test/java/org/apache/shenyu/registry/apollo/ApolloClientTest.java",
+          "line": 63,
+          "message": "This asserts what the mock apolloClient returns, so it passes whatever the code under test does. Assert what production code returned or changed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "hertzbeat-push",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "48dbfacc49d2",
+          "rule": "test-asserts-a-mock",
+          "file": "hertzbeat-push/src/test/java/org/apache/hertzbeat/push/dao/PushMonitorDaoTest.java",
+          "line": 67,
+          "message": "This asserts what the mock pushMonitorDao returns, so it passes whatever the code under test does. Assert what production code returned or changed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "thingsboard-geofencing",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "14eccb79dae0",
+          "rule": "test-asserts-a-mock",
+          "file": "common/data/src/test/java/org/thingsboard/server/common/data/cf/configuration/geofencing/ZoneGroupConfigurationTest.java",
+          "line": 80,
+          "message": "This asserts what the mock zoneGroupConfiguration returns, so it passes whatever the code under test does. Assert what production code returned or changed.",
+          "verdict": "true"
+        },
+        {
+          "key": "b90677b48c97",
+          "rule": "test-asserts-a-mock",
+          "file": "common/data/src/test/java/org/thingsboard/server/common/data/cf/configuration/geofencing/ZoneGroupConfigurationTest.java",
+          "line": 88,
+          "message": "This asserts what the mock zoneGroupConfiguration returns, so it passes whatever the code under test does. Assert what production code returned or changed.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

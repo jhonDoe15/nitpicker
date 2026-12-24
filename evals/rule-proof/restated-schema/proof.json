@@ -1,0 +1,88 @@
+{
+  "issue": 5035,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["restated-schema"],
+  "expect": "Reports a type that writes out every field of a zod schema of its package. No wrong reports.",
+  "runner": "command",
+  "command": [
+    "stated-values",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}",
+    "--rules",
+    "restated-schema"
+  ],
+  "cases": [
+    {
+      "name": "formbricks-types",
+      "kind": "sample",
+      "repo": "https://github.com/formbricks/formbricks",
+      "commit": "ea9db7012062a64ee3107806df1f0dc2c49a4868",
+      "files": ["packages/types"]
+    },
+    {
+      "name": "formbricks-api-cursors",
+      "kind": "sample",
+      "repo": "https://github.com/formbricks/formbricks",
+      "commit": "ea9db7012062a64ee3107806df1f0dc2c49a4868",
+      "files": ["apps/web/app/api/v3/lib", "apps/web/package.json"]
+    },
+    {
+      "name": "formbricks-editor-drafts",
+      "kind": "sample",
+      "repo": "https://github.com/formbricks/formbricks",
+      "commit": "ea9db7012062a64ee3107806df1f0dc2c49a4868",
+      "files": [
+        "apps/web/modules/survey/editor/lib",
+        "apps/web/package.json",
+        "packages/types/embedded-data.ts",
+        "packages/types/embedded-data-resolver.ts",
+        "packages/types/package.json"
+      ]
+    },
+    {
+      "name": "documenso-preference-forms",
+      "kind": "sample",
+      "repo": "https://github.com/documenso/documenso",
+      "commit": "1af80278910157ec04783552cfeafd2ce017fbad",
+      "files": [
+        "apps/remix/app/components/forms",
+        "apps/remix/package.json",
+        "packages/lib/constants",
+        "packages/lib/package.json"
+      ]
+    },
+    {
+      "name": "dub-google-ads",
+      "kind": "sample",
+      "repo": "https://github.com/dubinc/dub",
+      "commit": "d491d094ff6d0285916338ce9df27a21690df4e8",
+      "files": ["apps/web/lib/integrations/google-ads", "apps/web/package.json"]
+    },
+    {
+      "name": "formbricks-written-out-again",
+      "kind": "seeded",
+      "repo": "https://github.com/formbricks/formbricks",
+      "commit": "ea9db7012062a64ee3107806df1f0dc2c49a4868",
+      "files": ["packages/types/organizations.ts", "packages/types/package.json"],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "packages/types/organizations.ts",
+          "lines": [41, 45]
+        }
+      ]
+    }
+  ]
+}
