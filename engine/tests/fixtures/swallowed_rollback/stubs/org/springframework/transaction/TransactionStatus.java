@@ -1,5 +1,7 @@
 package org.springframework.transaction;
 
-public interface TransactionStatus {
+public interface TransactionStatus extends SavepointManager {
     void setRollbackOnly();
+
+    boolean isRollbackOnly();
 }

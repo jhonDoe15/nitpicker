@@ -17,10 +17,10 @@ mod handles;
 mod messages;
 mod pools;
 mod spring;
-
-pub(crate) use spring::{async_enabled, proxied};
 mod tasks;
 mod values;
+
+pub(crate) use spring::proxied;
 
 use super::flow::method::MethodFlow;
 use super::flow::program::{self, Program};

@@ -182,6 +182,11 @@ impl MethodFlow {
         (size > 0).then(|| frames.stack(index, size - 1))
     }
 
+    /// Whether nothing is on the operand stack before the node.
+    pub fn stack_empty(&self, index: usize) -> bool {
+        self.frames().is_none_or(|frames| frames.stack_size(index) == 0)
+    }
+
     /// The producers of the local a load, store or `iinc` names; `None` without a frame.
     pub fn local(&self, index: usize) -> Option<Sources<'_>> {
         self.frames()?.local(index)

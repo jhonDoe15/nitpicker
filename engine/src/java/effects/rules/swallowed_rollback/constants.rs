@@ -23,7 +23,7 @@ fn constant(flow: &MethodFlow, fixed: &Fixed, value: Option<Sources<'_>>) -> Opt
     }
 }
 
-fn asks_if_active(flow: &MethodFlow, at: usize) -> bool {
+pub fn asks_if_active(flow: &MethodFlow, at: usize) -> bool {
     flow.call(at).is_some_and(|call| &*call.owner == SYNCHRONIZATION && ACTIVE.contains(&&*call.name))
 }
 

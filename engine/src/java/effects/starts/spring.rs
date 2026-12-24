@@ -25,7 +25,7 @@ const BEANS: handles::Calls = &[
     ("org/springframework/beans/factory/ObjectFactory", &["getObject", "getIfAvailable", "getIfUnique"]),
 ];
 
-pub(crate) fn async_enabled(program: &Program) -> bool {
+pub fn async_enabled(program: &Program) -> bool {
     program.index.project_classes().iter().any(|node| node.class.annotation(ENABLE).is_some())
 }
 

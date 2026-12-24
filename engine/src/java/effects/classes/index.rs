@@ -162,6 +162,11 @@ impl ClassIndex {
         class
     }
 
+    /// The manifest of the library jar that has the class.
+    pub fn manifest(&self, name: &str) -> Option<String> {
+        self.class_path.manifest(name)
+    }
+
     pub fn header(&self, name: &str) -> Header {
         if let Some(known) = self.headers.borrow().get(name) {
             return known.clone();

@@ -3,15 +3,18 @@ use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::opcodes::{INVOKESPECIAL, INVOKESTATIC};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::annotations::Annotated;
+use crate::java::effects::classes::index::{ACC_ABSTRACT, ACC_INTERFACE};
+use crate::java::effects::flow::functions::Function;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{Program, is_abstract};
-use crate::java::effects::starts;
 use std::rc::Rc;
 use std::sync::Arc;
 
+const BEANS: &str = "org/springframework/beans/factory/BeanFactory";
 const ASYNC: &str = "Lorg/springframework/scheduling/annotation/Async;";
-const OPERATIONS: &str = "org/springframework/transaction/support/TransactionOperations";
+/// The proxy of such a class translates the exceptions of JPA.
+pub const REPOSITORY: &str = "Lorg/springframework/stereotype/Repository;";
 /// Libraries that run a function object before they return.
 const RUNS: &[&str] = &["java/util/", "java/lang/Iterable", "kotlin/collections/", "kotlin/sequences/"];
 
@@ -54,7 +57,8 @@ pub fn run_here(program: &Program, flow: &Rc<MethodFlow>, at: usize) -> Vec<(usi
 }
 
 pub fn is_template(program: &Program, call: &Member) -> bool {
-    matches!(&*call.name, "execute" | "executeWithoutResult") && program.index.is_subtype(&call.owner, OPERATIONS)
+    matches!(&*call.name, "execute" | "executeWithoutResult")
+        && program.index.is_subtype(&call.owner, super::templates::OPERATIONS)
 }
 
 /// The checked exceptions a library method declares.
@@ -66,26 +70,62 @@ pub fn declared(program: &Program, call: &Member) -> Vec<Arc<str>> {
     method.map_or(Vec::new(), |method| method.exceptions.iter().filter(|kind| !unchecked(kind)).cloned().collect())
 }
 
-/// The bodies of the project that the call at the node can run: one for a `super` call, which no class replaces.
-pub fn candidates(program: &Program, flow: &MethodFlow, at: usize, call: &Member) -> Vec<Rc<MethodFlow>> {
+/// What the call at the node runs in the project.
+#[derive(Clone)]
+pub enum Target {
+    /// Nothing the project has a body for.
+    Outside,
+    One(Rc<MethodFlow>),
+    /// One of several bodies, and the code does not show which.
+    Unclear,
+}
+
+/// The body the call runs: that of a `super`, static or private call, or the only one there is for an interface or
+/// a method that is overridden. The body of an abstract class counts only when a class below keeps it. `direct` when the class of the call cannot be replaced.
+pub fn target(program: &Program, direct: bool, call: &Member) -> Target {
     let body = |owner: &str| {
         let (declaring, method) = program.declaration(owner, &call.name, &call.desc)?;
         (!is_abstract(declaring.method(method))).then(|| program.flow(&declaring, method))
     };
     let Some((declaring, method)) = program.declaration(&call.owner, &call.name, &call.desc) else {
-        return Vec::new();
+        return Target::Outside;
     };
-    let mut found: Vec<Rc<MethodFlow>> = body(&call.owner).into_iter().collect();
-    if flow.is(at, INVOKESPECIAL) {
-        return found;
+    let own = body(&call.owner);
+    if direct {
+        return own.map_or(Target::Outside, Target::One);
     }
-    if is_abstract(declaring.method(method)) || program.replaced(&call.owner, &call.name, &call.desc) {
+    let mut found: Vec<Rc<MethodFlow>> = Vec::new();
+    found.extend(own.filter(|_| declaring.class.access & (ACC_ABSTRACT | ACC_INTERFACE) == 0));
+    if found.is_empty() || !program.sealed(&call.owner, &call.name, &call.desc) {
         for class in program.index.implementations(&call.owner) {
             let below = body(&class.class.name);
             found.extend(below.filter(|one| !found.iter().any(|known| known.id == one.id)));
+            if found.len() > 1 {
+                return Target::Unclear;
+            }
         }
     }
-    found
+    let same = |made: &Function| program.index.is_subtype(&made.interface, &call.owner);
+    let functions = program.functions().get(&call.name).is_some_and(|made| made.iter().any(same));
+    if functions && is_abstract(declaring.method(method)) {
+        return Target::Unclear;
+    }
+    let fallback = || body(&call.owner).filter(|_| program.index.implementations(&call.owner).is_empty());
+    found.pop().or_else(fallback).map_or(Target::Outside, Target::One)
+}
+
+/// Whether the receiver is a bean asked of the context of another object, which can have a manager of its own.
+pub fn elsewhere(program: &Program, flow: &MethodFlow, at: usize) -> bool {
+    let origins = Origins::new(flow);
+    let foreign = |made: &u32| {
+        let made = *made as usize;
+        let asks = flow
+            .call(made)
+            .is_some_and(|call| &*call.name == "getBean" && program.index.is_subtype(&call.owner, BEANS));
+        let context = || origins.identity(flow.receiver(made)).terminals;
+        asks && context().items().iter().any(|source| flow.call(*source as usize).is_some())
+    };
+    origins.identity(flow.receiver(at)).terminals.items().iter().any(foreign)
 }
 
 /// Whether the call goes straight to one method, which its class cannot replace.
@@ -97,8 +137,17 @@ pub fn annotated(body: &MethodFlow, desc: &str) -> bool {
     body.owner.class.annotation(desc).is_some()
 }
 
-pub fn asynchronous(program: &Program, body: &MethodFlow) -> bool {
-    starts::async_enabled(program) && (body.def().annotation(ASYNC).is_some() || annotated(body, ASYNC))
+/// Whether the method can run on another thread. `@EnableAsync` may be in a module this one does not see.
+pub fn asynchronous(body: &MethodFlow) -> bool {
+    body.def().annotation(ASYNC).is_some() || annotated(body, ASYNC)
+}
+
+/// Whether the method opens a transaction by hand, so that what fails inside may belong to that one.
+pub fn by_hand(program: &Program, body: &MethodFlow) -> bool {
+    let opens = |call: &Member| {
+        &*call.name == "getTransaction" && program.index.is_subtype(&call.owner, super::managers::MANAGER)
+    };
+    (0..body.len()).any(|at| body.call(at).is_some_and(|call| opens(call)))
 }
 
 /// The function objects by the slot of the parameter of the body that receives them.

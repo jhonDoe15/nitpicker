@@ -75,7 +75,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     inheritance::run(program, report);
     static_access::run(program, &summaries, report);
     uncommitted_row::run(program, &summaries, &scopes, report);
-    swallowed_rollback::run(program, &summaries, report);
+    swallowed_rollback::run(program, report);
     let starts = crate::engine::settings::debugging("effects-starts").then(|| {
         let found = starts::summaries(program);
         found.compute(program);

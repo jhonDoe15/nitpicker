@@ -1,14 +1,20 @@
 //! The failures a call has by itself: a write of JPA, plain SQL, a remote call, a read that throws on an empty
 //! result.
-use super::super::handlers::{Exc, RUNTIME};
-use super::super::tx::attributes;
-use super::rows;
+use super::super::facts::Facts;
+use super::super::tx::managers::{Manager, qualifier};
+use super::exceptions::{Exc, RUNTIME};
+use super::rows::{Given, Rows};
+use crate::java::effects::classes::annotations::{self, Annotated};
 use crate::java::effects::flow::method::MethodFlow;
-use crate::java::effects::flow::program::{Program, is_abstract};
+use crate::java::effects::flow::origins::Origins;
+use crate::java::effects::flow::program::is_abstract;
 use crate::java::effects::kinds::summaries;
 use crate::java::effects::kinds::table::REMOTE;
 use crate::java::effects::races::repositories::Repositories;
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 const DATA: &str = "org/springframework/dao/DataAccessException";
 const EMPTY: &str = "org/springframework/dao/EmptyResultDataAccessException";
@@ -16,96 +22,162 @@ const JDBC: &[&str] = &[
     "org/springframework/jdbc/core/JdbcOperations",
     "org/springframework/jdbc/core/namedparam/NamedParameterJdbcOperations",
 ];
+const CONTEXT: &[&str] = &["Ljakarta/persistence/PersistenceContext;", "Ljavax/persistence/PersistenceContext;"];
 const MODIFYING: &str = "Lorg/springframework/data/jpa/repository/Modifying;";
 const FLUSHES: &[&str] =
     &["saveAndFlush", "saveAllAndFlush", "flush", "deleteAllInBatch", "deleteAllByIdInBatch", "deleteInBatch"];
 const SAVES: &[&str] = &["save", "saveAll"];
+
+/// What a call raises, and the manager of the transaction it marks.
+type Own = (Vec<Exc>, Manager);
+
+pub struct Sources<'a> {
+    facts: Rc<Facts<'a>>,
+    pub rows: Rows<'a>,
+    known: RefCell<HashMap<(usize, usize, Given), Rc<Option<Own>>>>,
+}
 
 fn marked(mut exc: Exc, label: String) -> Exc {
     exc.marked = Some(Rc::new(vec![label]));
     exc
 }
 
-fn modifying(program: &Program, repository: &str, name: &str, desc: &str) -> bool {
-    let Some((owner, method)) = program.declaration(repository, name, desc) else { return false };
-    let method = owner.method(method);
-    method.visible_annotations.iter().chain(&method.invisible_annotations).any(|one| &*one.desc == MODIFYING)
-}
+impl<'a> Sources<'a> {
+    pub fn new(facts: Rc<Facts<'a>>) -> Sources<'a> {
+        Sources { rows: Rows::new(facts.program), facts, known: RefCell::default() }
+    }
 
-/// What a call on a JPA repository raises; `None` when the receiver is no such repository or the method has a body.
-fn repository(program: &Program, flow: &MethodFlow, at: usize) -> Option<Vec<Exc>> {
-    let call = flow.call(at)?;
-    let repositories = Repositories::new(program);
-    let kind = repositories.receiver(flow, at)?;
-    let body = program.declaration(&call.owner, &call.name, &call.desc);
-    if body.is_some_and(|(owner, method)| !is_abstract(owner.method(method))) {
-        return None;
-    }
-    let entity = repositories.entity(&kind);
-    if !rows::jpa(program, &kind, entity.as_deref()) {
-        return Some(Vec::new());
-    }
-    let name = &*call.name;
-    let now = FLUSHES.contains(&name)
-        || modifying(program, &kind, name, &call.desc)
-        || (SAVES.contains(&name) && rows::inserts_now(program, flow, at, entity.as_deref()));
-    let attribute = attributes::attribute(program, &kind, name, &call.desc);
-    if !now || attribute.as_ref().is_some_and(|one| !one.propagation.joins()) {
-        return Some(Vec::new());
-    }
-    let exc = Exc::new(DATA, true);
-    let kept = attribute.is_some_and(|one| !one.rolls_back(&program.index, DATA, true));
-    Some(vec![if kept { exc } else { marked(exc, summaries::label(&call.owner, name, &call.desc)) }])
-}
-
-/// What a call on an `EntityManager` or a JPA query raises.
-fn manager(program: &Program, flow: &MethodFlow, at: usize) -> Option<Vec<Exc>> {
-    let call = flow.call(at)?;
-    let owner = &*call.owner;
-    let space = if owner.starts_with("javax/") { "javax" } else { "jakarta" };
-    let is = |kind: &str| program.index.is_subtype(owner, &format!("{space}/persistence/{kind}"));
-    let failure = |kind: &str, open: bool| Exc::new(&format!("{space}/persistence/{kind}"), open);
-    let label = || summaries::label(owner, &call.name, &call.desc);
-    let write = |now: bool| {
-        let exc = failure("PersistenceException", true);
-        Some(now.then(|| marked(exc, label())).into_iter().collect())
-    };
-    if is("EntityManager") {
-        return match &*call.name {
-            "persist" => write(rows::inserts_now(program, flow, at, None)),
-            "flush" => write(true),
-            _ => Some(Vec::new()),
+    /// The failures of the call itself, or `None` when the call is to be followed into its method.
+    pub fn direct(&self, flow: &Rc<MethodFlow>, at: usize, given: &Given) -> Rc<Option<Own>> {
+        let key = (flow.id, at, given.clone());
+        if let Some(known) = self.known.borrow().get(&key) {
+            return known.clone();
+        }
+        let program = self.facts.program;
+        let remote = || {
+            let call = flow.call(at)?;
+            let remote = program.kinds.direct(&call.owner, &call.name, &call.desc) == Some(REMOTE);
+            remote.then(|| vec![Exc::from_library(RUNTIME, &call.owner)])
         };
+        let plain = |found: Vec<Exc>| (found, Manager::Unknown);
+        let found = (self.repository(flow, at, given))
+            .or_else(|| self.entities(flow, at, given))
+            .or_else(|| self.jdbc(flow, at).or_else(remote).map(plain));
+        let found = Rc::new(found);
+        self.known.borrow_mut().insert(key, found.clone());
+        found
     }
-    if is("Query") {
-        return match &*call.name {
-            "executeUpdate" => write(true),
-            "getSingleResult" => Some(vec![failure("NoResultException", false)]),
-            _ => Some(Vec::new()),
+
+    fn modifying(&self, repository: &str, name: &str, desc: &str) -> bool {
+        let Some((owner, method)) = self.facts.program.declaration(repository, name, desc) else { return false };
+        owner.method(method).annotation(MODIFYING).is_some()
+    }
+
+    /// What a call on a JPA repository raises; `None` when the receiver is no such repository or the method has a
+    /// body.
+    fn repository(&self, flow: &Rc<MethodFlow>, at: usize, given: &Given) -> Option<Own> {
+        let program = self.facts.program;
+        let call = flow.call(at)?;
+        let repositories = Repositories::new(program);
+        let kind = repositories.receiver(flow, at)?;
+        let body = program.declaration(&call.owner, &call.name, &call.desc);
+        if body.is_some_and(|(owner, method)| !is_abstract(owner.method(method))) {
+            return None;
+        }
+        let none = Some((Vec::new(), Manager::Unknown));
+        let entity = repositories.entity(&kind);
+        if !super::rows::jpa(program, &kind, entity.as_deref()) {
+            return none;
+        }
+        let name = &*call.name;
+        let now = FLUSHES.contains(&name)
+            || self.modifying(&kind, name, &call.desc)
+            || (SAVES.contains(&name) && self.rows.inserts_now(flow, at, entity.as_deref(), given));
+        if !now {
+            return none;
+        }
+        let proxy = self.facts.proxy(&kind, &call.name, &call.desc);
+        let attribute = proxy.attribute();
+        if attribute.is_some_and(|one| !one.propagation.joins()) {
+            return none;
+        }
+        let manager = match attribute.filter(|one| !one.manager.is_empty()) {
+            Some(one) => self.facts.managers.named(&one.manager),
+            None => self.facts.managers.of_repository(&kind),
         };
+        let exc = Exc { direct: false, ..Exc::from_library(DATA, DATA) };
+        let kept = attribute.is_some_and(|one| !one.rolls_back(&program.index, DATA, true));
+        let exc = if kept { exc } else { marked(exc, summaries::label(&call.owner, name, &call.desc)) };
+        Some((vec![exc], manager))
     }
-    None
-}
 
-fn jdbc(program: &Program, flow: &MethodFlow, at: usize) -> Option<Vec<Exc>> {
-    let call = flow.call(at)?;
-    if !program.index.is_subtype_of_any(&call.owner, JDBC) {
-        return None;
+    /// The manager behind an `EntityManager` or a query made with one.
+    fn unit(&self, flow: &MethodFlow, at: usize) -> Manager {
+        if self.facts.managers.single() {
+            return Manager::Usual;
+        }
+        let mut value = flow.receiver(at);
+        for _ in 0..12 {
+            let identity = Origins::new(flow).identity(value);
+            let [source] = identity.terminals.items() else { break };
+            let source = *source as usize;
+            if let Some(field) = flow.field(source) {
+                let node = self.facts.program.index.node(&field.owner);
+                let declared = node.and_then(|node| node.class.fields.iter().find(|one| one.name == field.name));
+                let named = declared.is_none_or(|one| {
+                    let context = one.any_annotation(CONTEXT);
+                    let unit = annotations::strings(context, "unitName").iter().any(|name| !name.is_empty());
+                    unit || qualifier(&one.visible_annotations).is_some()
+                });
+                return if named { Manager::Unknown } else { Manager::Usual };
+            }
+            value = flow.receiver(source);
+        }
+        Manager::Usual
     }
-    Some(match &*call.name {
-        "queryForObject" | "queryForMap" => vec![Exc::new(EMPTY, false)],
-        "update" | "batchUpdate" | "execute" => vec![Exc::new(DATA, true)],
-        _ => Vec::new(),
-    })
-}
 
-/// The failures of the call itself, or `None` when the call is to be followed into its method.
-pub fn direct(program: &Program, flow: &MethodFlow, at: usize) -> Option<Vec<Exc>> {
-    let call = flow.call(at)?;
-    let known =
-        repository(program, flow, at).or_else(|| manager(program, flow, at)).or_else(|| jdbc(program, flow, at));
-    known.or_else(|| {
-        let remote = program.kinds.direct(&call.owner, &call.name, &call.desc) == Some(REMOTE);
-        remote.then(|| vec![Exc::new(RUNTIME, true)])
-    })
+    /// What a call on an `EntityManager` or a JPA query raises.
+    fn entities(&self, flow: &Rc<MethodFlow>, at: usize, given: &Given) -> Option<Own> {
+        let program = self.facts.program;
+        let call = flow.call(at)?;
+        let owner: &Arc<str> = &call.owner;
+        let space = if owner.starts_with("javax/") { "javax" } else { "jakarta" };
+        let class = |kind: &str| format!("{space}/persistence/{kind}");
+        let write = |now: bool| {
+            let failure = || {
+                marked(
+                    Exc::from_library(&class("PersistenceException"), owner),
+                    summaries::label(owner, &call.name, &call.desc),
+                )
+            };
+            Some((now.then(failure).into_iter().collect(), self.unit(flow, at)))
+        };
+        if program.index.is_subtype(owner, &class("EntityManager")) {
+            return match &*call.name {
+                "persist" => write(self.rows.inserts_now(flow, at, None, given)),
+                "flush" => write(true),
+                _ => write(false),
+            };
+        }
+        if program.index.is_subtype(owner, &class("Query")) {
+            return match &*call.name {
+                "executeUpdate" => write(true),
+                "getSingleResult" => Some((vec![Exc::exactly(&class("NoResultException"))], Manager::Unknown)),
+                _ => write(false),
+            };
+        }
+        None
+    }
+
+    fn jdbc(&self, flow: &MethodFlow, at: usize) -> Option<Vec<Exc>> {
+        let call = flow.call(at)?;
+        if !self.facts.program.index.is_subtype_of_any(&call.owner, JDBC) {
+            return None;
+        }
+        Some(match &*call.name {
+            "queryForObject" | "queryForMap" => vec![Exc::exactly(EMPTY)],
+            "update" | "batchUpdate" | "execute" => vec![Exc::from_library(DATA, DATA)],
+            _ => Vec::new(),
+        })
+    }
 }
