@@ -4,7 +4,10 @@ import { exceptionHint as untypedExceptionHint } from '../../../../../../shared/
 import { folderCasing as untypedFolderCasing } from '../../../../conventions/file-name-casing.mts';
 import { validationBehavior as untypedValidationBehavior } from '../../../libraries/project-libraries.mts';
 import { siblingNames } from '../../rules/naming/file-name-casing.mts';
-import { nearestManifest } from '../../rules/dependencies/package-manifest.mts';
+import {
+  isUnpublishedScript,
+  nearestManifest,
+} from '../../rules/dependencies/package-manifest.mts';
 import { isTestSupportFile } from '../../rules/dependencies/support-files.mts';
 import { perPolicy, readLayout, type LibraryChoices } from '../../rules/typed/policy-views.mts';
 import type { EngineRule, FactProject } from '../typed/rule-facts.mts';
@@ -72,7 +75,7 @@ function devDependencyFacts(
   if (manifest.kind === 'unreadable') {
     return { unreadable: projectPath(root, manifest.file) };
   }
-  if (manifest.bundledApp) {
+  if (manifest.bundledApp || isUnpublishedScript(manifest, filename)) {
     return {};
   }
   const developmentOnly = [...manifest.development].filter((name) => !manifest.runtime.has(name));
