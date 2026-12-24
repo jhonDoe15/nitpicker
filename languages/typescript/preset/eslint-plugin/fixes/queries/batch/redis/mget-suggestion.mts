@@ -1,8 +1,12 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import {
+  AST_NODE_TYPES,
+  type ParserServicesWithTypeInformation,
+  type TSESTree,
+} from '@typescript-eslint/utils';
 import { typeServices, type Context } from '../../../../rules/security/security-values.mts';
 import { hasOnlyTypeFlags } from '../../../../rules/support/checked-types.mts';
 import { ts } from '../../../../rules/typed/typescript-views.mts';
-import { allOf, type FixPlans } from '../../../edits/plans.mts';
+import type { FixPlans } from '../../../edits/plans.mts';
 import { freeName } from '../../../edits/names.mts';
 import { hasCommentIn, inserting, replacing } from '../../../support/ranges.mts';
 import { isInvariant } from '../../loops/invariants.mts';
@@ -23,6 +27,7 @@ type Site = {
   readonly orm: OrmCall;
   readonly declarator: TSESTree.VariableDeclarator;
   readonly key: TSESTree.Expression;
+  readonly services: ParserServicesWithTypeInformation;
 };
 
 type Names = {
@@ -57,12 +62,8 @@ function keyOf(
   return stable && isAlwaysReached(context, loop) && isStringKey(context, key) ? key : undefined;
 }
 
-function valueType(site: Site): string | undefined {
-  const services = typeServices(site.context);
-  const node = services?.esTreeNodeToTSNodeMap.get(site.declarator.id);
-  if (services === undefined || node === undefined) {
-    return undefined;
-  }
+function valueType({ services, declarator }: Site): string | undefined {
+  const node = services.esTreeNodeToTSNodeMap.get(declarator.id);
   const checker = services.program.getTypeChecker();
   return printedType(checker, checker.getTypeAtLocation(node), node);
 }
@@ -117,37 +118,58 @@ function freeNames(site: Site, mapBase: string): Names | undefined {
   return { map, keys, index, part, values, offset, key };
 }
 
+type Candidate = {
+  readonly declarator: TSESTree.VariableDeclarator;
+  readonly key: TSESTree.Expression;
+  readonly awaited: TSESTree.Expression;
+};
+
+function candidateOf(
+  context: Context,
+  call: TSESTree.CallExpression,
+  loop: LoopCall,
+): Candidate | undefined {
+  const declarator = resultDeclarator(loop, call);
+  const key = keyOf(context, call, loop);
+  const awaited = declarator?.init;
+  return declarator === undefined || key === undefined || !awaited
+    ? undefined
+    : { declarator, key, awaited };
+}
+
 export function mgetSuggestion(
   context: Context,
   call: TSESTree.CallExpression,
   { orm, loop }: { readonly orm: OrmCall; readonly loop: LoopCall },
 ): MgetSuggestion | undefined {
-  const declarator = resultDeclarator(loop, call);
-  const key = keyOf(context, call, loop);
+  const found = candidateOf(context, call, loop);
   const repeated = { range: loop.range, body: loop.body, target: call };
-  const awaited = declarator?.init;
+  const services = typeServices(context);
   if (
     orm.method !== 'get' ||
-    declarator === undefined ||
-    key === undefined ||
-    awaited === null ||
-    awaited === undefined ||
+    found === undefined ||
+    services === undefined ||
     !isInvariant(context.sourceCode, orm.receiver, repeated) ||
-    hasCommentIn(context.sourceCode, awaited.range)
+    hasCommentIn(context.sourceCode, found.awaited.range)
   ) {
     return undefined;
   }
-  const site: Site = { context, call, loop, orm, declarator, key };
-  const base = declarator.id.type === AST_NODE_TYPES.Identifier ? declarator.id.name : 'value';
+  const { declarator, key, awaited } = found;
+  const site: Site = { context, call, loop, orm, declarator, key, services };
+  const base = context.sourceCode
+    .getFirstTokens(declarator.id, 1)
+    .map((token) => token.value)
+    .join('');
   const names = freeNames(site, `${base}ByKey`);
   if (names === undefined) {
     return undefined;
   }
   const indent = indentOf(context.sourceCode, loop.hoistBefore);
   const block = `${blockLines(site, names).join(`\n${indent}`)}\n${indent}`;
-  const plan = allOf([
-    inserting(loop.hoistBefore.range[0], block),
-    replacing(awaited.range, `${names.map}.get(${context.sourceCode.getText(key)}) ?? null`),
-  ]);
-  return plan === undefined ? undefined : { messageId: 'batchMget', plan };
+  const lookup = `${names.map}.get(${context.sourceCode.getText(key)}) ?? null`;
+  const plan: FixPlans = (fixer) => [
+    inserting(loop.hoistBefore.range[0], block)(fixer),
+    replacing(awaited.range, lookup)(fixer),
+  ];
+  return { messageId: 'batchMget', plan };
 }

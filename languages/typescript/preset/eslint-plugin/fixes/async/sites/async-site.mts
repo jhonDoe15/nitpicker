@@ -64,22 +64,31 @@ function registrations(context: Context, fn: FunctionNode): TSESTree.Node[] {
   return [fn, ...references.map((reference) => reference.identifier)];
 }
 
-function registersFinalListener(node: TSESTree.Node): boolean {
+function listenerCall(
+  node: TSESTree.Node,
+): { readonly method: string; readonly event: string | undefined } | undefined {
   const call: TSESTree.Node | undefined = node.parent;
   if (
     call?.type !== AST_NODE_TYPES.CallExpression ||
-    !call.arguments.some((argument) => argument === node) ||
-    call.callee.type !== AST_NODE_TYPES.MemberExpression ||
-    call.callee.computed ||
-    call.callee.property.type !== AST_NODE_TYPES.Identifier
+    !call.arguments.some((argument) => argument === node)
   ) {
-    return false;
+    return undefined;
   }
-  const event = stringValue(call.arguments[0]);
+  const { callee } = call;
+  return callee.type === AST_NODE_TYPES.MemberExpression &&
+    !callee.computed &&
+    callee.property.type === AST_NODE_TYPES.Identifier
+    ? { method: callee.property.name, event: stringValue(call.arguments[0]) }
+    : undefined;
+}
+
+function registersFinalListener(node: TSESTree.Node): boolean {
+  const listener = listenerCall(node);
   return (
-    LISTENER_METHODS.has(call.callee.property.name) &&
-    event !== undefined &&
-    FINAL_EVENTS.has(event)
+    listener !== undefined &&
+    LISTENER_METHODS.has(listener.method) &&
+    listener.event !== undefined &&
+    FINAL_EVENTS.has(listener.event)
   );
 }
 

@@ -9,20 +9,29 @@ function isMessage(node: TSESTree.Node): boolean {
   );
 }
 
+function argumentPair(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+): readonly [TSESTree.Node, TSESTree.Node] | undefined {
+  const [first, second] = call.arguments;
+  return first === undefined ||
+    second === undefined ||
+    call.arguments.length !== 2 ||
+    hasCommentIn(sourceCode, call.range)
+    ? undefined
+    : [first, second];
+}
+
 export function catchLoggingFix(
   sourceCode: SourceCode,
   call: TSESTree.CallExpression,
   isCaught: (argument: TSESTree.Node) => boolean,
 ): FixPlan | undefined {
-  const [first, second] = call.arguments;
-  if (
-    first === undefined ||
-    second === undefined ||
-    call.arguments.length !== 2 ||
-    hasCommentIn(sourceCode, call.range)
-  ) {
+  const pair = argumentPair(sourceCode, call);
+  if (pair === undefined) {
     return undefined;
   }
+  const [first, second] = pair;
   const caught = isCaught(first) ? first : second;
   const message = caught === first ? second : first;
   const text = `{ err: ${sourceCode.getText(caught)} }, ${sourceCode.getText(message)}`;

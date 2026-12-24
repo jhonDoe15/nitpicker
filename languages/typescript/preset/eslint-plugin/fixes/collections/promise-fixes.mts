@@ -58,11 +58,11 @@ export function dropAwaitFix(
   element: TSESTree.AwaitExpression,
 ): FixPlan | undefined {
   const { sourceCode } = context;
-  const next = sourceCode.getTokenAfter(sourceCode.getFirstToken(element) ?? element);
-  if (next === null) {
-    return undefined;
-  }
-  const range: TSESTree.Range = [element.range[0], next.range[0]];
+  const [, ...operand] = sourceCode.getTokens(element);
+  const range: TSESTree.Range = [
+    element.range[0],
+    Math.min(...operand.map((token) => token.range[0])),
+  ];
   return hasCommentIn(sourceCode, range) ? undefined : replacing(range, '');
 }
 

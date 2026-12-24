@@ -20,30 +20,32 @@ function renaming(call: TSESTree.CallExpression): FixPlan | undefined {
     : undefined;
 }
 
+function removedAround(
+  sourceCode: Context['sourceCode'],
+  binary: TSESTree.BinaryExpression,
+  callOnLeft: boolean,
+): TSESTree.Range {
+  const tokens = sourceCode.getTokens(binary);
+  const operator = tokens.findIndex(
+    (token) => token.value === binary.operator && token.range[0] >= binary.left.range[1],
+  );
+  return callOnLeft
+    ? [Math.max(...tokens.slice(0, operator).map((token) => token.range[1])), binary.range[1]]
+    : [binary.range[0], Math.min(...tokens.slice(operator + 1).map((token) => token.range[0]))];
+}
+
 function comparison(
   context: Context,
   top: Top,
   binary: TSESTree.BinaryExpression,
 ): FixPlan[] | undefined {
-  const { sourceCode } = context;
-  const operator =
-    sourceCode.getFirstTokenBetween(
-      binary.left,
-      binary.right,
-      (token) => token.value === binary.operator,
-    ) ?? undefined;
-  const before =
-    operator === undefined ? undefined : (sourceCode.getTokenBefore(operator) ?? undefined);
-  const after =
-    operator === undefined ? undefined : (sourceCode.getTokenAfter(operator) ?? undefined);
-  if (before === undefined || after === undefined || top.type === AST_NODE_TYPES.ChainExpression) {
+  if (top.type === AST_NODE_TYPES.ChainExpression) {
     return undefined;
   }
+  const { sourceCode } = context;
   const negation = NEGATING.has(binary.operator) ? '!' : '';
   const callOnLeft = binary.left === top;
-  const removed: TSESTree.Range = callOnLeft
-    ? [before.range[1], binary.range[1]]
-    : [binary.range[0], after.range[0]];
+  const removed = removedAround(sourceCode, binary, callOnLeft);
   if (hasCommentIn(sourceCode, removed)) {
     return undefined;
   }
@@ -59,6 +61,15 @@ function isNothing(context: Context, node: TSESTree.Node, operator: string): boo
   return node.type === AST_NODE_TYPES.Literal && node.value === null && operator.length === 2;
 }
 
+function comparisonPlans(
+  context: Context,
+  top: Top,
+  binary: TSESTree.BinaryExpression,
+): FixPlan[] | undefined {
+  const other = binary.left === top ? binary.right : binary.left;
+  return isNothing(context, other, binary.operator) ? comparison(context, top, binary) : undefined;
+}
+
 function plansFor(context: Context, call: TSESTree.CallExpression): FixPlan[] | undefined {
   const top: Top = call.parent.type === AST_NODE_TYPES.ChainExpression ? call.parent : call;
   const { parent } = top;
@@ -66,10 +77,7 @@ function plansFor(context: Context, call: TSESTree.CallExpression): FixPlan[] | 
     return undefined;
   }
   if (parent.type === AST_NODE_TYPES.BinaryExpression && EQUALITY.has(parent.operator)) {
-    const other = parent.left === top ? parent.right : parent.left;
-    return isNothing(context, other, parent.operator)
-      ? comparison(context, top, parent)
-      : undefined;
+    return comparisonPlans(context, top, parent);
   }
   if (parent.type === AST_NODE_TYPES.CallExpression && !isGlobalName(context, parent, 'Boolean')) {
     return undefined;

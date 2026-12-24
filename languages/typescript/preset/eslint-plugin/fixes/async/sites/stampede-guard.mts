@@ -20,13 +20,7 @@ const STATE_READERS = new Set(['has', 'get', 'set', 'add', 'delete']);
 const STATE_WRITERS = new Set(['set', 'add']);
 
 function rootOf(node: TSESTree.Node): TSESTree.Node {
-  const chain = [node];
-  for (const current of chain) {
-    if (current.type === AST_NODE_TYPES.MemberExpression) {
-      chain.push(current.object);
-    }
-  }
-  return chain.at(-1) ?? node;
+  return node.type === AST_NODE_TYPES.MemberExpression ? rootOf(node.object) : node;
 }
 
 function isSharedState(variable: TSESLint.Scope.Variable): boolean {
@@ -44,15 +38,25 @@ function isOutside(variable: TSESLint.Scope.Variable, fn: FunctionNode): boolean
   return !contains(fn, variable.scope.block);
 }
 
+function namesMethod(
+  member: TSESTree.MemberExpression,
+  object: TSESTree.Node,
+  methods: ReadonlySet<string>,
+): boolean {
+  return (
+    member.object === object &&
+    !member.computed &&
+    member.property.type === AST_NODE_TYPES.Identifier &&
+    methods.has(member.property.name)
+  );
+}
+
 function isReceiverOf(node: TSESTree.Node, methods: ReadonlySet<string>): boolean {
   const member: TSESTree.Node | undefined = node.parent;
   const call: TSESTree.Node | undefined = member?.parent;
   return (
     member?.type === AST_NODE_TYPES.MemberExpression &&
-    member.object === node &&
-    !member.computed &&
-    member.property.type === AST_NODE_TYPES.Identifier &&
-    methods.has(member.property.name) &&
+    namesMethod(member, node, methods) &&
     call?.type === AST_NODE_TYPES.CallExpression &&
     call.callee === member
   );
