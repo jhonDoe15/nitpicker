@@ -188,7 +188,7 @@ describe('buildFindings report cleanup', () => {
 });
 
 const SOURCE_FOLDER = 'src/main/java/demo';
-const STATS_TO_SEE_AND_RELIST_ONE_FOLDER = 2;
+const STATS_TO_SEE_COMPARE_AND_RELIST_ONE_FOLDER = 3;
 
 function statsAfterGradle(): {
   readonly folder: string;
@@ -219,7 +219,7 @@ describe('buildFindings project listing', () => {
     const { folder, calls } = statsAfterGradle();
     const folderStats = calls.filter(([file]) => file === folder);
 
-    expect(folderStats).toHaveLength(STATS_TO_SEE_AND_RELIST_ONE_FOLDER);
+    expect(folderStats).toHaveLength(STATS_TO_SEE_COMPARE_AND_RELIST_ONE_FOLDER);
   });
 });
 
