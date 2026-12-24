@@ -915,8 +915,14 @@ resolved: an unresolved call is not listed in `calls`, it makes the uses it touc
     `extend`, `update`, `pop`, Java's `addAll`, `putAll`, `removeIf`...), or `assign` for an element
     or property assignment (`lines[0] = x`, `config.timeout = 3`). The list is open: the rules only
     check that `mutation` is present, so each producer names the mutators of its own language and
-    the message quotes them. `run` (written for Rust) names the run of statements the call belongs to; `caller-protocol`
-    then takes the steps of each run as a sequence of its own and compares only steps that directly follow each other.
+    the message quotes them. `run` (written for Rust) names the run of statements the call belongs to. `statement` (written
+    for the other languages, on calls with a `receiver`) is `"<list>:<index>"` for a call that is a whole statement, so
+    nothing uses its result: the statement list it runs in and its place there. An awaited call counts, and so do
+    TypeScript's `void s.do()`, `_ = s.do()` in Go and Python, and Go's `if err := s.Do(); err != nil { ... }`. Go's
+    `defer` takes no place, because it runs at the end. The body of a `try` and its `finally` (Python: also its `else` and the
+    body of a `with`) are part of the list around them; a branch, a handler, a loop body and a closure are lists of
+    their own. Kotlin's last call of a lambda or a value block counts too, although its result may be used. `caller-protocol` compares only
+    calls of one `run`, or calls whose `statement`s directly follow each other; a call with neither is no step.
   - `paramUses` (default `[]`): how each parameter whose type is a project `class`, `data` or
     `interface` type is used: `{ param, fields, forwards, opaque }`. `param` is the parameter's
     index; `fields` the names of its members read or called (`ctx.clock`, `ctx.clock.now()` reads
@@ -970,7 +976,7 @@ defect, and their thresholds are explicit here.
 | -------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `mutable-state-escape`     | `modules`, `types`, `callables` | enforceable: a caller in another module mutates the value an exported member returned, and that value is a private mutable field of the member's owner                                                                                                                                     |
 | `context-threading`        | `modules`, `types`, `callables` | a parameter of a type with 5 or more fields is passed whole through at least two callables, one in another module, and all of them together read one field of it                                                                                                                           |
-| `caller-protocol`          | `modules`, `types`, `callables` | the same ordered steps (3 or more members) on one value of a project class are repeated by 3 or more callables in 2 or more modules outside the class's module                                                                                                                             |
+| `caller-protocol`          | `modules`, `types`, `callables` | the same steps (3 or more members, called one straight after another as statements of their own; plain setters are no steps) on one value of a project class are repeated by 3 or more callables in 2 or more modules outside the class's module                                           |
 | `protocol-contract`        | `modules`, `types`, `callables` | enforceable: a call breaks a `protocols` contract (an `open` member without a `close` member on every exit, or a listed step before `open`)                                                                                                                                                |
 | `forwarding-chain`         | `modules`, `types`, `callables` | two or more forwarding hops in a row, each into another module, pass the same parameters in order with the same parameter and return types                                                                                                                                                 |
 | `disjoint-consumer-groups` | `modules`, `types`, `callables` | the exported members of one class used from other modules split into 2 or more groups of 2 or more members that no caller module uses together that share no field or helper inside the class, counting only groups that use a field and have 2 or more members calling other project code |
@@ -1252,7 +1258,7 @@ the usual printing, formatting, logging and assert ones, which may hide one; or 
 fewer than three calls is left out, and so are calls on `self`. Steps on an enum of the sources are not reported.
 
 Each call carries its run as `run`. For calls with a run, the rule compares only steps of one run that directly follow
-each other; without one it compares every subsequence of a caller's steps. `published` stays unset, because a method can
+each other, setters included. `published` stays unset, because a method can
 be added to a published type without breaking its users.
 
 The Java design facts bundle (`produceDesignFacts`) carries the rows as `depth`, from one `context` call over the

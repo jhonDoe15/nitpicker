@@ -18,6 +18,7 @@ public final class BodyScanner extends ScopeScanner {
   private final Set<Tree> consumed = Collections.newSetFromMap(new IdentityHashMap<>());
   private final Deque<Integer> finallyDepths = new ArrayDeque<>();
   private final Branches branches;
+  private final Statements statements = new Statements();
 
   public BodyScanner(Usage usage, MethodTree method, BlockTree block) {
     super(usage, block);
@@ -40,6 +41,18 @@ public final class BodyScanner extends ScopeScanner {
     }
     scan(new TreePath(new TreePath(path, method), block), null);
     body.calls.sort(Comparator.comparingLong(fact -> fact.call.position()));
+  }
+
+  @Override
+  public Void visitBlock(BlockTree tree, Void unused) {
+    statements.enter(tree, tree.getStatements());
+    return super.visitBlock(tree, null);
+  }
+
+  @Override
+  public Void visitCase(CaseTree tree, Void unused) {
+    statements.enter(tree, tree.getStatements());
+    return super.visitCase(tree, null);
   }
 
   @Override
@@ -136,7 +149,7 @@ public final class BodyScanner extends ScopeScanner {
     if (close != null) {
       int line = ctx.unit.line(resource);
       Body.Call call = new Body.Call(close, line, key, true, ctx.unit.end(block), branch());
-      body.calls.add(new Body.CallFact(call));
+      body.calls.add(new Body.CallFact(call, null));
     }
   }
 
@@ -194,7 +207,7 @@ public final class BodyScanner extends ScopeScanner {
   }
 
   private void record(Tree tree, Body.Call call) {
-    Body.CallFact fact = new Body.CallFact(call);
+    Body.CallFact fact = new Body.CallFact(call, statements.placeOf(tree));
     mutations.register(tree, fact);
     body.calls.add(fact);
   }

@@ -2,6 +2,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { withJavascriptOracle } from '../../../../../shared/engine/notices/javascript-oracle.mts';
+import { withoutPlace } from '../../../../../shared/rules/design/test-support/places.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import {
   headPolicyEnvironment as untypedHeadPolicyEnvironment,
@@ -161,6 +162,10 @@ export function byId<T extends { readonly id: string }>(items: readonly T[], id:
     throw new Error(`no fact with id ${id}`);
   }
   return found;
+}
+
+export function callsOf(facts: ProjectFacts, id: string) {
+  return byId(facts.callables, id).calls?.map((call) => withoutPlace(call));
 }
 
 export function idsOf(

@@ -11,6 +11,7 @@ import type {
   DesignReport,
   DesignEntry,
 } from '../typed/design-fact-types.mts';
+import { withoutPlace } from '../../../../../shared/rules/design/test-support/places.mts';
 import { byText } from '../../../../../shared/text-order/by-text.mts';
 import { writeLines } from '../../../../../shared/filesystem.mts';
 
@@ -117,6 +118,9 @@ export function factsById(facts: DesignFacts): {
 } {
   return {
     type: (id: string) => entryOf(facts.types, id),
-    callable: (id: string) => entryOf(facts.callables, id),
+    callable: (id: string) => {
+      const entry = entryOf(facts.callables, id);
+      return { ...entry, calls: entry.calls.map(withoutPlace) };
+    },
   };
 }

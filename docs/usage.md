@@ -2186,7 +2186,8 @@ remove it. The same rules run on every preset whose column in the
   public functions only forward to one other class or module of the project, which other code
   already calls directly.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
-  own the whole operation.
+  own the whole operation. Steps are calls that directly follow each other. Outside Rust, only
+  calls whose results nothing uses count, and a method named like a setter (`setName`) does not.
 - `needless-parameter` (TypeScript and JavaScript): a parameter no caller chooses, because no call
   passes it or every call passes the same constant that the body branches on.
 - `repeated-caller-step` (TypeScript and JavaScript): a function whose callers all do the same one
