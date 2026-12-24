@@ -203,7 +203,7 @@ pub fn entries(shape: &Shape, names: &HashMap<u32, String>, display: &str) -> (V
             let start = lines.line(shape.start(index));
             let end = lines.line(shape.end(index));
             let parameters = chain.iter().map(|link| shape.parameters(*link)).max().unwrap_or(0);
-            let fixed_by_type = chain.iter().filter(|link| shape.parameters(**link) == parameters).all(|link| signatures.fixes(shape, *link));
+            let fixed_by_type = parameters > 0 && chain.iter().filter(|link| shape.parameters(**link) == parameters).all(|link| signatures.fixes(shape, *link));
             functions.push((
                 shape.start(index),
                 index,

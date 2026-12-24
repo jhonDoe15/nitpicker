@@ -23,6 +23,7 @@
 ["Lookups.java", "ConstantLookupInLoop", 57, 21],
 ["Lookups.java", "ConstantLookupInLoop", 58, 23],
 ["Lookups.java", "ConstantLookupInLoop", 66, 28],
+["Lookups.java", "ElseAfterJump", 204, 12],
 ["Lookups.java", "ForwardingMethodAlias", 192, 8],
 ["Lookups.java", "ForwardingMethodAlias", 196, 8],
 ["Lookups.java", "OptionalGet", 96, 26],

@@ -156,7 +156,7 @@ export function analyzeSource(source: string, filename: string): SourceAnalysis 
         function: names.get(node),
         ...location(sourceFile, node),
         parameters,
-        ...(widest.every(fixes) ? { fixedByType: true as const } : {}),
+        ...(parameters > 0 && widest.every(fixes) ? { fixedByType: true as const } : {}),
         ...judgedMetrics(
           node,
           chain.reduce((_outer, link) => link, node),
