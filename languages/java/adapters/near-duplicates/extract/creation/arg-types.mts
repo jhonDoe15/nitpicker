@@ -72,6 +72,16 @@ export function qualified(type: string, imports: ReadonlyMap<string, string>): s
   return type === STRING ? 'java.lang.String' : imports.get(type);
 }
 
+function resultType(call: Node, env: ArgEnv): string | undefined {
+  const object = field(call, 'object');
+  const declared = object?.type === 'identifier' ? env.declared.get(object.text) : undefined;
+  const owner = declared === undefined ? undefined : qualified(declared, env.imports);
+  const noArguments = namedChildren(required(call, 'arguments')).length === 0;
+  return noArguments && owner !== undefined
+    ? RETURNS[owner]?.[required(call, 'name').text]
+    : undefined;
+}
+
 function typeOf(node: Node, env: ArgEnv): string | undefined {
   if (isLiteral(node)) {
     return javaTypeOf(node);
@@ -79,16 +89,7 @@ function typeOf(node: Node, env: ArgEnv): string | undefined {
   if (node.type === 'identifier') {
     return env.declared.get(node.text) ?? undefined;
   }
-  if (node.type === 'method_invocation') {
-    const object = field(node, 'object');
-    const declared = object?.type === 'identifier' ? env.declared.get(object.text) : undefined;
-    const owner = declared === undefined ? undefined : qualified(declared, env.imports);
-    const noArguments = namedChildren(required(node, 'arguments')).length === 0;
-    return noArguments && owner !== undefined
-      ? RETURNS[owner]?.[required(node, 'name').text]
-      : undefined;
-  }
-  return undefined;
+  return node.type === 'method_invocation' ? resultType(node, env) : undefined;
 }
 
 export function argumentTypes(creation: Node, env: ArgEnv): string[] | undefined {

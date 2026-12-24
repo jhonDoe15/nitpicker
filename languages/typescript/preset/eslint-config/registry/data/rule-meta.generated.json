@@ -4404,7 +4404,14 @@
             "docs": {
               "description": "Disallow number, bigint, boolean and date fields read from the query string, path, headers or a multipart form without converting the text, and booleans cast from environment or URL text"
             },
-            "schema": [],
+            "schema": [
+              {
+                "type": "object",
+                "properties": { "castsOnly": { "type": "boolean" } },
+                "required": ["castsOnly"],
+                "additionalProperties": false
+              }
+            ],
             "messages": {
               "rejected": "{{field}} arrives from the {{source}} as text, so {{form}} rejects every request that sets it. Convert the text where the field is declared: {{fix}}.",
               "unconverted": "{{field}} arrives from the {{source}} as text, but {{form}} claims otherwise and nothing at the declaration converts it. Convert it there with {{fix}}.",
@@ -4448,6 +4455,19 @@
             "messages": {
               "undefinedOnly": "Test `{{name}}` for a value, not only for `undefined`: `{{name}}=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.{{name}})`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
               "nullishFallback": "Write `process.env.{{name}} || fallback`: `{{name}}=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here."
+            }
+          }
+        },
+        "no-undefined-orm-filter": {
+          "file": "test-quality/teardown-filters/no-undefined-orm-filter.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": {
+              "description": "Report a teardown bulk write filtered by a value that is still unset when setup fails."
+            },
+            "schema": [],
+            "messages": {
+              "unsetFilter": "`{{name}}` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `{{method}}` matches rows it should leave. Give it its value where it is declared, or return early when it is missing."
             }
           }
         },

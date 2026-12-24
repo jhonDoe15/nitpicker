@@ -56,19 +56,20 @@ function unreadFiles(pmd: SarifLog): Set<string> {
   );
 }
 
+function resultsOf(run: SarifRun | undefined): readonly SarifResult[] {
+  return run?.results ?? [];
+}
+
 export function withEngineResults(pmd: SarifLog, engine: SarifLog): SarifLog {
   const unread = unreadFiles(pmd);
   const added = (engine.runs ?? [])
-    .flatMap((run) => run.results ?? [])
+    .flatMap(resultsOf)
     .filter((result) => !unread.has(decodeOrKeepRawUri(fileOf(result))));
   const [first, ...rest] = pmd.runs ?? [];
   const base: SarifRun = first ?? engine.runs?.[0] ?? {};
   return {
     ...pmd,
-    runs: [
-      { ...base, results: [...(first?.results ?? []), ...added].toSorted(inReportOrder) },
-      ...rest,
-    ],
+    runs: [{ ...base, results: [...resultsOf(first), ...added].toSorted(inReportOrder) }, ...rest],
   };
 }
 

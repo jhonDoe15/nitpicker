@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 
@@ -36,8 +37,8 @@ export function leadingDeclaration(
   const header = code.slice(Math.max(0, index - HEADER_WINDOW), index);
   const tail = header.slice(DECLARATION_TAIL.exec(header)?.index ?? 0);
   return {
-    annotations: [...tail.matchAll(ANNOTATION_NAME)].map(
-      ([, name]) => (name ?? '').split('.').at(-1) ?? '',
+    annotations: [...tail.matchAll(ANNOTATION_NAME)].map(([, name]) =>
+      textOf(textOf(name).split('.').at(-1)),
     ),
     modifiers: [...tail.replaceAll(ANNOTATION_TEXT, ' ').matchAll(MODIFIER_NAME)].map(
       ([word]) => word,
@@ -46,7 +47,7 @@ export function leadingDeclaration(
 }
 
 function functionAround(scanned: Scanned, line: number): RegExpExecArray | undefined {
-  const from = scanned.lineStarts[line - 1] ?? 0;
+  const from = Number(scanned.lineStarts[line - 1]);
   const to = scanned.lineStarts[line] ?? scanned.code.length;
   return [...scanned.code.matchAll(FUNCTION)]
     .filter(({ index }) => {

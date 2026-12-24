@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { UNBOUNDED_QUERY_ARRAY } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { functionAround } from './query-scope.mts';
@@ -42,8 +43,8 @@ function declaredCollection(scope: string, name: string): boolean {
       declared[0],
     );
     return (
-      !FIXED.test(declared[1] ?? '') &&
-      (typed || new RegExp(COLLECTION_CALLS, 'u').test(declared[1] ?? ''))
+      !FIXED.test(textOf(declared[1])) &&
+      (typed || new RegExp(COLLECTION_CALLS, 'u').test(textOf(declared[1])))
     );
   }
   return parameter.test(scope);
@@ -61,7 +62,7 @@ export function unboundedQueryArrays(scanned: Scanned): Ruled[] {
   const { code } = scanned;
   return SINKS.flatMap((sink) => [...code.matchAll(sink)])
     .flatMap((match) => {
-      const name = match[1] ?? '';
+      const name = textOf(match[1]);
       const offset = match.index + match[0].lastIndexOf(name);
       const scope = functionAround(code, match.index).text;
       return declaredCollection(scope, name) && !isBounded(scope, name) ? [offset] : [];

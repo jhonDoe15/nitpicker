@@ -2,7 +2,9 @@
 //! mapper and still builds its own or reads the ambient one. The handed-in value and the bypass are both in one
 //! class, so each file answers for itself. Test sources are left out.
 mod absent;
+mod beans;
 mod handed;
+mod owned;
 mod sites;
 mod spring_client;
 mod time;
@@ -13,6 +15,8 @@ use crate::java::helpers::under_any;
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{FileScope, Resolver};
 
+pub use beans::HandBuiltBean;
+pub use owned::SelfBuiltClient;
 pub use spring_client::HttpClientWithoutBootBuilder;
 
 pub const ID: &str = "BypassedCollaborator";

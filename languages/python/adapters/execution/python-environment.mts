@@ -14,6 +14,7 @@ import {
   MANAGED_ENVIRONMENTS,
   openManagedEnvironment,
 } from './environments/managed.mts';
+import { processEnvironment } from './process-environment.config.mts';
 
 const POETRY = 'poetry';
 export { environmentError };
@@ -127,7 +128,7 @@ function venvLauncher(directory: string, description: string): Launcher {
   }
   const env = {
     VIRTUAL_ENV: directory,
-    PATH: `${bin}${path.delimiter}${process.env['PATH'] ?? ''}`,
+    PATH: `${bin}${path.delimiter}${processEnvironment()['PATH'] ?? ''}`,
   };
   return {
     description,
@@ -156,7 +157,7 @@ function uvLauncher(projectRoot: string): Launcher {
 }
 
 function uvEnvironmentDirectory(workspaceRoot: string): string {
-  const configured = process.env['UV_PROJECT_ENVIRONMENT'];
+  const configured = processEnvironment()['UV_PROJECT_ENVIRONMENT'];
   return path.resolve(
     workspaceRoot,
     configured === undefined || configured === '' ? VENV_DIRECTORY : configured,

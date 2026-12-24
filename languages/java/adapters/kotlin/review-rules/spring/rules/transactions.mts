@@ -43,7 +43,8 @@ const CHECKED = new Set<string | undefined>([
   'MessagingException',
 ]);
 const UNCHECKED = new Set<string | undefined>(['RuntimeException', 'Error']);
-const CLASS_LITERAL = /([\w.]+)::class/gu;
+const CLASS_LITERAL = /[\w.]+(?=::class)/gu;
+const BOUNDARIES = new Set(['fun', 'lambda', 'object']);
 const DEPTH = 8;
 
 function transactionalFunctions(view: SpringView): Set<FunctionFact | undefined> {
@@ -69,15 +70,7 @@ function transactionalFunctions(view: SpringView): Set<FunctionFact | undefined>
 }
 
 function directlyIn(view: SpringView, scopeId: number | undefined): boolean {
-  for (const scope of view.chain(scopeId)) {
-    if (scope.k === 'fun') {
-      return true;
-    }
-    if (scope.k === 'lambda' || scope.k === 'object') {
-      return false;
-    }
-  }
-  return false;
+  return view.chain(scopeId).find(({ k }) => BOUNDARIES.has(k))?.k === 'fun';
 }
 
 function rethrows(invocation: InvocationFact): boolean {
@@ -181,8 +174,8 @@ function thrownTypes(view: SpringView, fn: FunctionFact): (string | undefined)[]
     new Set(['kotlin.jvm.Throws', 'kotlin.Throws']),
   );
   return [
-    ...[...(thrown?.arguments ?? []).flatMap(({ text }) => [...text.matchAll(CLASS_LITERAL)])].map(
-      (match) => match[1] ?? '',
+    ...(thrown?.arguments ?? []).flatMap(({ text }) =>
+      [...text.matchAll(CLASS_LITERAL)].map(([name]) => name),
     ),
     ...(view.file.throws ?? [])
       .filter(({ scope, caught }) => caught !== true && view.functionAt(scope) === fn)

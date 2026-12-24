@@ -11,6 +11,7 @@ import {
   textOf,
   textsOf,
   type Fields,
+  hasField,
 } from '../../../../../shared/values/readers.mts';
 import type { FailWith, MutmutConfig, MutmutContext } from '../typed/tool-types.mts';
 import { missingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
@@ -115,7 +116,7 @@ export function ignoredMutmutKeys(table: Fields): string[] {
 
 function pick(table: Fields, keys: readonly string[]): Fields {
   return Object.fromEntries(
-    keys.filter((key) => table[key] !== undefined).map((key) => [key, table[key]]),
+    keys.filter((key) => hasField(table, key)).map((key) => [key, table[key]]),
   );
 }
 
@@ -175,7 +176,7 @@ function without(object: Fields, key: string): Fields {
 function withoutMutmutTable(text: string): string {
   const parsed = parseToml(text);
   const tool = fieldsOf(parsed['tool']);
-  if (tool[MUTMUT_TOOL] === undefined) {
+  if (!hasField(tool, MUTMUT_TOOL)) {
     return text;
   }
   const tools = without(tool, MUTMUT_TOOL);

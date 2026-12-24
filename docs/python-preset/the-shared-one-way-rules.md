@@ -373,7 +373,8 @@ Details that are decisions rather than the table:
   `create_async_engine`, `asyncpg.create_pool`, `redis.Redis`, `redis.StrictRedis`, `Redis.from_url` and
   `redis.from_url`, `httpx.Client` and `AsyncClient`, `requests.Session`, `aiohttp.ClientSession`,
   `boto3` and `aioboto3` `client` and `resource`, and `celery.Celery`, also through `from ... import`
-  and aliases. A composition root here is a file named for `branch-in-composition-root` above, or any
+  and aliases. Unlike TypeScript, a parameter default is reported too: Python builds it once, when the
+  function is defined. A composition root here is a file named for `branch-in-composition-root` above, or any
   file `process-env-access` treats as one (`app.py`, `cli.py`, a file with a main guard, a factory such
   as `create_app`). Tests are skipped. Allowed: build the resource once in the composition root and pass it
   to the code that uses it as a parameter or constructor argument. An exception fits only for a script or
@@ -615,7 +616,10 @@ ssl._create_unverified_context`; `check_hostname = False` and `verify_mode = ssl
   rules script finds those sites from the syntax tree (an aliased `HMAC`, a hash held in a variable) and
   lists them in `rules-allowances.json`; it also lists SHA-1 in RSA-OAEP and `MGF1`
   (`padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA1()), algorithm=hashes.SHA1(), ...)`), which rests on
-  no collision resistance either. `hashes.Hash(hashes.SHA1())` stays an `S303` finding.
+  no collision resistance either. `hashes.Hash(hashes.SHA1())` stays an `S303` finding. An `S324` finding is dropped
+  too, which narrows ruff's rule, when the digest is in a function named for a cache key, shard, partition, bucket,
+  dedup or stable id, or is inside the parentheses of a `UUID(...)` call, and nothing in the function or the names
+  around it speaks of a secret.
 - `http-without-timeout` reports what ruff `S113` (module-level `requests` and `httpx` calls) misses:
   `urllib.request.urlopen` and an opener's `open` without a timeout, `http.client.HTTPConnection` and
   `HTTPSConnection` without one, a call on a plain `requests.Session()` (a local, a `with` target, a chain, a

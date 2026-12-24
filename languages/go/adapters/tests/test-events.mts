@@ -3,7 +3,9 @@ import { fieldOf, messageOf, optionalText, parseJson } from '../../../../shared/
 import type { ParsedTestRun, TestEvent } from '../go-types.mts';
 
 type Failure = { id: string; package: string; test: string | undefined; output: string };
-type Collected = { events: readonly TestEvent[]; outputs: ReadonlyMap<string, string> };
+type TestOutput = { package: string; test: string; output: string };
+type Outputs = ReadonlyMap<string, TestOutput>;
+type Collected = { events: readonly TestEvent[]; outputs: Outputs };
 
 const OUTCOMES: Readonly<Record<string, string>> = {
   pass: 'passed',
@@ -55,11 +57,21 @@ function failedBuilds(events: readonly TestEvent[]) {
   );
 }
 
+function outputKey(packageName: string, test: string | undefined) {
+  return JSON.stringify([packageName, test ?? '']);
+}
+
 function outputsOf(events: readonly TestEvent[]) {
-  const outputs = new Map<string, string>();
+  const outputs = new Map<string, TestOutput>();
   for (const event of events.filter(({ Action }) => Action === 'output')) {
-    const key = `${packageOf(event)}\0${event.Test ?? ''}`;
-    outputs.set(key, `${outputs.get(key) ?? ''}${event.Output ?? ''}`);
+    const packageName = packageOf(event);
+    const key = outputKey(packageName, event.Test);
+    const earlier = outputs.get(key)?.output ?? '';
+    outputs.set(key, {
+      package: packageName,
+      test: event.Test ?? '',
+      output: `${earlier}${event.Output ?? ''}`,
+    });
   }
   return outputs;
 }
@@ -68,11 +80,7 @@ function hasFailedTest(tests: ParsedTestRun['tests'], packageName: string) {
   return tests.some((test) => test.package === packageName && test.outcome === 'failed');
 }
 
-function unfinishedOutput(
-  events: readonly TestEvent[],
-  outputs: ReadonlyMap<string, string>,
-  packageName: string,
-) {
+function unfinishedOutput(events: readonly TestEvent[], outputs: Outputs, packageName: string) {
   const finished = new Set(
     events
       .filter((event) => Object.hasOwn(OUTCOMES, event.Action) && packageOf(event) === packageName)
@@ -83,7 +91,7 @@ function unfinishedOutput(
       (event) =>
         event.Action === 'run' && packageOf(event) === packageName && !finished.has(event.Test),
     )
-    .map(({ Test }) => outputs.get(`${packageName}\0${String(Test)}`) ?? '')
+    .map(({ Test }) => outputs.get(outputKey(packageName, Test))?.output ?? '')
     .join('');
 }
 
@@ -96,7 +104,7 @@ export function meaningfulLines(output: string): string[] {
 
 function failureOf(event: TestEvent, { events, outputs }: Collected): Failure {
   const packageName = packageOf(event);
-  const own = outputs.get(`${packageName}\0${event.Test ?? ''}`) ?? '';
+  const own = outputs.get(outputKey(packageName, event.Test))?.output ?? '';
   const output =
     event.Test === undefined ? `${unfinishedOutput(events, outputs, packageName)}${own}` : own;
   return {
@@ -105,13 +113,6 @@ function failureOf(event: TestEvent, { events, outputs }: Collected): Failure {
     test: event.Test,
     output: withoutRaceReports(output),
   };
-}
-
-function outputEntries(outputs: ReadonlyMap<string, string>) {
-  return [...outputs].map(([key, output]) => {
-    const [packageName = '', test = ''] = key.split('\0');
-    return { package: packageName, test, output };
-  });
 }
 
 function hasFailingSubtest(failure: Failure, failures: readonly Failure[]) {
@@ -130,7 +131,7 @@ export function parseTestEvents(text: string): ParsedTestRun {
   const events = parseEventLines(text);
   const builds = failedBuilds(events);
   const outputs = outputsOf(events);
-  const entries = outputEntries(outputs);
+  const entries = [...outputs.values()];
   const finished = events.filter(({ Action }) => Object.hasOwn(OUTCOMES, Action));
   const tests = finished
     .filter(({ Test }) => Test !== undefined)

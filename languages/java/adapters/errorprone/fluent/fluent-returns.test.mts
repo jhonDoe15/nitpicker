@@ -239,3 +239,34 @@ describe('declarations shared by the reports of a run', () => {
     ).toEqual(diagnostics);
   });
 });
+
+describe('calls read from unfinished or unusual declarations', () => {
+  const call = (name: string, args = '') => ({
+    message: `[CheckReturnValue] The result of \`${name}(${args})\` must be used`,
+  });
+  const dropped = (source: string, diagnostic: object) =>
+    withoutFluentCalls([diagnostic], { sources: ['A.java'], readSource: () => source }).length ===
+    0;
+
+  it.each<[string, string, object, boolean]>([
+    [
+      'a varargs method called with too few arguments',
+      'A add(String a, String b, String... c) { return this; }',
+      call('add'),
+      false,
+    ],
+    ['a body that never closes', 'A go() { return this;', call('go'), false],
+    ['a parameter list that never closes', 'A go(', call('go'), false],
+    ['a record that never closes', 'record R(int size', call('size'), false],
+    ['a record component without a name', 'record R(int[] , int size) {}', call('size'), false],
+    ['a return without a semicolon', 'A go() { return this; return }', call('go'), false],
+    ['a call with an argument', 'A add(String a) { return this; }', call('add', 'a'), true],
+    ['a declaration followed by an arrow', 'A go() -> this', call('go'), false],
+    ['a body without a return', 'A go() { run(); }', call('go'), false],
+    ['another diagnostic', 'A go() { return this; }', { message: '[Other] x' }, false],
+    ['an elided argument list', 'A add(String a) { return this; }', call('add', '...'), true],
+    ['a message that is no text', 'A go() { return this; }', { message: 1 }, false],
+  ])('reads %s', (_name, source, diagnostic, expected) => {
+    expect(dropped(source, diagnostic)).toBe(expected);
+  });
+});

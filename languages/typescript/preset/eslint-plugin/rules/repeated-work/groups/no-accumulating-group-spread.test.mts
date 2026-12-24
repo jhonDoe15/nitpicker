@@ -82,3 +82,20 @@ export function f(xs: Row[], groups: Map<string, Row[]>) { let i = 0; while (i <
   groups.set(x.k, [...(groups.get(x.k)! ?? []), x]); } }
 `).map((code, index) => ({ code, errors: EXPECTED[index] ?? [] })),
 });
+
+const MERGE = 'out.set(name, [...(out.get(name) ?? []), ...rows]);';
+const READ = 'type Index = Map<string, Row[]>; const read: (root: string) => Index = load;';
+
+tester.run('no-accumulating-group-spread once for each key of a Map', rule, {
+  valid: [
+    `${READ} export function f(out: Index) { for (const [name, rows] of read('a')) { ${MERGE} } }`,
+    `export function f(out: Map<string, Row[]>, more: ReadonlyMap<string, Row[]>) { for (const [name, rows] of more) { ${MERGE} } }`,
+    `export function f(out: Map<string, Row[]>) { const more = new Map<string, Row[]>(); more.forEach((rows, name) => { ${MERGE} }); }`,
+    `export function f(all: Map<string, Row[]>[]) { for (const more of all) { const out = new Map<string, Row[]>(); for (const [name, rows] of new Map(more)) { ${MERGE} } } }`,
+  ],
+  invalid: [
+    `export function f(out: Map<string, Row[]>, more: [string, Row[]][]) { for (const [name, rows] of more) { ${MERGE} } }`,
+    `export function f(out: Map<string, Row[]>, all: Map<string, Row[]>[]) { for (const more of all) { for (const [name, rows] of more) { ${MERGE} } } }`,
+    `export function f(out: Map<string, Row[]>, more: Map<string, Row[]>) { for (const [id, rows] of more) { const name = id.slice(1); ${MERGE} } }`,
+  ].map((code) => ({ code, errors: [COPIED('out', 'name')] })),
+});

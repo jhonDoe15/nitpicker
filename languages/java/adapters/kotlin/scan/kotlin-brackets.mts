@@ -1,6 +1,5 @@
-import { chainOf } from '../../../../../shared/traversal.mts';
+import { chainEnd } from '../../../../../shared/traversal.mts';
 
-const chainFrom: <T>(start: T, next: (position: T) => T | undefined) => T[] = chainOf;
 const BRACKETS: Readonly<Record<string, RegExp>> = { '(': /[()]/g, '{': /[{}]/g, '[': /[[\]]/g };
 const ARGUMENT_MARK = /[()[\]{},]/g;
 
@@ -19,7 +18,7 @@ function bracketPattern(opener: string): RegExp {
 }
 
 export function closingIndex(code: string, open: number): number {
-  const opener = code[open] ?? '';
+  const opener = code.charAt(open);
   let depth = 0;
   for (const { index, 0: bracket } of matchesFrom(code, bracketPattern(opener), open)) {
     depth += bracket === opener ? 1 : -1;
@@ -97,7 +96,7 @@ function nextArgumentsEnd(code: string, from: number): number | undefined {
 }
 
 export function afterCall(code: string, from: number): number {
-  return chainFrom(from, (position: number) => nextArgumentsEnd(code, position)).at(-1) ?? from;
+  return chainEnd(from, (position: number) => nextArgumentsEnd(code, position));
 }
 
 export function afterGroup(code: string, at: number, opening: RegExp): number {

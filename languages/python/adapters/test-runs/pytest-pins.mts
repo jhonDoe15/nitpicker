@@ -1,6 +1,6 @@
 import { parseIni } from '../configuration/ini-parser.mts';
 import { readProjectFile, toml } from '../../libraries/project-files.mts';
-import { fieldOf, isPlainObject, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, isPlainObject, textOf, hasField } from '../../../../shared/values/readers.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
 type Options = Readonly<Record<string, unknown>>;
@@ -152,7 +152,7 @@ function retryArguments(probe: Options, retries: Options): string[] {
     ({ count, delay }) => [
       '-o',
       `${count}=${textOf(retries[count] ?? 0)}`,
-      ...(retries[delay] === undefined ? [] : ['-o', `${delay}=${textOf(retries[delay])}`]),
+      ...(hasField(retries, delay) ? ['-o', `${delay}=${textOf(retries[delay])}`] : []),
     ],
   );
 }

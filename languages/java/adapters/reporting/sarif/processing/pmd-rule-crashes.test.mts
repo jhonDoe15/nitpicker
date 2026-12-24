@@ -109,3 +109,14 @@ describe('pmdRuleCrashNotes', () => {
     expect(loggedFiles(reportRoot)).toEqual([path.resolve(ROOT, 'A.java')]);
   });
 });
+
+describe('a crash in a file outside the project', () => {
+  it('keeps the whole path', () => {
+    const [found] = notes(warning('CloseResource', '/elsewhere/B.java'));
+
+    expect([found?.path, found?.message?.split(':')[1]]).toEqual([
+      '/elsewhere/B.java',
+      ' B.java. The other rules checked these files. The crash is a bug in the rule, not a problem in this code.',
+    ]);
+  });
+});

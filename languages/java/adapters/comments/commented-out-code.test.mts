@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { commentedOutCode as untypedCommentedOutCode } from './commented-out-code.mts';
+import {
+  commentedOutCode as untypedCommentedOutCode,
+  removableCode,
+} from './commented-out-code.mts';
 
 const commentedOutCode: (source: string) => { subject: string; offset: number }[] =
   untypedCommentedOutCode;
@@ -92,5 +95,21 @@ describe('commentedOutCode', () => {
     const source = 'String a = "// b.run();";\nString c = """\n  // d.run();\n  """;\n';
 
     expect(subjects(source)).toEqual([]);
+  });
+});
+
+describe('an example section and removable code', () => {
+  it('reads code again after the blank line that ends an example', () => {
+    const source = ['// Example:', '// cache.put(key);', '//', '// cache.evict(key);'].join('\n');
+    expect(subjects(source)).toEqual(['cache.evict(key);']);
+  });
+
+  it('removes a control header only when another line or its brace makes it certain', () => {
+    const bare = '// if (order == null)';
+    const braced = '// if (order == null) {';
+    expect([removableCode(bare), removableCode(braced)]).toEqual([
+      [],
+      [{ offset: 0, start: 0, end: braced.length }],
+    ]);
   });
 });

@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { UNORDERED_QUERY } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { sqlOrderGaps } from '../../../../../../shared/rules/queries/sql-order.mts';
@@ -153,7 +154,7 @@ function unorderedPage(scanned: Scanned, match: RegExpExecArray): boolean {
   const open = match.index + match[0].length - 1;
   const scope = functionAround(scanned.code, match.index);
   const createOpen = createdQuery(scanned.code, match, scope);
-  const { single, first, value } = isSingleRow(scanned, match[1] ?? '', open);
+  const { single, first, value } = isSingleRow(scanned, textOf(match[1]), open);
   if (createOpen === undefined || first || isProbe(scanned, { match, scope, value })) {
     return false;
   }
@@ -173,7 +174,7 @@ function unorderedPage(scanned: Scanned, match: RegExpExecArray): boolean {
 
 function pageCalls(scanned: Scanned): number[] {
   return [...scanned.code.matchAll(PAGE_CALL)].flatMap((match) =>
-    unorderedPage(scanned, match) ? [match.index + match[0].indexOf(match[1] ?? '')] : [],
+    unorderedPage(scanned, match) ? [match.index + match[0].indexOf(textOf(match[1]))] : [],
   );
 }
 

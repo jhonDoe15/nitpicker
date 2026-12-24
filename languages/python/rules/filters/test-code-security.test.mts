@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isSecurityFinding, isSupportSecurityFinding, SECURITY_RULES } from './test-support.mts';
+import {
+  isSecurityFinding,
+  isSupportSecurityFinding,
+  SECURITY_RULES,
+} from './test-code-security.mts';
 
 describe('support files the rules script reported', () => {
   const support = new Set(['qa/servers/fake_tls.py']);

@@ -57,6 +57,8 @@ const CODE_SHAPES = [
   },
 ];
 const COMMENT_DELIMITER_LENGTH = 2;
+const OPENERS = new Set(['(', '[', '<']);
+const CLOSERS = new Set([')', ']', '>']);
 const SENTENCE = /^[A-Z][a-z]+ [a-z]+ [a-z]+/;
 const NOT_CODE = /^(?:@(?![A-Z])|https?:|TODO\b|FIXME\b|[-*>#]|\{@|noinspection\b|language\s*=)/;
 const FENCE = /^(?:```|~~~)/;
@@ -82,9 +84,9 @@ function withoutGroups(text: string): string {
   let depth = 0;
   let kept = '';
   for (const char of text) {
-    if (char === '(' || char === '[' || char === '<') {
+    if (OPENERS.has(char)) {
       depth += 1;
-    } else if (char === ')' || char === ']' || char === '>') {
+    } else if (CLOSERS.has(char)) {
       depth = Math.max(depth - 1, 0);
     } else if (depth === 0) {
       kept += char;

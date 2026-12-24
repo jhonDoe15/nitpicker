@@ -1,3 +1,8 @@
+import {
+  STABLE_NAME,
+  WORD,
+  namesSecret,
+} from '../../../../../../../shared/rules/stable-keys/stable-key-names.mts';
 import { closingIndex } from '../../kotlin-brackets.mts';
 import type { Scanned } from '../../typed/scan-shapes.mts';
 import type { Span } from '../../typed/rule-shapes.mts';
@@ -8,17 +13,7 @@ const RETURN_TYPE = /^:[\w.<>?, \t]*/;
 const BRACKETS_AND_LINES = /[()[\]{}\n]/g;
 const CONTINUED_BEFORE = /(?:[-=(,.&|+*/%?:<]|->)\s*$/;
 const CONTINUED_AFTER = /^\s*(?:[.?:+&|]|as\s)/;
-const STABLE_NAME = /cache_?key|shard|partition|bucket|dedup|stable_?id/i;
 const NAME_BASED_UUID = /\bnameUUIDFromBytes\s*\(/g;
-const WORD = /[A-Za-z_]\w*/g;
-const SECRET_WORD = new RegExp(
-  [
-    'pass|pwd|^pw|pw$|^pin|pin$|pin.?code|hmac|encrypt|master.?key|secret|token|credential',
-    'api_?key|private_?key|salt|signature|session|nonce|otp|authori|authentic',
-  ].join('|'),
-  'i',
-);
-
 type Declared = Span & { readonly name: string };
 
 function expressionEnd(code: string, from: number): number {
@@ -90,5 +85,5 @@ export function derivesStableKey(scanned: Scanned, offset: number): boolean {
   }
   const text = source.slice(around.start, around.end + 1);
   const words = [...(text.match(WORD) ?? []), ...classNamesAround(code, offset)];
-  return !words.some((word) => SECRET_WORD.test(word));
+  return !namesSecret(words);
 }

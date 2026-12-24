@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fieldsOf } from '../../../../shared/values/readers.mts';
+import { fieldsOf, parseNamedJson } from '../../../../shared/values/readers.mts';
 import { run } from '../execution/go-process.mts';
 import { inspectCommand } from '../execution/go-tools.mts';
 import type { GoContext, InspectReport } from '../go-types.mts';
+import { isFile } from '../../../../shared/filesystem.mts';
 
 const INSPECT_REPORT = 'inspect.json';
 const BASE_INSPECT_REPORT = 'inspect-base.json';
@@ -30,8 +31,8 @@ export function inspect(context: GoContext): void {
 }
 
 function readReport(file: string): InspectReport {
-  return existsSync(file)
-    ? { ...EMPTY, ...fieldsOf(JSON.parse(readFileSync(file, 'utf8'))) }
+  return isFile(file)
+    ? { ...EMPTY, ...fieldsOf(parseNamedJson(readFileSync(file, 'utf8'), file)) }
     : EMPTY;
 }
 

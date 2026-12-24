@@ -73,7 +73,7 @@ describe('the structure step', () => {
       entry({}),
     ]);
     expect(readFileSync(path.join(reportRoot, 'python-files.txt'), 'utf8')).toBe(
-      'src/demo/service.py',
+      'src/demo/service.py\n',
     );
   });
 

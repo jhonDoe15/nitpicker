@@ -164,3 +164,15 @@ describe('pmdProcessingErrors', () => {
     ]);
   });
 });
+
+describe('a logged rule crash notified by a project-relative path', () => {
+  it('is left to the crash note', () => {
+    const crashed = {
+      message: { text: 'Rule applied on node ASTName' },
+      locations: [{ physicalLocation: { artifactLocation: { uri: 'src/A.java' } } }],
+    };
+    const loggedCrashFiles = new Set(['/work/app/src/A.java']);
+
+    expect(processingErrors(log(crashed), { ...context, loggedCrashFiles })).toEqual([]);
+  });
+});
