@@ -1,10 +1,12 @@
 //! Where a value whose type holds a raw type is used. javac converts it without a warning to `Object`, to a raw or
 //! reifiable type, and in comparisons, string concatenation, tests and statements; it warns `unchecked conversion`
 //! where a raw class type meets a parameterized type it is a subtype of. The engine reports that in a declaration, an
-//! assignment and a `return`, and leaves every other use it cannot place to javac.
-use super::values::{is_receiver, unchecked_member};
+//! assignment, a `return` and an argument (`passed`), and leaves every other use it cannot place to javac.
+pub mod passed;
+
+use super::values::is_receiver;
 use super::{Unchecked, reifiable};
-use crate::engine::source::{named_children, parent};
+use crate::engine::source::parent;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -33,7 +35,7 @@ fn context<'t>(unchecked: &Unchecked, node: Node<'t>, (holder, child): (Node<'t>
         "binary_expression" => Use::Fine,
         "cast_expression" => Use::Fine,
         "method_invocation" | "field_access" | "method_reference" if is_receiver(child) => receiver_use(unchecked, holder, kind),
-        "argument_list" => argument_use(unchecked, holder, child),
+        "argument_list" => passed::argument_use(unchecked, holder, (child, node), kind),
         "variable_declarator" if holder.child_by_field_name("value") == Some(child) => declared_use(unchecked, holder, node, kind),
         "assignment_expression" if holder.child_by_field_name("right") == Some(child) => {
             let left = holder.child_by_field_name("left");
@@ -81,8 +83,7 @@ fn inside_method(statement: Node) -> bool {
     crate::engine::source::ancestor(statement, &["lambda_expression", "method_declaration", "class_body"]).is_some_and(|scope| scope.kind() == "method_declaration")
 }
 
-/// A member used on the value: an unchecked call when the value is a raw class type and the member's parameter types
-/// are not their erasure. A field read is fine; a field write through a raw type is checked where the access is.
+/// A member used on the value: a call through a raw class type is judged where the call is. A field read is fine; a field write through a raw type is checked where the access is.
 fn receiver_use<'t>(unchecked: &Unchecked, holder: Node<'t>, kind: &Type) -> Use<'t> {
     if holder.kind() != "method_invocation" {
         return if holder.kind() == "field_access" { Use::Fine } else { Use::Unsure("a method reference through a raw type") };
@@ -92,39 +93,8 @@ fn receiver_use<'t>(unchecked: &Unchecked, holder: Node<'t>, kind: &Type) -> Use
         return Use::Fine;
     }
     match unchecked.resolver.resolve_call(holder) {
-        Some(call) if !unchecked_member(&call.method) => Use::Fine,
-        Some(_) => Use::Unsure("an unchecked call of a member of a raw type"),
+        Some(_) => Use::Fine,
         None => Use::Unsure("a call through a raw type the engine does not resolve"),
-    }
-}
-
-/// An argument: fine where the parameter is a type without type arguments that the call does not infer.
-fn argument_use<'t>(unchecked: &Unchecked, list: Node<'t>, argument: Node<'t>) -> Use<'t> {
-    let Some(call) = parent(list) else { return Use::Unsure("an argument outside a call") };
-    let resolver = unchecked.resolver;
-    let resolved = match call.kind() {
-        "method_invocation" => resolver.resolve_call(call),
-        "object_creation_expression" => resolver.resolve_constructor(call),
-        "explicit_constructor_invocation" => resolver.resolve_delegation(call),
-        _ => None,
-    };
-    let Some(resolved) = resolved else { return Use::Unsure("an argument of a call the engine does not resolve") };
-    let position = named_children(list).iter().filter(|part| !part.kind().ends_with("comment")).position(|part| part.id() == argument.id()).unwrap_or(0);
-    let formals = &resolved.method.generic_parameters;
-    let formal = match formals.get(position) {
-        Some(Type::Array(element)) if resolved.method.varargs && position + 1 == formals.len() => {
-            if matches!(unchecked.resolver.type_of(argument), Some(Type::Array(_))) { formals.get(position) } else { Some(element.as_ref()) }
-        }
-        Some(found) => Some(found),
-        None if resolved.method.varargs => match formals.last() {
-            Some(Type::Array(element)) => Some(element.as_ref()),
-            _ => None,
-        },
-        None => None,
-    };
-    match formal {
-        Some(formal) if !formal.mentions_variable() && reifiable(formal) => Use::Fine,
-        _ => Use::Unsure("a value of a raw type passed where the parameter has type arguments or is inferred"),
     }
 }
 

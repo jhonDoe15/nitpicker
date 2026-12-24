@@ -13,7 +13,7 @@ use super::cast::{generic_outer, unknown};
 use crate::java::types::model::Type;
 use crate::java::types::scope::Resolver;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
 pub const UNCHECKED: &str = "unchecked";
@@ -23,11 +23,13 @@ pub struct Unchecked<'a, 'r> {
     pub lint: &'a Lint<'a>,
     pub resolver: &'a Resolver<'r>,
     inherits: RefCell<HashMap<String, bool>>,
+    /// The calls reported for an argument that needs an unchecked conversion.
+    applied: RefCell<HashSet<usize>>,
 }
 
 pub fn check(lint: &Lint) {
     let resolver = lint.resolver.linting();
-    let unchecked = Unchecked { lint, resolver: &resolver, inherits: RefCell::default() };
+    let unchecked = Unchecked { lint, resolver: &resolver, inherits: RefCell::default(), applied: RefCell::default() };
     varargs::declarations(&unchecked);
     casts::check(&unchecked);
     varargs::calls(&unchecked);
