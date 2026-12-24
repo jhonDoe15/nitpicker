@@ -152,11 +152,6 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'It passes on an empty test database and fails on deploy as soon as the table has a row.',
     'Give the column a `DEFAULT`, or add it nullable, fill it and then set `NOT NULL`.',
   ],
-  'persisted-enum-changed': [
-    'An enum stored by a JPA entity whose constants move, disappear or are renamed.',
-    'Rows already stored read as another constant, or fail to load, and no test on an empty database sees it.',
-    'Append new constants at the end, or add a migration that rewrites the stored values.',
-  ],
   'foreign-key-index': [
     'A foreign key a migration (SQL, Liquibase or Alembic) or an sqlc schema file adds, or a Prisma relation, with no index that starts with its columns, in a project that does not use MySQL or MariaDB.',
     'PostgreSQL does not index a foreign-key column by itself, so deleting a referenced row and every join or lookup by the column scan the whole table.',

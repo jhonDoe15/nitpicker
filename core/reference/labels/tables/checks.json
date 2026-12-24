@@ -44,7 +44,6 @@
   "repository-hygiene/lint-check-suppressed-everywhere": ["performance"],
   "repository-hygiene/migration-changed": ["bug", "persistence"],
   "repository-hygiene/migration-not-null": ["bug", "persistence"],
-  "repository-hygiene/persisted-enum-changed": ["bug", "persistence"],
   "repository-hygiene/migration-hardcoded-name": ["maintainability", "persistence"],
   "repository-hygiene/migration-order": ["bug", "persistence"],
   "repository-hygiene/musl-default-allocator": ["performance"],
