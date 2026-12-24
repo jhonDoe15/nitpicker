@@ -104,6 +104,7 @@ const RULE_TOOLS = new Map<string, string[]>([
   [RULE_IDS.repeatedConversion, [STRUCTURE_TOOL]],
   [RULE_IDS.listItemFetch, [STRUCTURE_TOOL]],
   [RULE_IDS.undefinedClientEnv, [STRUCTURE_TOOL]],
+  [RULE_IDS.skippedRequestValidation, [STRUCTURE_TOOL]],
   [RULE_IDS.conflictingDefault, [STRUCTURE_TOOL]],
   [RULE_IDS.unreadSetting, [STRUCTURE_TOOL]],
   [RULE_IDS.libraryCopy, [STRUCTURE_TOOL]],

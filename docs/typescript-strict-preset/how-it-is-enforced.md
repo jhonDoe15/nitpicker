@@ -100,19 +100,21 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   (`nitpicker/no-ui-framework-in-domain`), used to be `no-restricted-syntax` selectors. An existing
   `no-restricted-syntax` exception no longer lifts them; add an entry for the new rule id with the
   same paths.
-- The rules nitpicker adds are not ESLint rules, but the same `exceptions` key accepts them:
-  `file-lines-limit`, `line-length-limit`, `folder-files-limit`, `function-lines-limit`,
-  `function-statements-limit`, `function-control-nesting-limit`, `function-parameters-limit`,
-  `folder-depth-limit`, `package-cycle`, `class-methods-limit`, `class-fields-limit`, `inheritance-depth-limit`, `crap-score-limit`, `crap-coverage-unknown`, `changed-branch-coverage`, `mutant-survived`,
-  `mutant-nocoverage`, `stability-direction`, and the dead-code findings `files`,
-  `exports` and `types`, plus the reuse rules (`shared-used-by-one-feature`, `duplicate-definition`,
+- The rules nitpicker adds are not ESLint rules, but the same `exceptions` key accepts them: `file-lines-limit`,
+  `line-length-limit`, `folder-files-limit`, `function-lines-limit`, `function-statements-limit`,
+  `function-control-nesting-limit`, `function-parameters-limit`, `folder-depth-limit`, `package-cycle`,
+  `class-methods-limit`, `class-fields-limit`, `inheritance-depth-limit`, `crap-score-limit`, `crap-coverage-unknown`,
+  `changed-branch-coverage`, `mutant-survived`, `mutant-nocoverage`, `stability-direction`, and the dead-code findings
+  `files`, `exports` and `types`, plus the reuse rules (`shared-used-by-one-feature`, `duplicate-definition`,
   `sibling-copy-edit`, `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`,
-  `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`,
-  `unread-setting`, `second-library`, `library-copy`, `helper-copy`, `redefined-library-component`, `new-icon-asset`),
-  `list-item-fetch`, `undefined-client-env`, the unused-API rules and `component-story-missing`, which come from the
-  `coupling` and `structure` checks, not from ESLint; the JavaScript preset runs them too. The structure, CRAP and
-  coverage rules take an optional `function` (required for `changed-branch-coverage`) that limits the entry to one
-  function. The message of each finding prints the entry. See [Exceptions for rules nitpicker adds](../usage.md#exceptions-for-rules-nitpicker-adds).
+  `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`,
+  `repeated-hook-logic`, `unread-setting`, `second-library`, `library-copy`, `helper-copy`, `redefined-library-component`,
+  `new-icon-asset`), `list-item-fetch`, `undefined-client-env`, `skipped-request-validation`, the unused-API rules and
+  `component-story-missing`, which come from the `coupling` and `structure` checks, not from ESLint; the JavaScript
+  preset runs them too, except `restated-schema` and `skipped-request-validation`, which need written types. The
+  structure, CRAP and coverage rules take an optional `function` (required for `changed-branch-coverage`) that limits
+  the entry to one function. The message of each finding prints the entry. See [Exceptions for rules nitpicker
+  adds](../usage.md#exceptions-for-rules-nitpicker-adds).
 - `folder-depth-limit`: code may sit at most one folder below `features/<feature>/<layer>/` (a file in
   `domain/orders/x.ts` is fine, one in `domain/orders/rules/x.ts` is not), so nesting cannot dodge
   the 6-files-per-folder limit. `thresholds.folderDepth` changes the one folder. `__tests__` and `__mocks__` folders do not
@@ -128,12 +130,12 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   call) ends the chain and counts one level, as in Java. `thresholds.classMethods`, `classFields` and
   `inheritanceDepth` change the limits, a class already over a limit on the base fails only when it grows, and
   the rules take exceptions like the file limits.
-- The reuse rules (`shared-used-by-one-feature`, `duplicate-definition`, `sibling-copy-edit`,
-  `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
-  `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`,
-  `unread-setting`, `second-library`, `library-copy`, `helper-copy`, `redefined-library-component`,
-  `new-icon-asset`), `list-item-fetch` and `undefined-client-env` come from the `coupling` and `structure` checks,
-  not from ESLint, and take exceptions the same way; the JavaScript preset runs them too.
+- The reuse rules (`shared-used-by-one-feature`, `duplicate-definition`, `sibling-copy-edit`, `near-duplicate`,
+  `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
+  `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`, `unread-setting`, `second-library`, `library-copy`,
+  `helper-copy`, `redefined-library-component`, `new-icon-asset`), `list-item-fetch`, `undefined-client-env` and
+  `skipped-request-validation` come from the `coupling` and `structure` checks, not from ESLint, and take exceptions the
+  same way; the JavaScript preset runs them too, except `restated-schema` and `skipped-request-validation`.
 - `layout.sharedRoots` and `layout.featureRoots` (folder globs, default `<sourceRoot>/main/shared` and
   `<sourceRoot>/main/features`) change which folders `shared-used-by-one-feature` and
   `foreign-feature-persistence` treat as shared and as features; `[]` in `featureRoots` turns it off. The ESLint boundary rules keep the default layout.
