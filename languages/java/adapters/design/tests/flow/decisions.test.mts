@@ -299,6 +299,8 @@ describe('design facts: decisions made on a field or a parameter', () => {
 });
 
 describe('design facts: what counts as state a condition decides on', () => {
+  const collaborators = fixtureFacts('collaborators').callables;
+
   it('counts fields and their getters, not query methods or static fields', () => {
     const run = fixtureFacts('stored-state').callables.find(
       ({ id }) => id === ref('rules/Runner.java', 'Runner.run'),
@@ -312,5 +314,29 @@ describe('design facts: what counts as state a condition decides on', () => {
         line: 5,
       },
     ]);
+  });
+
+  it.each([
+    ['asks', ['index', 'clock'], undefined],
+    ['asksOwn', ['index', 'clock'], undefined],
+    ['replaced', ['next', 'ready'], ['next']],
+    [
+      'values',
+      ['price', 'fee', 'weight', 'address', 'mode', 'name', 'tags'],
+      ['price', 'fee', 'weight', 'address', 'mode', 'name', 'tags'],
+    ],
+    ['missing', ['index', 'clock'], ['index', 'clock']],
+    ['inspects', ['index', 'clock'], ['index', 'clock']],
+  ])('leaves out the final objects that %s only asks questions', (member, fields, decided) => {
+    const found = collaborators.find(({ id }) => id === ref('passes/Pass.java', `Pass.${member}`));
+
+    expect(found?.['reads']).toMatchObject([{ fields, ...(decided && { decided }) }]);
+    expect(JSON.stringify(found?.['reads']).includes('decided')).toBe(decided !== undefined);
+  });
+
+  it('keeps an object that one condition asks and another compares', () => {
+    const both = collaborators.find(({ id }) => id === ref('passes/Pass.java', 'Pass.both'));
+
+    expect(both?.['reads']).toMatchObject([{ decided: ['index'] }, { decided: ['index'] }]);
   });
 });

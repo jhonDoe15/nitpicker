@@ -252,3 +252,63 @@ describe('refused-member over a TypeScript project', () => {
     ]);
   });
 });
+
+const PASSES = {
+  'src/model.ts': `
+export class Index { size = 3; knows(name: string) { return name.length < this.size; } }
+export interface Clock { isPast(time: number): boolean }
+export class Money {
+  constructor(private readonly cents: number) {}
+  isZero() { return this.cents === 0; }
+  equals(other: Money) { return other.cents === this.cents; }
+}
+export class Fee extends Money { isWaived() { return this.isZero(); } }
+export class Ctx {
+  readonly index = new Index();
+  next = new Index();
+  readonly spare?: Index;
+  readonly price = new Money(1);
+  readonly fee = new Fee(2);
+  readonly name = 'main';
+  readonly tags: string[] = [];
+  constructor(readonly clock: Clock) {}
+  ready() { return this.index.knows(this.name); }
+}
+`,
+  'src/pass.ts': `
+import type { Ctx, Index } from './model';
+export function asks(ctx: Ctx) { if (ctx.index.knows('a') && (ctx.clock).isPast(1)) return ctx.spare!.knows('b') ? 1 : 2; }
+export function replaced(ctx: Ctx) { if (ctx.next.knows('a')) return 1; }
+export function values(ctx: Ctx) {
+  if (ctx.price.isZero() || ctx.fee.isWaived()) return 1;
+  if (ctx.name.startsWith('a') || ctx.tags.includes('b')) return 2;
+}
+export function compared(ctx: Ctx, index: Index) {
+  if (ctx.index === index || ctx.spare?.knows('a')) return 1;
+  if (ctx['clock'].isPast(1)) return 2;
+}
+export function inspected(ctx: Ctx) { if (ctx.index.size > 1 || ctx.index.knows('a')) return 1; }
+`,
+};
+
+describe('the objects a holder keeps for good', () => {
+  let project: ProjectFacts;
+
+  beforeAll(() => {
+    project = factsOfFiles(PASSES);
+  });
+
+  it.each([
+    ['asks', ['index', 'clock', 'spare'], undefined],
+    ['replaced', ['next'], ['next']],
+    ['values', ['price', 'fee', 'name', 'tags'], ['price', 'fee', 'name', 'tags']],
+    ['compared', ['index', 'spare', 'clock'], ['index', 'spare', 'clock']],
+    ['inspected', ['index'], ['index']],
+  ])('decides nothing in %s by asking them a question', (name, fields, decided) => {
+    const { reads } = byId(project.callables, `src/pass.ts#${name}`);
+
+    expect(reads).toEqual([
+      { type: 'src/model.ts#Ctx', fields, line: expect.any(Number), ...(decided && { decided }) },
+    ]);
+  });
+});

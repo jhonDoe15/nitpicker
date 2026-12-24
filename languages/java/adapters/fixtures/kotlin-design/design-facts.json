@@ -13,6 +13,10 @@
       "role": "production"
     },
     {
+      "file": "src/passes/Passes.kt",
+      "role": "production"
+    },
+    {
       "file": "src/refs/Refs.kt",
       "role": "production"
     },
@@ -115,6 +119,124 @@
       "file": "src/dup/Second.kt",
       "name": "Second",
       "line": 7,
+      "kind": "module",
+      "exported": true
+    },
+    {
+      "id": "src/passes/Passes.kt#Index",
+      "file": "src/passes/Passes.kt",
+      "name": "Index",
+      "line": 3,
+      "kind": "class",
+      "exported": true,
+      "fields": [
+        {
+          "name": "size"
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Clock",
+      "file": "src/passes/Passes.kt",
+      "name": "Clock",
+      "line": 7,
+      "kind": "interface",
+      "exported": true
+    },
+    {
+      "id": "src/passes/Passes.kt#Money",
+      "file": "src/passes/Passes.kt",
+      "name": "Money",
+      "line": 11,
+      "kind": "class",
+      "exported": true,
+      "fields": [
+        {
+          "name": "cents",
+          "private": true
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Fee",
+      "file": "src/passes/Passes.kt",
+      "name": "Fee",
+      "line": 19,
+      "kind": "class",
+      "exported": true,
+      "supertypes": ["src/passes/Passes.kt#Money"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Address",
+      "file": "src/passes/Passes.kt",
+      "name": "Address",
+      "line": 23,
+      "kind": "data",
+      "exported": true,
+      "fields": [
+        {
+          "name": "country"
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Cents",
+      "file": "src/passes/Passes.kt",
+      "name": "Cents",
+      "line": 28,
+      "kind": "class",
+      "exported": true,
+      "fields": [
+        {
+          "name": "amount"
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Ctx",
+      "file": "src/passes/Passes.kt",
+      "name": "Ctx",
+      "line": 32,
+      "kind": "class",
+      "exported": true,
+      "fields": [
+        {
+          "name": "index"
+        },
+        {
+          "name": "clock"
+        },
+        {
+          "name": "next"
+        },
+        {
+          "name": "spare"
+        },
+        {
+          "name": "price"
+        },
+        {
+          "name": "fee"
+        },
+        {
+          "name": "address"
+        },
+        {
+          "name": "name"
+        },
+        {
+          "name": "cents"
+        },
+        {
+          "name": "late"
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt",
+      "file": "src/passes/Passes.kt",
+      "name": "Passes",
+      "line": 44,
       "kind": "module",
       "exported": true
     },
@@ -860,6 +982,621 @@
         }
       ],
       "returns": "Int"
+    },
+    {
+      "id": "src/passes/Passes.kt#Index.<init>",
+      "file": "src/passes/Passes.kt",
+      "name": "Index",
+      "line": 3,
+      "kind": "constructor",
+      "owner": "src/passes/Passes.kt#Index",
+      "exported": true,
+      "params": [
+        {
+          "name": "size",
+          "type": "Int"
+        }
+      ],
+      "ownFields": ["size"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Index.knows",
+      "file": "src/passes/Passes.kt",
+      "name": "knows",
+      "line": 4,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Index",
+      "exported": true,
+      "params": [
+        {
+          "name": "name",
+          "type": "String"
+        }
+      ],
+      "returns": "Boolean",
+      "ownFields": ["size"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Clock.isPast",
+      "file": "src/passes/Passes.kt",
+      "name": "isPast",
+      "line": 8,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Clock",
+      "exported": true,
+      "params": [
+        {
+          "name": "time",
+          "type": "Long"
+        }
+      ],
+      "returns": "Boolean"
+    },
+    {
+      "id": "src/passes/Passes.kt#Money.<init>",
+      "file": "src/passes/Passes.kt",
+      "name": "Money",
+      "line": 11,
+      "kind": "constructor",
+      "owner": "src/passes/Passes.kt#Money",
+      "exported": true,
+      "params": [
+        {
+          "name": "cents",
+          "type": "Long"
+        }
+      ],
+      "ownFields": ["cents"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Money.isZero",
+      "file": "src/passes/Passes.kt",
+      "name": "isZero",
+      "line": 12,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Money",
+      "exported": true,
+      "returns": "Boolean",
+      "ownFields": ["cents"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Money.equals",
+      "file": "src/passes/Passes.kt",
+      "name": "equals",
+      "line": 14,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Money",
+      "exported": true,
+      "params": [
+        {
+          "name": "other",
+          "type": "Any?"
+        }
+      ],
+      "returns": "Boolean",
+      "ownFields": ["cents"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Money.hashCode",
+      "file": "src/passes/Passes.kt",
+      "name": "hashCode",
+      "line": 16,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Money",
+      "exported": true,
+      "returns": "Int",
+      "ownFields": ["cents"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Fee.<init>",
+      "file": "src/passes/Passes.kt",
+      "name": "Fee",
+      "line": 19,
+      "kind": "constructor",
+      "owner": "src/passes/Passes.kt#Fee",
+      "exported": true,
+      "params": [
+        {
+          "name": "cents",
+          "type": "Long"
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Fee.isWaived",
+      "file": "src/passes/Passes.kt",
+      "name": "isWaived",
+      "line": 20,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Fee",
+      "exported": true,
+      "returns": "Boolean",
+      "forward": {
+        "target": "src/passes/Passes.kt#Money.isZero",
+        "arguments": [],
+        "returned": true
+      },
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Money.isZero",
+          "line": 20,
+          "receiver": "this"
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Address.isLocal",
+      "file": "src/passes/Passes.kt",
+      "name": "isLocal",
+      "line": 24,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Address",
+      "exported": true,
+      "returns": "Boolean",
+      "ownFields": ["country"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Cents.<init>",
+      "file": "src/passes/Passes.kt",
+      "name": "Cents",
+      "line": 28,
+      "kind": "constructor",
+      "owner": "src/passes/Passes.kt#Cents",
+      "exported": true,
+      "entry": true,
+      "params": [
+        {
+          "name": "amount",
+          "type": "Long"
+        }
+      ],
+      "ownFields": ["amount"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Cents.isZero",
+      "file": "src/passes/Passes.kt",
+      "name": "isZero",
+      "line": 29,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Cents",
+      "exported": true,
+      "returns": "Boolean",
+      "ownFields": ["amount"]
+    },
+    {
+      "id": "src/passes/Passes.kt#Ctx.<init>",
+      "file": "src/passes/Passes.kt",
+      "name": "Ctx",
+      "line": 32,
+      "kind": "constructor",
+      "owner": "src/passes/Passes.kt#Ctx",
+      "exported": true,
+      "params": [
+        {
+          "name": "index",
+          "type": "src/passes/Passes.kt#Index"
+        },
+        {
+          "name": "clock",
+          "type": "src/passes/Passes.kt#Clock"
+        },
+        {
+          "name": "next",
+          "type": "src/passes/Passes.kt#Index"
+        },
+        {
+          "name": "spare",
+          "type": "src/passes/Passes.kt#Index"
+        }
+      ],
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Money.<init>",
+          "line": 33
+        },
+        {
+          "target": "src/passes/Passes.kt#Fee.<init>",
+          "line": 34
+        },
+        {
+          "target": "src/passes/Passes.kt#Cents.<init>",
+          "line": 37
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": [],
+          "forwards": [],
+          "opaque": true
+        },
+        {
+          "param": 1,
+          "fields": [],
+          "forwards": [],
+          "opaque": true
+        },
+        {
+          "param": 2,
+          "fields": [],
+          "forwards": [],
+          "opaque": true
+        },
+        {
+          "param": 3,
+          "fields": [],
+          "forwards": [],
+          "opaque": true
+        }
+      ],
+      "ownFields": [
+        "index",
+        "clock",
+        "next",
+        "spare",
+        "price",
+        "fee",
+        "address",
+        "name",
+        "cents",
+        "late"
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#Ctx.current:get",
+      "file": "src/passes/Passes.kt",
+      "name": "current",
+      "line": 38,
+      "kind": "accessor",
+      "owner": "src/passes/Passes.kt#Ctx",
+      "exported": true,
+      "returns": "src/passes/Passes.kt#Index",
+      "ownFields": ["next"],
+      "returnsField": "next"
+    },
+    {
+      "id": "src/passes/Passes.kt#Ctx.ready",
+      "file": "src/passes/Passes.kt",
+      "name": "ready",
+      "line": 41,
+      "kind": "method",
+      "owner": "src/passes/Passes.kt#Ctx",
+      "exported": true,
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 41,
+          "receiver": "this.index"
+        }
+      ],
+      "ownFields": ["index", "name"]
+    },
+    {
+      "id": "src/passes/Passes.kt#asks",
+      "file": "src/passes/Passes.kt",
+      "name": "asks",
+      "line": 44,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 44
+        },
+        {
+          "target": "src/passes/Passes.kt#Clock.isPast",
+          "line": 44
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["index", "clock", "name"],
+          "forwards": []
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["index", "clock", "name"],
+          "decided": ["name"],
+          "line": 44
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#asksOwn@Ctx",
+      "file": "src/passes/Passes.kt",
+      "name": "asksOwn",
+      "line": 46,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 46
+        },
+        {
+          "target": "src/passes/Passes.kt#Clock.isPast",
+          "line": 46
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["index", "clock", "name"],
+          "decided": ["name"],
+          "line": 46
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#replaced",
+      "file": "src/passes/Passes.kt",
+      "name": "replaced",
+      "line": 48,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 48
+        },
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 48
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["next", "index"],
+          "forwards": []
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["next", "index"],
+          "decided": ["next"],
+          "line": 48
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#values",
+      "file": "src/passes/Passes.kt",
+      "name": "values",
+      "line": 50,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Money.isZero",
+          "line": 51
+        },
+        {
+          "target": "src/passes/Passes.kt#Fee.isWaived",
+          "line": 51
+        },
+        {
+          "target": "src/passes/Passes.kt#Address.isLocal",
+          "line": 51
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["price", "fee", "address", "name"],
+          "forwards": []
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["price", "fee", "address", "name"],
+          "decided": ["price", "fee", "address", "name"],
+          "line": 51
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#compared",
+      "file": "src/passes/Passes.kt",
+      "name": "compared",
+      "line": 53,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        },
+        {
+          "name": "index",
+          "type": "src/passes/Passes.kt#Index"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 54
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["index", "clock", "spare"],
+          "forwards": []
+        },
+        {
+          "param": 1,
+          "fields": [],
+          "forwards": [],
+          "opaque": true
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["index", "clock", "spare"],
+          "decided": ["index", "clock", "spare"],
+          "line": 54
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#inspected",
+      "file": "src/passes/Passes.kt",
+      "name": "inspected",
+      "line": 56,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 56
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["index"],
+          "forwards": []
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["index"],
+          "decided": ["index"],
+          "line": 56
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#asserted",
+      "file": "src/passes/Passes.kt",
+      "name": "asserted",
+      "line": 58,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 58
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["spare", "name"],
+          "forwards": []
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["spare", "name"],
+          "decided": ["name"],
+          "line": 58
+        }
+      ]
+    },
+    {
+      "id": "src/passes/Passes.kt#computed",
+      "file": "src/passes/Passes.kt",
+      "name": "computed",
+      "line": 60,
+      "kind": "function",
+      "owner": "src/passes/Passes.kt",
+      "exported": true,
+      "params": [
+        {
+          "name": "ctx",
+          "type": "src/passes/Passes.kt#Ctx"
+        }
+      ],
+      "returns": "Boolean",
+      "calls": [
+        {
+          "target": "src/passes/Passes.kt#Ctx.current:get",
+          "line": 60,
+          "receiver": "ctx"
+        },
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 60
+        },
+        {
+          "target": "src/passes/Passes.kt#Index.knows",
+          "line": 60
+        },
+        {
+          "target": "src/passes/Passes.kt#Cents.isZero",
+          "line": 60
+        }
+      ],
+      "paramUses": [
+        {
+          "param": 0,
+          "fields": ["current", "late", "cents"],
+          "forwards": []
+        }
+      ],
+      "reads": [
+        {
+          "type": "src/passes/Passes.kt#Ctx",
+          "fields": ["current", "late", "cents"],
+          "decided": ["current", "late", "cents"],
+          "line": 60
+        }
+      ]
     },
     {
       "id": "src/refs/Refs.kt#double",
