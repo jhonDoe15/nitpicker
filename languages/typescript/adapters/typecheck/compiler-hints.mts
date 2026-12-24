@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
 import { formatDiagnostic, withoutProjectRoot } from './typescript-program.mts';
+import { withoutLongTypes } from './message-paths/long-types.mts';
 import { type MessageRoots, withRelativePaths } from './message-paths/message-paths.mts';
 
 const INDEX_SIGNATURE_ACCESS = 4111;
@@ -20,8 +21,14 @@ export function diagnosticMessages(
   ts: typeof TypeScript,
   diagnostic: TypeScript.Diagnostic,
   roots: MessageRoots,
-): { message: string; display: string } {
-  const relocated = withoutProjectRoot(formatDiagnostic(ts, diagnostic), roots.projectRoot);
-  const message = withRelativePaths(relocated, roots);
-  return { message, display: `${message}${hintFor(diagnostic.code, message)}` };
+): { identified: string; display: string } {
+  function relocated(text: string): string {
+    return withRelativePaths(withoutProjectRoot(text, roots.projectRoot), roots);
+  }
+  const written = formatDiagnostic(ts, diagnostic);
+  const message = relocated(written);
+  return {
+    identified: relocated(withoutLongTypes(written, relocated)),
+    display: `${message}${hintFor(diagnostic.code, message)}`,
+  };
 }
