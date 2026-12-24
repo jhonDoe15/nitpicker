@@ -1326,11 +1326,13 @@ call that gets no room runs once room is leased or no other call runs. The run's
 A question costs more in the round trip than in the answer, so the checks ask in groups and keep what they learn
 (`src/typescript/types/`). The typed lint rules ask for one type at a time; after four such questions about the file
 being linted, the engine asks in one question for the types of the nodes rules mostly read: receivers, callees,
-arguments, operands, conditions and returned values (`types/ahead.rs`). An answer is kept for the run. Trees of source
-files other than the one being linted stay until they are over 32 MB together, then they are fetched again when needed.
+arguments, operands, conditions and returned values (`types/ahead.rs`). Up to about 20,000 answers
+are kept from file to file. Trees of source files other than the one being linted stay until they take over 32 MB
+together, then they are fetched again when needed.
+
 The unused API check resolves an imported name once for each module and name, not once for each importing file
 (`typed/unused_api/imports.rs`). Which module a specifier names depends on the folder and extension of the importing
-file, so bare specifiers are shared only below the nearest `package.json` or `node_modules`, and imports with attributes
+file, so an answer is shared only below the nearest `package.json` or `node_modules`, and imports with attributes
 are never shared.
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no

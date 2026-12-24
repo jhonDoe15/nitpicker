@@ -14,7 +14,8 @@ use std::rc::Rc;
 const DEFAULT: &str = "default";
 
 /// What decides the module a specifier names: the scope and extension of the file it is written in, and its text, with
-/// a relative one joined to the folder of the file. The scope is the nearest folder above the file that holds a
+/// a relative one joined to the folder of the file (with a final slash when it names a folder: `.` never means the file
+/// `b.ts` beside the folder `b`, and `../b` does). The scope is the nearest folder above the file that holds a
 /// `package.json` or `node_modules`: the compiler looks for packages and the module format from there upwards.
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct Place {
@@ -64,6 +65,15 @@ fn starts_scope(folder: &str) -> bool {
     folder.parent().is_none() || folder.join("package.json").exists() || folder.join("node_modules").exists()
 }
 
+fn joined(folder: &str, written: String) -> String {
+    let first = written.split('/').next();
+    if !matches!(first, Some("." | "..")) {
+        return written;
+    }
+    let names_folder = matches!(written.rsplit('/').next(), Some("." | ".."));
+    paths::join(folder, &if names_folder { format!("{written}/") } else { written })
+}
+
 impl Imports {
     fn scope_of(&mut self, folder: &str) -> String {
         if let Some(known) = self.scopes.get(folder) {
@@ -84,8 +94,7 @@ impl Imports {
         let folder = paths::dirname(path);
         let extension = path.rsplit('/').next().and_then(|name| name.rsplit_once('.')).map_or("", |(_, extension)| extension);
         let written = text(table, node);
-        let relative = matches!(written.as_str(), "." | "..") || written.starts_with("./") || written.starts_with("../");
-        let specifier = if relative { paths::join(folder, &written) } else { written };
+        let specifier = joined(folder, written);
         Some((Place { scope: self.scope_of(folder), extension: extension.to_string(), specifier }, node))
     }
 }
@@ -182,4 +191,21 @@ pub fn imported_names(analysis: &mut Analysis, path: &str, table: &NodeTable) ->
         }
     }
     Ok(names)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_specifier_that_names_a_folder_is_not_the_file_beside_it() {
+        let place = |folder: &str, written: &str| joined(folder, written.to_string());
+        assert_eq!(place("/src", "./b"), "/src/b");
+        assert_eq!(place("/src/c", "../b"), "/src/b");
+        for (folder, written) in [("/src/b", "."), ("/src/b/c", ".."), ("/src", "./b/"), ("/src", "./b/.")] {
+            assert_eq!(place(folder, written), "/src/b/", "{written}");
+        }
+        assert_eq!(place("/src", "b"), "b");
+        assert_eq!(place("/src", ".hidden"), ".hidden");
+    }
 }

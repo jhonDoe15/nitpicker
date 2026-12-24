@@ -15,6 +15,13 @@ impl KeptTypes {
         self.files.get(path)?.get(&index).cloned()
     }
 
+    /// Forgets every answer when more than `limit` are kept.
+    pub fn release_over(&mut self, limit: usize) {
+        if self.files.values().map(HashMap::len).sum::<usize>() > limit {
+            self.files.clear();
+        }
+    }
+
     pub fn keep(&mut self, handle: &str, found: Option<Type>) {
         let Some((index, _, path)) = parse_handle(handle) else { return };
         if !self.files.contains_key(path) {
@@ -37,5 +44,16 @@ mod tests {
         assert!(kept.known("12.79.#3./src/a.ts").is_some_and(|found| found.is_none()));
         assert!(kept.known("13.79.#3./src/a.ts").is_none());
         assert!(kept.known("12.79.#4./src/b.ts").is_none());
+    }
+
+    #[test]
+    fn forgets_answers_only_when_there_are_too_many() {
+        let mut kept = KeptTypes::default();
+        kept.keep("12.79.#3./src/a.ts", None);
+        kept.keep("12.79.#4./src/b.ts", None);
+        kept.release_over(2);
+        assert!(kept.known("12.79.#3./src/a.ts").is_some());
+        kept.release_over(1);
+        assert!(kept.known("12.79.#3./src/a.ts").is_none());
     }
 }

@@ -38,4 +38,39 @@ describe('imports of the same module and name in many files', () => {
     ]);
     expect(engine).toEqual(withJavascriptOracle(found));
   });
+
+  it('tell a folder from the file beside it', () => {
+    const files = {
+      'src/b.ts': 'export const run = (count: number) => count;\n',
+      'src/b/index.ts': API,
+      'src/a.ts': "import { run } from './b';\nrun(1);\n",
+      'src/b/c.ts': "import { run as go } from '.';\ngo({ b: 1 });\n",
+      'src/b/d.ts':
+        "import main, { run } from '.';\nrun({ a: 1, c: 1, d: 1 });\nmain({ e: 1, f: 1 });\n",
+    };
+
+    expect(summarize(analyzeFiles(files))).toEqual([]);
+  });
+
+  it('tell packages apart that have a dependency of the same name', () => {
+    const manifest = (name: string) => ({ name, version: '1.0.0', types: 'index.d.ts' });
+    const own = "export { run } from '../../../src/api';\n";
+    const other = 'export declare const run: (count: { a: number }) => void;\n';
+    const files = {
+      'src/api.ts': API,
+      'src/main.ts': "import main from './api';\nmain({ e: 1, f: 1 });\n",
+      'src/one/package.json': { name: 'one' },
+      'src/one/node_modules/kit/package.json': manifest('kit'),
+      'src/one/node_modules/kit/index.d.ts': other,
+      'src/one/use.ts': "import { run as go } from 'kit';\ngo({ a: 1 });\n",
+      'src/two/package.json': { name: 'two' },
+      'src/two/node_modules/kit/package.json': { ...manifest('kit'), types: 'index.ts' },
+      'src/two/node_modules/kit/index.ts': own.replace('../../../src', '../../..'),
+      'src/two/use.ts': "import { run as go } from 'kit';\ngo({ a: 1, b: 1, c: 1, d: 1 });\n",
+    };
+    const summary = () => summarize(analyzeFiles(files));
+
+    expect(summary()).toEqual([]);
+    expect(withJavascriptOracle(summary)).toEqual([]);
+  });
 });

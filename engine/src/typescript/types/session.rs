@@ -5,11 +5,15 @@ use super::compiler;
 use super::kept_types::KeptTypes;
 use super::nodes::NodeTable;
 use super::server::{Project, Server, Symbol, Type};
+use crate::typescript::typed::sources::is_declaration_file;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::Instant;
+
+/// Types of nodes, and answers to other questions, kept between files before they are forgotten.
+const KEPT_ANSWERS: usize = 20_000;
 
 /// Bytes of source file tables kept between files before they are released.
 const KEPT_TABLE_BYTES: usize = 32 << 20;
@@ -121,7 +125,7 @@ impl Session {
         let baseline = Baseline::of(&server);
         match load(&mut server, tsconfig) {
             Ok((project, directory, files)) => {
-                let root = project.root_dir.clone().unwrap_or_else(|| directory.clone()).trim_end_matches('/').to_string();
+                let root = project.root_dir.clone().filter(|root| Path::new(root).parent().is_some()).unwrap_or_else(|| directory.clone()).trim_end_matches('/').to_string();
                 let counts = SessionCounts { program_files: files.len(), open_ms: started.elapsed().as_millis(), ..SessionCounts::default() };
                 Ok(Session { server, project, version, directory, root, files, tables: HashMap::new(), type_symbols: HashMap::new(), properties: HashMap::new(), located: HashMap::new(), typed: KeptTypes::default(), aliased: HashMap::new(), exports: HashMap::new(), answers: HashMap::new(), counts, baseline })
             }
@@ -163,9 +167,13 @@ impl Session {
     /// Forgets the node tables of every file but the one being visited, keeping declaration files (the
     /// libraries every file's callees and forwarding questions reach again). Tables of the files that
     /// callees live in are otherwise held until the run ends; while they are small together they stay, because
-    /// neighbouring files mostly reach the same callees.
+    /// neighbouring files mostly reach the same callees. The kept answers are forgotten when there are many.
     pub fn release_tables_but_libraries(&mut self, current: &str) {
-        let sources = self.tables.iter().filter(|(path, _)| !is_library(path)).map(|(_, table)| table.size()).sum::<usize>();
+        self.typed.release_over(KEPT_ANSWERS);
+        if self.answers.len() > KEPT_ANSWERS {
+            self.answers.clear();
+        }
+        let sources = self.tables.iter().filter(|(path, _)| !is_declaration_file(path)).map(|(_, table)| table.size()).sum::<usize>();
         if sources > KEPT_TABLE_BYTES {
             retain_libraries(&mut self.tables, current);
         }
@@ -196,7 +204,7 @@ impl Session {
         self.server.types_at(&self.project, handles)
     }
 
-    /// `getTypeAtLocation` of one node, kept for the run.
+    /// `getTypeAtLocation` of one node, kept while there are few.
     pub fn type_at(&mut self, handle: &str) -> Result<Option<Type>, String> {
         if let Some(known) = self.typed.known(handle) {
             return Ok(known);
@@ -256,7 +264,7 @@ impl Session {
         serde_json::from_value(answer).map_err(|error| format!("{method}: {error}"))
     }
 
-    /// `getSymbolAtLocation` of one node, kept for the run.
+    /// `getSymbolAtLocation` of one node, kept while there are few.
     pub fn symbol_at(&mut self, handle: &str) -> Result<Option<Rc<Symbol>>, String> {
         if let Some(known) = self.located.get(handle) {
             return Ok(known.clone());
@@ -348,11 +356,7 @@ impl Session {
 }
 
 fn retain_libraries<V>(tables: &mut HashMap<String, V>, current: &str) {
-    tables.retain(|path, _| path == current || is_library(path));
-}
-
-fn is_library(path: &str) -> bool {
-    [".d.ts", ".d.mts", ".d.cts"].iter().any(|suffix| path.ends_with(suffix))
+    tables.retain(|path, _| path == current || is_declaration_file(path));
 }
 
 #[cfg(test)]

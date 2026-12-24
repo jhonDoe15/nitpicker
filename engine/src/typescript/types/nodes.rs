@@ -17,6 +17,8 @@ const HEADER_NODES: usize = 40;
 const HEADER_FILE: usize = 44;
 const HEADER_LENGTH: usize = 64;
 const NODE_LENGTH: usize = 28;
+/// About what one node takes in the two maps of `Finder`.
+const LOOKUP_BYTES: usize = 160;
 const DATA_KIND: u32 = 0xc000_0000;
 const DATA_CHILDREN: u32 = 0;
 const DATA_STRING: u32 = 0x4000_0000;
@@ -66,9 +68,10 @@ impl NodeTable {
     fn field(&self, index: u32, offset: usize) -> u32 {
         word(&self.bytes, self.first + index as usize * NODE_LENGTH + offset)
     }
-    /// Bytes of the table as the server sent it.
+    /// About how many bytes the table holds: what the server sent, and the lookup by end once it is built.
     pub fn size(&self) -> usize {
-        self.bytes.len()
+        let lookup = self.finder.get().map_or(0, |_| self.count as usize * LOOKUP_BYTES);
+        self.bytes.len() + lookup + self.text.get().map_or(0, SourceText::size)
     }
     pub fn count(&self) -> u32 {
         self.count
