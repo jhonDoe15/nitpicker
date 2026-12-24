@@ -95,3 +95,13 @@ describe('shorterFixes on Kotlin', () => {
     );
   });
 });
+
+describe('shorterFixes under an operator', () => {
+  it('wraps the shorter form where the condition is an unparenthesised operand', () => {
+    const text = inClass('  boolean other(int n, boolean f) { return !(n > 3 && n > 5) == f; }');
+
+    expect(fixed(text).after).toBe(
+      inClass('  boolean other(int n, boolean f) { return (!(n > 5)) == f; }'),
+    );
+  });
+});

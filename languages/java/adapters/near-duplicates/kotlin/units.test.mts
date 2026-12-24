@@ -2,9 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ShapeNode, Unit } from '../jvm-types.mts';
 import { findNearDuplicates } from '../test-support/engine-views.mts';
 import type { NearFinding } from '../test-support/engine-views.mts';
-import { kotlinParser, type JvmParser } from '../test-support/parse-jvm.mts';
+import { jvmGrammars, kotlinParser, type JvmParser } from '../test-support/parse-jvm.mts';
 import { holes, shapeNodesOf } from '../test-support/shape-views.mts';
 import { present } from '../tree/nodes.mts';
+import { boundNames } from './names.mts';
 import { KOTLIN_COPIES, KOTLIN_FORMS } from './test-support/kotlin-sources.mts';
 
 const parsers: JvmParser[] = [];
@@ -99,5 +100,15 @@ describe('Kotlin trees for near-duplicate detection', () => {
     const units = unitsOf('class A {\n  fun ok() { run() }\n  fun broken() { val = }\n}\n', 'A.kt');
 
     expect(units.map(({ name }) => name)).toEqual(['A.ok()']);
+  });
+});
+
+describe('the names a Kotlin unit binds', () => {
+  it('takes no name from a setter without a parameter', async () => {
+    const { parser } = (await jvmGrammars()).kotlin;
+    const source = 'class A {\n  var x = 0\n    private set\n  var y = 0\n    set(value) {}\n}\n';
+    const tree = present(parser.parse(source));
+
+    expect([...boundNames(tree.rootNode)]).toEqual(['it', 'field', 'x', 'y', 'value']);
   });
 });

@@ -1,12 +1,9 @@
 import path from 'node:path';
-import {
-  buildFlags,
-  execute,
-  inspectBaseline,
-  moduleFileText,
-  parseTestEvents,
-  readGoModule,
-} from '../typed/go-readers.mts';
+import { buildFlags } from '../build/go-vet.mts';
+import { execute } from '../execution/go-process.mts';
+import { inspectBaseline } from '../structure/go-inspect.mts';
+import { moduleFileText, readGoModule } from '../execution/go-module.mts';
+import { parseTestEvents } from '../test-output/test-events.mts';
 import { slowTestBudget, slowTestFindings } from '../typed/shared-readers.mts';
 import type {
   FindingRow,

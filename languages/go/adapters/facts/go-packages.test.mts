@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goPackages } from '../typed/go-readers.mts';
+import { goPackages } from './go-packages.mts';
 
 function file(
   path: string,
