@@ -1,4 +1,3 @@
-import { largest } from '../../../../../shared/lists/lists.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { boundTypes, classesByName } from '../null-findings/bound-types.mts';
 import { viewOf } from '../source-facts/finding-view.mts';
