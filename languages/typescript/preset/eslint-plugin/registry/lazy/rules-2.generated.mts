@@ -26,6 +26,8 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/whole-lists/no-mapped-copy-for-single-pass.mts'),
   'no-mismatched-precondition-message': () =>
     import('../../rules/preconditions/no-mismatched-precondition-message.mts'),
+  'no-misplaced-middleware': () =>
+    import('../../rules/middleware-order/no-misplaced-middleware.mts'),
   'no-mocking-subject-under-test': () =>
     import('../../rules/test-runtime/assertions/no-mocking-subject-under-test.mts'),
   'no-module-level-let': () => import('../../rules/modules/no-module-level-let.mts'),
@@ -156,5 +158,4 @@ export const partLoaders: RuleLoaders = {
     import('../../rules/text-truncation/no-surrogate-splitting-cut.mts'),
   'no-swapped-arguments': () => import('../../rules/arguments/no-swapped-arguments.mts'),
   'no-switched-off-tests': () => import('../../test-assertions/no-switched-off-tests.mts'),
-  'no-sync-node-api-in-async': () => import('../../rules/async/no-sync-node-api-in-async.mts'),
 };

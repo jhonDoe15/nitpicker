@@ -163,6 +163,7 @@
   "eslint/nitpicker/no-repeated-string-literal": ["maintainability"],
   "eslint/nitpicker/no-retry-without-idempotency": ["reliability"],
   "eslint/nitpicker/no-route-without-auth": ["security"],
+  "eslint/nitpicker/no-misplaced-middleware": ["bug"],
   "eslint/nitpicker/no-runtime-exclusive-props-check": ["maintainability", "react"],
   "eslint/nitpicker/no-secret-in-log": ["security"],
   "eslint/nitpicker/no-self-recursion": ["reliability", "maintainability"],

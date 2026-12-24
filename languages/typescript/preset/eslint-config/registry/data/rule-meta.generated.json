@@ -2888,6 +2888,20 @@
             }
           }
         },
+        "no-misplaced-middleware": {
+          "file": "rules/middleware-order/no-misplaced-middleware.mjs",
+          "meta": {
+            "type": "problem",
+            "docs": { "description": "Register Express middleware where it takes effect" },
+            "schema": [],
+            "messages": {
+              "lateParser": "Express runs handlers in registration order: what is registered on line {{line}} reads `req.body` before this parser has run, so it sees `undefined`. Register the parser first.",
+              "earlyHandler": "This error handler is registered before the routes, so errors from the routes after it never reach it and Express answers them itself. Register it after the routes.",
+              "threeParameters": "Express tells an error handler apart by its four parameters. With three it is ordinary middleware: errors skip it, and the first parameter receives the request. Add `next` as the fourth."
+            }
+          },
+          "fields": { "defaultOptions": [] }
+        },
         "no-mocking-subject-under-test": {
           "file": "rules/test-runtime/assertions/no-mocking-subject-under-test.mjs",
           "meta": {

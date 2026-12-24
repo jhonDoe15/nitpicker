@@ -1,3 +1,4 @@
+import { rule as ruleReactPureStateUpdater } from '../../rules/react/state/react-pure-state-updater.mts';
 import { rule as ruleReactSingleStylingApproach } from '../../rules/react/react-single-styling-approach.mts';
 import { rule as ruleReactTestNoImplementationDetails } from '../../rules/react-tests/react-test-no-implementation-details.mts';
 import { rule as ruleReleaseListenersOnClose } from '../../rules/lifecycles/handles/release-listeners-on-close.mts';
@@ -32,6 +33,7 @@ import { rule as ruleUnboundedReactiveFanOut } from '../../rules/concurrency/rea
 import { rule as ruleUntestedRoundTrip } from '../../rules/round-trips/untested-round-trip.mts';
 
 export const partRules = {
+  'react-pure-state-updater': ruleReactPureStateUpdater,
   'react-single-styling-approach': ruleReactSingleStylingApproach,
   'react-test-no-implementation-details': ruleReactTestNoImplementationDetails,
   'release-listeners-on-close': ruleReleaseListenersOnClose,

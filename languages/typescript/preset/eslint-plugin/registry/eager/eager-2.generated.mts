@@ -14,6 +14,7 @@ import { rule as ruleNoManagedResourceConstructionOutsideCompositionRoots } from
 import { rule as ruleNoManyToManyCascadeRemove } from '../../rules/persistence/no-many-to-many-cascade-remove.mts';
 import { rule as ruleNoMappedCopyForSinglePass } from '../../rules/whole-lists/no-mapped-copy-for-single-pass.mts';
 import { rule as ruleNoMismatchedPreconditionMessage } from '../../rules/preconditions/no-mismatched-precondition-message.mts';
+import { rule as ruleNoMisplacedMiddleware } from '../../rules/middleware-order/no-misplaced-middleware.mts';
 import { rule as ruleNoMockingSubjectUnderTest } from '../../rules/test-runtime/assertions/no-mocking-subject-under-test.mts';
 import { rule as ruleNoModuleLevelLet } from '../../rules/modules/no-module-level-let.mts';
 import { rule as ruleNoModuleLevelMutableState } from '../../rules/guards/no-module-level-mutable-state.mts';
@@ -97,7 +98,6 @@ import { rule as ruleNoSubtreeSearchPerAncestor } from '../../rules/repeated-wor
 import { rule as ruleNoSurrogateSplittingCut } from '../../rules/text-truncation/no-surrogate-splitting-cut.mts';
 import { rule as ruleNoSwappedArguments } from '../../rules/arguments/no-swapped-arguments.mts';
 import { rule as ruleNoSwitchedOffTests } from '../../test-assertions/no-switched-off-tests.mts';
-import { rule as ruleNoSyncNodeApiInAsync } from '../../rules/async/no-sync-node-api-in-async.mts';
 
 export const partRules = {
   'no-listen-on-all-interfaces': ruleNoListenOnAllInterfaces,
@@ -117,6 +117,7 @@ export const partRules = {
   'no-many-to-many-cascade-remove': ruleNoManyToManyCascadeRemove,
   'no-mapped-copy-for-single-pass': ruleNoMappedCopyForSinglePass,
   'no-mismatched-precondition-message': ruleNoMismatchedPreconditionMessage,
+  'no-misplaced-middleware': ruleNoMisplacedMiddleware,
   'no-mocking-subject-under-test': ruleNoMockingSubjectUnderTest,
   'no-module-level-let': ruleNoModuleLevelLet,
   'no-module-level-mutable-state': ruleNoModuleLevelMutableState,
@@ -200,5 +201,4 @@ export const partRules = {
   'no-surrogate-splitting-cut': ruleNoSurrogateSplittingCut,
   'no-swapped-arguments': ruleNoSwappedArguments,
   'no-switched-off-tests': ruleNoSwitchedOffTests,
-  'no-sync-node-api-in-async': ruleNoSyncNodeApiInAsync,
 };

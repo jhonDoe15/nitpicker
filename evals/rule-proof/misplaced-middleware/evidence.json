@@ -1,0 +1,256 @@
+{
+  "id": "misplaced-middleware",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 5,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 16,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "parser-after-router",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "fb20212c9c8d",
+          "rule": "no-misplaced-middleware",
+          "file": "server.js",
+          "line": 19,
+          "message": "Express runs handlers in registration order: what is registered on line 14 reads `req.body` before this parser has run, so it sees `undefined`. Register the parser first.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "5a9a52114093",
+          "rule": "nitpicker/report-module-load-effects",
+          "file": "server.js",
+          "line": 19,
+          "message": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "parser-after-inline-routes",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "94f9e4d0423f",
+          "rule": "no-misplaced-middleware",
+          "file": "backend/src/app.ts",
+          "line": 43,
+          "message": "Express runs handlers in registration order: what is registered on line 42 reads `req.body` before this parser has run, so it sees `undefined`. Register the parser first.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "c3b583bf7d3a",
+          "rule": "nitpicker/report-module-load-effects",
+          "file": "backend/src/app.ts",
+          "line": 43,
+          "message": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "parser-after-register-functions",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "11a7ce2338e2",
+          "rule": "no-misplaced-middleware",
+          "file": "server/src/index.ts",
+          "line": 47,
+          "message": "Express runs handlers in registration order: what is registered on line 42 reads `req.body` before this parser has run, so it sees `undefined`. Register the parser first.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "f1f7c527045f",
+          "rule": "nitpicker/report-module-load-effects",
+          "file": "server/src/index.ts",
+          "line": 47,
+          "message": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "error-handler-before-routes",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "228641d41a89",
+          "rule": "no-misplaced-middleware",
+          "file": "index.js",
+          "line": 115,
+          "message": "This error handler is registered before the routes, so errors from the routes after it never reach it and Express answers them itself. Register it after the routes.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "b063ad30ccf1",
+          "rule": "eslint-lint/@typescript-eslint/no-unused-vars",
+          "file": "index.js",
+          "line": 115,
+          "message": "Parameter 'req' is declared but never used. Remove the parameter and update the callers. Drop a destructured property from the pattern, or rename it `{ total: _total }`. A parameter that an override or a callback signature requires starts with `_` (`_context`); that includes one whose position matters, such as the `_req` of an Express error handler. If this is intended, add {\"rule\":\"@typescript-eslint/no-unused-vars\",\"paths\":[\"index.js\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "28edff3c6883",
+          "rule": "nitpicker/report-module-load-effects",
+          "file": "index.js",
+          "line": 115,
+          "message": "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ce414d2bdb8c",
+          "rule": "structure/function-parameters-limit",
+          "file": "index.js",
+          "line": 115,
+          "message": "<anonymous#4> has 4 parameters; limit is 3. If this is intended, add {\"rule\":\"function-parameters-limit\",\"paths\":[\"index.js\"],\"function\":\"<anonymous#4>\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "07907c946a08",
+          "rule": "structure/function-structure",
+          "file": "index.js",
+          "line": 115,
+          "message": "parameters for <anonymous#4>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "0eb298d1b54a",
+          "rule": "structure/function-structure",
+          "file": "index.js",
+          "line": 115,
+          "message": "maxControlNesting for <anonymous#4>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "212f292ecba9",
+          "rule": "structure/function-structure",
+          "file": "index.js",
+          "line": 115,
+          "message": "statements for <anonymous#4>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "88d7adc1fe5f",
+          "rule": "structure/function-structure",
+          "file": "index.js",
+          "line": 115,
+          "message": "lines for <anonymous#4>",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "error-handler-before-registration",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a9e55df885bb",
+          "rule": "no-misplaced-middleware",
+          "file": "backend/server/index.ts",
+          "line": 80,
+          "message": "This error handler is registered before the routes, so errors from the routes after it never reach it and Express answers them itself. Register it after the routes.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "272628e1a5ca",
+          "rule": "eslint-lint/no-restricted-syntax",
+          "file": "backend/server/index.ts",
+          "line": 80,
+          "message": "Use `unknown` and parse it into a specific type at the boundary with zod, or write the specific type. If this is intended, add {\"rule\":\"no-restricted-syntax\",\"paths\":[\"backend/server/index.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "41ceb1b80823",
+          "rule": "structure/function-parameters-limit",
+          "file": "backend/server/index.ts",
+          "line": 80,
+          "message": "<anonymous#3>.<anonymous> has 4 parameters; limit is 3. If this is intended, add {\"rule\":\"function-parameters-limit\",\"paths\":[\"backend/server/index.ts\"],\"function\":\"<anonymous#3>.<anonymous>\",\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "8afc6fe8e5e5",
+          "rule": "structure/function-structure",
+          "file": "backend/server/index.ts",
+          "line": 80,
+          "message": "lines for <anonymous#3>.<anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "9d0c7c37e674",
+          "rule": "structure/function-structure",
+          "file": "backend/server/index.ts",
+          "line": 80,
+          "message": "statements for <anonymous#3>.<anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "ae36cbabcd7a",
+          "rule": "structure/function-structure",
+          "file": "backend/server/index.ts",
+          "line": 80,
+          "message": "maxControlNesting for <anonymous#3>.<anonymous>",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "dcd13e212f50",
+          "rule": "structure/function-structure",
+          "file": "backend/server/index.ts",
+          "line": 80,
+          "message": "parameters for <anonymous#3>.<anonymous>",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

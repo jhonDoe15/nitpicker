@@ -1,0 +1,152 @@
+import { readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { AST_NODE_TYPES as AST, ASTUtils, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { isFunctionNode, type Bindings } from './syntax.mts';
+
+const PLAIN: ReadonlySet<string> = new Set([
+  'compression',
+  'cookie-parser',
+  'cors',
+  'express-rate-limit',
+  'express-session',
+  'helmet',
+  'morgan',
+  'passport',
+]);
+const READS = /\breq(?:uest)?\s*\.\s*body\b|\{[^{}]*\bbody\b[^{}]*\}\s*=\s*req(?:uest)?\b/u;
+const PARSES =
+  /\b(?:express|bodyParser)\s*\.\s*(?:json|urlencoded|raw|text)\s*\(|(?:^|[^.\w])(?:json|urlencoded)\s*\(|body-?[pP]arser|multer|busboy|formidable|multiparty|raw-body|\.on\(\s*['"]data['"]|\.pipe\(/u;
+const CATCHES = /\(\s*_?e(?:rr|rror)?\b[^()]*,[^(),]*,[^(),]*,[^(),]*\)|[eE]rror[hH]andler/u;
+const FAILS = /\b(?:next|throw|async|await)\b/u;
+const RELATIVE = /(?:\bfrom|\brequire\s*\(|\bimport\s*\()\s*['"](\.[^'"]*)['"]/gu;
+const ENDINGS = ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '/index.ts', '/index.js'];
+
+function isFile(file: string): boolean {
+  return statSync(file, { throwIfNoEntry: false })?.isFile() === true;
+}
+
+function moduleFile(specifier: string, from: string): string | undefined {
+  const target = path.resolve(path.dirname(from), specifier);
+  const written = target.replace(/\.([mc]?)js(x?)$/u, '.$1ts$2');
+  return [written, ...ENDINGS.map((ending) => `${target}${ending}`)].find(isFile);
+}
+
+function moduleText(specifier: string, from: string, depth: number): string | undefined {
+  const file = specifier.startsWith('.') ? moduleFile(specifier, from) : undefined;
+  if (file === undefined) {
+    return undefined;
+  }
+  const text = readFileSync(file, 'utf8');
+  const code = text.split('\n').filter((line) => !line.trimStart().startsWith('//'));
+  const imported =
+    depth > 0
+      ? [...text.matchAll(RELATIVE)].map((found) => moduleText(found[1] ?? '', file, depth - 1) ?? '')
+      : [];
+  return [...code, ...imported].join('\n');
+}
+
+export type Sources = {
+  source: TSESLint.SourceCode;
+  filename: string;
+  bindings: Bindings;
+};
+
+function declared(sources: Sources, identifier: TSESTree.Identifier): TSESTree.Node | undefined {
+  const scope = sources.source.getScope(identifier);
+  const definition = ASTUtils.findVariable(scope, identifier)?.defs[0]?.node;
+  if (definition?.type === AST.VariableDeclarator) {
+    return definition.init ?? undefined;
+  }
+  return definition?.type === AST.FunctionDeclaration ? definition : undefined;
+}
+
+export function parameters(sources: Sources, argument: TSESTree.Node): string[] {
+  const written = argument.type === AST.Identifier ? declared(sources, argument) : argument;
+  if (written === undefined || !isFunctionNode(written)) {
+    return [];
+  }
+  return written.params.map((parameter) => (parameter.type === AST.Identifier ? parameter.name : ''));
+}
+
+function rootOf(argument: TSESTree.Node): TSESTree.Node {
+  let root = argument;
+  while (root.type === AST.CallExpression || root.type === AST.MemberExpression) {
+    root = root.type === AST.CallExpression ? root.callee : root.object;
+  }
+  return root;
+}
+
+function inlineText(sources: Sources, argument: TSESTree.Node): string | undefined {
+  let text = sources.source.getText(argument);
+  for (const [name, module] of sources.bindings) {
+    if (module.startsWith('.') && text.includes(name)) {
+      const imported = moduleText(module, sources.filename, 1);
+      if (imported === undefined) {
+        return undefined;
+      }
+      text += imported;
+    }
+  }
+  return text;
+}
+
+function packageText(sources: Sources, argument: TSESTree.Node, module: string): string | undefined {
+  const text = sources.source.getText(argument);
+  if (module === 'express' && text.includes('.static(')) {
+    return '';
+  }
+  if (module === 'express' || module === 'body-parser') {
+    return text;
+  }
+  return PLAIN.has(module) ? '' : moduleText(module, sources.filename, 2);
+}
+
+function textOf(sources: Sources, argument: TSESTree.Node): string | undefined {
+  const root = rootOf(argument);
+  if (root.type === AST.Identifier && root.name === 'require' && argument.type === AST.CallExpression) {
+    const [given] = argument.arguments;
+    return given?.type === AST.Literal
+      ? moduleText(String(given.value), sources.filename, 2)
+      : undefined;
+  }
+  if (isFunctionNode(argument)) {
+    return inlineText(sources, argument);
+  }
+  if (root.type !== AST.Identifier) {
+    return sources.source.getText(argument);
+  }
+  const module = sources.bindings.get(root.name);
+  if (module !== undefined) {
+    return packageText(sources, argument, module);
+  }
+  const value = declared(sources, root);
+  return value === undefined
+    ? undefined
+    : sources.source.getText(argument) + sources.source.getText(value);
+}
+
+export function cannotParse(sources: Sources, argument: TSESTree.Node): boolean {
+  const text = textOf(sources, argument);
+  return text !== undefined && !PARSES.test(text);
+}
+
+export function cannotCatch(sources: Sources, argument: TSESTree.Node): boolean {
+  const text = textOf(sources, argument);
+  return text !== undefined && !CATCHES.test(text);
+}
+
+export function cannotFail(sources: Sources, handlers: readonly TSESTree.Node[]): boolean {
+  return handlers.every(
+    (handler) => isFunctionNode(handler) && !FAILS.test(sources.source.getText(handler)),
+  );
+}
+
+export function readsUnparsedBody(sources: Sources, handlers: readonly TSESTree.Node[]): boolean {
+  const texts = handlers.map((handler) => textOf(sources, handler));
+  const known = texts.filter((text) => text !== undefined);
+  return (
+    known.length === texts.length &&
+    known.some((text) => READS.test(text)) &&
+    !known.some((text) => PARSES.test(text))
+  );
+}
