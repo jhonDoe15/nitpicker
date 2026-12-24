@@ -22,13 +22,17 @@ import {
   sharedTypedServer,
 } from '../../../../../shared/engine/typed-server/typed-server.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
-import { isFile } from '../../../../../shared/filesystem.mts';
 import { withTypescript7Config } from '../../typecheck/removed-options/typescript7-config.mts';
-import { configuredCompiler, nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
 import { reactSettings } from '../plan/react-version.mts';
 import { withTypedSessions } from './typed-sessions/typed-sessions.mts';
+import { type TypesSource, typesSource } from './typed-sessions/types-source.mts';
+import {
+  filesToNarrow,
+  NARROWED_KEYS_RULE,
+  withNarrowedKeys,
+} from './narrowed-keys/narrowed-keys.mts';
 import { answeredOutside } from './outside-project/outside-project.mts';
 import { refusedByEveryParser, refusedLine } from './refused/refused-files.mts';
 import { type NodeReplay, writtenReplay } from './replay/node-replay.mts';
@@ -59,12 +63,14 @@ type EnginePass = {
   readonly requests: EngineRequests;
   readonly trace?: Trace | undefined;
   readonly parityOracle?: 'javascript-rules' | undefined;
+  readonly next?: 'oxlint';
 };
 
 type EngineLint = {
   readonly environment: Environment;
   readonly coverage: TypedCoverage;
   readonly replay?: NodeReplay | undefined;
+  readonly narrowedKeys: readonly EngineFinding[];
 };
 
 const NO_COVERAGE: TypedCoverage = { rules: new Set(), files: new Set() };
@@ -74,11 +80,10 @@ type EngineRules = {
   readonly testingLibrary: boolean;
   readonly types: TypesSource | undefined;
   readonly typedFiles: ReadonlySet<string>;
+  readonly narrowedFiles: ReadonlySet<string>;
 };
 
 const TYPED_SWITCH = 'NITPICKER_TYPED_LINT_ENGINE';
-
-type TypesSource = { readonly compiler: string; readonly project: string };
 
 function listedLine(
   { projectRoot, environment, requests }: EnginePass,
@@ -116,13 +121,6 @@ function pluginRulesOnEngine(
   return [...new Set(named.map(([ruleId]) => ruleId))].filter((id) => !javascript.has(id));
 }
 
-function typesSource(pass: EnginePass): TypesSource | undefined {
-  const { projectRoot, projectConfigPath, environment } = pass;
-  const compiler = nativeCompilerPath({ compiler: configuredCompiler(environment), environment });
-  const project = projectConfigPath ?? path.join(projectRoot, 'tsconfig.json');
-  return compiler === undefined || !isFile(project) ? undefined : { compiler, project };
-}
-
 function engineRulesOf(pass: EnginePass): EngineRules {
   const { plan, requests } = pass;
   const testingLibrary = testingLibraryOnEngine(plan.groups);
@@ -140,6 +138,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
   );
   const wanted = new Set(groups.flatMap((group) => residualRules(plan, group)));
   const types = wanted.size > 0 ? typesSource(pass) : undefined;
+  const narrows = types !== undefined && pass.next === 'oxlint';
   const usable = plugin.filter(
     (ruleId) => !requests.isTypedOnEngine(ruleId) || (types !== undefined && wanted.has(ruleId)),
   );
@@ -148,6 +147,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
     testingLibrary,
     types,
     typedFiles: new Set(types === undefined ? [] : groups.flatMap((group) => group.files)),
+    narrowedFiles: narrows ? filesToNarrow(plan, pass.environment) : new Set(),
   };
 }
 
@@ -158,9 +158,12 @@ function engineArguments(
 ): { readonly argumentList: string[]; readonly files: string[]; readonly out: string } {
   const { plan, directory } = pass;
   const chosen = new Set(rules.ids);
-  const groups = plan.groups.filter((group) =>
-    Object.keys(group.rules).some((id) => chosen.has(id)),
+  const groups = plan.groups.filter(
+    (group) =>
+      Object.keys(group.rules).some((id) => chosen.has(id)) ||
+      group.files.some((file) => rules.narrowedFiles.has(file)),
   );
+  const probes = rules.narrowedFiles.size > 0 ? [NARROWED_KEYS_RULE] : [];
   const lines = new Map(
     groups.flatMap((group) =>
       group.files.map((file) => [file, listedLine(pass, { group, file, chosen })] as const),
@@ -183,7 +186,7 @@ function engineArguments(
       '--files',
       list,
       '--rules',
-      rules.ids.map(pass.requests.engineRuleName).join(','),
+      [...rules.ids.map(pass.requests.engineRuleName), ...probes].join(','),
       ...scope,
       ...endToEnd,
       ...types,
@@ -225,29 +228,33 @@ function runEngine(
 async function engineLint(pass: EnginePass): Promise<EngineLint> {
   const rules = engineRulesOf(pass);
   if (pass.parityOracle === 'javascript-rules' || rules.ids.length === 0) {
-    return { environment: pass.environment, coverage: NO_COVERAGE };
+    return { environment: pass.environment, coverage: NO_COVERAGE, narrowedKeys: [] };
   }
   const binary = findEngine(pass.environment);
   if (binary === undefined) {
     noteMissingEngine(LINT_STEP);
-    return engineOutput(pass, rules, { files: filesOfRules(pass.plan, rules.ids), findings: [] });
+    return engineOutput(pass, rules, { files: filesOfRules(pass.plan, rules.ids), rows: [] });
   }
   const { files, out, run } = await withTypedSessions(
-    { environment: pass.environment, fileCount: rules.typedFiles.size },
+    {
+      environment: pass.environment,
+      fileCount: new Set([...rules.typedFiles, ...rules.narrowedFiles]).size,
+    },
     (compilers) => runEngine(pass, rules, { binary, compilers }),
   );
   if (run.status !== 0) {
     noteFailedEngine(LINT_STEP, LINT_COMMAND, run);
   }
-  const findings = run.status === 0 ? readEngineFindings(out) : [];
-  return engineOutput(pass, rules, { files, findings });
+  const rows = run.status === 0 ? readEngineFindings(out) : [];
+  return engineOutput(pass, rules, { files, rows });
 }
 
 async function engineOutput(
   pass: EnginePass,
   rules: EngineRules,
-  { files, findings }: { readonly files: readonly string[]; readonly findings: EngineFinding[] },
+  { files, rows }: { readonly files: readonly string[]; readonly rows: EngineFinding[] },
 ): Promise<EngineLint> {
+  const { findings, narrowedKeys } = withNarrowedKeys(rows);
   const outside = answeredOutside(pass, findings);
   const refused = await refusedByEveryParser(pass.projectRoot, findings);
   const handedBack = findings.filter(({ file }) => !refused.has(file));
@@ -262,6 +269,7 @@ async function engineOutput(
     environment: { ...pass.environment, [ENGINE_FINDINGS_FILE]: replay },
     coverage: { rules: new Set(typed), files: new Set(covered) },
     replay: writtenReplay(replay, { findings, sections }, pass.requests.conditionsHold),
+    narrowedKeys,
   };
 }
 
@@ -284,7 +292,7 @@ export async function withEngineLint<Result>(
     await mkdtemp(path.join(runTemporaryFolder(), 'nitpicker-engine-lint-')),
   );
   try {
-    return await lint(await engineReplay({ ...pass, directory }));
+    return await lint(await engineReplay({ ...pass, directory, next: 'oxlint' }));
   } finally {
     await rm(directory, { recursive: true, force: true });
     untrackTemporaryPath(directory);
