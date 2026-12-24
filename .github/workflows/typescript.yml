@@ -375,6 +375,7 @@ jobs:
             blobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" --jq '[.artifacts[] | select((.name | startswith("test-blob-")) and (.expired | not))] | length')
             if [ "$shards" -gt 0 ] && [ "$shards" = "$blobs" ]; then
               echo "run=$id" >> "$GITHUB_OUTPUT"
+              git show "$base:package-lock.json" | jq -r '"vitest=\(.packages["node_modules/vitest"].version)"' >> "$GITHUB_OUTPUT"
               break
             fi
           done
@@ -386,10 +387,14 @@ jobs:
           merge-multiple: true
           run-id: ${{ steps.base-run.outputs.run }}
           github-token: ${{ github.token }}
+      # Vitest merges only blobs of its own version, and the base can have an older one.
       - name: Merge the base test results
         if: steps.base-run.outputs.run != ''
+        env:
+          BASE_VITEST: ${{ steps.base-run.outputs.vitest }}
         run: >-
-          npx vitest --merge-reports=reports/base-test-blobs
+          npx --yes --package "vitest@$BASE_VITEST" --package "@vitest/coverage-v8@$BASE_VITEST"
+          vitest --merge-reports=reports/base-test-blobs
           --coverage --coverage.provider=v8 --coverage.reporter=json --coverage.reportsDirectory=reports/base-test-results
           --reporter=json --outputFile=reports/base-test-results/test-report.json
       - name: nitpicker coverage and CRAP on the recorded test results

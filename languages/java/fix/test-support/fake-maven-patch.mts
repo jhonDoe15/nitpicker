@@ -27,7 +27,7 @@ type MavenOptions = {
 
 const OK: Reply = { status: 0, stdout: '', stderr: '' };
 const CHECKS_ARGUMENT_COUNT = 3;
-const REPORT_PROGRAM = 'ErrorProneReport';
+const REPORT_PROGRAM = 'nitpicker.errorprone.ErrorProneReport';
 
 function pomFor(root: string): string {
   const build = [
