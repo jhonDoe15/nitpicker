@@ -1,5 +1,5 @@
 //! A `const` list, map, set or object that one test changes and another reads is shared like a `let`.
-use super::super::test_calls::{enclosing_function, test_callback};
+use super::super::test_calls::{enclosing_function, resolve_function, test_callback};
 use super::{callee_parts, identifier_name, is_top_level_or_suite_level};
 use crate::typescript::rules::security_values::{is_function_node, variable_of};
 use crate::typescript::rules::support::scope::Scopes;
@@ -39,6 +39,7 @@ fn kind_of(init: Node) -> Option<Kind> {
     match init.kind() {
         "ArrayExpression" => Some(Kind::Array),
         "ObjectExpression" => Some(Kind::Object),
+        "TSAsExpression" | "TSSatisfiesExpression" | "TSNonNullExpression" => init.node("expression").and_then(kind_of),
         "NewExpression" => match identifier_name(init.node("callee"))?.as_str() {
             "Array" => Some(Kind::Array),
             "Map" => Some(Kind::Map),
@@ -58,7 +59,10 @@ fn callbacks<'s>(view: &'s View, scopes: &Scopes<'_, 's>) -> Callbacks {
         }
         let Some(callee) = call.node("callee") else { continue };
         let name = callee_parts(callee).1.unwrap_or_default();
-        let hooks = call.nodes("arguments").into_iter().filter(|argument| is_function_node(*argument)).map(|argument| argument.start());
+        let hooks = call.nodes("arguments").into_iter().filter_map(|argument| {
+            let function = if is_function_node(argument) { Some(argument) } else { resolve_function(scopes, Some(argument)) };
+            function.map(|function| function.start())
+        });
         if RESET_HOOKS.contains(&name.as_str()) {
             found.reset_hooks.extend(hooks);
         } else if LAST_HOOKS.contains(&name.as_str()) {
@@ -165,6 +169,7 @@ fn empties(found: &Use) -> bool {
     let parent = found.path.parent();
     match found.method.as_deref() {
         Some("clear") => true,
+        Some("pop" | "shift") => in_loop(found.path),
         Some("splice") => {
             let first = parent.and_then(|call| call.list("arguments").first().copied().flatten());
             first.is_some_and(|first| first.is("Literal") && first.get("value") == crate::typescript::rules::support::view::Value::Number(0.0))
@@ -174,17 +179,43 @@ fn empties(found: &Use) -> bool {
     }
 }
 
+/// Nothing of the value is left: `clear()`, `splice(0)` or `length = 0`.
+fn empties_whole(found: &Use) -> bool {
+    match found.method.as_deref() {
+        Some("clear" | "splice") => empties(found),
+        Some(_) => false,
+        None => writes_member(found) && identifier_name(found.path.node("property")).as_deref() == Some("length"),
+    }
+}
+
+fn in_loop(node: Node) -> bool {
+    let boundary = enclosing_function(node);
+    let inside = node.ancestors().take_while(|ancestor| Some(*ancestor) != boundary);
+    inside.map(|ancestor| ancestor.kind()).any(|kind| matches!(kind, "WhileStatement" | "DoWhileStatement" | "ForStatement"))
+}
+
+fn in_finally(node: Node) -> bool {
+    std::iter::successors(Some(node), |current| current.parent()).any(|current| {
+        current.parent().is_some_and(|parent| parent.is("TryStatement") && parent.node("finalizer") == Some(current))
+    })
+}
+
 fn shared<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, id: Node<'s>, kind: Kind) -> bool {
     let Some(symbol) = variable_of(scopes, id) else { return false };
     let mut changing = HashSet::new();
     let mut reading = HashSet::new();
-    for reference in scopes.references(symbol).into_iter().filter(|reference| reference.read) {
+    let (mut used, mut own_start, mut cleaned) = (HashSet::new(), HashSet::new(), HashSet::new());
+    let mut references: Vec<_> = scopes.references(symbol).into_iter().filter(|reference| reference.read).collect();
+    references.sort_by_key(|reference| reference.identifier.start());
+    for reference in references {
         let found = use_of(reference.identifier);
         let assigned = assigns_into(reference.identifier);
         let changes = assigned || mutates(kind, &found);
+        let emptying = changes && !assigned && empties(&found);
+        let whole = changes && !assigned && empties_whole(&found);
         let mut at = HashSet::new();
         places(scopes, callbacks, reference.identifier, 0, &mut at);
-        if changes && at.contains(&Place::ResetHook) && (assigned || empties(&found)) {
+        if at.contains(&Place::ResetHook) && (emptying || assigned) {
             return false;
         }
         let tests = at.into_iter().filter_map(|place| match place {
@@ -192,6 +223,12 @@ fn shared<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, id: Node<'s>, kind
             _ => None,
         });
         for test in tests {
+            if used.insert(test) && whole {
+                own_start.insert(test);
+            }
+            if whole && in_finally(reference.identifier) {
+                cleaned.insert(test);
+            }
             if changes {
                 changing.insert(test);
             }
@@ -200,7 +237,9 @@ fn shared<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, id: Node<'s>, kind
             }
         }
     }
-    changing.iter().any(|changer| reading.iter().any(|reader| reader != changer))
+    changing
+        .difference(&cleaned)
+        .any(|changer| reading.difference(&own_start).any(|reader| reader != changer))
 }
 
 /// The declarators of the constant collections the tests of the file share.

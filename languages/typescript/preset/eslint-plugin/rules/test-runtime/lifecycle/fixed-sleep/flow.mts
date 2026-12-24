@@ -91,9 +91,10 @@ export function descendantsOf(node: TSESTree.Node): TSESTree.Node[] {
   return [...depthFirst<object>(node, objectChildren)].filter((current) => isNode(current));
 }
 
-function asserts(fn: TSESTree.Node): boolean {
+function assertsAfter(fn: TSESTree.Node, sleep: TSESTree.Node): boolean {
   return descendantsOf(fn).some(
     (node) =>
+      node.range[0] > sleep.range[0] &&
       node.type === AST_NODE_TYPES.CallExpression &&
       ['expect', 'assert'].includes(rootName(node.callee) ?? ''),
   );
@@ -139,8 +140,37 @@ function assignedToMember(fn: TSESTree.Node): boolean {
   );
 }
 
+function runByOthers(fn: TSESTree.Node): boolean {
+  const { parent } = fn;
+  return (
+    parent?.type === AST_NODE_TYPES.MethodDefinition ||
+    parent?.type === AST_NODE_TYPES.PropertyDefinition ||
+    (isFunctionNode(fn) && fn.generator)
+  );
+}
+
+function isMocked(owner: Call): boolean {
+  if (owner.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const name = calleeName(owner) ?? '';
+  const { callee } = owner;
+  const object =
+    callee.type === AST_NODE_TYPES.MemberExpression ? nameOf(callee.object) : undefined;
+  return ((object === 'vi' || object === 'jest') && name === 'fn') || name.startsWith('mock');
+}
+
+function isKept(fn: TSESTree.Node): boolean {
+  const { parent } = fn;
+  return (
+    parent?.type === AST_NODE_TYPES.ArrayExpression ||
+    parent?.type === AST_NODE_TYPES.ReturnStatement ||
+    (parent?.type === AST_NODE_TYPES.ArrowFunctionExpression && parent.body === fn)
+  );
+}
+
 function givenAway(context: SourceContext, fn: TSESTree.Node): boolean {
-  if (isValueOfProperty(fn) || assignedToMember(fn)) {
+  if (isKept(fn) || isValueOfProperty(fn) || assignedToMember(fn)) {
     return true;
   }
   const id = declaredId(fn);
@@ -149,16 +179,16 @@ function givenAway(context: SourceContext, fn: TSESTree.Node): boolean {
 
 export function handedOver(context: SourceContext, node: TSESTree.Node): boolean {
   for (const fn of ancestorsOf(node).filter((ancestor) => isFunctionNode(ancestor))) {
-    if (asserts(fn)) {
-      return false;
+    if (runByOthers(fn)) {
+      return true;
     }
     const owner = argumentOwner(fn);
     const to = owner === undefined ? undefined : given(owner);
-    if (to === 'runner' || to === 'away') {
-      return to === 'away';
+    if (to === 'runner') {
+      return false;
     }
-    if (to === undefined && givenAway(context, fn)) {
-      return true;
+    if (to === 'away' || (to === undefined && givenAway(context, fn))) {
+      return (owner !== undefined && isMocked(owner)) || !assertsAfter(fn, node);
     }
   }
   return false;

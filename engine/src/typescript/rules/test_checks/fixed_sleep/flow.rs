@@ -50,8 +50,8 @@ fn argument_owner(node: Node) -> Option<Node> {
         .filter(|parent| (parent.is("CallExpression") || parent.is("NewExpression")) && parent.nodes("arguments").contains(&node))
 }
 
-fn asserts(function: Node) -> bool {
-    function.descendants().into_iter().any(|node| {
+fn asserts_after(function: Node, sleep: Node) -> bool {
+    function.descendants().into_iter().filter(|node| node.start() > sleep.start()).any(|node| {
         let callee = node.node("callee").filter(|_| node.is("CallExpression"));
         let root = std::iter::successors(callee, |link| link.node("object").or_else(|| link.node("callee"))).last();
         is_identifier_in(root, &["expect", "assert"])
@@ -89,23 +89,43 @@ fn assigned_to_member(function: Node) -> bool {
     })
 }
 
+/// A class member or a generator runs when something else asks for it.
+fn run_by_others(function: Node) -> bool {
+    let member = function.parent().is_some_and(|parent| matches!(parent.kind(), "MethodDefinition" | "PropertyDefinition"));
+    member || function.flag("generator")
+}
+
+fn is_mocked(owner: Node) -> bool {
+    let name = callee_name(owner).unwrap_or_default();
+    let object = owner.node("callee").and_then(|callee| callee.node("object"));
+    is_identifier_in(object, &["vi", "jest"]) && name == "fn" || name.starts_with("mock")
+}
+
+/// Kept in an object or an array, returned by another function, or passed on by name.
+fn given_away<'s>(scopes: &Scopes<'_, 's>, function: Node<'s>) -> bool {
+    let kept = function.parent().is_some_and(|parent| {
+        let returned = parent.is("ArrowFunctionExpression") && parent.node("body") == Some(function);
+        returned || matches!(parent.kind(), "ArrayExpression" | "ReturnStatement")
+    });
+    kept || is_value_of_property(function)
+        || assigned_to_member(function)
+        || declared_id(function).is_some_and(|id| references_of(scopes, id).into_iter().any(passed_on))
+}
+
 pub fn handed_over<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
     for function in node.ancestors().filter(|ancestor| is_function_node(*ancestor)) {
-        if asserts(function) {
-            return false;
+        if run_by_others(function) {
+            return true;
         }
-        match argument_owner(function).map(given) {
+        let owner = argument_owner(function);
+        match owner.map(given) {
             Some(Given::ToRunner) => return false,
-            Some(Given::Away) => return true,
             Some(Given::ToFlow) => continue,
-            None => {}
+            Some(Given::Away) => {}
+            None if given_away(scopes, function) => {}
+            None => continue,
         }
-        if is_value_of_property(function) || assigned_to_member(function) {
-            return true;
-        }
-        if declared_id(function).is_some_and(|id| references_of(scopes, id).into_iter().any(passed_on)) {
-            return true;
-        }
+        return owner.is_some_and(is_mocked) || !asserts_after(function, node);
     }
     false
 }

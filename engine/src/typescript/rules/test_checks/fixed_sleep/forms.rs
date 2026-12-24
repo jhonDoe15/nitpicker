@@ -4,6 +4,7 @@ use super::flow::{chained, declared_id, handed_over, polled, references_of, wait
 use super::numbers::constant_number;
 use super::waits::{is_promise_executor_sleep, is_set_timeout, is_tick_flush};
 use crate::typescript::rules::security_values::{defs, is_function_node};
+use crate::typescript::rules::support::nodes::is_identifier_in;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, property_name};
@@ -12,7 +13,7 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 static LIBRARY_SLEEP: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^(?:sleep|delay|pause)(?:$|[A-Z0-9_])").expect("sleep name"));
+    LazyLock::new(|| Regex::new("^(?:sleep|delay|pause)(?:_?(?:ms|Ms|Millis|Milliseconds|Sec|Secs|Seconds))?$").expect("sleep name"));
 
 fn argument(call: Node, index: usize) -> Option<Node> {
     call.list("arguments").get(index).copied().flatten()
@@ -29,7 +30,7 @@ pub fn is_library_sleep(scopes: &Scopes, call: Node) -> bool {
     let Some(callee) = call.node("callee").filter(|_| call.is("CallExpression")) else { return false };
     let method = !callee.is("Identifier");
     let name = if method { property_name(Some(callee)) } else { callee.name().map(|name| name.into_owned()) };
-    name.is_some_and(|name| LIBRARY_SLEEP.is_match(&name))
+    name.is_some_and(|name| LIBRARY_SLEEP.is_match(&name) && !(method && name.starts_with("pause")))
         && (!method || of_library(scopes, callee))
         && call.list("arguments").len() == 1
         && constant_number(scopes, argument(call, 0)).is_some_and(|delay| delay > 0.0)
@@ -102,13 +103,20 @@ fn checks_in_a_timer(call: Node) -> bool {
     if call.ancestors().any(|ancestor| ancestor.is("NewExpression")) {
         return false;
     }
-    let Some(callback) = argument(call, 0).filter(|callback| is_function_node(*callback)) else { return false };
     let Some(done) = done_parameter(call) else { return false };
+    let Some(callback) = argument(call, 0) else { return false };
+    if is_identifier_in(Some(callback), &[&done]) {
+        return true;
+    }
+    if !is_function_node(callback) {
+        return false;
+    }
     callback.descendants().into_iter().any(|node| {
         let callee = node.node("callee").filter(|_| node.is("CallExpression"));
         let root = std::iter::successors(callee, |link| link.node("object").or_else(|| link.node("callee"))).last();
         let name = root.and_then(|root| root.name()).map(|name| name.into_owned());
-        name.is_some_and(|name| name == "expect" || name == "assert" || name == done)
+        let failed = || !node.list("arguments").is_empty();
+        name.is_some_and(|name| name == "expect" || name == "assert" || name == done && !failed())
     })
 }
 

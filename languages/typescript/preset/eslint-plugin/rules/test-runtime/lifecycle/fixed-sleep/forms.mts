@@ -26,7 +26,8 @@ import {
 } from './flow.mts';
 import { isPromiseExecutorSleep, isSetTimeout, isTickFlush } from './waits.mts';
 
-const LIBRARY_SLEEP = /^(?:sleep|delay|pause)(?:$|[A-Z0-9_])/u;
+const LIBRARY_SLEEP =
+  /^(?:sleep|delay|pause)(?:_?(?:ms|Ms|Millis|Milliseconds|Sec|Secs|Seconds))?$/u;
 
 interface Sleeps {
   readonly context: SourceContext;
@@ -59,6 +60,7 @@ export function isLibrarySleep(context: SourceContext, node: TSESTree.Node): boo
   return (
     name !== undefined &&
     LIBRARY_SLEEP.test(name) &&
+    !(method && name.startsWith('pause')) &&
     (!method || ofLibrary(context, callee)) &&
     (constantNumber(context, node.arguments[0]) ?? 0) > 0 &&
     resolveFunction(context, callee) === undefined
@@ -152,6 +154,14 @@ function doneParameter(node: TSESTree.Node): string | undefined {
   return first === undefined ? undefined : nameOf(first);
 }
 
+function failsOrChecks(node: TSESTree.Node, done: string): boolean {
+  if (node.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const name = rootName(node.callee);
+  return name === 'expect' || name === 'assert' || (name === done && node.arguments.length === 0);
+}
+
 function checksInATimer(node: TSESTree.Node): boolean {
   if (node.type !== AST_NODE_TYPES.CallExpression || !isSetTimeout(node.callee)) {
     return false;
@@ -161,14 +171,13 @@ function checksInATimer(node: TSESTree.Node): boolean {
   const inPromise = ancestorsOf(node).some(
     (ancestor) => ancestor.type === AST_NODE_TYPES.NewExpression,
   );
-  if (isTickFlush(delay) || inPromise || done === undefined || !isFunctionNode(callback)) {
+  if (isTickFlush(delay) || inPromise || done === undefined || !testCallbackAround(node)) {
     return false;
   }
-  return descendantsOf(callback).some(
-    (inner) =>
-      inner.type === AST_NODE_TYPES.CallExpression &&
-      ['expect', 'assert', done].includes(rootName(inner.callee) ?? ''),
-  );
+  if (callback !== undefined && nameOf(callback) === done) {
+    return true;
+  }
+  return isFunctionNode(callback) && descendantsOf(callback).some((n) => failsOrChecks(n, done));
 }
 
 export function fakesTimers(program: TSESTree.Program): boolean {

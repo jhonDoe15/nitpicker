@@ -1,12 +1,16 @@
 use std::path::Path;
 use std::process::Command;
 
-fn assert_marked(file: &str) {
+const SLEEP: (&str, &str, &str) = ("no-fixed-sleep-synchronization", "fixed-sleep-edges", "// sleeps");
+const SHARED: (&str, &str, &str) = ("no-shared-test-state", "shared-state-edges", "// shared");
+
+fn assert_marked((rule, folder, mark): (&str, &str, &str), file: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/fixed-sleep-edges")
+        .join("tests/fixtures")
+        .join(folder)
         .join(file);
     let list = std::env::temp_dir().join(format!(
-        "nitpicker-sleep-edges-{}-{file}.tsv",
+        "nitpicker-state-review-{}-{file}.tsv",
         std::process::id()
     ));
     std::fs::write(&list, format!("{}\ttest/{file}", path.display())).expect("list");
@@ -16,7 +20,7 @@ fn assert_marked(file: &str) {
             "--format",
             "legacy",
             "--rules",
-            "no-fixed-sleep-synchronization",
+            rule,
             "--files",
         ])
         .arg(&list)
@@ -33,7 +37,7 @@ fn assert_marked(file: &str) {
     let source = std::fs::read_to_string(path).expect("fixture");
     let marked: Vec<u64> = (1..)
         .zip(source.lines())
-        .filter(|(_, text)| text.ends_with("// sleeps"))
+        .filter(|(_, text)| text.ends_with(mark))
         .map(|(line, _)| line)
         .collect();
     assert_eq!(reported, marked, "{file}");
@@ -41,15 +45,30 @@ fn assert_marked(file: &str) {
 
 #[test]
 fn a_wrapper_with_checks_and_a_helper_of_a_helper_are_blind_waits() {
-    assert_marked("blind.ts");
+    assert_marked(SLEEP, "blind.ts");
 }
 
 #[test]
 fn polling_a_zero_delay_and_an_unawaited_timer_are_silent() {
-    assert_marked("polling.ts");
+    assert_marked(SLEEP, "polling.ts");
 }
 
 #[test]
 fn a_file_with_fake_timers_keeps_its_unawaited_forms() {
-    assert_marked("faked.ts");
+    assert_marked(SLEEP, "faked.ts");
+}
+
+#[test]
+fn a_handed_over_function_and_a_limit_are_silent() {
+    assert_marked(SLEEP, "handed.ts");
+}
+
+#[test]
+fn a_collection_that_hooks_or_tests_clean_is_silent() {
+    assert_marked(SHARED, "cleaned.ts");
+}
+
+#[test]
+fn a_cast_collection_is_still_shared() {
+    assert_marked(SHARED, "cast.ts");
 }

@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import {
   findVariable,
   isFunctionNode,
+  resolveFunction,
   type SourceContext,
 } from '../../rules/analysis/constant-resolution.mts';
 import { memberName } from '../../rules/analysis/test-code-analysis.mts';
@@ -46,6 +47,13 @@ interface Scan {
 }
 
 function kindOf(init: TSESTree.Node): Kind | undefined {
+  if (
+    init.type === AST_NODE_TYPES.TSAsExpression ||
+    init.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+    init.type === AST_NODE_TYPES.TSNonNullExpression
+  ) {
+    return kindOf(init.expression);
+  }
   if (init.type === AST_NODE_TYPES.ArrayExpression) {
     return 'Array';
   }
@@ -67,7 +75,11 @@ function addCallbacks(scan: Scan, call: TSESTree.CallExpression): void {
     return;
   }
   const name = hookName(call.callee) ?? '';
-  const hooks = call.arguments.filter((argument) => isFunctionNode(argument));
+  const hooks = call.arguments
+    .map((argument) =>
+      isFunctionNode(argument) ? argument : resolveFunction(scan.context, argument),
+    )
+    .filter((hook) => hook !== undefined);
   for (const hook of hooks) {
     if (RESET_HOOKS.has(name)) {
       scan.callbacks.resetHooks.add(hook);
@@ -181,10 +193,39 @@ function discarded({ path, method }: Use): boolean {
   );
 }
 
+const LOOPS = new Set<AST_NODE_TYPES>([
+  AST_NODE_TYPES.WhileStatement,
+  AST_NODE_TYPES.DoWhileStatement,
+  AST_NODE_TYPES.ForStatement,
+]);
+
+function inLoop(node: TSESTree.Node): boolean {
+  const boundary = enclosingFunction(node);
+  for (let current = node.parent; current && current !== boundary; current = current.parent) {
+    if (LOOPS.has(current.type)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function inFinally(node: TSESTree.Node): boolean {
+  for (let current = node; current.parent; current = current.parent) {
+    const { parent } = current;
+    if (parent.type === AST_NODE_TYPES.TryStatement && parent.finalizer === current) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function empties(use: Use): boolean {
   const { parent } = use.path;
   if (use.method === 'clear') {
     return true;
+  }
+  if (use.method === 'pop' || use.method === 'shift') {
+    return inLoop(use.path);
   }
   if (use.method === 'splice' && parent?.type === AST_NODE_TYPES.CallExpression) {
     const [first] = parent.arguments;
@@ -197,27 +238,78 @@ function empties(use: Use): boolean {
   );
 }
 
+function emptiesWhole(use: Use): boolean {
+  if (use.method !== undefined) {
+    return (use.method === 'clear' || use.method === 'splice') && empties(use);
+  }
+  const { path } = use;
+  return (
+    writesMember(use) &&
+    path.type === AST_NODE_TYPES.MemberExpression &&
+    nameOf(path.property) === 'length'
+  );
+}
+
+interface Tests {
+  readonly changing: Set<Place>;
+  readonly reading: Set<Place>;
+  readonly used: Set<Place>;
+  readonly ownStart: Set<Place>;
+  readonly cleaned: Set<Place>;
+}
+
+interface Touch {
+  readonly use: Use;
+  readonly changes: boolean;
+  readonly whole: boolean;
+  readonly finally: boolean;
+}
+
+function record(tests: Tests, test: Place, touch: Touch): void {
+  if (!tests.used.has(test) && touch.whole) {
+    tests.ownStart.add(test);
+  }
+  tests.used.add(test);
+  if (touch.whole && touch.finally) {
+    tests.cleaned.add(test);
+  }
+  if (touch.changes) {
+    tests.changing.add(test);
+  }
+  if (!touch.changes || !discarded(touch.use)) {
+    tests.reading.add(test);
+  }
+}
+
 function shared(scan: Scan, id: TSESTree.Identifier, kind: Kind): boolean {
-  const changing = new Set<Place>();
-  const reading = new Set<Place>();
-  for (const reference of referencesTo(scan, id)) {
+  const tests: Tests = {
+    changing: new Set(),
+    reading: new Set(),
+    used: new Set(),
+    ownStart: new Set(),
+    cleaned: new Set(),
+  };
+  const references = referencesTo(scan, id).toSorted((a, b) => a.range[0] - b.range[0]);
+  for (const reference of references) {
     const use = useOf(reference);
     const assigned = assignsInto(reference);
     const changes = assigned || mutates(kind, use);
+    const emptied = changes && !assigned;
     const at = places(scan, reference);
-    if (changes && at.includes('reset-hook') && (assigned || empties(use))) {
+    if (at.includes('reset-hook') && (assigned || (emptied && empties(use)))) {
       return false;
     }
+    const whole = emptied && emptiesWhole(use);
+    const touch = { use, changes, whole, finally: inFinally(reference) };
     for (const test of at.filter((place) => typeof place !== 'string')) {
-      if (changes) {
-        changing.add(test);
-      }
-      if (!changes || !discarded(use)) {
-        reading.add(test);
-      }
+      record(tests, test, touch);
     }
   }
-  return [...changing].some((changer) => [...reading].some((reader) => reader !== changer));
+  return [...tests.changing]
+    .filter((changer) => !tests.cleaned.has(changer))
+    .some((changer) =>
+      [...tests.reading].some((reader) => reader !== changer && !tests.ownStart.has(reader)),
+    );
 }
 
 export function sharedConstants(
