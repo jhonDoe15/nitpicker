@@ -1,0 +1,999 @@
+{
+  "id": "no-unused-public-item",
+  "comparedWith": "every other engine rule",
+  "status": "not-supported",
+  "reasons": [
+    "linkerd-proxy-metrics: not checked: linkerd/app/outbound/src/http/logical/policy/route/backend/metrics/tests.rs (unparsed), linkerd/app/outbound/src/http/logical/policy/route/metrics/tests.rs (unparsed), linkerd/app/outbound/src/http/logical/policy/router.rs (unparsed), linkerd/app/outbound/src/opaq/logical/router.rs (unparsed)",
+    "meilisearch: not checked: crates/index-scheduler/src/lib.rs (unparsed)",
+    "vector: not checked: lib/codecs/tests/avro.rs (unparsed), lib/prometheus-parser/src/line.rs (unparsed), lib/tracing-limit/src/lib.rs (unparsed), src/config/builder.rs (unparsed), src/config/compiler.rs (unparsed)"
+  ],
+  "counts": {
+    "true": 113,
+    "false": 0,
+    "debatable": 1,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "linkerd-proxy-metrics",
+      "kind": "fix",
+      "total": 32,
+      "findings": [
+        {
+          "key": "19961ca80582",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/inbound/src/lib.rs",
+          "line": 116,
+          "message": "Nothing in the repository uses the public function `proxy_metrics`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "3949a1fa527e",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/inbound/src/policy/defaults.rs",
+          "line": 48,
+          "message": "Nothing in the repository uses the public function `all_mtls_unauthenticated`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "7cc4ab9503b2",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/integration/src/controller.rs",
+          "line": 96,
+          "message": "Nothing in the repository uses the public function `destination_tx_err`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "59b6871bd5e4",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/integration/src/controller.rs",
+          "line": 102,
+          "message": "Nothing in the repository uses the public function `destination_fail`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "2a6fd00528a3",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/integration/src/controller.rs",
+          "line": 202,
+          "message": "Nothing in the repository uses the public function `send_no_endpoints`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "e956c5c20771",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/integration/src/controller.rs",
+          "line": 546,
+          "message": "Nothing in the repository uses the public function `destination_add_none`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "167e7eca9355",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/integration/src/controller.rs",
+          "line": 555,
+          "message": "Nothing in the repository uses the public function `destination_remove_none`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "0ba0bab7f715",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/integration/src/policy.rs",
+          "line": 237,
+          "message": "Nothing in the repository uses the public function `expect_workload`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "712b3a59bffe",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/integration/src/proxy.rs",
+          "line": 254,
+          "message": "Nothing in the repository uses the public function `inbound_http_client`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "b9a204fb4df7",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/integration/src/server.rs",
+          "line": 70,
+          "message": "Nothing in the repository uses the public function `http_client`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "dd38f9b590da",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/outbound/src/http.rs",
+          "line": 75,
+          "message": "Nothing in the repository uses the public function `spawn_routes_default`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "1d9bff789f01",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/outbound/src/lib.rs",
+          "line": 182,
+          "message": "Nothing in the repository uses the public function `config_mut`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "5abd9575a40d",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/test/src/connect.rs",
+          "line": 122,
+          "message": "Nothing in the repository uses the public function `endpoint_builder`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "693e6a3ad1cd",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/test/src/profile.rs",
+          "line": 10,
+          "message": "Nothing in the repository uses the public function `only_default`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "6b0505bcc267",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/test/src/profile.rs",
+          "line": 26,
+          "message": "Nothing in the repository uses the public function `only_with_addr`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "25412eaa9be6",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/test/src/resolver.rs",
+          "line": 36,
+          "message": "Nothing in the repository uses the public function `no_destinations`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "e2fefce5e4fe",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/test/src/resolver.rs",
+          "line": 40,
+          "message": "Nothing in the repository uses the public function `no_profiles`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "5ecc0b0b07fd",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/test/src/resolver.rs",
+          "line": 83,
+          "message": "Nothing in the repository uses the public function `with_handle`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "cd0293198214",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/test/src/resolver.rs",
+          "line": 177,
+          "message": "Nothing in the repository uses the public function `no_profile`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "0f6b216676f8",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/test/src/resolver.rs",
+          "line": 245,
+          "message": "Nothing in the repository uses the public function `does_not_exist`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "3cf100e07e8c",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/app/test/src/resolver/client_policy.rs",
+          "line": 23,
+          "message": "Nothing in the repository uses the public function `policy_tx`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "2b410aaae268",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/conditional/src/lib.rs",
+          "line": 62,
+          "message": "Nothing in the repository uses the public function `map_reason`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "1db8d7b593dd",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/dns/name/src/name.rs",
+          "line": 126,
+          "message": "Nothing in the repository uses the public function `try_from_ascii_str`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "52c1ab71e857",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/http/detect/src/lib.rs",
+          "line": 56,
+          "message": "Nothing in the repository uses the public struct `ReadTimeoutError`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "ae6ca4262ee9",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/idle-cache/src/lib.rs",
+          "line": 174,
+          "message": "Nothing in the repository uses the public function `insert_permanent`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "00ce8b456c44",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/meshtls/rustls/src/creds.rs",
+          "line": 19,
+          "message": "Nothing in the repository uses the public struct `InvalidTrustRoots`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "d9c64ad4e072",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/metrics/src/histogram.rs",
+          "line": 94,
+          "message": "Nothing in the repository uses the public function `assert_bucket_at_least`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "3e6c81209277",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/proxy/identity-client/src/certify.rs",
+          "line": 34,
+          "message": "Nothing in the repository uses the public struct `LostDaemon`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "0dd1bd6726fd",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/stack/src/lib.rs",
+          "line": 66,
+          "message": "Nothing in the repository uses the public type `BoxFutureService`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "b93a32f32401",
+          "rule": "no-unused-public-item",
+          "file": "linkerd/stack/src/new_service.rs",
+          "line": 15,
+          "message": "Nothing in the repository uses the public struct `FromMakeServiceLayer`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": [
+        "linkerd/app/outbound/src/http/logical/policy/route/backend/metrics/tests.rs (unparsed)",
+        "linkerd/app/outbound/src/http/logical/policy/route/metrics/tests.rs (unparsed)",
+        "linkerd/app/outbound/src/http/logical/policy/router.rs (unparsed)",
+        "linkerd/app/outbound/src/opaq/logical/router.rs (unparsed)"
+      ]
+    },
+    {
+      "name": "mas-is-add",
+      "kind": "fix",
+      "total": 41,
+      "findings": [
+        {
+          "key": "2d297958cc61",
+          "rule": "no-unused-public-item",
+          "file": "crates/axum-utils/src/user_authorization.rs",
+          "line": 84,
+          "message": "Nothing in the repository uses the public function `protected_form`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "6ca615a94df7",
+          "rule": "no-unused-public-item",
+          "file": "crates/data-model/src/upstream_oauth2/provider.rs",
+          "line": 429,
+          "message": "Nothing in the repository uses the public function `is_add`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "52b6a60aa98a",
+          "rule": "no-unused-public-item",
+          "file": "crates/data-model/src/upstream_oauth2/session.rs",
+          "line": 271,
+          "message": "Nothing in the repository uses the public function `is_unlinked`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "a027d1cd29bb",
+          "rule": "no-unused-public-item",
+          "file": "crates/data-model/src/users.rs",
+          "line": 245,
+          "message": "Nothing in the repository uses the public function `can_be_used`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "7636e885eb03",
+          "rule": "no-unused-public-item",
+          "file": "crates/listener/src/maybe_tls.rs",
+          "line": 201,
+          "message": "Nothing in the repository uses the public function `is_secure`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "9702093196c5",
+          "rule": "no-unused-public-item",
+          "file": "crates/listener/src/proxy_protocol/maybe.rs",
+          "line": 30,
+          "message": "Nothing in the repository uses the public function `new_proxied`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "981715ae97c1",
+          "rule": "no-unused-public-item",
+          "file": "crates/listener/src/proxy_protocol/maybe.rs",
+          "line": 37,
+          "message": "Nothing in the repository uses the public function `new_unproxied`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "1b4872450fa7",
+          "rule": "no-unused-public-item",
+          "file": "crates/listener/src/unix_or_tcp.rs",
+          "line": 57,
+          "message": "Nothing in the repository uses the public function `into_unix`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "56558f04c22d",
+          "rule": "no-unused-public-item",
+          "file": "crates/listener/src/unix_or_tcp.rs",
+          "line": 65,
+          "message": "Nothing in the repository uses the public function `as_net`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "0fba2a900c70",
+          "rule": "no-unused-public-item",
+          "file": "crates/listener/src/unix_or_tcp.rs",
+          "line": 73,
+          "message": "Nothing in the repository uses the public function `as_unix`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "1f1678e93360",
+          "rule": "no-unused-public-item",
+          "file": "crates/listener/src/unix_or_tcp.rs",
+          "line": 130,
+          "message": "Nothing in the repository uses the public function `is_unix`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "21a1398311e4",
+          "rule": "no-unused-public-item",
+          "file": "crates/matrix/src/lib.rs",
+          "line": 120,
+          "message": "Nothing in the repository uses the public function `unset_avatar_url`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "a12aa406a01c",
+          "rule": "no-unused-public-item",
+          "file": "crates/matrix/src/lib.rs",
+          "line": 156,
+          "message": "Nothing in the repository uses the public function `unset_emails`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "ab6d9ac1ef78",
+          "rule": "no-unused-public-item",
+          "file": "crates/oauth2-types/src/pkce.rs",
+          "line": 123,
+          "message": "Nothing in the repository uses the public struct `TokenRequest`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "1151c52c79b7",
+          "rule": "no-unused-public-item",
+          "file": "crates/oauth2-types/src/registration/mod.rs",
+          "line": 697,
+          "message": "Nothing in the repository uses the public function `id_token_encrypted_response`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "a0536cac0e62",
+          "rule": "no-unused-public-item",
+          "file": "crates/oauth2-types/src/registration/mod.rs",
+          "line": 741,
+          "message": "Nothing in the repository uses the public function `request_object_encryption`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "40aec82943b7",
+          "rule": "no-unused-public-item",
+          "file": "crates/oauth2-types/src/registration/mod.rs",
+          "line": 795,
+          "message": "Nothing in the repository uses the public function `introspection_encrypted_response`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "2cd44eb75bb5",
+          "rule": "no-unused-public-item",
+          "file": "crates/oidc-client/src/types/client_credentials.rs",
+          "line": 32,
+          "message": "Nothing in the repository uses the public constant `CLIENT_SUPPORTED_AUTH_METHODS`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "60bcc9f2842a",
+          "rule": "no-unused-public-item",
+          "file": "crates/router/src/endpoints.rs",
+          "line": 222,
+          "message": "Nothing in the repository uses the public function `and_link_upstream`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "74458a114cbd",
+          "rule": "no-unused-public-item",
+          "file": "crates/router/src/url_builder.rs",
+          "line": 201,
+          "message": "Nothing in the repository uses the public function `static_asset`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "91d281c11ecc",
+          "rule": "no-unused-public-item",
+          "file": "crates/router/src/url_builder.rs",
+          "line": 225,
+          "message": "Nothing in the repository uses the public function `upstream_oauth_authorize`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "a9fc63320444",
+          "rule": "no-unused-public-item",
+          "file": "crates/spa/src/vite.rs",
+          "line": 167,
+          "message": "Nothing in the repository uses the public function `is_json`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "939116664b3c",
+          "rule": "no-unused-public-item",
+          "file": "crates/spa/src/vite.rs",
+          "line": 173,
+          "message": "Nothing in the repository uses the public function `is_font`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "367a320feaad",
+          "rule": "no-unused-public-item",
+          "file": "crates/spa/src/vite.rs",
+          "line": 179,
+          "message": "Nothing in the repository uses the public function `is_image`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "72599dd48172",
+          "rule": "no-unused-public-item",
+          "file": "crates/storage/src/oauth2/session.rs",
+          "line": 93,
+          "message": "Nothing in the repository uses the public function `for_no_user`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "9ec934365d08",
+          "rule": "no-unused-public-item",
+          "file": "crates/storage/src/user/mod.rs",
+          "line": 52,
+          "message": "Nothing in the repository uses the public function `is_locked`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "2c0ed0107c96",
+          "rule": "no-unused-public-item",
+          "file": "crates/syn2mas/src/synapse_reader/config/mod.rs",
+          "line": 235,
+          "message": "Nothing in the repository uses the public constant `SYNAPSE_DATABASE_DRIVER_NAME_SQLITE3`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "3f23baef5711",
+          "rule": "no-unused-public-item",
+          "file": "crates/templates/src/context.rs",
+          "line": 1448,
+          "message": "Nothing in the repository uses the public function `set_localpart`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "654767a543eb",
+          "rule": "no-unused-public-item",
+          "file": "crates/templates/src/context.rs",
+          "line": 1480,
+          "message": "Nothing in the repository uses the public function `set_email`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "4725b2af8fd5",
+          "rule": "no-unused-public-item",
+          "file": "crates/templates/src/context.rs",
+          "line": 1496,
+          "message": "Nothing in the repository uses the public function `set_form_state`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "meilisearch",
+      "kind": "sample",
+      "total": 45,
+      "findings": [
+        {
+          "key": "c1ce1f2156cc",
+          "rule": "no-unused-public-item",
+          "file": "crates/dump/src/reader/mod.rs",
+          "line": 180,
+          "message": "Nothing in the repository uses the public function `new_v6`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "42e2187de0d8",
+          "rule": "no-unused-public-item",
+          "file": "crates/index-scheduler/src/queue/mod.rs",
+          "line": 259,
+          "message": "Nothing in the repository uses the public function `compute_update_file_size`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "8e285a34af0b",
+          "rule": "no-unused-public-item",
+          "file": "crates/meilisearch/src/routes/mod.rs",
+          "line": 211,
+          "message": "Nothing in the repository uses the public function `try_auto_paginate_sized`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "b2586aff4124",
+          "rule": "no-unused-public-item",
+          "file": "crates/meilisearch/src/routes/mod.rs",
+          "line": 259,
+          "message": "Nothing in the repository uses the public function `auto_paginate_unsized`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "a19921a1339f",
+          "rule": "no-unused-public-item",
+          "file": "crates/meilisearch/src/routes/mod.rs",
+          "line": 378,
+          "message": "Nothing in the repository uses the public function `with_id`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "5de297ab960b",
+          "rule": "no-unused-public-item",
+          "file": "crates/meilisearch/src/search/federated/network.rs",
+          "line": 100,
+          "message": "Nothing in the repository uses the public function `into_partition`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "b5da7484c3e3",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/database_stats.rs",
+          "line": 45,
+          "message": "Nothing in the repository uses the public function `average_key_size`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "196299fab693",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/documents/mod.rs",
+          "line": 80,
+          "message": "Nothing in the repository uses the public function `recreate_json`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "8050e622396f",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/documents/mod.rs",
+          "line": 185,
+          "message": "Nothing in the repository uses the public function `documents_batch_reader_from_objects`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "26ab148b9f73",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/fields_ids_map/metadata.rs",
+          "line": 141,
+          "message": "Nothing in the repository uses the public function `iter_metadata`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "67bb1d00772d",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/fields_ids_map/metadata.rs",
+          "line": 229,
+          "message": "Nothing in the repository uses the public function `is_geo`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "77050ad4e710",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/fields_ids_map/metadata.rs",
+          "line": 546,
+          "message": "Nothing in the repository uses the public function `localized_rule_with_index`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "8668247b5134",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/heed_codec/facet/mod.rs",
+          "line": 19,
+          "message": "Nothing in the repository uses the public type `FieldDocIdFacetIgnoreCodec`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "0a0f00b2c6b3",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/index.rs",
+          "line": 1240,
+          "message": "Nothing in the repository uses the public function `user_defined_searchable_fields_ids`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "0d729e8f3808",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/lib.rs",
+          "line": 113,
+          "message": "Nothing in the repository uses the public type `FastMap4`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "b6e4f4e387dc",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/lib.rs",
+          "line": 123,
+          "message": "Nothing in the repository uses the public type `SmallVec16`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "9591f1d5e29f",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/lib.rs",
+          "line": 124,
+          "message": "Nothing in the repository uses the public type `SmallVec32`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "271c7f6f1f78",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/lib.rs",
+          "line": 125,
+          "message": "Nothing in the repository uses the public type `SmallVec8`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "178f4425e8d4",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/proximity.rs",
+          "line": 27,
+          "message": "Nothing in the repository uses the public function `path_proximity`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "113165098f53",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/search/new/query_term/mod.rs",
+          "line": 474,
+          "message": "Nothing in the repository uses the public function `is_cached_prefix`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "c536dc016aa7",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/sharding/mod.rs",
+          "line": 136,
+          "message": "Nothing in the repository uses the public function `remove_all_shards`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "3939962d37f7",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/update/new/indexer/partial_dump.rs",
+          "line": 22,
+          "message": "Nothing in the repository uses the public function `new_from_jsonlines`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "1ffb4265d0f4",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/vector/embedder/rest.rs",
+          "line": 75,
+          "message": "Nothing in the repository uses the public function `retry_tokenized`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "6283736618c8",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/vector/embedder/rest.rs",
+          "line": 99,
+          "message": "Nothing in the repository uses the public function `must_tokenize`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "5b8b8f53ad20",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/vector/embeddings.rs",
+          "line": 17,
+          "message": "Nothing in the repository uses the public function `from_single_embedding`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "8dbd62e38944",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/vector/embeddings.rs",
+          "line": 24,
+          "message": "Nothing in the repository uses the public function `from_inner`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "93d39ba0f6e2",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/vector/embeddings.rs",
+          "line": 46,
+          "message": "Nothing in the repository uses the public function `as_inner`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "564354b05bde",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/vector/error.rs",
+          "line": 656,
+          "message": "Nothing in the repository uses the public function `embedder_mistakes`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "beb3adf78219",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/vector/extractor.rs",
+          "line": 165,
+          "message": "Nothing in the repository uses the public function `into_list_of_changes`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "00221d9ea186",
+          "rule": "no-unused-public-item",
+          "file": "crates/milli/src/vector/parsed_vectors.rs",
+          "line": 473,
+          "message": "Nothing in the repository uses the public function `retain_not_embedded_vectors`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": [
+        "crates/index-scheduler/src/lib.rs (unparsed)"
+      ]
+    },
+    {
+      "name": "vector",
+      "kind": "sample",
+      "total": 24,
+      "findings": [
+        {
+          "key": "03b11f63ecc3",
+          "rule": "no-unused-public-item",
+          "file": "lib/codecs/src/encoding/format/cef.rs",
+          "line": 60,
+          "message": "Nothing in the repository uses the public enum `CefSerializerError`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "e51760973f19",
+          "rule": "no-unused-public-item",
+          "file": "lib/codecs/src/encoding/format/gelf.rs",
+          "line": 56,
+          "message": "Nothing in the repository uses the public enum `GelfSerializerError`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "cc85decab0b5",
+          "rule": "no-unused-public-item",
+          "file": "lib/k8s-test-framework/src/framework.rs",
+          "line": 161,
+          "message": "Nothing in the repository uses the public function `wait_all_namespaces`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "5a313cf74dc9",
+          "rule": "no-unused-public-item",
+          "file": "lib/k8s-test-framework/src/port_forward.rs",
+          "line": 124,
+          "message": "Nothing in the repository uses the public function `local_addr_ipv6`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "5c7fbb19312a",
+          "rule": "no-unused-public-item",
+          "file": "lib/k8s-test-framework/src/up_down.rs",
+          "line": 63,
+          "message": "Nothing in the repository uses the public function `up_blocking`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "33e2b66fadbf",
+          "rule": "no-unused-public-item",
+          "file": "lib/vector-buffers/src/topology/channel/sender.rs",
+          "line": 328,
+          "message": "Nothing in the repository uses the public function `with_custom_instrumentation`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "1aa7399eb44c",
+          "rule": "no-unused-public-item",
+          "file": "lib/vector-config/src/schema/parser/query.rs",
+          "line": 187,
+          "message": "Nothing in the repository uses the public function `run_single`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "24cd6a563c8a",
+          "rule": "no-unused-public-item",
+          "file": "lib/vector-core/src/config/mod.rs",
+          "line": 372,
+          "message": "Nothing in the repository uses the public constant `NO_LEGACY_KEY`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "1a33e32958d3",
+          "rule": "no-unused-public-item",
+          "file": "lib/vector-core/src/event/lua/util.rs",
+          "line": 57,
+          "message": "Nothing in the repository uses the public function `table_is_timestamp`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "70ec135e555c",
+          "rule": "no-unused-public-item",
+          "file": "lib/vector-core/src/event/typed_trace/datadog.rs",
+          "line": 35,
+          "message": "Nothing in the repository uses the public function `agent_mut`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "03af13aab6c1",
+          "rule": "no-unused-public-item",
+          "file": "lib/vector-core/src/event/typed_trace/datadog.rs",
+          "line": 67,
+          "message": "Nothing in the repository uses the public function `chunk_mut`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "78b23a18dcfa",
+          "rule": "no-unused-public-item",
+          "file": "lib/vector-core/src/schema/requirement.rs",
+          "line": 208,
+          "message": "Nothing in the repository uses the public function `is_meaning_duplicate`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "0157fab04eba",
+          "rule": "no-unused-public-item",
+          "file": "lib/vector-core/src/sink.rs",
+          "line": 120,
+          "message": "Nothing in the repository uses the public function `into_sink`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "86766d3b9cd8",
+          "rule": "no-unused-public-item",
+          "file": "lib/vector-core/src/tls/incoming.rs",
+          "line": 54,
+          "message": "Nothing in the repository uses the public function `bind_with_allowlist`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "c584499e42b8",
+          "rule": "no-unused-public-item",
+          "file": "lib/vector-vrl/functions/src/lib.rs",
+          "line": 30,
+          "message": "Nothing in the repository uses the public constant `LEGACY_METADATA_KEYS`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "61d208bda010",
+          "rule": "no-unused-public-item",
+          "file": "src/app.rs",
+          "line": 130,
+          "message": "Nothing in the repository uses the public function `add_internal_config`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "0f18f7c7fc02",
+          "rule": "no-unused-public-item",
+          "file": "src/components/validation/resources/mod.rs",
+          "line": 66,
+          "message": "Nothing in the repository uses the public function `allowed_event_data_types`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "65e1b793c64a",
+          "rule": "no-unused-public-item",
+          "file": "src/config/mod.rs",
+          "line": 146,
+          "message": "Nothing in the repository uses the public function `as_dir`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "938f7ffa70f2",
+          "rule": "no-unused-public-item",
+          "file": "src/sinks/util/buffer/metrics/normalize.rs",
+          "line": 577,
+          "message": "Nothing in the repository uses the public function `weighted_size`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "ecb7bd1c0314",
+          "rule": "no-unused-public-item",
+          "file": "src/test_util/components.rs",
+          "line": 623,
+          "message": "Nothing in the repository uses the public function `run_and_assert_nonsending_sink_compliance`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "722e16f66ebd",
+          "rule": "no-unused-public-item",
+          "file": "src/test_util/components.rs",
+          "line": 712,
+          "message": "Nothing in the repository uses the public function `sink_send_all`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "ed7196d221b9",
+          "rule": "no-unused-public-item",
+          "file": "src/test_util/mod.rs",
+          "line": 398,
+          "message": "Nothing in the repository uses the public function `random_updated_events_with_stream`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "2bf6965101f7",
+          "rule": "no-unused-public-item",
+          "file": "src/test_util/mod.rs",
+          "line": 624,
+          "message": "Nothing in the repository uses the public function `wait_for_tcp_duration`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        },
+        {
+          "key": "0d86a55df2f4",
+          "rule": "no-unused-public-item",
+          "file": "src/topology/controller.rs",
+          "line": 26,
+          "message": "Nothing in the repository uses the public function `blocking_lock`, and its package is not published. Delete it, or use it where it was meant to be used.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": [
+        "lib/codecs/tests/avro.rs (unparsed)",
+        "lib/prometheus-parser/src/line.rs (unparsed)",
+        "lib/tracing-limit/src/lib.rs (unparsed)",
+        "src/config/builder.rs (unparsed)",
+        "src/config/compiler.rs (unparsed)"
+      ]
+    }
+  ]
+}

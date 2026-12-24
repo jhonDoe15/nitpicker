@@ -1,7 +1,7 @@
 mod declared;
 mod mentions;
 mod objects;
-mod repository;
+pub mod repository;
 
 use super::finding;
 use crate::engine::finding::Finding;

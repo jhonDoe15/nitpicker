@@ -5,7 +5,7 @@ mod hooks;
 mod libraries;
 mod lists;
 mod provided;
-mod settings;
+pub mod settings;
 mod shapes;
 mod trees;
 mod typescript;
