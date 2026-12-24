@@ -225,6 +225,10 @@ describe('the message of the lost update rule', () => {
     '`@Lock(LockModeType.PESSIMISTIC_WRITE)` in the same transaction, or add a `@Version` column and try again when',
     'the save fails.',
   ].join(' ');
+  const fixWithoutVersion = [
+    'Let the database do the sum in a `@Modifying` query (`set e.number = e.number - :amount`), or read the row with',
+    '`@Lock(LockModeType.PESSIMISTIC_WRITE)` in the same transaction.',
+  ].join(' ');
   const found = { method: 'Accounts.spend', value: 'Account.credits', library: 'jpa' } as const;
 
   it('names the number, the harm and the fix', () => {
@@ -261,23 +265,26 @@ describe('the message of the lost update rule', () => {
     [
       { reason: 'queryIgnoresVersion' } as const,
       'The `@Version` column does not help, because an update query does not compare it.',
+      fixWithoutVersion,
     ],
     [
       { reason: 'columnIgnoresVersion' } as const,
       'The `@Version` column does not help, because this column is excluded with `@OptimisticLock`.',
+      fixWithoutVersion,
     ],
     [
       { reason: 'readAgainOnSave' } as const,
       '`@OptimisticLocking` does not help, because `save` reads the row again outside a transaction.',
+      fixWithoutVersion,
     ],
     [
       { reason: 'limitOnly' } as const,
       'The condition only checks the limit, and the old number can pass it twice.',
     ],
-  ])('says why the code does not prevent it: %o', (reason, sentence) => {
+  ])('says why the code does not prevent it: %o', (reason, sentence, advice = fix) => {
     const message = EFFECTS_MESSAGES.LostUpdate({ ...found, ...reason });
 
-    expect(message).toBe(`${start} ${sentence} ${fix}`);
+    expect(message).toBe(`${start} ${sentence} ${advice}`);
   });
 
   it.each([

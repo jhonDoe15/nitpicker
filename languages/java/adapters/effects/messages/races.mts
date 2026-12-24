@@ -24,12 +24,12 @@ function uncommittedRow({ method, scope, entity, write, path }: UncommittedRowFa
   ].join(' ');
 }
 
+const SUM_OR_ROW_LOCK = [
+  'Let the database do the sum in a `@Modifying` query (`set e.number = e.number - :amount`), or read the row with',
+  '`@Lock(LockModeType.PESSIMISTIC_WRITE)` in the same transaction',
+].join(' ');
 const FIXES: Readonly<Record<LostUpdateFact['library'], string>> = {
-  jpa: [
-    'Let the database do the sum in a `@Modifying` query (`set e.number = e.number - :amount`), or read the row with',
-    '`@Lock(LockModeType.PESSIMISTIC_WRITE)` in the same transaction, or add a `@Version` column and try again when',
-    'the save fails.',
-  ].join(' '),
+  jpa: `${SUM_OR_ROW_LOCK}, or add a \`@Version\` column and try again when the save fails.`,
   jdbc: [
     'Let the database do the sum (`set number = number - ?`), or read the row with `for update` in the same',
     'transaction.',
@@ -62,6 +62,12 @@ const PLAIN_REASONS: Readonly<Record<PlainFact['reason'], string>> = {
   limitOnly: 'The condition only checks the limit, and the old number can pass it twice. ',
 };
 
+const VERSION_IS_NO_HELP: ReadonlySet<LostUpdateFact['reason']> = new Set([
+  'queryIgnoresVersion',
+  'columnIgnoresVersion',
+  'readAgainOnSave',
+]);
+
 function isPlain(fact: LostUpdateFact): fact is PlainFact {
   return Object.hasOwn(PLAIN_REASONS, fact.reason);
 }
@@ -86,10 +92,11 @@ function reasonOf(fact: LostUpdateFact): string {
 }
 
 function lostUpdate(fact: LostUpdateFact): string {
-  const { method, value, library } = fact;
+  const { method, value, library, reason } = fact;
+  const fix = VERSION_IS_NO_HELP.has(reason) ? `${SUM_OR_ROW_LOCK}.` : FIXES[library];
   return [
     `Two requests at once lose one change of ${code(value)}: ${code(`${method}()`)} reads the number, changes it in`,
-    `the code and writes it back, over what the other request wrote. ${reasonOf(fact)}${FIXES[library]}`,
+    `the code and writes it back, over what the other request wrote. ${reasonOf(fact)}${fix}`,
   ].join(' ');
 }
 
