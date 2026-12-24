@@ -363,6 +363,31 @@ render yet (dialog, tooltip, menu, tabs, details and similar); for `enabled` tha
 value; for `initialData`, `placeholderData` or `fallbackData`; and in files that fill the query cache or batch
 lookups. It does not see requests made in effects, render props, class components or other query libraries.
 
+## Environment variables in browser code (`engine/src/typescript/client_env/`)
+
+`nitpicker-engine undefined-client-env --out <file> --project <folder> --files <list>` reads the listed files of each
+app, which is the nearest folder with a `next.config.*`, a `vite.config.*` or a `package.json` that depends on `next`,
+and reports, at the read, an environment variable that is undefined in the browser.
+
+In Next.js it starts at every `'use client'` module and at the default export of every page of the pages router, and
+follows, up to 8 modules deep, only what the browser code uses: a named export, a member of an exported object, a
+function, and what those refer to in turn. It reports:
+
+- a name without the `NEXT_PUBLIC_` prefix;
+- a public name that is destructured from `process.env`, looked up by a computed name (at the call that hands over the
+  name, also when the helper is in another module), or missing from a `process.env` that is passed on whole while the
+  module names the variable as a key.
+
+In a Vite app it looks only at `import.meta.env`, in every module, and reports a name without the `VITE_` prefix.
+
+It stays silent for modules with `'use server'` or `import 'server-only'`; for branches behind a server test such as
+`typeof window === 'undefined'` or a name like `isServer`; for names the bundler configuration mentions in any other
+way than reading them, and for the whole app when that configuration loads variables in a way it cannot read; for a
+read next to a public variable or a browser value; and for tools' own names such as `NODE_ENV`, `CI` and `LOG_LEVEL`.
+In a shared module it also leaves alone a private read with a non-empty fallback, an entry of a settings object that
+the browser code does not ask for, and the default of a parameter, because the caller can hand in the browser's value.
+Other Vite frameworks (Astro, SvelteKit, Nuxt and similar) have their own rules for names and are not read.
+
 ## Repeated conditions and conversions (`engine/src/java/repeats/`)
 
 `nitpicker-engine java-repeats --out <file> --project <folder> --files <list>` (with the Java settings flags of

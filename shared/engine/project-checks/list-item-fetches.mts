@@ -1,4 +1,4 @@
-import { LIST_FETCH_RULE_IDS } from '../../project-rules/families/list-fetch-rules.mts';
+import { PROJECT_CHECK_RULE_IDS } from '../../project-rules/families/project-check-rules.mts';
 import type { Finding } from '../../values/findings.mts';
 import { fieldOf, textOf } from '../../values/readers.mts';
 import type { EngineHooks } from '../engine-run.mts';
@@ -23,6 +23,6 @@ export function listItemFetchFindings(
 ): Finding[] {
   const files = request.files.filter((file) => RENDERING.test(file));
   const runs = [{ step: STEP, command: ['list-item-fetch'], files }];
-  const ids = Object.values(LIST_FETCH_RULE_IDS);
+  const ids = [PROJECT_CHECK_RULE_IDS.listItemFetch];
   return engineRuleFindings({ ...request, files }, { ids, subjectOf, runs }, hooks);
 }

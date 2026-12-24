@@ -44,6 +44,10 @@ exception route in the message: write that form, don't work around the rule.
   functions in `useCallback` inside the hook (`nitpicker/react-no-unstable-hook-dependency`).
 - A list row does not fetch its own data: fetch for all entries in one request above the list, or return the data
   with the list, and pass it down (`structure/list-item-fetch`, report-only).
+- In Next.js, code that a `'use client'` module runs, also through a shared module, reads only variables spelled out
+  as `process.env.NEXT_PUBLIC_NAME`: no private name, `const { X } = process.env`, `process.env[name]` or
+  `schema.parse(process.env)`. In a Vite app, `import.meta.env` names start with `VITE_`
+  (`structure/undefined-client-env`, report-only).
 - A `useSelector` or Zustand selector returns a stored value or a primitive; for several values use one call each,
   `createSelector`, `shallowEqual` or `useShallow(...)`, never `(s) => ({ a: s.a, b: s.b })` or `s.items.filter(...)`
   alone (`nitpicker/react-no-unstable-selector-result`).

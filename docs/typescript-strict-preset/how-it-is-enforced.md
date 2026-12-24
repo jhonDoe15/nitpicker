@@ -110,7 +110,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`,
   `second-library`, `helper-copy`,
   `redefined-library-component`, `new-icon-asset`), `list-item-fetch`,
-  the unused-API rules and `component-story-missing`, which come from the `coupling` and `structure` checks, not from
+  `undefined-client-env`, the unused-API rules and `component-story-missing`, which come from the `coupling` and `structure` checks, not from
   ESLint; the JavaScript preset runs them too. The structure, CRAP and coverage rules take an optional `function`
   (required for `changed-branch-coverage`) that limits the entry to one function. The message of
   each finding prints the entry. See [Exceptions for rules nitpicker adds](../usage.md#exceptions-for-rules-nitpicker-adds).
@@ -133,8 +133,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
   `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`,
   `second-library`, `helper-copy`, `redefined-library-component`,
-  `new-icon-asset`) and
-  `list-item-fetch` come from the `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the
+  `new-icon-asset`),
+  `list-item-fetch` and `undefined-client-env` come from the `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the
   JavaScript preset runs them too.
 - `layout.sharedRoots` and `layout.featureRoots` (folder globs, default `<sourceRoot>/main/shared` and
   `<sourceRoot>/main/features`) change which folders `shared-used-by-one-feature` and
