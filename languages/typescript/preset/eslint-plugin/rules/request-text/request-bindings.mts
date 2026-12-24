@@ -63,7 +63,7 @@ function peeled(expression: TypeScript.Expression): TypeScript.Expression {
 
 function isBag(node: TypeScript.Expression): boolean {
   const base = unwrapped(node);
-  if (base !== undefined && ts.isPropertyAccessExpression(base) && base.name.text === 'body') {
+  if (ts.isPropertyAccessExpression(base) && base.name.text === 'body') {
     return isRequest(base.expression);
   }
   return transportSource(node) === 'query string';
@@ -151,28 +151,34 @@ function nestBinding(parameter: TypeScript.ParameterDeclaration): Binding | unde
     : undefined;
 }
 
-export function declaredBindings(node: TypeScript.Node): Binding[] {
-  if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
-    if (ts.isIdentifier(node.name) && isRawRequestText(node.initializer)) {
-      return [{ kind: 'value', name: node.name.text, field: node.name.text, anchor: node }];
-    }
-    if (ts.isObjectBindingPattern(node.name) && isRequestBag(node.initializer)) {
-      return node.name.elements.flatMap<Binding>((element) =>
-        ts.isIdentifier(element.name) && element.initializer === undefined
-          ? [
-              {
-                kind: 'value',
-                name: element.name.text,
-                field: nameOf(element.propertyName) ?? element.name.text,
-                anchor: element,
-              },
-            ]
-          : [],
-      );
-    }
+function elementBindings(element: TypeScript.BindingElement): Binding[] {
+  return ts.isIdentifier(element.name) && element.initializer === undefined
+    ? [
+        {
+          kind: 'value',
+          name: element.name.text,
+          field: nameOf(element.propertyName) ?? element.name.text,
+          anchor: element,
+        },
+      ]
+    : [];
+}
+
+function variableBindings(node: TypeScript.Node): Binding[] {
+  if (!ts.isVariableDeclaration(node) || node.initializer === undefined) {
+    return [];
   }
+  if (ts.isIdentifier(node.name) && isRawRequestText(node.initializer)) {
+    return [{ kind: 'value', name: node.name.text, field: node.name.text, anchor: node }];
+  }
+  return ts.isObjectBindingPattern(node.name) && isRequestBag(node.initializer)
+    ? node.name.elements.flatMap(elementBindings)
+    : [];
+}
+
+export function declaredBindings(node: TypeScript.Node): Binding[] {
   const nest = ts.isParameter(node) ? nestBinding(node) : undefined;
-  return nest === undefined ? [] : [nest];
+  return nest === undefined ? variableBindings(node) : [nest];
 }
 
 export function fieldIsTrimmed(declaration: TypeScript.Node): boolean {

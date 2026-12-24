@@ -1,3 +1,4 @@
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { Span, TestScanned } from '../../typed/discovery-types.mts';
 import type { ArgCall, Receiver } from '../../typed/rule-types.mts';
 import { groupOf } from '../../typed/indexing.mts';
@@ -51,12 +52,12 @@ function startsStatement(scanned: TestScanned, offset: number): boolean {
   const before = trimmedEnd(scanned, offset);
   if (
     before === 0 ||
-    '{;}'.includes(code[before - 1] ?? ' ') ||
+    '{;}'.includes(present(code[before - 1])) ||
     code.startsWith('->', before - 2)
   ) {
     return true;
   }
-  return code.slice(before, offset).includes('\n') && !CONTINUES.test(code[before - 1] ?? ' ');
+  return code.slice(before, offset).includes('\n') && !CONTINUES.test(present(code[before - 1]));
 }
 
 export function resultUnused(scanned: TestScanned, from: number, close: number): boolean {
@@ -84,7 +85,8 @@ function groupStart(scanned: TestScanned, end: number): number {
 
 function unitStart(scanned: TestScanned, end: number): number {
   const { code } = scanned;
-  const bangs = /(?:!!)*$/u.exec(code.slice(Math.max(0, end - WORD_WINDOW), end))?.[0].length ?? 0;
+  const tail = code.slice(Math.max(0, end - WORD_WINDOW), end);
+  const bangs = present(/(?:!!)*$/u.exec(tail))[0].length;
   const at = end - bangs;
   return ')]'.includes(code[at - 1] ?? ' ') ? groupStart(scanned, at) : wordStart(scanned, at);
 }

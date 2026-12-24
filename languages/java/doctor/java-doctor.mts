@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import {
   checked,
@@ -38,9 +37,13 @@ function errorProneCheck(environment: DoctorProject['environment']): DoctorCheck
   return checked('JDK for Error Prone', 'JAVA_HOME', () => {
     const project = projectJava(spawnSync);
     const floor = Number(floorOf('jdkForErrorProne'));
-    const [lowest] = [project, ...featureJdks(installedJdks({ spawn: spawnSync, environment }))]
-      .filter(({ feature }) => feature >= floor)
-      .toSorted((left, right) => left.feature - right.feature);
+    const able = [project, ...featureJdks(installedJdks({ spawn: spawnSync, environment }))].filter(
+      ({ feature }) => feature >= floor,
+    );
+    const lowest = able.reduce<(typeof able)[number] | undefined>(
+      (best, jdk) => (best === undefined || jdk.feature < best.feature ? jdk : best),
+      undefined,
+    );
     if (lowest !== undefined) {
       return ok(`${String(lowest.feature)} (${lowest.java})`);
     }

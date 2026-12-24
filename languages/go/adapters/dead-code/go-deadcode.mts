@@ -13,7 +13,14 @@ import {
   parseJson,
   textOf,
 } from '../../../../shared/values/readers.mts';
-import type { FindingRow, GoContext, GoFacts, GoPackages, InspectReport } from '../go-types.mts';
+import type {
+  FindingRow,
+  GoContext,
+  GoDefinition,
+  GoFacts,
+  GoPackageFile,
+  GoPackages,
+} from '../go-types.mts';
 
 type Entry = { file: string; line: number; column: number; name: string };
 type Filter = {
@@ -24,12 +31,18 @@ type Filter = {
   entries: ReadonlySet<string>;
   unusedAt: ReadonlySet<string>;
 };
+type Report = {
+  readonly files: readonly GoPackageFile[];
+  readonly definitions: readonly Pick<GoDefinition, 'file' | 'name' | 'entry'>[];
+};
+type Facts = Pick<GoFacts, 'imports'>;
+type Flagged = { readonly path: string; readonly [field: string]: unknown };
 type Options = {
-  report: InspectReport;
+  report: Report;
   module: string;
-  facts: GoFacts;
-  testOnly: readonly FindingRow[];
-  unused?: readonly FindingRow[] | undefined;
+  facts: Facts;
+  testOnly: readonly Flagged[];
+  unused?: readonly Flagged[] | undefined;
 };
 
 const DEADCODE_REPORT = 'deadcode.json';
@@ -72,7 +85,7 @@ function isExported(name: string) {
   return /^\p{Lu}/u.test(lastName(name) ?? '');
 }
 
-function constrainedReferences(report: InspectReport, facts: GoFacts) {
+function constrainedReferences(report: Report, facts: Facts) {
   const constrained = new Set(
     report.files.filter(({ constrained: limited }) => limited).map(({ path: file }) => file),
   );
@@ -86,7 +99,7 @@ function constrainedReferences(report: InspectReport, facts: GoFacts) {
   };
 }
 
-function entryPoints(report: InspectReport) {
+function entryPoints(report: Report) {
   return new Set(
     report.definitions.filter(({ entry }) => entry).map(({ file, name }) => `${file}\0${name}`),
   );

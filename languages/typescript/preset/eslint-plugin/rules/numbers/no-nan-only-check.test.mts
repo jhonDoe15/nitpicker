@@ -14,6 +14,8 @@ const invalid = [
   'function f(text) { return !isNaN(parseFloat(text)); }',
   'function f(a, b) { const part = (a / b) as number; return isNaN(part) ? 0 : part; }',
   'const check = (text) => { const n = Number(text); return !Number.isNaN(n) && text !== ""; };',
+  'function f(a, b) { return isNaN(a / b) ? 0 : 1; }',
+  'function f(a, b) { const power = a ** b; return isNaN(power) ? 0 : power; }',
 ];
 
 const valid = [
@@ -38,6 +40,8 @@ const valid = [
   'function f(keys) { return keys.filter((key) => isNaN(+key)); }',
   'function f(text) { const n = Number(text); if (isNaN(n)) { return 0; } return Math.max(0, Math.min(100, n)); }',
   'function f(text) { const n = Number(text); if (isNaN(n)) { return 0; } return Number.isInteger(n) ? n : 0; }',
+  'function f(row) { const n = row.total; return isNaN(n) ? 0 : n; }',
+  'function f(a, b) { const difference = a - b; return isNaN(difference) ? 0 : difference; }',
 ];
 
 ruleTester.run('no-nan-only-check', rule, {

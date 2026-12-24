@@ -1,0 +1,10 @@
+{
+  "3fcbe7115cde": {
+    "verdict": "true",
+    "reason": "All three methods pass their parameters to UserService unchanged, while the controller calls that service directly, so the class hides and adds nothing."
+  },
+  "4789632dd2ab": {
+    "verdict": "unrelated",
+    "reason": "Objects to any class, not to one that only forwards."
+  }
+}

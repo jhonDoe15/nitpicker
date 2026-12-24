@@ -43,3 +43,11 @@ describe('unsafeCasts', () => {
     ]);
   });
 });
+
+describe('a cast to a function type', () => {
+  it('is reported, since no plain target name follows the operator', () => {
+    const scanned = scanKotlinSource('val handler = value as (Int) -> Unit\n');
+
+    expect(unsafeCasts(scanned).map(({ offset }) => lineOf(scanned, offset))).toEqual([1]);
+  });
+});

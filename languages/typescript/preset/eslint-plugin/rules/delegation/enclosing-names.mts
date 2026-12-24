@@ -48,6 +48,11 @@ function memberBindingNames(node: FunctionLike): (string | undefined)[] {
       ? [keyName(parent.key, parent.computed)]
       : [];
   }
+  return valueBindingNames(node);
+}
+
+function valueBindingNames(node: FunctionLike): (string | undefined)[] {
+  const { parent } = node;
   if (parent.type === AST_NODE_TYPES.Property) {
     return parent.value === node && parent.kind === 'init'
       ? [keyName(parent.key, parent.computed)]
@@ -61,12 +66,10 @@ function memberBindingNames(node: FunctionLike): (string | undefined)[] {
 function bindingNames(node: FunctionLike): (string | undefined)[] {
   const { parent } = node;
   if (parent.type === AST_NODE_TYPES.AssignmentExpression) {
-    return parent.right === node ? [assignedName(parent.left)] : [];
+    return [assignedName(parent.left)];
   }
   if (parent.type === AST_NODE_TYPES.VariableDeclarator) {
-    return parent.init === node && parent.id.type === AST_NODE_TYPES.Identifier
-      ? [parent.id.name]
-      : [];
+    return parent.id.type === AST_NODE_TYPES.Identifier ? [parent.id.name] : [];
   }
   return memberBindingNames(node);
 }

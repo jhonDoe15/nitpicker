@@ -1,6 +1,7 @@
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 export const UNUSED_PARAMETER_RULE = 'detekt.style.UnusedParameter';
 
@@ -35,7 +36,7 @@ export function leadingDeclaration(
   index: number,
 ): { annotations: string[]; modifiers: string[] } {
   const header = code.slice(Math.max(0, index - HEADER_WINDOW), index);
-  const tail = header.slice(DECLARATION_TAIL.exec(header)?.index ?? 0);
+  const tail = header.slice(present(DECLARATION_TAIL.exec(header)).index);
   return {
     annotations: [...tail.matchAll(ANNOTATION_NAME)].map(([, name]) =>
       textOf(textOf(name).split('.').at(-1)),

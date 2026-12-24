@@ -5628,6 +5628,87 @@ null,
 [
 "no-unsafe-path-join/10.ts",
 "nitpicker/no-unsafe-path-join",
+10,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+10,
+61
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+11,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+11,
+62
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+12,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+12,
+82
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+13,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+13,
+64
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+16,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+16,
+65
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+17,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+17,
+72
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+18,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+18,
+72
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+8,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+8,
+58
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+9,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+9,
+59
+],
+[
+"no-unsafe-path-join/11.ts",
+"nitpicker/no-unsafe-path-join",
 62,
 10,
 "A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
@@ -5635,7 +5716,7 @@ null,
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 68,
 10,
@@ -5644,7 +5725,7 @@ null,
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 74,
 10,
@@ -5653,7 +5734,7 @@ null,
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 100,
 10,
@@ -5662,7 +5743,7 @@ null,
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 115,
 10,
@@ -5671,7 +5752,7 @@ null,
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 124,
 10,
@@ -5680,7 +5761,7 @@ null,
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 136,
 10,
@@ -12515,6 +12596,87 @@ null
 [
 "no-unsafe-path-join/10.ts",
 "nitpicker/no-unsafe-path-join",
+10,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+10,
+61
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+11,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+11,
+62
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+12,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+12,
+82
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+13,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+13,
+64
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+16,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+16,
+65
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+17,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+17,
+72
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+18,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+18,
+72
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+8,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+8,
+58
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+9,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+9,
+59
+],
+[
+"no-unsafe-path-join/11.ts",
+"nitpicker/no-unsafe-path-join",
 62,
 10,
 "A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
@@ -12522,7 +12684,7 @@ null
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 68,
 10,
@@ -12531,7 +12693,7 @@ null
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 74,
 10,
@@ -12540,7 +12702,7 @@ null
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 100,
 10,
@@ -12549,7 +12711,7 @@ null
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 115,
 10,
@@ -12558,7 +12720,7 @@ null
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 124,
 10,
@@ -12567,7 +12729,7 @@ null
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 136,
 10,
@@ -18979,6 +19141,87 @@ null,
 [
 "no-unsafe-path-join/10.ts",
 "nitpicker/no-unsafe-path-join",
+10,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+10,
+61
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+11,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+11,
+62
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+12,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+12,
+82
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+13,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+13,
+64
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+16,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+16,
+65
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+17,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+17,
+72
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+18,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+18,
+72
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+8,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+8,
+58
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+9,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+9,
+59
+],
+[
+"no-unsafe-path-join/11.ts",
+"nitpicker/no-unsafe-path-join",
 62,
 10,
 "A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
@@ -18986,7 +19229,7 @@ null,
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 68,
 10,
@@ -18995,7 +19238,7 @@ null,
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 74,
 10,
@@ -19004,7 +19247,7 @@ null,
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 100,
 10,
@@ -19013,7 +19256,7 @@ null,
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 115,
 10,
@@ -19022,7 +19265,7 @@ null,
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 124,
 10,
@@ -19031,7 +19274,7 @@ null,
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 136,
 10,
@@ -24735,6 +24978,87 @@ null
 [
 "no-unsafe-path-join/10.ts",
 "nitpicker/no-unsafe-path-join",
+10,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+10,
+61
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+11,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+11,
+62
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+12,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+12,
+82
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+13,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+13,
+64
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+16,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+16,
+65
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+17,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+17,
+72
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+18,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+18,
+72
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+8,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+8,
+58
+],
+[
+"no-unsafe-path-join/10.ts",
+"nitpicker/no-unsafe-path-join",
+9,
+3,
+"A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
+9,
+59
+],
+[
+"no-unsafe-path-join/11.ts",
+"nitpicker/no-unsafe-path-join",
 62,
 10,
 "A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name.",
@@ -24742,7 +25066,7 @@ null
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 68,
 10,
@@ -24751,7 +25075,7 @@ null
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 74,
 10,
@@ -24760,7 +25084,7 @@ null
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 100,
 10,
@@ -24769,7 +25093,7 @@ null
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 115,
 10,
@@ -24778,7 +25102,7 @@ null
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 124,
 10,
@@ -24787,7 +25111,7 @@ null
 28
 ],
 [
-"no-unsafe-path-join/10.ts",
+"no-unsafe-path-join/11.ts",
 "nitpicker/no-unsafe-path-join",
 136,
 10,

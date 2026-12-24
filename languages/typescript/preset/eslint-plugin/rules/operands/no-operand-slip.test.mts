@@ -105,3 +105,19 @@ tester.run('no-operand-slip', rule, {
     },
   ],
 });
+
+tester.run('no-operand-slip with nested and negated operands', rule, {
+  valid: [
+    'const none = -5 * 0;',
+    'list[next()] += list[next()] + 1;',
+    "if (x < 'b' && x > 'c') {}",
+  ],
+  invalid: [
+    {
+      code: 'const none = -count * 0;',
+      errors: [error('erasingOperation', { operand: '(-count)', operator: '*' })],
+    },
+    { code: 'if (x && (!!a || a)) {}', errors: [error('repeatedOperand')] },
+    { code: 'if ((!!a || a) as boolean) {}', errors: [error('repeatedOperand')] },
+  ],
+});

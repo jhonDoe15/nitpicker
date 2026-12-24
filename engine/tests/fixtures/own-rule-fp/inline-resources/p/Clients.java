@@ -17,7 +17,7 @@ import play.db.DB;
 import play.mvc.Controller;
 
 class Clients extends Controller {
-  static class Remote implements Closeable {
+  static class Remote implements software.amazon.awssdk.utils.SdkAutoCloseable {
     @Override public void close() {}
     int call() { return 1; }
   }
@@ -97,4 +97,17 @@ class Clients extends Controller {
   void sendOnce(DatagramPacket packet, int port) throws IOException {
     new DatagramSocket(port).send(packet);
   }
+
+  static class Holder {
+    Holder(Object kept) {}
+  }
+
+  Holder sdkOnly(File file) throws IOException, SQLException {
+    this.held2 = new Holder(openRemote());
+    held2 = new Holder(java.sql.DriverManager.getConnection("jdbc:x"));
+    held2 = new Holder(new FileInputStream(file));
+    return new Holder(new java.net.URLClassLoader(new java.net.URL[0]));
+  }
+
+  Holder held2;
 }

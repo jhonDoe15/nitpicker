@@ -29,7 +29,10 @@ function isOnlyBuiltOn(context: Context, node: TSESTree.Node): boolean {
     return false;
   }
   const variable = findVariable(context, parent.id, parent.id.name);
-  const reads = variable?.references.filter((use) => use.isRead()) ?? [];
+  const reads = [variable]
+    .filter((found) => found !== undefined)
+    .flatMap((found) => found.references)
+    .filter((use) => use.isRead());
   return (
     reads.length > 0 &&
     reads.every(

@@ -179,3 +179,21 @@ describe('the rest of the collection settings', () => {
     expect(shellWords(`-k 'a b' --x="c d" ""`)).toEqual(['-k', 'a b', '--x=c d', '']);
   });
 });
+
+describe('the config file that wins', () => {
+  it.each([
+    ['a pytest.toml that does not parse', { 'pytest.toml': '[pytest\n' }],
+    ['a pytest.toml whose pytest key is no table', { 'pytest.toml': 'pytest = 5\n' }],
+    ['a pytest.ini without a [pytest] section', { 'pytest.ini': '[other]\n' }],
+  ])('is %s, which ends the search with the defaults', (_, own) => {
+    const root = project({ 'setup.cfg': '[tool:pytest]\npython_files = later_*.py\n', ...own });
+
+    expect(readPythonFiles(root)).toEqual(DEFAULT_PYTHON_FILES);
+  });
+
+  it('reads the root table of a pytest.toml without a [pytest] table', () => {
+    const root = project({ 'pytest.toml': 'python_files = ["root_*.py"]\n' });
+
+    expect(readPythonFiles(root)).toEqual(['root_*.py']);
+  });
+});

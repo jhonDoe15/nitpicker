@@ -105,25 +105,32 @@ function usableChain(
   return booted && !annotations.some((text) => REBUILT.test(text)) ? chain : undefined;
 }
 
+type Configurations = Map<string, Map<string, Located[]>>;
+
+function addContext(
+  configurations: Configurations,
+  { chain, found }: { chain: readonly Located[]; found: Located },
+  localConfiguration: boolean,
+): void {
+  const configuration = configurationOf(chain, localConfiguration);
+  const mocks = [...new Set(chain.flatMap((item) => item.mocks))].toSorted().join(', ');
+  const contexts = configurations.get(configuration) ?? new Map<string, Located[]>();
+  const sharing = contexts.get(mocks) ?? [];
+  contexts.set(mocks, sharing);
+  sharing.push(found);
+  configurations.set(configuration, contexts);
+}
+
 function contextsOf(classes: readonly Located[], localConfiguration: boolean): Context[][] {
   const byName = new Map(classes.map((found) => [found.name, found]));
   const ambiguous = new Set(
     classes.filter((found) => byName.get(found.name) !== found).map(({ name }) => name),
   );
-  const configurations = new Map<string, Map<string, Located[]>>();
+  const configurations: Configurations = new Map();
   for (const found of classes.filter((item) => !item.abstract && item.tests)) {
     const chain = usableChain(found, { byName, ambiguous });
     if (chain !== undefined) {
-      const configuration = configurationOf(chain, localConfiguration);
-      const mocks = [...new Set(chain.flatMap((item) => item.mocks))].toSorted().join(', ');
-      const contexts = configurations.get(configuration) ?? new Map<string, Located[]>();
-      const sharing = contexts.get(mocks);
-      if (sharing) {
-        sharing.push(found);
-      } else {
-        contexts.set(mocks, [found]);
-      }
-      configurations.set(configuration, contexts);
+      addContext(configurations, { chain, found }, localConfiguration);
     }
   }
   return [...configurations.values()].map((contexts) =>

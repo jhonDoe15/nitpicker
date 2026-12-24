@@ -12,19 +12,19 @@ function reasonOf(stderr: string | undefined, message: string | undefined): stri
 }
 
 const PROBE = 'nitpicker-ruff-probe.py';
-const EMPTY: Readonly<Record<string, string>> = { ']': '[]', '}': '{}' };
+const EMPTY = { ']': '[]', '}': '{}' } as const;
 const CODE = /\(([A-Z]+\d+)\)/gu;
 const IGNORE_ENTRY =
   /absolute_matcher = (".*")\nbasename_matcher = (".*")\nnegated = (true|false)\ndata = \[([^\]]*)\]/gu;
 
-function block(output: string, heading: string, close: string): string | undefined {
+function block(output: string, heading: string, close: keyof typeof EMPTY): string | undefined {
   const opening = `\n${heading} = `;
   const start = output.indexOf(opening);
   if (start === -1) {
     return undefined;
   }
   const rest = output.slice(start + opening.length);
-  if (rest.startsWith(EMPTY[close] ?? '')) {
+  if (rest.startsWith(EMPTY[close])) {
     return '';
   }
   const end = rest.indexOf(`\n${close}`);
@@ -32,7 +32,7 @@ function block(output: string, heading: string, close: string): string | undefin
 }
 
 function codesIn(text: string): string[] {
-  return [...text.matchAll(CODE)].map(([, code]) => code ?? '');
+  return [...text.matchAll(CODE)].map((match) => String(match[1]));
 }
 
 function inSnapshot(absolute: string, { configRoot, projectRoot }: SnapshotRoots): string {
@@ -42,10 +42,11 @@ function inSnapshot(absolute: string, { configRoot, projectRoot }: SnapshotRoots
     : path.join(projectRoot, offset).split(path.sep).join('/');
 }
 
-function ignoreEntry(
-  [, absolute = '', basename = '', negated, data = '']: RegExpExecArray,
-  roots: SnapshotRoots,
-): IgnoreEntry {
+function ignoreEntry(match: RegExpExecArray, roots: SnapshotRoots): IgnoreEntry {
+  const absolute = String(match[1]);
+  const basename = String(match[2]);
+  const negated = match[3];
+  const data = String(match[4]);
   const base = textOf(parseJson(basename));
   const pattern = /[/\\]/u.test(base) ? inSnapshot(textOf(parseJson(absolute)), roots) : base;
   return { pattern: `${negated === 'true' ? '!' : ''}${pattern}`, codes: codesIn(data) };

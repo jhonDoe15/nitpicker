@@ -136,7 +136,9 @@ export function checkstyleFindings({
     .filter((name) => CHECKSTYLE_SOURCE_SET_REPORT.test(name))
     .sort()
     .map((name) => readReportWithEngine(reportRoot, name));
-  const read = (file: string) => readFileSync(containedFilePath(projectRoot, file), 'utf8');
+  function read(file: string): string {
+    return readFileSync(containedFilePath(projectRoot, file), 'utf8');
+  }
   const javadoc = reviewJavadoc(read);
   const semicolon = reviewStraySemicolon(read);
   return [mainCheckstyle, ...sourceSetReports]

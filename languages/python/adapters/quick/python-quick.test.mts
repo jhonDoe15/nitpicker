@@ -1,11 +1,11 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parsePythonArguments } from '../python-runner.mts';
 import { MANIFEST_REPORT, runPythonTools } from '../python-tools.mts';
 import { createToolContext } from '../test-support/typed/tool-context.mts';
 import { spawnFakeToolsAsText } from '../test-support/fake-toolchain.mts';
-import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
 import { readPythonFindings } from '../python-reports.mts';
 import {
   callsLog,
@@ -95,5 +95,27 @@ describe('python quick mode', () => {
         tools.has(tool),
       ),
     ).toEqual([]);
+  });
+  it('reads reports that list no source roots or other files as ones that list none', () => {
+    const root = project({ 'violations.txt': 'F401|src/demo/a.py|unused\n' });
+    const { context, reportRoot } = quickContext(root);
+    runPythonTools(context);
+    const read = () =>
+      readPythonFindings({
+        projectRoot: root,
+        reportRoot,
+        policy: { baselineRoot: root },
+      });
+    const listed = read();
+    for (const [name, omitted] of [
+      [MANIFEST_REPORT, 'sourceRoots'],
+      ['imports.json', 'others'],
+    ] as const) {
+      const file = path.join(reportRoot, name);
+      const fields = fieldsOf(parseJson(readFileSync(file, 'utf8')));
+      writeFileSync(file, JSON.stringify({ ...fields, [omitted]: undefined }));
+    }
+
+    expect(read()).toEqual(listed);
   });
 });

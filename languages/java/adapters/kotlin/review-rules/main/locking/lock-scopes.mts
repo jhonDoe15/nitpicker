@@ -6,7 +6,7 @@ const LOCK_SOURCES: Record<string, 'argument' | 'qualifier'> = {
   synchronized: 'argument',
   withLock: 'qualifier',
 };
-const DEFAULT_HOSTS: Record<string, string> = {
+const DEFAULT_HOSTS = {
   synchronized: 'synchronized',
   withLock: 'withLock',
 };

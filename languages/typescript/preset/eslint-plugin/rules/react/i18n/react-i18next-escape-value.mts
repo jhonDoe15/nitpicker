@@ -82,19 +82,24 @@ function isFromTranslationHook(
   }
   const { id, init } = definition.node;
   const hook = init?.type === AST_NODE_TYPES.CallExpression ? nameOf(init.callee) : undefined;
-  if (hook !== 'useTranslation') {
-    return false;
-  }
-  if (id.type === AST_NODE_TYPES.ArrayPattern) {
-    return key === 't' && id.elements[0] === definition.name;
+  return hook === 'useTranslation' && bindsTranslation(id, definition.name, key);
+}
+
+function bindsTranslation(
+  pattern: TSESTree.BindingName,
+  bound: TSESTree.Node,
+  key: string,
+): boolean {
+  if (pattern.type === AST_NODE_TYPES.ArrayPattern) {
+    return key === 't' && pattern.elements[0] === bound;
   }
   return (
-    id.type === AST_NODE_TYPES.ObjectPattern &&
-    id.properties.some(
+    pattern.type === AST_NODE_TYPES.ObjectPattern &&
+    pattern.properties.some(
       (property) =>
         property.type === AST_NODE_TYPES.Property &&
         nameOf(property.key) === key &&
-        property.value === definition.name,
+        property.value === bound,
     )
   );
 }
@@ -107,12 +112,14 @@ function isFormattedCall(node: TSESTree.CallExpression): boolean {
   if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed) {
     return false;
   }
-  const method = nameOf(callee.property) ?? '';
+  const method = callee.property.name;
+  return safeMethods.has(method) || isFormatterObject(callee.object, method);
+}
+
+function isFormatterObject(object: TSESTree.Expression, method: string): boolean {
   return (
-    safeMethods.has(method) ||
-    (callee.object.type === AST_NODE_TYPES.Identifier &&
-      (callee.object.name === 'Math' ||
-        (method === 'format' && formatterName.test(callee.object.name))))
+    object.type === AST_NODE_TYPES.Identifier &&
+    (object.name === 'Math' || (method === 'format' && formatterName.test(object.name)))
   );
 }
 
@@ -177,12 +184,10 @@ function resultRendered(sourceCode: SourceCode, call: TSESTree.CallExpression): 
     declarator.type === AST_NODE_TYPES.VariableDeclarator &&
     declarator.id.type === AST_NODE_TYPES.Identifier
   ) {
-    const variable = sourceCode.getDeclaredVariables(declarator)[0];
-    return (
-      variable?.references.some(
-        ({ identifier, init }) => init !== true && renderedByJsx(identifier),
-      ) ?? false
-    );
+    return sourceCode
+      .getDeclaredVariables(declarator)
+      .flatMap((variable) => variable.references)
+      .some(({ identifier, init }) => init !== true && renderedByJsx(identifier));
   }
   return renderedByJsx(call);
 }
@@ -192,6 +197,16 @@ function transValues(opening: TSESTree.JSXOpeningElement): TSESTree.ObjectExpres
   const expression =
     value?.type === AST_NODE_TYPES.JSXExpressionContainer ? value.expression : undefined;
   return expression?.type === AST_NODE_TYPES.ObjectExpression ? expression : undefined;
+}
+
+function isEscapingTrans(sourceCode: SourceCode, node: TSESTree.JSXOpeningElement): boolean {
+  return (
+    node.name.type === AST_NODE_TYPES.JSXIdentifier &&
+    node.name.name === 'Trans' &&
+    importSource(sourceCode, node.name) === 'react-i18next' &&
+    attributeNamed(node, 'shouldUnescape') === undefined &&
+    attributeNamed(node, 'tOptions') === undefined
+  );
 }
 
 export const rule: TSESLint.RuleModule<'doubleEscaped'> = {
@@ -233,13 +248,12 @@ export const rule: TSESLint.RuleModule<'doubleEscaped'> = {
       },
       JSXOpeningElement(node: TSESTree.JSXOpeningElement) {
         const values = transValues(node);
-        const isTrans =
-          node.name.type === AST_NODE_TYPES.JSXIdentifier &&
-          node.name.name === 'Trans' &&
-          importSource(sourceCode, node.name) === 'react-i18next' &&
-          attributeNamed(node, 'shouldUnescape') === undefined &&
-          attributeNamed(node, 'tOptions') === undefined;
-        if (isTrans && values !== undefined && interpolatesValues(values) && active()) {
+        if (
+          isEscapingTrans(sourceCode, node) &&
+          values !== undefined &&
+          interpolatesValues(values) &&
+          active()
+        ) {
           context.report({ node, messageId: 'doubleEscaped' });
         }
       },

@@ -1,5 +1,10 @@
 import { FIXED_SLEEP_RULE } from '../../../../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
+import { present } from '../../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
+import { classesOf } from '../../discovery/declarations.mts';
+import { scanTestFile } from '../../discovery/test-units.mts';
+import { projectFlags, suiteFlags } from '../../project-flags.mts';
+import { classifyContext, contextDeclarations } from './dispatchers.mts';
 import { flagsFor, JUNIT_HEAD, KOTEST_HEAD, rulesOf } from '../../../test-support/sources.mts';
 
 function delays(text: string, flags?: unknown): string[] {
@@ -371,5 +376,102 @@ class TestScopedSpec : FunSpec({
 `;
 
     expect(delays(text)).toEqual(['TestScopedSpec > real@14']);
+  });
+});
+
+describe('the dispatcher a coroutine context names', () => {
+  it('keeps a declaration without a type or a value as type only', () => {
+    expect(contextDeclarations('val later\n')).toEqual(
+      new Map([['later', [{ text: '', typeOnly: true }]]]),
+    );
+  });
+
+  it.each([
+    { context: 'pick(Dispatchers.IO, testDispatcher)', kind: 'unknown' },
+    { context: 'fixed', kind: 'real' },
+    { context: 'CoroutineName("a")', kind: 'inherit' },
+  ])('reads $context as $kind', ({ context, kind }) => {
+    const declarations = contextDeclarations('val fixed = Dispatchers.IO\n');
+
+    expect(classifyContext(context, declarations, { mainReplaced: false })).toBe(kind);
+  });
+});
+
+describe('what the project says about a suite', () => {
+  const BASE = `open class BaseRule {
+    fun before() = Dispatchers.setMain(dispatcher)
+}
+`;
+  const scan = (text: string) => present(scanTestFile(text));
+  const flags = projectFlags(
+    [
+      BASE,
+      'class MiddleRule : BaseRule()\n',
+      'const val READY = true\nopen class Loop : Loop2()\nopen class Loop2 : Loop()\n',
+      'const val READY = false\nconst val SOLO = true\n',
+    ].map((text, index) => ({
+      file: `src/test/kotlin/File${String(index)}.kt`,
+      scanned: scan(text),
+    })),
+  );
+
+  it('follows rules that subclass a Main replacer and drops conflicting constants', () => {
+    const scanned = scan('class Suite : Loop() {\n    val rule = MiddleRule()\n}\n');
+    const suite = { klass: present(classesOf(scanned)[0]), ancestors: [] };
+
+    expect(suiteFlags(flags, scanned, suite)).toEqual({
+      mainReplaced: true,
+      coroutineTestScope: false,
+    });
+    expect(flags.constants).toEqual(new Map([['SOLO', true]]));
+  });
+});
+
+describe('hosts that change the dispatcher of a delay', () => {
+  it('leaves named arguments and a blocking builder to their own rules', () => {
+    const text = junit(`    @Test
+    fun named() = runTest(timeout = 5.seconds) {
+        delay(500)
+    }
+
+    @Test
+    fun blocking() = runTest {
+        runBlocking { delay(500) }
+    }`);
+
+    expect(delays(text)).toEqual([]);
+  });
+});
+
+describe('a delay that a project names itself', () => {
+  it('leaves an explicit import of another delay alone', () => {
+    const text = `package demo
+
+import demo.support.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Test
+
+class OwnTest {
+    @Test
+    fun io() = runTest {
+        withContext(Dispatchers.IO) { delay(500) }
+    }
+}
+`;
+
+    expect(delays(text)).toEqual([]);
+  });
+});
+
+describe('a virtual test inside a blocking one', () => {
+  it('takes the dispatcher of the inner builder', () => {
+    const text = junit(`    @Test
+    fun nested() {
+        runBlocking { runTest { delay(500) } }
+    }`);
+
+    expect(delays(text)).toEqual([]);
   });
 });

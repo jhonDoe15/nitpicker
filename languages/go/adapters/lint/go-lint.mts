@@ -12,7 +12,13 @@ import {
   UNUSED_OPTION_SCOPES,
 } from '../../../../shared/unused-api/unused-api-policy.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
-import type { Diagnostic, FindingRow, GoContext, SourcePosition } from '../go-types.mts';
+import type {
+  Diagnostic,
+  FindingRow,
+  GoContext,
+  ReportContext,
+  SourcePosition,
+} from '../go-types.mts';
 
 const LINT_REPORT = 'lint.json';
 const PROJECT_CONFIG_FLAG = '-project-staticcheck-config';
@@ -73,7 +79,7 @@ function diagnostic(projectRoot: string, entry: Diagnostic): Diagnostic[] {
   return [{ tool: entry.tool, rule: lintRule(entry.rule), ...where, message: lintMessage(entry) }];
 }
 
-export function lintFindings(context: GoContext): FindingRow[] {
+export function lintFindings(context: ReportContext): FindingRow[] {
   const report = parseJson(readFileSync(path.join(context.reportRoot, LINT_REPORT), 'utf8'));
   return diagnosticFindings(
     context.projectRoot,

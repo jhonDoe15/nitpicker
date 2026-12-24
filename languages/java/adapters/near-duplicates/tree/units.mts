@@ -83,29 +83,33 @@ function anonymousLabel(source: Node, qualifier: string): string {
   return joined(qualifier, owner);
 }
 
+function classBodyScope(source: Node, entry: UnitEntry): UnitEntry {
+  const body =
+    codeChildren(source).find((child) => child.type === 'class_body') ?? field(source, 'body');
+  const qualifier =
+    source.type === 'enum_constant'
+      ? joined(entry.qualifier, required(source, 'name').text)
+      : anonymousLabel(source, entry.qualifier);
+  return body === undefined
+    ? entry
+    : {
+        ...entry,
+        qualifier,
+        scope: classScope(entry.scope, { qualifier: `${entry.prefix}${qualifier}`, body }),
+      };
+}
+
 function scopeOf(source: Node, entry: UnitEntry): UnitEntry {
   if (TYPE_DECLARATIONS.has(source.type)) {
     const qualifier = joined(entry.qualifier, required(source, 'name').text);
     const scope = classScope(entry.scope, {
       qualifier: `${entry.prefix}${qualifier}`,
-      body: field(source, 'body'),
+      body: required(source, 'body'),
     });
     return { ...entry, qualifier, scope };
   }
   if (source.type === 'object_creation_expression' || source.type === 'enum_constant') {
-    const body =
-      codeChildren(source).find((child) => child.type === 'class_body') ?? field(source, 'body');
-    const qualifier =
-      source.type === 'enum_constant'
-        ? joined(entry.qualifier, required(source, 'name').text)
-        : anonymousLabel(source, entry.qualifier);
-    return body === undefined
-      ? entry
-      : {
-          ...entry,
-          qualifier,
-          scope: classScope(entry.scope, { qualifier: `${entry.prefix}${qualifier}`, body }),
-        };
+    return classBodyScope(source, entry);
   }
   if (
     source.type === 'variable_declarator' &&

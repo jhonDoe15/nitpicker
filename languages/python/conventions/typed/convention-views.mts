@@ -14,5 +14,5 @@ export function pythonStyle(input: { config: NitpickerConfig; projectRoot: strin
   summary: (conventions: object) => readonly string[];
 } {
   const parts = untypedStyle(input);
-  return { summary: (conventions: object) => parts.summary?.(conventions) ?? [] };
+  return { summary: (conventions: object) => parts.summary(conventions) };
 }

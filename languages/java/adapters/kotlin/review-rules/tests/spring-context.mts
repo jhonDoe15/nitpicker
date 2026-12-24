@@ -57,8 +57,7 @@ function importsSpringBootTest(file: KotlinFile): boolean {
 }
 
 function isClient(type: string | undefined): boolean {
-  const name = simpleTypeName(type);
-  return name !== undefined && CLIENTS.has(name);
+  return CLIENTS.has(simpleTypeName(type));
 }
 
 function hasInjectionAnnotation(annotations: string[] | undefined): boolean {

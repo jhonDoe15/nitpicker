@@ -1847,7 +1847,9 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   (`readdirSync(dir).map((name) => path.join(dir, name))`, also `for (const name of
 await readdir(dir))`, `opendir` and `Dirent.name`); joined onto another base, or with another
   parameter after it, it is still reported. An entry of a list of text literals, written in place or held
-  in a `const` that is not exported and only iterated, is also fine (`NAMES.map((name) => path.join(dir, name))`).
+  in a `const` that is not exported and only iterated, is also fine (`NAMES.map((name) => path.join(dir, name))`). So is a
+  value with every dot replaced (`name.replaceAll('.', '/')`, or a `/\./g` replacement), which cannot hold
+  `..`, in `path.join`, a template or `+`; in `path.resolve` it is still reported, as it can be an absolute path.
 - `nitpicker/no-prefix-without-boundary` (production code): a text prefix, suffix or substring check on a
   path, route, package or host, where a sibling that only shares the text passes. It reports
   `a.startsWith(b)` when `b` is named like a path (`base`, `rootDir`, `basePath`, `packageName`, `route`,
@@ -3212,7 +3214,9 @@ const v = m.get(k)!;`) and `key in record` or `Object.hasOwn(record, key)` for t
   pass a RegExp. It also reports a value built into the pattern of `new RegExp(...)` or `RegExp(...)`
   through a template literal, `String.raw` or `+` without escaping, when its type is a wide `string`
   (or a template literal type) and it comes from a parameter of the function: directly, through a
-  local `const`, a `for...of` variable or a callback parameter of a call on such a value. Module
+  local `const`, a `for...of` variable or a callback parameter of a call on such a value. A pattern taken
+  from an array literal by a `for...of` or a callback (`[typed, inferred].map((p) => new RegExp(p))`) is read
+  as each of its elements. Module
   constants, string literal unions, numbers, the condition of a `?:`, an escape (`RegExp.escape`, a
   function whose name contains `escape` and `reg` or `pattern` such as `escapeRegExp` or
   `_.escapeRegExp`, also passed as `names.map(escapeRegExp)`, and the inline

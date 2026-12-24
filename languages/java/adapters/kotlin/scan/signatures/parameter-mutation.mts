@@ -1,3 +1,4 @@
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { PARAMETER_MUTATION } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
@@ -120,7 +121,7 @@ function firstMutation(body: string, name: string): RegExpExecArray | undefined 
 
 function indentOf(code: string, index: number): number {
   const start = code.lastIndexOf('\n', index) + 1;
-  return (/^[ \t]*/.exec(code.slice(start))?.[0] ?? '').length;
+  return present(/^[ \t]*/.exec(code.slice(start)))[0].length;
 }
 
 function expressionEnd(code: string, start: number, indent: number): number {
@@ -130,7 +131,7 @@ function expressionEnd(code: string, start: number, indent: number): number {
   }
   const continuation = new RegExp(String.raw`(?:\n[ \t]{${indent + 1},}\S[^\n]*)*`, 'y');
   continuation.lastIndex = firstBreak;
-  return firstBreak + (continuation.exec(code)?.[0] ?? '').length;
+  return firstBreak + present(continuation.exec(code))[0].length;
 }
 
 function bodyOf(code: string, close: number, indent: number): Body | undefined {
@@ -156,14 +157,17 @@ function mutatedParameters(code: string, match: RegExpExecArray, body: Body): Su
   return parts.flatMap((part) => {
     const text = code.slice(part.start, part.end);
     const name = text.includes('@') ? undefined : MUTABLE_PARAMETER.exec(text)?.[1];
-    const found = name === undefined ? undefined : firstMutation(body.text, name);
+    if (name === undefined) {
+      return [];
+    }
+    const found = firstMutation(body.text, name);
     return found === undefined
       ? []
       : [
           {
             rule: PARAMETER_MUTATION,
             offset: body.start + found.index,
-            subject: `${match[1] ?? ''}(${name ?? ''})`,
+            subject: `${present(match[1])}(${name})`,
           },
         ];
   });

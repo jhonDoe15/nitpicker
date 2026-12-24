@@ -20,3 +20,15 @@ describe('the Python config files that key the findings cache', () => {
     ]);
   });
 });
+
+describe('the coverage config among the files that key the findings cache', () => {
+  it.each([
+    ['.coveragerc', '[run]\nbranch = True\n'],
+    ['pyproject.toml', '[tool.coverage\n'],
+  ])('includes %s', (name, text) => {
+    const root = temporaryRoot('nitpicker-python-config-');
+    writeFileSync(path.join(root, name), text);
+
+    expect(pythonConfigFiles(root)).toEqual([path.join(root, name)]);
+  });
+});

@@ -1,4 +1,5 @@
 import type TypeScript from 'typescript';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { STUBBABLE_DOM_GLOBALS } from './dom-globals.mts';
 
@@ -38,7 +39,7 @@ export function unwrappedExpression(node: Expression): Expression {
       chain.push(inner);
     }
   }
-  return chain.filter(ts.isExpression).at(-1) ?? node;
+  return lastOf(chain.filter(ts.isExpression), node);
 }
 
 function importedAlias(node: Node): string | undefined {
@@ -156,11 +157,22 @@ function callVerdict(call: TypeScript.CallExpression, apis: ReadonlySet<string>)
   if (!isGlobalObject(target) || method === undefined || owner === undefined) {
     return undefined;
   }
+  return globalStubVerdict({ owner, method, value: second }, apis);
+}
+
+function globalStubVerdict(
+  {
+    owner,
+    method,
+    value,
+  }: { readonly owner: string; readonly method: string; readonly value: Expression | undefined },
+  apis: ReadonlySet<string>,
+): StubbedGlobal | undefined {
   if ((apis.has(owner) && TEST_API_STUBS.has(method)) || KEYED_STUBS.get(owner)?.has(method)) {
-    return keyVerdict(second);
+    return keyVerdict(value);
   }
   return LITERAL_STUBS.get(owner)?.has(method) === true
-    ? combined(propertyVerdicts(second))
+    ? combined(propertyVerdicts(value))
     : undefined;
 }
 

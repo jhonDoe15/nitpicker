@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { RULE_IDS } from '../../../../shared/policy.mts';
-import { directoryOf, goPackages } from '../typed/go-readers.mts';
+import { directoryOf, goPackages } from '../facts/go-packages.mts';
 import { buildCouplingReport, evaluateCoupling } from '../typed/shared-readers.mts';
 import type { FindingRow, GoFile, InspectReport } from '../go-types.mts';
 
@@ -64,20 +64,16 @@ function goCouplingReport(report: CouplingReport, module: string) {
 
 export function goCouplingFindings(report: CouplingReport, module: string): FindingRow[] {
   const { coupling, anchorOf } = goCouplingReport(report, module);
+  const sourceAnchors = new Map(
+    coupling.stabilityDirection.map(({ source, target }) => [
+      `package-edge:${source}->${target}`,
+      anchorOf.get(source),
+    ]),
+  );
   return evaluateCoupling(coupling, COUPLING_TOOL).map((finding) => {
-    if (finding.rule !== RULE_IDS.stabilityDirection) {
-      return finding;
-    }
-    const direction = coupling.stabilityDirection.find(
-      ({ source, target }) => finding.identity === `package-edge:${source}->${target}`,
-    );
-    if (direction === undefined) {
-      return finding;
-    }
-    return {
-      ...finding,
-      path: anchorOf.get(direction.source) ?? finding.path,
-      message: `Package ${finding.message}. ${STABILITY_HINT}`,
-    };
+    const anchor = sourceAnchors.get(finding.identity);
+    return anchor === undefined || finding.rule !== RULE_IDS.stabilityDirection
+      ? finding
+      : { ...finding, path: anchor, message: `Package ${finding.message}. ${STABILITY_HINT}` };
   });
 }

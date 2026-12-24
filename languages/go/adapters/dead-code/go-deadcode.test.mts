@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { unreachableFindings } from '../typed/go-report-readers.mts';
+import { createGoContext } from '../go-steps.mts';
+import { deadcode, unreachableFindings } from './go-deadcode.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-go-deadcode-'));
@@ -98,5 +99,30 @@ describe('deadcode findings', () => {
         'private is never reached from a main package of this module (deadcode; calls from tests do not count). Delete it, or call it from production code.',
       ],
     ]);
+  });
+});
+
+describe('running deadcode', () => {
+  it.each([
+    ['nothing', ''],
+    ['null', 'null'],
+    ['no output at all', undefined],
+  ])('writes an empty report when it prints %s', (_case, stdout) => {
+    const project = mkdtempSync(path.join(root, 'run-'));
+    writeFileSync(path.join(project, 'go.mod'), 'module x\ntool golang.org/x/tools/cmd/deadcode\n');
+    writeFileSync(
+      path.join(project, 'inspect.json'),
+      JSON.stringify({ files: [{ path: 'main.go', package: 'main' }] }),
+    );
+    writeFileSync(path.join(project, 'vet.txt'), '');
+    deadcode(
+      createGoContext({
+        projectRoot: project,
+        reportRoot: project,
+        environment: {},
+        spawn: () => ({ status: 0, ...(stdout === undefined ? {} : { stdout }) }),
+      }),
+    );
+    expect(readFileSync(path.join(project, 'deadcode.json'), 'utf8')).toBe('[]');
   });
 });

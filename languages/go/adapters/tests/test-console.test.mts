@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { consoleMessages, goConsoleFacts } from './test-console.mts';
-import { parseTestEvents } from '../typed/go-readers.mts';
+import { parseTestEvents } from '../test-output/test-events.mts';
 
 const CART = 'example.com/shop/cart';
 
@@ -85,5 +85,17 @@ describe('Go test console output', () => {
       { file: 'main_test.go', test: 'TestMain', messages: ['started'] },
       { file: '', test: 'TestOther', messages: ['WARN elsewhere'] },
     ]);
+  });
+});
+
+describe('Go console output without a known test list', () => {
+  const run = parseTestEvents(output('TestTotal', 'WARN pool not closed'));
+
+  it('falls back to the package folder', () => {
+    expect(goConsoleFacts(run, { report: {}, module: 'example.com/shop' })[0]?.file).toBe('cart');
+  });
+
+  it('names no folder without a module path', () => {
+    expect(goConsoleFacts(run, { report: REPORT, module: '' })[0]?.file).toBe('');
   });
 });

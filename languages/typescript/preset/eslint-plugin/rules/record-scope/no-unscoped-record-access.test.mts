@@ -28,7 +28,9 @@ const CONVENTIONS = [
   ),
 ].join('\n');
 
-const { tester, typed } = typedIoProject('record-scope', STORE, { 'conventions.ts': CONVENTIONS });
+const { tester, typed, typedFile } = typedIoProject('record-scope', STORE, {
+  'conventions.ts': CONVENTIONS,
+});
 const HEADER =
   "import { messageRepository, noteRepository, prisma, doesUserHaveAccess, Command, Repo } from './store';\n";
 
@@ -56,7 +58,23 @@ tester.run('no-unscoped-record-access', rule, {
     'export function f(u: string, i: string) { return prisma.booking.findFirst({ where: { id: i, userId: u } }); }',
     'export function f(input: { id: string }, u: string) { return prisma.booking.findFirst({ where: { id: input.id, userId: u } }); }',
     'export function f(input: { id: string }) { return prisma.booking.findFirst({ select: { id: true }, orderBy: { id: "asc" } }); }',
-  ].map(body),
+    'export const top = () => 1; const { body: bookingId } = source; prisma.booking.findFirst({ where: { id: bookingId } });',
+    'export function f(c: Command, flag: boolean) { if (flag === true) { noop(); } return messageRepository.findOne({ _environmentId: c.environmentId, _subscriberId: c.subscriberId, _id: c.notificationId }); }',
+    'declare const lonely: Repo; export function f(c: Command) { return lonely.findOne({ _id: c.notificationId }); }',
+    'export function f(c: Command) { return messageRepository.findOne({ 1: "x", _id: c.notificationId }); }',
+    'export function f(c: Command) { return messageRepository.findOne({}); }',
+    'export function f(c: Command) { return prisma.booking.findFirst({ where: filterFor(c.notificationId) }); }',
+    'export function f(c: Command) { return messageRepository.findOne(); }',
+    'export function f(c: Command) { return messageRepository.findOne({ [keyFor(c)]: 1 }); }',
+    'declare const fallbackId: string; export function f(c: Command) { return messageRepository.findOne({ _id: fallbackId }); }',
+  ]
+    .map(body)
+    .concat(
+      typedFile(
+        `${HEADER}export function f(c: Command) { return messageRepository.findOne({ _id: c.notificationId }); }`,
+        'admin.ts',
+      ),
+    ),
   invalid: [
     {
       code: 'export function f(c: Command) { return messageRepository.findOne({ _environmentId: c.environmentId, _id: c.notificationId }); }',
@@ -78,6 +96,9 @@ tester.run('no-unscoped-record-access', rule, {
     },
     {
       code: 'export async function f(c: Command) { const id = String(c.notificationId); return messageRepository.delete({ _environmentId: c.environmentId, _id: id }); }',
+    },
+    {
+      code: 'export function f(c: Command, flag: boolean) { const n = 1 + 2; if (flag === true) { handlers[0](); } return messageRepository.findOne({ _id: c.notificationId }); }',
     },
   ].map(({ code }) => ({
     ...body(code),

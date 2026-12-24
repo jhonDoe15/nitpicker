@@ -122,14 +122,14 @@ function isDrain(reference: Reference, name: string): boolean {
   }
   const use = memberCall(identifier);
   if (use?.call !== undefined) {
-    return DRAINS.has(use.name ?? '');
+    return DRAINS.has(String(use.name));
   }
-  const assignment = use?.member.parent;
-  return (
-    use?.name === 'length' &&
-    assignment?.type === AST_NODE_TYPES.AssignmentExpression &&
-    assignment.left === use.member
-  );
+  return use?.name === 'length' && isAssignedTo(use.member);
+}
+
+function isAssignedTo(member: TSESTree.Node): boolean {
+  const assignment = member.parent;
+  return assignment?.type === AST_NODE_TYPES.AssignmentExpression && assignment.left === member;
 }
 
 function isAppend(reference: Reference): boolean {
@@ -138,9 +138,13 @@ function isAppend(reference: Reference): boolean {
 
 function assemblesBytes(identifier: Identifier): boolean {
   const use = memberCall(identifier);
-  if (use !== undefined && ASSEMBLERS.has(use.name ?? '') && use.call !== undefined) {
+  if (use !== undefined && ASSEMBLERS.has(String(use.name)) && use.call !== undefined) {
     return true;
   }
+  return isPassedToAssembler(identifier);
+}
+
+function isPassedToAssembler(identifier: Identifier): boolean {
   const call = identifier.parent;
   if (
     (call.type !== AST_NODE_TYPES.CallExpression && call.type !== AST_NODE_TYPES.NewExpression) ||
@@ -160,22 +164,29 @@ function collectedArray(
 ): Variable | undefined {
   const { identifier } = reference;
   const variable = variableNamed(sourceCode, identifier);
-  const definition = variable?.defs[0];
-  if (
-    variable === undefined ||
-    definition?.type !== DefinitionType.Variable ||
-    contains(loop, definition.node) ||
-    !isArrayLiteral(definition.node.init ?? undefined)
-  ) {
+  if (variable === undefined || !isArrayBefore(variable, loop)) {
     return undefined;
   }
+  return keepsAllRows(variable, loop, identifier.name) ? variable : undefined;
+}
+
+function isArrayBefore(variable: Variable, loop: TSESTree.ForOfStatement): boolean {
+  const [definition] = variable.defs;
+  return (
+    definition?.type === DefinitionType.Variable &&
+    !contains(loop, definition.node) &&
+    isArrayLiteral(definition.node.init ?? undefined)
+  );
+}
+
+function keepsAllRows(variable: Variable, loop: TSESTree.ForOfStatement, name: string): boolean {
   const references = variable.references.filter((candidate) => !candidate.init);
   const inLoop = references.filter((candidate) => contains(loop, candidate.identifier));
   const after = references.filter((candidate) => candidate.identifier.range[0] > loop.range[1]);
-  if (inLoop.some((candidate) => isDrain(candidate, identifier.name)) || after.length === 0) {
-    return undefined;
+  if (inLoop.some((candidate) => isDrain(candidate, name)) || after.length === 0) {
+    return false;
   }
-  return after.some((candidate) => assemblesBytes(candidate.identifier)) ? undefined : variable;
+  return !after.some((candidate) => assemblesBytes(candidate.identifier));
 }
 
 export const rule: TSESLint.RuleModule<'collectedStream'> = {

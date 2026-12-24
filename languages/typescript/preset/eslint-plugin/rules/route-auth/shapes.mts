@@ -75,13 +75,18 @@ function keyName(property: TSESTree.Node): string | undefined {
     : stringValue(property.key);
 }
 
+function optionProperties(
+  call: TSESTree.CallExpression | undefined,
+): TSESTree.ObjectExpression['properties'] {
+  const options = call?.arguments[0];
+  return options?.type === AST_NODE_TYPES.ObjectExpression ? options.properties : [];
+}
+
 export function decoratorInfo(decorator: TSESTree.Decorator): DecoratorInfo {
   const { expression } = decorator;
   const call = expression.type === AST_NODE_TYPES.CallExpression ? expression : undefined;
   const name = calleeNameOf(call === undefined ? expression : call.callee);
-  const options =
-    call?.arguments[0]?.type === AST_NODE_TYPES.ObjectExpression ? call.arguments[0] : undefined;
-  const properties = options?.properties ?? [];
+  const properties = optionProperties(call);
   const keys = properties
     .map(keyName)
     .filter((key) => key !== undefined)

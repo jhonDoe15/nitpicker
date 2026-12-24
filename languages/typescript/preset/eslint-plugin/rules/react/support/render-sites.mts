@@ -70,15 +70,20 @@ function isListCallback(node: TypeScript.Node): boolean {
     return false;
   }
   const callee = call.expression;
-  if (!ts.isPropertyAccessExpression(callee)) {
-    return false;
-  }
+  return ts.isPropertyAccessExpression(callee) && receivesEachItem(call, callee, node);
+}
+
+function receivesEachItem(
+  call: TypeScript.CallExpression,
+  { name, expression }: TypeScript.PropertyAccessExpression,
+  callback: TypeScript.Node,
+): boolean {
   return (
-    (listMethods.has(callee.name.text) && call.arguments[0] === node) ||
-    (callee.name.text === 'from' &&
-      ts.isIdentifier(callee.expression) &&
-      callee.expression.text === 'Array' &&
-      call.arguments[1] === node)
+    (listMethods.has(name.text) && call.arguments[0] === callback) ||
+    (name.text === 'from' &&
+      ts.isIdentifier(expression) &&
+      expression.text === 'Array' &&
+      call.arguments[1] === callback)
   );
 }
 
@@ -107,13 +112,16 @@ function isDispatchBranch(node: TypeScript.Node): boolean {
   );
 }
 
+function rendersOne(node: TypeScript.Node, names: ReadonlySet<string>): boolean {
+  const tag =
+    ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node) ? node.tagName : undefined;
+  return tag !== undefined && ts.isIdentifier(tag) && names.has(tag.text);
+}
+
 function rendersInList(sourceFile: TypeScript.SourceFile, names: ReadonlySet<string>): boolean {
   let found = false;
   function visit(node: TypeScript.Node, state: ListState): void {
-    const tag =
-      ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node) ? node.tagName : undefined;
-    const rendered = tag !== undefined && ts.isIdentifier(tag) && names.has(tag.text);
-    found ||= state.listed && !state.dispatched && rendered;
+    found ||= state.listed && !state.dispatched && rendersOne(node, names);
     const next: ListState = isListCallback(node)
       ? { listed: true, dispatched: false }
       : { listed: state.listed, dispatched: state.dispatched || isDispatchBranch(node) };

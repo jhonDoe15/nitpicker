@@ -12,7 +12,7 @@ use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, imported_callee_name, module_bindings};
-use containment::{CONTAINMENT_WRAPPERS, is_contained};
+use containment::{CONTAINMENT_WRAPPERS, dots_surround, is_contained, removes_every_dot};
 use listed::{is_entry_of_listed_base, is_listed_constant, unwrap_of};
 use sources::{FS_MODULES, PATH_MODULES, is_module_call};
 
@@ -126,18 +126,19 @@ impl<'s> Scope<'_, '_, 's> {
         }
     }
 
-    fn is_tainted(&self, expression: Node<'s>) -> bool {
-        let mut pending = vec![expression];
+    /// With `dot_free_is_safe`, a value with every dot replaced is clean unless a call or member read transforms it.
+    fn is_tainted(&self, expression: Node<'s>, dot_free_is_safe: bool) -> bool {
+        let mut pending = vec![(expression, dot_free_is_safe)];
         let mut index = 0;
         while index < pending.len() {
-            let current = pending[index];
+            let (current, safe) = pending[index];
             index += 1;
             if current.is("Identifier") && self.is_parameter(current) {
                 return true;
             }
-            if pending.len() < MAX_TAINT_STEPS {
-                let next = self.taint_sources(current);
-                pending.extend(next);
+            if pending.len() < MAX_TAINT_STEPS && !(safe && removes_every_dot(current)) {
+                let next_safe = safe && !matches!(current.kind(), "CallExpression" | "MemberExpression") && !dots_surround(current);
+                pending.extend(self.taint_sources(current).into_iter().map(|source| (source, next_safe)));
             }
         }
         false
@@ -184,8 +185,10 @@ impl<'s> Scope<'_, '_, 's> {
         if simple { parts.first().copied().flatten() } else { None }
     }
 
-    fn is_tainted_segment(&self, base: Option<Node<'s>>, segment: Option<Node<'s>>) -> bool {
-        segment.is_some_and(|segment| !is_listed_constant(self, segment) && !is_entry_of_listed_base(self, base, segment) && self.is_tainted(segment))
+    fn is_tainted_segment(&self, base: Option<Node<'s>>, segment: Option<Node<'s>>, dot_free_is_safe: bool) -> bool {
+        segment.is_some_and(|segment| {
+            !is_listed_constant(self, segment) && !is_entry_of_listed_base(self, base, segment) && self.is_tainted(segment, dot_free_is_safe)
+        })
     }
 
     fn is_unsafe_build(&self, expression: Node<'s>) -> bool {
@@ -195,8 +198,10 @@ impl<'s> Scope<'_, '_, 's> {
             let node = unwrap_of(pending[index], &CONTAINMENT_WRAPPERS);
             index += 1;
             let parts = if node.is("Identifier") { None } else { self.path_parts(node) };
+            let resolves = node.is("CallExpression") && self.path_callee(node).as_deref() == Some("resolve");
+            let dot_free_is_safe = !resolves && !dots_surround(node);
             if let Some(parts) = &parts
-                && parts.iter().skip(1).any(|segment| self.is_tainted_segment(self.listed_entry_base(node, parts), *segment))
+                && parts.iter().skip(1).any(|segment| self.is_tainted_segment(self.listed_entry_base(node, parts), *segment, dot_free_is_safe))
             {
                 return true;
             }

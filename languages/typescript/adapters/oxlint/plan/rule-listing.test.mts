@@ -12,11 +12,16 @@ import {
   importClosure,
   transpiled,
 } from '../test-support/analyzer-views.mts';
+import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const PACKAGE_ROOT = realpathSync(path.resolve(import.meta.dirname, '../../../../..'));
 const LISTING_MODULE = 'languages/typescript/adapters/oxlint/plan/rule-listing.mjs';
 const COMPILER_FOLDERS = 'core/tooling/compilers/compiler-folders.json';
-const HERMETIC_GIT = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const HERMETIC_GIT = {
+  ...environmentWithoutGit(),
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+};
 const GIT_TIMEOUT_MS = 10_000;
 const typescript: unknown = createRequire(import.meta.url)('typescript-js-api');
 

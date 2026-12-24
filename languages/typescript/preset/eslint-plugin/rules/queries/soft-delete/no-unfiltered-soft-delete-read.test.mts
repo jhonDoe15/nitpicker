@@ -1,17 +1,12 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { rule } from './no-unfiltered-soft-delete-read.mts';
+import { softDeleteCases } from './test-support/soft-delete-cases.mts';
 
 const ORMS = ['typeorm', 'prisma', 'drizzle', 'kysely', 'knex', 'sequelize', 'mikro'];
 const COLUMN = ['asset__deletedAt'];
 const HELPER = ['asset__helper__withDefaultVisibility'];
 
-function valid(code: string, filters = COLUMN) {
-  return { code, options: [{ orms: ORMS, filters }] };
-}
-
-function invalid(code: string, filters = COLUMN) {
-  return { code, options: [{ orms: ORMS, filters }], errors: [{ messageId: 'unfiltered' }] };
-}
+const { valid, invalid } = softDeleteCases(ORMS, COLUMN);
 
 typescriptRuleTester().run('no-unfiltered-soft-delete-read', rule, {
   valid: [

@@ -166,3 +166,38 @@ fn one_usable_compiler_stays_idle_and_lets_go_of_its_project() {
     assert!(session_for(&compiler, &again, &mut kept).is_ok());
     let _ = std::fs::remove_dir_all(folder);
 }
+
+#[test]
+fn a_reused_compiler_sees_files_created_and_changed_since_it_loaded_a_project() {
+    let Some(compiler) = installed_compiler() else {
+        eprintln!("skipped: no TypeScript 7 compiler installed");
+        return;
+    };
+    let folder = std::env::temp_dir().join(format!("nitpicker-serve-new-files-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(folder.join("app")).unwrap();
+    std::fs::create_dir_all(folder.join("shared/empty")).unwrap();
+    std::fs::write(folder.join("shared/a.ts"), "export const a = 1;\n").unwrap();
+    std::fs::write(folder.join("shared/old.ts"), "export const old = 1;\n").unwrap();
+    let config = r#"{"compilerOptions":{"strict":true,"noEmit":true},"include":["../shared"]}"#;
+    std::fs::write(folder.join("app/tsconfig.json"), config).unwrap();
+    let project = folder.join("app/tsconfig.json").to_string_lossy().to_string();
+    let mut kept = None;
+    let session = session_for(&compiler, &project, &mut kept).expect("types");
+    kept = Some(Kept::of(&compiler, session));
+    std::fs::create_dir_all(folder.join("shared/later")).unwrap();
+    for added in ["shared/empty/b.ts", "shared/later/c.ts"] {
+        std::fs::write(folder.join(added), "export const added = 1;\n").unwrap();
+    }
+    std::fs::write(folder.join("shared/a.ts"), "export const renamed = 1;\n").unwrap();
+    std::fs::rename(folder.join("shared/old.ts"), folder.join("shared/new.ts")).unwrap();
+    let mut session = session_for(&compiler, &project, &mut kept).expect("types");
+    assert!(!session.files.iter().any(|file| file.ends_with("/shared/old.ts")), "{:?}", session.files);
+    for added in ["/shared/empty/b.ts", "/shared/later/c.ts", "/shared/new.ts"] {
+        assert!(session.files.iter().any(|file| file.ends_with(added)), "{added}: {:?}", session.files);
+    }
+    let changed = session.files.iter().find(|file| file.ends_with("/shared/a.ts")).cloned().expect("a.ts");
+    let found = session.server.symbols_at_positions(&session.project, &changed, &[13]).expect("symbols");
+    assert_eq!(found[0].as_ref().map(|symbol| symbol.name.as_str()), Some("renamed"));
+    let _ = std::fs::remove_dir_all(folder);
+}

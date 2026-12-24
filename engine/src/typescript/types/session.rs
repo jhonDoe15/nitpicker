@@ -87,7 +87,7 @@ fn load(server: &mut Server, tsconfig: &str) -> Result<(Project, String, Vec<Str
     if let Some(first) = rejected.as_array().and_then(|problems| problems.iter().find(is_option_error)) {
         return Err(format!("{tsconfig} uses compiler options this compiler rejects: {}", first["text"].as_str().unwrap_or("unknown")));
     }
-    let files = server.source_file_names(&project, &tsconfig)?;
+    let files = server.source_file_names(&project)?;
     Ok((project, directory, files))
 }
 

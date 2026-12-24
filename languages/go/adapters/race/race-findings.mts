@@ -3,11 +3,10 @@ import {
   raceFindings,
   raceNotCheckedFinding,
   raceOnlyFailureFinding,
-  readGoModule,
-  readRaceCheck,
-} from '../typed/go-readers.mts';
-import type { RaceCheck } from '../typed/go-readers.mts';
-import type { FindingRow, TestRun } from '../go-types.mts';
+} from '../test-output/race-reports.mts';
+import { readGoModule } from '../execution/go-module.mts';
+import { readRaceCheck } from './race-run.mts';
+import type { RaceCheck, FindingRow, TestRun } from '../go-types.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 function raceOnlyIds(check: RaceCheck) {

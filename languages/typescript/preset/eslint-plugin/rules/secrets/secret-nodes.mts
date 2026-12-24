@@ -50,7 +50,7 @@ export function stringKey(node: TSESTree.Node): string | undefined {
     return node.value;
   }
   return node.type === AST_NODE_TYPES.TemplateLiteral && node.expressions.length === 0
-    ? (node.quasis[0]?.value.cooked ?? undefined)
+    ? node.quasis.map((quasi) => quasi.value.cooked).join('')
     : undefined;
 }
 

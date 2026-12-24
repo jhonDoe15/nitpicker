@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { appendAll } from '../../../../../../../shared/lists/lists.mts';
+import { appendAll, lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { ancestorsOf } from '../../analysis/ancestry.mts';
 import { functionBinding, type FunctionNode } from '../../typed/node-views.mts';
@@ -73,13 +73,10 @@ type Carried = { readonly top: TSESTree.Node; readonly asData: boolean };
 
 function isCarried(node: TSESTree.Node): boolean {
   const { parent } = node;
-  if (parent === undefined) {
-    return false;
-  }
-  if (parent.type === AST_NODE_TYPES.Property) {
+  if (parent?.type === AST_NODE_TYPES.Property) {
     return parent.value === node && parent.parent.type === AST_NODE_TYPES.ObjectExpression;
   }
-  return CARRIERS.has(parent.type) || isPathPiece(parent);
+  return parent !== undefined && (CARRIERS.has(parent.type) || isPathPiece(parent));
 }
 
 function carrierOf(node: TSESTree.Node): Carried {
@@ -90,7 +87,7 @@ function carrierOf(node: TSESTree.Node): Carried {
     }
   }
   const asData = chain.slice(1).some((carrier) => DATA_CARRIERS.has(carrier.type));
-  return { top: chain.at(-1) ?? node, asData };
+  return { top: lastOf(chain, node), asData };
 }
 
 function enclosingFunction(node: TSESTree.Node): FunctionNode | undefined {
@@ -114,7 +111,11 @@ function isFunction(node: TSESTree.Node): node is FunctionNode {
 
 function readsOf(context: SourceContext, binding: TSESTree.Identifier): TSESTree.Node[] {
   const variable = findVariable(context, binding, binding.name);
-  return (variable?.references ?? []).filter((use) => use.isRead()).map((use) => use.identifier);
+  return [variable]
+    .filter((found) => found !== undefined)
+    .flatMap((found) => found.references)
+    .filter((use) => use.isRead())
+    .map((use) => use.identifier);
 }
 
 function usesOf(context: SourceContext, node: TSESTree.Node): TSESTree.Node[] {
@@ -149,13 +150,14 @@ function isChangeCall({ top, asData }: Carried): boolean {
   }
   const name = calleeName(parent.callee);
   const position = parent.arguments.findIndex((argument) => argument === top);
-  if (position < 0) {
-    return false;
-  }
+  return PROCESS_STARTS.has(name) || (!asData && changesPathAt(name, position));
+}
+
+function changesPathAt(name: string, position: number): boolean {
   const isPathArgument = TARGETS.has(name)
     ? position === 1
     : position === 0 || (position === 1 && MOVES.has(name));
-  return PROCESS_STARTS.has(name) || (FILE_CHANGES.has(name) && !asData && isPathArgument);
+  return FILE_CHANGES.has(name) && isPathArgument;
 }
 
 export function reachesFileChange(context: SourceContext, start: TSESTree.Node): boolean {

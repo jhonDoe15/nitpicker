@@ -23,12 +23,7 @@ function isTypeScriptDeclared(fileName: string): boolean {
 
 export function isMemberList(context: Context, member: TSESTree.MemberExpression): boolean {
   const services = typeServices(context);
-  if (
-    services === undefined ||
-    member.computed ||
-    member.property.type !== AST_NODE_TYPES.Identifier ||
-    member.property.name !== 'types'
-  ) {
+  if (services === undefined || !readsTypes(member)) {
     return false;
   }
   const checker = services.program.getTypeChecker();
@@ -43,6 +38,10 @@ export function isMemberList(context: Context, member: TSESTree.MemberExpression
   );
 }
 
+function readsTypes({ computed, property }: TSESTree.MemberExpression): boolean {
+  return !computed && property.type === AST_NODE_TYPES.Identifier && property.name === 'types';
+}
+
 function calledMethod(
   node: TSESTree.Node,
 ): { name: string; call: TSESTree.CallExpression } | undefined {
@@ -55,9 +54,13 @@ function calledMethod(
   ) {
     return undefined;
   }
+  return callOfMember(member, member.property.name);
+}
+
+function callOfMember(member: TSESTree.MemberExpression, name: string) {
   const call = outermost(member).parent;
   return call?.type === AST_NODE_TYPES.CallExpression && call.callee === outermost(member)
-    ? { name: member.property.name, call }
+    ? { name, call }
     : undefined;
 }
 
@@ -74,21 +77,35 @@ function isEdgeIndex(node: TSESTree.Node | undefined): boolean {
 }
 
 function builtFromEntries(call: TSESTree.CallExpression): string | undefined {
-  const parent = outermost(call).parent;
-  if (parent?.type === AST_NODE_TYPES.NewExpression && parent.arguments[0] === outermost(call)) {
+  const value = outermost(call);
+  const { parent } = value;
+  if (parent?.type === AST_NODE_TYPES.NewExpression && parent.arguments[0] === value) {
     return parent.callee.type === AST_NODE_TYPES.Identifier && parent.callee.name === 'Map'
       ? '`new Map(...)` over `.types.flatMap(...)`'
       : undefined;
   }
-  return parent?.type === AST_NODE_TYPES.CallExpression &&
-    parent.arguments[0] === outermost(call) &&
-    parent.callee.type === AST_NODE_TYPES.MemberExpression &&
-    parent.callee.object.type === AST_NODE_TYPES.Identifier &&
-    parent.callee.object.name === 'Object' &&
-    parent.callee.property.type === AST_NODE_TYPES.Identifier &&
-    parent.callee.property.name === 'fromEntries'
+  return passedToFromEntries(value)
     ? '`Object.fromEntries(...)` over `.types.flatMap(...)`'
     : undefined;
+}
+
+function passedToFromEntries(value: TSESTree.Node): boolean {
+  const { parent } = value;
+  return (
+    parent?.type === AST_NODE_TYPES.CallExpression &&
+    parent.arguments[0] === value &&
+    isFromEntries(parent.callee)
+  );
+}
+
+function isFromEntries(callee: TSESTree.Expression): boolean {
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    callee.object.type === AST_NODE_TYPES.Identifier &&
+    callee.object.name === 'Object' &&
+    callee.property.type === AST_NODE_TYPES.Identifier &&
+    callee.property.name === 'fromEntries'
+  );
 }
 
 function syntaxPick(value: TSESTree.Node): Pick | undefined {
@@ -101,6 +118,11 @@ function syntaxPick(value: TSESTree.Node): Pick | undefined {
   ) {
     return isPresenceOnly(parent) ? undefined : { node: parent, form: '`.types[0]`' };
   }
+  return destructuringPick(value);
+}
+
+function destructuringPick(value: TSESTree.Node): Pick | undefined {
+  const { parent } = value;
   return parent?.type === AST_NODE_TYPES.VariableDeclarator &&
     parent.init === value &&
     parent.id.type === AST_NODE_TYPES.ArrayPattern

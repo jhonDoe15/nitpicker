@@ -81,6 +81,27 @@ describe('the pytest style of a project', () => {
     });
   });
 
+  it.each([
+    [
+      'names in a list and values held in a constant',
+      '@pytest.mark.parametrize(["a", "b"], CASES)',
+      { 'parametrize-names-type': 'list' },
+    ],
+    [
+      'one name and a list of plain values',
+      '@pytest.mark.parametrize("a", [1])',
+      { 'parametrize-values-type': 'list' },
+    ],
+  ])('measures %s', (_name, decorator, style) => {
+    const root = project({ 'tests/test_a.py': `${decorator}\ndef test_a(a): ...\n` });
+
+    expect(pytestStyle(root, ['tests/test_a.py'])).toEqual(style);
+  });
+
+  it('measures nothing in a file that cannot be read', () => {
+    expect(pytestStyle(project({}), ['tests/test_gone.py'])).toEqual({});
+  });
+
   it('says nothing when the code gives no evidence or a tie', () => {
     const root = project({
       'tests/test_a.py': '@pytest.fixture()\ndef a(): ...\n\n@pytest.fixture\ndef b(): ...\n',

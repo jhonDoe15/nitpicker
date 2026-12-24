@@ -5,6 +5,7 @@ import { skipSpace } from './future-completions.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 import type { Block } from '../typed/rule-shapes.mts';
 import { addToGroup } from '../../../../../../shared/lists/lists.mts';
+import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type CallParts = { args: string; lambda: Block | undefined; end: number };
 type Site = { start: number; after: number; scope: string | undefined };
@@ -62,15 +63,14 @@ function expressionEnd(code: string, open: number): number {
     }
     ends.push(continuationEnd(code, end));
   }
-  return ends.at(-1) ?? open;
+  return present(ends.at(-1));
 }
 
 function handlerNames(code: string): Set<string> {
   return new Set(
-    [...code.matchAll(HANDLER_DECLARATION)].flatMap(([, local, parameter]) => {
-      const name = local ?? parameter;
-      return name === undefined ? [] : [name];
-    }),
+    [...code.matchAll(HANDLER_DECLARATION)].map(([, local, parameter]) =>
+      present(local ?? parameter),
+    ),
   );
 }
 
@@ -121,7 +121,7 @@ function clausesCatchAll(code: string, from: number, close: number): boolean {
     if (matched === null) {
       return caught && rest.trim() === '';
     }
-    caught = caught || (clause !== null && CATCH_ALL.test(clause[1] ?? ''));
+    caught = caught || (clause !== null && CATCH_ALL.test(present(clause[1])));
     pending.push(closingIndex(code, at + matched[0].length) + 1);
   }
   return false;
@@ -164,7 +164,7 @@ function asyncResultUsed(code: string, receiverStart: number, end: number): bool
   if (declared === null) {
     return true;
   }
-  const name = declared[1] ?? '';
+  const name = present(declared[1]);
   const uses = [
     ...code.matchAll(new RegExp(String.raw`(?<![\w$.])${escapeRegExp(name)}(?![\w$])`, 'g')),
   ];

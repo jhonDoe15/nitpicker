@@ -30,14 +30,11 @@ export type Flow = typeof WHOLE | typeof BUILT;
 function reachesRegExp(node: Node): Flow | undefined {
   const pending = [node];
   for (const current of pending) {
-    const parent = current.parent ?? undefined;
-    if (parent === undefined) {
-      return undefined;
-    }
-    if (isRegExpArgument(parent, current)) {
+    const { parent } = current;
+    if (parent !== undefined && isRegExpArgument(parent, current)) {
       return current === node ? WHOLE : BUILT;
     }
-    if (!isPassThrough(parent)) {
+    if (parent === undefined || !isPassThrough(parent)) {
       return undefined;
     }
     pending.push(parent);
@@ -46,11 +43,9 @@ function reachesRegExp(node: Node): Flow | undefined {
 }
 
 function boundVariable(context: SourceContext, node: Node): TSESLint.Scope.Variable | undefined {
-  const holder = node.parent ?? undefined;
+  const holder = node.parent;
   const declared =
-    holder !== undefined &&
-    holder.type === AST_NODE_TYPES.VariableDeclarator &&
-    holder.init === node
+    holder?.type === AST_NODE_TYPES.VariableDeclarator && holder.init === node
       ? holder.id
       : undefined;
   return declared?.type === AST_NODE_TYPES.Identifier

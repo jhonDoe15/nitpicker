@@ -27,10 +27,7 @@ function isStateHookResult(sourceCode: SourceCode, definition: Definition): bool
 }
 
 function isHookResultSetter(sourceCode: SourceCode, definition: Definition): boolean {
-  if (
-    definition.type !== DefinitionType.Variable ||
-    !setterProp.test(nameOf(definition.name) ?? '')
-  ) {
+  if (definition.type !== DefinitionType.Variable) {
     return false;
   }
   const { id, init } = definition.node;
@@ -41,20 +38,26 @@ function isHookResultSetter(sourceCode: SourceCode, definition: Definition): boo
   );
 }
 
-function isSetterParameter(sourceCode: SourceCode, definition: Definition): boolean {
-  if (!setterProp.test(nameOf(definition.name) ?? '')) {
+function isDestructuredParameter(sourceCode: SourceCode, definition: Definition): boolean {
+  if (
+    definition.type !== DefinitionType.Variable ||
+    definition.node.id.type !== AST_NODE_TYPES.ObjectPattern ||
+    definition.node.init?.type !== AST_NODE_TYPES.Identifier
+  ) {
     return false;
   }
-  if (definition.type === DefinitionType.Parameter) {
-    return true;
-  }
-  const init = definition.type === DefinitionType.Variable ? definition.node.init : undefined;
+  const { init } = definition.node;
   return (
-    definition.type === DefinitionType.Variable &&
-    definition.node.id.type === AST_NODE_TYPES.ObjectPattern &&
-    init?.type === AST_NODE_TYPES.Identifier &&
-    (variableNamed(sourceCode, init)?.defs.some(({ type }) => type === DefinitionType.Parameter) ??
-      false)
+    variableNamed(sourceCode, init)?.defs.some(({ type }) => type === DefinitionType.Parameter) ===
+    true
+  );
+}
+
+function isSetterSource(sourceCode: SourceCode, definition: Definition): boolean {
+  return (
+    definition.type === DefinitionType.Parameter ||
+    isDestructuredParameter(sourceCode, definition) ||
+    isHookResultSetter(sourceCode, definition)
   );
 }
 
@@ -63,11 +66,11 @@ function setterName(sourceCode: SourceCode, callee: TSESTree.Node): string | und
     return undefined;
   }
   const definitions = variableNamed(sourceCode, callee)?.defs ?? [];
+  const named = setterProp.test(callee.name);
   return definitions.some(
     (definition) =>
       isStateHookResult(sourceCode, definition) ||
-      isSetterParameter(sourceCode, definition) ||
-      isHookResultSetter(sourceCode, definition),
+      (named && isSetterSource(sourceCode, definition)),
   )
     ? callee.name
     : undefined;
@@ -116,6 +119,18 @@ export const rule: TSESLint.RuleModule<'noDependencies'> = {
   create(context) {
     const { sourceCode } = context;
     const effects = new Map<TSESTree.Node, TSESTree.CallExpression>();
+    function checkSetterCall(node: TSESTree.CallExpression): void {
+      const name = setterName(sourceCode, node.callee);
+      const enclosing = name === undefined ? undefined : ancestorsOf(node).find(isFunctionNode);
+      const effect = enclosing === undefined ? undefined : effects.get(enclosing);
+      if (name === undefined || enclosing === undefined || effect === undefined) {
+        return;
+      }
+      effects.delete(enclosing);
+      if (!(isGuarded(node, enclosing) || measuresRef(sourceCode, effect))) {
+        context.report({ node: effect, messageId: 'noDependencies', data: { name } });
+      }
+    }
     return {
       CallExpression(node: TSESTree.CallExpression) {
         const callback = effectWithoutDependencies(sourceCode, node);
@@ -123,16 +138,7 @@ export const rule: TSESLint.RuleModule<'noDependencies'> = {
           effects.set(callback, node);
           return;
         }
-        const name = setterName(sourceCode, node.callee);
-        const enclosing = name === undefined ? undefined : ancestorsOf(node).find(isFunctionNode);
-        const effect = enclosing === undefined ? undefined : effects.get(enclosing);
-        if (name !== undefined && enclosing !== undefined && effect !== undefined) {
-          effects.delete(enclosing);
-          if (isGuarded(node, enclosing) || measuresRef(sourceCode, effect)) {
-            return;
-          }
-          context.report({ node: effect, messageId: 'noDependencies', data: { name } });
-        }
+        checkSetterCall(node);
       },
     };
   },

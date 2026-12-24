@@ -1,6 +1,7 @@
+import { containedValues } from '../../analysis/static-shapes.mts';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
-import { chainOf, containedValues, depthFirst } from '../../typed/node-views.mts';
+import { chainOf, depthFirst } from '../../typed/node-views.mts';
 import { calleeNameOf } from '../../typed/syntax-views.mts';
 
 const { DefinitionType } = TSESLint.Scope;

@@ -3,6 +3,7 @@ import { toTerm, type Term } from '../analysis/logic/estree-terms.mts';
 import { key } from '../analysis/logic/term-views.mts';
 import { chainOf, type SourceCode } from '../typed/node-views.mts';
 import { isEffectFree, isStable } from './operand-terms.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 type Text = Pick<SourceCode, 'getText'>;
 type Binary = TSESTree.BinaryExpression | TSESTree.LogicalExpression;
@@ -28,7 +29,7 @@ const ZEROS = new Set<string>(['0', '0n']);
 const PLAIN = new Set<string>(['Identifier', 'MemberExpression', 'ThisExpression']);
 
 function isZeroTerm(term: Term): boolean {
-  return term.kind === 'literal' && ZEROS.has(term.value ?? '');
+  return term.kind === 'literal' && ZEROS.has(String(term.value));
 }
 
 function isConstantTerm(term: Term): boolean {
@@ -79,7 +80,7 @@ function chainOperands(right: TSESTree.Node, operator: string): TSESTree.Node[] 
   const lefts = chainOf<TSESTree.Node>(right, (node) =>
     isChainOf(node, operator) ? node.left : undefined,
   );
-  const leftmost = lefts.at(-1) ?? right;
+  const leftmost = lastOf(lefts, right);
   if (!COMMUTATIVE.has(operator)) {
     return [leftmost];
   }

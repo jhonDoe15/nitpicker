@@ -15,6 +15,7 @@ import {
   codeChildren,
   field,
   fields,
+  parentOf,
   present,
   required,
   textOf,
@@ -60,7 +61,7 @@ function branchParent(node: Node): Node | undefined {
 }
 
 function isStatement(source: Node): boolean {
-  return STATEMENT_PARENTS.has(chainOf(source, branchParent).at(-1)?.parent?.type ?? '');
+  return STATEMENT_PARENTS.has(parentOf(present(chainOf(source, branchParent).at(-1))).type);
 }
 
 const OPEN_MODIFIERS = new Set(['open', 'override', 'abstract']);
@@ -90,12 +91,10 @@ function isType(node: Node): boolean {
 
 function parameterTypes(source: Node): string {
   const list = codeChildren(source).find((child) => child.type === 'function_value_parameters');
-  return list === undefined
-    ? ''
-    : codeChildren(list)
-        .filter((child) => child.type === 'parameter')
-        .map((parameter) => textOf(present(codeChildren(parameter).find(isType))))
-        .join(',');
+  return codeChildren(present(list))
+    .filter((child) => child.type === 'parameter')
+    .map((parameter) => textOf(present(codeChildren(parameter).find(isType))))
+    .join(',');
 }
 
 function propertyName(source: Node): string {

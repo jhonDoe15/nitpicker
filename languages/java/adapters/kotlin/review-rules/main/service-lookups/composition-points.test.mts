@@ -12,6 +12,11 @@ import {
   rule,
 } from '../../test-support/lookup-facts.mts';
 
+const INJECTOR = 'com.google.inject.Injector';
+const GET_INSTANCE = 'getInstance';
+const FOUND = 'Injector.getInstance()';
+const BARE_FRAMES: Loose[] = [{ k: 'fun', name: 'load' }, { k: 'class' }];
+
 const GUICE = [
   imp('com.google.inject.AbstractModule'),
   imp('com.google.inject.Injector'),
@@ -188,6 +193,72 @@ describe('places next to a composition point that still report a lookup', () => 
 
     expect(flagged({ imports, ...injected, lookups: [viaInjector(scopes)] })).toEqual([
       rule(`${owner}: Injector.getInstance()`),
+    ]);
+  });
+});
+
+function injectorLookup(overrides: Loose): Loose {
+  return lookup(GET_INSTANCE, { qualifier: 'injector', ...overrides });
+}
+
+describe('lookups recorded with little context', () => {
+  it('reports a lookup outside every scope', () => {
+    const given = injectorLookup({ scopes: undefined, reference: true });
+
+    expect(flagged({ imports: [imp(INJECTOR, { alias: 'injector' })], lookups: [given] })).toEqual([
+      rule(FOUND),
+    ]);
+  });
+
+  it('reports a lookup whose frames record no annotations, parameters or supertypes', () => {
+    const given = injectorLookup({ scopes: BARE_FRAMES, reference: true });
+
+    expect(flagged({ imports: [imp(INJECTOR, { alias: 'injector' })], lookups: [given] })).toEqual([
+      rule(`load: ${FOUND}`),
+    ]);
+  });
+
+  it.each([
+    ['a configure function of a class without supertypes', 'configure'],
+    ['a main function without annotations in an object', 'main'],
+  ])('reports %s', (_, name) => {
+    const scopes = [
+      { k: 'fun', name },
+      { k: 'object', object: true },
+    ];
+    const given = injectorLookup({ scopes, reference: true });
+
+    expect(flagged({ imports: [imp(INJECTOR, { alias: 'injector' })], lookups: [given] })).toEqual([
+      rule(`${name}: ${FOUND}`),
+    ]);
+  });
+
+  it('does not take a main whose parameter has no type for the entry point', () => {
+    const scopes = [{ k: 'fun', name: 'main', topLevel: true, parameters: [{ vararg: false }] }];
+    const given = injectorLookup({ scopes, reference: true });
+
+    expect(flagged({ imports: [imp(INJECTOR, { alias: 'injector' })], lookups: [given] })).toEqual([
+      rule(`main: ${FOUND}`),
+    ]);
+  });
+
+  it('reports nothing when no facts type the qualifier', () => {
+    const given = injectorLookup({});
+
+    expect(flagged({ typed: undefined, lookups: [given] })).toEqual([]);
+    expect(
+      flagged({ typed: undefined, lookups: [injectorLookup({ qualifier: 'a.injector' })] }),
+    ).toEqual([]);
+    expect(flagged({ lookups: undefined })).toEqual([]);
+  });
+
+  it('reads a get without recorded arguments as a Koin call only when it passes nothing', () => {
+    const bare = lookup('get', { arguments: undefined, scopes: [inFun()] });
+    const withValue = lookup('get', { arguments: undefined, positional: 1, line: 9 });
+    const withLambda = lookup('get', { arguments: undefined, lambda: true, line: 11 });
+
+    expect(flagged({ imports: KOIN, lookups: [bare, withValue, withLambda] })).toEqual([
+      rule('load: Koin get()'),
     ]);
   });
 });

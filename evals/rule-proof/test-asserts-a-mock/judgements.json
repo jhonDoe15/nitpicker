@@ -1,0 +1,34 @@
+{
+  "ad459f868bf3": {
+    "verdict": "true",
+    "reason": "The test stubs the mock to return 42 and asserts 42 from the same mock; no production code runs."
+  },
+  "702975b858c3": {
+    "verdict": "true",
+    "reason": "The class under test is a mock bean, so notExist() returns the default false whatever the class does."
+  },
+  "2b08f3793f8f": {
+    "verdict": "true",
+    "reason": "The class under test is a mock bean, so notExist() returns the default false whatever the class does."
+  },
+  "fa43e6bb8ce4": {
+    "verdict": "true",
+    "reason": "The test stubs the mock to return 42 and asserts 42 from the same mock; no production code runs."
+  },
+  "48dbfacc49d2": {
+    "verdict": "true",
+    "reason": "The test stubs a mock repository, calls it itself and asserts the stubbed object came back."
+  },
+  "14eccb79dae0": {
+    "verdict": "true",
+    "reason": "The class under test is a mock, so both asserted values are Mockito defaults."
+  },
+  "b90677b48c97": {
+    "verdict": "true",
+    "reason": "The class under test is a mock: the setter does nothing and the asserted false is the default."
+  },
+  "2b653e3f9521": {
+    "verdict": "true",
+    "reason": "The assertion reads the default size of a mock list; no production code is involved."
+  }
+}

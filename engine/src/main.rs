@@ -6,6 +6,7 @@ mod helpers;
 mod java;
 mod migrations;
 mod mirrored;
+mod mocked;
 mod persisted;
 mod near;
 mod rust;
@@ -43,6 +44,8 @@ pub fn release_freed_memory() {
     }
 }
 
+const SESSION_KINDS: engine::session::Kinds = &[&java::module::unit::UNITS, &java::effects::SESSION_UNITS, &java::index::SESSION_UNITS];
+
 fn main() {
     let (command, rest) = cli::command(std::env::args().skip(1).collect());
     engine::guard::start().unwrap_or_else(|problem| cli::fail(&problem));
@@ -62,6 +65,7 @@ fn run(command: &str, rest: &[String]) {
         "rust-reuse" => rust::cli::reuse(rest),
         "rust-starts" => rust::starts::command::run(rest),
         "stated-values" => stated::run(rest),
+        "list-item-fetch" => typescript::row_fetches::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
         "test-rules" => custom::examples::test_rules(rest),
@@ -80,13 +84,15 @@ fn run(command: &str, rest: &[String]) {
         "java-structure" => java::structure::run(rest),
         "java-reuse" => cli::java::reuse(rest),
         "java-module" => java::module::run(rest),
-        "session" => engine::session::run(rest, &java::module::unit::UNITS),
+        "session" => engine::session::run(rest, SESSION_KINDS),
         "java-requests" => cli::java::requests::run(rest),
         "java-design-facts" => java::design_facts::run(rest),
+        "java-conditions" => java::conditions::run(rest),
         "call-sites" => context::calls::command::run(rest),
         "context" => context::command::run(rest),
         "migrations" => migrations::run(rest),
         "mirrored-expectations" => mirrored::run(rest),
+        "mock-assertions" => mocked::run(rest),
         "helpers" => helpers::command::run(rest),
         "state" => context::state::run(rest),
         "effects" => java::effects::run(rest),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goPackages } from '../typed/go-readers.mts';
+import { goPackages } from './go-packages.mts';
 
 function file(
   path: string,
@@ -50,5 +50,23 @@ describe('Go packages', () => {
         packages.directoryOfImport(path),
       ),
     ).toEqual(['', 'lib', undefined, undefined]);
+  });
+});
+
+describe('Go folders the report says little about', () => {
+  const tied = goPackages({ files: [file('a/x.go', 'one'), file('a/y.go', 'two')] }, 'shop');
+
+  it('keeps the first package name of a tie, and has none for an unknown folder', () => {
+    expect([tied.nameOf('a'), tied.nameOf(undefined), tied.nameOf('b')]).toEqual([
+      'one',
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('imports the root folder as the module itself, and only folders it knows', () => {
+    expect([tied.importPathOf(''), tied.importPathOf('a')]).toEqual(['shop', 'shop/a']);
+    expect(tied.directoryOfImport('shop/b')).toBeUndefined();
+    expect(goPackages({ files: [] }).directoryOfImport('fmt')).toBeUndefined();
   });
 });

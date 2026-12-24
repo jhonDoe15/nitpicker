@@ -157,3 +157,77 @@ class HeldTest {
     expect(calls(java)).toHaveLength(4);
   });
 });
+
+describe('Kotlin URLs that cannot be followed to a literal', () => {
+  it.each([
+    'unknown.openStream()',
+    'pages[0].openStream()',
+    'toURL().openStream()',
+    'URL(build()).readText()',
+    'URL("$host/orders").readText()',
+    'Jsoup.connect()',
+    'Jsoup.connect(target)',
+    'restTemplate.getForObject()',
+    'restTemplate.getForObject(target)',
+    'client.get(target)',
+    'Socket("db.example.com")',
+    'Socket(host, 5432)',
+    'URL(a6).readText()',
+  ])('reports nothing for %s', (statement) => {
+    const text = `${HEAD}val a0 = "https://api.example.com"
+val a1 = a0
+val a2 = a1
+val a3 = a2
+val a4 = a3
+val a5 = a4
+val a6 = a5
+
+class UnknownTest {
+    private val restTemplate = RestTemplate()
+    private val client = HttpClient(CIO)
+
+    @Test
+    fun runs() {
+        ${statement}
+    }
+}
+`;
+
+    expect(calls(text)).toEqual([]);
+  });
+
+  it.each([
+    'URI("https://api.example.com/a").toURL().openStream()',
+    'client.get { url("https://api.example.com/b") }',
+  ])('reports %s', (statement) => {
+    const text = `${HEAD}class KnownTest {
+    private val client = HttpClient(CIO)
+
+    @Test
+    fun runs() {
+        ${statement}
+    }
+}
+`;
+
+    expect(calls(text)).toEqual(['KnownTest.runs@11']);
+  });
+});
+
+describe('remote hosts behind a lambda or a conversion', () => {
+  it('reads a socket with a trailing lambda and a converted address', () => {
+    const text = `${HEAD}class SocketTest {
+    private val client = HttpClient(CIO)
+
+    @Test
+    fun remote() {
+        client.webSocket("wss://stream.example.com/a") { send("x") }
+        client.get(path) { url("https://api.example.com/b") }
+        "https://api.example.com/c".toUri().toURL().openStream()
+    }
+}
+`;
+
+    expect(calls(text)).toEqual(['SocketTest.remote@12', 'SocketTest.remote@13']);
+  });
+});

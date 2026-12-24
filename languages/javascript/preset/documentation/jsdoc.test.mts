@@ -3,6 +3,7 @@ import {
   castTags as untypedCastTags,
   isJsdocBlock,
   parseJsdoc as untypedParseJsdoc,
+  triStateBooleanTags as untypedTriStateBooleanTags,
   typePredicateTags as untypedTypePredicateTags,
   unknownMemberTags as untypedUnknownMemberTags,
   withJsdoc as untypedWithJsdoc,
@@ -18,6 +19,7 @@ type Comment = {
 type Report = { readonly loc: { readonly line: number }; readonly messageId: string };
 type Visitors = Record<string, (() => void) | undefined>;
 
+const triStateBooleanTags: (tags: Tag[]) => Tag[] = untypedTriStateBooleanTags;
 const castTags: (tags: Tag[]) => Tag[] = untypedCastTags;
 const typePredicateTags: (tags: Tag[]) => Tag[] = untypedTypePredicateTags;
 const unknownMemberTags: (tags: readonly Tag[]) => Tag[] = untypedUnknownMemberTags;
@@ -336,5 +338,30 @@ describe('withJsdoc', () => {
     const { context, reports } = recordingContext([{ jsdoc: true }], '* @param {string} value');
     withJsdoc(context, {}, selection)['Program']?.();
     expect(reports).toEqual([]);
+  });
+});
+
+describe('tags the JSDoc type checks skip', () => {
+  it('finds no member unknown in a tag without a type', () => {
+    expect(unknownMemberTags([{ tag: 'param', name: 'value' }])).toEqual([]);
+  });
+
+  it('does not read a parenthesized or stray-closed union as a member list', () => {
+    expect(unknownMemberTags([{ tag: 'returns', type: '(unknown) | string' }])).toEqual([]);
+    expect(unknownMemberTags([{ tag: 'returns', type: 'unknown)' }])).toEqual([]);
+  });
+
+  it('finds no type predicate in a return tag without a type', () => {
+    expect(typePredicateTags([{ tag: 'returns' }])).toEqual([]);
+  });
+
+  it('flags an optional boolean parameter but neither an untyped nor an unnamed one', () => {
+    expect(
+      triStateBooleanTags([
+        { tag: 'param', type: 'boolean', name: '[quiet]' },
+        { tag: 'param', name: '[quiet]' },
+        { tag: 'param', type: 'boolean' },
+      ]),
+    ).toEqual([{ tag: 'param', type: 'boolean', name: '[quiet]' }]);
   });
 });

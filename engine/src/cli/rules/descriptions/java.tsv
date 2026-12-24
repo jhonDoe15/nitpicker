@@ -32,6 +32,7 @@ SelfBuiltClient	own	A Spring stereotype class that builds its own outbound clien
 HttpClientWithoutBootBuilder	own	Set-up code of a Boot application with Actuator or tracing that gives a RestClient, WebClient or RestTemplate its own timeouts without the auto-configured builder, so the client is not instrumented.
 SpringSecurityShadowedMatcher	own	A Spring Security authorization rule with a path that an earlier rule of the same chain already matches, with another access, so it never applies there.
 ConfigurationPropertiesNotValidated	own	A @ConfigurationProperties class with validation constraints that is not @Validated, so Spring Boot never checks them.
+NestedConstraintsNotCascaded	own	A field of a validated type holding a class with constraints but no @Valid, so those constraints are never checked.
 ThreadLocalNeverRemoved	own	A private or package-private ThreadLocal, InheritableThreadLocal or Netty FastThreadLocal field that main code sets and never removes, read across every main file of the module.
 TypeName	checkstyle/TypeName	Type name.
 UnboundedWait	pmd/UnboundedWait	In main sources: `get()` or `join()` with no arguments on a `Future`, `CompletableFuture`, `FutureTask`, `ScheduledFuture` or `ForkJoinTask`, `Thread.join()` (also `join(0)`, which waits forever) and `CountDownLatch.await()`.

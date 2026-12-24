@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 const LEAVES = new Set<string>([
   AST_NODE_TYPES.ReturnStatement,
@@ -18,7 +19,7 @@ export function unwrap(node: TSESTree.Node): TSESTree.Node {
       pending.push(current.expression);
     }
   }
-  return pending.at(-1) ?? node;
+  return lastOf(pending, node);
 }
 
 export function leaves(statement: TSESTree.Statement): boolean {
@@ -45,6 +46,12 @@ export function mathMethodOf(node: TSESTree.Node): string | undefined {
     : undefined;
 }
 
+function soleDeclarator(variable: TSESLint.Scope.Variable): TSESTree.Node | undefined {
+  const [definition] = variable.defs;
+  const writes = variable.references.filter((reference) => reference.isWrite());
+  return variable.defs.length === 1 && writes.length === 1 ? definition?.node : undefined;
+}
+
 export function soleInitializer(
   context: Readonly<TSESLint.RuleContext<string, readonly unknown[]>>,
   node: TSESTree.Identifier,
@@ -52,16 +59,10 @@ export function soleInitializer(
   const variable = context.sourceCode
     .getScope(node)
     .references.find(({ identifier }) => identifier === node)?.resolved;
-  const [definition] = variable?.defs ?? [];
-  const writes = variable?.references.filter((reference) => reference.isWrite()) ?? [];
-  if (
-    variable?.defs.length !== 1 ||
-    writes.length !== 1 ||
-    definition?.node.type !== AST_NODE_TYPES.VariableDeclarator
-  ) {
-    return undefined;
-  }
-  return definition.node.init ?? undefined;
+  const declared = variable ? soleDeclarator(variable) : undefined;
+  return declared?.type === AST_NODE_TYPES.VariableDeclarator
+    ? (declared.init ?? undefined)
+    : undefined;
 }
 
 export function escapeText(value: string): string {

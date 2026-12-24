@@ -13,6 +13,7 @@ import {
   type SourceCode,
 } from '../../typed/node-views.mts';
 import { unwrapOf } from '../../typed/syntax-views.mts';
+import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 
 type Node = TSESTree.Node;
 export const INSIDE = 'inside';
@@ -45,13 +46,8 @@ function lastPiece(scope: ContainmentScope, node: Node): Node | undefined {
 }
 
 function endsWithSeparator(scope: ContainmentScope, node: Node): boolean {
-  const last = resolveConstant(
-    scope.context,
-    chainOf<Node>(node, (piece) => lastPiece(scope, piece)).at(-1),
-  );
-  if (last === undefined) {
-    return false;
-  }
+  const pieces = chainOf<Node>(node, (piece) => lastPiece(scope, piece));
+  const last = resolveConstant(scope.context, lastOf(pieces, node));
   const text =
     last.type === AST_NODE_TYPES.TemplateLiteral
       ? last.quasis.at(-1)?.value.cooked
