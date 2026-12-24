@@ -6,6 +6,7 @@ import {
   projectFilesUnder as untypedProjectFilesUnder,
   projectFilesUnderEach,
 } from '../../../../shared/project-files/project-files.mts';
+import { knownToTypescript7 } from '../../typescript-api/typescript7-options.mts';
 import { codeExtensionNames } from '../layout.mts';
 import { isPackageReportFolder } from '../layout/code-files/report-folders.mts';
 import { workspacePaths } from './workspace/entries.mts';
@@ -61,7 +62,7 @@ function parseConfig(configPath: string, projectRoot: string): TypeScript.Parsed
     { allowJs: true },
     configPath,
   );
-  const errors = parsed.errors.filter(({ code }) => code !== NO_INPUTS);
+  const errors = knownToTypescript7(ts, parsed.errors).filter(({ code }) => code !== NO_INPUTS);
   if (errors.length > 0) {
     throw configError(errors);
   }

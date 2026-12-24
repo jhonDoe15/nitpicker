@@ -10,6 +10,7 @@ import {
   trackTemporaryPath,
   untrackTemporaryPath,
 } from '../adapters/typed/tooling.mts';
+import { forOlderCompilers } from '../adapters/typecheck/removed-options/inherited-config.mts';
 import { selectedEslintRules } from './selection/selected-fixes.mts';
 import { newPassBudget, TOOL, writeOutputs, type Reported } from './selection/write-planned.mts';
 import { type FixLoop, LOOP_PASSES, loopedFile, type LoopStep } from './eslint-loop/fix-loop.mts';
@@ -153,10 +154,11 @@ function attemptEslintFix(settings: EslintSettings, files: readonly FixFile[]): 
   const worker = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-eslint-fix-')));
   try {
     const policyFile = String(eslintPolicy.policyFiles[0]);
+    const transform = layoutTransformFor(policyFile, layout);
     linked = linkPolicyFile(
       path.join(PACKAGE_ROOT, policyFile),
       path.join(projectRoot, `${RUN_FILE_PREFIX}fix-tsconfig.json`),
-      layoutTransformFor(policyFile, layout),
+      transform === undefined ? undefined : forOlderCompilers(transform),
     );
     runPasses(settings, { files, linked, totals, workerDirectory: worker });
   } catch (error) {
