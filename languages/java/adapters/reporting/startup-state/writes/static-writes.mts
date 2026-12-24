@@ -1,24 +1,48 @@
 import type { Member, OutlineType } from '../../../../source/frames/java-members.mts';
 import { lineText, offsetOfLine } from '../../source-facts/java-model.mts';
-import { bodyStart, memberHeader } from '../java-type-names.mts';
+import {
+  annotationsOf,
+  bodyStart,
+  lombokTouches,
+  memberHeader,
+  type Names,
+} from '../java-type-names.mts';
+import { escapeRegExp } from '../../../typed/regex-escape.mts';
+import { INERT } from './startup-fields.mts';
 
-type JavaFile = { readonly clean: string; readonly types: readonly OutlineType[] };
+type JavaFile = {
+  readonly clean: string;
+  readonly names: Names;
+  readonly types: readonly OutlineType[];
+};
 type Site = { readonly type: OutlineType; readonly line: number };
 
 const WRITE = /^\s*(?:([\w$]+)\s*\.\s*)?([\w$]+)\s*(?:[-+*/%&|^]?=(?!=)|\+\+|--)/u;
 const ASSIGNED = /^\s*(?:[\w$]+\s*\.\s*)?[\w$]+\s*=(?!=)([^;]+);\s*$/u;
+const SPACE_AROUND_MARK = /(?<!\s)\s*([.(])\s*/gu;
 const STRING = /"(?:[^"\\\r\n]|\\.)*"/gu;
-const CONFIG_READ =
-  /(?<![\w$.])(?:System\s*\.\s*(?:getProperty|getenv)|Boolean\s*\.\s*getBoolean|Integer\s*\.\s*getInteger|(?:play\.)?Play\s*\.\s*configuration\s*\.\s*getProperty)\s*\(\s*""/gu;
-const PURE_CALL =
-  /(?<![\w$.])(?:Boolean|Integer|Short|Byte|Float|Double|Long)\s*\.\s*(?:parse\w+|valueOf)(?=\s*\()|\.\s*(?:trim|isEmpty|equals|equalsIgnoreCase)(?=\s*\()/gu;
+const CONFIG_READ = new RegExp(
+  [
+    String.raw`(?<![\w$.])(?:System\.(?:getProperty|getenv)`,
+    String.raw`|Boolean\.getBoolean|Integer\.getInteger`,
+    String.raw`|(?:play\.)?Play\.configuration\.getProperty)\(""`,
+  ].join(''),
+  'gu',
+);
+const PURE_CALL = new RegExp(
+  [
+    String.raw`(?<![\w$.])(?:Boolean|Integer|Short|Byte|Float|Double|Long)\.(?:parse\w+|valueOf)(?=\()`,
+    String.raw`|\.(?:trim|isEmpty|equals|equalsIgnoreCase)(?=\()`,
+  ].join(''),
+  'gu',
+);
 const PLAIN = /^(?:[\s(),.!?:&|<>=+*\d"-]|\b(?:null|true|false)\b)*$/u;
-const WHOLE_VALUE =
-  /(?<![\w$.<])(?:boolean|byte|short|char|int|float|String|Boolean|Byte|Short|Character|Integer|Long|Float|Double)\s+[\w$]+\s*;?\s*$/u;
-
-function escaped(name: string): string {
-  return name.replaceAll('$', String.raw`\$`);
-}
+const WHOLE_VALUES = new Set([
+  ...['boolean', 'byte', 'short', 'char', 'int', 'float'],
+  ...['String', 'Boolean', 'Byte', 'Short', 'Character', 'Integer', 'Long', 'Float', 'Double'],
+]);
+const SETS_PROPERTY = /\bset(?:Property|Properties)\s*\(/u;
+const REFLECTS = /\b(?:getDeclaredConstructors?|newInstance)\s*\(|\bnew\s+@/u;
 
 function writtenField({ clean }: JavaFile, { type, line }: Site): Member | undefined {
   const [, owner, name] = WRITE.exec(lineText(clean, line)) ?? [];
@@ -30,18 +54,33 @@ function writtenField({ clean }: JavaFile, { type, line }: Site): Member | undef
 }
 
 function writesTo(clean: string, field: Member): RegExpExecArray[] {
-  const name = escaped(String(field.name));
+  const name = escapeRegExp(String(field.name));
   const written = new RegExp(
-    String.raw`(?<![\w$])${name}\s*(?:(?:[-+*/%&|^]|<<|>>>?)?=(?!=)|\+\+|--)|(?:\+\+|--)\s*(?:[\w$]+\s*\.\s*)*${name}(?![\w$])`,
+    [
+      String.raw`(?<![\w$])${name}[\s)]*(?:(?:[-+*/%&|^]|<<|>>>?)?=(?!=)|\+\+|--)`,
+      String.raw`(?:\+\+|--)[\s(]*(?:[\w$]+\s*\.\s*)*${name}(?![\w$])`,
+    ].join('|'),
     'gu',
   );
   return [...clean.matchAll(written)];
 }
 
 function readsOnlyConfiguration(written: string): boolean {
-  const value = written.replaceAll(STRING, '""');
+  const value = written.replaceAll(STRING, '""').replaceAll(SPACE_AROUND_MARK, '$1');
   const rest = value.replaceAll(CONFIG_READ, '(""').replaceAll(PURE_CALL, '');
   return rest.length < value.length && value.search(CONFIG_READ) !== -1 && PLAIN.test(rest);
+}
+
+function isWholeValue(header: string): boolean {
+  const words = header.replace(';', '').trim().split(/\s+/u);
+  return WHOLE_VALUES.has(words.at(-2) ?? '');
+}
+
+function isPlainlyDeclared({ clean, names }: JavaFile, type: OutlineType, member: Member): boolean {
+  return (
+    annotationsOf(memberHeader(clean, member), names).every(({ simple }) => INERT.has(simple)) &&
+    !lombokTouches(clean, names, type)
+  );
 }
 
 export function writesOwnStatic(file: JavaFile, site: Site): boolean {
@@ -66,32 +105,40 @@ export function writesConfiguredValue(file: JavaFile, text: string, site: Site):
     readsOnlyConfiguration(text.slice(from, from + value.length)) &&
     /\bprivate\b/u.test(header) &&
     !header.includes(',') &&
-    WHOLE_VALUE.test(header) &&
+    isWholeValue(header) &&
+    !SETS_PROPERTY.test(clean) &&
+    isPlainlyDeclared(file, site.type, field) &&
     bodyStart(clean, field) === field.end &&
     new Set(spelled).size === 1
   );
 }
 
 export function isMadeOnlyBy(
-  { clean, types }: JavaFile,
+  file: JavaFile,
   type: OutlineType,
   inInitializer: (offset: number) => boolean,
 ): boolean {
+  const { clean, types } = file;
   const constructors = type.members.filter((member) => member.kind === 'constructor');
-  const name = escaped(type.name);
-  const qualified = String.raw`(?:[\w$]+\s*\.\s*)*${name}`;
-  const made = [...clean.matchAll(new RegExp(String.raw`\bnew\s+${qualified}(?![\w$])`, 'gu'))];
-  const elsewhere = new RegExp(
-    String.raw`\bextends\s+${qualified}(?![\w$])|(?<![\w$])${name}\s*(?:<[^>]*>\s*)?::`,
-    'u',
+  const name = escapeRegExp(type.name);
+  const named = new RegExp(
+    [
+      String.raw`(?<how>\bnew|\bextends)\s+(?:[\w$]+\s*\.\s*)*${name}(?![\w$])`,
+      String.raw`(?<![\w$])${name}\s*(?:<[^<>:]*>)?\s*::`,
+    ].join('|'),
+    'gu',
   );
+  const uses = [...clean.matchAll(named)];
   return (
     type.kind === 'class' &&
     types.filter((other) => other.name === type.name).length === 1 &&
     constructors.length > 0 &&
-    constructors.every((member) => /\bprivate\b/u.test(memberHeader(clean, member))) &&
-    made.length > 0 &&
-    made.every(({ index }) => inInitializer(index)) &&
-    !elsewhere.test(clean)
+    constructors.every(
+      (member) =>
+        /\bprivate\b/u.test(memberHeader(clean, member)) && isPlainlyDeclared(file, type, member),
+    ) &&
+    uses.length > 0 &&
+    uses.every(({ index, groups }) => groups?.['how'] === 'new' && inInitializer(index)) &&
+    !REFLECTS.test(clean)
   );
 }

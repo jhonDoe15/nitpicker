@@ -1,7 +1,9 @@
 use super::constants::{all_fixed, assigned};
 use super::source::{Source, arguments};
+use crate::java::bytecode::descriptor::argument_count;
 use crate::java::index::query::{Answer, View};
 use crate::java::index::summary::{Kind, Role, Symbol};
+use crate::java::index::unused_methods::framework::{harmless_on_method, harmless_on_type};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
@@ -10,17 +12,6 @@ use tree_sitter::Node;
 const PRIVATE: u32 = 0x0002;
 const STATIC: u32 = 0x0008;
 const VARARGS: u32 = 0x0080;
-const ON_METHODS: [&str; 2] = ["java/lang/Deprecated", "org/springframework/transaction/annotation/Transactional"];
-const ON_TYPES: [&str; 7] = [
-    "java/lang/Deprecated",
-    "org/springframework/stereotype/",
-    "org/springframework/context/annotation/",
-    "org/springframework/transaction/annotation/",
-    "org/springframework/validation/annotation/",
-    "org/springframework/web/bind/annotation/",
-    "org/springframework/boot/autoconfigure/condition/",
-];
-
 pub struct Callers<'v, 'i> {
     pub view: &'v View<'i>,
     sources: RefCell<HashMap<String, Option<Rc<Source>>>>,
@@ -47,7 +38,7 @@ impl<'v, 'i> Callers<'v, 'i> {
         let (name, arity) = (source.name(method), source.parameters(method).len());
         let mut found = owner.members.iter().map(|member| member.name).filter(|member| {
             let signature = names.text(*member).split_once('#').map_or("", |(_, signature)| signature);
-            signature.split_once('(').is_some_and(|(called, _)| called == name) && arity_of(signature) == Some(arity)
+            signature.strip_prefix(name).is_some_and(|desc| desc.starts_with('(') && argument_count(desc) == arity)
         });
         found.next().filter(|_| found.next().is_none())
     }
@@ -65,12 +56,12 @@ impl<'v, 'i> Callers<'v, 'i> {
     fn given(&self, method: Symbol, at: usize) -> Option<bool> {
         let (view, names) = (self.view, &self.view.index.names);
         let (owner, signature) = names.text(method).split_once('#')?;
-        let name = signature.split('(').next()?;
-        let arity = arity_of(signature)?;
+        let (name, desc) = signature.split_at(signature.find('(')?);
+        let arity = argument_count(desc);
         let declaring = view.type_of(names.find(owner)?)?;
         let member = declaring.members.iter().find(|member| member.name == method)?;
-        let inherits = member.access & (PRIVATE | STATIC) == 0 && view.extends_outside(declaring.name);
-        if inherits || member.access & VARARGS != 0 || name.starts_with("set") || !self.closed(method) {
+        let inherited = member.access & (PRIVATE | STATIC) == 0;
+        if inherited && !self.family_closed(declaring.name) || member.access & VARARGS != 0 || name.starts_with("set") || !self.closed(method) {
             return None;
         }
         let own = self.source(&declaring.source.as_ref()?.to_string_lossy())?;
@@ -100,10 +91,20 @@ impl<'v, 'i> Callers<'v, 'i> {
         let (view, names) = (self.view, &self.view.index.names);
         let owner = view.type_of(names.find(names.text(method).split('#').next()?)?)?;
         let member = owner.members.iter().find(|member| member.name == method)?;
-        let plain = |annotation: &Symbol| ON_METHODS.contains(&names.text(*annotation));
-        let bean = |annotation: &Symbol| ON_TYPES.iter().any(|known| names.text(*annotation).starts_with(known));
+        let harmless = member.annotations.iter().all(|annotation| harmless_on_method(names.text(*annotation)));
         let closed = view.published(method) == Answer::Known(false) && !view.named(method);
-        Some(closed && member.annotations.iter().all(plain) && owner.annotations.iter().all(bean))
+        Some(closed && harmless && self.plain_type(owner.name))
+    }
+
+    fn plain_type(&self, name: Symbol) -> bool {
+        let names = &self.view.index.names;
+        let annotated = self.view.type_of(name).map(|found| &found.annotations);
+        annotated.is_some_and(|all| all.iter().all(|annotation| harmless_on_type(names.text(*annotation))))
+    }
+
+    fn family_closed(&self, declaring: Symbol) -> bool {
+        let Answer::Known(below) = self.view.subtypes(declaring) else { return false };
+        std::iter::once(declaring).chain(below).all(|name| self.plain_type(name) && !self.view.extends_outside(name))
     }
 
     fn calls_fixed(&self, path: &str, (name, arity): (&str, usize), at: usize) -> bool {
@@ -120,19 +121,4 @@ impl<'v, 'i> Callers<'v, 'i> {
         let given = |method: Node, at: usize| self.symbol(&source, method).is_some_and(|method| self.fixed(method, at));
         !referenced && !calls.is_empty() && calls.iter().all(|arguments| all_fixed(self, &source, arguments[at], &given))
     }
-}
-
-fn arity_of(signature: &str) -> Option<usize> {
-    let list = signature.split_once('(')?.1.split(')').next()?;
-    let (mut count, mut letters) = (0, list.chars());
-    while let Some(letter) = letters.next() {
-        if letter == '[' {
-            continue;
-        }
-        if letter == 'L' {
-            letters.by_ref().find(|letter| *letter == ';');
-        }
-        count += 1;
-    }
-    Some(count)
 }

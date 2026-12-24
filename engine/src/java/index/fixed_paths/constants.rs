@@ -1,5 +1,5 @@
 use super::callers::Callers;
-use super::source::{Source, arguments};
+use super::source::{Source, TYPES, arguments};
 use crate::engine::source::{children, named_children, walk};
 use crate::java::helpers::has_modifier;
 use tree_sitter::Node;
@@ -8,7 +8,7 @@ const LITERALS: [&str; 6] =
     ["string_literal", "character_literal", "decimal_integer_literal", "null_literal", "true", "false"];
 const STATIC_FINAL: u32 = 0x0018;
 
-pub enum Written<'t> {
+enum Written<'t> {
     Fixed,
     Parameter(Node<'t>, usize),
     Unknown,
@@ -55,7 +55,7 @@ fn named<'t>(source: &Source, name: Node<'t>) -> Written<'t> {
             "method_declaration" => {
                 let position = source.parameters(above).iter().position(|parameter| *parameter == Some(text));
                 return match position {
-                    Some(at) if occurrences(source, above, text) == 1 && !assigned(source, above, text) => Written::Parameter(above, at),
+                    Some(at) if declarations(source, above, text).len() == 1 && !assigned(source, above, text) => Written::Parameter(above, at),
                     None if !declares(source, above, text) => field(source, above, text),
                     _ => Written::Unknown,
                 };
@@ -94,10 +94,6 @@ fn declares(source: &Source, within: Node, name: &str) -> bool {
     !declarations(source, within, name).is_empty()
 }
 
-fn occurrences(source: &Source, within: Node, name: &str) -> usize {
-    declarations(source, within, name).len()
-}
-
 pub fn assigned(source: &Source, method: Node, name: &str) -> bool {
     let mut found = false;
     walk(method, |node| {
@@ -124,12 +120,27 @@ fn field<'t>(source: &Source, member: Node, name: &str) -> Written<'t> {
     Written::Unknown
 }
 
+fn hidden(source: &Source, access: Node, name: &str) -> bool {
+    let mut at = access.parent();
+    while let Some(above) = at {
+        if ["superclass", "interfaces"].iter().any(|field| above.child_by_field_name(field).is_some()) {
+            return true;
+        }
+        at = above.parent();
+    }
+    let nested = TYPES.iter().flat_map(|kind| source.nodes(kind));
+    let nested = nested.into_iter().any(|found| {
+        source.name(found) == name && found.parent().is_some_and(|above| above.id() != source.root().id())
+    });
+    nested || declares(source, source.root(), name)
+}
+
 fn constant_of(callers: &Callers, source: &Source, access: Node) -> bool {
     let (Some(object), Some(field)) = (access.child_by_field_name("object"), access.child_by_field_name("field")) else {
         return false;
     };
     let kind = source.text(object);
-    if !kind.starts_with(char::is_uppercase) || kind.contains('.') {
+    if !kind.starts_with(char::is_uppercase) || kind.contains('.') || hidden(source, access, kind) {
         return false;
     }
     let imported = source.nodes("import_declaration").into_iter().find_map(|import| {

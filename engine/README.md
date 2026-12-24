@@ -290,11 +290,13 @@ build tool is done, in one `session` run of its own that ends after the build ph
 static initializers run; Gradle and Maven runs drop `ThreadLocalUsage` there.
 `fixedPaths` (`fixed_paths/`, #4273) lists the lines that build a path from parameters no caller passes input to; Gradle
 and Maven runs drop `PathFromParameter` there. Every call in the build outside tests must pass a literal, a constant, a
-system property or environment variable of a literal name, a `+` or `?:` of these, or a parameter that is itself so. A
-method keeps its finding when its module is published or not whole, when a string or resource names it, when a method
-reference takes it, when it or a method it overrides carries an annotation other than `@Deprecated` or `@Transactional`,
-when its class carries one a framework may call through or extends a type outside the build, when it is a setter or
-assigns the parameter, and when only tests call it.
+system property or environment variable of a literal name, a `+` or `?:` of these, or a parameter that is itself so. A constant
+is a `static final` string literal of the calling class or a compile-time constant written `Name.FIELD`; a static import is
+not followed. A method keeps its finding when its module is published or not whole, when a string or resource names it,
+when a method reference takes it, when it or a method it overrides carries an annotation `unused_methods/framework.rs`
+does not list as harmless, when its class or a class below it carries such a one or extends a type outside the build,
+when its name starts with `set` or it takes `...`, when it assigns the parameter, when a caller is not Java, and when
+only tests call it. So does a line that also builds a path in a lambda, a constructor or a field.
 `openBodies` lists the class methods with a body that a class of the build other than a test overrides, and the types declared
 twice or extended by such a type; the loop rule asks it about a client of another module (`effects/rules/loop_io/plain.rs`).
 
@@ -1982,8 +1984,9 @@ fixture and a still-reported twin for each.
   - no class of the file extends the job class, which could call its `run()` through `super`;
   - the field is a private instance field (a static one is shared by every job instance, each on its own thread),
     and the top-level class names it nowhere but bare or on `this` in the job class itself. A package-private field
-    counts too when no class of the run extends the job class and no other file of its package or of a package below it
-    takes a field of that name from the job class or from an object of unknown type (`elsewhere.rs`).
+    counts too when no class of the run extends the job class and no other top-level class of its
+    file or package takes a field of that name from the job class or from an object of unknown type
+    (`entries/package_uses.rs`).
 
   The rest of the file is read once per top-level class, and only for a class that has a job entry.
 

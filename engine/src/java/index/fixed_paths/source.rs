@@ -4,7 +4,7 @@ use crate::java::index::settle::binary_name;
 use std::path::PathBuf;
 use tree_sitter::Node;
 
-const TYPES: [&str; 5] =
+pub const TYPES: [&str; 5] =
     ["class_declaration", "enum_declaration", "record_declaration", "interface_declaration", "annotation_type_declaration"];
 const BUILDERS: [&str; 3] = ["resolve", "get", "of"];
 

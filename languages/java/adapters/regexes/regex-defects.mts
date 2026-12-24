@@ -14,7 +14,7 @@ import {
 } from '../../../../core/tooling/regex-patterns/pattern-defects.mts';
 import { withProjectEnumPredicates } from '../review-rules/enum-predicates.mts';
 import { offsetOf } from '../review-rules/java-sources.mts';
-import { runsOnceInMigration } from './migration-patterns.mts';
+import { runsOnceInMigration, staysQuick } from './migration-patterns.mts';
 import { type JavaFinding, callUntyped, findingsOf } from '../typed/java-values.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 
@@ -28,7 +28,6 @@ type PatternSite = {
 const routeSentence: RegExp = ROUTE_SENTENCE;
 const KINDS = new Map(Object.entries(JVM_REGEX_RULES).map(([kind, rule]) => [rule, kind]));
 const BACKTRACKING = 'backtracking';
-const REPEATED_GROUP = /\)[*+{]/u;
 const ESCAPES: Readonly<Record<string, string>> = {
   b: '\b',
   t: '\t',
@@ -148,9 +147,7 @@ function defectFindings(
     .filter((defect) => fieldOf(defect, 'kind') === KINDS.get(finding.rule))
     .filter(
       (defect) =>
-        !site.inMigration ||
-        fieldOf(defect, 'kind') !== BACKTRACKING ||
-        REPEATED_GROUP.test(site.pattern),
+        !site.inMigration || fieldOf(defect, 'kind') !== BACKTRACKING || !staysQuick(site.pattern),
     )
     .flatMap((defect) => {
       const key = `${textOf(fieldOf(defect, 'rule'))}\0${site.pattern}`;

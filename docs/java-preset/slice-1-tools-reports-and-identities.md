@@ -317,16 +317,19 @@ start hook. That guard is best effort: a thread started inside a method the hook
 Plugin and job hooks follow the same rules about callers and hand-offs. Spring Boot runners, `afterPropertiesSet`, CDI and
 EJB beans, other Play jobs and any other overriding method are not start hooks. A static initializer counts only for the fields of its own
 class, and so does the constructor of a class whose constructors are all private, that nothing in the file extends or
-takes as `Name::new`, and that only its own static initializers create (a singleton held in a static field). Code in a
+takes as `Name::new`, and that only its own static initializers create (a singleton held in a static field). Such a constructor has no annotation and its class none of
+Lombok's, and the file calls neither `getDeclaredConstructor` nor `newInstance`. Code in a
 lambda, an anonymous or local class, any other constructor, and any other method may run again on a request thread, so it
 stays reported.
 
-In the same runs, a write is also not reported when it can only ever store one value: the whole line is one assignment to a
-private static field of the class, whose type is `String`, a boxed type or a primitive other than `long` and `double`,
-declared alone and without an initializer; the value is built only from literals and `System.getProperty`, `System.getenv`,
-`Boolean.getBoolean`, `Integer.getInteger` or `Play.configuration.getProperty` of a literal name, with the `parse…` and
-`valueOf` methods of the boxed types, `trim`, `isEmpty` and `equals`; and every write of the field in the file is spelled
-the same.
+In the same runs, a write is also not reported when every write of the field gives it the value the settings hold, taking
+the settings as fixed while the program runs. The whole line is one assignment to a private static field of the class,
+whose type is `String`, a boxed type or a primitive other than `long` and `double`, declared alone, without an initializer
+and without an annotation but `@SuppressWarnings` or `@Deprecated`, in classes without Lombok annotations. The value is built only
+from literals, operators and `System.getProperty`, `System.getenv`, `Boolean.getBoolean`, `Integer.getInteger` or
+`Play.configuration.getProperty` of a literal name, with the `parse…` and `valueOf` methods of the boxed types, `trim`,
+`isEmpty`, `equals` and `equalsIgnoreCase`. Every write of the field in the file is spelled the same, and the file calls no
+`setProperty` or `setProperties`.
 
 A collection is filled at startup only when all of these hold. It is declared alone, as the only
 variable of its declaration; when another field starts on the reported line, the finding's column

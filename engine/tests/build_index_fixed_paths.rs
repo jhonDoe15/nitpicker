@@ -134,3 +134,36 @@ public class Store {
     let open = [("App", "public class App { public Object f(String name) { return new Store().load(\"a\", name); } }")];
     assert_eq!(lines("one-open", store, &open, false), Vec::<u64>::new());
 }
+
+#[test]
+fn a_nested_class_that_hides_a_constant_holder_keeps_the_finding() {
+    let holder = ("Cfg", "class Cfg { static final String DIR = \"c\"; }");
+    let plain = "class App { Object f() { return new Store().load(Cfg.DIR); } }";
+    assert_eq!(lines("holder", STORE, &[("App", plain), holder], false), [6]);
+    let nested = "class App { Object f() { return new Store().load(Cfg.DIR); } static class Cfg { static final String DIR = System.lineSeparator(); } }";
+    assert_eq!(lines("hidden-holder", STORE, &[("App", nested), holder], false), Vec::<u64>::new());
+    let inherited = "class App extends Base { Object f() { return new Store().load(Cfg.DIR); } } class Base { static class Cfg { static final String DIR = System.lineSeparator(); } }";
+    assert_eq!(lines("inherited-holder", STORE, &[("App", inherited), holder], false), Vec::<u64>::new());
+}
+
+#[test]
+fn a_subclass_that_opens_the_method_keeps_the_finding() {
+    let caller = ("App", "class App { Object f() { return new Store().load(\"a\"); } }");
+    let plain = ("Web", "public class Web extends Store {}");
+    assert_eq!(lines("subclass", STORE, &[caller, plain], false), [6]);
+    let open = ("Web", "public class Web extends Store implements java.util.function.Function<String, java.nio.file.Path> { public java.nio.file.Path apply(String s) { return null; } }");
+    assert_eq!(lines("open-subclass", STORE, &[caller, open], false), Vec::<u64>::new());
+}
+
+#[test]
+fn a_path_built_in_a_lambda_on_the_line_keeps_the_finding() {
+    let store = "import java.nio.file.Path;
+public class Store {
+    private final Path base = Path.of(\"/srv\");
+    public Path load(String kind, String name) {
+        return java.util.Optional.of(base.resolve(kind)).map(found -> base.resolve(name)).orElse(null);
+    }
+}";
+    let caller = ("App", "public class App { public Object f(String s) { return new Store().load(\"a\", s); } }");
+    assert_eq!(lines("lambda", store, &[caller], false), Vec::<u64>::new());
+}

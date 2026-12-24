@@ -17,10 +17,20 @@ pub fn fixed_paths(view: &View) -> Vec<Value> {
     let callers = Callers::new(view);
     let mut found = Vec::new();
     for path in candidates(view) {
+        if !builds_paths(&path) {
+            continue;
+        }
         let Some(source) = callers.source(&path) else { continue };
         found.extend(settled(&callers, &source).into_iter().map(|line| json!({ "source": path, "line": line })));
     }
     found
+}
+
+fn builds_paths(path: &str) -> bool {
+    std::fs::read(path).is_ok_and(|bytes| {
+        let text = String::from_utf8_lossy(&bytes);
+        ["resolve(", "Path.of(", "Paths.get(", "File("].iter().any(|call| text.contains(call))
+    })
 }
 
 fn candidates(view: &View) -> BTreeSet<String> {
@@ -47,7 +57,10 @@ fn candidates(view: &View) -> BTreeSet<String> {
 fn settled(callers: &Callers, source: &Source) -> Vec<usize> {
     let mut lines: BTreeMap<usize, bool> = BTreeMap::new();
     for (node, arguments) in path_nodes(source) {
-        let Some(method) = source.method_around(node) else { continue };
+        let Some(method) = source.method_around(node) else {
+            lines.insert(source.line(node), false);
+            continue;
+        };
         let parameters = source.parameters(method);
         let used: BTreeSet<usize> = arguments
             .iter()

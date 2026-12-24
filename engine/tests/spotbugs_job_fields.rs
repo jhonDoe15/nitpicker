@@ -63,5 +63,10 @@ fn a_field_other_code_can_touch_is_still_reported() {
     for other in others {
         assert_eq!(lines(JOB, &[("m/Watch.java", &format!("package m;\n{other}\n"))]), [6], "{other}");
     }
+    for other in &others[..3] {
+        assert_eq!(lines(&format!("{JOB}{other}\n"), &[]), [6], "beside: {other}");
+    }
+    let bare = |text: &str| text.replace("package m;", "");
+    assert_eq!(lines(&bare(JOB), &[("m/Watch.java", others[0])]), [6]);
     assert_eq!(lines(&JOB.replace("private void compute", "public void compute"), &[]), [6]);
 }

@@ -47,6 +47,7 @@ describe('a static field that instance code sets from the settings', () => {
     ['private static String mode = "x";', 'System.getenv("MODE")'],
     ['static String mode;', 'System.getenv("MODE")'],
     ['private static long mode;', 'Long.parseLong(System.getenv("MODE"))'],
+    ['@lombok.Setter private static String mode;', 'System.getenv("MODE")'],
     ['private static List<String> mode;', 'List.of(System.getenv("MODE"))'],
   ])('stays reported otherwise: %s = %s', (field, value) => {
     expect(settled(written(field, value))).toBe(false);
@@ -56,6 +57,8 @@ describe('a static field that instance code sets from the settings', () => {
     'void again() { mode = System.getenv("OTHER"); }',
     'void again() { Gear.mode = null; }',
     'void again() { mode += "x"; }',
+    'void again(String s) { (mode) = s; }',
+    'void again(String s) { System.setProperty("MODE", s); load(); }',
   ])('stays reported beside another write: %s', (rest) => {
     expect(settled(written(TEXT, 'System.getenv("MODE")', rest))).toBe(false);
   });
@@ -83,6 +86,8 @@ describe('a static field that a constructor sets', () => {
     `${HELD}\n${MADE}\nstatic class Cog extends Gear { }`,
     `${HELD}\n${MADE}\nGear next = new Gear();`,
     `static int count;\n${MADE}`,
+    `${HELD}\n@Inject ${MADE}`,
+    `${HELD}\n${MADE}\nGear make() { return Gear.class.getDeclaredConstructor().newInstance(); }`,
     `${HELD}\n${MADE.replace('count = 1', 'Other.count = 1')}`,
     `${HELD}\n${MADE.replace('count = 1;', 'pool.execute(() -> { count = 1; });')}`,
   ])('stays reported otherwise: %s', (body) => {

@@ -34,23 +34,43 @@ const field = (pattern: string, modifiers = 'private static final') =>
 
 describe('a pattern in a database migration', () => {
   it.each([
-    FLYWAY,
-    `class V2__Links extends ${BASE}`,
-    'import liquibase.change.custom.*;\nclass Links implements CustomTaskChange',
-    'import io.mongock.api.annotations.ChangeUnit;\n@ChangeUnit(id = "", order = "")\nclass Links',
-  ])('may take polynomial time, since it runs once: %s', (header) => {
-    const body = `  public void execute() { value.matches(${SLOW}); }`;
-    expect(reported(header.replaceAll('"', "'"), body)).toBe(0);
-    expect(reported(header.replaceAll('"', "'"), field(SLOW))).toBe(0);
+    [FLYWAY, 'public void migrate(Context c)'],
+    [`class V2__Links extends ${BASE}`, 'public void migrate(final Context c)'],
+    [
+      'import liquibase.change.custom.*;\nclass Links implements CustomTaskChange',
+      'public void execute(Database d)',
+    ],
+    [
+      'import io.mongock.api.annotations.*;\n@ChangeUnit(id = ID)\nclass Links',
+      '@Execution public void change()',
+    ],
+  ])('may take quadratic time, since it runs once: %s', (header, entry) => {
+    const use = `${entry} { LINK.matcher(value).find(); }`;
+    expect(reported(header, `  ${entry} { value.matches(${SLOW}); }`)).toBe(0);
+    expect(reported(header, `${field(SLOW)}\n${use}`)).toBe(0);
+    expect(
+      reported(
+        header,
+        `${field(SLOW)}\n${entry} { run(); }\nprivate void run() { LINK.split(v); }`,
+      ),
+    ).toBe(0);
   });
 
-  it('is still reported when it can hang, or when other code can reach it', () => {
-    expect(reported(FLYWAY, field(HANGING))).toBe(1);
-    expect(reported(FLYWAY, field(String.raw`"^([a-z]*[a-z0-9]*;)*$"`))).toBe(1);
-    expect(reported(FLYWAY, field(SLOW, 'static final'))).toBe(1);
-    expect(reported(FLYWAY, `  static boolean is(String s) { return s.matches(${SLOW}); }`)).toBe(
-      1,
-    );
+  it.each([HANGING, '"^([a-z]*[a-z0-9]*;)*$"', '"^a*a*a*a*a*$"', String.raw`"^(a*)\\1*b$"`])(
+    'is still reported when it can hang: %s',
+    (pattern) => {
+      expect(reported(FLYWAY, field(pattern))).toBe(1);
+    },
+  );
+
+  it.each([
+    field(SLOW, 'static final'),
+    `  static boolean is(String s) { return s.matches(${SLOW}); }`,
+    `  public boolean migrate(String s) { return s.matches(${SLOW}); }`,
+    `${field(SLOW)}\n  public static boolean is(String s) { return LINK.matcher(s).matches(); }`,
+    `${field(SLOW)}\n  public boolean is(String s) { return run(s); }\n  private boolean run(String s) { return LINK.matcher(s).matches(); }`,
+  ])('is still reported when other code can reach it: %s', (body) => {
+    expect(reported(FLYWAY, body)).toBe(1);
   });
 
   it('is still reported in any other class', () => {

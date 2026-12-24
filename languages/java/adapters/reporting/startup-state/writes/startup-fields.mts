@@ -23,7 +23,11 @@ export function firstCode(clean: string, line: number): number {
   return found === -1 ? start : start + found;
 }
 
-export function fieldOffset(facts: JavaFile, line: number, column: number | undefined) {
+export function fieldOffset(
+  facts: JavaFile,
+  line: number,
+  column: number | undefined,
+): number | undefined {
   const start = offsetOfLine(facts.clean, line);
   if (column !== undefined) {
     return start + column - 1;

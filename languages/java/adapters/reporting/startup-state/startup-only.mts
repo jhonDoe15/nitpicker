@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { pathInside } from '../../../../../shared/filesystem.mts';
 import {
   javaOutline,
   type Member,
@@ -36,7 +36,7 @@ import { INERT, fieldOffset, firstCode, isPlainPrivateField } from './writes/sta
  * The Java preset docs list every condition.
  */
 export type StartupFacts = {
-  /** Whether the line runs only at startup, or writes its field the one value the settings give. */
+  /** Whether the line runs only at startup, or gives its field the value the settings hold. */
   readonly atStartup: (file: string, line: number) => boolean;
   /**
    * Whether the private static collection declared on the line, at the column when one is known,
@@ -236,7 +236,8 @@ function filledAtStartup(project: Project, facts: FileFacts, offset: number): bo
 }
 
 function sourceText({ projectRoot }: IndexRoots, file: string): string {
-  return readFileSync(path.resolve(projectRoot, file), 'utf8');
+  const found = pathInside(projectRoot, file);
+  return found === undefined ? '' : readFileSync(found, 'utf8');
 }
 
 function startupFacts(roots: IndexRoots): StartupFacts {

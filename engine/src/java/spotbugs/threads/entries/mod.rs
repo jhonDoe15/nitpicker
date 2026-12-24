@@ -8,12 +8,15 @@
 //! `doJobWithResult()` of a Play `Job`, found by type, that no
 //! code of the top-level class calls or names directly, since a direct call runs it on the caller's thread too, in a
 //! class that no class of the file extends, and only for an instance field nothing outside the class's own code
-//! names: a private one, or a package-private one of a class no class of the run extends (`elsewhere.rs`): a static field is shared by every job instance, each on its own thread. Any other public method of a
+//! names: a private one, or a package-private one of a class no class of the run extends (`package_uses.rs`): a static field is shared by every job instance, each on its own thread. Any other public method of a
 //! shared object may run on several threads at once. What remains: one job instance handed to several threads at
 //! once runs its `run()` concurrently, and is no longer reported. What the checks need from the rest of the file is
 //! read once per top-level class (`Scan`), and only for a class that has a job entry at all.
 use super::super::Context;
 use super::{Method, PrivateCall};
+
+mod package_uses;
+
 use crate::engine::source::{children, named_children, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use std::cell::RefCell;
@@ -141,7 +144,7 @@ fn confined(context: &Context, own: &str, body: Node, scan: &Scan) -> HashSet<(S
     let reached = |field: &String| scan.named.get(field).is_some_and(|uses| uses.iter().any(|(within, plain)| *within != body.id() || !plain));
     let kept: Vec<(bool, String)> = named.filter(|(_, field)| !reached(field)).collect();
     let shared: Vec<&str> = kept.iter().filter(|(private, _)| !private).map(|(_, field)| field.as_str()).collect();
-    let touched = super::elsewhere::touched(context, own, &shared);
+    let touched = package_uses::touched(context, own, below_root(body, "program"), &shared);
     kept.iter().filter(|(_, field)| !touched.contains(field)).map(|(_, field)| (own.to_string(), field.clone())).collect()
 }
 
