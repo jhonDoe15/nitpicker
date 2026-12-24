@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { project, removeProjects } from '../../spring/__tests__/spring-config-projects.mts';
 import { withoutBackReferences } from './back-references.mts';
+import { entityModel } from './entity-model.mts';
 
 const ROOT = 'src/main/java/shop';
 const RULE_FILE = `${ROOT}/Rule.java`;
@@ -139,5 +140,86 @@ describe('lazy fetching findings on a back-reference', () => {
     const audit =
       'package shop;\n@Entity\npublic class Audit {\n  @ManyToOne\n  private Rule rule;\n}\n';
     expect(kept({ [`${ROOT}/Audit.java`]: audit })).toBe(1);
+  });
+});
+
+describe('a back-reference of an unusual entity', () => {
+  const base = (annotation: string) =>
+    `package shop;\n@${annotation}\npublic class Base {\n  long id;\n}\n`;
+  const child = { [RULE_FILE]: rule.replace('class Rule', 'class Rule extends Base') };
+
+  it('is dropped when its parent class is only a mapped superclass', () => {
+    expect(kept({ ...child, [`${ROOT}/Base.java`]: base('MappedSuperclass') })).toBe(0);
+  });
+
+  it('stays when its parent class is an entity itself', () => {
+    expect(kept({ ...child, [`${ROOT}/Base.java`]: base('Entity') })).toBe(1);
+  });
+
+  it('stays on the side that does not own the column', () => {
+    const root = project({ [RULE_FILE]: rule, [`${ROOT}/Owner.java`]: owner }, { jpa: false });
+    const found = [{ tool: 'pmd', rule: 'JpaLazyFetching', path: `${ROOT}/Owner.java` }];
+    const inverse = found.map((finding) => ({ ...finding, location: { line: 4 } }));
+
+    expect(withoutBackReferences(inverse, { projectRoot: root, sourceRoots: ['src'] })).toEqual(
+      inverse,
+    );
+    expect(withoutBackReferences(found, { projectRoot: root, sourceRoots: ['src'] })).toEqual(
+      found,
+    );
+  });
+
+  it('reads relations of Kotlin files and of element types it cannot name', () => {
+    const files = {
+      [`${ROOT}/Loose.kt`]: '@ManyToOne\nOwner loose;\n',
+      [`${ROOT}/Wild.java`]:
+        'package shop;\nclass Wild {\n  @ManyToMany\n  private List<?> items;\n}\n',
+    };
+    const root = project(files, { jpa: false });
+    const { relations } = entityModel(root, ['src']);
+
+    expect(relations.map(({ owner: found, element }) => [found, element])).toEqual([
+      ['', 'Owner'],
+      ['Wild', ''],
+    ]);
+  });
+
+  it.each([
+    ['no query names the entity', '  Rule first();', 0],
+    ['the query has no alias', '  @Query("select 1 from Rule where owner = :o")\n  int f();', 0],
+  ])('drops or keeps a finding when %s', (_name, methods, count) => {
+    expect(
+      kept({ [`${ROOT}/Rules.java`]: repository(methods.startsWith('  Rule ') ? '' : methods) }),
+    ).toBe(count);
+  });
+
+  it('ignores a repository of another entity', () => {
+    const other = 'package shop;\npublic interface Others extends JpaRepository<Other, Long> {}\n';
+
+    expect(kept({ [`${ROOT}/Others.java`]: other })).toBe(0);
+  });
+
+  it('stays for a repository exported over REST', () => {
+    const exported = repository('').replace('public', '@RepositoryRestResource\npublic');
+
+    expect(kept({ [`${ROOT}/Rules.java`]: exported })).toBe(1);
+  });
+
+  it('stays for a findAll on the repository name itself', () => {
+    const files = { [`${ROOT}/Rules.java`]: repository('') };
+
+    expect(kept({ ...files, ...service('  Object all() { return Rules.findAll(); }') })).toBe(1);
+  });
+
+  it('stays for a Kotlin file that names the entity', () => {
+    expect(kept({ [`${ROOT}/Use.kt`]: 'val x: Rule? = null\n' })).toBe(1);
+  });
+});
+
+describe('a repository no variable holds', () => {
+  it('drops the finding when nothing reads it in bulk', () => {
+    const generic = repository('').replace('Rules extends', 'Rules<T> extends');
+
+    expect(kept({ [`${ROOT}/Rules.java`]: generic })).toBe(0);
   });
 });

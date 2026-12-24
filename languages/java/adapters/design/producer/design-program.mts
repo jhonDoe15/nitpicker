@@ -5,7 +5,6 @@ import path from 'node:path';
 import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
 import { javaCommand, runJava } from '../../../maven/maven-command.mts';
 import { cacheDirectory, publishDirectory } from '../../../maven/maven-tools.mts';
-import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { type JavaEnvironment, type JavaSpawn, callUntyped } from '../../typed/java-values.mts';
 import { PATTERN_SWITCH_JDK, javacBeside } from './design-jdk.mts';
@@ -46,20 +45,12 @@ function versionText(name: string, executable: string, spawn: JavaSpawn): string
     .join('\n');
 }
 
-function inside(root: string, name: string): string {
-  const full = resolveInside(root, name);
-  if (full === undefined) {
-    throw new Error(`${TOOL}: ${name} is outside ${root}`);
-  }
-  return full;
-}
-
 function designSources(directory: string = SOURCE_DIRECTORY): string[] {
   return readdirSync(directory, { recursive: true, encoding: 'utf8' })
     .map((name) => name.replaceAll('\\', '/'))
     .filter((name) => name.endsWith('.java'))
     .sort()
-    .map((name) => inside(directory, name));
+    .map((name) => path.join(directory, name));
 }
 
 function keyOf(sources: readonly string[], java: string | undefined, spawn: JavaSpawn): string {
@@ -95,7 +86,7 @@ export function compileDesignProgram({
   const root = cache ?? textOf(cacheDirectory('design-facts', environment));
   mkdirSync(root, { recursive: true });
   const javac = javacBeside(java);
-  const classes = inside(root, keyOf(sources, java, spawn));
+  const classes = path.join(root, keyOf(sources, java, spawn));
   if (existsSync(classes)) {
     return classes;
   }

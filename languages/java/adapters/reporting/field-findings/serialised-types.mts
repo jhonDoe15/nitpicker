@@ -1,5 +1,6 @@
 import { classAt, methodAt, parenthesisEnd, type JavaSource } from '../source-facts/java-model.mts';
 import type { SourceIndex } from '../source-facts/source-index.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const WRITE_CALL =
   /\b(?:toJson|writeValueAsString|writeValueAsBytes|writeValue|valueToTree)\s*\(/gu;
@@ -14,7 +15,7 @@ function typesIn(text: string, variable: string): string[] {
   const inferred = String.raw`\bvar\s+${variable}\s*=\s*new\s+([\w$.]+(?:\s*<[^;()]*>)?)`;
   return [typed, inferred].flatMap((pattern) =>
     [...text.matchAll(new RegExp(pattern, 'gu'))].flatMap(
-      (match) => match[1]?.match(CAPITALIZED) ?? [],
+      (match) => present(match[1]).match(CAPITALIZED) ?? [],
     ),
   );
 }
@@ -43,7 +44,7 @@ export function serialisedTypes(index: SourceIndex): string[] {
         declaredTypes(source, open, name),
       );
       const self = THIS.test(given) ? [classAt(source, open)?.name ?? ''] : [];
-      return [...created.map((found) => found[1] ?? ''), ...held, ...self];
+      return [...created.map((found) => present(found[1])), ...held, ...self];
     });
   });
 }

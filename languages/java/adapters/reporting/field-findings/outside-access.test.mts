@@ -156,3 +156,28 @@ describe('CT_CONSTRUCTOR_THROW advice', () => {
     );
   });
 });
+
+describe('findings that name no source', () => {
+  it('keeps an unread field of a published class it cannot find, and an entry set with no file', () => {
+    const found = [
+      result(UNREAD, 'demo.Gone.field'),
+      { ruleId: ENTRY_SETS, message: { arguments: [] } },
+    ];
+
+    expect(remaining({ 'demo/Event.java': EVENT }, found, true)).toBe(2);
+  });
+
+  it('counts a written object held by no class', () => {
+    const files = {
+      'demo/Sink.java':
+        'interface Sink {\n  default void a(Object value) {\n    json.toJson(value);\n' +
+        '    json.toJson(this);\n    json.toJson("x");\n  }\n}\n',
+      'demo/Holder.java':
+        'class Holder {\n  String text = json.toJson(new Box());\n' +
+        '  void b() {\n    var made = new outer.inner();\n    json.toJson(made);\n  }\n}\n',
+      'demo/Box.java': 'class Box {\n  public String source;\n}\n',
+    };
+
+    expect(remaining(files, [result(UNREAD, 'Box.source'), result(UNREAD, 'Sink.source')])).toBe(1);
+  });
+});

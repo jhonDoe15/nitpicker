@@ -36,7 +36,7 @@ function filtersDerived(method: string, field: string): boolean {
   const predicate = /^(?:find|read|get|query|search|stream|delete|remove)\w*?By(\w+)$/u.exec(
     method,
   );
-  const conditions = (predicate?.[1] ?? '').split('OrderBy')[0] ?? '';
+  const conditions = (predicate?.[1] ?? '').replace(/OrderBy[\s\S]*$/u, '');
   const filtered = new RegExp(
     String.raw`(?:^|And)(?:Id|${capitalized(field)}(?:_?Id)?)(?:Equals|Is)?(?=$|And)`,
     'u',
@@ -73,10 +73,14 @@ function declaredQueryIsSafe(annotations: string, method: string, target: Target
   return filtersDerived(method, target.field);
 }
 
+function lastSegment(dotted: string): string {
+  return dotted.slice(dotted.lastIndexOf('.') + 1);
+}
+
 function supertypesOf(clause: string): { name: string; argument: string }[] {
   return [...clause.matchAll(SUPERTYPE)].map(([, name = '', argumentList = '']) => ({
-    name: name.split('.').at(-1) ?? '',
-    argument: argumentList.split(',')[0]?.trim().split('.').at(-1) ?? '',
+    name: lastSegment(name),
+    argument: lastSegment(argumentList.replace(/,[\s\S]*$/u, '').trim()),
   }));
 }
 

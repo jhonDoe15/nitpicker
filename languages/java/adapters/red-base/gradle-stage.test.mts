@@ -241,3 +241,32 @@ describe('assertGradleSucceeded', () => {
     expect(messageOf(error)).toBe('timed out');
   });
 });
+
+describe('a Gradle run that reports no output', () => {
+  const stage = (result: GradleResult): unknown => {
+    try {
+      assertGradleSucceeded(result, '/p', {
+        reportBase: '/none',
+        since: 0,
+        checkTests: false,
+        command: 'gradle',
+        budget: {},
+      });
+    } catch (error) {
+      return error;
+    }
+    return undefined;
+  };
+
+  it('says that there is no diagnostic output', () => {
+    expect(messageOf(stage({ status: 1 }))).toBe(
+      'Java preset failed on your change: no diagnostic output',
+    );
+  });
+
+  it('records a timeout of no stated minutes when the budget sets no command timeout', () => {
+    const error = stage({ error: Object.assign(new Error('late'), { code: 'ETIMEDOUT' }) });
+
+    expect(fieldOf(error, 'timedOut')).toEqual({ build: 'Gradle', minutes: 0 });
+  });
+});

@@ -1,22 +1,19 @@
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { fieldsOf } from '../../../../shared/values/readers.mts';
 import { type GradleInvocation, executeGradle } from './gradle-execution.mts';
 
 function isInvocation(value: unknown): value is GradleInvocation {
+  const { command, args, options } = fieldsOf(value);
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    'command' in value &&
-    typeof value.command === 'string' &&
-    'args' in value &&
-    Array.isArray(value.args) &&
-    'options' in value &&
-    typeof value.options === 'object' &&
-    value.options !== null
+    typeof command === 'string' &&
+    Array.isArray(args) &&
+    typeof options === 'object' &&
+    options !== null
   );
 }
 
-async function readInvocation(input: AsyncIterable<Buffer>): Promise<GradleInvocation> {
+export async function readInvocation(input: AsyncIterable<Buffer>): Promise<GradleInvocation> {
   const chunks: Buffer[] = [];
   for await (const chunk of input) {
     chunks.push(chunk);

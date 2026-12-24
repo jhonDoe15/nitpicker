@@ -47,6 +47,7 @@ const javaBinary: (name: string) => string = javaCommand;
 import { HEAD_TESTS_TOOL } from './red-base/tests-failed.mts';
 import { CUSTOM_RULES_ANALYZER } from '../../../shared/custom-rules/settings.mts';
 import { EXECUTION_INPUTS } from '../../../shared/input-sets/inputs.mts';
+import { present } from '../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 const packageRoot = path.resolve(import.meta.dirname, '../../..');
 const runnerPath = sourcePath(path.join(import.meta.dirname, 'java-runner.mjs'));
@@ -190,7 +191,7 @@ function hashConfiguration(): string {
   const contents = configurationContents();
   for (const relativePath of [...contents.keys()].sort()) {
     hash.update(`${relativePath}\0`);
-    hash.update(contents.get(relativePath) ?? '');
+    hash.update(present(contents.get(relativePath)));
     hash.update('\0');
   }
   return hash.digest('hex');

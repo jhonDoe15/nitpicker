@@ -122,3 +122,22 @@ describe('lineLocator', () => {
     ]);
   });
 });
+
+describe('javaSpans of members that call something', () => {
+  it('names a field whose value is a call by the field, and a block without a name', () => {
+    const source = [
+      'class A {',
+      '  Runnable job = make(() -> {',
+      '  });',
+      '  static {',
+      '  }',
+      '}',
+    ].join('\n');
+
+    expect(javaSpans(source)).toStrictEqual([
+      { kind: 'member', name: 'A#job@2', start: 2, end: 3 },
+      { kind: 'member', name: 'A#<init>@4', start: 4, end: 5 },
+      { kind: 'class', name: 'A', start: 1, end: 6 },
+    ]);
+  });
+});

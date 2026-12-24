@@ -20,10 +20,7 @@ export const STRUCTURE_SKIPPED = 'structure-skipped.txt';
 export const DETEKT_SKIPPED = 'detekt-skipped.txt';
 
 function reasonIn(reportRoot: string, file: string): string | undefined {
-  const full = path.resolve(reportRoot, file);
-  if (!full.startsWith(path.resolve(reportRoot) + path.sep)) {
-    return undefined;
-  }
+  const full = path.join(reportRoot, file);
   return existsSync(full) ? readFileSync(full, 'utf8').trim() : undefined;
 }
 

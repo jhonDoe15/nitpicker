@@ -69,11 +69,7 @@ export function springArchFindings(context: ReportContext): unknown {
 }
 
 function archunitReportText(archunitRoot: string, name: string): string {
-  const resolved = path.resolve(archunitRoot, name);
-  if (!resolved.startsWith(path.resolve(archunitRoot) + path.sep)) {
-    throw new Error(`ArchUnit report ${name} is outside ${archunitRoot}.`);
-  }
-  const real = realpathSync(resolved);
+  const real = realpathSync(path.join(archunitRoot, name));
   if (!real.startsWith(realpathSync(archunitRoot) + path.sep)) {
     throw new Error(`ArchUnit report ${name} is outside ${archunitRoot}.`);
   }

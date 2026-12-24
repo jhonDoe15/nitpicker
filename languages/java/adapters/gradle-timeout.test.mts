@@ -3,9 +3,22 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createJavaAnalyzer } from './java-analyzer.mts';
-import { MAVEN_FAILURE_RULE, analyzeJavaSnapshot, withPitDeadline } from './java-runner.mts';
+import {
+  MAVEN_FAILURE_RULE,
+  analyzeJavaSnapshot,
+  runJava,
+  withHeadPolicy,
+  withPitDeadline,
+} from './java-runner.mts';
+import {
+  TROUBLESHOOTING_ANCHORS,
+  troubleshootingLinkOf,
+  withTroubleshooting,
+} from '../../../shared/messages/troubleshooting.mts';
 import { fieldOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
+
+const GRADLE_FAILURE = 'gradle-failure';
 
 const spawnMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => unknown>());
 
@@ -168,5 +181,91 @@ describe('the deadline of Maven mutation testing', () => {
       withPitDeadline(budget, { NITPICKER_ANALYZER_TIMEOUT_MS: String(10 * MINUTE_MS) }, 0)
         .pitDeadlineMs,
     ).toBe(8 * MINUTE_MS);
+  });
+});
+
+function failedWith(thrown: Error, snapshot: 'base' | 'head' = 'head') {
+  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-failed-'));
+  roots.push(root);
+  const spawn = () => {
+    throw thrown;
+  };
+  return analyzeJavaSnapshot(root, { gradle: 'gradle', policy: { snapshot }, spawn }).findings;
+}
+
+function explained(message: string): Error {
+  return Object.defineProperty(new Error(message), 'explained', { value: true });
+}
+
+describe('the message of a build that failed', () => {
+  const link = String(
+    troubleshootingLinkOf(withTroubleshooting('x', TROUBLESHOOTING_ANCHORS.gradleFails)),
+  );
+
+  it('is cut before its troubleshooting link', () => {
+    expect(failedWith(new Error('x'.repeat(5000))).map(({ message }) => message)).toEqual([
+      `${'x'.repeat(4000)}...\n${link}`,
+    ]);
+  });
+
+  it('is cut before the Gradle log line when it names no link', () => {
+    const log = '\nFull Gradle log: logs/java-head-gradle.log';
+    const found = failedWith(explained(`${'z'.repeat(5000)}${log}`));
+
+    expect(found.map(({ message }) => message)).toEqual([`${'z'.repeat(4000)}...${log}`]);
+  });
+
+  it('keeps a short message with no log line whole', () => {
+    const log = '\nFull Gradle log: logs/java-head-gradle.log';
+    const found = failedWith(explained(`${'w'.repeat(3990)}${log}`));
+
+    expect(found.map(({ message }) => message)).toEqual([`${'w'.repeat(3990)}${log}`]);
+  });
+
+  it('keeps more of a failure that names failing tests', () => {
+    const thrown = Object.assign(explained('y'.repeat(41_000)), { failures: [{}] });
+
+    expect(failedWith(thrown).map(({ rule, message }) => [rule, message])).toEqual([
+      ['tests-failed', `${'y'.repeat(40_000)}...`],
+    ]);
+  });
+
+  it('is a build failure when the list of failing tests is empty', () => {
+    const thrown = Object.assign(explained('empty'), { failures: [] });
+
+    expect(failedWith(thrown).map(({ rule }) => rule)).toEqual([GRADLE_FAILURE]);
+  });
+
+  it('is an internal error for a mistake of the analyzer itself', () => {
+    expect(failedWith(new TypeError('broken')).map(({ rule }) => rule)).toEqual(['internal-error']);
+  });
+
+  it('lists the compile errors of the change, but not of the base', () => {
+    const errors = [{ path: 'src/A.java', line: 3, message: 'cannot find symbol' }];
+    const thrown = Object.assign(explained('compile'), { compileErrors: errors });
+
+    expect(failedWith(thrown).map(({ path: file }) => file)).toEqual(['src/A.java', '.']);
+    expect(failedWith(thrown, 'base').map(({ rule }) => rule)).toEqual([GRADLE_FAILURE]);
+  });
+
+  it('reads the project of the arguments with no options given', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-arguments-'));
+    roots.push(root);
+    spawnMock.mockReturnValue({ error: explained('no Gradle') });
+
+    expect(runJava(['--project-root', root]).findings.map(({ rule }) => rule)).toEqual([
+      GRADLE_FAILURE,
+    ]);
+  });
+});
+
+describe('the head policy of a voted Java formatter', () => {
+  it('says that the formatter was voted', () => {
+    const voted = withHeadPolicy({}, { votedConventions: ['java.formatter'] });
+
+    expect([voted.javaStyleVoted, withHeadPolicy({}, {}).javaStyleVoted]).toEqual([
+      true,
+      undefined,
+    ]);
   });
 });

@@ -4,6 +4,7 @@ import { readCouplingFindings } from '../metrics/java-coupling.mts';
 import {
   SPRING_LAYER_PACKAGES,
   SPRING_WIRING_PACKAGES,
+  featurePlan,
   springRootFolders,
 } from './feature-layout.mts';
 import { readFeatureGraph } from './feature-findings.mts';
@@ -14,6 +15,8 @@ import {
   rows,
 } from './test-support/feature-project.mts';
 import { byText as byTextUntyped } from '../../../../shared/text-order/by-text.mts';
+
+const INVOICE_FILE = 'Invoice.java';
 
 const byText: (left: string, right: string) => number = byTextUntyped;
 const { project: featureProject, remove } = featureProjects();
@@ -44,7 +47,7 @@ const EDGES: [string, string][] = [
 const BOUNDARY = {
   rule: 'spring-feature-boundary',
   className: `${ROOT}.billing.Invoice`,
-  fileName: 'Invoice.java',
+  fileName: INVOICE_FILE,
   detail: `${ROOT}.orders.internal.OrderRepository`,
 };
 
@@ -204,5 +207,46 @@ describe('springRootFolders', () => {
     ];
 
     expect(springRootFolders([ROOT], classes)).toEqual([FOLDER, 'src/main/kotlin']);
+  });
+});
+
+describe('a feature plan of a Spring report', () => {
+  const invoice = {
+    name: `${ROOT}.billing.Invoice`,
+    file: INVOICE_FILE,
+    packageName: `${ROOT}.billing`,
+    qualifier: '',
+  };
+  const graph = {
+    classes: [invoice],
+    edges: [],
+    libraryEdges: [],
+    resolve: (_qualifier: string, name: string) => (name === invoice.name ? invoice : undefined),
+  };
+
+  it('covers no edge of a violation whose classes are unknown and keeps configured shared roots', () => {
+    const violation = (detail: string, className: string) => ({
+      rule: 'spring-feature-boundary',
+      className,
+      detail,
+      fileName: INVOICE_FILE,
+    });
+    const reports = [
+      {
+        qualifier: '',
+        root: undefined,
+        violations: [
+          violation(invoice.name, 'com.acme.Unknown'),
+          violation('com.acme.Unknown', invoice.name),
+        ],
+      },
+    ];
+
+    const plan = featurePlan({ sharedRoots: ['**/shared'] }, reports, graph);
+
+    expect([plan.covered, plan.boundaryRules]).toEqual([
+      new Set(),
+      ['feature-internal-import', 'shared-imports-feature'],
+    ]);
   });
 });

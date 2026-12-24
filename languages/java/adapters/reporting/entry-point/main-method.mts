@@ -1,6 +1,7 @@
 import { mainMethodLines } from '../../review-rules/source-declarations.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import { fieldOf, listOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
+import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type MainMethods = { readonly ranges: readonly (readonly number[])[]; readonly lines: string[] };
 type ReadSource = (file: string) => string | undefined;
@@ -45,7 +46,7 @@ export function withoutMainMethodFindings(
     if (typeof line !== 'number' || found === undefined || !inRanges(found, line)) {
       return false;
     }
-    const printed = PRINT_STACK_TRACE.test(found.lines[line - 1] ?? '');
+    const printed = PRINT_STACK_TRACE.test(present(found.lines[line - 1]));
     return !(fieldOf(finding, 'rule') === 'SystemOut' && printed);
   }
   return findings.filter(
