@@ -69,12 +69,10 @@ function pairKeys(source: SourceText, { start, text }: AttributeValue): KeyAt[] 
 function annotationKeys(source: SourceText): KeyAt[] {
   return [...source.code.matchAll(TEST_ANNOTATION)].flatMap((match) => {
     const annotation = String(match[1]);
-    const isOverride = annotation === 'TestPropertySource' || /Test$/u.test(annotation);
-    return isOverride
-      ? attributeValues(argumentsAt(source, match.index + match[0].length - 1), annotation).flatMap(
-          (value) => pairKeys(source, value),
-        )
-      : [];
+    return attributeValues(
+      argumentsAt(source, match.index + match[0].length - 1),
+      annotation,
+    ).flatMap((value) => pairKeys(source, value));
   });
 }
 

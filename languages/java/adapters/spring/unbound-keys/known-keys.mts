@@ -133,7 +133,7 @@ function corrected(index: KnownIndex, key: string): string | undefined {
   );
   const parent = segments.slice(0, depth).join('.');
   const near = childrenOf(index, parent).find((node) =>
-    isTypo(segments[depth] ?? '', node.replace(/^.*\./su, '')),
+    isTypo(String(segments[depth]), node.replace(/^.*\./su, '')),
   );
   return near === undefined ? undefined : [near, ...segments.slice(depth + 1)].join('.');
 }
