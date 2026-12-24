@@ -54,7 +54,7 @@ export function mavenRename({ file, texts, failsafeBuilt }: Renaming): Planned {
   const fix: RecipeFix = {
     finding: { ...RULE, path: file.path, line: 1 },
     edits: [
-      { type: 'write', path: target, text: file.text.replace(word, renamed) },
+      { type: 'write', path: target, text: file.text.replace(word, () => renamed) },
       { type: 'delete', path: file.path },
     ],
   };

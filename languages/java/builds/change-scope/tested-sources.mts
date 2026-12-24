@@ -34,7 +34,7 @@ const IDENTIFIER = /[A-Za-z_$][\w$]*/gu;
 const TEST_AFFIXES = /^Test(?=[A-Z])|(?:Tests?|IT|ITCase|Specs?)$/gu;
 
 function sourcePath(root: string, file: string): string | undefined {
-  const full: unknown = pathInside(root, file);
+  const full = pathInside(root, file);
   return typeof full === 'string' ? full : undefined;
 }
 
@@ -76,11 +76,8 @@ function namesInOrder(testPath: string, text: string): string[] {
 }
 
 function productionIndex(root: string): ProductionIndex {
-  const byName = new Map<string, string[]>();
-  for (const file of textsOf(listedProjectFiles(root, JVM_FILES)).filter(isJvmProductionPath)) {
-    const name = path.posix.basename(file).replace(/\.\w+$/u, '');
-    byName.set(name, [...(byName.get(name) ?? []), file]);
-  }
+  const files = textsOf(listedProjectFiles(root, JVM_FILES)).filter(isJvmProductionPath);
+  const byName = Map.groupBy(files, (file) => path.posix.basename(file).replace(/\.\w+$/u, ''));
   return { root, byName, packages: new Map() };
 }
 

@@ -17,6 +17,9 @@ import {
   positiveInteger as untypedPositiveInteger,
 } from '../../../../../shared/rules/finding-parts.mts';
 
+const FILES = 'files';
+const TYPES = 'types';
+
 type DeadCodeFinding = Finding & { readonly allowedForm?: string };
 
 type NamedFinding = { readonly name?: string; readonly finding: DeadCodeFinding };
@@ -49,9 +52,9 @@ const positiveInteger: (value: unknown) => number | undefined = untypedPositiveI
 
 const DEAD_CODE_DECLARATIONS = new Map([
   ['exports', 'Export'],
-  ['types', 'Exported type'],
+  [TYPES, 'Exported type'],
 ]);
-const DECLARATION_CATEGORIES = new Set(['files', 'exports', 'types']);
+const DECLARATION_CATEGORIES = new Set([FILES, 'exports', TYPES]);
 const PACKAGE_RULES = new Map<string, string>([
   ['dependencies', PACKAGE_RULE_IDS.unusedDependency],
   ['devDependencies', PACKAGE_RULE_IDS.unusedDependency],
@@ -66,7 +69,7 @@ export function normalizeDeadCode(
 ): DeadCodeFinding[] {
   const nextOccurrence = occurrenceCounter();
   return [
-    ...listOf(fieldOf(report, 'files')).flatMap((file) => unusedFileFindings(file, analyzerName)),
+    ...listOf(fieldOf(report, FILES)).flatMap((file) => unusedFileFindings(file, analyzerName)),
     ...listOf(fieldOf(report, 'issues')).flatMap((issue) =>
       issueFindings({ issue: fieldsOf(issue), analyzerName, nextOccurrence }),
     ),
@@ -90,7 +93,7 @@ function unusedFileFindings(file: unknown, analyzerName: string): NamedFinding[]
   }
   const finding = {
     tool: analyzerName,
-    rule: 'files',
+    rule: FILES,
     path: filePath,
     identity: `file:${filePath}|source:${sourceHashOf(file) ?? hash(filePath)}`,
     message: unusedFileMessage(filePath),
@@ -177,7 +180,7 @@ function deadCodeMessage({
   if (rule !== undefined) {
     return { message: `${packageMessage(rule, name, file)} ${exceptionHint(rule, file, name)}` };
   }
-  if (category === 'files') {
+  if (category === FILES) {
     return { message: unusedFileMessage(name), ...allowedFormField(UNUSED_FILE_ALLOWED_FORM) };
   }
   const kind = DEAD_CODE_DECLARATIONS.get(category);
@@ -187,7 +190,7 @@ function deadCodeMessage({
   const allowedForm =
     fieldOf(entry, 'usedInFile') === true
       ? 'Remove `export`.'
-      : `Remove \`export\`, or the ${category === 'types' ? 'type' : 'declaration'} if nothing uses it.`;
+      : `Remove \`export\`, or the ${category === TYPES ? 'type' : 'declaration'} if nothing uses it.`;
   const problem =
     fieldOf(entry, 'usedInFile') === true ? 'is only used in its own file' : 'is never imported';
   return { message: `${kind} ${name} ${problem}. ${allowedForm}`, allowedForm };

@@ -227,6 +227,7 @@ suite('packed nitpicker in a separate consumer', () => {
       expect(added('native')).toEqual([
         'dependency-architecture/no-production-cycles',
         'eslint-lint/@typescript-eslint/no-unused-vars',
+        'structure/unused-result',
         'typescript-typecheck/TS2322',
       ]);
       expect(spreads('native')).toEqual([`${mergeFile}:4`]);

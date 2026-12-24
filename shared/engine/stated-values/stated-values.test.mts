@@ -59,6 +59,7 @@ describe('stated value findings', () => {
     expect(columns).toMatchObject([
       { typescript: true, kotlin: false, rust: true },
       { javascript: false, java: true, python: false },
+      { javascript: true, kotlin: false, rust: true },
     ]);
   });
 

@@ -9,6 +9,8 @@ import { declined, replaceEdit, verifyEdits } from '../typed/project-views.mts';
 import type { FixContext, Project, ReplaceEdit } from '../typed/project-types.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 
+import { quoted } from '../../recipes/core/expressions/string-literals.mts';
+
 const ts = typescriptApi();
 const SOURCE_EXTENSION = /\.[cm]?[jt]sx?$/u;
 const JS_EXTENSION: Readonly<Record<string, string>> = {
@@ -114,8 +116,12 @@ function entryAppend(
   const values = missing.filter(({ typeOnly }) => !typeOnly).map(({ name }) => name);
   const types = missing.filter(({ typeOnly }) => typeOnly).map(({ name }) => name);
   const lines = [
-    ...(values.length === 0 ? [] : [`export { ${values.join(', ')} } from '${specifier}';`]),
-    ...(types.length === 0 ? [] : [`export type { ${types.join(', ')} } from '${specifier}';`]),
+    ...(values.length === 0
+      ? []
+      : [`export { ${values.join(', ')} } from ${quoted(specifier, "'")};`]),
+    ...(types.length === 0
+      ? []
+      : [`export type { ${types.join(', ')} } from ${quoted(specifier, "'")};`]),
   ];
   const separator = text === '' || text.endsWith('\n') ? '' : '\n';
   return replaceEdit(entry, [text.length, text.length], `${separator}${lines.join('\n')}\n`);

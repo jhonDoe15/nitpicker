@@ -1,0 +1,66 @@
+{
+  "578fc7be91bc": {
+    "verdict": "true",
+    "reason": "The two modules wrote the same asset URL pattern, and upstream moved it to one definition."
+  },
+  "0f1df9a7b4af": {
+    "verdict": "true",
+    "reason": "The two modules wrote the same asset URL pattern, and upstream moved it to one definition."
+  },
+  "21cf626f97a7": {
+    "verdict": "true",
+    "reason": "The two modules wrote the same asset URL pattern, and upstream moved it to one definition."
+  },
+  "b397dfebf70a": {
+    "verdict": "true",
+    "reason": "The two modules wrote the same asset URL pattern, and upstream moved it to one definition."
+  },
+  "ee68611df134": {
+    "verdict": "unrelated",
+    "reason": "This rule reports style or test setup on the line, not the copy under proof."
+  },
+  "6e4d19af8c6d": {
+    "verdict": "unrelated",
+    "reason": "This rule reports style or test setup on the line, not the copy under proof."
+  },
+  "98487d51e107": {
+    "verdict": "unrelated",
+    "reason": "This rule reports style or test setup on the line, not the copy under proof."
+  },
+  "0239a12afde2": {
+    "verdict": "unrelated",
+    "reason": "This rule reports style or test setup on the line, not the copy under proof."
+  },
+  "7bb507e7a2a8": {
+    "verdict": "unrelated",
+    "reason": "This rule reports style or test setup on the line, not the copy under proof."
+  },
+  "a60b05eaec3f": {
+    "verdict": "true",
+    "reason": "The three asset plugins test the same query flag with their own copy of the pattern."
+  },
+  "22ee801667fe": {
+    "verdict": "true",
+    "reason": "The CSS and HTML plugins test the same proxy query with their own copy of the pattern."
+  },
+  "3e0cf7896d82": {
+    "verdict": "true",
+    "reason": "The three asset plugins test the same query flag with their own copy of the pattern."
+  },
+  "140be5cb4550": {
+    "verdict": "true",
+    "reason": "Two plugins decide which files are TypeScript or JSX with the same hand-written pattern."
+  },
+  "d36da24aec2a": {
+    "verdict": "true",
+    "reason": "The CSS and HTML plugins test the same proxy query with their own copy of the pattern."
+  },
+  "e2ae8d551f97": {
+    "verdict": "true",
+    "reason": "Two plugins decide which files are TypeScript or JSX with the same hand-written pattern."
+  },
+  "bf54982113e4": {
+    "verdict": "true",
+    "reason": "The three asset plugins test the same query flag with their own copy of the pattern."
+  }
+}

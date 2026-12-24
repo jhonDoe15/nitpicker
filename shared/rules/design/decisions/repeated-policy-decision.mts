@@ -70,7 +70,7 @@ function decisionSites(index: DesignIndex): DecisionEntry[] {
   for (const { subject, owner, group, site } of index.callables.flatMap((callable) =>
     callableGroups(callable, index),
   )) {
-    const key = `${subject}\0${group.join('\0')}`;
+    const key = JSON.stringify([subject, ...group]);
     const entry: DecisionEntry = sites.get(key) ?? { subject, owner, group, sites: [] };
     entry.sites.push(site);
     sites.set(key, entry);

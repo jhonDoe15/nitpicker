@@ -1,6 +1,7 @@
 //! `later-use.mts`, `uses/use-kinds.mts` and `uses/use-text.mts`: the first later use of the key.
 use super::calls::text_of;
 use super::targets::{collect_nodes, mentions, nodes_within, target_key};
+use crate::typescript::rules::support::clipped_points;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
@@ -147,6 +148,5 @@ pub fn use_text(node: Node, source: &str) -> String {
         }
         out
     };
-    let units: Vec<u16> = text.encode_utf16().collect();
-    if units.len() > MAX_SHOWN { format!("{}...", String::from_utf16_lossy(&units[..MAX_SHOWN])) } else { text }
+    clipped_points(&text, MAX_SHOWN)
 }

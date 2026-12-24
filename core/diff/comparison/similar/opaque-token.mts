@@ -29,22 +29,26 @@ function looksRandom(core: string): boolean {
   );
 }
 
+const IDENTIFIER = 'identifier';
+const RANDOM = 'random';
+const PLAIN = 'plain';
+
 const PARTNERS: Readonly<Record<OpaqueClass, readonly OpaqueClass[]>> = {
-  identifier: ['identifier', 'random', 'plain', 'number'],
-  random: ['identifier', 'random', 'plain'],
-  plain: ['identifier', 'random'],
-  number: ['identifier'],
+  identifier: [IDENTIFIER, RANDOM, PLAIN, 'number'],
+  random: [IDENTIFIER, RANDOM, PLAIN],
+  plain: [IDENTIFIER, RANDOM],
+  number: [IDENTIFIER],
 };
 
 export function opaqueClassOf(token: string): OpaqueClass | undefined {
   const core = coreOf(token);
   if (core === ID || core === NUMBER) {
-    return core === ID ? 'identifier' : 'number';
+    return core === ID ? IDENTIFIER : 'number';
   }
   if (!PLAIN_TOKEN.test(core)) {
     return undefined;
   }
-  return looksRandom(core) ? 'random' : 'plain';
+  return looksRandom(core) ? RANDOM : PLAIN;
 }
 
 export function opaquePartners(kind: OpaqueClass): readonly OpaqueClass[] {

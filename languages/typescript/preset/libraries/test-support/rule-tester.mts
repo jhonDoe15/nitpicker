@@ -1,6 +1,6 @@
 import { RuleTester } from 'eslint';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from 'vitest';
-import tseslint from 'typescript-eslint';
+import * as typescriptParser from '@typescript-eslint/parser';
 
 type RuleCases = { valid: readonly unknown[]; invalid: readonly unknown[] };
 
@@ -19,6 +19,6 @@ export function createTester(): InstanceType<typeof ruleTesterClass> {
     itOnly: it.only,
   });
   return new ruleTesterClass({
-    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: typescriptParser },
   });
 }

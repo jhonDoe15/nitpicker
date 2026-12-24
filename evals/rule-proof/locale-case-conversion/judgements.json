@@ -1,0 +1,38 @@
+{
+  "bf169733261f": {
+    "verdict": "true",
+    "reason": "toUpperCase()/toLowerCase() without a locale depends on the default locale; the fix commit gave it one."
+  },
+  "e26b304e04cb": {
+    "verdict": "true",
+    "reason": "toUpperCase()/toLowerCase() without a locale depends on the default locale; the fix commit gave it one."
+  },
+  "66e689ef559b": {
+    "verdict": "true",
+    "reason": "toUpperCase()/toLowerCase() without a locale depends on the default locale; the fix commit gave it one."
+  },
+  "6ba4d5159afa": {
+    "verdict": "true",
+    "reason": "toUpperCase()/toLowerCase() without a locale depends on the default locale; the fix commit gave it one."
+  },
+  "d66ee3edf289": {
+    "verdict": "true",
+    "reason": "toUpperCase()/toLowerCase() without a locale depends on the default locale; the fix commit gave it one."
+  },
+  "608023b7505b": {
+    "verdict": "true",
+    "reason": "toUpperCase()/toLowerCase() without a locale depends on the default locale; the fix commit gave it one."
+  },
+  "36470db879a2": {
+    "verdict": "same",
+    "reason": "Error Prone's StringCaseLocaleUsage reports the same missing locale on this line."
+  },
+  "61f8dea54401": {
+    "verdict": "same",
+    "reason": "Error Prone's StringCaseLocaleUsage reports the same missing locale on this line."
+  },
+  "a875d0cab5c1": {
+    "verdict": "same",
+    "reason": "Error Prone's StringCaseLocaleUsage reports the same missing locale on this line."
+  }
+}

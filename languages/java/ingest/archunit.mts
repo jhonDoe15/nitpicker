@@ -74,13 +74,17 @@ function testCaseFindings(
   context: Context,
 ): ArchunitFinding[] {
   const failure = problemOf(testCase)?.problem;
-  if (failure === undefined) return [];
+  if (failure === undefined) {
+    return [];
+  }
   const rule = testCase.attrs['name'] || 'archunit';
   const testClass = testCase.attrs['classname'] ?? suite.attrs['name'] ?? '';
   const testPath = context.resolvePath(testClass, undefined);
   const violations = parseViolations(failure.attrs['message'] ?? '');
   const report: Report = { ...context, rule, testClass, testPath };
-  if (violations.size === 0) return missingViolationFindings(report);
+  if (violations.size === 0) {
+    return missingViolationFindings(report);
+  }
   return [...violations].flatMap(([className, violation]) =>
     violationFinding(className, violation, report),
   );

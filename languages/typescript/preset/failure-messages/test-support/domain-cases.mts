@@ -2,6 +2,8 @@ import type { FailureMessageCase } from './typed/case-types.mts';
 import { strictDomainConfig } from '../../eslint-config/strict/strict-domain.mts';
 import { policyFailureMessageCases } from './policy/policy-cases.mts';
 
+const PARAMETER_HINT = 'as a parameter';
+
 const filename = 'src/main/features/billing/domain/invoice.ts';
 
 function domainCase(name: string, banned: string, allowed: string): FailureMessageCase {
@@ -55,23 +57,19 @@ export const domainFailureMessageCases: FailureMessageCase[] = [
     'const run = (xs: readonly number[]) => xs.reduceRight((a, x) => a + x, 0);',
     'xs.reduce((sum, x) => sum + x, 0)',
   ),
-  domainCase('Date.now names a parameter', 'export const now = Date.now();', 'as a parameter'),
-  domainCase('dayjs() names a parameter', 'export const now = dayjs();', 'as a parameter'),
+  domainCase('Date.now names a parameter', 'export const now = Date.now();', PARAMETER_HINT),
+  domainCase('dayjs() names a parameter', 'export const now = dayjs();', PARAMETER_HINT),
   domainCase(
     'DateTime.now names a parameter',
     'export const now = DateTime.now();',
-    'as a parameter',
+    PARAMETER_HINT,
   ),
-  domainCase('new Date() names a parameter', 'export const now = new Date();', 'as a parameter'),
-  domainCase(
-    'Math.random names a parameter',
-    'export const roll = Math.random();',
-    'as a parameter',
-  ),
+  domainCase('new Date() names a parameter', 'export const now = new Date();', PARAMETER_HINT),
+  domainCase('Math.random names a parameter', 'export const roll = Math.random();', PARAMETER_HINT),
   domainCase(
     'randomUUID names a parameter',
     'export const id = crypto.randomUUID();',
-    'as a parameter',
+    PARAMETER_HINT,
   ),
   domainCase(
     'push names a new array',

@@ -1,5 +1,7 @@
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { appendAll } from '../../../../shared/lists/lists.mts';
+import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
 
 type FakeAnalyzerResult = {
@@ -81,10 +83,12 @@ function readPolicy(policyRoot: string): Policy {
 
 function markerFor(policy: Policy, toolRoot: string): string {
   if (typeof policy.markerDependency === 'string') {
-    return readFileSync(
-      path.join(toolRoot, 'node_modules', policy.markerDependency),
-      'utf8',
-    ).trim();
+    const marker = insideFolder(
+      path.join(toolRoot, 'node_modules'),
+      policy.markerDependency,
+      'Marker dependency',
+    );
+    return readFileSync(marker, 'utf8').trim();
   }
   return typeof policy.marker === 'string' ? policy.marker : DEFAULT_MARKER;
 }
@@ -144,10 +148,14 @@ function selectedFiles(root: string): string[] {
     const entries = readdirSync(directory, { withFileTypes: true })
       .map((entry) => ({ entry, entryPath: path.join(directory, entry.name) }))
       .filter(({ entryPath }) => !isExcluded(normalizePath(path.relative(root, entryPath))));
-    directories.push(
-      ...entries.filter(({ entry }) => entry.isDirectory()).map(({ entryPath }) => entryPath),
+    appendAll(
+      directories,
+      entries.filter(({ entry }) => entry.isDirectory()).map(({ entryPath }) => entryPath),
     );
-    files.push(...entries.filter(({ entry }) => entry.isFile()).map(({ entryPath }) => entryPath));
+    appendAll(
+      files,
+      entries.filter(({ entry }) => entry.isFile()).map(({ entryPath }) => entryPath),
+    );
   }
   return files.sort();
 }

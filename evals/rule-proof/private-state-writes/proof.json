@@ -1,0 +1,49 @@
+{
+  "issue": 5044,
+  "language": "java",
+  "rules": ["state/write"],
+  "expect": "Reports every write of a field it does not mark open, at the line of the write, and nothing else.",
+  "cases": [
+    {
+      "name": "jsoup-parser",
+      "kind": "sample",
+      "repo": "https://github.com/jhy/jsoup",
+      "commit": "d90d57521d931db7bf7ee464a4c0a1a9293db088",
+      "files": ["src/main/java/org/jsoup/parser"]
+    },
+    {
+      "name": "petclinic-owner",
+      "kind": "sample",
+      "repo": "https://github.com/spring-projects/spring-petclinic",
+      "commit": "3be767b4d6ebde5e331302c546d31a3e6884737c",
+      "files": ["src/main/java/org/springframework/samples/petclinic"]
+    },
+    {
+      "name": "jsoup-added-write",
+      "kind": "seeded",
+      "repo": "https://github.com/jhy/jsoup",
+      "commit": "d90d57521d931db7bf7ee464a4c0a1a9293db088",
+      "files": ["src/main/java/org/jsoup/parser/TokenData.java"],
+      "patch": "seed.patch",
+      "at": [
+        {
+          "file": "src/main/java/org/jsoup/parser/TokenData.java",
+          "lines": [93, 93]
+        }
+      ]
+    }
+  ],
+  "runner": "command",
+  "command": [
+    "state",
+    "--language",
+    "java",
+    "--findings",
+    "--project",
+    ".",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ]
+}

@@ -4,11 +4,11 @@ import path from 'node:path';
 import { repositoryDirectories as untypedRepositoryDirectories } from '../../../shared/filesystem.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { hasProjectFile, insideProject } from '../support/inside-project.mts';
-import type { NodeManager } from '../init-types.mts';
+import type { NodeTooling } from '../init-types.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
 
-type Manager = {
+type DetectedInstaller = {
   readonly name: string | undefined;
   readonly root: string;
   readonly major?: number;
@@ -18,7 +18,8 @@ type Declaration = { readonly directory: string; readonly field: unknown };
 
 type Commands = { readonly add: string; readonly install: string; readonly run: string };
 
-const managerIn: (projectRoot: string) => Manager = typescriptRuntime.detectPackageManager;
+const managerIn: (projectRoot: string) => DetectedInstaller =
+  typescriptRuntime.detectPackageManager;
 const manifestOf: (projectRoot: string) => unknown = typescriptRuntime.readManifest;
 const repositoryDirectories: (directory: string) => string[] = untypedRepositoryDirectories;
 const matcherOf: (glob: string) => { readonly test: (relative: string) => boolean } = globMatcher;
@@ -65,7 +66,7 @@ function packageManagerDeclaration(projectRoot: string): Declaration | undefined
     : { directory, field: fieldOf(manifestOf(directory), 'packageManager') };
 }
 
-function declaredManager(declaration: Declaration | undefined): Manager | undefined {
+function declaredManager(declaration: Declaration | undefined): DetectedInstaller | undefined {
   const declared =
     declaration === undefined
       ? undefined
@@ -84,7 +85,7 @@ function isWorkspaceRoot(projectRoot: string, name: string | undefined): boolean
     : fieldOf(manifestOf(projectRoot), 'workspaces') !== undefined;
 }
 
-function addCommand(projectRoot: string, manager: Manager): string {
+function addCommand(projectRoot: string, manager: DetectedInstaller): string {
   const add = commandsOf(manager.name).add;
   if (!isWorkspaceRoot(projectRoot, manager.name)) {
     return add;
@@ -110,7 +111,7 @@ function workspacePatterns(root: string, name: string | undefined): readonly unk
   return Array.isArray(patterns) ? patterns : [];
 }
 
-function isWorkspaceMember(projectRoot: string, manager: Manager): boolean {
+function isWorkspaceMember(projectRoot: string, manager: DetectedInstaller): boolean {
   const relative = path.relative(manager.root, projectRoot).split(path.sep).join('/');
   if (relative === '') {
     return true;
@@ -127,7 +128,7 @@ function isWorkspaceMember(projectRoot: string, manager: Manager): boolean {
   return included && !excluded;
 }
 
-function rejectPlugAndPlay(manager: Manager): void {
+function rejectPlugAndPlay(manager: DetectedInstaller): void {
   const linker = NODE_LINKER.exec(projectText(manager.root, '.yarnrc.yml'))?.groups?.['linker'];
   if (
     manager.name !== 'yarn' ||
@@ -141,7 +142,7 @@ function rejectPlugAndPlay(manager: Manager): void {
   );
 }
 
-export function describePackageManager(projectRoot: string): NodeManager {
+export function describePackageManager(projectRoot: string): NodeTooling {
   const found = managerIn(projectRoot);
   const detected = isWorkspaceMember(projectRoot, found) ? found : { ...found, root: projectRoot };
   const locked = (LOCKFILES[textOf(detected.name)] ?? []).some((file) =>

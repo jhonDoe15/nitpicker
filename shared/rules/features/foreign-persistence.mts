@@ -1,4 +1,4 @@
-import { appendAll } from '../../lists/lists.mts';
+import { addToGroup, appendAll } from '../../lists/lists.mts';
 import { RULE_IDS } from '../../policy.mts';
 import { reexportSteps } from '../facts/fact-graph.mts';
 import { featureFinding, productionImports, sortedBy } from './feature-boundaries.mts';
@@ -29,7 +29,7 @@ const KIND_WORDS: Readonly<Record<string, string>> = {
 function reexportIndex(imports: readonly FactImport[]): Map<string, FactImport[]> {
   const index = new Map<string, FactImport[]>();
   for (const record of productionImports(imports).filter(({ reexport }) => reexport === true)) {
-    index.set(record.from, [...(index.get(record.from) ?? []), record]);
+    addToGroup(index, record.from, record);
   }
   return index;
 }

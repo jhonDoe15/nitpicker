@@ -50,11 +50,21 @@ function isSimplePropertyName(name: TypeScript.Node): boolean {
 }
 
 function literalChildren(node: TypeScript.Node): readonly TypeScript.Node[] | undefined {
-  if (LITERAL_KINDS.has(node.kind)) return [];
-  if (ts.isPrefixUnaryExpression(node)) return [node.operand];
-  if (ts.isArrayLiteralExpression(node)) return [...node.elements];
-  if (ts.isObjectLiteralExpression(node)) return [...node.properties];
-  if (ts.isPropertyAssignment(node) && isSimplePropertyName(node.name)) return [node.initializer];
+  if (LITERAL_KINDS.has(node.kind)) {
+    return [];
+  }
+  if (ts.isPrefixUnaryExpression(node)) {
+    return [node.operand];
+  }
+  if (ts.isArrayLiteralExpression(node)) {
+    return [...node.elements];
+  }
+  if (ts.isObjectLiteralExpression(node)) {
+    return [...node.properties];
+  }
+  if (ts.isPropertyAssignment(node) && isSimplePropertyName(node.name)) {
+    return [node.initializer];
+  }
   if (
     ts.isAsExpression(node) ||
     ts.isSatisfiesExpression(node) ||
@@ -73,7 +83,9 @@ function isLiteralOnly(expression: TypeScript.Node): boolean {
 function isComponentInitializer(expression: TypeScript.Node): boolean {
   const pending = [expression];
   for (const node of pending) {
-    if (isFunctionNode(node)) return true;
+    if (isFunctionNode(node)) {
+      return true;
+    }
     const callee = ts.isCallExpression(node) ? node.expression : undefined;
     const name =
       callee !== undefined && ts.isPropertyAccessExpression(callee) ? callee.name : callee;
@@ -183,7 +195,9 @@ function overloadsOf(
 
 function declarationSpecs(statement: NamedStatement, sourceFile: TypeScript.SourceFile): Spec[] {
   const name = statement.name?.text;
-  if (name === undefined) return [];
+  if (name === undefined) {
+    return [];
+  }
   const base = {
     name,
     statement,

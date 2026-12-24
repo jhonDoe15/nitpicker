@@ -78,11 +78,13 @@ export function shortShaOf(root: string, message: string): string {
   return sha.slice(0, SHORT_SHA_LENGTH);
 }
 
+const INITIAL_SOURCE = 'export const value = 0;\n';
+
 export const SOURCE_FILES: FileMap = {
-  'src/billing/invoice.ts': 'export const value = 0;\n',
-  'src/invoicing/ledger.ts': 'export const value = 0;\n',
-  'src/shipping/route.ts': 'export const value = 0;\n',
-  'src/ui/page.ts': 'export const value = 0;\n',
+  'src/billing/invoice.ts': INITIAL_SOURCE,
+  'src/invoicing/ledger.ts': INITIAL_SOURCE,
+  'src/shipping/route.ts': INITIAL_SOURCE,
+  'src/ui/page.ts': INITIAL_SOURCE,
 };
 
 export function amplifiedHistory(): HistoryStep[] {

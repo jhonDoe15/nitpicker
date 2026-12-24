@@ -31,11 +31,16 @@ function recordVotes(
 }
 
 function mostVotedDestination(destinations: ReadonlyMap<string, number>): string {
-  const [winner] = [...destinations].sort(
-    ([leftTo, leftVotes], [rightTo, rightVotes]) =>
-      rightVotes - leftVotes || leftTo.localeCompare(rightTo),
+  const [first, ...rest] = destinations;
+  if (first === undefined) {
+    return '';
+  }
+  const [winner] = rest.reduce(
+    (best, candidate) =>
+      (best[1] - candidate[1] || candidate[0].localeCompare(best[0])) < 0 ? candidate : best,
+    first,
   );
-  return winner?.[0] ?? '';
+  return winner;
 }
 
 function movedPrefixes(

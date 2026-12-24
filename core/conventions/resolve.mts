@@ -127,15 +127,17 @@ function splitProject(
   project: ProjectChoices,
   definitions: readonly ConventionDefinition[],
 ): { usable: ProjectChoices; ignored: string[] } {
+  const byId = new Map(definitions.map((definition) => [definition.id, definition]));
   const entries = Object.entries(project).flatMap(([id, entry]) => {
-    const definition = definitions.find((candidate) => candidate.id === id);
+    const definition = byId.get(id);
     return definition === undefined ? [] : [{ id, entry, definition }];
   });
   const valid = entries.filter(({ definition, entry }) => isValidChoice(definition, entry.choice));
+  const usable = new Set(valid);
   return {
     usable: Object.fromEntries(valid.map(({ id, entry }) => [id, entry])),
     ignored: entries
-      .filter((item) => !valid.includes(item))
+      .filter((item) => !usable.has(item))
       .map(({ definition, entry }) => ignoredChoiceNote(definition, entry)),
   };
 }
@@ -261,7 +263,7 @@ function followConventions({
     const detected = detectedConventions(config, context);
     const conventions = appliedChoices(detected, context.definitions);
     const followed = context.definitions.filter(
-      ({ id }) => conventions[id] !== undefined || context.style.project[id] !== undefined,
+      ({ id }) => Object.hasOwn(conventions, id) || Object.hasOwn(context.style.project, id),
     );
     const report = conventionsReport({
       detected,

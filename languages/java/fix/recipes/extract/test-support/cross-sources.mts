@@ -79,9 +79,9 @@ const DEFAULTS: AdapterSpec = {
 };
 
 function writeOf(o: AdapterSpec): string {
-  return WRITE.replace('TYPE', o.type)
-    .replace('LOCK', o.lock)
-    .replace('format.format(value)', o.use);
+  return WRITE.replace('TYPE', () => o.type)
+    .replace('LOCK', () => o.lock)
+    .replace('format.format(value)', () => o.use);
 }
 
 function adapterFile(overrides: AdapterOverrides = {}): string {
@@ -116,7 +116,7 @@ ${o.extra}
             }
         }
     }
-${o.label ? LABEL.replace('KIND', o.kind) : ''}${o.write ? writeOf(o) : ''}}
+${o.label ? LABEL.replace('KIND', () => o.kind) : ''}${o.write ? writeOf(o) : ''}}
 `;
 }
 

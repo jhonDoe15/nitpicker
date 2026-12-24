@@ -23,6 +23,10 @@ use std::time::Instant;
 /// enhanced-resolve finds nothing for; the rest is left out.
 /// `--paths <file>` adds bare names: the file holds the tsconfig path mapping entries (an empty list when there is no
 /// tsconfig path plugin), and names are looked up there first, then in `node_modules`.
+pub(crate) fn listed(parsed: &crate::typescript::ParsedFile) -> Result<Vec<serde_json::Value>, String> {
+    extract::dependencies(parsed)
+}
+
 pub fn run(args: &[String]) {
     let started = Instant::now();
     let (options, args) = split_options(args);
