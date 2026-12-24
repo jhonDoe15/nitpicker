@@ -7,7 +7,7 @@ use super::unchecked::casts::var_local;
 use crate::java::fields::Fields;
 use crate::java::types::expr::unwrap;
 use crate::engine::source::{children, parent};
-use crate::java::types::model::Type;
+use crate::java::types::model::{OBJECT, Type};
 use crate::java::types::scope::Resolver;
 use tree_sitter::Node;
 
@@ -39,7 +39,7 @@ fn redundant(resolver: &Resolver, cast: Node) -> Option<Option<Type>> {
     let types: Vec<Node> = cast.children_by_field_name("type", &mut cursor).collect();
     let [written] = types.as_slice() else { return Some(None) };
     let value = unwrap(cast.child_by_field_name("value")?);
-    if matches!(value.kind(), "lambda_expression" | "method_reference") || anonymous(value) || anonymous_var(resolver, value) {
+    if matches!(value.kind(), "lambda_expression" | "method_reference") || anonymous(value) || anonymous_var(resolver, value) || typed_by_cast(resolver, value) {
         return Some(None);
     }
     if value.kind() == "field_access" && value.child_by_field_name("field").is_some_and(|field| field.kind() == "this") {
@@ -60,7 +60,7 @@ fn redundant(resolver: &Resolver, cast: Node) -> Option<Option<Type>> {
 }
 
 /// Whether a type is the variable javac captures a wildcard to, or an array of it.
-fn captured(kind: &Type) -> bool {
+pub(super) fn captured(kind: &Type) -> bool {
     match kind {
         Type::Array(element) => captured(element),
         other => matches!(other, Type::Wildcard | Type::Bounded(..)),
@@ -89,6 +89,16 @@ fn wild(kind: &Type) -> bool {
         Type::Class(_, arguments) => arguments.iter().any(|argument| matches!(argument, Type::Wildcard | Type::Bounded(..))),
         _ => false,
     }
+}
+
+/// Whether a value is a call of a signature polymorphic method (`handle.invokeExact(..)`), whose result is the type it
+/// is cast to.
+pub(super) fn typed_by_cast(resolver: &Resolver, value: Node) -> bool {
+    value.kind() == "method_invocation"
+        && resolver.resolve_call(value).is_some_and(|call| {
+            let of_handle = matches!(call.declaring.as_str(), "java.lang.invoke.MethodHandle" | "java.lang.invoke.VarHandle");
+            of_handle && call.method.varargs && call.method.name != "invokeWithArguments" && call.method.returns == Type::class(OBJECT)
+        })
 }
 
 /// Holds a class the engine could not name.
