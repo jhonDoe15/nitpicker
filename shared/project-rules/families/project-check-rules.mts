@@ -25,6 +25,15 @@ const IN_SCRIPTS = { check: 'structure', enforcedBy: SCRIPTS, reportOnly: true a
 
 const IN_TYPESCRIPT = { ...IN_SCRIPTS, enforcedBy: { ...SCRIPTS, javascript: false } };
 
+function mixedConditionRule(id: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>['mixedCondition']) {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: one condition of five or more checks that uses both `&&` and `||`; conditions of one operator, ranges over one value, `equals` methods, type guards and the element at the end of `ready && <List />` are left alone',
+  };
+}
+
 export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
   return [
     {
@@ -57,12 +66,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       limit:
         'report-only: a value read with `.json()` or `JSON.parse` is given a type in which a member is a `Date`, `Map` or `Set`, which JSON cannot hold; members the same function converts, a reviver, functions that say they revive, and libraries that bring the values back are left alone',
     },
-    {
-      id: ids.mixedCondition,
-      ...IN_SCRIPTS,
-      limit:
-        'report-only: one condition of five or more checks that uses both `&&` and `||`; conditions of one operator, ranges over one value, `equals` methods, type guards and the element at the end of `ready && <List />` are left alone',
-    },
+    mixedConditionRule(ids.mixedCondition),
     {
       id: ids.importedStateChange,
       ...IN_SCRIPTS,

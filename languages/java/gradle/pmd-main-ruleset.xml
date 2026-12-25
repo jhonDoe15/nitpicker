@@ -1808,7 +1808,7 @@ return
   </rule>
   <rule name="ElseAfterJump" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="This else follows a branch that always leaves. Remove the else and put its code after the if, one level less deep.">
-    <priority>3</priority>
+    <priority>4</priority>
     <properties>
       <property name="xpath">
         <value><![CDATA[
@@ -3924,7 +3924,7 @@ return (
   </rule>
   <rule name="NestedTernary" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="Do not nest ternaries. Use early returns, a switch expression, or one variable per branch.">
-    <priority>3</priority>
+    <priority>4</priority>
     <properties>
       <property name="xpath">
         <value><![CDATA[

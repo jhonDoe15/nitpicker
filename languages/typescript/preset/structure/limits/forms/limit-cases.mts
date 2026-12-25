@@ -38,8 +38,9 @@ export function markedLines(cases: ReadonlyMap<string, string>): Marked {
 }
 
 function analysisOf(root: string, reader: Reader): unknown {
-  const read = (environment: NodeJS.ProcessEnv): unknown =>
-    analyzeProductionFiles(path.join(root, 'src'), 'src', { environment });
+  function read(environment: NodeJS.ProcessEnv): unknown {
+    return analyzeProductionFiles(path.join(root, 'src'), 'src', { environment });
+  }
   return reader === 'engine'
     ? read({ ...process.env, NITPICKER_STRUCTURE_ENGINE: 'required' })
     : withJavascriptOracle(() => read(process.env));
@@ -52,11 +53,11 @@ export function reportedLines(
   const findings = normalizeStructure(analysisOf(root, reader), 'structure').filter(
     (finding) => finding.rule === rule,
   );
+  const byPath = Map.groupBy(findings, (finding) => finding.path);
   return Object.fromEntries(
     [...files].map((file) => [
       file,
-      findings
-        .filter((finding) => finding.path === `src/${file}`)
+      (byPath.get(`src/${file}`) ?? [])
         .toSorted((left, right) => Number(left.location?.line) - Number(right.location?.line))
         .map(({ location, message }) => {
           const figure = FIGURE.exec(message)?.groups?.['figure'];

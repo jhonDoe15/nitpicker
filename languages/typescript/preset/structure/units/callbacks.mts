@@ -45,12 +45,12 @@ function expressImports(statements: readonly TypeScript.Statement[]): TypeScript
 
 function localTypeNames(sourceFile: TypeScript.SourceFile): Set<string> {
   const names = new Set<string>();
-  const visit = (node: TypeScript.Node): void => {
+  function visit(node: TypeScript.Node): void {
     if (ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)) {
       names.add(node.name.text);
     }
     ts.forEachChild(node, visit);
-  };
+  }
   visit(sourceFile);
   return names;
 }
@@ -113,9 +113,14 @@ function declaredHere(written: TypeScript.TypeNode, names: Names): boolean {
 }
 
 function changeable(written: TypeScript.TypeNode, names: Names): boolean {
-  return (
-    declaredHere(written, names) || writtenParts(written).some((part) => changeable(part, names))
-  );
+  const pending = [written];
+  for (const type of pending) {
+    if (declaredHere(type, names)) {
+      return true;
+    }
+    pending.push(...writtenParts(type));
+  }
+  return false;
 }
 
 function leftToSurroundings({ parameters }: FunctionLike): boolean {
@@ -141,19 +146,24 @@ function isWrapper(node: TypeScript.Node): boolean {
   ].includes(node.kind);
 }
 
+function writtenOn(wrapper: TypeScript.Node): TypeScript.TypeNode[] {
+  return ts.isAsExpression(wrapper) || ts.isSatisfiesExpression(wrapper) ? [wrapper.type] : [];
+}
+
 function outermost(node: TypeScript.Node): {
   top: TypeScript.Node;
   checked: TypeScript.TypeNode[];
 } {
   const checked: TypeScript.TypeNode[] = [];
+  const chain = [node];
   let top = node;
-  let parent = parentOf(top);
-  while (parent !== undefined && isWrapper(parent)) {
-    if (ts.isAsExpression(parent) || ts.isSatisfiesExpression(parent)) {
-      checked.push(parent.type);
+  for (const current of chain) {
+    top = current;
+    const parent = parentOf(current);
+    if (parent !== undefined && isWrapper(parent)) {
+      chain.push(parent);
+      checked.push(...writtenOn(parent));
     }
-    top = parent;
-    parent = parentOf(top);
   }
   return { top, checked };
 }
@@ -192,7 +202,7 @@ function surroundingsOf(node: FunctionLike): Surroundings | undefined {
   if (isMethodOfObject(node)) {
     return { declared: undefined, checked: [] };
   }
-  if (!ts.isArrowFunction(node) && !ts.isFunctionExpression(node)) {
+  if (!(ts.isArrowFunction(node) || ts.isFunctionExpression(node))) {
     return undefined;
   }
   const { top, checked } = outermost(node);

@@ -83,7 +83,7 @@ type BodyMetrics = FunctionMetrics & { readonly ownNesting: number };
 function functionBodyMetrics(functionNode: FunctionLike): BodyMetrics {
   let statements = 0;
   let ownNesting = 0;
-  let maxControlNesting = 0;
+  let joined = 0;
 
   function opensLevel(node: TypeScript.Node, parent: TypeScript.Node): boolean {
     return isControlNode(node) && !isElseIf(node, parent);
@@ -96,12 +96,12 @@ function functionBodyMetrics(functionNode: FunctionLike): BodyMetrics {
     return syntaxChildren(node).map((child) => ({ node: child, depth: nextDepth, parent: node }));
   }
   if (functionNode.body === undefined) {
-    return { statements, ownNesting, maxControlNesting };
+    return { statements, ownNesting, maxControlNesting: ownNesting };
   }
   const root: WalkStep = { node: functionNode.body, depth: 0, parent: functionNode };
   for (const { node, depth, parent } of depthFirst(root, children)) {
     if (isFunctionLike(node)) {
-      maxControlNesting = Math.max(maxControlNesting, joinedNesting(node, depth));
+      joined = Math.max(joined, joinedNesting(node, depth));
       continue;
     }
     if (ts.isStatement(node) && !ts.isBlock(node)) {
@@ -109,9 +109,8 @@ function functionBodyMetrics(functionNode: FunctionLike): BodyMetrics {
     }
     const nextDepth = opensLevel(node, parent) ? depth + 1 : depth;
     ownNesting = Math.max(ownNesting, nextDepth);
-    maxControlNesting = Math.max(maxControlNesting, nextDepth);
   }
-  return { statements, ownNesting, maxControlNesting };
+  return { statements, ownNesting, maxControlNesting: Math.max(ownNesting, joined) };
 }
 
 function joinedNesting(callback: FunctionLike, depth: number): number {
@@ -124,9 +123,18 @@ function joinedNesting(callback: FunctionLike, depth: number): number {
   return counts ? depth + 1 + maxControlNesting : 0;
 }
 
-function isEnclosed(node: TypeScript.Node): boolean {
+function parentsOf(node: TypeScript.Node): TypeScript.Node[] {
   const parent = parentOf(node);
-  return parent !== undefined && (isFunctionLike(parent) || isEnclosed(parent));
+  return parent === undefined ? [] : [parent];
+}
+
+function isEnclosed(unit: TypeScript.Node): boolean {
+  for (const node of depthFirst(unit, parentsOf)) {
+    if (node !== unit && isFunctionLike(node)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function judgedMetrics(unit: FunctionLike, body: FunctionLike): FunctionMetrics {
