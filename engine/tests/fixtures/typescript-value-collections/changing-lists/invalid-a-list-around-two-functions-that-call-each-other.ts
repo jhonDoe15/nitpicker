@@ -1,0 +1,1 @@
+export function all(users: User[], ids: string[]) { function isKnown(id: string) { return new Set(users).has(id); } function check(id: string) { return isKnown(id); } for (const id of ids) { check(id); } }

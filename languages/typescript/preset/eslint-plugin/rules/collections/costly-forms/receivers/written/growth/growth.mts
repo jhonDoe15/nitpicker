@@ -4,6 +4,7 @@ import { findVariable } from '../../../../../analysis/constant-resolution.mts';
 import type { FileContext } from '../../../../../typed/node-views.mts';
 import { chainOf } from '../../../../../../../../../../shared/traversal.mts';
 import { methodCallOn, outerOf } from '../../../repeated-runs.mts';
+import { contains } from '../../../../../analysis/ancestry/ancestry.mts';
 import { isAssignmentTarget } from '../../read-only-uses.mts';
 import { namesGiven, partAbove } from './handed-on.mts';
 
@@ -32,11 +33,22 @@ function variablesGiven(module: FileContext, parts: readonly TSESTree.Node[]): V
     .filter((variable) => variable !== undefined);
 }
 
-function isGrownThroughNames(module: FileContext, start: Variable): boolean {
+type Change = {
+  readonly isChange: (part: TSESTree.Node) => boolean;
+  readonly within?: TSESTree.Node | undefined;
+};
+
+export function isChangedThroughNames(
+  module: FileContext,
+  start: Variable,
+  { isChange, within }: Change,
+): boolean {
   const names = new Set([start]);
   for (const name of names) {
-    const parts = usesOf(name).flatMap((use) => chainOf(use, partAbove));
-    if (names.size > MAX_NAMES || parts.some(grows)) {
+    const parts = usesOf(name)
+      .filter((use) => name !== start || within === undefined || contains(within, use))
+      .flatMap((use) => chainOf(use, partAbove));
+    if (names.size > MAX_NAMES || parts.some(isChange)) {
       return true;
     }
     for (const variable of variablesGiven(module, parts)) {
@@ -50,6 +62,8 @@ export function isGrownAnywhere(module: FileContext, variable: Variable): boolea
   return cachedValue(
     known,
     variable,
-    () => usesOf(variable).some(isAssignmentTarget) || isGrownThroughNames(module, variable),
+    () =>
+      usesOf(variable).some(isAssignmentTarget) ||
+      isChangedThroughNames(module, variable, { isChange: grows }),
   );
 }

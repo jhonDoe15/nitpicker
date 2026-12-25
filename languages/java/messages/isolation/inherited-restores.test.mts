@@ -192,4 +192,25 @@ describe('dropRestoredBySuperclass', () => {
 
     expect(kept({ [file]: TEST }, [finding(file, 8, 'NetworkInTest')])).toEqual([`${file}:8`]);
   });
+
+  it('follows a superclass that lies outside its package folder, and not a Kotlin one', () => {
+    const base = [
+      'package shop;',
+      'abstract class BaseTest {',
+      '    @AfterEach',
+      '    void reset() {',
+      '        Registry.setMode(null);',
+      '    }',
+      '}',
+      '',
+    ].join('\n');
+    const file = 'src/test/java/shop/FooTest.java';
+
+    expect(
+      kept({ [file]: TEST, 'src/test/java/base/BaseTest.java': base }, [finding(file, 8)]),
+    ).toEqual([]);
+    expect(
+      kept({ [file]: TEST, 'src/test/java/base/BaseTest.kt': base }, [finding(file, 8)]),
+    ).toEqual([`${file}:8`]);
+  });
 });
