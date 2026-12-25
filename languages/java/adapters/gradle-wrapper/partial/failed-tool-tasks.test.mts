@@ -267,7 +267,7 @@ describe('a failed CPD task', () => {
         path: 'clients',
         identity: 'module-build-failed::clients:nitpickerCpd',
         message:
-          'The nitpicker task nitpickerCpd failed in Gradle project :clients, so its findings are missing; ' +
+          'The nitpicker task nitpickerCpd failed in Gradle project :clients, so some or all of its findings are missing; ' +
           "the project's other checks ran. Gradle: Task ':clients:nitpickerCpd' uses this output of task " +
           "':clients:processMessages' without declaring an explicit or implicit dependency.",
         classification: 'tool-error',

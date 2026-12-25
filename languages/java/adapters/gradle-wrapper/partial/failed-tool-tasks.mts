@@ -148,8 +148,8 @@ export function keptModuleFindings(
               path: module.dir === '' ? '.' : module.dir,
               identity: `${MODULE_BUILD_FAILED_RULE}:${project}:${task}`,
               message:
-                `The nitpicker task ${task} failed in Gradle project ${project}, so its findings are ` +
-                `missing; the project's other checks ran. Gradle: ${reason}`,
+                `The nitpicker task ${task} failed in Gradle project ${project}, so some or all of its ` +
+                `findings are missing; the project's other checks ran. Gradle: ${reason}`,
               classification: TOOL_ERROR,
             },
           ];

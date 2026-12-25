@@ -41,6 +41,19 @@ describe('a failed tool task', () => {
     ).toEqual(['<checkstyle></checkstyle>', '<checkstyle></checkstyle>']);
   });
 
+  it('keeps the report detekt wrote without its crashed rule, and blanks a missing one', () => {
+    const written = base({ 'detekt.sarif': '{"version":"2.1.0","runs":[{}]}' });
+    const missing = base({});
+
+    markTasksNotRun(written, ['nitpickerDetekt']);
+    markTasksNotRun(missing, ['nitpickerDetekt']);
+
+    expect(toolTaskKeepsProject('nitpickerDetekt')).toBe(true);
+    expect(
+      [written, missing].map((root) => readFileSync(path.join(root, 'detekt.sarif'), 'utf8')),
+    ).toEqual(['{"version":"2.1.0","runs":[{}]}', '{"version":"2.1.0","runs":[]}']);
+  });
+
   it('replaces its partial reports with what a tool that did not run leaves', () => {
     const root = base({
       'pmd.sarif': '{"half written',

@@ -38,6 +38,20 @@ dependencies {
 // unresolved too, so rules report less there. --jdk-home makes JDK types resolve: it is the project's Gradle
 // Java toolchain JDK when the project declares one (java.toolchain, kotlin.jvmToolchain), else the JDK
 // that runs Gradle.
+interface NitpickerDetektReruns {
+    @javax.inject.Inject
+    org.gradle.process.ExecOperations getOperations()
+}
+
+def detektRulesets = [bugs: 'potential-bugs', empty: 'empty-blocks', documentation: 'comments']
+def crashedDetektRule = { String output ->
+    def frame = output =~ /at io\.gitlab\.arturbosch\.detekt\.rules\.(\w+)\.(\w+)\./
+    if (!output.contains('led to an exception') || !frame.find()) {
+        return null
+    }
+    [ruleset: detektRulesets.getOrDefault(frame.group(1), frame.group(1)), rule: frame.group(2)]
+}
+
 tasks.register('nitpickerDetektLayers') {
     group = 'nitpicker'
     def layersFile = new File(temporaryDir, 'layers.txt')
@@ -117,14 +131,48 @@ tasks.register('nitpickerDetekt', JavaExec) {
             return false
         }
     }
-    def checkExit = { int code, String text ->
-        if (!(code in [0, 2]) || !report.get().asFile.exists()) {
-            throw new GradleException("detekt failed with exit code ${code}: ${text.trim()}")
+    def reruns = project.objects.newInstance(NitpickerDetektReruns)
+    def failureOf = { int code, String text -> "detekt failed with exit code ${code}: ${text.trim()}".toString() }
+    def checkExit = { Task task, int status, String output ->
+        def code = status
+        def text = output
+        def left = []
+        while (!(code in [0, 2]) || !report.get().asFile.exists()) {
+            def crashed = crashedDetektRule(text)
+            if (crashed == null || left.any { it.rule == crashed.rule }) {
+                throw new GradleException(failureOf(code, text))
+            }
+            left << crashed
+            def off = new File(task.temporaryDir, 'crashed-rules.yml')
+            off.text = left.groupBy { it.ruleset }.collect { ruleset, rules ->
+                "${ruleset}:\n" + rules.collect { "  ${it.rule}:\n    active: false\n" }.join('')
+            }.join('')
+            def arguments = task.args.collect { it.toString() }
+            def config = arguments.indexOf('--config') + 1
+            arguments[config] = "${arguments[config]},${off.absolutePath}".toString()
+            def again = new ByteArrayOutputStream()
+            code = reruns.operations.javaexec { spec ->
+                spec.executable = task.javaLauncher.get().executablePath.asFile.absolutePath
+                spec.classpath = task.classpath
+                spec.mainClass.set(task.mainClass.get())
+                spec.jvmArgs = task.allJvmArgs.collect { it.toString() }
+                spec.args = arguments
+                spec.ignoreExitValue = true
+                spec.standardOutput = again
+                spec.errorOutput = again
+            }.exitValue
+            text = again.toString('UTF-8')
+        }
+        if (!left.isEmpty()) {
+            throw new GradleException("detekt's ${left*.rule.join(', ')} rule crashed here, so it was left out " +
+                "of this module; detekt's other rules ran")
         }
     }
-    gradle.ext.nitpickerToolHost.exec(it) { int status, String output, String errors -> checkExit(status, output + errors) }
+    def detektTask = it
+    gradle.ext.nitpickerToolHost.exec(it) { int status, String output, String errors -> checkExit(detektTask, status, output + errors) }
     doFirst {
         reportDir.get().asFile.mkdirs()
+        report.get().asFile.delete()
         standardOutput = log
         errorOutput = log
         def mergedLists = nitpickerArgument('nitpicker.kotlin.detektLists')
@@ -140,5 +188,5 @@ tasks.register('nitpickerDetekt', JavaExec) {
               '--classpath', typeResolutionClasspath,
               '--jdk-home', detektJdkHome()])
     }
-    doLast { checkExit(executionResult.get().exitValue, log.toString('UTF-8')) }
+    doLast { checkExit(detektTask, executionResult.get().exitValue, log.toString('UTF-8')) }
 }
