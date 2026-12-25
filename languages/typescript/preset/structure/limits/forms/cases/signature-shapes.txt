@@ -72,3 +72,12 @@ import type { ErrorRequestHandler } from 'express';
 export default ((error, request, response, next) => { next(error); }) satisfies ErrorRequestHandler;
 ## callback-in-an-array-argument.ts
 register([(a, b, c, d) => a]);
+## callback-in-an-array-given-to-new.ts
+new Pipeline([(a, b, c, d) => a]);
+## array-of-callbacks-that-is-kept.ts
+export const steps = [(a, b, c, d) => a]; // reported 4
+## default-export-cast.ts
+import type { ErrorRequestHandler } from 'express';
+export default ((error, request, response, next) => { next(error); }) as ErrorRequestHandler;
+## default-export-without-a-type.ts
+export default (name, size, colour, open) => name; // reported 4
