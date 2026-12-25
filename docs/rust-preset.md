@@ -248,14 +248,16 @@ applies. A lint's finding is `clippy/<lint>`, for example `clippy/unwrap_used`.
 
 ### Pedantic lints turned off
 
-| Lint                                  | Why it is off                                                                                        |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `doc_markdown`                        | Only asks for backticks around words in doc comments; it is about how docs render, not code          |
-| `doc_comment_double_space_linebreaks` | Only restates how a doc comment line break is written, which rustfmt and the doc renderer own        |
-| `unnecessary_trailing_comma`          | A trailing comma is layout, and rustfmt owns layout                                                  |
-| `large_digit_groups`                  | Only restates how a number literal is grouped with underscores                                       |
-| `unreadable_literal`                  | Only restates how a number literal is grouped with underscores                                       |
-| `too_many_lines`                      | Function size is nitpicker's own function-lines-limit, so clippy's longer limit would only repeat it |
+| Lint                                  | Why it is off                                                                                                                |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `doc_markdown`                        | Only asks for backticks around words in doc comments; it is about how docs render, not code                                  |
+| `doc_comment_double_space_linebreaks` | Only restates how a doc comment line break is written, which rustfmt and the doc renderer own                                |
+| `unnecessary_trailing_comma`          | A trailing comma is layout, and rustfmt owns layout                                                                          |
+| `large_digit_groups`                  | Only restates how a number literal is grouped with underscores                                                               |
+| `unreadable_literal`                  | Only restates how a number literal is grouped with underscores                                                               |
+| `too_many_lines`                      | Function size is nitpicker's own function-lines-limit, so clippy's longer limit would only repeat it                         |
+| `assert_is_empty`                     | Its rewrite compares with `[] as [T; 0]`, which is harder to read than `is_empty()` and can name a type that is out of scope |
+| `must_use_candidate`                  | Asks for an attribute on every small public getter; a dropped result of one is already dead code to the reader               |
 
 ### Restriction lints turned on
 

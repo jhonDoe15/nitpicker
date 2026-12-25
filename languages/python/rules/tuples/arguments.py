@@ -57,7 +57,7 @@ def reduce_slots(node, scope):
 
 def scope_findings(scope, context):
     nodes = list(scope_nodes(scope))
-    returners = tuple_returners(context)
+    returners = tuple_returners(context.tree)
     names = sequence_names(scope, nodes, returners)
     found = []
     for node in nodes:

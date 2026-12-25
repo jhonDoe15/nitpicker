@@ -5,11 +5,12 @@ import { execute, failure } from '../execution/cargo-process.mts';
 import { workspaceArguments } from '../execution/cargo-scope.mts';
 import { COMPILE_ERROR_TOOL } from '../../../../shared/rules/finding-parts.mts';
 import { cargoDiagnostics } from './cargo-diagnostics.mts';
-import { clippyLintFlags } from '../../catalog/clippy-lints.mts';
+import { clippyLintFlags, TOO_NEW_TO_NAME } from '../../catalog/clippy-lints.mts';
 import { sharedInvocation, type Invocation } from './shared/shared-run.mts';
 import type { CargoWorkspace, Diagnostic, ProcessResult, RustContext } from '../rust-types.mts';
 
 const MANIFEST = 'Cargo.toml';
+const CLIPPY = 'clippy';
 const CLIPPY_RULE = 'cargo-clippy-failed';
 const BUILD_FAILED = 101;
 const LINTS_NEVER_FAIL = ['--cap-lints', 'warn'];
@@ -55,7 +56,7 @@ function build(
       result.stdout,
       { workspaceRoot, projectRoot },
       invocation.compiles,
-    ),
+    ).filter(({ tool, rule }) => !(tool === CLIPPY && TOO_NEW_TO_NAME.includes(rule))),
     brokenElsewhere: everywhere.find(
       ({ tool, file }) =>
         tool === COMPILE_ERROR_TOOL &&

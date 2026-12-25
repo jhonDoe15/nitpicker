@@ -2,6 +2,7 @@
 //! results for that pass alone, and the caller is told to analyze the file itself. A stack overflow cannot be
 //! caught, so every subcommand runs on threads with a large stack and files nested deeper than `NESTING_LIMIT`
 //! are handed back before any walk recurses through them.
+use std::io::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -69,8 +70,29 @@ pub fn file<R>(pass: &str, file: &str, work: impl FnOnce() -> R) -> Result<R, St
     }
     if let Err(reason) = &result {
         eprintln!("nitpicker-engine: {pass} left {file} to the caller: {reason}");
+        record_crash(pass, file, reason);
     }
     result
+}
+
+/// Appends the crash to the file named by `NITPICKER_ENGINE_CRASHES`, where nitpicker reads it into its report: a
+/// caller that drops the file would otherwise say nothing about it.
+fn record_crash(pass: &str, file: &str, reason: &str) {
+    let Some(log) = std::env::var_os("NITPICKER_ENGINE_CRASHES") else {
+        return;
+    };
+    let line = format!(
+        "{}\n",
+        serde_json::json!({ "pass": pass, "file": file, "reason": reason })
+    );
+    let written = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log)
+        .and_then(|mut out| out.write_all(line.as_bytes()));
+    if let Err(problem) = written {
+        eprintln!("nitpicker-engine: cannot record the crash on {file}: {problem}");
+    }
 }
 
 /// Runs `walk`, which may stop itself with `std::panic::panic_any(TooDeep)`; true when it did.

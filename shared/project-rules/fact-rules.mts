@@ -12,7 +12,7 @@ const PACKAGES = 'packages';
 const DEFINITIONS = 'definitions';
 const IMPORTS = 'imports';
 const PARTIAL = 'partial';
-const NEAR_DUPLICATE_UNITS = 'nearDuplicateUnits';
+export const NEAR_DUPLICATE_UNITS = 'nearDuplicateUnits';
 
 const TYPESCRIPT_AND_JAVASCRIPT = {
   typescript: true,

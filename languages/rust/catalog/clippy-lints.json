@@ -1,5 +1,5 @@
 {
-  "version": "0.1.97",
+  "version": "0.1.100",
   "lints": [
     {
       "name": "absolute_paths",
@@ -62,6 +62,10 @@
       "group": "restriction"
     },
     {
+      "name": "assert_is_empty",
+      "group": "pedantic"
+    },
+    {
       "name": "assertions_on_constants",
       "group": "style"
     },
@@ -107,6 +111,10 @@
     },
     {
       "name": "blanket_clippy_restriction_lints",
+      "group": "suspicious"
+    },
+    {
+      "name": "block_scrutinee",
       "group": "suspicious"
     },
     {
@@ -160,6 +168,10 @@
     {
       "name": "builtin_type_shadow",
       "group": "style"
+    },
+    {
+      "name": "by_ref_peekable_peek",
+      "group": "suspicious"
     },
     {
       "name": "byte_char_slices",
@@ -252,6 +264,10 @@
     {
       "name": "checked_conversions",
       "group": "pedantic"
+    },
+    {
+      "name": "chunks_exact_to_as_chunks",
+      "group": "style"
     },
     {
       "name": "clear_with_drain",
@@ -379,6 +395,10 @@
     },
     {
       "name": "default_union_representation",
+      "group": "restriction"
+    },
+    {
+      "name": "definition_in_module_root",
       "group": "restriction"
     },
     {
@@ -559,7 +579,7 @@
     },
     {
       "name": "empty_enums",
-      "group": "pedantic"
+      "group": "nursery"
     },
     {
       "name": "empty_line_after_doc_comments",
@@ -754,6 +774,10 @@
       "group": "style"
     },
     {
+      "name": "for_unbounded_range",
+      "group": "suspicious"
+    },
+    {
       "name": "forget_non_drop",
       "group": "suspicious"
     },
@@ -772,10 +796,6 @@
     {
       "name": "four_forward_slashes",
       "group": "suspicious"
-    },
-    {
-      "name": "from_iter_instead_of_collect",
-      "group": "pedantic"
     },
     {
       "name": "from_over_into",
@@ -1238,6 +1258,10 @@
       "group": "style"
     },
     {
+      "name": "manual_bit_width",
+      "group": "pedantic"
+    },
+    {
       "name": "manual_bits",
       "group": "style"
     },
@@ -1332,6 +1356,10 @@
     {
       "name": "manual_is_variant_and",
       "group": "pedantic"
+    },
+    {
+      "name": "manual_isolate_lowest_one",
+      "group": "complexity"
     },
     {
       "name": "manual_let_else",
@@ -1498,6 +1526,10 @@
       "group": "complexity"
     },
     {
+      "name": "map_or_identity",
+      "group": "complexity"
+    },
+    {
       "name": "map_unwrap_or",
       "group": "pedantic"
     },
@@ -1580,6 +1612,10 @@
     {
       "name": "min_max",
       "group": "correctness"
+    },
+    {
+      "name": "mismatched_bit_width_type",
+      "group": "suspicious"
     },
     {
       "name": "mismatching_type_param_order",
@@ -1822,6 +1858,10 @@
       "group": "suspicious"
     },
     {
+      "name": "needless_nonzero_get",
+      "group": "complexity"
+    },
+    {
       "name": "needless_option_as_deref",
       "group": "complexity"
     },
@@ -1958,12 +1998,16 @@
       "group": "pedantic"
     },
     {
+      "name": "nonnull_unchecked_on_box_ptr",
+      "group": "complexity"
+    },
+    {
       "name": "nonsensical_open_options",
       "group": "correctness"
     },
     {
       "name": "nonstandard_macro_braces",
-      "group": "nursery"
+      "group": "style"
     },
     {
       "name": "not_unsafe_ptr_arg_deref",
@@ -2020,6 +2064,10 @@
     {
       "name": "option_option",
       "group": "pedantic"
+    },
+    {
+      "name": "option_zip_none",
+      "group": "suspicious"
     },
     {
       "name": "or_fun_call",
@@ -2363,6 +2411,10 @@
     },
     {
       "name": "rest_pat_in_fully_bound_structs",
+      "group": "restriction"
+    },
+    {
+      "name": "rest_pattern_accessible_field",
       "group": "restriction"
     },
     {
@@ -2907,7 +2959,7 @@
     },
     {
       "name": "unnecessary_get_then_check",
-      "group": "suspicious"
+      "group": "complexity"
     },
     {
       "name": "unnecessary_join",
@@ -2954,6 +3006,10 @@
       "group": "style"
     },
     {
+      "name": "unnecessary_rest_pattern",
+      "group": "restriction"
+    },
+    {
       "name": "unnecessary_result_map_or_else",
       "group": "suspicious"
     },
@@ -2991,6 +3047,10 @@
     },
     {
       "name": "unnecessary_unwrap",
+      "group": "complexity"
+    },
+    {
+      "name": "unnecessary_unwrap_unchecked",
       "group": "complexity"
     },
     {
@@ -3039,6 +3099,10 @@
     },
     {
       "name": "unused_async",
+      "group": "pedantic"
+    },
+    {
+      "name": "unused_async_trait_impl",
       "group": "pedantic"
     },
     {
@@ -3212,6 +3276,10 @@
     {
       "name": "wildcard_in_or_patterns",
       "group": "complexity"
+    },
+    {
+      "name": "with_capacity_zero",
+      "group": "pedantic"
     },
     {
       "name": "write_literal",
