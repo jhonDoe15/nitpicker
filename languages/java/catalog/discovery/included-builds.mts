@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { filesUnder as untypedFilesUnder } from '../../../../shared/filesystem.mts';
+import {
+  ancestorDirectories,
+  filesUnder as untypedFilesUnder,
+} from '../../../../shared/filesystem.mts';
 import { containedPath as untypedContainedPath } from '../../../../shared/paths/contained-path.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { BUILD_LOGIC_FOLDERS } from './kotlin-plugin.mts';
@@ -30,22 +33,24 @@ type SourceSearch = {
 };
 const SKIPPED_FOLDERS = new Set(['build', 'node_modules', 'out', 'target', ...BUILD_LOGIC_FOLDERS]);
 
-function settingsFiles(directory: string): string[] {
-  return GRADLE_SETTINGS.map((name) =>
-    containedPath(directory, name, {
-      outside: (relative: string) => `${relative} leaves ${directory}`,
-    }),
-  ).filter((file) => existsSync(file));
+function filesIn(directory: string, names: readonly string[]): string[] {
+  return names
+    .map((name) =>
+      containedPath(directory, name, {
+        outside: (relative: string) => `${relative} leaves ${directory}`,
+      }),
+    )
+    .filter((file) => existsSync(file));
 }
 
 function settingsText(directory: string): string {
-  return settingsFiles(directory)
+  return filesIn(directory, GRADLE_SETTINGS)
     .map((file) => readFileSync(file, 'utf8'))
     .join('\n');
 }
 
 export function hasGradleSettings(directory: string): boolean {
-  return settingsFiles(directory).length > 0;
+  return filesIn(directory, GRADLE_SETTINGS).length > 0;
 }
 
 export function includedBuilds(directory: string): string[] {
@@ -79,19 +84,18 @@ export function hasJvmSources(directory: string): boolean {
   return hasSource(directory);
 }
 
-function liesInModule(directory: string, folder: string): boolean {
-  return (
-    folder !== directory &&
-    (BUILD_FILES.some((name) => existsSync(path.join(folder, name))) ||
-      liesInModule(directory, path.dirname(folder)))
-  );
+function liesInModule(directory: string, file: string): boolean {
+  const folders = ancestorDirectories(path.dirname(file));
+  return folders
+    .slice(0, folders.indexOf(path.resolve(directory)))
+    .some((folder) => filesIn(folder, BUILD_FILES).length > 0);
 }
 
 export function holdsBuildSources(directory: string): boolean {
   return hasSource(directory, {
     counts: (file) =>
       SOURCE_FOLDER.test(path.relative(directory, file).replaceAll(path.sep, '/')) ||
-      liesInModule(directory, path.dirname(file)),
+      liesInModule(directory, file),
     isLeftOut: hasGradleSettings,
   });
 }
