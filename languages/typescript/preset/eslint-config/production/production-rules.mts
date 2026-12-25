@@ -141,9 +141,3 @@ export const productionGuardEntries: Record<string, Linter.RuleEntry> = {
   ...textPathNumberRules,
   ...textPathNumberGuardRules,
 };
-
-export const equalFormEntries: Record<string, Linter.RuleEntry> = {
-  'nitpicker/no-full-list-for-early-answer': 'error',
-  'nitpicker/no-key-list-lookup': 'error',
-  'nitpicker/no-full-split-for-first-part': 'error',
-};
