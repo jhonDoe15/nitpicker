@@ -16,6 +16,7 @@ export type EngineRequests = {
   readonly isTypedOnEngine: (ruleId: string) => boolean;
   readonly isTestingLibraryRuleOnEngine: (ruleId: string) => boolean;
   readonly isReactXRuleOnEngine: (ruleId: string) => boolean;
+  readonly isTypescriptEslintRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly conditionsHold: NodeReplay['conditionsHold'];
   readonly isRegexpRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly isFunctionalRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
@@ -41,6 +42,7 @@ function isEngineRequests(value: unknown): value is EngineRequests {
     'isTypedOnEngine',
     'isTestingLibraryRuleOnEngine',
     'isReactXRuleOnEngine',
+    'isTypescriptEslintRuleOnEngine',
     'conditionsHold',
     'isRegexpRuleOnEngine',
     'isFunctionalRuleOnEngine',
@@ -162,6 +164,11 @@ export function thirdPartyRulesOnEngine(
   requests: EngineRequests,
 ): string[] {
   return [
+    ...namespaceRulesOnEngine(
+      groups,
+      '@typescript-eslint/',
+      requests.isTypescriptEslintRuleOnEngine,
+    ),
     ...regexpRulesOnEngine(groups, requests),
     ...functionalRulesOnEngine(groups, requests),
     ...jsxA11yRulesOnEngine(groups, requests),

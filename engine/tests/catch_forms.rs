@@ -90,3 +90,10 @@ fn a_getter_that_asks_again_and_a_recovery_on_another_object_are_silent() {
 fn a_loop_that_tries_again_until_it_succeeds_is_silent() {
     assert_marked("RetryLoops.java");
 }
+
+/// A lookup that answers "absent" for a key of the wrong type follows the collection contract. A lone null check, a
+/// wider type, a cast of the answer and work that is not a lookup stay reported.
+#[test]
+fn a_collection_probe_of_the_wrong_type_is_silent() {
+    assert_marked("Probes.java");
+}

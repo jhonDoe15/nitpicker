@@ -1,5 +1,5 @@
 use super::Verdicts;
-use super::exports::{Project, installed, package_of};
+use super::exports::{Project, package_of};
 use super::patterns::{ends_as, without_code_ending};
 use crate::typescript::calls::scan::Scanned;
 use crate::typescript::context::module::Export;
@@ -36,7 +36,7 @@ pub(super) fn targets(project: &Project, containing: &Path, source: &str) -> Vec
         return named.flat_map(|last| ending(&format!("/{last}"), false)).collect();
     }
     match source.split_once('/') {
-        Some((_, rest)) if !rest.is_empty() && !installed(source, containing) => ending(&format!("/{rest}"), false),
+        Some((_, rest)) if !rest.is_empty() && !project.installed.holds(source, containing) => ending(&format!("/{rest}"), false),
         _ => Vec::new(),
     }
 }

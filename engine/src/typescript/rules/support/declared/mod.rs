@@ -124,14 +124,14 @@ pub fn imported_from(module: Module, node: Node) -> Option<(PathBuf, String)> {
 }
 
 /// The constants that a file declares with `export const`, each with its value.
-pub fn exported_constants(file: &Path, read: &mut dyn FnMut(String, Node)) {
-    read_module(file, |_, view| {
+pub fn exported_constants(file: &Path, read: &mut dyn FnMut(Module, String, Node)) {
+    read_module(file, |module, view| {
         let exported = view.program().nodes("body").into_iter().filter(|statement| statement.is("ExportNamedDeclaration"));
         let lists = exported.filter_map(|statement| statement.node("declaration")).filter(|list| list.text("kind").as_deref() == Some("const"));
         for declarator in lists.flat_map(|list| list.nodes("declarations")) {
             let name = declarator.node("id").filter(|id| id.is("Identifier") && id.node("typeAnnotation").is_none());
             if let Some((name, value)) = name.and_then(|id| name_of(Some(id))).zip(declarator.node("init")) {
-                read(name, value);
+                read(module, name, value);
             }
         }
     });

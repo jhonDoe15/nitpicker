@@ -1,7 +1,7 @@
 import { textOf } from '../../../../shared/values/readers.mts';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { spawnInvocation } from '../../../../core/fix/run-fix.mts';
 import type { FixInvocation } from '../../../../core/fix/typed/fix-types.mts';
 import {
@@ -104,6 +104,68 @@ describe('knipFixStep', () => {
       '{\n    "name": "sample",\n    "type": "module",\n    "dependencies": {}\n}\n',
     );
     expect(read(root, 'src/lib.ts')).toBe(project['src/lib.ts']);
+  });
+
+  it('keeps a dependency that code loads by name', () => {
+    const root = createProject();
+    writeFileSync(
+      path.join(root, 'src/main.ts'),
+      "import { used } from './lib.js';\nconst PADS = { left: 'left-pad' };\nconsole.log(used(), await import(PADS[process.argv[2]]));\n",
+    );
+
+    expect(fix(root, ['package.json'])).toEqual({ toolErrors: [], notes: [] });
+    expect(read(root, 'package.json')).toBe(project['package.json']);
+  });
+
+  it('keeps dependencies when the engine cannot tell which ones code loads by name', () => {
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const root = createProject();
+
+    expect(fix(root, ['package.json'])).toEqual({ toolErrors: [], notes: [] });
+    expect(read(root, 'package.json')).toBe(project['package.json']);
+  });
+
+  it('keeps a dependency that the configuration excepts, and no other', () => {
+    const root = createProject();
+    const manifest = project['package.json'].replace(
+      '"1.3.0"',
+      '"1.3.0",\n        "spare": "1.0.0"',
+    );
+    writeFileSync(path.join(root, 'package.json'), manifest);
+    const exceptions = [
+      { rule: 'unused-dependency', paths: ['package.json'], packages: ['left-pad'], reason: 'r' },
+      {
+        rule: 'unused-dependency',
+        paths: ['other/package.json'],
+        packages: ['spare'],
+        reason: 'r',
+      },
+    ];
+
+    const result = knipFixStep(
+      settingsFor(root, {
+        headPolicy: { exceptions },
+        executeFixCommand: (invocation) => spawnInvocation(invocation, undefined),
+      }),
+      [{ path: 'package.json' }],
+    );
+
+    expect(result.notes).toEqual(['knip --fix rewrote package.json']);
+    expect(read(root, 'package.json')).toBe(project['package.json']);
+  });
+
+  it('reports a package.json that cannot be read', () => {
+    const root = createProject();
+    writeFileSync(path.join(root, 'package.json'), '{');
+
+    const { toolErrors, notes } = fix(root, ['package.json']);
+
+    expect(notes).toEqual([]);
+    expect(toolErrors).toHaveLength(1);
+    expect(read(root, 'package.json')).toBe('{');
   });
 
   it('keeps a package.json that has no final newline without one', () => {

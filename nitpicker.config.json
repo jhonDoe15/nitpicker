@@ -262,7 +262,8 @@
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": [
         "languages/typescript/adapters/lint-engine/lint-engine.mts",
-        "languages/typescript/adapters/quality-areas/runners/tool-process/tooling.mts"
+        "languages/typescript/adapters/quality-areas/runners/tool-process/tooling.mts",
+        "languages/typescript/fix/dead-code/knip-fix-step.mts"
       ],
       "reason": "Each starts a child tool process deep in an adapter that is handed only the run's added variables; the child must also inherit this process's environment."
     },
@@ -310,22 +311,8 @@
     {
       "rule": "unused-dependency",
       "paths": ["package.json"],
-      "packages": [
-        "eslint-plugin-cypress",
-        "eslint-plugin-functional",
-        "eslint-plugin-playwright",
-        "eslint-plugin-react-dom",
-        "eslint-plugin-react-web-api",
-        "eslint-plugin-react-x",
-        "eslint-plugin-testing-library"
-      ],
-      "reason": "The lint policy loads these plugins by package name through its registry (registry/plugin-sources.mts), with import.meta.resolve and require when a rule is first created."
-    },
-    {
-      "rule": "unused-dependency",
-      "paths": ["package.json"],
-      "packages": ["smol-toml", "ts-node"],
-      "reason": "smol-toml is loaded by name through parseWithModule; ts-node is registered by the test runner fixtures that the adapter tests run."
+      "packages": ["ts-node"],
+      "reason": "ts-node is registered by the test runner fixtures that the adapter tests run."
     },
     {
       "rule": "nitpicker/no-silent-catch",
@@ -853,31 +840,8 @@
     {
       "rule": "unused-dependency",
       "paths": ["package.json"],
-      "packages": [
-        "@stryker-mutator/jest-runner",
-        "@stryker-mutator/mocha-runner",
-        "@stryker-mutator/tap-runner",
-        "@stryker-mutator/vitest-runner"
-      ],
-      "reason": "The mutation run picks a runner from a name table (test-runners/mutation-runner-config.mts) and resolves it with import.meta.resolve, which knip cannot follow through the table."
-    },
-    {
-      "rule": "unused-dependency",
-      "paths": ["package.json"],
-      "packages": ["jscpd", "oxlint", "oxlint-tsgolint"],
-      "reason": "These are run as programs: their names go through resolveTool, two or more calls away from the lookup that finds their package.json."
-    },
-    {
-      "rule": "unused-dependency",
-      "paths": ["package.json"],
       "packages": ["ts-jest", "tsx"],
       "reason": "The Jest, Mocha and node:test tests write projects that name ts-jest as a preset or run under tsx, and those projects load them from this repository's node_modules."
-    },
-    {
-      "rule": "unused-dependency",
-      "paths": ["package.json"],
-      "packages": ["@typescript/native"],
-      "reason": "TypeScript 7 is loaded by path, not imported: the type check opens its unstable/sync API through resolveTool, and Stryker's TypeScript checker imports @typescript/native from inside node_modules, which knip does not scan."
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",
@@ -927,8 +891,11 @@
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",
-      "paths": ["shared/project-files/listing-cache.mts"],
-      "reason": "Deliberate per-process singleton: the repository listing is cached once per process and every file question in that process reads it, checked against the folder, ignore-file and index times on each use."
+      "paths": [
+        "shared/project-files/listing-cache.mts",
+        "shared/project-files/scope/frozen-checks.mts"
+      ],
+      "reason": "Deliberate per-process singleton: the repository listing is cached once per process and every file question in that process reads it, checked against the folder, ignore-file and index times on each use, or once per folder while a phase freezes it."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
@@ -1407,11 +1374,27 @@
       "reason": "Each assertion states a property over every documented example or every listed reason, so the value differs per case and cannot be pinned: some preset accepts the example, and the reason is not empty."
     },
     {
-      "rule": "duplicate-clone",
+      "rule": "nitpicker/no-costly-collection-form",
       "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/queries/arrays/array-sources.test.mts"
+        "core/reference/generate.mts",
+        "languages/java/adapters/kotlin/review-rules/main/generated-members/generated-members.mts",
+        "languages/java/adapters/near-duplicates/extract/cross/group.mts",
+        "languages/java/messages/generated-members/lombok-members.mts",
+        "languages/typescript/preset/eslint-plugin/rules/signatures/aliases/shallow-copies.mts"
       ],
-      "reason": "Only the shape of this table of named cases equals the one in page-uses.test.mts; no case is in both. Remove this when duplicate-clone reads the contents of table rows (#6323)."
+      "reason": "One side is a constant table, a pair or the parameters of one function, so a Map or Set saves nothing. Remove this when the rule knows lists that are short by construction (#6594)."
+    },
+    {
+      "rule": "nitpicker/no-costly-collection-form",
+      "paths": ["core/fix/lines/edit-lines.mts", "core/reference/render.mts"],
+      "reason": "The lists hold the few findings one fix solves and the few facts the rules of one page share, which their types cannot show (#6594)."
+    },
+    {
+      "rule": "nitpicker/no-accumulating-spread",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/wrapped/require-atomic-updates.mts"
+      ],
+      "reason": "The copied list has one key per level of a destructuring pattern. Remove this when the rule knows lists that grow only with nesting depth (#6594)."
     }
   ],
   "analyzerTimeoutMinutes": {

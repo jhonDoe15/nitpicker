@@ -14,6 +14,7 @@ pub mod knip;
 pub mod lines;
 pub mod lossy_json;
 pub mod nest;
+pub mod outlived_timeout;
 pub mod overwritten;
 pub mod request_rules;
 pub mod rescanned_stream;
@@ -124,15 +125,19 @@ fn marked_hashbang(text: &str) -> Option<String> {
 
 fn parsed_as<R>(path: &str, text: &str, tokens: bool, source_type: SourceType, run: impl FnOnce(&ParsedFile) -> R) -> R {
     let allocator = Allocator::default();
+    run(&parsed_in(&allocator, (path, text), tokens, source_type))
+}
+
+/// The parsed file, whose tree lives in `allocator`.
+fn parsed_in<'a>(allocator: &'a Allocator, (path, text): (&'a str, &'a str), tokens: bool, source_type: SourceType) -> ParsedFile<'a> {
     let options = ParseOptions { preserve_parens: true, allow_return_outside_function: true, ..ParseOptions::default() };
-    let marked = marked_hashbang(text);
-    let read = marked.as_deref().unwrap_or(text);
+    let read = marked_hashbang(text).map_or(text, |marked| allocator.alloc_str(&marked));
     let deep = depth::text_too_deep(read, source_type, options);
     let (text, read) = if deep { ("", "") } else { (text, read) };
     let parsed = if tokens {
-        Parser::new(&allocator, read, source_type).with_options(options).with_config(TokensParserConfig).parse()
+        Parser::new(allocator, read, source_type).with_options(options).with_config(TokensParserConfig).parse()
     } else {
-        Parser::new(&allocator, read, source_type).with_options(options).parse()
+        Parser::new(allocator, read, source_type).with_options(options).parse()
     };
     let html_comment = parsed.program.comments.iter().any(|comment| {
         let written = &text[comment.span.start as usize..];
@@ -149,6 +154,5 @@ fn parsed_as<R>(path: &str, text: &str, tokens: bool, source_type: SourceType, r
     }
     let tokens: &[Token] = allocator.alloc(parsed.tokens);
     let program = allocator.alloc(parsed.program);
-    let file = ParsedFile { path, text, source_type, program, lines: lines::LineTable::of(text), tokens, halves: strings::Halves::of(text), panicked, errors };
-    run(&file)
+    ParsedFile { path, text, source_type, program, lines: lines::LineTable::of(text), tokens, halves: strings::Halves::of(text), panicked, errors }
 }

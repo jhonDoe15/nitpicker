@@ -1,0 +1,128 @@
+=== a_race_against_a_timer_that_throws
+--- src/app.ts
+import { summarize } from './summaries';
+export async function recap(parts: string[]) {
+  const limit = new Promise((_, reject) => setTimeout(() => reject(new Error('recap timed out')), 5_000));
+  return Promise.race([
+    summarize(parts), //~ goes-on-paying summarize
+    limit,
+  ]);
+}
+=== a_race_against_a_timer_that_returns_a_marker
+--- src/app.ts
+import { summarize } from './summaries';
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+export async function recap(req: Request, res: Response) {
+  const work = summarize(req.body); //~ goes-on-paying summarize
+  const result = await Promise.race([work, sleep(5_000).then(() => 'late' as const)]);
+  if (result === 'late') {
+    return res.status(504).json({ error: 'No summary' });
+  }
+  return res.json(result);
+}
+=== a_race_against_the_timer_of_node
+--- src/app.ts
+import { setTimeout as wait } from 'node:timers/promises';
+import { summarize } from './summaries';
+export async function recap(parts: string[]) {
+  const text = await Promise.race([summarize(parts), wait(5_000, null)]); //~ goes-on-paying summarize
+  if (!text) throw new Error('No summary');
+  return text;
+}
+=== a_race_whose_arms_are_listed_first
+--- src/app.ts
+import { summarize } from './summaries';
+export async function recap(parts: string[]) {
+  const arms = [
+    summarize(parts), //~ goes-on-paying summarize
+    new Promise((_, reject) => setTimeout(reject, 5_000, new Error('timed out'))),
+  ];
+  return await Promise.race(arms);
+}
+=== the_package_p_timeout_only_stops_waiting
+--- src/app.ts
+import pTimeout from 'p-timeout';
+import { summarize } from './summaries';
+export const recap = (parts: string[]) =>
+  pTimeout(summarize(parts), { milliseconds: 5_000 }); //~ goes-on-paying summarize
+export const olderForm = (parts: string[]) =>
+  pTimeout(summarize(parts), 5_000); //~ goes-on-paying summarize
+=== a_promise_written_by_hand_that_settles_on_a_timer
+--- src/app.ts
+import { summarize } from './summaries';
+export function recap(parts: string[]) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timed out')), 5_000);
+    summarize(parts) //~ goes-on-paying summarize
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer));
+  });
+}
+=== a_helper_of_another_file_is_reported_where_the_work_starts
+--- src/app.ts
+import { withTimeout } from './timeout';
+import { summarize } from './summaries';
+export const recap = (parts: string[]) => withTimeout(summarize(parts), 5_000); //~ goes-on-paying summarize
+export const later = async (parts: string[]) => {
+  const work = summarize(parts); //~ goes-on-paying summarize
+  return await withTimeout(work, 60_000);
+};
+=== a_helper_that_starts_the_work_itself
+--- src/within.ts
+export function within<T>(start: () => Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    start(),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timed out')), ms)),
+  ]);
+}
+--- src/app.ts
+import { within } from './within';
+import { summarize } from './summaries';
+export const recap = (parts: string[]) => within(() => summarize(parts), 5_000); //~ goes-on-paying summarize
+export const slowRecap = (parts: string[]) =>
+  within(async () => {
+    return await summarize(parts); //~ goes-on-paying summarize
+  }, 5_000);
+=== a_helper_method_of_the_same_class
+--- src/summary.service.ts
+import { summarize } from './summaries';
+export class SummaryService {
+  async recap(parts: string[]) {
+    return this.limited(summarize(parts), 5_000); //~ goes-on-paying summarize
+  }
+  private limited<T>(work: Promise<T>, ms: number): Promise<T> {
+    const limit = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error(`No answer within ${ms} ms`)), ms);
+    });
+    return Promise.race([work, limit]);
+  }
+}
+=== a_helper_behind_a_path_alias_and_an_index_file
+--- tsconfig.json
+{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } } }
+--- src/lib/index.ts
+export { withTimeout as limited } from '../timeout';
+--- src/app.ts
+import { limited } from '@/lib';
+import { summarize } from '@/summaries';
+export const recap = (parts: string[]) => limited(summarize(parts), 5_000); //~ goes-on-paying summarize
+=== a_helper_that_calls_another_helper
+--- src/limits.ts
+import { withTimeout } from './timeout';
+export const quick = <T>(work: Promise<T>) => withTimeout(work, 2_000);
+--- src/app.ts
+import { quick } from './limits';
+import { summarize } from './summaries';
+export const recap = (parts: string[]) => quick(summarize(parts)); //~ goes-on-paying summarize
+=== plain_javascript_with_require
+--- src/app.js
+const OpenAI = require('openai');
+const openai = new OpenAI();
+async function summarize(parts) {
+  for (const part of parts) await openai.responses.create({ model: 'small', input: part });
+}
+exports.recap = (parts) =>
+  Promise.race([
+    summarize(parts), //~ goes-on-paying summarize
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 5000)),
+  ]);

@@ -54,16 +54,16 @@ function bindingPatterns(name: string): readonly { kind: Binding['kind']; patter
   ];
 }
 
+function bindingOf(kind: Binding['kind'], match: RegExpExecArray): Binding {
+  if (kind === 'typed') {
+    return { kind, type: captured(match, 1) };
+  }
+  return kind === 'inferred' ? { kind, initializer: captured(match, 1).trim() } : { kind: 'other' };
+}
+
 export function bindingsOf(code: string, name: string): readonly Binding[] {
   return bindingPatterns(name).flatMap(({ kind, pattern }) =>
-    [...code.matchAll(pattern)].map((match): Binding => {
-      if (kind === 'typed') {
-        return { kind, type: captured(match, 1) };
-      }
-      return kind === 'inferred'
-        ? { kind, initializer: captured(match, 1).trim() }
-        : { kind: 'other' };
-    }),
+    [...code.matchAll(pattern)].map((match) => bindingOf(kind, match)),
   );
 }
 

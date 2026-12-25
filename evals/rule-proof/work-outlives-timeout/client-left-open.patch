@@ -1,0 +1,10 @@
+--- a/packages/mcp/src/mcp-client.ts
++++ b/packages/mcp/src/mcp-client.ts
+@@ -316,7 +316,6 @@
+ 
+     return { tools: toolsResponse.tools, domainPrefix };
+   } catch (error) {
+-    await closeAll();
+     logger.error(`Error listing tools from ${mcpServer.url}:`, error);
+     return { tools: [], domainPrefix: '' };
+   }

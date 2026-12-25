@@ -1,5 +1,6 @@
 //! Rules (#4509) on what a test proves: it asserts something and does not wait a fixed time before asserting.
 pub mod assertion;
+mod outcome;
 pub mod sleep;
 #[cfg(test)]
 mod tests;

@@ -1,76 +1,19 @@
 //! `numbered-pages.mts`: a loop that raises a page number by one, reads the page at that offset and ends on the size
 //! of what it read.
+use super::counted::counted_pages::is_counted_page;
+use super::counted::page_numbers::{
+    counters_of, has_operator, identifier_name, is_page_offset, is_same_amount, number, picks_by_number,
+};
 use super::page_reads::{page_offsets, page_sizes, result_target};
 use super::pass_changes::pass_nodes;
-use crate::typescript::rules::loop_repeats::chains::chain_arguments;
 use crate::typescript::rules::loop_repeats::followed::last_rows::{member_root, starts_after_last_row};
-use crate::typescript::rules::loop_repeats::followed::picked_items::{declared_bindings, takes_picked};
 use crate::typescript::rules::loop_repeats::names::{
     callee_name, descendants, is_function, name_of, pattern_names, referenced_names,
 };
-use crate::typescript::rules::loop_repeats::paging::{
-    is_arithmetic_self_update, is_counter_step, is_identifier_assignment, names_in,
-};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::loop_repeats::paging::{is_arithmetic_self_update, is_identifier_assignment, names_in};
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::retry_loops::exits_loop;
 use std::collections::HashSet;
-
-fn identifier_name(node: Option<Node>) -> Option<String> {
-    name_of(node.filter(|node| node.is("Identifier")))
-}
-
-fn has_operator(node: Node, operators: &[&str]) -> bool {
-    node.text("operator").is_some_and(|operator| operators.contains(&operator.as_ref()))
-}
-
-fn number(node: Option<Node>) -> Option<f64> {
-    match node.filter(|node| node.is("Literal"))?.get("value") {
-        Value::Number(value) => Some(value),
-        _ => None,
-    }
-}
-
-fn raised_name(node: Node) -> Option<String> {
-    if node.is("UpdateExpression") {
-        return identifier_name(node.node("argument")).filter(|_| has_operator(node, &["++"]));
-    }
-    if !is_identifier_assignment(node) || !is_arithmetic_self_update(node) || !is_counter_step(node) {
-        return None;
-    }
-    let right = node.node("right")?;
-    let raises = if right.is("BinaryExpression") { has_operator(right, &["+"]) } else { has_operator(node, &["+="]) };
-    raises.then(|| name_of(node.node("left"))).flatten()
-}
-
-fn declared_value<'v>(node: Node<'v>, nodes: &[Node<'v>]) -> Node<'v> {
-    let Some(name) = identifier_name(Some(node)) else { return node };
-    let declarator = nodes
-        .iter()
-        .find(|each| each.is("VariableDeclarator") && identifier_name(each.node("id")).as_ref() == Some(&name));
-    declarator.and_then(|declarator| declarator.node("init")).unwrap_or(node)
-}
-
-fn is_page_number(node: Option<Node>, counters: &HashSet<String>) -> bool {
-    let shifted = node.filter(|node| {
-        node.is("BinaryExpression") && has_operator(*node, &["+", "-"]) && number(node.node("right")).is_some()
-    });
-    let read = shifted.map_or(node, |node| node.node("left"));
-    identifier_name(read).is_some_and(|name| counters.contains(&name))
-}
-
-fn picks_by_number(call: Node, nodes: &[Node], counters: &HashSet<String>) -> bool {
-    takes_picked(&chain_arguments(call), &declared_bindings(nodes), &|node| {
-        node.is("MemberExpression") && node.flag("computed") && is_page_number(node.node("property"), counters)
-    })
-}
-
-fn is_page_offset<'v>(offset: Node<'v>, nodes: &[Node<'v>], counters: &HashSet<String>) -> bool {
-    let value = declared_value(offset, nodes);
-    if value.is("BinaryExpression") && has_operator(value, &["*"]) {
-        return is_page_number(value.node("left"), counters) || is_page_number(value.node("right"), counters);
-    }
-    is_page_number(Some(value), counters)
-}
 
 fn measured_root(length: Node) -> Node {
     let found = member_root(length);
@@ -121,6 +64,30 @@ fn size_ends_loop(lp: Node, nodes: &[Node], names: &[String]) -> bool {
         })
 }
 
+/// The name an assignment moves by the length of the page or by its size.
+fn advanced_by(node: Node, rows: &[String], sizes: &[Node]) -> Option<String> {
+    if !is_identifier_assignment(node) || !is_arithmetic_self_update(node) {
+        return None;
+    }
+    let name = name_of(node.node("left"))?;
+    let right = node.node("right")?;
+    let step = if has_operator(node, &["+="]) {
+        right
+    } else {
+        let sum = right.is("BinaryExpression") && has_operator(right, &["+"]);
+        right.node("right").filter(|_| sum && identifier_name(right.node("left")).as_ref() == Some(&name))?
+    };
+    let measured = step.is("MemberExpression")
+        && callee_name(Some(step)) == "length"
+        && name_of(Some(measured_root(step))).is_some_and(|root| rows.contains(&root));
+    (measured || sizes.iter().any(|size| is_same_amount(*size, step))).then_some(name)
+}
+
+fn advanced_names(call: Node, rows: &[String], nodes: &[Node]) -> HashSet<String> {
+    let sizes = page_sizes(call);
+    nodes.iter().filter_map(|node| advanced_by(*node, rows, &sizes)).collect()
+}
+
 /// `numberedPageNames`: the names the page is bound to, none when the call does not read a numbered page.
 pub fn numbered_page_names(call: Node, lp: Node) -> Vec<String> {
     let Some(target) = result_target(call) else { return Vec::new() };
@@ -131,11 +98,14 @@ pub fn numbered_page_names(call: Node, lp: Node) -> Vec<String> {
     let (nodes, names) = (pass_nodes(lp), pattern_names(Some(target)));
     let single = sizes.iter().any(|size| number(Some(*size)) == Some(1.0));
     let rows = with_parts(&names, &nodes);
-    let counters: HashSet<String> = nodes.iter().filter_map(|node| raised_name(*node)).collect();
-    let numbered = offsets.into_iter().any(|offset| is_page_offset(offset, &nodes, &counters))
-        && !picks_by_number(call, &nodes, &counters);
+    let counters = counters_of(lp, &nodes);
+    let advanced = advanced_names(call, &rows, &nodes);
+    let numbered = offsets.into_iter().any(|offset| {
+        is_page_offset(offset, &nodes, &counters)
+            || identifier_name(Some(offset)).is_some_and(|name| advanced.contains(&name))
+    }) && !picks_by_number(call, &nodes, &counters, &advanced);
     let walks = !single
         && (numbered || (!sizes.is_empty() && starts_after_last_row(call, &rows, &nodes)))
-        && size_ends_loop(lp, &nodes, &rows);
+        && (size_ends_loop(lp, &nodes, &rows) || is_counted_page(call, lp, &nodes));
     if walks { names } else { Vec::new() }
 }

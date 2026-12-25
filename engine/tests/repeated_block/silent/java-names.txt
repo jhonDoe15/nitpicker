@@ -1,0 +1,246 @@
+=== three_modules
+--- orders/pom.xml
+<project/>
+--- orders/src/main/java/shop/Orders.java
+package shop;
+
+import java.util.List;
+
+class Orders {
+  Store store;
+
+  Object readOrders(Request request, List<Row> rows) {
+    store.open("Orders");
+    int limit = request.size() == null || request.size().isBlank() ? 50 : Integer.parseInt(request.size().trim());
+  }
+}
+--- people/pom.xml
+<project/>
+--- people/src/main/java/shop/People.java
+package shop;
+
+import java.util.List;
+
+class People {
+  Store store;
+
+  Object readPeople(Request request, List<Row> rows) {
+    store.open("People");
+    int limit = request.size() == null || request.size().isBlank() ? 50 : Integer.parseInt(request.size().trim());
+  }
+}
+--- rooms/pom.xml
+<project/>
+--- rooms/src/main/java/shop/Rooms.java
+package shop;
+
+import java.util.List;
+
+class Rooms {
+  Store store;
+
+  Object readRooms(Request request, List<Row> rows) {
+    store.open("Rooms");
+    int limit = request.size() == null || request.size().isBlank() ? 50 : Integer.parseInt(request.size().trim());
+  }
+}
+=== a_variable_with_another_type_in_each_file
+--- src/main/java/shop/Orders.java
+package shop;
+
+import java.util.List;
+
+class Orders {
+  Store store;
+
+  Object readOrders(OrdersRequest request, List<Row> rows) {
+    store.open("Orders");
+    int limit = request.size() == null || request.size().isBlank() ? 50 : Integer.parseInt(request.size().trim());
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+import java.util.List;
+
+class People {
+  Store store;
+
+  Object readPeople(PeopleRequest request, List<Row> rows) {
+    store.open("People");
+    int limit = request.size() == null || request.size().isBlank() ? 50 : Integer.parseInt(request.size().trim());
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+import java.util.List;
+
+class Rooms {
+  Store store;
+
+  Object readRooms(RoomsRequest request, List<Row> rows) {
+    store.open("Rooms");
+    int limit = request.size() == null || request.size().isBlank() ? 50 : Integer.parseInt(request.size().trim());
+  }
+}
+=== a_list_of_other_things_in_each_file
+--- src/main/java/shop/Orders.java
+package shop;
+
+import java.util.List;
+
+class Orders {
+  Store store;
+
+  Object readOrders(Request request, List<OrdersRow> rows) {
+    store.open("Orders");
+    boolean late = rows.stream().anyMatch(row -> row.state() == State.LATE && row.total() > request.limit());
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+import java.util.List;
+
+class People {
+  Store store;
+
+  Object readPeople(Request request, List<PeopleRow> rows) {
+    store.open("People");
+    boolean late = rows.stream().anyMatch(row -> row.state() == State.LATE && row.total() > request.limit());
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+import java.util.List;
+
+class Rooms {
+  Store store;
+
+  Object readRooms(Request request, List<RoomsRow> rows) {
+    store.open("Rooms");
+    boolean late = rows.stream().anyMatch(row -> row.state() == State.LATE && row.total() > request.limit());
+  }
+}
+=== a_lambda_parameter_whose_type_is_not_written
+--- src/main/java/shop/Orders.java
+package shop;
+
+class Orders {
+  void read(Request request, OrdersPage page) {
+    page.rows().forEach(row -> {
+      if (row.total() > request.limit()) request.refuse(row.total() - request.limit());
+      row.orders();
+    });
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+class People {
+  void read(Request request, PeoplePage page) {
+    page.rows().forEach(row -> {
+      if (row.total() > request.limit()) request.refuse(row.total() - request.limit());
+      row.people();
+    });
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+class Rooms {
+  void read(Request request, RoomsPage page) {
+    page.rows().forEach(row -> {
+      if (row.total() > request.limit()) request.refuse(row.total() - request.limit());
+      row.rooms();
+    });
+  }
+}
+=== a_type_of_the_own_package
+--- src/main/java/shop/orders/Orders.java
+package shop.orders;
+
+import java.util.List;
+import shop.web.Request;
+
+class Orders {
+  Store store;
+
+  Object readOrders(Request request, List<Row> rows) {
+    store.open("Orders");
+    boolean open = request.total() > Limits.HIGH || request.total() < Limits.LOW && !request.user().closed();
+  }
+}
+--- src/main/java/shop/people/People.java
+package shop.people;
+
+import java.util.List;
+import shop.web.Request;
+
+class People {
+  Store store;
+
+  Object readPeople(Request request, List<Row> rows) {
+    store.open("People");
+    boolean open = request.total() > Limits.HIGH || request.total() < Limits.LOW && !request.user().closed();
+  }
+}
+--- src/main/java/shop/rooms/Rooms.java
+package shop.rooms;
+
+import java.util.List;
+import shop.web.Request;
+
+class Rooms {
+  Store store;
+
+  Object readRooms(Request request, List<Row> rows) {
+    store.open("Rooms");
+    boolean open = request.total() > Limits.HIGH || request.total() < Limits.LOW && !request.user().closed();
+  }
+}
+=== a_type_from_another_wildcard_import
+--- src/main/java/shop/Orders.java
+package shop;
+
+import java.util.List;
+import java.util.*;
+
+class Orders {
+  Store store;
+
+  Object readOrders(Request request, List<Row> rows) {
+    store.open("Orders");
+    boolean late = request.due() != null && new Date().after(request.due()) && !request.user().away();
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+import java.util.List;
+import java.sql.*;
+
+class People {
+  Store store;
+
+  Object readPeople(Request request, List<Row> rows) {
+    store.open("People");
+    boolean late = request.due() != null && new Date().after(request.due()) && !request.user().away();
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+import java.util.List;
+import shop.time.*;
+
+class Rooms {
+  Store store;
+
+  Object readRooms(Request request, List<Row> rows) {
+    store.open("Rooms");
+    boolean late = request.due() != null && new Date().after(request.due()) && !request.user().away();
+  }
+}
