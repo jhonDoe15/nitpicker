@@ -3,10 +3,10 @@ import path from 'node:path';
 import { inModule } from './paths/module-path.mts';
 import { reportModuleProjects } from './project-wide.mts';
 import { resolveInside } from '../../../shared/conventions/read-inside.mts';
-import { fieldOf, listOf, textsOf } from '../../../shared/values/readers.mts';
-import { callUntyped } from '../adapters/typed/java-values.mts';
+import { javaManifestOf, type JavaManifest, type ModuleReport } from './typed/java-manifest.mts';
+import type { ReportProject } from './typed/project-wide-views.mts';
+import { parseJson, textsOf } from '../../../shared/values/readers.mts';
 
-type ModuleRoots = Readonly<Record<string, string[]>>;
 export type ModuleProject = {
   readonly reportRoot: string;
   readonly qualifier: string;
@@ -35,22 +35,25 @@ export function inModulePath(prefix: string, relativePath: string): string {
   return joined;
 }
 
-function readManifest(moduleDir: string, reportDirectory: string): unknown {
+function readManifest(moduleDir: string, reportDirectory: string): JavaManifest {
   const manifest = resolveInside(moduleDir, `${reportDirectory}/manifest.json`);
   if (typeof manifest !== 'string') {
     throw new Error(`The Maven report directory ${reportDirectory} is outside ${moduleDir}`);
   }
-  return JSON.parse(readFileSync(manifest, 'utf8'));
+  return javaManifestOf(parseJson(readFileSync(manifest, 'utf8')));
 }
 
-function prefixedRoots(manifest: unknown, list: string, prefix: string): string[] {
-  return textsOf(fieldOf(manifest, list)).map((root) => inModulePath(prefix, root));
+function prefixedRoots(manifest: JavaManifest, list: string, prefix: string): string[] {
+  return textsOf(manifest[list]).map((root) => inModulePath(prefix, root));
 }
 
 export function moduleReport(
   moduleDir: string,
   reportDirectory: string,
-): { readonly reportBase: string; readonly report: unknown } {
+): {
+  readonly reportBase: string;
+  readonly report: { readonly modules: readonly ModuleReport[]; readonly manifest: JavaManifest };
+} {
   const reportRoot = path.join(moduleDir, reportDirectory);
   const manifest = readManifest(moduleDir, reportDirectory);
   return {
@@ -63,7 +66,7 @@ export function mergedRoots(
   projectRoot: string,
   moduleDirs: readonly string[],
   reportDirectory: string,
-): ModuleRoots {
+): JavaManifest {
   const manifests = moduleDirs.map((moduleDir) => ({
     prefix: prefixOf(projectRoot, moduleDir),
     manifest: readManifest(moduleDir, reportDirectory),
@@ -90,7 +93,10 @@ export function moduleProject(
 export function moduleProjectOf(
   projectRoot: string,
   moduleDir: string,
-  { reportDirectory, manifest }: { readonly reportDirectory: string; readonly manifest: unknown },
+  {
+    reportDirectory,
+    manifest,
+  }: { readonly reportDirectory: string; readonly manifest: JavaManifest },
 ): ModuleProject {
   const prefix = prefixOf(projectRoot, moduleDir);
   return {
@@ -102,7 +108,7 @@ export function moduleProjectOf(
     testSourceRoots: prefixedRoots(manifest, 'testSourceRoots', prefix),
     kotlinTestSourceRoots: prefixedRoots(manifest, 'kotlinTestSourceRoots', prefix),
     resourceRoots: prefixedRoots(manifest, 'resourceRoots', prefix),
-    published: fieldOf(manifest, 'published') === true,
+    published: manifest['published'] === true,
   };
 }
 
@@ -110,10 +116,10 @@ export function mavenReportProjects(
   projectRoot: string,
   moduleDirs: readonly string[],
   reportDirectory: string,
-): readonly unknown[] {
+): readonly ReportProject[] {
   if (isProjectRoot(projectRoot, moduleDirs)) {
     const { report } = moduleReport(projectRoot, reportDirectory);
-    return listOf(callUntyped(reportModuleProjects, fieldOf(report, 'modules'), 'root'));
+    return reportModuleProjects(report.modules, 'root');
   }
   return moduleDirs.map((moduleDir) => moduleProject(projectRoot, moduleDir, { reportDirectory }));
 }

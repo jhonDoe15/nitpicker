@@ -74,4 +74,14 @@ describe('class limits read from the report of a project', () => {
       /The classes\.json report is missing from .*: the structure step \(StructureMetrics\.java\) did not write it/u,
     );
   });
+
+  it.each([
+    ['cut off', '{"classes":[', /classes\.json is not valid JSON, so it cannot be read/u],
+    ['without classes', '{}', /classes\.json lists no classes/u],
+  ])('names the class report when it is %s', (_, text, message) => {
+    const root = kotlinProject();
+    writeFileSync(path.join(writeModules(root), 'classes.json'), text);
+
+    expect(() => readJavaFindings(root, { preset: 'kotlin' })).toThrow(message);
+  });
 });

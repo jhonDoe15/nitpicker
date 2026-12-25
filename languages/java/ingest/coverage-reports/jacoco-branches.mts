@@ -1,3 +1,4 @@
+import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 import { MINIMUM_BRANCH_COVERAGE } from '../../../../shared/policy.mts';
 import { branchCoverageFindings } from '../../../../shared/rules/test-quality/branch-coverage.mts';
 import { enclosingFunctionName } from '../../../../shared/rules/finding-parts.mts';
@@ -55,14 +56,14 @@ const INLINED_HINT =
 export function ingestJacocoBranches(
   xml: string,
   options: BranchOptions = {},
-): { findings: unknown[] } {
+): { findings: JavaFinding[] } {
   const report = parseXml(xml);
   if (report.name !== 'report') {
     throw new TypeError('JaCoCo report root element must be <report>');
   }
   const tool = options.tool ?? 'jacoco';
   const minimum = options.minimum ?? MINIMUM_BRANCH_COVERAGE;
-  const findings: unknown[] = [];
+  const findings: JavaFinding[] = [];
   for (const pkg of childrenNamed(report, 'package')) {
     for (const sourcefile of childrenNamed(pkg, 'sourcefile')) {
       appendAll(findings, sourcefileFindings(sourcefile, pkg, { options, tool, minimum }));
@@ -83,7 +84,7 @@ function sourcefileFindings(
   sourcefile: XmlElement,
   pkg: XmlElement,
   { options, tool, minimum }: BranchRun,
-): readonly unknown[] {
+): readonly JavaFinding[] {
   const filePath = locateSource(nameOf(pkg), nameOf(sourcefile), options);
   const text: unknown = filePath === undefined ? undefined : options.sourceText?.(filePath);
   if (filePath === undefined || typeof text !== 'string') {
@@ -112,7 +113,11 @@ function locateSource(
   return typeof located === 'string' ? located : undefined;
 }
 
-function unresolvedKotlinFinding(sourcefile: XmlElement, pkg: XmlElement, tool: string): unknown[] {
+function unresolvedKotlinFinding(
+  sourcefile: XmlElement,
+  pkg: XmlElement,
+  tool: string,
+): JavaFinding[] {
   const name = nameOf(sourcefile);
   const packageName = nameOf(pkg);
   const missed = childrenNamed(sourcefile, 'line').reduce(
@@ -135,7 +140,11 @@ function unresolvedKotlinFinding(sourcefile: XmlElement, pkg: XmlElement, tool: 
   ];
 }
 
-function fileFindings(sourcefile: XmlElement, file: SourceLines, run: FileRun): readonly unknown[] {
+function fileFindings(
+  sourcefile: XmlElement,
+  file: SourceLines,
+  run: FileRun,
+): readonly JavaFinding[] {
   const branches = childrenNamed(sourcefile, 'line')
     .map((line) => lineBranch(line, file))
     .filter((branch) => branch !== undefined)
@@ -143,13 +152,11 @@ function fileFindings(sourcefile: XmlElement, file: SourceLines, run: FileRun): 
       const symbol = enclosingFunctionName(run.functions, branch.path, branch.line);
       return { ...branch, symbol };
     });
-  return listOf(
-    branchCoverageFindings(branches, {
-      tool: run.tool,
-      minimum: run.minimum,
-      identify: (key, occurrence) => (occurrence === 1 ? key : `${key}#${String(occurrence)}`),
-    }),
-  );
+  return branchCoverageFindings(branches, {
+    tool: run.tool,
+    minimum: run.minimum,
+    identify: (key, occurrence) => (occurrence === 1 ? key : `${key}#${String(occurrence)}`),
+  });
 }
 
 function measuredLine(line: XmlElement, sourceLines: readonly string[]): MeasuredLine | undefined {

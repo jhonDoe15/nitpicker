@@ -1,5 +1,6 @@
 import { appendAll, lastOf } from '../../../../../../shared/lists/lists.mts';
 import type TypeScript from 'typescript';
+import { parentOf } from '../../../../adapters/typed/typescript-program.mts';
 import { lazyTypeScriptApi } from '../../../../typescript-api/lazy-typescript-api.mts';
 
 export const ts = lazyTypeScriptApi();
@@ -47,6 +48,17 @@ export function withoutParentheses(node: TypeScript.Expression): TypeScript.Expr
     }
   }
   return lastOf(chain, node);
+}
+
+export function ancestorsOf(node: TypeScript.Node): TypeScript.Node[] {
+  const chain = [node];
+  for (const current of chain) {
+    const parent = parentOf(current);
+    if (parent !== undefined) {
+      chain.push(parent);
+    }
+  }
+  return chain.slice(1);
 }
 
 export function descendantsOf(root: TypeScript.Node): TypeScript.Node[] {

@@ -1,39 +1,31 @@
 import { archunitMatcher } from '../maven-tests.mts';
-import { runCoverageTools } from '../quick/maven-test-phase.mts';
+import { type CoverageRun, runCoverageTools } from '../quick/maven-test-phase.mts';
 import { runGuards } from '../guards/maven-guards.mts';
 import { springArchTask } from '../spring/maven-spring-arch.mts';
 import { runSteps, type EngineSteps } from '../../../../shared/engine/module/engine-steps.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
-import { textOf } from '../../../../shared/values/readers.mts';
+import type { GuardRun } from '../typed/module-run.mts';
 
-type TaskOptions = Readonly<Record<string, unknown>>;
+export type ArchitectureOptions = Omit<Parameters<typeof springArchTask>[0], 'module'> & {
+  readonly coverageModule: Parameters<typeof springArchTask>[0]['module'];
+};
 
-export function architectureTask(options: TaskOptions): EngineSteps<void> {
-  const { module, reportDir, tools, classpaths, pinned, springArch, springRoles } = options;
-  return springArchTask({
-    module,
-    reportDir: textOf(reportDir),
-    tools,
-    classpaths,
-    pinned,
-    archRules: springArch,
-    springRoles,
-    spawn: options['spawn'],
-    timeoutMs: options['timeoutMs'],
-    environment: options['environment'],
-  });
+export function architectureTask({
+  coverageModule,
+  ...options
+}: ArchitectureOptions): EngineSteps<void> {
+  return springArchTask({ ...options, module: coverageModule });
 }
 
-export function runModuleChecks(options: TaskOptions): void {
-  callUntyped(runGuards, options, options['project']);
-  if (options['engineFamilies'] !== true) {
-    runSteps(architectureTask({ ...options, module: options['coverageModule'] }));
+export function runModuleChecks(options: GuardRun & ArchitectureOptions): void {
+  runGuards(options);
+  if (!options.engineFamilies) {
+    runSteps(architectureTask(options));
   }
 }
 
-export function runModuleCoverage(options: TaskOptions): void {
-  runCoverageTools({
-    ...options,
-    isArchunit: callUntyped(archunitMatcher, options['archunitIncludes']),
-  });
+export function runModuleCoverage({
+  archunitIncludes,
+  ...options
+}: Omit<CoverageRun, 'isArchunit'> & { readonly archunitIncludes: string | undefined }): void {
+  runCoverageTools({ ...options, isArchunit: archunitMatcher(archunitIncludes) });
 }

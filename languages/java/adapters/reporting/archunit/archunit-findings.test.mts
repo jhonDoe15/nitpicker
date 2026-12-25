@@ -105,6 +105,7 @@ describe('springArchFindings', () => {
       sourceRoots: [...options.sourceRoots, generated, sourceSet, written],
       manifest: { springArch: true, spring: true },
       featureLayout: { layout: {}, modulePath: '' },
+      classLimits: {},
     });
     expect(listOf(findings).map((finding) => fieldOf(finding, 'identity'))).toEqual([
       'A|Manual',
@@ -137,7 +138,7 @@ describe('springArchFindings', () => {
         springArchFindings({
           ...options,
           manifest: { springArch: true, spring: true, testSourceRoots: ['src/test/java'] },
-          featureLayout: {},
+          featureLayout: { layout: undefined, modulePath: '' },
           classLimits: { exceptions },
         }),
       ).map((finding) => fieldOf(finding, 'rule'));

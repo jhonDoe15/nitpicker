@@ -300,7 +300,7 @@ describe('runFormat', () => {
     formatterFlags?: readonly string[],
   ): string[] {
     const { reportDir, module } = formatProject(`cat "\${1#@}"`);
-    runFormat({ module, reportDir, tools: TOOLS, javaStyle, formatterFlags });
+    runFormat({ module, reportDir, tools: TOOLS, environment: {}, javaStyle, formatterFlags });
     return readFileSync(path.join(reportDir, 'format.txt'), 'utf8').split('\n').filter(keep);
   }
 
@@ -308,7 +308,7 @@ describe('runFormat', () => {
     const { source, reportDir, module } = formatProject(
       'echo "$PWD/src/main/java/demo/A.java:2:1: error: bad" >&2\nexit 1',
     );
-    runFormat({ module, reportDir, tools: TOOLS, javaStyle: 'google' });
+    runFormat({ module, reportDir, tools: TOOLS, environment: {}, javaStyle: 'google' });
 
     expect(readFileSync(path.join(reportDir, FORMAT_ERRORS), 'utf8')).toBe(
       `${source}:2:1: error: bad`,
@@ -317,7 +317,7 @@ describe('runFormat', () => {
 
   it('records how many Java files the format check read', () => {
     const { reportDir, module } = formatProject('exit 0');
-    runFormat({ module, reportDir, tools: TOOLS, javaStyle: 'palantir' });
+    runFormat({ module, reportDir, tools: TOOLS, environment: {}, javaStyle: 'palantir' });
 
     expect(readFileSync(path.join(reportDir, FORMAT_FILES), 'utf8')).toBe('1');
   });

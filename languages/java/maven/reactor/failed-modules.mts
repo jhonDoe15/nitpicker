@@ -28,7 +28,7 @@ const JAVA_BUILD_PLUGINS = new Set([
   'build-helper-maven-plugin',
 ]);
 
-function artifactIdOf(module: MavenModule): string {
+function artifactIdOf(module: Pick<MavenModule, 'coordinates'>): string {
   return textOf(module.coordinates.split(':')[1]);
 }
 

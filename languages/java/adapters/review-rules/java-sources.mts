@@ -163,7 +163,7 @@ export function staticImportsOf(text: string): StaticImport[] {
 
 export function offsetOf(
   text: string,
-  { line, column = 1 }: SourceLocation,
+  { line = 1, column = 1 }: SourceLocation,
   separator: string | RegExp = '\n',
 ): number {
   const lines = text.split(separator);
@@ -251,7 +251,10 @@ export function projectSourceFiles<Project extends SourceProject>(
 export type MainSourceOptions = {
   projects: readonly SourceProject[];
   kotlin: boolean;
-  policy?: { readonly exclude?: readonly string[]; readonly neverReturns?: readonly string[] };
+  policy?: {
+    readonly exclude?: readonly string[] | undefined;
+    readonly neverReturns?: readonly string[] | undefined;
+  };
 };
 
 export function mainSourceTexts(

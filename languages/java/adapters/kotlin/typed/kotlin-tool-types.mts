@@ -1,14 +1,14 @@
 import type { Conventions } from '../style/kotlin-style-files.mts';
 import type { Workspace } from '../style/editorconfig-mirror.mts';
 
-export type ToolPrecedence = Readonly<Record<string, string[] | undefined>>;
+export type ToolPrecedence = Readonly<Record<string, readonly string[] | undefined>>;
 export type ToolOptions = {
   formatter?: string | undefined;
   detektConfig?: string | undefined;
   snapshot?: string | undefined;
   conventions?: Conventions;
   policyRoot?: string | undefined;
-  toolPrecedence?: ToolPrecedence;
+  toolPrecedence?: ToolPrecedence | undefined;
   effectivePom?: string | undefined;
   facts?: unknown;
   styleFile?: string | undefined;
@@ -41,6 +41,6 @@ export type DetektRequest = {
 };
 
 export type StyleFilesConfig = {
-  tools?: Readonly<Record<string, { precedence?: string[] }>>;
-  kotlin?: { formatter?: string; detektConfig?: string };
+  tools?: Readonly<Record<string, { precedence?: string[] | undefined } | undefined>> | undefined;
+  kotlin?: { formatter?: string | undefined; detektConfig?: string | undefined } | undefined;
 };

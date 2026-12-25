@@ -7,7 +7,7 @@ import { kotlinSetup } from './kotlin-setup.mts';
 import type { JavaPolicy } from '../../adapters/typed/java-values.mts';
 import type { KotlinOptions, ProjectModule } from '../typed/kotlin-types.mts';
 
-import { pinnedKotlinTools as readPinnedTools } from '../test-support/pinned-kotlin-tools.mts';
+import { readPinnedTools } from '../../catalog/java-build.mts';
 import { listEntriesOf, MERGED_LISTS } from '../../adapters/kotlin/detekt/detekt-lists.mts';
 
 type SetupResult = ReturnType<typeof kotlinSetup>;
@@ -238,7 +238,7 @@ describe('kotlinSetup', () => {
       policy: { conventions: { 'kotlin.lineLength': 100 } },
     });
 
-    expect(optionsOf(result).ktfmtMaxWidth).toBe(100);
+    expect(optionsOf(result).ktfmtMaxWidth).toBe('100');
   });
 
   it('ignores the project detekt config by default', () => {

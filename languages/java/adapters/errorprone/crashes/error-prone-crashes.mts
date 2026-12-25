@@ -1,7 +1,8 @@
+import type { Fields } from '../../../../../shared/values/readers.mts';
 import { fieldOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 import { nextColumn, positionIn } from '../../../builds/errorprone/engine-diagnostics.mts';
 import { projectRelative, toolError } from './error-prone-places.mts';
-import type { OpenFinding as Finding } from '../../../../../shared/values/findings.mts';
+import type { JavaFinding } from '../../typed/java-values.mts';
 
 type CrashedCheck = {
   readonly check: string;
@@ -48,7 +49,7 @@ function isKnownCrash(check: string, cause: unknown): boolean {
   return typeof cause === 'string' && KNOWN_CRASHES.get(check)?.test(cause) === true;
 }
 
-function crashedEnumName(crash: unknown, readSource: (file: unknown) => string): Finding[] {
+function crashedEnumName(crash: unknown, readSource: (file: unknown) => string): Fields[] {
   const check = textOf(fieldOf(crash, CRASH_FIELD));
   if (check !== IDENTIFIER_NAME || !isKnownCrash(check, fieldOf(crash, CAUSE_FIELD))) {
     return [];
@@ -80,14 +81,14 @@ export function crashNotes(
   crashes: readonly unknown[],
   roots: readonly string[],
   enumsReported: boolean,
-): Finding[] {
+): JavaFinding[] {
   const byCheck = Map.groupBy(crashes, (crash) => textOf(fieldOf(crash, CRASH_FIELD)));
   return [...byCheck].map(([check, crashed]) =>
     crashError({ check, crashed, roots, enumsReported }),
   );
 }
 
-function crashError({ check, crashed, roots, enumsReported }: CrashedCheck): Finding {
+function crashError({ check, crashed, roots, enumsReported }: CrashedCheck): JavaFinding {
   const places = crashed.map((crash) => {
     const file = textOf(fieldOf(crash, 'file'));
     const [relative = file] = projectRelative(file, roots);

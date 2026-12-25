@@ -1,10 +1,10 @@
+import type { GuardModule } from '../../builds/paths/module-path.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { rootsScope } from '../../builds/paths/module-path.mts';
 import { reportRootPattern } from '../../builds/tools/tool-commands.mts';
 import { childrenNamed, parseXml } from '../../../../shared/ingest/report-records.mts';
 import { signalEnd } from '../../../../shared/processes/process-failure.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
 const CPD_REPORT = 'cpd.xml';
@@ -110,8 +110,12 @@ export function readCpdReport(reportRoot: string): CpdRead {
       };
 }
 
-export function cpdNotRun(reason: string, roots: readonly string[], module: unknown): CpdFinding {
-  const scope = textsOf(listOf(callUntyped(rootsScope, roots, module)));
+export function cpdNotRun(
+  reason: string,
+  roots: readonly string[],
+  module: GuardModule | undefined,
+): CpdFinding {
+  const scope = textsOf(listOf(rootsScope(roots, module)));
   const place =
     scope.length === 0
       ? 'its source roots, which lie outside the project,'

@@ -1,15 +1,8 @@
+import type { JavaFinding } from '../../typed/java-values.mts';
 import { readOptional } from '../../../../../shared/filesystem.mts';
 import { TOOL_SKIPPED_RULE } from '../../../../../shared/rules/finding-parts.mts';
 import { JAVA_FORMATTER_TOOLS } from '../../style/java-style.mts';
 
-type ToolSkipped = {
-  readonly tool: string;
-  readonly rule: string;
-  readonly path: string;
-  readonly identity: string;
-  readonly classification: string;
-  readonly message: string;
-};
 type Ran = { readonly tool: string; readonly rule: string };
 
 export const ERROR_PRONE_SKIPPED = 'errorprone-skipped.txt';
@@ -33,7 +26,7 @@ export function skippedFiles(reportRoot: string): Set<string> {
   );
 }
 
-function toolSkipped(tool: string, message: string): ToolSkipped {
+function toolSkipped(tool: string, message: string): JavaFinding {
   return {
     tool,
     rule: TOOL_SKIPPED_RULE,
@@ -44,7 +37,7 @@ function toolSkipped(tool: string, message: string): ToolSkipped {
   };
 }
 
-function crashedRules(reportRoot: string, where: string): ToolSkipped[] {
+function crashedRules(reportRoot: string, where: string): JavaFinding[] {
   const reason = reasonIn(reportRoot, DETEKT_CRASHED);
   return reason === undefined
     ? []
@@ -64,8 +57,8 @@ export function skippedToolFindings({
 }: {
   reportRoot: string;
   javaStyle: string;
-  moduleDir?: string;
-}): ToolSkipped[] {
+  moduleDir?: string | undefined;
+}): JavaFinding[] {
   const where = moduleDir === '' || moduleDir === '.' ? 'the project' : `module ${moduleDir}`;
   const { tool, label } = JAVA_FORMATTER_TOOLS[javaStyle] ?? JAVA_FORMATTER_TOOLS.google;
   const reports: readonly (readonly [string, string, string])[] = [

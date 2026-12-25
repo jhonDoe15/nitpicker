@@ -1,6 +1,10 @@
+import type { ExceptionEntry } from '../../../../shared/exceptions/finding-exceptions.mts';
+import type { ConsoleAllow } from '../test-times/console-findings.mts';
 import type { SpawnSyncOptionsWithStringEncoding, SpawnSyncReturns } from 'node:child_process';
 import type { TrackedFinding } from '../../../../core/diff/comparison/model/finding-types.mts';
-import { fieldsOf, optionalText } from '../../../../shared/values/readers.mts';
+import type { FeatureLayoutInput } from '../../../../shared/rules/features/typed/role-types.mts';
+import { fieldsOf, type Fields } from '../../../../shared/values/readers.mts';
+import type { ToolPrecedence } from '../kotlin/typed/kotlin-tool-types.mts';
 
 type JavaLocation = {
   readonly line?: number;
@@ -27,33 +31,47 @@ export type JavaPolicy = {
   readonly policyRoot?: string | undefined;
   readonly logRoot?: string | undefined;
   readonly logLabel?: string | undefined;
-  readonly conventions?: unknown;
+  readonly conventions?: Fields | undefined;
   readonly history?: unknown;
-  readonly kotlinFormatter?: unknown;
-  readonly duplicateSkippedFolders?: unknown;
-  readonly layout?: unknown;
-  readonly crapLimit?: unknown;
-  readonly quick?: unknown;
-  readonly fileLimits?: unknown;
-  readonly exclude?: unknown;
-  readonly exceptions?: unknown;
+  readonly kotlinFormatter?: string | undefined;
+  readonly duplicateSkippedFolders?: readonly string[] | undefined;
+  readonly layout?: FeatureLayoutInput | undefined;
+  readonly crapLimit?: number | undefined;
+  readonly quick?: true | undefined;
+  readonly fileLimits?: Readonly<Record<string, number>> | undefined;
+  readonly exclude?: readonly string[] | undefined;
+  readonly exceptions?: readonly ExceptionEntry[] | undefined;
   readonly testSeconds?: unknown;
-  readonly testConsoleAllow?: unknown;
-  readonly javaStyle?: unknown;
-  readonly javaStyleVoted?: unknown;
-  readonly baselineMovesFile?: unknown;
-  readonly analyzeGeneratedSources?: unknown;
+  readonly testConsoleAllow?: readonly ConsoleAllow[] | undefined;
+  readonly javaStyle?: string | undefined;
+  readonly javaStyleVoted?: true | undefined;
+  readonly baselineMovesFile?: string | undefined;
+  readonly analyzeGeneratedSources?: true | undefined;
   readonly engineSetting?: unknown;
+  readonly toolPrecedence?: ToolPrecedence | undefined;
+  readonly kotlinDetektConfig?: string | undefined;
+  readonly neverReturns?: readonly string[] | undefined;
+  readonly mutationOff?: true | undefined;
+  readonly changedFiles?: readonly string[] | undefined;
   readonly [field: string]: unknown;
 };
 
+const POLICY_TEXTS = ['snapshot', 'preset', 'baselineRoot', 'policyRoot', 'logRoot', 'logLabel'];
+
 export type SourceReader = (file: string) => string | undefined;
 
+export type SpawnResult = Pick<SpawnSyncReturns<string>, 'status' | 'stdout' | 'stderr'> &
+  Partial<Pick<SpawnSyncReturns<string>, 'signal'>> & {
+    readonly error?: (Error & { readonly code?: string }) | undefined;
+  };
 export type JavaSpawn = (
   command: string,
   args: readonly string[],
-  options: SpawnSyncOptionsWithStringEncoding,
-) => SpawnSyncReturns<string>;
+  options: Omit<SpawnSyncOptionsWithStringEncoding, 'cwd' | 'input'> & {
+    readonly cwd?: string | undefined;
+    readonly input?: string | undefined;
+  },
+) => SpawnResult;
 
 export type JavaEnvironment = Readonly<Record<string, string | undefined>>;
 
@@ -94,15 +112,14 @@ export function trackedFindingsOf(value: unknown): TrackedFinding[] {
   return Array.isArray(value) ? value.filter(isTrackedFinding) : [];
 }
 
+function isJavaPolicy(value: Fields): value is JavaPolicy {
+  return POLICY_TEXTS.every((name) => ['string', 'undefined'].includes(typeof value[name]));
+}
+
 export function javaPolicyOf(value: unknown): JavaPolicy {
   const fields = fieldsOf(value);
-  return {
-    ...fields,
-    snapshot: optionalText(fields['snapshot']),
-    preset: optionalText(fields['preset']),
-    baselineRoot: optionalText(fields['baselineRoot']),
-    policyRoot: optionalText(fields['policyRoot']),
-    logRoot: optionalText(fields['logRoot']),
-    logLabel: optionalText(fields['logLabel']),
-  };
+  if (!isJavaPolicy(fields)) {
+    throw new TypeError(`The Java policy needs text in ${POLICY_TEXTS.join(', ')}`);
+  }
+  return fields;
 }
