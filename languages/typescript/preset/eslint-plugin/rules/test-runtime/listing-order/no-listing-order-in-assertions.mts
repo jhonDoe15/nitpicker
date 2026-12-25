@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isExpectCall } from '../../analysis/test-code-analysis.mts';
-import { nameOf, variableNamed } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { unwrapOf } from '../../typed/syntax-views.mts';
 import {
   type ListingBindings,

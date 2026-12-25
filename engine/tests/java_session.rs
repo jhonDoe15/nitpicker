@@ -64,7 +64,8 @@ fn engine() -> Command {
 }
 
 /// The module requests of the tests, writing into `out`: two that see `shade.Api` through class paths in a different
-/// order, one with own rules, the structure and CPD over a source set, and the first one again.
+/// order, one with own rules, the structure and CPD over a source set, the first one again, and one
+/// whose families read the platform of another Java version or other libraries.
 fn requests(out: &Path, marked: &Path, plain: &Path) -> Vec<Value> {
     let uses = text(&fixtures().join("java-requests").join("sources"));
     let project = fixtures().join("java-structure");
@@ -72,6 +73,12 @@ fn requests(out: &Path, marked: &Path, plain: &Path) -> Vec<Value> {
     let restricted = |name: &str, entries: &[&Path]| {
         let report = text(&out.join(format!("{name}.json")));
         let arguments = [uses.as_str(), "--classpath", &path_list(entries), "--rules", "_ErrorProne", "--errorprone-only", "RestrictedApi", "--out", &report];
+        json!({ "name": name, "command": "java", "arguments": arguments })
+    };
+    let compiled = |name: &str, flags: &[&str]| {
+        let run = text(&fixtures().join("errorprone-engine-run"));
+        let report = text(&out.join(format!("{name}.json")));
+        let arguments = [&[run.as_str()], flags, &["--out", report.as_str()]].concat();
         json!({ "name": name, "command": "java", "arguments": arguments })
     };
     let module = |at: usize, families: Vec<Value>| json!({ "handBack": text(&out.join(format!("hand-back-{at}.json"))), "families": families });
@@ -85,6 +92,11 @@ fn requests(out: &Path, marked: &Path, plain: &Path) -> Vec<Value> {
             json!({ "name": "cpd", "command": "cpd", "arguments": ["--report", text(&out.join("cpd.xml")), "--tokens", "20", main] }),
         ]),
         module(3, vec![restricted("again", &[marked, plain])]),
+        module(4, vec![
+            compiled("source", &["--source", "8"]),
+            compiled("libraries", &["--classpath", &path_list(&[marked, plain]), "--spotbugs-classpath", &path_list(&[plain])]),
+            compiled("release", &["--release", "17"]),
+        ]),
     ]
 }
 
@@ -176,29 +188,29 @@ fn served(root: &Path, budget: Option<&str>, order: &[usize]) -> (Vec<(String, S
 #[test]
 fn each_unit_writes_what_a_process_of_its_own_writes_in_any_order() {
     let root = scratch("same");
-    let (session, counters, (marked, plain)) = served(&root, None, &[2, 1, 3, 0]);
+    let (session, counters, (marked, plain)) = served(&root, None, &[2, 1, 4, 3, 0]);
     let expected = alone(&root, &marked, &plain);
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(session, expected);
     let by_name: std::collections::HashMap<&str, &str> = expected.iter().map(|(name, text)| (name.as_str(), text.as_str())).collect();
     assert!(by_name["marked-first.json"].contains("RestrictedApi") && !by_name["plain-first.json"].contains("RestrictedApi"));
     let units: Vec<&Value> = counters.iter().filter(|line| line["unit"].is_string()).collect();
-    assert_eq!(units.len(), 4, "{counters:?}");
+    assert_eq!(units.len(), 5, "{counters:?}");
     assert!(units.iter().all(|unit| unit["status"] == "done" && unit["inFlight"].as_u64() >= Some(1) && unit["store"]["hits"].is_u64()));
     let last = counters.last().expect("a session line");
-    assert_eq!(last["session"], 4);
+    assert_eq!(last["session"], 5);
     assert!(last["store"]["hits"].as_u64() > Some(0), "{last}");
 }
 
 #[test]
 fn a_budget_below_two_units_runs_them_one_at_a_time() {
     let root = scratch("budget");
-    let (session, counters, (marked, plain)) = served(&root, Some("1"), &[0, 1, 2, 3]);
+    let (session, counters, (marked, plain)) = served(&root, Some("1"), &[0, 1, 2, 3, 4]);
     let expected = alone(&root, &marked, &plain);
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(session, expected);
     let units: Vec<&Value> = counters.iter().filter(|line| line["unit"].is_string()).collect();
-    assert_eq!(units.len(), 4, "{counters:?}");
+    assert_eq!(units.len(), 5, "{counters:?}");
     assert!(units.iter().all(|unit| unit["inFlight"] == 1 && unit["budgetMb"] == 1), "{counters:?}");
 }
 
@@ -235,7 +247,8 @@ fn callers_serve_the_request_themselves_without_a_usable_session() {
     assert!(differing[0].status.success() && reason(&differing[0]).contains("other settings"), "{}", reason(&differing[0]));
     assert!(quiet.contains("session: 0 units"), "{quiet}");
     assert!(after.status.success() && reason(&after).contains("the session ended"), "{}", reason(&after));
-    let three: Vec<&(String, String)> = expected.iter().filter(|(name, _)| !name.contains("again") && name != "hand-back-3.json").collect();
+    let unserved = ["again", "hand-back-3", "source", "libraries", "release", "hand-back-4"].map(|name| format!("{name}.json"));
+    let three: Vec<&(String, String)> = expected.iter().filter(|(name, _)| !unserved.contains(name)).collect();
     assert_eq!(found.iter().collect::<Vec<_>>(), three);
 }
 
@@ -278,7 +291,7 @@ fn entries_dropped_under_pressure_are_listed_again() {
     let paths = write_requests(&out, &requests(&out, &marked, &plain));
     let switch = format!("build-stats={}", text(&counters));
     let session = start(&inbox, &["--debug", &switch], &["--memory-budget-mb", "1"]);
-    for at in [0, 2, 3, 1] {
+    for at in [0, 2, 4, 3, 1] {
         let caller = submit(&inbox, &paths, &[at], &[]);
         assert!(caller[0].status.success(), "{}", String::from_utf8_lossy(&caller[0].stderr));
     }

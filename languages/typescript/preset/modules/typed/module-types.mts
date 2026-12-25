@@ -24,8 +24,18 @@ export type ReachLimits = {
 };
 
 export type ReachStep =
-  | { readonly file: string; readonly depth: number; readonly from: string }
-  | { readonly truncated: true };
+  | {
+      readonly file: string;
+      readonly depth: number;
+      readonly from: string;
+      readonly truncated?: undefined;
+    }
+  | {
+      readonly truncated: true;
+      readonly file?: undefined;
+      readonly depth?: undefined;
+      readonly from?: undefined;
+    };
 
 export type ModuleReference = {
   readonly source: string;

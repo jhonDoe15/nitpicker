@@ -20,18 +20,12 @@ impl Kinds {
 pub enum Part {
     /// The expression in a field; `none` when the field is missing.
     Field(&'static str),
-    /// The block of statements in a field; an empty block when the field is missing.
-    Body(&'static str),
-    /// The type in a field, as its folded text.
-    Type(&'static str),
     /// The expression of the n-th child that is not skipped; `none` past the last.
     Child(usize),
     /// Each child of the node in a field that is not skipped, as an expression: the arguments of a call.
     Each(&'static str),
     /// `this` at the syntax node.
     This,
-    /// A missing part.
-    Absent,
 }
 
 /// The value of a tree node.
@@ -59,16 +53,6 @@ pub enum Shape {
     Opaque,
     /// A tree node of `kind` with a value and parts; `snippet` adds the start of the source text.
     Node { kind: &'static str, value: Value, parts: &'static [Part], snippet: bool },
-}
-
-/// How the source text of a node is folded into a value.
-pub enum Fold {
-    /// Words joined by one space, the ends trimmed; snippets are cut in characters.
-    Words,
-    /// Each white space run one space, as a JavaScript `\s+` replacement does; snippets are cut in UTF-16 code units
-    /// and end with an ellipsis, as the Node analyzers cut them.
-    #[cfg_attr(not(test), allow(dead_code))]
-    Runs,
 }
 
 /// The nodes that are units and where their parts are.
@@ -113,7 +97,6 @@ pub struct Grammar {
     pub upper_case_constants: bool,
     /// The kind of a plain name.
     pub identifier: &'static str,
-    pub fold: Fold,
     /// The characters that open and close a string for the token count.
     pub quotes: &'static [char],
     /// How many characters of the folded text a snippet keeps.

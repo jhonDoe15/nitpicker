@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../../analysis/constant-resolution.mts';
-import { ancestorsOf, contains, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../analysis/ancestry/ancestry.mts';
 
 function isHookCall(call: TSESTree.CallExpression): boolean {
   const { callee } = call;

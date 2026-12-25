@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode, resolveConstant } from '../analysis/constant-resolution.mts';
 import { splitCallOf } from '../text-splits/split-calls.mts';
-import { ancestorsOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { isHostValue } from './host-sources.mts';
 
 const IPV6_AWARE = /isIPv6|ipv6|IPv6|['"`]\[['"`]|['"`]\]['"`]/u;

@@ -2,6 +2,7 @@
 //! each site as the plugin's `checkNode` does: what it does with a message, and whether a message `parse` rejects
 //! ends the site (`return`) or moves to the next message (`continue`), follow the rule's source. A `parseError` row
 //! only survives for `no-invalid-icu`, as the preset drops it for the others.
+use crate::typescript::strings::is_space;
 use super::Run;
 use super::icu::{Element, Format};
 use super::messages::{Message, Origin, Site};
@@ -231,7 +232,7 @@ fn spaced_singly(elements: &[Element]) -> bool {
 pub fn doubled_space(text: &str) -> bool {
     let mut previous = false;
     text.chars().any(|character| {
-        let space = super::icu::is_js_space(character);
+        let space = is_space(character);
         let doubled = previous && space;
         previous = space;
         doubled
@@ -289,17 +290,17 @@ fn sentence_issues(elements: &[Element], issues: &mut Vec<Issue>) {
     let (first, last) = (first_boundary(elements), last_boundary(elements));
     if let (Some(only @ Element::Literal(text)), Some(other), [_]) = (first, last, elements)
         && std::ptr::eq(only, other)
-        && text.chars().all(super::icu::is_js_space)
+        && text.chars().all(is_space)
     {
         return;
     }
     if let Some(Element::Literal(text)) = first
-        && text.starts_with(super::icu::is_js_space)
+        && text.starts_with(is_space)
     {
         issues.push(Issue::Leading);
     }
     if let Some(Element::Literal(text)) = last
-        && text.ends_with(super::icu::is_js_space)
+        && text.ends_with(is_space)
     {
         issues.push(Issue::Trailing);
     }

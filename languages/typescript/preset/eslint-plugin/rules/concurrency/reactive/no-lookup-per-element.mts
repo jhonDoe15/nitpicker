@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../../security/security-values.mts';
-import { contains } from '../../typed/node-views.mts';
+import { contains } from '../../analysis/ancestry/ancestry.mts';
 import { isFixedCollection } from '../collections/fixed-collections.mts';
 import { createIo, type Io } from '../fan-out-io.mts';
 import { skipped } from '../io-origin.mts';

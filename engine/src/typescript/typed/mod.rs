@@ -3,7 +3,6 @@
 pub mod design;
 pub mod plan;
 pub mod public_contracts;
-pub mod replay;
 pub mod report_types;
 pub mod serve;
 pub mod sources;

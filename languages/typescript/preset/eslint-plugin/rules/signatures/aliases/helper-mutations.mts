@@ -1,6 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { resolveFunction } from '../../analysis/constant-resolution.mts';
-import { ancestorsOf, depthFirst, nodeChildren } from '../../typed/node-views.mts';
+import { nodeChildren } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { isReassignedFromCall } from '../parameter-copies.mts';
 import { changedParameter, isInternalFunction } from '../parameter-owners.mts';

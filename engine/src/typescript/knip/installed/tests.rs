@@ -1,4 +1,5 @@
-use super::{Host, answer, read};
+use super::{Host, read};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
@@ -72,9 +73,9 @@ fn the_monorepo_root_supplies_missing_packages() {
         ("app/package.json", r#"{"dependencies":{"shared":"1"}}"#),
     ];
     let dir = workspace("root", &files);
-    let found = answer(&dir.join("app"), false);
+    let found = read(&dir.join("app"), &names(&["shared"])).expect("read");
     std::fs::remove_dir_all(&dir).expect("clean");
-    assert_eq!(found["binaries"]["shared"], serde_json::json!(["shared"]));
+    assert_eq!(found.binaries["shared"], BTreeSet::from(["shared".to_string()]));
 }
 
 #[test]

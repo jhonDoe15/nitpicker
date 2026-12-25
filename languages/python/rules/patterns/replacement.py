@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import finding, shown
+from nodes.enclosing import enclosing_function_in
 
 GUARDED = True
 RULE = "expanding-replacement"
@@ -75,13 +76,6 @@ def string_parameter(name, scope):
     return False
 
 
-def enclosing_function(node, parents):
-    current = parents.get(id(node))
-    while current is not None and not isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef)):
-        current = parents.get(id(current))
-    return current
-
-
 def assigned_string(name, scope):
     values = [
         node.value
@@ -100,7 +94,7 @@ def is_runtime_string(node, parents):
     if has_backslash_or_group(node) and not isinstance(node, ast.Name):
         return False
     if isinstance(node, ast.Name):
-        scope = enclosing_function(node, parents)
+        scope = enclosing_function_in(node, parents)
         return scope is not None and (string_parameter(node.id, scope) or assigned_string(node.id, scope))
     return is_string_expression(node)
 

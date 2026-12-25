@@ -187,10 +187,3 @@ def base_names(cls):
 def is_enum_class(node, where):
     found = definition(node, where)
     return found is not None and bool(base_names(found[0]) & ENUM_BASES)
-
-
-def enclosing_class(node, context):
-    current = context.parents.get(id(node))
-    while current is not None and not isinstance(current, ast.ClassDef):
-        current = context.parents.get(id(current))
-    return current

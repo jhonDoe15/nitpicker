@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../../security/security-values.mts';
-import { ancestorsOf, contains, identifierName } from '../../typed/node-views.mts';
+import { identifierName } from '../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../analysis/ancestry/ancestry.mts';
 import { calleeName, isFunction } from '../../typed/syntax-views.mts';
 import { chainArguments, inputsSoFar, type Call } from '../builders/chain-execution.mts';
 import { isArithmeticSelfUpdate, isCounterStep, resultNames } from '../paging-calls.mts';

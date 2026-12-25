@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
 import { hookName, isFunctionNode } from '../react-effects.mts';
 import { functionLabel } from '../support/component-names.mts';

@@ -1,12 +1,9 @@
 import { readFileSync } from 'node:fs';
 import type TypeScript from 'typescript';
 import { ts } from '../../typed/typescript-views.mts';
-import {
-  isExported,
-  readStamped,
-  scriptKindOf,
-  type StampedCache,
-} from '../support/typed-sources.mts';
+import type { StampedCache } from '../support/typed-sources.mts';
+import { isExported, scriptKindOf } from '../../../../modules/module-sources.mts';
+import { readStamped } from '../../../../modules/stamped-file-cache.mts';
 import { decodedText } from '../../../../../../../shared/source-text/encoding/marked-text.mts';
 
 function hasModifier(node: TypeScript.Node, modifier: TypeScript.SyntaxKind): boolean {

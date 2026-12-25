@@ -1,5 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, depthFirst, nameOf, nodeChildren } from '../../typed/node-views.mts';
+import { nameOf, nodeChildren } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 
 type Callable =
   TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression | TSESTree.FunctionDeclaration;

@@ -1,10 +1,9 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
-import { chainEnd } from '../../../../../../../shared/traversal.mts';
+import { chainEnd, depthFirst } from '../../../../../../../shared/traversal.mts';
 import { isFunctionNode } from '../constant-resolution.mts';
 import { buildsArray } from '../static-shapes.mts';
 import {
-  depthFirst,
   isIdentifierNamed,
   nameOf,
   nodeChildren,

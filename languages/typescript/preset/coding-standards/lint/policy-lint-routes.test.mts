@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { removedAfterAll } from '../../../adapters/oxlint/test-support/engine-stub.mts';
 import { createProject } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
-import { readHeadPolicy } from '../../../adapters/typed/head-policy.mts';
+import { readHeadPolicy } from '../../head-policy.mts';
 import type { EngineLinted } from './engine-lint.mts';
 import { lintPolicy } from './policy-lint.mts';
 

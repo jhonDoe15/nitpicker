@@ -4,7 +4,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { createProject } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
 import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
-import { readHeadPolicy } from '../../../adapters/typed/head-policy.mts';
+import { readHeadPolicy } from '../../head-policy.mts';
 import { headPolicyEnvironment } from '../../../../../shared/head-policy.mts';
 import { lintPolicy } from './policy-lint.mts';
 

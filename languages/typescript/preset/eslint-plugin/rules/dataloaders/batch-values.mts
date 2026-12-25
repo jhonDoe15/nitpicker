@@ -6,7 +6,8 @@ import {
 } from '../analysis/constant-resolution.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import type { Context } from '../security/security-values.mts';
-import { ancestorsOf, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { nameOf, nodeChildren } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 
 export type Problem = {
   readonly kind: 'empty' | 'lookup' | 'unmapped';

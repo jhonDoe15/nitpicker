@@ -1,6 +1,8 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import tseslint from 'typescript-eslint';
-import { chainOf, nameOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
+import { variableNamed } from '../analysis/ancestry/ancestry.mts';
 import { callChainLink, wrappedExpression } from '../typed/syntax-views.mts';
 import {
   createObject,

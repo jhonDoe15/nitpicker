@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { lintRecipe, type PlanRequest } from '../plan/lint-recipe.mts';
-import { nearestManifest } from '../typed/preset-views.mts';
+import { nearestManifest } from '../../../preset/eslint-plugin/rules/dependencies/package-manifest.mts';
 import { moveToDependencies } from './manifest-move.mts';
 import type { FixContext, Planned, ProjectEdit } from '../typed/project-types.mts';
-import { composed, declined, productionScope } from '../typed/project-views.mts';
+import { composed, declined } from '../edits/text-edits.mts';
+import { productionScope } from '../model/project-model.mts';
 import { fieldOf, parseJson as parseJsonText } from '../../../../../shared/values/readers.mts';
 
 const MESSAGE = /^(\S+) is only a devDependency/u;

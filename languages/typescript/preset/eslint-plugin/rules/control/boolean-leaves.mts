@@ -4,16 +4,13 @@ import {
   type ParserServicesWithTypeInformation,
   type TSESTree,
 } from '@typescript-eslint/utils';
-import { rangeKey as untypedRangeKey } from '../../../../../../shared/logic/terms.mts';
+import { rangeKey } from '../../../../../../shared/logic/terms.mts';
 import { partsOf } from '../analysis/narrowing/type-parts.mts';
 import { inside } from '../decided/syntax.mts';
-import type { Term } from '../analysis/logic/term-views.mts';
+import type { Term } from '../../../../../../shared/logic/typed/term-types.mts';
 import { hasProgram } from '../security/security-values.mts';
 import { ts } from '../typed/typescript-views.mts';
 
-type Range = readonly [number, number];
-
-const rangeKey: (range: Range) => string = untypedRangeKey;
 const BOOLEAN = ts.TypeFlags.BooleanLike;
 
 function isBooleanTyped(node: TSESTree.Node, services: ParserServicesWithTypeInformation): boolean {

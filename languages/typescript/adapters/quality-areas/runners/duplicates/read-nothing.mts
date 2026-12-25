@@ -1,8 +1,10 @@
 import { globMatcher } from '../../../../../../shared/paths/glob.mts';
 import { fieldOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
-import { readProjectFile } from '../../../../../../shared/renamed-clones/files.mts';
-import { sourceFilesUnder } from '../../../../preset/duplicates/typed.mts';
-import { type JscpdConfig } from '../../typed/repository.mts';
+import {
+  readProjectFile,
+  sourceFilesUnder,
+} from '../../../../../../shared/renamed-clones/files.mts';
+import type { JscpdConfig } from '../../typed/repository.mts';
 
 const FORMAT_EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
   typescript: ['.ts', '.mts', '.cts'],

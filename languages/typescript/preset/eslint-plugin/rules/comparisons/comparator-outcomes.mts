@@ -5,7 +5,8 @@ import {
   unwrapOf,
   type FunctionNode,
 } from '../typed/syntax-views.mts';
-import { depthFirst, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { nameOf, nodeChildren } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 
 export type Comparator = {
   readonly fn: FunctionNode;

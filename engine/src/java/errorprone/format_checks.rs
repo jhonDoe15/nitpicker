@@ -1,5 +1,6 @@
 //! ExpensiveLenientFormatString and FormatStringShouldUsePlaceholders.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::call_consts::lenient_position;
 use super::call_match::{instance_on_exact_class, static_on_class};
@@ -9,10 +10,6 @@ use super::odd_calls::receiver_class;
 use super::positions::{arguments, preferred};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
-
-fn call_name<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
-}
 
 fn string_constant(context: &Context, node: Node) -> Option<String> {
     match constant(context, node)? {
@@ -49,7 +46,7 @@ pub fn expensive_lenient_format_string(context: &Context, call: Node) {
 }
 
 fn is_printf_method(context: &Context, call: Node) -> bool {
-    let name = call_name(context, call);
+    let name = name_text(context, call);
     if matches!(name, "format" | "printf") {
         let instance = context.resolver.resolve_call(call).is_some_and(|resolved| !resolved.method.is_static);
         let described = receiver_class(context, call).is_some_and(|class| {
@@ -94,7 +91,7 @@ struct Resolved<'m> {
 
 pub(super) fn format_method_arguments<'t>(context: &Context, call: Node<'t>) -> Vec<Node<'t>> {
     let list = arguments(call);
-    if call_name(context, call) == "formatted" && instance_on_exact_class(context, call, "java.lang.String", &["formatted"]) {
+    if name_text(context, call) == "formatted" && instance_on_exact_class(context, call, "java.lang.String", &["formatted"]) {
         return match call.child_by_field_name("object") {
             Some(receiver) => std::iter::once(receiver).chain(list).collect(),
             None => Vec::new(),

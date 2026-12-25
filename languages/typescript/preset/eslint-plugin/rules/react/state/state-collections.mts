@@ -1,5 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, nameOf, scopeChain, type SourceCode } from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
+import { scopeChain } from '../../analysis/ancestry/ancestry.mts';
 import { TYPE_ASSERTIONS, unwrapOf } from '../../typed/syntax-views.mts';
 
 type CollectionKind = 'array' | 'set' | 'map';

@@ -1,9 +1,10 @@
 //! The branch an answer belongs to: an arm of an `if`, a `catch`, or the callback of an awaited `.catch(..)`.
+use crate::typescript::rules::support::nodes::name_of;
 use super::File;
 use super::answers::{Answer, Channel};
 use super::conditions::{bare, is_open_check};
 use super::flags::{is_answered_flag, needed};
-use crate::typescript::rules::handlers::walk::{is_function, name_of, named_member};
+use crate::typescript::rules::handlers::walk::{is_function, named_member};
 use crate::typescript::rules::support::view::Node;
 
 const ORDINARY: [&str; 3] = ["locals", "statusCode", "getHeader"];

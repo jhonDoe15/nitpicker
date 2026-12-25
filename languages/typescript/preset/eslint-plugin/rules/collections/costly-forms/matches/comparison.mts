@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, depthFirst } from '../../../typed/node-views.mts';
+import { chainOf, depthFirst } from '../../../../../../../../shared/traversal.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 import {
   calledMember,

@@ -1,6 +1,6 @@
 //! The part of `file-calls.mts` that `no-shrinking-worklist-join` uses: the functions a file declares at module level
 //! or as class members, and the key a call is looked up by.
-use super::loops::name_of;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
 

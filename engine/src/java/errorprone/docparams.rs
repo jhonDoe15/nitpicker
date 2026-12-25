@@ -1,7 +1,8 @@
 //! InvalidParam: `@param` tags that name no parameter, and `{@code x}` that nearly names one.
 use super::doc::{Kind, Tree};
 use super::fixes::Fix;
-use super::javadoc::{Documented, Element, edit_distance, parameter_names};
+use super::javadoc::{Documented, Element, parameter_names};
+use crate::java::helpers::edit_distance;
 use crate::engine::source::{children, named_children};
 use tree_sitter::Node;
 

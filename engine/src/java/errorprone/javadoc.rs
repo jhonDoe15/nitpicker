@@ -1,4 +1,5 @@
 //! The checks that read doc comments: EmptyBlockTag, MissingSummary, InvalidBlockTag, UnescapedEntity; more in `doctagged`.
+use crate::java::helpers::edit_distance;
 use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
@@ -251,19 +252,6 @@ const VARIABLE_BLOCKS: &[&str] = &["serial", "serialData", "serialField"];
 const METHOD_BLOCKS: &[&str] = &["author", "exception", "param", "return", "serial", "throws", "serialData", "serialField", "version"];
 const INLINE_COMMON: &[&str] = &["code", "docRoot", "link", "linkplain", "literal", "snippet"];
 const OTHER_BLOCKS: &[&str] = &["apiNote", "attr", "contact", "fails", "hide", "implNote", "implSpec", "removed", "required", "team"];
-
-pub(super) fn edit_distance(from: &str, to: &str) -> usize {
-    let (from, to): (Vec<char>, Vec<char>) = (from.chars().collect(), to.chars().collect());
-    let mut row: Vec<usize> = (0..=to.len()).collect();
-    for (at, letter) in from.iter().enumerate() {
-        let mut next = vec![at + 1];
-        for (place, other) in to.iter().enumerate() {
-            next.push((usize::from(letter != other) + row[place]).min(row[place + 1] + 1).min(next[place] + 1));
-        }
-        row = next;
-    }
-    row[to.len()]
-}
 
 /// The parameters javac gives a method; a compact constructor gets the components of its record.
 pub(super) fn parameter_names<'f>(context: &'f Context, method: Node) -> Vec<&'f str> {

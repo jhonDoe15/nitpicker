@@ -1,4 +1,6 @@
-import { RULE_IDS, isScopePackage, reuseFinding } from '../typed/reuse-views.mts';
+import { isScopePackage } from '../../../eslint-config/scope-support.mts';
+import { RULE_IDS } from '../../../../../../shared/policy.mts';
+import { reuseFinding } from '../../../../../../shared/rules/reuse/reuse-finding.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import type { Finding } from '../../../../../../shared/values/findings.mts';
 import type { ImportFact, DefinitionFact } from '../typed/syntax-types.mts';

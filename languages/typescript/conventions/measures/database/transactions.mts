@@ -1,5 +1,5 @@
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { codeLines } from '../../typed/measure-views.mts';
+import { codeLines } from '../../layout-measures.mts';
 
 const OPENERS = [
   String.raw`\.\s*\$?transaction\s*\(`,

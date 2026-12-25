@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf, type SourceCode } from '../../typed/node-views.mts';
-import { libraryBinding, variableOf } from './library-bindings.mts';
+import { libraryBinding } from './library-bindings.mts';
+import { variableOf } from '../../../../libraries/module-bindings.mts';
 import { chainBase } from './library-nodes.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 

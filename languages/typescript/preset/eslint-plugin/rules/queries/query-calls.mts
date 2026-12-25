@@ -2,8 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode, stringValue } from '../analysis/constant-resolution.mts';
 import { DRIZZLE, moduleScope, type OrmBinding } from '../database/orm/orm-modules.mts';
 import { memberName, staticKey, unwrapped, type Context } from '../security/security-values.mts';
-import { type MemberCall } from '../events/emitter-creations.mts';
-import { chainOf } from '../typed/node-views.mts';
+import type { MemberCall } from '../events/emitter-creations.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { isCallExpression } from '../typed/syntax-views.mts';
 
 export type QueryScope = {

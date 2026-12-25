@@ -1,8 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ASSERTION_FORMS, unwrapOf } from '../typed/syntax-views.mts';
-import { roundTripPairs as untypedRoundTripPairs } from '../../../../../../shared/rules/round-trips/round-trips.mts';
+import { roundTripPairs } from '../../../../../../shared/rules/round-trips/round-trips.mts';
 
-export type Member = {
+type Member = {
   readonly name: string;
   readonly node: TSESTree.Node;
   readonly line: number;
@@ -20,8 +20,6 @@ type Entry = {
   readonly keep: (name: string) => boolean;
 };
 type PublicMethod = TSESTree.MethodDefinition & { readonly key: TSESTree.Identifier };
-
-const roundTripPairs: (members: readonly Member[]) => RoundTripPair[] = untypedRoundTripPairs;
 
 const FUNCTION_VALUES = new Set<string>([
   AST_NODE_TYPES.ArrowFunctionExpression,

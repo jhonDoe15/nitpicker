@@ -13,7 +13,7 @@ import {
 import { coverageFailureFindings, toolErrorFinding } from '../reporting/test-report.mts';
 import { normalizeCrap } from '../reporting/tests.mts';
 import { withFunctionSourceHashes } from '../reporting/source-hashes.mts';
-import { readLayout } from '../../typed/head-policy.mts';
+import { readLayout } from '../../../preset/head-policy.mts';
 import { readSlowTestFindings } from '../../slow-tests/slow-tests.mts';
 import { retimeRecorded } from '../../slow-tests/rerun-timings.mts';
 import { runProjectTests } from '../../test-runners/run-project-tests.mts';

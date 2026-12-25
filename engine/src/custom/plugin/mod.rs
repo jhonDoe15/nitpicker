@@ -6,7 +6,6 @@ pub mod abi;
 pub mod host;
 pub mod java;
 pub mod rules;
-pub mod run;
 pub mod typescript;
 
 use abi::Host;
@@ -201,10 +200,6 @@ fn word(bytes: &[u8], at: usize) -> u32 {
 }
 
 impl Instance {
-    pub fn host_calls(&self) -> u64 {
-        self.store.data().host_calls
-    }
-
     /// The reports of the plugin on one node of a file, or why the plugin stopped. The call may burn at most
     /// `FUEL_PER_CALL` of the `fuel` left, which it takes what it burned from. After an error the instance is not
     /// to be used again.

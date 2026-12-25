@@ -18,11 +18,11 @@ pub(super) mod reach;
 mod same;
 mod suggest;
 
+use crate::java::helpers::{class_body, has_modifier};
 use super::idioms::{Compiled, compiled, initializes};
 use super::nulls::redundant::line_before;
 use super::{Context, names, place};
-use crate::engine::source::{children, named_children};
-use crate::java::helpers::has_modifier;
+use crate::engine::source::named_children;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -68,10 +68,6 @@ pub fn comparisons<'a>(context: &Context<'a>, declared: &[Node<'a>], effects: &s
 
 fn interface(class: Node) -> bool {
     matches!(class.kind(), "interface_declaration" | "annotation_type_declaration")
-}
-
-fn class_body(class: Node) -> Option<Node> {
-    class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
 }
 
 /// Whether the method has no `this`.

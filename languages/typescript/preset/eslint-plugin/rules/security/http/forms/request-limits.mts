@@ -1,6 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { referencesOf } from '../../../analysis/constant-resolution.mts';
-import { ancestorsOf, chainOf, depthFirst, nodeChildren } from '../../../typed/node-views.mts';
+import { nodeChildren } from '../../../typed/node-views.mts';
+import { ancestorsOf } from '../../../analysis/ancestry/ancestry.mts';
+import { chainOf, depthFirst } from '../../../../../../../../shared/traversal.mts';
 import { memberName, type Context } from '../../security-values.mts';
 import { endsWithoutAnswer } from './request-ends.mts';
 

@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
-import { withReportFilter } from '../../../../typed/rule-views.mts';
-import { chainOf, isNode } from '../../../../../eslint-plugin/rules/typed/node-views.mts';
+import { withReportFilter } from '../../../../rule-hints.mts';
+import { isNode } from '../../../../../eslint-plugin/rules/typed/node-views.mts';
+import { chainOf } from '../../../../../../../../shared/traversal.mts';
 import {
   appendingMethods,
   callbackOf,

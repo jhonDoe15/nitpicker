@@ -1,5 +1,6 @@
 //! The `resolveConfig` functions of the knip plugins whose config files are plain data, ported. Each answers the
 //! inputs knip adds for one loaded config, or `None` where knip would read it otherwise (or throw).
+use crate::typescript::knip::configs::truthy;
 use crate::typescript::knip::scripts::{ScriptsOrigin, inputs_from_scripts};
 use serde_json::{Value, json};
 
@@ -34,16 +35,6 @@ pub fn resolve_config(plugin: &str, config: &Value, options: &Options) -> Option
         "prettier" => prettier(config, options),
         "github-action" | "github-actions" => github::resolve_config(plugin, config, options),
         _ => data::resolve_config(plugin, config, options),
-    }
-}
-
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(value) => *value,
-        Value::Number(number) => number.as_f64().is_some_and(|n| n != 0.0),
-        Value::String(text) => !text.is_empty(),
-        _ => true,
     }
 }
 

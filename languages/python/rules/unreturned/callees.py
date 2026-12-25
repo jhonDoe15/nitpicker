@@ -1,14 +1,10 @@
 import ast
 
 from checks.common import functions_of
+from nodes.enclosing import enclosing_class
+from nodes.values import unwrap_await
 from security.resolve.classes import bases_of, class_facts
-from security.resolve.scopes import (
-    FUNCTIONS,
-    definition,
-    enclosing_class,
-    is_enum_class,
-    module_where,
-)
+from security.resolve.scopes import FUNCTIONS, definition, is_enum_class, module_where
 from unreturned.annotations import result_names
 
 SELF_NAMES = {"self", "cls"}
@@ -93,10 +89,6 @@ def declared_type(function, context):
     return result_names(function.returns, context.aliases)
 
 
-def unwrapped(node):
-    return node.value if isinstance(node, ast.Await) else node
-
-
 def returned_evidence(project):
     found = {}
     for context in project.contexts.values():
@@ -104,7 +96,7 @@ def returned_evidence(project):
             names = result_names(function.returns, context.aliases)
             for node in ast.walk(function):
                 call = (
-                    unwrapped(node.value)
+                    unwrap_await(node.value)
                     if isinstance(node, ast.Return) and node.value
                     else None
                 )

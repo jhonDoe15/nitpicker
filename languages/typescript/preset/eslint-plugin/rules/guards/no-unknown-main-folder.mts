@@ -1,5 +1,5 @@
 import type { TSESLint } from '@typescript-eslint/utils';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 
 type MessageId = 'looseFile' | 'unknownFolder' | 'unknownFeatureFolder' | 'looseFeatureFile';
 type Options = readonly [Readonly<Record<string, unknown>>?];
@@ -31,8 +31,6 @@ const UI = ' (and ui/ for components in a React project)';
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item: unknown) => typeof item === 'string');
 }
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 
 function mainFolderProblem(
   { folder, separator }: Place,

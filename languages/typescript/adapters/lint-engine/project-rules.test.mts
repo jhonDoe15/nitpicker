@@ -1,13 +1,9 @@
 import { ESLint } from 'eslint';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { afterAll, describe, expect, it } from 'vitest';
-import {
-  applyRuleExceptions,
-  layeredPolicy,
-  PROJECT_LAYER_VARIABLE,
-  projectLayerValue,
-  type FlatEntry,
-} from './test-support/engine-views.mts';
+import type { FlatEntry } from './typed/flat-config.mts';
+import { layeredPolicy, projectLayerValue, PROJECT_LAYER_VARIABLE } from './project-layer.mts';
+import { applyRuleExceptions } from '../../preset/eslint-config/exceptions.mts';
 import { temporaryProjects } from './test-support/layered-project.mts';
 
 const projects = temporaryProjects();

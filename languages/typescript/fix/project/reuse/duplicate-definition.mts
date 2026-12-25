@@ -10,8 +10,9 @@ import type {
   ProjectRecipe,
   ReplaceEdit,
 } from '../typed/project-types.mts';
-import { declined, verifyEdits } from '../typed/project-views.mts';
-import { projectGraph } from '../typed/reuse-views.mts';
+import { declined } from '../edits/text-edits.mts';
+import { verifyEdits } from '../edits/verify-edits.mts';
+import { projectGraph } from '../model/project-graph.mts';
 import type { ProjectGraph, ToolFinding } from '../typed/reuse-views.mts';
 import { reachable } from '../graph/reachable.mts';
 import { findingLine, reuseFindingsFor } from './reuse-findings.mts';

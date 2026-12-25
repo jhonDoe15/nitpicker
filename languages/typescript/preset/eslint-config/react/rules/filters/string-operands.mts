@@ -1,7 +1,7 @@
 import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
 import type TypeScript from 'typescript';
-import { withReportFilter } from '../../../typed/rule-views.mts';
+import { withReportFilter } from '../../../rule-hints.mts';
 import { isNode } from '../../../../eslint-plugin/rules/typed/node-views.mts';
 import { everyResolvedPart, ts } from '../../../../eslint-plugin/rules/typed/typescript-views.mts';
 import { REACT_PLATFORM_SETTING } from '../third-party-rules.mts';

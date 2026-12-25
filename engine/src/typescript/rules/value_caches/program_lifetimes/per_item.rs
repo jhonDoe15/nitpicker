@@ -1,6 +1,7 @@
 //! `no-per-item-cache-growth`: a long-lived map that gets one entry per loop item and never lets it go. Ported from
 //! `no-per-item-cache-growth.mts`.
 use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
@@ -15,10 +16,6 @@ struct Cache<'s> {
 }
 
 type Fields<'s> = HashMap<u32, HashMap<String, Vec<Node<'s>>>>;
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
 
 fn is_new_map(node: Option<Node>) -> bool {
     node.is_some_and(|node| {

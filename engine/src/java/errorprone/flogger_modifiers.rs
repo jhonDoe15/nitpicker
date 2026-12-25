@@ -1,4 +1,5 @@
 //! FloggerRequiredModifiers: class-level `FluentLogger` fields are private static final, and `forEnclosingClass` is called there.
+use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::call_match::static_on_class;
 use super::fix_helpers::{add_modifiers, remove_modifiers};
@@ -72,10 +73,6 @@ fn can_have_static_fields(class: Node) -> bool {
 
 fn field_declarators(declaration: Node) -> Vec<Node> {
     children(declaration).into_iter().filter(|part| part.kind() == "variable_declarator").collect()
-}
-
-fn declarator_name<'a>(context: &'a Context, declarator: Node) -> &'a str {
-    declarator.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
 }
 
 fn is_constant_logger(context: &Context, initializer: Node, class: Node) -> bool {
@@ -193,7 +190,7 @@ impl<'c, 'a> Walk<'c, 'a> {
                 if is_type_logger(&context.resolver.declared_type(*member, Some(declarator))) && ignored.is_none_or(|skip| skip.id() != declarator.id()) {
                     if !is_interface(top) {
                         let class = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, top)?;
-                        return Some(LocalLogger { present: true, symbol: Some((class, declarator_name(context, declarator).to_string())), name: declarator_name(context, declarator).to_string() });
+                        return Some(LocalLogger { present: true, symbol: Some((class, name_text(context, declarator).to_string())), name: name_text(context, declarator).to_string() });
                     }
                     *fix = std::mem::take(fix).delete(member.start_byte(), member.end_byte());
                     return Some(self.nested(top, fix));
@@ -256,7 +253,7 @@ impl<'c, 'a> Walk<'c, 'a> {
             }
         }
         let name = logger.name.clone();
-        let holder = parent(expr).filter(|holder| holder.kind() == "variable_declarator" && declarator_name(context, *holder) == name);
+        let holder = parent(expr).filter(|holder| holder.kind() == "variable_declarator" && name_text(context, *holder) == name);
         if let Some(holder) = holder {
             let statement = parent(holder).filter(|statement| statement.kind() == "local_variable_declaration" && field_declarators(*statement).len() == 1).unwrap_or(holder);
             fix = fix.delete(statement.start_byte(), statement.end_byte());

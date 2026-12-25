@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
-import { nodeChildren, scopeChain } from '../typed/node-views.mts';
+import { nodeChildren } from '../typed/node-views.mts';
+import { scopeChain } from '../analysis/ancestry/ancestry.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 const EQUALITY = new Set(['==', '===']);

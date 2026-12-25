@@ -16,7 +16,6 @@ mod tests;
 pub use command::Inputs;
 use command::{Context, dependencies_from_script};
 use serde_json::{Value, json};
-use std::io::BufRead;
 use std::path::Path;
 
 /// What the manifest scripts add: `inputs` (with `containingFile`), `configs` (plugin config files to read next)
@@ -142,21 +141,5 @@ fn kept(input: &Value) -> bool {
         Some("dependency") => !specifier.starts_with("http"),
         Some("binary") => specifier.chars().next().is_some_and(is_word_char),
         _ => true,
-    }
-}
-
-/// `typescript-knip-script-inputs`: one JSON object per stdin line, `{"dir", "manifest", "scripts": [text]}` (and
-/// `"knownBinsOnly": true` to read them as knip reads workflow steps), answered
-/// by one line with the filtered inputs of the scripts together, or `null` when one is left to knip.
-pub fn run_lines() {
-    for line in std::io::stdin().lock().lines() {
-        let line = line.unwrap_or_else(|problem| crate::cli::fail(&format!("typescript-knip-script-inputs: cannot read stdin: {problem}")));
-        let request: Value = serde_json::from_str(&line).unwrap_or_else(|problem| crate::cli::fail(&format!("typescript-knip-script-inputs: a line is not JSON: {problem}")));
-        let dir = Path::new(request["dir"].as_str().unwrap_or_else(|| crate::cli::fail("typescript-knip-script-inputs: a request has no dir")));
-        let mut context = context(dir, &request["manifest"]);
-        context.known_bins_only = request["knownBinsOnly"] == true;
-        let scripts = request["scripts"].as_array().cloned().unwrap_or_default();
-        let answer: Option<Vec<Inputs>> = scripts.iter().map(|script| script_inputs(script, &context)).collect();
-        println!("{}", answer.map_or(Value::Null, |lists| json!(lists.concat())));
     }
 }

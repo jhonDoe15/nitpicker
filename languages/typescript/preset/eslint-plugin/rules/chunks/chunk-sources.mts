@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { contains, variableNamed } from '../typed/node-views.mts';
+import { contains, variableNamed } from '../analysis/ancestry/ancestry.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
 import { ts } from '../typed/typescript-views.mts';
 

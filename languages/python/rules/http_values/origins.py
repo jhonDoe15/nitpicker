@@ -1,5 +1,6 @@
 import ast
 import re
+from checks.common import last_name, string_value
 
 VALUE_HEADERS = re.compile(
     r"^(?:accept(?:-(?:charset|encoding|language))?|content-(?:type|encoding|language|disposition)"
@@ -16,20 +17,6 @@ REQUEST_NAMES = {"request", "req", "self", "handler"}
 KEPT_METHODS = {"strip", "lstrip", "rstrip"}
 SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
 MAX_DEPTH = 5
-
-
-def text_of(node):
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
-    return None
-
-
-def last_name(node):
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return None
 
 
 def is_bag(node):
@@ -71,7 +58,7 @@ def is_split_on_dot(node):
         isinstance(node, ast.Call)
         and last_name(node.func) in {"split", "rsplit"}
         and bool(node.args)
-        and text_of(node.args[0]) == "."
+        and string_value(node.args[0]) == "."
     )
 
 
@@ -93,7 +80,7 @@ def call_origin(node, env, depth):
     name = last_name(node.func)
     receiver = node.func.value if isinstance(node.func, ast.Attribute) else None
     if name == "get" and receiver is not None and is_bag(receiver) and node.args:
-        header = text_of(node.args[0])
+        header = string_value(node.args[0])
         return ("header", header.lower()) if header is not None else None
     if name in KEPT_METHODS and receiver is not None:
         return origin_of(receiver, env, depth + 1)
@@ -114,7 +101,7 @@ def origin_of(node, env, depth=0):
     if is_extension(node):
         return ("extension", None)
     if isinstance(node, ast.Subscript) and is_bag(node.value):
-        header = text_of(node.slice)
+        header = string_value(node.slice)
         return ("header", header.lower()) if header is not None else None
     if isinstance(node, ast.Attribute):
         if node.attr == "content_type" and last_name(node.value) in REQUEST_NAMES:

@@ -12,7 +12,7 @@ pub struct VisibilityModifier;
 const IGNORED: &[&str] =
     &["org.junit.Rule", "org.junit.ClassRule", "com.google.common.annotations.VisibleForTesting"];
 
-fn imports(file: &SourceFile) -> Vec<String> {
+pub fn imports(file: &SourceFile) -> Vec<String> {
     children(file.tree.root_node())
         .into_iter()
         .filter(|node| node.kind() == "import_declaration")

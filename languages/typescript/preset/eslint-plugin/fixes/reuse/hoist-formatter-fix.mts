@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceCode } from '../../rules/typed/node-views.mts';
-import { ancestorsOf } from '../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../rules/analysis/ancestry/ancestry.mts';
 import { freeName } from '../edits/names.mts';
 import { allOf, type FixPlans } from '../edits/plans.mts';
 import { hasCommentIn, replacing } from '../support/ranges.mts';

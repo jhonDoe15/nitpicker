@@ -1,5 +1,6 @@
-import { chainOf } from '../typed/node-views.mts';
-import { foldTerm, key, type Term } from '../analysis/logic/term-views.mts';
+import type { Term } from '../../../../../../shared/logic/typed/term-types.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
+import { foldTerm, key } from '../../../../../../shared/logic/terms.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 
 type Leaf = { readonly term: Term };

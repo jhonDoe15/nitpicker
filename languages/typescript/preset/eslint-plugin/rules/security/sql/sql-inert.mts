@@ -1,7 +1,9 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { DYNAMIC } from '../../../../../../../shared/rules/security/sql-text.mts';
 import { findVariable, stringValue } from '../../analysis/constant-resolution.mts';
-import { ancestorsOf, blockTail, chainOf } from '../../typed/node-views.mts';
+import { blockTail } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import {
   leafValues,
