@@ -181,4 +181,28 @@ export const shown = { part: ${PART_MADE} };
       unread({ 'src/app.tsx': app(code), 'src/part.test.tsx': test, 'src/show.ts': loose }),
     ).toEqual(REPORTED);
   });
+
+  it('counts a reader by name only for parents whose file loads it', () => {
+    const tone = `export const toneOf = (value: any) => value.props.tone;
+export const tones = JSON.parse('[]').map(toneOf);
+`;
+    const hint = (imports: string) => `import type { ReactNode } from 'react';
+${imports}
+export const Hint = ({ children }: { children: ReactNode }) => <p>{children}</p>;
+`;
+    const code = `const App = () => <Hint>${PART_MADE}</Hint>;`;
+    const files = {
+      'src/app.tsx': app(code, "import { Hint } from './hint';"),
+      'src/tone.ts': tone,
+    };
+
+    expect(unread({ ...files, 'src/hint.tsx': hint('') })).toEqual(REPORTED);
+    expect(
+      unread({
+        ...files,
+        'src/hint.tsx': hint("export { toneOf } from './between';"),
+        'src/between.ts': "export * from './tone';\n",
+      }),
+    ).toEqual([]);
+  });
 });

@@ -33,8 +33,10 @@ impl Loads {
                 };
                 if let Some(specifier) = specifier.filter(|specifier| table.kind(*specifier) == K::STRING_LITERAL) {
                     let written = text(&table, specifier);
+                    let folder = paths::dirname(&path);
+                    // `@/part` is another file in each package of a workspace.
                     let is_relative = written.starts_with('.');
-                    let key = if is_relative { paths::join(paths::dirname(&path), &written) } else { written };
+                    let key = if is_relative { paths::join(folder, &written) } else { format!("{folder} {written}") };
                     named.push((key, table.handle(specifier, &path)));
                 }
             }

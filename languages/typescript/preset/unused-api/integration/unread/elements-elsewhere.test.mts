@@ -186,7 +186,8 @@ const App = ({ id }: { id: string }) => <main id={id}><Box>{tabs[0]?.part}</Box>
     [
       'by taking the object apart',
       `const tabs = [{ key: 'a', part: ${PART_MADE} }];
-const App = ({ id }: { id: string }) => <main id={id}>{tabs.map(({ key, part }) => <Box key={key}>{part}</Box>)}</main>;`,
+const App = ({ id }: { id: string }) => <main id={id}>{
+  tabs.map(({ key, part }) => <Box key={key}>{part}</Box>)}</main>;`,
     ],
     [
       'after it was put there',

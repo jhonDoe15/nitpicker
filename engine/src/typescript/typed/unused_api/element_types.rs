@@ -68,8 +68,8 @@ fn declares(table: &NodeTable, function: u32, name: &str) -> bool {
     below(table, function).into_iter().any(is_declaration)
 }
 
-/// Whether an access calls a method (`node.map(...)`) or asks for a length, as code does that also takes lists and texts
-/// of elements.
+/// Whether an access calls a method (`node.map(...)`) or asks for a length, as code does that also takes lists and
+/// texts of elements.
 fn is_of_list(table: &NodeTable, access: u32) -> bool {
     let call = table.parent(access).filter(|parent| table.kind(*parent) == K::CALL_EXPRESSION);
     call.is_some_and(|call| table.child(call, "expression") == Some(access))
