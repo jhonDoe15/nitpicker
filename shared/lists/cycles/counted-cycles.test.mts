@@ -34,6 +34,12 @@ it.each([
   ).toBe(expected);
 });
 
+it('needs no stop on a way that does not come back', () => {
+  expect(
+    reachesLimit([edge('a', 'b')], start, (_, counter) => ({ counter, step: 0, isStopped: false })),
+  ).toBe(true);
+});
+
 it('needs the count on every way round', () => {
   const cycle = [edge('a', 'b'), edge('b', 'a')];
 

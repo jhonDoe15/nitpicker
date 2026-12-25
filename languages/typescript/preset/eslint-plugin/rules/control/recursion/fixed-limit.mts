@@ -36,6 +36,17 @@ function isCounter(context: SourceContext, node: TSESTree.Node, counter: Counter
   );
 }
 
+function addedTo(
+  context: SourceContext,
+  { left, right }: TSESTree.BinaryExpression,
+  counter: Counter,
+): number | undefined {
+  if (isCounter(context, left, counter)) {
+    return wholeNumber(context, right);
+  }
+  return isCounter(context, right, counter) ? wholeNumber(context, left) : undefined;
+}
+
 export function stepFrom(
   context: SourceContext,
   node: TSESTree.Node,
@@ -44,15 +55,9 @@ export function stepFrom(
   if (isCounter(context, node, counter)) {
     return 0;
   }
-  if (node.type !== AST_NODE_TYPES.BinaryExpression || node.operator !== '+') {
-    return undefined;
-  }
-  const { left, right } = node;
-  const step = isCounter(context, left, counter) ? right : left;
-  const by = isCounter(context, step === right ? left : right, counter)
-    ? wholeNumber(context, step)
-    : undefined;
-  return by !== undefined && by > 0 ? by : undefined;
+  const isSum = node.type === AST_NODE_TYPES.BinaryExpression && node.operator === '+';
+  const step = isSum ? addedTo(context, node, counter) : undefined;
+  return step !== undefined && step > 0 ? step : undefined;
 }
 
 function comparesPast(context: SourceContext, { test, holds }: Claim, counter: Counter): boolean {
@@ -105,17 +110,29 @@ function claimsBefore(statements: readonly TSESTree.Node[], child: TSESTree.Node
     );
 }
 
+function claimsOfArm(
+  { test, alternate }: TSESTree.IfStatement | TSESTree.ConditionalExpression,
+  child: TSESTree.Node,
+): Claim[] {
+  return child === test ? [] : [{ test, holds: child === alternate }];
+}
+
+function claimsOfOperand(
+  { left, right, operator }: TSESTree.LogicalExpression,
+  child: TSESTree.Node,
+): Claim[] {
+  return child === right && operator !== '??' ? [{ test: left, holds: operator === '||' }] : [];
+}
+
 function claimsAt({ parent, child }: Place): Claim[] {
   if (
     parent.type === AST_NODE_TYPES.IfStatement ||
     parent.type === AST_NODE_TYPES.ConditionalExpression
   ) {
-    return child === parent.test ? [] : [{ test: parent.test, holds: child === parent.alternate }];
+    return claimsOfArm(parent, child);
   }
   if (parent.type === AST_NODE_TYPES.LogicalExpression) {
-    return child === parent.right && parent.operator !== '??'
-      ? [{ test: parent.left, holds: parent.operator === '||' }]
-      : [];
+    return claimsOfOperand(parent, child);
   }
   if (parent.type === AST_NODE_TYPES.BlockStatement) {
     return claimsBefore(parent.body, child);

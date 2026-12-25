@@ -37,12 +37,12 @@ function simpleEnd(source: SourceFile, from: number, to: number): number {
 function statementEnd(source: SourceFile, from: number, to: number): number {
   const steps = [{ at: from, open: 0 }];
   for (const { at, open } of steps) {
-    if (at >= to) {
-      return to;
-    }
     const text = textAt(source.tokens, at);
     if (HEADED.has(text) && textAt(source.tokens, at + 1) === '(') {
-      steps.push({ at: partnerAt(source, at + 1) + 1, open: open + (text === 'if' ? 1 : 0) });
+      steps.push({
+        at: Math.max(partnerAt(source, at + 1), at + 1) + 1,
+        open: open + (text === 'if' ? 1 : 0),
+      });
       continue;
     }
     const end = text === '{' ? partnerAt(source, at) + 1 : simpleEnd(source, at, to);
@@ -72,7 +72,7 @@ function holds({ from, to }: Span, index: number): boolean {
   return index >= from && index < to;
 }
 
-function lastStatement(source: SourceFile, { from, to }: Span): number {
+function lastStatement(source: SourceFile, { from }: Span): number {
   if (textAt(source.tokens, from) !== '{') {
     return from;
   }
@@ -84,8 +84,7 @@ function lastStatement(source: SourceFile, { from, to }: Span): number {
       starts.push(next);
     }
   }
-  const start = lastOf(starts, from);
-  return start < to ? start : from;
+  return lastOf(starts, from);
 }
 
 function isOneOfAnother(source: SourceFile, index: number): boolean {
@@ -181,7 +180,7 @@ function expressionClaims(source: SourceFile, start: number, place: number): Cla
   const whole = { from, to: place };
   const { claims, rest } = ternaryClaims(source, whole);
   const either = splitAt(source, rest, '||');
-  const both = splitAt(source, either.at(-1) ?? rest, '&&');
+  const both = splitAt(source, lastOf(either, rest), '&&');
   return [
     ...claims,
     ...either.slice(0, -1).map((test) => ({ test, holds: true })),

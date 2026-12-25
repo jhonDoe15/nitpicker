@@ -101,6 +101,16 @@ describe('SelfRecursion that stops at a fixed depth in Java', () => {
       'only leaves a loop',
       'do if (depth > 5) break; while (node.ok());\nreturn f(node.next(), depth + 1);',
     ],
+    ['adds nothing', 'if (depth > 5) return 0;\nreturn f(node.next(), depth + 0);'],
+    [
+      'stops at the limit or for another reason',
+      'if (depth < 5 || node.ok()) { return f(node.next(), depth + 1); }\nreturn 0;',
+    ],
+    [
+      'loops past the limit',
+      'if (depth > 5) for (Node child : node.children()) log(child);\nreturn f(node.next(), depth + 1);',
+    ],
+    ['does nothing past the limit', 'if (depth > 5) {}\nreturn f(node.next(), depth + 1);'],
     ['is asked with an or', 'return depth < 5 || f(node.next(), depth + 1);'],
     ['is another arm', 'return depth < 5 ? 0 : f(node.next(), depth + 1);'],
     [

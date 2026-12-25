@@ -20,6 +20,16 @@ typescriptRuleTester().run('no-self-recursion at a fixed depth', rule, {
     'function first(node, depth) { return depth > 5 ? 0 : second(depth, node); }\nfunction second(level, node) { return first(node, level + 1); }',
   ]),
   invalid: [
+    recursive(
+      'function walk(node, depth) { if (depth > 5) return; walk(...node.next, depth + 1); }',
+      'walk',
+    ),
+    recursive(
+      'function walk(node, depth) { if (depth > 5) return; node.children.forEach(walk); }',
+      'walk',
+    ),
+    recursive('function walk(depth) { if (walk(depth + 1)) { return depth > 5; } }', 'walk'),
+    recursive('function walk(depth) { return depth > 5 ? 0 : walk(depth + 0); }', 'walk'),
     recursive('function walk(node, depth) { return depth > 5 ? 0 : walk(node, depth); }', 'walk'),
     recursive('function walk(node, depth) { return node ? 0 : walk(node, depth + 1); }', 'walk'),
     recursive(

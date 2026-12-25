@@ -19,32 +19,19 @@ type Start = { readonly node: Frame; readonly counter: string };
 
 const WHOLE_TYPES = new Set(['int', 'long', 'short', 'byte', 'Int', 'Long', 'Short', 'Byte']);
 
-function wholeParameters(source: SourceFile, frame: Frame): string[] {
-  const { tokens, kotlin } = source;
-  const spans = splitTopLevel(source, {
-    from: frame.open + 1,
-    to: partnerAt(source, frame.open),
-  });
-  return frame.params.flatMap(({ name }, index) => {
-    const { from, to } = spans[index] ?? { from: 0, to: 0 };
-    const at = tokens.findIndex((token, place) => place >= from && token.text === name);
-    const type = at < to ? textAt(tokens, kotlin ? at + 2 : at - 1) : '';
-    return WHOLE_TYPES.has(type) ? [name] : [];
+function wholeParameters({ tokens, kotlin }: SourceFile, { open, params }: Frame): string[] {
+  return params.flatMap(({ name }) => {
+    const at = tokens.findIndex(({ text }, place) => place > open && text === name);
+    return WHOLE_TYPES.has(textAt(tokens, kotlin ? at + 2 : at - 1)) ? [name] : [];
   });
 }
 
 function givenFor(
-  source: SourceFile,
-  { params }: Frame,
+  { tokens, kotlin }: SourceFile,
   { from, to }: Span,
 ): { name: string | undefined; value: Span } {
-  const isNamed = source.kotlin && textAt(source.tokens, from + 1) === '=';
-  const name = textAt(source.tokens, from);
-  return isNamed
-    ? {
-        name: params.some((param) => param.name === name) ? name : undefined,
-        value: { from: from + 2, to },
-      }
+  return kotlin && textAt(tokens, from + 1) === '='
+    ? { name: textAt(tokens, from), value: { from: from + 2, to } }
     : { name: undefined, value: { from, to } };
 }
 
@@ -52,7 +39,7 @@ function handedOn(source: SourceFile, call: Call, counter: string): Handed | und
   const open = call.index + 1;
   const spans = splitTopLevel(source, { from: open + 1, to: partnerAt(source, open) });
   const handed = spans.flatMap((span, index): Handed[] => {
-    const { name, value } = givenFor(source, call.target, span);
+    const { name, value } = givenFor(source, span);
     const step = stepFrom(source, value, counter);
     const next = name ?? call.target.params[index]?.name;
     return step === undefined || next === undefined ? [] : [{ counter: next, step }];

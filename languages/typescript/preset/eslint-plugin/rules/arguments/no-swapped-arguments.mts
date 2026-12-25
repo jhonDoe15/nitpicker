@@ -37,20 +37,26 @@ function givenNames(call: CallLike): (string | undefined)[] {
   return names;
 }
 
+function isTested(parent: TSESTree.Node, node: TSESTree.Node): boolean {
+  return (
+    (parent.type === AST_NODE_TYPES.IfStatement ||
+      parent.type === AST_NODE_TYPES.ConditionalExpression ||
+      parent.type === AST_NODE_TYPES.WhileStatement) &&
+    parent.test === node
+  );
+}
+
+function isOperand(parent: TSESTree.Node): boolean {
+  return (
+    parent.type === AST_NODE_TYPES.LogicalExpression ||
+    (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === '!') ||
+    (parent.type === AST_NODE_TYPES.BinaryExpression && COMPARING.has(parent.operator))
+  );
+}
+
 function isQuestion(node: TSESTree.Node): boolean {
   const { parent } = node;
-  if (parent?.type === AST_NODE_TYPES.BinaryExpression) {
-    return COMPARING.has(parent.operator);
-  }
-  if (parent?.type === AST_NODE_TYPES.UnaryExpression) {
-    return parent.operator === '!';
-  }
-  const isTested =
-    (parent?.type === AST_NODE_TYPES.IfStatement ||
-      parent?.type === AST_NODE_TYPES.ConditionalExpression ||
-      parent?.type === AST_NODE_TYPES.WhileStatement) &&
-    parent.test === node;
-  return isTested || parent?.type === AST_NODE_TYPES.LogicalExpression;
+  return parent !== undefined && (isOperand(parent) || isTested(parent, node));
 }
 
 function scopeAround(node: TSESTree.Node): TSESTree.Node | undefined {

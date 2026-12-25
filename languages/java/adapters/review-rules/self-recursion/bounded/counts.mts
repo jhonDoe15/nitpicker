@@ -25,9 +25,8 @@ function numberOf(text: string): number | undefined {
 
 function isFixed(source: SourceFile, name: number): boolean {
   const { tokens, kotlin } = source;
-  const typed = textAt(tokens, name - 2) === ':';
   return kotlin
-    ? textAt(tokens, (typed ? name - 2 : name) - 1) === 'val' || textAt(tokens, name - 1) === 'val'
+    ? textAt(tokens, name - 1) === 'val'
     : tokens.slice(Math.max(0, name - MODIFIER_REACH), name).some(({ text }) => text === 'final');
 }
 
@@ -81,19 +80,21 @@ function unwrapped(source: SourceFile, span: Span): Span {
   return lastOf(spans, span);
 }
 
+function addedTo(source: SourceFile, { from, to }: Span, counter: string): number | undefined {
+  const [first, plus, last] = source.tokens.slice(from, to).map(({ text }) => text);
+  const isFirst = first === counter;
+  const isSum = to - from === SUM_LENGTH && plus === '+' && isFirst !== (last === counter);
+  const at = isFirst ? to - 1 : from;
+  return isSum ? wholeNumber(source, { from: at, to: at + 1 }) : undefined;
+}
+
 export function stepFrom(source: SourceFile, span: Span, counter: string): number | undefined {
   const { from, to } = unwrapped(source, span);
-  const texts = source.tokens.slice(from, to).map(({ text }) => text);
-  if (texts.length === 1) {
-    return texts[0] === counter ? 0 : undefined;
+  if (to === from + 1 && textAt(source.tokens, from) === counter) {
+    return 0;
   }
-  const [first, plus, last] = texts;
-  if (texts.length !== SUM_LENGTH || plus !== '+' || (first === counter) === (last === counter)) {
-    return undefined;
-  }
-  const at = first === counter ? to - 1 : from;
-  const step = wholeNumber(source, { from: at, to: at + 1 });
-  return step !== undefined && step > 0 ? step : undefined;
+  const step = addedTo(source, { from, to }, counter);
+  return step === 0 ? undefined : step;
 }
 
 export function splitAt(source: SourceFile, { from, to }: Span, separator: string): Span[] {

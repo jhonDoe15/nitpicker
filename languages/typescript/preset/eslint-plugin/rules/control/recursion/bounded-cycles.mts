@@ -15,7 +15,7 @@ export type Edge = {
 type Handed = Omit<HandedOn<Counter>, 'isStopped'>;
 
 function counterAt(context: SourceContext, fn: TSESTree.Node, index: number): Counter | undefined {
-  const parameter = isFunctionNode(fn) ? fn.params[index] : undefined;
+  const parameter = [fn].find(isFunctionNode)?.params[index];
   const name = parameter?.type === AST_NODE_TYPES.AssignmentPattern ? parameter.left : parameter;
   if (name?.type !== AST_NODE_TYPES.Identifier) {
     return undefined;

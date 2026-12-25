@@ -46,15 +46,28 @@ function isLambdaParameter(source: SourceFile, index: number, opener: number): b
   );
 }
 
+function isTyped({ tokens, kotlin }: SourceFile, index: number): boolean {
+  return (
+    !kotlin &&
+    tokens[index - 1]?.kind === 'identifier' &&
+    !BEFORE_VALUES.has(textAt(tokens, index - 1))
+  );
+}
+
+function isBound({ tokens, kotlin }: SourceFile, index: number, opener: number): boolean {
+  const isListed = kotlin && textAt(tokens, opener) === '(';
+  return (
+    BINDERS.has(textAt(tokens, index - 1)) || (isListed && BINDERS.has(textAt(tokens, opener - 1)))
+  );
+}
+
 function isDeclared(source: SourceFile, index: number): boolean {
-  const { tokens, kotlin } = source;
-  const before = tokens[index - 1];
   const opener = openerAt(source, index);
-  const isTyped = !kotlin && before?.kind === 'identifier' && !BEFORE_VALUES.has(before.text);
-  const isBound =
-    BINDERS.has(before?.text ?? '') ||
-    (kotlin && textAt(tokens, opener) === '(' && BINDERS.has(textAt(tokens, opener - 1)));
-  return isTyped || isBound || isLambdaParameter(source, index, opener);
+  return (
+    isTyped(source, index) ||
+    isBound(source, index, opener) ||
+    isLambdaParameter(source, index, opener)
+  );
 }
 
 export function isSteady(source: SourceFile, { body }: Frame, counter: string): boolean {
