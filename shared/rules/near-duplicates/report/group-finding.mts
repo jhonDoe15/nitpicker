@@ -5,10 +5,18 @@ import { textOf } from '../../../values/readers.mts';
 import { required } from '../../../values/required.mts';
 import { reuseFinding } from '../../reuse/reuse-finding.mts';
 import { localValueAdvice } from '../local-values.mts';
-import type { CopyGroup, NearHole, NearMatch, NearRun, NearSide } from '../near-types.mts';
+import type {
+  CopyGroup,
+  NearHole,
+  NearMatch,
+  NearRun,
+  NearSide,
+  RunPlace,
+} from '../near-types.mts';
 import { holeList } from './hole-text.mts';
 
 const PARTIAL_RUN = 'partial-run';
+const SEVERAL_RUNS = 'partial-runs';
 
 const FIXES: Readonly<Record<string, string>> = {
   same: 'Keep one, and call it from {places}.',
@@ -22,6 +30,7 @@ const FIXES: Readonly<Record<string, string>> = {
     'the differing values as parameters, and call it from {places}. Pass in what it cannot get ' +
     'from the type, such as a constructor.',
   [PARTIAL_RUN]: 'Extract lines {run} into one function, and call it from {places}.',
+  [SEVERAL_RUNS]: 'Extract lines {run} into one function each, and call them from {places}.',
 };
 
 const SAME_DIFFERENCES: Readonly<Record<string, string>> = {
@@ -71,23 +80,21 @@ function differenceOf({ matches, parameters }: CopyGroup): string {
   return `apart from ${countedParts(differingParts(parameters))} (${example}${holeList(parameters)})`;
 }
 
-function fixKey({ matches, parameters }: CopyGroup): string {
-  if (present(matches[0]).finding.verdict === PARTIAL_RUN) {
-    return PARTIAL_RUN;
+function fixKey({ parameters, units, runs = [] }: CopyGroup): string {
+  if (runs.length > 0) {
+    return runs.length > units.length ? SEVERAL_RUNS : PARTIAL_RUN;
   }
   const parts = differingParts(parameters).map(([noun]) => `${noun}s`);
   return parts.length === 0 ? 'same' : parts.join(',');
 }
 
-function fixOf(group: CopyGroup): string {
+function fixOf(group: CopyGroup, run: string): string {
   const { matches, units } = group;
-  const match = present(matches[0]);
   const key = fixKey(group);
   const isPair = units.length === 2;
   const advice = matches
     .map(({ finding, pair }) => localValueAdvice(finding.parameters, pair))
     .find((text) => text !== '');
-  const run = key === PARTIAL_RUN ? runLines(match, match.pair[0]) : '';
   return (
     required(FIXES[key], `fix for ${key}`)
       .replace('{run}', () => run)
@@ -101,21 +108,56 @@ function placeOf({ name, file, start }: NearSide): string {
   return `${name} (${file}:${String(start)})`;
 }
 
-export function groupFinding(group: CopyGroup, analyzerName: string): Finding {
-  const { matches, units } = group;
-  const [here, first] = present(matches.at(-1)).pair;
-  const others = matches.slice(0, -1).map(({ pair }) => pair[0]);
-  return reuseFinding(analyzerName, {
-    key: 'nearDuplicate',
-    path: here.file,
-    identity: `near-duplicate:${units.join('|')}`,
-    symbol: here.name,
-    line: here.start,
+type Named = Readonly<Record<'name' | 'other' | 'difference' | 'fix', string>>;
+type Report = { readonly here: NearSide; readonly values: Named };
+
+function runsOf({ units }: CopyGroup, runs: readonly RunPlace[], place: number): string {
+  const own = runs.filter((_, index) => index % units.length === place);
+  return listNames(own.map(({ run }) => lines(run)));
+}
+
+function runReport(group: CopyGroup, runs: readonly RunPlace[]): Report {
+  const last = group.units.length - 1;
+  const { unit: here } = present(runs[last]);
+  const others = runs
+    .slice(0, last)
+    .map(({ unit }, place) => `${unit.name} (${unit.file}:${runsOf(group, runs, place)})`);
+  const run = runsOf(group, runs, last);
+  return {
+    here,
+    values: {
+      name: here.name,
+      other: listNames(others),
+      difference: `in lines ${run} here`,
+      fix: fixOf(group, run),
+    },
+  };
+}
+
+function copyReport(group: CopyGroup): Report {
+  const match = present(group.matches.at(-1));
+  const [here, first] = match.pair;
+  const others = group.matches.slice(0, -1).map(({ pair }) => pair[0]);
+  return {
+    here,
     values: {
       name: here.name,
       other: listNames([first, ...others].map(placeOf)),
       difference: differenceOf(group),
-      fix: fixOf(group),
+      fix: fixOf(group, match.finding.verdict === PARTIAL_RUN ? runLines(match, here) : ''),
     },
+  };
+}
+
+export function groupFinding(group: CopyGroup, analyzerName: string): Finding {
+  const { units, runs = [] } = group;
+  const { here, values } = runs.length > 2 ? runReport(group, runs) : copyReport(group);
+  return reuseFinding(analyzerName, {
+    key: 'nearDuplicate',
+    path: here.file,
+    identity: `near-duplicate${runs.length === 0 ? '' : '-run'}:${units.join('|')}`,
+    symbol: here.name,
+    line: here.start,
+    values,
   });
 }

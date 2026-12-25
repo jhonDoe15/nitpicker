@@ -1,6 +1,6 @@
 //! Whether a loop comes back to a place in it: a `return` or `break` that always follows ends the loop there, and a
 //! `break` hands the question to the loop around it.
-use crate::rust::rules::support::{LOOPS, View, callee, receiver};
+use crate::rust::rules::support::{LOOPS, View, callee, declaration, receiver};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Leave {
@@ -65,23 +65,36 @@ fn all(view: &View, branches: impl Iterator<Item = Option<u32>>) -> Option<Leave
     found
 }
 
-/// Whether a call never comes back: `exit(..)`, or a function of the file that returns `!`.
+/// The functions and methods of the file with this name.
+pub fn functions(view: &View, name: &str) -> Vec<u32> {
+    if !view.file.text.contains(&format!("fn {name}")) {
+        return Vec::new();
+    }
+    let named = |item: &u32| view.field(*item, "name").is_some_and(|other| view.text(other) == name);
+    let items = view.all().filter(|node| view.kind(*node) == "function_item");
+    items.filter(named).collect()
+}
+
+/// Whether a call never comes back: a function of the file that returns `!`, or the `exit` and `abort` of `process`
+/// when the file has no own.
 fn never_returns(view: &View, call: u32) -> bool {
     let name = callee(view, call).unwrap_or_default();
-    if receiver(view, call).is_some_and(|on| view.text(on) != "self") {
+    let on = receiver(view, call);
+    if on.is_some_and(|on| view.text(on) != "self") || !EXITS.contains(&name) && !view.file.text.contains("-> !") {
         return false;
     }
-    EXITS.contains(&name)
-        || view.file.text.contains("-> !")
-            && view
-                .all()
-                .filter(|node| view.kind(*node) == "function_item")
-                .any(|item| {
-                    view.field(item, "name").is_some_and(|other| view.text(other) == name)
-                        && view
-                            .field(item, "return_type")
-                            .is_some_and(|written| view.text(written) == "!")
-                })
+    let written = view.field(call, "function");
+    let path = written.map(|written| view.text(written)).unwrap_or_default();
+    let own = functions(view, name);
+    let gives_nothing = |item: &u32| {
+        view.field(*item, "return_type")
+            .is_some_and(|given| view.text(given) == "!")
+    };
+    if path.contains("process::") || own.is_empty() {
+        let is_known = path == name && declaration(view, call, name).is_none() || path.contains("process::");
+        return EXITS.contains(&name) && on.is_none() && is_known;
+    }
+    own.iter().all(gives_nothing) && declaration(view, call, name).is_none()
 }
 
 /// How a statement or expression leaves on every path through it; nothing when a path goes on.
