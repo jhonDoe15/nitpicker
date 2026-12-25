@@ -59,12 +59,9 @@ pub fn long_handlers_end() {
         lines(3000, |at| format!("x = x + req.body.p{at};\n"))
     );
     finishes("long-sums", "", &sums, "x");
-    let branches = format!(
-        "{}",
-        lines(3000, |at| format!(
-            "const v{at} = req.body.a{at};\nif (v{at}) log(v{at});\n"
-        ))
-    );
+    let branches = lines(3000, |at| {
+        format!("const v{at} = req.body.a{at};\nif (v{at}) log(v{at});\n")
+    });
     finishes("long-branches", "", &branches, "req.body.price");
     let levels = lines(10, |level| {
         let calls: String = (0..60).map(|_| format!("f{}(p); ", level + 1)).collect();
