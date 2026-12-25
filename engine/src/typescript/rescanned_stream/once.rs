@@ -61,19 +61,41 @@ fn flags<'b>(sources: &Sources<'b>, handler: NodeId) -> Vec<(&'b str, bool)> {
     tested.collect()
 }
 
-/// Whether a block closes or fails, so that setting a flag in it is about an error.
+/// Whether a block parses a message, or hands on what was parsed from one: then closing there ends the answer.
+fn answers(sources: &Sources, block: Span) -> bool {
+    let parses = |span: Span| {
+        sources
+            .nodes
+            .within(span)
+            .any(|(_, kind)| matches!(kind, AstKind::CallExpression(call) if sources.is_json_parse(call)))
+    };
+    let parsed = |span: Span| {
+        sources.nodes.within(span).any(|(_, kind)| {
+            let AstKind::IdentifierReference(name) = kind else { return false };
+            sources.nodes.initializer(name).is_some_and(|made| parses(made.span()))
+        })
+    };
+    parses(block)
+        || sources.nodes.within(block).any(|(_, kind)| {
+            matches!(kind, AstKind::CallExpression(call) if call.arguments.iter().any(|passed| parsed(passed.span())))
+        })
+}
+
+/// Whether a block fails, or closes without an answer, so that setting a flag in it is about an error.
 fn fails(sources: &Sources, id: NodeId, body: Span) -> bool {
     let nodes = sources.nodes.semantic.nodes();
     let inside = || nodes.ancestor_ids(id).take_while(|above| body.contains_inclusive(nodes.kind(*above).span()));
     let in_catch = inside().any(|above| matches!(nodes.kind(above), AstKind::CatchClause(_)));
     let block = inside().find(|above| matches!(nodes.kind(*above), AstKind::BlockStatement(_)));
     in_catch
-        || block.is_some_and(|block| {
-            sources.nodes.within(nodes.kind(block).span()).any(|(_, kind)| match kind {
-                AstKind::ThrowStatement(_) => true,
-                AstKind::CallExpression(call) => method(call).is_some_and(|(name, _)| CLOSES.contains(&name)),
-                _ => false,
-            })
+        || block.map(|block| nodes.kind(block).span()).is_some_and(|block| {
+            let mut closes = false;
+            let throws = sources.nodes.within(block).any(|(_, kind)| {
+                closes |= matches!(kind, AstKind::CallExpression(call)
+                    if method(call).is_some_and(|(name, _)| CLOSES.contains(&name)));
+                matches!(kind, AstKind::ThrowStatement(_))
+            });
+            throws || closes && !answers(sources, block)
         })
 }
 

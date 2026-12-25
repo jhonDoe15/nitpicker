@@ -185,3 +185,14 @@ cases! {
     s13_a_guard_by_split_of_the_chunk
     t1_a_pattern_that_finds_the_line_end_with_search
 }
+
+cases! {
+    review_third, "review/third.txt",
+    u1_a_limit_beside_many_other_reasons
+    u2_taken_off_and_killed_in_a_branch
+    u3_done_and_killed_after_the_answer
+    u5_a_limit_for_the_log_only_in_a_helper
+    u6_still_found
+    u4_a_property_bound_to_its_own_name
+    u7_a_function_that_answers_with_itself
+}

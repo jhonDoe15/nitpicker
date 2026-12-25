@@ -77,19 +77,20 @@ impl<'b> Limits<'_, 'b> {
         self.says_within(test, says, 0)
     }
 
-    fn says_within(&self, test: &'b Expression<'b>, says: Says, depth: usize) -> bool {
-        if depth > MAX_DEPTH {
-            return false;
-        }
-        let next = |inner: &'b Expression<'b>, says: Says| self.says_within(inner, says, depth + 1);
+    /// Only calls are counted: a helper may answer with a call of itself.
+    fn says_within(&self, test: &'b Expression<'b>, says: Says, calls: usize) -> bool {
         match test.get_inner_expression() {
-            Expression::LogicalExpression(both) => next(&both.left, says) || next(&both.right, says),
+            Expression::LogicalExpression(both) => {
+                self.says_within(&both.left, says, calls) || self.says_within(&both.right, says, calls)
+            }
             Expression::UnaryExpression(not) if not.operator == UnaryOperator::LogicalNot => {
-                next(&not.argument, if says == Says::Larger { Says::Within } else { Says::Larger })
+                let other = if says == Says::Larger { Says::Within } else { Says::Larger };
+                self.says_within(&not.argument, other, calls)
             }
             Expression::BinaryExpression(compare) if is_relational(compare) => self.compares(compare, says),
-            Expression::CallExpression(call) => {
-                self.sources.answer(&call.callee).is_some_and(|answer| next(answer, says))
+            Expression::CallExpression(call) if calls < MAX_DEPTH => {
+                let answer = self.sources.answer(&call.callee);
+                answer.is_some_and(|answer| self.says_within(answer, says, calls + 1))
             }
             _ => false,
         }
