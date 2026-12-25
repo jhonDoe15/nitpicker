@@ -21,6 +21,7 @@ import {
   type ResourceRoots,
 } from './test-sources.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { required } from '../../../../shared/values/required.mts';
 import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
 import { completeProjects } from '../typed/complete-projects.mts';
 
@@ -112,12 +113,13 @@ function findingsByFile(
 ): { test: string; category: unknown; sourceHash: string }[] {
   const judgedAt = Map.groupBy(judged, ({ node }) => node);
   const files = new Map(
-    listOf(fieldOf(report, 'findings')).flatMap((finding) =>
-      (judgedAt.get(textOf(fieldOf(finding, 'test'))) ?? []).map(({ file, sourceHash }) => {
-        const category = fieldOf(finding, 'category');
-        return [file, { test: file, category, sourceHash }] as const;
-      }),
-    ),
+    listOf(fieldOf(report, 'findings')).flatMap((finding) => {
+      const tests = judgedAt.get(textOf(fieldOf(finding, 'test')));
+      const category = fieldOf(finding, 'category');
+      return required(tests, 'judged test of a finding').map(
+        ({ file, sourceHash }) => [file, { test: file, category, sourceHash }] as const,
+      );
+    }),
   );
   return [...files.values()].toSorted((left, right) => left.test.localeCompare(right.test));
 }
