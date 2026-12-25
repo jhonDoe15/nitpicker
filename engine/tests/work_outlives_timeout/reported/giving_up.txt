@@ -1,40 +1,40 @@
 === a_race_against_a_timer_that_throws
 --- src/app.ts
-import { placeOrder } from './orders';
-export async function checkout(cart: Cart) {
-  const limit = new Promise((_, reject) => setTimeout(() => reject(new Error('checkout timed out')), 5_000));
+import { summarize } from './summaries';
+export async function recap(parts: string[]) {
+  const limit = new Promise((_, reject) => setTimeout(() => reject(new Error('recap timed out')), 5_000));
   return Promise.race([
-    placeOrder(cart), //~ writes-later placeOrder
+    summarize(parts), //~ goes-on-paying summarize
     limit,
   ]);
 }
 === a_race_against_a_timer_that_returns_a_marker
 --- src/app.ts
-import { placeOrder } from './orders';
+import { summarize } from './summaries';
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-export async function checkout(req: Request, res: Response) {
-  const work = placeOrder(req.body); //~ writes-later placeOrder
+export async function recap(req: Request, res: Response) {
+  const work = summarize(req.body); //~ goes-on-paying summarize
   const result = await Promise.race([work, sleep(5_000).then(() => 'late' as const)]);
   if (result === 'late') {
-    return res.status(504).json({ error: 'Your order was not placed' });
+    return res.status(504).json({ error: 'No summary' });
   }
   return res.json(result);
 }
 === a_race_against_the_timer_of_node
 --- src/app.ts
 import { setTimeout as wait } from 'node:timers/promises';
-import { placeOrder } from './orders';
-export async function checkout(cart: Cart) {
-  const order = await Promise.race([placeOrder(cart), wait(5_000, null)]); //~ writes-later placeOrder
-  if (!order) throw new Error('The order was not placed');
-  return order;
+import { summarize } from './summaries';
+export async function recap(parts: string[]) {
+  const text = await Promise.race([summarize(parts), wait(5_000, null)]); //~ goes-on-paying summarize
+  if (!text) throw new Error('No summary');
+  return text;
 }
 === a_race_whose_arms_are_listed_first
 --- src/app.ts
-import { placeOrder } from './orders';
-export async function checkout(cart: Cart) {
+import { summarize } from './summaries';
+export async function recap(parts: string[]) {
   const arms = [
-    placeOrder(cart), //~ writes-later placeOrder
+    summarize(parts), //~ goes-on-paying summarize
     new Promise((_, reject) => setTimeout(reject, 5_000, new Error('timed out'))),
   ];
   return await Promise.race(arms);
@@ -42,18 +42,18 @@ export async function checkout(cart: Cart) {
 === the_package_p_timeout_only_stops_waiting
 --- src/app.ts
 import pTimeout from 'p-timeout';
-import { placeOrder } from './orders';
-export const checkout = (cart: Cart) =>
-  pTimeout(placeOrder(cart), { milliseconds: 5_000 }); //~ writes-later placeOrder
-export const olderForm = (cart: Cart) =>
-  pTimeout(placeOrder(cart), 5_000); //~ writes-later placeOrder
+import { summarize } from './summaries';
+export const recap = (parts: string[]) =>
+  pTimeout(summarize(parts), { milliseconds: 5_000 }); //~ goes-on-paying summarize
+export const olderForm = (parts: string[]) =>
+  pTimeout(summarize(parts), 5_000); //~ goes-on-paying summarize
 === a_promise_written_by_hand_that_settles_on_a_timer
 --- src/app.ts
-import { placeOrder } from './orders';
-export function checkout(cart: Cart) {
+import { summarize } from './summaries';
+export function recap(parts: string[]) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('timed out')), 5_000);
-    placeOrder(cart) //~ writes-later placeOrder
+    summarize(parts) //~ goes-on-paying summarize
       .then(resolve, reject)
       .finally(() => clearTimeout(timer));
   });
@@ -61,10 +61,10 @@ export function checkout(cart: Cart) {
 === a_helper_of_another_file_is_reported_where_the_work_starts
 --- src/app.ts
 import { withTimeout } from './timeout';
-import { placeOrder } from './orders';
-export const checkout = (cart: Cart) => withTimeout(placeOrder(cart), 5_000); //~ writes-later placeOrder
-export const later = async (cart: Cart) => {
-  const work = placeOrder(cart); //~ writes-later placeOrder
+import { summarize } from './summaries';
+export const recap = (parts: string[]) => withTimeout(summarize(parts), 5_000); //~ goes-on-paying summarize
+export const later = async (parts: string[]) => {
+  const work = summarize(parts); //~ goes-on-paying summarize
   return await withTimeout(work, 60_000);
 };
 === a_helper_that_starts_the_work_itself
@@ -77,18 +77,18 @@ export function within<T>(start: () => Promise<T>, ms: number): Promise<T> {
 }
 --- src/app.ts
 import { within } from './within';
-import { placeOrder } from './orders';
-export const checkout = (cart: Cart) => within(() => placeOrder(cart), 5_000); //~ writes-later placeOrder
-export const slowCheckout = (cart: Cart) =>
+import { summarize } from './summaries';
+export const recap = (parts: string[]) => within(() => summarize(parts), 5_000); //~ goes-on-paying summarize
+export const slowRecap = (parts: string[]) =>
   within(async () => {
-    return await placeOrder(cart); //~ writes-later placeOrder
+    return await summarize(parts); //~ goes-on-paying summarize
   }, 5_000);
 === a_helper_method_of_the_same_class
---- src/checkout.service.ts
-import { placeOrder } from './orders';
-export class CheckoutService {
-  async checkout(cart: Cart) {
-    return this.limited(placeOrder(cart), 5_000); //~ writes-later placeOrder
+--- src/summary.service.ts
+import { summarize } from './summaries';
+export class SummaryService {
+  async recap(parts: string[]) {
+    return this.limited(summarize(parts), 5_000); //~ goes-on-paying summarize
   }
   private limited<T>(work: Promise<T>, ms: number): Promise<T> {
     const limit = new Promise<never>((_, reject) => {
@@ -104,26 +104,25 @@ export class CheckoutService {
 export { withTimeout as limited } from '../timeout';
 --- src/app.ts
 import { limited } from '@/lib';
-import { placeOrder } from '@/orders';
-export const checkout = (cart: Cart) => limited(placeOrder(cart), 5_000); //~ writes-later placeOrder
+import { summarize } from '@/summaries';
+export const recap = (parts: string[]) => limited(summarize(parts), 5_000); //~ goes-on-paying summarize
 === a_helper_that_calls_another_helper
 --- src/limits.ts
 import { withTimeout } from './timeout';
 export const quick = <T>(work: Promise<T>) => withTimeout(work, 2_000);
 --- src/app.ts
 import { quick } from './limits';
-import { placeOrder } from './orders';
-export const checkout = (cart: Cart) => quick(placeOrder(cart)); //~ writes-later placeOrder
+import { summarize } from './summaries';
+export const recap = (parts: string[]) => quick(summarize(parts)); //~ goes-on-paying summarize
 === plain_javascript_with_require
 --- src/app.js
-const { Pool } = require('pg');
-const pool = new Pool();
-async function placeOrder(cart) {
-  const { rows } = await pool.query('select price from items where id = $1', [cart.item]);
-  await pool.query('insert into orders (item, total) values ($1, $2)', [cart.item, rows[0].price]);
+const OpenAI = require('openai');
+const openai = new OpenAI();
+async function summarize(parts) {
+  for (const part of parts) await openai.responses.create({ model: 'small', input: part });
 }
-exports.checkout = (cart) =>
+exports.recap = (parts) =>
   Promise.race([
-    placeOrder(cart), //~ writes-later placeOrder
+    summarize(parts), //~ goes-on-paying summarize
     new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 5000)),
   ]);

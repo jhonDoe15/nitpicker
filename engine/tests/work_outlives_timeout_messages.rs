@@ -25,8 +25,8 @@ fn assert_says(finding: &Value, harm: &str, parts: &[&str]) {
     }
 }
 
-const PLACE: &str = "import { placeOrder } from './orders';
-export const checkout = (cart: any) => withTimeout(placeOrder(cart), 5_000);";
+const RECAP: &str = "import { summarize } from './summaries';
+export const recap = (parts: string[]) => withTimeout(summarize(parts), 5_000);";
 
 const RETRY: &str = "import { Resend } from 'resend';
 const resend = new Resend('key');
@@ -48,13 +48,8 @@ export async function run(id: string) {
 
 #[test]
 fn a_finding_points_at_the_start_of_the_work_and_not_at_the_wait() {
-    let found = only(PLACE);
-    assert_eq!((found["line"].as_u64(), found["column"].as_u64()), (Some(3), Some(52)));
-}
-
-#[test]
-fn work_that_writes_later_names_the_next_write_and_advises_a_signal() {
-    assert_says(&only(PLACE), "writes-later", &["`placeOrder`", "`prisma.order.create`", "signal"]);
+    let found = only(RECAP);
+    assert_eq!((found["line"].as_u64(), found["column"].as_u64()), (Some(3), Some(55)));
 }
 
 #[test]
@@ -142,7 +137,7 @@ export async function run() {
 }
 
 #[test]
-fn work_that_is_tried_again_and_writes_later_is_told_that_it_is_done_twice() {
+fn work_that_is_tried_again_and_adds_rows_is_told_that_it_is_done_twice() {
     let code = "import { placeOrder } from './orders';
 export async function checkout(cart: any) {
   for (let i = 0; i < 3; i++) {
@@ -155,7 +150,7 @@ export async function checkout(cart: any) {
 
 #[test]
 fn a_finding_is_known_by_its_harm_and_its_work_so_that_moved_code_makes_no_new_one() {
-    let moved = format!("const LIMITS = {{ short: 1 }};\n{}", PLACE.replace("5_000", "LIMITS.short"));
-    assert_eq!(only(&moved)["data"], only(PLACE)["data"]);
-    assert_eq!(only(PLACE)["data"]["subject"], "placeOrder");
+    let moved = format!("const LIMITS = {{ short: 1 }};\n{}", RECAP.replace("5_000", "LIMITS.short"));
+    assert_eq!(only(&moved)["data"], only(RECAP)["data"]);
+    assert_eq!(only(RECAP)["data"]["subject"], "summarize");
 }

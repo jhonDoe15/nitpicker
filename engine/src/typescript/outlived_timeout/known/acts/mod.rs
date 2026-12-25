@@ -15,11 +15,9 @@ pub enum Power {
     Once,
     /// `Once`, with a key that is made anew for each try.
     FreshKey,
-    /// Adds something once: the row names its own id, so that a second one is refused.
-    Refused,
-    /// Ends the same however often it runs.
+    /// Ends the same however often it runs, or is refused the second time.
     Same,
-    /// A value in a cache or a counter: nobody is misled when it is late, but a counter goes up twice.
+    /// A value in a cache or a counter: a counter goes up twice.
     Counter,
     /// A paid answer of a model.
     Model,

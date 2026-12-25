@@ -30,33 +30,6 @@ async function ask(content: string) {
 }
 export const answer = (content: string) =>
   Promise.race([ask(content), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('late')), 12_000))]);
-=== a_row_that_is_looked_up_before_it_is_made
---- src/app.ts
-import { createClient } from '@supabase/supabase-js';
-import { withTimeout } from './timeout';
-const db = createClient('url', 'key');
-export const register = (name: string) => withTimeout(save(name), 10_000);
-async function save(name: string) {
-  const { data: existing } = await db.from('agents').select('id').eq('name', name).maybeSingle();
-  if (existing) {
-    await db.from('agents').update({ active: true }).eq('id', existing.id);
-    return;
-  }
-  await db.from('agents').insert({ name, active: true });
-}
-=== rows_that_a_function_ensures
---- src/app.ts
-import { prisma } from './prisma';
-import { withTimeout } from './timeout';
-export async function dashboard(owner: number) {
-  await withTimeout(ensureJobs(owner), 2_500);
-  return prisma.job.findMany({ where: { owner } });
-}
-async function ensureJobs(owner: number) {
-  for (const offer of await prisma.offer.findMany({ where: { owner, job: null } })) {
-    await prisma.job.create({ data: { offerId: offer.id, owner } });
-  }
-}
 === the_error_is_kept_and_then_tested
 --- src/app.ts
 import { createClient } from '@supabase/supabase-js';
@@ -113,49 +86,6 @@ export class Tools {
     await this.open.get(name)?.client.close();
   }
 }
-=== a_flag_that_the_timer_sets_and_a_helper_runs_under
---- src/app.ts
-import { DataSource } from 'typeorm';
-import { outside } from './context';
-declare const source: DataSource;
-export async function note(id: string) {
-  let expired = false;
-  const write = outside(async () => {
-    const runner = source.createQueryRunner();
-    await runner.connect();
-    if (expired) throw new Error('late');
-    await runner.query('INSERT INTO notes (id) VALUES ($1)', [id]);
-    await runner.query('INSERT INTO totals (id) VALUES ($1)', [id]);
-    await runner.release();
-  });
-  const late = new Promise<never>((_, reject) => {
-    setTimeout(() => {
-      expired = true;
-      reject(new Error('late'));
-    }, 2_000);
-  });
-  await Promise.race([write, late]);
-}
---- src/context.ts
-import { AsyncLocalStorage } from 'node:async_hooks';
-const storage = new AsyncLocalStorage();
-export const outside = <T>(run: () => Promise<T>) => storage.run(undefined, run);
-=== a_request_that_is_counted_late
---- src/app.ts
-import { prisma } from './prisma';
-import { withTimeout } from './timeout';
-export async function mayPass(key: string) {
-  try {
-    return await withTimeout(checkRateLimit(key), 500);
-  } catch {
-    return { ok: false };
-  }
-}
-async function checkRateLimit(key: string) {
-  const count = await prisma.hit.count({ where: { key } });
-  await prisma.hit.create({ data: { key } });
-  return { ok: count < 10 };
-}
 === the_server_ends_the_query_first
 --- src/app.ts
 import { Pool } from 'pg';
@@ -202,16 +132,6 @@ export async function checkHealth(name: string) {
     client.release();
   }
 }
-=== states_of_several_tables
---- src/app.ts
-import { prisma } from './prisma';
-import { withTimeout } from './timeout';
-export const publish = (id: string) => withTimeout(publishDue(id), 10_000);
-async function publishDue(id: string) {
-  const article = await prisma.article.update({ where: { id }, data: { state: 'PUBLISHED' } });
-  await prisma.media.updateMany({ where: { articleId: article.id }, data: { public: true } });
-  await prisma.feed.upsert({ where: { id }, create: { id }, update: { id } });
-}
 === a_client_that_the_process_keeps
 --- src/app.ts
 import { createClient } from 'redis';
@@ -225,32 +145,27 @@ export async function connect(url: string) {
 }
 === an_answer_that_comes_late_is_still_used
 --- src/app.ts
-import { createClient } from '@supabase/supabase-js';
-const db = createClient('url', 'key');
-type Row = { id: string };
-const save = async (text: string): Promise<Row> => {
-  const found = await db.from('rooms').select('id').single();
-  const { data } = await db.from('notes').insert({ text, room: found.data?.id }).select('id').single();
-  return data as Row;
-};
-function inTime(work: Promise<Row>, landed: (row: Row) => void, ms = 5_000) {
-  return new Promise<Row>((resolve, reject) => {
+import { Mutex, type MutexInterface } from 'async-mutex';
+const mutex = new Mutex();
+type Release = MutexInterface.Releaser;
+function inTime(work: Promise<Release>, landed: (release: Release) => void, ms = 5_000) {
+  return new Promise<Release>((resolve, reject) => {
     let late = false;
     const timer = setTimeout(() => {
       late = true;
       reject(new Error('late'));
     }, ms);
-    work.then((row) => {
+    work.then((release) => {
       if (!late) {
         clearTimeout(timer);
-        resolve(row);
+        resolve(release);
         return;
       }
-      landed(row);
+      landed(release);
     }, reject);
   });
 }
-export const send = (text: string, show: (row: Row) => void) => inTime(save(text), show);
+export const enter = (landed: (release: Release) => void) => inTime(mutex.acquire(), landed);
 === a_client_that_is_closed_after_the_error_was_kept
 --- src/app.ts
 import { createClient } from 'redis';
@@ -318,16 +233,11 @@ export const customerOf = (email: string) =>
   });
 === the_only_caller_is_a_test_with_another_name
 --- src/app.int-spec.ts
-import { createClient } from '@supabase/supabase-js';
-const db = createClient('url', 'key');
-const save = async (text: string) => {
-  const found = await db.from('rooms').select('id').single();
-  await db.from('notes').insert({ text, room: found.data?.id });
-};
+import { summarize } from './summaries';
 const within = <T>(work: Promise<T>): Promise<T> =>
   Promise.race([work, new Promise<T>((_, reject) => setTimeout(() => reject(new Error('late')), 5_000))]);
-it('saves', async () => {
-  await within(save('text'));
+it('answers', async () => {
+  await within(summarize(['a', 'b']));
 });
 === a_function_with_a_longer_name_closes_the_client
 --- src/app.ts

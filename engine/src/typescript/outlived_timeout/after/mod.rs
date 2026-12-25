@@ -21,8 +21,6 @@ pub struct Lent<'w> {
 
 #[derive(Default, Debug)]
 pub struct After<'w> {
-    /// Somebody learns that the work failed.
-    pub is_told: bool,
     /// The process ends.
     pub is_ended: bool,
     /// The code that runs because of the timeout.
@@ -165,8 +163,7 @@ impl<'w> Follow<'_, 'w> {
     }
 
     fn then_given(&mut self, call: At<'w>, state: State<'w>) {
-        if let (Some(run), State::Gives(Some(value))) = (call.argument(0), state) {
-            self.after.is_told |= self.world.is_failure(value);
+        if let (Some(run), State::Gives(Some(_))) = (call.argument(0), state) {
             self.after.regions.push(run);
         }
     }

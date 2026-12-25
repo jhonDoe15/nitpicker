@@ -82,7 +82,7 @@ fn prisma<'w>(world: &World<'w>, names: &[&str], call: At<'w>) -> Option<Act> {
                 has_own_id(world, data) || is_account(model) && world.property(data, "email").is_some()
             }) =>
         {
-            row(Power::Refused)
+            row(Power::Same)
         }
         "createMany" | "createManyAndReturn" if shown("skipDuplicates").is_some() => row(Power::Same),
         "create" | "createMany" | "createManyAndReturn" => row(Power::Once),

@@ -22,7 +22,6 @@ impl<'w> Follow<'_, 'w> {
             }
             inner = around;
         }
-        self.after.is_told = true;
     }
 
     fn caught(&mut self, tried: At<'w>, clause: At<'w>) {
@@ -39,7 +38,7 @@ impl<'w> Follow<'_, 'w> {
     pub fn handled(&mut self, handler: At<'w>, call: At<'w>) {
         let function = match self.world.value(handler) {
             Value::Code(code) if code.is_function() => code,
-            _ => return self.unknown_handler(handler, call),
+            _ => return,
         };
         self.after.regions.push(function);
         let error = function.parameters().first().and_then(|parameter| match parameter.kind() {
@@ -50,13 +49,11 @@ impl<'w> Follow<'_, 'w> {
             Some(body) => self.world.exits(body, error, None),
             None => return,
         };
-        self.after.is_told |= exits.is_told;
         self.after.is_ended |= exits.is_ended;
         if exits.throws {
             self.settled(call, State::Throws);
         }
         for value in exits.values.iter().take(2) {
-            self.after.is_told |= self.world.is_failure(*value);
             self.settled(call, State::Gives(Some(*value)));
         }
         if exits.falls && !exits.is_ended {
@@ -64,21 +61,14 @@ impl<'w> Follow<'_, 'w> {
         }
     }
 
-    /// `.catch(next)` and `.then(resolve, reject)` pass the failure on; any other handler is not shown.
-    fn unknown_handler(&mut self, handler: At<'w>, _call: At<'w>) {
-        self.after.is_told |= handler.is_name() && matches!(handler.text(), "next" | "reject");
-    }
-
     /// The ways out of the code that handles a timeout, in the function of `at`.
     pub fn leave(&mut self, at: At<'w>, exits: &Exits<'w>) {
-        self.after.is_told |= exits.is_told;
         self.after.is_ended |= exits.is_ended;
         let Some(function) = at.function() else { return };
         if exits.throws {
             self.raised(at);
         }
         for value in exits.values.iter().take(3) {
-            self.after.is_told |= self.world.is_failure(*value);
             let is_awaited = matches!(value.kind(), AstKind::AwaitExpression(_));
             if self.is_same_again(*value, function) {
                 self.after.again.get_or_insert(*value);
@@ -119,13 +109,11 @@ impl<'w> Follow<'_, 'w> {
             }
             let next = self.world.exits_after_late(above, inner, at);
             if let Some(next) = next {
-                self.after.is_told |= next.is_told;
                 if next.throws && !next.falls {
                     return self.raised(above);
                 }
                 if let Some(function) = at.function() {
                     for value in next.values.iter().take(2).filter(|_| !next.falls) {
-                        self.after.is_told |= self.world.is_failure(*value);
                         if self.world.plain(*value).is_some() {
                             self.ended(function, State::Gives(Some(*value)));
                         }

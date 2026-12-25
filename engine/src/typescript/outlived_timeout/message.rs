@@ -5,7 +5,6 @@ fn name(harm: Harm) -> &'static str {
     match harm {
         Harm::ConnectionTaken | Harm::LockTaken => "taken-away",
         Harm::DoneTwice { .. } => "done-twice",
-        Harm::WritesLater => "writes-later",
         Harm::PoolConnectionLost { .. } | Harm::LockLost | Harm::ClientLost => "never-given-back",
         Harm::GoesOnPaying { .. } => "goes-on-paying",
     }
@@ -46,12 +45,6 @@ pub fn of(found: &Found, subject: &str) -> (&'static str, String) {
                 .to_string()
         }
         Harm::DoneTwice { has_fresh_key } => twice(&found.names, subject, has_fresh_key),
-        Harm::WritesLater => format!(
-            "goes on after the timeout and still runs `{}`, although the caller has been told that it failed. Pass it \
-             an AbortSignal that the timeout aborts and check the signal before each write, or tell the caller that \
-             the work is still running.",
-            found.names
-        ),
         Harm::PoolConnectionLost { is_mysql } => {
             let advice = match is_mysql {
                 true => {

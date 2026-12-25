@@ -1,6 +1,5 @@
-//! Writes that are right to be there, also when they are late.
+//! Writes that are right to be there, also when they happen twice.
 use crate::typescript::outlived_timeout::known::callee::Callee;
-use crate::typescript::outlived_timeout::work::deeds::Deed;
 use crate::typescript::outlived_timeout::world::World;
 use crate::typescript::outlived_timeout::world::at::At;
 use oxc_ast::AstKind;
@@ -14,18 +13,6 @@ pub fn is_noted(call: At) -> bool {
     let table = call.argument(0).filter(|table| matches!(call.called(), "insert") && table.is_name());
     let places = [call.callee(), table];
     places.into_iter().flatten().any(|place| NOTES.is_match(place.text()))
-}
-
-/// `ensureAccount(id)` and `getOrCreateCode(id)`: the next call finds what the late one made. A request that was
-/// counted late was made all the same.
-pub fn is_ensured(deed: &Deed) -> bool {
-    static ENSURES: LazyLock<Regex> = LazyLock::new(|| {
-        let starts = r"^_?(?:ensure[A-Z]|(?:get|find|fetch|load)Or[A-Z])";
-        let ends = r"If(?:Missing|Needed|Absent|NotExists?)\b";
-        Regex::new(&format!("(?i:rate_?limit)|{starts}|{ends}")).expect("pattern")
-    });
-    let around = deed.call.function().and_then(super::name_of);
-    ENSURES.is_match(deed.site.called()) || around.is_some_and(|name| ENSURES.is_match(&name))
 }
 
 impl<'w> World<'w> {

@@ -1,13 +1,12 @@
-//! Which code of a function runs after a wait, and which runs many times.
+//! Which code of a function runs many times.
 use crate::typescript::outlived_timeout::world::World;
 use crate::typescript::outlived_timeout::world::at::At;
 use oxc_ast::AstKind;
 use regex::Regex;
 use std::sync::LazyLock;
 
-/// The waits and loops of one function, to tell what happens after a wait.
+/// The loops of one function that wait on each turn.
 pub struct Order<'w> {
-    waits: Vec<At<'w>>,
     loops: Vec<At<'w>>,
 }
 
@@ -16,7 +15,7 @@ impl<'w> Order<'w> {
         let own: Vec<At<'w>> = region.own().collect();
         let waits: Vec<At<'w>> = own.iter().copied().filter(|at| is_wait(*at)).collect();
         let loops = own.into_iter().filter(|at| at.is_loop() && waits.iter().any(|wait| at.holds(*wait))).collect();
-        Order { waits, loops }
+        Order { loops }
     }
 
     /// A loop that only tries again after a failure is none: its first turn is the work.
@@ -27,13 +26,9 @@ impl<'w> Order<'w> {
                 && !takes_first(call, *around)
         })
     }
-
-    pub fn is_late(&self, call: At) -> bool {
-        self.waits.iter().any(|wait| !wait.is_loop() && wait.span().end < call.span().end)
-    }
 }
 
-pub fn is_wait(at: At) -> bool {
+fn is_wait(at: At) -> bool {
     match at.kind() {
         AstKind::AwaitExpression(_) => true,
         AstKind::ForOfStatement(it) => it.r#await,

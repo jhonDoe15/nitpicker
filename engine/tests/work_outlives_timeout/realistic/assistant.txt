@@ -60,7 +60,7 @@ export async function finish(chat: string, text: string) {
 }
 
 export async function rememberNow(chat: string, text: string) {
-  const outcome = await limit(remember(chat, text), 3_000).then( //~ writes-later remember
+  const outcome = await limit(remember(chat, text), 3_000).then(
     () => ({ ok: true }),
     (error) => ({ ok: false, error: String(error) }),
   );

@@ -38,14 +38,7 @@ impl<'w> Follow<'_, 'w> {
             self.after.state.get_or_insert(state);
             return;
         }
-        if let State::Gives(Some(value)) = state {
-            self.after.is_told |= self.world.is_failure(value);
-        }
-        if self.open.contains(&function) || !self.world.step(1) {
-            return;
-        }
-        if self.open.len() >= MAX_CALLERS {
-            self.after.is_told |= state == State::Throws;
+        if self.open.contains(&function) || self.open.len() >= MAX_CALLERS || !self.world.step(1) {
             return;
         }
         let way = (function, state == State::Throws);
@@ -74,7 +67,6 @@ impl<'w> Follow<'_, 'w> {
             return;
         }
         let users = self.world.users(function);
-        self.after.is_told |= (users.calls.is_empty() || users.has_others) && state == State::Throws;
         for call in &users.calls {
             self.settled(*call, state);
         }
@@ -89,9 +81,6 @@ impl<'w> Follow<'_, 'w> {
                 let index = call.arguments().iter().position(|argument| *argument == function);
                 let given = index.and_then(|index| lender.parameters().get(index).copied());
                 let inner = given.map(|given| self.world.calls_of(lender, given)).unwrap_or_default();
-                if inner.is_empty() {
-                    self.after.is_told |= state == State::Throws;
-                }
                 self.back.push((lender, call));
                 for inner in inner.into_iter().take(3) {
                     self.after.lent.push(Lent { call: inner, callback: function });
@@ -109,12 +98,7 @@ impl<'w> Follow<'_, 'w> {
                 self.after.lent.push(Lent { call, callback: function });
                 self.settled(call, state);
             }
-            _ if matches!(call.called(), "then" | "catch" | "finally" | "map") => self.settled(call, state),
-            _ => {
-                let is_dropped = matches!(call.up().kind(), AstKind::ExpressionStatement(_));
-                self.after.is_told |= is_dropped && state == State::Throws;
-                self.settled(call, state);
-            }
+            _ => self.settled(call, state),
         }
     }
 

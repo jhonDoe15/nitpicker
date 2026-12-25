@@ -29,26 +29,6 @@ export async function connect(command: string) {
 export async function closeQuietly(it: { close(): Promise<void> }) {
   await it.close().catch(() => undefined);
 }
-=== a_late_answer_that_only_means_no_and_a_later_failure_of_its_own
---- src/app.ts
-import { prisma } from './prisma';
-export async function answer(req: Request) {
-  const { lead } = await req.json();
-  const isStopped = await Promise.race([
-    noteReply(lead),
-    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2_000)),
-  ]);
-  if (isStopped) return Response.json({ sent: false });
-  const found = await prisma.lead.findUnique({ where: { id: lead } });
-  if (!found) return Response.json({ error: 'unknown lead' }, { status: 404 });
-  return Response.json({ sent: true });
-}
-async function noteReply(lead: string) {
-  const last = await prisma.reply.findFirst({ where: { lead } });
-  await prisma.event.create({ data: { lead } });
-  await prisma.note.create({ data: { lead } });
-  return last?.text === 'stop';
-}
 === a_function_that_calls_itself_for_the_next_round
 --- src/app.ts
 import { Resend } from 'resend';
@@ -116,7 +96,9 @@ import { prisma } from './prisma';
 import { limits } from './limits.json';
 import { withTimeout } from './timeout';
 export async function move(from: string, to: string) {
-  await withTimeout(
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withTimeout(
     prisma.$transaction(
       async (tx) => {
         await tx.stock.update({ where: { id: from }, data: { count: { decrement: 1 } } });
@@ -126,6 +108,8 @@ export async function move(from: string, to: string) {
     ),
     10_000,
   );
+    } catch {}
+  }
 }
 === the_error_that_is_tried_again_is_another_one
 --- src/app.ts
@@ -163,20 +147,17 @@ export const sendCode = (to: string) =>
 --- packages/db/src/index.ts
 export { prepare } from './prepare';
 --- packages/db/src/prepare.ts
-import { prisma } from './prisma';
+import OpenAI from 'openai';
+const openai = new OpenAI();
 export async function prepare() {
   await Promise.race([
     fill(),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('the database is not ready')), 60_000)),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('the texts are not ready')), 60_000)),
   ]);
 }
 async function fill() {
-  await prisma.plan.create({ data: { name: 'free' } });
-  await prisma.plan.create({ data: { name: 'paid' } });
+  for (const input of ['free', 'paid']) await openai.responses.create({ model: 'small', input });
 }
---- packages/db/src/prisma.ts
-import { PrismaClient } from '@prisma/client';
-export const prisma = new PrismaClient();
 --- apps/server/src/main.ts
 import { prepare } from '@shop/db';
 async function start() {
@@ -212,6 +193,7 @@ export async function send(mail: Mail) {
 === work_that_the_route_starts_and_never_waits_for
 --- src/app.ts
 import { prisma } from './prisma';
+import { summarize } from './summaries';
 import { withTimeout } from './timeout';
 export async function GET(req: Request) {
   try {
@@ -223,58 +205,14 @@ export async function GET(req: Request) {
 async function answer(shop: string) {
   const found = await prisma.shop.findUnique({ where: { id: shop } });
   void (async () => {
-    await prisma.credit.create({ data: { shop } });
-    await prisma.ledger.create({ data: { shop } });
+    await summarize([shop, 'credit']);
   })();
   count(shop).catch(() => undefined);
   return Response.json(found);
 }
 async function count(shop: string) {
-  await prisma.visit.create({ data: { shop } });
+  await summarize([shop, 'visit']);
 }
-=== a_later_step_fails_for_its_own_reason
---- src/app.ts
-import { prisma } from './prisma';
-import { supabase } from './supabase';
-import { withTimeout } from './timeout';
-export async function POST(req: Request) {
-  const jobs: Job[] = await req.json();
-  const scores = new Map<string, number>();
-  try {
-    for (const entry of await withTimeout(scored(jobs), 30_000)) scores.set(entry.id, entry.score);
-  } catch (error) {
-    console.warn('no scores, every job counts the same', error);
-  }
-  const rows = jobs.map((job) => ({ ...job, score: scores.get(job.id) ?? 50 }));
-  const { error: refused } = await supabase.from('jobs').upsert(rows);
-  if (refused) return Response.json({ error: 'the jobs could not be stored' }, { status: 500 });
-  return Response.json(rows);
-}
-async function scored(jobs: Job[]) {
-  const found = await ask(jobs);
-  await prisma.usage.create({ data: { calls: jobs.length } });
-  return found;
-}
-declare function ask(jobs: Job[]): Promise<{ id: string; score: number }[]>;
---- src/supabase.ts
-import { createClient } from '@supabase/supabase-js';
-export const supabase = createClient(process.env.URL!, process.env.KEY!);
-=== one_state_of_the_same_table_out_of_several
---- src/app.ts
-import { prisma } from './prisma';
-import { withTimeout } from './timeout';
-export const ask = (question: string) => withTimeout(answer(question), 20_000);
-async function answer(question: string) {
-  const key = await prisma.apiKey.findFirstOrThrow({ where: { active: true } });
-  const answered = await call(key.secret, question);
-  if (answered.status === 401) {
-    await prisma.apiKey.update({ where: { id: key.id }, data: { state: 'refused' } });
-  } else {
-    await prisma.apiKey.update({ where: { id: key.id }, data: { state: 'works' } });
-  }
-  return answered.text;
-}
-declare function call(secret: string, question: string): Promise<{ status: number; text: string }>;
 === a_ping_that_also_asks_for_the_time
 --- src/app.ts
 import { pool } from './db';
@@ -306,12 +244,3 @@ class Store {
   }
 }
 export const store = new Store();
-=== a_note_in_the_audit_log_that_comes_late
---- src/app.ts
-import { prisma } from './prisma';
-import { withTimeout } from './timeout';
-export const note = (user: string, action: string) => withTimeout(write(user, action), 2_000);
-async function write(user: string, action: string) {
-  const found = await prisma.user.findUnique({ where: { id: user } });
-  await prisma.auditLog.create({ data: { user, action, name: found?.name } });
-}

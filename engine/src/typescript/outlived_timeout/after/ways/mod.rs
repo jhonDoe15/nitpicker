@@ -1,5 +1,5 @@
 //! The ways out of a piece of code.
-mod answers;
+mod endings;
 pub mod tests;
 
 use crate::typescript::outlived_timeout::world::World;
@@ -19,7 +19,6 @@ pub struct Exits<'w> {
     /// The code after it runs, or the next turn of the loop.
     pub falls: bool,
     pub is_ended: bool,
-    pub is_told: bool,
     /// Which way it takes depends on what the error is.
     pub is_unsure: bool,
     breaks: bool,
@@ -31,7 +30,6 @@ impl<'w> Exits<'w> {
         self.values.extend(other.values);
         self.falls |= other.falls;
         self.is_ended |= other.is_ended;
-        self.is_told |= other.is_told;
         self.is_unsure |= other.is_unsure;
         self.breaks |= other.breaks;
     }
@@ -152,12 +150,7 @@ impl<'w> World<'w> {
                 found
             }
             AstKind::SwitchStatement(_) => Exits { is_unsure: true, falls: true, ..Exits::default() },
-            _ => Exits {
-                falls: true,
-                is_ended: self.ends_process(statement),
-                is_told: self.tells(statement),
-                ..Exits::default()
-            },
+            _ => Exits { falls: true, is_ended: self.ends_process(statement), ..Exits::default() },
         }
     }
 
@@ -194,7 +187,7 @@ impl<'w> World<'w> {
         if text.starts_with("Promise.reject") {
             return Exits { throws: true, ..Exits::default() };
         }
-        let mut found = Exits { is_ended: self.ends_process(value), is_told: self.tells(value), ..Exits::default() };
+        let mut found = Exits { is_ended: self.ends_process(value), ..Exits::default() };
         found.values.push(value);
         found
     }

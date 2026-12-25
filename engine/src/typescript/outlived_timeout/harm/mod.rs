@@ -12,7 +12,6 @@ use super::wait::{Wait, Work};
 use super::work::deeds::Deed;
 use super::world::World;
 use super::world::at::At;
-use late::{is_ensured, is_noted};
 use oxc_ast::AstKind;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -26,7 +25,6 @@ pub enum Harm {
     DoneTwice {
         has_fresh_key: bool,
     },
-    WritesLater,
     PoolConnectionLost {
         is_mysql: bool,
     },
@@ -84,13 +82,7 @@ impl<'w> World<'w> {
             case.taken()
                 .or_else(|| case.lost())
                 .or_else(|| if case.is_lent_a_connection() { None } else { case.twice() })
-                .or_else(|| {
-                    if case.is_lent_a_connection() || case.is_said_to_go_on() {
-                        None
-                    } else {
-                        case.later().or_else(|| case.paying())
-                    }
-                })
+                .or_else(|| if case.is_lent_a_connection() || case.is_said_to_go_on() { None } else { case.paying() })
         });
         let found = found.collect();
         if self.is_spent() { Vec::new() } else { found }
@@ -162,22 +154,6 @@ impl<'w> Case<'_, 'w> {
                 matches!(at.kind(), AstKind::CallExpression(_))
                     && matches!(at.called(), "release" | "rollbackTransaction")
             })
-    }
-
-    /// The work adds something once the caller has been told that it failed. Late writes that end the same however
-    /// often they run are right in the end.
-    fn later(&self) -> Option<Found<'w>> {
-        if !self.after.is_told {
-            return None;
-        }
-        let late: Vec<&Deed<'w>> = self
-            .deeds
-            .iter()
-            .filter(|deed| deed.is_late && deed.is_write() && !is_noted(deed.call) && !is_ensured(deed))
-            .collect();
-        let is_new = |deed: &&Deed<'w>| deed.is_new() && !self.world.is_looked_up(deed.call);
-        let first = late.iter().any(is_new).then(|| late.first())??;
-        Some(Found { harm: Harm::WritesLater, site: first.site, names: self.world.called(first.call) })
     }
 
     /// `'We go on in the background'`: a text next to the wait says that the work goes on.

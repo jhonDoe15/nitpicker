@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 const COMMAND: &str = "work-outlives-timeout";
 const SCRIPTS: [&str; 4] = ["ts", "tsx", "js", "mjs"];
 const MARK: &str = "//~ ";
-const COMMON: [(&str, &str); 4] = [
+const COMMON: [(&str, &str); 5] = [
     (
         "src/timeout.ts",
         "export async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -44,6 +44,20 @@ export async function placeOrder(cart: { item: string }) {
   const order = await prisma.order.create({ data: { item: item.id, total: item.price } });
   await prisma.payment.create({ data: { order: order.id, amount: item.price } });
   return order;
+}
+",
+    ),
+    (
+        "src/summaries.ts",
+        "import OpenAI from 'openai';
+const openai = new OpenAI();
+export async function summarize(parts: string[]) {
+  let text = '';
+  for (const part of parts) {
+    const answer = await openai.responses.create({ model: 'small', input: text + part });
+    text = answer.output_text;
+  }
+  return text;
 }
 ",
     ),

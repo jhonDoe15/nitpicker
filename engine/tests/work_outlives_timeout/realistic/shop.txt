@@ -18,7 +18,7 @@ export class CheckoutService {
 
   async checkout(cartId: string) {
     const cart = await withTimeout(loadCart(cartId), 2_000);
-    await withTimeout(reserveStock(cart), 3_000); //~ writes-later reserveStock
+    await withTimeout(reserveStock(cart), 3_000);
     const payment = await this.pay(cart);
     const order = await this.prisma.order.create({ data: { cart: cart.id, payment: payment.id } });
     await this.tellWarehouse(order);

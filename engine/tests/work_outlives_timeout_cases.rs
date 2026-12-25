@@ -50,25 +50,6 @@ cases! {
 }
 
 cases! {
-    writes_later, "reported/writes_later.txt",
-    a_route_answers_that_it_failed_and_the_import_goes_on
-    the_write_is_two_calls_away_in_another_file
-    work_written_in_place_is_reported_at_its_first_late_write
-    a_prisma_transaction_may_run_longer_than_the_wait
-    a_drizzle_transaction_has_no_limit_of_its_own_and_commits_later
-    an_injected_service_does_the_writes
-    the_failure_is_returned_instead_of_thrown
-    the_order_is_marked_as_failed_and_then_paid
-    a_signal_that_the_work_never_gets
-    a_signal_that_the_work_never_looks_at
-    the_first_write_has_started_and_the_next_one_is_late
-    a_failure_that_is_logged_and_passed_on
-    a_signal_that_nobody_aborts
-    a_signal_that_comes_long_after_the_timeout
-    one_of_two_callers_passes_the_failure_on
-}
-
-cases! {
     taken_away, "reported/taken_away.txt",
     a_rollback_while_the_transaction_still_writes
     a_connection_goes_back_to_the_pool_while_its_query_runs
