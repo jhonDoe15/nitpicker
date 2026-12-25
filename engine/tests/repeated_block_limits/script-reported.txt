@@ -15,3 +15,6 @@
   });
 === an_element_that_is_built_from_a_computed_value
   const badge = data.open ? render(page.name, data.total * 2) : notify(page.name, store.first(data)); //~
+=== a_package_that_is_imported
+  const loaded = (await import('lists')).read(data.rows ?? page.rows, `${page.kind}.json`); //~
+  store.keep(loaded);

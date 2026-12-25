@@ -1,8 +1,16 @@
 use super::passes::plain;
-use crate::stated::blocks::parts::{At, Kind};
-use crate::stated::blocks::source::Source;
+use crate::stated::blocks::parts::{At, FUNCTIONS, Kind};
+use crate::stated::blocks::source::{Block, Source};
+use regex::Regex;
+use std::sync::LazyLock;
 
 const LOGGERS: &[&str] = &["log", "logger", "console", "system"];
+
+static LOG_CHECK: LazyLock<Regex> = LazyLock::new(|| {
+    let levels = "trace|debug|info|warn|warning|error|severe|fatal|fine|finer|finest|verbose|config|level";
+    let kinds = "log|logger|logging|tracing|anytracing|entry|exit|event|audit|dump";
+    Regex::new(&format!("(?i)^(?:is_?(?:{levels}|{kinds})_?enabled|is_?loggable)$")).expect("a pattern")
+});
 
 fn callee<'t>(source: &Source<'t>, call: At) -> Option<&'t str> {
     let called = source.tree.bare(source.tree.child(call, 0)?);
@@ -42,6 +50,20 @@ fn logs(source: &Source, call: At) -> bool {
     let called = tree.child(call, 0).filter(|_| tree.kind(call) == Kind::Call).map(|called| tree.bare(called));
     let receiver = called.filter(|called| tree.kind(*called) == Kind::Member).and_then(|called| tree.child(called, 0));
     receiver.is_some_and(|receiver| logger(source, receiver))
+}
+
+fn checks_a_log(source: &Source, at: At) -> bool {
+    let tree = &source.tree;
+    let test = tree.child(at, 0).filter(|_| tree.kind(at) == Kind::If && tree.child(at, 2).is_none());
+    test.is_some_and(|test| {
+        let mut calls = tree.within(test).filter(|inner| tree.kind(*inner) == Kind::Call);
+        calls.any(|call| callee(source, call).is_some_and(|name| LOG_CHECK.is_match(name)))
+    })
+}
+
+pub fn behind_a_log_check(source: &Source, block: &Block) -> bool {
+    let own = source.tree.above(block.first()).take_while(|up| !source.tree.is(*up, FUNCTIONS));
+    own.into_iter().any(|up| checks_a_log(source, up))
 }
 
 fn only_logs(source: &Source, at: At) -> bool {
@@ -88,7 +110,9 @@ pub fn is(source: &Source, statement: At) -> bool {
         }
         Kind::If => {
             let then = tree.child(statement, 1).filter(|_| tree.child(statement, 2).is_none());
-            only_logs(source, statement) || then.is_some_and(|then| leaves(source, then))
+            only_logs(source, statement)
+                || checks_a_log(source, statement)
+                || then.is_some_and(|then| leaves(source, then))
         }
         Kind::Return => tree
             .child(statement, 0)

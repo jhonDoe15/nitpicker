@@ -10,3 +10,12 @@
     } else {
       store.lost(1.5);
     }
+=== a_trace_call_behind_its_own_check
+    if (Trace.isAnyTracingEnabled() && store.isEntryEnabled()) {
+      Tracer.entry(store, "read", new Object[] { request, rows, totals });
+    }
+=== a_debug_text_that_is_built_behind_its_check
+    if (store.isLoggable(Level.FINE)) {
+      String text = request.path() + " has " + rows.size();
+      store.report(text);
+    }

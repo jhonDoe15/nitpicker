@@ -48,7 +48,7 @@ fn expression(kind: &AstKind) -> Step {
         AstKind::IdentifierReference(_) => Kind::Name,
         AstKind::BindingIdentifier(_) => Kind::Binding,
         AstKind::IdentifierName(_) | AstKind::PrivateIdentifier(_) => Kind::Property,
-        AstKind::ThisExpression(_) => Kind::This,
+        AstKind::ThisExpression(_) | AstKind::ImportMeta(_) | AstKind::NewTarget(_) => Kind::This,
         AstKind::Super(_) => Kind::Super,
         AstKind::StaticMemberExpression(_) | AstKind::PrivateFieldExpression(_) => Kind::Member,
         AstKind::ComputedMemberExpression(_) => Kind::Index,
@@ -92,9 +92,7 @@ fn expression(kind: &AstKind) -> Step {
         | AstKind::NumericLiteral(_)
         | AstKind::StringLiteral(_)
         | AstKind::BigIntLiteral(_)
-        | AstKind::RegExpLiteral(_)
-        | AstKind::ImportMeta(_)
-        | AstKind::NewTarget(_) => Kind::Fixed,
+        | AstKind::RegExpLiteral(_) => Kind::Fixed,
         AstKind::SequenceExpression(_) | AstKind::SpreadElement(_) | AstKind::ImportExpression(_) => Kind::Other,
         _ => return statement(kind),
     })

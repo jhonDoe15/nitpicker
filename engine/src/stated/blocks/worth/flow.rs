@@ -1,6 +1,7 @@
 use crate::stated::blocks::parts::{At, FUNCTIONS, Kind, Tree};
 use crate::stated::blocks::source::{Block, Source};
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 const CHANGES: &[&str] =
     &["set", "add", "put", "push", "append", "delete", "remove", "sort", "splice", "clear", "write", "with"];
@@ -111,12 +112,11 @@ fn returns(tree: &Tree, statement: At) -> bool {
     tree.own(statement, FUNCTIONS).any(|at| tree.kind(at) == Kind::Return)
 }
 
-fn after<'t>(source: &Source<'t>, block: &Block) -> Names<'t> {
+fn after(source: &Source, block: &Block) -> Range<At> {
     let tree = &source.tree;
     let case = tree.is(block.list, &[Kind::Case, Kind::Default]);
     let scope = tree.parent(block.list).filter(|_| case).unwrap_or(block.list);
-    let rest = tree.within(block.last()).end..tree.within(scope).end;
-    named(source, rest.into_iter(), &[Kind::Name])
+    tree.within(block.last()).end..tree.within(scope).end
 }
 
 fn belong_together(source: &Source, block: &Block) -> bool {
@@ -148,8 +148,10 @@ pub fn one_function(source: &Source, block: &Block) -> bool {
     if statements.iter().any(|statement| returns(tree, *statement)) && !never_ends(tree, block.last()) {
         return false;
     }
-    let read = after(source, block);
-    let made: Vec<Names> = statements.iter().map(|statement| &declared(source, *statement) & &read).collect();
+    let rest = after(source, block);
+    let read = |name: &&str| source.named_within(name, rest.clone());
+    let made: Vec<Names> =
+        statements.iter().map(|statement| declared(source, *statement).into_iter().filter(read).collect()).collect();
     let inner = named(source, statements.iter().flat_map(|statement| tree.within(*statement)), &[Kind::Binding]);
     let changed: Names = statements.iter().flat_map(|statement| assigned(source, *statement)).collect();
     let results = made.iter().map(BTreeSet::len).sum::<usize>() + changed.difference(&inner).count();

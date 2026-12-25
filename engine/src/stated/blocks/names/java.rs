@@ -61,6 +61,26 @@ struct Scope<'s, 't> {
     imports: HashMap<&'t str, &'t str>,
     elsewhere: String,
     declared: BTreeSet<&'t str>,
+    bindings: HashMap<(At, &'t str), (At, At)>,
+}
+
+fn bindings<'t>(source: &Source<'t>) -> HashMap<(At, &'t str), (At, At)> {
+    let tree = &source.tree;
+    let mut found = HashMap::new();
+    for binding in (0..tree.len()).filter(|at| tree.kind(*at) == Kind::Binding) {
+        let mut child = binding;
+        for up in tree.above(binding) {
+            let list = tree.is(up, &[Kind::Block, Kind::Case, Kind::Default]);
+            if !list || tree.is(child, &[Kind::Declaration, Kind::If]) {
+                found.entry((up, source.written(binding))).or_insert((child, binding));
+            }
+            if tree.is(child, INNER) {
+                break;
+            }
+            child = up;
+        }
+    }
+    found
 }
 
 fn uppercase(name: &str) -> bool {
@@ -86,7 +106,7 @@ impl<'s, 't> Scope<'s, 't> {
         elsewhere.dedup();
         let names = (0..source.tree.len()).filter(|at| source.tree.kind(*at) == Kind::Declared);
         let declared = names.map(|at| source.written(at)).collect();
-        Scope { source, file: path, imports, elsewhere: elsewhere.join(" "), declared }
+        Scope { source, file: path, imports, elsewhere: elsewhere.join(" "), declared, bindings: bindings(source) }
     }
 
     fn type_name(&self, name: &str) -> String {
@@ -136,14 +156,9 @@ impl<'s, 't> Scope<'s, 't> {
         let mut below = block.first();
         for up in tree.above(block.first()) {
             let member = tree.kind(up) == Kind::Class;
-            let list = tree.is(up, &[Kind::Block, Kind::Case, Kind::Default]);
-            let seen = tree.children(up).filter(|child| {
-                (member || *child < below) && (!list || tree.is(*child, &[Kind::Declaration, Kind::If]))
-            });
-            let mut bindings = seen.flat_map(|child| tree.own(child, INNER));
-            let found = bindings.find(|at| tree.kind(*at) == Kind::Binding && self.source.written(*at) == name);
-            if found.is_some() {
-                return found;
+            let found = self.bindings.get(&(up, name)).filter(|(child, _)| member || *child < below);
+            if let Some((_, binding)) = found {
+                return Some(*binding);
             }
             below = up;
         }
@@ -193,7 +208,12 @@ impl<'s, 't> Scope<'s, 't> {
     }
 }
 
-pub fn meaning(path: &str, file: &SourceFile, source: &Source, blocks: &[Block]) -> Vec<Option<Vec<String>>> {
+pub fn meaning<'t>(
+    path: &str,
+    file: &'t SourceFile,
+    source: &Source<'t>,
+    blocks: &[Block],
+) -> Vec<Option<Vec<String>>> {
     let scope = Scope::of(path, file, source);
     blocks.iter().map(|block| scope.meaning(block)).collect()
 }

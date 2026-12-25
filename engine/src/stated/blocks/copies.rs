@@ -13,6 +13,7 @@ pub struct Copied {
     from: u32,
     line: u32,
     end_line: u32,
+    code: bool,
 }
 
 struct Lexer<'t> {
@@ -23,12 +24,12 @@ struct Lexer<'t> {
 }
 
 impl Lexer<'_> {
-    fn push(&mut self, length: usize) {
+    fn push(&mut self, length: usize, code: bool) {
         let token = cut(self.text, self.at..self.at + length);
         let end_line = self.line + token.matches('\n').count() as u32;
         let written = hash(token);
         let folded = (written ^ (written >> 32)) as u32;
-        self.found.push(Copied { hash: folded, from: self.at as u32, line: self.line, end_line });
+        self.found.push(Copied { hash: folded, from: self.at as u32, line: self.line, end_line, code });
         (self.at, self.line) = (self.at + length, end_line);
     }
 
@@ -40,25 +41,26 @@ impl Lexer<'_> {
     }
 
     fn comment(&mut self, end: usize) {
-        self.push(1);
-        self.push(1);
-        self.blank();
-        while self.at + 2 < end {
-            let rest = cut(self.text, self.at..end - 2);
-            let blank = rest.len() - rest.trim_start().len();
-            if blank == rest.len() {
-                self.blank();
-                break;
-            }
-            self.push(if blank > 0 { blank } else { rest.chars().next().map_or(1, char::len_utf8) });
-            if blank > 0 {
-                let last = self.found.len() - 1;
-                self.found[last].hash = u32::MAX;
+        self.push("/*".len(), false);
+        while self.at + "*/".len() < end {
+            let rest = cut(self.text, self.at..end);
+            match rest.chars().next() {
+                Some('\n') => (self.at, self.line) = (self.at + 1, self.line + 1),
+                Some('\r') | None => self.at += 1,
+                Some(character) => self.push(character.len_utf8(), false),
             }
         }
-        while self.at < end {
-            self.push(1);
+        self.push("*/".len(), false);
+    }
+
+    fn done(mut self) -> Vec<Copied> {
+        let mut closes = false;
+        for token in self.found.iter_mut().rev().filter(|token| token.code) {
+            let first = self.text.as_bytes()[token.from as usize];
+            token.code = first != b',' || !closes;
+            closes = matches!(first, b')' | b']' | b'}' | b'>');
         }
+        self.found
     }
 }
 
@@ -91,11 +93,10 @@ pub fn java(text: &str) -> Vec<Copied> {
     loop {
         lexer.blank();
         let rest = cut(text, lexer.at..text.len());
-        let Some(first) = rest.chars().next() else { return lexer.found };
+        let Some(first) = rest.chars().next() else { return lexer.done() };
         if let Some(comment) = rest.strip_prefix("/*") {
-            let end = comment.find("*/").map_or(text.len(), |at| lexer.at + at + 4);
-            if end < text.len() {
-                lexer.comment(end);
+            if let Some(length) = comment.find("*/") {
+                lexer.comment(lexer.at + "/*".len() + length + "*/".len());
                 continue;
             }
         }
@@ -108,7 +109,7 @@ pub fn java(text: &str) -> Vec<Copied> {
             }
             _ => first.len_utf8(),
         };
-        lexer.push(length);
+        lexer.push(length, !rest.starts_with("//"));
     }
 }
 
@@ -118,9 +119,9 @@ pub fn script(file: &ParsedFile) -> Vec<Copied> {
         let (from, to) = (token.start() as usize, token.end() as usize);
         lexer.line += cut(file.text, lexer.at..from).matches('\n').count() as u32;
         lexer.at = from;
-        lexer.push(to - from);
+        lexer.push(to - from, true);
     }
-    lexer.found
+    lexer.done()
 }
 
 #[derive(Debug)]
@@ -129,6 +130,7 @@ pub struct Surroundings {
     span: Range<usize>,
     tokens: Vec<Copied>,
     block: Range<usize>,
+    code: Vec<usize>,
 }
 
 impl Surroundings {
@@ -137,11 +139,9 @@ impl Surroundings {
         let last = copied.partition_point(|token| (token.from as usize) < span.end);
         let start = first.saturating_sub(LONGEST_SIDE);
         let end = copied.len().min(last + LONGEST_SIDE);
-        Surroundings { file, span, tokens: copied[start..end].to_vec(), block: first - start..last - start }
-    }
-
-    fn own(&self) -> &[Copied] {
-        &self.tokens[self.block.clone()]
+        let (tokens, block) = (copied[start..end].to_vec(), first - start..last - start);
+        let code = block.clone().filter(|at| tokens[*at].code).collect();
+        Surroundings { file, span, tokens, block, code }
     }
 
     fn before(&self) -> impl Iterator<Item = u32> + '_ {
@@ -152,26 +152,37 @@ impl Surroundings {
         self.tokens[self.block.end..].iter().map(|token| token.hash)
     }
 
-    fn long(&self, before: usize, after: usize) -> bool {
-        let (first, last) = (self.block.start - before, self.block.end + after - 1);
-        let next = usize::from(last - first >= CLONE_TOKENS);
+    fn long(&self, run: &Range<usize>) -> bool {
+        let last = run.end - 1;
+        let next = usize::from(run.len() > CLONE_TOKENS);
         let end = self.tokens.get(last + next).unwrap_or(&self.tokens[last]);
-        end.end_line - self.tokens[first].line >= CLONE_LINES
+        end.end_line - self.tokens[run.start].line >= CLONE_LINES
+    }
+
+    fn run(&self, at: usize, other: &Surroundings, other_at: usize) -> (usize, usize) {
+        let same = |(one, two): &(&Copied, &Copied)| one.hash == two.hash;
+        let (one, two) = (self.tokens.split_at(at), other.tokens.split_at(other_at));
+        let before = one.0.iter().rev().zip(two.0.iter().rev()).take_while(same).count();
+        (before, one.1.iter().zip(two.1).take_while(same).count())
     }
 
     fn cloned_with(&self, other: &Surroundings) -> bool {
         if self.file == other.file && self.span.start < other.span.end && other.span.start < self.span.end {
             return false;
         }
-        let same = |(one, two): &(u32, u32)| one == two;
-        let core = self.own().iter().map(|token| token.hash);
-        if !core.eq(other.own().iter().map(|token| token.hash)) {
-            return false;
+        let (mut compared, mut other_compared) = (0, 0);
+        for (at, other_at) in self.code.iter().copied().zip(other.code.iter().copied()) {
+            if at < compared && compared - at + other_at == other_compared {
+                continue;
+            }
+            let (before, after) = self.run(at, other, other_at);
+            (compared, other_compared) = (at + after, other_at + after);
+            let (run, other_run) = (at - before..compared, other_at - before..other_compared);
+            if after > 0 && run.len() >= CLONE_TOKENS && (self.long(&run) || other.long(&other_run)) {
+                return true;
+            }
         }
-        let before = self.before().zip(other.before()).take_while(same).count();
-        let after = self.after().zip(other.after()).take_while(same).count();
-        let enough = before + after + self.block.len() >= CLONE_TOKENS;
-        enough && (self.long(before, after) || other.long(before, after))
+        false
     }
 }
 

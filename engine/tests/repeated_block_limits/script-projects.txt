@@ -150,3 +150,25 @@ function people(data,page,store){store.people1(people,1);store.people1(people,1)
  * Licence
  */
 function rooms(data,page,store){store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);store.rooms1(rooms,1);const results=data??{rows:[],perPage:10,page:1,pages:Math.max(page,1)};store.rooms(results)}
+=== a_call_of_the_parent_class
+--- src/Orders.ts
+export class Orders extends Failure {
+  constructor(data) {
+    super(`${data.status} ${data.method ?? 'GET'} ${data.path}`, (row) => (row.open ? row.name : 'none'));
+    this.name = 'Orders';
+  }
+}
+--- src/People.ts
+export class People extends Failure {
+  constructor(data) {
+    super(`${data.status} ${data.method ?? 'GET'} ${data.path}`, (row) => (row.open ? row.name : 'none'));
+    this.name = 'People';
+  }
+}
+--- src/Rooms.ts
+export class Rooms extends Failure {
+  constructor(data) {
+    super(`${data.status} ${data.method ?? 'GET'} ${data.path}`, (row) => (row.open ? row.name : 'none'));
+    this.name = 'Rooms';
+  }
+}

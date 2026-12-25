@@ -216,3 +216,142 @@ class Rooms {
     return store.rooms();
   }
 }
+=== a_comment_that_differs_between_two_copies_for_the_clone_check
+--- src/main/java/shop/Orders.java
+package shop;
+
+import java.util.List;
+
+class Orders {
+  void read(List<Row> rows, Store store) {
+    store.open("Orders");
+    for (Row row : rows) {
+      if (row.open() && row.total() > 0) {
+        store.add(row.name(), row.total() + 1);
+        store.count(row.name().length());
+      } else {
+        store.lost(row.name(), row.kind());
+      }
+      // first
+      if (row.late() && row.total() < 9) {
+        store.late(row.name(), row.total() - 1);
+        store.warn(row.kind().length());
+      } else {
+        store.done(row.name(), row.kind());
+      }
+    }
+    store.close("Orders");
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+import java.util.List;
+
+class People {
+  void read(List<Row> rows, Store store) {
+    store.open("People");
+    for (Row row : rows) {
+      if (row.open() && row.total() > 0) {
+        store.add(row.name(), row.total() + 1);
+        store.count(row.name().length());
+      } else {
+        store.lost(row.name(), row.kind());
+      }
+      /* second */
+      if (row.late() && row.total() < 9) {
+        store.late(row.name(), row.total() - 1);
+        store.warn(row.kind().length());
+      } else {
+        store.done(row.name(), row.kind());
+      }
+    }
+    store.close("People");
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+import java.util.List;
+
+class Rooms {
+  void read(List<Row> rows, Store store) {
+    store.open("Rooms");
+    for (Row row : rows) {
+      if (row.open() && row.total() > 0) {
+        store.add(row.name(), row.total() + 1);
+        store.count(row.name().length());
+      } else {
+        store.lost(row.name(), row.kind());
+      }
+      if (row.late() && row.total() < 9) {
+        store.late(row.name(), row.total() - 1);
+        store.warn(row.kind().length());
+      } else {
+        store.done(row.name(), row.kind());
+      }
+    }
+    store.close("Rooms");
+  }
+}
+=== the_end_of_a_doc_comment_counts_for_the_clone_check
+--- src/main/java/shop/Orders.java
+package shop;
+
+class Orders {
+  int size;
+  Buffer buffer;
+
+  /**
+   * First thing.
+   */
+  private void initBuffer() {
+    for (int i = 0; i < size; i++) {
+      buffer.putLong((long) i * Long.BYTES, Numbers.LONG_NULL + 1);
+    }
+  }
+
+  int ownOrders() {
+    return 0;
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+class People {
+  int size;
+  Buffer buffer;
+
+  /**
+   * Another text.
+   */
+  private void initBuffer() {
+    for (int i = 0; i < size; i++) {
+      buffer.putLong((long) i * Long.BYTES, Numbers.LONG_NULL + 1);
+    }
+  }
+
+  int ownPeople() {
+    return 1;
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+class Rooms {
+  int size;
+  Buffer buffer;
+
+  /**
+   * Ring area.
+   */
+  private void initBuffer() {
+    for (int i = 0; i < size; i++) {
+      buffer.putLong((long) i * Long.BYTES, Numbers.LONG_NULL + 1);
+    }
+  }
+
+  int ownRooms() {
+    return 2;
+  }
+}

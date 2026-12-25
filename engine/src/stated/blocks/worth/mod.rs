@@ -7,6 +7,7 @@ use super::source::{Block, Source};
 
 const ENOUGH_CALLS: usize = 3;
 const LONGEST_LINE: usize = 400;
+const OWN_NAMES: &[&str] = &["arguments", "__dirname", "__filename"];
 const OBJECT_METHODS: &[&str] = &["equals", "hashCode", "toString", "compareTo"];
 
 const LOGIC: &[Kind] = &[
@@ -69,9 +70,26 @@ fn minified(source: &Source, block: &Block) -> bool {
     source.text[start..end].lines().any(|line| line.len() > LONGEST_LINE)
 }
 
-fn one_object(source: &Source, block: &Block) -> bool {
-    let own: &[Kind] = if source.java { &[Kind::This, Kind::Super] } else { &[Kind::This] };
-    block.statements.iter().any(|statement| source.tree.has(*statement, own))
+fn loads_a_neighbour(source: &Source, at: At) -> bool {
+    let written = source.written(at);
+    let loads = match source.tree.kind(at) {
+        Kind::Call => written.starts_with("require"),
+        Kind::Other => written.starts_with("import"),
+        _ => false,
+    };
+    let mut given = source.tree.children(at).filter(|given| source.tree.is(*given, &[Kind::Fixed, Kind::Template]));
+    loads
+        && given.next().is_some_and(|given| source.written(given).trim_start_matches(['"', '\'', '`']).starts_with('.'))
+}
+
+fn tied_to_its_place(source: &Source, block: &Block) -> bool {
+    let tree = &source.tree;
+    let own = |at: At| match tree.kind(at) {
+        Kind::This | Kind::Super => true,
+        Kind::Name => !source.java && OWN_NAMES.contains(&source.written(at)),
+        _ => !source.java && loads_a_neighbour(source, at),
+    };
+    block.statements.iter().flat_map(|statement| tree.within(*statement)).any(own)
 }
 
 pub fn sharing(source: &Source, block: &Block) -> bool {
@@ -79,9 +97,10 @@ pub fn sharing(source: &Source, block: &Block) -> bool {
         && !setup::is(source, block.last())
         && logic(source, block)
         && !block.statements.iter().all(|statement| passes::on(source, *statement))
-        && !one_object(source, block)
+        && !tied_to_its_place(source, block)
         && !object_method(source, block)
         && !element(source, block)
+        && !setup::behind_a_log_check(source, block)
         && !minified(source, block)
         && flow::one_function(source, block)
 }

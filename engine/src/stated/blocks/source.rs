@@ -4,6 +4,7 @@ use crate::engine::source::{SourceFile, walk};
 use crate::typescript::ParsedFile;
 use crate::typescript::lines::LineTable;
 use oxc_parser::{Kind as Lexed, Token};
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::ops::Range;
 
@@ -14,6 +15,7 @@ pub struct Source<'t> {
     pub lines: LineTable,
     starts: Vec<usize>,
     hashes: Vec<u64>,
+    names: OnceCell<HashMap<&'t str, Vec<At>>>,
 }
 
 const START: u64 = 0xcbf2_9ce4_8422_2325;
@@ -74,7 +76,7 @@ impl<'t> Source<'t> {
                 hashes.push(before.wrapping_mul(SPREAD).wrapping_add(hash(written)));
             }
         }
-        Source { text, java, tree, lines: LineTable::of(text), starts, hashes }
+        Source { text, java, tree, lines: LineTable::of(text), starts, hashes, names: OnceCell::new() }
     }
 
     pub fn script(file: &ParsedFile<'t>) -> Source<'t> {
@@ -97,6 +99,18 @@ impl<'t> Source<'t> {
     pub fn written(&self, at: At) -> &'t str {
         let part = self.tree.part(at);
         cut(self.text, part.from..part.to)
+    }
+
+    pub fn named_within(&self, name: &str, within: Range<At>) -> bool {
+        let names = self.names.get_or_init(|| {
+            let mut names: HashMap<&str, Vec<At>> = HashMap::new();
+            for at in (0..self.tree.len()).filter(|at| self.tree.kind(*at) == Kind::Name) {
+                names.entry(self.written(at)).or_default().push(at);
+            }
+            names
+        });
+        let places = names.get(name).map_or(&[][..], Vec::as_slice);
+        places.get(places.partition_point(|at| *at < within.start)).is_some_and(|at| *at < within.end)
     }
 
     pub fn line(&self, offset: usize) -> usize {
