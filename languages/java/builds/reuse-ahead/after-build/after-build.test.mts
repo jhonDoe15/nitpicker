@@ -7,6 +7,7 @@ import {
 } from '../../../adapters/reuse/test-support/reuse-projects.mts';
 import { callUntyped, findingsOf } from '../../../adapters/typed/java-values.mts';
 import type * as ReuseAhead from '../reuse-ahead.mts';
+import { computeAheadPart } from '../reuse-ahead-compute.mts';
 import { afterBuildRun, startAfterBuild } from './after-build.mts';
 
 const ahead = vi.hoisted(() => ({ takeAhead: vi.fn<(request: string) => unknown>() }));
@@ -50,6 +51,15 @@ describe('a part of the report computed after the build', () => {
     expect(ahead.takeAhead).toHaveReturnedWith({ value: rulesIn(here) });
     expect(aside).toEqual(rulesIn(here));
     expect(aside).toMatchObject([{ tool: 'spring', rule: 'datasource-without-timeout' }]);
+  });
+
+  it('is computed from its written request the way it is computed here', () => {
+    const inputs = { projectRoot: springProject(), options: OPTIONS };
+
+    const answer = computeAheadPart(JSON.stringify({ part: 'spring', inputs }));
+
+    expect(answer).toEqual({ value: startAfterBuild('spring', inputs)() });
+    expect(answer).toMatchObject({ value: [{ rule: 'datasource-without-timeout' }] });
   });
 
   it('is computed here once when its process gave nothing', () => {
