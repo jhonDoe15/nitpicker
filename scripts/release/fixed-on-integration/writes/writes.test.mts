@@ -27,6 +27,8 @@ describe('paced writes', () => {
     'gh: You have exceeded a secondary rate limit (HTTP 403)',
     'gh: API rate limit exceeded for installation (HTTP 403)',
     'gh: was submitted too quickly (HTTP 422)',
+    'gh: Too Many Requests (HTTP 429)',
+    'gh: You have triggered an abuse detection mechanism (HTTP 403)',
   ])('writes nothing more after "%s"', (message) => {
     const { events, writes, send } = recorded();
     const refused = send(() => {

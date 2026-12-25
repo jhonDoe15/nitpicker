@@ -3,7 +3,6 @@ import { close } from './close/close.mts';
 import {
   call,
   commentsByIssue,
-  commitMessages,
   gitHub,
   mainMergeOpenTimes,
   mergedIntoIntegration,
@@ -12,13 +11,8 @@ import {
   textAt,
 } from './github.mts';
 import type { History } from './history/history.mts';
-import {
-  LABEL,
-  closingReferences,
-  fixedComment,
-  fixingPullRequests,
-  windowStart,
-} from './issue-text.mts';
+import { LABEL, fixedComment, fixingPullRequests, windowStart } from './issue-text.mts';
+import { type Fix, pendingFixes } from './pending/pending.mts';
 import { type Run, type Streams, attempt, dryRunNote, say, sayDeferred } from './run/run.mts';
 import { pacedWrites } from './writes/writes.mts';
 
@@ -28,20 +22,6 @@ type Context = Streams & {
   readonly history: () => History;
   readonly pause: (milliseconds: number) => void;
 };
-
-function pendingFixes(run: Run, since: string): [number, number][] {
-  const history = run.history();
-  const pending = mergedIntoIntegration(run.github, since).filter(
-    (pullRequest) => !history.onMain(pullRequest),
-  );
-  return pending.flatMap((pullRequest) => {
-    const messages =
-      history.messagesOfMerge(pullRequest.mergeCommit, pullRequest.head) ??
-      commitMessages(run.github, pullRequest.number);
-    const text = [pullRequest.text, ...messages].join('\n');
-    return closingReferences(text).map((issue): [number, number] => [issue, pullRequest.number]);
-  });
-}
 
 function hasLabel(issue: unknown): boolean {
   return listOf(fieldOf(issue, 'labels')).some((entry) => textAt(entry, 'name') === LABEL);
@@ -58,8 +38,6 @@ function addComment(run: Run, number: number, pullRequest: number): void {
   const route = repo(run.github, `issues/${String(number)}/comments`);
   call(run.github, route, ['-X', 'POST', '-f', `body=${fixedComment(pullRequest)}`]);
 }
-
-type Fix = readonly [issue: number, pullRequest: number];
 
 function writeLabel(run: Run, number: number, issue: Tracked): boolean {
   if (issue.labelled) {
@@ -98,7 +76,7 @@ function labelIssue(run: Run, fix: Fix, issue: Tracked): boolean {
 
 function label(run: Run): void {
   const since = windowStart(mainMergeOpenTimes(run.github), new Date());
-  const fixes = pendingFixes(run, since);
+  const fixes = pendingFixes(run, mergedIntoIntegration(run.github, since));
   const open = openIssues(run.github);
   const comments = commentsByIssue(run.github, `${since}T00:00:00Z`);
   const tracked = new Map<number, Tracked>(

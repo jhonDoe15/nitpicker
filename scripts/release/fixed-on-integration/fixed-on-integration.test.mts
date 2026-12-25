@@ -205,16 +205,36 @@ describe('write limits', () => {
   });
 });
 
+describe('a refused label', () => {
+  it('writes no comment for it and leaves it to a later run', () => {
+    mergedPullRequests();
+    responses.set(open, [{ number: 1, labels: [] }]);
+    failing.set(`POST ${base}/issues/1/labels`, 'secondary rate limit');
+    main(['label', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual([
+      `POST ${base}/issues/1/labels`,
+    ]);
+  });
+});
+
 describe('close mode', () => {
   const labelled = page(
     `${base}/issues?state=open&sort=created&direction=asc&labels=${encodeURIComponent(label)}`,
   );
 
-  function fixedOnMain(numbers: readonly number[]): void {
+  function stillOpen(numbers: readonly number[], ...others: string[]): void {
+    const labels = [label, ...others].map((name) => ({ name }));
     responses.set(
       labelled,
-      numbers.map((number) => ({ number, labels: [{ name: label }] })),
+      numbers.map((number) => ({ number })),
     );
+    for (const number of numbers) {
+      responses.set(`GET ${base}/issues/${String(number)}`, { state: 'open', labels });
+    }
+  }
+
+  function fixedOnMain(numbers: readonly number[]): void {
+    stillOpen(numbers);
     responses.set(merged, [pullRequest(40, '', 'aaa', '2026-12-18')]);
     history.main.add('aaa');
     responses.set(
@@ -226,13 +246,7 @@ describe('close mode', () => {
   const patches = () => calls.filter((call) => call.startsWith('PATCH'));
 
   it('closes labelled issues whose fixes are all on main and flags the rest', () => {
-    responses.set(labelled, [
-      { number: 5, labels: [{ name: label }, { name: 'kept' }] },
-      { number: 6 },
-      { number: 7 },
-      { number: 8 },
-      { number: 9 },
-    ]);
+    stillOpen([5, 6, 7, 8, 9], 'kept');
     responses.set(
       comments(),
       commentsOn(
@@ -272,10 +286,43 @@ describe('close mode', () => {
       'Closed 400 of 401 labelled issues\n',
       '1 issues are left for a later run: a run writes at most 400 times\n',
     ]);
+    const closed = new Set(patches().map((call) => Number(call.split('/').at(-1))));
     calls.length = 0;
-    fixedOnMain([500]);
+    stillOpen(numbers.filter((number) => !closed.has(number)));
     main(['close', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
     expect(patches()).toEqual([`PATCH ${base}/issues/500`]);
+  });
+
+  it('keeps an issue open that a pull request still to reach main also fixes', () => {
+    fixedOnMain([5]);
+    responses.set(merged, [
+      pullRequest(40, '', 'aaa', '2026-12-18'),
+      pullRequest(44, 'Fixes #5', 'ccc', '2026-12-19'),
+    ]);
+    history.merges.set('ccc', []);
+    main(['close', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
+    expect(patches()).toEqual([]);
+    expect(output).toEqual([
+      '#5: stays open for #44, not on main yet\n',
+      'Closed 0 of 1 labelled issues\n',
+    ]);
+  });
+
+  it.each([
+    ['closed meanwhile', { state: 'closed', labels: [{ name: label }] }],
+    ['no longer labelled', { state: 'open', labels: [] }],
+  ])('leaves an issue that was %s as it is', (_name, issue) => {
+    fixedOnMain([5]);
+    responses.set(`GET ${base}/issues/5`, issue);
+    main(['close', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
+    expect(patches()).toEqual([]);
+    expect(output).toEqual(['Closed 0 of 1 labelled issues\n']);
+  });
+
+  it('reads nothing more when no issue is labelled', () => {
+    main(['close', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
+    expect(calls).toEqual([labelled]);
+    expect(output).toEqual([]);
   });
 
   it('changes nothing in a dry run, counting past the write limit', () => {

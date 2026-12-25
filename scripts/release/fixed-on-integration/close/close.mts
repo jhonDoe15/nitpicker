@@ -1,6 +1,7 @@
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import {
   type MergedPullRequest,
+  call,
   commentsByIssue,
   mergedIntoIntegration,
   mergedPullRequest,
@@ -10,15 +11,21 @@ import {
   update,
 } from '../github.mts';
 import { COMMENT_PREFIX, LABEL, fixingPullRequests } from '../issue-text.mts';
+import { type Fix, pendingFixes } from '../pending/pending.mts';
 import { type Run, attempt, dryRunNote, say, sayDeferred } from '../run/run.mts';
 
 type Lookup = (pullRequest: number) => MergedPullRequest | undefined;
 
-type Closing = { readonly lookup: Lookup; readonly deferred: Set<number>; closed: number };
+type Closing = {
+  readonly lookup: Lookup;
+  readonly waiting: ReadonlyMap<number, readonly number[]>;
+  readonly deferred: Set<number>;
+  closed: number;
+};
 
-function pullRequests(run: Run): Lookup {
+function lookupIn(run: Run, merged: readonly MergedPullRequest[]): Lookup {
   const known = new Map<number, MergedPullRequest | undefined>(
-    mergedIntoIntegration(run.github).map((found) => [found.number, found]),
+    merged.map((found) => [found.number, found]),
   );
   return (number) => {
     if (!known.has(number)) {
@@ -39,57 +46,91 @@ function allOnMain(run: Run, number: number, fixes: readonly (MergedPullRequest 
   return fixes.every((fix) => typeof fix !== 'number' && history.onMain(fix));
 }
 
-function closeRequest(run: Run, number: number, issue: unknown): void {
+function waitingFixes(fixes: readonly Fix[]): Map<number, number[]> {
+  const waiting = new Map<number, number[]>();
+  for (const [issue, pullRequest] of fixes) {
+    waiting.set(issue, [...(waiting.get(issue) ?? []), pullRequest]);
+  }
+  return waiting;
+}
+
+function closeRequest(run: Run, number: number): boolean {
+  const route = repo(run.github, `issues/${String(number)}`);
+  const issue = call(run.github, route);
   const labels = listOf(fieldOf(issue, 'labels')).map((entry) => textAt(entry, 'name'));
-  update(run.github, repo(run.github, `issues/${String(number)}`), {
+  if (textAt(issue, 'state') !== 'open' || !labels.includes(LABEL)) {
+    return false;
+  }
+  update(run.github, route, {
     state: 'closed',
     state_reason: 'completed',
     labels: labels.filter((name) => name !== LABEL),
   });
+  return true;
 }
 
-function closeIssue(run: Run, [number, issue]: [number, unknown], closing: Closing): boolean {
+function closeIssue(run: Run, number: number, closing: Closing): boolean {
   if (!run.apply) {
     return true;
   }
+  let closed = false;
   const sent = run.writes.send(() => {
-    closeRequest(run, number, issue);
+    closed = closeRequest(run, number);
   });
   if (!sent) {
     closing.deferred.add(number);
   }
-  return sent;
+  return closed;
+}
+
+function waitsForMain(run: Run, number: number, closing: Closing): boolean {
+  const later = closing.waiting.get(number) ?? [];
+  if (later.length > 0) {
+    say(run, `#${String(number)}: stays open for #${later.join(', #')}, not on main yet`);
+  }
+  return later.length > 0;
 }
 
 function considerIssue(
   run: Run,
-  entry: [number, unknown],
+  number: number,
   { fixedBy, closing }: { readonly fixedBy: readonly number[]; readonly closing: Closing },
 ): void {
-  const [number] = entry;
   if (fixedBy.length === 0) {
     say(run, `#${String(number)}: labelled without a "${COMMENT_PREFIX}N" comment, check by hand`);
     return;
   }
   const fixes = fixedBy.map((pullRequest) => closing.lookup(pullRequest) ?? pullRequest);
-  if (allOnMain(run, number, fixes) && closeIssue(run, entry, closing)) {
+  const ready = allOnMain(run, number, fixes) && !waitsForMain(run, number, closing);
+  if (ready && closeIssue(run, number, closing)) {
     closing.closed += 1;
     say(run, `#${String(number)}: on main through #${fixedBy.join(', #')}${dryRunNote(run)}`);
   }
 }
 
-export function close(run: Run): void {
-  const labelled = openIssues(run.github, `&labels=${encodeURIComponent(LABEL)}`);
+function closeLabelled(run: Run, labelled: readonly number[]): void {
   const comments = commentsByIssue(run.github);
-  const closing: Closing = { lookup: pullRequests(run), deferred: new Set(), closed: 0 };
-  for (const entry of labelled) {
-    const [number] = entry;
+  const merged = mergedIntoIntegration(run.github);
+  const closing: Closing = {
+    lookup: lookupIn(run, merged),
+    waiting: waitingFixes(pendingFixes(run, merged)),
+    deferred: new Set(),
+    closed: 0,
+  };
+  for (const number of labelled) {
     const fixedBy = fixingPullRequests(comments.get(number) ?? []);
     attempt(run, number, () => {
-      considerIssue(run, entry, { fixedBy, closing });
+      considerIssue(run, number, { fixedBy, closing });
     });
   }
   const done = run.apply ? 'Closed' : 'Would close';
-  say(run, `${done} ${String(closing.closed)} of ${String(labelled.size)} labelled issues`);
+  say(run, `${done} ${String(closing.closed)} of ${String(labelled.length)} labelled issues`);
   sayDeferred(run, closing.deferred);
+}
+
+export function close(run: Run): void {
+  const labelled = openIssues(run.github, `&labels=${encodeURIComponent(LABEL)}`);
+  if (labelled.size > 0) {
+    closeLabelled(run, [...labelled.keys()]);
+  }
 }

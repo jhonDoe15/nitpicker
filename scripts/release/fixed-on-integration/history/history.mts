@@ -53,7 +53,10 @@ function mainHistory(directory: string): MainHistory {
   const mergedBranches = new Set<string>();
   const subjects = new Map<number, string[]>();
   for (const line of git(directory, ['log', '--format=%H%x09%P%x09%s', MAIN]).split('\n')) {
-    const [commit = '', parents = '', subject = ''] = line.split('\t');
+    const [commit, parents = '', subject = ''] = line.split('\t');
+    if (commit === undefined || commit === '') {
+      continue;
+    }
     commits.add(commit);
     const merge = MERGE_SUBJECT.exec(subject);
     if (merge !== null && words(parents).length > 1) {

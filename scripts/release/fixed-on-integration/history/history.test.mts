@@ -88,6 +88,7 @@ describe('local history', () => {
     ['only another title with its number', pullRequest(8, 'gone', 'Different'), false],
     ['only its title with another number', pullRequest(2, 'gone', 'Squashed title'), false],
     ['no title to compare', pullRequest(8, 'gone', ''), false],
+    ['no merge commit at all', pullRequest(2, ''), false],
     ['a merge subject on a plain commit', pullRequest(9, 'gone', 'Any', 'not-a-merge'), false],
     ['a merge that is not on main', pullRequest(7, 'gone'), false],
   ])('finds a rewritten pull request by %s', (_name, gone, expected) => {
