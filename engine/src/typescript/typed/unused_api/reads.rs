@@ -4,6 +4,7 @@ use super::Analysis;
 use super::resolve::{referenced_symbol, target_of_symbol};
 use super::sites::Elements;
 use super::syntax::{callee_name, is_wrapper_call, literal_key_name, text, unwrap_expression};
+use super::taken::element_reads;
 use super::targets::in_documentation;
 use crate::typescript::types::nodes::{NodeTable, ROOT};
 use crate::typescript::types::tables::kind as K;
@@ -51,7 +52,7 @@ pub struct OutsideReads {
     typed: HashSet<usize>,
 }
 
-fn is_named(table: &NodeTable, node: u32, name: &str) -> bool {
+pub fn is_named(table: &NodeTable, node: u32, name: &str) -> bool {
     table.kind(node) == K::IDENTIFIER && text(table, node) == name
 }
 
@@ -65,7 +66,7 @@ fn below(table: &NodeTable, root: u32) -> Vec<u32> {
     nodes
 }
 
-fn pattern_reads(table: &NodeTable, pattern: u32, reads: &mut Reads) {
+pub fn pattern_reads(table: &NodeTable, pattern: u32, reads: &mut Reads) {
     for element in table.listed(pattern, "elements") {
         if table.child(element, "dotDotDotToken").is_some() {
             reads.all = true;
@@ -88,7 +89,7 @@ fn is_given_back(table: &NodeTable, start: u32, spread: u32) -> bool {
 }
 
 /// Every use of the variable a declaration names, in the function around it.
-fn uses_of(table: &NodeTable, declaration: u32, name: u32) -> Vec<u32> {
+pub fn uses_of(table: &NodeTable, declaration: u32, name: u32) -> Vec<u32> {
     let function = std::iter::successors(table.parent(declaration), |node| table.parent(*node)).find(|node| {
         matches!(
             table.kind(*node),
@@ -103,9 +104,13 @@ fn uses_of(table: &NodeTable, declaration: u32, name: u32) -> Vec<u32> {
 }
 
 /// What the code around `start`, an expression that holds props, reads from it, also through variables that hold it.
-fn object_reads(table: &NodeTable, start: u32) -> Reads {
+pub fn object_reads(table: &NodeTable, start: u32) -> Reads {
+    reads_from(table, start, vec![start])
+}
+
+pub fn reads_from(table: &NodeTable, start: u32, mut pending: Vec<u32>) -> Reads {
     let mut reads = Reads::default();
-    let (mut pending, mut followed) = (vec![start], HashSet::new());
+    let mut followed = HashSet::new();
     while let Some(object) = pending.pop() {
         if reads.all {
             break;
@@ -230,10 +235,9 @@ pub fn props_read(table: &NodeTable, function: u32) -> Reads {
 
 /// Adds what a file reads of elements and of the types of components.
 pub fn note_outside_reads(analysis: &mut Analysis, path: &str, table: &NodeTable, nodes: &[u32]) -> Result<(), String> {
-    for node in nodes.iter().copied().filter(|node| table.kind(*node) == K::PROPERTY_ACCESS_EXPRESSION) {
-        let own = table.child(node, "expression").is_some_and(|owner| table.kind(owner) == K::THIS_KEYWORD);
-        if !own && table.child(node, "name").is_some_and(|name| is_named(table, name, "props")) {
-            analysis.registry.outside.elements.note(table, node, object_reads(table, node));
+    for node in nodes.iter().copied() {
+        if let Some(reads) = element_reads(table, node) {
+            analysis.registry.outside.elements.note(table, node, reads);
         }
     }
     for query in

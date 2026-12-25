@@ -9,6 +9,7 @@ mod references;
 mod resolve;
 mod sites;
 mod syntax;
+mod taken;
 mod targets;
 
 use crate::typescript::typed::sources::is_declaration_file;

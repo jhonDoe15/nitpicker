@@ -65,6 +65,27 @@ const Plain = ({ children }: { children: ReactElement<Record<string, unknown>> }
     expect(unread(app(`return <Tabs><Part ${VALUE} /></Tabs>;`, reader))).toEqual([]);
   });
 
+  it.each([
+    ['a variable', '{ const { props } = children; return <p>{props.tone}</p>; }'],
+    ['a pattern', '{ const { props: { tone } } = children; return <p>{tone}</p>; }'],
+    ['a renamed variable', '{ const { props: given } = children; return <p>{given.tone}</p>; }'],
+    ['a parameter', '<p>{[children].map(({ props }) => props.tone)}</p>'],
+    ['a name in brackets', "<p>{children['props'].tone}</p>"],
+  ])('is left alone when %s takes the props out of the element', (_name, body) => {
+    const reader = `const Tabs = ({ children }: { children: ReactElement<{ tone: string }> }) => ${body};`;
+
+    expect(unread(app(`return <Tabs><Part ${VALUE} /></Tabs>;`, reader))).toEqual([]);
+  });
+
+  it('is reported when a pattern takes other props, or the rest of its own', () => {
+    const reader = `const Tabs = ({ children }: { children: ReactElement<{ size: string }> }) => {
+  const { props } = children; return <p>{props.size}</p>; };
+const Row = ({ id, ...props }: { id: string; title: string }) => <p id={id} {...props} />;`;
+    const body = `return <><Tabs><Part ${VALUE} /></Tabs><Row id="a" title="b" /></>;`;
+
+    expect(unread(app(body, reader))).toHaveLength(1);
+  });
+
   it('is reported when the parent only gives the element its own props again', () => {
     const cloning = `const Tabs = ({ children }: { children: ReactElement<{ id: string }> }) => (
   <p>{Children.map(children, (child) =>
