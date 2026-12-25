@@ -64,7 +64,9 @@ PMD also selects nothing for an attribute a node does not have. `src/java/pmd/xp
 lists the XPath attributes of each node type of PMD 7.16.0, read from PMD's own `AttributeAxisIterator`. A query
 that asks a named node for an attribute PMD does not give it, or any node for an attribute no node has, cannot be
 read: a custom rule is refused, one of nitpicker's rules stops the run, and a project's XPath rule is handed back
-to PMD. The attribute axis never gives what the engine alone records on its tree.
+to PMD. The attribute axis never gives what the engine alone records on its tree. Such a record has a name that
+starts with a lowercase letter, as `prefix` on a unary expression does; PMD's `containsComment` is the one
+exception. `nitpicker-engine tree` and custom rule plugins still show them.
 
 The engine records only some of those attributes. `attributes/unrecorded.txt` lists the ones it does not, and a
 custom rule that asks a named node for one of them is refused, since it has no PMD to fall back on. A project's

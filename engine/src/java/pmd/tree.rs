@@ -159,7 +159,7 @@ pub(crate) fn unicode_unescaped(written: &str) -> String {
 }
 
 fn engine_only(key: &str) -> bool {
-    key.starts_with(char::is_lowercase)
+    key.starts_with(char::is_lowercase) && key != "containsComment"
 }
 
 fn flag(value: bool) -> Value {
