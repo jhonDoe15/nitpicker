@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, nameOf, type Ranged, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, type Ranged, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { causeFix } from '../../fixes/errors/cause-fix.mts';
 import { fixable } from '../../fixes/support/descriptors.mts';
 

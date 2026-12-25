@@ -1,14 +1,14 @@
 import path from 'node:path';
-import { readHeadPolicy, readLayout } from '../../adapters/typed/head-policy.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { EnvironmentOptions, Environments } from './typed/environment-types.mts';
 import { DEFAULT_TEST_RUNNER } from '../test-runner/runners.mts';
 import { projectTestRunner, type RunnerCommand } from '../test-runner/project-runner.mts';
 import {
-  loadedProjectMocha as untypedLoadedProjectMocha,
-  mochaSetupEntries as untypedMochaSetupEntries,
+  loadedProjectMocha,
+  mochaSetupEntries,
 } from '../test-runner/test-files/mocha-test-files.mts';
-import { projectConfigFile as untypedProjectConfigFile } from './files/config-files.mts';
+import { projectConfigFile } from './files/config-files.mts';
+import { readHeadPolicy, readLayout } from '../head-policy.mts';
 import {
   DEFAULT_ENVIRONMENT,
   TEST_ENVIRONMENT_RULE,
@@ -45,14 +45,6 @@ type LoadOptions = EnvironmentOptions & {
   readonly runner?: string | undefined;
   readonly command?: RunnerCommand | undefined;
 };
-
-const projectConfigFile: (projectRoot: string) => string | undefined = untypedProjectConfigFile;
-const loadedProjectMocha: (options: {
-  readonly projectRoot: string;
-  readonly liveProjectRoot: string;
-  readonly tokens: readonly string[];
-}) => unknown = untypedLoadedProjectMocha;
-const mochaSetupEntries: (loaded: unknown) => readonly string[] = untypedMochaSetupEntries;
 
 function isEnvironments(value: unknown): value is Environments {
   return (

@@ -1,18 +1,18 @@
 import { mkdirSync } from 'node:fs';
 import { javaCloneNoise } from '../../guards/clones/java-clones.mts';
+import { existingRoot } from './duplicate-views.mts';
+import { sourceFilesUnder } from '../../../../shared/renamed-clones/files.mts';
+import { withoutImportOnlyClones } from '../../../../core/tooling/jscpd/import-only.mts';
 import {
-  existingRoot,
-  sourceFilesUnder,
-  withoutImportOnlyClones,
   skippedFolderGlobs,
-} from './duplicate-views.mts';
+  JVM_SKIPPED_FOLDERS,
+} from '../../../../core/tooling/jscpd/skipped-folders.mts';
 import {
   duplicateFindings,
   readRuns,
   type DuplicateRead,
 } from '../../../../core/tooling/jscpd/findings/duplicate-findings.mts';
 import { DUPLICATES_REPORT, runJscpd } from '../../../../core/tooling/jscpd/run-jscpd.mts';
-import { JVM_SKIPPED_FOLDERS } from '../../../../core/tooling/jscpd/skipped-folders.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import { generatedDirectoryGlobs, isGeneratedJvm } from '../generated/generated-sources.mts';

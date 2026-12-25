@@ -7,8 +7,8 @@ import {
   klass,
   parameter,
   type Loose,
-} from '../../test-support/spring-test-facts.mts';
-import { argument } from '../../../test-support/loose-facts.mts';
+  argument,
+} from '../../../test-support/loose-facts.mts';
 import { lockedScope, overloads } from '../../spring-scopes.mts';
 import { nameResolver, stringValues, typeArguments } from '../../spring-names.mts';
 import { ASPECT, DATA_REPOSITORIES } from '../../spring-types.mts';

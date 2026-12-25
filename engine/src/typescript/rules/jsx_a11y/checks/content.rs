@@ -1,10 +1,13 @@
 //! The rules on what an element says to a screen reader: `alt-text`, `anchor-has-content`, `heading-has-content`,
 //! `img-redundant-alt`, `anchor-ambiguous-text`, `html-has-lang`, `iframe-has-title`, `anchor-is-valid` and
 //! `media-has-caption`, with their default options.
+use crate::typescript::strings::is_space;
 use super::Tag;
 use crate::typescript::rules::jsx_a11y::props::value::{Unsure, V};
-use crate::typescript::rules::jsx_a11y::props::{Prop, element_type, get_prop, has_any_prop, literal_prop_value, prop_value};
-use crate::typescript::rules::jsx_a11y::traits::labels::{accessible_text, has_accessible_child, is_js_space};
+use crate::typescript::rules::jsx_a11y::props::{
+    Prop, element_type, get_prop, has_any_prop, literal_prop_value, prop_value,
+};
+use crate::typescript::rules::jsx_a11y::traits::labels::{accessible_text, has_accessible_child};
 use crate::typescript::rules::jsx_a11y::traits::roles::is_presentation_role;
 use crate::typescript::rules::jsx_a11y::traits::state::is_hidden;
 use crate::typescript::rules::jsx_a11y::{Checked, Run};
@@ -126,7 +129,7 @@ fn heading_content(run: &mut Run, tag: &Tag) -> Checked {
 fn has_redundant_word(text: &str) -> bool {
     let words = ["image", "photo", "picture"];
     if text.chars().any(|character| ('\u{20}'..='\u{7f}').contains(&character)) {
-        return text.split(is_js_space).any(|word| words.contains(&word.to_lowercase().as_str()));
+        return text.split(is_space).any(|word| words.contains(&word.to_lowercase().as_str()));
     }
     let lower = text.to_lowercase();
     words.iter().any(|word| lower.contains(word))

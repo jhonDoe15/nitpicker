@@ -1,6 +1,6 @@
 import type { Node } from 'web-tree-sitter';
 import type { TypeSources } from '../../../extract-types.mts';
-import { chainOf } from '../../../jvm-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { importsOf } from '../../creation/exceptions/constructors.mts';
 import { field, parentOf, present, required, squashed } from '../../syntax.mts';
 

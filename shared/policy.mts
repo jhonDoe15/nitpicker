@@ -1,4 +1,4 @@
-import { PRESET_IDS, type PresetId } from './languages/presets.mts';
+import { PRESET_IDS } from './languages/presets.mts';
 import { FILE_RULE_IDS, SIZE_RULE_IDS, sizeRules } from './project-rules/size-rules.mts';
 import { UNUSED_API_RULES, UNUSED_API_RULE_IDS } from './unused-api/unused-api-policy.mts';
 import { couplingRules, entryPointRule, reuseRules } from './project-rules/reuse-rules.mts';
@@ -37,8 +37,6 @@ export {
 } from './messages/messages.mts';
 
 export { FILE_LIMIT_DEFAULTS } from './project-rules/size-rules.mts';
-
-export const LANGUAGES: readonly PresetId[] = PRESET_IDS;
 
 export const RULE_IDS = {
   functionLines: 'function-lines-limit',
@@ -284,7 +282,7 @@ function isEnforced(column: Enforcement | undefined): boolean {
   return column !== undefined && column !== false;
 }
 
-export const RULES = CATALOG.map((rule) => withLanguageColumns(rule, LANGUAGES));
+export const RULES = CATALOG.map((rule) => withLanguageColumns(rule, PRESET_IDS));
 
 export const TYPESCRIPT_PROJECT_EXCEPTION_RULES = RULES.filter(
   ({ check, enforcedBy }) =>

@@ -1,7 +1,9 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import type { TypedFacts as Facts } from '../../promises/cannot-reject.mts';
-import { chainOf, depthFirst, nameOf, variableNamed } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { chainOf, depthFirst } from '../../../../../../../shared/traversal.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { isReference } from '../../typed/typescript-views.mts';
 import { syntaxChildren } from '../../decided/syntax.mts';
 import { plainText } from '../conditions.mts';

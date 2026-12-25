@@ -3,11 +3,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createScratch } from '../test-support/scratch.mts';
 import { projectConfigFor } from './format-options.mts';
-import { formatterPlan as untypedPlan } from './format-command.mts';
+import { formatterPlan } from './format-command.mts';
 
 type Row = Readonly<Record<string, unknown>>;
-
-const formatterPlan: (settings: Row) => { options: string[]; command: string } = untypedPlan;
 
 const scratch = createScratch();
 

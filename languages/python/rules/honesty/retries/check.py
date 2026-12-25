@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name, finding
+from nodes.values import constant_value
 
 RULE = "retry-in-test"
 FLAKY_MARK = "pytest.mark.flaky"
@@ -17,19 +18,15 @@ TEST_DECORATORS = {
 MARKER_METHODS = {"add_marker", "applymarker"}
 
 
-def literal(node):
-    return node.value if isinstance(node, ast.Constant) else None
-
-
 def switched_off(call, off_position):
     if call is None:
         return False
     for keyword in call.keywords:
         if keyword.arg in OFF_KEYWORDS:
-            value = literal(keyword.value)
+            value = constant_value(keyword.value)
             return value is not True and value is not False and value == OFF_KEYWORDS[keyword.arg]
     if call.args:
-        value = literal(call.args[0])
+        value = constant_value(call.args[0])
         return value is not True and value is not False and value == off_position
     return False
 
@@ -37,7 +34,7 @@ def switched_off(call, off_position):
 def named_marker(call):
     target = call.func
     if isinstance(target, ast.Attribute) and target.attr in MARKER_METHODS and call.args:
-        return literal(call.args[0]) == "flaky"
+        return constant_value(call.args[0]) == "flaky"
     return False
 
 

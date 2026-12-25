@@ -35,6 +35,13 @@ describe('unsupportedArgument', () => {
     expect(unsupportedArgument([...args, '--release=17'])).toBeUndefined();
   });
 
+  it('accepts how far javac goes after an error, which a build with Error Prone sets', () => {
+    const afterError = '--should-stop=ifError=FLOW';
+    const always = '--should-stop=ifNoError=PARSE';
+    expect(unsupportedArgument([afterError])).toBeUndefined();
+    expect(unsupportedArgument([afterError, always])).toBe(always);
+  });
+
   it('names the first option the engine does not model', () => {
     expect(unsupportedArgument(['-parameters', '--enable-preview', '-source', '21'])).toBe(
       '--enable-preview',

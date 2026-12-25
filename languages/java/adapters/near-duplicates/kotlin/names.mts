@@ -1,5 +1,5 @@
 import type { Node } from 'web-tree-sitter';
-import { depthFirst } from '../jvm-views.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
 import type { ClassScope, FileScope } from '../jvm-types.mts';
 import { codeChildren, declaredClasses, field, present, fileScopeOf } from '../tree/nodes.mts';
 

@@ -1,5 +1,6 @@
 //! `no-dupe-args`: a function declaration or expression that declares a parameter name twice. Only a sloppy-mode
 //! script with plain parameters parses with one; everywhere else the parser already refuses the file.
+use crate::typescript::types::text::is_line_break;
 use super::Context;
 use crate::typescript::rules::support::view::Node;
 use oxc_syntax::identifier::is_white_space_single_line;
@@ -68,10 +69,6 @@ fn bound_names(node: Node, out: &mut dyn FnMut(String)) {
         }
         _ => {}
     }
-}
-
-fn is_line_break(character: char) -> bool {
-    matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
 /// Where comments and white space end from `at` on, with the white space and line breaks of oxc's lexer and the

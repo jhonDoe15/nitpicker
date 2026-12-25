@@ -1,4 +1,4 @@
-import { readLayout } from '../../typed/head-policy.mts';
+import { readLayout } from '../../../preset/head-policy.mts';
 import { projectRunnerVocabulary } from '../../../preset/test-runner/vocabulary/runner-vocabulary.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { type HintedFields, type Rewriter, restrictedMatcherText } from '../eslint-routes.mts';

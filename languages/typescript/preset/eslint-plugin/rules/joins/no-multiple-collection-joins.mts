@@ -1,16 +1,11 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
-import { crossedCollections as untypedCrossedCollections } from '../../../../../../shared/joins/crossed-collections.mts';
+import { crossedCollections } from '../../../../../../shared/joins/crossed-collections.mts';
 import { findJoins } from './find-options.mts';
 import { builderJoins, isQueryBuilder } from './query-builders.mts';
 import { relationTypes, type JoinSite, type Types } from './relations/relation-types.mts';
 import { includeJoins } from './relations/sequelize-includes.mts';
 import { suggestible } from '../../fixes/support/descriptors.mts';
 import { joinStrategyFix } from '../../fixes/queries/joins/join-strategy-fix.mts';
-
-type Crossed = { readonly first: string; readonly second: string };
-
-const crossedCollections: (joined: ReadonlyMap<string, boolean>) => Crossed | undefined =
-  untypedCrossedCollections;
 
 const PRODUCT =
   '{{first}} and {{second}} are both to-many relations joined into one query, so the database returns every {{first}} row once for each {{second}} row.';

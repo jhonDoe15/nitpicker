@@ -1,6 +1,7 @@
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
 import { TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { variableNamed, type FileContext, type SourceCode } from '../../typed/node-views.mts';
+import type { FileContext, SourceCode } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import {
   localValue,
   moduleFactsOf,

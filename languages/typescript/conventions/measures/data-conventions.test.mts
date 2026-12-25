@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as prettier from 'prettier';
 import { describe, expect, it, vi } from 'vitest';
-import { layeredPrettierOptions } from '../typed/convention-views.mts';
+import { layeredPrettierOptions } from '../../adapters/prettier/prettier-layers.mts';
 import { measureOf } from './test-support/convention-lookup.mts';
 import { dataConventionOptions, dataFileKind, DATA_CONVENTIONS } from './data-conventions.mts';
 

@@ -1,15 +1,12 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import path from 'node:path';
 import {
-  reachableModules as untypedReachableModules,
-  resolveModuleSpecifier as untypedResolveModuleSpecifier,
+  reachableModules,
+  resolveModuleSpecifier,
 } from '../../../../modules/module-resolution.mts';
-import {
-  moduleReferencesOf as untypedModuleReferencesOf,
-  statementSources as untypedStatementSources,
-} from '../../../../modules/module-sources.mts';
+import { moduleReferencesOf, statementSources } from '../../../../modules/module-sources.mts';
 import { isBrowserEndToEndTest } from '../../analysis/test-code-analysis.mts';
-import { perLayout, readLayout } from '../../typed/policy-views.mts';
+import { readLayout, perLayout } from '../../../../head-policy.mts';
 import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import { isTestsAsAWhole } from '../../../../layout/source-root/root-paths.mts';
 import { RUNNER_OPTION_PROPERTY, vocabularyOf } from '../../runner-apis/runner-option.mts';
@@ -17,26 +14,6 @@ import { resolvesToPackageProduction } from './production-targets/package-produc
 
 type Options = readonly [{ readonly exemptPattern?: string; readonly runner?: string }?];
 type Context = Readonly<TSESLint.RuleContext<'missingRuntime', Options>>;
-type ModuleReference = {
-  readonly source: string;
-  readonly runtime: boolean;
-  readonly reexport: boolean;
-};
-type ReachStep =
-  | { readonly file: string; readonly truncated?: undefined }
-  | { readonly truncated: boolean; readonly file?: undefined };
-
-const reachableModules: (
-  entries: string,
-  specifiersOf: (file: string) => readonly string[],
-  limits: { readonly maxDepth: number; readonly maxFiles: number },
-) => Iterable<ReachStep> = untypedReachableModules;
-const resolveModuleSpecifier: (
-  written: string,
-  containingFile: string,
-) => { readonly kind: string; readonly path?: string | undefined } = untypedResolveModuleSpecifier;
-const moduleReferencesOf: (file: string) => ModuleReference[] = untypedModuleReferencesOf;
-const statementSources: (statement: TSESTree.Node) => string[] = untypedStatementSources;
 
 function testRootPatternsFor({ testRoots }: { readonly testRoots: readonly string[] }) {
   const roots = testRoots.map(escapeRegExp).join('|');

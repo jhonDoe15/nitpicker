@@ -2,7 +2,8 @@ import ast
 
 from checks.common import dotted_name
 from django_declarations.classes import derives_from
-from orm.models import class_assignments, constant, keyword
+from nodes.values import constant_value, keyword_value
+from orm.models import class_assignments
 
 PACKAGE = "django_tables2"
 UNSORTED_BY_DEFAULT = {"ActionsColumn", "CheckBoxColumn", "ManyToManyColumn"}
@@ -27,12 +28,12 @@ def declared_columns(cls, context):
 
 
 def accessor_text(name, call):
-    node = keyword(call, "accessor")
+    node = keyword_value(call, "accessor")
     if node is None:
         return name
     if isinstance(node, ast.Call) and node.args:
         node = node.args[0]
-    value = constant(node)
+    value = constant_value(node)
     return value.replace(".", "__") if isinstance(value, str) else None
 
 
@@ -48,14 +49,14 @@ def meta_unsortable(cls):
     for statement in cls.body:
         if isinstance(statement, ast.ClassDef) and statement.name == "Meta":
             return any(
-                key == "orderable" and constant(value) is False
+                key == "orderable" and constant_value(value) is False
                 for key, value in class_assignments(statement)
             )
     return False
 
 
 def sort_declared(name, call, methods):
-    orderable = keyword(call, "orderable")
-    if orderable is not None and constant(orderable) is not True:
+    orderable = keyword_value(call, "orderable")
+    if orderable is not None and constant_value(orderable) is not True:
         return True
-    return keyword(call, "order_by") is not None or f"order_{name}" in methods
+    return keyword_value(call, "order_by") is not None or f"order_{name}" in methods

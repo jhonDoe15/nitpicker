@@ -5,7 +5,8 @@ import {
   moduleBindings,
   type ModuleBindings,
 } from '../analysis/subprocess-calls.mts';
-import { constantInitializer, nameOf, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../typed/node-views.mts';
+import { constantInitializer } from '../analysis/ancestry/ancestry.mts';
 import { unwrapped } from './stream-sources.mts';
 
 const STREAM_MODULES = new Set([

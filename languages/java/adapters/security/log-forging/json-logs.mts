@@ -4,16 +4,6 @@ import { isDirectory, readTextIfExists } from '../../../../../shared/filesystem.
 import { readSpringDocuments } from '../../spring/spring-config-files.mts';
 import { relaxKey } from '../../spring/spring-config-parser.mts';
 
-type SpringDocuments = (
-  projectRoot: string,
-  roots: readonly string[],
-) => readonly {
-  readonly fileProfile: string | undefined;
-  readonly profiles: readonly string[];
-  readonly entries: readonly { readonly key: string; readonly value: string }[];
-}[];
-
-const documentsOf: SpringDocuments = readSpringDocuments;
 const LOG_CONFIG = /^(?:logback|log4j2)[\w.-]*\.(?:xml|json|ya?ml|properties)$/u;
 const JSON_ENCODERS = [
   'LogstashEncoder',
@@ -59,7 +49,7 @@ export function logsJson(projectRoot: string, resourceRoots: readonly string[]):
   if (files.length > 0) {
     return files.every(writesOnlyJson);
   }
-  return documentsOf(projectRoot, resourceRoots).some(
+  return readSpringDocuments(projectRoot, resourceRoots).some(
     (document) =>
       document.fileProfile === undefined &&
       document.profiles.length === 0 &&

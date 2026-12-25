@@ -19,8 +19,8 @@ import {
   kotlinGradleArguments,
   kotlinStyleFile,
   resolveKotlinTools,
-} from '../../kotlin/test-support/kotlin-tools-views.mts';
-import type { ToolOptions } from '../../kotlin/test-support/kotlin-tools-views.mts';
+} from '../../kotlin/kotlin-tools.mts';
+import type { ToolOptions } from '../../kotlin/typed/kotlin-tool-types.mts';
 import { gradle, kotlinE2eEnabled } from '../__tests__/kotlin-e2e-project.mts';
 
 const fixture = fileURLToPath(new URL('../../fixtures/kotlin-style-project', import.meta.url));

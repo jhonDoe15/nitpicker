@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { failureMessagesFor } from '../failure-messages/test-support/typed/lint-fixture.mts';
+import { failureMessagesFor } from '../failure-messages/test-support/harness.mts';
 import { TEST_TIMEOUT_CEILING_MS } from '../eslint-plugin/rules/test-runtime/assertions/no-raised-test-timeout.mts';
 import tseslint from 'typescript-eslint';
 import { testTimeouts } from '../../adapters/test-runners/test-run.mts';

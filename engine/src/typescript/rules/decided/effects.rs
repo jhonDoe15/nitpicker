@@ -1,7 +1,8 @@
 //! `effects.mts` and `effect-merge.mts`: what running some syntax may change (names it assigns, any member
 //! write, any call that is not pure), and which facts survive it.
+use crate::typescript::rules::support::nodes::is_function;
 use super::facts::Fact;
-use super::scan::{inside, is_function, pattern_names, Scan};
+use super::scan::{inside, pattern_names, Scan};
 use crate::typescript::rules::logic_terms::estree::to_term;
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
 use crate::typescript::rules::support::view::Node;

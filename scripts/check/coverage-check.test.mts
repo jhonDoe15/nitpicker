@@ -8,11 +8,17 @@ import { checkoutEffects, coverageCheckExitCode } from './coverage-check.mts';
 const project = temporaryProjectMaker('coverage-check-');
 const GIT_TIMEOUT_MS = 10_000;
 
-function recorded(changed: readonly string[], outcomes: readonly boolean[] = [true, true]) {
+function recorded(
+  changed: readonly string[],
+  outcomes: readonly boolean[] = [true, true],
+  stale: readonly string[] = [],
+) {
   const write = vi.fn<(text: string) => void>();
   const runs: { args: readonly string[]; results: string | undefined }[] = [];
   const clear = vi.fn<(folder: string) => void>();
+  const generated: string[] = [];
   return {
+    generated,
     clear,
     runs,
     write,
@@ -21,6 +27,10 @@ function recorded(changed: readonly string[], outcomes: readonly boolean[] = [tr
       filesIn: () => ['one.mts', 'one.test.mts'],
       clear,
       passes: (args: readonly string[], environment: NodeJS.ProcessEnv) => {
+        if (String(args[0]).startsWith('scripts/')) {
+          generated.push(args.join(' '));
+          return !stale.includes(String(args[0]));
+        }
         runs.push({ args, results: environment['NITPICKER_TEST_RESULTS'] });
         return outcomes[runs.length - 1] ?? false;
       },
@@ -83,13 +93,13 @@ describe('the coverage check', () => {
     [['core/a/fixtures/x.mts']],
     [['core/a/types.d.mts']],
     [['engine/src/lib.rs']],
-  ])('says that nothing was checked for %o', (changed) => {
+  ])('checks only the generated files for %o', (changed) => {
     const { effects, runs, write } = recorded(changed);
 
     expect(coverageCheckExitCode([], {}, effects)).toBe(0);
     expect(runs).toEqual([]);
     expect(write).toHaveBeenCalledExactlyOnceWith(
-      'coverage check: no TypeScript or JavaScript code changed, nothing was checked\n',
+      'coverage check: no TypeScript or JavaScript code changed, only the generated files were checked\n',
     );
   });
 
@@ -105,6 +115,31 @@ describe('the coverage check', () => {
     ]);
     expect(write).toHaveBeenCalledExactlyOnceWith(message);
   });
+
+  it('writes the uncommitted rule data before it looks for outdated files', () => {
+    const { effects, generated } = recorded([]);
+
+    coverageCheckExitCode([], {}, effects);
+
+    expect(generated).toEqual([
+      'scripts/reference/gen-rules.mjs --data',
+      'scripts/reference/gen-rules.mjs --check',
+      'scripts/gen-checks.mts --check',
+    ]);
+  });
+
+  it.each(['scripts/reference/gen-rules.mjs', 'scripts/gen-checks.mts'])(
+    'fails before any test when %s finds an outdated file, also without a code change',
+    (script) => {
+      const { effects, runs, write } = recorded(['languages/java/rule.xml'], [], [script]);
+
+      expect(coverageCheckExitCode([], {}, effects)).toBe(1);
+      expect(runs).toEqual([]);
+      expect(write).toHaveBeenCalledExactlyOnceWith(
+        'coverage check failed: generated files are out of date\n',
+      );
+    },
+  );
 
   it('runs the test files named after the base too', () => {
     const { effects, runs } = recorded(['core/a/one.mts']);

@@ -1,18 +1,15 @@
 //! The fix of UnnecessaryBoxedVariable: the primitive type, and the uses of the variable that need another spelling.
+use crate::java::helpers::arguments;
 use super::Context;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{children, parent};
 use crate::java::helpers::modifiers;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 /// A replacement of a byte range.
 pub type Edit = (usize, usize, String);
-
-fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    call.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
 
 /// The primitive a wrapper type stands for.
 pub fn primitive_name(kind: Option<Type>) -> Option<&'static str> {

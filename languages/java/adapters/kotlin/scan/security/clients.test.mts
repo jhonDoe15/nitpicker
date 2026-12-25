@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
+import type { Check, Ruled } from '../typed/scan-shapes.mts';
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
 import { foundWrappedLines } from '../typed/test-support/scan-found.mts';
-import {
-  httpWithoutTimeout as untypedHttpWithoutTimeout,
-  unsafeDeserialization as untypedUnsafeDeserialization,
-} from './clients.mts';
-
-const httpWithoutTimeout: Check<Ruled> = untypedHttpWithoutTimeout;
-const unsafeDeserialization: Check<Ruled> = untypedUnsafeDeserialization;
+import { httpWithoutTimeout, unsafeDeserialization } from './clients.mts';
 
 function found(check: Check<Ruled>, lines: string[]) {
   return foundWrappedLines(check, 'fun call(url: String, uri: URI) {', lines);

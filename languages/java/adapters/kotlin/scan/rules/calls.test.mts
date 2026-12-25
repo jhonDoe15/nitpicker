@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, type Subjected } from '../typed/typed-scan.mts';
 import { foundRuleLines as found } from '../typed/test-support/scan-found.mts';
-import {
-  logTemplates as untypedLogTemplates,
-  shellCommands as untypedShellCommands,
-  standardStreams as untypedStandardStreams,
-} from './calls.mts';
-
-const logTemplates: Check<Ruled> = untypedLogTemplates;
-const shellCommands: Check<Subjected> = untypedShellCommands;
-const standardStreams: Check<Ruled> = untypedStandardStreams;
+import { logTemplates, shellCommands, standardStreams } from './calls.mts';
 
 function body(lines: string[]) {
   return `fun f(user: String, repo: Repo, items: List<String>) {\n${lines.map((line: string) => `    ${line}`).join('\n')}\n}\n`;

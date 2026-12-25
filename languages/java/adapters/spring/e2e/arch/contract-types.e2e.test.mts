@@ -4,11 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INIT_SCRIPT } from '../../../../catalog/java-build.mts';
-import { SPRING_ARCH_REPORT } from '../../../spring-arch/spring-arch.mts';
-import {
-  featureFaceMatcher,
-  readSpringArchFindings,
-} from '../../__tests__/spring-arch-project.mts';
+import { SPRING_ARCH_REPORT, readSpringArchFindings } from '../../../spring-arch/spring-arch.mts';
+import { featureFaceMatcher } from '../../../spring-arch/contract-types.mts';
 import {
   skipWithoutSpringArchEngine,
   springArchEngineMissing,

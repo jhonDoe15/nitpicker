@@ -1,6 +1,7 @@
 //! FuzzyEqualsShouldNotBeUsedInEqualsMethod, GetClassOnAnnotation, IndexOfChar, InexactVarargsConditional and
 //! IdentityHashMapBoxing: calls that are used the wrong way.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::equals_methods::equals_declaration;
 use super::fix_helpers::qualify_type;
@@ -11,10 +12,6 @@ use crate::java::types::model::{OBJECT, Type};
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
 use crate::java::helpers::enclosing_method;
-
-fn name_of<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map_or("", |name| context.text(name))
-}
 
 /// The class `ASTHelpers.getReceiverType` gives for a call: the type of the receiver, or the class that declares the method.
 /// A method of `Object` called on an interface is seen as the interface's own.
@@ -32,7 +29,7 @@ pub fn receiver_class(context: &Context, call: Node) -> Option<String> {
 }
 
 pub fn fuzzy_equals_in_equals(context: &Context, call: Node) {
-    if call.tag() != "method_invocation" || name_of(context, call) != "fuzzyEquals" {
+    if call.tag() != "method_invocation" || name_text(context, call) != "fuzzyEquals" {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else { return };
@@ -46,7 +43,7 @@ pub fn fuzzy_equals_in_equals(context: &Context, call: Node) {
 }
 
 pub fn get_class_on_annotation(context: &Context, call: Node) {
-    if call.tag() != "method_invocation" || name_of(context, call) != "getClass" || !arguments(call).is_empty() {
+    if call.tag() != "method_invocation" || name_text(context, call) != "getClass" || !arguments(call).is_empty() {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else { return };
@@ -67,7 +64,7 @@ fn unboxed(kind: Option<Type>) -> Option<Type> {
 }
 
 pub fn index_of_char(context: &Context, call: Node) {
-    if call.tag() != "method_invocation" || !matches!(name_of(context, call), "indexOf" | "lastIndexOf") {
+    if call.tag() != "method_invocation" || !matches!(name_text(context, call), "indexOf" | "lastIndexOf") {
         return;
     }
     let list = arguments(call);
@@ -151,7 +148,7 @@ pub fn identity_hash_map_boxing(context: &Context, node: Node) {
                 && context.resolver.resolve_constructor(node).is_some_and(|resolved| resolved.receiver.erased().name() == "java.util.IdentityHashMap")
         }
         "method_invocation" => {
-            name_of(context, node) == "newIdentityHashMap"
+            name_text(context, node) == "newIdentityHashMap"
                 && context.resolver.resolve_call(node).is_some_and(|resolved| resolved.method.is_static && resolved.declaring == "com.google.common.collect.Maps")
                 && receiver_class(context, node).as_deref() == Some("com.google.common.collect.Maps")
         }

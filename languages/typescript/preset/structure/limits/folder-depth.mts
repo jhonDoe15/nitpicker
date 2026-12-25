@@ -1,9 +1,7 @@
 import type { Finding } from '../../../adapters/static-checks/shared.mts';
-import {
-  FOLDER_DEPTH_DEFAULTS,
-  folderDepthFindings,
-  rootExpression,
-} from '../typed/rule-views.mts';
+import { rootExpression } from '../typed/rule-views.mts';
+import { FOLDER_DEPTH_DEFAULTS } from '../../../../../shared/project-rules/size-rules.mts';
+import { folderDepthFindings } from '../../../../../shared/rules/size/folder-depth.mts';
 import type { SizedFile, StructureLayout, StructurePolicy } from '../typed/structure-types.mts';
 
 const WORDING = {

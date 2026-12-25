@@ -27,10 +27,6 @@ function groupKey(held: Held): string {
 }
 
 function defaultJdkOf(environment: EngineEnvironment): string | undefined {
-  const named = environment['NITPICKER_JDK'];
-  if (named !== undefined) {
-    return named === '' ? undefined : named;
-  }
   const home = environment['JAVA_HOME'];
   return home === '' ? undefined : home;
 }

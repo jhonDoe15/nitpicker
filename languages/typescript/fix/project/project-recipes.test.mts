@@ -1,10 +1,10 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { eslintRule, lazyRecipe } from './lazy-recipe.mts';
-import { PROJECT_RECIPES as UNTYPED_RECIPES } from './project-recipes.mts';
+import { PROJECT_RECIPES } from './project-recipes.mts';
 
 type ProjectRecipe = {
   readonly id: string;
@@ -15,8 +15,6 @@ type ProjectRecipe = {
 };
 
 const require = createRequire(import.meta.url);
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
-const PROJECT_RECIPES: readonly ProjectRecipe[] = UNTYPED_RECIPES;
 const MODULES: Readonly<Record<string, readonly [string, string]>> = {
   'typescript-no-default-export': [
     './default-export/no-default-export.mjs',

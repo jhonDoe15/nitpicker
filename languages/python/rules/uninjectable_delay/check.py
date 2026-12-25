@@ -3,6 +3,7 @@ import re
 
 from checks.common import dotted_name, finding
 from honesty.sleeps import FIXED_SLEEPS, delay_of
+from nodes.names import is_dunder
 from uninjectable_delay.constants import (
     SECONDS_TO_MILLIS,
     constant_names,
@@ -29,10 +30,6 @@ def outermost_function(node, parents):
             outermost = current
         current = parents.get(id(current))
     return outermost
-
-
-def is_dunder(name):
-    return name.startswith("__") and name.endswith("__")
 
 
 def is_public(function, parents):
@@ -101,4 +98,3 @@ def check(context):
         )
         found.append(finding(context.path, RULE, subject, node))
     return found
-

@@ -1,13 +1,9 @@
 //! The JavaScript coercions `getStaticValue` relies on when it runs an operator on the values it found.
+use crate::typescript::strings::is_space;
 use super::Js;
 use crate::typescript::rules::writes::syntax::js_number;
 
-fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}')
-        || matches!(character, '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
-fn radix_number(digits: &str, radix: u32) -> f64 {
+pub fn radix_number(digits: &str, radix: u32) -> f64 {
     if digits.is_empty() || !digits.chars().all(|digit| digit.is_digit(radix)) {
         return f64::NAN;
     }
@@ -31,7 +27,7 @@ fn is_decimal(text: &str) -> bool {
 
 /// `Number(text)`: StringToNumber.
 pub fn string_number(text: &str) -> f64 {
-    let trimmed = text.trim_matches(is_js_space);
+    let trimmed = text.trim_matches(is_space);
     if trimmed.is_empty() {
         return 0.0;
     }

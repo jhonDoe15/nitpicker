@@ -7,16 +7,12 @@ import type { ReportData, ReportEntry } from '../../../../shared/values/findings
 import { textOf } from '../../../../shared/values/readers.mts';
 import type { LinkContext } from '../github/markdown.mts';
 import { formatTestFailures } from '../../../../languages/typescript/adapters/quality-areas/reporting/test-report.mts';
-import { failingTestsError as untypedFailingTestsError } from '../../../../languages/java/builds/test-failures.mts';
+import { failingTestsError } from '../../../../languages/java/builds/test-failures.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingUrl,
 } from '../../../../shared/messages/troubleshooting.mts';
 import { testFailureFindings } from '../../../../languages/python/adapters/test-runs/test-failures.mts';
-
-const failingTestsError: (
-  failures: readonly { readonly module: string; readonly tests: readonly string[] }[],
-) => Error = untypedFailingTestsError;
 
 const HELP_LINE = `Help with tool errors: ${textOf(troubleshootingUrl(TROUBLESHOOTING_ANCHORS.exitCode2))}`;
 

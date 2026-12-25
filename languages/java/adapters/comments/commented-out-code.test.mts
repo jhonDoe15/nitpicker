@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  commentedOutCode as untypedCommentedOutCode,
-  removableCode,
-} from './commented-out-code.mts';
-
-const commentedOutCode: (source: string) => { subject: string; offset: number }[] =
-  untypedCommentedOutCode;
+import { commentedOutCode, removableCode } from './commented-out-code.mts';
 
 const subjects = (source: string) => commentedOutCode(source).map(({ subject }) => subject);
 

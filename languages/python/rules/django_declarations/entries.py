@@ -1,7 +1,7 @@
 import ast
 import re
 
-from orm.models import constant
+from nodes.values import constant_value
 
 PATH = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 SEARCH_PREFIXES = "^=@$"
@@ -19,7 +19,7 @@ def elements(node):
 def text_of(node):
     if isinstance(node, ast.Tuple) and node.elts:
         node = node.elts[0]
-    value = constant(node)
+    value = constant_value(node)
     return value if isinstance(value, str) else None
 
 

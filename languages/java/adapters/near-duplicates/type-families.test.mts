@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
-import { nearDuplicateFindings } from './test-support/engine-views.mts';
+import { nearDuplicateFindings } from '../../../../shared/rules/near-duplicates/near-duplicates.mts';
 import { javaParser, type JvmParser } from './test-support/parse-jvm.mts';
 import type { Unit } from './jvm-types.mts';
 import { present } from './tree/nodes.mts';

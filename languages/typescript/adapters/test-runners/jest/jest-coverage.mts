@@ -5,8 +5,10 @@ import { parseReportJson } from '../../quality-areas/typed/tooling.mts';
 import { formatProcessOutput } from '../../quality-areas/reporting/test-report.mts';
 import type { TestOptions } from '../typed/runner-types.mts';
 import type { NodeToolResult } from '../../static-checks/shared.mts';
-import { troubleshootingError } from '../../lint-engine/typed/tools.mts';
-import { TROUBLESHOOTING_ANCHORS } from '../../../../../shared/messages/troubleshooting.mts';
+import {
+  TROUBLESHOOTING_ANCHORS,
+  troubleshootingError,
+} from '../../../../../shared/messages/troubleshooting.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
 
 const SHOWN_CONFIG_START = '{\n  "configs"';

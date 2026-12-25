@@ -1,6 +1,7 @@
 //! A sample of nitpicker's own PMD XPath rules, to test how far syntax plus file-local type lookup goes.
 use crate::engine::source::Up;
 use crate::java::fields::Fields;
+use crate::java::helpers::simple_name;
 use super::helpers::{annotation_names, declarators, report};
 use crate::engine::source::{SourceFile, children, walk};
 use crate::engine::{FileRule, finding::Finding};
@@ -21,10 +22,6 @@ impl FileRule for Simple {
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         walk(file.tree.root_node(), |node| (self.check)(file, node, out));
     }
-}
-
-fn simple_name(text: &str) -> &str {
-    text.rsplit('.').next().unwrap_or(text)
 }
 
 fn annotations<'t>(list: Node<'t>) -> Vec<Node<'t>> {

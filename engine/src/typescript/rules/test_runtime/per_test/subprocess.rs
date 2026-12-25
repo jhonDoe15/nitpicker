@@ -3,10 +3,9 @@
 use crate::typescript::rules::security_values::{resolve_constant, string_value};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, imported_callee_name, module_bindings};
+use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, imported_callee_name};
 use crate::typescript::strings::is_space;
 
-const SUBPROCESS_MODULES: [&str; 4] = ["child_process", "node:child_process", "execa", "cross-spawn"];
 const FILE_FORM_FUNCTIONS: [&str; 7] = ["execFileSync", "execFile", "spawn", "spawnSync", "execa", "execaSync", "execaNode"];
 const SHELL_FORM_FUNCTIONS: [&str; 4] = ["execSync", "exec", "execaCommand", "execaCommandSync"];
 const NODE_FORM_FUNCTIONS: [&str; 2] = ["fork", "execaNode"];
@@ -20,24 +19,6 @@ pub struct Subprocess<'v> {
     pub args_node: Option<Node<'v>>,
     pub tokens: Vec<String>,
     pub options_node: Option<Node<'v>>,
-}
-
-/// `subprocessBindings`.
-pub fn subprocess_bindings(program: Node) -> ModuleBindings {
-    let mut bindings = module_bindings(program, &SUBPROCESS_MODULES);
-    for statement in program.nodes("body").into_iter().filter(|statement| statement.is("ImportDeclaration")) {
-        let name = match statement.node("source").and_then(|source| source.text("value")).as_deref() {
-            Some("execa") => "execa",
-            Some("cross-spawn") => "spawn",
-            _ => continue,
-        };
-        for specifier in statement.nodes("specifiers").into_iter().filter(|specifier| specifier.is("ImportDefaultSpecifier")) {
-            if let Some(local) = specifier.node("local").and_then(|local| local.name()) {
-                bindings.named.insert(local.into_owned(), name.to_string());
-            }
-        }
-    }
-    bindings
 }
 
 fn cooked(quasi: Node) -> String {

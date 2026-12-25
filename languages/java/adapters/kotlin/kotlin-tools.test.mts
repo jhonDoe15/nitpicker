@@ -1,9 +1,8 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { kotlinStyleFiles } from './kotlin-tools.mts';
+import { kotlinStyleFiles, resolveKotlinTools } from './kotlin-tools.mts';
 import { kotlinProjects } from './test-support/kotlin-project.mts';
-import { resolveKotlinTools } from './test-support/kotlin-tools-views.mts';
-import type { Tools, ToolOptions } from './test-support/kotlin-tools-views.mts';
+import type { KotlinTools, ToolOptions } from './typed/kotlin-tool-types.mts';
 
 const { project, remove } = kotlinProjects();
 
@@ -256,7 +255,7 @@ describe('ktlint and ktfmt with a project .editorconfig', () => {
   it('turns ktfmt editorconfig support, and the mirror, on only for a listed project', () => {
     const files = { 'build.gradle.kts': 'ktfmt()', '.editorconfig': 'indent_size = 4\n' };
 
-    function editorconfigState({ ktfmtEditorconfig, editorconfigIgnored, workspace }: Tools) {
+    function editorconfigState({ ktfmtEditorconfig, editorconfigIgnored, workspace }: KotlinTools) {
       return { ktfmtEditorconfig, editorconfigIgnored, workspace };
     }
 

@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf, listOf } from '../../../../../../../../../shared/values/readers.mts';
-import {
-  file,
-  fn,
-  klass,
-  parameter,
-  type Loose,
-} from '../../../test-support/spring-test-facts.mts';
+import { file, fn, klass, parameter, type Loose } from '../../../../test-support/loose-facts.mts';
 import { springViews as typedSpringViews } from '../../../view/spring-view.mts';
 import type { Read, SpringView } from '../../../typed/spring-shapes.mts';
 import { bindingIndex } from '../bindings.mts';

@@ -20,7 +20,6 @@ import { ingestArchunit } from '../../ingest/archunit.mts';
 import { ingestJacoco } from '../../ingest/coverage-reports/jacoco.mts';
 import { ingestPit } from '../../ingest/pit.mts';
 import { sourceFileOf, sourceLocator } from '../source-locator/source-locator.mts';
-import type { ToolClasspaths } from '../../maven/typed/kotlin-types.mts';
 import { findingsOf, type JavaFinding, type JavaPolicy } from '../typed/java-values.mts';
 import { optionalText } from '../../../../shared/values/readers.mts';
 import { readSlowTestFindings } from '../test-times/slow-tests.mts';
@@ -39,22 +38,10 @@ type FixtureContext = Fixture & {
   readonly policy: JavaPolicy;
   readonly mutations: boolean;
 };
-
-const pinnedTools: () => PinnedTools = readPinnedTools;
 const reactorOf = readReactor;
 const dependenciesOf = parseDependencyList;
 const classpathsOf = moduleClasspaths;
 const lifecycleOf = lifecycleArgs;
-const jacocoPluginOf: (pinned: PinnedTools, modules: FixtureModule[]) => string = jacocoPlugin;
-const toolsFor: (request: {
-  readonly projectRoot: string;
-  readonly maven: string;
-  readonly pinned: PinnedTools;
-  readonly launcherVersions: string[];
-  readonly extraTools: undefined;
-  readonly spawn: undefined;
-  readonly timeoutMs: undefined;
-}) => ToolClasspaths = resolveTools;
 
 const CLOCK_SLACK_MS = 2000;
 
@@ -83,7 +70,7 @@ function buildFixture(
     maven,
     args: [
       '--quiet',
-      `${jacocoPluginOf(pinned, modules)}:prepare-agent`,
+      `${jacocoPlugin(pinned, modules)}:prepare-agent`,
       `-Djacoco.destFile=${path.join(reportDir, 'jacoco.exec')}`,
       ...lifecycleOf(modules),
       '-Dmaven.test.failure.ignore=true',
@@ -106,7 +93,7 @@ function buildFixture(
 function measureFixture(context: FixtureContext): void {
   const { module, classpaths, reportDir, pinned, maven, since, mutations } = context;
   const launcher = junitLauncherVersion(classpaths.testRuntime);
-  const tools = toolsFor({
+  const tools = resolveTools({
     projectRoot: module.basedir,
     maven,
     pinned,
@@ -172,7 +159,7 @@ export function mavenFrameworkFindings(
   }: { maven: string; policy?: JavaPolicy; mutations?: true | false; reportDir?: string },
 ): JavaFinding[] {
   mkdirSync(reportDir, { recursive: true });
-  const pinned = pinnedTools();
+  const pinned = readPinnedTools();
   const since = Date.now() - CLOCK_SLACK_MS;
   const context = {
     ...buildFixture(projectRoot, { maven, reportDir, pinned }),

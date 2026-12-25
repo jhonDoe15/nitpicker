@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { runCli as nitpickerCli } from '../../cli.mts';
 import { runCli } from '../../cli.mts';
 import { maskedDiagnostics } from '../../diff/reporting/test-support/output-expectations.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
@@ -11,13 +10,14 @@ import {
   formatterChecks,
 } from './test-support/formatter-conventions.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
-import { enforceableFindings, linkSentence, pickFields } from '../test-support/report-readers.mts';
+import { enforceableFindings, pickFields } from '../test-support/report-readers.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
 
-const { callsLog, pythonRepository, run, temporaryRoot } = usePythonFixtures(nitpickerCli);
+const { callsLog, pythonRepository, run, temporaryRoot } = usePythonFixtures(runCli);
 
 describe('nitpicker with "preset": "python" running the project', () => {
   it('fails a change that leaves the project without any test', async () => {
@@ -148,21 +148,9 @@ describe('nitpicker with "preset": "python" running the project', () => {
         '',
         'Quality snapshot summary',
         '✖ 1 enforceable finding',
-        '  ruff/F401: `os` imported but unused.',
-        '    src/demo/a.py:1:1',
-        '    If this is intended, add {"rule":"F401","paths":["src/demo/a.py"],"reason":"..."} to "python.exceptions" in nitpicker.config.json.',
-        'Design notes for review (not failing): 12 in the snapshot',
-        '  coupling/coupling . dependencies summary (dependencies 0)',
-        '  coupling/coupling . modules summary (modules 1)',
-        '  coupling/coupling . packages summary (packages 1)',
-        '  coupling/package-coupling . connectedComponents for package demo (connectedComponents 1)',
-        '  coupling/package-coupling . fanIn for package demo (fanIn 0)',
-        '  coupling/package-coupling . fanOut for package demo (fanOut 0)',
-        '  coupling/package-coupling . internalEdges for package demo (internalEdges 0)',
-        '  coupling/package-coupling . largestComponentShare for package demo (largestComponentShare 1)',
-        '  coupling/package-coupling . modules for package demo (modules 1)',
-        '  coupling/module-coupling src/demo/a.py fanIn for src/demo/a.py (fanIn 0)',
-        `  … 2 more; see ${path.join(reports, 'report.txt')}`,
+        '  src/demo/a.py',
+        '    line 1: `os` imported but unused. [ruff/F401]',
+        '  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".',
         'By analyzer:',
         '  python: 1 enforceable, 12 descriptive',
         '  2 analyzers ran clean',

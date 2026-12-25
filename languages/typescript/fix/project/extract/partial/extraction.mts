@@ -32,13 +32,13 @@ import {
   type Side,
   type UnitNode,
 } from '../typed/extract-types.mts';
+import { withWidened } from '../typed/typed-views.mts';
 import {
   dedentedToLeast,
-  helperNameFor,
   indentedBy,
   withLineEndingOf,
-  withWidened,
-} from '../typed/typed-views.mts';
+} from '../../../../../../shared/fix/recipes/extract/text.mts';
+import { helperNameFor } from '../../../../../../shared/fix/recipes/extract/names.mts';
 import { writesOf } from '../writes.mts';
 import { ownNodes, runAnalysis } from './flow.mts';
 import { runRegion, runStatements } from './runs.mts';

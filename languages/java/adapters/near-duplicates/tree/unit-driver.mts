@@ -1,5 +1,6 @@
 import type { Node } from 'web-tree-sitter';
-import { depthFirst, uniqueNames, withSnippet } from '../jvm-views.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
+import { uniqueNames, withSnippet } from '../../../../../shared/near-duplicates/unit-parts.mts';
 import type {
   Context,
   Converted,

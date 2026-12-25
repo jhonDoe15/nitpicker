@@ -1,6 +1,6 @@
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { UNORDERED_QUERY } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { sqlOrderGaps } from '../../../../../../shared/rules/queries/sql-order.mts';
 import { lineAt, splitArguments } from '../kotlin-source.mts';
 import {

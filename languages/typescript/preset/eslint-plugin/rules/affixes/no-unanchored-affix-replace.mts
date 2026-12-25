@@ -5,7 +5,8 @@ import {
   stringValue,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import { depthFirst, nodeChildren } from '../typed/node-views.mts';
+import { nodeChildren } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { callbackReceiverOf } from '../typed/callback-receivers.mts';
 import { unwrapped } from '../typed/syntax-views.mts';
 import { isDirectoryName, nameText } from './names.mts';

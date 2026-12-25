@@ -1,6 +1,8 @@
 import ast
 
 from checks.common import walk_statements
+from nodes.names import decorator_name
+from nodes.values import is_none
 
 BLOCKS = ("body", "orelse", "finalbody")
 CACHES = {"cache", "lru_cache"}
@@ -12,10 +14,6 @@ def global_names(function):
         if isinstance(node, ast.Global):
             names.update(node.names)
     return names
-
-
-def is_none(node):
-    return isinstance(node, ast.Constant) and node.value is None
 
 
 def tested(test, unset):
@@ -72,13 +70,6 @@ def memoised_statements(function):
                 if present and leaves and not statement.orelse and assigns(rest, present):
                     found.extend(rest)
     return found
-
-
-def decorator_name(decorator):
-    target = decorator.func if isinstance(decorator, ast.Call) else decorator
-    if isinstance(target, ast.Attribute):
-        return target.attr
-    return target.id if isinstance(target, ast.Name) else None
 
 
 def is_cached_constant(function):

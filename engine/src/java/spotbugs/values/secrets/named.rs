@@ -12,6 +12,7 @@
 //! (`trim()`, `toUpperCase()`, `System.getenv(String)`...), `new String(constant)`, and methods of the file that
 //! return a constant or the argument they are handed.
 use crate::engine::source::Up;
+use crate::java::helpers::arguments;
 use super::PASSWORD;
 use crate::engine::source::{ancestor, named_children, walk};
 use crate::java::spotbugs::idioms::compiled;
@@ -23,10 +24,6 @@ use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
 
 const DEPTH: usize = 4;
-
-fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
 
 fn setter(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();

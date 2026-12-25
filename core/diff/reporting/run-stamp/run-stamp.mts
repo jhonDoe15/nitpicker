@@ -17,11 +17,9 @@ type DigestResult =
   | { readonly kind: 'digest'; readonly value: string }
   | { readonly kind: 'unavailable'; readonly reason: string };
 
-const strictlyInside: (parent: string, child: string) => boolean = isStrictlyInside;
-
 function repositoryFolders(repositoryRoot: string, folders: readonly string[]): string[] {
   return folders
-    .filter((directory) => strictlyInside(repositoryRoot, directory))
+    .filter((directory) => isStrictlyInside(repositoryRoot, directory))
     .map((directory) => path.relative(repositoryRoot, directory).split(path.sep).join('/'));
 }
 

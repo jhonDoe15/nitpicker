@@ -9,14 +9,11 @@ type CaseRow = [string, Exclude<RuleTester.InvalidTestCase['errors'], number>];
 const tester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
 });
-
-const forms: Readonly<Record<keyof typeof SCHEMA_FORMS, { allowed?: string; example: string }>> =
-  SCHEMA_FORMS;
 const field = { messageId: 'unvalidatedField' };
 const fields = (count: number) => Array.from({ length: count }, () => field);
 const loose = (id: keyof typeof SCHEMA_FORMS, form: string) => ({
   messageId: 'looseObject',
-  data: { form, allowed: forms[id].allowed },
+  data: { form, allowed: SCHEMA_FORMS[id].allowed },
 });
 const ajv = "import Ajv from 'ajv'; const ajv = new Ajv();";
 
@@ -114,7 +111,7 @@ const forms3: CaseRow[] = [
     [
       {
         messageId: 'unvalidatedField',
-        data: { factory: 'The JSON Schema true', example: forms.ajv.example },
+        data: { factory: 'The JSON Schema true', example: SCHEMA_FORMS.ajv.example },
       },
     ],
   ],

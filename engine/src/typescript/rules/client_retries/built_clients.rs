@@ -1,4 +1,5 @@
 //! Which client a call goes through, when the file shows how it was built and that its own retries are on.
+use crate::typescript::rules::support::nodes::is_function;
 use super::File;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
@@ -19,14 +20,9 @@ const MODEL_CLIENTS: [(&str, &[&str]); 2] =
 const AWS_PACKAGE: &str = "@aws-sdk/client-";
 pub const RETRY_OPTIONS: [&str; 4] = ["maxRetries", "maxAttempts", "retryMode", "retryStrategy"];
 const ASSIGNMENTS: [&str; 3] = ["=", "??=", "||="];
-const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 const MAX_STEPS: usize = 24;
 pub static PICKS_NEXT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("(?i)next|pick|choose|select|random|rotat|fallback").expect("pattern"));
-
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
 
 pub fn is_client_module(module: &str) -> bool {
     module.starts_with(AWS_PACKAGE) || MODEL_CLIENTS.iter().any(|(name, _)| *name == module)

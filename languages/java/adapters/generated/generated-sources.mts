@@ -1,22 +1,15 @@
 import { existsSync } from 'node:fs';
-import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
+import { resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import {
-  hasForeignOriginHeader as untypedHasForeignOriginHeader,
-  hasGeneratorAnnotation as untypedHasGeneratorAnnotation,
-  hasGeneratorHeader as untypedHasGeneratorHeader,
-  hasGeneratorMarker as untypedHasGeneratorMarker,
-  readFileHead as untypedReadFileHead,
+  hasForeignOriginHeader,
+  hasGeneratorAnnotation,
+  hasGeneratorHeader,
+  hasGeneratorMarker,
+  readFileHead,
 } from '../../../../shared/conventions/generated/generator-marker.mts';
 import ROOT_RULES from '../../gradle/generated/generated-roots.json' with { type: 'json' };
 
 import { configuredGeneratedDirectories, isConfiguredGenerated } from './generator-configs.mts';
-
-const resolveInside: (root: string, file: string) => string | undefined = untypedResolveInside;
-const hasGeneratorAnnotation: (text: string) => boolean = untypedHasGeneratorAnnotation;
-const hasForeignOriginHeader: (text: string) => boolean = untypedHasForeignOriginHeader;
-const hasGeneratorHeader: (text: string) => boolean = untypedHasGeneratorHeader;
-const hasGeneratorMarker: (text: string) => boolean = untypedHasGeneratorMarker;
-const readFileHead: (file: string) => string = untypedReadFileHead;
 
 const SOURCE_FILE = /\.(?:java|kt)$/u;
 const BUILD_OUTPUT = new RegExp(ROOT_RULES.buildOutput, 'u');

@@ -12,10 +12,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf, parseJson } from '../../../shared/values/readers.mts';
 import { fixWorkingTree, type FixOptions } from '../../../core/fix/run-fix.mts';
 import type { FixInvocation } from '../../../core/fix/typed/fix-types.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import {
   fixOptions,
   fixtureGit,
-  linkSentence,
   operationOf,
   resolveHeadPolicy,
   useGitFixtures,

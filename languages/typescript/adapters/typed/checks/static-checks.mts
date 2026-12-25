@@ -2,7 +2,6 @@ import type { ReachModule } from '../../../preset/architecture/typed/rule-types.
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import type { CruiseViolation } from '../../dependency-graph/project-dependency-graph.mts';
 import { sharedReachPath as untypedSharedReachPath } from '../../../preset/architecture/strict-boundary-rules.mts';
-import { existingRoots as untypedExistingRoots } from '../../../preset/layout.mts';
 
 export {
   type CruiseReport,
@@ -52,6 +51,3 @@ export function sharedReachPath(
     ? untypedSharedReachPath({ from, to }, modules.flatMap(reachModuleOf))
     : undefined;
 }
-
-export const existingRoots: (projectRoot: string, roots: readonly string[]) => string[] =
-  untypedExistingRoots;

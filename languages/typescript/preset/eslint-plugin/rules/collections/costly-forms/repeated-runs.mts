@@ -1,18 +1,15 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { memberName } from '../../analysis/test-code-analysis.mts';
-import {
-  ancestorsOf,
-  chainOf,
-  childrenExcept,
-  contains,
-  depthFirst,
-  type Ranged,
-  type SourceCode,
-  variableNamed,
-} from '../../typed/node-views.mts';
+import { childrenExcept, type Ranged, type SourceCode } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { unwrapped } from '../../security/security-values.mts';
-import { outermostWrapper } from '../../analysis/ancestry/ancestry.mts';
+import {
+  outermostWrapper,
+  ancestorsOf,
+  contains,
+  variableNamed,
+} from '../../analysis/ancestry/ancestry.mts';
+import { chainOf, depthFirst } from '../../../../../../../shared/traversal.mts';
 
 export { memberName, unwrapped };
 

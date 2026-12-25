@@ -1,5 +1,5 @@
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { closingIndex } from '../shared/kotlin-scan.mts';
+import { closingIndex } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 import type { KotlinEdit, ScannedKotlin } from '../shared/kotlin-scan.mts';
 
 const RULE = 'FocusedTest';

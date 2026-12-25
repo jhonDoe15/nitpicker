@@ -3,9 +3,10 @@ import ast
 from checks.common import dotted_name
 from locators.labels import is_allowed_here, lookup_label
 from locators.model import OWNER_NAMES
-from locators.resolve.references import reference_of, root_name
+from locators.resolve.references import reference_of
 from locators.resolve.scopes import local_entries, own_nodes
 from locators.resolve.symbols import ancestry, resolve_in, symbols
+from nodes.names import attribute_root
 
 
 def helper_functions(project):
@@ -35,7 +36,7 @@ def owner_class_key(call, context):
 def attribute_callee(call, context, defined):
     func = call.func
     project = context.project
-    if root_name(func) in OWNER_NAMES and isinstance(func.value, ast.Name):
+    if attribute_root(func) in OWNER_NAMES and isinstance(func.value, ast.Name):
         class_key = owner_class_key(call, context)
     else:
         reference = reference_of(func.value, context)

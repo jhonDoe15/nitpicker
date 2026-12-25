@@ -4,18 +4,16 @@ import { failure, run } from '../adapters/execution/cargo-process.mts';
 import { readWorkspace } from '../adapters/execution/cargo-metadata.mts';
 import { checkFormat } from '../adapters/format/rustfmt-check.mts';
 import { createRustContext } from '../adapters/rust-steps.mts';
+import { attemptFixStep, fixSpawn } from '../../../core/fix/tool-steps/commands/fix-command.mts';
 import {
-  attemptFixStep,
   collectFixFiles,
-  containedPath,
   excludedBy,
-  fixSpawn,
-  formatNotes,
-  linkNote,
   readBytes,
-  rewriteFormatted,
   rewrittenPaths,
-} from '../../../core/fix/typed/views/fix-views.mts';
+} from '../../../core/fix/tool-steps/fix-files.mts';
+import { containedPath } from '../../../core/fix/tool-steps/paths/contained-path.mts';
+import { formatNotes, linkNote } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { rewriteFormatted } from '../../../core/fix/tool-steps/format-rewrite.mts';
 import { ancestorDirectories } from '../../../shared/filesystem.mts';
 import { fieldOf, textsOf } from '../../../shared/values/readers.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';

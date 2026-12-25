@@ -4,11 +4,8 @@ import type { PresetRun } from '../test-support/fixture-types.mts';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { runCli as nitpickerCli } from '../../cli.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
-import {
-  exceptionHint,
-  kotlinConfig,
-  useGradleFixtures,
-} from './test-support/java-cli-harness.mts';
+import { kotlinConfig, useGradleFixtures } from './test-support/java-cli-harness.mts';
+import { exceptionHint } from '../../../shared/rules/exceptions.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
 

@@ -2,12 +2,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import casesJson from './fixtures/suggestion-cases.json' with { type: 'json' };
 import { applySuggestions } from './apply-suggestions.mts';
 import { lintCases } from './test-support/lint-cases.mts';
-import {
-  isRuleSelected,
-  suggestionName,
-  suggestionRules,
-  type LintMessage,
-} from './typed/suggestion-views.mts';
+import type { LintMessage } from './typed/suggestion-views.mts';
+import { isRuleSelected, suggestionName, suggestionRules } from './suggestion-rules.mts';
 
 const cases: Readonly<Record<string, string>> = casesJson;
 

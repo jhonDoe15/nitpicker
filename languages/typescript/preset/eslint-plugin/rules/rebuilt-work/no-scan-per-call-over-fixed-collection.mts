@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceContext } from '../analysis/constant-resolution.mts';
 import { innermostRepeat } from '../repeated-work/support/loop-invariance.mts';
-import { depthFirst, nameOf, nodeChildren, soleBodyValue } from '../typed/node-views.mts';
+import { nameOf, nodeChildren, soleBodyValue } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { enclosingFunction, isFunction, type FunctionNode } from '../typed/syntax-views.mts';
 import { calledRepeatedly } from './call-sites.mts';
 import { fixedSource } from './fixed-sources.mts';

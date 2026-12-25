@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
-import { depthFirst, nodeChildren, type SourceCode } from '../../typed/node-views.mts';
+import { nodeChildren, type SourceCode } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { identifiersIn, reachedVariables, variableOf, type Variable } from '../scope-names.mts';
 import type { StoreCall } from './cache-calls.mts';
 

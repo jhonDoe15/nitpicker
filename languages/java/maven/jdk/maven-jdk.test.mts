@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { runJava } from '../maven-command.mts';
+import { runJava, javaCommand } from '../maven-command.mts';
 import {
   chooseErrorProneJdk,
   chooseFormatterJdk,
@@ -11,7 +11,6 @@ import {
   sourceLevel,
   structureJava,
 } from './maven-jdk.mts';
-import { javaCommand } from '../programs/java-command.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import { featureVersion, jdkHomes } from './jdk-probe.mts';
 import type { FeatureJdk, Installed } from './jdk-probe.mts';

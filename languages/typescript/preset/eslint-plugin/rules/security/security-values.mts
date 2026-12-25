@@ -5,7 +5,8 @@ import {
   TSESLint,
   type TSESTree,
 } from '@typescript-eslint/utils';
-import { chainOf, isNode } from '../typed/node-views.mts';
+import { isNode } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { findVariable, resolveConstant, stringValue } from '../analysis/constant-resolution.mts';
 import { TYPE_WRAPPERS, unwrapOf } from '../typed/syntax-views.mts';
 import { declaredMemberValue } from './member-values.mts';

@@ -1,7 +1,7 @@
 import ast
 
-from checks.common import dotted_name
-from review.common import last_segment, parsed_annotation, parts_of
+from checks.common import dotted_name, last_name
+from review.common import parsed_annotation, parts_of
 from review.project.index import attribute_chain
 
 DATACLASSES = {"dataclasses.dataclass", "dataclass", "pydantic.dataclasses.dataclass"}
@@ -113,7 +113,7 @@ def compared_fields(node, kind, aliases):
             continue
         annotation = parsed_annotation(statement.annotation)
         top = annotation.value if isinstance(annotation, ast.Subscript) else annotation
-        if last_segment(top) in NOT_FIELDS:
+        if last_name(top) in NOT_FIELDS:
             continue
         if compared(statement, kind, aliases):
             yield statement.target.id, annotation, statement.lineno
@@ -125,7 +125,7 @@ def references(annotation, many=False):
         yield from references(annotation.left, many)
         yield from references(annotation.right, many)
     elif isinstance(annotation, ast.Subscript):
-        base = last_segment(annotation.value)
+        base = last_name(annotation.value)
         parts = parts_of(annotation)
         if base in CALLABLES:
             return

@@ -2,10 +2,11 @@ import ast
 
 from checks.common import dotted_name, finding, last_name
 from index.scopes import enclosing_function
+from nodes.names import decorator_names
 from sharing.classes import SELF, changed_attributes, methods_of
 from sharing.mutations import changed_keys
 from sharing.values import RULE, shared_value
-from signatures.annotations import decorator_names, members_of
+from signatures.annotations import members_of
 
 INIT = "__init__"
 

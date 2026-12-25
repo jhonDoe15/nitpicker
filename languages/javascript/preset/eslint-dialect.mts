@@ -1,17 +1,12 @@
 import type { Linter } from 'eslint';
 import {
-  isJavascriptPolicy as untypedIsJavascriptPolicy,
-  JAVASCRIPT_EXTENSIONS as untypedJavascriptExtensions,
-  TYPESCRIPT_EXTENSIONS_IN_JAVASCRIPT_PROJECT as untypedTypescriptExtensions,
+  isJavascriptPolicy,
+  JAVASCRIPT_EXTENSIONS,
+  TYPESCRIPT_EXTENSIONS_IN_JAVASCRIPT_PROJECT,
 } from './javascript-preset.mts';
 
 type Setting = Linter.RuleEntry | undefined;
 type Restriction = string | { readonly selector: string };
-
-const isJavascriptPolicy: (policy: { readonly preset?: string } | undefined) => boolean =
-  untypedIsJavascriptPolicy;
-const JAVASCRIPT_EXTENSIONS: string[] = untypedJavascriptExtensions;
-const TYPESCRIPT_EXTENSIONS_IN_JAVASCRIPT_PROJECT: string[] = untypedTypescriptExtensions;
 
 const DROPPED_RULES = [
   '@typescript-eslint/consistent-type-definitions',
@@ -124,7 +119,7 @@ function dialectEntries(entry: Linter.Config): Linter.Config[] {
 
 export function applyJavascriptDialect(
   entries: Linter.Config[],
-  policy: { readonly preset?: string; readonly exceptions?: unknown[] } | undefined,
+  policy: { readonly preset?: string | undefined; readonly exceptions?: unknown } | undefined,
 ): Linter.Config[] {
   return isJavascriptPolicy(policy) ? entries.flatMap(dialectEntries) : entries;
 }

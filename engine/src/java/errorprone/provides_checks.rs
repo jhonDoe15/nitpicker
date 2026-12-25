@@ -1,7 +1,6 @@
 //! CloseableProvides and EmptySetMultibindingContributions: checks on Guice and Dagger `@Provides` methods.
 use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
-use super::annotation_args::annotation_arguments;
 use super::call_match::static_on_class;
 use super::fixes::Fix;
 use super::incompatible_calls::erased_at;
@@ -105,7 +104,7 @@ fn enclosing_class(node: Node) -> Option<Node> {
 fn dagger_one_module(context: &Context, class: Node) -> bool {
     annotations_of(class).into_iter().any(|annotation| {
         annotation_class(context, annotation).as_deref() == Some("dagger.Module")
-            && annotation_arguments(annotation).iter().any(|argument| {
+            && arguments(annotation).iter().any(|argument| {
                 argument.kind() == "element_value_pair" && argument.child_by_field_name("key").is_some_and(|key| ONE_MODULE_ARGUMENTS.contains(&context.text(key)))
             })
     })

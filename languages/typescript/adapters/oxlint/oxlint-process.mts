@@ -1,10 +1,14 @@
 import { type SpawnSyncReturns, spawn } from 'node:child_process';
-import { spawnSyncWithOutputFile, toolBinaryPath } from '../typed/tooling.mts';
+import { toolBinaryPath } from '../typed/tooling.mts';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { CONFIG_FILE_NAME } from '../../../../shared/config.mts';
-import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
-import { troubleshootingError, withTroubleshooting } from '../lint-engine/typed/tools.mts';
+import {
+  TROUBLESHOOTING_ANCHORS,
+  troubleshootingError,
+  withTroubleshooting,
+} from '../../../../shared/messages/troubleshooting.mts';
+import { spawnSyncWithOutputFile } from '../../../../core/tooling/output-file/output-file.mts';
 import { INCOMPATIBLE_MARKER } from '../lint-engine/compatibility/incompatible-package.mts';
 import { parseJson } from '../../../../shared/values/readers.mts';
 import { type Environment, withCompileCache } from '../../../../shared/processes/environment.mts';

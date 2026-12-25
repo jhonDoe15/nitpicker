@@ -1,5 +1,5 @@
 //! SpotBugs analyzes only a module's hand-written classes and puts generated ones on the aux class path. The engine
-//! reads `NP_SB_CONTEXT_ROOTS` the same way: files there are parsed and indexed but neither checked nor counted.
+//! reads `--spotbugs-context-roots` the same way: files there are parsed and indexed but neither checked nor counted.
 //! `expected/spotbugs-generated.json` holds what SpotBugs 4.9.8 with FindSecBugs 1.14.0 reported on the hand-written
 //! classes of `spotbugs-generated` and `spotbugs-generated-lombok` (Lombok 1.18.38) and
 //! `expected/spotbugs-generated-all.json` what it reports with `analyzeGenerated` on.
@@ -117,7 +117,7 @@ fn autovalue_and_mapstruct_output_is_context() {
 }
 
 /// The `_Rewritten` rows (file below the fixture, line, message) of `rule` over `fixture`, with `context` generated
-/// folders and `classes` as the audited class files, through the environment names of `prefix`.
+/// folders and `classes` as the audited class files, through the flags that start with `prefix`.
 fn rewritten_of(rule: &str, prefix: &str, fixture: &str, context: Option<&str>, classes: &str) -> Vec<(String, u64, String)> {
     let source = fixtures().join(fixture);
     let mut files = Vec::new();
@@ -132,9 +132,9 @@ fn rewritten_of(rule: &str, prefix: &str, fixture: &str, context: Option<&str>, 
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
     command.arg("--files").arg(&list).args(["--rules", rule, "--out"]).arg(&out);
     command.args((rule == "_SpotBugs").then_some("--spotbugs-exact"));
-    command.env(format!("{prefix}_AUDIT_CLASSES"), fixtures().join(classes));
+    command.arg(format!("{prefix}-audit-classes")).arg(fixtures().join(classes));
     if let Some(context) = context {
-        command.env(format!("{prefix}_CONTEXT_ROOTS"), fixtures().join(context));
+        command.arg(format!("{prefix}-context-roots")).arg(fixtures().join(context));
     }
     assert!(command.status().expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
@@ -156,14 +156,14 @@ fn rewritten_of(rule: &str, prefix: &str, fixture: &str, context: Option<&str>, 
 
 #[test]
 fn classes_a_processor_changed_are_named_as_error_prone_names_them() {
-    let spotbugs = rewritten_of("_SpotBugs", "NP_SB", "errorprone-processors-shapes", None, "errorprone-processors-shapes-classes");
-    let error_prone = rewritten_of("_ErrorProne", "NP_EP", "errorprone-processors-shapes", None, "errorprone-processors-shapes-classes");
+    let spotbugs = rewritten_of("_SpotBugs", "--spotbugs", "errorprone-processors-shapes", None, "errorprone-processors-shapes-classes");
+    let error_prone = rewritten_of("_ErrorProne", "--errorprone", "errorprone-processors-shapes", None, "errorprone-processors-shapes-classes");
     assert!(!spotbugs.is_empty());
     assert_eq!(spotbugs, error_prone);
 }
 
 #[test]
 fn processors_that_only_added_files_leave_no_rewritten_class() {
-    let rows = rewritten_of("_SpotBugs", "NP_SB", "errorprone-processors", Some("errorprone-processors-generated"), "errorprone-processors-classes");
+    let rows = rewritten_of("_SpotBugs", "--spotbugs", "errorprone-processors", Some("errorprone-processors-generated"), "errorprone-processors-classes");
     assert_eq!(rows, Vec::<(String, u64, String)>::new());
 }

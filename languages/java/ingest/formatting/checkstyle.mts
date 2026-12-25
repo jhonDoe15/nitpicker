@@ -1,7 +1,7 @@
 import {
   createIdentityCounter,
-  hashIdentity as untypedHashIdentity,
-  normalizeReportPath as untypedNormalizeReportPath,
+  hashIdentity,
+  normalizeReportPath,
   childrenNamed,
   parseXml,
   type XmlElement,
@@ -11,11 +11,6 @@ import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 type CheckstyleOptions = { readonly root?: string; readonly tool?: string };
 type Attributes = XmlElement['attrs'];
 type ParseErrors = Map<string, Set<string>>;
-
-const identityCounter: () => (identity: string) => string = createIdentityCounter;
-const hashIdentity: (prefix: string, parts: readonly string[]) => string = untypedHashIdentity;
-const normalizeReportPath: (value: string, root: string | undefined) => string | undefined =
-  untypedNormalizeReportPath;
 
 const CHECKSTYLE = 'checkstyle';
 const ERROR = 'error';
@@ -67,7 +62,7 @@ function fileFindings(
   if (filePath === undefined) {
     return [];
   }
-  const unique = identityCounter();
+  const unique = createIdentityCounter();
   return onceParseErrors(file, parseErrors).map((error): JavaFinding => {
     if (error.attrs['source'] === CHECKER) {
       return processingError(filePath, error.attrs['message'] ?? '', options);

@@ -1,7 +1,7 @@
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, nodeChildren, soleBodyValue } from '../typed/node-views.mts';
-import { preOrder } from '../../../../../../shared/traversal.mts';
+import { nodeChildren, soleBodyValue } from '../typed/node-views.mts';
+import { preOrder, chainOf } from '../../../../../../shared/traversal.mts';
 
 const SINGLETON_FLAGS = new Set([
   'Any',

@@ -1,4 +1,4 @@
-import { chainFrom } from '../typed/typed-scan.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import type { Item, Leaf, Node, Token, TokenState, Tree } from '../typed/operand-shapes.mts';
 import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
@@ -78,7 +78,7 @@ function genericEnd(state: TokenState, position: number): number | undefined {
   if (open === undefined || open.close !== undefined || !isGlued(state, position)) {
     return undefined;
   }
-  const end = chainFrom<GenericStep>({ index: position, depth: 0 }, (step: GenericStep) =>
+  const end = chainOf<GenericStep>({ index: position, depth: 0 }, (step: GenericStep) =>
     step.depth === 0 && step.index > position ? undefined : genericStep(state, step),
   ).at(-1);
   const closed = end !== undefined && end.depth === 0 && end.index > position;
@@ -119,7 +119,7 @@ function isPrefix(state: TokenState, position: number): boolean {
 
 function readOperand(state: TokenState, start: number): Operand | undefined {
   const atomAt = present(
-    chainFrom<{ position: number }>({ position: start }, ({ position }: { position: number }) =>
+    chainOf<{ position: number }>({ position: start }, ({ position }: { position: number }) =>
       isPrefix(state, position) ? { position: position + 1 } : undefined,
     ).at(-1),
   ).position;
@@ -130,7 +130,7 @@ function readOperand(state: TokenState, start: number): Operand | undefined {
   ) {
     return undefined;
   }
-  const ends = chainFrom<number>(atomAt + 1, (position: number) => postfixEnd(state, position));
+  const ends = chainOf<number>(atomAt + 1, (position: number) => postfixEnd(state, position));
   return { from: start, to: present(ends.at(-1)) };
 }
 
@@ -162,7 +162,7 @@ function typeAdvance(state: TokenState, { position, depth }: TypeStep): TypeStep
 
 function readType(state: TokenState, start: number): Operand | undefined {
   const end = present(
-    chainFrom<TypeStep>({ position: start, depth: 0 }, (step: TypeStep) =>
+    chainOf<TypeStep>({ position: start, depth: 0 }, (step: TypeStep) =>
       typeAdvance(state, step),
     ).at(-1),
   ).position;
@@ -199,7 +199,7 @@ function nextOperand(state: TokenState, sequence: Sequence, operand: Operand): O
 
 function readSequence(state: TokenState): Sequence | undefined {
   const sequence: Sequence = { operands: [], operators: [] };
-  const read = chainFrom<Operand>(readOperand(state, 0), (operand: Operand) =>
+  const read = chainOf<Operand>(readOperand(state, 0), (operand: Operand) =>
     nextOperand(state, sequence, operand),
   );
   return read.at(-1)?.to === state.items.length ? sequence : undefined;

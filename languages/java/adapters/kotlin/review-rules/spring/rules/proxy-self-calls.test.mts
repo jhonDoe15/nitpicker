@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  file,
-  findingFactory,
-  fn,
-  klass,
-  springFindings,
-  type Loose,
-} from '../test-support/spring-test-facts.mts';
+import { file, fn, klass, type Loose } from '../../test-support/loose-facts.mts';
+import { findingFactory } from '../../finding/review-finding.mts';
+import { springFindings } from '../test-support/spring-test-facts.mts';
 
 const IMPORTS = [
   'org.springframework.transaction.annotation.Transactional',

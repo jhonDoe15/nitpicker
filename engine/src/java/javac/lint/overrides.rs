@@ -1,7 +1,7 @@
 //! `deprecation` and `removal` that come from declarations rather than uses: a method that overrides or implements
 //! a deprecated one, a constructor that calls a deprecated superclass constructor without writing `super()`, and
 //! `@Deprecated` on a local variable or parameter, where it has no effect.
-use super::shown::{class_shown, method_shown};
+use super::shown::{annotated_parameters, class_shown, method_shown};
 use super::uses::method_use;
 use super::{DEPRECATION, Lint, status};
 use crate::engine::source::{children, parent};
@@ -178,7 +178,8 @@ fn declares(lint: &Lint, node: Node, method: &Method) -> bool {
 }
 
 fn report(lint: &Lint, line: usize, at: Node, removal: bool, class: &str, method: &Method) {
-    match method_shown(lint.index, class, method, &[]) {
+    let shown = if annotated_parameters(lint.index, class, method) { None } else { method_shown(lint.index, class, method, &[]) };
+    match shown {
         Some(symbol) => lint.warn(line, at, removal, symbol, class_shown(lint.index, class)),
         None => lint.hand_back(&[DEPRECATION, super::REMOVAL], at, "parameter types not known"),
     }

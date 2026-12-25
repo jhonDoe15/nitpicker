@@ -1,5 +1,6 @@
+use crate::java::helpers::arguments;
 use super::callers::Callers;
-use super::source::{Source, TYPES, arguments};
+use super::source::{Source, TYPES};
 use crate::engine::source::{children, named_children, walk};
 use crate::java::helpers::has_modifier;
 use tree_sitter::Node;

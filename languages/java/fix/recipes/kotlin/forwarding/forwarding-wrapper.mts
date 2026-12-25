@@ -1,5 +1,5 @@
 import type { RecipeFix } from '../../../../../../core/fix/typed/fix-types.mts';
-import { lineAt } from '../shared/kotlin-scan.mts';
+import { lineAt } from '../../../../../../shared/conventions/lines.mts';
 import { renamePlan, shapeOf, squashed } from '../shims/function-rename.mts';
 import type { Forwarded, Shape } from '../shims/function-rename.mts';
 import { projectRecipe } from '../shims/source-index.mts';

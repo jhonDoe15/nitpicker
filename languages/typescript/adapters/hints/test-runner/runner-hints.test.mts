@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  resolveHeadPolicy,
-  withHeadPolicyFile,
-} from '../../test-runners/typed/head-policy-views.mts';
+import { resolveHeadPolicy, withHeadPolicyFile } from '../../../preset/head-policy.mts';
 import { eslintMessageWithHint } from '../test-support/hint-input.mts';
 
 const REJECT = 'Expected the Promise rejection reason to be an Error.';

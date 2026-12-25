@@ -1,17 +1,7 @@
 import { existsSync } from 'node:fs';
-import { configError as untypedConfigError } from '../../../shared/config.mts';
-import {
-  filesUnder as untypedFilesUnder,
-  pathInside as untypedPathInside,
-} from '../../../shared/filesystem.mts';
+import { configError } from '../../../shared/config.mts';
+import { filesUnder, pathInside } from '../../../shared/filesystem.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
-
-const configError: (message: string) => Error = untypedConfigError;
-const pathInside: (root: string, relative: string) => string | undefined = untypedPathInside;
-const filesUnder: (
-  root: string,
-  options: { skipDirectory: (directory: unknown, entry: { name: string }) => boolean },
-) => Iterable<string> = untypedFilesUnder;
 
 type Markers = {
   readonly preset: string;

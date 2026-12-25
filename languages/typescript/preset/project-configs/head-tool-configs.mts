@@ -1,5 +1,5 @@
 import { messageOf } from '../../../../shared/values/readers.mts';
-import { precedenceLayers } from '../project-tools/typed/shared-views.mts';
+import { precedenceLayers } from '../../../../shared/conventions/tool-precedence.mts';
 import type {
   PrecedenceLayers,
   ToolPolicy,

@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceContext } from '../../../analysis/constant-resolution.mts';
 import { memberName } from '../../../analysis/test-code-analysis.mts';
-import { chainOf, nameOf } from '../../../typed/node-views.mts';
+import { nameOf } from '../../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../../shared/traversal.mts';
 import { lastOf } from '../../../../../../../../shared/lists/lists.mts';
 import { enclosingFunction } from '../../../../test-quality/test-calls.mts';
 import { ancestorsOf, argumentOwner, descendantsOf, given, referencesTo } from './flow.mts';

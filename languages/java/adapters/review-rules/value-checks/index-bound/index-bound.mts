@@ -1,7 +1,7 @@
 import { textAt } from '../../../reuse/source/jvm-members.mts';
 import { lineAt, openerAt, partnerAt } from '../../hidden-fields/own-regions.mts';
 import { INDEX_BOUND_RULE } from '../../../../catalog/rules/review-rule-names.mts';
-import { escapeRegExp as untypedEscape } from '../../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { forward } from '../../max-value-sums/source/source-file.mts';
 import { blockBranch, eachFrame, statementEnd } from '../scan.mts';
 import type { Branch, ValueCheck, ValueFound } from '../scan.mts';
@@ -17,8 +17,6 @@ const ACCEPTING = new RegExp(
   'u',
 );
 const LEAVES = new Set(['return', 'throw', 'continue', 'break']);
-
-const escapeRegExp: (value: string) => string = untypedEscape;
 
 type Pair = { readonly index: string; readonly owner: string };
 type IfStatement = { readonly index: number; readonly open: number; readonly close: number };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { messageOf } from '../typed/eslint-report.mts';
 import { singleSuggestionEdit, textEditOf } from './apply-suggestions.mts';
-import { isRuleSelected } from './typed/suggestion-views.mts';
+import { isRuleSelected } from './suggestion-rules.mts';
 
 describe('singleSuggestionEdit on a message ESLint left incomplete', () => {
   it('takes the single suggestion of a message with no rule', () => {

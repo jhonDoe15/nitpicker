@@ -200,7 +200,7 @@ impl Known {
             let mut lines: Vec<String> = calls.iter().flat_map(|(class, callees)| callees.iter().map(move |callee| format!("{class}\t{callee}"))).collect();
             lines.sort();
             if let Err(error) = std::fs::write(&path, lines.join("\n")) {
-                eprintln!("NP_SB_CALLS: cannot write {path}: {error}");
+                eprintln!("--debug spotbugs-calls: cannot write {path}: {error}");
             }
         }
         let visits = Visits::of(index, &calls);

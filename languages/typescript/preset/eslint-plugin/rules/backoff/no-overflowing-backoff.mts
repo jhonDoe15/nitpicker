@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { enclosingUnit } from '../support/flow/enclosing-unit.mts';
 import { escapeText as escapeRegExp, mathMethodOf, unwrap } from '../support/flow/guard-forms.mts';
 

@@ -1,4 +1,6 @@
-import { type Failure, failingTestEntries, testsFailHeadline } from '../../typed/reporting.mts';
+import type { Failure } from '../../typed/reporting.mts';
+import { failingTestEntries } from '../../../../../../shared/rules/failing-tests/failing-tests.mts';
+import { testsFailHeadline } from '../../../../../../shared/rules/finding-parts.mts';
 import { mockPinHeadline } from '../failure-lines.mts';
 import { testKey } from '../../../test-runners/reruns/rerun-verdict.mts';
 import type { RerunVerdict } from '../../../test-runners/reruns/rerun-verdict.mts';

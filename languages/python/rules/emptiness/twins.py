@@ -2,13 +2,10 @@
 
 import ast
 
+from nodes.values import is_none
 from smells.leaving import always_leaves
 
 SHRINKING = {"pop", "clear", "remove", "popleft"}
-
-
-def is_none(node):
-    return isinstance(node, ast.Constant) and node.value is None
 
 
 def is_plain_truth(test, names):

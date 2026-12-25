@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 
 function writtenValue(sourceCode: SourceCode, callee: TSESTree.Identifier): string[] {
   const definitions = variableNamed(sourceCode, callee)?.defs ?? [];

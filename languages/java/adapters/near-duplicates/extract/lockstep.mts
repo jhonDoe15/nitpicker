@@ -9,7 +9,8 @@ import type {
   FullContext,
   Pair,
 } from '../extract-types.mts';
-import { bindPair, chainOf } from '../jvm-views.mts';
+import { bindPair } from '../../../../../shared/fix/recipes/extract/bijection.mts';
+import { chainOf } from '../../../../../shared/traversal.mts';
 import { hasModifier } from './class-shape.mts';
 import {
   ancestorsWithin,

@@ -1,4 +1,4 @@
-import { MODULE_BUILD_FAILED_RULE as SHARED_MODULE_BUILD_FAILED_RULE } from '../../../../../shared/rules/finding-parts.mts';
+import { MODULE_BUILD_FAILED_RULE } from '../../../../../shared/rules/finding-parts.mts';
 import { toolTaskKeepsProject } from '../../gradle-reports/failed-task-reports.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
@@ -21,8 +21,6 @@ export type FailedToolRecord = {
 };
 type FailedBuild = { readonly output: string; readonly error: unknown };
 export type SkippedModule = { readonly path: string; readonly dir: string };
-
-const MODULE_BUILD_FAILED_RULE: string = SHARED_MODULE_BUILD_FAILED_RULE;
 const WENT_WRONG = /\* What went wrong:\n(?<first>[^\n]*)(?<rest>(?:\n(?:> | {2})[^\n]*)*)/gu;
 const CONFIGURATION_PROBLEM =
   '(?:A problem was|Some problems were) found with the configuration of';

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createToolContext } from '../test-support/typed/tool-context.mts';
+import { createToolContext } from '../python-tools.mts';
 import { ruffConfigFor } from './python-ruff-config.mts';
 
 const enabled = process.env['NITPICKER_PYTHON_E2E'] === '1';

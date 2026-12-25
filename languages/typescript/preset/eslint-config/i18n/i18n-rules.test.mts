@@ -4,7 +4,7 @@ import { defaultResolvedLayout } from '../../layout.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { i18nRuleNames, i18nRules } from './i18n-rules.mts';
 import { ruleNamed } from '../typed/rule-views.mts';
-import { lintFixture } from '../../failure-messages/test-support/typed/lint-fixture.mts';
+import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { i18nPlugin } from './i18n-plugin.mts';
 import { i18nScopeConfigFor } from './i18n-scope.mts';
 

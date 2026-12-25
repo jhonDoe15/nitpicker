@@ -1,8 +1,8 @@
 import {
-  conjunctionVerdict as untypedConjunctionVerdict,
-  disjunctionVerdict as untypedDisjunctionVerdict,
-  numberSamples as untypedNumberSamples,
-  isRelation as untypedIsRelation,
+  conjunctionVerdict,
+  disjunctionVerdict,
+  numberSamples,
+  isRelation,
 } from '../../../../../../shared/logic/comparisons/constant-verdicts.mts';
 import { isStable, nodeKey, nodeText, unwrapped } from './operand-terms.mts';
 import type { Forest, Token, Tree } from '../typed/operand-shapes.mts';
@@ -17,16 +17,6 @@ export type Verdict = {
   redundant?: ConstantComparison;
   deciding?: ConstantComparison;
 };
-type Combine = (
-  samples: Sample[],
-  first: ConstantComparison,
-  second: ConstantComparison,
-) => Verdict | undefined;
-
-const isRelation: (operator: string) => boolean = untypedIsRelation;
-const numberSamples: (first: number, second: number) => Sample[] = untypedNumberSamples;
-const conjunctionVerdict: Combine = untypedConjunctionVerdict;
-const disjunctionVerdict: Combine = untypedDisjunctionVerdict;
 
 const EQUALITIES = new Set(['==', '!=']);
 const MIRRORED = new Map<string, string>([

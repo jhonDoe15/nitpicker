@@ -16,7 +16,6 @@ import type {
 } from '../typed/process-types.mts';
 import { processEnvironment } from '../process-environment.config.mts';
 
-const troubleshoot: (message: string, anchor: string) => string = withTroubleshooting;
 function isSpawn(value: unknown): value is SpawnFunction {
   return typeof value === 'function';
 }
@@ -119,13 +118,13 @@ function describeFailure({
   const label = subcommand.startsWith('-') ? tool : `${tool} ${subcommand}`;
   const where = `the ${context.launcher.description} environment`;
   if (result.error?.code === 'ENOENT') {
-    return troubleshoot(
+    return withTroubleshooting(
       `${tool} was not found in ${where}: install it there (for example as a dev dependency), or set "python.environment" to the environment that has it${notFoundHint}`,
       TROUBLESHOOTING_ANCHORS.pythonToolMissing,
     );
   }
   if (result.error?.code === 'ETIMEDOUT') {
-    return troubleshoot(
+    return withTroubleshooting(
       `${label} timed out after ${minutesOf(timeoutMs)} minutes in ${where}`,
       TROUBLESHOOTING_ANCHORS.analyzerTimeout,
     );

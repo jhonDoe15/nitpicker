@@ -72,8 +72,6 @@ export type ResolvedLayout = {
   readonly testRoots: readonly string[];
 };
 
-export type GlobMatcher = { readonly test: (file: string) => boolean };
-
 export type HeadPolicy = Readonly<Record<string, unknown>>;
 export type ProjectChoices = Readonly<Record<string, ProjectChoice>>;
 export type Pins = Readonly<Record<string, unknown>>;

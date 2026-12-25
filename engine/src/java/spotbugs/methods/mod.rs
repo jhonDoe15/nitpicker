@@ -10,6 +10,7 @@ mod marked_params;
 mod relaxing;
 pub(crate) mod notify;
 
+use crate::java::helpers::class_body;
 use super::Context;
 use crate::engine::source::{children, named_children};
 use crate::java::types::scope::TYPE_DECLARATIONS;
@@ -26,11 +27,6 @@ fn bodies<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {
         }
         bodies(part, out);
     }
-}
-
-/// The class body of a declaration or of the `new` expression or enum constant carrying an anonymous class.
-fn body_of(class: Node) -> Option<Node> {
-    class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
 }
 
 /// The first statement of a body that does something: not a comment, not a bare declaration.
@@ -52,7 +48,7 @@ pub fn method_patterns<'a>(context: &Context<'a>, class: Node<'a>) {
     if !context.wants(&[booleans::PATTERN, booleans::OPTIONAL, equals::PATTERN, marked_params::PATTERN]) {
         return;
     }
-    let Some(body) = body_of(class) else { return };
+    let Some(body) = class_body(class) else { return };
     let Some(own) = context.resolver.scope.names.get(&class.id()) else { return };
     let mut found = Vec::new();
     for member in children(body) {

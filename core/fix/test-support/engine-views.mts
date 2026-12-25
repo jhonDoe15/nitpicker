@@ -1,12 +1,6 @@
 import { applyFixes as untypedApplyFixes } from '../engine/edits/apply-edits.mts';
-import { acceptFixes as untypedAcceptFixes } from '../engine/edits/check-fixes.mts';
-import { createSnapshot as untypedCreateSnapshot } from '../engine/edits/snapshot.mts';
-import {
-  activeRecipes as untypedActiveRecipes,
-  defineRecipes as untypedDefineRecipes,
-} from '../engine/recipes.mts';
+import { defineRecipes as untypedDefineRecipes } from '../engine/recipes.mts';
 import { runRecipes as untypedRunRecipes } from '../engine/run-recipes.mts';
-import { writeTexts as untypedWriteTexts } from '../engine/write-texts.mts';
 import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import type { Snapshot } from '../typed/edit-types.mts';
@@ -114,9 +108,6 @@ export function runRecipes(options: RunOptions): RunResult {
   return result;
 }
 
-export const createSnapshot: (projectRoot: string, names: readonly string[]) => Snapshot =
-  untypedCreateSnapshot;
-
 function isApplyOutcome(value: unknown): value is ApplyOutcome {
   return ['applied', 'changedMeanwhile', 'errors'].every((key) =>
     Array.isArray(fieldOf(value, key)),
@@ -134,28 +125,3 @@ export function applyFixes(
   }
   return outcome;
 }
-
-export const writeTexts: (
-  writer: FixWriter,
-  planned: readonly { readonly name: string; readonly bytes: Buffer; readonly text: string }[],
-  tool: string,
-) => { readonly written: readonly string[] } = untypedWriteTexts;
-
-type ActiveRecipes = {
-  bivarianceHack(
-    recipes: readonly object[],
-    options: { readonly preset: string; readonly selectedRules?: readonly string[] | undefined },
-  ): readonly object[];
-}['bivarianceHack'];
-
-export const activeRecipes: ActiveRecipes = untypedActiveRecipes;
-
-export const acceptFixes: (
-  planned: readonly {
-    readonly recipe: string;
-    readonly fix: { readonly edits: readonly object[] };
-  }[],
-) => {
-  readonly accepted: readonly { readonly recipe: string }[];
-  readonly skipped: readonly { readonly recipe: string }[];
-} = untypedAcceptFixes;

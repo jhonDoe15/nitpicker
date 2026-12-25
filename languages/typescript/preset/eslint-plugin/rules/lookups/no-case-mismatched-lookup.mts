@@ -4,7 +4,9 @@ import {
   isFunctionNode,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import { ancestorsOf, depthFirst, nodeChildren } from '../typed/node-views.mts';
+import { nodeChildren } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { unwrapped } from '../typed/syntax-views.mts';
 import { type Casing, hasCase, literalKeys, normalizedKey } from './case-keys.mts';
 

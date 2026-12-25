@@ -19,20 +19,13 @@ import {
 } from './test-support/java-cli-harness.mts';
 import { withHeadRunNotes, junitRunNotes, sarifRunNotes } from './test-support/run-notes.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
-import {
-  labelsOf,
-  linkSentence,
-  pickFields,
-  toolNames,
-  whereField,
-} from '../test-support/report-readers.mts';
-import { docsUrl as renderDocsUrl } from '../../../shared/messages/docs-url.mts';
+import { labelsOf, pickFields, toolNames, whereField } from '../test-support/report-readers.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
+import { docsUrl } from '../../../shared/messages/docs-url.mts';
 import { fieldOf, listOf, parseJson } from '../../../shared/values/readers.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
 
 await loadLanguages(['java', 'python', 'go']);
-
-const docsUrl: (page: string, anchor?: string) => string | undefined = renderDocsUrl;
 
 const EMPTY_JDEPS = { 'jdeps/jdeps.txt': '', 'jdeps/jdeps-classes.txt': '' };
 const addedField = unusedFieldMessage('added');
@@ -44,8 +37,6 @@ const xmlText = (text: string) =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&apos;');
 
-const CLONE_SIZE_NOTE =
-  'duplicates/duplicate-clone-size src/main/java/demo/First.java:3 Duplicate with src/main/java/demo/Second.java';
 const CLONE_MESSAGE = [
   'This code repeats src/main/java/demo/Second.java:3 (30 lines).',
   'Keep one copy and call it from both places.',
@@ -238,11 +229,8 @@ ${junitRunNotes(runNotes)}</testsuite>
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  duplicates/duplicate-clone: ${CLONE_MESSAGE}
-    src/main/java/demo/First.java:3
-Design notes for review (not failing): 2 new
-  ${CLONE_SIZE_NOTE} (lines 30)
-  ${CLONE_SIZE_NOTE} (tokens 381)
+  src/main/java/demo/First.java
+    line 3: ${CLONE_MESSAGE} [duplicates/duplicate-clone]
 Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `);
     expect({ exitCode: result.exitCode, output: result.text }).toEqual({
@@ -478,11 +466,9 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
         'Quality snapshot summary',
         '✖ 1 enforceable finding',
         unusedFieldConsoleEntry('legacy', 3),
-        `Design notes for review (not failing): ${String(3 + effectsNotes.length)} in the snapshot`,
-        ...effectsNotes,
-        '  coupling/coupling . dependencies summary (dependencies 0)',
-        '  coupling/coupling . modules summary (modules 0)',
-        '  coupling/coupling . packages summary (packages 0)',
+        ...(effectsNotes.length === 0
+          ? []
+          : ['Design note for review (not failing): 1 in the snapshot', ...effectsNotes]),
         'By analyzer:',
         `  java: 1 enforceable, ${String(3 + effectsNotes.length)} descriptive`,
         '  1 analyzer ran clean',

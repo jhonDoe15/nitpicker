@@ -1962,6 +1962,8 @@ impl<'a> Resolver<'a> {
                 wait(pattern, &mut pending);
                 continue;
             };
+            // A captured wildcard gives its upper bound, never the bound of a `? super`.
+            let actual = self.plain(actual);
             let pattern = match (pattern, &actual) {
                 (Type::Array(element), kind) if method.varargs && position + 1 == arguments.len() && !matches!(kind, Type::Array(_)) => element,
                 (other, _) => other,

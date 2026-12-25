@@ -66,7 +66,7 @@ by field. Per snapshot:
    one, as before (a failed main report still means no test report). Each source set of Error Prone is a family of its
    own (`languages/java/maven/errorprone/errorprone-families.mts`), and the custom rules and PMD are two
    (`languages/java/maven/pmd/maven-pmd-families.mts`). A call that leaves `--jdk` out is grouped with the calls that
-   give the JDK the environment names (`NITPICKER_JDK`, else `JAVA_HOME`), so structure, CPD, Checkstyle, the Spring
+   give the JDK that `JAVA_HOME` names, so structure, CPD, Checkstyle, the Spring
    architecture rules, the custom rules and PMD share one process; an Error Prone set gives the Error Prone JDK and, when it runs no annotation processor,
    `--synthetic-parameter-names`, both build-wide settings, so the sets group by them and usually form a process of
    their own, as does a call with a timeout of its own. A family the engine hands back runs as its own goal would: StructureMetrics, PMD CPD,

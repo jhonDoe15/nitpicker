@@ -31,8 +31,6 @@ import type {
   SpringView,
 } from './typed/spring-shapes.mts';
 
-const gateOf: (projectRoot: string) => (file: string) => boolean = foreignKeyGate;
-
 type FindingInput = {
   rule: string;
   file: string;
@@ -114,7 +112,7 @@ export function springFindings<Found>(
     projectFiles,
     projectRoot,
     javaRoots,
-    foreignKeys = gateOf(projectRoot),
+    foreignKeys = foreignKeyGate(projectRoot),
     sequenceIds = sequenceGate(projectRoot),
     rules = RULES,
     message = springMessage,

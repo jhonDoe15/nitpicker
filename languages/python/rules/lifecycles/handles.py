@@ -2,13 +2,13 @@ import ast
 
 from checks.common import dotted_name, finding
 from lifecycles.scopes import (
-    FUNCTIONS,
+    attribute_aliases,
     class_closers,
     methods_of,
     reachable_methods,
-    attribute_aliases,
     self_attribute,
 )
+from nodes.names import called_name
 
 RULE = "handle-unreleased-on-close"
 SCHEDULERS = {"call_later", "call_at", "call_repeatedly"}
@@ -18,16 +18,11 @@ TIMER_CALLS = {"threading.Timer", "Timer"}
 CANCEL_METHODS = {"cancel", "stop"}
 
 
-def method_name(call):
-    func = call.func
-    return func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
-
-
 def registrations(method, aliases):
     for node in ast.walk(method):
         if not isinstance(node, ast.Call):
             continue
-        name = method_name(node)
+        name = called_name(node)
         dotted = dotted_name(node.func, aliases) or ""
         if name in SCHEDULERS and isinstance(node.func, ast.Attribute):
             yield node, "handle", name
@@ -95,7 +90,7 @@ def loop_cancelled(method, aliases):
             if source is None and isinstance(node.iter, ast.Name):
                 source = aliases.get(node.iter.id)
             if source is not None and any(
-                isinstance(n, ast.Call) and method_name(n) in CANCEL_METHODS
+                isinstance(n, ast.Call) and called_name(n) in CANCEL_METHODS
                 for n in ast.walk(node)
             ):
                 yield source
@@ -103,7 +98,7 @@ def loop_cancelled(method, aliases):
 
 def passed_attributes(method):
     for node in ast.walk(method):
-        if isinstance(node, ast.Call) and method_name(node) not in CANCEL_METHODS:
+        if isinstance(node, ast.Call) and called_name(node) not in CANCEL_METHODS:
             for arg in node.args:
                 if self_attribute(arg) is not None:
                     yield self_attribute(arg)
@@ -119,7 +114,7 @@ def releases(methods):
             attribute = cancelled_by_call(call, aliases)
             if attribute is not None:
                 cancelled.add(attribute)
-            name = method_name(call)
+            name = called_name(call)
             removed = removed or name == "remove_signal_handler"
             restored = restored or (name == "signal" and bool(call.args))
     return cancelled, removed, restored

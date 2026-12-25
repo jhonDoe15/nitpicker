@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { escapeRegExp } from '../typed/regex-views.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import {
   fieldOf,
   listOf,

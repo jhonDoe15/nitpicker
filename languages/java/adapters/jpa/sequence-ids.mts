@@ -6,17 +6,12 @@ export const SEQUENCE_RULE = 'JpaSequenceIds';
 
 type KindOf = (file: string) => string | undefined;
 
-const kindsOf: (
-  projectRoot: string,
-  files: unknown,
-  options: { separateMariadb: boolean },
-) => KindOf = databaseKinds;
-const projectFilesOf: (projectRoot: string) => unknown = schemaProjectFiles;
-
 export function sequenceGate(projectRoot: string): (file: string) => boolean {
   let kindOf: KindOf | undefined;
   return (file) => {
-    kindOf ??= kindsOf(projectRoot, projectFilesOf(projectRoot), { separateMariadb: true });
+    kindOf ??= databaseKinds(projectRoot, schemaProjectFiles(projectRoot), {
+      separateMariadb: true,
+    });
     return kindOf(file) !== 'mysql';
   };
 }

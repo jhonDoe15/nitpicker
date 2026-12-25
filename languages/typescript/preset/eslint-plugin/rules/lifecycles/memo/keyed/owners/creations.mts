@@ -1,12 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import {
-  ancestorsOf,
-  depthFirst,
-  functionBinding,
-  nameOf,
-  variableNamed,
-  type SourceCode,
-} from '../../../../typed/node-views.mts';
+import { functionBinding, nameOf, type SourceCode } from '../../../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../../../shared/traversal.mts';
+import { variableNamed, ancestorsOf } from '../../../../analysis/ancestry/ancestry.mts';
 import { astChildren, isFunctionNode, type FunctionNode } from '../../../scope/close-scopes.mts';
 
 type ClassNode = TSESTree.ClassDeclaration | TSESTree.ClassExpression;

@@ -22,8 +22,6 @@ import {
   temporaryCacheFolder,
 } from '../../../core/tooling/cache-folder/writable-folder.mts';
 
-const explained: (message: string) => Error = explainedError;
-
 function optionalTexts(value: unknown): string[] | undefined {
   return Array.isArray(value) ? textsOf(value) : undefined;
 }
@@ -53,7 +51,7 @@ export function jacocoPlugin(pinned: unknown, modules: readonly unknown[] = []):
       (module) =>
         `${textOf(fieldOf(module, 'coordinates'))} ${textOf(fieldOf(module, JACOCO_AGENT))}`,
     );
-    throw explained(
+    throw explainedError(
       `The Maven modules bind different JaCoCo agent versions (${listed.join(', ')}). A test JVM ` +
         "can hold one JaCoCo agent version, and nitpicker runs the project's own: set one " +
         'jacoco-maven-plugin version for every module',

@@ -8,7 +8,6 @@ import {
   DEFAULT_CRAP_SCORE_LIMIT,
   DUPLICATES_MODE,
   FUNCTION_STRUCTURE_LIMITS,
-  LANGUAGES,
   MESSAGES,
   MINIMUM_BRANCH_COVERAGE,
   RULES,
@@ -16,6 +15,7 @@ import {
   mutantRuleId,
   renderMessage,
 } from './policy.mts';
+import { PRESET_IDS } from './languages/presets.mts';
 
 const sharedRoot = import.meta.dirname;
 
@@ -67,7 +67,7 @@ describe('shared policy', () => {
     const ids = RULES.map((rule) => rule.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(RULES.map((rule) => [rule.id, Object.keys(rule.enforcedBy).sort()])).toEqual(
-      RULES.map((rule) => [rule.id, [...LANGUAGES].sort()]),
+      RULES.map((rule) => [rule.id, [...PRESET_IDS].sort()]),
     );
   });
 

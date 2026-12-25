@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name
+from nodes.values import is_singleton
 
 MUTABLE_CONSTRUCTORS = {
     "dict",
@@ -63,13 +64,9 @@ FROZEN_SETTINGS = {"frozen": True, "allow_mutation": False}
 NO_ALIASES = ({}, {})
 
 
-def is_constant(node, value):
-    return isinstance(node, ast.Constant) and node.value is value
-
-
 def frozen_keywords(call):
     return any(
-        is_constant(keyword.value, FROZEN_SETTINGS.get(keyword.arg, ()))
+        is_singleton(keyword.value, FROZEN_SETTINGS.get(keyword.arg, ()))
         for keyword in call.keywords
     )
 
@@ -88,7 +85,7 @@ def frozen_mapping(value):
         return False
     return any(
         isinstance(key, ast.Constant)
-        and is_constant(item, FROZEN_SETTINGS.get(key.value, ()))
+        and is_singleton(item, FROZEN_SETTINGS.get(key.value, ()))
         for key, item in zip(value.keys, value.values)
     )
 
@@ -96,7 +93,7 @@ def frozen_mapping(value):
 def frozen_config(statement):
     return any(
         isinstance(target, ast.Name)
-        and is_constant(value, FROZEN_SETTINGS.get(target.id, ()))
+        and is_singleton(value, FROZEN_SETTINGS.get(target.id, ()))
         for item in statement.body
         for target, value in assigned_pairs(item)
     )

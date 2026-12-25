@@ -1,12 +1,7 @@
 //! `null-targets.mts`: the names a null test is about and the node walks the rule uses.
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
-
-const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
-
-pub fn is_function_node(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
 
 pub fn target_key(node: Node) -> Option<String> {
     if node.is("Identifier") {
@@ -75,7 +70,7 @@ pub fn collect_nodes<'v>(root: Node<'v>, enters: impl Fn(Node<'v>) -> bool) -> V
     while at < visited.len() {
         let node = visited[at];
         at += 1;
-        if !is_function_node(node) || enters(node) {
+        if !is_function(node) || enters(node) {
             visited.extend(own_children(node));
         }
     }

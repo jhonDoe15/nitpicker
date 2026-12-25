@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { affectedModules as untypedAffectedModules } from '../../builds/change-scope/affected/affected-modules.mts';
+import { affectedModules } from '../../builds/change-scope/affected/affected-modules.mts';
 
 type ScopeModule = {
   readonly coordinates: string;
@@ -24,11 +24,6 @@ type Scope<T> = {
   readonly notAffected: string[];
   readonly selection: string[];
 };
-
-const affectedModules: (options: {
-  readonly modules: readonly GraphModule[];
-  readonly changedFiles: readonly string[] | undefined;
-}) => ReadonlySet<string> | undefined = untypedAffectedModules;
 
 function posix(from: string, to: string): string {
   return path.relative(from, to).replaceAll('\\', '/') || '.';

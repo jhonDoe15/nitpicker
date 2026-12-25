@@ -1,8 +1,10 @@
 import ast
 
 from checks.common import dotted_name
+from nodes.names import mentions
+from nodes.positions import position
 from signatures.annotations import FUNCTION_TYPES
-from signatures.scopes import key_of, position
+from signatures.scopes import key_of
 
 COPY_CONSTRUCTORS = {
     "list",
@@ -59,12 +61,6 @@ def is_empty_display(node):
     if isinstance(node, (ast.List, ast.Set)):
         return not node.elts
     return isinstance(node, ast.Dict) and not node.keys
-
-
-def mentions(node, name):
-    return any(
-        isinstance(item, ast.Name) and item.id == name for item in ast.walk(node)
-    )
 
 
 def under_test_of(node, name, context):

@@ -8,6 +8,7 @@ pub(crate) mod json;
 mod narrowing;
 pub(crate) mod unknown_field;
 
+use crate::typescript::rules::support::nodes::literal_text;
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -21,24 +22,19 @@ static GRAMMAR_PACKAGE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^((?:@[0-9A-Za-z_.-]+/)?tree-sitter-[0-9A-Za-z_-]+)(?:/[^\n\r\x{2028}\x{2029}]*)?$").expect("pattern"));
 static WASM_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"tree-sitter-([0-9A-Za-z_-]+)\.wasm").expect("pattern"));
 
-fn literal_source(node: Option<Node>) -> Option<String> {
-    let node = node.filter(|node| node.is("Literal") && matches!(node.get("value"), Value::Text(..)))?;
-    node.text("value").map(|value| value.into_owned())
-}
-
 /// `sourceOf`: the module an import, a dynamic import or a `require(...)` call names.
 pub fn source_of(node: Node) -> Option<String> {
     if node.is("ImportDeclaration") || node.is("ImportExpression") {
-        return literal_source(node.node("source"));
+        return literal_text(node.node("source"));
     }
     let required = node.is("CallExpression") && node.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("require"));
-    if required { literal_source(node.list("arguments").first().copied().flatten()) } else { None }
+    if required { literal_text(node.list("arguments").first().copied().flatten()) } else { None }
 }
 
 /// `stringText`: the value of a string literal or the cooked text of a template part.
 pub fn string_text(node: Node) -> Option<String> {
     if node.is("Literal") {
-        return literal_source(Some(node));
+        return literal_text(Some(node));
     }
     match node.get("value") {
         Value::Node(index) => node.view.at(index).text("cooked").map(|cooked| cooked.into_owned()),

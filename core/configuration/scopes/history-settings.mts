@@ -1,5 +1,5 @@
 import { configError } from '../../../shared/config.mts';
-import { isPlainObject } from '../views/config-views.mts';
+import { isPlainObject } from '../../../shared/values/readers.mts';
 import { CO_CHANGE_LIMITS } from '../../../shared/project-rules/hygiene-rules.mts';
 import { suggestionOrAllowed } from '../../../shared/messages/closest-match.mts';
 

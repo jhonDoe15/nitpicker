@@ -1,7 +1,5 @@
-import { configError } from '../../../../shared/config.mts';
-import { isPlainObject } from '../../views/config-views.mts';
-import { isNonEmptyString } from '../../views/validation-views.mts';
-import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import { configError, isNonEmptyString } from '../../../../shared/config.mts';
+import { fieldOf, textOf, isPlainObject } from '../../../../shared/values/readers.mts';
 
 const STEPS_KEY = 'steps';
 const PROTOCOL_KEYS = ['type', 'open', 'close', STEPS_KEY, 'reason'];

@@ -2,8 +2,9 @@ import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { EFFECTS_MESSAGES } from '../../adapters/effects/effects-messages.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from '../catalog-rules.mts';
-import { asSentence, entriesFrom, guideCell } from '../typed/entry-views.mts';
-import type { RuleEntry } from '../typed/entry-views.mts';
+import { asSentence, entriesFrom } from '../../../../shared/reference/entry.mts';
+import { guideCell } from '../../../../shared/reference/build/guide-tables.mts';
+import type { RuleEntry } from '../../../../shared/reference/typed/entry-types.mts';
 
 type Sample = Readonly<Record<string, unknown>>;
 

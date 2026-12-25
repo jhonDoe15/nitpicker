@@ -1,23 +1,20 @@
 import type TypeScript from 'typescript';
-import { resolveModuleSpecifier as untypedResolve } from '../../../../modules/module-resolution.mts';
-import { depthFirst } from '../../typed/node-views.mts';
+import { resolveModuleSpecifier } from '../../../../modules/module-resolution.mts';
 import { ts, untypedExpression } from '../../typed/typescript-views.mts';
-import { parsedFile, readStamped, type StampedCache } from '../support/typed-sources.mts';
+import { parsedFile, type StampedCache } from '../support/typed-sources.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
+import { readStamped } from '../../../../modules/stamped-file-cache.mts';
 
 type Source = TypeScript.SourceFile;
 type Callable = TypeScript.FunctionLikeDeclaration;
 type Declared = { readonly callable: Callable | undefined };
 export type Found = Declared & { readonly source: Source };
-type Resolution = { readonly kind: string; readonly path?: string };
 type Place = { readonly source: Source; readonly name: string; readonly depth: number };
 type Lookup =
   | (Place & { readonly scope: 'module' | 'exports' })
   | (Place & { readonly scope: 'file'; readonly specifier: string });
 type FileLookup = Extract<Lookup, { readonly scope: 'file' }>;
 type Candidate = Found | Lookup;
-
-const resolveModuleSpecifier: (written: string, containingFile: string) => Resolution =
-  untypedResolve;
 export const MAX_DEPTH = 8;
 const DEFAULT_EXPORT = 'default';
 const MODULE = 'module';

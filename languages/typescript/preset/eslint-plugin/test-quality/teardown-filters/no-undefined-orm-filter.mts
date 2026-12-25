@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { contains } from '../../rules/typed/node-views.mts';
+import { contains } from '../../rules/analysis/ancestry/ancestry.mts';
 import { bulkWrite } from './bulk-writes.mts';
 import { inSetup, setByOuterSetup, teardownOf } from './callbacks.mts';
 import { type Context, filteredNames } from './filtered-names.mts';

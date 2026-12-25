@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { httpWithoutTimeout as untypedHttpWithoutTimeout } from '../security/clients.mts';
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { httpWithoutTimeout } from '../security/clients.mts';
 
-const httpWithoutTimeout: Check<Ruled> = untypedHttpWithoutTimeout;
 const REQUEST = '    val request = HttpRequest.newBuilder(uri).build()';
 
 function lines(source: string[]): number[] {

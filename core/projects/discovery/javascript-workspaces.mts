@@ -4,11 +4,8 @@ import { parseYaml } from '../../tooling/yaml/yaml-documents.mts';
 import { isNonEmptyString } from '../../../shared/config.mts';
 import { fieldOf, fieldsOf } from '../../../shared/values/readers.mts';
 import type { WorkspaceDeclaration } from '../project-types.mts';
-import { globMatcher as untypedGlobMatcher } from '../../../shared/paths/glob.mts';
+import { globMatcher } from '../../../shared/paths/glob.mts';
 import { classExpander } from '../../../shared/paths/classes/class-globs.mts';
-
-type Matcher = { test(path: string): boolean };
-const globMatcher: (glob: string) => Matcher = untypedGlobMatcher;
 
 const MANIFEST_ORIGIN = 'package.json workspaces';
 const PNPM_ORIGIN = 'pnpm-workspace.yaml';

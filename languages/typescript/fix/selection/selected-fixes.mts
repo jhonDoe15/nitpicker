@@ -1,9 +1,6 @@
 import { singleSuggestionEdit, textEditOf } from '../suggestions/apply-suggestions.mts';
-import {
-  isListedSuggestion,
-  suggestionName,
-  type LintMessage,
-} from '../suggestions/typed/suggestion-views.mts';
+import type { LintMessage } from '../suggestions/typed/suggestion-views.mts';
+import { isListedSuggestion, suggestionName } from '../suggestions/suggestion-rules.mts';
 
 type Edit = {
   readonly start: number;

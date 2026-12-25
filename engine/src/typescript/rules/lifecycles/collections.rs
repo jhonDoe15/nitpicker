@@ -1,4 +1,4 @@
-use super::close_scopes::{is_function, literal_string, name_of, unwrap_expression};
+use crate::typescript::rules::support::nodes::{is_function, literal_string, name_of, unwrap_expression};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;

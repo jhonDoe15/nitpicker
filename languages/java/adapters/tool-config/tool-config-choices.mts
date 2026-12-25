@@ -1,13 +1,13 @@
 import path from 'node:path';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
+import { resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import {
-  missingProjectConfig as untypedMissingProjectConfig,
-  precedenceLayers as untypedPrecedenceLayers,
+  missingProjectConfig,
+  precedenceLayers,
 } from '../../../../shared/conventions/tool-precedence.mts';
 import { fieldOf, fieldsOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { JavaPolicy } from '../typed/java-values.mts';
-import type { PrecedenceLayers, ToolChoice } from './declared/declared-types.mts';
+import type { ToolChoice } from './declared/declared-types.mts';
 import type { ProjectChoice, PropertyDirectories } from './pmd-types.mts';
 import { JAVA_ASSERTION_HELPERS } from '../../catalog/conventions/java-conventions.mts';
 import { PROJECT_TOOL_CONFIGS } from '../../../../core/tooling/runner-language/precedence-tools.mts';
@@ -22,10 +22,6 @@ function isProjectChoice(choice: ProjectChoice | ToolChoice | undefined): choice
 function toolChoiceOf(choice: ProjectChoice | ToolChoice | undefined): ToolChoice | undefined {
   return choice !== undefined && 'arguments' in choice ? choice : undefined;
 }
-
-const resolveInside: (root: string, file: string) => string | undefined = untypedResolveInside;
-const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
-const precedenceLayers: (precedence?: string[]) => PrecedenceLayers = untypedPrecedenceLayers;
 
 export type ToolChoices = Readonly<Record<string, ProjectChoice | ToolChoice>>;
 

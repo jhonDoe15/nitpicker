@@ -1,13 +1,7 @@
 import path from 'node:path';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
-import { depthFirst as untypedDepthFirst } from '../../../../../shared/traversal.mts';
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
-const depthFirst: (
-  root: string,
-  children: (value: string) => readonly string[],
-) => Iterable<string> = untypedDepthFirst;
+import { depthFirst } from '../../../../../shared/traversal.mts';
 
 export const PROJECT_ROOT = '.';
 

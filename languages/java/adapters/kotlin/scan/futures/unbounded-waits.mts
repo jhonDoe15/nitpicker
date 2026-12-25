@@ -3,7 +3,7 @@ import {
   REACTOR_BLOCK_WITHOUT_TIMEOUT,
   UNBOUNDED_WAIT,
 } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { EVIDENCE_CALLS } from './evidence-calls.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import { publisherIsLimited } from '../limits/publisher-limits.mts';

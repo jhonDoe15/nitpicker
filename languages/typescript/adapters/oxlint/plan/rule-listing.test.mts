@@ -6,12 +6,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import {
-  called,
-  checkoutModulePath,
-  importClosure,
-  transpiled,
-} from '../test-support/analyzer-views.mts';
+import { called, transpiled } from '../test-support/analyzer-views.mts';
+import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import { importClosure } from '../../../../../shared/import-closure.mts';
 import { environmentWithoutGit } from '../../../../../shared/test-support/environment/git-free-environment.mts';
 
 const PACKAGE_ROOT = realpathSync(path.resolve(import.meta.dirname, '../../../../..'));

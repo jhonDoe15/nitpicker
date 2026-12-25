@@ -1,7 +1,8 @@
 //! The rules on calls each test makes: `no-git-repository-per-test`, `no-node-process-per-test` and
 //! `no-server-or-worker-per-test`.
+use crate::typescript::rules::runtime::processes::bindings::subprocess_bindings;
 use super::per_test_reports;
-use super::subprocess::{describe_subprocess, git_subcommand, subprocess_bindings};
+use super::subprocess::{describe_subprocess, git_subcommand};
 use super::wrapper::describe_wrapper_call;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{imported_callee_name, module_bindings};

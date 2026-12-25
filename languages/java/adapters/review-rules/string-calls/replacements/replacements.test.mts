@@ -1,19 +1,13 @@
 import { EXPANDING_REPLACEMENT_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
-import {
-  type LocatedFinding,
-  type ReadFindings,
-  ruleLineRunners,
-} from '../../test-support/scratch-scanner.mts';
+import { ruleLineRunners } from '../../test-support/scratch-scanner.mts';
 import { parseSource } from '../../max-value-sums/source/source-file.mts';
-import { readStringCallFindings as untypedRead } from '../string-calls.mts';
+import { readStringCallFindings } from '../string-calls.mts';
 import { findExpandingReplacements } from './replacements.mts';
-
-const read: ReadFindings<LocatedFinding> = untypedRead;
 
 const { java, kotlin } = ruleLineRunners({
   prefix: 'nitpicker-jvm-replacement-',
-  read,
+  read: readStringCallFindings,
   rule: EXPANDING_REPLACEMENT_RULE,
   className: 'Fill',
   javaImports: 'import java.util.regex.Matcher;\n',

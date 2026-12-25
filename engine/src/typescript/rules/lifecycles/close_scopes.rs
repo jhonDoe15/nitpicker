@@ -1,50 +1,10 @@
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::nodes::{is_function, key_name, name_of, unwrap_expression};
+use crate::typescript::rules::support::view::Node;
 
 const CLOSE_NAMES: [&str; 11] = [
     "close", "dispose", "destroy", "shutdown", "stop", "teardown", "disconnect", "end", "onModuleDestroy", "onApplicationShutdown",
     "beforeApplicationShutdown",
 ];
-
-pub fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
-}
-
-pub fn unwrap_expression(mut node: Node) -> Node {
-    while matches!(node.kind(), "TSAsExpression" | "TSSatisfiesExpression" | "TSNonNullExpression" | "ChainExpression") {
-        match node.node("expression") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
-
-pub fn literal_string(node: Node) -> Option<String> {
-    if !node.is("Literal") {
-        return None;
-    }
-    match node.get("value") {
-        value @ Value::Text(..) => node.view.text(value).map(|text| text.into_owned()),
-        _ => None,
-    }
-}
-
-fn key_name(key: Node, computed: bool) -> Option<String> {
-    if key.is("Identifier") && !computed {
-        return name_of(Some(key));
-    }
-    if let Some(text) = literal_string(key) {
-        return Some(text);
-    }
-    if key.is("MemberExpression") && name_of(key.node("object")).as_deref() == Some("Symbol") {
-        return matches!(name_of(key.node("property")).as_deref(), Some("dispose" | "asyncDispose")).then(|| "dispose".to_string());
-    }
-    None
-}
 
 pub fn function_name(function: Node) -> Option<String> {
     if let Some(id) = function.node("id") {

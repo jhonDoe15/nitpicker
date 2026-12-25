@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  fn,
-  importOf,
-  klass,
-  parameter,
-  scope,
-  type Loose,
-} from '../../test-support/spring-test-facts.mts';
+import { fn, importOf, klass, parameter, type Loose } from '../../../test-support/loose-facts.mts';
+import { scope } from '../../test-support/spring-test-facts.mts';
 import { annotation, invocation, memberScopes, reported } from './test-support/rule-facts.mts';
 
 const CLIENT = 'org.springframework.web.client';
