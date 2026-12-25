@@ -69,17 +69,22 @@ function returnedToTheRunner(value: TSESTree.Node): boolean {
   return owner !== undefined && given(owner) !== 'away';
 }
 
+function keptReferences(context: SourceContext, value: TSESTree.Node): TSESTree.Node[] {
+  const id = keptIn(value, value.parent);
+  return id === undefined ? [] : referencesTo(context, id);
+}
+
 export function waited(context: SourceContext, node: TSESTree.Node): boolean {
   const pending = [{ node, depth: 0 }];
+  const expanded = new Set<TSESTree.Node>();
   for (const step of pending) {
     const value = chained(step.node);
-    const { parent } = value;
-    if (handedStraightBack(value, parent) || returnedToTheRunner(value)) {
+    if (handedStraightBack(value, value.parent) || returnedToTheRunner(value)) {
       return true;
     }
-    const id = keptIn(value, parent);
-    if (step.depth < MAX_DEPTH && id !== undefined) {
-      for (const reference of referencesTo(context, id)) {
+    if (step.depth < MAX_DEPTH && !expanded.has(value)) {
+      expanded.add(value);
+      for (const reference of keptReferences(context, value)) {
         pending.push({ node: reference, depth: step.depth + 1 });
       }
     }

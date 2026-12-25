@@ -149,3 +149,9 @@ it('returns its sleep', () => clock.sleep(10)); // sleeps
 it('waits on a queue', async () => {
   await queue.wait(5);
 });
+
+it('keeps a sleep in names that hold each other', () => {
+  var first = clock.sleep(10);
+  var second = first;
+  var first = second;
+});

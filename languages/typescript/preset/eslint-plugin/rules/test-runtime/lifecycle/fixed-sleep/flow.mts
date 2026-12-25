@@ -168,7 +168,9 @@ function givenTo(owner: Call | undefined): Given | undefined {
   return owner === undefined ? undefined : given(owner);
 }
 
-type Verdict = 'slow-work' | 'waited-for' | 'ask-outer';
+const SLOW_WORK = 'slow-work';
+
+type Verdict = typeof SLOW_WORK | 'waited-for' | 'ask-outer';
 
 function leavesTheTest(context: SourceContext, fn: TSESTree.Node, to?: Given): boolean {
   return to === 'away' || (to === undefined && givenAway(context, fn));
@@ -176,7 +178,7 @@ function leavesTheTest(context: SourceContext, fn: TSESTree.Node, to?: Given): b
 
 function verdictOf(context: SourceContext, fn: TSESTree.Node, sleep: TSESTree.Node): Verdict {
   if (runByOthers(fn)) {
-    return 'slow-work';
+    return SLOW_WORK;
   }
   const owner = argumentOwner(fn);
   const to = givenTo(owner);
@@ -187,14 +189,14 @@ function verdictOf(context: SourceContext, fn: TSESTree.Node, sleep: TSESTree.No
     return 'ask-outer';
   }
   const slow = (owner !== undefined && isMocked(owner)) || !assertsAfter(fn, sleep);
-  return slow ? 'slow-work' : 'waited-for';
+  return slow ? SLOW_WORK : 'waited-for';
 }
 
 export function handedOver(context: SourceContext, node: TSESTree.Node): boolean {
   for (const fn of ancestorsOf(node).filter((ancestor) => isFunctionNode(ancestor))) {
     const verdict = verdictOf(context, fn, node);
     if (verdict !== 'ask-outer') {
-      return verdict === 'slow-work';
+      return verdict === SLOW_WORK;
     }
   }
   return false;

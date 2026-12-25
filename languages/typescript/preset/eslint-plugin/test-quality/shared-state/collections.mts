@@ -118,7 +118,7 @@ type Placed = {
 type Lookup = { readonly node: TSESTree.Node; readonly depth: number };
 
 function placedOrCalledFrom(scan: Scan, { node, depth }: Lookup): Placed[] | Lookup[] {
-  for (let fn = enclosingFunction(node); fn !== undefined; fn = enclosingFunction(fn)) {
+  for (const fn of chainOf<TSESTree.Node>(enclosingFunction(node), enclosingFunction)) {
     const place = placeOf(scan.callbacks, fn);
     if (place !== undefined) {
       return [{ place, position: node.range[0] }];
@@ -132,16 +132,20 @@ function placedOrCalledFrom(scan: Scan, { node, depth }: Lookup): Placed[] | Loo
   return [{ place: 'elsewhere', position: node.range[0] }];
 }
 
+function sort(found: Placed | Lookup, placed: Placed[], pending: Lookup[]): void {
+  if ('place' in found) {
+    placed.push(found);
+  } else {
+    pending.push(found);
+  }
+}
+
 function places(scan: Scan, reference: TSESTree.Node): Placed[] {
   const pending: Lookup[] = [{ node: reference, depth: 0 }];
   const placed: Placed[] = [];
   for (const lookup of pending) {
     for (const found of placedOrCalledFrom(scan, lookup)) {
-      if ('place' in found) {
-        placed.push(found);
-      } else {
-        pending.push(found);
-      }
+      sort(found, placed, pending);
     }
   }
   return placed;
