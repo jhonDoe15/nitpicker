@@ -44,12 +44,17 @@ describe('quality diff finding identities', () => {
         symbol: other,
         identity: `near-duplicate:src/${first}.ts#${first}|src/${other}.ts#${other}`,
       });
-    const compare = (edited: string, [base, head]: readonly (readonly [string, string])[][]) => {
+    const compare = (
+      edited: readonly string[],
+      [base, head]: readonly (readonly [string, string])[][],
+    ) => {
       const { newFindings } = compareFindings({
         baseFindings: (base ?? []).map((pair) => copyOf(...pair)),
         headFindings: (head ?? []).map((pair) => copyOf(...pair)),
         touchedCode: {
-          changedLines: new Map([[`src/${edited}.ts`, { added: false, ranges: [[1, 2]] }]]),
+          changedLines: new Map(
+            edited.map((name) => [`src/${name}.ts`, { added: false, ranges: [[1, 2]] }]),
+          ),
           isStrictRule: () => false,
         },
       });
@@ -59,19 +64,19 @@ describe('quality diff finding identities', () => {
       others.map((other): [string, string] => [first, other]);
 
     it('counts a new copy that sorts first once', () => {
-      expect(compare('a', [group('b', 'c', 'd'), group('a', 'b', 'c', 'd')])).toEqual(['b']);
+      expect(compare(['a'], [group('b', 'c', 'd'), group('a', 'b', 'c', 'd')])).toEqual(['b']);
     });
 
     it('counts nothing when the first copy is gone', () => {
-      expect(compare('a', [group('a', 'b', 'c', 'd'), group('b', 'c', 'd')])).toEqual([]);
+      expect(compare(['a'], [group('a', 'b', 'c', 'd'), group('b', 'c', 'd')])).toEqual([]);
     });
 
     it('counts a new copy of a function whose old copy is gone', () => {
-      expect(compare('a', [group('b', 'c'), group('a', 'c')])).toEqual(['c']);
+      expect(compare(['a'], [group('b', 'c'), group('a', 'c')])).toEqual(['c']);
     });
 
-    it('counts a new copy when one of the old copies was edited too', () => {
-      expect(compare('c', [group('b', 'c'), group('a', 'b', 'c')])).toEqual(['c']);
+    it('counts both when one of the old copies was edited too', () => {
+      expect(compare(['a', 'c'], [group('b', 'c'), group('a', 'b', 'c')])).toEqual(['b', 'c']);
     });
   });
 

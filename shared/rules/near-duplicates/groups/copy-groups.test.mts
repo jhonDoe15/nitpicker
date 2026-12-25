@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NearFinding } from '../../../near-duplicates/engine.mts';
 import { javascriptUnits } from '../../../near-duplicates/test-support/javascript.mts';
+import { firstOf } from '../../facts/test-support/fact-fixtures.mts';
 import type { FactUnit } from '../../facts/typed/fact-types.mts';
 import { nearDuplicateFindings } from '../near-duplicates.mts';
 
@@ -15,8 +16,8 @@ function unitOf({ name, file = 'src/rows.js', limit = 10 }: Named): FactUnit {
     audit.record(query.table, shown.length, query.user);
     return shown.map((row) => ({ id: row.id, total: row.total }));
   }`;
-  const [unit] = javascriptUnits(text, { file });
-  return { ...unit, file, name, start: 1, end: 6, tokens: 10, final: false } as FactUnit;
+  const { tree } = firstOf(javascriptUnits(text, { file }));
+  return { file, name, start: 1, end: 6, tokens: 10, final: false, tree };
 }
 
 function pairsOf(
@@ -140,6 +141,16 @@ describe('near-duplicate over groups of equal functions', () => {
     expect(pairsOf(units)).toEqual([
       ['read', 'z'],
       ['read', 'z'],
+    ]);
+  });
+
+  it('keeps a finding whose two functions have one name', () => {
+    const units = ['a', 'b'].map((name) => unitOf({ name }));
+    const search = () => [sameFinding(['a', 'b']), sameFinding(['b', 'b'])];
+
+    expect(pairsOf(units, { search })).toEqual([
+      ['a', 'b'],
+      ['b', 'b'],
     ]);
   });
 
