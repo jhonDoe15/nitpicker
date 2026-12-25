@@ -12,6 +12,7 @@ pub use named_options::named_options;
 
 use crate::typescript::rules::queries::chains::{QueryChain, Step, chain_steps};
 use crate::typescript::rules::queries::libraries::QueryScope;
+use crate::typescript::rules::queries::order::relations::{RelationKeys, relation_keys};
 use crate::typescript::rules::security_values::{static_key, string_value, unwrapped};
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
@@ -83,9 +84,19 @@ pub fn is_order_free_find<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, call:
     let steps: Vec<Step> = chain_steps(call).steps.pop().into_iter().collect();
     let table = steps.first().and_then(|step| tables::table_name(Some(step.object)));
     let filtered = Filtered { names: steps.iter().map(|step| step.name.clone()).collect(), steps };
-    (single && one_row::options_fix_id(scope, path, option_named(options, &["where"])))
+    (single && one_row::options_fix_row(scope, path, option_named(options, &["where"]), &RelationKeys::default()))
         || counted::only_counted(scope.module.scopes, call)
         || used_up::is_used_up_batch(&scope.module, Page { query: call, filtered, table, single })
+}
+
+/// `isOneRelatedRow`: a relation that a find call loads has one row at most for each parent row.
+pub fn is_one_related_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, call: Node<'s>, (names, options): (&[String], Node<'s>)) -> bool {
+    if option_named(options, &POSITIONS).is_some() || !is_one(option_named(options, &SIZES)) {
+        return false;
+    }
+    let model = chain_steps(call).steps.last().and_then(|step| tables::table_name(Some(step.object)));
+    let keys = model.and_then(|model| relation_keys(path, &model, names)).unwrap_or_default();
+    one_row::options_fix_row(scope, path, option_named(options, &["where"]), &keys)
 }
 
 fn is_text_in(node: Option<Node>, texts: &[&str]) -> bool {

@@ -1,0 +1,63 @@
+datasource db {
+  provider = "postgresql"
+}
+
+model Folder {
+  id      String        @id
+  members FolderMember[]
+  drafts  Draft[]       @relation("written")
+  checks  Draft[]       @relation(name: "checked")
+  notes   Note[]
+  owners  Person[]
+  parts   Part[]
+}
+
+model FolderMember {
+  id        String   @id
+  folderId  String
+  userId    String
+  role      String
+  badge     String   @unique
+  addedBy   String?
+  folder    Folder   @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  tasks     Task[]
+
+  @@unique([userId, folderId])
+  @@index([role])
+}
+
+model Task {
+  memberId String
+  day      String
+  slot     Int
+  member   FolderMember @relation(fields: [memberId], references: [id])
+
+  @@id([memberId, day(sort: Desc)])
+}
+
+model Draft {
+  key       String @id
+  writtenIn String
+  checkedIn String
+  title     String
+  written   Folder @relation("written", fields: [writtenIn], references: [id])
+  checked   Folder @relation(fields: [checkedIn], references: [id], name: "checked")
+
+  @@unique(fields: [writtenIn, title], name: "title_per_folder")
+}
+
+model Note {
+  key    String @id
+  first  String
+  second String
+  text   String
+  one    Folder @relation(fields: [first], references: [id])
+  two    Folder @relation(fields: [second], references: [id])
+
+  @@unique([first, text])
+}
+
+model Person {
+  key     String   @id
+  folders Folder[]
+}

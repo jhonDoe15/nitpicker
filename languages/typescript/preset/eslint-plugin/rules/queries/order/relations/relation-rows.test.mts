@@ -1,0 +1,54 @@
+import path from 'node:path';
+import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
+import { rule } from '../no-unordered-query.mts';
+
+const filename = path.resolve(
+  import.meta.dirname,
+  '../../../../../../../../engine/tests/fixtures/typescript-data-rules/no-unordered-query/query.ts',
+);
+const find = (delegate: string, include: string) => ({
+  filename,
+  code: `export async function f(prisma, id, n) { return prisma${delegate}.findUnique({ where: { id }, include: ${include} }); }`,
+});
+const errors = [{ messageId: 'page' }];
+
+typescriptRuleTester().run('no-unordered-query: one row of a Prisma relation', rule, {
+  valid: [
+    find('.folder', '{ members: { where: { userId: id }, take: 1 } }'),
+    find(
+      '.folder',
+      '{ members: { where: { userId: id, role: n }, take: 1, select: { role: true } } }',
+    ),
+    find('.folder', '{ members: { where: { userId: { equals: id } }, take: 1 } }'),
+    find('.folder', '{ members: { where: { badge: id }, take: 1 } }'),
+    find('.folder', '{ members: { where: { id }, take: 1 } }'),
+    find('.folder', '{ members: { where: n ? { userId: id } : { badge: id }, take: 1 } }'),
+    find('.folder', '{ members: { include: { tasks: { where: { day: n }, take: 1 } } } }'),
+    find('.folder', '{ drafts: { where: { title: n }, take: 1 } }'),
+    find('.folder', '{ drafts: { where: { key: n }, take: 1 } }'),
+    find('.folder', '{ owners: { where: { key: n }, take: 1 } }'),
+    find('.task', '{ member: { include: { tasks: { where: { day: n }, take: 1 } } } }'),
+    find('.unknown', '{ parts: { where: { id }, take: 1 } }'),
+  ],
+  invalid: [
+    find('[n]', '{ members: { where: { userId: id }, take: 1 } }'),
+    find('.folder', '{ members: { take: 1 } }'),
+    find('.folder', '{ members: { where: { role: n }, take: 1 } }'),
+    find('.folder', '{ members: { where: { userId: { in: [id, n] } }, take: 1 } }'),
+    find('.folder', '{ members: { where: { OR: [{ userId: id }] }, take: 1 } }'),
+    find('.folder', '{ members: { where: { userId: id }, take: 2 } }'),
+    find('.folder', '{ members: { where: { userId: id }, take: 1, skip: 1 } }'),
+    find('.folder', '{ members: { where: n ? { userId: id } : {}, take: 1 } }'),
+    find('.folder', '{ members: { include: { tasks: { where: { slot: n }, take: 1 } } } }'),
+    find('.folder', '{ checks: { where: { title: n }, take: 1 } }'),
+    find('.folder', '{ notes: { where: { text: n }, take: 1 } }'),
+    find('.folder', '{ parts: { where: { userId: id }, take: 1 } }'),
+    find('.folder', '{ missing: { where: { userId: id }, take: 1 } }'),
+    find('.folder', '{ [n]: { where: { userId: id }, take: 1 } }'),
+    find('.unknown', '{ members: { where: { userId: id }, take: 1 } }'),
+    {
+      ...find('.folder', '{ members: { where: { userId: id }, take: 1 } }'),
+      filename: '/none/a.ts',
+    },
+  ].map((form) => ({ ...form, errors })),
+});
