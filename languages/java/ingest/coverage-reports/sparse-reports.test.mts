@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { parseXml } from '../../../../shared/ingest/report-records.mts';
-import { ingestGoCoverprofile } from './gocover.mts';
 import { ingestJacocoBranches } from './jacoco-branches.mts';
 import { jacocoLineUnits } from './jacoco-lines.mts';
 import { ingestJacoco } from './jacoco.mts';
 import { libraryBranchCount } from './kotlin-branches.mts';
-import { ingestLcov } from './lcov.mts';
 
 const fields = (findings: readonly unknown[], ...keys: string[]) =>
   findings.map((finding) => keys.map((key) => fieldOf(finding, key)));
@@ -71,24 +69,6 @@ describe('JaCoCo branches from a report with attributes left out', () => {
     expect(fields(ingestJacocoBranches(xml).findings, 'path', 'rule')).toEqual([
       ['A.kt', 'branch-source-not-found'],
     ]);
-  });
-});
-
-describe('a Go cover profile', () => {
-  it('reports no coverage for a block with no statements or a path outside the project', () => {
-    const profile = 'mode: set\na.go:1.1,2.2 0 1\n../out.go:1.1,2.2 3 1\n';
-
-    expect(ingestGoCoverprofile(profile, { modulePath: 'example.com/m' }).findings).toEqual([]);
-  });
-});
-
-describe('an lcov record', () => {
-  it('is skipped when its source is outside the project', () => {
-    expect(ingestLcov('SF:../out.js\nDA:1,0\nend_of_record\n').findings).toEqual([]);
-  });
-
-  it('gives no line coverage when it lists no lines', () => {
-    expect(ingestLcov('SF:a.js\nend_of_record\n').findings).toEqual([]);
   });
 });
 

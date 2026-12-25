@@ -4,7 +4,6 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { assigned } from '../../kotlin-e2e/test-support/views/assigned.mts';
 import {
-  forbiddenMethodsOf,
   listEntriesOf,
   MERGED_LISTS,
   mergeForbiddenMethods,
@@ -19,8 +18,9 @@ afterEach(() => {
   }
 });
 
-const NITPICKER = forbiddenMethodsOf(
+const NITPICKER = listEntriesOf(
   readFileSync(path.resolve(import.meta.dirname, '../../../detekt/nitpicker-detekt.yml'), 'utf8'),
+  MERGED_LISTS[0],
 );
 
 function written(config: string) {
@@ -32,7 +32,10 @@ function written(config: string) {
   return {
     target,
     root,
-    methods: target === undefined ? undefined : forbiddenMethodsOf(readFileSync(target, 'utf8')),
+    methods:
+      target === undefined
+        ? undefined
+        : listEntriesOf(readFileSync(target, 'utf8'), MERGED_LISTS[0]),
   };
 }
 
@@ -83,7 +86,7 @@ describe('mergeForbiddenMethods', () => {
   });
 });
 
-describe('forbiddenMethodsOf', () => {
+describe('listEntriesOf the forbidden methods', () => {
   it('reads strings and value entries with an optional reason, and drops anything else', () => {
     const config = `style:
   ForbiddenMethodCall:
@@ -99,7 +102,7 @@ describe('forbiddenMethodsOf', () => {
       - [nested]
 `;
 
-    expect(forbiddenMethodsOf(config)).toEqual([
+    expect(listEntriesOf(config, MERGED_LISTS[0])).toEqual([
       { value: 'kotlin.io.println' },
       { value: 'java.lang.Thread.sleep', reason: 'Use a clock.' },
       { value: 'java.lang.System.exit' },
@@ -124,7 +127,7 @@ describe('forbiddenMethodsOf', () => {
         reason: 'broken'
 `;
 
-    expect(forbiddenMethodsOf(config)).toEqual([
+    expect(listEntriesOf(config, MERGED_LISTS[0])).toEqual([
       { value: 'java.lang.Thread.sleep(long)' },
       { value: 'kotlin.io.println(kotlin.Any?)' },
       { value: 'foo(bar,)' },
@@ -143,7 +146,7 @@ describe('forbiddenMethodsOf', () => {
     ['YAML that does not parse', 'style: [unclosed\n  ForbiddenMethodCall: {'],
     ['a duplicate key', 'style:\n  a: 1\n  a: 2\n'],
   ])('finds nothing in %s', (_name, text) => {
-    expect(forbiddenMethodsOf(text)).toEqual([]);
+    expect(listEntriesOf(text, MERGED_LISTS[0])).toEqual([]);
   });
 });
 
@@ -250,7 +253,7 @@ style:
     const text = readFileSync(assigned(target, 'target'), 'utf8');
     const [, imports, comments, annotated] = MERGED_LISTS;
 
-    expect(forbiddenMethodsOf(text)).toEqual([]);
+    expect(listEntriesOf(text, MERGED_LISTS[0])).toEqual([]);
     expect(listEntriesOf(text, imports).at(-1)).toEqual({
       value: 'org.legacy.Client',
       reason: 'Use the new client.',

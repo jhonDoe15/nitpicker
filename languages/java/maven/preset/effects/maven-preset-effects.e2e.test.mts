@@ -14,7 +14,7 @@ import {
   loopLines,
 } from '../../../adapters/effects/test-support/effects-projects.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { finishGradleEffects } from '../../../builds/effects/gradle-effects.mts';
+import { startGradleEffects } from '../../../builds/effects/gradle-effects.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 // The rules run only on the engine, which the e2e jobs may not carry. The cases skip at run time so
@@ -77,9 +77,9 @@ describe.skipIf(!enabled)('the effects engine on Maven builds', () => {
       ],
       { cwd: gradleProject, encoding: 'utf8', timeout: 120_000 },
     );
-    finishGradleEffects([path.join(gradleProject, 'build', 'nitpicker')], {
+    startGradleEffects([path.join(gradleProject, 'build', 'nitpicker')], {
       environment: process.env,
-    });
+    })();
     const findings = collectJavaFindings(mavenProject, { maven, policy: {} });
 
     expect({ status: result.status, stderr: result.status === 0 ? '' : result.stderr }).toEqual({

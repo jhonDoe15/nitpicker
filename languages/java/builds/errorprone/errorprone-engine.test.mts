@@ -15,13 +15,14 @@ import {
 import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
 import { ENGINE_CHECKS, NULL_AWAY } from './engine-checks.mts';
 import CHECKS from '../../gradle/errorprone/checks.json' with { type: 'json' };
-import { ENABLED_CHECKS, IMMUTABLE } from './skip/runner-checks.mts';
+import { IMMUTABLE } from './skip/runner-checks.mts';
 import { QUIET_AT_SUGGESTION } from './options/check-levels.mts';
 import { HAND_BACKS_SWITCH } from './skip/hand-back-plan.mts';
 
 import { engineWriting, type Started } from '../test-support/engine-writing.mts';
 import { errorProneLayout, writeDemoSources } from '../test-support/errorprone-layout.mts';
 import { flagValue, runSetting } from '../test-support/engine-flags.mts';
+import { ENABLED_CHECKS } from './skip/test-support/enabled-checks.mts';
 
 const NARROWED_NOTE =
   /^nitpicker: Error Prone compiles 1 of 2 files of main for \d+ checks the engine does not run: .+ and \d+ more\n?$/u;

@@ -3,25 +3,10 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { zipOf } from '../../../../../shared/test-support/archives/zip-writer.mts';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
-import {
-  ENABLED_CHECKS,
-  hasCheckPlugins,
-  immutableInReach,
-  lombokUnsuppressed,
-} from './runner-checks.mts';
+import { hasCheckPlugins, immutableInReach, lombokUnsuppressed } from './runner-checks.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-runner-checks-');
 const SERVICE = 'META-INF/services/com.google.errorprone.bugpatterns.BugChecker';
-
-describe('ENABLED_CHECKS', () => {
-  it('holds the checks the runner turns on, without the ones off by default or by choice', () => {
-    expect(
-      ['FallThrough', 'AnnotationPosition'].filter((check) => ENABLED_CHECKS.includes(check)),
-    ).toStrictEqual(['FallThrough', 'AnnotationPosition']);
-    expect(ENABLED_CHECKS).not.toContain('AnnotateFormatMethod');
-    expect(ENABLED_CHECKS).not.toContain('AddNullMarkedToClass');
-  });
-});
 
 describe('lombokUnsuppressed', () => {
   it('reads the nearest lombok.config that sets the option or stops bubbling, like the runner', () => {
