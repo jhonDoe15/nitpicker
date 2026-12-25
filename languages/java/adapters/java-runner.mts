@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { readHeadPolicyFile } from '../../../shared/head-policy.mts';
 import { collectJavaReport } from './java-diff.mts';
+import { unbuiltTopBuildNote } from './notices/unbuilt-top-build.mts';
 import { withJavaCustomRules } from './custom-rules/java-custom-rules.mts';
 import { moduleImportsSection } from '../../../shared/history/co-change/dependencies/module-imports.mts';
 import { detectJavaBuild } from '../catalog/java-build.mts';
@@ -167,6 +168,10 @@ function failedSnapshot(
   const compileErrors = policy?.snapshot === 'base' ? [] : compileErrorsOf(error);
   if (compileErrors.length > 0) {
     return { findings: compileErrorFindings(compileErrors, preset) };
+  }
+  const unbuilt = unbuiltTopBuildNote(error, projectRoot, preset);
+  if (unbuilt !== undefined) {
+    return { findings: [], runNotes: [unbuilt] };
   }
   const rule = failureRule(error, projectRoot, policy?.['buildTool']);
   return {

@@ -130,7 +130,7 @@ function workspacesOf(
     javascriptWorkspaces(root, withSubmodules(directoriesWith(root, files, [MANIFEST]))),
     nxWorkspace(root, nxProjects),
     angularWorkspace(root),
-    gradleComposite(root),
+    gradleComposite(root, files),
     pythonWorkspace(root, withSubmodules(directoriesWith(root, files, PYTHON_MARKERS))),
     cargoWorkspace(root, {
       packages: directoriesWith(root, files, [CARGO_MANIFEST]),

@@ -394,6 +394,49 @@ describe('Gradle composite builds', () => {
     expect(result.paths).toEqual(['.', 'services/orders']);
   });
 
+  const HELPERS = [
+    'includeBuild("tools/test-server")',
+    'fun modules(vararg names: String) = names.forEach { include(it) }',
+    'modules("server-core", "shared")',
+    '',
+  ].join('\n');
+
+  it.each([
+    [
+      'a module with a build file',
+      'server-core/build.gradle.kts',
+      'server-core/common/io/Server.kt',
+    ],
+    ['a module without one', 'build.gradle.kts', 'shared/common/src/Shared.kt'],
+    ['its own sources outside src/', 'build.gradle.kts', 'app/build.gradle.kts'],
+  ])('keeps a top build whose includes it cannot read: %s', (_case, buildFile, source) => {
+    const result = detect({
+      'settings.gradle.kts': HELPERS,
+      [buildFile]: '',
+      [source]: 'class Server\n',
+      'app/Main.kt': 'class Main\n',
+      ...service('tools/test-server'),
+    });
+
+    expect(result.paths).toEqual(['.', 'tools/test-server']);
+  });
+
+  it('leaves out a top build whose only other code lies in separate builds', () => {
+    const result = detect({
+      'settings.gradle': "includeBuild('services/orders')\n",
+      'build.gradle': '',
+      'scripts/Release.kt': 'class Release\n',
+      ...service('services/orders'),
+      ...service('samples/demo'),
+      'samples/demo/build.gradle': '',
+    });
+
+    expect([result.paths, result.undeclared]).toEqual([
+      ['services/orders'],
+      ['samples/demo (Gradle build)'],
+    ]);
+  });
+
   it('names a separate build under a top build that does not include it', () => {
     const result = detect({
       'settings.gradle': "include(':app')\n",
