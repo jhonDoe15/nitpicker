@@ -14,6 +14,7 @@ import {
 const PAGE_SIZE = 100;
 const MAX_PAGES = 1000;
 const SEARCH_PAGES = 10;
+const PAGES_PER_WINDOW = 100;
 const GH_TIMEOUT_MS = 60_000;
 
 export type GitHub = { readonly repository: string; readonly scratch: string };
@@ -23,6 +24,7 @@ export type MergedPullRequest = {
   readonly text: string;
   readonly mergedAt: string;
   readonly mergeCommit: string;
+  readonly head: string;
 };
 
 export function gitHub(repository: string): GitHub {
@@ -118,6 +120,7 @@ export function mergedIntoIntegration(github: GitHub, since = ''): MergedPullReq
       text: `${textAt(item, 'title')}\n${textAt(item, 'body')}`,
       mergedAt: textAt(item, 'merged_at'),
       mergeCommit: textAt(item, 'merge_commit_sha'),
+      head: textAt(fieldOf(item, 'head'), 'sha'),
     }))
     .filter((pullRequest) => pullRequest.mergedAt !== '' && pullRequest.mergedAt >= since);
 }
@@ -138,11 +141,36 @@ export function openIssues(github: GitHub, filter = ''): Map<number, unknown> {
   return new Map(issues.map((issue) => [numberAt(issue, 'number'), issue]));
 }
 
+function commentsSince(github: GitHub, since: string): Iterable<unknown> {
+  const found = new Map<number, unknown>();
+  let from = since;
+  let page = 1;
+  for (;;) {
+    const window = from === '' ? '' : `&since=${from}`;
+    const route = repo(github, `issues/comments?sort=updated&direction=asc${window}`);
+    const batch = listOf(call(github, pageRoute(route, page)));
+    for (const comment of batch) {
+      found.set(numberAt(comment, 'id'), comment);
+    }
+    if (batch.length < PAGE_SIZE) {
+      return found.values();
+    }
+    if (page < PAGES_PER_WINDOW) {
+      page += 1;
+    } else {
+      const next = textAt(batch.at(-1), 'updated_at');
+      if (next === from) {
+        throw new Error(`Too many comments were updated at ${next} to list them all`);
+      }
+      from = next;
+      page = 1;
+    }
+  }
+}
+
 export function commentsByIssue(github: GitHub, since = ''): Map<number, string[]> {
-  const window = since === '' ? '' : `&since=${since}`;
-  const route = repo(github, `issues/comments?sort=created&direction=asc${window}`);
   const found = new Map<number, string[]>();
-  for (const comment of pages(github, route)) {
+  for (const comment of commentsSince(github, since)) {
     const issue = Number(textAt(comment, 'issue_url').split('/').at(-1));
     const bodies = found.get(issue) ?? [];
     bodies.push(textAt(comment, 'body'));

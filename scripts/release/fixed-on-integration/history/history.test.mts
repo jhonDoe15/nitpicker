@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fixtureGit } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { localHistory } from './history.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'fixed-history-'));
@@ -11,9 +11,7 @@ const shallow = path.join(root, 'shallow');
 const commits = { main: '', branch: '', merge: '' };
 
 function git(directory: string, ...args: string[]): string {
-  const identity = ['-c', 'user.name=t', '-c', 'user.email=t@example.com'];
-  const settings = [...identity, '-c', 'commit.gpgsign=false'];
-  return execFileSync('git', [...settings, ...args], { cwd: directory, encoding: 'utf8' }).trim();
+  return fixtureGit(directory, args).trim();
 }
 
 function commit(message: string): string {
@@ -22,7 +20,7 @@ function commit(message: string): string {
 }
 
 beforeAll(() => {
-  execFileSync('git', ['init', '-q', '-b', 'main', origin]);
+  git(root, 'init', '-q', '-b', 'main', origin);
   commits.main = commit('start');
   git(origin, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   git(origin, 'checkout', '-q', '-b', 'topic');
@@ -32,7 +30,7 @@ beforeAll(() => {
   commit('unrelated\n\nFixes #3');
   git(origin, 'merge', '-q', '--no-ff', '-m', 'Merge pull request #7', 'topic');
   commits.merge = git(origin, 'rev-parse', 'HEAD');
-  execFileSync('git', ['clone', '-q', '--depth', '1', `file://${origin}`, shallow]);
+  git(root, 'clone', '-q', '--depth', '1', `file://${origin}`, shallow);
 });
 
 afterAll(() => {
@@ -41,7 +39,7 @@ afterAll(() => {
 
 describe('local history', () => {
   it('reads the messages a merge commit brought in, and nothing from before it', () => {
-    const messages = localHistory(origin).messagesOfMerge(commits.merge);
+    const messages = localHistory(origin).messagesOfMerge(commits.merge, commits.branch);
     expect(messages?.map((message) => message.trim())).toEqual([
       'Second change\n\nFixes #2',
       'First change\n\nFixes #1',
@@ -50,8 +48,13 @@ describe('local history', () => {
 
   it('leaves a commit that is not a merge, or not in the clone, to the API', () => {
     const history = localHistory(origin);
-    expect(history.messagesOfMerge(commits.branch)).toBeUndefined();
-    expect(history.messagesOfMerge('0'.repeat(40))).toBeUndefined();
+    expect(history.messagesOfMerge(commits.branch, commits.branch)).toBeUndefined();
+    expect(history.messagesOfMerge('0'.repeat(40), commits.branch)).toBeUndefined();
+  });
+
+  it('leaves a merge whose second parent is not the pull request head to the API', () => {
+    const history = localHistory(origin);
+    expect(history.messagesOfMerge(commits.merge, commits.main)).toBeUndefined();
   });
 
   it('knows which commits are on main', () => {

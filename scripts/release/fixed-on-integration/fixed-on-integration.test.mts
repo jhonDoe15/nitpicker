@@ -78,10 +78,14 @@ afterEach(() => {
 const merged = page(`${base}/pulls?state=closed&base=integration&sort=updated&direction=desc`);
 const open = page(`${base}/issues?state=open&sort=created&direction=asc`);
 const comments = (window = '') =>
-  page(`${base}/issues/comments?sort=created&direction=asc${window}`);
+  page(`${base}/issues/comments?sort=updated&direction=asc${window}`);
+
+let commentCount = 0;
 
 function commentOn(issue: number, body: string): object {
-  return { issue_url: `https://api.github.com/${base}/issues/${String(issue)}`, body };
+  commentCount += 1;
+  const url = `https://api.github.com/${base}/issues/${String(issue)}`;
+  return { id: commentCount, issue_url: url, body };
 }
 
 function pullRequest(number: number, body: string, commit: string, mergedAt: string | null) {
@@ -119,7 +123,7 @@ describe('label mode', () => {
       { number: 8, labels: [] },
       { number: 9, labels: [], pull_request: {} },
     ]);
-    responses.set(comments('&since=2026-12-07'), [
+    responses.set(comments('&since=2026-12-07T00:00:00Z'), [
       commentOn(2, 'unrelated'),
       commentOn(4, comment(30)),
     ]);
@@ -139,6 +143,27 @@ describe('label mode', () => {
     ]);
   });
 
+  it('labels once and comments once per pull request on an issue several of them fix', () => {
+    mergedPullRequests();
+    responses.set(merged, [
+      pullRequest(30, 'Fixes #1 and #2', 'abc', '2026-12-15'),
+      pullRequest(34, 'Fixes #1', 'jkl', '2026-12-15'),
+    ]);
+    history.merges.set('jkl', []);
+    responses.set(open, [
+      { number: 1, labels: [] },
+      { number: 2, labels: [] },
+    ]);
+    responses.set(comments('&since=2026-12-07T00:00:00Z'), [commentOn(2, comment(30))]);
+    main(['label', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual([
+      `POST ${base}/issues/1/labels`,
+      `POST ${base}/issues/1/comments`,
+      `POST ${base}/issues/2/labels`,
+      `POST ${base}/issues/1/comments`,
+    ]);
+  });
+
   it('reads lists only, so the calls do not grow with each pull request or issue', () => {
     mergedPullRequests();
     responses.set(open, [{ number: 1, labels: [] }]);
@@ -149,7 +174,7 @@ describe('label mode', () => {
       merged,
       page(`${base}/pulls/33/commits`),
       open,
-      comments('&since=2026-12-07'),
+      comments('&since=2026-12-07T00:00:00Z'),
     ]);
   });
 });
@@ -226,6 +251,27 @@ describe('github paging', () => {
       responses.set(`GET long?per_page=100&page=${String(number)}`, full);
     }
     expect(() => github.pages(client, 'long')).toThrow('long has more than 1000 pages');
+  });
+
+  it('goes on from the last comment when one window of pages is full', () => {
+    const client = github.gitHub(repository);
+    const comment = (id: number) => ({
+      id,
+      issue_url: `x/${String(id % 2)}`,
+      body: String(id),
+      updated_at: `t${String(id)}`,
+    });
+    const route = `GET ${base}/issues/comments?sort=updated&direction=asc`;
+    for (let number = 1; number <= 100; number += 1) {
+      const first = (number - 1) * 100;
+      responses.set(
+        `${route}&per_page=100&page=${String(number)}`,
+        Array.from({ length: 100 }, (_, index) => comment(first + index)),
+      );
+    }
+    responses.set(`${route}&since=t9999&per_page=100&page=1`, [comment(9999), comment(10_000)]);
+    const found = github.commentsByIssue(client);
+    expect([...found.values()].flat()).toHaveLength(10_001);
   });
 
   it('reads search pages until a short one', () => {

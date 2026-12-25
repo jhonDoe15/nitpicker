@@ -59,7 +59,7 @@ function pendingFixes(run: Run, since: string): [number, number][] {
   );
   return pending.flatMap((pullRequest) => {
     const messages =
-      history.messagesOfMerge(pullRequest.mergeCommit) ??
+      history.messagesOfMerge(pullRequest.mergeCommit, pullRequest.head) ??
       commitMessages(run.github, pullRequest.number);
     const text = [pullRequest.text, ...messages].join('\n');
     return closingReferences(text).map((issue): [number, number] => [issue, pullRequest.number]);
@@ -105,7 +105,7 @@ function label(run: Run): void {
   const since = windowStart(mainMergeOpenTimes(run.github), new Date());
   const fixes = pendingFixes(run, since);
   const open = openIssues(run.github);
-  const comments = commentsByIssue(run.github, since);
+  const comments = commentsByIssue(run.github, `${since}T00:00:00Z`);
   const tracked = new Map<number, Tracked>(
     [...open].map(([number, issue]) => [
       number,
