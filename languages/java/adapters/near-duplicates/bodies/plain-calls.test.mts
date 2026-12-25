@@ -25,10 +25,10 @@ function reportedKotlin(first: string, second: string): (string | undefined)[] {
   });
 }
 
-function command(name: string, keyword: string): string {
+function command(name: string, keyword: string, more = ''): string {
   return `  Command<Long> ${name}(byte[] key, byte[] group, long start, long end) {
-    return new Command<>(arguments(${keyword}).key(key).add(group).add((Object) start).add(end)
-        .add(Keywords.LIMIT).add(1).addAll(new byte[] {1, 2}), Builders.LONG, Command.class);
+    return new Command<>(arguments(${keyword}).key(key).add(group, (Object) start, end, 1)${more}
+        .addAll(new byte[] {1, 2}, Keywords.LIMIT), Builders.LONG, Command.class);
   }`;
 }
 
@@ -119,6 +119,25 @@ describe('copies that only pass on one call', () => {
 
     expect(reportedJava(body, body)).toEqual(['Returns.claim(String,String,int,int,Clock)']);
     expect(reportedJava(body, body.replace('lanes.', 'gates.'))).toEqual([]);
+  });
+
+  it('are reported when they put a value together with a long chain of calls', () => {
+    const count = command('count', 'ZCOUNT', '.add(Keywords.STORE)');
+    const drop = command('drop', 'ZDROP', '.add(Keywords.STORE)');
+
+    expect(reportedJava(count, drop)).toEqual(['Returns.drop(byte[],byte[],long,long)']);
+  });
+
+  it('are reported when only the class of a called member of their own differs', () => {
+    const fetch = `  static final int LIMIT = 10;
+  static Rows select(String shop, int limit) { return null; }
+  static Rows all(Rows rows) { return rows; }
+${claim('return all(select(String.valueOf(shop), LIMIT)).isOpen(lane, first, last, clock, LIMIT);')}`;
+    const imported = fetch.replace('static Rows all(Rows rows) { return rows; }', '');
+
+    expect(reportedJava(fetch, fetch)).toEqual(['Returns.claim(String,String,int,int,Clock)']);
+    expect(reportedJava(fetch, fetch.replaceAll('select(', 'choose('))).toEqual([]);
+    expect(reportedJava(fetch, imported)).toEqual([]);
   });
 
   it('are reported when a second statement stands beside the call', () => {

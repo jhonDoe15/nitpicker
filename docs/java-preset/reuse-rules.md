@@ -157,8 +157,8 @@ object`. Instance methods are left to the duplicates check, as class methods are
   (`platform-variants.mts`). Two files with the same path apart from the version of a folder
   (`spark/v3.5` and `spark/v4.1`, `http-ee9` and `http-ee10`) belong to a module kept once per supported version.
   Their copies give one finding for all versions of the module (`versions/version-modules.mts`), which names the
-  modules and how many functions they share. Copies inside such a module are reported in its newest version only,
-  unless the newest version does not have them (`versions/version-twins.mts`). A number counts as a version after a
+  modules and how many functions they share. Copies inside such a module are left out when a newer version repeats them
+  with the same code, so each is reported once, in the newest version that has it (`versions/version-twins.mts`). A number counts as a version after a
   `v`, with a dot or underscore in it, or at the end of the name of a folder that holds a `src/` folder.
   Two example programs are not compared with each other (`example-programs.mts`): a folder such as
   `demo` or `shop-quickstart` is one program, each folder or file in a folder such as `examples` or
@@ -170,9 +170,10 @@ object`. Instance methods are left to the duplicates check, as class methods are
   Two functions whose body is one plain call are left out (`bodies/plain-calls.mts`): the arguments are
   parameters, constants, fields, casts and further plain calls, so a shared function would be one more
   call of the same size. A `try` around the call is plain when each `catch` only throws, returns or logs
-  such values. An operator, a condition, a lambda or a `finally` is logic, and so are two equal
-  functions that put a value together from at least 3 calls; those are reported. Rust has its own
-  form of this (`rust/plain-bodies.mts`).
+  such values. An operator, a condition, a lambda or a `finally` is logic. A long chain is worth
+  sharing too: two functions with at least 6 calls each are reported, and so are two equal functions with
+  at least 3 calls. Functions count as equal when only the name of their own class differs (`Orders.fetch`
+  and `Returns.fetch`). Rust has its own form of this (`rust/plain-bodies.mts`).
   Constructors of two classes are left out when the lines they share only fill fields with a value or
   one plain call (`this.shop = requireNonNull(shop)`), or pass values on to `super` or `this`
   (`bodies/field-stores.mts`): final fields can only be set there. Two constructors of one class are

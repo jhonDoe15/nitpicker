@@ -1,10 +1,12 @@
-import { nodesOf, onlyStatement, present } from '../../../near-duplicates/tree/nodes.mts';
+import { nodesOf, onlyStatement, present, tripleOf } from '../../../near-duplicates/tree/nodes.mts';
 import type { TreeNode } from '../../../near-duplicates/tree/tree-types.mts';
-import type { NearMatch } from '../near-types.mts';
+import type { NearMatch, NearSide } from '../near-types.mts';
 import { isPlainValue } from './plain-values.mts';
 
 const CALLS = new Set(['call', 'new']);
 const CALLS_WORTH_SHARING = 3;
+const CALLS_OF_A_CHAIN = 6;
+const OWN_MEMBER = /^(?:[a-z]\w*\.)*(?<owner>[\w$.]+)#(?<member>.+)$/u;
 const PASSING = new Set(['return', 'evaluate', 'throw']);
 const RUST_FILE = /\.rs$/u;
 const WRAPPERS = new Set(['unary', 'expression']);
@@ -44,9 +46,33 @@ function onlyCalls({ children }: TreeNode): boolean {
   return passed !== undefined && isPlainStatement(passed) && passed.children.some(holdsCall);
 }
 
-function composesCalls({ finding, pair: [{ tree }] }: NearMatch): boolean {
-  const calls = nodesOf(tree).filter(({ kind }) => CALLS.has(kind));
-  return finding.verdict === 'same' && calls.length >= CALLS_WORTH_SHARING;
+function callsIn({ tree }: NearSide): number {
+  return nodesOf(tripleOf(tree)[2]).filter(({ kind }) => CALLS.has(kind)).length;
+}
+
+function ownMember({ value = '' }: TreeNode, { name }: NearSide): string | undefined {
+  const { owner, member } = OWN_MEMBER.exec(value)?.groups ?? {};
+  return owner !== undefined && name.startsWith(`${owner}.`) ? member : undefined;
+}
+
+function areEqualForTheirClass({ finding, pair }: NearMatch): boolean {
+  const [here, other] = pair.toSorted((left, right) => left.side - right.side);
+  const holesOfTheirClass = finding.parameters.filter(({ a, b }) => {
+    const member = ownMember(a, present(here));
+    return member !== undefined && member === ownMember(b, present(other));
+  });
+  return (
+    finding.verdict === 'same' ||
+    (finding.verdict === 'parameterizable' &&
+      holesOfTheirClass.length === finding.parameters.length)
+  );
+}
+
+function composesCalls(match: NearMatch): boolean {
+  const calls = Math.min(...match.pair.map(callsIn));
+  return (
+    calls >= CALLS_OF_A_CHAIN || (calls >= CALLS_WORTH_SHARING && areEqualForTheirClass(match))
+  );
 }
 
 export function onlyPassOnCall(match: NearMatch): boolean {
