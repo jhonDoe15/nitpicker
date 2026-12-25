@@ -36,7 +36,7 @@ fn own_names(project: &Path, files: &[Scanned]) -> HashMap<String, String> {
     let folders: HashSet<&Path> = files.iter().flat_map(|file| Path::new(&file.file).ancestors().skip(1)).collect();
     let named = folders.into_iter().filter_map(|folder| {
         let manifest = project.join(folder).join("package.json");
-        let manifest: Value = serde_json::from_str(&std::fs::read_to_string(manifest).ok()?).ok()?;
+        let manifest: Value = serde_json::from_str(&crate::engine::encoding::read_typescript(manifest).ok()?).ok()?;
         Some((manifest["name"].as_str()?.to_string(), folder.to_str()?.to_string()))
     });
     named.collect()

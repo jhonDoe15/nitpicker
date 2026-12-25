@@ -44,7 +44,7 @@ writeFileSync(
 symlinkSync(path.join(trimmed, 'gone.ts'), path.join(trimmed, 'src/broken.ts'));
 writeFileSync(
   path.join(trimmed, 'src/trim.pipe.ts'),
-  'export class TrimPipe {}\napp.useGlobalPipes(new TrimPipe());\n',
+  Buffer.from('\uFEFFexport class TrimPipe {}\napp.useGlobalPipes(new TrimPipe());\n', 'utf16le'),
 );
 
 afterAll(() => {

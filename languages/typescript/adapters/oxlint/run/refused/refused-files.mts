@@ -5,11 +5,12 @@ import {
   type EngineFinding,
   isParseFailure,
 } from '../../../../../../shared/engine/engine-rows.mts';
+import { decodedText } from '../../../../../../shared/source-text/encoding/marked-text.mts';
 
 export type ReadSource = (filename: string) => string;
 
 function readSource(filename: string): string {
-  return readFileSync(filename, 'utf8');
+  return decodedText(readFileSync(filename));
 }
 
 type Source = { readonly text: string } | { readonly unreadable: unknown };

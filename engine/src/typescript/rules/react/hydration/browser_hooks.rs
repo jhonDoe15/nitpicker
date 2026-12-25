@@ -42,7 +42,7 @@ fn read(path: &Path) -> Option<Arc<Imported>> {
     if let Some(known) = CACHE.lock().expect("lock").get(path) {
         return known.clone();
     }
-    let read = std::fs::read(path).ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+    let read = std::fs::read(path).ok().map(|bytes| crate::engine::encoding::typescript_lossy(&bytes));
     let found = read.filter(|text| text.encode_utf16().count() <= MAX_CHARACTERS).map(|text| {
         let name = path.to_string_lossy();
         Arc::new(with_parsed(&name, &text, |parsed| Imported::of(&name, parsed.program)))

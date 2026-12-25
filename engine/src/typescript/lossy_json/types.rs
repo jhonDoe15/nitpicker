@@ -173,7 +173,7 @@ impl Reading {
             return false;
         };
         let path = file.to_string_lossy().into_owned();
-        let Ok(text) = std::fs::read_to_string(&file) else {
+        let Ok(text) = crate::engine::encoding::read_typescript(&file) else {
             note_unread(&file);
             return false;
         };
