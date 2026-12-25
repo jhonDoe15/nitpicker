@@ -34,7 +34,7 @@ fn hop(file: &str, specifier: &str, name: &str, orms: &[String]) -> Hop {
     if !is_source(&path_text) {
         return Hop::Nothing;
     }
-    let Some(text) = std::fs::read(&path).ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned()) else { return Hop::Nothing };
+    let Some(text) = std::fs::read(&path).ok().map(|bytes| crate::engine::encoding::typescript_lossy(&bytes)) else { return Hop::Nothing };
     if text.encode_utf16().count() > MAX_CHARACTERS {
         return Hop::Nothing;
     }

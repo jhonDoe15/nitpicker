@@ -2,7 +2,6 @@ package querytext
 
 import (
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"slices"
@@ -70,16 +69,8 @@ func flatten(binary *ast.BinaryExpr) []ast.Expr {
 	return operands
 }
 
-func plainText(info *types.Info, expr ast.Expr) (string, bool) {
-	value := info.Types[expr].Value
-	if value == nil || value.Kind() != constant.String {
-		return "", false
-	}
-	return constant.StringVal(value), true
-}
-
 func textOf(info *types.Info, expr ast.Expr) string {
-	if plain, ok := plainText(info, expr); ok {
+	if plain, ok := support.ConstString(info, expr); ok {
 		return plain
 	}
 	return opaque
@@ -87,8 +78,8 @@ func textOf(info *types.Info, expr ast.Expr) string {
 
 func adjacentProblem(info *types.Info, operands []ast.Expr) string {
 	for index := 0; index+1 < len(operands); index++ {
-		left, leftOK := plainText(info, operands[index])
-		right, rightOK := plainText(info, operands[index+1])
+		left, leftOK := support.ConstString(info, operands[index])
+		right, rightOK := support.ConstString(info, operands[index+1])
 		if leftOK && rightOK {
 			if problem := runTogether(left, right); problem != "" {
 				return problem

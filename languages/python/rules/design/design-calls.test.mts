@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pythonUsable } from '../../metrics/test-support/metrics-project.mts';
 import { placesOf } from '../../../../shared/rules/design/test-support/places.mts';
 import { designFacts, factsById } from './test-support/design-harness.mts';
-import type { CallFact } from './typed/design-fact-types.mts';
+import type { CallFact } from './test-support/design-fact-types.mts';
 
 const CART = 'app/core/cart.py#Cart';
 const REPO = 'app/core/repo.py';

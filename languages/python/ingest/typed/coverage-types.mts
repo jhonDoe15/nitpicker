@@ -2,8 +2,6 @@ export function isFileTable(value: unknown): value is Readonly<Record<string, Co
   return typeof value === 'object' && value !== null;
 }
 
-export const parseFunctionEntries: (text: string) => PythonFunctionEntry[] = JSON.parse;
-
 export type Roots = readonly (string | undefined)[];
 export type Arc = readonly [number, number];
 

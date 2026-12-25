@@ -16,6 +16,11 @@ import { typescriptApi } from '../../typed/typescript-program.mts';
 import type { LintMessage } from '../plan/oxlint-shapes.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
+import {
+  beginsWithMark,
+  decodedText,
+  LONGEST_MARK,
+} from '../../../../../shared/source-text/encoding/marked-text.mts';
 
 const MARKER_LENGTH = 2;
 
@@ -37,8 +42,7 @@ const ts = typescriptApi();
 
 const TOGGLE_KEYWORD = /(?:eslint|oxlint)-(?:disable|enable)(?:-line|-next-line)?/u;
 const LINE_DIRECTIVE = directivePattern(TOGGLE_KEYWORD);
-const BYTE_ORDER_MARK = '\uFEFF';
-const INVISIBLE_TO_OXLINT = BYTE_ORDER_MARK;
+const INVISIBLE_TO_OXLINT = '\uFEFF';
 const RULE_TOKEN = /[\w@/-]+/gu;
 const BLOCK_DIRECTIVE = directivePattern(
   new RegExp(`${TOGGLE_KEYWORD.source}|eslint|eslint-env|globals?|exported`, 'u'),
@@ -167,26 +171,25 @@ export function overlayFile({
   writeFileSync(filePath, content);
 }
 
-/** The text of a file as the stage holds it: without its byte order mark. */
+/** The text of a file as the stage holds it: in UTF-8, without its byte order mark. */
 export function textWithoutMark(file: string): string {
-  const text = readFileSync(file, 'utf8');
-  return text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
+  return decodedText(readFileSync(file));
 }
 
 function hasByteOrderMark(file: string): boolean {
-  const start = Buffer.alloc(Buffer.byteLength(BYTE_ORDER_MARK));
+  const start = Buffer.alloc(LONGEST_MARK);
   const descriptor = openSync(file, 'r');
   try {
     readSync(descriptor, start);
   } finally {
     closeSync(descriptor);
   }
-  return start.toString('utf8') === BYTE_ORDER_MARK;
+  return beginsWithMark(start);
 }
 
 /**
  * Stages the files that begin with a byte order mark without it, because the type-aware linters leave it out of
- * their offsets.
+ * their offsets, and the files in UTF-16 as UTF-8, which is all oxlint reads.
  */
 export function overlayMarkedFiles({
   stage,

@@ -58,7 +58,7 @@ function job() {
   return {
     dir: root,
     key: KEY,
-    launch: { java: JAVA, jvmArgs: [], classpath: '/none', owner: 0, maxHosts: 4 },
+    launch: { java: JAVA, jvmArgs: [], classpath: '/none', owner: 0, maxHosts: 4, cwd: root },
     request: ['run'],
     timeoutMs: TIMEOUT_MS,
     waitWhenBusy: false,

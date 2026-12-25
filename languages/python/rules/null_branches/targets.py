@@ -1,7 +1,6 @@
 import ast
 
 SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
-EXIT_CALLS = {"sys.exit", "os._exit", "exit", "quit"}
 
 
 def target_key(node):
@@ -64,26 +63,6 @@ def is_store(node):
 
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
-
-
-def only_raises(function):
-    body = [
-        statement
-        for statement in function.body
-        if not (
-            isinstance(statement, ast.Expr)
-            and isinstance(statement.value, ast.Constant)
-        )
-    ]
-    return len(body) == 1 and isinstance(body[0], ast.Raise)
-
-
-def raising_names(tree):
-    return {
-        node.name
-        for node in ast.walk(tree)
-        if isinstance(node, FUNCTIONS) and only_raises(node)
-    }
 
 
 def enclosing_function(node, parents):

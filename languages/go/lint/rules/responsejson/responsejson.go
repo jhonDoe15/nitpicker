@@ -13,34 +13,12 @@ var Analyzer = &analysis.Analyzer{
 	Name:     "unchecked_response_json",
 	Doc:      "reports an HTTP response body decoded as JSON before the response status is read",
 	Requires: support.Requires,
-	Run:      run,
+	Run:      support.RunOnBodies(check),
 }
 
 const message = "the body of `%s` is decoded as JSON before `%s.StatusCode` is checked, so an error page from a " +
 	"proxy or gateway fails as an opaque decode error and the real status is lost: check `%s.StatusCode` " +
 	"(or `%s.Status`) first and return an error with it"
-
-func run(pass *analysis.Pass) (any, error) {
-	for cursor := range support.Root(pass).Preorder((*ast.FuncDecl)(nil), (*ast.FuncLit)(nil)) {
-		if support.InTestFile(pass, cursor.Node()) {
-			continue
-		}
-		if body := bodyOf(cursor.Node()); body != nil {
-			check(pass, body)
-		}
-	}
-	return nil, nil
-}
-
-func bodyOf(node ast.Node) *ast.BlockStmt {
-	switch function := node.(type) {
-	case *ast.FuncDecl:
-		return function.Body
-	case *ast.FuncLit:
-		return function.Body
-	}
-	return nil
-}
 
 func isResponse(pass *analysis.Pass, ident *ast.Ident) bool {
 	return support.IsNamed(pass.TypesInfo.TypeOf(ident), "net/http", "Response")

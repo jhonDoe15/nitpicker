@@ -91,3 +91,36 @@ func (c *Counters) Forget(id string) {
 func (c *Counters) Show() (string, int) {
 	return fmt.Sprint(c.shown), len(c.counts)
 }
+
+type Directory struct {
+	mutex   sync.Mutex
+	entries map[string]string
+	arrived map[string]string // want map-only-grows
+	late    map[string]string // want map-only-grows
+	polled  map[string]string // want map-only-grows
+	counted map[int]string
+}
+
+func ReadDirectory(names []string, arriving chan string) (*Directory, func(string)) {
+	directory := &Directory{
+		entries: map[string]string{}, arrived: map[string]string{}, late: map[string]string{},
+		polled: map[string]string{}, counted: map[int]string{},
+	}
+	for _, name := range names {
+		directory.entries[name] = name
+	}
+	for index := 0; index < len(names); index += 2 {
+		directory.counted[index] = names[index]
+	}
+	for len(arriving) > 0 {
+		directory.polled[<-arriving] = ""
+	}
+	for name := range arriving {
+		directory.arrived[name] = name
+	}
+	return directory, func(name string) {
+		directory.mutex.Lock()
+		defer directory.mutex.Unlock()
+		directory.late[name] = name
+	}
+}
