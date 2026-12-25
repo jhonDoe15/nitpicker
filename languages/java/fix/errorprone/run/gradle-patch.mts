@@ -68,7 +68,7 @@ export function runGradlePatch({
   mkdirSync(reportRoot, { recursive: true });
   const settingsFile = path.join(work, 'errorprone-settings.json');
   writeFileSync(settingsFile, JSON.stringify([...flags, ...patchFlags({ checks, patchRoot })]));
-  const target = callUntyped(gradleTarget, {
+  const target = gradleTarget({
     projectRoot,
     configured: configuredTool(environment, 'NITPICKER_GRADLE'),
     args: gradleArguments({ settingsFile, reportRoot }),

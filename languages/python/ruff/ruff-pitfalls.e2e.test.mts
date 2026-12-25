@@ -194,7 +194,7 @@ function writeProject(root: string) {
 function readFindings(
   projectRoot: string,
   reportRoot: string,
-): { findings: IngestedFinding[]; testFiles: string[] } {
+): { findings: readonly IngestedFinding[]; testFiles: string[] } {
   const context = toolContext({
     projectRoot,
     liveRoot: projectRoot,
@@ -241,7 +241,7 @@ function sitesBy(findings: readonly IngestedFinding[], folder: string): Record<s
 describe.skipIf(!enabled)('the shipped Ruff pitfall selection', () => {
   let root: string;
   let reports: string;
-  let findings: IngestedFinding[];
+  let findings: readonly IngestedFinding[];
   let testFiles: string[];
 
   beforeAll(() => {

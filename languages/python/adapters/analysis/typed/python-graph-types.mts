@@ -42,7 +42,7 @@ export type ImportEdge = {
 export type Finding = {
   readonly tool: string;
   readonly rule: string;
-  readonly path?: string | undefined;
+  readonly path: string;
   readonly identity: string;
   readonly message: string;
   readonly classification: string;

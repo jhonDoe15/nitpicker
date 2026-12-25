@@ -16,6 +16,7 @@ import {
 import {
   TROUBLESHOOTING_ANCHORS,
   testsFailAnchor,
+  withTroubleshooting,
 } from '../../../shared/messages/troubleshooting.mts';
 import { fieldOf, fieldsOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import type { IngestedFinding } from './typed/report/report-types.mts';
@@ -25,16 +26,15 @@ import type {
   RunnerReport,
   ToolFailure,
 } from './typed/runner/runner-types.mts';
-import {
-  analyzerDeadlineMs,
-  applyFindingPolicy,
-  applyRuleHints,
-  createToolContext,
-  mutationFindings,
-  parseSharedArguments,
-  runPythonTools,
-  withTroubleshooting,
-} from './typed/runner/runner-views.mts';
+import type { ToolContext } from './typed/context/tool-context-types.mts';
+import type { SpawnFunction } from './execution/typed/process-types.mts';
+import { applyFindingPolicy } from '../../../shared/findings/finding-policy.mts';
+import { applyRuleHints } from '../rules/rule-hints.mts';
+import { parseRunnerArguments } from '../../../core/tooling/runner-arguments.mts';
+import { precedenceToolNames } from '../../../core/tooling/runner-language/precedence-tools.mts';
+import { mutationFindings } from './mutation/python-mutation.mts';
+import { createToolContext, runPythonTools } from './python-tools.mts';
+import { analyzerDeadlineMs } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { readHeadPolicyFile } from '../../../shared/head-policy.mts';
 import { runAdapterMain } from '../../../shared/processes/adapter-main.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
@@ -51,7 +51,11 @@ function toolError(failure: ToolFailure, part: string = PYTHON_ANALYZER_NAME): I
 
 const TEST_RULES = new Set([TESTS_FAILED_RULE, TESTS_FAILED_SKIPPED_RULE, TESTS_NOT_RUN_RULE]);
 
-function fixAnchor({ rule }: IngestedFinding, part: string, snapshot: string | undefined): unknown {
+function fixAnchor(
+  { rule }: IngestedFinding,
+  part: string,
+  snapshot: string | undefined,
+): string | undefined {
   if (TEST_RULES.has(rule)) {
     return testsFailAnchor(snapshot);
   }
@@ -81,7 +85,7 @@ function withFixLinks(
 function toolContext(
   { projectRoot, liveRoot, settings, policy, spawn }: RunnerOptions,
   reportRoot: string,
-): unknown {
+): ToolContext {
   return createToolContext({
     spawn,
     projectRoot,
@@ -94,7 +98,7 @@ function toolContext(
     quick: policy.quick,
     baselineRoot: policy.baselineRoot,
     conventions: policy.conventions,
-    layout: policy.layout,
+    layout: fieldsOf(policy.layout),
     policyRoot: policy.policyRoot,
     toolPrecedence: policy.toolPrecedence,
     mutationScope: policy.mutationScope,
@@ -103,7 +107,7 @@ function toolContext(
   });
 }
 
-function collectMutationFindings(options: RunnerOptions): IngestedFinding[] {
+function collectMutationFindings(options: RunnerOptions): readonly IngestedFinding[] {
   return withReportRoot(PYTHON_ANALYZER_NAME, (reportRoot: string) =>
     applyFindingPolicy(
       applyPythonExceptions(
@@ -186,7 +190,10 @@ export function analyzePythonSnapshot({
 
 export function parsePythonArguments(argumentList: readonly string[]): ParsedArguments {
   const { own, shared } = splitRunnerOptions(argumentList, PYTHON_OPTIONS);
-  const { projectRoot, policy } = parseSharedArguments(shared);
+  const { projectRoot = '', policy } = parseRunnerArguments(shared, {
+    runner: 'python-runner.mjs',
+    precedenceTools: precedenceToolNames(),
+  });
   const part = own.get('--part') ?? PYTHON_ANALYZER_NAME;
   if (!(part in UNEXPECTED_FAILURE_RULES)) {
     throw new Error(`--part must be one of: ${Object.keys(UNEXPECTED_FAILURE_RULES).join(', ')}`);
@@ -202,11 +209,12 @@ export function parsePythonArguments(argumentList: readonly string[]): ParsedArg
 
 export function runPython(
   runnerArguments: readonly string[],
-  { spawn }: { readonly spawn?: unknown } = {},
+  { spawn }: { readonly spawn?: SpawnFunction | undefined } = {},
 ): RunnerReport {
   const { part, projectRoot, liveRoot, settings, policy } = parsePythonArguments(runnerArguments);
   const headPolicy = readHeadPolicyFile(process.env);
-  const { conventions, layout, history } = headPolicy;
+  const { layout, history } = headPolicy;
+  const conventions = fieldsOf(headPolicy['conventions']);
   return analyzePythonSnapshot({
     part,
     projectRoot: realpathSync(projectRoot),

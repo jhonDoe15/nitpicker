@@ -26,7 +26,7 @@ function jacocoReport(packageName: string, { sourceFile, className, method }: Re
 
 function keys(findings: readonly unknown[], renames?: Map<string, string>): unknown[] {
   return findings.map((finding) =>
-    callUntyped(comparisonKey, finding, renames && callUntyped(baseMoves, renames)),
+    callUntyped(comparisonKey, finding, renames && baseMoves(renames)),
   );
 }
 

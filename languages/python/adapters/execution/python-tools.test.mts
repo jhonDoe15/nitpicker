@@ -6,8 +6,8 @@ import {
   FORMAT_REPORT,
   MANIFEST_REPORT,
   RUFF_REPORT,
+  runPythonTools,
 } from '../python-tools.mts';
-import { runPythonTools } from '../typed/runner/runner-views.mts';
 import { launchEnv, runsOf, testsRanOf } from '../test-support/views/tools-test-views.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { spawnFakeToolsAsText } from '../test-support/fake-toolchain.mts';

@@ -96,7 +96,7 @@ function runCpdTool(
   options: CpdOptions,
   { report, failure, directories }: { report: string; failure: string; directories: string[] },
 ): void {
-  const command = callUntyped(toolCommand, 'cpd', { report, directories });
+  const command = toolCommand('cpd', { report, directories });
   const result = launchCpd(options, command);
   const status = fieldOf(result, 'status');
   if (callUntyped(fieldOf(command, 'accepts'), status) !== true) {

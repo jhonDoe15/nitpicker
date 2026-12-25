@@ -12,7 +12,7 @@ type PolicyFinding = RoutedFinding & MatchedFinding;
 type ExceptionEntries = Parameters<typeof applyFindingExceptions>[1];
 type RouteRule<Finding> = ((finding: Finding) => string | undefined) | readonly string[];
 type PolicyOptions<Finding> = {
-  readonly exclude?: readonly string[];
+  readonly exclude?: readonly string[] | undefined;
   readonly exceptions?: ExceptionEntries;
   readonly legacyInventory?: string | undefined;
   readonly policyRoot?: string | undefined;

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createScratch } from '../../test-support/scratch.mts';
-import { detectEnvironment, openEnvironment } from '../../typed/environment/environment-views.mts';
+import { openEnvironment, detectEnvironment } from '../python-environment.mts';
 import { installHint } from './install-hints.mts';
 import { installFakeManager } from './test-support/fake-installer.mts';
 

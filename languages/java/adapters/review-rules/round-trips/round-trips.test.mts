@@ -111,7 +111,7 @@ public class MoneyCodec {
 
     expect(found?.message).toBe(
       fieldOf(
-        callUntyped(callUntyped(untypedFindingFactory), {
+        callUntyped(untypedFindingFactory(), {
           rule: ROUND_TRIP_RULE,
           file: JAVA_MAIN.file,
           line: 1,

@@ -4,7 +4,6 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { runJavaDiff as typedRunJavaDiff } from '../../java-diff.mts';
-import { callUntyped } from '../../typed/java-values.mts';
 import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import { findingsOf } from '../../kotlin/rules/test-support/findings-list.mts';
 import { schemaChecked } from '../../../../../core/diff/comparison/test-support/findings-schema-check.mts';
@@ -38,7 +37,7 @@ export type DiffInput = {
 };
 
 export function runJavaDiff(input: DiffInput): DiffResult {
-  const result = callUntyped(typedRunJavaDiff, input);
+  const result = typedRunJavaDiff(input);
   return {
     ...fieldsOf(result),
     newFindings: findingsOf(fieldOf(result, 'newFindings')),

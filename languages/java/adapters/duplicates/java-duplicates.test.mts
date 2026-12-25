@@ -45,7 +45,7 @@ function runJava(projectRoot: string, options: DuplicateOptions): void {
 }
 
 function readJava(reportRoot: string, projectRoot?: string): JavaFinding[] {
-  return findingsOf(callUntyped(readDuplicateFindings, reportRoot, { projectRoot }));
+  return readDuplicateFindings(reportRoot, { projectRoot });
 }
 
 function readKotlin(reportRoot: string, projectRoot?: string): JavaFinding[] {

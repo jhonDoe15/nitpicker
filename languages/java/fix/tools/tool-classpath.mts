@@ -114,7 +114,7 @@ function resolveWithGradle({ projectRoot, tools, environment, executeFixCommand 
   const staging = mkdtempSync(`${directory}.staging-`);
   try {
     const sources = writeResolutionBuild(projectRoot, staging);
-    const target = callUntyped(gradleTarget, {
+    const target = gradleTarget({
       projectRoot,
       configured: configuredTool(environment, 'NITPICKER_GRADLE'),
       args: gradleToolArguments(tools, staging),
@@ -134,7 +134,7 @@ function resolveWithGradle({ projectRoot, tools, environment, executeFixCommand 
     const classpaths = parseToolClasspaths(textOf(fieldOf(result, 'stdout')));
     storeClasspaths(staging, classpaths);
     rmSync(directory, { recursive: true, force: true });
-    callUntyped(publishDirectory, staging, directory);
+    publishDirectory(staging, directory);
     return classpaths;
   } finally {
     rmSync(staging, { recursive: true, force: true });

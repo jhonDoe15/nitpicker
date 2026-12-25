@@ -2,8 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { unboundPropertyProblems } from '../unbound-keys.mts';
-import { callUntyped } from '../../../typed/java-values.mts';
-import { fieldsOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
+import { fieldsOf, textOf } from '../../../../../../shared/values/readers.mts';
 import { metadataJson, writeJar } from './metadata-jar.mts';
 import type { MetadataProperty } from './metadata-jar.mts';
 
@@ -99,14 +98,12 @@ function writeProject(
 
 function problemsIn(roots: string[], files: Files, options: ProjectOptions): string[] {
   const { root, jar, libraries } = writeProject(roots, files, options);
-  return listOf(
-    callUntyped(unboundPropertyProblems, root, {
-      classpath: options.classpath ?? [jar, ...libraries],
-      sourceRoots: ['src/main/java', 'src/main/kotlin'],
-      testSourceRoots: ['src/test/java', 'src/test/kotlin'],
-      resourceRoots: ['src/main/resources'],
-    }),
-  ).map((problem) => {
+  return unboundPropertyProblems(root, {
+    classpath: options.classpath ?? [jar, ...libraries],
+    sourceRoots: ['src/main/java', 'src/main/kotlin'],
+    testSourceRoots: ['src/test/java', 'src/test/kotlin'],
+    resourceRoots: ['src/main/resources'],
+  }).map((problem) => {
     const { path: file, line, message } = fieldsOf(problem);
     return `${textOf(file)}:${String(line)} ${textOf(message).replace(/ Declare a key[\s\S]*/u, '')}`;
   });

@@ -1,14 +1,11 @@
 import { sharedRouteRule } from '../../../../shared/exceptions/routes.mts';
 import { FUNCTION_EXCEPTION_RULES } from '../../../../shared/policy.mts';
-import {
-  applyFindingExceptions,
-  findingPaths,
-  globMatcher,
-} from '../typed/views/exception-views.mts';
-import type { Finding } from '../../../../shared/values/findings.mts';
+import { applyFindingExceptions } from '../../../../shared/exceptions/finding-exceptions.mts';
+import { findingPaths } from '../../../../shared/exceptions/matching.mts';
+import { globMatcher } from '../../../../shared/paths/glob.mts';
+import type { MatchedFinding } from '../../../../shared/exceptions/matching.mts';
+import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import { RUFF_SELECTOR } from '../../catalog/rules/python-rule-ids.mts';
-
-export type Routable = Pick<Finding, 'tool' | 'rule' | 'path'>;
 
 export type ExceptionEntry = {
   readonly rule: string;
@@ -18,7 +15,7 @@ export type ExceptionEntry = {
   readonly [field: string]: unknown;
 };
 
-function covers(rule: string, finding: Routable): boolean {
+function covers(rule: string, finding: MatchedFinding): boolean {
   return (
     rule === finding.rule ||
     (finding.tool === 'ruff' && RUFF_SELECTOR.test(rule) && finding.rule.startsWith(rule))
@@ -29,14 +26,14 @@ function narrowed({ function: functionName, name }: ExceptionEntry): boolean {
   return functionName !== undefined || name !== undefined;
 }
 
-export function pythonRouteRule(finding: Finding): unknown {
+export function pythonRouteRule(finding: IngestedFinding): string | undefined {
   return FUNCTION_EXCEPTION_RULES.includes(finding.rule) ? sharedRouteRule(finding) : undefined;
 }
 
-export function applyPythonExceptions<T extends Routable>(
+export function applyPythonExceptions<T extends MatchedFinding>(
   findings: readonly T[],
   exceptions: readonly ExceptionEntry[] = [],
-): T[] {
+): readonly T[] {
   const lifted = exceptions
     .filter((entry) => !narrowed(entry))
     .map(({ rule, paths }) => ({

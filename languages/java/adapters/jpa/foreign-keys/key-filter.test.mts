@@ -3,19 +3,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pathInside as pathInsideUntyped } from '../../../../../shared/filesystem.mts';
-import { withUnindexedForeignKeys as filterUntyped } from './key-filter.mts';
+import { withUnindexedForeignKeys } from './key-filter.mts';
 import { FOREIGN_KEY_RULE, foreignKeyGate } from '../../schema/key-gate.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../../typed/java-values.mts';
+import { type JavaFinding } from '../../typed/java-values.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 
 type Files = Readonly<Record<string, string>>;
-
-function withUnindexedForeignKeys(
-  findings: readonly JavaFinding[],
-  options: { projectRoot: string; sourceRoots: string[] },
-): JavaFinding[] {
-  return findingsOf(callUntyped(filterUntyped, findings, options));
-}
 
 const roots: string[] = [];
 const SOURCE_ROOTS = ['src/main/java'];
