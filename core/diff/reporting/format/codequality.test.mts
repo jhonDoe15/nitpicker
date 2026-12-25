@@ -5,7 +5,7 @@ import { fieldAt, listOf } from '../../../../scripts/json/fields.mts';
 import { parseJson } from '../../../../shared/values/readers.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { finding } from '../test-support/report-builders.mts';
-import { renderCodeQualityReport } from './codequality.mts';
+import { eachCodeQualityIssue } from './codequality.mts';
 
 function fingerprint(projectDirectory: string, value: ReportEntry): string {
   return createHash('sha256')
@@ -17,10 +17,10 @@ function issuesOf(
   findings: readonly ReportEntry[],
   options?: { readonly projectPath?: string },
 ): readonly unknown[] {
-  return listOf(parseJson(renderCodeQualityReport(findings, options)));
+  return listOf(parseJson(JSON.stringify([...eachCodeQualityIssue(findings, options)])));
 }
 
-describe('renderCodeQualityReport', () => {
+describe('the GitLab code quality report', () => {
   it('writes one Code Climate issue per finding, with the path from the repository root', () => {
     const enforceable = finding();
     const descriptive: ReportEntry = {
@@ -75,12 +75,12 @@ describe('renderCodeQualityReport', () => {
     expect(new Set(fingerprints).size).toBe(2);
   });
 
-  it('writes an empty list when there is nothing to report', () => {
-    expect(renderCodeQualityReport([])).toBe('[]\n');
+  it('gives no issue when there is nothing to report', () => {
+    expect(issuesOf([])).toEqual([]);
   });
 });
 
-describe('renderCodeQualityReport with findings GitLab would merge', () => {
+describe('the GitLab code quality report with findings GitLab would merge', () => {
   it('keeps the first of the findings that share a fingerprint', () => {
     const first = finding({ message: 'first' });
     const again = finding({ message: 'again', location: { line: 40 } });

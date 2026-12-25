@@ -239,7 +239,7 @@ def skipped_loop(call, loop, scope, context, verdicts):
         or runs_each_item(call, loop)
         or (
             not isinstance(loop, COMPREHENSIONS)
-            and leaves_loops(call, context.parents, context.aliases)
+            and leaves_loops(call, context)
         )
         or (
             enclosing_loop(loop, context.parents) is None

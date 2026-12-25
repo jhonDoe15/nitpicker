@@ -1,6 +1,6 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { rule as ioInLoop } from '../no-io-in-loop.mts';
-import { inLoop } from './loop-cases.mts';
+import { inLoop } from './test-support/loop-cases.mts';
 
 const ruleTester = typescriptRuleTester();
 

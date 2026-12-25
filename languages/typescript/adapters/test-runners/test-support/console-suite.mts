@@ -1,5 +1,5 @@
 import { afterEach } from 'vitest';
-import type { PickLanguage } from '../area-options.mts';
+import type { PickLanguage } from './area-options.mts';
 import {
   JAVASCRIPT_PRESET,
   PICK_JS_SOURCE,

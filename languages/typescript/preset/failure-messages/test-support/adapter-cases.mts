@@ -1,5 +1,5 @@
 import type { FailureMessageCase } from './typed/case-types.mts';
-import { strictAdaptersConfig } from '../../eslint-config/strict-adapters.mts';
+import { strictAdaptersConfig } from '../../eslint-config/test-support/strict-scopes.mts';
 import { strictSyntaxConfig } from '../../eslint-config/strict.mts';
 
 const STORE_FILENAME = 'src/main/features/billing/adapters/store.ts';
@@ -67,14 +67,14 @@ export const adapterSyntaxFailureMessageCases: FailureMessageCase[] = [
   },
   {
     name: 'adapter then chain names async/await',
-    config: strictAdaptersConfig,
+    config: strictSyntaxConfig(),
     filename: STORE_FILENAME,
     banned: 'fetchOne().then((value) => use(value));',
     allowed: 'async/await',
   },
   {
     name: 'adapter catch chain names async/await',
-    config: strictAdaptersConfig,
+    config: strictSyntaxConfig(),
     filename: STORE_FILENAME,
     banned: 'fetchOne().catch((error) => use(error));',
     allowed: 'try/catch',

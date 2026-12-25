@@ -1,4 +1,3 @@
-import { exceptionHint as untypedExceptionHintSource } from '../../../../shared/rules/exceptions.mts';
 import { branchCoverageFindings as untypedBranchCoverageFindings } from '../../../../shared/rules/test-quality/branch-coverage.mts';
 import { hashIdentity as untypedHashIdentity } from '../../../../shared/ingest/report-records.mts';
 import { formatAgnosticText as untypedFormatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
@@ -162,5 +161,3 @@ export {
   structureFindings,
   testRuntimeReport,
 };
-
-export const exceptionHint: (rule: string, path: string) => string = untypedExceptionHintSource;

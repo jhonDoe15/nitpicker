@@ -1,5 +1,5 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { silent } from '../../costly-forms/forms/marked-cases.mts';
+import { silent } from '../../costly-forms/forms/test-support/marked-cases.mts';
 import { rule } from '../../no-accumulator-concat.mts';
 
 const tester = typescriptRuleTester();

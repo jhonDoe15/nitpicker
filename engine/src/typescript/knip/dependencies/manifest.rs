@@ -15,7 +15,7 @@ pub(super) struct Manifest {
 
 impl Manifest {
     pub(super) fn read(dir: &Path) -> Result<Manifest, Hand> {
-        let Ok(text) = std::fs::read_to_string(dir.join("package.json")) else {
+        let Ok(text) = crate::engine::encoding::read_typescript(dir.join("package.json")) else {
             return hand("package.json unreadable");
         };
         let Some(json) = serde_json::from_str::<Value>(&text).ok().filter(Value::is_object) else {

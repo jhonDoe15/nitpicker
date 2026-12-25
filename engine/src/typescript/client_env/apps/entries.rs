@@ -14,7 +14,7 @@ static BUN: LazyLock<Regex> = LazyLock::new(|| {
 
 /// The scripts of `index.html`, and whether a script of it provides `process`.
 pub fn page(app: &App) -> (Vec<PathBuf>, bool) {
-    let Ok(text) = std::fs::read_to_string(app.root.join("index.html")) else {
+    let Ok(text) = crate::engine::encoding::read_typescript(app.root.join("index.html")) else {
         return (Vec::new(), false);
     };
     let text = COMMENT.replace_all(&text, "");
