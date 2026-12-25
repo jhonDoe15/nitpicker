@@ -1,6 +1,7 @@
 //! The engine's own solver for `shared/logic`: do the conditions before a test already decide it?
 //!
-//! It answers what the JavaScript checks ask their solver through `decide`: numbers that are real or whole, sums,
+//! It answers what the JavaScript checks ask their solver through `decide` and
+//! `counterexample`: numbers that are real or whole, sums,
 //! products, comparisons, equalities, choices and yes/no unknowns. Every answer is exact: "true" and "false" are
 //! proofs, and "open" means a counterexample exists or the step budget ran out.
 mod bits;
@@ -8,7 +9,6 @@ pub mod cli;
 pub mod facts;
 pub mod formula;
 mod lemmas;
-#[cfg_attr(not(test), allow(dead_code))]
 pub mod model;
 pub mod numbers;
 pub(crate) mod questions;
@@ -36,18 +36,6 @@ const UNKNOWNS_PER_STEP: usize = 16;
 const VECTOR_BUDGET: u64 = 20_000;
 const BIT_STEPS: u64 = 3_000_000;
 
-/// How far one search for numbers may go. `decide` searches twice for every condition a rule checks; a counterexample
-/// is asked once per finding, so it may search longer before it gives up.
-#[derive(Clone, Copy)]
-struct Limits {
-    scale: u64,
-    rounds: usize,
-}
-
-const DECIDING: Limits = Limits { scale: 1, rounds: PRODUCT_ROUNDS };
-/// Three times the rounds: refuting `a * b !== 3` over unsigned 8-bit numbers takes 28 of them, the signed claim 19.
-const EXPLAINING: Limits = Limits { scale: 10, rounds: 3 * PRODUCT_ROUNDS };
-
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Options {
     pub same_calls: bool,
@@ -72,6 +60,14 @@ impl Verdict {
             Verdict::Unreachable => "unreachable",
         }
     }
+}
+
+/// What a search for numbers that break a claim came to: the numbers as text, a proof that there are none, or neither.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Counterexample {
+    Found(String),
+    Impossible,
+    Unsettled,
 }
 
 pub struct Budget {
@@ -161,7 +157,7 @@ fn step_weight(encoding: &Encoding) -> u64 {
 
 type Answer = (Outcome, Option<Model>);
 
-fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, limits: Limits) -> Result<Answer, Refusal> {
+fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool) -> Result<Answer, Refusal> {
     let mut lowering = Lowering::new(&encoding.whole);
     let mut roots = Vec::new();
     for fact in facts {
@@ -170,11 +166,11 @@ fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: boo
     roots.push(lowering.lowered(asked, holds)?);
     let weight = step_weight(encoding);
     let base = if encoding.has_vectors() { VECTOR_BUDGET } else { STEP_BUDGET };
-    let mut budget = Budget { left: base.saturating_mul(limits.scale) / weight };
+    let mut budget = Budget { left: base / weight };
     let mut seen = HashSet::new();
-    for round in 0..limits.rounds {
+    for round in 0..PRODUCT_ROUNDS {
         if round == 1 {
-            budget.left = budget.left.min(PRODUCT_BUDGET.saturating_mul(limits.scale) / weight);
+            budget.left = budget.left.min(PRODUCT_BUDGET / weight);
         }
         let assigned = vec![None; lowering.atoms.len()];
         let (atoms, whole, all) = (&lowering.atoms, &lowering.whole, Rc::new(roots.clone()));
@@ -212,14 +208,14 @@ fn by_sums(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: boo
 
 /// Questions about fixed-width numbers are read as bits first, which answers most of them and fast; the search over
 /// sums takes what is left, and every question without them.
-fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, limits: Limits) -> Result<Answer, Refusal> {
+fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool) -> Result<Answer, Refusal> {
     if encoding.has_vectors() {
-        let answer = bits::answered(encoding, facts, asked, holds, limits.scale * BIT_STEPS);
+        let answer = bits::answered(encoding, facts, asked, holds, BIT_STEPS);
         if answer.0 != Outcome::Unknown {
             return Ok(answer);
         }
     }
-    by_sums(encoding, facts, asked, holds, limits)
+    by_sums(encoding, facts, asked, holds)
 }
 
 type Question = (Encoding, Vec<Rc<Bool>>, Rc<Bool>);
@@ -234,8 +230,8 @@ fn question(conditions: &[Term], query: &Term, options: Options) -> Result<Quest
 
 fn decided(conditions: &[Term], query: &Term, options: Options) -> Result<Verdict, Refusal> {
     let (encoding, facts, asked) = question(conditions, query, options)?;
-    let (can_hold, _) = satisfiable(&encoding, &facts, &asked, true, DECIDING)?;
-    let (can_fail, _) = satisfiable(&encoding, &facts, &asked, false, DECIDING)?;
+    let (can_hold, _) = satisfiable(&encoding, &facts, &asked, true)?;
+    let (can_fail, _) = satisfiable(&encoding, &facts, &asked, false)?;
     Ok(match (can_hold, can_fail) {
         (Outcome::Unsatisfiable, Outcome::Unsatisfiable) => Verdict::Unreachable,
         (_, Outcome::Unsatisfiable) => Verdict::True,
@@ -249,11 +245,22 @@ pub fn decide(conditions: &[Term], query: &Term, options: Options) -> Verdict {
     decided(conditions, query, options).unwrap_or(Verdict::Open)
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
-pub fn counterexample(conditions: &[Term], query: &Term, options: Options) -> Option<String> {
-    let (encoding, facts, asked) = question(conditions, query, options).ok()?;
-    let (outcome, found) = satisfiable(&encoding, &facts, &asked, false, EXPLAINING).ok()?;
-    model::explained(&encoding, &facts, &asked, &found.or_else(|| model::sampled(outcome, &encoding, &facts, &asked))?)
+fn explained(conditions: &[Term], query: &Term, options: Options) -> Result<Counterexample, Refusal> {
+    let (encoding, facts, asked) = question(conditions, query, options)?;
+    let (outcome, found) = satisfiable(&encoding, &facts, &asked, false)?;
+    if outcome == Outcome::Unsatisfiable {
+        return Ok(Counterexample::Impossible);
+    }
+    let text = found
+        .or_else(|| model::sampled(outcome, &encoding, &facts, &asked))
+        .map(|model| model::simplified(&encoding, &facts, &asked, model))
+        .and_then(|model| model::explained(&encoding, &facts, &asked, &model));
+    Ok(text.map_or(Counterexample::Unsettled, Counterexample::Found))
+}
+
+/// `counterexample` of `shared/logic/decide.mts`: values for which the conditions hold and the query does not.
+pub fn counterexample(conditions: &[Term], query: &Term, options: Options) -> Counterexample {
+    explained(conditions, query, options).unwrap_or(Counterexample::Unsettled)
 }
 
 #[cfg(test)]

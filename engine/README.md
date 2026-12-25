@@ -1343,9 +1343,10 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
   `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
   children; a block's last expression is a `return` in a function body.
   A node's `item` is the declared item its names stand for, and `converts` holds the types of a conversion.
-- `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` decide questions (`conditions`, `query`, `options`
+- `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` questions (`conditions`, `query`, `options`
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
-  settle it; `shared/logic` then asks Z3.
+  settle it; `shared/logic` then asks Z3. With `"explain": true` the result is a counterexample in the text
+  `counterexample` of `shared/logic/decide.mts` gives, or `none` when the engine proves there is none.
 
 On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
 --duplicates 100` about 1.7 s (release build, 4 cores).
@@ -1620,7 +1621,7 @@ These definitions hold for every operand, so their facts hold globally. When the
 products are wrong, each added unknown is worked out again from the values it comes from (`vectors/derived.rs`)
 before any further rules are added. A product of two bounded factors also gets the planes through the corners
 of its bounds. A search step over many unknowns costs more, so fixed-width questions weigh their steps by the
-square of their size over 16 unknowns, from a budget of 20,000 steps. A counterexample is searched for once per finding rather than once per condition, so its search gets ten times the steps and three times the product rounds before it ends as unknown.
+square of their size over 16 unknowns, from a budget of 20,000 steps. A counterexample gets the same limits: `integer-slip` asks for one at every candidate, not only at a finding.
 
 ### Compared with Z3
 
@@ -1628,6 +1629,9 @@ square of their size over 16 unknowns, from a budget of 20,000 steps. A countere
 and 960 random ones (`parity/solver/expected.mts <profile> <seed> <count> <out>` wrote them with the
 JavaScript solver's answers; seed 2026, a quarter of the open answers kept). Each line also checks the truth
 table, `needsValues` and `solveFacts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` adds more files to the replay.
+`explain.jsonl` holds 79 questions that want a counterexample: the replay checks that the engine finds one where Z3
+does, proves there is none where Z3 finds none, and names the same unknowns. `parity/solver/models.mts` puts the
+values back into Z3.
 
 | Questions                                                                                       | Count  | Different |
 | ----------------------------------------------------------------------------------------------- | ------ | --------- |
