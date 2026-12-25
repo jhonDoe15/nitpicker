@@ -82,6 +82,32 @@ pub fn waits_for_one(sources: &Sources, add: &Add) -> bool {
     once || takes_itself_off(sources, handler, sources.kind(handler).span(), 0) || settles(sources, handler)
 }
 
+const MANY: [&str; 4] = ["split", "forEach", "map", "matchAll"];
+
+/// Whether the handler takes one line and drops what follows it: it empties the kept text, nothing in it goes round,
+/// and no function that it calls reads that text.
+pub fn takes_one_line(sources: &Sources, add: &Add) -> bool {
+    let Some(handler) = sources.function_around(add.id) else { return false };
+    let body = sources.kind(handler).span();
+    let empties = sources.index.assignments.iter().any(|set| {
+        body.contains_inclusive(set.span)
+            && sources.nodes.text(set.left.span()) == add.name
+            && matches!(set.right.get_inner_expression(), Expression::StringLiteral(text) if text.value == "")
+    });
+    empties
+        && !sources.nodes.within(body).any(|(_, kind)| match kind {
+            AstKind::WhileStatement(_) | AstKind::DoWhileStatement(_) | AstKind::ForStatement(_) => true,
+            AstKind::ForOfStatement(_) | AstKind::ForInStatement(_) => true,
+            AstKind::CallExpression(call) => {
+                method(call).is_some_and(|(name, _)| MANY.contains(&name))
+                    || sources.function_of(&call.callee).is_some_and(|called| {
+                        called == handler || sources.nodes.text(sources.kind(called).span()).contains(&add.name)
+                    })
+            }
+            _ => false,
+        })
+}
+
 /// Bytes that nothing cuts, resets or takes a part of are only collected.
 pub fn is_only_collected(sources: &Sources, add: &Add) -> bool {
     let cut = sources

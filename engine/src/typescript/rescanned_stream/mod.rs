@@ -29,7 +29,8 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
         let looks = looks::Looks::of(&sources, &lengths, &add);
         let Some(reason) = long::reason(&sources, &lengths, &add, &looks) else { continue };
         let collected = add.join != adds::Join::Text && once::is_only_collected(&sources, &add);
-        if collected || once::waits_for_one(&sources, &add) || long::is_bounded(&sources, &lengths, &add) {
+        let one_line = reason == long::Reason::Lines && once::takes_one_line(&sources, &add);
+        if one_line || collected || once::waits_for_one(&sources, &add) || long::is_bounded(&sources, &lengths, &add) {
             continue;
         }
         if let Some(message) = message::of(&add, &looks, reason) {

@@ -246,3 +246,19 @@ export function read(handle: (value: unknown) => void) {
     for (const line of lines) handle(JSON.parse(line));
   });
 }
+=== one_request_line_and_nothing_after_it
+--- src/server.ts
+import net from 'node:net';
+export function serve(answer: (request: unknown) => string) {
+  net.createServer((socket) => {
+    let kept = '';
+    socket.on('data', (chunk: Buffer) => {
+      kept += chunk.toString();
+      const end = kept.indexOf('\n');
+      if (end < 0) return;
+      const line = kept.slice(0, end);
+      kept = '';
+      socket.end(answer(JSON.parse(line)));
+    });
+  });
+}

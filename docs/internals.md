@@ -580,7 +580,7 @@ It stays silent:
 - where a limit of at most 1 MiB, or one the file does not show, stops, leaves or cuts: an `if` in either direction, a
   conditional, an assertion, a count that runs down, or keeping the last part;
 - where one answer is waited for: a listener added with `once`, one that takes itself off, or one that leaves on a flag
-  it sets after reading;
+  it sets after reading, and a handler that reads one line and empties the rest;
 - where bytes are only collected: nothing cuts them, resets them or takes a part;
 - in test files.
 

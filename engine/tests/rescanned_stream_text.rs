@@ -122,6 +122,7 @@ cases! {
     lines_typed_with_a_string_can_be_long
     functions_that_hand_the_chunk_to_each_other
     text_or_bytes_turned_into_text_first
+    one_request_line_and_nothing_after_it
 }
 
 cases! {
