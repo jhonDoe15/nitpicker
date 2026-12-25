@@ -218,6 +218,11 @@ impl<'t> Node<'t> {
         NonZeroU16::new(self.entry().field.into())
     }
 
+    pub(super) fn field_name(&self) -> Option<&'static str> {
+        let field = self.entry().field;
+        (field != 0).then(|| self.tree.grammar.field(field))
+    }
+
     fn in_field(&self, wanted: impl Fn(u8) -> bool) -> Option<Node<'t>> {
         let any = self.has(FIELDS).then(|| self.each());
         any?.find(|child| child.entry().field != 0 && wanted(child.entry().field))
@@ -228,14 +233,8 @@ impl<'t> Node<'t> {
         self.in_field(|field| self.tree.grammar.field(field) == name)
     }
 
-    #[inline]
-    pub fn child_by_field_id(&self, id: u16) -> Option<Node<'t>> {
-        self.in_field(|field| u16::from(field) == id)
-    }
-
     pub fn field_name_for_child(&self, index: u32) -> Option<&'static str> {
-        let field = self.child(index)?.entry().field;
-        (field != 0).then(|| self.tree.grammar.field(field))
+        self.child(index)?.field_name()
     }
 
     /// The lowest node that spans the bytes, this one when no child does.

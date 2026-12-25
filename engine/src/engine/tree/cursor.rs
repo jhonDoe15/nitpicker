@@ -22,6 +22,10 @@ impl<'t> TreeCursor<'t> {
         if self.node == self.top { None } else { self.node.own_field() }
     }
 
+    pub fn field_name(&self) -> Option<&'static str> {
+        self.field_id().and_then(|_| self.node.field_name())
+    }
+
     #[inline]
     pub fn goto_first_child(&mut self) -> bool {
         self.go(self.node.first_child())

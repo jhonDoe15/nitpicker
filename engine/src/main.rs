@@ -19,6 +19,7 @@ mod solver;
 mod stated;
 mod typescript;
 
+/// `use tree_sitter::Node` in a check means the engine's own node (`engine::tree`), not the library's.
 extern crate self as tree_sitter;
 pub use engine::tree::{Language, Node, Parser, Tree};
 
