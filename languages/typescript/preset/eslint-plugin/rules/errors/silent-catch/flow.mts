@@ -5,7 +5,7 @@ import { TYPE_WRAPPERS } from '../../typed/syntax-views.mts';
 import { branchesLog, CONVERTER, isLog } from './logs.mts';
 import { SHAPE_MEMBERS } from './kinds.mts';
 import { lastName, memberName, patternNames, subtree, unwrap } from './support/names.mts';
-import { collectsLocally, declaredWithin, variableOf } from './support/scope.mts';
+import { collectsLocally, localVariable, variableOf } from './support/scope.mts';
 import type { SourceCode } from '../../typed/node-views.mts';
 
 const COMPARISONS: ReadonlySet<string> = new Set([
@@ -88,11 +88,7 @@ function isShapeOrText(comparison: TSESTree.BinaryExpression): boolean {
   return [comparison.left, comparison.right].some(isAbsent);
 }
 
-function readsOf(flow: Flow, identifier: TSESTree.Node): Step {
-  const variable = variableOf(flow.sourceCode, identifier);
-  if (variable === undefined) {
-    return 'used';
-  }
+function readsOf(flow: Flow, variable: TSESLint.Scope.Variable): TSESTree.Node[] {
   if (flow.seen.has(variable)) {
     return [];
   }
@@ -136,7 +132,7 @@ function isFlag(node: TSESTree.Node): boolean {
 }
 
 function readsFlag(flow: Flow, test: TSESTree.Node): boolean {
-  const caught = new Set(patternNames(flow.handler.param ?? undefined));
+  const caught = new Set(patternNames(flow.handler.param));
   return subtree(test).some(
     (node) =>
       node.type === AST_NODE_TYPES.MemberExpression &&
@@ -157,21 +153,27 @@ function callStep(flow: Flow, call: TSESTree.CallExpression, value: TSESTree.Nod
   if (formats || CONVERTER.test(name ?? '')) {
     return [call];
   }
+  const list = collectedInto(flow, call);
+  return list === undefined ? 'used' : readsOf(flow, list);
+}
+
+function collectedInto(
+  flow: Flow,
+  call: TSESTree.CallExpression,
+): TSESLint.Scope.Variable | undefined {
   const { callee } = call;
   return callee.type === AST_NODE_TYPES.MemberExpression &&
     collectsLocally(flow.sourceCode, call, flow.handler)
-    ? readsOf(flow, unwrap(callee.object))
-    : 'used';
+    ? variableOf(flow.sourceCode, unwrap(callee.object))
+    : undefined;
 }
 
 function negated(node: TSESTree.Node): TSESTree.Node | undefined {
   return node.type === AST_NODE_TYPES.UnaryExpression ? unwrap(node.argument) : undefined;
 }
 
-function branchingStep(flow: Flow, statement: TSESTree.IfStatement, test: TSESTree.Node): Step {
-  if (statement.test !== test) {
-    return 'used';
-  }
+function branchingStep(flow: Flow, statement: TSESTree.IfStatement): Step {
+  const { test } = statement;
   const tested = chainEnd(unwrap(test), negated);
   const branches = [statement.consequent, statement.alternate].filter((each) => each !== null);
   const onlyLogged =
@@ -190,33 +192,24 @@ function assignmentStep(
     return [];
   }
   const target = unwrap(assignment.left);
-  return declaredWithin(flow.sourceCode, target, flow.handler) ? readsOf(flow, target) : 'used';
+  const local = localVariable(flow.sourceCode, target, flow.handler);
+  return local === undefined ? 'used' : readsOf(flow, local);
 }
 
 function patternStep(flow: Flow, pattern: TSESTree.Node): Step {
-  const reads: TSESTree.Node[] = [];
-  for (const node of subtree(pattern)) {
-    if (
-      node.type !== AST_NODE_TYPES.Identifier ||
-      !declaredWithin(flow.sourceCode, node, flow.handler)
-    ) {
-      continue;
-    }
-    const found = readsOf(flow, node);
-    if (found === 'used') {
-      return 'used';
-    }
-    for (const read of found) {
-      reads.push(read);
-    }
-  }
-  return reads;
+  return subtree(pattern).flatMap((node) => {
+    const local =
+      node.type === AST_NODE_TYPES.Identifier
+        ? localVariable(flow.sourceCode, node, flow.handler)
+        : undefined;
+    return local === undefined ? [] : readsOf(flow, local);
+  });
 }
 
 function stepFrom(flow: Flow, value: TSESTree.Node): Step {
   const { parent } = value;
-  if (parent === undefined || value === flow.handler) {
-    return 'used';
+  if (parent === undefined || parent.type === AST_NODE_TYPES.ExpressionStatement) {
+    return [];
   }
   if (CARRIERS.has(parent.type)) {
     return [parent];
@@ -241,15 +234,15 @@ function statementStep(flow: Flow, parent: TSESTree.Node, value: TSESTree.Node):
     return parent.parent.type === AST_NODE_TYPES.ExpressionStatement ? 'used' : [parent];
   }
   if (parent.type === AST_NODE_TYPES.IfStatement) {
-    return branchingStep(flow, parent, value);
+    return branchingStep(flow, parent);
   }
   if (parent.type === AST_NODE_TYPES.VariableDeclarator) {
-    return parent.init === value ? patternStep(flow, parent.id) : [];
+    return patternStep(flow, parent.id);
   }
   if (parent.type === AST_NODE_TYPES.AssignmentExpression) {
     return assignmentStep(flow, parent, value);
   }
-  return parent.type === AST_NODE_TYPES.ExpressionStatement ? [] : 'used';
+  return 'used';
 }
 
 export function isUsed(

@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
-import { TYPE_WRAPPERS } from '../../typed/syntax-views.mts';
+import { type FunctionNode, TYPE_WRAPPERS } from '../../typed/syntax-views.mts';
 import { lastName, memberName, patternNames, subtree, unwrap } from './support/names.mts';
 
 export const SHAPE_MEMBERS: ReadonlySet<string> = new Set(['message', 'stack', 'cause']);
@@ -28,8 +28,8 @@ function namesTakenBy(node: TSESTree.Node, taken: ReadonlySet<string>): string[]
   return subtree(node.init).some((each) => reads(each, taken)) ? patternNames(node.id) : [];
 }
 
-function takenNames(helper: TSESTree.Node): ReadonlySet<string> {
-  const taken = new Set('params' in helper ? helper.params.flatMap(patternNames) : []);
+function takenNames(helper: FunctionNode): ReadonlySet<string> {
+  const taken = new Set(helper.params.flatMap(patternNames));
   for (const node of subtree(helper)) {
     for (const name of namesTakenBy(node, taken)) {
       taken.add(name);
@@ -80,7 +80,7 @@ function asksOnlyShape(value: TSESTree.Node, test: TSESTree.Node): boolean {
   return false;
 }
 
-export function tellsApart(test: TSESTree.Node, helper: TSESTree.Node): boolean {
+export function tellsApart(test: TSESTree.Node, helper: FunctionNode): boolean {
   const taken = takenNames(helper);
   return subtree(test).some((node) => {
     const classed =

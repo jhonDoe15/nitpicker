@@ -4,8 +4,9 @@ import { tellsApart } from './kinds.mts';
 import { localFunction } from './support/local-functions.mts';
 import { isLogger } from './support/loggers.mts';
 import { lastName, subtree } from './support/names.mts';
-import { collectsLocally, declaredWithin } from './support/scope.mts';
+import { collectsLocally, localVariable } from './support/scope.mts';
 import type { SourceCode } from '../../typed/node-views.mts';
+import type { FunctionNode } from '../../typed/syntax-views.mts';
 
 const LOG_HELPER = /^log(?:$|[A-Z_0-9])/u;
 const AND_WORD = /(?:And|Or)(?:[A-Z]|$)|_(?:and|or)_/u;
@@ -21,7 +22,7 @@ export const CONVERTER = new RegExp(
 type Claim = {
   readonly node: TSESTree.Node;
   readonly within: TSESTree.Node;
-  readonly returns: boolean;
+  readonly helper: FunctionNode | undefined;
 };
 
 type Search = { readonly sourceCode: SourceCode; readonly seen: Set<TSESTree.Node> };
@@ -39,7 +40,7 @@ function callClaims(search: Search, call: TSESTree.CallExpression): Claim[] | un
     return [];
   }
   search.seen.add(local);
-  return [{ node: local.body, within: local, returns: true }];
+  return [{ node: local.body, within: local, helper: local }];
 }
 
 function effectClaims(search: Search, claim: Claim): Claim[] | undefined {
@@ -50,10 +51,10 @@ function effectClaims(search: Search, claim: Claim): Claim[] | undefined {
       : callClaims(search, effect);
   }
   if (effect.type === AST_NODE_TYPES.AssignmentExpression) {
-    return declaredWithin(search.sourceCode, effect.left, claim.within) ? [] : undefined;
+    return localVariable(search.sourceCode, effect.left, claim.within) === undefined ? undefined : [];
   }
   return effect.type === AST_NODE_TYPES.UpdateExpression &&
-    declaredWithin(search.sourceCode, effect.argument, claim.within)
+    localVariable(search.sourceCode, effect.argument, claim.within) !== undefined
     ? []
     : undefined;
 }
@@ -81,7 +82,7 @@ function computingClaims(search: Search, claim: Claim): Claim[] | undefined {
 }
 
 function ifClaims(claim: Claim, node: TSESTree.IfStatement): Claim[] | undefined {
-  if (claim.returns && tellsApart(node.test, claim.within)) {
+  if (claim.helper !== undefined && tellsApart(node.test, claim.helper)) {
     return undefined;
   }
   const branches = [node.consequent, node.alternate]
@@ -108,7 +109,7 @@ function statementClaims(search: Search, claim: Claim): Claim[] | undefined {
     return ifClaims(claim, node);
   }
   if (node.type === AST_NODE_TYPES.ReturnStatement) {
-    return claim.returns && node.argument === null ? [] : undefined;
+    return claim.helper !== undefined && node.argument === null ? [] : undefined;
   }
   return node.type === AST_NODE_TYPES.EmptyStatement ? [] : effectClaims(search, claim);
 }
@@ -138,5 +139,5 @@ export function branchesLog(
   branch: TSESTree.Node,
   within: TSESTree.Node,
 ): boolean {
-  return allHold({ sourceCode, seen: new Set() }, [{ node: branch, within, returns: false }]);
+  return allHold({ sourceCode, seen: new Set() }, [{ node: branch, within, helper: undefined }]);
 }
