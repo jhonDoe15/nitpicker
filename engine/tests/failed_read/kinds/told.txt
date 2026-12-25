@@ -242,3 +242,34 @@ export async function f(id) {
   if (failed) result.warning = 'x';
   return result;
 }
+=== sent again, a handler that only gets a text ready tells nobody
+--- src/a.ts
+import { db, sendReceipt } from './lib';
+export async function f(id) {
+  const row = await db.receipt.findFirst({ where: { order: id, sent: true } }).catch((error) => {
+    const message = String(error);
+    return «null»;
+  });
+  if (!row) await sendReceipt(id);
+}
+=== sent again, a handler with an empty condition tells nobody
+--- src/a.ts
+import { db, sendReceipt } from './lib';
+export async function f(id) {
+  const row = await db.receipt.findFirst({ where: { order: id, sent: true } }).catch((error) => {
+    if (error.code) {}
+    return «null»;
+  });
+  if (!row) await sendReceipt(id);
+}
+=== sent again, a handler that logs the text it got ready
+--- src/a.ts
+import { db, logger, sendReceipt } from './lib';
+export async function f(id) {
+  const row = await db.receipt.findFirst({ where: { order: id, sent: true } }).catch((error) => {
+    const message = String(error);
+    logger.error(message);
+    return null;
+  });
+  if (!row) await sendReceipt(id);
+}

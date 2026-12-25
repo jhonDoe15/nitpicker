@@ -73,6 +73,20 @@ describe('scriptCheckFindings', () => {
     expect(identities[2]).not.toBe(identities[0]);
   });
 
+  it('tells the engine what the project accepts for a rule, and only for that rule', () => {
+    const started: string[][] = [];
+    const run = (command: readonly string[]) => {
+      started.push(command.filter((word) => word === command[0] || /^--accept$|^log/u.test(word)));
+      return { status: 1, stdout: '', stderr: '' };
+    };
+    const rules = { 'failed-read-as-empty': { accept: ['log', 'report'] } };
+    scriptCheckFindings({ ...REQUEST, files: ['src/env.js'], rules }, { run });
+    expect(started.slice(0, 2)).toEqual([
+      ['undefined-client-env'],
+      ['failed-read-as-empty', '--accept', 'log,report'],
+    ]);
+  });
+
   it('keeps an excepted file quiet', () => {
     const exceptions = [{ paths: ['src/list.tsx'], rule: 'list-item-fetch', reason: 'one row' }];
     const found = scriptCheckFindings({ ...REQUEST, exceptions }, answering({ findings: [ROW] }));

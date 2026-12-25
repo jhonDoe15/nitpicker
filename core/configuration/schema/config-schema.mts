@@ -7,6 +7,7 @@ import { HEAD_NAMES } from '../project-checks/project-config.mts';
 import { LAYOUT_KEYS, layoutKeysFor } from '../scopes/layout-settings.mts';
 import * as areas from './area-schemas.mts';
 import * as languageAreas from './languages/language-schemas.mts';
+import * as ruleAreas from './languages/rule-schemas.mts';
 import { conventionProperties, history, protocols, spring } from './setting-schemas.mts';
 import {
   exceptionDefinitions,
@@ -84,6 +85,7 @@ const TOP_LEVEL: SchemaTable = {
     minItems: 1,
     items: projectPath,
   },
+  rules: ruleAreas.rules,
   analyzerTimeoutMinutes: {
     description:
       'Minutes each named analyzer may run before it is stopped. A deadline is not policy: it leaves the policy hash alone.',
@@ -220,6 +222,7 @@ function presetProperties(preset: string): JsonSchema {
     tools: { properties: toolRestrictions(preset) },
     conventions: conventionProperties(conventionDefinitions(preset)),
     exceptions: exceptionsFor(preset),
+    ...ruleAreas.rulesFor(preset),
     ...forbid(unavailableKeys(preset)),
   };
 }

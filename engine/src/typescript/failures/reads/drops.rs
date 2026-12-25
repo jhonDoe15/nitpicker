@@ -5,6 +5,7 @@ use crate::typescript::ParsedFile;
 use crate::typescript::failures::calls::view::{argument, method};
 use crate::typescript::failures::calls::{Act, Called, started};
 use crate::typescript::failures::signs::empty::{Dropped, Empty, Ending, ending, handler};
+use crate::typescript::failures::signs::logs::Told;
 use crate::typescript::support::words::words;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{AssignmentTarget, CallExpression, Expression, TryStatement};
@@ -18,7 +19,7 @@ pub struct Drop {
     pub file: String,
     pub place: (usize, usize),
     pub empty: Empty,
-    pub logged: bool,
+    pub told: Option<Told>,
     pub read: Called,
     /// The call of the helper that hands the value on, for its callers.
     pub helper: Option<Called>,
@@ -109,8 +110,8 @@ impl<'b> Reader<'_, 'b> {
         let lines = &self.parsed.lines;
         let column = lines.column_utf16(self.parsed.text, dropped.start) as usize + 1;
         let place = (lines.line(dropped.start) as usize, column);
-        let Dropped { empty, logged, .. } = dropped;
-        Drop { file: self.relative.to_string(), place, empty, logged, read, helper: None }
+        let Dropped { empty, told, .. } = dropped;
+        Drop { file: self.relative.to_string(), place, empty, told, read, helper: None }
     }
 
     fn of_call(&self, call: &'b CallExpression<'b>) -> Option<Entry> {
@@ -139,7 +140,7 @@ impl<'b> Reader<'_, 'b> {
         let function = self.scope.nodes.function(tried.node_id.get())?;
         let dropped = match ending(&clause.body.body)? {
             Ending::Returns(dropped) | Ending::Sets(dropped) => dropped,
-            Ending::Leaves { logged } => Dropped { start: clause.span.start, empty: Empty::Undefined, logged },
+            Ending::Leaves { told } => Dropped { start: clause.span.start, empty: Empty::Undefined, told },
         };
         let nodes = self.scope.nodes;
         let awaited = nodes.within(tried.block.span).filter(|(id, _)| nodes.function(*id) == Some(function));

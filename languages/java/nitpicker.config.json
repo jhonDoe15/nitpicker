@@ -1,7 +1,7 @@
 {
   "preset": "java",
   "disable": ["mutation"],
-  "exclude": ["gradle/archunit/**", "**/fixtures/**"],
+  "exclude": ["**/fixtures/**"],
   "exceptions": [
     {
       "rule": "errorprone/PackageLocation",

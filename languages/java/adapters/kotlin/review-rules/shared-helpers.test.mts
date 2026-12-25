@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildViews, factsView, memoizer } from './build-view.mts';
-import { checkedRecording } from './design/design-support.mts';
+import { checkedRecording } from './design/test-support/design-support.mts';
 import { findingFactory } from './finding/review-finding.mts';
 import { annotationNamed, compactType } from './kotlin-facts.mts';
 import { productionTypeResolver } from './production-types.mts';

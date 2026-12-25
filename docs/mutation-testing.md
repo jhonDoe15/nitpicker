@@ -1,7 +1,5 @@
 # Mutation testing scope
 
-Status: Proposed, pending owner review.
-
 ## Current scope
 
 The default Stryker config (`languages/typescript/preset/defaults/stryker.config.mjs`) mutates `src/**` code
@@ -152,36 +150,3 @@ conditionals, `switch` and fields) and the check of the last branch of an exhaus
 Kotlin filter leaves those out (see [Mutation](kotlin-preset/mutation.md) in the Kotlin preset), and on its
 measurement fixture the list adds 5 killable mutants to the 14 the implicit set left. The Python
 preset's mutmut has a fixed operator set.
-
-## Question
-
-Should there be an optional, manually run, wider-scope mutation profile?
-
-## Recommendation
-
-Not now. Do not add a second profile in this phase; revisit when a consumer asks for one.
-
-- "Wider" has no obvious target. Everything the preset treats as production code (`src/`) is
-  already mutated. The remaining candidates are test helpers, scripts, and config, where surviving
-  mutants mostly reflect missing tests of tooling rather than product risk, and mutating tests
-  themselves is not what Stryker measures.
-- A second profile adds a config file and policy surface that must stay in sync with the layout
-  constants, and it would be a path to a report nobody gates on.
-- Mutation runs are the slowest analyzer. A wider scope adds cost
-  without a decision that depends on the result.
-- The gate's own contract is unchanged either way: only the default profile can produce enforceable
-  findings. A manual profile would be report-only by construction.
-
-## If it is added later
-
-Keep it cheap and outside the gate:
-
-- A separate `stryker.wide.config.mjs` that spreads the default config and replaces only `mutate`
-  (for example adding `scripts/**` or a named workspace package), so it inherits the runner, checker,
-  and exclusions.
-- Run it manually or on a schedule via Stryker's `--mutate` and `--incremental` options, never from
-  the differential gate, and never as a preset default.
-- Write its report to `reports/quality/mutation-wide/`, so it cannot be mistaken for the gated
-  report, and do not turn its findings into enforceable ones.
-- Changing the scope of the default profile instead alters the policy hash and must be a
-  deliberate, reviewed exception.

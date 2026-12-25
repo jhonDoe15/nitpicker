@@ -265,6 +265,11 @@ It stays silent for:
 - an answer that carries a warning beside the success;
 - a message that is sent again where the failure is logged.
 
+With `--accept log`, a read whose failure is logged or reported before the empty value is left out from the start, and
+with `--accept report` only one that is reported to an error service (`signs/logs.rs`, `Told`): a sending method called on the service itself, or inside
+a function given to it (`Sentry.withScope`). Breadcrumbs and `Sentry.logger` are logs. The values come from
+`rules` in the config (`shared/project-rules/families/rule-choices.mts`).
+
 It does not follow helpers of installed packages, functions that are given as values, and `if (!response.ok)`.
 
 ## Messages read again for every chunk (`engine/src/typescript/rescanned_stream/`)

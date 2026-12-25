@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { file, klass, type RuleFinding } from '../../test-support/facts.mts';
 import { relaxedMessage as untypedRelaxedMessage, relaxedMockFindings } from './relaxed-mocks.mts';
 import { mockProject } from './test-support/mock-project.mts';
-import { routedMessage } from './routed-message.mts';
+import { routedMessage } from './test-support/routed-message.mts';
 
 const relaxedMessage: (type: string) => string = untypedRelaxedMessage;
 const TEST_FILE = 'src/test/kotlin/demo/CheckoutTest.kt';

@@ -16,7 +16,7 @@ Part of the [Java preset guide](../java-preset.md).
   `"$schema": "https://raw.githubusercontent.com/jhonDoe15/nitpicker/main/spec/config.schema.json"`. The editor then completes the keys this preset takes (`tools.pmd`,
   `tools.checkstyle`, the `java.*` conventions, the printed `<tool>/<rule>` ids) and flags the ones it
   refuses (`react`, `i18n`, `python`, `thresholds.lineLength`). nitpicker ignores the line; see
-  [Editor support](usage.md#editor-support).
+  [Editor support](../usage.md#editor-support).
 - **One analyzer, several tools.** The preset is a single analyzer, `java` (one Gradle run per
   snapshot), whose findings carry the tool names `pmd`, `spotbugs`, `errorprone` (Error Prone and NullAway, below), `google-java-format`, `jacoco`,
   `checkstyle` (slice 3), `archunit` (slice 4), `crap` (slice 5), `duplicates` (slice 6), `pit` (slice 7) and `spring` (configuration files, below). The analyzer declares them as
@@ -69,7 +69,7 @@ Part of the [Java preset guide](../java-preset.md).
   next to one `tests-timed-out` tool error, as on Gradle.
 - **Analyzer deadline.** `"analyzerTimeoutMinutes": { "java": 90 }` (or `"kotlin"`) in
   `nitpicker.config.json` replaces the analyzer deadline, and Gradle and Maven commands without
-  their own variable get the same budget. See [Analyzer timeouts](usage.md#analyzer-timeouts).
+  their own variable get the same budget. See [Analyzer timeouts](../usage.md#analyzer-timeouts).
 - **Config keys.** `base`, `disable` and `analyzers` work as before. `history` turns on the
   opt-in [change history](../usage.md#change-history) check, which reads git and not the Java runner.
   `thresholds`, `exclude` and `legacyInventory` are shared with the TypeScript preset (`shared/config.mts`,

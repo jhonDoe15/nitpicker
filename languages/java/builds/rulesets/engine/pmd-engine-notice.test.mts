@@ -7,9 +7,14 @@ import {
   noJdkReason,
 } from '../../../../../shared/engine/notices/engine-notices.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
-import { ENGINE_SARIF, pmdRulesetsWithEngine } from './pmd-engine.mts';
+import { ENGINE_SARIF } from './pmd-engine.mts';
 import { engineWriting } from '../../test-support/engine-writing.mts';
-import { engineSetup, loadsFine, NO_FINDINGS } from '../../test-support/pmd-engine-setup.mts';
+import {
+  engineSetup,
+  loadsFine,
+  NO_FINDINGS,
+  pmdRulesets,
+} from '../../test-support/pmd-engine-setup.mts';
 
 const projectWith = useTempProjects('nitpicker-pmd-engine-notice-');
 
@@ -29,7 +34,7 @@ function noticeIn(reportDir: string): unknown {
   return existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : undefined;
 }
 
-describe('pmdRulesetsWithEngine without a working engine', () => {
+describe('pmdRulesets without a working engine', () => {
   it('leaves PMD its own rules and the project ruleset, with a notice, when the engine is off, fails or reads no JDK', () => {
     const { plan, environment } = setup();
     const failing = () => ({ status: 2, stdout: '', stderr: 'no' });
@@ -39,25 +44,21 @@ describe('pmdRulesetsWithEngine without a working engine', () => {
     writeFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'stale');
     const coded = [path.join(plan.reportDir, 'pmd-0-coded.xml'), ...plan.project];
 
-    expect(pmdRulesetsWithEngine(plan, { NITPICKER_ENGINE: 'off' }, { run: unexpected })).toEqual(
-      coded,
-    );
+    expect(pmdRulesets(plan, { NITPICKER_ENGINE: 'off' }, { run: unexpected })).toEqual(coded);
     expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
     expect(noticeIn(plan.reportDir)).toEqual({
       ...PMD_NOTICE,
       reason: NO_ENGINE_REASON,
       failed: false,
     });
-    expect(
-      pmdRulesetsWithEngine(plan, environment, { run: failing, loadCheck: loadsFine }),
-    ).toEqual(coded);
+    expect(pmdRulesets(plan, environment, { run: failing, loadCheck: loadsFine })).toEqual(coded);
     expect(noticeIn(plan.reportDir)).toEqual({
       ...PMD_NOTICE,
       reason: 'the engine failed: no',
       failed: true,
     });
     expect(
-      pmdRulesetsWithEngine({ ...plan, javaHome: plan.reportDir }, environment, {
+      pmdRulesets({ ...plan, javaHome: plan.reportDir }, environment, {
         run: unexpected,
         loadCheck: loadsFine,
       }),
@@ -74,7 +75,7 @@ describe('pmdRulesetsWithEngine without a working engine', () => {
     const { plan, environment } = setup();
     const mute = () => ({ status: 2, stdout: '', stderr: '' });
 
-    pmdRulesetsWithEngine(plan, environment, { run: mute, loadCheck: loadsFine });
+    pmdRulesets(plan, environment, { run: mute, loadCheck: loadsFine });
 
     expect(noticeIn(plan.reportDir)).toEqual({
       ...PMD_NOTICE,
@@ -94,25 +95,21 @@ describe('pmdRulesetsWithEngine without a working engine', () => {
     const report = path.join(plan.reportDir, 'pmd-engine-report.json');
     writeFileSync(report, '{"findings": []}');
 
-    expect(pmdRulesetsWithEngine(plan, environment, { run: silent, loadCheck: loadsFine })).toEqual(
-      coded,
-    );
+    expect(pmdRulesets(plan, environment, { run: silent, loadCheck: loadsFine })).toEqual(coded);
     expect(noticeIn(plan.reportDir)).toEqual({
       ...PMD_NOTICE,
       reason: `the engine failed: ENOENT: no such file or directory, open '${report}'`,
       failed: true,
     });
-    expect(
-      pmdRulesetsWithEngine(plan, environment, { run: garbled, loadCheck: loadsFine }),
-    ).toEqual(coded);
+    expect(pmdRulesets(plan, environment, { run: garbled, loadCheck: loadsFine })).toEqual(coded);
     expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
   });
 
   it('drops the notice once the engine answers again', () => {
     const { plan, environment } = setup();
-    pmdRulesetsWithEngine(plan, { NITPICKER_ENGINE: 'off' });
+    pmdRulesets(plan, { NITPICKER_ENGINE: 'off' });
 
-    pmdRulesetsWithEngine(plan, environment, {
+    pmdRulesets(plan, environment, {
       run: engineWriting(NO_FINDINGS, []),
       loadCheck: loadsFine,
     });

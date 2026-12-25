@@ -75,7 +75,7 @@ fixture `languages/java/maven/fixtures/kotlin-single`; the real-Maven end-to-end
 
 # Spring
 
-A Kotlin project that uses Spring gets the Spring checks of the [Java preset](java-preset.md#spring-rules)
+A Kotlin project that uses Spring gets the Spring checks of the [Java preset](../java-preset/spring-rules.md)
 that make sense for Kotlin, on Gradle and on Maven. Three kinds of check exist, and this section says
 for each whether it applies and what differs.
 

@@ -11,7 +11,12 @@ import {
 import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
 import { validateFacts } from '../../../../../../shared/rules/facts/schema.mts';
 import { validateKotlinOptions } from '../../../../catalog/kotlin/kotlin-exceptions.mts';
-import { bundleOf, callsOf, designFindings, recordedFacts } from './design-support.mts';
+import {
+  bundleOf,
+  callsOf,
+  designFindings,
+  recordedFacts,
+} from './test-support/design-support.mts';
 import { DESIGN_FAILURE_RULE, DESIGN_TOOL } from './kotlin-design.mts';
 
 const RECORDED = recordedFacts('kotlin-design');

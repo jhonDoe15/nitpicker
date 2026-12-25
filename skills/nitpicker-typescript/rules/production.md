@@ -31,8 +31,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   and released in dispose, for example `this._register(emitter.onDidChange(...))`, not dropped
   (`nitpicker/no-dropped-subscription-handle`).
 - A promise kept in a field or variable and returned on later calls is cleared when it rejects, and only while it
-  still holds that attempt: `catch (error) { if (conn === attempt) { conn = undefined; } throw error; }`
-  (`nitpicker/no-cached-rejection`).
+  still holds that attempt: `catch (error) { if (conn === attempt) { conn = undefined; } throw error; }`.
+  A promise kept per key in a `Map` is deleted when it rejects: `catch (error) { users.delete(id); throw error; }`
+  (`nitpicker/no-cached-rejection`, report-only for the form per key).
 - A Map, Set or array in a class field or factory closure that a method adds per request, session or run to is
   removed from when that ends (`finally`, close), bounded by a `size` check, or a `WeakMap`
   (`nitpicker/no-add-only-collection`).
@@ -262,7 +263,7 @@ Date(), 'yyyy-MM-dd')`, not cut out of `new Date().toISOString()`, which is the 
   (`nitpicker/no-aggregate-package-for-one-member`).
 - A page of rows has an order: `limit`/`offset`/`take`/`skip`, a Prisma `cursor` or SQL `LIMIT` comes with
   `orderBy` on a unique key (or a tie-breaker after a non-unique one), and `json_agg`/`array_agg` or
-  Kysely `jsonArrayFrom` lists sort inside (`json_agg(t ORDER BY t.name)`) (`nitpicker/no-unordered-query`).
+  Kysely `jsonArrayFrom` lists sort inside (`json_agg(t ORDER BY t.name)`) (`nitpicker/no-unordered-query`, report-only).
   One row by its `id` or by a unique key declared on its Drizzle table, rows that are only counted, and a batch that
   the same function deletes (or updates so that the query no longer finds it) need no order.
 - A runtime array in an SQL `in` list or a multi-row insert gets an empty check and a size bound: return early when

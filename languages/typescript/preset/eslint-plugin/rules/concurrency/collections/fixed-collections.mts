@@ -35,13 +35,7 @@ const KEEPS_SIZE = new Set([
 ]);
 const OBJECT_VIEWS = new Set(['keys', 'values', 'entries']);
 const SIZES = new Set(['length', 'size']);
-const SETTINGS = new Set<string | undefined>([
-  'config',
-  'options',
-  'opts',
-  'params',
-  'settings',
-]);
+const SETTINGS = new Set<string | undefined>(['config', 'options', 'opts', 'params', 'settings']);
 const ARRAY = 'Array';
 const MAX_DEPTH = 6;
 

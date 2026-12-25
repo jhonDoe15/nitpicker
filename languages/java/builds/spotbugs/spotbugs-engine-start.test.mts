@@ -4,13 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { SPOTBUGS_NOTICE, spotbugsPlanIn } from '../test-support/engine-writing.mts';
-import {
-  SPOTBUGS_ENGINE_SARIF,
-  spotbugsOnEngine,
-  startSpotbugsOnEngine,
-} from './spotbugs-engine.mts';
+import { SPOTBUGS_ENGINE_SARIF, startSpotbugsOnEngine } from './spotbugs-engine.mts';
 import { EXCLUDE_FILE, spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
 import { ON_ENGINE } from './spotbugs-patterns.mts';
+import { finishedSpotbugsRun } from './test-support/finished-run.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-start-');
 
@@ -33,7 +30,7 @@ describe('an engine that cannot start', () => {
   it('hands the sequential SpotBugs run only its own detectors and writes a failure notice', () => {
     const plan = spotbugsPlanIn(projectWith({}));
 
-    const added = spotbugsOnEngine(plan, environment, { run: notStarting });
+    const added = finishedSpotbugsRun(plan, environment, { run: notStarting });
 
     expect(existsSync(path.join(plan.reportDir, EXCLUDE_FILE))).toBe(true);
     expect(added).toStrictEqual(spotbugsArgumentsFor(plan.reportDir, ON_ENGINE));
@@ -47,7 +44,7 @@ describe('an engine that cannot start', () => {
   it('starts no SpotBugs by default and writes a failure notice', () => {
     const plan = spotbugsPlanIn(projectWith({}));
 
-    const added = spotbugsOnEngine(
+    const added = finishedSpotbugsRun(
       plan,
       { NITPICKER_ENGINE: process.execPath },
       { run: notStarting },
