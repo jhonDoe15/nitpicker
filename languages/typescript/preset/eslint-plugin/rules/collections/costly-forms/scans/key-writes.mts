@@ -92,7 +92,9 @@ export function writesKey(
   walked: Walked,
   keys: readonly string[],
 ): boolean {
-  const names = new Set(keys.map((key) => key.split('.').findLast((part) => !part.endsWith(')'))));
+  const names = new Set(
+    keys.map((key) => key.split('.').findLast((part) => !part.endsWith(')')) as string),
+  );
   return someNode(loop, (node) => {
     if (node.type === AST_NODE_TYPES.MemberExpression) {
       const name = memberName(node);
