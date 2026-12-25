@@ -12,7 +12,7 @@ const NOT_A_THING: &str = " \
     prepare sql server internal external my own ";
 const LINKING: &[&str] = &["by", "with", "for", "from", "in", "of", "where", "and", "or", "if", "to", "when", "using"];
 
-fn single(word: &str) -> String {
+pub fn singular(word: &str) -> String {
     if let Some(stem) = word.strip_suffix("ies").filter(|stem| stem.len() > 1) {
         return format!("{stem}y");
     }
@@ -25,7 +25,7 @@ pub fn things(name: &str) -> Vec<String> {
     let said = words.iter().enumerate().take_while(|(at, word)| *at == 0 || !LINKING.contains(&word.as_str()));
     said.map(|(_, word)| word)
         .filter(|word| word.len() > 2 && !NOT_A_THING.contains(&format!(" {word} ")))
-        .map(|word| single(word))
+        .map(|word| singular(word))
         .collect()
 }
 

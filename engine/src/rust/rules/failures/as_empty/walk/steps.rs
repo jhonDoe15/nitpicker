@@ -4,7 +4,7 @@ use crate::rust::rules::support::{arguments, callee};
 
 impl Walk<'_, '_> {
     pub fn apart(&mut self, body: u32) -> Value {
-        let before = self.state.clone();
+        let before = self.copied();
         let loops = std::mem::take(&mut self.loops);
         self.closures.push(None);
         let value = self.eval(body);

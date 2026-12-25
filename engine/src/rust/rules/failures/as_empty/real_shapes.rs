@@ -17,6 +17,11 @@ fn shapes_of_public_code_that_do_no_harm_are_silent() {
     check_silent(rule, "read-found-silent", include_str!("cases/found/silent.txt"));
 }
 
+#[test]
+fn an_insert_that_the_database_refuses_is_silent() {
+    check_silent(rule, "read-found-refused", include_str!("cases/found/refused.txt"));
+}
+
 fn takes_less_than_a_second(name: &str, text: &str) {
     let start = Instant::now();
     found(rule().as_ref(), name, &case(name, "", &[("src/a.rs", text)]));
@@ -65,4 +70,14 @@ fn two_hundred_helpers_that_call_each_other_are_followed_in_time() {
     };
     let text = (0..200).map(helper).collect::<String>();
     takes_less_than_a_second("read-many-helpers", &text);
+}
+
+#[test]
+fn three_hundred_reads_that_each_lose_their_failure_are_followed_in_time() {
+    let read = "    let open = store.list_open(user).await.unwrap_or_default();\n    \
+                for one in open { store.delete_open(one).await?; }\n"
+        .repeat(300);
+    let text =
+        format!("pub async fn close(store: &Store, user: i64) -> Result<(), Error> {{\n{read}    Ok(())\n}}\n");
+    takes_less_than_a_second("read-many-reads", &text);
 }

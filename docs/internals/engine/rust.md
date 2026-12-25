@@ -52,17 +52,29 @@ It stays silent for:
 - a failure that is told apart: an arm or `if let` that names one kind of error and answers differently, a flag
   such as `failed = true` that later code reads, or a `bool` from a function named after work (`process_page`);
 - a read that can't fail: the function it names is in the run and holds no `?`, `.await` or query;
-- a second row that the store refuses: `ON CONFLICT`, an upsert, a caught duplicate, a lookup by primary key, or a
-  unique key over the columns that were asked for (`facts/unique.rs`). The keys come from `CREATE TABLE`,
-  `CREATE UNIQUE INDEX` and `ALTER TABLE` in the `.sql` files and the strings of the `.rs` files below the outermost
-  folder with a `Cargo.toml`, which are read only when there is something to report. Partial indexes don't count,
-  and neither do keys that a SeaORM migration builds in Rust;
+- a second row that the store refuses: `ON CONFLICT`, an upsert, a caught duplicate, a lookup by primary key or
+  through the project's own `find_by_id` before a model with that id, an insert whose failure is answered by looking
+  again, a write in the PostgreSQL transaction that the failed read cancelled (`refused.rs`), or a unique key over the
+  columns that were asked for (`facts/unique.rs`);
 - things that exist once by name (buckets, tables, Kubernetes objects, key-value stores), limits and quotas, caches,
   what is `expired` or `old`, files, locks, bodies of requests and schema versions;
 - skipped work that later code makes up for with a second look or a removal by condition.
 
-A walk stops after 40,000 steps and a file after 400,000, and both then report nothing more. A function of more than
-50,000 syntax nodes (about 5,000 lines) is not read.
+`facts/sources.rs` collects the unique keys, only when there is something to report. They come from `CREATE TABLE`,
+`CREATE UNIQUE INDEX` and `ALTER TABLE` in the `.sql` files and the strings of the `.rs` files, and from the tables and
+indexes that SeaORM migrations build in Rust (`facts/migrations.rs`). It reads below the outermost folder with a
+`Cargo.toml`, and for a table not found there below the folder with `.git`, or without one in folders beside the
+Cargo folder such as `database` and `migrations`. A SeaORM model stands for the table in its `table_name`, or for the
+table of the same name, singular or plural. Partial indexes don't count.
+
+A walk stops after 40,000 steps and a file after 400,000, where copying what is known also costs steps, and both then
+report nothing more. A function of more than 50,000 syntax nodes (about 5,000 lines) is not read.
+
+Known limits:
+
+- An insert whose table name is put into the SQL from a constant (`INSERT INTO {USERS}`) names no table, so its unique
+  key is not seen and the place is reported.
+- Unique keys that are only written as attributes of a SeaORM model or in a Diesel `table!` are not read.
 
 ## Engine leftover work, Rust (`engine/src/rust/starts/`)
 

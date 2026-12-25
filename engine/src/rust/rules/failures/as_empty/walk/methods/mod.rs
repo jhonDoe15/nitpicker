@@ -108,7 +108,7 @@ impl Walk<'_, '_> {
             "matches" => self.matches(node, parts.first().copied()),
             "select" => {
                 for part in parts {
-                    let before = self.state.clone();
+                    let before = self.copied();
                     self.each(part);
                     let state = std::mem::take(&mut self.state);
                     self.state = state.joined(before);

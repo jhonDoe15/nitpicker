@@ -9,7 +9,7 @@ use crate::rust::rules::support::{View, arguments, callee, receiver};
 use crate::wording::things::{self, things};
 use crate::wording::verbs::Act;
 use crate::wording::words;
-pub use stores::{Store, store_of};
+pub use stores::{Store, inserted_table, store_of};
 use telling::telling;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

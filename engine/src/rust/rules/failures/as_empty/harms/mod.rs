@@ -1,11 +1,12 @@
 mod again;
 mod claims;
 mod random;
+mod refused;
 mod skipped;
 
 pub use again::is_harmless;
 use super::calls::fate::Fate;
-use super::calls::{Called, Relation};
+use super::calls::{Called, Relation, inserted_table};
 use super::facts::{Harm, Key, Wrong};
 use super::walk::state::{Event, Ran};
 use super::walk::{Calls, Outcome};
@@ -70,7 +71,7 @@ impl Judge<'_, '_> {
     }
 
     fn wrong(&self, called: &Called, start: u32, harm: Harm) -> Wrong {
-        let table = called.table.clone();
+        let table = inserted_table(self.view, called.call).or_else(|| called.table.clone());
         Wrong { shown: called.shown(), line: self.line(start), harm, target: self.key(called), table }
     }
 
@@ -99,10 +100,14 @@ impl Judge<'_, '_> {
 
     fn of_ran(&self, path: &[Event], at: usize) -> Option<Wrong> {
         let Event::Ran(ran) = &path[at] else { return None };
+        self.harm_of(&path[..at], ran).filter(|_| !self.is_in_the_cancelled_transaction(&ran.called))
+    }
+
+    fn harm_of(&self, before: &[Event], ran: &Ran) -> Option<Wrong> {
         if self.replaces(ran) || self.gives_the_default_back(ran) {
             return Some(self.wrong(&ran.called, ran.called.call, Harm::Replaced));
         }
-        self.is_made_again(&path[..at], ran).then(|| {
+        self.is_made_again(before, ran).then(|| {
             let harm = if ran.called.act == Some(Act::Make) { Harm::Again } else { Harm::Replaced };
             self.wrong(&ran.called, ran.called.call, harm)
         })

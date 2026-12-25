@@ -5,7 +5,7 @@ use super::values::OTHER;
 impl Walk<'_, '_> {
     pub fn of_loop(&mut self, node: u32, is_endless: bool) {
         let Some(body) = self.view.field(node, "body") else { return };
-        let (before, depth) = (self.state.clone(), self.state.depth());
+        let (before, depth) = (self.copied(), self.state.depth());
         if let Some(pattern) = self.view.field(node, "pattern") {
             given(self.view, pattern, OTHER).into_iter().for_each(|(name, value)| self.state.bind(name, value));
         }
@@ -42,8 +42,8 @@ impl Walk<'_, '_> {
     }
 
     pub fn leaves_the_loop(&mut self) {
+        let state = self.copied();
         if let Some(frame) = self.loops.last_mut() {
-            let state = self.state.clone();
             *frame = Some(frame.take().map_or_else(|| state.clone(), |held| held.joined(state.clone())));
         }
         self.state.is_over = true;

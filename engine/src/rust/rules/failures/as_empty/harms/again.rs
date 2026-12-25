@@ -130,7 +130,7 @@ impl Judge<'_, '_> {
         let statement = called.is_query() && is_harmless(&self.statement(called.call));
         let is_keyed = self.read.is_primary_key_lookup(self.view)
             || self.read.given.iter().any(|given| given == "id" && called.given.contains(given));
-        let is_keyed = is_keyed || self.is_asked_by_id(called);
+        let is_keyed = is_keyed || self.is_asked_by_id(called) || self.is_made_under_the_id_asked_for(called);
         let is_known = knows_duplicates(text) && !called.is_query() && text.contains("map_err");
         is_harmless(text) || is_harmless(&called.name) || is_after_let || statement || is_keyed || is_known
     }
@@ -179,5 +179,6 @@ impl Judge<'_, '_> {
             && !self.is_read_again(before)
             && !self.is_the_same_in_both(ran)
             && !self.is_expected(ran)
+            && !self.is_answered_by_looking_again(called)
     }
 }

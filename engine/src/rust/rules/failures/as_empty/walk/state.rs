@@ -25,7 +25,7 @@ pub struct Ran {
 
 #[derive(Clone, Debug, Default)]
 pub struct State {
-    names: Vec<(String, Value)>,
+    names: Vec<(Rc<str>, Value)>,
     outer: BTreeMap<String, Value>,
     pub events: Vec<Event>,
     pub because: Option<u32>,
@@ -35,7 +35,7 @@ pub struct State {
 
 impl State {
     pub fn get(&self, name: &str) -> Value {
-        let own = self.names.iter().rev().find(|(known, _)| known == name).map(|(_, value)| *value);
+        let own = self.names.iter().rev().find(|(known, _)| **known == *name).map(|(_, value)| *value);
         own.or_else(|| self.outer.get(name).copied()).unwrap_or(OTHER)
     }
 
@@ -43,16 +43,20 @@ impl State {
         self.names.len()
     }
 
+    pub fn size(&self) -> usize {
+        self.names.len() + self.outer.len() + self.events.len()
+    }
+
     pub fn leave(&mut self, depth: usize) {
         self.names.truncate(depth);
     }
 
     pub fn bind(&mut self, name: String, value: Value) {
-        self.names.push((name, value));
+        self.names.push((name.into(), value));
     }
 
     pub fn set(&mut self, name: &str, value: Value) {
-        match self.names.iter_mut().rev().find(|(known, _)| known == name) {
+        match self.names.iter_mut().rev().find(|(known, _)| **known == *name) {
             Some((_, held)) => *held = value,
             None if value == OTHER => {
                 self.outer.remove(name);

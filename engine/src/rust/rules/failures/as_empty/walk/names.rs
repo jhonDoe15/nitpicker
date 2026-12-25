@@ -60,7 +60,7 @@ impl Walk<'_, '_> {
                 return;
             }
         } else if let Some(other) = view.field(node, "alternative") {
-            let before = self.state.clone();
+            let before = self.copied();
             self.eval(other);
             self.state = if self.state.is_hit && !before.is_hit { self.state.clone() } else { before };
         }

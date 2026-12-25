@@ -99,12 +99,16 @@ pub fn act_of_model(view: &View, call: u32) -> Option<Act> {
     }
 }
 
-fn last_name(path: &str) -> Option<String> {
+fn model_in(path: &str) -> Option<&str> {
     let mut parts: Vec<&str> = path.trim_end_matches("::").split("::").collect();
     while parts.last().is_some_and(|part| ["Entity", "ActiveModel", "Model", "table", "Column"].contains(part)) {
         parts.pop();
     }
-    parts.last().and_then(|part| things(part).pop())
+    parts.last().copied()
+}
+
+fn last_name(path: &str) -> Option<String> {
+    model_in(path).and_then(|part| things(part).pop())
 }
 
 pub fn model_table(view: &View, call: u32) -> Option<String> {
@@ -125,14 +129,29 @@ pub fn model_table(view: &View, call: u32) -> Option<String> {
     }
 }
 
-pub fn made_model(view: &View, call: u32) -> Option<String> {
+pub fn inserted_table(view: &View, call: u32) -> Option<String> {
+    if store_of(view, call)? != Store::SeaOrm {
+        return None;
+    }
+    let through_entity = || {
+        let (link, _) = model_call(view, call)?;
+        model_in(view.text(view.field(link, "function")?).rsplit_once("::")?.0)
+    };
+    through_entity().or_else(|| model_path(view, call).and_then(model_in)).map(str::to_string)
+}
+
+fn model_path<'f>(view: &View<'f>, call: u32) -> Option<&'f str> {
     let on = receiver(view, call)?;
     let base = *chain(view, on).last()?;
     let holder = declaration(view, base, view.text(base)).filter(|_| view.kind(base) == "identifier");
     let value = holder.and_then(|holder| view.field(holder, "value")).unwrap_or(base);
     let head = view.text(value).split(['{', '(']).next()?.trim();
     let is_model = head.ends_with("::ActiveModel") || head.ends_with("ActiveModel");
-    is_model.then(|| last_name(head.trim_end_matches("ActiveModel").trim_end_matches("::"))).flatten()
+    is_model.then(|| head.trim_end_matches("ActiveModel").trim_end_matches("::"))
+}
+
+pub fn made_model(view: &View, call: u32) -> Option<String> {
+    model_path(view, call).and_then(last_name)
 }
 
 fn plain(sql: &str) -> &str {

@@ -14,6 +14,7 @@ use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::graph::declared;
 use crate::rust::rules::per_item::shape::deferred::{in_package, skipped_file};
 use crate::rust::rules::support::{View, callee, outer_function};
+pub use database::runs_on_postgres;
 use database::{Form, has_models, is_postgres, uses_a_library};
 use facts::{Facts, Helper, Place, Transaction};
 use read::{Reading, place};

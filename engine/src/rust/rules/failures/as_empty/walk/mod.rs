@@ -74,6 +74,7 @@ pub struct Walk<'a, 'f> {
 }
 
 const MOST_STEPS: usize = 40_000;
+const COPIED_IN_A_STEP: usize = 8;
 
 impl<'a, 'f> Walk<'a, 'f> {
     pub fn of(calls: &'a Calls<'a, 'f>, function: u32, site: Site) -> Walk<'a, 'f> {
@@ -97,6 +98,11 @@ impl<'a, 'f> Walk<'a, 'f> {
         (self.outcome, self.steps)
     }
 
+    pub fn copied(&mut self) -> State {
+        self.steps += self.state.size() / COPIED_IN_A_STEP;
+        self.state.clone()
+    }
+
     pub fn start_of(&self, node: u32) -> usize {
         self.view.nodes[node as usize].start
     }
@@ -118,9 +124,10 @@ impl<'a, 'f> Walk<'a, 'f> {
             self.keeps();
             return;
         }
-        if let Some(frame) = self.closures.last_mut() {
+        if !self.closures.is_empty() {
             if !value.is(What::Failed) && value.what != What::Raised {
-                let state = self.state.clone();
+                let state = self.copied();
+                let Some(frame) = self.closures.last_mut() else { return };
                 *frame = Some(frame.take().map_or_else(|| state.clone(), |held| held.joined(state.clone())));
             }
             self.state.is_over = true;

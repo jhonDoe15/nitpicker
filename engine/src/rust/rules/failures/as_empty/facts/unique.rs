@@ -1,14 +1,12 @@
+use super::sources::{keys_below, places_of};
+use crate::wording::things::singular;
 use crate::wording::words;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-const MOST_FILES: usize = 2_000;
-const DEEPEST: usize = 8;
-const STATEMENTS: &[&str] = &["CREATE TABLE", "CREATE UNIQUE INDEX", "create table", "create unique index"];
-const NOT_OURS: &[&str] = &["target", "node_modules", "vendor"];
 const NOT_COLUMNS: &[&str] = &["constraint", "unique", "primary", "foreign", "check", "key", "index", "exclude"];
 
-type Keys = HashMap<String, Vec<Vec<String>>>;
+pub type Keys = HashMap<String, Vec<Vec<String>>>;
 
 #[derive(Default)]
 pub struct UniqueKeys(HashMap<PathBuf, Keys>);
@@ -17,6 +15,14 @@ fn name_of(text: &str) -> String {
     let end = text.find(|letter: char| letter.is_whitespace() || "(),;".contains(letter)).unwrap_or(text.len());
     let name = text[..end].rsplit('.').next().unwrap_or_default();
     name.trim_matches(['"', '`', '\'', '[', ']']).to_string()
+}
+
+pub fn table_key(name: &str) -> String {
+    let mut words = words(name);
+    if let Some(last) = words.last_mut() {
+        *last = singular(last);
+    }
+    words.join("_")
 }
 
 fn columns(text: &str) -> Option<Vec<String>> {
@@ -54,7 +60,7 @@ fn after<'a>(text: &'a str, start: &str) -> Option<&'a str> {
     Some(signs.iter().fold(rest, |rest, word| rest.strip_prefix(word).unwrap_or(rest)))
 }
 
-fn learn(source: &str, known: &mut Keys) {
+pub fn learn(source: &str, known: &mut Keys) {
     let lines = source.lines().map(|line| line.split("--").next().unwrap_or_default());
     let text = lines.flat_map(str::split_whitespace).collect::<Vec<_>>().join(" ").to_ascii_lowercase();
     for statement in text.split(';').map(str::trim) {
@@ -73,56 +79,41 @@ fn learn(source: &str, known: &mut Keys) {
             continue;
         };
         let keys = keys.into_iter().filter(|key| key.iter().any(|column| column != "id"));
-        known.entry(table).or_default().extend(keys);
+        known.entry(table_key(&table)).or_default().extend(keys);
     }
-}
-
-fn statements(source: &str) -> Vec<String> {
-    let source = source.replace("\\\n", " ");
-    let starts = STATEMENTS.iter().flat_map(|sign| source.match_indices(sign)).map(|(at, _)| at);
-    let of = |at: usize| {
-        let rest = &source[at..];
-        let ends = ["\"#", "\",", "\")", "\";", "\"\n"].iter().filter_map(|end| rest.find(end));
-        rest[..ends.min().unwrap_or(rest.len())].to_string()
-    };
-    starts.map(of).collect()
-}
-
-fn root_of(file: &str) -> Option<&Path> {
-    Path::new(file).ancestors().skip(1).filter(|folder| folder.join("Cargo.toml").is_file()).last()
-}
-
-fn keys_below(root: &Path) -> Keys {
-    let root = if root.as_os_str().is_empty() { Path::new(".") } else { root };
-    let is_ours = |entry: &walkdir::DirEntry| {
-        let name = entry.file_name().to_string_lossy();
-        entry.depth() == 0 || !name.starts_with('.') && !NOT_OURS.contains(&name.as_ref())
-    };
-    let entries = walkdir::WalkDir::new(root).max_depth(DEEPEST).into_iter().filter_entry(is_ours);
-    let paths: Vec<PathBuf> = entries.filter_map(Result::ok).map(walkdir::DirEntry::into_path).collect();
-    let ending = |wanted: &'static str| {
-        paths.iter().filter(move |path| path.extension().is_some_and(|end| end == wanted)).take(MOST_FILES)
-    };
-    let read = |path: &PathBuf| std::fs::read_to_string(path).unwrap_or_default();
-    let mut known = Keys::new();
-    ending("sql").for_each(|path| learn(&read(path), &mut known));
-    for path in ending("rs") {
-        statements(&read(path)).iter().for_each(|statement| learn(statement, &mut known));
-    }
-    known
 }
 
 impl UniqueKeys {
     pub fn refuse(&mut self, file: &str, tables: &[String], asked: &HashSet<String>) -> bool {
-        let Some(root) = root_of(file).filter(|_| !tables.is_empty()) else { return false };
-        let known = self.0.entry(root.to_path_buf()).or_insert_with(|| keys_below(root));
         let is_asked = |column: &String| words(column).iter().all(|word| word == "id" || asked.contains(word));
-        let mut keys = tables.iter().filter_map(|table| known.get(table)).flatten();
-        keys.any(|key| key.iter().all(is_asked))
+        let mut left: Vec<String> = tables.iter().map(|table| table_key(table)).collect();
+        for place in if left.is_empty() { Vec::new() } else { places_of(file) } {
+            let known = self.0.entry(place).or_insert_with_key(|place| keys_below(place));
+            let mut keys = left.iter().filter_map(|table| known.get(table)).flatten();
+            if keys.any(|key| key.iter().all(is_asked)) {
+                return true;
+            }
+            left.retain(|table| !known.contains_key(table));
+        }
+        false
+    }
+}
+
+fn models(text: &str) -> Vec<String> {
+    let is_name = |letter: char| letter.is_alphanumeric() || letter == '_';
+    let before = |sign: &str| -> Vec<String> {
+        let found = text.match_indices(sign).filter_map(|(at, _)| text[..at].rsplit(|letter| !is_name(letter)).next());
+        found.filter(|name| !name.is_empty()).map(str::to_string).collect()
+    };
+    if text.contains("insert") {
+        [before("::ActiveModel"), before("ActiveModel {"), before("::Entity::insert")].concat()
+    } else {
+        Vec::new()
     }
 }
 
 pub fn made_tables(text: &str) -> Vec<String> {
+    let models = models(text);
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase();
     let after = |sign: &str| text.split(sign).skip(1).map(str::to_string).collect::<Vec<_>>();
     let sql = after("insert into ").into_iter().map(|rest| name_of(&rest));
@@ -130,7 +121,8 @@ pub fn made_tables(text: &str) -> Vec<String> {
         let path = rest.split("::table").next()?;
         path.rsplit("::").next().map(str::to_string)
     });
-    sql.chain(model).filter(|name| name.chars().all(|letter| letter.is_alphanumeric() || letter == '_')).collect()
+    let found = sql.chain(model).filter(|name| name.chars().all(|letter| letter.is_alphanumeric() || letter == '_'));
+    found.chain(models).collect()
 }
 
 pub fn asked(name: &str, given: &[String], sql: Option<&str>) -> HashSet<String> {
@@ -143,8 +135,7 @@ pub fn asked(name: &str, given: &[String], sql: Option<&str>) -> HashSet<String>
 
 #[cfg(test)]
 mod tests {
-    use super::{Keys, asked, keys_below, learn, made_tables, root_of, statements};
-    use std::path::Path;
+    use super::{Keys, asked, learn, made_tables};
 
     #[test]
     fn unique_keys_are_read_from_tables_indexes_and_later_changes() {
@@ -158,32 +149,17 @@ mod tests {
             &mut known,
         );
         let key = |names: &[&str]| names.iter().map(|name| name.to_string()).collect::<Vec<_>>();
-        assert_eq!(known["users"], [key(&["email"]), key(&["team_id", "name"])]);
-        assert_eq!(known["labels"], [key(&["name"])]);
-        assert_eq!(known["teams"], [key(&["slug"])]);
-        assert!(!known.contains_key("tickets"));
-    }
-
-    #[test]
-    fn unique_keys_are_read_from_statements_in_rust_code() {
-        let mut known = Keys::new();
-        let source = "db.execute(\"CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, \\\n role TEXT);\");\n\
-                      const B: &str = r#\"CREATE TABLE \"teams\" (id TEXT, slug TEXT UNIQUE)\"#;";
-        statements(source).iter().for_each(|statement| learn(statement, &mut known));
-        assert_eq!(known["users"], [["name"]]);
-        assert_eq!(known["teams"], [["slug"]]);
-    }
-
-    #[test]
-    fn unique_keys_are_found_for_a_file_named_from_the_project_folder() {
-        assert_eq!(root_of("src/lib.rs"), Some(Path::new("")));
-        assert!(!keys_below(Path::new("")).is_empty());
+        assert_eq!(known["user"], [key(&["email"]), key(&["team_id", "name"])]);
+        assert_eq!(known["label"], [key(&["name"])]);
+        assert_eq!(known["team"], [key(&["slug"])]);
+        assert!(!known.contains_key("ticket"));
     }
 
     #[test]
     fn the_table_of_an_insert_and_the_words_of_a_lookup_are_found() {
         assert_eq!(made_tables("query(\"INSERT INTO\n app.users (a) VALUES (1)\")"), ["users"]);
         assert_eq!(made_tables("diesel::insert_into(schema::labels::table)"), ["labels"]);
+        assert_eq!(made_tables("package_version::ActiveModel { id }.insert(db)"), ["package_version"]);
         let words = asked("one", &["&body.email".into()], Some("SELECT phone FROM users WHERE team_id = $1"));
         assert!(["email", "team", "id", "body"].iter().all(|word| words.contains(*word)));
         assert!(!words.contains("phone"));

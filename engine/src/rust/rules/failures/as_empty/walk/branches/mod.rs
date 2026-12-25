@@ -114,7 +114,7 @@ impl Walk<'_, '_> {
     }
 
     fn fork(&mut self, sides: Vec<(Option<u32>, Option<u32>, Vec<(String, Value)>)>, is_answer: bool) -> Value {
-        let start = self.state.clone();
+        let start = self.copied();
         let mut found: Option<(State, Value)> = None;
         for (side, because, names) in sides {
             self.state = start.clone();

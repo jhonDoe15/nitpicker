@@ -4,7 +4,8 @@ use super::facts::declared::{declaration_of, key_of};
 use super::facts::{Drop, Facts, Key, Use, shown};
 use super::harms::Judge;
 use super::walk::{Calls, Outcome, Site, Start, Walk};
-use crate::rust::rules::support::{View, callee, outer_function, receiver};
+use crate::rust::rules::per_item::queries::behind_locals;
+use crate::rust::rules::support::{View, arguments, callee, declaration, outer_function, receiver};
 use crate::rust::rules::failures::in_transaction::is_test_code;
 use crate::wording::verbs::Act;
 use crate::wording::words;
@@ -107,6 +108,21 @@ impl Function<'_, '_> {
         Judge { view: self.view, calls: &self.calls, function: self.node, site, read, outcome }
     }
 
+    fn conditions(&self, read: &Called) -> Vec<String> {
+        let view = self.view;
+        if !read.is_query() || read.sql.is_some() {
+            return read.given.clone();
+        }
+        let links = behind_locals(view, read.call).into_iter().filter(|link| view.kind(*link) == "call_expression");
+        let given: Vec<u32> = links.flat_map(|link| arguments(view, link)).collect();
+        let local = |node: u32| {
+            let holder = declaration(view, node, view.text(node)).filter(|_| view.kind(node) == "identifier")?;
+            view.field(holder, "value")
+        };
+        let held = given.iter().filter_map(|node| local(*node));
+        given.iter().copied().chain(held).map(|node| view.text(node).to_string()).collect()
+    }
+
     fn drop(&self, node: u32, read: &Called, steps: &mut usize) -> Option<Drop> {
         let (outcome, taken) = Walk::of(&self.calls, self.node, Site { node, start: Start::Fails }).run();
         *steps += taken;
@@ -118,7 +134,7 @@ impl Function<'_, '_> {
             shown: shown(read),
             read: (!read.is_query()).then(|| Key::of(self.view, read.call)),
             is_certain: outcome.is_certain,
-            asked: asked(&read.name, &read.given, read.sql.as_deref()),
+            asked: asked(&read.name, &self.conditions(read), read.sql.as_deref()),
             wrong,
             handed_by,
         })
@@ -174,6 +190,9 @@ pub fn facts(view: &View) -> Facts {
             gives_its_answer_here(view, *site, one) && outer_function(view, *site) == Some(node)
         });
         for (site, called) in sites {
+            if steps > MOST_STEPS {
+                break;
+            }
             if called.reads_a_store(view) {
                 facts.drops.extend(function.drop(site, &called, &mut steps));
             }

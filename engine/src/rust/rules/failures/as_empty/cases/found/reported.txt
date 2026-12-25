@@ -96,3 +96,59 @@ pub async fn add(store: &Store, names: &[String]) -> Result<(), Error> {
     }
     store.create_label(names).await
 }
+== an insert that nothing answers, behind a helper
+pub async fn list_shelves(pool: &PgPool, room: i64) -> Result<Vec<Shelf>, Error> {
+    Ok(sqlx::query_as("SELECT * FROM shelves WHERE room = $1").bind(room).fetch_all(pool).await?)
+}
+pub async fn create_shelf(pool: &PgPool, room: i64) -> Result<Shelf, Error> {
+    Ok(sqlx::query_as("INSERT INTO shelves (room) VALUES ($1) RETURNING *").bind(room).fetch_one(pool).await?)
+}
+async fn main_shelf(pool: &PgPool, room: i64) -> Option<Shelf> {
+    let all = list_shelves(pool, room).await.ok()?; //~
+    all.into_iter().find(|shelf| shelf.is_main)
+}
+pub async fn shelf(pool: &PgPool, room: i64) -> Result<Shelf, Error> {
+    if let Some(shelf) = main_shelf(pool, room).await {
+        return Ok(shelf);
+    }
+    create_shelf(pool, room).await
+}
+== a failed read leaves an SQLite transaction open
+## sqlx = { version = "0.8", features = ["sqlite"] }
+pub async fn join(pool: &SqlitePool, guest: &Guest) -> Result<(), Error> {
+    let mut tx = pool.begin().await?;
+    let known = sqlx::query("SELECT id FROM guests WHERE phone = ?").bind(&guest.phone).fetch_optional(&mut *tx).await;
+    if known.ok().flatten().is_some() { //~
+        return Err(Error::Known);
+    }
+    sqlx::query("INSERT INTO guests (phone) VALUES (?)").bind(&guest.phone).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(())
+}
+== the read asks the pool, and only the insert is in the transaction
+pub async fn join(pool: &PgPool, guest: &Guest) -> Result<(), Error> {
+    let mut tx = pool.begin().await?;
+    let known = sqlx::query("SELECT id FROM guests WHERE phone = $1").bind(&guest.phone).fetch_optional(pool).await;
+    if known.ok().flatten().is_some() { //~
+        return Err(Error::Known);
+    }
+    sqlx::query("INSERT INTO guests (phone) VALUES ($1)").bind(&guest.phone).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(())
+}
+== the unique key of a SeaORM model is about something else
+## sea-orm = "1"
+pub async fn sync(db: &Db, owner: i64, title: &str) -> Result<(), DbErr> {
+    let is_same = album::Column::Owner.eq(owner).and(album::Column::Title.eq(title));
+    let known = album::Entity::find().filter(is_same).one(db).await.ok().flatten(); //~
+    if known.is_none() {
+        let album = album::ActiveModel { owner: Set(owner), title: Set(title.into()), ..Default::default() };
+        album.insert(db).await?;
+    }
+    Ok(())
+}
+@@ migration/m1.rs
+pub async fn up(manager: &SchemaManager) -> Result<(), DbErr> {
+    let key = Index::create().name("one").table(Albums::Table).col(Albums::Owner).col(Albums::Slug).unique();
+    manager.create_index(key.to_owned()).await
+}
