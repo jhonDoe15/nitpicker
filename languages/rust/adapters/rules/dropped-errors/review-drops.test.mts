@@ -256,3 +256,77 @@ describe.skipIf(engine === undefined)('a step after a log that is no failure', (
     expect(droppedLines(inRun(body))).toEqual(['save().ok();']);
   });
 });
+
+const SHARED =
+  'use std::sync::OnceLock;\n\nstatic NAME: OnceLock<u8> = OnceLock::new();\n\npub struct Taken;\n\n';
+
+describe.skipIf(engine === undefined)('a function that uses a shared value', () => {
+  it.each([
+    'fs::write(NAME.get_or_init(|| 1).to_string(), "x").map_err(|_| Taken)',
+    'if *NAME.get_or_init(|| 1) == 0 {\n        Ok(())\n    } else {\n        fs::write("a", "x").map_err(|_| Taken)\n    }',
+    'NAME.get_or_init(|| value);\n    if value == 0 { Err(Taken) } else { Ok(()) }',
+  ])('is told when it can fail for another reason: %s', (body) => {
+    const before = `${SHARED}fn name(value: u8) -> Result<(), Taken> {\n    ${body}\n}\n\n`;
+
+    expect(droppedLines(inRun('name(1).ok();', before))).toEqual(['name(1).ok();']);
+  });
+
+  it.each([
+    'let kept = NAME.get_or_init(|| value);\n    if *kept == value { Ok(()) } else { Err(Taken) }',
+    'if NAME.set(value).is_err() {\n        return Err(Taken);\n    }\n    Ok(())',
+  ])('is silent when it fails only for a value set before: %s', (body) => {
+    const before = `${SHARED}fn name(value: u8) -> Result<(), Taken> {\n    ${body}\n}\n\n`;
+
+    expect(droppedLines(inRun('name(1).ok();', before))).toEqual([]);
+  });
+});
+
+function inSender(parameter: string, before = ''): string {
+  return `${before}pub struct Queue;\n\nimpl Queue {\n    fn send_message(&self, ${parameter}) -> io::Result<()> {\n        fs::write("a", "x")\n    }\n\n    pub fn run(&self) {\n        self.send_message(todo!()).ok();\n    }\n}\n`;
+}
+
+describe.skipIf(engine === undefined)('the word channel', () => {
+  it.each(['channel: &Channel', 'channel: &lapin::Channel'])(
+    'does not make a chat of a broker: %s',
+    (parameter) => {
+      expect(droppedLines(inSender(parameter))).toEqual(['self.send_message(todo!()).ok();']);
+    },
+  );
+
+  it.each(['channel_id: u64', 'channel: serenity::model::channel::GuildChannel'])(
+    'does as an id or a type of a chat library: %s',
+    (parameter) => {
+      expect(droppedLines(inSender(parameter))).toEqual([]);
+    },
+  );
+});
+
+describe.skipIf(engine === undefined)('a field that only contains a word for failure', () => {
+  it('does not store one', () => {
+    const code =
+      'pub struct Taken;\n\npub struct Cache {\n    invalidated: Vec<u8>,\n}\n\nimpl Cache {\n    fn drop_key(&mut self, key: u8) -> Result<(), Taken> {\n        if key > 1 {\n            self.invalidated.push(key);\n            return Err(Taken);\n        }\n        Ok(())\n    }\n\n    pub fn run(&mut self) {\n        self.drop_key(1).ok();\n    }\n}\n';
+
+    expect(droppedLines(code)).toEqual(['self.drop_key(1).ok();']);
+  });
+});
+
+describe.skipIf(engine === undefined)('a function of the project that only removes', () => {
+  it.each([
+    'fs::remove_file(path)',
+    'fs::remove_dir_all(path).map_err(|error| io::Error::other(error))?;\n    Ok(())',
+    'match fs::remove_file(path) {\n        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),\n        other => other,\n    }',
+  ])('is silent like the removal itself: %s', (body) => {
+    const before = `fn discard(path: &Path) -> io::Result<()> {\n    ${body}\n}\n\n`;
+
+    expect(droppedLines(inRun('let _ = discard(path);', before))).toEqual([]);
+  });
+
+  it('is told when it also writes', () => {
+    const before =
+      'fn discard(path: &Path) -> io::Result<()> {\n    fs::write("log", "x")?;\n    fs::remove_file(path)\n}\n\n';
+
+    expect(droppedLines(inRun('let _ = discard(path);', before))).toEqual([
+      'let _ = discard(path);',
+    ]);
+  });
+});
