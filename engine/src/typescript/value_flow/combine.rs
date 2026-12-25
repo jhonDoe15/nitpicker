@@ -1,5 +1,16 @@
 use super::shape::{Field, Shape, Value};
 
+fn same_paths(left: &Value, right: &Value) -> bool {
+    let paths = |value: &Value| {
+        value
+            .origins
+            .iter()
+            .map(|origin| origin.path.clone())
+            .collect::<Vec<_>>()
+    };
+    paths(left) == paths(right)
+}
+
 impl<'a> Value<'a> {
     pub fn is_empty_default(&self) -> bool {
         let empty = match &self.shape {
@@ -49,6 +60,7 @@ impl<'a> Value<'a> {
         match (&self.shape, &other.shape) {
             _ if constant(&self) && server(&other) => other,
             _ if constant(&other) && server(&self) => self,
+            (Shape::Caller, Shape::Caller) if same_paths(&self, &other) => self,
             (Shape::Caller, _) if other.is_empty_default() => self,
             (_, Shape::Caller) if self.is_empty_default() => other,
             _ if server(&self) && !other.reaching().is_empty() => self,

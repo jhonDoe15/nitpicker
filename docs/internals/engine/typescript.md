@@ -513,11 +513,14 @@ product, item, cart, order, booking, reservation, course, ticket, plan, package,
 It stays silent when:
 
 - the buyer may choose the amount (donation, tip, gift card, wallet, top-up, deposit, contribution, pledge, sponsor,
-  gratuity, fundraiser, charity, tithe, zakat, bid), said by a route, a name, a text or a key of the payment call;
+  gratuity, fundraiser, charity, tithe, zakat, bid), said by a route, a name, a text or a key of the payment call. The
+  single word `bid`, a `...walletAddress` and a party's wallet such as `buyerWallet` are ids and addresses, not choices;
 - the value is compared with something the server knows: a stored record, a literal it must equal, a list, a schema of
   literals, a zod `refine`, `superRefine` or `transform` that does so, a price used in a query's `where`;
 - a price the server knows replaces it (a stored or constant price times the requested quantity or the length of a list
   is fine), also written into the request's own objects, or the amount is held between two bounds of the server;
+- a value of the request is multiplied or divided by a whole number that is not a power of ten, which makes it a count,
+  unless its name says it is a price or an amount;
 - only staff or a signed caller can reach the handler (a role check, a secret, a signature), also where the route is
   registered;
 - the value passes through code the rule cannot read, such as an unknown function, schema or middleware. Functions that
@@ -535,7 +538,9 @@ Known limits:
 - A seller who charges on their own account (`stripeAccount`), or who is let in by a comparison of the user's type, is
   still reported.
 - A donation that only an id such as `causeId` or a list of funds tells apart, and a top-up sold under a plan, are still
-  reported.
+  reported. So are "pay what you want" and a prepaid card reload when nothing else says the buyer chooses.
+- zod `.check(...)` and a checked schema handed to `.and(...)` or `.pipe(...)`, a comparison inside a tagged SQL text
+  and a server total from an async generator are not read, so the value is still reported.
   A finding sits on the amount property of the payment, or on the argument in the route when the route hands the value to
   a function of the project that pays.
 

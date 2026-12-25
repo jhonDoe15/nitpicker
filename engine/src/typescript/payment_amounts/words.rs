@@ -127,10 +127,30 @@ pub fn names_something_bought(name: &str) -> bool {
         .any(|word| BOUGHT.contains(&word.as_str()) || BOUGHT.contains(&singular(word)))
 }
 
+const PARTIES: [&str; 8] = [
+    "buyer",
+    "seller",
+    "sender",
+    "payer",
+    "recipient",
+    "merchant",
+    "owner",
+    "creator",
+];
+
+fn is_address(found: &[String], at: usize) -> bool {
+    let next = found.get(at + 1).map(String::as_str);
+    let party = at > 0 && PARTIES.contains(&found[at - 1].as_str());
+    found[at] == "wallet" && (next == Some("address") || (party && next.is_none()))
+}
+
 pub fn lets_the_buyer_choose(text: &str) -> bool {
     let found = words(text);
-    let single = |word: &String| CHOSEN.contains(&word.as_str());
-    found.iter().any(single)
+    if found == ["bid"] {
+        return false;
+    }
+    let single = |(at, word): (usize, &String)| CHOSEN.contains(&word.as_str()) && !is_address(&found, at);
+    found.iter().enumerate().any(single)
         || CHOSEN_PAIRS.iter().any(|(first, second)| match second.is_empty() {
             true => found.iter().any(|word| word == first),
             false => found.windows(2).any(|pair| pair[0] == *first && pair[1] == *second),

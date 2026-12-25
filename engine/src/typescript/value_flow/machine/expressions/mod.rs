@@ -18,11 +18,36 @@ pub(super) fn is_price_like(name: &str) -> bool {
         .any(|word| PRICE_WORDS.contains(&word.as_str()))
 }
 
+fn counts(value: &Value) -> bool {
+    let Shape::Literal(text) = &value.shape else {
+        return false;
+    };
+    let Ok(mut number) = text.parse::<f64>() else {
+        return false;
+    };
+    if number.fract() != 0.0 || number < 2.0 {
+        return false;
+    }
+    while number % 10.0 == 0.0 {
+        number /= 10.0;
+    }
+    number != 1.0
+}
+
+fn is_amount_like(name: &str) -> bool {
+    is_price_like(name)
+        || crate::typescript::support::words::words(name)
+            .iter()
+            .any(|word| word == "amount")
+}
+
 pub(super) fn scaled<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
     let by_record = |one: &Value<'a>, other: &Value<'a>| {
         let mut origins = one.reaching();
         if other.stored && other.reaching().is_empty() {
             origins.retain(|origin| is_price_like(&origin.name) || is_price_like(&origin.path));
+        } else if counts(other) {
+            origins.retain(|origin| is_amount_like(&origin.name) || is_amount_like(&origin.path));
         }
         origins
     };
@@ -40,8 +65,7 @@ pub(super) fn scaled<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
 }
 
 pub(super) fn fallback<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
-    let request = matches!(left.shape, Shape::Caller) && right.is_empty_default();
-    if request || (left.reaching().is_empty() && left.stored) {
+    if right.is_empty_default() || (left.reaching().is_empty() && left.stored) {
         left
     } else {
         left.with(&right)

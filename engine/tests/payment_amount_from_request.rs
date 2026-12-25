@@ -40,6 +40,14 @@ cases!(prices_are_followed_beyond_the_designed_cases, "beyond/reported");
 cases!(server_prices_are_known_beyond_the_designed_cases, "beyond/silent");
 cases!(totals_and_bare_amounts_are_judged_by_what_they_hold, "beyond/review-1");
 cases!(schema_checks_counts_and_clamps_are_read, "beyond/review-2");
+cases!(context_values_defaults_and_counts_are_told_apart, "beyond/review-3");
+
+#[test]
+fn helpers_that_call_each_other_are_read_the_same_way_every_time() {
+    let cases = include_str!("payment_amount/beyond/review-3.txt");
+    let first = &cases[..cases.find("=== a body parsed").expect("a second case")];
+    (0..30).for_each(|_| assert_cases("cycle", first));
+}
 
 #[test]
 fn hostile_and_long_code_ends_in_time() {

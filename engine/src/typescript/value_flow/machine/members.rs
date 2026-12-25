@@ -73,7 +73,8 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             "body" => caller("body", "req.body"),
             "query" => caller("query", "req.query"),
             "params" => caller("params", "req.params"),
-            "req" | "request" | "raw" | "nextUrl" | "url" | "searchParams" => base.clone(),
+            "searchParams" => caller("query", "req.query"),
+            "req" | "request" | "raw" | "nextUrl" | "url" => base.clone(),
             _ => Value::server(),
         }
     }

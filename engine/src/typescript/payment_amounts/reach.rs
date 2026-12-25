@@ -2,10 +2,10 @@ use super::entries::{Entries, Handler, Route};
 use crate::engine::source::read_text;
 use crate::stated::facts::is_generated;
 use crate::typescript::resolve::Modules;
-use crate::typescript::value_flow::{Module, Project};
+use crate::typescript::value_flow::{Exported, Module, Project};
 use oxc_span::{GetSpan, Span};
 use rayon::prelude::*;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 const PAYING: [&str; 10] = [
@@ -72,12 +72,18 @@ pub fn files(project: &Path, names: &[String]) -> Vec<String> {
     reached.into_iter().map(|at| names[at].clone()).collect()
 }
 
-#[derive(Default)]
-pub struct Reach {
-    seen: HashMap<(usize, String), bool>,
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum Step {
+    Name(usize, String),
+    Whole(usize),
 }
 
-fn words(text: &str) -> HashSet<&str> {
+#[derive(Default)]
+pub struct Reach {
+    dead: HashSet<Step>,
+}
+
+fn words(text: &str) -> BTreeSet<&str> {
     let part = |found: char| found.is_alphanumeric() || found == '_' || found == '$';
     text.split(|found| !part(found))
         .filter(|word| !word.is_empty())
@@ -88,62 +94,67 @@ fn source<'a>(module: &Module<'a>, span: Span) -> &'a str {
     &module.text[span.start as usize..span.end as usize]
 }
 
+fn read<'a>(project: &Project<'a>, module: usize, text: &str, next: &mut Vec<Step>) -> bool {
+    if pays(text) || LOADED_LATE.iter().any(|word| text.contains(word)) {
+        return true;
+    }
+    let found = &project.modules[module];
+    let known = |word: &&str| found.tops.contains_key(*word) || found.imports.contains_key(*word);
+    let named = words(text).into_iter().filter(known);
+    next.extend(named.map(|word| Step::Name(module, word.to_string())));
+    false
+}
+
+fn import<'a>(project: &mut Project<'a>, from: usize, path: &str, name: Option<&str>, next: &mut Vec<Step>) -> bool {
+    let Some(target) = project.follow(from, path) else {
+        return PROVIDERS.iter().any(|provider| path.contains(provider));
+    };
+    let Some(name) = name else {
+        next.push(Step::Whole(target));
+        return false;
+    };
+    match project.find(target, name, 0) {
+        Some(Exported::Here(module, local)) if local != "*" => next.push(Step::Name(module, local)),
+        Some(_) => next.push(Step::Whole(target)),
+        None => {}
+    }
+    false
+}
+
+fn open<'a>(project: &mut Project<'a>, step: &Step, next: &mut Vec<Step>) -> bool {
+    match step {
+        Step::Whole(module) => {
+            let text = project.modules[*module].text;
+            read(project, *module, text, next)
+        }
+        Step::Name(module, name) => {
+            let found = project.modules[*module].clone();
+            if let Some(wanted) = found.imports.get(name.as_str()) {
+                return import(project, *module, &wanted.source, wanted.name.as_deref(), next);
+            }
+            let span = found.tops.get(name.as_str()).map(GetSpan::span);
+            span.is_some_and(|span| read(project, *module, source(&found, span), next))
+        }
+    }
+}
+
 impl Reach {
     fn text<'a>(&mut self, project: &mut Project<'a>, module: usize, text: &str) -> bool {
-        if pays(text) || LOADED_LATE.iter().any(|word| text.contains(word)) {
+        let mut next = Vec::new();
+        if read(project, module, text, &mut next) {
             return true;
         }
-        words(text).into_iter().any(|word| self.name(project, module, word))
-    }
-
-    fn name<'a>(&mut self, project: &mut Project<'a>, module: usize, name: &str) -> bool {
-        let found = project.modules[module].clone();
-        let declared = found.tops.contains_key(name);
-        if !declared && !found.imports.contains_key(name) {
-            return false;
-        }
-        let key = (module, name.to_string());
-        if let Some(known) = self.seen.get(&key) {
-            return *known;
-        }
-        self.seen.insert(key.clone(), false);
-        let reaches = match found.imports.get(name) {
-            Some(import) => self.import(project, module, &import.source, import.name.as_deref()),
-            None => {
-                let span = found.tops[name].span();
-                self.text(project, module, source(&found, span))
+        let mut seen = HashSet::new();
+        while let Some(step) = next.pop() {
+            if self.dead.contains(&step) || !seen.insert(step.clone()) {
+                continue;
             }
-        };
-        self.seen.insert(key, reaches);
-        reaches
-    }
-
-    fn import<'a>(&mut self, project: &mut Project<'a>, from: usize, path: &str, name: Option<&str>) -> bool {
-        let Some(target) = project.follow(from, path) else {
-            return PROVIDERS.iter().any(|provider| path.contains(provider));
-        };
-        let Some(name) = name else {
-            return self.whole(project, target);
-        };
-        match project.find(target, name, 0) {
-            Some(crate::typescript::value_flow::Exported::Here(module, local)) if local != "*" => {
-                self.name(project, module, &local)
+            if open(project, &step, &mut next) {
+                return true;
             }
-            Some(_) => self.whole(project, target),
-            None => false,
         }
-    }
-
-    fn whole<'a>(&mut self, project: &mut Project<'a>, module: usize) -> bool {
-        let key = (module, "*".to_string());
-        if let Some(known) = self.seen.get(&key) {
-            return *known;
-        }
-        self.seen.insert(key.clone(), false);
-        let found = project.modules[module].clone();
-        let reaches = self.text(project, module, found.text);
-        self.seen.insert(key, reaches);
-        reaches
+        self.dead.extend(seen);
+        false
     }
 
     pub fn handler<'a>(

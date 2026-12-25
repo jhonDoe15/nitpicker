@@ -130,10 +130,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 Some(key) => self.member(&whole("params"), &key),
                 None => whole("params"),
             },
-            "get" | "getAll" => match key {
-                Some(key) => self.member(&whole("query"), &key),
-                None => Value::server(),
-            },
+            "get" | "getAll" => Value::server(),
             _ => return None,
         };
         Some(found)
