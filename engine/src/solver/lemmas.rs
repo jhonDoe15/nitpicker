@@ -4,6 +4,9 @@ use super::numbers::Rational;
 use super::theory::{Constraint, Relation};
 use std::collections::HashSet;
 
+/// How many of the products after it each product is compared with.
+const MOST_COMPARED: usize = 16;
+
 pub type Seen = HashSet<(Definition, Rational, Rational)>;
 
 fn tangents(lowering: &mut Lowering, definition: Definition, point: (Rational, Rational), seen: &mut Seen) -> Vec<Nnf> {
@@ -12,6 +15,18 @@ fn tangents(lowering: &mut Lowering, definition: Definition, point: (Rational, R
     } else {
         Vec::new()
     }
+}
+
+/// For every two products near each other: equal factors make equal products.
+pub fn agreeing(lowering: &mut Lowering) -> Vec<Nnf> {
+    let definitions = lowering.definitions.clone();
+    let mut lemmas = Vec::new();
+    for (index, one) in definitions.iter().enumerate() {
+        for other in definitions[index + 1..].iter().take(MOST_COMPARED) {
+            lemmas.extend(lowering.agreement_lemmas(*one, *other));
+        }
+    }
+    lemmas
 }
 
 /// What every product obeys whatever the numbers: its sign, and for whole factors that it is at least as far from zero.

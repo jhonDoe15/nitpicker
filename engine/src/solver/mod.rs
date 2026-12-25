@@ -21,8 +21,9 @@ use crate::typescript::rules::logic_terms::Term;
 use formula::encode::Encoding;
 use formula::lower::{Atom, Definition, Lowering, Nnf};
 use formula::vectors::derived::Values;
+use formula::vectors::repeated::{agreements, pairs_of};
 use formula::{Bool, Refusal};
-use lemmas::{refined, standing};
+use lemmas::{agreeing, refined, standing};
 use model::Model;
 use numbers::Rational;
 use search::Search;
@@ -247,6 +248,9 @@ fn by_sums(
         if holds_when_recomputed(encoding, &lowering, &mut recomputed, &search.assigned, &roots) {
             return found(recomputed);
         }
+        if round == 0 && !encoding.has_vectors() {
+            roots.extend(agreeing(&mut lowering));
+        }
         if round == 0 {
             roots.extend(standing(&mut lowering, &mut seen));
         }
@@ -258,7 +262,8 @@ fn by_sums(
 }
 
 /// Questions about fixed-width numbers are read as bits first, which answers most of them and fast; the search over
-/// sums takes what is left, and every question without them.
+/// sums takes what is left, and every question without them. That equal operands give equal results follows from the
+/// other facts, so it is said to the bits alone, and they are asked again without it where it leads them astray.
 fn satisfiable(
     encoding: &Encoding,
     facts: &[Rc<Bool>],
@@ -266,8 +271,15 @@ fn satisfiable(
     holds: bool,
     work: &Work,
 ) -> Result<Answer, Refusal> {
-    if encoding.has_vectors() {
-        let answer = bits::answered(encoding, facts, asked, holds, BIT_STEPS);
+    let agreements = agreements(&encoding.operations);
+    let every: Vec<Rc<Bool>> = agreements.iter().chain(facts).cloned().collect();
+    let readings = if agreements.is_empty() {
+        vec![facts]
+    } else {
+        vec![&every[..], facts]
+    };
+    for reading in readings.into_iter().filter(|_| encoding.has_vectors()) {
+        let answer = bits::answered(encoding, reading, asked, holds, BIT_STEPS);
         if answer.0 != Outcome::Unknown {
             return Ok(answer);
         }
@@ -289,7 +301,7 @@ fn question(conditions: &[Term], query: &Term, options: Options, work: &Work) ->
         .map(|condition| encoding.truth(condition))
         .collect::<Result<Vec<Rc<Bool>>, Refusal>>()?;
     let asked = encoding.truth(query)?;
-    work.charge_terms(encoding.pairs_of_literals().count());
+    work.charge_terms(encoding.pairs_of_literals().count() + pairs_of(&encoding.operations));
     if work.is_spent() {
         return Err(Refusal::TooMuchWork);
     }

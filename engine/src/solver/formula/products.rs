@@ -78,6 +78,29 @@ impl Lowering<'_> {
         lemmas
     }
 
+    fn equal(&mut self, one: usize, other: usize, holds: bool) -> Nnf {
+        let weight = Rational::one();
+        self.bound(
+            sum(&[(one, weight.clone()), (other, weight.neg())], Rational::zero()),
+            Relation::Equal,
+            holds,
+        )
+    }
+
+    /// Two products whose factors are equal, in either order, are equal.
+    pub fn agreement_lemmas(&mut self, one: Definition, other: Definition) -> Vec<Nnf> {
+        let orders = [(other.left, other.right), (other.right, other.left)];
+        orders
+            .map(|(left, right)| {
+                any(vec![
+                    self.equal(one.left, left, false),
+                    self.equal(one.right, right, false),
+                    self.equal(one.product, other.product, true),
+                ])
+            })
+            .into()
+    }
+
     /// When the whole-number factor `factor` has the value `value`, the product is that many times the other factor.
     pub fn value_lemma(&mut self, product: usize, factor: usize, other: usize, value: &Rational) -> Nnf {
         let one = Rational::one();
