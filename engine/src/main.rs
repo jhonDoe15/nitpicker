@@ -4,6 +4,7 @@ mod container_images;
 mod context;
 mod custom;
 mod engine;
+mod equal_forms;
 mod git_commands;
 mod helpers;
 mod java;

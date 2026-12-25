@@ -6,6 +6,7 @@ use crate::typescript::rules::queries::libraries::{Library, QueryScope};
 use crate::typescript::rules::security_values::{member_name, static_key, unwrapped};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::path::Path;
 use std::sync::LazyLock;
 
 const PAGE_KEYS: [&str; 5] = ["take", "skip", "cursor", "limit", "offset"];
@@ -82,7 +83,7 @@ fn uses_orm(scope: &QueryScope) -> bool {
 }
 
 /// `unorderedOptionPages`: the unordered page keys of a find call's option objects.
-pub fn unordered_option_pages<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>) -> Vec<Node<'s>> {
+pub fn unordered_option_pages<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, call: Node<'s>) -> Vec<Node<'s>> {
     let callee = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression"));
     let name = callee.and_then(member_name);
     let name = name.as_deref();
@@ -95,7 +96,7 @@ pub fn unordered_option_pages<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>
     let pages = objects.flat_map(|object| {
         let own = top_level && !(name == Some("findMany") && has_other_keys(object));
         let page = if own { unordered_page(object) } else { None };
-        page.filter(|_| !is_order_free_find(scope, call, object)).into_iter().chain(relation_pages(object))
+        page.filter(|_| !is_order_free_find(scope, path, call, object)).into_iter().chain(relation_pages(object))
     });
     pages.chain(unsorted_model_option(module, call)).collect()
 }

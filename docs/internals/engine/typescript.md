@@ -486,6 +486,26 @@ files are not read; `example` folders and JavaScript files count only for what t
 `@GrpcMethod` handlers, generic base controllers, type aliases, `export type` in an index file, `Record`, `Map` and
 `Set` fields, fields that hold a union, and classes of installed packages.
 
+## Table of equal forms (`engine/src/equal_forms/`)
+
+`engine/src/equal_forms/<language>.json` lists pairs of forms that give the same answer, the second one cheaper;
+`engine/src/equal_forms/mod.rs` reads and checks the table for any language. A pair is data: `id`; `rule`, the rule
+that reports it; `forms`, one or more `{ "slow", "fast" }` written as patterns of the language with `$NAME` holes,
+as in custom rules; `where`, for every hole of the slower form the conditions that must hold (`[]` for none);
+`place`, `repeated` to report only in a loop body or a callback that runs per element (default `anywhere`); `cost`,
+for both forms the `lists` built and the `reads` (`one`, `until-answer` or `all`), where the second form must be no
+worse in both and better in one; and `message`, which may use the holes. The language's rules bring the enum of
+condition names they can check (`Condition` in `engine/src/typescript/rules/equal_forms/conditions/` for
+TypeScript), so an unknown name, a hole without conditions or a form that is not cheaper is an error when the table
+is read. A condition answers no when the file and the compiler do not show the answer. The methods the faster form
+calls on a hole or a global must exist in the project's library, which is read from the form itself. A new pair
+whose conditions exist needs a row and its test cases, and no new code. `equal-forms.test.mts` runs both forms of
+every row on 4,000 generated inputs (order, duplicates, `NaN`, `-0`, holes, missing lists, recorded effects,
+throwing callbacks), then drops each condition in turn and expects a difference; the conditions that are about cost
+or types only (`not-short`, `reads-once`, `no-narrowing`) are listed there. The two TypeScript rules on the table
+have no second implementation in the ESLint plugin: their plugin rules replay the engine's findings and report
+nothing without it.
+
 ## Engine leftover work (`engine/src/typescript/rules/starts/`)
 
 What a TypeScript or JavaScript call leaves running when it returns, on the compiler's trees. A rule asks

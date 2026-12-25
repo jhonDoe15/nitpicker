@@ -8,6 +8,8 @@ const REPORT_ONLY_RULES = new Set([
   'nitpicker/no-sequential-independent-reads',
   'nitpicker/no-early-wait-on-started-work',
   'nitpicker/react-no-hydration-mismatch',
+  'nitpicker/no-full-list-for-early-answer',
+  'nitpicker/no-key-list-lookup',
 ]);
 
 const LONG_DOC_COMMENT = /^This doc comment's description is \d+ lines \(limit \d+\)\./u;
