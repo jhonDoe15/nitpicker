@@ -4,12 +4,10 @@ import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-
 import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   engineLaunch,
-  runEngineSync,
   type EngineEnvironment,
   type EngineHooks,
   type EngineLaunch,
 } from '../../../../shared/engine/engine-run.mts';
-import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import { messageOf, parseJson } from '../../../../shared/values/readers.mts';
 
 export type EffectsModuleRun = {
@@ -181,16 +179,4 @@ export function startEffectsOnEngine(
   const launch =
     hooks.launch ?? engineLaunch(hooks.run === undefined ? {} : { run: hooks.run }, 'detached');
   return once(launched(modules, { binary, javaHome, environment, launch }));
-}
-
-/** `startEffectsOnEngine` run to its end before it returns, for a caller with nothing to overlap. */
-export function effectsOnEngine(
-  modules: readonly EffectsModuleRun[],
-  context: { readonly javaHome: string; readonly environment: EngineEnvironment },
-  {
-    run = (argumentList, options) =>
-      runEngineSync(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS }),
-  }: { readonly run?: EngineHooks['run'] | undefined } = {},
-): void {
-  startEffectsOnEngine(modules, context, { run })();
 }

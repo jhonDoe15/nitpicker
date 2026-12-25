@@ -1,17 +1,17 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { SourceFile } from '../../spring/typed/spring-shapes.mts';
-import type { FanOutFinding } from './typed/fan-out-types.mts';
-import { fieldOf, listOf } from '../../../../../../../shared/values/readers.mts';
+import type { SourceFile } from '../../../spring/typed/spring-shapes.mts';
+import type { FanOutFinding } from '../typed/fan-out-types.mts';
+import { fieldOf, listOf } from '../../../../../../../../shared/values/readers.mts';
 import { expect } from 'vitest';
-import { fanOutFindings } from './fan-out.mts';
-import { jsonFile } from '../../../../../../../shared/values/json/json-file.mts';
+import { fanOutFindings } from '../fan-out.mts';
+import { jsonFile } from '../../../../../../../../shared/values/json/json-file.mts';
 
 type FactFile = SourceFile;
 
 export type { FanOutFinding };
 
-const FIXTURES = path.resolve(import.meta.dirname, '../../../../fixtures');
+const FIXTURES = path.resolve(import.meta.dirname, '../../../../../fixtures');
 const FACT_FILES = {
   'kotlin-fan-out': path.join(FIXTURES, 'kotlin-fan-out-facts.json'),
   'kotlin-reactive-fan-out': path.join(FIXTURES, 'kotlin-reactive-fan-out-facts.json'),

@@ -5,9 +5,10 @@ import { afterAll, describe, expect, it } from 'vitest';
 import {
   CUSTOM_RULES_REPORT,
   CUSTOM_RULES_RUN,
-  customRulesOnEngine,
   JAVA_CUSTOM_RULES_VARIABLE,
+  customRulesSteps,
 } from './custom-rules-engine.mts';
+import { runSteps } from '../../../../shared/engine/module/engine-steps.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-java-custom-engine-'));
 const rulesFile = path.join(root, 'rules.json');
@@ -38,7 +39,7 @@ describe('the java custom rules in the lint step', () => {
   it('runs the engine on the module sources with its classpath and the rule files', () => {
     const directory = reportDir();
     const calls: (readonly string[])[] = [];
-    customRulesOnEngine(planOf(directory), ENVIRONMENT, (argumentList) => {
+    runSteps(customRulesSteps(planOf(directory), ENVIRONMENT), (argumentList) => {
       calls.push(argumentList);
       return { status: 0, stdout: '', stderr: '' };
     });
@@ -68,7 +69,7 @@ describe('the java custom rules in the lint step', () => {
 
   it('records why the engine failed', () => {
     const directory = reportDir();
-    customRulesOnEngine(planOf(directory), ENVIRONMENT, () => ({
+    runSteps(customRulesSteps(planOf(directory), ENVIRONMENT), () => ({
       status: 2,
       stdout: '',
       stderr: 'bad classpath\n',
@@ -82,7 +83,7 @@ describe('the java custom rules in the lint step', () => {
 
   it('names the exit status when the engine fails without a message', () => {
     const directory = reportDir();
-    customRulesOnEngine(planOf(directory), ENVIRONMENT, () => ({
+    runSteps(customRulesSteps(planOf(directory), ENVIRONMENT), () => ({
       status: 3,
       stdout: '',
       stderr: ' \n',
@@ -106,7 +107,7 @@ describe('the java custom rules in the lint step', () => {
   ])('runs nothing and clears an old run when %s', (_, environment, sources) => {
     const directory = reportDir();
     writeFileSync(path.join(directory, CUSTOM_RULES_RUN), '{}');
-    customRulesOnEngine(planOf(directory, sources), environment, () => {
+    runSteps(customRulesSteps(planOf(directory, sources), environment), () => {
       throw new Error('the engine ran');
     });
 

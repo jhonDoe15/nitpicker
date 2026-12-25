@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readJvmReuseFindings } from './jvm-reuse-facts.mts';
 import { createReuseProjects, JAVA_ROOT, SINGLE_PROJECT } from './test-support/reuse-projects.mts';
+import { readJvmReuse } from './test-support/whole-reuse.mts';
 
 const { project } = createReuseProjects();
 
@@ -19,8 +19,8 @@ function reported(declaration: string): string[] {
     [`${JAVA_ROOT}/shop/a/SourceA.java`]: source('shop.a', 'SourceA', declaration),
     [`${JAVA_ROOT}/shop/b/SourceB.java`]: source('shop.b', 'SourceB', declaration),
   });
-  return readJvmReuseFindings(root, { projects: SINGLE_PROJECT })
-    .filter(({ rule }) => rule === 'duplicate-definition')
+  return readJvmReuse(root, { projects: SINGLE_PROJECT })
+    .findings.filter(({ rule }) => rule === 'duplicate-definition')
     .map(({ identity = '' }) => identity);
 }
 
@@ -52,8 +52,8 @@ describe('duplicate-definition on Kotlin tuning knobs', () => {
       'src/main/kotlin/shop/a/SourceA.kt': `package shop.a\n\nobject SourceA {\n  ${declaration}\n  fun read() = VALUE\n}\n`,
       'src/main/kotlin/shop/b/SourceB.kt': `package shop.b\n\nobject SourceB {\n  ${declaration}\n  fun read() = VALUE\n}\n`,
     });
-    return readJvmReuseFindings(root, { projects: SINGLE_PROJECT, kotlin: true })
-      .filter(({ rule }) => rule === 'duplicate-definition')
+    return readJvmReuse(root, { projects: SINGLE_PROJECT, kotlin: true })
+      .findings.filter(({ rule }) => rule === 'duplicate-definition')
       .map(({ identity = '' }) => identity);
   }
 

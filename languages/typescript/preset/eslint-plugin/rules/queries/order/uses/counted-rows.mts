@@ -1,10 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../../shared/lists/lists.mts';
-import {
-  referencesOf,
-  isFunctionNode,
-  stringValue,
-} from '../../../analysis/constant-resolution.mts';
+import { referencesOf, isFunctionNode } from '../../../analysis/constant-resolution.mts';
 import {
   memberName,
   staticKey,
@@ -24,8 +20,11 @@ import {
 import { isCountedSource } from './sites/counted-source.mts';
 import {
   choiceOf,
+  elementOf,
   isLengthAssertion,
   isPresenceTest,
+  isSettledList,
+  isWritten,
   parallelPattern,
   runnerCall,
 } from './sites/value-sites.mts';
@@ -34,10 +33,11 @@ import { asksForNone, capOf, capOfText, isWholeResult, type Cap } from './sites/
 const QUERY = 'query';
 const ROWS = 'rows';
 const ROW = 'row';
+const SETTLED = 'settled';
 const PIPE = 'pipe';
 const ENDS = new Set<string | undefined>(['then', PIPE]);
 
-type Mode = typeof QUERY | typeof ROWS | typeof ROW;
+type Mode = typeof QUERY | typeof ROWS | typeof ROW | typeof SETTLED;
 type Held = {
   readonly node: TSESTree.Node;
   readonly mode: Mode;
@@ -165,29 +165,25 @@ function pendingUses(context: Context, held: Held): Uses {
   }
   const call = nextStep(site);
   return call === undefined
-    ? patternUses(context, parallelPattern(context, site), { ...held, mode: held.result })
+    ? patternUses(context, parallelPattern(context, site), {
+        ...held,
+        mode: isSettledList(site) ? SETTLED : held.result,
+      })
     : queryUses(context, { call: outermostCall(call), cap: held.cap });
 }
 
-function isWritten(member: TSESTree.Node): boolean {
-  const { parent } = member;
-  return (
-    parent?.type === AST_NODE_TYPES.UpdateExpression ||
-    (parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === member)
-  );
-}
-
-function elementOf(
-  member: TSESTree.MemberExpression,
-  name: string | undefined,
-): TSESTree.Node | undefined {
-  if (name === 'at') {
-    return nextStep(member.object);
+function outcomeUses(member: TSESTree.MemberExpression, held: Held): Uses {
+  const name = memberName(member);
+  if (name === 'value') {
+    return [{ ...held, node: member, mode: held.result }];
   }
-  return member.computed && stringValue(member.property) === undefined ? member : undefined;
+  return name === 'status' || name === 'reason' ? [] : undefined;
 }
 
 function memberUses(member: TSESTree.MemberExpression, held: Held): Uses {
+  if (held.mode === SETTLED) {
+    return outcomeUses(member, held);
+  }
   const name = memberName(member);
   if (COUNTS.has(name)) {
     return isWritten(member) ? undefined : [];
@@ -211,7 +207,7 @@ function passedOn(context: Context, site: TSESTree.Node, held: Held): Held | und
 
 function rowsUses(site: TSESTree.Node, held: Held): Uses {
   const { parent } = site;
-  return held.mode === ROWS &&
+  return (held.mode === ROWS || held.mode === SETTLED) &&
     parent?.type === AST_NODE_TYPES.MemberExpression &&
     parent.object === site
     ? memberUses(parent, held)
@@ -232,7 +228,10 @@ function valueUses(context: Context, site: TSESTree.Node, held: Held): Uses {
 
 function isWhole(context: Context, site: TSESTree.Node, { mode, cap, rows }: Held): boolean {
   return (
-    mode !== QUERY && cap !== undefined && isWholeResult(context, site, { rows: rows ?? site, cap })
+    mode !== QUERY &&
+    mode !== SETTLED &&
+    cap !== undefined &&
+    isWholeResult(context, site, { rows: rows ?? site, cap })
   );
 }
 

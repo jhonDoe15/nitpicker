@@ -5,11 +5,8 @@ import { useTempProjects } from '../../../../../shared/test-support/temp-project
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { spotbugsPlanIn, engineWriting, type Started } from '../../test-support/engine-writing.mts';
 import { flagValue } from '../../test-support/engine-flags.mts';
-import {
-  SPOTBUGS_ENGINE_SARIF,
-  spotbugsOnEngine,
-  type SpotbugsEnginePlan,
-} from '../spotbugs-engine.mts';
+import { SPOTBUGS_ENGINE_SARIF, type SpotbugsEnginePlan } from '../spotbugs-engine.mts';
+import { finishedSpotbugsRun } from '../test-support/finished-run.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-generated-');
 
@@ -42,10 +39,10 @@ describe('generated sources on the SpotBugs engine', () => {
       started,
     );
 
-    spotbugsOnEngine({ ...plan, generatedRoots: [generated] }, environment, { run });
+    finishedSpotbugsRun({ ...plan, generatedRoots: [generated] }, environment, { run });
     const context = reportedCount(plan);
     const analyzing = { ...plan, generatedRoots: [generated], analyzeGenerated: true };
-    spotbugsOnEngine(analyzing, environment, { run });
+    finishedSpotbugsRun(analyzing, environment, { run });
     const analyzed = reportedCount(plan);
 
     const listed = readFileSync(path.join(plan.reportDir, 'spotbugs-engine-sources.txt'), 'utf8');
@@ -61,7 +58,7 @@ describe('generated sources on the SpotBugs engine', () => {
     mkdirSync(generated);
     const started: Started[] = [];
 
-    const left = spotbugsOnEngine(
+    const left = finishedSpotbugsRun(
       { ...plan, sources: [path.join(generated, 'G.java')], generatedRoots: [generated] },
       environment,
       { run: engineWriting({ findings: [] }, started) },
