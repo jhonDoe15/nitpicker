@@ -222,11 +222,11 @@ function waitsForFreeHost(job: Job, outcome: Outcome): boolean {
 
 async function converseBefore(job: Job, deadline: number): Promise<Outcome> {
   let outcome = await converse(job);
-  for (const _round of rounds(deadline - Date.now())) {
+  for (const pause of rounds(deadline - Date.now()).map(() => POLL_MS)) {
     if (!waitsForFreeHost(job, outcome) || Date.now() >= deadline) {
       break;
     }
-    await sleep(POLL_MS);
+    await sleep(pause);
     outcome = await converse(job);
   }
   return outcome;
