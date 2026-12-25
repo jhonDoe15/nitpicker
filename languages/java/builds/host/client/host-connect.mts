@@ -6,7 +6,7 @@ import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quiet
 import { HOST_MAIN_CLASS } from '../config/host-config.mts';
 import { decode, encode } from './wire/host-wire.mts';
 import { evictIdle } from './host-eviction.mts';
-import { POLL_MS, hasFile, modifiedAt, until } from './host-polling.mts';
+import { POLL_MS, rounds, hasFile, modifiedAt, until } from './host-polling.mts';
 import {
   READY,
   SOCKET,
@@ -221,15 +221,15 @@ function waitsForFreeHost(job: Job, outcome: Outcome): boolean {
 }
 
 async function converseBefore(job: Job, deadline: number): Promise<Outcome> {
-  const polls = Array.from({ length: Math.max(0, Math.ceil((deadline - Date.now()) / POLL_MS)) });
-  return await polls.reduce<Promise<Outcome>>(async (pending) => {
-    const outcome = await pending;
+  let outcome = await converse(job);
+  for (const pause of rounds(deadline - Date.now()).map(() => POLL_MS)) {
     if (!waitsForFreeHost(job, outcome) || Date.now() >= deadline) {
-      return outcome;
+      break;
     }
-    await sleep(POLL_MS);
-    return await converse(job);
-  }, converse(job));
+    await sleep(pause);
+    outcome = await converse(job);
+  }
+  return outcome;
 }
 
 export async function converseWhenFree(job: Job): Promise<Outcome> {
