@@ -70,7 +70,7 @@ A lazy initialization written as an operator (`cached ??= await load()`) is repo
 JavaScript; Python and Kotlin have no such operator, and the checked form
 (`if cached is None: cached = await load()`) passes in every preset. See
 [TypeScript](../docs/typescript-strict-preset.md), [Python](../docs/python-preset.md),
-[Kotlin](../docs/kotlin-preset.md#review-rules) and [Java](../docs/java-preset.md#error-prone-and-nullaway)
+[Kotlin](../docs/kotlin-preset/review-rules.md) and [Java](../docs/java-preset/error-prone-and-nullaway.md)
 for what each leaves alone.
 
 ## Lock discipline
@@ -1658,7 +1658,7 @@ as `pmd/ConfigurationReadOutsideCompositionRoot`, with or without Spring; in a S
 `kotlin-source/ConfigurationReadOutsideCompositionRoot`, except `System.getenv`, which is detekt's
 `ForbiddenMethodCall` there, with the same files allowed.
 
-Query order: `nitpicker/no-unordered-query` (strict preset, production source) reports a query that takes a
+Query order: `nitpicker/no-unordered-query` (strict preset, production source, report-only) reports a query that takes a
 page of rows (`limit`, `offset`, `take`, `skip`, a cursor, or SQL `LIMIT`, `OFFSET` or `FETCH`) or builds an
 `array_agg`/`json_agg` list with no ORDER BY, so which rows come back can change between runs. It reads Kysely,
 Knex, TypeORM, Drizzle and Mongoose builder chains, Prisma, TypeORM and Sequelize option objects and SQL text. It

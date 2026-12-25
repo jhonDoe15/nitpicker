@@ -25,7 +25,8 @@ rules of a module to the engine and leaves PMD the rules it implements in Java (
 - `src/java/bytecode/`: class files with method bodies as ASM's tree API shows them, and ASM's frame analysis (see
   "Class files with method bodies").
 - `src/rust/`: Rust on tree-sitter-rust (see "Rust").
-- `src/java/pmd/`: the tree as PMD shapes it (`tree.rs`), the XPath evaluator (`xpath/`), the PMD functions
+- `src/java/pmd/`: the tree as PMD shapes it (`tree.rs`), the XPath evaluator (`xpath/`, its short ways in
+  `xpath/quick/`), the PMD functions
   `pmd-java:typeIs`, `typeIsExactly`, `matchesSig`, `modifiers` and friends (`xpath/library.rs`), suppressions
   (`suppress.rs`) and the rule runner (`rules.rs`).
 - `tests/`: Java fixtures, rule lists and the findings PMD gave for them.
@@ -966,6 +967,16 @@ requests so far.
   `memcpy` is replaced on x86-64 only, because musl has a fast one for arm64. The empty `asm!` in the copy loops keeps
   the compiler from turning a loop into a call of the function it is part of. `engine-binaries.yml`, which runs for a
   release or by hand, checks that the linked binary uses the replacements.
+- `engine::memory::counted::allocations` counts the allocations of a piece of work in a unit test. Use it to guard a
+  saving: the count is the same on every machine, unlike a time. It counts the calling thread only, and
+  musl test builds do not have it.
+- The XPath evaluator (`src/java/pmd/xpath/`) answers most questions of a rule without a list (`quick/`): `walk.rs`
+  judges the nodes of an axis one by one and stops at the first hit when a query only asks whether there is one,
+  `compare.rs` compares an attribute with literals where the tree keeps it, and `names.rs` numbers node names so that a
+  node test compares two integers. A predicate that may read `position()` or `last()`, or that may give a number, goes
+  the long way (`predicates.rs`), and so does a rule whose reads are recorded (`vouched.rs`), so the record stays
+  complete. A query that would fail on a node after its first hit no longer fails, and of two predicates that both
+  fail another one may be named.
 
 ## Context facts for XPath rules
 
@@ -1088,7 +1099,7 @@ rule a mark names on a marked line is dropped (`guards/forbidden-apis.mts`).
 
 `nitpicker-engine spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] --classpath <file>
 [--roles <file>]` takes the
-arguments of `languages/java/gradle/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
+arguments of `engine/parity/spring-arch/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
 files alone and without a JVM. The Gradle and Maven steps run it when the engine binary is there
 (`languages/java/builds/spring-arch/spring-arch-engine.mts`, with the module's JDK as `--jdk`) and write an empty
 report with an engine notice when the engine is off, cannot read that JDK, or fails; ArchRules on ArchUnit no longer
@@ -1332,9 +1343,10 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
   `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
   children; a block's last expression is a `return` in a function body.
   A node's `item` is the declared item its names stand for, and `converts` holds the types of a conversion.
-- `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` decide questions (`conditions`, `query`, `options`
+- `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` questions (`conditions`, `query`, `options`
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
-  settle it; `shared/logic` then asks Z3.
+  settle it; `shared/logic` then asks Z3. With `"explain": true` the result is a counterexample in the text
+  `counterexample` of `shared/logic/decide.mts` gives, or `none` when the engine proves there is none.
 
 On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
 --duplicates 100` about 1.7 s (release build, 4 cores).
@@ -1609,7 +1621,7 @@ These definitions hold for every operand, so their facts hold globally. When the
 products are wrong, each added unknown is worked out again from the values it comes from (`vectors/derived.rs`)
 before any further rules are added. A product of two bounded factors also gets the planes through the corners
 of its bounds. A search step over many unknowns costs more, so fixed-width questions weigh their steps by the
-square of their size over 16 unknowns, from a budget of 20,000 steps. A counterexample is searched for once per finding rather than once per condition, so its search gets ten times the steps and three times the product rounds before it ends as unknown.
+square of their size over 16 unknowns, from a budget of 20,000 steps. A counterexample gets the same limits: `integer-slip` asks for one at every candidate, not only at a finding.
 
 ### Compared with Z3
 
@@ -1617,6 +1629,9 @@ square of their size over 16 unknowns, from a budget of 20,000 steps. A countere
 and 960 random ones (`parity/solver/expected.mts <profile> <seed> <count> <out>` wrote them with the
 JavaScript solver's answers; seed 2026, a quarter of the open answers kept). Each line also checks the truth
 table, `needsValues` and `solveFacts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` adds more files to the replay.
+`explain.jsonl` holds 79 questions that want a counterexample: the replay checks that the engine finds one where Z3
+does, proves there is none where Z3 finds none, and names the same unknowns. `parity/solver/models.mts` puts the
+values back into Z3.
 
 | Questions                                                                                       | Count  | Different |
 | ----------------------------------------------------------------------------------------------- | ------ | --------- |

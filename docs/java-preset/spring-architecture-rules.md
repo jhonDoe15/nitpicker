@@ -8,7 +8,7 @@ does a module with `jmolecules-ddd` on its main compile classpath (for the aggre
 separate from the project's own `*ArchTest` classes of slice 4 and need nothing from the project:
 the init script's `nitpickerSpringArch` task runs them on nitpicker's Rust engine (`spring-arch`), which reads
 the compiled main and test classes and the compile class path without a JVM. The rules were written first as
-ArchUnit classes in [`languages/java/gradle/archunit/`](../../languages/java/gradle/archunit/), which stay as the
+ArchUnit classes in [`engine/parity/spring-arch/archunit/`](../../engine/parity/spring-arch/archunit/), which stay as the
 reference the engine is compared with. When the engine is off, missing, cannot read the JDK or fails, the rules do
 not run: the report stays empty and the run says so in one notice (see
 [troubleshooting](../troubleshooting.md#a-step-did-not-run-because-the-engine-is-off-missing-or-failed)). The report is `build/nitpicker/spring-arch.json`

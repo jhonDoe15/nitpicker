@@ -181,7 +181,7 @@ function quotedNames(file: string, start: string, end: string): string[] {
 describe('infrastructure package names', () => {
   it('are the module names the Python preset skips', () => {
     const jvm = quotedNames(
-      '../../gradle/archunit/contracts/Contracts.java',
+      '../../../../engine/parity/spring-arch/archunit/contracts/Contracts.java',
       'INFRASTRUCTURE_NAMES',
       ';',
     );
