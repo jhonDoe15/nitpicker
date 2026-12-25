@@ -48,6 +48,7 @@ const CRYPTO_SYNC_CALLS = [
   'checkPrimeSync',
 ];
 const SUBPROCESS_SYNC_CALLS = ['execSync', 'execFileSync', 'spawnSync'];
+const BCRYPT_SYNC_CALLS = ['hashSync', 'compareSync', 'genSaltSync'];
 const EXECA_SYNC_CALLS = ['execaSync', 'execaCommandSync'];
 
 function asyncName(name: string): string {
@@ -97,6 +98,11 @@ export const SYNC_FAMILIES: readonly SyncFamily[] = [
     matches: (name: string) => ENDS_WITH_SYNC.test(name),
     alternative: (name: string) => `${promisified(name)}, or the stream \`pipeline\` API`,
   },
+  ...['bcrypt', 'bcryptjs'].map((module) => ({
+    modules: new Set([module]),
+    matches: (name: string) => BCRYPT_SYNC_CALLS.includes(name),
+    alternative: (name: string) => `\`await ${asyncName(name)}()\` from "${module}"`,
+  })),
   {
     modules: new Set(EXECA_MODULES),
     matches: (name: string) => EXECA_SYNC_CALLS.includes(name),
