@@ -1,4 +1,4 @@
-//! With `-XepDisableWarningsInGeneratedCode` (`NP_EP_QUIET_GENERATED`), the engine drops what Error Prone drops in
+//! With `-XepDisableWarningsInGeneratedCode` (`--errorprone-quiet-generated`), the engine drops what Error Prone drops in
 //! code under an annotation named `Generated`: rows of Error Prone 2.50.0 on the fixture with and without the flag.
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -11,7 +11,7 @@ fn engine_rows(quiet: bool) -> (Vec<Row>, BTreeSet<(String, String)>) {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-generated-{quiet}-{}.json", std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
     command.args(["--format", "legacy"]);
-    command.arg(&base).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env_remove("NP_EP_QUIET_GENERATED");
+    command.arg(&base).args(["--rules", "_ErrorProne", "--out"]).arg(&out);
     if quiet {
         command.arg("--errorprone-quiet-generated").arg("");
     }
