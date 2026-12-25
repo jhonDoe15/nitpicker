@@ -6142,5 +6142,149 @@
   "`sort` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items.",
   8,
   51
+ ],
+ [
+  "rebuilt-tables/invalid-a-copy-of-the-list.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  73,
+  "`new Set` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  92
+ ],
+ [
+  "rebuilt-tables/invalid-a-copy-of-the-list.ts",
+  "nitpicker/no-wasted-collection-step",
+  1,
+  82,
+  "This spread copies an iterable that the receiver already takes into a new array. Drop the spread and use the value itself.",
+  1,
+  90
+ ],
+ [
+  "rebuilt-tables/invalid-a-function-handed-to-the-walk.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`new Set` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  99
+ ],
+ [
+  "rebuilt-tables/invalid-a-list-around-the-function-that-builds-it.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  91,
+  "`new Set` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  105
+ ],
+ [
+  "rebuilt-tables/invalid-a-list-of-an-object.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  72,
+  "`new Set` is built again for every item although `scope.users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  92
+ ],
+ [
+  "rebuilt-tables/invalid-a-list-with-a-name-of-its-own-in-the-loop.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  108,
+  "`new Set` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  122
+ ],
+ [
+  "rebuilt-tables/invalid-a-read-or-call-by-key.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  70,
+  "`Object.fromEntries` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  95
+ ],
+ [
+  "rebuilt-tables/invalid-groups-and-records.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  118,
+  "`Object.groupBy` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  158
+ ],
+ [
+  "rebuilt-tables/invalid-groups-and-records.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  164,
+  "`Object.fromEntries` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  220
+ ],
+ [
+  "rebuilt-tables/invalid-groups-and-records.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  71,
+  "`Map.groupBy` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  108
+ ],
+ [
+  "rebuilt-tables/invalid-in-a-function-called-per-item.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  14,
+  "`new Map` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  2,
+  59
+ ],
+ [
+  "rebuilt-tables/invalid-in-the-loop-itself.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  91,
+  "`new Set` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  105
+ ],
+ [
+  "rebuilt-tables/invalid-searched-where-it-is-built.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  73,
+  "`new Set` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  110
+ ],
+ [
+  "rebuilt-tables/invalid-the-keys-of-an-object.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  70,
+  "`new Set` is built again for every item although `rows` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  96
+ ],
+ [
+  "rebuilt-tables/invalid-the-outer-of-two-loops-keeps-the-list.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  91,
+  "`new Set` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  1,
+  105
+ ],
+ [
+  "rebuilt-tables/invalid-through-another-function.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  14,
+  "`new Map` is built again for every item although `users` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+  2,
+  59
  ]
 ]

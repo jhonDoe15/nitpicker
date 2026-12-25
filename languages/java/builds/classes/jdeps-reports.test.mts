@@ -34,8 +34,8 @@ describe('splitJdepsEdges', () => {
   it('splits the output of one jdeps run by the side that declares the source class', () => {
     expect(
       splitJdepsEdges(JDEPS, {
-        mainClasses: ['shop.Cart', 'shop.Cart$Line'],
-        testClasses: ['shop.CartTest'],
+        mainClasses: new Set(['shop.Cart', 'shop.Cart$Line']),
+        testClasses: new Set(['shop.CartTest']),
       }),
     ).toEqual({
       main: [JDEPS.split('\n')[2], JDEPS.split('\n')[3], ''].join('\n'),
@@ -45,8 +45,8 @@ describe('splitJdepsEdges', () => {
 
   it('keeps a class both sides declare on the main side', () => {
     const { main, test } = splitJdepsEdges(JDEPS, {
-      mainClasses: ['shop.CartTest'],
-      testClasses: ['shop.CartTest'],
+      mainClasses: new Set(['shop.CartTest']),
+      testClasses: new Set(['shop.CartTest']),
     });
 
     expect(main.split('\n').filter(Boolean)).toHaveLength(2);

@@ -1,0 +1,1 @@
+export const all = (users: User[], ids: string[]) => ids.map((id) => [Map.groupBy(users, (user) => user.id).get(id), Object.groupBy(users, (user) => user.id)[id], Object.fromEntries(users.map((user) => [user.id, user]))[id]]);
