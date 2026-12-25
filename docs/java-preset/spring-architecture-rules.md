@@ -12,7 +12,7 @@ ArchUnit classes in [`languages/java/gradle/archunit/`](../../languages/java/gra
 reference the engine is compared with. When the engine is off, missing, cannot read the JDK or fails, the rules do
 not run: the report stays empty and the run says so in one notice (see
 [troubleshooting](../troubleshooting.md#a-step-did-not-run-because-the-engine-is-off-missing-or-failed)). The report is `build/nitpicker/spring-arch.json`
-(format in [internals.md](../internals.md)); the manifest then says `springArch: true`, and a
+(format in [internals/presets/java.md](../internals/presets/java.md)); the manifest then says `springArch: true`, and a
 manifest that says so without the report is a tool error. Maven builds run these rules too (see
 [Maven builds](maven-builds.md)) and write the report to `target/nitpicker/spring-arch.json`.
 

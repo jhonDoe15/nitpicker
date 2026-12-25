@@ -1229,7 +1229,7 @@ A full run always runs its head.
   jobs ran in a shared JVM.
 - `NITPICKER_PROCESS_LOG`: a file every Node process of the run appends one JSON line to when it
   exits: its script, package, CPU time, wall time and peak memory. `npm run process-log:summary -- <file>`
-  sums the file by script. See [the process log](internals.md#process-log).
+  sums the file by script. See [the process log](internals/core.md#process-log-sharedprocessesprocess-log).
 
 See [typescript-single-command.md](typescript-single-command.md) for the full model, and
 [a stale or shared cache](troubleshooting.md#a-stale-or-shared-cache) when a cached result looks wrong.
@@ -1691,7 +1691,7 @@ change adds; a file already on the base is left alone. Each message names the ex
 | `lint-check-suppressed-everywhere` | a Checkstyle `<suppress>` that matches every file (`files` of `.`, `.*` or `.+`, no `lines` or `columns`) for a module the project's Checkstyle configuration enables, or a PMD ruleset that includes a rule and excludes every file (`<exclude-pattern>.*</exclude-pattern>`) or sets its `violationSuppressRegex` to `.*`; Java projects                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `pmd-xpath-rule-mistake`           | a project-owned PMD XPath rule that names an element the PMD 7 Java tree has no node type for (it selects nothing), scans from the document root inside a predicate (a `//X` path or `ancestor::CompilationUnit//` in `[...]`; a cheap `/CompilationUnit/X` child path is not reported), or applies a single-item function (`string`, `lower-case`, `starts-with`, `contains`, `matches`, `normalize-space`) or `eq`/`ne` to an unguarded `FormalParameters/FormalParameter`, `ArgumentList/*`, `ClassBody/*` or `Block/*` path (not guarded by `[1]`, `count(...) = 1` or `exactly-one(`); Java projects                                                                                                                                                                                                                                                                                                     |
 | `only-end-to-end-covered`          | nothing: it lists lines that only end-to-end tests run, and never fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `new-member-hits-default`          | nothing: it lists each `switch` whose silent `default` takes a member that the change adds to an enum or a union of texts, and never fails; Java and TypeScript, with a comparison only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `new-member-hits-default`          | nothing: it lists each `switch`, `if` chain, run of early returns or nested conditional that sends a member the change adds to an enum, a union or a sealed type where nobody wrote for it, and never fails; Java and TypeScript, with a comparison only |
 
 An env file that holds only public build-time values (every key starts with `VITE_`, `NEXT_PUBLIC_`,
 `NUXT_PUBLIC_`, `EXPO_PUBLIC_`, `PUBLIC_`, `REACT_APP_`, `VUE_APP_` or `GATSBY_`) is fine. Tooling that
@@ -2238,6 +2238,8 @@ remove it. The same rules run on every preset whose column in the
   `...options` or `{...props}` after it sets again, so what was merged in is thrown away.
 - `lossy-json-type` (TypeScript): a value read with `.json()` or `JSON.parse` whose declared type has a `Date`,
   `Map` or `Set` in it, which JSON cannot hold, so the first method called on it throws.
+- `rescanned-stream-text` (TypeScript and JavaScript): a message of a child process, socket or file that is
+  searched, copied or parsed again from its start for every chunk, so one long message takes quadratic time.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class or a type that
   is gone in the compiled code, or no pipe reaches the handler or the message in its application. JavaScript has no written types to start from.
@@ -2648,7 +2650,7 @@ Each project writes its usual reports into `<output>/<project>/` (the root proje
 project folder named `_root` next to a root project is an error). Reports of a project that is no
 longer listed are removed. The output folder also gets:
 
-- a combined `summary.json` ([format](internals.md#monorepo-summary)) and `report.txt`;
+- a combined `summary.json` ([format](internals/core.md#monorepo-summary)) and `report.txt`;
 - a combined `report.sarif` and `report-baseline.sarif` with one run per project (category
   `nitpicker/<project>/`) and paths from the repository root, for one code scanning upload;
 - a combined `report.junit.xml` with one test suite per project, with paths from the repository root.

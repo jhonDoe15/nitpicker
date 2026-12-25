@@ -1,0 +1,135 @@
+=== a_member_that_is_switched_after_the_branch
+export function connect(self, open) {
+  return new Promise((resolve, reject) => {
+    self.fail = (err) => {
+      if (!self.settled) {
+        reject(err);
+      }
+      self.settled = true;
+    };
+    open(resolve);
+  });
+}
+
+=== another_member_than_the_one_asked_for
+export function connect(self, open) {
+  return new Promise((resolve, reject) => {
+    self.fail = (err) => {
+      if (!self.settled) {
+        reject(err); //~ promise reject()
+      }
+      self.failures += 1;
+    };
+    open(resolve);
+  });
+}
+
+=== a_member_of_the_refused_request
+export function activate(req, res) {
+  if (!req.user.active) {
+    res.status(403).end(); //~ if res response
+  }
+  req.user.active = true;
+}
+
+=== listeners_are_removed_for_every_run
+export function open(connection, callback) {
+  let started = false;
+  connection.on('end', () => {
+    if (!started) {
+      callback(new Error('ended early'));
+    }
+    connection.removeAllListeners();
+  });
+}
+
+=== a_file_is_closed_for_every_run
+export function check(file, callback) {
+  const size = fs.fstatSync(file).size;
+  if (size === 0) {
+    callback(new Error('empty'));
+  }
+  fs.closeSync(file);
+}
+
+=== an_answer_through_a_promise_or_a_callback
+export function run(queue, deferred, cb) {
+  queue.take((err, result) => {
+    if (deferred) {
+      if (err) deferred.reject(err);
+      else deferred.resolve(result);
+    } else {
+      cb(err, result);
+    }
+    queue.next();
+  });
+}
+
+=== another_object_that_rejects
+export function run(queue, order, cb) {
+  if (order.isOpen) {
+    order.reject('late');
+  } else {
+    cb(new Error('closed')); //~ if cb()
+  }
+  queue.next();
+}
+
+=== an_error_and_a_callback_in_one_condition
+export function save(record, callback) {
+  store.write(record, (err) => {
+    if (err && callback) {
+      callback(err); //~ if callback()
+    }
+    index.add(record);
+  });
+}
+
+=== two_checks_of_the_callback
+export function close(callback) {
+  if (callback && typeof callback === 'function') {
+    callback();
+  }
+  server.stop();
+}
+
+=== the_other_arm_of_an_error_and_a_callback
+export function save(record, callback) {
+  store.write(record, (err) => {
+    if (err && !callback) {
+      throw err;
+    } else {
+      callback(err);
+    }
+    index.add(record);
+  });
+}
+
+=== a_guarded_call_as_a_statement
+export function save(record, cb) {
+  store.write(record, (err) => {
+    if (err) {
+      cb && cb(err); //~ if cb()
+    }
+    index.add(record);
+  });
+}
+
+=== a_guarded_call_of_every_run
+let server;
+export function close(force, cb) {
+  if (force) {
+    cb && cb(new Error('forced'));
+  } else {
+    typeof cb === 'function' && cb();
+  }
+  server = null;
+}
+
+=== a_call_with_a_reason_of_its_own
+export function save(record, cb) {
+  store.write(record, (err) => {
+    err && cb(err);
+    index.add(record);
+  });
+}
