@@ -1,7 +1,7 @@
 //! Shapes the effects rules used to report that are not defects, each next to the nearest shape that is.
 //! `fixtures/effects/classes/quiet` is `fixtures/effects/src/quiet` compiled with
-//! `javac -g -proc:none --release 21` against `stubs` (`Lineage` with `--release 8`), and `classes/apart` is
-//! `src/apart` compiled against both.
+//! `javac -g -proc:none --release 21` against `stubs` (`Lineage` with `--release 8`, `ChunkParts.kt` with `kotlinc`
+//! 2.0.21), and `classes/apart` is `src/apart` compiled against both.
 use serde_json::Value;
 use std::path::Path;
 use std::process::Command;
@@ -347,4 +347,30 @@ fn io_in_a_branch_that_leaves_the_loop_is_not_per_item() {
 #[test]
 fn a_relation_read_in_a_branch_that_leaves_the_loop_is_not_per_item() {
     check("LazyRelationInLoop", "Shelves", &["notesOfOne"], &["notesOfAll"]);
+}
+
+/// A part of a list in a map, in a parameter object or in an earlier step of the query's chain is one query per part. A
+/// single item in the same places, a slice of one, a size or an item of the part, a map the query does not get, a part
+/// per item of an outer loop, a query per item of a part, slices that start one item apart and a list filled from
+/// everything still are calls per item.
+#[test]
+fn a_part_inside_what_the_query_is_given_is_batched() {
+    let held = ["sliceInMap", "partInMap", "partInFilledMap", "partInSource", "partAddedToSource", "partInEntries"];
+    let other = ["partInStep", "sliceInEarlyStep", "partInLambda", "sliceToItsEnd", "partCopiedByHand"];
+    let quiet = [held.as_slice(), &other].concat();
+    let single = ["idInMap", "idInListInMap", "idInStep", "idInLambda", "singleSliceInMap", "sizeInMap", "firstInMap"];
+    let windows = ["sliceOfOneToItsEnd", "overlappingSlices", "allIdsPerOwner"];
+    let loud = [single.as_slice(), &["partNotUsed", "eachOwnerPart", "eachIdOfPart"], &windows].concat();
+    check("IoCallInLoop", "Parts", &quiet, &loud);
+}
+
+/// Kotlin inlines `forEach` and `map`: a chunk in a map, and a list mapped or filtered from the whole chunk, are one
+/// query per chunk. An item of the chunk, a query per item of it, a list of one item and a list mapped from everything
+/// still are calls per item.
+#[test]
+fn a_chunk_in_an_inlined_kotlin_callback_is_batched() {
+    let changed = ["changedPerChunk", "changedInMap", "forChanged", "forChangedInMap", "filteredPerChunk"];
+    let quiet = [changed.as_slice(), &["mapPerChunk"]].concat();
+    let loud = ["firstOfChunk", "eachOfChunk", "listOfOne", "listOfOneInMap", "listPerItem", "oneIdMapped"];
+    check("IoCallInLoop", "ChunkParts", &quiet, &loud);
 }

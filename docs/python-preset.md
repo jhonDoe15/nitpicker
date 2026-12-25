@@ -1,21 +1,16 @@
 # Python preset
 
-Status: slices 1, 2, 3, 4, 5 and 6 (tickets PY1, PY2, PY3, PY4, PY5 and PY6) implemented; the others are planned below.
-The scope is a proposal pending owner review.
-
-The Python preset runs the same differential gate as the TypeScript and Java presets on a Python
-project: run the tools on the merge base and on head, turn each report into findings
-([`spec/findings.schema.json`](../spec/findings.schema.json)), and fail only on new enforceable
-findings. The comparison is the language-neutral core (`compareFindings`, rename map from git),
-which the conformance suite in [`spec/conformance`](../spec/conformance/README.md) covers. The
-Python side contributes only two things: producing reports inside the project's own environment,
-and converting them into findings.
+The Python preset checks a Python project and fails a change only for the problems it adds. It runs
+inside the project's own environment, on the commit your branch started from and on your change, and
+compares the two reports. The findings follow
+[`spec/findings.schema.json`](../spec/findings.schema.json), and the comparison is the same for every
+language ([`spec/conformance`](../spec/conformance/README.md) tests it).
 
 The Python and `uv` (or poetry) setup a CI job needs, and recipes for GitHub Actions, GitLab CI and
 Jenkins, are in [nitpicker in CI](ci.md#toolchains-by-preset).
 
 The purpose is the same as everywhere else: narrow a flexible language to roughly one allowed way
-of doing each thing. That "one way" lives in the code and architecture rules (slices 2 to 5), not in
+of doing each thing. That "one way" lives in the code and architecture rules, not in
 which tools a project uses, so the preset detects the tools a project already has (uv, poetry,
 pipenv, hatch, conda or a plain virtualenv; ruff or black; pytest, unittest, Django's `manage.py test` or nose2) and never makes adoption depend on switching.
 
