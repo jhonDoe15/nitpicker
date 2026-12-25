@@ -30,19 +30,24 @@ from a real caller) and the `exceptions` entry that lifts it.
   - several members of a union type declare the prop;
   - other code reads the prop from the element: by name (`child.props.tone`) anywhere, or as a whole
     (`{...child.props}`) for the components placed under that reader. An element in a variable, a list, a local
-    function or a method is followed to the places in its file where it is shown. One that goes further (an
-    exported name, a property of an object, an argument of a call, a method that only other code calls, or more
-    than 20 steps) may end up under any reader;
+    function or a method is followed to the places in its file where it is shown. One that goes further may end up
+    under any reader: into an exported name, a property of an object, an argument of a call, a loop or a
+    destructuring, through a getter or a method that only other code calls, or after 20 steps in total;
   - a library component may read it as a marker: a literal, a constant (`EXIT_DELAY`) or an enum member is given
     to a component inside a library component (`<Presence><Backdrop position="absolute" /></Presence>`), or to an
-    element that goes to an object, a call or another file;
+    element that itself, not a function that makes it, goes to an object, a call or another file;
   - the module, or a module that exports the component by name, has a second file of the same name, with another
     extension or a platform suffix (`Button.ios.tsx`, `Button.client.tsx`);
   - the package is published, or the prop is `children`, `key` or `ref`.
 
-  Two limits: a reader is not seen when another component stands between it and the element
-  (`Wrap` renders `<Box>{children}</Box>`), and a value worked out at run time below a library component is
-  reported, although that component may read it. The check needs the engine: where the engine hands the
+  Limits, in which a prop is reported although other code reads it:
+  - another component stands between the reader and the element (`Wrap` renders `<Box>{children}</Box>`);
+  - a library component reads a value worked out at run time;
+  - a component is called like a function in another file or through another name (`<Box>{Shown()}</Box>`);
+  - a method is used through `this` in its class, and other code calls it too;
+  - a type is taken by index from an import type (`(typeof import('./part'))['Part']`).
+
+  The check needs the engine: where the engine hands the
   program back (a glob it cannot read in `import.meta.glob`, a config outside the project root), TypeScript's
   own compiler judges the other checks of this page and unread props are not reported.
 

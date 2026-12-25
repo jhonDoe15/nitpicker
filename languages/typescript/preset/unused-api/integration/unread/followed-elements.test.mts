@@ -8,7 +8,7 @@ const PART_MADE = '<Part label="a" tone={String(1)} />';
 const MARKED = '<Part label="a" tone="b" />';
 
 function unread(code: string, more: Readonly<Record<string, string>> = {}): string[] {
-  const app = `import { type ReactElement, type ReactNode, Component, useCallback } from 'react';
+  const app = `import { type ReactElement, type ReactNode, Component, useCallback, useEffect } from 'react';
 import { List } from 'lists';
 import { Part } from './part';
 type Kids = { children: ReactElement<Record<string, unknown>> };
@@ -49,6 +49,10 @@ return all.length > 0 && <Plain>{all}</Plain>; };`,
       'the element around it in a variable',
       `const App = () => { const all = <Plain>${PART_MADE}</Plain>; return <Box>{all}</Box>; };`,
     ],
+    [
+      'a variable that a hook depends on',
+      `const App = () => { const part = ${PART_MADE}; useEffect(() => {}, [part]); return <Plain>{part}</Plain>; };`,
+    ],
     ['a function below its parent', `const App = () => <List>{() => ${PART_MADE}}</List>;`],
     [
       'a method',
@@ -72,6 +76,35 @@ const App = () => { const part = <b />; return <><Other /><Box>{part}</Box></>; 
     [
       'a method hands it to a reader',
       `class App extends Component { part = () => ${PART_MADE}; render() { return <Box>{this.part()}</Box>; } }`,
+    ],
+    [
+      'a variable gets it only when it is empty',
+      `const App = () => { let part = null; part ??= ${PART_MADE}; return <Box>{part}</Box>; };`,
+    ],
+    [
+      'an assignment is itself a value',
+      `const App = () => { let own; const part = (own = ${PART_MADE}); return <Box>{part}</Box>; };`,
+    ],
+    [
+      'it follows a comma',
+      `const App = () => { const part = (Math.random(), ${PART_MADE}); return <Box>{part}</Box>; };`,
+    ],
+    [
+      'it goes to the front of a list',
+      `const App = () => { const all: any[] = []; all.unshift(${PART_MADE}); return <Box>{all[0]}</Box>; };`,
+    ],
+    [
+      'a call gets the function that makes it',
+      `const show = (make: () => any) => <Box>{make()}</Box>;
+const App = () => <Plain>{show(() => ${PART_MADE})}</Plain>;`,
+    ],
+    [
+      'a getter gives it back',
+      `class App extends Component { get part() { return ${PART_MADE}; } render() { return <Box>{this.part}</Box>; } }`,
+    ],
+    [
+      'a component behind a cast is called like a function',
+      `const Shown = (() => ${PART_MADE}) as () => any; const App = () => <Box>{Shown()}</Box>;`,
     ],
     [
       'only other code calls the method',
@@ -101,14 +134,18 @@ const App = () => { const part = <b />; return <><Other /><Box>{part}</Box></>; 
     expect(unread(code)).toEqual([]);
   });
 
-  it('is left alone after more variables than are followed', () => {
+  it.each([
+    [20, 1],
+    [21, 0],
+  ])('through %i steps is reported %i times', (steps, times) => {
     const names = Array.from(
-      { length: 30 },
+      { length: steps - 1 },
       (_, at) => `const p${String(at + 1)} = p${String(at)};`,
     );
-    const code = `const App = () => { const p0 = ${PART_MADE}; ${names.join(' ')} return <Plain>{p30}</Plain>; };`;
+    const last = `p${String(steps - 1)}`;
+    const code = `const App = () => { const p0 = ${PART_MADE}; ${names.join(' ')} return <Plain>{${last}}</Plain>; };`;
 
-    expect(unread(code)).toEqual([]);
+    expect(unread(code)).toHaveLength(times);
   });
 });
 
