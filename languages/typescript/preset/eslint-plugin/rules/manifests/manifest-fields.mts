@@ -71,7 +71,3 @@ export function leavesOf(node: TSESTree.Node): TSESTree.Node[] {
     .filter((candidate) => alternatives(candidate).length === 0)
     .map(unwrapped);
 }
-
-export function isEmptyList(node: TSESTree.Node): boolean {
-  return node.type === AST_NODE_TYPES.ArrayExpression && node.elements.length === 0;
-}

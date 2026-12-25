@@ -1,9 +1,10 @@
 use crate::rust::rules::per_item::batch::around::order::plain;
 use crate::rust::rules::per_item::batch::{Statement, sql, statement, within};
 use crate::rust::rules::per_item::queries::library;
-use crate::rust::rules::support::{View, callee, calls, declaration};
+use crate::rust::rules::support::{View, bound, callee, calls, declaration, reads};
 
 const LOOKS_UP: &[&str] = &["get", "get_mut", "contains_key", "contains", "remove", "insert", "find"];
+const UNIQUE: &[&str] = &["id", "name", "uuid", "slug", "key"];
 const LEAVES: &[&str] = &["continue_expression", "break_expression", "return_expression"];
 
 fn looks_up(view: &View, node: u32) -> bool {
@@ -40,6 +41,34 @@ fn after_a_hit(view: &View, around: u32, call: u32) -> bool {
         skips
             && view.nodes[node as usize].end <= view.nodes[call as usize].start
             && hit.is_some_and(|hit| looks_up(view, hit))
+    })
+}
+
+fn names_one(view: &View, items: &[String], condition: u32, how: &str) -> bool {
+    if view.kind(condition) != "binary_expression" || view.marks(condition) != how {
+        return false;
+    }
+    let reads_item = |side: u32| items.iter().any(|item| reads(view, side, item));
+    let unique = |side: u32| {
+        let field = view.field(side, "field").map_or("", |field| view.text(field));
+        UNIQUE.contains(&field) && reads_item(side)
+    };
+    match view.children(condition) {
+        [left, right] => unique(*left) && !reads_item(*right) || unique(*right) && !reads_item(*left),
+        _ => false,
+    }
+}
+
+pub fn picks_one(view: &View, around: u32, call: u32) -> bool {
+    let pattern = view.field(around, "pattern").or_else(|| view.field(around, "parameters"));
+    let items = pattern.map(|pattern| bound(view, pattern)).unwrap_or_default();
+    view.below(around).filter(|node| view.kind(*node) == "if_expression").any(|node| {
+        let (Some(condition), Some(body)) = (view.field(node, "condition"), view.field(node, "consequence")) else {
+            return false;
+        };
+        let guards = within(view, body, call) && names_one(view, &items, condition, "==");
+        let skips = view.nodes[node as usize].end <= view.nodes[call as usize].start && leaves(view, body);
+        guards || skips && names_one(view, &items, condition, "!=")
     })
 }
 

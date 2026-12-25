@@ -1,6 +1,11 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, isFunctionNode } from '../../analysis/constant-resolution.mts';
-import { ancestorsOf, nodesWithoutNested, nodeChildren } from '../../typed/node-views.mts';
+import {
+  ancestorsOf,
+  nodesWithoutNested,
+  nodeChildren,
+  memberRoot,
+} from '../../typed/node-views.mts';
 import type { Context } from '../../security/security-values.mts';
 import {
   boundVariable,
@@ -40,10 +45,7 @@ function written(node: TSESTree.Node): TSESTree.Node | undefined {
 }
 
 function isOutside(context: Context, target: TSESTree.Node, fn: FunctionNode): boolean {
-  let root = target;
-  while (root.type === AST_NODE_TYPES.MemberExpression) {
-    root = root.object;
-  }
+  const root = memberRoot(target);
   if (root.type === AST_NODE_TYPES.ThisExpression) {
     return true;
   }
@@ -88,7 +90,7 @@ function callersOf(context: Context, fn: FunctionNode, facts: Reach): Step[] {
     return [];
   }
   return calls(variable)
-    .filter((call) => !isKeptInPlace(call) && !facts.ignored(call))
+    .filter((call) => !(isKeptInPlace(call) || facts.ignored(call)))
     .map((call) => ownerOf(call, facts))
     .filter((owner) => owner !== undefined);
 }
@@ -102,17 +104,14 @@ export function reachedFromHandler(
   if (start === undefined || start.handled || isKeptInPlace(node)) {
     return undefined;
   }
-  const pending = [start.fn];
-  const seen = new Set(pending);
+  const pending = new Set([start.fn]);
   for (const current of pending) {
-    for (const caller of callersOf(context, current, facts)) {
-      if (caller.handled) {
-        return { helper: start.fn };
-      }
-      if (!seen.has(caller.fn)) {
-        seen.add(caller.fn);
-        pending.push(caller.fn);
-      }
+    const callers = callersOf(context, current, facts);
+    if (callers.some((caller) => caller.handled)) {
+      return { helper: start.fn };
+    }
+    for (const { fn } of callers) {
+      pending.add(fn);
     }
   }
   return undefined;

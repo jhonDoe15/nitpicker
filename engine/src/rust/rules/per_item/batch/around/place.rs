@@ -43,6 +43,7 @@ const ONE_OFF: &[&str] = &[
 ];
 const ON_PURPOSE: &[&str] = &["per_row", "per_item", "one_by_one", "fallback", "individually"];
 const SWALLOWS: &[&str] = &["ok", "is_ok", "is_err", "unwrap_or", "unwrap_or_else", "unwrap_or_default"];
+const FOR_TESTS: &[&str] = &["test", "tests", "testing", "mock", "mocks"];
 const ADMIN: &[&str] = &["owner", "owners", "admin", "admins", "administrators", "role", "roles"];
 const OPENS: &[&str] =
     &["get", "acquire", "connection", "connect", "conn", "get_conn", "get_connection", "begin", "prepare"];
@@ -72,7 +73,7 @@ pub fn one_off(view: &View, node: u32) -> bool {
         }
         _ => None,
     };
-    let named = within_crate(view).iter().any(|part| any_word(part, ONE_OFF));
+    let named = within_crate(view).iter().any(|part| any_word(part, ONE_OFF) || any_word(part, FOR_TESTS));
     named
         || function.is_some_and(|name| {
             any_word(view.text(name), ONE_OFF) || ON_PURPOSE.iter().any(|words| view.text(name).contains(words))
