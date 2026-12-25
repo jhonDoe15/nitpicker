@@ -27,14 +27,36 @@ pub const DATE_FNS_PACKAGES: [&str; 1] = ["date-fns"];
 pub const ZONE_PACKAGES: [&str; 3] = ["@date-fns/tz", "@date-fns/utc", "date-fns-tz"];
 pub const DAYJS_PACKAGES: [&str; 3] = ["dayjs", "moment", "moment-timezone"];
 
-pub const LUXON_FACTORIES: [&str; 10] =
-    ["now", "local", "fromJSDate", "fromISO", "fromFormat", "fromSQL", "fromMillis", "fromSeconds", "fromObject", "fromRFC2822"];
+pub const LUXON_FACTORIES: [&str; 10] = [
+    "now",
+    "local",
+    "fromJSDate",
+    "fromISO",
+    "fromFormat",
+    "fromSQL",
+    "fromMillis",
+    "fromSeconds",
+    "fromObject",
+    "fromRFC2822",
+];
 pub const LUXON_ZONE_KEYS: [&str; 2] = ["zone", "setZone"];
 pub const LOCAL_ZONE_NAMES: [&str; 2] = ["local", "system"];
 pub const DAYJS_FACTORIES: [&str; 2] = ["", "unix"];
 pub const CHAIN_READS: [&str; 4] = ["isValid", "ts", "offset", "zoneName"];
-pub const SUB_DAY_UNITS: [&str; 12] =
-    ["ms", "millisecond", "milliseconds", "s", "second", "seconds", "m", "minute", "minutes", "h", "hour", "hours"];
+pub const SUB_DAY_UNITS: [&str; 12] = [
+    "ms",
+    "millisecond",
+    "milliseconds",
+    "s",
+    "second",
+    "seconds",
+    "m",
+    "minute",
+    "minutes",
+    "h",
+    "hour",
+    "hours",
+];
 
 pub fn luxon_option_position(factory: &str) -> Option<usize> {
     match factory {
@@ -60,7 +82,14 @@ impl Library {
 
     pub fn instants(self) -> &'static [&'static str] {
         match self {
-            Library::Luxon => &["toMillis", "toSeconds", "toUnixInteger", "valueOf", "toJSDate", "isValid"],
+            Library::Luxon => &[
+                "toMillis",
+                "toSeconds",
+                "toUnixInteger",
+                "valueOf",
+                "toJSDate",
+                "isValid",
+            ],
             Library::Dayjs => &["valueOf", "unix", "toISOString", "toDate", "toJSON", "isValid"],
         }
     }
@@ -84,7 +113,8 @@ pub static DATE_FNS_CALENDAR: LazyLock<Regex> = LazyLock::new(|| {
         "^(?:parse|parseISO)$".to_string(),
         format!("^(?:start|end)Of(?:{CALENDAR_UNITS}|Today|Tomorrow|Yesterday)$"),
         "^(?:add|sub)(?:Days|Weeks|Months|Quarters|Years|BusinessDays|ISOWeekYears)$".to_string(),
-        "^(?:get|set)(?:Date|Day|Hours|Minutes|Month|Year|Quarter|Week|ISOWeek|ISOWeekYear|WeekYear|DayOfYear|ISODay)$".to_string(),
+        "^(?:get|set)(?:Date|Day|Hours|Minutes|Month|Year|Quarter|Week|ISOWeek|ISOWeekYear|WeekYear|DayOfYear|ISODay)$"
+            .to_string(),
         format!("^differenceIn(?:Calendar{WORD}+|Days|Weeks|Months|Quarters|Years|BusinessDays|ISOWeekYears)$"),
         format!("^isSame(?:{CALENDAR_UNITS})$"),
         format!("^isThis(?:{CALENDAR_UNITS})$"),
@@ -96,7 +126,8 @@ pub static DATE_FNS_CALENDAR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&parts.join("|")).expect("pattern")
 });
 
-pub static DATE_ONLY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?$").expect("pattern"));
+pub static DATE_ONLY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?$").expect("pattern"));
 pub static WITH_OFFSET: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,9})?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})$").expect("pattern")
 });
@@ -104,5 +135,8 @@ pub static TRAILING_TIME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,9})?)?$").expect("pattern"));
 pub static NAMED_ZONE: LazyLock<Regex> = LazyLock::new(|| {
     let space = r"[\t\n\x0B\x0C\r \u{a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}]";
-    Regex::new(&format!(r"(?i)(?:(?-u:\b)GMT|(?-u:\b)UTC|[0-9]Z|[+-][0-9]{{2}}:?[0-9]{{2}})(?:{space}*\([^)]*\))?$")).expect("pattern")
+    Regex::new(&format!(
+        r"(?i)(?:(?-u:\b)GMT|(?-u:\b)UTC|[0-9]Z|[+-][0-9]{{2}}:?[0-9]{{2}})(?:{space}*\([^)]*\))?$"
+    ))
+    .expect("pattern")
 });

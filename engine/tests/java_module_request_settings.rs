@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(name: &str) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("nitpicker-engine-request-settings-{name}-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!(
+        "nitpicker-engine-request-settings-{name}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("folder");
     folder
@@ -20,16 +23,41 @@ fn rule_list(name: &str, class: &str) -> Value {
 }
 
 fn found(out: &Path, report: &str) -> Vec<String> {
-    let report: Value = serde_json::from_str(&std::fs::read_to_string(out.join(report)).expect("report")).expect("json");
-    let mut rows: Vec<String> = report["findings"].as_array().expect("findings").iter().map(|row| format!("{}:{} {}", Path::new(row["file"].as_str().expect("file")).file_name().expect("name").to_string_lossy(), row["line"], row["rule"].as_str().expect("rule"))).collect();
+    let report: Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join(report)).expect("report")).expect("json");
+    let mut rows: Vec<String> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .map(|row| {
+            format!(
+                "{}:{} {}",
+                Path::new(row["file"].as_str().expect("file"))
+                    .file_name()
+                    .expect("name")
+                    .to_string_lossy(),
+                row["line"],
+                row["rule"].as_str().expect("rule")
+            )
+        })
+        .collect();
     rows.sort();
     rows
 }
 
 fn module(out: &Path, families: Vec<Value>) -> std::process::Output {
     let request = out.join("request.json");
-    std::fs::write(&request, json!({ "handBack": text(&out.join("hand-back.json")), "families": families }).to_string()).expect("request");
-    Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg("java-module").arg(&request).current_dir(std::env::temp_dir()).output().expect("engine")
+    std::fs::write(
+        &request,
+        json!({ "handBack": text(&out.join("hand-back.json")), "families": families }).to_string(),
+    )
+    .expect("request");
+    Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg("java-module")
+        .arg(&request)
+        .current_dir(std::env::temp_dir())
+        .output()
+        .expect("engine")
 }
 
 fn family(name: &str, arguments: Vec<String>) -> Value {
@@ -52,16 +80,33 @@ fn each_family_has_its_own_xpath_rules_and_suppress_marker() {
     std::fs::write(&rules_b, rule_list("NoB", "B").to_string()).expect("rules");
     let source = text(&src);
     let given = |report: &str, rules: &Path, extra: &[&str]| {
-        let mut arguments = words(&[&source, "--rules", "_XPath", "--xpath-rules", &text(rules), "--out", &text(&out.join(report))]);
+        let mut arguments = words(&[
+            &source,
+            "--rules",
+            "_XPath",
+            "--xpath-rules",
+            &text(rules),
+            "--out",
+            &text(&out.join(report)),
+        ]);
         arguments.extend(words(extra));
         arguments
     };
-    let ran = module(&out, vec![
-        family("skipped", given("skipped.json", &rules_a, &["--suppress-marker", "SKIP"])),
-        family("b", given("b.json", &rules_b, &[])),
-        family("a", given("a.json", &rules_a, &[])),
-        family("a-again", given("a-again.json", &rules_a, &["--suppress-marker", "OTHER"])),
-    ]);
+    let ran = module(
+        &out,
+        vec![
+            family(
+                "skipped",
+                given("skipped.json", &rules_a, &["--suppress-marker", "SKIP"]),
+            ),
+            family("b", given("b.json", &rules_b, &[])),
+            family("a", given("a.json", &rules_a, &[])),
+            family(
+                "a-again",
+                given("a-again.json", &rules_a, &["--suppress-marker", "OTHER"]),
+            ),
+        ],
+    );
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
     assert_eq!(found(&out, "skipped.json"), Vec::<String>::new());
     assert_eq!(found(&out, "b.json"), vec!["B.java:1 NoB".to_string()]);
@@ -82,21 +127,47 @@ fn the_custom_rules_root_decides_what_a_files_glob_matches() {
     std::fs::write(rules.join("only-src.yaml"), "id: only-src\nlanguage: java\nmessage: a class\nfiles:\n  include: [\"src/**\"]\nmatch: { kind: ClassDeclaration }\n").expect("rule");
     let (source, rules_folder) = (text(&src), text(&rules));
     let given = |report: &str, extra: &[&str]| {
-        let mut arguments = words(&[&source, "--custom-rules", &rules_folder, "--rules", "custom/only-src", "--out", &text(&out.join(report))]);
+        let mut arguments = words(&[
+            &source,
+            "--custom-rules",
+            &rules_folder,
+            "--rules",
+            "custom/only-src",
+            "--out",
+            &text(&out.join(report)),
+        ]);
         arguments.extend(words(extra));
         arguments
     };
-    let ran = module(&out, vec![
-        family("rooted", given("rooted.json", &["--custom-rules-root", &text(&project)])),
-        family("elsewhere", given("elsewhere.json", &["--custom-rules-root", &text(&out)])),
-        family("default", given("default.json", &[])),
-        family("unnormalized", given("unnormalized.json", &["--custom-rules-root", &format!("{}/src/..", text(&project))])),
-    ]);
+    let ran = module(
+        &out,
+        vec![
+            family(
+                "rooted",
+                given("rooted.json", &["--custom-rules-root", &text(&project)]),
+            ),
+            family(
+                "elsewhere",
+                given("elsewhere.json", &["--custom-rules-root", &text(&out)]),
+            ),
+            family("default", given("default.json", &[])),
+            family(
+                "unnormalized",
+                given(
+                    "unnormalized.json",
+                    &["--custom-rules-root", &format!("{}/src/..", text(&project))],
+                ),
+            ),
+        ],
+    );
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
     assert_eq!(found(&out, "rooted.json"), vec!["A.java:1 custom/only-src".to_string()]);
     assert_eq!(found(&out, "elsewhere.json"), Vec::<String>::new());
     assert_eq!(found(&out, "default.json"), Vec::<String>::new());
-    assert_eq!(found(&out, "unnormalized.json"), vec!["A.java:1 custom/only-src".to_string()]);
+    assert_eq!(
+        found(&out, "unnormalized.json"),
+        vec!["A.java:1 custom/only-src".to_string()]
+    );
     let _ = std::fs::remove_dir_all(out);
 }
 
@@ -111,22 +182,68 @@ fn the_xpath_rules_and_the_custom_rules_of_one_module_share_a_process_and_keep_t
     std::fs::create_dir_all(&rules).expect("rules");
     std::fs::write(rules.join("classes.yaml"), "id: classes\nlanguage: java\nmessage: a class\nfiles:\n  include: [\"src/**\"]\nmatch: { kind: ClassDeclaration }\n").expect("rule");
     let list = out.join("rules.json");
-    std::fs::write(&list, json!([rule_list("NoA", "A")[0], rule_list("NoB", "B")[0]]).to_string()).expect("rules");
+    std::fs::write(
+        &list,
+        json!([rule_list("NoA", "A")[0], rule_list("NoB", "B")[0]]).to_string(),
+    )
+    .expect("rules");
     let (source, rules_folder) = (text(&src), text(&rules));
-    let pmd = words(&[&source, "--rules", "_XPath", "--xpath-rules", &text(&list), "--out", &text(&out.join("pmd.json"))]);
-    let custom = words(&[&source, "--custom-rules", &rules_folder, "--custom-rules-root", &text(&project), "--rules", "custom/classes", "--out", &text(&out.join("custom.json"))]);
+    let pmd = words(&[
+        &source,
+        "--rules",
+        "_XPath",
+        "--xpath-rules",
+        &text(&list),
+        "--out",
+        &text(&out.join("pmd.json")),
+    ]);
+    let custom = words(&[
+        &source,
+        "--custom-rules",
+        &rules_folder,
+        "--custom-rules-root",
+        &text(&project),
+        "--rules",
+        "custom/classes",
+        "--out",
+        &text(&out.join("custom.json")),
+    ]);
     let together = module(&out, vec![family("pmd", pmd.clone()), family("custom", custom.clone())]);
-    assert!(together.status.success(), "{}", String::from_utf8_lossy(&together.stderr));
-    assert!(String::from_utf8_lossy(&together.stderr).contains("parsed once for 2 lenses"), "{}", String::from_utf8_lossy(&together.stderr));
+    assert!(
+        together.status.success(),
+        "{}",
+        String::from_utf8_lossy(&together.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&together.stderr).contains("parsed once for 2 lenses"),
+        "{}",
+        String::from_utf8_lossy(&together.stderr)
+    );
     let (pmd_rows, custom_rows) = (found(&out, "pmd.json"), found(&out, "custom.json"));
     assert_eq!(pmd_rows, vec!["A.java:2 NoB".to_string()]);
-    assert_eq!(custom_rows, vec!["A.java:1 custom/classes".to_string(), "A.java:2 custom/classes".to_string()]);
-    let alone = |arguments: Vec<String>| Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(arguments).current_dir(&project).output().expect("engine");
+    assert_eq!(
+        custom_rows,
+        vec![
+            "A.java:1 custom/classes".to_string(),
+            "A.java:2 custom/classes".to_string()
+        ]
+    );
+    let alone = |arguments: Vec<String>| {
+        Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+            .args(arguments)
+            .current_dir(&project)
+            .output()
+            .expect("engine")
+    };
     for (arguments, report) in [(pmd, "pmd.json"), (custom, "custom.json")] {
         let before = std::fs::read_to_string(out.join(report)).expect("together");
         std::fs::remove_file(out.join(report)).expect("remove");
         assert!(alone(arguments).status.success());
-        assert_eq!(std::fs::read_to_string(out.join(report)).expect("alone"), before, "{report}");
+        assert_eq!(
+            std::fs::read_to_string(out.join(report)).expect("alone"),
+            before,
+            "{report}"
+        );
     }
     let _ = std::fs::remove_dir_all(out);
 }

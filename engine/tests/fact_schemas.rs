@@ -11,7 +11,11 @@ fn engine(args: &[&str]) -> String {
         .current_dir(ROOT)
         .output()
         .expect("engine runs");
-    assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     String::from_utf8(output.stdout).expect("utf-8")
 }
 
@@ -45,7 +49,13 @@ fn typescript_list(folder: &Path) -> PathBuf {
         .expect("sources")
         .map(|entry| entry.expect("entry").path())
         .filter(|file| file.is_file())
-        .map(|file| format!("{}\t{}", file.display(), file.file_name().expect("name").to_string_lossy()))
+        .map(|file| {
+            format!(
+                "{}\t{}",
+                file.display(),
+                file.file_name().expect("name").to_string_lossy()
+            )
+        })
         .collect();
     let broken = folder.join("broken.ts");
     std::fs::write(&broken, "let = ;\nimport a from './a';\n").expect("typescript");
@@ -64,10 +74,22 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     let list = typescript_list(folder);
     let list = path(&list);
     let mut found = vec![
-        ("typescript-structure", false, engine(&["typescript-structure", "--files", list])),
+        (
+            "typescript-structure",
+            false,
+            engine(&["typescript-structure", "--files", list]),
+        ),
         ("typescript-reuse", true, engine(&["typescript-reuse", "--files", list])),
-        ("java-reuse", true, engine(&["java-reuse", "--files", path(&java_list(folder))])),
-        ("typescript-imports", true, engine(&["typescript-imports", "--files", list])),
+        (
+            "java-reuse",
+            true,
+            engine(&["java-reuse", "--files", path(&java_list(folder))]),
+        ),
+        (
+            "typescript-imports",
+            true,
+            engine(&["typescript-imports", "--files", list]),
+        ),
         (
             "typescript-import-extract",
             true,
@@ -103,7 +125,12 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     let context = folder.join("context.json");
     let context_files = folder.join("context-files.txt");
     let shop = "src/main/java/shop";
-    let listed = ["api/Shop.java", "broken/Broken.java", "model/Customer.java", "service/OrderServiceImpl.java"];
+    let listed = [
+        "api/Shop.java",
+        "broken/Broken.java",
+        "model/Customer.java",
+        "service/OrderServiceImpl.java",
+    ];
     let listed: Vec<String> = listed.iter().map(|file| format!("{shop}/{file}")).collect();
     std::fs::write(&context_files, listed.join("\n")).expect("list");
     let project = "tests/fixtures/code-model";
@@ -122,10 +149,22 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     let calls = folder.join("call-sites.json");
     let calls_files = folder.join("call-sites-files.txt");
     std::fs::write(&calls_files, "call-sites/oracle.mts\n").expect("list");
-    engine(&["call-sites", "--out", path(&calls), "--project", "../evals/rule-proof", "--files", path(&calls_files)]);
+    engine(&[
+        "call-sites",
+        "--out",
+        path(&calls),
+        "--project",
+        "../evals/rule-proof",
+        "--files",
+        path(&calls_files),
+    ]);
     found.push(("call-sites", false, read(&calls)));
     for (language, project, source) in [
-        ("java", "tests/fixtures/code-model", "src/main/java/shop/service/OrderServiceImpl.java"),
+        (
+            "java",
+            "tests/fixtures/code-model",
+            "src/main/java/shop/service/OrderServiceImpl.java",
+        ),
         ("typescript", "../evals/rule-proof", "call-sites/oracle.mts"),
         ("rust", "tests/fixtures/rust/rules", "sample.rs"),
     ] {
@@ -150,20 +189,36 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     std::fs::write(&java_calls_files, "Sample.java\n").expect("list");
     let sample = "class Sample { private int f(int a) { return a; } int g() { return f(1); } }";
     std::fs::write(folder.join("Sample.java"), sample).expect("source");
-    let out = ["--out", path(&java_calls), "--project", path(&folder), "--files", path(&java_calls_files)];
+    let out = [
+        "--out",
+        path(&java_calls),
+        "--project",
+        path(&folder),
+        "--files",
+        path(&java_calls_files),
+    ];
     engine(&[&["call-sites", "--language", "java"][..], &out].concat());
     found.push(("call-sites", false, read(&java_calls)));
     let rust_calls = folder.join("call-sites-rust.json");
     let rust_calls_files = folder.join("call-sites-rust-files.txt");
     std::fs::write(&rust_calls_files, "sample.rs\n").expect("list");
     std::fs::write(folder.join("sample.rs"), "fn f(a: u8) -> u8 { a }\nfn g() { f(1); }\n").expect("source");
-    let out = ["--out", path(&rust_calls), "--project", path(&folder), "--files", path(&rust_calls_files)];
+    let out = [
+        "--out",
+        path(&rust_calls),
+        "--project",
+        path(&folder),
+        "--files",
+        path(&rust_calls_files),
+    ];
     engine(&[&["call-sites", "--language", "rust"][..], &out].concat());
     found.push(("call-sites", false, read(&rust_calls)));
     for language in ["typescript", "java", "rust"] {
         let project = format!("tests/fixtures/helper-index/{language}");
-        let (listed, out) =
-            (folder.join(format!("helpers-{language}.txt")), folder.join(format!("helpers-{language}.json")));
+        let (listed, out) = (
+            folder.join(format!("helpers-{language}.txt")),
+            folder.join(format!("helpers-{language}.json")),
+        );
         let files = match language {
             "typescript" => "app/src/a.ts\napp/src/back.ts\n",
             "java" => "src/main/java/money/Money.java\nsrc/main/java/billing/Invoice.java\n",
@@ -205,7 +260,12 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     std::fs::create_dir_all(&unreadable).expect("folder");
     std::fs::write(unreadable.join("Broken.class"), "not a class file").expect("class");
     let module = |name: &str| effects_classes.join(name).display().to_string();
-    let request = format!("main {}\nmain {}\nclasspath {}\n", module("module"), unreadable.display(), module("stubs"));
+    let request = format!(
+        "main {}\nmain {}\nclasspath {}\n",
+        module("module"),
+        unreadable.display(),
+        module("stubs")
+    );
     std::fs::write(&input, request).expect("input");
     let effects = folder.join("effects.json");
     engine(&["effects", "--input", path(&input), "--output", path(&effects)]);
@@ -310,7 +370,11 @@ fn each_fact_output_holds_to_its_schema() {
             .output()
             .expect("node runs");
         if !run.status.success() {
-            failures.push(format!("{}{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr)));
+            failures.push(format!(
+                "{}{}",
+                String::from_utf8_lossy(&run.stdout),
+                String::from_utf8_lossy(&run.stderr)
+            ));
         }
     }
     let _ = std::fs::remove_dir_all(&folder);
@@ -324,7 +388,11 @@ fn every_fact_command_hands_files_back_in_one_form() {
     let outputs = outputs(&folder);
     let _ = std::fs::remove_dir_all(&folder);
     let text = |name: &str| {
-        outputs.iter().find(|(definition, _, _)| *definition == name).map(|(_, _, text)| text.clone()).expect("output")
+        outputs
+            .iter()
+            .find(|(definition, _, _)| *definition == name)
+            .map(|(_, _, text)| text.clone())
+            .expect("output")
     };
     let document = |name: &str| -> serde_json::Value { serde_json::from_str(&text(name)).expect("json") };
     let broken = serde_json::json!({ "file": "broken.ts", "reason": "unparsed" });
@@ -335,12 +403,20 @@ fn every_fact_command_hands_files_back_in_one_form() {
     };
     let structure = document("typescript-structure");
     assert_eq!(
-        structure["handBacks"].as_array().expect("handBacks").iter().cloned().map(without_detail).collect::<Vec<_>>(),
+        structure["handBacks"]
+            .as_array()
+            .expect("handBacks")
+            .iter()
+            .cloned()
+            .map(without_detail)
+            .collect::<Vec<_>>(),
         [broken.clone()]
     );
     for name in ["typescript-reuse", "typescript-import-extract"] {
-        let lines: Vec<serde_json::Value> =
-            text(name).lines().map(|line| serde_json::from_str(line).expect("json")).collect();
+        let lines: Vec<serde_json::Value> = text(name)
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("json"))
+            .collect();
         assert_eq!(lines[0]["command"], name);
         let hand_backs: Vec<serde_json::Value> = lines
             .iter()
@@ -352,7 +428,10 @@ fn every_fact_command_hands_files_back_in_one_form() {
     let effects = document("effects");
     let unread = effects["handBacks"].as_array().expect("handBacks");
     assert!(
-        unread.len() == 1 && unread[0]["file"].as_str().is_some_and(|file| file.ends_with("Broken.class")),
+        unread.len() == 1
+            && unread[0]["file"]
+                .as_str()
+                .is_some_and(|file| file.ends_with("Broken.class")),
         "{unread:?}"
     );
     assert_eq!(effects["skipped"], 1);

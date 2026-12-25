@@ -7,13 +7,20 @@ pub fn split_to_lowercase_terms(name: &str) -> Vec<String> {
         return vec![name.to_string()];
     }
     let chars: Vec<char> = name.chars().collect();
-    let digits_from = chars.iter().rposition(|part| !part.is_ascii_digit()).map_or(0, |at| at + 1);
+    let digits_from = chars
+        .iter()
+        .rposition(|part| !part.is_ascii_digit())
+        .map_or(0, |at| at + 1);
     let mut terms = Vec::new();
     let mut current = String::new();
     for (at, part) in chars.iter().enumerate() {
         let before = at.checked_sub(1).map(|previous| chars[previous]);
-        let case_change = before.is_some_and(|previous| (previous.is_ascii_lowercase() || previous.is_ascii_digit()) && part.is_ascii_uppercase());
-        let digits = at == digits_from && digits_from < chars.len() && before.is_none_or(|previous| !previous.is_ascii_digit() && previous != '_');
+        let case_change = before.is_some_and(|previous| {
+            (previous.is_ascii_lowercase() || previous.is_ascii_digit()) && part.is_ascii_uppercase()
+        });
+        let digits = at == digits_from
+            && digits_from < chars.len()
+            && before.is_none_or(|previous| !previous.is_ascii_digit() && previous != '_');
         if *part == '_' || case_change || digits {
             if !current.is_empty() {
                 terms.push(current.to_lowercase());
@@ -66,12 +73,17 @@ fn edit_distance(source: &str, target: &str, change: i64, open: i64, continuing:
     for i in 1..=rows {
         for j in 1..=columns {
             let cost = if source[i - 1] == target[j - 1] { 0 } else { change };
-            matched[i][j] = cost + matched[i - 1][j - 1].min(inserted[i - 1][j - 1]).min(deleted[i - 1][j - 1]);
+            matched[i][j] = cost
+                + matched[i - 1][j - 1]
+                    .min(inserted[i - 1][j - 1])
+                    .min(deleted[i - 1][j - 1]);
             deleted[i][j] = (matched[i - 1][j] + open + continuing).min(deleted[i - 1][j] + continuing);
             inserted[i][j] = (matched[i][j - 1] + open + continuing).min(inserted[i][j - 1] + continuing);
         }
     }
-    matched[rows][columns].min(deleted[rows][columns]).min(inserted[rows][columns])
+    matched[rows][columns]
+        .min(deleted[rows][columns])
+        .min(inserted[rows][columns])
 }
 
 fn worst_case(source: i64, target: i64, change: i64, open: i64, continuing: i64) -> i64 {
@@ -87,7 +99,14 @@ pub fn normalized_edit_distance(source: &str, target: &str, change: i64, open: i
         return 0.0;
     }
     let distance = edit_distance(source, target, change, open, continuing) as f64;
-    distance / worst_case(source.chars().count() as i64, target.chars().count() as i64, change, open, continuing) as f64
+    distance
+        / worst_case(
+            source.chars().count() as i64,
+            target.chars().count() as i64,
+            change,
+            open,
+            continuing,
+        ) as f64
 }
 
 /// The assignment of Kevin L. Stern's `HungarianAlgorithm`: for each row the column it is given.
@@ -111,7 +130,19 @@ impl Hungarian {
         let rows = matrix.len();
         let columns = matrix[0].len();
         let dim = rows.max(columns);
-        let cost = (0..dim).map(|worker| (0..dim).map(|job| if worker < rows && job < columns { matrix[worker][job] } else { 0.0 }).collect()).collect();
+        let cost = (0..dim)
+            .map(|worker| {
+                (0..dim)
+                    .map(|job| {
+                        if worker < rows && job < columns {
+                            matrix[worker][job]
+                        } else {
+                            0.0
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
         Hungarian {
             cost,
             rows,
@@ -158,7 +189,10 @@ impl Hungarian {
 
     fn reduce(&mut self) {
         for worker in 0..self.dim {
-            let least = self.cost[worker].iter().copied().fold(f64::INFINITY, |least, value| if value < least { value } else { least });
+            let least = self.cost[worker]
+                .iter()
+                .copied()
+                .fold(f64::INFINITY, |least, value| if value < least { value } else { least });
             for job in 0..self.dim {
                 self.cost[worker][job] -= least;
             }
@@ -181,7 +215,10 @@ impl Hungarian {
     fn greedy_match(&mut self) {
         for worker in 0..self.dim {
             for job in 0..self.dim {
-                if self.match_job[worker] == -1 && self.match_worker[job] == -1 && self.cost[worker][job] - self.label_by_worker[worker] - self.label_by_job[job] == 0.0 {
+                if self.match_job[worker] == -1
+                    && self.match_worker[job] == -1
+                    && self.cost[worker][job] - self.label_by_worker[worker] - self.label_by_job[job] == 0.0
+                {
                     self.matched(worker, job);
                 }
             }

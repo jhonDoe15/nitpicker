@@ -1,6 +1,6 @@
 //! `restore-signals`: what in a test file puts a written state back, or makes a write harmless.
-use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use super::state_writes::{COOKIE_KEY, DIRECTORY_KEY, STORAGE_KEYS, is_page_call, member_key_of};
+use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::{bindings, string_literal};
@@ -50,15 +50,24 @@ pub fn is_stubbed_away(key: &str, stubbed: &HashSet<String>) -> bool {
 
 pub fn is_named_page_function(scopes: &Scopes, node: Node) -> bool {
     node.ancestors().any(|ancestor| {
-        let holder = if ancestor.is("FunctionDeclaration") || !is_function(ancestor) { None } else { ancestor.parent() };
-        holder.filter(|holder| holder.is("VariableDeclarator")).is_some_and(|holder| {
-            bindings(holder).into_iter().any(|name| {
-                let symbol = name.name().and_then(|text| scopes.find_by_name(&text, name));
-                symbol.is_some_and(|symbol| {
-                    scopes.references(symbol).iter().any(|reference| is_page_call(reference.identifier.parent()))
+        let holder = if ancestor.is("FunctionDeclaration") || !is_function(ancestor) {
+            None
+        } else {
+            ancestor.parent()
+        };
+        holder
+            .filter(|holder| holder.is("VariableDeclarator"))
+            .is_some_and(|holder| {
+                bindings(holder).into_iter().any(|name| {
+                    let symbol = name.name().and_then(|text| scopes.find_by_name(&text, name));
+                    symbol.is_some_and(|symbol| {
+                        scopes
+                            .references(symbol)
+                            .iter()
+                            .any(|reference| is_page_call(reference.identifier.parent()))
+                    })
                 })
             })
-        })
     })
 }
 
@@ -68,20 +77,28 @@ pub fn enclosing_function_name(node: Node) -> Option<String> {
         return owner.node("id")?.name().map(|name| name.into_owned());
     }
     let holder = owner.parent()?;
-    let id = holder.node("id").filter(|id| holder.is("VariableDeclarator") && id.is("Identifier"))?;
+    let id = holder
+        .node("id")
+        .filter(|id| holder.is("VariableDeclarator") && id.is("Identifier"))?;
     id.name().map(|name| name.into_owned())
 }
 
 pub fn in_each_hook(node: Node) -> bool {
     node.ancestors().any(|ancestor| {
-        let callee = ancestor.node("callee").filter(|callee| ancestor.is("CallExpression") && callee.is("Identifier"));
-        callee.and_then(|callee| callee.name()).is_some_and(|name| EACH_HOOKS.contains(&name.as_ref()))
+        let callee = ancestor
+            .node("callee")
+            .filter(|callee| ancestor.is("CallExpression") && callee.is("Identifier"));
+        callee
+            .and_then(|callee| callee.name())
+            .is_some_and(|name| EACH_HOOKS.contains(&name.as_ref()))
     })
 }
 
 pub fn restores_later(write: &Placed, restores: &[Placed]) -> bool {
     let owner = enclosing_function(write.node);
     restores.iter().any(|restore| {
-        restore.key == write.key && restore.node.start() > write.node.start() && enclosing_function(restore.node) == owner
+        restore.key == write.key
+            && restore.node.start() > write.node.start()
+            && enclosing_function(restore.node) == owner
     })
 }

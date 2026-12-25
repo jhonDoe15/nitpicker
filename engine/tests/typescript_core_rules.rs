@@ -10,11 +10,19 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: [&str; 4] = ["no-dupe-args", "no-octal", "no-restricted-syntax", "preserve-caught-error"];
+const RULES: [&str; 4] = [
+    "no-dupe-args",
+    "no-octal",
+    "no-restricted-syntax",
+    "preserve-caught-error",
+];
 const FINDING_CELLS: usize = 7;
 
 fn sorted(rows: Vec<Row>) -> Vec<Row> {
-    let mut rows: Vec<Row> = rows.into_iter().map(|row| row.into_iter().take(FINDING_CELLS).collect()).collect();
+    let mut rows: Vec<Row> = rows
+        .into_iter()
+        .map(|row| row.into_iter().take(FINDING_CELLS).collect())
+        .collect();
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));
     rows
 }
@@ -31,8 +39,15 @@ fn listed(fixtures: &Path) -> Vec<String> {
     names
         .iter()
         .map(|name| {
-            let rules = options.get(name).or_else(|| options.get("default")).and_then(|rules| rules.as_object()).expect("rules");
-            let settings: Vec<String> = rules.iter().map(|(rule, given)| format!("eslint/{rule}.options={given}")).collect();
+            let rules = options
+                .get(name)
+                .or_else(|| options.get("default"))
+                .and_then(|rules| rules.as_object())
+                .expect("rules");
+            let settings: Vec<String> = rules
+                .iter()
+                .map(|(rule, given)| format!("eslint/{rule}.options={given}"))
+                .collect();
             format!("{}\t{name}\t{}", fixtures.join(name).display(), settings.join("\t"))
         })
         .collect()
@@ -52,15 +67,24 @@ fn core_rules_report_what_oxlint_reports_with_the_eslint_rules() {
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let (handed, found): (Vec<Row>, Vec<Row>) =
-        lint_rows::rows(&output.stdout).into_iter().partition(|row| row[1] == "!parse");
+    let (handed, found): (Vec<Row>, Vec<Row>) = lint_rows::rows(&output.stdout)
+        .into_iter()
+        .partition(|row| row[1] == "!parse");
     let handed: Vec<&str> = handed.iter().filter_map(|row| row[0].as_str()).collect();
     let text = std::fs::read_to_string(root.join("expected").join("typescript-core-rules.json")).expect("expected");
     let expected: Vec<Row> = serde_json::from_str(&text).expect("json");
     let (kept, expected): (Vec<Row>, Vec<Row>) = expected.into_iter().partition(|row| row[0] == "octal.cjs");
-    let reporting: std::collections::BTreeSet<String> = expected.iter().filter_map(|row| row[1].as_str()).map(str::to_string).collect();
+    let reporting: std::collections::BTreeSet<String> = expected
+        .iter()
+        .filter_map(|row| row[1].as_str())
+        .map(str::to_string)
+        .collect();
     assert_eq!(handed, ["octal.cjs"]);
     assert!(kept.iter().any(|row| row[1] == "no-octal"));
     assert_eq!(sorted(found), sorted(expected));
-    assert_eq!(reporting.len(), RULES.len() - 1, "the other rules report in the fixtures");
+    assert_eq!(
+        reporting.len(),
+        RULES.len() - 1,
+        "the other rules report in the fixtures"
+    );
 }

@@ -41,7 +41,16 @@ pub(super) const MUTATING: &[&str] = &[
     "getAndSet",
     "compareAndSet",
 ];
-const HARMLESS: &[&str] = &["size", "isEmpty", "equals", "length", "of", "emptyList", "emptyMap", "emptySet"];
+const HARMLESS: &[&str] = &[
+    "size",
+    "isEmpty",
+    "equals",
+    "length",
+    "of",
+    "emptyList",
+    "emptyMap",
+    "emptySet",
+];
 const READING: &[&str] = &[
     "size",
     "isEmpty",
@@ -71,9 +80,13 @@ fn simple(kind: &str) -> &str {
 }
 
 fn matched(selector: Node) -> bool {
-    let Some(switch) = parent(selector).filter(|holder| holder.kind() == "switch_expression") else { return false };
+    let Some(switch) = parent(selector).filter(|holder| holder.kind() == "switch_expression") else {
+        return false;
+    };
     let mut found = false;
-    walk(switch, |node| found |= matches!(node.kind(), "pattern" | "type_pattern" | "record_pattern"));
+    walk(switch, |node| {
+        found |= matches!(node.kind(), "pattern" | "type_pattern" | "record_pattern")
+    });
     found
 }
 
@@ -113,18 +126,29 @@ impl Lower<'_> {
     pub(super) fn later(&mut self, node: Node, parameters: Vec<String>, body: impl FnOnce(&mut Self, &mut Vec<Step>)) {
         let name = format!("{}$lambda@{}", self.method, self.file.line(node));
         let outer = std::mem::replace(&mut self.method, name.clone());
-        self.scopes.push(parameters.into_iter().map(|it| (it, None)).collect::<HashMap<_, _>>());
+        self.scopes
+            .push(parameters.into_iter().map(|it| (it, None)).collect::<HashMap<_, _>>());
         let mut steps = Vec::new();
         body(self, &mut steps);
         self.scopes.pop();
         self.method = outer;
         let line = self.file.line(node);
-        self.deferred.push(Body { name, line, deferred: true, steps, ..Body::default() });
+        self.deferred.push(Body {
+            name,
+            line,
+            deferred: true,
+            steps,
+            ..Body::default()
+        });
     }
 
     fn lambda(&mut self, node: Node) {
         let parameters = node.child_by_field_name("parameters").map_or_else(Vec::new, |list| {
-            let named = if list.kind() == "identifier" { vec![list] } else { named_children(list) };
+            let named = if list.kind() == "identifier" {
+                vec![list]
+            } else {
+                named_children(list)
+            };
             let named = named.into_iter().map(|it| it.child_by_field_name("name").unwrap_or(it));
             named.map(|it| self.text(it).into()).collect()
         });
@@ -161,8 +185,14 @@ impl Lower<'_> {
         arguments.into_iter().for_each(|list| self.expression(list, out));
         let may_throw = arguments.is_some_and(|list| list.named_child_count() > 0);
         out.push(Step::Call { own: None, may_throw });
-        for body in named_children(node).into_iter().filter(|child| child.kind() == "class_body") {
-            for method in named_children(body).into_iter().filter(|child| child.kind() == "method_declaration") {
+        for body in named_children(node)
+            .into_iter()
+            .filter(|child| child.kind() == "class_body")
+        {
+            for method in named_children(body)
+                .into_iter()
+                .filter(|child| child.kind() == "method_declaration")
+            {
                 let block = method.child_by_field_name("body");
                 self.later(method, Vec::new(), |lower, steps| {
                     lower.parameters(method);
@@ -201,7 +231,9 @@ impl Lower<'_> {
                 if let [object, name] = parts.as_slice() {
                     if object.kind() == "this" {
                         let own = Some(self.text(*name).to_string());
-                        self.later(node, Vec::new(), |_, steps| steps.push(Step::Call { own, may_throw: true }));
+                        self.later(node, Vec::new(), |_, steps| {
+                            steps.push(Step::Call { own, may_throw: true })
+                        });
                     }
                 }
             }
@@ -227,7 +259,9 @@ impl Lower<'_> {
                     out.push(Step::Branch(skipped, Vec::new()));
                 }
             }
-            _ => named_children(node).into_iter().for_each(|child| self.expression(child, out)),
+            _ => named_children(node)
+                .into_iter()
+                .for_each(|child| self.expression(child, out)),
         }
     }
 }

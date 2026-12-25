@@ -17,11 +17,7 @@ impl Config {
     }
 }
 
-pub fn nearest<'a>(
-    configs: &'a [Config],
-    path: &str,
-    wanted: impl Fn(&Config) -> bool,
-) -> Vec<&'a Config> {
+pub fn nearest<'a>(configs: &'a [Config], path: &str, wanted: impl Fn(&Config) -> bool) -> Vec<&'a Config> {
     let found: Vec<&Config> = configs
         .iter()
         .filter(|config| config.covers(path) && wanted(config))

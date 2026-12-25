@@ -2,9 +2,18 @@ use super::{ALL, found, quiet};
 
 #[test]
 fn a_limit_around_the_future() {
-    quiet("around", "async fn f() { tokio::time::timeout(LIMIT, reqwest::get(U)).await }\n");
-    quiet("block", "async fn f() { timeout(LIMIT, async { reqwest::get(U).await?.text().await }).await }\n");
-    quiet("kept", "async fn f() { let answer = reqwest::get(U); timeout(LIMIT, answer).await }\n");
+    quiet(
+        "around",
+        "async fn f() { tokio::time::timeout(LIMIT, reqwest::get(U)).await }\n",
+    );
+    quiet(
+        "block",
+        "async fn f() { timeout(LIMIT, async { reqwest::get(U).await?.text().await }).await }\n",
+    );
+    quiet(
+        "kept",
+        "async fn f() { let answer = reqwest::get(U); timeout(LIMIT, answer).await }\n",
+    );
     let work =
         "async fn f() { let work = async { reqwest::get(U).await?.text().await }; timeout(LIMIT, work).await }\n";
     quiet("work", work);
@@ -44,15 +53,24 @@ async fn all() { timeout(LIMIT, step(U)).await }
     let caller = "use demo::read;\nasync fn all() { tokio::time::timeout(LIMIT, crate::a::read(U)).await }\n";
     let sources = [
         ("src/lib.rs", "mod a;\nmod b;\n"),
-        ("src/a.rs", "pub async fn read(u: &str) -> R { reqwest::get(u).await }\n"),
+        (
+            "src/a.rs",
+            "pub async fn read(u: &str) -> R { reqwest::get(u).await }\n",
+        ),
         ("src/b.rs", caller),
     ];
     assert_eq!(found("caller-file", ALL, &sources), Vec::<usize>::new());
     let between = [
         ("src/lib.rs", "mod a;\nmod b;\nmod c;\n"),
-        ("src/a.rs", "pub async fn read(u: &str) -> R { reqwest::get(u).await }\n"),
+        (
+            "src/a.rs",
+            "pub async fn read(u: &str) -> R { reqwest::get(u).await }\n",
+        ),
         ("src/b.rs", "pub async fn step() -> R { crate::a::read(U).await }\n"),
-        ("src/c.rs", "async fn all() { timeout(LIMIT, crate::b::step()).await }\n"),
+        (
+            "src/c.rs",
+            "async fn all() { timeout(LIMIT, crate::b::step()).await }\n",
+        ),
     ];
     assert_eq!(found("caller-between", ALL, &between), Vec::<usize>::new());
 }
@@ -60,9 +78,18 @@ async fn all() { timeout(LIMIT, step(U)).await }
 #[test]
 fn a_limit_on_a_ureq_request() {
     quiet("ureq2", "fn f() { ureq::get(U).timeout(LIMIT).call(); }\n");
-    quiet("ureq3", "fn f() { ureq::get(U).config().timeout_global(Some(LIMIT)).build().call(); }\n");
-    quiet("ureq-kept", "fn f() { let r = ureq::get(U); let r = r.timeout(LIMIT); r.call(); }\n");
-    quiet("ureq-given", "fn f(u: &str) -> ureq::Request { ureq::get(u).set(\"a\", \"b\") }\n");
+    quiet(
+        "ureq3",
+        "fn f() { ureq::get(U).config().timeout_global(Some(LIMIT)).build().call(); }\n",
+    );
+    quiet(
+        "ureq-kept",
+        "fn f() { let r = ureq::get(U); let r = r.timeout(LIMIT); r.call(); }\n",
+    );
+    quiet(
+        "ureq-given",
+        "fn f(u: &str) -> ureq::Request { ureq::get(u).set(\"a\", \"b\") }\n",
+    );
 }
 
 #[test]
@@ -132,7 +159,9 @@ fn checked(p: Proxy) -> Result<(), E> { reqwest::Client::builder().proxy(p).buil
 
 #[test]
 fn many_other_calls_beside_a_limit_are_read_quickly() {
-    let body: String = (0..4000).map(|at| format!("let v{at} = part{at}(v0, {at}); ")).collect();
+    let body: String = (0..4000)
+        .map(|at| format!("let v{at} = part{at}(v0, {at}); "))
+        .collect();
     let source = format!(
         "fn f() {{ let v0 = 1; {body} c.get(U).timeout(LIMIT).send(); }}\nfn g() {{ reqwest::Client::new(); }}\n"
     );
@@ -143,7 +172,9 @@ fn many_other_calls_beside_a_limit_are_read_quickly() {
 
 #[test]
 fn many_variables_in_a_row_are_followed_quickly() {
-    let steps: String = (0..400).map(|at| format!("let r{} = r{at}.header(1, 2); ", at + 1)).collect();
+    let steps: String = (0..400)
+        .map(|at| format!("let r{} = r{at}.header(1, 2); ", at + 1))
+        .collect();
     let source = format!("fn f() {{ let r0 = ureq::get(U); {steps} r400.timeout(LIMIT).call(); }}\n");
     let started = std::time::Instant::now();
     quiet("long", &source);
@@ -153,10 +184,22 @@ fn many_variables_in_a_row_are_followed_quickly() {
 #[test]
 fn an_old_reqwest_that_gives_up_by_itself() {
     let source = "fn f() { reqwest::get(U); reqwest::Client::new(); }\n";
-    assert_eq!(found("reqwest-09", "reqwest = \"0.9\"\n", &[("src/lib.rs", source)]), Vec::<usize>::new());
-    assert_eq!(found("reqwest-08", "reqwest = \"0.8\"\n", &[("src/lib.rs", source)]), Vec::<usize>::new());
-    assert_eq!(found("reqwest-07", "reqwest = \"0.7\"\n", &[("src/lib.rs", source)]), vec![1, 1]);
-    assert_eq!(found("reqwest-010", "reqwest = \"0.10\"\n", &[("src/lib.rs", source)]), vec![1, 1]);
+    assert_eq!(
+        found("reqwest-09", "reqwest = \"0.9\"\n", &[("src/lib.rs", source)]),
+        Vec::<usize>::new()
+    );
+    assert_eq!(
+        found("reqwest-08", "reqwest = \"0.8\"\n", &[("src/lib.rs", source)]),
+        Vec::<usize>::new()
+    );
+    assert_eq!(
+        found("reqwest-07", "reqwest = \"0.7\"\n", &[("src/lib.rs", source)]),
+        vec![1, 1]
+    );
+    assert_eq!(
+        found("reqwest-010", "reqwest = \"0.10\"\n", &[("src/lib.rs", source)]),
+        vec![1, 1]
+    );
 }
 
 #[test]
@@ -187,12 +230,22 @@ async fn some(us: &[String]) {
 
 #[test]
 fn a_statement_that_only_tests_run() {
-    quiet("statement", "fn f() {\n    #[cfg(test)]\n    let a = ureq::get(U).call();\n}\n");
+    quiet(
+        "statement",
+        "fn f() {\n    #[cfg(test)]\n    let a = ureq::get(U).call();\n}\n",
+    );
 }
 
 #[test]
 fn a_file_for_the_browser() {
     let sent = "pub async fn read() { reqwest::get(U).await; }\n";
     assert!(found("browser", ALL, &[("src/lib.rs", "mod wasm;\n"), ("src/wasm.rs", sent)]).is_empty());
-    assert!(found("browser-folder", ALL, &[("src/lib.rs", "mod wasm;\n"), ("src/wasm/mod.rs", sent)]).is_empty());
+    assert!(
+        found(
+            "browser-folder",
+            ALL,
+            &[("src/lib.rs", "mod wasm;\n"), ("src/wasm/mod.rs", sent)]
+        )
+        .is_empty()
+    );
 }

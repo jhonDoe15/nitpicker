@@ -53,7 +53,11 @@ impl Tree for Pmd<'_, '_, '_> {
     }
 
     fn children(&self, node: u32) -> Option<Vec<u32>> {
-        self.machine.tree.nodes.get(node as usize).map(|node| node.children.clone())
+        self.machine
+            .tree
+            .nodes
+            .get(node as usize)
+            .map(|node| node.children.clone())
     }
 
     fn field(&self, node: u32, _field: &str) -> Option<Vec<u32>> {
@@ -69,15 +73,26 @@ impl Tree for Pmd<'_, '_, '_> {
     }
 
     fn attribute(&self, node: u32, key: &str) -> Option<Option<String>> {
-        self.known(node).then(|| self.machine.tree.attribute(self.machine.file, node, key).map(shown))
+        self.known(node)
+            .then(|| self.machine.tree.attribute(self.machine.file, node, key).map(shown))
     }
 
     fn attribute_keys(&self, node: u32) -> Option<Vec<String>> {
-        self.machine.tree.nodes.get(node as usize).map(|node| node.attributes.iter().map(|(key, _)| key.to_string()).collect())
+        self.machine
+            .tree
+            .nodes
+            .get(node as usize)
+            .map(|node| node.attributes.iter().map(|(key, _)| key.to_string()).collect())
     }
 
     fn type_is(&self, node: u32, name: &str, exact: bool) -> Option<Answer> {
-        self.known(node).then(|| Answer::of(self.machine.node_type(node).map(|_| self.machine.node_type_is(node, name, exact))))
+        self.known(node).then(|| {
+            Answer::of(
+                self.machine
+                    .node_type(node)
+                    .map(|_| self.machine.node_type_is(node, name, exact)),
+            )
+        })
     }
 
     fn annotated(&self, node: u32, name: &str) -> Option<Answer> {
@@ -85,10 +100,21 @@ impl Tree for Pmd<'_, '_, '_> {
             return None;
         }
         let item = Item::Node(node);
-        if self.machine.has_annotation(&Focus { item: Some(&item), position: 1, size: 1 }, name) {
+        if self.machine.has_annotation(
+            &Focus {
+                item: Some(&item),
+                position: 1,
+                size: 1,
+            },
+            name,
+        ) {
             return Some(Answer::Yes);
         }
-        let unresolved = self.machine.declared_annotations(node).into_iter().any(|annotation| self.machine.node_type(annotation).is_none());
+        let unresolved = self
+            .machine
+            .declared_annotations(node)
+            .into_iter()
+            .any(|annotation| self.machine.node_type(annotation).is_none());
         Some(if unresolved { Answer::Unknown } else { Answer::No })
     }
 }

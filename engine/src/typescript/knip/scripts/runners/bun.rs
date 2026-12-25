@@ -2,8 +2,8 @@
 //! does (oxc-resolver with knip's extensions, no tsconfig).
 use super::super::command::{Arg, Context, Inputs, Overrides, args_after, args_from, copy, from_args, is_internal};
 use super::super::command::{strip_version, text_input, values, with};
-use super::super::text::js::join;
 use super::super::table::manager_commands;
+use super::super::text::js::join;
 use super::super::text::parse_args::{Options, parse_args};
 use super::{Js, command_option, expand_script, is_script, packages};
 use oxc_resolver::{ResolveOptions, Resolver};
@@ -12,7 +12,13 @@ use std::sync::OnceLock;
 
 pub fn bun(name: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
     let binary = text_input("binary", name);
-    let parsed = parse_args(&values(words), &Options { string: &["cwd"], ..Options::default() })?;
+    let parsed = parse_args(
+        &values(words),
+        &Options {
+            string: &["cwd"],
+            ..Options::default()
+        },
+    )?;
     let positionals = parsed.get("_").flat();
     let command = positionals.first().cloned().unwrap_or(Js::Undefined);
     let script = positionals.get(1).cloned().unwrap_or(Js::Undefined);
@@ -30,7 +36,9 @@ pub fn bun(name: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
         return Some([vec![binary], expanded].concat());
     }
     if !command.is("run")
-        && command.text().is_some_and(|name| manager_commands("bun").iter().any(|known| known == name))
+        && command
+            .text()
+            .is_some_and(|name| manager_commands("bun").iter().any(|known| known == name))
     {
         return Some(vec![binary]);
     }
@@ -45,12 +53,23 @@ pub fn bun(name: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
         _ => None,
     };
     let base = dir.clone().unwrap_or_else(|| context.cwd.clone());
-    let target = if file.starts_with('/') { file.to_string() } else { join(&base, file) };
+    let target = if file.starts_with('/') {
+        file.to_string()
+    } else {
+        join(&base, file)
+    };
     if let Some(found) = resolve_sync(&target, &base) {
         return Some(vec![binary, text_input("entry", &found)]);
     }
     if !command.is("run") {
-        let rest = from_args(words, context, Overrides { cwd: dir, ..Overrides::default() })?;
+        let rest = from_args(
+            words,
+            context,
+            Overrides {
+                cwd: dir,
+                ..Overrides::default()
+            },
+        )?;
         return Some([vec![binary], rest].concat());
     }
     let mut input = with(text_input("binary", file), "optional", json!(true));
@@ -64,10 +83,15 @@ pub fn bun(name: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
 fn resolve_sync(specifier: &str, base: &str) -> Option<String> {
     static RESOLVER: OnceLock<Resolver> = OnceLock::new();
     let resolver = RESOLVER.get_or_init(|| {
-        let extensions = [".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts", ".json", ".jsonc"];
+        let extensions = [
+            ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts", ".json", ".jsonc",
+        ];
         Resolver::new(ResolveOptions {
             extensions: extensions.iter().map(|extension| extension.to_string()).collect(),
-            condition_names: ["require", "import", "node", "default"].iter().map(|name| name.to_string()).collect(),
+            condition_names: ["require", "import", "node", "default"]
+                .iter()
+                .map(|name| name.to_string())
+                .collect(),
             node_path: false,
             ..ResolveOptions::default()
         })
@@ -78,9 +102,19 @@ fn resolve_sync(specifier: &str, base: &str) -> Option<String> {
 
 /// `resolveX` of the bunx resolver.
 pub fn resolve_x(words: &[Arg], context: &Context) -> Option<Inputs> {
-    let parsed = parse_args(&values(words), &Options { boolean: &["bun"], ..Options::default() })?;
+    let parsed = parse_args(
+        &values(words),
+        &Options {
+            boolean: &["bun"],
+            ..Options::default()
+        },
+    )?;
     let package = parsed.get("_").flat().first().cloned().unwrap_or(Js::Undefined);
-    let specifier = if package.truthy() { strip_version(package.text()?) } else { String::new() };
+    let specifier = if package.truthy() {
+        strip_version(package.text()?)
+    } else {
+        String::new()
+    };
     let packages = packages(&parsed)?;
     let command = command_option(&parsed.get("shell-mode"), context)?;
     let mut inputs = Vec::new();
@@ -99,13 +133,22 @@ pub fn resolve_x(words: &[Arg], context: &Context) -> Option<Inputs> {
 pub fn nub(name: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
     let binary = text_input("binary", name);
     let aliases: &[(&str, &[&str])] = &[("recursive", &["r"])];
-    let options = Options { string: &["filter"], boolean: &["recursive"], alias: aliases, ..Options::default() };
+    let options = Options {
+        string: &["filter"],
+        boolean: &["recursive"],
+        alias: aliases,
+        ..Options::default()
+    };
     let parsed = parse_args(&values(words), &options)?;
     let positionals = parsed.get("_").flat();
     let command = positionals.first().cloned().unwrap_or(Js::Undefined);
     let script = positionals.get(1).cloned().unwrap_or(Js::Undefined);
     if ["x", "dlx", "exec"].iter().any(|runtime| command.is(runtime)) {
-        let rest: Vec<Arg> = words.iter().filter(|word| !command.is(word.value())).map(copy).collect();
+        let rest: Vec<Arg> = words
+            .iter()
+            .filter(|word| !command.is(word.value()))
+            .map(copy)
+            .collect();
         return Some([vec![binary], resolve_x(&rest, context)?].concat());
     }
     if parsed.get("recursive").truthy() || parsed.get("filter").truthy() {
@@ -117,7 +160,9 @@ pub fn nub(name: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
         }
         return None;
     }
-    let known = command.text().is_some_and(|name| manager_commands("nub").iter().any(|known| known == name));
+    let known = command
+        .text()
+        .is_some_and(|name| manager_commands("nub").iter().any(|known| known == name));
     if command.truthy() && (known || is_script(context, &command)) {
         return Some(vec![binary]);
     }

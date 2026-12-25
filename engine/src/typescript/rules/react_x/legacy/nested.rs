@@ -1,6 +1,8 @@
 //! `react-x/no-nested-component-definitions`: a component declared inside another component, in a render method or
 //! in props. The message keeps the period the preset's hint adds after the template's closing placeholder.
-use super::super::render::components::{components, component_id, hint, is_create_element_call, is_loose_component_name};
+use super::super::render::components::{
+    component_id, components, hint, is_create_element_call, is_loose_component_name,
+};
 use super::super::render::{find_parent, is_function, is_type_expression};
 use super::super::{qualified_name, unwrap};
 use super::{class_components, is_api_call};
@@ -21,8 +23,21 @@ const HINT: u32 = hint::NO_NUMBER
     | hint::NO_MAP_CALLBACK
     | hint::NO_FLAT_MAP_CALLBACK;
 const WRAPPERS: [&str; 15] = [
-    "connect", "createFragmentContainer", "createPaginationContainer", "createRefetchContainer", "forwardRef", "graphql", "memo",
-    "observer", "useCallback", "withFormik", "withHandlers", "withLifecycle", "withProps", "withRouter", "withState",
+    "connect",
+    "createFragmentContainer",
+    "createPaginationContainer",
+    "createRefetchContainer",
+    "forwardRef",
+    "graphql",
+    "memo",
+    "observer",
+    "useCallback",
+    "withFormik",
+    "withHandlers",
+    "withLifecycle",
+    "withProps",
+    "withRouter",
+    "withState",
 ];
 const TOP_LEVEL: &str = "Move it to the top level.";
 const OR_PROP: &str = "Move it to the top level or pass it as a prop.";
@@ -30,7 +45,11 @@ const OR_PROP: &str = "Move it to the top level or pass it as a prop.";
 /// `getInnermostCall`.
 fn innermost(call: Node) -> Node {
     let mut call = call;
-    while let Some(inner) = call.node("callee").map(unwrap).filter(|callee| callee.is("CallExpression")) {
+    while let Some(inner) = call
+        .node("callee")
+        .map(unwrap)
+        .filter(|callee| callee.is("CallExpression"))
+    {
         call = inner;
     }
     call
@@ -57,25 +76,40 @@ fn bound_name(context: &Context, function: Node) -> Option<String> {
     let mut current = function;
     let mut parent = current.parent();
     past_types(&mut current, &mut parent);
-    while let Some(call) = parent.filter(|parent| parent.is("CallExpression") && is_wrapper_call(context, *parent, current)) {
+    while let Some(call) =
+        parent.filter(|parent| parent.is("CallExpression") && is_wrapper_call(context, *parent, current))
+    {
         current = call;
         parent = call.parent();
         past_types(&mut current, &mut parent);
     }
-    let id = parent.filter(|parent| parent.is("VariableDeclarator"))?.node("id").filter(|id| id.is("Identifier"))?;
+    let id = parent
+        .filter(|parent| parent.is("VariableDeclarator"))?
+        .node("id")
+        .filter(|id| id.is("Identifier"))?;
     id.name().map(|name| name.into_owned())
 }
 
 /// `isInsideJSXAttributeValue`.
 fn in_attribute_value(node: Node) -> bool {
     node.parent().is_some_and(|parent| parent.is("JSXAttribute"))
-        || find_parent(node, |ancestor| ancestor.is("JSXAttribute") && ancestor.node("value").is_some_and(|value| value.is("JSXExpressionContainer"))).is_some()
+        || find_parent(node, |ancestor| {
+            ancestor.is("JSXAttribute")
+                && ancestor
+                    .node("value")
+                    .is_some_and(|value| value.is("JSXExpressionContainer"))
+        })
+        .is_some()
 }
 
 /// `isInsideCreateElementProps`.
 fn in_create_element_props(context: &Context, node: Node) -> bool {
-    let Some(call) = find_parent(node, |ancestor| is_create_element_call(context, ancestor)) else { return false };
-    let Some(object) = find_parent(node, |ancestor| ancestor.is("ObjectExpression")) else { return false };
+    let Some(call) = find_parent(node, |ancestor| is_create_element_call(context, ancestor)) else {
+        return false;
+    };
+    let Some(object) = find_parent(node, |ancestor| ancestor.is("ObjectExpression")) else {
+        return false;
+    };
     call.nodes("arguments").get(1) == Some(&object)
 }
 
@@ -83,15 +117,24 @@ fn in_create_element_props(context: &Context, node: Node) -> bool {
 fn in_render_method(node: Node) -> bool {
     find_parent(node, |ancestor| {
         let member = ancestor.is("PropertyDefinition") || ancestor.is("MethodDefinition");
-        let render = ancestor.node("key").is_some_and(|key| key.is("Identifier") && key.name().is_some_and(|name| name.starts_with("render")));
-        let class = ancestor.parent().and_then(|body| body.parent()).filter(|class| class.is("ClassDeclaration") || class.is("ClassExpression"));
+        let render = ancestor
+            .node("key")
+            .is_some_and(|key| key.is("Identifier") && key.name().is_some_and(|name| name.starts_with("render")));
+        let class = ancestor
+            .parent()
+            .and_then(|body| body.parent())
+            .filter(|class| class.is("ClassDeclaration") || class.is("ClassExpression"));
         member && render && class.is_some_and(super::super::render::components::is_class_component)
     })
     .is_some()
 }
 
 fn suggestion(component: Node) -> &'static str {
-    if component.parent().is_some_and(|parent| parent.is("Property")) { OR_PROP } else { TOP_LEVEL }
+    if component.parent().is_some_and(|parent| parent.is("Property")) {
+        OR_PROP
+    } else {
+        TOP_LEVEL
+    }
 }
 
 pub fn check(context: &mut Context) {
@@ -108,7 +151,9 @@ pub fn check(context: &mut Context) {
     };
     let mut found: Vec<(Node, &str)> = Vec::new();
     for component in &functions {
-        let name = component_id(context, *component).map(|id| qualified_name(context, id)).or_else(|| bound_name(context, *component));
+        let name = component_id(context, *component)
+            .map(|id| qualified_name(context, id))
+            .or_else(|| bound_name(context, *component));
         if !name.is_some_and(|name| is_loose_component_name(&name)) {
             continue;
         }

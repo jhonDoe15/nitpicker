@@ -5,36 +5,59 @@ use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{ClassInfo, Type, flag, setter_name};
 
 const IMMUTABLE_CLASSES: &[&str] = &[
-    "java.lang.String", "java.lang.Class", "java.lang.ClassLoader", "java.io.File", "java.awt.Cursor", "java.awt.Font",
-    "java.net.Inet4Address", "java.net.Inet6Address", "java.net.InetSocketAddress", "java.net.URI", "java.net.URL",
-    "java.util.Locale", "java.util.regex.Pattern", "java.time.chrono.HijrahDate", "java.time.chrono.JapaneseDate",
-    "java.time.chrono.MinguoDate", "java.time.chrono.ThaiBuddhistDate",
+    "java.lang.String",
+    "java.lang.Class",
+    "java.lang.ClassLoader",
+    "java.io.File",
+    "java.awt.Cursor",
+    "java.awt.Font",
+    "java.net.Inet4Address",
+    "java.net.Inet6Address",
+    "java.net.InetSocketAddress",
+    "java.net.URI",
+    "java.net.URL",
+    "java.util.Locale",
+    "java.util.regex.Pattern",
+    "java.time.chrono.HijrahDate",
+    "java.time.chrono.JapaneseDate",
+    "java.time.chrono.MinguoDate",
+    "java.time.chrono.ThaiBuddhistDate",
 ];
 const IMMUTABLE_PACKAGES: &[&str] = &["java.math", "java.time"];
 const IMMUTABLE_PREFIXES: &[&str] = &["com.google.common.collect.Immutable"];
 
 /// JDK types with setters that are handles or collaborators, not values a caller could copy.
 const SHARED_JDK_TYPES: &[&str] = &[
-    "java.lang.Throwable", "java.lang.Thread", "java.util.concurrent.Future", "java.util.concurrent.Executor", "java.io.Closeable",
+    "java.lang.Throwable",
+    "java.lang.Thread",
+    "java.util.concurrent.Future",
+    "java.util.concurrent.Executor",
+    "java.io.Closeable",
     "java.net.InetAddress",
 ];
 
 fn jdk(name: &str) -> bool {
-    ["java.", "javax.", "jdk.", "sun."].iter().any(|prefix| name.starts_with(prefix))
+    ["java.", "javax.", "jdk.", "sun."]
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
 }
 
 /// Whether the class offers a way to copy it: a public constructor taking its own type, `clone()`, or a `copy()` /
 /// `copyOf(...)` method.
 fn copyable(index: &TypeIndex, name: &str) -> bool {
     let own = Type::class(name);
-    index.lineage(name).iter().filter_map(|class| index.get_seen(class)).any(|info| {
-        info.methods.iter().any(|method| match method.name.as_str() {
-            "<init>" => info.name == name && method.flags & flag::PUBLIC != 0 && method.parameters == [own.clone()],
-            "clone" => method.parameters.is_empty() && info.name != "java.lang.Object",
-            "copy" | "copyOf" => method.returns == own || method.returns.name() == name,
-            _ => false,
+    index
+        .lineage(name)
+        .iter()
+        .filter_map(|class| index.get_seen(class))
+        .any(|info| {
+            info.methods.iter().any(|method| match method.name.as_str() {
+                "<init>" => info.name == name && method.flags & flag::PUBLIC != 0 && method.parameters == [own.clone()],
+                "clone" => method.parameters.is_empty() && info.name != "java.lang.Object",
+                "copy" | "copyOf" => method.returns == own || method.returns.name() == name,
+                _ => false,
+            })
         })
-    })
 }
 
 /// Whether the type is a value the caller could copy, which is what the exposure patterns ask for: SpotBugs takes
@@ -45,7 +68,8 @@ fn copyable_value(index: &TypeIndex, name: &str) -> bool {
     let Some(info) = index.get_seen(name) else { return false };
     let collection = index.is_subtype(name, "java.util.Collection") || index.is_subtype(name, "java.util.Map");
     if jdk(name) {
-        return !SHARED_JDK_TYPES.iter().any(|shared| index.is_subtype(name, shared)) && (!info.is_interface || collection);
+        return !SHARED_JDK_TYPES.iter().any(|shared| index.is_subtype(name, shared))
+            && (!info.is_interface || collection);
     }
     collection || (!info.is_interface && copyable(index, name))
 }
@@ -76,7 +100,11 @@ fn mutable_class(index: &TypeIndex, name: &str) -> bool {
             return true;
         }
         steps += 1;
-        current = class.superclass.as_deref().filter(|_| steps < 64).and_then(|parent| index.get_seen(parent));
+        current = class
+            .superclass
+            .as_deref()
+            .filter(|_| steps < 64)
+            .and_then(|parent| index.get_seen(parent));
     }
     false
 }
@@ -85,16 +113,32 @@ fn mutable_class(index: &TypeIndex, name: &str) -> bool {
 /// type: the compiler then adds a bridge method with that other return type.
 fn bridged(index: &TypeIndex, class: &ClassInfo) -> bool {
     let own = Type::class(&class.name);
-    let fluent: Vec<_> = class.methods.iter().filter(|method| !method.is_static && setter_name(&method.name) && method.returns == own).collect();
+    let fluent: Vec<_> = class
+        .methods
+        .iter()
+        .filter(|method| !method.is_static && setter_name(&method.name) && method.returns == own)
+        .collect();
     if fluent.is_empty() {
         return false;
     }
     let mut seen = std::collections::HashSet::new();
-    let mut open: Vec<&str> = class.superclass.iter().chain(&class.interfaces).map(String::as_str).collect();
+    let mut open: Vec<&str> = class
+        .superclass
+        .iter()
+        .chain(&class.interfaces)
+        .map(String::as_str)
+        .collect();
     while let Some(name) = open.pop() {
-        let Some(above) = index.get_seen(name).filter(|_| seen.insert(name)) else { continue };
+        let Some(above) = index.get_seen(name).filter(|_| seen.insert(name)) else {
+            continue;
+        };
         let differs = above.methods.iter().any(|base| {
-            !base.is_static && fluent.iter().any(|method| method.name == base.name && method.parameters.len() == base.parameters.len() && method.returns != base.returns)
+            !base.is_static
+                && fluent.iter().any(|method| {
+                    method.name == base.name
+                        && method.parameters.len() == base.parameters.len()
+                        && method.returns != base.returns
+                })
         });
         if differs {
             return true;

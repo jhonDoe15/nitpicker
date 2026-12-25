@@ -1,12 +1,12 @@
 use super::calls::{Called, store_of};
-use super::facts::unique::asked;
 use super::facts::declared::{declaration_of, key_of};
+use super::facts::unique::asked;
 use super::facts::{Drop, Facts, Key, Use, shown};
 use super::harms::Judge;
 use super::walk::{Calls, Outcome, Site, Start, Walk};
+use crate::rust::rules::failures::in_transaction::is_test_code;
 use crate::rust::rules::per_item::queries::behind_locals;
 use crate::rust::rules::support::{View, arguments, callee, declaration, outer_function, receiver};
-use crate::rust::rules::failures::in_transaction::is_test_code;
 use crate::wording::verbs::Act;
 use crate::wording::words;
 use std::collections::HashMap;
@@ -16,10 +16,35 @@ const MOST_STEPS: usize = 400_000;
 const MOST_NODES: usize = 50_000;
 const WALKS: &[&str] = &["iter", "into_iter", "iter_mut", "drain", "values", "keys", "filter"];
 const WORKING: &[&str] = &[
-    "process", "sync", "synchronize", "run", "handle", "apply", "refresh", "import", "perform", "execute", "attempt",
-    "poll", "backfill", "reconcile", "crawl", "ingest", "deliver", "migrate", "rebuild", "replay",
+    "process",
+    "sync",
+    "synchronize",
+    "run",
+    "handle",
+    "apply",
+    "refresh",
+    "import",
+    "perform",
+    "execute",
+    "attempt",
+    "poll",
+    "backfill",
+    "reconcile",
+    "crawl",
+    "ingest",
+    "deliver",
+    "migrate",
+    "rebuild",
+    "replay",
 ];
-const PASSES_FAILURE: &[&str] = &["map_err", "context", "with_context", "wrap_err", "wrap_err_with", "change_context"];
+const PASSES_FAILURE: &[&str] = &[
+    "map_err",
+    "context",
+    "with_context",
+    "wrap_err",
+    "wrap_err_with",
+    "change_context",
+];
 
 struct Function<'a, 'f> {
     view: &'a View<'f>,
@@ -62,7 +87,9 @@ fn known_calls(view: &View, function: u32) -> HashMap<u32, Rc<Called>> {
         let value = match view.kind(node) {
             "await_expression" => view.children(node).last().copied(),
             "call_expression" => {
-                let is_awaited = view.parent(node).is_some_and(|outer| view.kind(outer) == "await_expression");
+                let is_awaited = view
+                    .parent(node)
+                    .is_some_and(|outer| view.kind(outer) == "await_expression");
                 let blocks = || store_of(view, node).is_some_and(super::calls::Store::may_block);
                 Some(node).filter(|_| !is_awaited && (is_a_closure_answer(view, node) || blocks()))
             }
@@ -105,7 +132,14 @@ impl Function<'_, '_> {
     }
 
     fn judge<'j>(&'j self, site: u32, read: &'j Called, outcome: &'j Outcome) -> Judge<'j, 'j> {
-        Judge { view: self.view, calls: &self.calls, function: self.node, site, read, outcome }
+        Judge {
+            view: self.view,
+            calls: &self.calls,
+            function: self.node,
+            site,
+            read,
+            outcome,
+        }
     }
 
     fn conditions(&self, read: &Called) -> Vec<String> {
@@ -113,18 +147,33 @@ impl Function<'_, '_> {
         if !read.is_query() || read.sql.is_some() {
             return read.given.clone();
         }
-        let links = behind_locals(view, read.call).into_iter().filter(|link| view.kind(*link) == "call_expression");
+        let links = behind_locals(view, read.call)
+            .into_iter()
+            .filter(|link| view.kind(*link) == "call_expression");
         let given: Vec<u32> = links.flat_map(|link| arguments(view, link)).collect();
         let local = |node: u32| {
             let holder = declaration(view, node, view.text(node)).filter(|_| view.kind(node) == "identifier")?;
             view.field(holder, "value")
         };
         let held = given.iter().filter_map(|node| local(*node));
-        given.iter().copied().chain(held).map(|node| view.text(node).to_string()).collect()
+        given
+            .iter()
+            .copied()
+            .chain(held)
+            .map(|node| view.text(node).to_string())
+            .collect()
     }
 
     fn drop(&self, node: u32, read: &Called, steps: &mut usize) -> Option<Drop> {
-        let (outcome, taken) = Walk::of(&self.calls, self.node, Site { node, start: Start::Fails }).run();
+        let (outcome, taken) = Walk::of(
+            &self.calls,
+            self.node,
+            Site {
+                node,
+                start: Start::Fails,
+            },
+        )
+        .run();
         *steps += taken;
         let at = outcome.dropped_at.filter(|_| !outcome.is_kept)?;
         let wrong = self.judge(node, read, &outcome).wrongs();
@@ -143,9 +192,19 @@ impl Function<'_, '_> {
     fn used(&self, node: u32, read: &Called, steps: &mut usize) -> Option<Use> {
         let outer = unwrapped(self.view, node);
         let site = outer.unwrap_or(node);
-        let (outcome, taken) = Walk::of(&self.calls, self.node, Site { node: site, start: Start::IsEmpty }).run();
+        let (outcome, taken) = Walk::of(
+            &self.calls,
+            self.node,
+            Site {
+                node: site,
+                start: Start::IsEmpty,
+            },
+        )
+        .run();
         *steps += taken;
-        let wrong = (!outcome.is_kept).then(|| self.judge(site, read, &outcome).wrongs()).flatten();
+        let wrong = (!outcome.is_kept)
+            .then(|| self.judge(site, read, &outcome).wrongs())
+            .flatten();
         let handed_by = self.handed_by(&outcome);
         (wrong.is_some() || handed_by.is_some()).then(|| Use {
             of: Key::of(self.view, read.call),
@@ -164,14 +223,24 @@ fn tells_it_was_not_done(view: &View, function: u32) -> bool {
 }
 
 fn hands_on(view: &View, function: u32) -> bool {
-    let gives: String = view.field(function, "return_type").map_or("", |ty| view.text(ty)).split_whitespace().collect();
+    let gives: String = view
+        .field(function, "return_type")
+        .map_or("", |ty| view.text(ty))
+        .split_whitespace()
+        .collect();
     !gives.is_empty() && !gives.contains("Result<()") && !gives.contains("Response")
 }
 
 pub fn facts(view: &View) -> Facts {
-    let mut facts = Facts { file: view.file.path.clone(), ..Facts::default() };
+    let mut facts = Facts {
+        file: view.file.path.clone(),
+        ..Facts::default()
+    };
     let mut steps = 0;
-    for node in view.all().filter(|node| matches!(view.kind(*node), "function_item" | "function_signature_item")) {
+    for node in view
+        .all()
+        .filter(|node| matches!(view.kind(*node), "function_item" | "function_signature_item"))
+    {
         if is_test_code(view, node) {
             continue;
         }
@@ -184,11 +253,14 @@ pub fn facts(view: &View) -> Facts {
         if known.is_empty() || !is_of_use {
             continue;
         }
-        let function = Function { view, node, calls: Calls { view, known } };
+        let function = Function {
+            view,
+            node,
+            calls: Calls { view, known },
+        };
         let mut sites: Vec<(u32, Rc<Called>)> = function.calls.inside(node);
-        sites.retain(|(site, one)| {
-            gives_its_answer_here(view, *site, one) && outer_function(view, *site) == Some(node)
-        });
+        sites
+            .retain(|(site, one)| gives_its_answer_here(view, *site, one) && outer_function(view, *site) == Some(node));
         for (site, called) in sites {
             if steps > MOST_STEPS {
                 break;

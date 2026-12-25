@@ -97,8 +97,11 @@ fn superclasses(program: &Program, class: &ClassFile) -> Vec<Arc<Loaded>> {
 
 /// The project classes that extend a class, at any depth.
 fn extenders<'p>(program: &'p Program, name: &str) -> Vec<&'p Arc<Loaded>> {
-    let extends =
-        |class: &&Arc<Loaded>| superclasses(program, &class.class).iter().any(|parent| &*parent.class.name == name);
+    let extends = |class: &&Arc<Loaded>| {
+        superclasses(program, &class.class)
+            .iter()
+            .any(|parent| &*parent.class.name == name)
+    };
     program.index.project_classes().iter().filter(extends).collect()
 }
 
@@ -106,11 +109,18 @@ fn extenders<'p>(program: &'p Program, name: &str) -> Vec<&'p Arc<Loaded>> {
 fn bridged(class: &ClassFile, bridge: usize) -> Option<usize> {
     let method = &class.methods[bridge];
     let code = method.code.as_ref()?;
-    let call = code.nodes.iter().filter_map(|node| node.insn()).find_map(|insn| match &insn.operand {
-        Operand::Method(call) if call.name == method.name => Some(call.clone()),
-        _ => None,
-    })?;
-    let found = class.methods.iter().position(|target| target.name == call.name && target.desc == call.desc);
+    let call = code
+        .nodes
+        .iter()
+        .filter_map(|node| node.insn())
+        .find_map(|insn| match &insn.operand {
+            Operand::Method(call) if call.name == method.name => Some(call.clone()),
+            _ => None,
+        })?;
+    let found = class
+        .methods
+        .iter()
+        .position(|target| target.name == call.name && target.desc == call.desc);
     found.filter(|target| *target != bridge)
 }
 
@@ -126,10 +136,18 @@ fn overrides(program: &Program, class: &Arc<Loaded>) -> Vec<Override> {
             _ if method.access & ACC_BRIDGE != 0 => bridged(&class.class, at),
             _ => None,
         };
-        let Some(written) = written.filter(|written| !is_abstract(&class.class.methods[*written])) else { continue };
-        let Some((base, overridden)) = inherited(&parents, &class.class.name, method) else { continue };
+        let Some(written) = written.filter(|written| !is_abstract(&class.class.methods[*written])) else {
+            continue;
+        };
+        let Some((base, overridden)) = inherited(&parents, &class.class.name, method) else {
+            continue;
+        };
         if !found.iter().any(|known| known.method == written) {
-            found.push(Override { method: written, base, overridden });
+            found.push(Override {
+                method: written,
+                base,
+                overridden,
+            });
         }
     }
     found
@@ -138,7 +156,11 @@ fn overrides(program: &Program, class: &Arc<Loaded>) -> Vec<Override> {
 /// The concrete method of a superclass that a method of `subclass` replaces.
 fn inherited(parents: &[Arc<Loaded>], subclass: &str, method: &Method) -> Option<(Arc<Loaded>, usize)> {
     for parent in parents {
-        let at = parent.class.methods.iter().position(|one| one.name == method.name && one.desc == method.desc);
+        let at = parent
+            .class
+            .methods
+            .iter()
+            .position(|one| one.name == method.name && one.desc == method.desc);
         let Some(at) = at else { continue };
         let found = &parent.class.methods[at];
         let hidden = found.access & ACC_PRIVATE != 0;
@@ -154,7 +176,9 @@ fn inherited(parents: &[Arc<Loaded>], subclass: &str, method: &Method) -> Option
         if written.is_none() {
             continue;
         }
-        return written.filter(|at| !is_abstract(&parent.class.methods[*at])).map(|at| (parent.clone(), at));
+        return written
+            .filter(|at| !is_abstract(&parent.class.methods[*at]))
+            .map(|at| (parent.clone(), at));
     }
     None
 }
@@ -204,9 +228,16 @@ fn check(program: &Program, report: &mut Report, class: &Arc<Loaded>, found: &Ov
 /// Whether the subclass declares a field with the name and type of the base's; a generic field of the base is an
 /// `Object` once compiled.
 fn shadows(class: &ClassFile, base: &ClassFile, name: &str) -> bool {
-    let kind =
-        |class: &ClassFile| class.fields.iter().find(|field| &*field.name == name).map(|field| field.desc.clone());
-    kind(class).zip(kind(base)).is_some_and(|(own, inherited)| own == inherited || &*inherited == "Ljava/lang/Object;")
+    let kind = |class: &ClassFile| {
+        class
+            .fields
+            .iter()
+            .find(|field| &*field.name == name)
+            .map(|field| field.desc.clone())
+    };
+    kind(class)
+        .zip(kind(base))
+        .is_some_and(|(own, inherited)| own == inherited || &*inherited == "Ljava/lang/Object;")
 }
 
 /// Whether the method hands its work to a method of its own name and parameters on an object other than `this`.
@@ -215,13 +246,17 @@ fn forwards(program: &Program, flow: &MethodFlow, base: &ClassFile, overridden: 
     let def = flow.def();
     let parameters = |desc: &str| desc.split(')').next().unwrap_or_default().to_string();
     (0..flow.len()).any(|at| {
-        let called = flow.call(at).filter(|call| call.name == def.name && flow.opcode(at) != i32::from(INVOKESTATIC));
+        let called = flow
+            .call(at)
+            .filter(|call| call.name == def.name && flow.opcode(at) != i32::from(INVOKESTATIC));
         let Some(call) = called else { return false };
         let same = parameters(&call.desc) == parameters(&def.desc);
         let erased = call.owner == base.name && parameters(&call.desc) == parameters(&overridden.desc);
         let unrelated =
             PLATFORM.iter().any(|prefix| call.owner.starts_with(prefix)) && !is_kind(program, base, &call.owner);
-        let other = flow.receiver(at).is_some_and(|receiver| !state::is_this(flow, receiver));
+        let other = flow
+            .receiver(at)
+            .is_some_and(|receiver| !state::is_this(flow, receiver));
         (same || erased) && !unrelated && other
     })
 }
@@ -242,18 +277,26 @@ fn readers(
     dropped: &Fields,
 ) -> Vec<(String, String)> {
     let mut replaced: Vec<&Method> = class.class.methods.iter().collect();
-    let between: Vec<Arc<Loaded>> =
-        superclasses(program, &class.class).into_iter().take_while(|node| node.class.name != base.class.name).collect();
+    let between: Vec<Arc<Loaded>> = superclasses(program, &class.class)
+        .into_iter()
+        .take_while(|node| node.class.name != base.class.name)
+        .collect();
     replaced.extend(between.iter().flat_map(|node| node.class.methods.iter()));
     if class.class.access & ACC_ABSTRACT != 0 {
-        replaced.extend(extenders(program, &class.class.name).into_iter().flat_map(|node| node.class.methods.iter()));
+        replaced.extend(
+            extenders(program, &class.class.name)
+                .into_iter()
+                .flat_map(|node| node.class.methods.iter()),
+        );
     }
     replaced.retain(|method| method.access & (ACC_SYNTHETIC | ACC_BRIDGE) == 0);
     let mut found: Vec<(String, String)> = Vec::new();
     for (at, method) in base.class.methods.iter().enumerate() {
         let generated = method.access & (ACC_SYNTHETIC | ACC_BRIDGE) != 0;
         let hidden = method.access & ACC_PUBLIC == 0;
-        let gone = replaced.iter().any(|one| one.name == method.name && one.desc == method.desc);
+        let gone = replaced
+            .iter()
+            .any(|one| one.name == method.name && one.desc == method.desc);
         let skipped = at == overridden || generated || hidden || gone || DESCRIBES.contains(&&*method.name);
         if skipped || !instance(method) || is_abstract(method) {
             continue;

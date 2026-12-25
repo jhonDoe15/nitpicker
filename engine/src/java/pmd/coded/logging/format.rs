@@ -11,10 +11,15 @@ static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| {
 
 const SLF4J: &[&str] = &["trace", "debug", "info", "warn", "error"];
 const LOG4J: &[&str] = &["trace", "debug", "info", "warn", "error", "fatal", "all"];
-const STRUCTURED: &[&str] = &["a", "array", "defer", "e", "entries", "f", "fields", "keyValue", "kv", "r", "raw", "v", "value"];
+const STRUCTURED: &[&str] = &[
+    "a", "array", "defer", "e", "entries", "f", "fields", "keyValue", "kv", "r", "raw", "v", "value",
+];
 
 fn placeholders(text: &str) -> usize {
-    PLACEHOLDER.find_iter(text).filter(|found| !matches!(found.as_str(), "%%" | "%n")).count()
+    PLACEHOLDER
+        .find_iter(text)
+        .filter(|found| !matches!(found.as_str(), "%%" | "%n"))
+        .count()
 }
 
 fn text_value(ctx: &Ctx, id: u32) -> Option<String> {
@@ -33,7 +38,10 @@ fn expected(ctx: &Ctx, message: u32) -> Option<usize> {
     }
     let reaching = ctx.flow().reaching_definitions(ctx, message)?;
     let [rhs] = reaching.as_slice() else { return None };
-    ctx.is_expression(*rhs).then(|| text_value(ctx, *rhs)).flatten().map(|text| placeholders(&text))
+    ctx.is_expression(*rhs)
+        .then(|| text_value(ctx, *rhs))
+        .flatten()
+        .map(|text| placeholders(&text))
 }
 
 pub(super) fn logger_call(ctx: &Ctx, call: u32) -> bool {
@@ -46,7 +54,9 @@ pub(super) fn logger_call(ctx: &Ctx, call: u32) -> bool {
 
 fn structured(ctx: &Ctx, argument: u32) -> bool {
     ctx.is(argument, "MethodCall")
-        && (ctx.qualifier(argument).is_some_and(|on| ctx.type_is(on, "net.logstash.logback.argument.StructuredArguments"))
+        && (ctx
+            .qualifier(argument)
+            .is_some_and(|on| ctx.type_is(on, "net.logstash.logback.argument.StructuredArguments"))
             || STRUCTURED.contains(&ctx.method_name(argument).as_str()))
 }
 
@@ -56,13 +66,21 @@ pub fn invalid_log_message_format(ctx: &Ctx, out: &mut Vec<Hit>) {
             continue;
         }
         let arguments = ctx.arguments(call);
-        let Some(position) = arguments.iter().position(|argument| ctx.type_is(*argument, "java.lang.String")) else {
+        let Some(position) = arguments
+            .iter()
+            .position(|argument| ctx.type_is(*argument, "java.lang.String"))
+        else {
             continue;
         };
-        let Some(expected) = expected(ctx, arguments[position]) else { continue };
+        let Some(expected) = expected(ctx, arguments[position]) else {
+            continue;
+        };
         let mut provided = arguments.len() - (position + 1);
         let last = arguments[arguments.len() - 1];
-        let initializer = ctx.is(last, "ArrayAllocation").then(|| ctx.kid(last, "ArrayInitializer")).flatten();
+        let initializer = ctx
+            .is(last, "ArrayAllocation")
+            .then(|| ctx.kid(last, "ArrayInitializer"))
+            .flatten();
         if let (1, Some(initializer)) = (provided, initializer) {
             provided = ctx.kids(initializer).len();
         } else if ctx.type_is(last, "java.lang.Throwable") && provided > expected {
@@ -70,7 +88,12 @@ pub fn invalid_log_message_format(ctx: &Ctx, out: &mut Vec<Hit>) {
         }
         if provided > expected {
             let removable = provided - expected;
-            let removed = arguments.iter().rev().take(removable).take_while(|argument| structured(ctx, **argument)).count();
+            let removed = arguments
+                .iter()
+                .rev()
+                .take(removable)
+                .take_while(|argument| structured(ctx, **argument))
+                .count();
             provided -= removed;
         }
         let kind = if provided < expected {
@@ -81,6 +104,9 @@ pub fn invalid_log_message_format(ctx: &Ctx, out: &mut Vec<Hit>) {
             continue;
         };
         let noun = if expected > 1 { "arguments" } else { "argument" };
-        out.push(hit_saying(call, format!("{kind} expected {expected} {noun} but found {provided}")));
+        out.push(hit_saying(
+            call,
+            format!("{kind} expected {expected} {noun} but found {provided}"),
+        ));
     }
 }

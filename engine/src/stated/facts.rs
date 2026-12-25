@@ -107,8 +107,16 @@ pub fn value_set(mut values: Vec<String>) -> Option<Vec<String>> {
     (values.len() >= MINIMUM_VALUES).then_some(values)
 }
 
-const TEST_FOLDERS: &[&str] =
-    &["test", "tests", "__tests__", "__mocks__", "fixtures", "test-support", "testFixtures", "benches"];
+const TEST_FOLDERS: &[&str] = &[
+    "test",
+    "tests",
+    "__tests__",
+    "__mocks__",
+    "fixtures",
+    "test-support",
+    "testFixtures",
+    "benches",
+];
 
 /// The endings of a script's name that test runners and frameworks give to tests, and `.test-support`, which names a
 /// helper that only tests import. `x.e2e-spec.ts` and `x.integration-test.ts` need the dot: a plain `ab-test.ts` or
@@ -116,13 +124,16 @@ const TEST_FOLDERS: &[&str] =
 fn names_script_test(stem: &str) -> bool {
     let kind = stem.rsplit_once('.').map_or("", |(_, kind)| kind);
     let is_test_kind = ["test", "spec"].iter().any(|end| {
-        kind.strip_suffix(end).is_some_and(|before| before.is_empty() || before.ends_with('-'))
+        kind.strip_suffix(end)
+            .is_some_and(|before| before.is_empty() || before.ends_with('-'))
     });
     is_test_kind || ["e2e", "test-support"].contains(&kind) || stem.ends_with("_test") || stem.ends_with("_spec")
 }
 
 pub fn is_test(file: &str) -> bool {
-    let (folders, name) = file.rsplit_once('/').map_or(("", file), |(folders, name)| (folders, name));
+    let (folders, name) = file
+        .rsplit_once('/')
+        .map_or(("", file), |(folders, name)| (folders, name));
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     folders.split('/').any(|folder| TEST_FOLDERS.contains(&folder))
         || stem.ends_with(".test")
@@ -132,16 +143,27 @@ pub fn is_test(file: &str) -> bool {
 }
 
 pub fn is_generated(text: &str) -> bool {
-    text.lines().take(5).any(|line| line.contains("@generated") || line.contains("DO NOT EDIT"))
+    text.lines()
+        .take(5)
+        .any(|line| line.contains("@generated") || line.contains("DO NOT EDIT"))
 }
 
-const MANIFESTS: &[&str] = &["package.json", "pom.xml", "build.gradle", "build.gradle.kts", "Cargo.toml"];
+const MANIFESTS: &[&str] = &[
+    "package.json",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "Cargo.toml",
+];
 
 pub fn package_of(project: &Path, file: &str) -> String {
     let mut folder = file;
     while let Some((parent, _)) = folder.rsplit_once('/') {
         folder = parent;
-        if MANIFESTS.iter().any(|manifest| project.join(folder).join(manifest).is_file()) {
+        if MANIFESTS
+            .iter()
+            .any(|manifest| project.join(folder).join(manifest).is_file())
+        {
             return folder.to_string();
         }
     }

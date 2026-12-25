@@ -23,14 +23,22 @@ pub const RUNS: &[&str] = &[
     "copy_in",
 ];
 
-const CHANGES: &[&str] = &["execute", "execute_batch", "execute_many", "batch_execute", "insert", "copy_in"];
+const CHANGES: &[&str] = &[
+    "execute",
+    "execute_batch",
+    "execute_many",
+    "batch_execute",
+    "insert",
+    "copy_in",
+];
 
 const NAMES: usize = 4;
 const WRAPS: &[&str] = &["AssertSqlSafe", "from", "new"];
 const FORMATS: &[&str] = &["format", "concat", "formatcp", "concatcp", "formatdoc", "indoc"];
 
-const VERBS: &[&str] =
-    &["insert", "update", "delete", "merge", "create", "alter", "drop", "truncate", "replace", "upsert"];
+const VERBS: &[&str] = &[
+    "insert", "update", "delete", "merge", "create", "alter", "drop", "truncate", "replace", "upsert",
+];
 
 pub fn writes(view: &View, call: u32, statement: Option<u32>) -> bool {
     let method = callee(view, call).unwrap_or_default();
@@ -46,7 +54,9 @@ pub fn literal_of(view: &View, node: u32) -> Option<String> {
     if view.kind(base) == "identifier" {
         let name = view.text(base);
         let holder = declaration(view, base, name).filter(|held| view.kind(*held) == "let_declaration");
-        let value = holder.or_else(|| constant(view, name)).and_then(|held| view.field(held, "value"));
+        let value = holder
+            .or_else(|| constant(view, name))
+            .and_then(|held| view.field(held, "value"));
         if let Some(value) = value {
             links.extend(chain(view, value));
         }
@@ -63,8 +73,14 @@ fn constant(view: &View, name: &str) -> Option<u32> {
 
 fn unseen(view: &View, node: u32) -> bool {
     chain(view, node).into_iter().any(|link| {
-        let named = view.field(link, "macro").is_some_and(|name| view.text(name).contains("file"));
-        let given = if view.kind(link) == "call_expression" { arguments(view, link) } else { vec![link] };
+        let named = view
+            .field(link, "macro")
+            .is_some_and(|name| view.text(name).contains("file"));
+        let given = if view.kind(link) == "call_expression" {
+            arguments(view, link)
+        } else {
+            vec![link]
+        };
         let elsewhere = given.first().is_some_and(|first| {
             let text = view.text(*first).trim_start_matches('&');
             let last = text.rsplit("::").next().unwrap_or_default();
@@ -83,7 +99,8 @@ fn text_in(view: &View, link: u32) -> Option<u32> {
         "string_literal" | "raw_string_literal" => Some(link),
         "macro_invocation" => {
             let name = view.field(link, "macro").map_or("", |name| view.text(name));
-            view.below(link).find(|node| !name.contains("file") && is_text(view, *node))
+            view.below(link)
+                .find(|node| !name.contains("file") && is_text(view, *node))
         }
         _ => None,
     }
@@ -94,11 +111,17 @@ fn formatted(view: &View, given: u32, names: usize) -> Option<String> {
     if view.kind(base) == "identifier" {
         let held = declaration(view, base, view.text(base)).filter(|held| view.kind(*held) == "let_declaration")?;
         let is_kept = names > 0 && !view.text(held).starts_with("let mut ");
-        return view.field(held, "value").filter(|_| is_kept).and_then(|value| formatted(view, value, names - 1));
+        return view
+            .field(held, "value")
+            .filter(|_| is_kept)
+            .and_then(|value| formatted(view, value, names - 1));
     }
     if view.kind(base) == "call_expression" {
         let is_wrapper = callee(view, base).is_some_and(|name| WRAPS.contains(&name));
-        return arguments(view, base).first().filter(|_| is_wrapper).and_then(|inner| formatted(view, *inner, names));
+        return arguments(view, base)
+            .first()
+            .filter(|_| is_wrapper)
+            .and_then(|inner| formatted(view, *inner, names));
     }
     if is_text(view, base) {
         return literal(view, base);
@@ -121,7 +144,12 @@ fn literal(view: &View, link: u32) -> Option<String> {
     } else {
         text_in(view, link)
     };
-    found.map(|node| view.text(node).trim_start_matches(['r', '#']).trim_start_matches('"').to_string())
+    found.map(|node| {
+        view.text(node)
+            .trim_start_matches(['r', '#'])
+            .trim_start_matches('"')
+            .to_string()
+    })
 }
 
 fn without_comments(sql: &str) -> &str {
@@ -140,7 +168,9 @@ fn without_comments(sql: &str) -> &str {
 
 fn changes(sql: &str) -> bool {
     let lower = without_comments(sql).to_ascii_lowercase();
-    let mut words = lower.split(|letter: char| !letter.is_ascii_alphabetic()).filter(|word| !word.is_empty());
+    let mut words = lower
+        .split(|letter: char| !letter.is_ascii_alphabetic())
+        .filter(|word| !word.is_empty());
     match words.next() {
         Some("with") => {
             let words: Vec<&str> = words.collect();

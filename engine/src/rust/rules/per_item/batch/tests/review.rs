@@ -57,9 +57,18 @@ async fn copy(pool: &PgPool, users: &mut [User], seen: &mut Vec<i64>) -> sqlx::R
         )
     };
     for (name, keep) in [
-        ("id-assigned-at-once", "user.group_id = add_group(pool, &user.name).await?;"),
-        ("id-assigned-later", "let id = add_group(pool, &user.name).await?;\n        user.group_id = id;"),
-        ("id-wrapped", "user.group_id = Some(add_group(pool, &user.name).await?);"),
+        (
+            "id-assigned-at-once",
+            "user.group_id = add_group(pool, &user.name).await?;",
+        ),
+        (
+            "id-assigned-later",
+            "let id = add_group(pool, &user.name).await?;\n        user.group_id = id;",
+        ),
+        (
+            "id-wrapped",
+            "user.group_id = Some(add_group(pool, &user.name).await?);",
+        ),
     ] {
         assert_eq!(io(name, &copy(keep)), Vec::<usize>::new(), "{name}");
     }
@@ -91,9 +100,18 @@ async fn place(pool: &PgPool, orders: &[Order]) -> sqlx::Result<()> {{
     let line = "sqlx::query(\"insert into lines (order_id) values ($1)\").bind(id).execute(pool).await?;";
     let bound = io("id-bound-again", &orders(first, line));
     assert!(!bound.contains(&8), "{bound:?}");
-    let helped = io("id-given-to-a-helper", &orders(first, "add_line(pool, id, &order.note).await?;"));
+    let helped = io(
+        "id-given-to-a-helper",
+        &orders(first, "add_line(pool, id, &order.note).await?;"),
+    );
     assert!(!helped.contains(&8), "{helped:?}");
-    assert_eq!(io("id-only-logged-still", &orders(first, "tracing::debug!(id, \"placed\");")), vec![8]);
+    assert_eq!(
+        io(
+            "id-only-logged-still",
+            &orders(first, "tracing::debug!(id, \"placed\");")
+        ),
+        vec![8]
+    );
 }
 
 #[test]
@@ -119,7 +137,10 @@ fn load(conn: &mut PgConnection, names: &[String]) -> anyhow::Result<Vec<Type>> 
     };
     for (name, missing) in [
         ("error-by-ok-or-else", "known.ok_or_else(|| not_found(name).into())"),
-        ("error-in-a-match", "match known { Some(found) => Ok(found), None => Err(not_found(name).into()) }"),
+        (
+            "error-in-a-match",
+            "match known { Some(found) => Ok(found), None => Err(not_found(name).into()) }",
+        ),
     ] {
         assert_eq!(io(name, &find(missing)).len(), 1, "{name}");
     }
@@ -188,9 +209,16 @@ async fn place(pool: &PgPool, orders: &[Order]) -> sqlx::Result<()> {{
         "\n                .bind(KEY).bind(line).execute(pool).await?;\n        }"
     );
     let values = "diesel::insert_into(lines::table).values(&Line { order_id: KEY }).execute(conn)?;";
-    for (name, then) in [("checked-query", checked), ("inner-loop", nested), ("struct-of-values", values)] {
+    for (name, then) in [
+        ("checked-query", checked),
+        ("inner-loop", nested),
+        ("struct-of-values", values),
+    ] {
         assert!(!io(name, &place(&then.replace("KEY", "id"))).contains(&4), "{name}");
-        assert!(io(&format!("{name}-own"), &place(&then.replace("KEY", "order.buyer"))).contains(&4), "{name} control");
+        assert!(
+            io(&format!("{name}-own"), &place(&then.replace("KEY", "order.buyer"))).contains(&4),
+            "{name} control"
+        );
     }
 }
 

@@ -120,8 +120,12 @@ fn a_schema_whose_type_cannot_be_read_or_is_already_checked_stays_silent() {
 
 #[test]
 fn a_schema_in_another_package_stays_silent() {
-    let files =
-        [("app/package.json", "{}"), ("app/schema.ts", SCHEMA), ("sdk/package.json", "{}"), ("sdk/user.ts", WRITTEN)];
+    let files = [
+        ("app/package.json", "{}"),
+        ("app/schema.ts", SCHEMA),
+        ("sdk/package.json", "{}"),
+        ("sdk/user.ts", WRITTEN),
+    ];
     assert_eq!(reported("layers", &files), []);
 }
 
@@ -159,10 +163,19 @@ fn user(body: &str) -> String {
 fn an_optional_field_may_say_undefined_and_must_under_exact_optional_property_types() {
     let plain = user("id: string; nick?: string");
     let explicit = user("id: string; nick?: string | undefined");
-    let strict = ("tsconfig.base.json", r#"{ "compilerOptions": { "exactOptionalPropertyTypes": true } }"#);
+    let strict = (
+        "tsconfig.base.json",
+        r#"{ "compilerOptions": { "exactOptionalPropertyTypes": true } }"#,
+    );
     let extended = ("tsconfig.json", r#"{ "extends": "./tsconfig.base.json" }"#);
-    assert_eq!(reported("loose", &[("src/a.ts", &plain)]), [at("restated-schema", "src/a.ts", 3)]);
-    assert_eq!(reported("explicit", &[("src/a.ts", &explicit)]), [at("restated-schema", "src/a.ts", 3)]);
+    assert_eq!(
+        reported("loose", &[("src/a.ts", &plain)]),
+        [at("restated-schema", "src/a.ts", 3)]
+    );
+    assert_eq!(
+        reported("explicit", &[("src/a.ts", &explicit)]),
+        [at("restated-schema", "src/a.ts", 3)]
+    );
     silent("exact", &[strict, extended, ("src/a.ts", &plain)]);
     let found = reported("exact-explicit", &[strict, extended, ("src/a.ts", &explicit)]);
     assert_eq!(found, [at("restated-schema", "src/a.ts", 3)]);
@@ -176,10 +189,19 @@ fn a_refinement_that_may_narrow_the_type_stays_silent() {
             "import {{ z }} from 'zod';\nexport const userSchema = z.object({{ id: z.string(), kind: {check} }});\n{written}"
         )
     };
-    silent("inferred-predicate", &[("src/a.ts", &schema("z.string().nullable().refine((v) => v !== null)"))]);
-    silent("named-check", &[("src/a.ts", &schema("z.string().nullable().refine(isKind)"))]);
+    silent(
+        "inferred-predicate",
+        &[("src/a.ts", &schema("z.string().nullable().refine((v) => v !== null)"))],
+    );
+    silent(
+        "named-check",
+        &[("src/a.ts", &schema("z.string().nullable().refine(isKind)"))],
+    );
     let typed = schema("z.string().nullable().refine((v): boolean => v !== '')");
-    assert_eq!(reported("boolean-check", &[("src/a.ts", &typed)]), [at("restated-schema", "src/a.ts", 3)]);
+    assert_eq!(
+        reported("boolean-check", &[("src/a.ts", &typed)]),
+        [at("restated-schema", "src/a.ts", 3)]
+    );
 }
 
 #[test]
@@ -208,7 +230,10 @@ fn a_type_that_cannot_be_replaced_where_it_stands_stays_silent() {
 #[test]
 fn a_field_that_refers_to_an_optional_or_unread_schema_stays_silent() {
     let written = "export interface User { id: string; nick: TNick }\n";
-    for (index, nick) in ["z.string().optional()", "z.string().transform(Number)"].iter().enumerate() {
+    for (index, nick) in ["z.string().optional()", "z.string().transform(Number)"]
+        .iter()
+        .enumerate()
+    {
         let source = format!(
             "import {{ z }} from 'zod';\nexport const ZNick = {nick};\nexport type TNick = z.infer<typeof ZNick>;\n\
              export const userSchema = z.object({{ id: z.string(), nick: ZNick }});\n{written}"

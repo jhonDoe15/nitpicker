@@ -13,24 +13,15 @@ fn status(constants: &str) -> String {
 
 fn run(case: &str, entity: &str, base: &str, head: &str, extra: &[(&str, &str)]) -> usize {
     let (base, head) = (status(base), status(head));
-    let mut after = vec![
-        ("src/a/Order.java", entity),
-        ("src/a/Status.java", head.as_str()),
-    ];
+    let mut after = vec![("src/a/Order.java", entity), ("src/a/Status.java", head.as_str())];
     after.extend_from_slice(extra);
-    let before = [
-        ("src/a/Order.java", entity),
-        ("src/a/Status.java", base.as_str()),
-    ];
+    let before = [("src/a/Order.java", entity), ("src/a/Status.java", base.as_str())];
     found(case, &before, &after).len()
 }
 
 #[test]
 fn a_stored_position_or_name_that_changes_is_reported() {
-    assert_eq!(
-        run("insert", ENTITY, "NEW, PAID", "NEW, HELD, PAID", &[]),
-        1
-    );
+    assert_eq!(run("insert", ENTITY, "NEW, PAID", "NEW, HELD, PAID", &[]), 1);
     assert_eq!(run("reorder", ENTITY, "NEW, PAID", "PAID, NEW", &[]), 1);
     assert_eq!(run("drop-last", ENTITY, "NEW, PAID", "NEW", &[]), 1);
     assert_eq!(run("rename", NAMED, "NEW, PAID", "NEW, SETTLED", &[]), 1);
@@ -38,25 +29,13 @@ fn a_stored_position_or_name_that_changes_is_reported() {
 
 #[test]
 fn a_change_stored_rows_survive_is_silent() {
-    assert_eq!(
-        run("append", ENTITY, "NEW, PAID", "NEW, PAID, HELD", &[]),
-        0
-    );
-    assert_eq!(
-        run("name-reorder", NAMED, "NEW, PAID", "HELD, PAID, NEW", &[]),
-        0
-    );
+    assert_eq!(run("append", ENTITY, "NEW, PAID", "NEW, PAID, HELD", &[]), 0);
+    assert_eq!(run("name-reorder", NAMED, "NEW, PAID", "HELD, PAID, NEW", &[]), 0);
     let rewrite = ("db/migration/V9__s.sql", "UPDATE orders SET status = 1;\n");
-    assert_eq!(
-        run("migrated", ENTITY, "NEW, PAID", "PAID, NEW", &[rewrite]),
-        0
-    );
+    assert_eq!(run("migrated", ENTITY, "NEW, PAID", "PAID, NEW", &[rewrite]), 0);
     let converted = "package a;\nimport jakarta.persistence.*;\n@Entity\nclass Order {\n  \
         @Convert(converter = C.class)\n  private Status status;\n}\n";
-    assert_eq!(
-        run("converted", converted, "NEW, PAID", "PAID, NEW", &[]),
-        0
-    );
+    assert_eq!(run("converted", converted, "NEW, PAID", "PAID, NEW", &[]), 0);
     let plain = "package a;\nclass Order {\n  private Status status;\n}\n";
     assert_eq!(run("not-stored", plain, "NEW, PAID", "PAID, NEW", &[]), 0);
     let automatic = (
@@ -64,10 +43,7 @@ fn a_change_stored_rows_survive_is_silent() {
         "package a;\nimport jakarta.persistence.*;\n@Converter(autoApply = true)\n\
          class C implements AttributeConverter<Status, String> {}\n",
     );
-    assert_eq!(
-        run("auto", ENTITY, "NEW, PAID", "PAID, NEW", &[automatic]),
-        0
-    );
+    assert_eq!(run("auto", ENTITY, "NEW, PAID", "PAID, NEW", &[automatic]), 0);
 }
 
 #[test]
@@ -78,14 +54,8 @@ fn a_renamed_constant_keeps_its_position_and_converters_are_honoured() {
         "package a;\nimport jakarta.persistence.*;\n@Converter(autoApply = true)\n\
          class StatusAttributeConverter extends CodeConverter<Status> {}\n",
     );
-    assert_eq!(
-        run("named", ENTITY, "NEW, PAID", "PAID, NEW", &[automatic]),
-        0
-    );
-    let removed = (
-        "db/changelog/9.sql",
-        "DELETE FROM orders WHERE status = 'PAID';\n",
-    );
+    assert_eq!(run("named", ENTITY, "NEW, PAID", "PAID, NEW", &[automatic]), 0);
+    let removed = ("db/changelog/9.sql", "DELETE FROM orders WHERE status = 'PAID';\n");
     assert_eq!(run("deleted", NAMED, "NEW, PAID", "NEW", &[removed]), 0);
 }
 

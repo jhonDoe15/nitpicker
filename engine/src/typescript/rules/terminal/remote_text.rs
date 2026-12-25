@@ -16,10 +16,19 @@ pub enum Taint {
 
 const CLIENTS: [&str; 5] = ["axios", "got", "ky", "needle", "superagent"];
 const BODY_PROPERTIES: [&str; 2] = ["data", "body"];
-const LIFECYCLE_EVENTS: [&str; 7] = ["open", "close", "error", "connect", "connection", "disconnect", "listening"];
+const LIFECYCLE_EVENTS: [&str; 7] = [
+    "open",
+    "close",
+    "error",
+    "connect",
+    "connection",
+    "disconnect",
+    "listening",
+];
 const MAX_DEPTH: usize = 5;
-static SOCKET_NAME: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(?:ws|wss|socket|websocket|webSocket|hot|channel|ipc|connection|conn)$|Socket$").expect("pattern"));
+static SOCKET_NAME: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:ws|wss|socket|websocket|webSocket|hot|channel|ipc|connection|conn)$|Socket$").expect("pattern")
+});
 
 /// `plainName`: the name of an identifier or of the property a plain member reads, under type wrappers.
 pub fn plain_name(node: Option<Node>) -> String {
@@ -43,7 +52,9 @@ enum Link<'v> {
 
 fn apply(step: &Step, inner: Option<Taint>) -> Option<Taint> {
     match step {
-        Step::Reader(reader) => (inner == Some(Taint::Response)).then(|| if reader == "text" { Taint::Text } else { Taint::Body }),
+        Step::Reader(reader) => {
+            (inner == Some(Taint::Response)).then(|| if reader == "text" { Taint::Text } else { Taint::Body })
+        }
         Step::Member(member) => {
             let body = inner == Some(Taint::Body)
                 || (inner == Some(Taint::Response) && has_body_name(&member_name(*member).unwrap_or_default()));
@@ -63,20 +74,27 @@ fn peel(node: Node) -> Node {
 }
 
 fn is_socket_callback(function: Node) -> bool {
-    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
     let arguments = call.list("arguments");
     let event = string_value(arguments.first().copied().flatten()).unwrap_or_default();
     if arguments.get(1).copied().flatten() != Some(function) || LIFECYCLE_EVENTS.contains(&event.as_str()) {
         return false;
     }
-    let callee = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression"));
+    let callee = call
+        .node("callee")
+        .map(unwrapped)
+        .filter(|callee| callee.is("MemberExpression"));
     callee.is_some_and(|callee| {
         member_name(callee).as_deref() == Some("on") && SOCKET_NAME.is_match(&plain_name(callee.node("object")))
     })
 }
 
 fn call_link(call: Node) -> Link {
-    let Some(callee) = call.node("callee").map(unwrapped) else { return Link::Result(None) };
+    let Some(callee) = call.node("callee").map(unwrapped) else {
+        return Link::Result(None);
+    };
     if callee.is("Identifier") {
         let name = callee.name().unwrap_or_default();
         return Link::Result((name == "fetch" || CLIENTS.contains(&&*name)).then_some(Taint::Response));
@@ -84,12 +102,18 @@ fn call_link(call: Node) -> Link {
     if !callee.is("MemberExpression") {
         return Link::Result(None);
     }
-    let Some(object) = callee.node("object") else { return Link::Result(None) };
+    let Some(object) = callee.node("object") else {
+        return Link::Result(None);
+    };
     if object.is("Identifier") && CLIENTS.contains(&plain_name(Some(object)).as_str()) {
         return Link::Result(Some(Taint::Response));
     }
     let reader = member_name(callee).unwrap_or_default();
-    if reader == "json" || reader == "text" { Link::Next(object, Step::Reader(reader)) } else { Link::Result(None) }
+    if reader == "json" || reader == "text" {
+        Link::Next(object, Step::Reader(reader))
+    } else {
+        Link::Result(None)
+    }
 }
 
 fn property_key_name(name: Node) -> Option<String> {
@@ -110,16 +134,26 @@ fn destructured(source: Option<Taint>, declarator: Node, name: Node) -> Option<T
 
 fn parameter_taint(node: Node, name: Node) -> Option<Taint> {
     let function = node.is("ArrowFunctionExpression") || node.is("FunctionExpression");
-    let first = if function { node.list("params").first().copied().flatten() } else { None };
+    let first = if function {
+        node.list("params").first().copied().flatten()
+    } else {
+        None
+    };
     let in_first = first.is_some_and(|first| name.start() >= first.start() && name.end() <= first.end());
     if !(in_first && is_socket_callback(node)) {
         return None;
     }
-    Some(if name.parent().is_some_and(|parent| parent.is("Property")) { Taint::Text } else { Taint::Body })
+    Some(if name.parent().is_some_and(|parent| parent.is("Property")) {
+        Taint::Text
+    } else {
+        Taint::Body
+    })
 }
 
 fn declared_link<'v>(definition: &Def<'v>) -> Link<'v> {
-    if definition.node.is("VariableDeclarator") && let Some(init) = definition.node.node("init") {
+    if definition.node.is("VariableDeclarator")
+        && let Some(init) = definition.node.node("init")
+    {
         return Link::Next(init, Step::Declared(definition.node, definition.name));
     }
     Link::Result(parameter_taint(definition.node, definition.name))

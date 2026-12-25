@@ -84,8 +84,12 @@ impl<'a> View<'a> {
     fn declare(&mut self) {
         for (id, module) in &self.index.modules {
             for found in &module.types {
-                self.types.entry(found.name).and_modify(|known| *known = None).or_insert(Some((id.as_str(), found)));
-                self.members.extend(found.members.iter().map(|member| (member.name, member)));
+                self.types
+                    .entry(found.name)
+                    .and_modify(|known| *known = None)
+                    .or_insert(Some((id.as_str(), found)));
+                self.members
+                    .extend(found.members.iter().map(|member| (member.name, member)));
                 self.bridges.extend(found.bridges.iter().copied());
                 for supertype in &found.supertypes {
                     self.subtypes.entry(*supertype).or_default().push(found.name);
@@ -144,14 +148,19 @@ impl<'a> View<'a> {
         let text = self.index.names.text(symbol);
         let owner = self.owner_of(symbol)?;
         let Some((_, signature)) = text.split_once('#') else {
-            return self.mentioned(owner).then_some("named in a source that the class files show no use in");
+            return self
+                .mentioned(owner)
+                .then_some("named in a source that the class files show no use in");
         };
         if CALLED_BY_THE_PLATFORM.contains(&signature) {
             return Some("the platform calls it");
         }
         let virtual_method = signature.contains('(')
             && !signature.starts_with('<')
-            && self.members.get(&symbol).is_some_and(|member| member.access & PUBLIC_OR_PROTECTED != 0 && member.access & STATIC == 0);
+            && self
+                .members
+                .get(&symbol)
+                .is_some_and(|member| member.access & PUBLIC_OR_PROTECTED != 0 && member.access & STATIC == 0);
         (virtual_method && self.extends_outside(owner)).then_some("it may override a method outside the build")
     }
 
@@ -159,9 +168,13 @@ impl<'a> View<'a> {
         let Some(found) = self.type_of(name) else { return false };
         let text = self.index.names.text(name);
         let simple = text.rsplit(['/', '$']).next().unwrap_or(text);
-        let Some(word) = self.index.names.find(simple) else { return false };
+        let Some(word) = self.index.names.find(simple) else {
+            return false;
+        };
         let own = found.source.as_ref().map(|path| path.to_string_lossy());
-        let top = own.as_ref().is_some_and(|path| path.ends_with(&format!("{simple}.java")));
+        let top = own
+            .as_ref()
+            .is_some_and(|path| path.ends_with(&format!("{simple}.java")));
         let referring = self.referring.get(&name);
         self.mentions.get(&word).into_iter().flatten().any(|(file, count)| {
             let path = self.index.names.text(*file);
@@ -174,7 +187,10 @@ impl<'a> View<'a> {
     }
 
     pub fn overriders(&self, method: Symbol) -> Answer<Vec<Symbol>> {
-        self.answer(method, self.overriders.get(&method).into_iter().flatten().copied().collect())
+        self.answer(
+            method,
+            self.overriders.get(&method).into_iter().flatten().copied().collect(),
+        )
     }
 
     pub fn overridden(&self, method: Symbol) -> Vec<Symbol> {
@@ -187,7 +203,9 @@ impl<'a> View<'a> {
         let outside = |supertype: &Symbol| {
             self.type_of(*supertype).is_none() && self.index.names.text(*supertype) != "java/lang/Object"
         };
-        all.iter().filter_map(|name| self.type_of(*name)).any(|found| found.supertypes.iter().any(outside))
+        all.iter()
+            .filter_map(|name| self.type_of(*name))
+            .any(|found| found.supertypes.iter().any(outside))
     }
 
     pub fn published(&self, symbol: Symbol) -> Answer<bool> {
@@ -204,7 +222,9 @@ impl<'a> View<'a> {
         }
         let mut unsaid = false;
         for name in through {
-            let Some((module, _)) = self.types.get(&name).copied().flatten() else { continue };
+            let Some((module, _)) = self.types.get(&name).copied().flatten() else {
+                continue;
+            };
             if !self.visible(name) {
                 continue;
             }
@@ -233,15 +253,23 @@ impl<'a> View<'a> {
 
     pub fn named(&self, symbol: Symbol) -> bool {
         let text = self.index.names.text(symbol);
-        let (owner, member) = text.split_once('#').map_or((text, None), |(owner, member)| (owner, Some(member)));
+        let (owner, member) = text
+            .split_once('#')
+            .map_or((text, None), |(owner, member)| (owner, Some(member)));
         let simple = member.map(|member| member.split(['(', ':']).next().unwrap_or(member));
         let dotted = owner.replace(['/', '$'], ".");
         let spellings = match simple {
             Some(name) => vec![name.to_string(), format!("{dotted}#{name}"), format!("{dotted}.{name}")],
             None => vec![dotted, owner.replace('/', ".")],
         };
-        let ids: Vec<Symbol> = spellings.iter().filter_map(|spelling| self.index.names.find(spelling)).collect();
-        self.index.modules.values().any(|module: &Module| ids.iter().any(|id| module.named.contains(id)))
+        let ids: Vec<Symbol> = spellings
+            .iter()
+            .filter_map(|spelling| self.index.names.find(spelling))
+            .collect();
+        self.index
+            .modules
+            .values()
+            .any(|module: &Module| ids.iter().any(|id| module.named.contains(id)))
     }
 
     pub fn blind(&self, module: &str) -> Option<&str> {

@@ -7,8 +7,13 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::syntax::{member_name, unwrapped};
 
 const MODEL_REQUESTS: [&str; 3] = ["create", "parse", "generate"];
-const PLAIN_COMMANDS: [&str; 5] =
-    ["ConverseCommand", "InvokeModelCommand", "PublishCommand", "SendEmailCommand", "SendMessageCommand"];
+const PLAIN_COMMANDS: [&str; 5] = [
+    "ConverseCommand",
+    "InvokeModelCommand",
+    "PublishCommand",
+    "SendEmailCommand",
+    "SendMessageCommand",
+];
 
 pub struct ClientRequest {
     pub kind: ClientKind,
@@ -28,13 +33,19 @@ impl ClientRequest {
 
 fn is_command(name: &str) -> bool {
     let word = |character: char| character.is_ascii_alphanumeric() || character == '_';
-    name.strip_suffix("Command").is_some_and(|rest| !rest.is_empty() && rest.chars().all(word))
+    name.strip_suffix("Command")
+        .is_some_and(|rest| !rest.is_empty() && rest.chars().all(word))
 }
 
 fn command_name<'v>(file: &File<'_, '_, 'v>, argument: Node<'v>) -> Option<String> {
     let built = resolve_constant(file.scopes, argument);
-    let callee = built.node("callee").filter(|callee| built.is("NewExpression") && callee.is("Identifier"))?;
-    callee.name().map(|name| name.into_owned()).filter(|name| is_command(name))
+    let callee = built
+        .node("callee")
+        .filter(|callee| built.is("NewExpression") && callee.is("Identifier"))?;
+    callee
+        .name()
+        .map(|name| name.into_owned())
+        .filter(|name| is_command(name))
 }
 
 fn namespace_root<'v>(member: Node<'v>) -> Option<Node<'v>> {

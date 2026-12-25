@@ -29,7 +29,11 @@ pub fn either(states: &[State]) -> State {
     if states.contains(&State::Set) {
         return State::Set;
     }
-    if states.contains(&State::Unknown) { State::Unknown } else { State::Missing }
+    if states.contains(&State::Unknown) {
+        State::Unknown
+    } else {
+        State::Missing
+    }
 }
 
 fn is_concatenation(node: Option<Node>) -> bool {
@@ -54,13 +58,19 @@ fn visible_text<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> (String,
         pieces = pieces
             .into_iter()
             .flat_map(|piece| match piece.filter(|piece| is_concatenation(Some(*piece))) {
-                Some(join) => vec![resolved_value(scopes, join.node("left")), resolved_value(scopes, join.node("right"))],
+                Some(join) => vec![
+                    resolved_value(scopes, join.node("left")),
+                    resolved_value(scopes, join.node("right")),
+                ],
                 None => vec![piece],
             })
             .collect();
     }
     let texts: Vec<(String, bool)> = pieces.into_iter().map(piece_text).collect();
-    (texts.iter().map(|(text, _)| text.as_str()).collect(), texts.iter().all(|(_, complete)| *complete))
+    (
+        texts.iter().map(|(text, _)| text.as_str()).collect(),
+        texts.iter().all(|(_, complete)| *complete),
+    )
 }
 
 /// `textOf`: the text a value is known to make.
@@ -71,13 +81,26 @@ pub fn text_of<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Option<St
 
 fn setting_value(rest: &str) -> String {
     let decoded = ENCODED_EQUALS.replace_all(rest, "=");
-    let Some(first) = decoded.char_indices().find(|(_, char)| !SEPARATORS.contains(char)).map(|(at, _)| at) else { return String::new() };
-    SETTING.find(&decoded[first..]).map(|found| found.as_str().to_string()).unwrap_or_default()
+    let Some(first) = decoded
+        .char_indices()
+        .find(|(_, char)| !SEPARATORS.contains(char))
+        .map(|(at, _)| at)
+    else {
+        return String::new();
+    };
+    SETTING
+        .find(&decoded[first..])
+        .map(|found| found.as_str().to_string())
+        .unwrap_or_default()
 }
 
 /// `carriesTimeout`: the text sets `statement_timeout` or `query_timeout` to something other than zero.
 pub fn carries_timeout(text: &str) -> bool {
-    TIMEOUT_KEYS.iter().any(|key| text.split(key).skip(1).any(|rest| !ZERO_VALUE.is_match(&setting_value(rest))))
+    TIMEOUT_KEYS.iter().any(|key| {
+        text.split(key)
+            .skip(1)
+            .any(|rest| !ZERO_VALUE.is_match(&setting_value(rest)))
+    })
 }
 
 pub fn text_state<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>, unknown_text: State) -> State {
@@ -98,7 +121,11 @@ pub struct Options<'c, 'a, 's> {
 /// `optionsOf`: the options of an object a value resolves to.
 pub fn options_of<'c, 'a, 's>(scopes: &'c Scopes<'a, 's>, node: Option<Node<'s>>) -> Option<Options<'c, 'a, 's>> {
     let object = resolved_value(scopes, Some(node?)).filter(|object| object.is("ObjectExpression"))?;
-    let mut options = Options { scopes, entries: Vec::new(), opaque: false };
+    let mut options = Options {
+        scopes,
+        entries: Vec::new(),
+        opaque: false,
+    };
     let mut items = object.nodes("properties");
     for _ in 0..MAX_SPREADS {
         let mut next = Vec::new();
@@ -127,7 +154,10 @@ pub fn options_of<'c, 'a, 's>(scopes: &'c Scopes<'a, 's>, node: Option<Node<'s>>
 impl<'s> Options<'_, '_, 's> {
     /// `valueOf`: the value of the last entry of that key.
     pub fn value_of(&self, key: &str) -> Option<Node<'s>> {
-        self.entries.iter().rfind(|entry| static_key(**entry).as_deref() == Some(key)).and_then(|entry| entry.node("value"))
+        self.entries
+            .iter()
+            .rfind(|entry| static_key(**entry).as_deref() == Some(key))
+            .and_then(|entry| entry.node("value"))
     }
 
     fn absent_state(&self) -> State {
@@ -159,11 +189,15 @@ impl<'s> Options<'_, '_, 's> {
 
 /// `postgresOptionsState`: a pg connection string or options object.
 pub fn postgres_options_state<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> State {
-    let Some(node) = node.filter(|node| !is_env_read(*node)) else { return State::Missing };
+    let Some(node) = node.filter(|node| !is_env_read(*node)) else {
+        return State::Missing;
+    };
     if text_of(scopes, Some(node)).is_some() {
         return text_state(scopes, Some(node), State::Missing);
     }
-    let Some(options) = options_of(scopes, Some(node)) else { return State::Unknown };
+    let Some(options) = options_of(scopes, Some(node)) else {
+        return State::Unknown;
+    };
     either(&[
         options.key_state("statement_timeout"),
         options.key_state("query_timeout"),
@@ -174,6 +208,11 @@ pub fn postgres_options_state<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>
 
 /// `referencesOfDeclaredVariable`: the references of the name a declarator declares.
 pub fn references_of_declared<'s>(scopes: &Scopes<'_, 's>, declarator: Option<Node<'s>>) -> Vec<Reference<'s>> {
-    let id = declarator.filter(|declarator| declarator.is("VariableDeclarator")).and_then(|declarator| declarator.node("id")).filter(|id| id.is("Identifier"));
-    id.and_then(|id| variable_of(scopes, id)).map(|variable| scopes.references(variable)).unwrap_or_default()
+    let id = declarator
+        .filter(|declarator| declarator.is("VariableDeclarator"))
+        .and_then(|declarator| declarator.node("id"))
+        .filter(|id| id.is("Identifier"));
+    id.and_then(|id| variable_of(scopes, id))
+        .map(|variable| scopes.references(variable))
+        .unwrap_or_default()
 }

@@ -96,12 +96,17 @@ impl<'v, 'f> Sites<'v, 'f> {
     pub fn of(view: &'v View<'f>) -> Self {
         let renamed = view.all().filter(|node| view.kind(*node) == "use_as_clause");
         let aliases = renamed.filter_map(|node| Some(view.text(view.field(node, "alias")?)));
-        Self { view, names: NAMES.iter().copied().chain(aliases).collect() }
+        Self {
+            view,
+            names: NAMES.iter().copied().chain(aliases).collect(),
+        }
     }
 
     pub fn site(&self, call: u32) -> Option<(Kind, String)> {
         let view = self.view;
-        let written = view.field(call, "function").filter(|function| view.kind(*function) != "field_expression")?;
+        let written = view
+            .field(call, "function")
+            .filter(|function| view.kind(*function) != "field_expression")?;
         if !self.names.contains(view.text(written).rsplit("::").next()?.trim()) {
             return None;
         }
@@ -140,7 +145,10 @@ pub fn built(view: &View, call: u32) -> bool {
         let Some(access) = view.parent(at).filter(|outer| view.kind(*outer) == "field_expression") else {
             return false;
         };
-        let Some(next) = view.parent(access).filter(|outer| view.kind(*outer) == "call_expression") else {
+        let Some(next) = view
+            .parent(access)
+            .filter(|outer| view.kind(*outer) == "call_expression")
+        else {
             return false;
         };
         if callee(view, next) == Some("build") {
@@ -151,11 +159,18 @@ pub fn built(view: &View, call: u32) -> bool {
 }
 
 pub fn in_a_browser(view: &View, node: u32) -> bool {
-    if Path::new(&view.file.path).iter().rev().take(2).any(|part| matches!(part.to_str(), Some("wasm" | "wasm.rs"))) {
+    if Path::new(&view.file.path)
+        .iter()
+        .rev()
+        .take(2)
+        .any(|part| matches!(part.to_str(), Some("wasm" | "wasm.rs")))
+    {
         return true;
     }
     std::iter::successors(Some(node), |at| view.parent(*at)).any(|item| {
-        attributes(view, item).iter().any(|one| one.contains("cfg(") && one.contains("wasm") && !one.contains("not("))
+        attributes(view, item)
+            .iter()
+            .any(|one| one.contains("cfg(") && one.contains("wasm") && !one.contains("not("))
     })
 }
 

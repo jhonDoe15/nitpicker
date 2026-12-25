@@ -12,8 +12,17 @@ use crate::rust::rules::support::{View, callee, receiver, report};
 pub const ID: &str = "no-hash-order-output";
 
 /// Methods that walk a hash collection in the hasher's order.
-const WALKS: &[&str] =
-    &["iter", "iter_mut", "keys", "values", "values_mut", "into_iter", "into_keys", "into_values", "drain"];
+const WALKS: &[&str] = &[
+    "iter",
+    "iter_mut",
+    "keys",
+    "values",
+    "values_mut",
+    "into_iter",
+    "into_keys",
+    "into_values",
+    "drain",
+];
 
 /// Reports hash-ordered items reaching ordered output.
 pub struct HashOrderOutput;
@@ -46,7 +55,11 @@ struct Facts<'a, 'f> {
 
 impl Facts<'_, '_> {
     fn hashed(&self, node: u32) -> bool {
-        let known = |read: u32| self.bindings.resolve(read).map_or(Hint::Unknown, |binding| binding.hint.clone());
+        let known = |read: u32| {
+            self.bindings
+                .resolve(read)
+                .map_or(Hint::Unknown, |binding| binding.hint.clone())
+        };
         matches!(self.typer.value(node, &known), Hint::Written(text) if seeded(&text))
     }
 }
@@ -72,7 +85,10 @@ impl crate::engine::FileRule for HashOrderOutput {
     }
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let view = View::of(file);
-        let facts = Facts { typer: Typer::new(&view), bindings: view.bindings() };
+        let facts = Facts {
+            typer: Typer::new(&view),
+            bindings: view.bindings(),
+        };
         for node in view.all() {
             let found = match view.kind(node) {
                 "call_expression" if callee(&view, node).is_some_and(|name| WALKS.contains(&name)) => {

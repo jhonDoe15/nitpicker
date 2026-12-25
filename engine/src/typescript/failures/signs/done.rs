@@ -32,8 +32,14 @@ fn says_done(value: &Expression) -> bool {
 
 fn sets_done(object: &ObjectExpression) -> bool {
     object.properties.iter().any(|property| {
-        let ObjectPropertyKind::ObjectProperty(property) = property else { return false };
-        let Some(key) = property.key.static_name().and_then(|name| name.as_str().map(str::to_string)) else {
+        let ObjectPropertyKind::ObjectProperty(property) = property else {
+            return false;
+        };
+        let Some(key) = property
+            .key
+            .static_name()
+            .and_then(|name| name.as_str().map(str::to_string))
+        else {
             return false;
         };
         let value = property.value.get_inner_expression();

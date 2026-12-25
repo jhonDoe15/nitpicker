@@ -1,9 +1,9 @@
 //! Expressions. javac's parser folds adjacent string literals of a `+` chain into one literal, and a `-` written
 //! before a decimal integer literal into a negative literal.
 use super::tree::{Build, token};
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::children;
 use tree_sitter::Node;
-use crate::engine::nodes::sitter::code_children;
 
 mod kinds;
 mod patterns;
@@ -17,7 +17,11 @@ pub fn operator(node: Node) -> Option<Node> {
 
 impl<'c, 't> Build<'c, 't> {
     pub fn select_dot(&self, node: Node<'t>) -> Option<usize> {
-        children(node).into_iter().filter(|part| part.kind() == ".").last().map(|part| part.start_byte())
+        children(node)
+            .into_iter()
+            .filter(|part| part.kind() == ".")
+            .last()
+            .map(|part| part.start_byte())
     }
 
     /// javac's preferred position of an expression.
@@ -29,9 +33,13 @@ impl<'c, 't> Build<'c, 't> {
                 Some(operands) => operands.last().map(Self::operand_start),
                 None => operator(node).map(|found| found.start_byte()),
             },
-            "assignment_expression" | "update_expression" => {
-                operator(node).or_else(|| children(node).into_iter().find(|part| matches!(part.kind(), "++" | "--"))).map(|found| found.start_byte())
-            }
+            "assignment_expression" | "update_expression" => operator(node)
+                .or_else(|| {
+                    children(node)
+                        .into_iter()
+                        .find(|part| matches!(part.kind(), "++" | "--"))
+                })
+                .map(|found| found.start_byte()),
             "unary_expression" => operator(node).map(|found| found.start_byte()),
             "array_access" => token(node, "["),
             "ternary_expression" => token(node, "?"),
@@ -108,7 +116,12 @@ impl<'c, 't> Build<'c, 't> {
                 }
             },
             "assignment_expression" => {
-                self.push(level, assignment_kind(operator(node).map_or("", |found| self.text(found))), at, me);
+                self.push(
+                    level,
+                    assignment_kind(operator(node).map_or("", |found| self.text(found))),
+                    at,
+                    me,
+                );
                 for side in ["left", "right"] {
                     if let Some(inner) = node.child_by_field_name(side) {
                         self.expr(inner, level + 1);
@@ -185,17 +198,28 @@ impl<'c, 't> Build<'c, 't> {
 
     /// A name before `::`: a type or an expression.
     pub fn qualifier(&mut self, part: Node<'t>, level: usize) {
-        if self.is_type(part) { self.ty(part, level) } else { self.expr(part, level) }
+        if self.is_type(part) {
+            self.ty(part, level)
+        } else {
+            self.expr(part, level)
+        }
     }
 
     /// The selected part of a field access or a call: `Outer.super.x` selects from `Outer.super`.
     pub fn qualified(&mut self, node: Node<'t>, level: usize) {
-        let Some(object) = node.child_by_field_name("object") else { return };
+        let Some(object) = node.child_by_field_name("object") else {
+            return;
+        };
         let constructor = node.child_by_field_name("constructor");
-        let outer_super = children(node).into_iter().find(|part| part.kind() == "super" && *part != object && Some(*part) != constructor);
+        let outer_super = children(node)
+            .into_iter()
+            .find(|part| part.kind() == "super" && *part != object && Some(*part) != constructor);
         match outer_super {
             Some(_) => {
-                let first = children(node).into_iter().find(|part| part.kind() == ".").map(|part| part.start_byte());
+                let first = children(node)
+                    .into_iter()
+                    .find(|part| part.kind() == ".")
+                    .map(|part| part.start_byte());
                 self.push(level, "MEMBER_SELECT", first, None);
                 self.expr(object, level + 1);
             }
@@ -211,20 +235,35 @@ impl<'c, 't> Build<'c, 't> {
                 self.ty(argument, level + 1);
             }
         }
-        let name = node.child_by_field_name("name").or_else(|| node.child_by_field_name("constructor"));
+        let name = node
+            .child_by_field_name("name")
+            .or_else(|| node.child_by_field_name("constructor"));
         match node.child_by_field_name("object") {
             Some(_) => {
-                let dot = name.and_then(|name| children(node).into_iter().filter(|part| part.kind() == "." && part.start_byte() < name.start_byte()).last());
+                let dot = name.and_then(|name| {
+                    children(node)
+                        .into_iter()
+                        .filter(|part| part.kind() == "." && part.start_byte() < name.start_byte())
+                        .last()
+                });
                 self.push(level + 1, "MEMBER_SELECT", dot.map(|dot| dot.start_byte()), None);
                 self.qualified(node, level + 2);
             }
             None => {
                 let constructor = node.kind() == "explicit_constructor_invocation";
-                let at = node.child_by_field_name("type_arguments").filter(|_| constructor).or(name).map(|found| found.start_byte());
+                let at = node
+                    .child_by_field_name("type_arguments")
+                    .filter(|_| constructor)
+                    .or(name)
+                    .map(|found| found.start_byte());
                 self.push(level + 1, "IDENTIFIER", at, name);
             }
         }
-        for argument in node.child_by_field_name("arguments").map(code_children).unwrap_or_default() {
+        for argument in node
+            .child_by_field_name("arguments")
+            .map(code_children)
+            .unwrap_or_default()
+        {
             self.expr(argument, level + 1);
         }
     }
@@ -234,7 +273,9 @@ impl<'c, 't> Build<'c, 't> {
         let inner = level + 1;
         let skipped = ["type", "arguments", "type_arguments"];
         let enclosing = code_children(node).into_iter().find(|part| {
-            !skipped.iter().any(|field| node.child_by_field_name(field) == Some(*part))
+            !skipped
+                .iter()
+                .any(|field| node.child_by_field_name(field) == Some(*part))
                 && !matches!(part.kind(), "class_body" | "annotation" | "marker_annotation")
         });
         match enclosing {
@@ -249,7 +290,11 @@ impl<'c, 't> Build<'c, 't> {
                 self.ty(argument, inner);
             }
         }
-        for argument in node.child_by_field_name("arguments").map(code_children).unwrap_or_default() {
+        for argument in node
+            .child_by_field_name("arguments")
+            .map(code_children)
+            .unwrap_or_default()
+        {
             self.expr(argument, inner);
         }
         match code_children(node).into_iter().find(|part| part.kind() == "class_body") {
@@ -261,5 +306,4 @@ impl<'c, 't> Build<'c, 't> {
             None => self.null(inner),
         }
     }
-
 }

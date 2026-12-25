@@ -21,9 +21,23 @@ impl Crash {
     pub fn of(causes: Vec<Cause>) -> Option<Crash> {
         let mut seen = HashSet::new();
         let mut causes = causes.into_iter().filter(|cause| seen.insert(cause.name.clone()));
-        let Cause { name, file, place, source } = causes.next()?;
+        let Cause {
+            name,
+            file,
+            place,
+            source,
+        } = causes.next()?;
         let others = causes.map(|cause| (cause.file, cause.place, cause.name)).collect();
-        Some(Crash { at: Found { file, place, name, kind: Kind::Throws, source }, others })
+        Some(Crash {
+            at: Found {
+                file,
+                place,
+                name,
+                kind: Kind::Throws,
+                source,
+            },
+            others,
+        })
     }
 }
 
@@ -47,8 +61,15 @@ impl Findings {
             return;
         }
         let through = through(&found.file, origin, project);
-        let subject = Subject { name: &found.name, kind: found.kind, source: found.source, others: &[] };
-        self.0.entry((file, found.place, found.name.clone())).or_insert_with(|| message(&subject, app, &through));
+        let subject = Subject {
+            name: &found.name,
+            kind: found.kind,
+            source: found.source,
+            others: &[],
+        };
+        self.0
+            .entry((file, found.place, found.name.clone()))
+            .or_insert_with(|| message(&subject, app, &through));
     }
 
     /// The crash says all there is to fix, so the reads that it comes from are not reported again.
@@ -62,13 +83,20 @@ impl Findings {
         });
         let names: Vec<&str> = others.iter().map(|(_, _, name)| name.as_str()).collect();
         let through = through(&at.file, origin, project);
-        let subject = Subject { name: &at.name, kind: at.kind, source: at.source, others: &names };
-        self.0.insert((file, at.place, at.name.clone()), message(&subject, app, &through));
+        let subject = Subject {
+            name: &at.name,
+            kind: at.kind,
+            source: at.source,
+            others: &names,
+        };
+        self.0
+            .insert((file, at.place, at.name.clone()), message(&subject, app, &through));
     }
 
     /// Keeps the first of several reads of one variable on one line.
     pub fn settle(&mut self) {
         let mut seen = HashSet::new();
-        self.0.retain(|(file, place, name), _| seen.insert((file.clone(), place.0, name.clone())));
+        self.0
+            .retain(|(file, place, name), _| seen.insert((file.clone(), place.0, name.clone())));
     }
 }

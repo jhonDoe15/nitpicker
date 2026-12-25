@@ -29,7 +29,12 @@ pub fn check(context: &mut Context) {
             continue;
         }
         let Some(body) = function.node("body") else { continue };
-        let mut unit = Unit { held: &mut held, text: context.file.text, body, program };
+        let mut unit = Unit {
+            held: &mut held,
+            text: context.file.text,
+            body,
+            program,
+        };
         let writes = unit_writes(unit.held, body, program, &options.orms);
         for read in unit_reads(&mut unit, &options.orms) {
             if let Some(write) = decided_write(&unit, &read, &writes) {

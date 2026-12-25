@@ -78,9 +78,14 @@ pub fn run(args: &[String]) {
     let out = arguments.required(out, "--out");
     let project = arguments.required(project, "--project");
     let list = arguments.required(files, "--files");
-    let project = std::path::absolute(&project).unwrap_or_else(|problem| leave(&format!("cannot resolve {project}: {problem}")));
+    let project =
+        std::path::absolute(&project).unwrap_or_else(|problem| leave(&format!("cannot resolve {project}: {problem}")));
     let listed = crate::cli::args::read(&list);
-    let names: Vec<String> = listed.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect();
+    let names: Vec<String> = listed
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.replace('\\', "/"))
+        .collect();
     let mut sources: Vec<SourceFile> = Vec::new();
     let mut errors: Vec<String> = Vec::new();
     for relative in &names {
@@ -108,14 +113,22 @@ pub fn run(args: &[String]) {
             Ok(unit) => units.push(unit),
             Err(reason) => {
                 errors.push(format!("{relative}: {reason}"));
-                units.push(Unit { file: relative.clone(), ..Unit::default() });
+                units.push(Unit {
+                    file: relative.clone(),
+                    ..Unit::default()
+                });
             }
         }
     }
     if !errors.is_empty() {
         leave_with(&errors);
     }
-    let mut design = Project { sources: &sources, units, types: Vec::new(), by_fqn: HashMap::new() };
+    let mut design = Project {
+        sources: &sources,
+        units,
+        types: Vec::new(),
+        by_fqn: HashMap::new(),
+    };
     for (at, relative) in names.iter().enumerate() {
         if let Err(reason) = crate::engine::guard::file(PASS, relative, || design.register_unit(at)) {
             errors.push(format!("{relative}: {reason}"));
@@ -145,12 +158,18 @@ fn is_comment(node: Node) -> bool {
 
 /// The named children of a node but its comments.
 fn parts<'t>(node: Node<'t>) -> Vec<Node<'t>> {
-    named_children(node).into_iter().filter(|child| !is_comment(*child)).collect()
+    named_children(node)
+        .into_iter()
+        .filter(|child| !is_comment(*child))
+        .collect()
 }
 
 /// The statements of a block, `;` included: javac's `BlockTree.getStatements`.
 fn statements<'t>(block: Node<'t>) -> Vec<Node<'t>> {
-    children(block).into_iter().filter(|child| !is_comment(*child) && !matches!(child.kind(), "{" | "}")).collect()
+    children(block)
+        .into_iter()
+        .filter(|child| !is_comment(*child) && !matches!(child.kind(), "{" | "}"))
+        .collect()
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -191,7 +210,10 @@ fn body_members<'t>(body: Node<'t>) -> Vec<Node<'t>> {
 fn component_name<'t>(component: Node<'t>) -> Option<Node<'t>> {
     match component.kind() {
         "formal_parameter" => component.child_by_field_name("name"),
-        "spread_parameter" => children(component).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|declarator| declarator.child_by_field_name("name")),
+        "spread_parameter" => children(component)
+            .into_iter()
+            .find(|part| part.kind() == "variable_declarator")
+            .and_then(|declarator| declarator.child_by_field_name("name")),
         _ => None,
     }
 }
@@ -202,7 +224,9 @@ fn raw_type<'t>(node: Node<'t>) -> Node<'t> {
     loop {
         let inner = match current.kind() {
             "generic_type" => parts(current).into_iter().next(),
-            "annotated_type" => parts(current).into_iter().find(|part| !matches!(part.kind(), "annotation" | "marker_annotation")),
+            "annotated_type" => parts(current)
+                .into_iter()
+                .find(|part| !matches!(part.kind(), "annotation" | "marker_annotation")),
             _ => None,
         };
         match inner {
@@ -224,7 +248,10 @@ fn segments(file: &SourceFile, node: Node) -> Option<Vec<String>> {
                 return Some(found);
             }
             "scoped_type_identifier" | "scoped_identifier" => {
-                let items: Vec<Node> = parts(current).into_iter().filter(|part| !matches!(part.kind(), "annotation" | "marker_annotation")).collect();
+                let items: Vec<Node> = parts(current)
+                    .into_iter()
+                    .filter(|part| !matches!(part.kind(), "annotation" | "marker_annotation"))
+                    .collect();
                 if items.len() < 2 {
                     return None;
                 }
@@ -238,30 +265,55 @@ fn segments(file: &SourceFile, node: Node) -> Option<Vec<String>> {
 
 /// The annotations among the modifiers of a declaration.
 fn annotations<'t>(declaration: Node<'t>) -> Vec<Node<'t>> {
-    modifiers(declaration).map(|holder| children(holder).into_iter().filter(|part| matches!(part.kind(), "annotation" | "marker_annotation")).collect()).unwrap_or_default()
+    modifiers(declaration)
+        .map(|holder| {
+            children(holder)
+                .into_iter()
+                .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// `Names.annotationName`: the last segment of the annotation's type.
 fn annotation_name(file: &SourceFile, annotation: Node) -> String {
-    let name = annotation.child_by_field_name("name").map(|name| compact(file, name)).unwrap_or_default();
+    let name = annotation
+        .child_by_field_name("name")
+        .map(|name| compact(file, name))
+        .unwrap_or_default();
     name.rsplit('.').next().unwrap_or("").to_string()
 }
 
 /// `Names.hasAnnotation`.
 fn has_annotation(file: &SourceFile, declaration: Node, simple: &str) -> bool {
-    annotations(declaration).into_iter().any(|annotation| annotation_name(file, annotation) == simple)
+    annotations(declaration)
+        .into_iter()
+        .any(|annotation| annotation_name(file, annotation) == simple)
 }
 
 /// `Lombok.annotationText`: the first annotation of that name, with the blanks taken out. javac prints it with
 /// `toString`; the only questions asked of it are substring tests (`PRIVATE`, `makeFinal=true` once blanks are gone),
 /// which the source text answers the same.
 fn annotation_text(file: &SourceFile, declaration: Node, simple: &str) -> String {
-    let found = annotations(declaration).into_iter().find(|annotation| annotation_name(file, *annotation) == simple);
-    found.map(|annotation| file.text_of(annotation).chars().filter(|c| !c.is_whitespace()).collect()).unwrap_or_default()
+    let found = annotations(declaration)
+        .into_iter()
+        .find(|annotation| annotation_name(file, *annotation) == simple);
+    found
+        .map(|annotation| {
+            file.text_of(annotation)
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn qualify(pkg: &str, name: &str) -> String {
-    if pkg.is_empty() { name.to_string() } else { format!("{pkg}.{name}") }
+    if pkg.is_empty() {
+        name.to_string()
+    } else {
+        format!("{pkg}.{name}")
+    }
 }
 
 // ---- model ----
@@ -277,17 +329,28 @@ struct Unit {
 }
 
 fn read_unit(file: &SourceFile, relative: &str) -> Unit {
-    let mut unit = Unit { file: relative.to_string(), ..Unit::default() };
+    let mut unit = Unit {
+        file: relative.to_string(),
+        ..Unit::default()
+    };
     for node in named_children(file.tree.root_node()) {
         match node.kind() {
             "package_declaration" => {
-                if let Some(name) = named_children(node).into_iter().find(|part| matches!(part.kind(), "identifier" | "scoped_identifier")) {
+                if let Some(name) = named_children(node)
+                    .into_iter()
+                    .find(|part| matches!(part.kind(), "identifier" | "scoped_identifier"))
+                {
                     unit.pkg = compact(file, name);
                 }
             }
             "import_declaration" => {
                 let parts = children(node);
-                let Some(name) = parts.iter().find(|part| matches!(part.kind(), "identifier" | "scoped_identifier")) else { continue };
+                let Some(name) = parts
+                    .iter()
+                    .find(|part| matches!(part.kind(), "identifier" | "scoped_identifier"))
+                else {
+                    continue;
+                };
                 let base = compact(file, *name);
                 let wildcard = parts.iter().any(|part| part.kind() == "asterisk");
                 unit.lombok |= base.starts_with("lombok.") || (wildcard && base == "lombok");
@@ -328,13 +391,37 @@ struct Method<'t> {
 
 /// `TypeInfo.readMethod`, for a method or constructor node; `Surface.isMain` decides `main`.
 fn read_method<'t>(file: &SourceFile, node: Node<'t>, ctor: bool) -> Method<'t> {
-    let name = if ctor { "<init>".to_string() } else { node.child_by_field_name("name").map(|name| file.text_of(name).to_string()).unwrap_or_default() };
+    let name = if ctor {
+        "<init>".to_string()
+    } else {
+        node.child_by_field_name("name")
+            .map(|name| file.text_of(name).to_string())
+            .unwrap_or_default()
+    };
     let written = node.child_by_field_name("parameters").map(parts).unwrap_or_default();
-    let written: Vec<Node> = written.into_iter().filter(|param| matches!(param.kind(), "formal_parameter" | "spread_parameter")).collect();
+    let written: Vec<Node> = written
+        .into_iter()
+        .filter(|param| matches!(param.kind(), "formal_parameter" | "spread_parameter"))
+        .collect();
     let is_static = has_modifier(node, "static");
-    let void = node.child_by_field_name("type").is_some_and(|ty| ty.kind() == "void_type");
-    let main = !ctor && name == "main" && is_static && has_modifier(node, "public") && void && launch::launchable(file, &written);
-    Method { name, ctor, is_static, params: written.len(), body: node.child_by_field_name("body"), accessor_field: None, main }
+    let void = node
+        .child_by_field_name("type")
+        .is_some_and(|ty| ty.kind() == "void_type");
+    let main = !ctor
+        && name == "main"
+        && is_static
+        && has_modifier(node, "public")
+        && void
+        && launch::launchable(file, &written);
+    Method {
+        name,
+        ctor,
+        is_static,
+        params: written.len(),
+        body: node.child_by_field_name("body"),
+        accessor_field: None,
+        main,
+    }
 }
 
 /// `model/TypeInfo.java`.
@@ -367,7 +454,10 @@ impl TypeInfo<'_> {
 
     /// `FieldInfo.isPrivate`.
     fn is_private(&self, field: &Field) -> bool {
-        has_modifier(field.decl, "private") || has_modifier(field.decl, "protected") || self.kind == Kind::Record || self.lombok_private
+        has_modifier(field.decl, "private")
+            || has_modifier(field.decl, "protected")
+            || self.kind == Kind::Record
+            || self.lombok_private
     }
 
     /// `FieldInfo.isFinal`.
@@ -386,7 +476,9 @@ fn super_trees<'t>(node: Node<'t>, kind: Kind) -> Vec<Node<'t>> {
         }
     }
     let list = match kind {
-        Kind::Interface => children(node).into_iter().find(|part| part.kind() == "extends_interfaces"),
+        Kind::Interface => children(node)
+            .into_iter()
+            .find(|part| part.kind() == "extends_interfaces"),
         Kind::Annotation => None,
         _ => node.child_by_field_name("interfaces"),
     };
@@ -448,16 +540,25 @@ impl<'t> Project<'t> {
         let sources: &'t [SourceFile] = self.sources;
         let file = &sources[unit];
         let kind = type_kind(node.kind()).expect("a type declaration");
-        let simple = node.child_by_field_name("name").map(|name| file.text_of(name).to_string()).unwrap_or_default();
+        let simple = node
+            .child_by_field_name("name")
+            .map(|name| file.text_of(name).to_string())
+            .unwrap_or_default();
         let (qualified, fqn) = match outer {
             None => (simple.clone(), qualify(&self.units[unit].pkg, &simple)),
-            Some(outer) => (format!("{}.{simple}", self.types[outer].qualified), format!("{}.{simple}", self.types[outer].fqn)),
+            Some(outer) => (
+                format!("{}.{simple}", self.types[outer].qualified),
+                format!("{}.{simple}", self.types[outer].fqn),
+            ),
         };
         let id = format!("{}#{qualified}", self.units[unit].file);
         let mut type_vars = HashSet::new();
         if let Some(list) = node.child_by_field_name("type_parameters") {
             for parameter in parts(list) {
-                if let Some(name) = children(parameter).into_iter().find(|part| part.kind() == "type_identifier") {
+                if let Some(name) = children(parameter)
+                    .into_iter()
+                    .find(|part| part.kind() == "type_identifier")
+                {
                     type_vars.insert(file.text_of(name).to_string());
                 }
             }
@@ -469,7 +570,12 @@ impl<'t> Project<'t> {
         if kind == Kind::Record {
             for component in node.child_by_field_name("parameters").map(parts).unwrap_or_default() {
                 if let Some(name) = component_name(component) {
-                    fields.push(Field { name: file.text_of(name).to_string(), decl: component, value: None, is_static: false });
+                    fields.push(Field {
+                        name: file.text_of(name).to_string(),
+                        decl: component,
+                        value: None,
+                        is_static: false,
+                    });
                 }
             }
         }
@@ -483,9 +589,17 @@ impl<'t> Project<'t> {
                 }
                 "field_declaration" | "constant_declaration" => {
                     let is_static = is_interface || has_modifier(*member, "static");
-                    for declarator in children(*member).into_iter().filter(|part| part.kind() == "variable_declarator") {
+                    for declarator in children(*member)
+                        .into_iter()
+                        .filter(|part| part.kind() == "variable_declarator")
+                    {
                         if let Some(name) = declarator.child_by_field_name("name") {
-                            fields.push(Field { name: file.text_of(name).to_string(), decl: *member, value: declarator.child_by_field_name("value"), is_static });
+                            fields.push(Field {
+                                name: file.text_of(name).to_string(),
+                                decl: *member,
+                                value: declarator.child_by_field_name("value"),
+                                is_static,
+                            });
                         }
                     }
                 }
@@ -495,7 +609,9 @@ impl<'t> Project<'t> {
         for member in &members {
             match member.kind() {
                 "method_declaration" => methods.push(read_method(file, *member, false)),
-                "constructor_declaration" | "compact_constructor_declaration" => methods.push(read_method(file, *member, true)),
+                "constructor_declaration" | "compact_constructor_declaration" => {
+                    methods.push(read_method(file, *member, true))
+                }
                 _ => {}
             }
         }
@@ -578,7 +694,11 @@ impl<'t> Project<'t> {
             if self.types[index].type_vars.contains(name) {
                 return None;
             }
-            let member = if self.types[index].simple == name { Some(index) } else { self.member_type(index, name) };
+            let member = if self.types[index].simple == name {
+                Some(index)
+            } else {
+                self.member_type(index, name)
+            };
             if member.is_some() {
                 return member;
             }
@@ -605,7 +725,11 @@ impl<'t> Project<'t> {
                 }
             }
         }
-        if candidates.len() == 1 { Some(candidates[0]) } else { None }
+        if candidates.len() == 1 {
+            Some(candidates[0])
+        } else {
+            None
+        }
     }
 
     /// `Project.resolveQualified`.
@@ -653,7 +777,11 @@ impl<'t> Project<'t> {
             }
             "generic_type" | "annotated_type" => {
                 let raw = raw_type(node);
-                if raw.id() == node.id() { None } else { self.resolve_tree(raw, site) }
+                if raw.id() == node.id() {
+                    None
+                } else {
+                    self.resolve_tree(raw, site)
+                }
             }
             _ => None,
         }
@@ -711,7 +839,11 @@ impl<'t> Project<'t> {
             Kind::Enum => "enum",
             Kind::Record => "data",
             Kind::Class => {
-                if info.methods.iter().any(|method| !method.ctor && !trivial(method)) { "class" } else { "data" }
+                if info.methods.iter().any(|method| !method.ctor && !trivial(method)) {
+                    "class"
+                } else {
+                    "data"
+                }
             }
         }
     }
@@ -724,7 +856,16 @@ impl<'t> Project<'t> {
         let (unit, owner, name, decl, value, private, is_final, replaceable) = {
             let info = &self.types[type_index];
             let field = &info.fields[field_index];
-            (info.unit, info.node, field.name.clone(), field.decl, field.value, info.is_private(field), info.is_final(field), info.lombok_replaceable)
+            (
+                info.unit,
+                info.node,
+                field.name.clone(),
+                field.decl,
+                field.value,
+                info.is_private(field),
+                info.is_final(field),
+                info.lombok_replaceable,
+            )
         };
         let file = &sources[unit];
         let settable = replaceable || has_annotation(file, decl, "Setter") || has_annotation(file, decl, "With");
@@ -737,7 +878,14 @@ impl<'t> Project<'t> {
             top = outer;
         }
         let top_node = self.types[top].node;
-        let mut scan = Assignments { file, name: &name, owner: owner.id(), assigned: &mut assigned, classes: Vec::new(), shadowed: vec![false] };
+        let mut scan = Assignments {
+            file,
+            name: &name,
+            owner: owner.id(),
+            assigned: &mut assigned,
+            classes: Vec::new(),
+            shadowed: vec![false],
+        };
         scan.scan(top_node, false);
         !assigned.is_empty() && assigned.iter().all(|value| self.fresh(*value, type_index))
     }
@@ -752,9 +900,14 @@ impl<'t> Project<'t> {
                 if children(expression).iter().any(|part| part.kind() == "class_body") {
                     return false;
                 }
-                let Some(created) = expression.child_by_field_name("type") else { return false };
+                let Some(created) = expression.child_by_field_name("type") else {
+                    return false;
+                };
                 let unit = self.types[type_index].unit;
-                let site = Site { owner: Some(type_index), unit };
+                let site = Site {
+                    owner: Some(type_index),
+                    unit,
+                };
                 let resolved = self.resolve_tree(created, site);
                 let last = segments(&sources[unit], raw_type(created)).and_then(|names| names.last().cloned());
                 resolved.is_none() && last.is_some_and(|simple| CREATED.contains(&simple.as_str()))
@@ -907,8 +1060,13 @@ fn is_setter(method: &Method) -> bool {
     if all.len() != 1 || all[0].kind() != "expression_statement" {
         return false;
     }
-    let Some(assignment) = parts(all[0]).into_iter().next() else { return false };
-    assignment.kind() == "assignment_expression" && assignment.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "=")
+    let Some(assignment) = parts(all[0]).into_iter().next() else {
+        return false;
+    };
+    assignment.kind() == "assignment_expression"
+        && assignment
+            .child_by_field_name("operator")
+            .is_some_and(|operator| operator.kind() == "=")
 }
 
 // ---- the assignments of a field: facts/Mutability.java, Assignments ----
@@ -917,7 +1075,11 @@ fn is_setter(method: &Method) -> bool {
 /// of its own: `Assignments.declaresField`.
 fn declares_field(file: &SourceFile, class: Node, name: &str) -> bool {
     let named = |node: Option<Node>| node.is_some_and(|node| file.text_of(node) == name);
-    let body = if class.kind() == "class_body" { Some(class) } else { class.child_by_field_name("body") };
+    let body = if class.kind() == "class_body" {
+        Some(class)
+    } else {
+        class.child_by_field_name("body")
+    };
     if class.kind() == "record_declaration" {
         let components = class.child_by_field_name("parameters").map(parts).unwrap_or_default();
         if components.into_iter().any(|component| named(component_name(component))) {
@@ -928,7 +1090,9 @@ fn declares_field(file: &SourceFile, class: Node, name: &str) -> bool {
     for member in body_members(body) {
         let found = match member.kind() {
             "enum_constant" => named(member.child_by_field_name("name")),
-            "field_declaration" | "constant_declaration" => children(member).into_iter().any(|part| part.kind() == "variable_declarator" && named(part.child_by_field_name("name"))),
+            "field_declaration" | "constant_declaration" => children(member)
+                .into_iter()
+                .any(|part| part.kind() == "variable_declarator" && named(part.child_by_field_name("name"))),
             _ => false,
         };
         if found {
@@ -943,13 +1107,22 @@ fn declares_field(file: &SourceFile, class: Node, name: &str) -> bool {
 fn binds(file: &SourceFile, node: Node, name: &str) -> bool {
     let named = |node: Option<Node>| node.is_some_and(|node| file.text_of(node) == name);
     match node.kind() {
-        "variable_declarator" | "formal_parameter" | "catch_formal_parameter" | "enhanced_for_statement" | "resource" | "instanceof_expression" => named(node.child_by_field_name("name")),
+        "variable_declarator"
+        | "formal_parameter"
+        | "catch_formal_parameter"
+        | "enhanced_for_statement"
+        | "resource"
+        | "instanceof_expression" => named(node.child_by_field_name("name")),
         "lambda_expression" => match node.child_by_field_name("parameters") {
             Some(single) if single.kind() == "identifier" => file.text_of(single) == name,
-            Some(listed) if listed.kind() == "inferred_parameters" => parts(listed).into_iter().any(|parameter| parameter.kind() == "identifier" && file.text_of(parameter) == name),
+            Some(listed) if listed.kind() == "inferred_parameters" => parts(listed)
+                .into_iter()
+                .any(|parameter| parameter.kind() == "identifier" && file.text_of(parameter) == name),
             _ => false,
         },
-        "type_pattern" | "record_pattern_component" => parts(node).last().is_some_and(|last| last.kind() == "identifier" && file.text_of(*last) == name),
+        "type_pattern" | "record_pattern_component" => parts(node)
+            .last()
+            .is_some_and(|last| last.kind() == "identifier" && file.text_of(*last) == name),
         _ => false,
     }
 }
@@ -964,7 +1137,9 @@ fn declares_local(file: &SourceFile, node: Node, name: &str, anonymous: bool) ->
         return true;
     }
     let creation = matches!(kind, "object_creation_expression" | "enum_constant");
-    children(node).into_iter().any(|child| declares_local(file, child, name, creation && child.kind() == "class_body"))
+    children(node)
+        .into_iter()
+        .any(|child| declares_local(file, child, name, creation && child.kind() == "class_body"))
 }
 
 /// `Mutability.Assignments`: the values given to the field `name` of the type `owner` anywhere in the outermost type
@@ -998,7 +1173,10 @@ impl<'t> Assignments<'_, 't> {
             self.classes.pop();
             return;
         }
-        if matches!(kind, "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") {
+        if matches!(
+            kind,
+            "method_declaration" | "constructor_declaration" | "compact_constructor_declaration"
+        ) {
             let hidden = self.hidden() || declares_local(self.file, node, self.name, false);
             self.shadowed.push(hidden);
             self.descend(node);
@@ -1028,11 +1206,15 @@ impl<'t> Assignments<'_, 't> {
     }
 
     fn assignment(&mut self, node: Node<'t>) {
-        let Some(left) = node.child_by_field_name("left") else { return };
+        let Some(left) = node.child_by_field_name("left") else {
+            return;
+        };
         if !self.names(left) {
             return;
         }
-        let compound = node.child_by_field_name("operator").is_some_and(|operator| operator.kind() != "=");
+        let compound = node
+            .child_by_field_name("operator")
+            .is_some_and(|operator| operator.kind() != "=");
         if compound {
             self.assigned.push(node);
         } else if let Some(right) = node.child_by_field_name("right") {

@@ -32,12 +32,20 @@ impl<'a> Context<'a> {
 
     /// A name read in the unit, placed where `node` is.
     pub fn name(&self, name: &str, node: Node) -> TreeNode {
-        TreeNode { start: Some(node.start_position().row as u32 + 1), end: Some(node.end_position().row as u32 + 1), ..self.names.name_node(name) }
+        TreeNode {
+            start: Some(node.start_position().row as u32 + 1),
+            end: Some(node.end_position().row as u32 + 1),
+            ..self.names.name_node(name)
+        }
     }
 
     /// A method called without a receiver, placed where `node` is.
     pub fn method(&self, name: &str, node: Node) -> TreeNode {
-        TreeNode { start: Some(node.start_position().row as u32 + 1), end: Some(node.end_position().row as u32 + 1), ..self.names.method_node(name) }
+        TreeNode {
+            start: Some(node.start_position().row as u32 + 1),
+            end: Some(node.end_position().row as u32 + 1),
+            ..self.names.method_node(name)
+        }
     }
 
     fn snippet(&self, converted: Converted, node: Node) -> Converted {
@@ -54,14 +62,22 @@ impl<'a> Context<'a> {
         if !node.is_named() || is_comment(node) {
             return None;
         }
-        self.statement(node).or_else(|| self.expression(node).map(Converted::One))
+        self.statement(node)
+            .or_else(|| self.expression(node).map(Converted::One))
     }
 
     /// The conversion of `node`: its converter's result, or the opaque node for a kind no converter reads.
     pub fn raw(&self, node: Node) -> Converted {
         match self.convert(node) {
             Some(converted) => self.snippet(converted, node),
-            None => Converted::One(self.opaque(if is_statement_node(node) { "statement" } else { "expression" }, node)),
+            None => Converted::One(self.opaque(
+                if is_statement_node(node) {
+                    "statement"
+                } else {
+                    "expression"
+                },
+                node,
+            )),
         }
     }
 

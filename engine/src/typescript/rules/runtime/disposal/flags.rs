@@ -9,7 +9,15 @@ const FUNCTIONS: &[&str] = &["FunctionDeclaration", "FunctionExpression", "Arrow
 
 /// A name folded the way a case-insensitive unicode regular expression compares it.
 fn folded(name: &str) -> String {
-    name.chars().flat_map(|character| if character == '\u{17f}' { 's'.to_lowercase() } else { character.to_lowercase() }).collect()
+    name.chars()
+        .flat_map(|character| {
+            if character == '\u{17f}' {
+                's'.to_lowercase()
+            } else {
+                character.to_lowercase()
+            }
+        })
+        .collect()
 }
 
 /// `GUARD_NAME`.
@@ -23,13 +31,20 @@ fn is_flag_name(name: &str) -> bool {
     let name = folded(name);
     let name = name.strip_prefix('_').unwrap_or(&name);
     [name.strip_prefix("is"), Some(name)].into_iter().flatten().any(|rest| {
-        FLAG_STEMS.iter().any(|stem| rest.strip_prefix(stem).is_some_and(|tail| tail.is_empty() || tail == "ed"))
+        FLAG_STEMS.iter().any(|stem| {
+            rest.strip_prefix(stem)
+                .is_some_and(|tail| tail.is_empty() || tail == "ed")
+        })
     })
 }
 
 /// `keyName`: the name of an identifier or private identifier.
 pub fn key_name(node: Node) -> Option<String> {
-    if matches!(node.kind(), "Identifier" | "PrivateIdentifier") { name_of(Some(node)) } else { None }
+    if matches!(node.kind(), "Identifier" | "PrivateIdentifier") {
+        name_of(Some(node))
+    } else {
+        None
+    }
 }
 
 /// `methodName`: the name of a method or field that is not computed.
@@ -49,8 +64,11 @@ fn flag_assigned_true(node: Node) -> Option<String> {
     if !node.is("AssignmentExpression") || node.text("operator").as_deref() != Some("=") {
         return None;
     }
-    node.node("right").filter(|right| right.is("Literal") && right.flag("value"))?;
-    let left = node.node("left").filter(|left| left.is("MemberExpression") && !left.flag("computed"))?;
+    node.node("right")
+        .filter(|right| right.is("Literal") && right.flag("value"))?;
+    let left = node
+        .node("left")
+        .filter(|left| left.is("MemberExpression") && !left.flag("computed"))?;
     left.node("object").filter(|object| object.is("ThisExpression"))?;
     key_name(left.node("property")?).filter(|name| is_flag_name(name))
 }
@@ -61,7 +79,9 @@ pub fn flags_set_by_teardown(body: &[Node]) -> Vec<String> {
     for member in body {
         let teardown = matches!(member.kind(), "MethodDefinition" | "PropertyDefinition")
             && method_name(*member).is_some_and(|name| TEARDOWN_METHODS.contains(&name.as_str()));
-        let Some(value) = member.node("value").filter(|_| teardown) else { continue };
+        let Some(value) = member.node("value").filter(|_| teardown) else {
+            continue;
+        };
         for node in nodes_of(value) {
             if let Some(flag) = flag_assigned_true(node)
                 && !flags.contains(&flag)

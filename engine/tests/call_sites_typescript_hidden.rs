@@ -13,13 +13,22 @@ fn facts(files: &[(&str, &str)]) -> Value {
         std::fs::create_dir_all(path.parent().expect("folder")).expect("folder");
         std::fs::write(path, text).expect("source");
     }
-    let names: Vec<&str> =
-        files.iter().map(|(file, _)| *file).filter(|file| !file.ends_with(".json")).collect();
+    let names: Vec<&str> = files
+        .iter()
+        .map(|(file, _)| *file)
+        .filter(|file| !file.ends_with(".json"))
+        .collect();
     let list = work.join("files.txt");
     std::fs::write(&list, names.join("\n")).expect("file list");
     let out = work.join("calls.json");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["call-sites", "--out"]).arg(&out).arg("--project").arg(&project).arg("--files").arg(&list);
+    command
+        .args(["call-sites", "--out"])
+        .arg(&out)
+        .arg("--project")
+        .arg(&project)
+        .arg("--files")
+        .arg(&list);
     assert!(command.status().expect("engine runs").success());
     let facts = serde_json::from_str(&std::fs::read_to_string(&out).expect("output")).expect("json");
     std::fs::remove_dir_all(&work).expect("clean up");
@@ -27,18 +36,28 @@ fn facts(files: &[(&str, &str)]) -> Value {
 }
 
 fn function<'v>(facts: &'v Value, name: &str) -> &'v Value {
-    let found = facts["functions"].as_array().expect("functions").iter().find(|found| found["name"] == name);
+    let found = facts["functions"]
+        .as_array()
+        .expect("functions")
+        .iter()
+        .find(|found| found["name"] == name);
     found.unwrap_or_else(|| panic!("no function {name}"))
 }
 
-const SHARED: (&str, &str) = ("src/u.ts", "export function f(a?: unknown, b?: unknown) { return { a, b }; }\n");
+const SHARED: (&str, &str) = (
+    "src/u.ts",
+    "export function f(a?: unknown, b?: unknown) { return { a, b }; }\n",
+);
 const CALLED: (&str, &str) = ("src/c.ts", "import { f } from './u';\nf(1);\n");
 
 fn seen(extra: &[(&str, &str)]) -> (Value, usize) {
     let files: Vec<(&str, &str)> = [SHARED, CALLED].into_iter().chain(extra.iter().copied()).collect();
     let facts = facts(&files);
     let found = function(&facts, "f");
-    (found["incomplete"].clone(), found["calls"].as_array().expect("calls").len())
+    (
+        found["incomplete"].clone(),
+        found["calls"].as_array().expect("calls").len(),
+    )
 }
 
 #[test]
@@ -65,7 +84,10 @@ fn survives_constants_that_name_each_other() {
         SHARED,
         ("src/a.ts", "import { B } from './b';\nexport const A = B;\n"),
         ("src/b.ts", "import { A } from './a';\nexport const B = A;\n"),
-        ("src/m.ts", "import { f } from './u';\nimport { A } from './a';\nconst x: unknown = x;\nf(A, x);\n"),
+        (
+            "src/m.ts",
+            "import { f } from './u';\nimport { A } from './a';\nconst x: unknown = x;\nf(A, x);\n",
+        ),
     ]);
     let args = &function(&facts, "f")["calls"][0]["args"];
     assert_eq!(args, &json!([{ "kind": "opaque" }, { "kind": "opaque" }]));
@@ -89,10 +111,18 @@ fn finds_every_way_a_module_is_loaded() {
 
 #[test]
 fn follows_wrapped_default_exports_and_inner_names() {
-    for wrapped in ["export default (g);", "export default g satisfies Function;", "export default g as any;"] {
+    for wrapped in [
+        "export default (g);",
+        "export default g satisfies Function;",
+        "export default g as any;",
+    ] {
         let module = format!("function g(a: number) {{ return a; }}\n{wrapped}\n");
         let facts = facts(&[("src/u.ts", &module), ("src/c.ts", "import h from './u';\nh(2);\n")]);
-        assert_eq!(function(&facts, "g")["calls"].as_array().expect("calls").len(), 1, "{wrapped}");
+        assert_eq!(
+            function(&facts, "g")["calls"].as_array().expect("calls").len(),
+            1,
+            "{wrapped}"
+        );
     }
     let recursive = facts(&[(
         "src/a.ts",
@@ -106,13 +136,22 @@ fn keeps_the_list_open_for_namespaces_and_unmapped_imports() {
     let inside = facts(&[("src/n.ts", "export namespace N { export function g() {} g(); }\n")]);
     assert_eq!(function(&inside, "g")["incomplete"], "declared in a namespace");
     let unresolved = json!("imported by a path that does not resolve");
-    for extra in ["import { f } from '$lib/u';\nf(2);\n", "import { f } from 'lib/u';\nf(2);\n"] {
+    for extra in [
+        "import { f } from '$lib/u';\nf(2);\n",
+        "import { f } from 'lib/u';\nf(2);\n",
+    ] {
         assert_eq!(seen(&[("src/d.ts", extra)]).0, unresolved, "{extra}");
     }
     let facts = facts(&[
-        ("src/u.ts", "export default function load() {}\nexport function save() {}\nexport { save as keep };\n"),
+        (
+            "src/u.ts",
+            "export default function load() {}\nexport function save() {}\nexport { save as keep };\n",
+        ),
         ("src/c.ts", "import load, { save } from './u';\nload();\nsave();\n"),
-        ("src/d.ts", "import x from '@/nothere/u';\nimport { keep } from '../dist/u';\nx();\nkeep();\n"),
+        (
+            "src/d.ts",
+            "import x from '@/nothere/u';\nimport { keep } from '../dist/u';\nx();\nkeep();\n",
+        ),
     ]);
     assert_eq!(function(&facts, "load")["incomplete"], unresolved);
     assert_eq!(function(&facts, "save")["incomplete"], unresolved);
@@ -149,7 +188,10 @@ fn gives_a_catch_only_where_it_runs() {
          export async function i() { await f().catch(() => []).catch(() => { throw 1; }); }\n\
          export async function j() { await f().catch(() => { return 0; }); }\n",
     );
-    assert_eq!(odd[0]["catch"], json!({ "only": true, "substitute": null, "rethrows": false, "other": true }));
+    assert_eq!(
+        odd[0]["catch"],
+        json!({ "only": true, "substitute": null, "rethrows": false, "other": true })
+    );
     assert_eq!(odd[1]["catch"]["other"], true);
     assert_eq!(odd[2]["catch"]["substitute"], "[]");
     assert_eq!(odd[3]["catch"]["substitute"], "0");
@@ -178,7 +220,10 @@ fn claims_nothing_after_a_spread_or_for_a_write() {
 #[test]
 fn names_a_file_only_for_a_real_function() {
     let facts = facts(&[
-        ("src/u.ts", "export function h(a: unknown) {}\nexport default function take(a: unknown) {}\n"),
+        (
+            "src/u.ts",
+            "export function h(a: unknown) {}\nexport default function take(a: unknown) {}\n",
+        ),
         (
             "src/m.ts",
             "import take, { h } from './u';\nfunction f() { return 1; }\n\

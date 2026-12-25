@@ -16,12 +16,17 @@ const PLACES: &[(&str, &str)] = &[
 /// A snippet with a `;` after each metavariable that stands alone on a line or alone in braces, so `{ $$$BODY }`
 /// reads as a block of statements.
 pub fn prepared(snippet: &str) -> String {
-    static ALONE: std::sync::LazyLock<regex::Regex> =
-        std::sync::LazyLock::new(|| regex::Regex::new(r"(?m)^([ \t]*\$(?:\$\$)?[A-Z_][A-Z0-9_]*)[ \t]*$").expect("regex"));
+    static ALONE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?m)^([ \t]*\$(?:\$\$)?[A-Z_][A-Z0-9_]*)[ \t]*$").expect("regex")
+    });
     static BRACED: std::sync::LazyLock<regex::Regex> =
         std::sync::LazyLock::new(|| regex::Regex::new(r"\{(\s*\$(?:\$\$)?[A-Z_][A-Z0-9_]*)\s*\}").expect("regex"));
     let trimmed = snippet.trim();
-    let lined = if trimmed.contains('\n') { ALONE.replace_all(trimmed, "$1;").into_owned() } else { trimmed.to_string() };
+    let lined = if trimmed.contains('\n') {
+        ALONE.replace_all(trimmed, "$1;").into_owned()
+    } else {
+        trimmed.to_string()
+    };
     BRACED.replace_all(&lined, "{$1; }").into_owned()
 }
 
@@ -29,15 +34,22 @@ pub fn prepared(snippet: &str) -> String {
 /// compilation unit without closing what surrounds it: the whole text, and where the snippet starts and ends in it.
 pub fn placed(snippet: &str) -> Result<(String, usize, usize), String> {
     let mut parser = tree_sitter::Parser::new();
-    parser.set_language(&tree_sitter_java::LANGUAGE.into()).map_err(|error| error.to_string())?;
+    parser
+        .set_language(&tree_sitter_java::LANGUAGE.into())
+        .map_err(|error| error.to_string())?;
     if snippet.trim().is_empty() {
         return Err("the pattern is empty".into());
     }
     let mut fits = |trimmed: &str, (before, after): &(&str, &str)| {
-        let Some(tree) = parser.parse(format!("{before}{trimmed}{after}"), None) else { return false };
+        let Some(tree) = parser.parse(format!("{before}{trimmed}{after}"), None) else {
+            return false;
+        };
         let root = tree.root_node();
         let (start, end) = (before.len(), before.len() + trimmed.len());
-        !root.has_error() && root.descendant_for_byte_range(start, end).is_some_and(|holder| whole(holder, start, end))
+        !root.has_error()
+            && root
+                .descendant_for_byte_range(start, end)
+                .is_some_and(|holder| whole(holder, start, end))
     };
     static MEMBER: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r"^(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:public|protected|private|static|abstract|native|transient|volatile|default)\b").expect("regex")
@@ -45,9 +57,19 @@ pub fn placed(snippet: &str) -> Result<(String, usize, usize), String> {
     for trimmed in [snippet.trim().to_string(), prepared(snippet)] {
         let member = MEMBER.is_match(&trimmed);
         let unit = trimmed.starts_with("import ") || trimmed.starts_with("package ");
-        let allowed = |(before, _): &&(&str, &str)| if unit { before.is_empty() } else { !(member && before.ends_with("void m() {\n")) };
+        let allowed = |(before, _): &&(&str, &str)| {
+            if unit {
+                before.is_empty()
+            } else {
+                !(member && before.ends_with("void m() {\n"))
+            }
+        };
         if let Some((before, after)) = PLACES.iter().filter(allowed).find(|place| fits(&trimmed, place)) {
-            return Ok((format!("{before}{trimmed}{after}"), before.len(), before.len() + trimmed.len()));
+            return Ok((
+                format!("{before}{trimmed}{after}"),
+                before.len(),
+                before.len() + trimmed.len(),
+            ));
         }
     }
     Err("it is no Java expression, statement, member, annotation or compilation unit".into())
@@ -66,8 +88,14 @@ fn whole(holder: tree_sitter::Node, start: usize, end: usize) -> bool {
         return true;
     }
     let mut cursor = holder.walk();
-    let touching: Vec<_> = holder.children(&mut cursor).filter(|child| child.end_byte() > start && child.start_byte() < end).collect();
-    !touching.is_empty() && touching.iter().all(|child| child.start_byte() >= start && child.end_byte() <= end)
+    let touching: Vec<_> = holder
+        .children(&mut cursor)
+        .filter(|child| child.end_byte() > start && child.start_byte() < end)
+        .collect();
+    !touching.is_empty()
+        && touching
+            .iter()
+            .all(|child| child.start_byte() >= start && child.end_byte() <= end)
 }
 
 /// The element names a query asks for that PMD 7's Java tree does not have.
@@ -75,8 +103,13 @@ pub fn unknown_names(query: &str) -> Result<Vec<String>, String> {
     let (expr, _) = crate::java::pmd::xpath::parse::Parser::parse(query, Vec::new())?;
     let step = regex::Regex::new(r#"Step\((\w+), Named\("([^"]+)"\)"#).expect("regex");
     let shape = format!("{expr:?}");
-    let named = step.captures_iter(&shape).filter(|found| &found[1] != "Attribute" && !found[2].contains(':'));
-    Ok(named.map(|found| found[2].to_string()).filter(|name| !kinds().any(|known| known == name)).collect())
+    let named = step
+        .captures_iter(&shape)
+        .filter(|found| &found[1] != "Attribute" && !found[2].contains(':'));
+    Ok(named
+        .map(|found| found[2].to_string())
+        .filter(|name| !kinds().any(|known| known == name))
+        .collect())
 }
 
 /// Why the engine cannot answer a query on its own, if it cannot: a function or element outside the set its XPath

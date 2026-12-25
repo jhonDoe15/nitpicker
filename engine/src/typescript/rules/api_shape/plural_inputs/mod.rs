@@ -50,22 +50,46 @@ static LAST_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[A-Z]?[a-z]+$"
 
 fn capitalized(word: &str) -> String {
     let mut characters = word.chars();
-    characters.next().map_or_else(String::new, |first| format!("{}{}", first.to_uppercase(), characters.as_str()))
+    characters.next().map_or_else(String::new, |first| {
+        format!("{}{}", first.to_uppercase(), characters.as_str())
+    })
 }
 
 fn irregular_plurals(name: &str) -> Vec<String> {
-    let Some(found) = LAST_WORD.find(name) else { return Vec::new() };
+    let Some(found) = LAST_WORD.find(name) else {
+        return Vec::new();
+    };
     let (head, word) = (&name[..found.start()], found.as_str());
-    let plurals = IRREGULAR_PLURALS.iter().find(|(singular, _)| *singular == word.to_lowercase()).map_or(&[][..], |(_, plurals)| *plurals);
+    let plurals = IRREGULAR_PLURALS
+        .iter()
+        .find(|(singular, _)| *singular == word.to_lowercase())
+        .map_or(&[][..], |(_, plurals)| *plurals);
     let first = &word[..1];
     let upper = first != first.to_lowercase();
-    plurals.iter().map(|plural| format!("{head}{}", if upper { capitalized(plural) } else { (*plural).to_string() })).collect()
+    plurals
+        .iter()
+        .map(|plural| {
+            format!(
+                "{head}{}",
+                if upper {
+                    capitalized(plural)
+                } else {
+                    (*plural).to_string()
+                }
+            )
+        })
+        .collect()
 }
 
 /// `pluralsOf` of the shared naming helpers.
 pub fn plurals_of(name: &str) -> Vec<String> {
     let mut plurals = vec![format!("{name}s"), format!("{name}es")];
-    let consonant_y = name.ends_with('y') && name.chars().rev().nth(1).is_some_and(|before| !"aeiou".contains(before));
+    let consonant_y = name.ends_with('y')
+        && name
+            .chars()
+            .rev()
+            .nth(1)
+            .is_some_and(|before| !"aeiou".contains(before));
     if consonant_y {
         plurals.push(format!("{}ies", &name[..name.len() - 1]));
     }

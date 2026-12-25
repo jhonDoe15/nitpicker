@@ -24,7 +24,11 @@ fn connection(names: &str) -> String {
 }
 
 fn twice(called: &str, subject: &str, has_fresh_key: bool) -> String {
-    let what = if called == subject { "It".to_string() } else { format!("`{called}`") };
+    let what = if called == subject {
+        "It".to_string()
+    } else {
+        format!("`{called}`")
+    };
     let advice = match has_fresh_key {
         true => "The idempotency key is new for each try, so it protects nothing: make it once, before the first try.",
         false => "Give each try the same idempotency key, or look for the result of the first try before the next one.",
@@ -73,7 +77,11 @@ pub fn of(found: &Found, subject: &str) -> (&'static str, String) {
         Harm::GoesOnPaying { option } => format!(
             "goes on asking the model after the timeout, and each answer is paid for though nobody reads it. Pass a \
              signal that ends with the timeout as `{option}`{}, such as `AbortSignal.timeout(ms)`.",
-            if found.names == subject { String::new() } else { format!(" to `{}`", found.names) }
+            if found.names == subject {
+                String::new()
+            } else {
+                format!(" to `{}`", found.names)
+            }
         ),
     };
     (name(found.harm), format!("`{subject}` {said}"))

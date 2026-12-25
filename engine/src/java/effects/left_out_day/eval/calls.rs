@@ -22,10 +22,20 @@ impl Eval<'_> {
             return self.exprs.step(&member.name, &of);
         }
         let gives = returns(&member.desc);
-        let body = self.body(flow, index, member).filter(|_| object_name(gives).is_some() || gives == "J");
-        let Some(body) = body else { return self.exprs.add(Expr::Call { place, of: of.into() }) };
+        let body = self
+            .body(flow, index, member)
+            .filter(|_| object_name(gives).is_some() || gives == "J");
+        let Some(body) = body else {
+            return self.exprs.add(Expr::Call { place, of: of.into() });
+        };
         let slots = slots(&body, &of);
-        self.exprs.rewrite(self.returned(&body), &Rewrite { slots: &slots, call: Some(place) })
+        self.exprs.rewrite(
+            self.returned(&body),
+            &Rewrite {
+                slots: &slots,
+                call: Some(place),
+            },
+        )
     }
 
     pub fn body(&self, flow: &MethodFlow, index: usize, member: &Member) -> Option<Rc<MethodFlow>> {
@@ -40,5 +50,8 @@ impl Eval<'_> {
 }
 
 pub fn slots(body: &MethodFlow, of: &[Id]) -> FxHashMap<u32, Id> {
-    of.iter().enumerate().map(|(position, value)| (slot(body, position), *value)).collect()
+    of.iter()
+        .enumerate()
+        .map(|(position, value)| (slot(body, position), *value))
+        .collect()
 }

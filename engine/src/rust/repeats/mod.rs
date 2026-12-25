@@ -30,10 +30,15 @@ pub fn sites(opened: &Opened, project: &Project) -> Vec<(Key, Site)> {
     if shown.split('/').any(|folder| folder == EXAMPLES) {
         return Vec::new();
     }
-    let reader = Reader { file, values: Values::new(file, model, project) };
+    let reader = Reader {
+        file,
+        values: Values::new(file, model, project),
+    };
     let mut found = Vec::new();
     walk(file.tree.root_node(), |node| {
-        let Some(condition) = reader.condition(node).filter(|_| !in_test(file, node)) else { return };
+        let Some(condition) = reader.condition(node).filter(|_| !in_test(file, node)) else {
+            return;
+        };
         let (line, column) = repeated::place(&file.text, node);
         let site = Site {
             file: (*shown).to_string(),
@@ -54,7 +59,12 @@ pub fn rows(sites: Vec<(Key, Site)>, project: &Project) -> Vec<Value> {
     for (key, site) in sites {
         grouped.entry(key).or_default().push(site);
     }
-    let named = |id: &str| project.shapes.get(id).map_or(id.to_string(), |shape| shape.name.clone());
+    let named = |id: &str| {
+        project
+            .shapes
+            .get(id)
+            .map_or(id.to_string(), |shape| shape.name.clone())
+    };
     repeated::findings(grouped, named)
         .iter()
         .map(|it| {

@@ -12,7 +12,9 @@ fn scripted_compiler(name: &str, script: &str, limit: Duration) -> (PathBuf, Cha
     loop {
         match Channel::start_within(limit, &compiler, &folder) {
             Ok(channel) => return (folder, channel),
-            Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => std::thread::sleep(Duration::from_millis(10)),
+            Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(Duration::from_millis(10))
+            }
             Err(error) => panic!("{error}"),
         }
     }
@@ -41,7 +43,8 @@ fn stops_a_compiler_that_stays_silent_and_says_why() {
 
 #[test]
 fn leaves_an_idle_compiler_running() {
-    let (folder, mut channel) = scripted_compiler("idle", &format!("{ANSWER}\nexec sleep 30"), Duration::from_millis(200));
+    let (folder, mut channel) =
+        scripted_compiler("idle", &format!("{ANSWER}\nexec sleep 30"), Duration::from_millis(200));
     assert_eq!(channel.request("initialize", b"null").unwrap(), b"1");
     std::thread::sleep(Duration::from_millis(500));
     assert!(channel.is_usable());
@@ -50,7 +53,8 @@ fn leaves_an_idle_compiler_running() {
 
 #[test]
 fn stops_a_compiler_that_goes_silent_part_way_through_a_batch() {
-    let (folder, mut channel) = scripted_compiler("part", &format!("{ANSWER}\nexec sleep 30"), Duration::from_millis(200));
+    let (folder, mut channel) =
+        scripted_compiler("part", &format!("{ANSWER}\nexec sleep 30"), Duration::from_millis(200));
     let error = channel.request_many("m", &vec![Vec::new(); 2]).unwrap_err();
     assert_eq!(error, "m: the compiler has not answered for 0.2 seconds");
     assert!(!channel.is_usable());

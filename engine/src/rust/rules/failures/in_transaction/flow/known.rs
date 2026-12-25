@@ -16,12 +16,18 @@ fn binding(file: &File, node: u32) -> Option<u32> {
 
 fn filled(file: &File, statement: u32) -> Option<u32> {
     let view = &file.view;
-    let inner = view.children(statement).first().copied().filter(|_| view.kind(statement) == "expression_statement")?;
+    let inner = view
+        .children(statement)
+        .first()
+        .copied()
+        .filter(|_| view.kind(statement) == "expression_statement")?;
     match view.kind(inner) {
         "assignment_expression" => {
             let value = view.field(inner, "right").map_or("", |value| view.text(value));
             let is_set = value == "true" || value.starts_with("Some(");
-            view.field(inner, "left").filter(|_| is_set).and_then(|left| binding(file, left))
+            view.field(inner, "left")
+                .filter(|_| is_set)
+                .and_then(|left| binding(file, left))
         }
         "compound_assignment_expr" if view.marks(inner) == "+=" => {
             view.field(inner, "left").and_then(|left| binding(file, left))
@@ -35,12 +41,19 @@ fn filled(file: &File, statement: u32) -> Option<u32> {
 
 fn all_filled(file: &File, statement: u32) -> Vec<u32> {
     let view = &file.view;
-    let inner = view.children(statement).first().copied().filter(|_| view.kind(statement) == "expression_statement");
+    let inner = view
+        .children(statement)
+        .first()
+        .copied()
+        .filter(|_| view.kind(statement) == "expression_statement");
     let around = inner.unwrap_or(statement);
     if !LOOPS.contains(&view.kind(around)) {
         return filled(file, statement).into_iter().collect();
     }
-    let body = view.field(around, "body").map(|body| view.children(body)).unwrap_or_default();
+    let body = view
+        .field(around, "body")
+        .map(|body| view.children(body))
+        .unwrap_or_default();
     body.iter().flat_map(|one| all_filled(file, *one)).collect()
 }
 
@@ -53,7 +66,10 @@ fn is_emptied(file: &File, name: u32) -> bool {
             value != "true" && !value.starts_with("Some(")
         };
         let call = view.parent(outer).filter(|call| receiver(view, *call) == Some(*read));
-        is_reset || call.and_then(|call| callee(view, call)).is_some_and(|name| EMPTIES.contains(&name))
+        is_reset
+            || call
+                .and_then(|call| callee(view, call))
+                .is_some_and(|name| EMPTIES.contains(&name))
     })
 }
 
@@ -66,7 +82,10 @@ impl<'a, 'f> Known<'a, 'f> {
             if view.kind(outer) == "block" {
                 let beside = view.children(outer).iter().filter(|one| **one != at);
                 for statement in beside.filter(|one| goes_on || file.start(**one) < file.start(call)) {
-                    for name in all_filled(file, *statement).into_iter().filter(|name| !is_emptied(file, *name)) {
+                    for name in all_filled(file, *statement)
+                        .into_iter()
+                        .filter(|name| !is_emptied(file, *name))
+                    {
                         set.entry(name).or_insert(file.start(*statement));
                     }
                 }
@@ -78,7 +97,8 @@ impl<'a, 'f> Known<'a, 'f> {
 
     fn is_set(&self, node: u32, at: u32) -> bool {
         let name = binding(self.file, node);
-        name.and_then(|name| self.set.get(&name)).is_some_and(|start| *start < self.file.start(at))
+        name.and_then(|name| self.set.get(&name))
+            .is_some_and(|start| *start < self.file.start(at))
     }
 
     pub fn holds(&self, condition: u32) -> bool {
@@ -92,7 +112,9 @@ impl<'a, 'f> Known<'a, 'f> {
         let first = || view.children(condition).first().copied();
         match view.kind(condition) {
             "let_condition" => {
-                let is_some = view.field(condition, "pattern").is_some_and(|one| view.text(one).starts_with("Some("));
+                let is_some = view
+                    .field(condition, "pattern")
+                    .is_some_and(|one| view.text(one).starts_with("Some("));
                 let value = view.field(condition, "value");
                 let bare = value.map(|value| match view.kind(value) {
                     "reference_expression" => view.children(value).last().copied().unwrap_or(value),
@@ -105,9 +127,15 @@ impl<'a, 'f> Known<'a, 'f> {
             "call_expression" => is_on(condition, "is_some"),
             "unary_expression" => view.marks(condition) == "!" && first().is_some_and(|on| is_on(on, "is_empty")),
             "binary_expression" => {
-                let is_zero = view.field(condition, "right").is_some_and(|right| view.text(right) == "0");
+                let is_zero = view
+                    .field(condition, "right")
+                    .is_some_and(|right| view.text(right) == "0");
                 let is_more = matches!(view.marks(condition), ">" | "!=");
-                is_zero && is_more && view.field(condition, "left").is_some_and(|left| self.is_set(left, condition))
+                is_zero
+                    && is_more
+                    && view
+                        .field(condition, "left")
+                        .is_some_and(|left| self.is_set(left, condition))
             }
             _ => false,
         }

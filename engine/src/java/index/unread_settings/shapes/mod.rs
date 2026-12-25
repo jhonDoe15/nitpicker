@@ -41,7 +41,10 @@ impl Shared<'_> {
         let whole = squashed(&key.text);
         let above = key.text.match_indices('.').map(|(at, _)| squashed(&key.text[..at]));
         self.open.iter().any(|prefix| whole.starts_with(prefix.as_str()))
-            || self.owners.get(&whole).is_some_and(|owners| !owners.iter().all(|owner| unread.contains(owner)))
+            || self
+                .owners
+                .get(&whole)
+                .is_some_and(|owners| !owners.iter().all(|owner| unread.contains(owner)))
             || above.into_iter().any(|start| self.owners.contains_key(&start))
     }
 }
@@ -57,14 +60,28 @@ pub struct Shapes {
 
 pub fn load(found: &Type, name: &str) -> Option<ClassFile> {
     let bytes = std::fs::read(found.folder.join(format!("{name}.class"))).ok()?;
-    ClassFile::read(&bytes, Options { skip_frames: true, ..Options::default() }).ok()
+    ClassFile::read(
+        &bytes,
+        Options {
+            skip_frames: true,
+            ..Options::default()
+        },
+    )
+    .ok()
 }
 
 fn part_types(view: &View, field: &Field) -> (Vec<Symbol>, bool) {
     let text = field.signature.as_deref().unwrap_or(&field.desc);
     let found = crate::java::index::summary::class_names(text);
-    let bean = |name: &Symbol| view.type_of(*name).is_some_and(|found| found.access & (ACC_ENUM | INTERFACE) == 0);
-    let parts: Vec<Symbol> = found.iter().filter_map(|name| view.index.names.find(name)).filter(bean).collect();
+    let bean = |name: &Symbol| {
+        view.type_of(*name)
+            .is_some_and(|found| found.access & (ACC_ENUM | INTERFACE) == 0)
+    };
+    let parts: Vec<Symbol> = found
+        .iter()
+        .filter_map(|name| view.index.names.find(name))
+        .filter(bean)
+        .collect();
     let desc = field.desc.strip_prefix('L').and_then(|desc| desc.strip_suffix(';'));
     let direct = parts.len() == 1 && desc == Some(view.index.names.text(parts[0]));
     (parts, direct)
@@ -76,7 +93,15 @@ impl Shapes {
         for module in view.index.modules.values() {
             for (name, prefix) in &module.settings.bound {
                 let prefix = view.index.names.text(*prefix);
-                shapes.bind(view, *name, &Key { text: prefix.to_string(), prefix: prefix.len() }, &mut Vec::new());
+                shapes.bind(
+                    view,
+                    *name,
+                    &Key {
+                        text: prefix.to_string(),
+                        prefix: prefix.len(),
+                    },
+                    &mut Vec::new(),
+                );
             }
         }
         shapes
@@ -87,10 +112,21 @@ impl Shapes {
     }
 
     pub fn shared(&self) -> Shared<'_> {
-        let mut shared = Shared { open: &self.open, owners: HashMap::new() };
+        let mut shared = Shared {
+            open: &self.open,
+            owners: HashMap::new(),
+        };
         for (name, shape) in &self.types {
-            for (property, key) in shape.properties.iter().flat_map(|one| one.keys.iter().map(move |key| (one, key))) {
-                shared.owners.entry(squashed(&key.text)).or_default().insert((*name, property.field.as_str()));
+            for (property, key) in shape
+                .properties
+                .iter()
+                .flat_map(|one| one.keys.iter().map(move |key| (one, key)))
+            {
+                shared
+                    .owners
+                    .entry(squashed(&key.text))
+                    .or_default()
+                    .insert((*name, property.field.as_str()));
             }
         }
         shared
@@ -107,7 +143,10 @@ impl Shapes {
         }
         open.push(name);
         for owner in std::iter::once(name).chain(view.ancestors(name)) {
-            if view.type_of(owner).is_none_or(|found| found.role != Role::Main || found.access & INTERFACE != 0) {
+            if view
+                .type_of(owner)
+                .is_none_or(|found| found.role != Role::Main || found.access & INTERFACE != 0)
+            {
                 continue;
             }
             if owner != name {
@@ -123,21 +162,37 @@ impl Shapes {
 
     fn keys(&mut self, view: &View, name: Symbol, above: &Key) -> Vec<(Symbol, Key)> {
         if !self.types.contains_key(&name) {
-            let class = view.type_of(name).and_then(|found| load(found, view.index.names.text(name)));
+            let class = view
+                .type_of(name)
+                .and_then(|found| load(found, view.index.names.text(name)));
             let Some(class) = class else { return Vec::new() };
-            self.types.insert(name, Shape { properties: properties(&class), class });
+            self.types.insert(
+                name,
+                Shape {
+                    properties: properties(&class),
+                    class,
+                },
+            );
         }
-        let Some(shape) = self.types.get_mut(&name) else { return Vec::new() };
+        let Some(shape) = self.types.get_mut(&name) else {
+            return Vec::new();
+        };
         let mut nested = Vec::new();
         for field in shape.class.fields.iter().filter(|field| field.access & ACC_STATIC == 0) {
             if !reached(&shape.class, field) {
                 continue;
             }
             let dot = if above.text.is_empty() { "" } else { "." };
-            let key = Key { text: format!("{}{dot}{}", above.text, dashed(&field.name)), prefix: above.prefix };
+            let key = Key {
+                text: format!("{}{dot}{}", above.text, dashed(&field.name)),
+                prefix: above.prefix,
+            };
             let (parts, direct) = part_types(view, field);
             if parts.is_empty() {
-                let property = shape.properties.iter_mut().find(|property| *property.field == *field.name);
+                let property = shape
+                    .properties
+                    .iter_mut()
+                    .find(|property| *property.field == *field.name);
                 if let Some(property) = property.filter(|found| !found.keys.contains(&key)) {
                     property.keys.push(key);
                 }
@@ -152,7 +207,11 @@ impl Shapes {
                     let kept = format!("{}#{}:{}", shape.class.name, field.name, field.desc);
                     self.containers.entry(kept).or_default().insert(part);
                 }
-                let text = if direct { key.text.clone() } else { format!("{}[]", key.text) };
+                let text = if direct {
+                    key.text.clone()
+                } else {
+                    format!("{}[]", key.text)
+                };
                 nested.push((part, Key { text, ..key }));
             }
         }
@@ -163,13 +222,18 @@ impl Shapes {
 fn reached(class: &ClassFile, field: &Field) -> bool {
     let read = |name: &str| getters(&field.name).iter().any(|getter| getter == name);
     binds(class, &field.name, &field.desc)
-        || class.methods.iter().any(|method| method.desc.starts_with("()") && read(&method.name))
+        || class
+            .methods
+            .iter()
+            .any(|method| method.desc.starts_with("()") && read(&method.name))
 }
 
 fn properties(class: &ClassFile) -> Vec<Property> {
     let annotations = class.visible_annotations.iter().chain(&class.invisible_annotations);
     let clear = class.access & ACC_DEPRECATED == 0
-        && annotations.into_iter().all(|annotation| understood(annotation) || annotation.desc.starts_with(SPRING));
+        && annotations
+            .into_iter()
+            .all(|annotation| understood(annotation) || annotation.desc.starts_with(SPRING));
     let fields = class.fields.iter().filter(|field| field.access & ACC_STATIC == 0);
     fields
         .map(|field| Property {

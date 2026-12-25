@@ -31,7 +31,13 @@ pub(super) fn has_wildcard(kind: &Type) -> bool {
 pub(super) fn capture(kind: Type) -> Type {
     match kind {
         Type::Class(name, given) => {
-            let captured = given.into_iter().map(|each| if matches!(each, Type::Wildcard) { Type::Variable(CAPTURED.to_string()) } else { each });
+            let captured = given.into_iter().map(|each| {
+                if matches!(each, Type::Wildcard) {
+                    Type::Variable(CAPTURED.to_string())
+                } else {
+                    each
+                }
+            });
             Type::Class(name, captured.collect())
         }
         other => other,
@@ -40,16 +46,29 @@ pub(super) fn capture(kind: Type) -> Type {
 
 fn own_type(context: &Context, owner: &str) -> Type {
     let index = context.resolver.index;
-    let own = index.get(owner).map(|info| info.type_parameters.iter().map(|(name, _)| Type::Variable(name.clone())).collect()).unwrap_or_default();
+    let own = index
+        .get(owner)
+        .map(|info| {
+            info.type_parameters
+                .iter()
+                .map(|(name, _)| Type::Variable(name.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
     Type::Class(owner.to_string(), own)
 }
 
 fn implicit(parameter: Node) -> bool {
-    parameter.kind() == "identifier" && parent(parameter).is_some_and(|holder| matches!(holder.kind(), "lambda_expression" | "inferred_parameters"))
+    parameter.kind() == "identifier"
+        && parent(parameter).is_some_and(|holder| matches!(holder.kind(), "lambda_expression" | "inferred_parameters"))
 }
 
 /// The members' view of a receiver, its own type arguments kept as given, type variables of classes around it too.
-pub(super) fn member_map(context: &Context, receiver: &Type, declaring: &str) -> std::collections::HashMap<String, Type> {
+pub(super) fn member_map(
+    context: &Context,
+    receiver: &Type,
+    declaring: &str,
+) -> std::collections::HashMap<String, Type> {
     let index = context.resolver.index;
     let mut map = index.member_map(receiver, declaring);
     if let (Some(info), Some(arguments)) = (index.get(declaring), index.arguments_as(receiver, declaring)) {
@@ -91,7 +110,10 @@ pub(super) struct Walk<'c, 't> {
 
 impl<'t> Walk<'_, 't> {
     pub(super) fn new<'c>(context: &'c Context<'t>) -> Walk<'c, 't> {
-        Walk { context, unsure: Cell::new(false) }
+        Walk {
+            context,
+            unsure: Cell::new(false),
+        }
     }
 
     pub(super) fn doubt(&self) -> Option<Type> {
@@ -116,8 +138,13 @@ impl<'t> Walk<'_, 't> {
                     return Some(Type::class(crate::java::types::model::OBJECT));
                 }
                 replaced.push(name.clone());
-                let Some(parameter) = crate::java::types::scope::type_parameter(self.context.file, at, &name) else { return Some(Type::Variable(name)) };
-                let bound = children(parameter).into_iter().find(|child| child.kind() == "type_bound").and_then(|bound| bound.named_child(0));
+                let Some(parameter) = crate::java::types::scope::type_parameter(self.context.file, at, &name) else {
+                    return Some(Type::Variable(name));
+                };
+                let bound = children(parameter)
+                    .into_iter()
+                    .find(|child| child.kind() == "type_bound")
+                    .and_then(|bound| bound.named_child(0));
                 match bound {
                     Some(bound) => self.upper_past(at, self.context.resolver.wildcards().type_node(bound)?, replaced),
                     None => Some(Type::class(crate::java::types::model::OBJECT)),
@@ -144,7 +171,11 @@ impl<'t> Walk<'_, 't> {
                 Type::Array(element) => Some(*element),
                 _ => None,
             },
-            "cast_expression" => self.context.resolver.wildcards().type_node(expression.child_by_field_name("type")?),
+            "cast_expression" => self
+                .context
+                .resolver
+                .wildcards()
+                .type_node(expression.child_by_field_name("type")?),
             "this" => self.context.resolver.symbolic().type_of(expression),
             "ternary_expression" => self.conditional(expression),
             "switch_expression" => self.doubt(),
@@ -158,9 +189,13 @@ impl<'t> Walk<'_, 't> {
     fn identifier(&self, name: Node) -> Option<Type> {
         let context = self.context;
         match named(context, name) {
-            Some(Named::Variable(declarator)) if parent(declarator).is_some_and(|declaration| declaration.kind() != "field_declaration") => {
+            Some(Named::Variable(declarator))
+                if parent(declarator).is_some_and(|declaration| declaration.kind() != "field_declaration") =>
+            {
                 let declaration = parent(declarator)?;
-                let inferred = declaration.child_by_field_name("type").is_some_and(|kind| context.resolver.inferred_local(context.text(kind)));
+                let inferred = declaration
+                    .child_by_field_name("type")
+                    .is_some_and(|kind| context.resolver.inferred_local(context.text(kind)));
                 match declarator.child_by_field_name("value") {
                     Some(value) if inferred => self.kept(value),
                     _ => context.resolver.wildcards().type_of(name),
@@ -179,7 +214,10 @@ impl<'t> Walk<'_, 't> {
                     if index.field(&owner, context.text(name)).is_some() {
                         return self.member_field(own_type(context, &owner), context.text(name));
                     }
-                    owner = owner.rsplit_once(['.', '$']).map(|(outer, _)| outer.to_string()).filter(|outer| index.has(outer))?;
+                    owner = owner
+                        .rsplit_once(['.', '$'])
+                        .map(|(outer, _)| outer.to_string())
+                        .filter(|outer| index.has(outer))?;
                 }
             }
         }
@@ -197,7 +235,9 @@ impl<'t> Walk<'_, 't> {
         let object = access.child_by_field_name("object")?;
         let field = access.child_by_field_name("field")?;
         if field.kind() == "this" || context.text(field) == "this" {
-            let Some(Receiver::Static(owner)) = context.resolver.receiver(object) else { return self.doubt() };
+            let Some(Receiver::Static(owner)) = context.resolver.receiver(object) else {
+                return self.doubt();
+            };
             return Some(own_type(context, &owner));
         }
         let owner = match context.resolver.receiver(object) {
@@ -223,36 +263,75 @@ impl<'t> Walk<'_, 't> {
     /// Whether a generic method's type arguments may come from a wildcard: its receiver or an argument has one, or an
     /// argument is a generic call whose own inference joins this one.
     fn wild_inference(&self, receiver: Option<&Type>, call: Node) -> bool {
-        let arguments = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-        let plain = arguments.into_iter().filter(|argument| !matches!(argument.kind(), "lambda_expression" | "method_reference"));
+        let arguments = call
+            .child_by_field_name("arguments")
+            .map(named_children)
+            .unwrap_or_default();
+        let plain = arguments
+            .into_iter()
+            .filter(|argument| !matches!(argument.kind(), "lambda_expression" | "method_reference"));
         receiver.is_some_and(has_wildcard)
-            || plain.into_iter().any(|argument| self.nested(argument).is_some() || self.kept(argument).as_ref().is_some_and(|kind| is_captured(kind) || has_wildcard(kind)) || self.unsure.get())
+            || plain.into_iter().any(|argument| {
+                self.nested(argument).is_some()
+                    || self
+                        .kept(argument)
+                        .as_ref()
+                        .is_some_and(|kind| is_captured(kind) || has_wildcard(kind))
+                    || self.unsure.get()
+            })
     }
 
     fn call(&self, call: Node) -> Option<Type> {
         let context = self.context;
         let object = call.child_by_field_name("object");
-        if let Some(object) = object.filter(|_| call.child_by_field_name("name").is_some_and(|name| context.text(name) == "clone")) {
+        if let Some(object) = object.filter(|_| {
+            call.child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == "clone")
+        }) {
             if let Some(array @ Type::Array(_)) = self.kept(object) {
                 return Some(array);
             }
         }
-        let Some(resolved) = context.resolver.resolve_call(call) else { return self.plain(call) };
+        let Some(resolved) = context.resolver.resolve_call(call) else {
+            return self.plain(call);
+        };
         let method = &resolved.method;
         let index = context.resolver.index;
         let declaring = index.get(&resolved.declaring)?;
-        let declared = declaring.bounded_member(&method.name, Some(&method.parameters)).unwrap_or(&method.generic_returns).clone();
+        let declared = declaring
+            .bounded_member(&method.name, Some(&method.parameters))
+            .unwrap_or(&method.generic_returns)
+            .clone();
         let receiver = self.receiver_of(call, method.is_static, &resolved.declaring).ok()?;
         if !method.type_parameters.is_empty() {
             if !has_wildcard(&declared) && !self.wild_inference(receiver.as_ref(), call) {
                 return self.plain(call);
             }
             let solved = self.solve_call(call, &resolved, receiver.as_ref(), true)?;
-            let map = receiver.as_ref().map(|receiver| member_map(context, receiver, &resolved.declaring)).unwrap_or_default();
-            let fresh: std::collections::HashMap<String, Type> = method.type_parameters.iter().map(|name| (name.clone(), Type::Variable(format!("{name}#")))).collect();
-            let solved: std::collections::HashMap<String, Type> = solved.into_iter().map(|(name, kind)| (format!("{name}#"), kind)).collect();
+            let map = receiver
+                .as_ref()
+                .map(|receiver| member_map(context, receiver, &resolved.declaring))
+                .unwrap_or_default();
+            let fresh: std::collections::HashMap<String, Type> = method
+                .type_parameters
+                .iter()
+                .map(|name| (name.clone(), Type::Variable(format!("{name}#"))))
+                .collect();
+            let solved: std::collections::HashMap<String, Type> = solved
+                .into_iter()
+                .map(|(name, kind)| (format!("{name}#"), kind))
+                .collect();
             let result = declared.substitute(&fresh).substitute(&map).substitute(&solved);
-            return if method.type_parameters.iter().any(|name| mentions(&result, &format!("{name}#"))) || nested_capture(&result) { self.doubt() } else { Some(result) };
+            return if method
+                .type_parameters
+                .iter()
+                .any(|name| mentions(&result, &format!("{name}#")))
+                || nested_capture(&result)
+            {
+                self.doubt()
+            } else {
+                Some(result)
+            };
         }
         Some(match receiver {
             Some(receiver) => declared.substitute(&member_map(context, &receiver, &resolved.declaring)),
@@ -264,29 +343,55 @@ impl<'t> Walk<'_, 't> {
     /// nothing when the call is not one the walk follows, or when it is unsure.
     pub(super) fn lambda_parameter(&self, parameter: Node) -> Option<Type> {
         let context = self.context;
-        let lambda = std::iter::successors(Some(parameter), |each| parent(*each)).find(|each| each.kind() == "lambda_expression")?;
+        let lambda = std::iter::successors(Some(parameter), |each| parent(*each))
+            .find(|each| each.kind() == "lambda_expression")?;
         let list = lambda.child_by_field_name("parameters")?;
-        let at = if list.kind() == "identifier" { 0 } else { named_children(list).iter().position(|part| part.id() == parameter.id())? };
-        let call = parent(lambda).filter(|holder| holder.kind() == "argument_list").and_then(parent).filter(|holder| holder.kind() == "method_invocation")?;
-        let position = named_children(call.child_by_field_name("arguments")?).iter().position(|part| part.id() == lambda.id())?;
+        let at = if list.kind() == "identifier" {
+            0
+        } else {
+            named_children(list)
+                .iter()
+                .position(|part| part.id() == parameter.id())?
+        };
+        let call = parent(lambda)
+            .filter(|holder| holder.kind() == "argument_list")
+            .and_then(parent)
+            .filter(|holder| holder.kind() == "method_invocation")?;
+        let position = named_children(call.child_by_field_name("arguments")?)
+            .iter()
+            .position(|part| part.id() == lambda.id())?;
         let Some(resolved) = context.resolver.resolve_call(call) else {
             let object = call.child_by_field_name("object")?;
-            return if self.kept(object).as_ref().is_none_or(has_wildcard) { self.doubt() } else { None };
+            return if self.kept(object).as_ref().is_none_or(has_wildcard) {
+                self.doubt()
+            } else {
+                None
+            };
         };
         let method = &resolved.method;
         let index = context.resolver.index;
         let receiver = self.receiver_of(call, method.is_static, &resolved.declaring).ok()?;
-        let map = receiver.as_ref().map(|receiver| member_map(context, receiver, &resolved.declaring)).unwrap_or_default();
+        let map = receiver
+            .as_ref()
+            .map(|receiver| member_map(context, receiver, &resolved.declaring))
+            .unwrap_or_default();
         let formal = method.generic_parameters.get(position)?.substitute(&map);
         let (functional, function) = index.functional_method(&formal.name())?;
-        let taken = function.generic_parameters.get(at)?.substitute(&member_map(context, &formal, &functional.name));
+        let taken = function
+            .generic_parameters
+            .get(at)?
+            .substitute(&member_map(context, &formal, &functional.name));
         if method.type_parameters.iter().any(|name| mentions(&taken, name)) {
             if !self.wild_inference(receiver.as_ref(), call) {
                 return None;
             }
             let solved = self.solve_call(call, &resolved, receiver.as_ref(), false)?;
             let taken = taken.substitute(&solved);
-            return if method.type_parameters.iter().any(|name| mentions(&taken, name)) || nested_capture(&taken) { self.doubt() } else { Some(taken) };
+            return if method.type_parameters.iter().any(|name| mentions(&taken, name)) || nested_capture(&taken) {
+                self.doubt()
+            } else {
+                Some(taken)
+            };
         }
         Some(taken)
     }

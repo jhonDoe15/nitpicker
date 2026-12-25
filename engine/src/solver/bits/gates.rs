@@ -1,6 +1,6 @@
 //! Yes/no circuits as clauses, and sums, products and comparisons of numbers written as bits, lowest first, the last
 //! bit standing for the sign.
-use super::sat::{Lit, Sat, FALSE, TRUE};
+use super::sat::{FALSE, Lit, Sat, TRUE};
 use num_bigint::BigInt;
 use num_traits::{One, Signed};
 use std::collections::HashMap;
@@ -32,7 +32,11 @@ pub fn written(number: &BigInt, width: usize) -> Bits {
 
 impl Gates {
     pub fn new() -> Gates {
-        Gates { sat: Sat::new(), both: HashMap::new(), differ: HashMap::new() }
+        Gates {
+            sat: Sat::new(),
+            both: HashMap::new(),
+            differ: HashMap::new(),
+        }
     }
 
     pub fn is_too_large(&self) -> bool {
@@ -141,7 +145,13 @@ impl Gates {
         let sign = left.len() - 1;
         for (place, bit) in left.iter().enumerate().take(width).filter(|(_, bit)| **bit != FALSE) {
             let shifted: Bits = (0..width)
-                .map(|to| if to < place { FALSE } else { self.and(*bit, at(right, to - place)) })
+                .map(|to| {
+                    if to < place {
+                        FALSE
+                    } else {
+                        self.and(*bit, at(right, to - place))
+                    }
+                })
                 .collect();
             total = if place == sign {
                 self.difference(&total, &shifted, width)
@@ -155,12 +165,20 @@ impl Gates {
     /// A number of `width` bits that is free between two limits.
     pub fn between(&mut self, least: &BigInt, most: &BigInt, width: usize) -> Bits {
         let mut bits: Bits = (1..width).map(|_| self.sat.variable()).collect();
-        bits.push(if least.is_negative() { self.sat.variable() } else { FALSE });
+        bits.push(if least.is_negative() {
+            self.sat.variable()
+        } else {
+            FALSE
+        });
         let top: BigInt = (BigInt::one() << (width - 1)) - 1;
         for (limit, bound, other) in [(least, -&top - 1, false), (most, top, true)] {
             if *limit != bound {
                 let limit = written(limit, width);
-                let outside = if other { self.below(&limit, &bits) } else { self.below(&bits, &limit) };
+                let outside = if other {
+                    self.below(&limit, &bits)
+                } else {
+                    self.below(&bits, &limit)
+                };
                 self.sat.require(&[!outside]);
             }
         }
@@ -169,7 +187,9 @@ impl Gates {
 
     pub fn equal(&mut self, left: &[Lit], right: &[Lit]) -> Lit {
         let width = left.len().max(right.len());
-        let same: Vec<Lit> = (0..width).map(|place| !self.xor(at(left, place), at(right, place))).collect();
+        let same: Vec<Lit> = (0..width)
+            .map(|place| !self.xor(at(left, place), at(right, place)))
+            .collect();
         self.all(&same)
     }
 

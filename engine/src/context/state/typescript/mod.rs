@@ -66,7 +66,10 @@ fn written(node: Node) -> bool {
         "AssignmentPattern" => is("left") && written(holder),
         "Property" => is("value") && holder.parent().is_some_and(|it| it.is("ObjectPattern")) && written(holder),
         "MemberExpression" if is("object") => {
-            let name = holder.node("property").and_then(|it| it.text("name")).unwrap_or_default();
+            let name = holder
+                .node("property")
+                .and_then(|it| it.text("name"))
+                .unwrap_or_default();
             let called = holder.parent().is_some_and(|call| call.is("CallExpression"));
             written(holder) || (called && expressions::MUTATING.contains(&name.as_ref()))
         }
@@ -114,7 +117,11 @@ pub fn of(file: &ParsedFile) -> Vec<Declared> {
     let view = View::of(file.program, file.halves);
     let mut found = Vec::new();
     for node in view.nodes() {
-        let lower = Lower { text: file.text, lines: Some(&file.lines), ..Lower::default() };
+        let lower = Lower {
+            text: file.text,
+            lines: Some(&file.lines),
+            ..Lower::default()
+        };
         match node.kind() {
             "ClassDeclaration" | "ClassExpression" => found.push(owners::class(lower, node)),
             "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" => {

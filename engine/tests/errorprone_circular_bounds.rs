@@ -17,7 +17,9 @@ fn ends(case: &str, source: &str) {
 }
 
 fn ignored_call(parameters: &str) -> String {
-    format!("package p;\nclass S {{\n  interface F<T> {{ T a(T t); }}\n  <{parameters}> void m(A t) {{\n    F<A> g = x -> x;\n    g.a(t);\n  }}\n}}\n")
+    format!(
+        "package p;\nclass S {{\n  interface F<T> {{ T a(T t); }}\n  <{parameters}> void m(A t) {{\n    F<A> g = x -> x;\n    g.a(t);\n  }}\n}}\n"
+    )
 }
 
 #[test]

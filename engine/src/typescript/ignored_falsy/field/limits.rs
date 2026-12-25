@@ -37,10 +37,13 @@ fn number(expression: Option<&Expression>) -> Option<f64> {
 }
 
 fn explains_zero(expression: &Expression) -> bool {
-    let Expression::StringLiteral(text) = expression else { return false };
+    let Expression::StringLiteral(text) = expression else {
+        return false;
+    };
     let text = text.value.as_str().unwrap_or_default();
     ["0=", "0 =", "0:", "0 means"].iter().any(|sign| {
-        text.match_indices(sign).any(|(at, _)| !text[..at].ends_with(|before: char| before.is_ascii_digit()))
+        text.match_indices(sign)
+            .any(|(at, _)| !text[..at].ends_with(|before: char| before.is_ascii_digit()))
     })
 }
 
@@ -50,9 +53,7 @@ pub fn is_zero(expression: &Expression) -> bool {
 
 pub fn schema_fields(object: &ObjectExpression) -> Shape {
     let found = object.properties.iter().filter_map(|property| match property {
-        ObjectPropertyKind::ObjectProperty(property) => {
-            Some((key_name(&property.key)?, schema_field(&property.value)))
-        }
+        ObjectPropertyKind::ObjectProperty(property) => Some((key_name(&property.key)?, schema_field(&property.value))),
         ObjectPropertyKind::SpreadProperty(_) => None,
     });
     found.collect()
@@ -80,7 +81,9 @@ pub fn schema_field(value: &Expression) -> Decl {
 
 fn mongoose_field(decl: &mut Decl, object: &ObjectExpression) {
     for property in &object.properties {
-        let ObjectPropertyKind::ObjectProperty(property) = property else { continue };
+        let ObjectPropertyKind::ObjectProperty(property) = property else {
+            continue;
+        };
         let value = property.value.without_parentheses();
         match key_name(&property.key).as_deref() {
             Some("type") => {
@@ -118,26 +121,42 @@ fn mongoose_field(decl: &mut Decl, object: &ObjectExpression) {
 }
 
 fn zod_field(decl: &mut Decl, expression: &Expression) {
-    let Expression::CallExpression(call) = expression.without_parentheses() else { return };
-    let Expression::StaticMemberExpression(member) = call.callee.without_parentheses() else { return };
+    let Expression::CallExpression(call) = expression.without_parentheses() else {
+        return;
+    };
+    let Expression::StaticMemberExpression(member) = call.callee.without_parentheses() else {
+        return;
+    };
     let name = member.property.name.as_str();
     match name {
         "boolean" => decl.kind = Some(Type::Flag),
         "number" | "int" => decl.kind = decl.kind.or(Some(Type::Number)),
         "string" => decl.kind = Some(Type::Text),
         "default" => {
-            decl.shows_zero |= call.arguments.first().and_then(Argument::as_expression).is_some_and(is_zero);
+            decl.shows_zero |= call
+                .arguments
+                .first()
+                .and_then(Argument::as_expression)
+                .is_some_and(is_zero);
         }
         "array" | "object" | "date" | "enum" | "union" | "record" => decl.kind = Some(Type::Other),
-        _ => limit(decl, name, number(call.arguments.first().and_then(Argument::as_expression))),
+        _ => limit(
+            decl,
+            name,
+            number(call.arguments.first().and_then(Argument::as_expression)),
+        ),
     }
     zod_field(decl, &member.object);
 }
 
 pub fn decorated(decl: &mut Decl, decorators: &[Decorator]) {
     for decorator in decorators {
-        let Expression::CallExpression(call) = &decorator.expression else { continue };
-        let Expression::Identifier(name) = &call.callee else { continue };
+        let Expression::CallExpression(call) = &decorator.expression else {
+            continue;
+        };
+        let Expression::Identifier(name) = &call.callee else {
+            continue;
+        };
         let first = call.arguments.first().and_then(Argument::as_expression);
         limit(decl, &name.name, number(first));
         if let Some(Expression::ObjectExpression(options)) = first {

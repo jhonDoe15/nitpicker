@@ -7,7 +7,11 @@ use oxc_semantic::SymbolId;
 use std::collections::HashSet;
 
 const TYPE_CONTEXTS: &[&str] = &[
-    "TSTypeAnnotation", "TSTypeParameterInstantiation", "TSTypeParameterDeclaration", "TSTypeReference", "TSTypeAliasDeclaration",
+    "TSTypeAnnotation",
+    "TSTypeParameterInstantiation",
+    "TSTypeParameterDeclaration",
+    "TSTypeReference",
+    "TSTypeAliasDeclaration",
     "TSInterfaceDeclaration",
 ];
 const MAX_DEPTH: usize = 8;
@@ -33,7 +37,13 @@ fn is_read_position(identifier: Node) -> bool {
 pub fn identifiers_in(node: Node) -> Vec<Node> {
     node.descendants()
         .into_iter()
-        .filter(|inner| inner.is("Identifier") && is_read_position(*inner) && !inner.ancestors().any(|ancestor| TYPE_CONTEXTS.contains(&ancestor.kind())))
+        .filter(|inner| {
+            inner.is("Identifier")
+                && is_read_position(*inner)
+                && !inner
+                    .ancestors()
+                    .any(|ancestor| TYPE_CONTEXTS.contains(&ancestor.kind()))
+        })
         .collect()
 }
 
@@ -42,29 +52,44 @@ pub fn within_function(scopes: &Scopes, function: Node, symbol: SymbolId) -> boo
     let defs = scopes.defs(symbol);
     match scopes.scope_of(symbol) {
         Some((_, block)) => {
-            let own_name = block == function && defs.first().is_some_and(|definition| definition.kind == DefKind::FunctionName && definition.node == function);
+            let own_name = block == function
+                && defs
+                    .first()
+                    .is_some_and(|definition| definition.kind == DefKind::FunctionName && definition.node == function);
             function.contains(block) && !own_name
         }
-        None => defs.first().is_some_and(|definition| function.contains(definition.name)),
+        None => defs
+            .first()
+            .is_some_and(|definition| function.contains(definition.name)),
     }
 }
 
 /// `isCalleeUse`.
 pub fn is_callee_use(identifier: Node) -> bool {
-    let Some(parent) = identifier.parent() else { return false };
+    let Some(parent) = identifier.parent() else {
+        return false;
+    };
     if parent.is("CallExpression") && parent.node("callee") == Some(identifier) {
         return true;
     }
     parent.is("MemberExpression")
         && parent.node("object") == Some(identifier)
-        && parent.parent().is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(parent))
+        && parent
+            .parent()
+            .is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(parent))
 }
 
 /// The variables a name is written from, through everything written to them, eight steps deep, with the names that
 /// reach them.
-pub fn reached_variables<'v>(scopes: &Scopes<'_, 'v>, start: Node<'v>, within: Node<'v>) -> Vec<(SymbolId, Vec<Node<'v>>)> {
+pub fn reached_variables<'v>(
+    scopes: &Scopes<'_, 'v>,
+    start: Node<'v>,
+    within: Node<'v>,
+) -> Vec<(SymbolId, Vec<Node<'v>>)> {
     let mut visited: HashSet<SymbolId> = HashSet::new();
-    let resolve = |identifier: Node<'v>| variable_of(scopes, identifier).filter(|symbol| within_function(scopes, within, *symbol));
+    let resolve = |identifier: Node<'v>| {
+        variable_of(scopes, identifier).filter(|symbol| within_function(scopes, within, *symbol))
+    };
     let mut reached: Vec<(Node<'v>, usize)> = Vec::new();
     for identifier in identifiers_in(start) {
         let mut pending = vec![(identifier, 0usize)];
@@ -75,7 +100,11 @@ pub fn reached_variables<'v>(scopes: &Scopes<'_, 'v>, start: Node<'v>, within: N
                 continue;
             }
             visited.insert(symbol);
-            let written: Vec<(Node, usize)> = write_exprs(scopes, symbol).into_iter().flat_map(identifiers_in).map(|inner| (inner, depth + 1)).collect();
+            let written: Vec<(Node, usize)> = write_exprs(scopes, symbol)
+                .into_iter()
+                .flat_map(identifiers_in)
+                .map(|inner| (inner, depth + 1))
+                .collect();
             pending.extend(written.into_iter().rev());
         }
     }

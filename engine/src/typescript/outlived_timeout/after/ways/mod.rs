@@ -36,7 +36,10 @@ impl<'w> Exits<'w> {
 }
 
 fn falling<'w>() -> Exits<'w> {
-    Exits { falls: true, ..Exits::default() }
+    Exits {
+        falls: true,
+        ..Exits::default()
+    }
 }
 
 impl<'w> World<'w> {
@@ -118,13 +121,22 @@ impl<'w> World<'w> {
 
     fn exits_of(&self, statement: At<'w>, error: Option<Name<'w>>, known: Option<&Known<'w>>) -> Exits<'w> {
         match statement.kind() {
-            AstKind::ThrowStatement(_) => Exits { throws: true, ..Exits::default() },
+            AstKind::ThrowStatement(_) => Exits {
+                throws: true,
+                ..Exits::default()
+            },
             AstKind::ReturnStatement(it) => match &it.argument {
                 Some(value) => self.result(statement.to(value).bare()),
-                None => Exits { values: vec![statement], ..Exits::default() },
+                None => Exits {
+                    values: vec![statement],
+                    ..Exits::default()
+                },
             },
             AstKind::BlockStatement(_) => self.exits(statement, error, known),
-            AstKind::BreakStatement(_) => Exits { breaks: true, ..Exits::default() },
+            AstKind::BreakStatement(_) => Exits {
+                breaks: true,
+                ..Exits::default()
+            },
             AstKind::IfStatement(it) => {
                 let test = statement.to(&it.test).bare();
                 let holds = self.holds(test, error, known);
@@ -133,7 +145,10 @@ impl<'w> World<'w> {
                     found.join(self.exits(statement.to(&it.consequent), error, known));
                 }
                 if holds != Some(true) {
-                    let other = it.alternate.as_ref().map(|other| self.exits(statement.to(other), error, known));
+                    let other = it
+                        .alternate
+                        .as_ref()
+                        .map(|other| self.exits(statement.to(other), error, known));
                     found.join(other.unwrap_or_else(falling));
                 }
                 found.is_unsure |=
@@ -149,8 +164,16 @@ impl<'w> World<'w> {
                 found.falls |= it.handler.is_some();
                 found
             }
-            AstKind::SwitchStatement(_) => Exits { is_unsure: true, falls: true, ..Exits::default() },
-            _ => Exits { falls: true, is_ended: self.ends_process(statement), ..Exits::default() },
+            AstKind::SwitchStatement(_) => Exits {
+                is_unsure: true,
+                falls: true,
+                ..Exits::default()
+            },
+            _ => Exits {
+                falls: true,
+                is_ended: self.ends_process(statement),
+                ..Exits::default()
+            },
         }
     }
 
@@ -185,9 +208,15 @@ impl<'w> World<'w> {
     fn result(&self, value: At<'w>) -> Exits<'w> {
         let text = value.text();
         if text.starts_with("Promise.reject") {
-            return Exits { throws: true, ..Exits::default() };
+            return Exits {
+                throws: true,
+                ..Exits::default()
+            };
         }
-        let mut found = Exits { is_ended: self.ends_process(value), ..Exits::default() };
+        let mut found = Exits {
+            is_ended: self.ends_process(value),
+            ..Exits::default()
+        };
         found.values.push(value);
         found
     }
@@ -196,9 +225,13 @@ impl<'w> World<'w> {
 /// What `last = error;` in a handler gives to a variable that was declared before.
 fn kept_in_handler(used: At) -> Option<At> {
     let set = used.parent();
-    let AstKind::AssignmentExpression(it) = set.kind() else { return None };
+    let AstKind::AssignmentExpression(it) = set.kind() else {
+        return None;
+    };
     let is_handled = set.ancestors().take_while(|above| !above.is_function());
-    let is_handled = is_handled.into_iter().any(|above| matches!(above.kind(), AstKind::CatchClause(_)));
+    let is_handled = is_handled
+        .into_iter()
+        .any(|above| matches!(above.kind(), AstKind::CatchClause(_)));
     (is_handled && set.to(&it.left).holds(used)).then(|| set.to(&it.right))
 }
 

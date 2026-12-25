@@ -11,7 +11,8 @@ use std::sync::LazyLock;
 
 pub const PRISMA: &str = "prisma";
 const PRIMARY: &str = "id";
-const SCALARS: u32 = type_flags::STRING_LIKE | type_flags::NUMBER_LIKE | type_flags::BOOLEAN_LIKE | type_flags::BIG_INT_LIKE;
+const SCALARS: u32 =
+    type_flags::STRING_LIKE | type_flags::NUMBER_LIKE | type_flags::BOOLEAN_LIKE | type_flags::BIG_INT_LIKE;
 static IDENTIFIER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z_$][A-Za-z0-9_$]*$").expect("pattern"));
 
 impl Types {
@@ -21,7 +22,11 @@ impl Types {
         let (_, _, path) = parse_handle(&declaration)?;
         let path = path.to_string();
         let name = self.declaring_package(&path)?;
-        if super::PRISMA_PACKAGES.contains(&name.as_str()) { Some(PRISMA) } else { orm_family_of(&name) }
+        if super::PRISMA_PACKAGES.contains(&name.as_str()) {
+            Some(PRISMA)
+        } else {
+            orm_family_of(&name)
+        }
     }
 
     /// The name of the class declaration that declares the signature the call resolves to.
@@ -30,31 +35,50 @@ impl Types {
         let (index, _, path) = parse_handle(&declaration)?;
         let table = self.session.table(path);
         let table = self.answered(table.map(Some))?;
-        let owner = table.parent(index).filter(|owner| table.kind(*owner) == kind::CLASS_DECLARATION)?;
-        table.child(owner, "name").and_then(|name| table.text(name).map(|text| text.into_owned()))
+        let owner = table
+            .parent(index)
+            .filter(|owner| table.kind(*owner) == kind::CLASS_DECLARATION)?;
+        table
+            .child(owner, "name")
+            .and_then(|name| table.text(name).map(|text| text.into_owned()))
     }
 
     /// `hasProperty`: the non-nullable type of the node with this extent has a property of this name.
     pub fn has_property_at(&mut self, start: u32, end: u32, name: &str) -> bool {
-        let Some(found) = self.type_at(start, end) else { return false };
-        let Some(kind) = self.non_nullable(&found) else { return false };
+        let Some(found) = self.type_at(start, end) else {
+            return false;
+        };
+        let Some(kind) = self.non_nullable(&found) else {
+            return false;
+        };
         self.property(&kind, name).is_some()
     }
 
     fn members_of(&mut self, kind: &Type) -> Vec<Type> {
-        if kind.flags & type_flags::UNION == 0 { vec![kind.clone()] } else { self.parts(kind).to_vec() }
+        if kind.flags & type_flags::UNION == 0 {
+            vec![kind.clone()]
+        } else {
+            self.parts(kind).to_vec()
+        }
     }
 
     fn is_scalar(&mut self, kind: &Type) -> bool {
-        self.members_of(kind).iter().all(|part| part.flags & SCALARS != 0 || self.symbol(part).is_some_and(|symbol| symbol.name == "Date"))
+        self.members_of(kind)
+            .iter()
+            .all(|part| part.flags & SCALARS != 0 || self.symbol(part).is_some_and(|symbol| symbol.name == "Date"))
     }
 
     fn is_nullable(&mut self, kind: &Type) -> bool {
-        self.members_of(kind).iter().any(|part| part.flags & (type_flags::NULL | type_flags::UNDEFINED) != 0)
+        self.members_of(kind)
+            .iter()
+            .any(|part| part.flags & (type_flags::NULL | type_flags::UNDEFINED) != 0)
     }
 
     fn type_of_symbol_at(&mut self, symbol: &Symbol, location: &str) -> Option<Type> {
-        let found: Result<Option<Type>, String> = self.session.ask("getTypeOfSymbolAtLocation", json!({ "symbol": symbol.id, "location": location }));
+        let found: Result<Option<Type>, String> = self.session.ask(
+            "getTypeOfSymbolAtLocation",
+            json!({ "symbol": symbol.id, "location": location }),
+        );
         self.answered(found)
     }
 
@@ -71,12 +95,22 @@ impl Types {
             return None;
         }
         let mut scalars = Vec::new();
-        for symbol in self.properties(&row).into_iter().filter(|symbol| IDENTIFIER.is_match(&symbol.name)) {
-            let Some(kind) = self.type_of_symbol_at(&symbol, &handle) else { continue };
+        for symbol in self
+            .properties(&row)
+            .into_iter()
+            .filter(|symbol| IDENTIFIER.is_match(&symbol.name))
+        {
+            let Some(kind) = self.type_of_symbol_at(&symbol, &handle) else {
+                continue;
+            };
             if !self.is_nullable(&kind) && self.is_scalar(&kind) {
                 scalars.push(symbol.name);
             }
         }
-        if scalars.iter().any(|name| name == PRIMARY) { Some(PRIMARY.to_string()) } else { scalars.into_iter().next() }
+        if scalars.iter().any(|name| name == PRIMARY) {
+            Some(PRIMARY.to_string())
+        } else {
+            scalars.into_iter().next()
+        }
     }
 }

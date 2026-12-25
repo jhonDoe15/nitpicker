@@ -9,7 +9,10 @@ fn bound(node: Node, out: &mut Vec<String>) {
         "Property" => node.node("value").into_iter().for_each(|value| bound(value, out)),
         "AssignmentPattern" => node.node("left").into_iter().for_each(|left| bound(left, out)),
         "TSParameterProperty" => node.node("parameter").into_iter().for_each(|it| bound(it, out)),
-        _ => ordered(node).into_iter().filter(|it| !it.is("TSTypeAnnotation")).for_each(|it| bound(it, out)),
+        _ => ordered(node)
+            .into_iter()
+            .filter(|it| !it.is("TSTypeAnnotation"))
+            .for_each(|it| bound(it, out)),
     }
 }
 
@@ -31,22 +34,37 @@ impl Lower<'_> {
         let outer = std::mem::replace(&mut self.method, name.clone());
         reassigned(function, &mut self.unstable);
         let mut scope = Vec::new();
-        function.nodes("params").into_iter().for_each(|parameter| bound(parameter, &mut scope));
+        function
+            .nodes("params")
+            .into_iter()
+            .for_each(|parameter| bound(parameter, &mut scope));
         let parameters = function.nodes("params").len();
         self.scopes.push(scope.into_iter().collect());
         let mut steps = Vec::new();
         if function.is("StaticBlock") {
-            function.nodes("body").into_iter().for_each(|child| self.statement(child, &mut steps));
+            function
+                .nodes("body")
+                .into_iter()
+                .for_each(|child| self.statement(child, &mut steps));
         } else if let Some(body) = function.node("body") {
             if body.is("BlockStatement") {
-                body.nodes("body").into_iter().for_each(|child| self.statement(child, &mut steps));
+                body.nodes("body")
+                    .into_iter()
+                    .for_each(|child| self.statement(child, &mut steps));
             } else {
                 self.expression(body, &mut steps);
             }
         }
         self.scopes.pop();
         self.method = outer;
-        Body { name, line, construction, parameters, steps, ..Body::default() }
+        Body {
+            name,
+            line,
+            construction,
+            parameters,
+            steps,
+            ..Body::default()
+        }
     }
 
     pub(super) fn later(&mut self, function: Node, named: Option<String>) {
@@ -75,7 +93,8 @@ impl Lower<'_> {
             let mut names = Vec::new();
             id.into_iter().for_each(|id| bound(id, &mut names));
             if init.is_some_and(|it| it.is("ThisExpression")) && id.is_some_and(|it| it.is("ObjectPattern")) {
-                self.shared.extend(names.iter().filter(|it| self.fields.contains(*it)).cloned());
+                self.shared
+                    .extend(names.iter().filter(|it| self.fields.contains(*it)).cloned());
             }
             for name in names {
                 let state = self.fields.contains(&name) || self.setters.contains_key(&name);
@@ -131,13 +150,18 @@ impl Lower<'_> {
                 _ => Vec::new(),
             };
             let mut steps = Vec::new();
-            case.nodes("consequent").into_iter().for_each(|child| self.statement(child, &mut steps));
+            case.nodes("consequent")
+                .into_iter()
+                .for_each(|child| self.statement(child, &mut steps));
             falling.push(arms.len());
             arms.push(vec![Step::Assume(assumed)]);
             for &arm in &falling {
                 arms[arm].extend(steps.clone());
             }
-            if matches!(steps.last(), Some(Step::Break | Step::Return | Step::Throw | Step::Continue)) {
+            if matches!(
+                steps.last(),
+                Some(Step::Break | Step::Return | Step::Throw | Step::Continue)
+            ) {
                 falling.clear();
             }
         }
@@ -170,12 +194,17 @@ impl Lower<'_> {
         match node.kind() {
             "BlockStatement" => {
                 self.scopes.push(HashSet::new());
-                node.nodes("body").into_iter().for_each(|child| self.statement(child, out));
+                node.nodes("body")
+                    .into_iter()
+                    .for_each(|child| self.statement(child, out));
                 self.scopes.pop();
             }
             "VariableDeclaration" => self.declaration(node, out),
             "FunctionDeclaration" => {
-                let name = node.node("id").and_then(|id| id.text("name")).map(|name| name.into_owned());
+                let name = node
+                    .node("id")
+                    .and_then(|id| id.text("name"))
+                    .map(|name| name.into_owned());
                 self.later(node, name);
             }
             "IfStatement" => self.conditional(node, out),
@@ -189,8 +218,14 @@ impl Lower<'_> {
             }
             "TryStatement" => self.attempt(node, out),
             "ReturnStatement" | "ThrowStatement" => {
-                node.node("argument").into_iter().for_each(|it| self.expression(it, out));
-                out.push(if node.is("ReturnStatement") { Step::Return } else { Step::Throw });
+                node.node("argument")
+                    .into_iter()
+                    .for_each(|it| self.expression(it, out));
+                out.push(if node.is("ReturnStatement") {
+                    Step::Return
+                } else {
+                    Step::Throw
+                });
             }
             "BreakStatement" => out.push(Step::Break),
             "ContinueStatement" => out.push(Step::Continue),

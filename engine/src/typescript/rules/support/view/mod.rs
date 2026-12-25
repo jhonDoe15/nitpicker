@@ -4,9 +4,9 @@
 mod build;
 mod json;
 mod table;
-mod text;
 #[cfg(test)]
 mod tests;
+mod text;
 
 use crate::engine::settings;
 use crate::typescript::strings::Halves;
@@ -44,7 +44,11 @@ impl View {
             Some("json") => json::read(program.to_estree_json(true, true)),
             Some("compare") => {
                 let built = build::build(program);
-                json::report(&built, &json::read(program.to_estree_json(true, true)), program.source_text);
+                json::report(
+                    &built,
+                    &json::read(program.to_estree_json(true, true)),
+                    program.source_text,
+                );
                 built
             }
             _ => build::build(program),
@@ -60,13 +64,23 @@ impl View {
 
     fn finished(mut table: Table, halves: Halves) -> View {
         table.finish(halves);
-        View { table, halves, memos: Mutex::new(Vec::new()) }
+        View {
+            table,
+            halves,
+            memos: Mutex::new(Vec::new()),
+        }
     }
 
     /// The fact of type `T` for this file: made by `make` the first time a rule asks, kept for the next ones.
     pub fn memo<T: Any + Send + Sync>(&self, make: impl FnOnce(&View) -> T) -> Arc<T> {
         let wanted = TypeId::of::<T>();
-        let known = self.memos.lock().expect("lock").iter().find(|(id, _)| *id == wanted).map(|(_, fact)| fact.clone());
+        let known = self
+            .memos
+            .lock()
+            .expect("lock")
+            .iter()
+            .find(|(id, _)| *id == wanted)
+            .map(|(_, fact)| fact.clone());
         let fact = known.unwrap_or_else(|| {
             let made: Arc<dyn Any + Send + Sync> = Arc::new(make(self));
             self.memos.lock().expect("lock").push((wanted, made.clone()));
@@ -90,7 +104,9 @@ impl View {
 
     /// Every node that has a type, in source order of their opening.
     pub fn nodes(&self) -> impl Iterator<Item = Node<'_>> {
-        (0..self.table.nodes.len() as u32).map(|index| Node { view: self, index }).filter(|node| !node.kind().is_empty())
+        (0..self.table.nodes.len() as u32)
+            .map(|index| Node { view: self, index })
+            .filter(|node| !node.kind().is_empty())
     }
 
     fn slice(&self, start: u32, end: u32) -> &str {
@@ -183,14 +199,21 @@ impl<'v> Node<'v> {
         if !self.is("Literal") || self.get("value") != Value::Null || self.has("bigint") {
             return false;
         }
-        let Value::Node(at) = self.get("regex") else { return true };
+        let Value::Node(at) = self.get("regex") else {
+            return true;
+        };
         let regex = self.view.at(at);
-        !crate::typescript::js_regex::is_valid(&regex.text("pattern").unwrap_or_default(), &regex.text("flags").unwrap_or_default())
+        !crate::typescript::js_regex::is_valid(
+            &regex.text("pattern").unwrap_or_default(),
+            &regex.text("flags").unwrap_or_default(),
+        )
     }
 
     pub fn has(&self, key: &str) -> bool {
         let (start, end) = self.data().fields;
-        self.view.table.fields[start as usize..end as usize].iter().any(|field| field.key == key)
+        self.view.table.fields[start as usize..end as usize]
+            .iter()
+            .any(|field| field.key == key)
     }
 
     /// The field when it is a node with a type.
@@ -203,10 +226,14 @@ impl<'v> Node<'v> {
 
     /// The field as a list; holes and nulls are `None`.
     pub fn list(&self, key: &str) -> Vec<Option<Node<'v>>> {
-        self.view.items(self.get(key)).iter().map(|item| match item {
-            Value::Node(index) => Some(self.view.at(*index)),
-            _ => None,
-        }).collect()
+        self.view
+            .items(self.get(key))
+            .iter()
+            .map(|item| match item {
+                Value::Node(index) => Some(self.view.at(*index)),
+                _ => None,
+            })
+            .collect()
     }
 
     pub fn nodes(&self, key: &str) -> Vec<Node<'v>> {
@@ -258,14 +285,18 @@ impl<'v> Node<'v> {
     pub fn fields(&self) -> impl Iterator<Item = (&'v str, Value)> + use<'v> {
         let (start, end) = self.data().fields;
         let view = self.view;
-        view.table.fields[start as usize..end as usize].iter().map(move |field| (field.key, field.value))
+        view.table.fields[start as usize..end as usize]
+            .iter()
+            .map(move |field| (field.key, field.value))
     }
 
     /// Every typed node under this one, parents before children: a node's descendants are the nodes that opened
     /// after it and before it closed.
     pub fn subtree(&self) -> impl Iterator<Item = Node<'v>> + use<'v> {
         let view = self.view;
-        (self.index + 1..self.data().last).map(move |index| view.at(index)).filter(|node| !node.kind().is_empty())
+        (self.index + 1..self.data().last)
+            .map(move |index| view.at(index))
+            .filter(|node| !node.kind().is_empty())
     }
 
     /// `nameOf` of the ESLint helpers: the `name` of any node that has one as a string.

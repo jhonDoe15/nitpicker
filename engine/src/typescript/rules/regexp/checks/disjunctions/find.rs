@@ -43,7 +43,12 @@ fn uncaught<T>(result: Result<T, Fail>) -> Result<T, Fail> {
 }
 
 fn found(kind: Type, alternative: Id, others: Vec<Id>) -> Found {
-    Found { kind, alternative, others, nested: None }
+    Found {
+        kind,
+        alternative,
+        others,
+        nested: None,
+    }
 }
 
 impl Finder<'_, '_, '_> {
@@ -99,8 +104,10 @@ impl Finder<'_, '_, '_> {
                 let others_nfa = self.union_of(&previous, &overlapping)?;
                 let others_partial = overlapping.iter().any(|at| previous[*at].0.partial);
                 let others: Vec<Id> = overlapping.iter().map(|at| previous[*at].1).collect();
-                let pairs: Vec<(Nfa, Id)> =
-                    overlapping.iter().map(|at| (previous[*at].0.nfa.clone(), previous[*at].1)).collect();
+                let pairs: Vec<(Nfa, Id)> = overlapping
+                    .iter()
+                    .map(|at| (previous[*at].0.nfa.clone(), previous[*at].1))
+                    .collect();
                 match languages::partial_relation(&self.graph, &made, (&others_nfa, others_partial))? {
                     Relation::Equal if others.len() == 1 => out.push(found(Type::Duplicate, *alternative, others)),
                     Relation::Equal | Relation::Subset => out.push(found(Type::Subset, *alternative, others)),
@@ -108,7 +115,11 @@ impl Finder<'_, '_, '_> {
                         let mut all = vec![*alternative];
                         all.extend(&others);
                         if self.analysis.can_reorder(&all).map_err(|_| Fail::Refused)? {
-                            out.extend(others.iter().map(|other| found(Type::Subset, *other, vec![*alternative])));
+                            out.extend(
+                                others
+                                    .iter()
+                                    .map(|other| found(Type::Subset, *other, vec![*alternative])),
+                            );
                         } else {
                             out.push(found(Type::Superset, *alternative, others));
                         }
@@ -149,8 +160,10 @@ impl Finder<'_, '_, '_> {
                     if languages::is_subset_of(&self.graph, &others_nfa, &current)? {
                         out.push(found(Type::PrefixSubset, alternative, others));
                     } else {
-                        let pairs: Vec<(Nfa, Id)> =
-                            overlapping.iter().map(|at| (previous[*at].0.nfa.clone(), previous[*at].1)).collect();
+                        let pairs: Vec<(Nfa, Id)> = overlapping
+                            .iter()
+                            .map(|at| (previous[*at].0.nfa.clone(), previous[*at].1))
+                            .collect();
                         if let Some(mut nested) = self.nested_subset(&pairs, &others_nfa, alternative)? {
                             nested.kind = Type::PrefixNestedSubset;
                             out.push(nested);

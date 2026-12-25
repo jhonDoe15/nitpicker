@@ -16,12 +16,20 @@ fn declared_type<'f>(file: &'f SourceFile, body: Node, value: Node) -> Option<&'
             let written = file.text_of(holder.child_by_field_name("left")?);
             let written = written.strip_prefix("this.").unwrap_or(written);
             declarations(body, "field_declaration").into_iter().find(|field| {
-                children(*field).iter().filter_map(|part| part.child_by_field_name("name")).any(|name| file.text_of(name) == written)
+                children(*field)
+                    .iter()
+                    .filter_map(|part| part.child_by_field_name("name"))
+                    .any(|name| file.text_of(name) == written)
             })?
         }
         _ => return None,
     };
-    let kind = file.text_of(field.child_by_field_name("type")?).split('<').next()?.rsplit('.').next()?;
+    let kind = file
+        .text_of(field.child_by_field_name("type")?)
+        .split('<')
+        .next()?
+        .rsplit('.')
+        .next()?;
     (!matches!(kind, "Object" | "var")).then_some(kind)
 }
 
@@ -35,11 +43,19 @@ pub(super) fn replaceable(
     value: Node,
     wrapper: &Wrapper,
 ) -> bool {
-    let mut names: Vec<String> =
-        project.index.lineage(&wrapper.class).iter().filter(|name| project.sources.contains_key(*name)).cloned().collect();
+    let mut names: Vec<String> = project
+        .index
+        .lineage(&wrapper.class)
+        .iter()
+        .filter(|name| project.sources.contains_key(*name))
+        .cloned()
+        .collect();
     names.extend([wrapper.class.clone(), wrapper.client.to_string()]);
     names.extend(declared_type(file, body, value).map(str::to_string));
-    if names.iter().any(|name| accepted(file, body, name) || provides(file, body, name)) {
+    if names
+        .iter()
+        .any(|name| accepted(file, body, name) || provides(file, body, name))
+    {
         return true;
     }
     let mut set_later = false;
@@ -47,9 +63,13 @@ pub(super) fn replaceable(
         if node.kind() != "method_invocation" {
             return;
         }
-        let (Some(object), Some(name)) = (node.child_by_field_name("object"), node.child_by_field_name("name")) else { return };
+        let (Some(object), Some(name)) = (node.child_by_field_name("object"), node.child_by_field_name("name")) else {
+            return;
+        };
         set_later |= wrapper.setters.contains(file.text_of(name))
-            && resolver.type_of(object).is_some_and(|kind| names.contains(&kind.name()));
+            && resolver
+                .type_of(object)
+                .is_some_and(|kind| names.contains(&kind.name()));
     });
     set_later
 }

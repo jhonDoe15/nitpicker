@@ -18,8 +18,15 @@ use crate::java::types::scope::TYPE_DECLARATIONS;
 use tree_sitter::Node;
 
 pub fn concurrent<'a>(context: &Context<'a>, class: Node<'a>) {
-    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { return };
-    let Some(body) = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body")) else { return };
+    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else {
+        return;
+    };
+    let Some(body) = class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
+    else {
+        return;
+    };
     let members = super::place::members(body);
     if context.wants(&[getters::PATTERN]) {
         getters::check(context, &own, class, &members);
@@ -35,7 +42,10 @@ pub fn concurrent<'a>(context: &Context<'a>, class: Node<'a>) {
     }
     // The methods javac makes of the class's code: each member, and each lambda in one.
     let mut units: Vec<(Node<'a>, Vec<Node<'a>>, String)> = Vec::new();
-    for member in members.iter().filter(|member| !TYPE_DECLARATIONS.contains(&member.kind())) {
+    for member in members
+        .iter()
+        .filter(|member| !TYPE_DECLARATIONS.contains(&member.kind()))
+    {
         let mut nodes = Vec::new();
         let mut lambdas = Vec::new();
         own_nodes(*member, &mut nodes, &mut lambdas);
@@ -50,7 +60,10 @@ pub fn concurrent<'a>(context: &Context<'a>, class: Node<'a>) {
             }
         }
     }
-    let armed = two && units.iter().any(|(method, nodes, _)| two_locks::armed(context, &own, *method, nodes));
+    let armed = two
+        && units
+            .iter()
+            .any(|(method, nodes, _)| two_locks::armed(context, &own, *method, nodes));
     for (method, nodes, label) in &units {
         if sequence {
             sequences::check(context, &own, nodes, label);

@@ -20,28 +20,57 @@ struct Lookup<'v> {
 }
 
 fn message(field: &str, types: &[String]) -> String {
-    let place = if types.is_empty() { String::new() } else { format!(" on \"{}\"", types.join("\", \"")) };
-    format!("The grammar does not define a field \"{field}\"{place}, so this lookup always comes back empty and nothing fails. Check the field name against node-types.json of the grammar (the node type may have no fields at all, like a pattern without a name field), or read the child by position or type.")
+    let place = if types.is_empty() {
+        String::new()
+    } else {
+        format!(" on \"{}\"", types.join("\", \""))
+    };
+    format!(
+        "The grammar does not define a field \"{field}\"{place}, so this lookup always comes back empty and nothing fails. Check the field name against node-types.json of the grammar (the node type may have no fields at all, like a pattern without a name field), or read the child by position or type."
+    )
 }
 
 fn field_lookup(node: Node) -> Option<Lookup> {
-    let callee = node.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let callee = node
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
     if !name_of(callee.node("property")).is_some_and(|name| FIELD_CALLS.contains(&name.as_str())) {
         return None;
     }
     let field = literal_text(node.list("arguments").first().copied().flatten())?;
-    Some(Lookup { node, field, receiver: callee.node("object")? })
+    Some(Lookup {
+        node,
+        field,
+        receiver: callee.node("object")?,
+    })
 }
 
 fn cursor_lookup(node: Node) -> Option<Lookup> {
-    if !node.text("operator").is_some_and(|operator| EQUALITY.contains(&operator.as_ref())) {
+    if !node
+        .text("operator")
+        .is_some_and(|operator| EQUALITY.contains(&operator.as_ref()))
+    {
         return None;
     }
     let (left, right) = (node.node("left")?, node.node("right")?);
-    let (member, other) = if left.is("MemberExpression") { (left, right) } else { (right, left) };
+    let (member, other) = if left.is("MemberExpression") {
+        (left, right)
+    } else {
+        (right, left)
+    };
     let field = literal_text(Some(other))?;
-    let cursor = member.is("MemberExpression") && !member.flag("computed") && name_of(member.node("property")).as_deref() == Some("currentFieldName");
-    if cursor { Some(Lookup { node, field, receiver: member.node("object")? }) } else { None }
+    let cursor = member.is("MemberExpression")
+        && !member.flag("computed")
+        && name_of(member.node("property")).as_deref() == Some("currentFieldName");
+    if cursor {
+        Some(Lookup {
+            node,
+            field,
+            receiver: member.node("object")?,
+        })
+    } else {
+        None
+    }
 }
 
 fn narrowed_fields(grammar: &GrammarFields, types: &[String]) -> Option<HashSet<String>> {
@@ -53,7 +82,10 @@ fn narrowed_fields(grammar: &GrammarFields, types: &[String]) -> Option<HashSet<
 }
 
 fn is_unknown(field: &str, grammars: &[GrammarFields], types: &[String]) -> bool {
-    let typed: Vec<HashSet<String>> = grammars.iter().filter_map(|grammar| narrowed_fields(grammar, types)).collect();
+    let typed: Vec<HashSet<String>> = grammars
+        .iter()
+        .filter_map(|grammar| narrowed_fields(grammar, types))
+        .collect();
     if !typed.is_empty() {
         return typed.iter().all(|fields| !fields.contains(field));
     }
@@ -62,7 +94,16 @@ fn is_unknown(field: &str, grammars: &[GrammarFields], types: &[String]) -> bool
 
 /// `path.dirname(path.resolve(filename))`.
 pub(crate) fn directory_of(path: &str) -> String {
-    let absolute = if path.starts_with('/') { path.to_string() } else { format!("{}/{path}", std::env::current_dir().map(|dir| dir.display().to_string()).unwrap_or_default()) };
+    let absolute = if path.starts_with('/') {
+        path.to_string()
+    } else {
+        format!(
+            "{}/{path}",
+            std::env::current_dir()
+                .map(|dir| dir.display().to_string())
+                .unwrap_or_default()
+        )
+    };
     let resolved = normalized(&absolute);
     match resolved.rfind('/') {
         Some(0) | None => "/".to_string(),
@@ -80,19 +121,38 @@ pub fn check(context: &mut Context) {
                 sources.push(source);
             }
         }
-        if (node.is("Literal") || node.is("TemplateElement")) && let Some(text) = string_text(node) {
+        if (node.is("Literal") || node.is("TemplateElement"))
+            && let Some(text) = string_text(node)
+        {
             literals.push(text);
         }
-        let lookup = if node.is("CallExpression") { field_lookup(node) } else if node.is("BinaryExpression") { cursor_lookup(node) } else { None };
+        let lookup = if node.is("CallExpression") {
+            field_lookup(node)
+        } else if node.is("BinaryExpression") {
+            cursor_lookup(node)
+        } else {
+            None
+        };
         lookups.extend(lookup);
     }
     if !uses || lookups.is_empty() {
         return;
     }
     let directory = directory_of(context.file.path);
-    let own: Vec<String> = sources.iter().flat_map(|text| grammar_packages_in_source(text)).chain(literals.iter().flat_map(|text| grammar_packages_in_wasm(text))).collect();
-    let packages = if own.is_empty() { project_grammar_packages(&directory) } else { own };
-    let grammars: Vec<GrammarFields> = packages.iter().filter_map(|name| grammar_fields_of(&directory, name)).collect();
+    let own: Vec<String> = sources
+        .iter()
+        .flat_map(|text| grammar_packages_in_source(text))
+        .chain(literals.iter().flat_map(|text| grammar_packages_in_wasm(text)))
+        .collect();
+    let packages = if own.is_empty() {
+        project_grammar_packages(&directory)
+    } else {
+        own
+    };
+    let grammars: Vec<GrammarFields> = packages
+        .iter()
+        .filter_map(|name| grammar_fields_of(&directory, name))
+        .collect();
     if grammars.is_empty() {
         return;
     }

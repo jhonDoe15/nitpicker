@@ -84,7 +84,9 @@ impl<'b> Site<'_, '_, 'b> {
         let nodes = self.states.nodes.semantic.nodes();
         let switches = |element: &JSXOpeningElement| {
             element.attributes.iter().any(|other| {
-                let JSXAttributeItem::Attribute(other) = other else { return false };
+                let JSXAttributeItem::Attribute(other) = other else {
+                    return false;
+                };
                 let hides = match self.states.nodes.text(other.name.span()) {
                     "disabled" | "aria-disabled" | "hidden" | "inert" => true,
                     "className" | "style" => {
@@ -105,7 +107,9 @@ impl<'b> Site<'_, '_, 'b> {
     /// The control that an attribute belongs to can be used while the child is on screen.
     fn is_usable(&self, attribute: NodeId) -> bool {
         let nodes = self.states.nodes.semantic.nodes();
-        let AstKind::JSXOpeningElement(element) = nodes.parent_kind(attribute) else { return false };
+        let AstKind::JSXOpeningElement(element) = nodes.parent_kind(attribute) else {
+            return false;
+        };
         if self.element.contains_inclusive(element.span) || self.is_off(attribute) {
             return false;
         }
@@ -126,10 +130,16 @@ impl<'b> Site<'_, '_, 'b> {
 
     /// The code at a use of the setter picks another value.
     fn sets_another(&self, used: NodeId) -> bool {
-        let picks = Picks { states: self.states, followed: self.followed };
+        let picks = Picks {
+            states: self.states,
+            followed: self.followed,
+        };
         match self.states.nodes.above(used).1 {
             AstKind::CallExpression(call)
-                if call.callee.span().contains_inclusive(self.states.nodes.semantic.nodes().kind(used).span()) =>
+                if call
+                    .callee
+                    .span()
+                    .contains_inclusive(self.states.nodes.semantic.nodes().kind(used).span()) =>
             {
                 let argument = call.arguments.first().and_then(|argument| argument.as_expression());
                 argument.is_some_and(|argument| picks.is_another(argument))
@@ -145,10 +155,15 @@ impl<'b> Site<'_, '_, 'b> {
         if !self.stays() {
             return false;
         }
-        let uses = self.states.nodes.uses(self.followed.state.setter).filter(|used| self.sets_another(*used));
-        uses.flat_map(|used| self.triggers(used, 0, &mut Vec::new())).any(|trigger| match trigger {
-            Trigger::Event(attribute) => self.is_usable(attribute),
-            Trigger::Effect => self.shown.when.is_empty(),
-        })
+        let uses = self
+            .states
+            .nodes
+            .uses(self.followed.state.setter)
+            .filter(|used| self.sets_another(*used));
+        uses.flat_map(|used| self.triggers(used, 0, &mut Vec::new()))
+            .any(|trigger| match trigger {
+                Trigger::Event(attribute) => self.is_usable(attribute),
+                Trigger::Effect => self.shown.when.is_empty(),
+            })
     }
 }

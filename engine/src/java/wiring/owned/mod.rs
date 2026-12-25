@@ -59,7 +59,9 @@ fn simple(name: &str) -> &str {
 }
 
 fn annotated(file: &SourceFile, node: Node, names: &[&str]) -> bool {
-    annotation_names(file, node).iter().any(|found| names.contains(&simple(found)))
+    annotation_names(file, node)
+        .iter()
+        .any(|found| names.contains(&simple(found)))
 }
 
 /// Whether the expression is a new value made from nothing the object holds: a `new`, or a chain of calls that
@@ -70,10 +72,17 @@ fn fresh(resolver: &Resolver, node: Node) -> bool {
         match at.kind() {
             "object_creation_expression" => return !children(at).iter().any(|part| part.kind() == "class_body"),
             "method_invocation" => {
-                let Some(object) = at.child_by_field_name("object") else { return false };
+                let Some(object) = at.child_by_field_name("object") else {
+                    return false;
+                };
                 if matches!(resolver.receiver(object), Some(Receiver::Static(_))) {
-                    let name = at.child_by_field_name("name").map(|name| resolver.file.text_of(name)).unwrap_or_default();
-                    return matches!(name, "builder" | "custom") || name.starts_with("new") || name.starts_with("create");
+                    let name = at
+                        .child_by_field_name("name")
+                        .map(|name| resolver.file.text_of(name))
+                        .unwrap_or_default();
+                    return matches!(name, "builder" | "custom")
+                        || name.starts_with("new")
+                        || name.starts_with("create");
                 }
                 at = unwrap(object);
             }
@@ -113,11 +122,23 @@ fn accepted(file: &SourceFile, body: Node, client: &str) -> bool {
 fn takes_client(file: &SourceFile, member: Node, client: &str) -> bool {
     member.child_by_field_name("parameters").is_some_and(|parameters| {
         children(parameters).iter().any(|parameter| {
-            let spread = || children(*parameter).into_iter().find(|part| part.is_named() && !matches!(part.kind(), "modifiers" | "variable_declarator"));
-            parameter.child_by_field_name("type").or_else(|| (parameter.kind() == "spread_parameter").then(spread).flatten()).is_some_and(|kind| {
-                let stand_ins = STAND_INS.iter().find(|(of, _)| *of == simple(client)).map_or(&[][..], |(_, names)| names);
-                file.text_of(kind).split(|c: char| !c.is_alphanumeric()).any(|word| word == simple(client) || stand_ins.contains(&word))
-            })
+            let spread = || {
+                children(*parameter)
+                    .into_iter()
+                    .find(|part| part.is_named() && !matches!(part.kind(), "modifiers" | "variable_declarator"))
+            };
+            parameter
+                .child_by_field_name("type")
+                .or_else(|| (parameter.kind() == "spread_parameter").then(spread).flatten())
+                .is_some_and(|kind| {
+                    let stand_ins = STAND_INS
+                        .iter()
+                        .find(|(of, _)| *of == simple(client))
+                        .map_or(&[][..], |(_, names)| names);
+                    file.text_of(kind)
+                        .split(|c: char| !c.is_alphanumeric())
+                        .any(|word| word == simple(client) || stand_ins.contains(&word))
+                })
         })
     })
 }
@@ -147,11 +168,16 @@ fn kept<'t>(file: &SourceFile, body: Node<'t>) -> Vec<Node<'t>> {
             "field_declaration" => values.extend(
                 children(member)
                     .iter()
-                    .filter(|part| part.child_by_field_name("name").is_some_and(|name| fields.contains(file.text_of(name))))
+                    .filter(|part| {
+                        part.child_by_field_name("name")
+                            .is_some_and(|name| fields.contains(file.text_of(name)))
+                    })
                     .filter_map(|part| part.child_by_field_name("value")),
             ),
             "constructor_declaration" => assigned(file, &fields, member, &mut values),
-            "method_declaration" if annotated(file, member, &["PostConstruct"]) => assigned(file, &fields, member, &mut values),
+            "method_declaration" if annotated(file, member, &["PostConstruct"]) => {
+                assigned(file, &fields, member, &mut values)
+            }
             _ => {}
         }
     }
@@ -164,7 +190,9 @@ fn assigned<'t>(file: &SourceFile, fields: &HashSet<&str>, member: Node<'t>, val
         if node.kind() != "assignment_expression" || conditional(node, member) {
             return;
         }
-        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
+        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+            return;
+        };
         let written = file.text_of(left);
         if fields.contains(written.strip_prefix("this.").unwrap_or(written)) && !shadowed(file, member, left) {
             values.push(right);
@@ -180,7 +208,9 @@ fn shadowed(file: &SourceFile, member: Node, left: Node) -> bool {
     let mut found = false;
     walk(member, |node| {
         found |= matches!(node.kind(), "variable_declarator" | "formal_parameter")
-            && node.child_by_field_name("name").is_some_and(|name| file.text_of(name) == file.text_of(left));
+            && node
+                .child_by_field_name("name")
+                .is_some_and(|name| file.text_of(name) == file.text_of(left));
     });
     found
 }
@@ -201,9 +231,11 @@ fn provides(file: &SourceFile, body: Node, client: &str) -> bool {
     children(body).iter().any(|member| {
         member.kind() == "method_declaration"
             && !has_modifier(*member, "private")
-            && member
-                .child_by_field_name("type")
-                .is_some_and(|kind| file.text_of(kind).split(|c: char| !c.is_alphanumeric()).any(|word| word == simple(client)))
+            && member.child_by_field_name("type").is_some_and(|kind| {
+                file.text_of(kind)
+                    .split(|c: char| !c.is_alphanumeric())
+                    .any(|word| word == simple(client))
+            })
     })
 }
 
@@ -211,17 +243,25 @@ fn provides(file: &SourceFile, body: Node, client: &str) -> bool {
 fn stereotyped(file: &SourceFile, resolver: &Resolver, class: Node) -> bool {
     annotation_names(file, class).iter().any(|written| {
         STEREOTYPES.contains(&simple(written))
-            && resolver.class_name(class, written).is_some_and(|name| name.starts_with("org.springframework."))
+            && resolver
+                .class_name(class, written)
+                .is_some_and(|name| name.starts_with("org.springframework."))
     })
 }
 
 fn managed(file: &SourceFile, resolver: &Resolver, class: Node) -> bool {
-    let name = class.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
+    let name = class
+        .child_by_field_name("name")
+        .map(|name| file.text_of(name))
+        .unwrap_or_default();
     let factory_bean = ["interfaces", "superclass"]
         .iter()
         .filter_map(|part| class.child_by_field_name(part))
         .any(|part| file.text_of(part).contains("FactoryBean"));
-    stereotyped(file, resolver, class) && !factory_bean && !annotated(file, class, LOMBOK_SETTING) && !FACTORY_NAMES.iter().any(|end| name.ends_with(end))
+    stereotyped(file, resolver, class)
+        && !factory_bean
+        && !annotated(file, class, LOMBOK_SETTING)
+        && !FACTORY_NAMES.iter().any(|end| name.ends_with(end))
 }
 
 impl FileRule for SelfBuiltClient {
@@ -233,7 +273,9 @@ impl FileRule for SelfBuiltClient {
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
-        let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let Some(project) = project.downcast_ref::<JavaProject>() else {
+            return;
+        };
         if !super::in_main(project, &file.path) || !STEREOTYPES.iter().any(|name| file.text.contains(name)) {
             return;
         }
@@ -243,8 +285,13 @@ impl FileRule for SelfBuiltClient {
             if class.kind() != "class_declaration" || !managed(file, &resolver, class) {
                 return;
             }
-            let Some(body) = class.child_by_field_name("body") else { return };
-            let class_name = class.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
+            let Some(body) = class.child_by_field_name("body") else {
+                return;
+            };
+            let class_name = class
+                .child_by_field_name("name")
+                .map(|name| file.text_of(name))
+                .unwrap_or_default();
             for value in kept(file, body) {
                 let found = match built(file, &resolver, value) {
                     Some(client) => Some((simple(client).to_string(), client))

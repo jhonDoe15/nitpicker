@@ -35,7 +35,9 @@ impl Choice {
 }
 
 pub fn unhandled_choice(call: Node) -> Choice {
-    let Some(options) = call.list("arguments").first().copied().flatten() else { return Choice::Passes };
+    let Some(options) = call.list("arguments").first().copied().flatten() else {
+        return Choice::Passes;
+    };
     if !options.is("ObjectExpression") {
         return Choice::Other;
     }
@@ -44,7 +46,9 @@ pub fn unhandled_choice(call: Node) -> Choice {
         if !property.is("Property") || property.flag("computed") {
             return Choice::Other;
         }
-        let Some(key) = property.node("key") else { return Choice::Other };
+        let Some(key) = property.node("key") else {
+            return Choice::Other;
+        };
         let name = key.name().or_else(|| key.text("value"));
         if name.as_deref() != Some("onUnhandledRequest") {
             continue;
@@ -63,7 +67,9 @@ pub fn unhandled_choice(call: Node) -> Choice {
 
 /// Whether the name is a server: declared here from the factory, or imported from a module that declares it so.
 pub fn is_server<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>, path: &str) -> bool {
-    let Some(definition) = defs(scopes, identifier).into_iter().next() else { return false };
+    let Some(definition) = defs(scopes, identifier).into_iter().next() else {
+        return false;
+    };
     match definition.kind {
         DefKind::Variable => {
             let callee = definition
@@ -71,7 +77,9 @@ pub fn is_server<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>, path: &str) 
                 .node("init")
                 .filter(|init| init.is("CallExpression"))
                 .and_then(|init| init.node("callee"));
-            callee.filter(|callee| callee.is("Identifier")).is_some_and(|callee| is_factory(scopes, callee))
+            callee
+                .filter(|callee| callee.is("Identifier"))
+                .is_some_and(|callee| is_factory(scopes, callee))
         }
         DefKind::ImportBinding => {
             let Some(declaration) = definition.node.parent().filter(|parent| parent.is("ImportDeclaration")) else {
@@ -88,7 +96,9 @@ pub fn is_server<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>, path: &str) 
 }
 
 fn is_factory<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> bool {
-    let Some(definition) = defs(scopes, callee).into_iter().next() else { return false };
+    let Some(definition) = defs(scopes, callee).into_iter().next() else {
+        return false;
+    };
     let imported = definition.node.node("imported").and_then(|imported| imported.name());
     let source = definition
         .node
@@ -99,7 +109,9 @@ fn is_factory<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> bool {
 }
 
 fn exports_server(specifier: &str, containing: &str, name: &str) -> bool {
-    let Some(file) = Modules::shared().project_file(specifier, Path::new(containing)) else { return false };
+    let Some(file) = Modules::shared().project_file(specifier, Path::new(containing)) else {
+        return false;
+    };
     let Ok(text) = crate::engine::encoding::read_typescript(&file) else {
         note_unread(&file);
         return false;
@@ -111,7 +123,9 @@ fn exports_server(specifier: &str, containing: &str, name: &str) -> bool {
 
 fn factory_name<'a>(program: &'a Program) -> Option<&'a str> {
     program.body.iter().find_map(|statement| {
-        let Statement::ImportDeclaration(import) = statement else { return None };
+        let Statement::ImportDeclaration(import) = statement else {
+            return None;
+        };
         let specifiers = import.specifiers.as_ref().filter(|_| import.source.value == PACKAGE)?;
         specifiers.iter().find_map(|specifier| match specifier {
             ImportDeclarationSpecifier::ImportSpecifier(one) if one.imported.name() == FACTORY => {
@@ -124,23 +138,36 @@ fn factory_name<'a>(program: &'a Program) -> Option<&'a str> {
 
 fn creates(declaration: &VariableDeclaration, name: &str, factory: &str) -> bool {
     declaration.declarations.iter().any(|declarator| {
-        let BindingPattern::BindingIdentifier(id) = &declarator.id else { return false };
-        let Some(Expression::CallExpression(call)) = &declarator.init else { return false };
+        let BindingPattern::BindingIdentifier(id) = &declarator.id else {
+            return false;
+        };
+        let Some(Expression::CallExpression(call)) = &declarator.init else {
+            return false;
+        };
         id.name == name && matches!(&call.callee, Expression::Identifier(callee) if callee.name == factory)
     })
 }
 
 /// Whether the module exports `name` as a server it creates at its top level.
 fn declares(program: &Program, name: &str) -> bool {
-    let Some(factory) = factory_name(program) else { return false };
+    let Some(factory) = factory_name(program) else {
+        return false;
+    };
     let local = |statement: &Statement| matches!(statement, Statement::VariableDeclaration(found) if creates(found, name, factory));
     let exported_here = program.body.iter().any(|statement| {
-        let Statement::ExportDeclaration(export) = statement else { return false };
+        let Statement::ExportDeclaration(export) = statement else {
+            return false;
+        };
         matches!(&export.declaration, Declaration::VariableDeclaration(found) if creates(found, name, factory))
     });
     let listed = program.body.iter().any(|statement| {
-        let Statement::ExportNamedDeclaration(export) = statement else { return false };
-        export.specifiers.iter().any(|one| one.exported.name() == name && one.local.name() == name)
+        let Statement::ExportNamedDeclaration(export) = statement else {
+            return false;
+        };
+        export
+            .specifiers
+            .iter()
+            .any(|one| one.exported.name() == name && one.local.name() == name)
     });
     exported_here || (listed && program.body.iter().any(local))
 }

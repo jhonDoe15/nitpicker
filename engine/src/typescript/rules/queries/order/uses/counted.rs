@@ -1,12 +1,15 @@
 //! `counted-rows.mts`: every use of a query's result reads how many rows there are, whether there
 //! is one, or all rows that the filter finds.
 use super::sites::{
-    Cap, Subject, called_name, carrier_call, is_counted_source, is_passed_on, is_settled_list, is_wait, is_whole_result, mapping_callback, parallel_pattern, then_call,
+    Cap, Subject, called_name, carrier_call, is_counted_source, is_passed_on, is_settled_list, is_wait,
+    is_whole_result, mapping_callback, parallel_pattern, then_call,
 };
 use super::{first_argument, later_references, named};
 use crate::typescript::rules::queries::chains::{Step, chain_steps, next_step, outermost_call};
 use crate::typescript::rules::queries::in_memory::result_uses::outer_of;
-use crate::typescript::rules::security_values::{call_name, is_function_node, member_name, static_key, string_value, unwrapped};
+use crate::typescript::rules::security_values::{
+    call_name, is_function_node, member_name, static_key, string_value, unwrapped,
+};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::whole_rows::boolean_uses::is_boolean_use;
@@ -15,11 +18,22 @@ use std::sync::LazyLock;
 
 const PIPE: &str = "pipe";
 const COUNTS: [&str; 2] = ["length", "rowCount"];
-const SINGLE_ROW_STEPS: [&str; 7] = ["executeTakeFirst", "executeTakeFirstOrThrow", "getOne", "getOneOrFail", "getRawOne", "first", "get"];
+const SINGLE_ROW_STEPS: [&str; 7] = [
+    "executeTakeFirst",
+    "executeTakeFirstOrThrow",
+    "getOne",
+    "getOneOrFail",
+    "getRawOne",
+    "first",
+    "get",
+];
 const SYNCHRONOUS_STEPS: [&str; 2] = ["all", "get"];
 
 static RUNNER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:(?:execute|query|run)(?:Raw)?(?:$|All|First|One|Quer|Rows?|Select|SQL|Sql|Statement|Take|With)|takeFirst)").expect("pattern")
+    Regex::new(
+        "^(?:(?:execute|query|run)(?:Raw)?(?:$|All|First|One|Quer|Rows?|Select|SQL|Sql|Statement|Take|With)|takeFirst)",
+    )
+    .expect("pattern")
 });
 static SELECT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)(?:select|SELECT)(?-u:\b)").expect("pattern"));
 static OFFSET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)(?:offset|OFFSET)(?-u:\b)").expect("pattern"));
@@ -49,7 +63,15 @@ fn identifier_uses<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>, held: Held
     if later.is_empty() || later.iter().any(|reference| reference.write) {
         return None;
     }
-    Some(later.into_iter().map(|reference| Held { node: reference.identifier, ..held }).collect())
+    Some(
+        later
+            .into_iter()
+            .map(|reference| Held {
+                node: reference.identifier,
+                ..held
+            })
+            .collect(),
+    )
 }
 
 fn joined<'s>(parts: Vec<Uses<'s>>) -> Uses<'s> {
@@ -65,7 +87,9 @@ fn field_uses<'s>(scopes: &Scopes<'_, 's>, property: Node<'s>, held: Held<'s>) -
     if COUNTS.contains(&key.as_str()) {
         return Some(Vec::new());
     }
-    let value = property.node("value").filter(|value| key == "rows" && value.is("Identifier"))?;
+    let value = property
+        .node("value")
+        .filter(|value| key == "rows" && value.is("Identifier"))?;
     identifier_uses(scopes, value, held)
 }
 
@@ -79,10 +103,28 @@ fn pattern_uses<'s>(scopes: &Scopes<'_, 's>, pattern: Option<Node<'s>>, held: He
     }
     match pattern.kind() {
         "ArrayPattern" => {
-            let row = Held { mode: Mode::Row, rows: Some(outer_of(held.node)), ..held };
-            joined(pattern.nodes("elements").into_iter().map(|element| identifier_uses(scopes, Some(element).filter(|element| element.is("Identifier"))?, row)).collect())
+            let row = Held {
+                mode: Mode::Row,
+                rows: Some(outer_of(held.node)),
+                ..held
+            };
+            joined(
+                pattern
+                    .nodes("elements")
+                    .into_iter()
+                    .map(|element| {
+                        identifier_uses(scopes, Some(element).filter(|element| element.is("Identifier"))?, row)
+                    })
+                    .collect(),
+            )
         }
-        "ObjectPattern" => joined(pattern.nodes("properties").into_iter().map(|property| field_uses(scopes, property, held)).collect()),
+        "ObjectPattern" => joined(
+            pattern
+                .nodes("properties")
+                .into_iter()
+                .map(|property| field_uses(scopes, property, held))
+                .collect(),
+        ),
         _ => None,
     }
 }
@@ -103,9 +145,22 @@ fn query_uses<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Uses<'s> {
     if reads_pairs(&last) {
         return None;
     }
-    let result = if SINGLE_ROW_STEPS.contains(&last.as_str()) { Mode::Row } else { Mode::Rows };
-    let mode = if SYNCHRONOUS_STEPS.contains(&last.as_str()) { result } else { Mode::Query };
-    let held = Held { node: call, mode, result, rows: None };
+    let result = if SINGLE_ROW_STEPS.contains(&last.as_str()) {
+        Mode::Row
+    } else {
+        Mode::Rows
+    };
+    let mode = if SYNCHRONOUS_STEPS.contains(&last.as_str()) {
+        result
+    } else {
+        Mode::Query
+    };
+    let held = Held {
+        node: call,
+        mode,
+        result,
+        rows: None,
+    };
     match end {
         Some(end) => end_uses(scopes, &steps[end], held),
         None => Some(vec![held]),
@@ -116,11 +171,24 @@ fn query_uses<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Uses<'s> {
 fn end_uses<'s>(scopes: &Scopes<'_, 's>, step: &Step<'s>, held: Held<'s>) -> Uses<'s> {
     let piped = named(step, &[PIPE]);
     if piped && is_passed_on(step.call) {
-        return Some(vec![Held { node: step.call, mode: Mode::Query, ..held }]);
+        return Some(vec![Held {
+            node: step.call,
+            mode: Mode::Query,
+            ..held
+        }]);
     }
-    let callback = if piped { mapping_callback(step.call) } else { first_argument(step.call) };
+    let callback = if piped {
+        mapping_callback(step.call)
+    } else {
+        first_argument(step.call)
+    };
     let callback = callback.filter(|callback| is_function_node(*callback))?;
-    let rows = Held { node: callback, mode: held.result, result: held.result, rows: None };
+    let rows = Held {
+        node: callback,
+        mode: held.result,
+        result: held.result,
+        rows: None,
+    };
     pattern_uses(scopes, callback.nodes("params").first().copied(), rows)
 }
 
@@ -128,22 +196,42 @@ fn end_uses<'s>(scopes: &Scopes<'_, 's>, step: &Step<'s>, held: Held<'s>) -> Use
 fn runner_call(site: Node) -> Option<Node> {
     let call = site.parent().filter(|call| call.is("CallExpression"))?;
     call.node("callee").filter(|callee| *callee != site)?;
-    call_name(call).is_some_and(|name| RUNNER.is_match(&name)).then_some(call)
+    call_name(call)
+        .is_some_and(|name| RUNNER.is_match(&name))
+        .then_some(call)
 }
 
 /// `isLengthAssertion`: the list in `expect(rows).toHaveLength(1)`.
 fn is_length_assertion(site: Node) -> bool {
-    let Some(call) = site.parent().filter(|call| call.is("CallExpression") && first_argument(*call) == Some(site)) else { return false };
-    call_name(call).as_deref() == Some("expect") && next_step(call).and_then(call_name).as_deref() == Some("toHaveLength")
+    let Some(call) = site
+        .parent()
+        .filter(|call| call.is("CallExpression") && first_argument(*call) == Some(site))
+    else {
+        return false;
+    };
+    call_name(call).as_deref() == Some("expect")
+        && next_step(call).and_then(call_name).as_deref() == Some("toHaveLength")
 }
 
 fn pending_uses<'s>(scopes: &Scopes<'_, 's>, site: Node<'s>, held: Held<'s>) -> Uses<'s> {
     if is_counted_source(scopes, site) {
         return Some(Vec::new());
     }
-    let ready = Held { mode: if is_settled_list(site) { Mode::Settled } else { held.result }, ..held };
+    let ready = Held {
+        mode: if is_settled_list(site) {
+            Mode::Settled
+        } else {
+            held.result
+        },
+        ..held
+    };
     if let Some(run) = runner_call(site) {
-        return Some(vec![Held { node: run, mode: Mode::Rows, result: Mode::Rows, rows: None }]);
+        return Some(vec![Held {
+            node: run,
+            mode: Mode::Rows,
+            result: Mode::Rows,
+            rows: None,
+        }]);
     }
     match next_step(site) {
         Some(call) => query_uses(scopes, outermost_call(call)),
@@ -157,7 +245,9 @@ fn is_presence_test(node: Node) -> bool {
         if is_boolean_use(site) {
             return true;
         }
-        let Some(parent) = site.parent().filter(|parent| parent.is("LogicalExpression")) else { return false };
+        let Some(parent) = site.parent().filter(|parent| parent.is("LogicalExpression")) else {
+            return false;
+        };
         let operator = parent.text("operator");
         if operator.as_deref() == Some("??") {
             return false;
@@ -170,7 +260,9 @@ fn is_presence_test(node: Node) -> bool {
 }
 
 fn is_written(member: Node) -> bool {
-    member.parent().is_some_and(|parent| parent.is("UpdateExpression") || (parent.is("AssignmentExpression") && parent.node("left") == Some(member)))
+    member.parent().is_some_and(|parent| {
+        parent.is("UpdateExpression") || (parent.is("AssignmentExpression") && parent.node("left") == Some(member))
+    })
 }
 
 fn member_uses<'s>(member: Node<'s>, site: Node<'s>, held: Held<'s>) -> Uses<'s> {
@@ -178,7 +270,11 @@ fn member_uses<'s>(member: Node<'s>, site: Node<'s>, held: Held<'s>) -> Uses<'s>
     let name = name.as_deref();
     if held.mode == Mode::Settled {
         return match name? {
-            "value" => Some(vec![Held { node: member, mode: held.result, ..held }]),
+            "value" => Some(vec![Held {
+                node: member,
+                mode: held.result,
+                ..held
+            }]),
             "status" | "reason" => Some(Vec::new()),
             _ => None,
         };
@@ -189,8 +285,19 @@ fn member_uses<'s>(member: Node<'s>, site: Node<'s>, held: Held<'s>) -> Uses<'s>
     if name == Some("rows") {
         return Some(vec![Held { node: member, ..held }]);
     }
-    let element = if name == Some("at") { next_step(site) } else { Some(member).filter(|member| member.flag("computed") && string_value(member.node("property")).is_none()) };
-    element.map(|element| vec![Held { node: element, mode: Mode::Row, rows: Some(site), ..held }])
+    let element = if name == Some("at") {
+        next_step(site)
+    } else {
+        Some(member).filter(|member| member.flag("computed") && string_value(member.node("property")).is_none())
+    };
+    element.map(|element| {
+        vec![Held {
+            node: element,
+            mode: Mode::Row,
+            rows: Some(site),
+            ..held
+        }]
+    })
 }
 
 /// `passedOn`: the value one branch gives, or the promise its callback resolves.
@@ -203,7 +310,12 @@ fn passed_on<'s>(scopes: &Scopes<'_, 's>, site: Node<'s>, held: Held<'s>) -> Opt
     }
     let pending = held.mode == Mode::Query;
     let call = carrier_call(scopes, site).or_else(|| then_call(site).filter(|_| !pending))?;
-    Some(Held { node: call, mode: Mode::Query, result: if pending { held.result } else { held.mode }, ..held })
+    Some(Held {
+        node: call,
+        mode: Mode::Query,
+        result: if pending { held.result } else { held.mode },
+        ..held
+    })
 }
 
 fn held_uses<'s>(scopes: &Scopes<'_, 's>, held: Held<'s>) -> Uses<'s> {
@@ -213,7 +325,11 @@ fn held_uses<'s>(scopes: &Scopes<'_, 's>, held: Held<'s>) -> Uses<'s> {
         return pattern_uses(scopes, parent.node("id"), held);
     }
     if is_wait(parent) {
-        return Some(vec![Held { node: parent, mode: held.result, ..held }]);
+        return Some(vec![Held {
+            node: parent,
+            mode: held.result,
+            ..held
+        }]);
     }
     if held.mode != Mode::Query && (is_presence_test(site) || (held.mode == Mode::Rows && is_length_assertion(site))) {
         return Some(Vec::new());
@@ -224,7 +340,11 @@ fn held_uses<'s>(scopes: &Scopes<'_, 's>, held: Held<'s>) -> Uses<'s> {
     if held.mode == Mode::Query {
         return pending_uses(scopes, site, held);
     }
-    let member = Some(parent).filter(|parent| matches!(held.mode, Mode::Rows | Mode::Settled) && parent.is("MemberExpression") && parent.node("object") == Some(site))?;
+    let member = Some(parent).filter(|parent| {
+        matches!(held.mode, Mode::Rows | Mode::Settled)
+            && parent.is("MemberExpression")
+            && parent.node("object") == Some(site)
+    })?;
     member_uses(member, site, held)
 }
 
@@ -232,7 +352,16 @@ fn held_uses<'s>(scopes: &Scopes<'_, 's>, held: Held<'s>) -> Uses<'s> {
 fn is_whole<'s>(scopes: &Scopes<'_, 's>, held: Held<'s>, cap: Option<&Cap>) -> bool {
     let site = outer_of(held.node);
     let checked = cap.filter(|_| !matches!(held.mode, Mode::Query | Mode::Settled));
-    checked.is_some_and(|cap| is_whole_result(scopes, site, Subject { rows: held.rows.unwrap_or(site), cap }))
+    checked.is_some_and(|cap| {
+        is_whole_result(
+            scopes,
+            site,
+            Subject {
+                rows: held.rows.unwrap_or(site),
+                cap,
+            },
+        )
+    })
 }
 
 fn all_counted<'s>(scopes: &Scopes<'_, 's>, start: Uses<'s>, cap: Option<&Cap>) -> bool {
@@ -252,11 +381,14 @@ fn all_counted<'s>(scopes: &Scopes<'_, 's>, start: Uses<'s>, cap: Option<&Cap>) 
 /// `readsNoOrder`.
 pub fn reads_no_order<'s>(scopes: &Scopes<'_, 's>, query: Node<'s>, limit: Option<Node<'s>>) -> bool {
     let cap = limit.map(|limit| Cap::of(scopes, limit));
-    cap.as_ref().is_some_and(Cap::is_none) || all_counted(scopes, query_uses(scopes, outermost_call(query)), cap.as_ref())
+    cap.as_ref().is_some_and(Cap::is_none)
+        || all_counted(scopes, query_uses(scopes, outermost_call(query)), cap.as_ref())
 }
 
 fn running_call(text: Node) -> Option<Node> {
-    let call = outer_of(text).parent().filter(|call| call.is("CallExpression") && first_argument(*call).map(unwrapped) == Some(text));
+    let call = outer_of(text)
+        .parent()
+        .filter(|call| call.is("CallExpression") && first_argument(*call).map(unwrapped) == Some(text));
     call.or_else(|| next_step(text))
 }
 
@@ -267,7 +399,12 @@ pub fn only_counted_text<'s>(scopes: &Scopes<'_, 's>, text: Node<'s>, source: &s
     }
     let start = match running_call(text) {
         Some(call) => query_uses(scopes, outermost_call(call)),
-        None => Some(vec![Held { node: text, mode: Mode::Query, result: Mode::Rows, rows: None }]),
+        None => Some(vec![Held {
+            node: text,
+            mode: Mode::Query,
+            result: Mode::Rows,
+            rows: None,
+        }]),
     };
     let cap = Cap::of_text(source, text);
     cap.as_ref().is_some_and(Cap::is_none) || all_counted(scopes, start, cap.as_ref())

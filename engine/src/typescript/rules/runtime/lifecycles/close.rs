@@ -5,8 +5,17 @@ use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::view::{Node, Value};
 
 const CLOSE_NAMES: &[&str] = &[
-    "close", "dispose", "destroy", "shutdown", "stop", "teardown", "disconnect", "end", "onModuleDestroy",
-    "onApplicationShutdown", "beforeApplicationShutdown",
+    "close",
+    "dispose",
+    "destroy",
+    "shutdown",
+    "stop",
+    "teardown",
+    "disconnect",
+    "end",
+    "onModuleDestroy",
+    "onApplicationShutdown",
+    "beforeApplicationShutdown",
 ];
 
 fn string_value(node: Node) -> Option<String> {
@@ -45,7 +54,13 @@ pub fn function_name(function: Node) -> Option<String> {
         "VariableDeclarator" if parent.node("init") == Some(function) => name_of(parent.node("id")),
         "AssignmentExpression" if parent.node("right") == Some(function) => {
             let left = parent.node("left")?;
-            name_of(Some(left)).or_else(|| if left.is("MemberExpression") { name_of(left.node("property")) } else { None })
+            name_of(Some(left)).or_else(|| {
+                if left.is("MemberExpression") {
+                    name_of(left.node("property"))
+                } else {
+                    None
+                }
+            })
         }
         _ => None,
     }
@@ -60,12 +75,18 @@ fn container_of(function: Node) -> Option<Node> {
     if matches!(parent.kind(), "MethodDefinition" | "PropertyDefinition") {
         return parent.parent();
     }
-    function.ancestors().find(|ancestor| is_function(*ancestor) || matches!(ancestor.kind(), "ClassBody" | "Program"))
+    function
+        .ancestors()
+        .find(|ancestor| is_function(*ancestor) || matches!(ancestor.kind(), "ClassBody" | "Program"))
 }
 
 pub fn closers_of(container: Node) -> Vec<Node> {
     all_nodes(container)
         .into_iter()
-        .filter(|node| is_function(*node) && is_close_name(function_name(*node).as_deref()) && container_of(*node) == Some(container))
+        .filter(|node| {
+            is_function(*node)
+                && is_close_name(function_name(*node).as_deref())
+                && container_of(*node) == Some(container)
+        })
         .collect()
 }

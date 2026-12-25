@@ -12,7 +12,10 @@ fn is_annotation(node: Node) -> bool {
 
 /// The annotations among a node's children, in order.
 pub fn annotations_in(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| is_annotation(*part)).collect()
+    named_children(node)
+        .into_iter()
+        .filter(|part| is_annotation(*part))
+        .collect()
 }
 
 fn squeezed(context: &Context, node: Node) -> String {
@@ -21,12 +24,17 @@ fn squeezed(context: &Context, node: Node) -> String {
 
 /// The values of an annotation as written: `(name, value)`, `value` for a single unnamed one.
 fn values<'t>(context: &Context, annotation: Node<'t>) -> Vec<(String, Node<'t>)> {
-    let Some(arguments) = annotation.child_by_field_name("arguments") else { return Vec::new() };
+    let Some(arguments) = annotation.child_by_field_name("arguments") else {
+        return Vec::new();
+    };
     named_children(arguments)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .filter_map(|part| match part.kind() {
-            "element_value_pair" => Some((context.text(part.child_by_field_name("key")?).to_string(), part.child_by_field_name("value")?)),
+            "element_value_pair" => Some((
+                context.text(part.child_by_field_name("key")?).to_string(),
+                part.child_by_field_name("value")?,
+            )),
             _ => Some(("value".to_string(), part)),
         })
         .collect()
@@ -34,12 +42,18 @@ fn values<'t>(context: &Context, annotation: Node<'t>) -> Vec<(String, Node<'t>)
 
 /// An annotation as javac's tree printer shows it.
 pub fn tree_annotation(context: &Context, annotation: Node) -> String {
-    let name = annotation.child_by_field_name("name").map(|name| squeezed(context, name)).unwrap_or_default();
+    let name = annotation
+        .child_by_field_name("name")
+        .map(|name| squeezed(context, name))
+        .unwrap_or_default();
     let given = values(context, annotation);
     if given.is_empty() {
         return format!("@{name}");
     }
-    let shown: Vec<String> = given.iter().map(|(key, value)| format!("{key} = {}", tree_value(context, *value))).collect();
+    let shown: Vec<String> = given
+        .iter()
+        .map(|(key, value)| format!("{key} = {}", tree_value(context, *value)))
+        .collect();
     format!("@{name}({})", shown.join(", "))
 }
 
@@ -47,21 +61,47 @@ fn tree_value(context: &Context, value: Node) -> String {
     match value.kind() {
         "annotation" | "marker_annotation" => tree_annotation(context, value),
         "element_value_array_initializer" => {
-            let parts: Vec<String> = named_children(value).into_iter().filter(|part| !part.kind().ends_with("comment")).map(|part| tree_value(context, part)).collect();
+            let parts: Vec<String> = named_children(value)
+                .into_iter()
+                .filter(|part| !part.kind().ends_with("comment"))
+                .map(|part| tree_value(context, part))
+                .collect();
             format!("{{{}}}", parts.join(", "))
         }
         "unary_expression" => {
-            let operator = value.child_by_field_name("operator").map(|operator| context.text(operator)).unwrap_or_default();
-            let operand = value.child_by_field_name("operand").map(|operand| tree_value(context, operand)).unwrap_or_default();
+            let operator = value
+                .child_by_field_name("operator")
+                .map(|operator| context.text(operator))
+                .unwrap_or_default();
+            let operand = value
+                .child_by_field_name("operand")
+                .map(|operand| tree_value(context, operand))
+                .unwrap_or_default();
             format!("{operator}{operand}")
         }
         "binary_expression" => {
-            let side = |field: &str| value.child_by_field_name(field).map(|part| tree_value(context, part)).unwrap_or_default();
-            let operator = value.child_by_field_name("operator").map(|operator| context.text(operator)).unwrap_or_default();
+            let side = |field: &str| {
+                value
+                    .child_by_field_name(field)
+                    .map(|part| tree_value(context, part))
+                    .unwrap_or_default()
+            };
+            let operator = value
+                .child_by_field_name("operator")
+                .map(|operator| context.text(operator))
+                .unwrap_or_default();
             format!("{} {operator} {}", side("left"), side("right"))
         }
-        "parenthesized_expression" => format!("({})", named_children(value).first().map(|inner| tree_value(context, *inner)).unwrap_or_default()),
-        kind if kind.ends_with("integer_literal") => integer(context.text(value)).unwrap_or_else(|| squeezed(context, value)),
+        "parenthesized_expression" => format!(
+            "({})",
+            named_children(value)
+                .first()
+                .map(|inner| tree_value(context, *inner))
+                .unwrap_or_default()
+        ),
+        kind if kind.ends_with("integer_literal") => {
+            integer(context.text(value)).unwrap_or_else(|| squeezed(context, value))
+        }
         "string_literal" | "character_literal" => context.text(value).to_string(),
         _ => squeezed(context, value),
     }
@@ -84,7 +124,11 @@ fn integer_value(written: &str) -> Option<(i64, bool)> {
     } else {
         lower.parse().ok()?
     };
-    Some(if long { (value as i64, true) } else { (i64::from(value as u32 as i32), false) })
+    Some(if long {
+        (value as i64, true)
+    } else {
+        (i64::from(value as u32 as i32), false)
+    })
 }
 
 fn shown_integer((value, long): (i64, bool)) -> String {
@@ -106,7 +150,9 @@ pub fn type_annotation(context: &Context, annotation: Node) -> Option<String> {
     let info = context.resolver.index.get(&class);
     let mut shown = Vec::new();
     for (key, value) in &given {
-        let returns = info.and_then(|info| info.methods.iter().find(|method| method.name == *key)).map(|method| &method.returns);
+        let returns = info
+            .and_then(|info| info.methods.iter().find(|method| method.name == *key))
+            .map(|method| &method.returns);
         let array = returns.is_some_and(|returns| matches!(returns, Type::Array(_)));
         let element = match returns {
             Some(Type::Array(inner)) => Some(&**inner),
@@ -116,7 +162,11 @@ pub fn type_annotation(context: &Context, annotation: Node) -> Option<String> {
         if array && value.kind() != "element_value_array_initializer" {
             text = format!("{{{text}}}");
         }
-        shown.push(if given.len() > 1 || key != "value" { format!("{key}={text}") } else { text });
+        shown.push(if given.len() > 1 || key != "value" {
+            format!("{key}={text}")
+        } else {
+            text
+        });
     }
     Some(format!("@{class}({})", shown.join(", ")))
 }
@@ -135,20 +185,43 @@ fn attribute(context: &Context, value: Node, member: Option<&Type>) -> Option<St
     match value.kind() {
         "annotation" | "marker_annotation" => type_annotation(context, value),
         "element_value_array_initializer" => {
-            let parts: Option<Vec<String>> = named_children(value).into_iter().filter(|part| !part.kind().ends_with("comment")).map(|part| attribute(context, part, member)).collect();
+            let parts: Option<Vec<String>> = named_children(value)
+                .into_iter()
+                .filter(|part| !part.kind().ends_with("comment"))
+                .map(|part| attribute(context, part, member))
+                .collect();
             Some(format!("{{{}}}", parts?.join(", ")))
         }
-        "unary_expression" if value.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "-") => {
-            let operand = value.child_by_field_name("operand").filter(|operand| operand.kind().ends_with("integer_literal"))?;
+        "unary_expression"
+            if value
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "-") =>
+        {
+            let operand = value
+                .child_by_field_name("operand")
+                .filter(|operand| operand.kind().ends_with("integer_literal"))?;
             let (number, long) = integer_value(context.text(operand))?;
             let long = long || numeric == Some("long");
-            Some(as_member((if long { number.wrapping_neg() } else { i64::from((number as i32).wrapping_neg()) }, long)))
+            Some(as_member((
+                if long {
+                    number.wrapping_neg()
+                } else {
+                    i64::from((number as i32).wrapping_neg())
+                },
+                long,
+            )))
         }
         kind if kind.ends_with("integer_literal") => integer_value(context.text(value)).map(as_member),
-        "string_literal" | "character_literal" if context.text(value).chars().all(|part| part.is_ascii() && part != '\\') => Some(context.text(value).to_string()),
+        "string_literal" | "character_literal"
+            if context.text(value).chars().all(|part| part.is_ascii() && part != '\\') =>
+        {
+            Some(context.text(value).to_string())
+        }
         "true" | "false" => Some(context.text(value).to_string()),
         "class_literal" => {
-            let written = value.named_child(0).filter(|written| matches!(written.kind(), "type_identifier" | "scoped_type_identifier"))?;
+            let written = value
+                .named_child(0)
+                .filter(|written| matches!(written.kind(), "type_identifier" | "scoped_type_identifier"))?;
             let name = context.resolver.class_name(value, &squeezed(context, written))?;
             Some(format!("{name}.class"))
         }
@@ -156,8 +229,15 @@ fn attribute(context: &Context, value: Node, member: Option<&Type>) -> Option<St
             let object = value.child_by_field_name("object")?;
             let class = context.resolver.class_name(value, &squeezed(context, object))?;
             let name = context.text(value.child_by_field_name("field")?);
-            let info = context.resolver.index.get(&class).filter(|info| info.flags & flag::ENUM != 0)?;
-            let constant = info.fields.iter().any(|field| field.name == name && field.kind.name() == class);
+            let info = context
+                .resolver
+                .index
+                .get(&class)
+                .filter(|info| info.flags & flag::ENUM != 0)?;
+            let constant = info
+                .fields
+                .iter()
+                .any(|field| field.name == name && field.kind.name() == class);
             constant.then(|| name.to_string())
         }
         _ => None,
@@ -203,8 +283,13 @@ fn names_class(node: Node) -> bool {
 }
 
 fn before_question(node: Node) -> bool {
-    let question = children(node).into_iter().find(|part| part.kind() == "?").map_or(usize::MAX, |part| part.start_byte());
-    annotations_in(node).iter().any(|annotation| annotation.start_byte() < question)
+    let question = children(node)
+        .into_iter()
+        .find(|part| part.kind() == "?")
+        .map_or(usize::MAX, |part| part.start_byte());
+    annotations_in(node)
+        .iter()
+        .any(|annotation| annotation.start_byte() < question)
 }
 
 /// Whether the type's text can be printed as javac prints it: every type-use annotation in the type, its brackets
@@ -223,25 +308,40 @@ pub fn printable_type(context: &Context, declaration: Node, kind: Node, extra: O
         if node.kind() == "wildcard" && before_question(node) {
             return false;
         }
-        if node.kind() == "annotated_type" && !named_children(node).into_iter().filter(|part| !is_annotation(*part)).all(names_class) {
+        if node.kind() == "annotated_type"
+            && !named_children(node)
+                .into_iter()
+                .filter(|part| !is_annotation(*part))
+                .all(names_class)
+        {
             return false;
         }
         stack.extend(named_children(node));
     }
-    let marks: Vec<Node> = super::inject_checks::annotations_of(declaration).into_iter().filter(|annotation| annotates_type(context, *annotation) == Some(true)).collect();
+    let marks: Vec<Node> = super::inject_checks::annotations_of(declaration)
+        .into_iter()
+        .filter(|annotation| annotates_type(context, *annotation) == Some(true))
+        .collect();
     if marks.is_empty() {
         return true;
     }
-    if marks.iter().any(|annotation| type_annotation(context, *annotation).is_none()) {
+    if marks
+        .iter()
+        .any(|annotation| type_annotation(context, *annotation).is_none())
+    {
         return false;
     }
     let mut element = kind;
     while element.kind() == "array_type" {
-        let Some(inner) = element.child_by_field_name("element") else { return false };
+        let Some(inner) = element.child_by_field_name("element") else {
+            return false;
+        };
         element = inner;
     }
     if element.kind() == "generic_type" {
-        let Some(base) = element.named_child(0) else { return false };
+        let Some(base) = element.named_child(0) else {
+            return false;
+        };
         element = base;
     }
     element.kind() == "type_identifier"

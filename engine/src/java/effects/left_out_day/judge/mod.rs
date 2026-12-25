@@ -64,12 +64,22 @@ pub struct Judge<'a> {
 impl<'a> Judge<'a> {
     pub fn new(eval: &'a Eval<'a>, shared: bool) -> Judge<'a> {
         let days = Days::new(eval, shared);
-        Judge { eval, days, refusals: Refusals { eval }, begins: FxHashSet::default() }
+        Judge {
+            eval,
+            days,
+            refusals: Refusals { eval },
+            begins: FxHashSet::default(),
+        }
     }
 
     fn states(&self, range: &Range) -> Option<Vec<(State, bool)>> {
         let exprs = &self.eval.exprs;
-        let first = State { flow: range.flow.clone(), at: range.index, start: range.start, end: range.end };
+        let first = State {
+            flow: range.flow.clone(),
+            at: range.index,
+            start: range.start,
+            end: range.end,
+        };
         let mut seen = FxHashSet::default();
         let (mut open, mut found) = (vec![first], Vec::new());
         while let Some(state) = open.pop() {
@@ -83,9 +93,17 @@ impl<'a> Judge<'a> {
             let callers = if given { self.eval.callers(&state.flow) } else { &[] };
             for caller in callers {
                 let slots = self.eval.given_by(caller, &state.flow);
-                let with = Rewrite { slots: &slots, call: None };
+                let with = Rewrite {
+                    slots: &slots,
+                    call: None,
+                };
                 let (start, end) = (exprs.rewrite(state.start, &with), exprs.rewrite(state.end, &with));
-                open.push(State { flow: caller.flow.clone(), at: caller.index, start, end });
+                open.push(State {
+                    flow: caller.flow.clone(),
+                    at: caller.index,
+                    start,
+                    end,
+                });
             }
             let done = callers.is_empty() || self.eval.is_entry(&state.flow);
             found.push((state, done));
@@ -96,12 +114,19 @@ impl<'a> Judge<'a> {
     pub fn judge(&mut self, range: &Range) -> Vec<Found> {
         self.days.begin();
         let exprs = &self.eval.exprs;
-        let Some(states) = self.states(range) else { return Vec::new() };
+        let Some(states) = self.states(range) else {
+            return Vec::new();
+        };
         let mut places: BTreeMap<Place, Verdict> = BTreeMap::new();
         let mut ends = Vec::new();
         for (state, done) in &states {
             let (starts, lasts) = (exprs.days(state.start), exprs.days(state.end));
-            self.begins.extend(starts.iter().filter(|day| !lasts.contains(day)).map(|day| (state.flow.id, *day)));
+            self.begins.extend(
+                starts
+                    .iter()
+                    .filter(|day| !lasts.contains(day))
+                    .map(|day| (state.flow.id, *day)),
+            );
             ends.extend(lasts.iter().map(|day| (state.flow.id, *day)));
             let refused = self.refusals.one_day(&state.flow, state.at, &starts, &lasts)
                 || walked::stops_before(self.eval, &state.flow, &lasts);
@@ -110,7 +135,14 @@ impl<'a> Judge<'a> {
             }
         }
         let good = places.into_iter().filter(|(_, verdict)| !verdict.refused);
-        good.filter_map(|(place, verdict)| Some(Found { place, reason: verdict.reason?, ends: ends.clone() })).collect()
+        good.filter_map(|(place, verdict)| {
+            Some(Found {
+                place,
+                reason: verdict.reason?,
+                ends: ends.clone(),
+            })
+        })
+        .collect()
     }
 
     pub fn is_read_elsewhere(&self, found: &Found) -> bool {
@@ -127,11 +159,17 @@ impl<'a> Judge<'a> {
         };
         let unclear = refused || !ways.iter().all(harmless);
         for way in ways {
-            let Expr::Midnight { day, place } = exprs.get(way) else { continue };
+            let Expr::Midnight { day, place } = exprs.get(way) else {
+                continue;
+            };
             let reason = if unclear { None } else { self.reason(range, state, day) };
             let verdict = places.entry(place).or_default();
             verdict.refused |= reason.is_none();
-            verdict.reason = verdict.reason.max(reason).filter(|_| reason.is_some()).or(verdict.reason);
+            verdict.reason = verdict
+                .reason
+                .max(reason)
+                .filter(|_| reason.is_some())
+                .or(verdict.reason);
         }
     }
 
@@ -147,8 +185,13 @@ impl<'a> Judge<'a> {
             let follows = starts.iter().any(|start| self.days.of(&state.flow, *start).last);
             return (!follows).then_some(Reason::LastDay);
         }
-        let start_ways = exprs.ways(state.start).into_iter().filter(|way| exprs.get(*way) != Expr::Nothing);
-        let computed = start_ways.fold((0, 0), |(all, from), way| (all + 1, from + usize::from(exprs.holds(way, day))));
+        let start_ways = exprs
+            .ways(state.start)
+            .into_iter()
+            .filter(|way| exprs.get(*way) != Expr::Nothing);
+        let computed = start_ways.fold((0, 0), |(all, from), way| {
+            (all + 1, from + usize::from(exprs.holds(way, day)))
+        });
         let picked =
             of.picked && !of.unclear && range.included && !exprs.holds(state.start, UNKNOWN) && computed.0 > computed.1;
         picked.then_some(Reason::Picked)

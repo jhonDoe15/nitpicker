@@ -14,7 +14,11 @@ pub fn paths(attributes: &[&str]) -> (Vec<String>, bool) {
     static PATH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r##"\bpath\s*=\s*(r?#*"[^"]*"#*)"##).expect("regex"));
     let (mut found, mut by_name) = (Vec::new(), true);
     for attribute in attributes {
-        let inner = attribute.trim_start_matches('#').trim_start().trim_start_matches('[').trim_start();
+        let inner = attribute
+            .trim_start_matches('#')
+            .trim_start()
+            .trim_start_matches('[')
+            .trim_start();
         let conditional = inner.starts_with("cfg_attr");
         if conditional && for_tests(inner) || !conditional && !inner.starts_with("path") {
             continue;
@@ -27,8 +31,12 @@ pub fn paths(attributes: &[&str]) -> (Vec<String>, bool) {
 }
 
 fn for_tests(attribute: &str) -> bool {
-    let Some((_, inside)) = attribute.split_once('(') else { return false };
-    crate::rust::parts(inside).first().is_some_and(|condition| crate::rust::is_test(&[&format!("#[cfg({condition})]")]))
+    let Some((_, inside)) = attribute.split_once('(') else {
+        return false;
+    };
+    crate::rust::parts(inside)
+        .first()
+        .is_some_and(|condition| crate::rust::is_test(&[&format!("#[cfg({condition})]")]))
 }
 
 /// The text of a string literal, plain or raw.
@@ -45,7 +53,11 @@ pub struct Declaration<'t> {
 impl Declaration<'_> {
     /// Whether the call of the macro says which module this is, by its name or its path.
     pub fn is_handed_over(&self) -> bool {
-        self.name.starts_with('$') || self.attributes.iter().any(|attribute| attribute.contains("path") && attribute.contains('$'))
+        self.name.starts_with('$')
+            || self
+                .attributes
+                .iter()
+                .any(|attribute| attribute.contains("path") && attribute.contains('$'))
     }
 }
 
@@ -53,14 +65,23 @@ impl Declaration<'_> {
 pub fn declarations(text: &str) -> Vec<Declaration<'_>> {
     static DECLARED: LazyLock<Regex> = LazyLock::new(|| {
         let before = r"((?:(?:#\[(?:[^\[\]]|\[[^\[\]]*\])*\]|//[^\n]*)\s*)*)";
-        Regex::new(&format!(r"{before}(?:pub(?:\s*\([^)]*\))?\s+|\$\w+\s+)?\bmod\s+(?:r#)?(\$?\w+)\s*;")).expect("regex")
+        Regex::new(&format!(
+            r"{before}(?:pub(?:\s*\([^)]*\))?\s+|\$\w+\s+)?\bmod\s+(?:r#)?(\$?\w+)\s*;"
+        ))
+        .expect("regex")
     });
     static ATTRIBUTE: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?m)#\[(?:[^\[\]]|\[[^\[\]]*\])*\]|//[^\n]*").expect("regex"));
     let read = |found: regex::Captures<'_>| {
-        let (before, name) = (found.get(1).expect("group").range(), found.get(2).expect("group").range());
+        let (before, name) = (
+            found.get(1).expect("group").range(),
+            found.get(2).expect("group").range(),
+        );
         let attributes = ATTRIBUTE.find_iter(&text[before]).map(|found| found.as_str());
-        Declaration { attributes: attributes.filter(|found| found.starts_with('#')).collect(), name: &text[name] }
+        Declaration {
+            attributes: attributes.filter(|found| found.starts_with('#')).collect(),
+            name: &text[name],
+        }
     };
     DECLARED.captures_iter(text).map(read).collect()
 }

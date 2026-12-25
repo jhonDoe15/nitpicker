@@ -59,8 +59,14 @@ impl<'s> File<'_, '_, 's> {
         if !node.is("Identifier") || !node.name().is_some_and(|name| RESPONSES.contains(&name.as_ref())) {
             return false;
         }
-        let call = |function: Node<'s>| function.parent().filter(|parent| parent.is("CallExpression"))?.node("callee");
-        self.parameter_of(node).is_some_and(|function| call(function).and_then(named_member).as_deref() != Some("then"))
+        let call = |function: Node<'s>| {
+            function
+                .parent()
+                .filter(|parent| parent.is("CallExpression"))?
+                .node("callee")
+        };
+        self.parameter_of(node)
+            .is_some_and(|function| call(function).and_then(named_member).as_deref() != Some("then"))
     }
 
     /// Whether the name holds what a `catch` or a `.catch(..)` callback caught.
@@ -70,7 +76,10 @@ impl<'s> File<'_, '_, 's> {
             DefKind::CatchClause => true,
             DefKind::Parameter => {
                 let call = definition.node.parent().filter(|parent| parent.is("CallExpression"));
-                call.and_then(|call| call.node("callee")).and_then(named_member).as_deref() == Some("catch")
+                call.and_then(|call| call.node("callee"))
+                    .and_then(named_member)
+                    .as_deref()
+                    == Some("catch")
             }
             _ => false,
         })
@@ -94,11 +103,15 @@ impl<'s> File<'_, '_, 's> {
                 "VariableDeclarator" => inner.node("id"),
                 _ => None,
             };
-            let Some(target) = target.filter(|target| !target.is("VariableDeclaration")).map(bare) else { continue };
+            let Some(target) = target.filter(|target| !target.is("VariableDeclaration")).map(bare) else {
+                continue;
+            };
             if target.is("MemberExpression") {
                 found.insert(plain_text(self.text, target));
             } else {
-                let names = std::iter::once(target).chain(target.subtree()).filter(|name| name.is("Identifier"));
+                let names = std::iter::once(target)
+                    .chain(target.subtree())
+                    .filter(|name| name.is("Identifier"));
                 found.extend(names.filter_map(|name| name.name()).map(|name| name.into_owned()));
             }
         }
@@ -110,8 +123,9 @@ impl<'s> File<'_, '_, 's> {
     /// What a `try` block was to set: members, and variables that hold nothing before it.
     pub fn set_by(&self, block: Node<'s>) -> Vec<String> {
         let function = self.function_around(block);
-        let assigned =
-            block.subtree().filter(|node| node.is("AssignmentExpression") && self.function_around(*node) == function);
+        let assigned = block
+            .subtree()
+            .filter(|node| node.is("AssignmentExpression") && self.function_around(*node) == function);
         let targets = assigned.filter_map(|node| node.node("left")).map(bare);
         targets
             .filter(|target| target.is("MemberExpression") || self.is_unset(*target))
@@ -153,10 +167,12 @@ struct Candidate<'s> {
 fn candidate<'s>(file: &File<'_, '_, 's>, node: Node<'s>) -> Option<Candidate<'s>> {
     let expression = match node.kind() {
         "ExpressionStatement" => node.node("expression")?,
-        "ReturnStatement" => enclosing_function(node).and_then(awaited_catch).and_then(|_| node.node("argument"))?,
-        "ArrowFunctionExpression" => {
-            node.node("body").filter(|body| !body.is("BlockStatement") && awaited_catch(node).is_some())?
-        }
+        "ReturnStatement" => enclosing_function(node)
+            .and_then(awaited_catch)
+            .and_then(|_| node.node("argument"))?,
+        "ArrowFunctionExpression" => node
+            .node("body")
+            .filter(|body| !body.is("BlockStatement") && awaited_catch(node).is_some())?,
         _ => return None,
     };
     let place = if is_function(node) { expression } else { node };
@@ -168,7 +184,9 @@ fn last_of_each_branch<'s>(file: &File<'_, '_, 's>, found: Vec<Candidate<'s>>) -
     let mut last: Vec<(Branch, Candidate)> = Vec::new();
     let mut places: HashMap<u32, usize> = HashMap::new();
     for mut candidate in found {
-        let Some(branch) = branch_around(file, candidate.place, &candidate.answer) else { continue };
+        let Some(branch) = branch_around(file, candidate.place, &candidate.answer) else {
+            continue;
+        };
         match places.get(&branch.arm.index) {
             Some(place) => {
                 let weight = last[*place].1.answer.weight.max(candidate.answer.weight);
@@ -202,7 +220,9 @@ fn is_meant_for_others(file: &File, answer: &Answer, branch: Branch, met: &Met) 
     let mut all = Run::new(file, answer, branch);
     all.begun_counts = !met.answers_again;
     let function = file.function_around(branch.node);
-    let body = function.and_then(|function| function.node("body")).filter(|body| body.is("BlockStatement"));
+    let body = function
+        .and_then(|function| function.node("body"))
+        .filter(|body| body.is("BlockStatement"));
     let Some(body) = body else { return false };
     all.list(&body.nodes("body"), vec![State::default()]);
     all.steps() < MOST_STEPS && met.works.iter().any(|statement| all.open.contains(statement))
@@ -211,7 +231,9 @@ fn is_meant_for_others(file: &File, answer: &Answer, branch: Branch, met: &Met) 
 /// What the outer function knows once the callback of the awaited `.catch(..)` is through.
 fn after_callback<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, exits: Vec<Exit<'s>>) -> Vec<State> {
     let target = awaited_target(&branch);
-    let written = target.map(|target| HashSet::from([plain_text(file.text, target)])).unwrap_or_default();
+    let written = target
+        .map(|target| HashSet::from([plain_text(file.text, target)]))
+        .unwrap_or_default();
     let states = exits.into_iter().map(|Exit { mut state, value }| {
         state.forget(&written);
         let Some(target) = target else { return state };
@@ -236,8 +258,12 @@ fn falls_through<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, candidate: &Ca
     let answer = &candidate.answer;
     let function = enclosing_function(candidate.place)?;
     let outer = awaited_catch(function);
-    let start =
-        outer.and_then(|outer| Run::new(file, answer, outer).arrive(outer.node, State::default()).into_iter().next());
+    let start = outer.and_then(|outer| {
+        Run::new(file, answer, outer)
+            .arrive(outer.node, State::default())
+            .into_iter()
+            .next()
+    });
     let mut run = Run::new(file, answer, branch);
     if run.steps() > MOST_STEPS {
         return None;
@@ -272,18 +298,28 @@ fn message(kind: Kind, answer: &Answer) -> String {
         (Kind::If, _) => "if",
         (Kind::Catch, _) => "catch",
     };
-    let template = MESSAGES.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix('\t'));
+    let template = MESSAGES
+        .lines()
+        .find_map(|line| line.strip_prefix(name)?.strip_prefix('\t'));
     template.unwrap_or_default().replace("{text}", &answer.text)
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let file = File { scopes, text: context.file.text, memory: Memory::default() };
+    let file = File {
+        scopes,
+        text: context.file.text,
+        memory: Memory::default(),
+    };
     let found: Vec<Candidate> = view.nodes().filter_map(|node| candidate(&file, node)).collect();
     let mut reports = Vec::new();
     for (branch, candidate) in last_of_each_branch(&file, found) {
         if let Some(kind) = falls_through(&file, branch, &candidate) {
-            reports.push((candidate.place.start(), candidate.place.end(), message(kind, &candidate.answer)));
+            reports.push((
+                candidate.place.start(),
+                candidate.place.end(),
+                message(kind, &candidate.answer),
+            ));
         }
     }
     for (start, end, message) in reports {

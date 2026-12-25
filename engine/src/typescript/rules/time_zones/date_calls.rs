@@ -1,6 +1,5 @@
 //! `date-calls.mts`: local-time methods of `Date`, `Intl.DateTimeFormat` without a zone, `new Date(...)` and
 //! `Date.parse(...)` on text that carries no offset.
-use crate::typescript::strings::is_space;
 use super::bindings::property_name;
 use super::tables::{
     DATE_ONLY, LOCAL_DATE_METHODS, LOCAL_STRING_METHODS, LOCALE_METHODS, NAMED_ZONE, OFFSET_METHOD, TRAILING_TIME,
@@ -9,6 +8,7 @@ use super::tables::{
 use super::{Env, Problem};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::testing_library::nodes::string_literal;
+use crate::typescript::strings::is_space;
 use std::collections::HashMap;
 
 const TIME_ZONE: &str = "timeZone";
@@ -52,7 +52,8 @@ fn date_method_report(name: &str, call: Node) -> Option<Problem> {
     if LOCAL_STRING_METHODS.contains(&name) {
         return arguments.is_empty().then(|| Problem::LocalString(name.to_string()));
     }
-    (LOCALE_METHODS.contains(&name) && lacks_time_zone(arguments.get(1).copied())).then(|| Problem::LocaleWithoutZone(name.to_string()))
+    (LOCALE_METHODS.contains(&name) && lacks_time_zone(arguments.get(1).copied()))
+        .then(|| Problem::LocaleWithoutZone(name.to_string()))
 }
 
 pub fn date_method_problem(env: &Env, call: Node) -> Option<Problem> {
@@ -63,19 +64,26 @@ pub fn date_method_problem(env: &Env, call: Node) -> Option<Problem> {
     }
     let report = date_method_report(&name, call)?;
     let property = callee.node("property")?;
-    env.types.borrow_mut().is_library_date_member(property.start(), property.end()).then_some(report)
+    env.types
+        .borrow_mut()
+        .is_library_date_member(property.start(), property.end())
+        .then_some(report)
 }
 
 fn is_intl_formatter(env: &Env, callee: Node) -> bool {
     callee.is("MemberExpression")
         && property_name(callee).as_deref() == Some("DateTimeFormat")
-        && callee.node("object").is_some_and(|object| is_global(env, object, "Intl"))
+        && callee
+            .node("object")
+            .is_some_and(|object| is_global(env, object, "Intl"))
 }
 
 fn reads_zone_key(pattern: Node) -> bool {
     pattern.is("ObjectPattern")
         && pattern.nodes("properties").iter().any(|property| {
-            property.is("Property") && !property.flag("computed") && property.node("key").is_some_and(|key| key_text(key) == TIME_ZONE)
+            property.is("Property")
+                && !property.flag("computed")
+                && property.node("key").is_some_and(|key| key_text(key) == TIME_ZONE)
         })
 }
 
@@ -83,8 +91,12 @@ fn reads_zone_key(pattern: Node) -> bool {
 /// from them otherwise (empty when it cannot be told).
 fn resolved_options_read(call: Node) -> Option<Option<String>> {
     let member = call.parent()?;
-    let is_member = member.is("MemberExpression") && member.node("object") == Some(call) && property_name(member).as_deref() == Some("resolvedOptions");
-    let outer = member.parent().filter(|outer| is_member && outer.is("CallExpression") && outer.node("callee") == Some(member))?;
+    let is_member = member.is("MemberExpression")
+        && member.node("object") == Some(call)
+        && property_name(member).as_deref() == Some("resolvedOptions");
+    let outer = member
+        .parent()
+        .filter(|outer| is_member && outer.is("CallExpression") && outer.node("callee") == Some(member))?;
     let read = outer.parent()?;
     if read.is("VariableDeclarator") && read.node("init") == Some(outer) {
         let reads = read.node("id").is_some_and(reads_zone_key);
@@ -114,7 +126,12 @@ fn js_trim(text: &str) -> &str {
 fn cooked_last(template: Node) -> String {
     let quasis = template.nodes("quasis");
     match quasis.last().map(|quasi| quasi.get("value")) {
-        Some(Value::Node(index)) => template.view.at(index).text("cooked").map(|text| text.into_owned()).unwrap_or_default(),
+        Some(Value::Node(index)) => template
+            .view
+            .at(index)
+            .text("cooked")
+            .map(|text| text.into_owned())
+            .unwrap_or_default(),
         _ => String::new(),
     }
 }
@@ -133,7 +150,9 @@ fn static_text(node: Option<Node>) -> Option<(String, bool)> {
 }
 
 fn is_local_date_time_text(node: Option<Node>) -> bool {
-    let Some((text, complete)) = static_text(node) else { return false };
+    let Some((text, complete)) = static_text(node) else {
+        return false;
+    };
     if !complete {
         return TRAILING_TIME.is_match(&text);
     }
@@ -155,6 +174,8 @@ pub fn parse_problem(env: &Env, call: Node) -> Option<Problem> {
     let callee = call.node("callee")?;
     let parses = callee.is("MemberExpression")
         && property_name(callee).as_deref() == Some("parse")
-        && callee.node("object").is_some_and(|object| is_global(env, object, "Date"));
+        && callee
+            .node("object")
+            .is_some_and(|object| is_global(env, object, "Date"));
     (parses && is_local_date_time_text(call.nodes("arguments").first().copied())).then_some(Problem::LocalParse)
 }

@@ -4,10 +4,36 @@ use super::docparse::{Parser, Until, java_part, java_start, name_part, name_star
 use super::docref::Form;
 
 /// Tags that only exist in braces: at the start of a line they are an error.
-const INLINE_ONLY: &[&str] = &["code", "docRoot", "index", "inheritDoc", "link", "linkplain", "literal", "snippet", "summary", "systemProperty", "value"];
+const INLINE_ONLY: &[&str] = &[
+    "code",
+    "docRoot",
+    "index",
+    "inheritDoc",
+    "link",
+    "linkplain",
+    "literal",
+    "snippet",
+    "summary",
+    "systemProperty",
+    "value",
+];
 const BLOCK: &[&str] = &[
-    "author", "deprecated", "exception", "hidden", "param", "provides", "return", "see", "serial", "serialData", "serialField", "since", "spec", "throws",
-    "uses", "version",
+    "author",
+    "deprecated",
+    "exception",
+    "hidden",
+    "param",
+    "provides",
+    "return",
+    "see",
+    "serial",
+    "serialData",
+    "serialField",
+    "since",
+    "spec",
+    "throws",
+    "uses",
+    "version",
 ];
 
 fn tag_part(character: char) -> bool {
@@ -32,17 +58,31 @@ impl Parser<'_> {
                 continue;
             };
             if INLINE_ONLY.contains(&name.as_str()) {
-                out.push(Tree::erroneous(self.slice(from, self.at), from, self.at, "dc.bad.inline.tag"));
+                out.push(Tree::erroneous(
+                    self.slice(from, self.at),
+                    from,
+                    self.at,
+                    "dc.bad.inline.tag",
+                ));
                 break;
             }
             let named = self.at;
             self.skip_space();
             match self.block_tag(&name) {
                 Ok((children, described)) => {
-                    let kind = if BLOCK.contains(&name.as_str()) { Kind::Block } else { Kind::UnknownBlock };
-                    let generic = name == "param" && children.len() == 1 && self.text[named..children[0].pos].contains(&'<');
+                    let kind = if BLOCK.contains(&name.as_str()) {
+                        Kind::Block
+                    } else {
+                        Kind::UnknownBlock
+                    };
+                    let generic =
+                        name == "param" && children.len() == 1 && self.text[named..children[0].pos].contains(&'<');
                     let end = children.last().map_or(named, |last| last.end + usize::from(generic));
-                    out.push(Tree { children, described, ..Tree::leaf(kind, name, from, end) });
+                    out.push(Tree {
+                        children,
+                        described,
+                        ..Tree::leaf(kind, name, from, end)
+                    });
                 }
                 Err(code) => out.push(self.whole_block(from, code)),
             }
@@ -60,7 +100,10 @@ impl Parser<'_> {
     /// Reads `"text"`; false when the quote is still open at the next block tag or the end of the comment.
     fn quoted(&mut self) -> bool {
         self.at += 1;
-        while let Some(character) = self.peek().filter(|character| *character != '"' && !self.at_block_end()) {
+        while let Some(character) = self
+            .peek()
+            .filter(|character| *character != '"' && !self.at_block_end())
+        {
             self.line_start = character == '\n' || (self.line_start && is_space(character));
             self.at += 1;
         }
@@ -198,8 +241,15 @@ impl Parser<'_> {
             return;
         }
         let end = self.trimmed(from, self.at);
-        let rest = if from == self.text.len() { Tree::erroneous(String::new(), from + 2, from + 2, "") } else { Tree::erroneous(self.slice(from, end), from, end, "") };
-        tree.children.push(Tree { code: "dc.unterminated.inline.tag", ..rest });
+        let rest = if from == self.text.len() {
+            Tree::erroneous(String::new(), from + 2, from + 2, "")
+        } else {
+            Tree::erroneous(self.slice(from, end), from, end, "")
+        };
+        tree.children.push(Tree {
+            code: "dc.unterminated.inline.tag",
+            ..rest
+        });
         tree.end = self.text.len() + 2;
     }
 
@@ -237,7 +287,10 @@ impl Parser<'_> {
                         return Err("dc.no.content");
                     }
                 } else {
-                    while self.peek().is_some_and(|character| !is_space(character) && character != '}') {
+                    while self
+                        .peek()
+                        .is_some_and(|character| !is_space(character) && character != '}')
+                    {
                         self.at += 1;
                     }
                 }
@@ -262,7 +315,10 @@ impl Parser<'_> {
                 }
                 if self.peek() == Some('%') {
                     let from = self.at;
-                    while self.peek().is_some_and(|character| !is_space(character) && character != '}') {
+                    while self
+                        .peek()
+                        .is_some_and(|character| !is_space(character) && character != '}')
+                    {
                         self.at += 1;
                     }
                     tree.children.push(Tree::text(from, self.at));
@@ -289,7 +345,10 @@ impl Parser<'_> {
                 if self.peek() == Some('}') {
                     return Err("dc.no.content");
                 }
-                while self.peek().is_some_and(|character| java_part(character) || character == '.') {
+                while self
+                    .peek()
+                    .is_some_and(|character| java_part(character) || character == '.')
+                {
                     self.at += 1;
                 }
                 self.skip_space();
@@ -323,7 +382,10 @@ impl Parser<'_> {
             }
             Some(':') => {
                 self.at += 1;
-                while self.peek().is_some_and(|character| is_space(character) && character != '\n') {
+                while self
+                    .peek()
+                    .is_some_and(|character| is_space(character) && character != '\n')
+                {
                     self.at += 1;
                 }
                 if self.peek() != Some('\n') {

@@ -76,7 +76,13 @@ fn still_it(view: &View, node: u32) -> bool {
 
 impl<'v, 'f> Flow<'v, 'f> {
     pub fn of(view: &'v View<'f>, values: &Values, (scope, site): (u32, u32), ends: &[&str]) -> Flow<'v, 'f> {
-        let mut flow = Flow { view, scope, site, names: HashSet::from([site]), own: HashSet::new() };
+        let mut flow = Flow {
+            view,
+            scope,
+            site,
+            names: HashSet::from([site]),
+            own: HashSet::new(),
+        };
         let mut open = vec![site];
         while let Some(name) = open.pop() {
             let (mut at, mut waits) = (name, true);
@@ -86,7 +92,9 @@ impl<'v, 'f> Flow<'v, 'f> {
                     let used = values.reads.get(binding).into_iter().flatten();
                     open.extend(used.filter(|used| flow.names.insert(**used)));
                 }
-                let Some(outer) = view.parent(at).filter(|outer| at != scope && still_it(view, *outer)) else { break };
+                let Some(outer) = view.parent(at).filter(|outer| at != scope && still_it(view, *outer)) else {
+                    break;
+                };
                 let ended =
                     view.kind(outer) == "call_expression" && callee(view, outer).is_some_and(|by| ends.contains(&by));
                 waits = waits && !ended && view.kind(outer) != "await_expression";
@@ -105,9 +113,16 @@ impl<'v, 'f> Flow<'v, 'f> {
 
     pub fn given_to(&self) -> Vec<(u32, usize)> {
         let mut found = Vec::new();
-        for call in calls(self.view, self.scope).into_iter().filter(|call| !holds(self.view, *call)) {
+        for call in calls(self.view, self.scope)
+            .into_iter()
+            .filter(|call| !holds(self.view, *call))
+        {
             let given = arguments(self.view, call).into_iter().enumerate();
-            found.extend(given.filter(|(_, given)| self.names.contains(&self.lent(*given))).map(|(at, _)| (call, at)));
+            found.extend(
+                given
+                    .filter(|(_, given)| self.names.contains(&self.lent(*given)))
+                    .map(|(at, _)| (call, at)),
+            );
         }
         found
     }
@@ -138,7 +153,15 @@ pub struct Covered<'l, 'v, 'f> {
 impl<'l, 'v, 'f> Covered<'l, 'v, 'f> {
     pub fn of(view: &'v View<'f>, bindings: &'l Bindings, values: &'l Values, open: Vec<(u32, Reach)>) -> HashSet<u32> {
         let (seen, names, nodes) = (HashSet::new(), HashSet::new(), HashSet::new());
-        let mut covered = Covered { view, bindings, values, seen, open, names, nodes };
+        let mut covered = Covered {
+            view,
+            bindings,
+            values,
+            seen,
+            open,
+            names,
+            nodes,
+        };
         while let Some((node, reach)) = covered.open.pop() {
             covered.visit(node, reach);
         }
@@ -154,12 +177,22 @@ impl<'l, 'v, 'f> Covered<'l, 'v, 'f> {
         }
         self.nodes.insert(node);
         let inner = if BODIES.contains(&kind) { Reach::Inside } else { reach };
-        self.open.extend(self.view.children(node).iter().map(|child| (*child, inner)));
-        let (binding, chain) = (self.bindings.resolve(node).map(|binding| binding.node), reach == Reach::Chain);
+        self.open
+            .extend(self.view.children(node).iter().map(|child| (*child, inner)));
+        let (binding, chain) = (
+            self.bindings.resolve(node).map(|binding| binding.node),
+            reach == Reach::Chain,
+        );
         if let Some(binding) = binding.filter(|binding| self.names.insert((*binding, chain))) {
             let next = if chain { Reach::Chain } else { Reach::Under };
             let added = self.values.added.get(&binding).into_iter().flatten().filter(|_| !chain);
-            self.open.extend(self.values.taken(binding).iter().chain(added).map(|value| (*value, next)));
+            self.open.extend(
+                self.values
+                    .taken(binding)
+                    .iter()
+                    .chain(added)
+                    .map(|value| (*value, next)),
+            );
         }
     }
 

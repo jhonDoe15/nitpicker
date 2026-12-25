@@ -1,18 +1,29 @@
 //! The checks that read doc comments: EmptyBlockTag, MissingSummary, InvalidBlockTag, UnescapedEntity; more in `doctagged`.
-use crate::java::helpers::edit_distance;
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
-use super::fixes::Fix;
 use super::doc::{Comment, DocComment, Kind, Tree, parse};
+use super::fixes::Fix;
 use super::hierarchy::{annotation_names, declared_method, super_method};
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent};
+use crate::java::helpers::edit_distance;
 use crate::java::helpers::has_modifier;
 use regex::Regex;
 use std::sync::LazyLock;
 use tree_sitter::Node;
 
-const TYPES: &[&str] = &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
-const METHODS: &[&str] = &["method_declaration", "constructor_declaration", "compact_constructor_declaration", "annotation_type_element_declaration"];
+const TYPES: &[&str] = &[
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "annotation_type_declaration",
+];
+const METHODS: &[&str] = &[
+    "method_declaration",
+    "constructor_declaration",
+    "compact_constructor_declaration",
+    "annotation_type_element_declaration",
+];
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Element {
@@ -40,7 +51,8 @@ impl Documented<'_, '_, '_> {
         self.context.report(check, self.node, self.source(pos), message);
     }
     pub fn report_fixed(&self, check: &'static str, pos: usize, message: &str, fixes: &[Fix]) {
-        self.context.report_fixed(check, self.node, self.source(pos), message, fixes);
+        self.context
+            .report_fixed(check, self.node, self.source(pos), message, fixes);
     }
     /// Error Prone's `Utils.replace`: the tag's range replaced, no fix when javac gives it no end.
     pub fn replace(&self, tree: &Tree, text: &str) -> Fix {
@@ -58,7 +70,8 @@ impl Documented<'_, '_, '_> {
         self.report_comment_fixed(check, message, &[]);
     }
     pub fn report_comment_fixed(&self, check: &'static str, message: &str, fixes: &[Fix]) {
-        self.context.report_fixed(check, self.node, self.doc.start.unwrap_or(self.start), message, fixes);
+        self.context
+            .report_fixed(check, self.node, self.doc.start.unwrap_or(self.start), message, fixes);
     }
 }
 
@@ -67,7 +80,9 @@ pub(super) fn comment_before<'t>(context: &Context, declaration: Node<'t>) -> Op
     let mut current = declaration.prev_sibling();
     while let Some(at) = current {
         match at.kind() {
-            "block_comment" if context.text(at).starts_with("/**") && !context.text(at).starts_with("/**/") => return Some(at),
+            "block_comment" if context.text(at).starts_with("/**") && !context.text(at).starts_with("/**/") => {
+                return Some(at);
+            }
             "block_comment" | "line_comment" => current = at.prev_sibling(),
             _ => return None,
         }
@@ -88,14 +103,20 @@ pub fn javadoc(context: &Context, node: Node) {
         kind if TYPES.contains(&kind) => (node, Element::Class),
         kind if METHODS.contains(&kind) => (node, Element::Method),
         "enum_constant" => (node, Element::Variable),
-        "variable_declarator" => match parent(node).filter(|holder| matches!(holder.kind(), "field_declaration" | "constant_declaration")) {
-            Some(holder) => (holder, Element::Variable),
-            None => return,
-        },
+        "variable_declarator" => {
+            match parent(node).filter(|holder| matches!(holder.kind(), "field_declaration" | "constant_declaration")) {
+                Some(holder) => (holder, Element::Variable),
+                None => return,
+            }
+        }
         _ => return,
     };
-    let Some(written) = comment_before(context, declaration) else { return };
-    let Some(mut comment) = Comment::of(context.text(written), written.start_byte()) else { return };
+    let Some(written) = comment_before(context, declaration) else {
+        return;
+    };
+    let Some(mut comment) = Comment::of(context.text(written), written.start_byte()) else {
+        return;
+    };
     if element == Element::Variable && declaration.kind() == "field_declaration" && context.resolver.index.lombok {
         match super::lombok_javadoc::field_doc(context, declaration, &comment) {
             super::lombok_javadoc::FieldDoc::Rewritten(rewritten) => comment = rewritten,
@@ -104,7 +125,14 @@ pub fn javadoc(context: &Context, node: Node) {
         }
     }
     let doc = parse(&comment);
-    let documented = Documented { context, node, start: declaration.start_byte(), element, comment, doc };
+    let documented = Documented {
+        context,
+        node,
+        start: declaration.start_byte(),
+        element,
+        comment,
+        doc,
+    };
     empty_block_tag(&documented);
     missing_summary(&documented, declaration);
     invalid_block_tag(&documented, declaration);
@@ -128,12 +156,19 @@ fn empty_block_tag(documented: &Documented) {
                         much value for future readers of the code; consider removing the tag entirely or adding a description.";
     documented.doc.visit(&mut |tree, _| {
         let described = match tree.kind {
-            Kind::Block => matches!(tree.name.as_str(), "param" | "return" | "throws" | "exception" | "deprecated"),
+            Kind::Block => matches!(
+                tree.name.as_str(),
+                "param" | "return" | "throws" | "exception" | "deprecated"
+            ),
             Kind::Inline => tree.name == "return",
             _ => false,
         };
         if described && tree.description().is_empty() {
-            let fix = if tree.name == "deprecated" { Fix::new() } else { documented.replace(tree, "") };
+            let fix = if tree.name == "deprecated" {
+                Fix::new()
+            } else {
+                documented.replace(tree, "")
+            };
             documented.report_fixed("EmptyBlockTag", tree.pos, TEXT, &[fix]);
         }
     });
@@ -157,23 +192,41 @@ fn last_scanned<'t>(doc: &'t DocComment, wanted: &dyn Fn(&Tree) -> bool) -> Opti
         if wanted(tree) {
             return Some(tree);
         }
-        current = if tree.is_block_tag() { tree.description().last() } else { tree.children.last() };
+        current = if tree.is_block_tag() {
+            tree.description().last()
+        } else {
+            tree.children.last()
+        };
     }
     None
 }
 
 /// Error Prone's fix for a lone `@return`: its text moves to the front as a sentence.
 fn returns_summary(documented: &Documented, tree: &Tree) -> Fix {
-    let description = if tree.kind == Kind::Inline { documented.printed(tree.pos, tree.end) } else { printed_description(documented, tree, tree.children[0].pos) };
-    let Some(first) = description.chars().next() else { return Fix::new() };
+    let description = if tree.kind == Kind::Inline {
+        documented.printed(tree.pos, tree.end)
+    } else {
+        printed_description(documented, tree, tree.children[0].pos)
+    };
+    let Some(first) = description.chars().next() else {
+        return Fix::new();
+    };
     let lowered: String = first.to_lowercase().chain(description.chars().skip(1)).collect();
     let stop = if description.ends_with('.') { "" } else { "." };
     summary_fix(documented, tree, &format!("Returns {lowered}{stop}\n"), false)
 }
 
 fn sees_summary(documented: &Documented, tree: &Tree) -> Fix {
-    let reference: Vec<String> = tree.children[..tree.described].iter().map(|part| documented.printed(part.pos, part.end)).collect();
-    summary_fix(documented, tree, &format!("See {{@link {}}}.\n", reference.join(" ")), true)
+    let reference: Vec<String> = tree.children[..tree.described]
+        .iter()
+        .map(|part| documented.printed(part.pos, part.end))
+        .collect();
+    summary_fix(
+        documented,
+        tree,
+        &format!("See {{@link {}}}.\n", reference.join(" ")),
+        true,
+    )
 }
 
 /// Where javac puts the start of the comment text: a text that starts with a line break starts after it.
@@ -183,7 +236,13 @@ fn summary_place(documented: &Documented) -> Option<usize> {
         return Some(at);
     }
     let file = documented.context.file.text.as_bytes();
-    Some(at + if file.get(at) == Some(&b'\r') && file.get(at + 1) == Some(&b'\n') { 2 } else { 1 })
+    Some(
+        at + if file.get(at) == Some(&b'\r') && file.get(at + 1) == Some(&b'\n') {
+            2
+        } else {
+            1
+        },
+    )
 }
 
 /// How doc trees print what follows a block tag: `{@code x}` has one space after the name, whatever was written.
@@ -194,11 +253,28 @@ fn printed_description(documented: &Documented, tree: &Tree, from: usize) -> Str
         out.push_str(&documented.printed(at, part.pos));
         match (part.kind, part.children.first()) {
             (Kind::Inline, Some(body)) if matches!(part.name.as_str(), "code" | "literal") => {
-                out.push_str(&format!("{{@{} {}}}", part.name, documented.printed(body.pos, body.end).trim_start_matches([' ', '\t'])));
+                out.push_str(&format!(
+                    "{{@{} {}}}",
+                    part.name,
+                    documented.printed(body.pos, body.end).trim_start_matches([' ', '\t'])
+                ));
             }
             (Kind::Inline, Some(reference)) if matches!(part.name.as_str(), "link" | "linkplain") => {
-                let label = part.children.get(1).map(|label| format!(" {}", documented.printed(label.pos, part.children.last().map_or(label.end, |last| last.end)))).unwrap_or_default();
-                out.push_str(&format!("{{@{} {}{label}}}", part.name, documented.printed(reference.pos, reference.end)));
+                let label = part
+                    .children
+                    .get(1)
+                    .map(|label| {
+                        format!(
+                            " {}",
+                            documented.printed(label.pos, part.children.last().map_or(label.end, |last| last.end))
+                        )
+                    })
+                    .unwrap_or_default();
+                out.push_str(&format!(
+                    "{{@{} {}{label}}}",
+                    part.name,
+                    documented.printed(reference.pos, reference.end)
+                ));
             }
             _ => out.push_str(&documented.printed(part.pos, part.end)),
         }
@@ -219,11 +295,18 @@ fn summary_fix(documented: &Documented, tree: &Tree, text: &str, guarded: bool) 
 fn missing_summary(documented: &Documented, declaration: Node) {
     const CHECK: &str = "MissingSummary";
     let context = documented.context;
-    if !documented.doc.body.is_empty() || matches!(declaration.kind(), "constructor_declaration" | "compact_constructor_declaration") {
+    if !documented.doc.body.is_empty()
+        || matches!(
+            declaration.kind(),
+            "constructor_declaration" | "compact_constructor_declaration"
+        )
+    {
         return;
     }
     if declaration.kind() == "method_declaration" {
-        let Some((origin, declared)) = declared_method(context, declaration) else { return };
+        let Some((origin, declared)) = declared_method(context, declaration) else {
+            return;
+        };
         if super_method(context, origin, declared).is_some() {
             return;
         }
@@ -231,16 +314,27 @@ fn missing_summary(documented: &Documented, declaration: Node) {
     if super::naming::effectively_private(documented.node) {
         return;
     }
-    let returned = last_scanned(&documented.doc, &|tree| matches!(tree.kind, Kind::Block | Kind::Inline) && tree.name == "return");
+    let returned = last_scanned(&documented.doc, &|tree| {
+        matches!(tree.kind, Kind::Block | Kind::Inline) && tree.name == "return"
+    });
     let seen = last_scanned(&documented.doc, &|tree| tree.kind == Kind::Block && tree.name == "see");
-    let instead = |tag: &str| format!("A summary fragment is required; consider using the value of the @{tag} block as a summary fragment instead.");
+    let instead = |tag: &str| {
+        format!(
+            "A summary fragment is required; consider using the value of the @{tag} block as a summary fragment instead."
+        )
+    };
     if let Some(tree) = returned.filter(|tree| tree.kind == Kind::Inline || !tree.children.is_empty()) {
         return documented.report_comment_fixed(CHECK, &instead("return"), &[returns_summary(documented, tree)]);
     }
     if let Some(tree) = seen {
         return documented.report_comment_fixed(CHECK, &instead("see"), &[sees_summary(documented, tree)]);
     }
-    let marked = annotation_names(context, declaration).into_iter().any(|name| matches!(name, "Override" | "java.lang.Override" | "Deprecated" | "java.lang.Deprecated"));
+    let marked = annotation_names(context, declaration).into_iter().any(|name| {
+        matches!(
+            name,
+            "Override" | "java.lang.Override" | "Deprecated" | "java.lang.Deprecated"
+        )
+    });
     if exposed(declaration, documented.node) && !marked {
         documented.report_comment(CHECK, "A summary line is required on public/protected Javadocs.");
     }
@@ -249,18 +343,40 @@ fn missing_summary(documented: &Documented, declaration: Node) {
 const COMMON_BLOCKS: &[&str] = &["deprecated", "see", "since"];
 const CLASS_BLOCKS: &[&str] = &["author", "param", "version"];
 const VARIABLE_BLOCKS: &[&str] = &["serial", "serialData", "serialField"];
-const METHOD_BLOCKS: &[&str] = &["author", "exception", "param", "return", "serial", "throws", "serialData", "serialField", "version"];
+const METHOD_BLOCKS: &[&str] = &[
+    "author",
+    "exception",
+    "param",
+    "return",
+    "serial",
+    "throws",
+    "serialData",
+    "serialField",
+    "version",
+];
 const INLINE_COMMON: &[&str] = &["code", "docRoot", "link", "linkplain", "literal", "snippet"];
-const OTHER_BLOCKS: &[&str] = &["apiNote", "attr", "contact", "fails", "hide", "implNote", "implSpec", "removed", "required", "team"];
+const OTHER_BLOCKS: &[&str] = &[
+    "apiNote", "attr", "contact", "fails", "hide", "implNote", "implSpec", "removed", "required", "team",
+];
 
 /// The parameters javac gives a method; a compact constructor gets the components of its record.
 pub(super) fn parameter_names<'f>(context: &'f Context, method: Node) -> Vec<&'f str> {
-    let header = if method.kind() == "compact_constructor_declaration" { parent(method).and_then(parent) } else { Some(method) };
-    let list = header.and_then(|header| header.child_by_field_name("parameters")).map(children).unwrap_or_default();
+    let header = if method.kind() == "compact_constructor_declaration" {
+        parent(method).and_then(parent)
+    } else {
+        Some(method)
+    };
+    let list = header
+        .and_then(|header| header.child_by_field_name("parameters"))
+        .map(children)
+        .unwrap_or_default();
     list.into_iter()
         .filter_map(|parameter| match parameter.kind() {
             "formal_parameter" => parameter.child_by_field_name("name"),
-            "spread_parameter" => children(parameter).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|part| part.child_by_field_name("name")),
+            "spread_parameter" => children(parameter)
+                .into_iter()
+                .find(|part| part.kind() == "variable_declarator")
+                .and_then(|part| part.child_by_field_name("name")),
             _ => None,
         })
         .map(|name| context.text(name))
@@ -275,8 +391,16 @@ fn invalid_block_tag(documented: &Documented, declaration: Node) {
         Element::Variable => VARIABLE_BLOCKS,
     };
     let valid: Vec<&str> = COMMON_BLOCKS.iter().chain(own).copied().collect();
-    let parameters = if documented.element == Element::Method { parameter_names(documented.context, declaration) } else { Vec::new() };
-    let broken_code = documented.doc.body.iter().any(|tree| tree.kind == Kind::Erroneous && tree.name.starts_with("{@code"));
+    let parameters = if documented.element == Element::Method {
+        parameter_names(documented.context, declaration)
+    } else {
+        Vec::new()
+    };
+    let broken_code = documented
+        .doc
+        .body
+        .iter()
+        .any(|tree| tree.kind == Kind::Erroneous && tree.name.starts_with("{@code"));
     let mut depth = 0i32;
     documented.doc.visit(&mut |tree, parent| {
         let name = tree.name.as_str();
@@ -339,8 +463,9 @@ static GENERIC: LazyLock<Regex> = LazyLock::new(|| {
     let parameters = "[A-Z][A-Za-z0-9,.& ]+";
     Regex::new(&format!("({kind}<{parameters}>|{kind}<{kind}<{parameters}>>)")).expect("a pattern")
 });
-static SHOULD_NOT_WRAP: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"&[a-zA-Z0-9]+;|&#[0-9]+;|&#x[0-9a-fA-F]+;|\n *\*\s*@|\{@(literal|code)").expect("a pattern"));
+static SHOULD_NOT_WRAP: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"&[a-zA-Z0-9]+;|&#[0-9]+;|&#x[0-9a-fA-F]+;|\n *\*\s*@|\{@(literal|code)").expect("a pattern")
+});
 
 /// A range of file offsets; the upper end belongs to it when `closed`.
 #[derive(Clone, Copy)]
@@ -385,7 +510,11 @@ fn unescaped_entity(documented: &Documented) {
                     if let (Some(from), Some(to)) = (starts.pop(), source(tree.pos)) {
                         let inside = documented.context.file.text.get(from..to).unwrap_or_default();
                         let range = Range { from, to, closed: true };
-                        if SHOULD_NOT_WRAP.is_match(inside) { no_fix.push(range) } else { pre.push(range) }
+                        if SHOULD_NOT_WRAP.is_match(inside) {
+                            no_fix.push(range)
+                        } else {
+                            pre.push(range)
+                        }
                     }
                 }
                 another = true;
@@ -408,7 +537,11 @@ fn unescaped_entity(documented: &Documented) {
     let mut generics: Vec<Range> = Vec::new();
     for found in GENERIC.find_iter(&text) {
         if let (Some(from), Some(to)) = (source(place(found.start())), source(place(found.end()))) {
-            generics.push(Range { from, to, closed: false });
+            generics.push(Range {
+                from,
+                to,
+                closed: false,
+            });
         }
     }
     let mut emitted: Vec<Range> = Vec::new();
@@ -416,11 +549,17 @@ fn unescaped_entity(documented: &Documented) {
         if emitted.iter().chain(&no_fix).any(|other| other.intersects(range)) {
             continue;
         }
-        let region = pre.iter().find(|around| around.contains(range.from)).copied().unwrap_or(*range);
+        let region = pre
+            .iter()
+            .find(|around| around.contains(range.from))
+            .copied()
+            .unwrap_or(*range);
         emitted.push(region);
         let text = "This looks like a type with type parameters. The < and > characters here will be interpreted as HTML, which can be \
                     avoided by wrapping it in a {@code } tag.";
-        documented.context.report_fixed(CHECK, documented.node, range.from, text, &[wrap_in_code(region)]);
+        documented
+            .context
+            .report_fixed(CHECK, documented.node, range.from, text, &[wrap_in_code(region)]);
     }
     documented.doc.visit(&mut |tree, _| {
         if tree.kind != Kind::Erroneous || !matches!(tree.name.as_str(), "&" | "<" | ">") {

@@ -34,10 +34,17 @@ pub(super) fn written_shape(context: &Context, kind: Node) -> Option<String> {
 /// `getType(classTree)`: the class with its own type parameters as arguments.
 pub(super) fn class_shape(context: &Context, class: Node) -> Option<String> {
     let name = declared_name(context.file, context.resolver.scope, class)?;
-    let parameters = class.child_by_field_name("type_parameters").map(named_children).unwrap_or_default();
+    let parameters = class
+        .child_by_field_name("type_parameters")
+        .map(named_children)
+        .unwrap_or_default();
     let arguments: Vec<Type> = parameters
         .iter()
-        .filter_map(|parameter| children(*parameter).into_iter().find(|part| matches!(part.kind(), "type_identifier" | "identifier")))
+        .filter_map(|parameter| {
+            children(*parameter)
+                .into_iter()
+                .find(|part| matches!(part.kind(), "type_identifier" | "identifier"))
+        })
         .map(|name| Type::Variable(context.text(name).to_string()))
         .collect();
     Some(shape(context, class, &Type::Class(name, arguments)))
@@ -47,7 +54,10 @@ pub(super) fn class_shape(context: &Context, class: Node) -> Option<String> {
 /// first, then the declaration ones; among several relevant ones a non-null one wins.
 pub(super) fn nullable_declaration(context: &Context, declaration: Node, element: u16) -> bool {
     let (mut on_type, mut on_declaration) = (Vec::new(), Vec::new());
-    for holder in modifiers(declaration).into_iter().chain((declaration.kind() == "method_declaration").then_some(declaration)) {
+    for holder in modifiers(declaration)
+        .into_iter()
+        .chain((declaration.kind() == "method_declaration").then_some(declaration))
+    {
         for annotation in annotations_in(context, holder) {
             let bits = targets(context, &annotation);
             if bits.is_some_and(|bits| bits & target::bit("TYPE_USE") != 0) {
@@ -59,9 +69,16 @@ pub(super) fn nullable_declaration(context: &Context, declaration: Node, element
         }
     }
     let mut written = declaration.child_by_field_name("type");
-    while let Some(kind) = written.filter(|kind| matches!(kind.kind(), "generic_type" | "annotated_type" | "scoped_type_identifier")) {
+    while let Some(kind) = written.filter(|kind| {
+        matches!(
+            kind.kind(),
+            "generic_type" | "annotated_type" | "scoped_type_identifier"
+        )
+    }) {
         on_type.extend(annotations_in(context, kind));
-        written = (kind.kind() != "annotated_type").then(|| named_children(kind).into_iter().next()).flatten();
+        written = (kind.kind() != "annotated_type")
+            .then(|| named_children(kind).into_iter().next())
+            .flatten();
     }
     [on_type, on_declaration]
         .iter()
@@ -76,19 +93,32 @@ pub(super) fn nullable_declaration(context: &Context, declaration: Node, element
 /// engine does not read.
 fn unread_suppression(context: &Context, declaration: Node) -> bool {
     let annotations = modifiers(declaration).map(children).unwrap_or_default();
-    annotations.into_iter().filter(|part| part.kind() == "annotation").any(|annotation| {
-        let name = annotation.child_by_field_name("name").map_or("", |name| context.text(name));
-        let Some(arguments) = annotation.child_by_field_name("arguments") else { return false };
-        matches!(name, "SuppressWarnings" | "java.lang.SuppressWarnings")
-            && named_children(arguments).into_iter().any(|argument| {
-                let value = if argument.kind() == "element_value_pair" { argument.child_by_field_name("value") } else { Some(argument) };
-                value.is_none_or(|value| match value.kind() {
-                    "string_literal" | "line_comment" | "block_comment" => false,
-                    "element_value_array_initializer" => named_children(value).into_iter().any(|item| !matches!(item.kind(), "string_literal" | "line_comment" | "block_comment")),
-                    _ => true,
+    annotations
+        .into_iter()
+        .filter(|part| part.kind() == "annotation")
+        .any(|annotation| {
+            let name = annotation
+                .child_by_field_name("name")
+                .map_or("", |name| context.text(name));
+            let Some(arguments) = annotation.child_by_field_name("arguments") else {
+                return false;
+            };
+            matches!(name, "SuppressWarnings" | "java.lang.SuppressWarnings")
+                && named_children(arguments).into_iter().any(|argument| {
+                    let value = if argument.kind() == "element_value_pair" {
+                        argument.child_by_field_name("value")
+                    } else {
+                        Some(argument)
+                    };
+                    value.is_none_or(|value| match value.kind() {
+                        "string_literal" | "line_comment" | "block_comment" => false,
+                        "element_value_array_initializer" => named_children(value)
+                            .into_iter()
+                            .any(|item| !matches!(item.kind(), "string_literal" | "line_comment" | "block_comment")),
+                        _ => true,
+                    })
                 })
-            })
-    })
+        })
 }
 
 /// `isSuppressed(tree, state)`: the declaration's own `@SuppressWarnings`, not those around it. `None` when the
@@ -97,5 +127,10 @@ pub(super) fn suppressed_here(context: &Context, declaration: Node) -> Option<bo
     if unread_suppression(context, declaration) {
         return None;
     }
-    Some(context.suppress_strings(declaration).iter().any(|name| name == "AutoValueBoxedValues"))
+    Some(
+        context
+            .suppress_strings(declaration)
+            .iter()
+            .any(|name| name == "AutoValueBoxedValues"),
+    )
 }

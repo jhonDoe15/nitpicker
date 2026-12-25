@@ -1,6 +1,6 @@
 //! PMD's `ReachingDefsVisitor` for statements: blocks, conditionals, switches, loops, labels and jumps.
-use super::span::{Pass, SpanId, add_all};
 use super::Tri;
+use super::span::{Pass, SpanId, add_all};
 use crate::java::pmd::coded::ctx::TYPE_DECLARATIONS;
 
 impl Pass<'_, '_, '_, '_> {
@@ -37,7 +37,9 @@ impl Pass<'_, '_, '_, '_> {
             "TryStatement" => self.try_statement(node, data),
             "CatchClause" => {
                 let result = self.children(node, data);
-                let parameter = ctx.kid(node, "CatchParameter").and_then(|parameter| ctx.kid(parameter, "VariableId"));
+                let parameter = ctx
+                    .kid(node, "CatchParameter")
+                    .and_then(|parameter| ctx.kid(parameter, "VariableId"));
                 if let Some(parameter) = parameter {
                     self.delete_var(result, super::plain(parameter));
                 }
@@ -56,11 +58,24 @@ impl Pass<'_, '_, '_, '_> {
                     .kid(node, "LocalVariableDeclaration")
                     .and_then(|declaration| ctx.kid(declaration, "VariableDeclarator"))
                     .and_then(|declarator| ctx.kid(declarator, "VariableId"));
-                self.looped(node, data, ctx.nth(node, 1), None, None, ctx.nth(node, 2), true, variable)
+                self.looped(
+                    node,
+                    data,
+                    ctx.nth(node, 1),
+                    None,
+                    None,
+                    ctx.nth(node, 2),
+                    true,
+                    variable,
+                )
             }
             "ForStatement" => {
                 let body = ctx.kids(node).last().copied();
-                let condition = ctx.kids(node).iter().copied().find(|kid| Some(*kid) != body && ctx.is_expression(*kid));
+                let condition = ctx
+                    .kids(node)
+                    .iter()
+                    .copied()
+                    .find(|kid| Some(*kid) != body && ctx.is_expression(*kid));
                 let (init, update) = (ctx.kid(node, "ForInit"), ctx.kid(node, "ForUpdate"));
                 self.looped(node, data, init, condition, update, body, true, None)
             }
@@ -90,7 +105,10 @@ impl Pass<'_, '_, '_, '_> {
         for kid in ctx.kids(node).to_vec() {
             state = self.visit(kid, state);
             if ctx.is(kid, "LocalVariableDeclaration") {
-                kill.extend(ctx.kids_named(kid, "VariableDeclarator").filter_map(|at| ctx.kid(at, "VariableId")));
+                kill.extend(
+                    ctx.kids_named(kid, "VariableDeclarator")
+                        .filter_map(|at| ctx.kid(at, "VariableId")),
+                );
             }
         }
         for variable in kill {
@@ -105,7 +123,8 @@ impl Pass<'_, '_, '_, '_> {
         let break_target = self.fork(before);
         self.breaks.unnamed.push(break_target);
         self.labels(node, break_target, None);
-        let total = ctx.flag(node, "DefaultCase") || ctx.is(node, "SwitchExpression") || ctx.flag(node, "ExhaustiveEnumSwitch");
+        let total =
+            ctx.flag(node, "DefaultCase") || ctx.is(node, "SwitchExpression") || ctx.flag(node, "ExhaustiveEnumSwitch");
         let mut successors: Vec<SpanId> = Vec::new();
         let mut all_abrupt = true;
         let mut current = before;
@@ -147,7 +166,13 @@ impl Pass<'_, '_, '_, '_> {
         result
     }
 
-    pub fn conditional(&mut self, before: SpanId, condition: Option<u32>, then: Option<u32>, other: Option<u32>) -> SpanId {
+    pub fn conditional(
+        &mut self,
+        before: SpanId,
+        condition: Option<u32>,
+        then: Option<u32>,
+        other: Option<u32>,
+    ) -> SpanId {
         let mut then_state = self.fork(before);
         let mut else_state = if other.is_some() { self.fork(before) } else { before };
         self.link(before, condition, then_state, else_state, true);
@@ -186,7 +211,10 @@ impl Pass<'_, '_, '_, '_> {
 
     pub fn breakable(&mut self, statement: u32, input: SpanId, run: impl FnOnce(&mut Self) -> SpanId) -> SpanId {
         let ctx = self.ctx;
-        if !ctx.parent(statement).is_some_and(|parent| ctx.is(parent, "LabeledStatement")) {
+        if !ctx
+            .parent(statement)
+            .is_some_and(|parent| ctx.is(parent, "LabeledStatement"))
+        {
             return run(self);
         }
         let placeholder = self.fork_empty(input);

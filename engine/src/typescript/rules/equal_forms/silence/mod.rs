@@ -14,11 +14,15 @@ use crate::typescript::rules::support::view::Node;
 const HOPS: u8 = 3;
 const ANY_OPERANDS: [&str; 2] = ["===", "!=="];
 const LOOSE: [&str; 2] = ["==", "!="];
-const ARITHMETIC: [&str; 16] = ["<", "<=", ">", ">=", "+", "-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>"];
+const ARITHMETIC: [&str; 16] = [
+    "<", "<=", ">", ">=", "+", "-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>",
+];
 
 fn is_optional_chain(node: Node) -> bool {
-    std::iter::successors(Some(node), |current| current.node("object").or_else(|| current.node("callee")))
-        .any(|link| link.flag("optional"))
+    std::iter::successors(Some(node), |current| {
+        current.node("object").or_else(|| current.node("callee"))
+    })
+    .any(|link| link.flag("optional"))
 }
 
 #[derive(Clone, Copy)]
@@ -30,11 +34,19 @@ pub struct Reader<'a> {
 
 impl<'a> Reader<'a> {
     pub fn strict(facts: Facts<'a>) -> Reader<'a> {
-        Reader { facts, may_throw: false, hops: HOPS }
+        Reader {
+            facts,
+            may_throw: false,
+            hops: HOPS,
+        }
     }
 
     pub fn may_throw(facts: Facts<'a>) -> Reader<'a> {
-        Reader { facts, may_throw: true, hops: HOPS }
+        Reader {
+            facts,
+            may_throw: true,
+            hops: HOPS,
+        }
     }
 
     /// Whether a callback runs silently. One whose code is not in the file counts as not silent.
@@ -66,9 +78,10 @@ impl<'a> Reader<'a> {
             "ChainExpression" | "TSNonNullExpression" | "TSSatisfiesExpression" => {
                 node.node("expression").is_some_and(|inner| self.reads(inner))
             }
-            "TemplateLiteral" => {
-                node.nodes("expressions").into_iter().all(|part| self.reads(part) && self.is_primitive(part))
-            }
+            "TemplateLiteral" => node
+                .nodes("expressions")
+                .into_iter()
+                .all(|part| self.reads(part) && self.is_primitive(part)),
             "LogicalExpression" => self.reads_all(node, &["left", "right"]),
             "ConditionalExpression" => self.reads_all(node, &["test", "consequent", "alternate"]),
             "UnaryExpression" => self.reads_unary(node),
@@ -80,11 +93,14 @@ impl<'a> Reader<'a> {
     }
 
     fn reads_all(&self, node: Node<'a>, keys: &[&str]) -> bool {
-        keys.iter().all(|key| node.node(key).is_some_and(|part| self.reads(part)))
+        keys.iter()
+            .all(|key| node.node(key).is_some_and(|part| self.reads(part)))
     }
 
     fn reads_unary(&self, node: Node<'a>) -> bool {
-        let Some(argument) = node.node("argument").filter(|argument| self.reads(*argument)) else { return false };
+        let Some(argument) = node.node("argument").filter(|argument| self.reads(*argument)) else {
+            return false;
+        };
         match node.text("operator").as_deref() {
             Some("!" | "typeof" | "void") => true,
             Some("-" | "+" | "~") => self.is_number(argument),
@@ -122,6 +138,10 @@ impl<'a> Reader<'a> {
 
     /// The same for the object of a member read or a method call, which `?.` lets be missing.
     fn is_present(&self, member: Node<'a>, object: Node<'a>) -> bool {
-        if member.flag("optional") { self.reads(object) } else { self.is_there(object) }
+        if member.flag("optional") {
+            self.reads(object)
+        } else {
+            self.is_there(object)
+        }
     }
 }

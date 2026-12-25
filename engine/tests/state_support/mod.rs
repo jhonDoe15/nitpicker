@@ -16,7 +16,12 @@ pub fn project(language: &str, files: &[(&str, &str)], flags: &[&str]) -> Owners
     let whole = [&["--whole-project"], flags].concat();
     let state = run(language, files, &whole);
     let found = state["files"].as_array().expect("files");
-    Owners(found.iter().flat_map(|file| file["owners"].as_array().expect("owners").clone()).collect())
+    Owners(
+        found
+            .iter()
+            .flat_map(|file| file["owners"].as_array().expect("owners").clone())
+            .collect(),
+    )
 }
 
 fn run(language: &str, files: &[(&str, &str)], flags: &[&str]) -> Value {
@@ -28,7 +33,11 @@ fn run(language: &str, files: &[(&str, &str)], flags: &[&str]) -> Value {
         std::fs::create_dir_all(path.parent().expect("folder")).expect("folder");
         std::fs::write(path, source).expect("source");
     }
-    let sources: Vec<&str> = files.iter().map(|(file, _)| *file).filter(|file| !file.ends_with(".kt")).collect();
+    let sources: Vec<&str> = files
+        .iter()
+        .map(|(file, _)| *file)
+        .filter(|file| !file.ends_with(".kt"))
+        .collect();
     let list = work.join("files.txt");
     std::fs::write(&list, sources.join("\n")).expect("file list");
     let out = work.join("state.json");

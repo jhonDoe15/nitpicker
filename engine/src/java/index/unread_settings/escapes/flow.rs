@@ -68,10 +68,24 @@ impl Flow<'_> {
                 return;
             }
         };
-        let gives = self.shapes.containers.contains_key(&format!("{}#{}{}", class.name, method.name, method.desc));
+        let gives = self
+            .shapes
+            .containers
+            .contains_key(&format!("{}#{}{}", class.name, method.name, method.desc));
         let slots = parameter_slots(&class.name, method);
-        let body = Body { flow: self, gives, nodes: &code.nodes, frames, slots };
-        for (at, insn) in code.nodes.iter().enumerate().filter_map(|(at, node)| Some((at, node.insn()?))) {
+        let body = Body {
+            flow: self,
+            gives,
+            nodes: &code.nodes,
+            frames,
+            slots,
+        };
+        for (at, insn) in code
+            .nodes
+            .iter()
+            .enumerate()
+            .filter_map(|(at, node)| Some((at, node.insn()?)))
+        {
             if body.frames.reached(at) {
                 body.instruction(at, insn, descriptor::returns(&method.desc), escaped);
             }
@@ -80,13 +94,21 @@ impl Flow<'_> {
 
     fn held(&self, desc: &str) -> Option<Held> {
         let name = self.view.index.names.find(descriptor::object_name(desc)?)?;
-        self.tracked.contains(&name).then(|| Held { desc: desc.to_string(), types: vec![name], container: false })
+        self.tracked.contains(&name).then(|| Held {
+            desc: desc.to_string(),
+            types: vec![name],
+            container: false,
+        })
     }
 
     fn member(&self, member: &Member, separator: &str, desc: &str) -> Option<Held> {
         self.held(desc).or_else(|| {
             let types = self.shapes.containers.get(&key(member, separator))?;
-            Some(Held { desc: desc.to_string(), types: types.iter().copied().collect(), container: true })
+            Some(Held {
+                desc: desc.to_string(),
+                types: types.iter().copied().collect(),
+                container: true,
+            })
         })
     }
 
@@ -97,12 +119,22 @@ impl Flow<'_> {
         if held.desc == desc {
             return true;
         }
-        let Some(wanted) = descriptor::object_name(desc) else { return false };
-        let known = self.view.index.names.find(wanted).filter(|_| !ANYTHING.contains(&wanted));
+        let Some(wanted) = descriptor::object_name(desc) else {
+            return false;
+        };
+        let known = self
+            .view
+            .index
+            .names
+            .find(wanted)
+            .filter(|_| !ANYTHING.contains(&wanted));
         let Some(symbol) = known else { return false };
         let carried = held.types.iter().all(|name| !self.shapes.types.contains_key(name));
         (carried || self.tracked.contains(&symbol))
-            && held.types.iter().all(|name| self.view.ancestors(*name).contains(&symbol))
+            && held
+                .types
+                .iter()
+                .all(|name| self.view.ancestors(*name).contains(&symbol))
     }
 }
 
@@ -139,7 +171,9 @@ impl Body<'_> {
     }
 
     fn value(&self, at: usize, seen: &mut HashSet<u32>, found: &mut Vec<Held>) {
-        let Some(insn) = self.nodes.get(at).and_then(Node::insn) else { return };
+        let Some(insn) = self.nodes.get(at).and_then(Node::insn) else {
+            return;
+        };
         let flow = self.flow;
         match &insn.operand {
             Operand::Method(member) => {
@@ -149,17 +183,22 @@ impl Body<'_> {
                     None if insn.opcode != opcodes::INVOKESTATIC && passes_items(member) => {
                         let receiver = self.stack(at, descriptor::argument_count(&member.desc), seen);
                         let items = receiver.into_iter().filter(|held| held.container);
-                        found.extend(items.map(|held| Held { desc: returned.to_string(), ..held }));
+                        found.extend(items.map(|held| Held {
+                            desc: returned.to_string(),
+                            ..held
+                        }));
                     }
                     None => {}
                 }
             }
             _ if insn.opcode == opcodes::AALOAD => {
                 let items = self.stack(at, 1, seen).into_iter().filter(|held| held.container);
-                found.extend(items.map(|held| match held.desc.strip_prefix('[').and_then(|item| flow.held(item)) {
-                    Some(item) => item,
-                    None => held,
-                }));
+                found.extend(items.map(
+                    |held| match held.desc.strip_prefix('[').and_then(|item| flow.held(item)) {
+                        Some(item) => item,
+                        None => held,
+                    },
+                ));
             }
             Operand::Type(name) if insn.opcode == opcodes::CHECKCAST && holds_items(name) => {
                 found.extend(self.stack(at, 0, seen).into_iter().filter(|held| held.container));
@@ -175,7 +214,11 @@ impl Body<'_> {
             }
             _ if matches!(insn.opcode, opcodes::ASTORE | opcodes::DUP..=opcodes::SWAP) => {
                 let size = self.frames.stack_size(at);
-                let copied = if insn.opcode == opcodes::ASTORE || insn.opcode == opcodes::DUP { 1 } else { 4 };
+                let copied = if insn.opcode == opcodes::ASTORE || insn.opcode == opcodes::DUP {
+                    1
+                } else {
+                    4
+                };
                 for position in size.saturating_sub(copied)..size {
                     self.values(self.frames.stack(at, position), seen, found);
                 }
@@ -194,7 +237,11 @@ impl Body<'_> {
             Operand::Type(name) if insn.opcode == opcodes::CHECKCAST => {
                 let mut held = self.stack(at, 0, &mut HashSet::new());
                 held.retain(|held| !held.container || !(holds_items(name) || self.flow.is_item(held, name)));
-                let desc = if name.starts_with('[') { name.to_string() } else { format!("L{name};") };
+                let desc = if name.starts_with('[') {
+                    name.to_string()
+                } else {
+                    format!("L{name};")
+                };
                 self.lost(held, &desc, escaped);
             }
             _ if insn.opcode == opcodes::AASTORE => self.leaves(at, 0, "", escaped),
@@ -243,7 +290,11 @@ impl Body<'_> {
                     if let Const::Handle(handle) = argument {
                         let read = format!("L{};{}", handle.member.owner, handle.member.desc);
                         let items = taken.iter().flatten().filter(|item| !read.contains(&***item));
-                        escaped.extend(items.filter_map(|item| self.flow.held(item)).flat_map(|held| held.types));
+                        escaped.extend(
+                            items
+                                .filter_map(|item| self.flow.held(item))
+                                .flat_map(|held| held.types),
+                        );
                         let desc = &handle.member.desc;
                         let given = self.flow.member(&handle.member, "", descriptor::returns(desc));
                         escaped.extend(given.into_iter().flat_map(|held| held.types));

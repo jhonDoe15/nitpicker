@@ -39,14 +39,14 @@ fn is_constant_name(name: &str) -> bool {
 fn is_fixed_value(table: &NodeTable, value: u32) -> bool {
     match table.kind(value) {
         K::IDENTIFIER => is_constant_name(&text(table, value)),
-        K::PROPERTY_ACCESS_EXPRESSION => {
-            [table.child(value, "expression"), table.child(value, "name")].into_iter().all(|part| {
+        K::PROPERTY_ACCESS_EXPRESSION => [table.child(value, "expression"), table.child(value, "name")]
+            .into_iter()
+            .all(|part| {
                 part.is_some_and(|part| table.kind(part) == K::IDENTIFIER && is_component_name(&text(table, part)))
-            })
-        }
-        K::PREFIX_UNARY_EXPRESSION => {
-            table.child(value, "operand").is_some_and(|operand| table.kind(operand) == K::NUMERIC_LITERAL)
-        }
+            }),
+        K::PREFIX_UNARY_EXPRESSION => table
+            .child(value, "operand")
+            .is_some_and(|operand| table.kind(operand) == K::NUMERIC_LITERAL),
         kind => matches!(
             kind,
             K::STRING_LITERAL
@@ -59,14 +59,24 @@ fn is_fixed_value(table: &NodeTable, value: u32) -> bool {
 }
 
 fn is_fixed(table: &NodeTable, attribute: u32) -> bool {
-    let Some(value) = table.child(attribute, "initializer") else { return true };
-    let written = if table.kind(value) == K::JSX_EXPRESSION { table.child(value, "expression") } else { Some(value) };
-    written.map(|written| unwrap_expression(table, written)).is_some_and(|written| is_fixed_value(table, written))
+    let Some(value) = table.child(attribute, "initializer") else {
+        return true;
+    };
+    let written = if table.kind(value) == K::JSX_EXPRESSION {
+        table.child(value, "expression")
+    } else {
+        Some(value)
+    };
+    written
+        .map(|written| unwrap_expression(table, written))
+        .is_some_and(|written| is_fixed_value(table, written))
 }
 
 fn fixed_of(table: &NodeTable, opening: u32) -> HashSet<String> {
-    let attributes =
-        table.child(opening, "attributes").map(|attributes| table.listed(attributes, "properties")).unwrap_or_default();
+    let attributes = table
+        .child(opening, "attributes")
+        .map(|attributes| table.listed(attributes, "properties"))
+        .unwrap_or_default();
     let written = attributes
         .into_iter()
         .filter(|attribute| table.kind(*attribute) == K::JSX_ATTRIBUTE && is_fixed(table, *attribute));
@@ -96,7 +106,9 @@ fn components_around(table: &NodeTable, node: u32) -> Vec<String> {
     let names = outer.filter_map(|node| match table.kind(node) {
         K::FUNCTION_DECLARATION | K::FUNCTION_EXPRESSION | K::CLASS_DECLARATION => table.child(node, "name"),
         K::VARIABLE_DECLARATION => table.child(node, "name").filter(|_| {
-            let value = table.child(node, "initializer").map(|value| unwrap_expression(table, value));
+            let value = table
+                .child(node, "initializer")
+                .map(|value| unwrap_expression(table, value));
             value.is_some_and(|value| {
                 is_wrapper_call(table, value) || matches!(table.kind(value), K::ARROW_FUNCTION | K::FUNCTION_EXPRESSION)
             })

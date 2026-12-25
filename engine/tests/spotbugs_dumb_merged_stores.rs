@@ -8,11 +8,27 @@ fn rows(source: &str) -> Vec<(u64, String)> {
     std::fs::create_dir_all(&dir).expect("temp dir");
     std::fs::write(dir.join("A.java"), source).expect("write source");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
-    let mut rows: Vec<(u64, String)> = report["findings"].as_array().expect("findings").iter().map(|f| (f["line"].as_u64().expect("line"), f["rule"].as_str().unwrap_or_default().to_string())).collect();
+    let mut rows: Vec<(u64, String)> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .map(|f| {
+            (
+                f["line"].as_u64().expect("line"),
+                f["rule"].as_str().unwrap_or_default().to_string(),
+            )
+        })
+        .collect();
     rows.sort();
     rows
 }
@@ -31,6 +47,10 @@ fn stores_on_every_path_hide_the_earlier_value() {
 }
 ";
     let found = rows(source);
-    let add: Vec<u64> = found.iter().filter(|(_, rule)| rule == "BIT_ADD_OF_SIGNED_BYTE").map(|(line, _)| *line).collect();
+    let add: Vec<u64> = found
+        .iter()
+        .filter(|(_, rule)| rule == "BIT_ADD_OF_SIGNED_BYTE")
+        .map(|(line, _)| *line)
+        .collect();
     assert_eq!(add, vec![3, 4, 5], "{found:?}");
 }

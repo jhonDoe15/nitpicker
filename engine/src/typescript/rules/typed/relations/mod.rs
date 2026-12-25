@@ -11,7 +11,11 @@ impl Types {
             return None;
         };
         let any = kind.flags & type_flags::ANY != 0;
-        let name = if kind.alias_symbol.is_some() { self.alias_symbol(&kind).map(|symbol| symbol.name) } else { self.symbol(&kind).map(|symbol| symbol.name.clone()) };
+        let name = if kind.alias_symbol.is_some() {
+            self.alias_symbol(&kind).map(|symbol| symbol.name)
+        } else {
+            self.symbol(&kind).map(|symbol| symbol.name.clone())
+        };
         Some((any, name))
     }
 }

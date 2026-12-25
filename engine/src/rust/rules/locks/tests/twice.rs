@@ -90,7 +90,13 @@ fn a_guard_opened_by_a_pattern_is_held_in_its_block() {
 
 #[test]
 fn each_library_is_read_the_way_it_locks() {
-    assert_eq!(found("parking", "fn add(&self) {\nlet quick = self.quick.lock();\nself.tick();\n}"), [3]);
+    assert_eq!(
+        found(
+            "parking",
+            "fn add(&self) {\nlet quick = self.quick.lock();\nself.tick();\n}"
+        ),
+        [3]
+    );
     assert_eq!(
         found(
             "tokio",
@@ -119,7 +125,13 @@ fn each_library_is_read_the_way_it_locks() {
 
 #[test]
 fn a_read_under_a_read_is_left_alone() {
-    assert_eq!(found("reads", "fn add(&self) {\nlet map = self.map.read().unwrap();\nself.show();\n}"), NONE);
+    assert_eq!(
+        found(
+            "reads",
+            "fn add(&self) {\nlet map = self.map.read().unwrap();\nself.show();\n}"
+        ),
+        NONE
+    );
     assert_eq!(
         found(
             "write-read",
@@ -168,10 +180,13 @@ fn a_guard_given_up_before_is_left_alone() {
 
 #[test]
 fn a_borrowed_guard_stays_held() {
-    for (at, used) in
-        ["write(&state);", "println!(\"{}\", state.len());", "items.iter().filter(|item| state.contains(item));"]
-            .iter()
-            .enumerate()
+    for (at, used) in [
+        "write(&state);",
+        "println!(\"{}\", state.len());",
+        "items.iter().filter(|item| state.contains(item));",
+    ]
+    .iter()
+    .enumerate()
     {
         let method = format!(
             "fn add(&self) {{\nlet mut state = self.state.lock().unwrap();\n\
@@ -191,7 +206,10 @@ fn a_value_copied_out_of_the_lock_holds_nothing() {
 
 #[test]
 fn a_value_opened_twice_is_no_guard() {
-    for (at, value) in ["lock().unwrap().expect(\"set\")", "lock().unwrap()?", "lock().ok()"].iter().enumerate() {
+    for (at, value) in ["lock().unwrap().expect(\"set\")", "lock().unwrap()?", "lock().ok()"]
+        .iter()
+        .enumerate()
+    {
         let method = format!("fn add(&self) {{\nlet id = self.id.{value};\nself.setting();\n}}");
         assert_eq!(found(&format!("opened-{at}"), &method), NONE, "{value}");
     }
@@ -201,7 +219,11 @@ fn a_value_opened_twice_is_no_guard() {
 
 #[test]
 fn every_way_to_open_a_lock_holds_it() {
-    let ways = ["unwrap_or_else(|error| error.into_inner())", "map_err(|_| Failed)?", "context(\"locked\")?"];
+    let ways = [
+        "unwrap_or_else(|error| error.into_inner())",
+        "map_err(|_| Failed)?",
+        "context(\"locked\")?",
+    ];
     for (at, way) in ways.iter().enumerate() {
         let method = format!("fn add(&self) {{\nlet id = self.id.lock().{way};\nself.setting();\n}}");
         assert_eq!(found(&format!("way-{at}"), &method), [3], "{way}");
@@ -217,7 +239,11 @@ fn a_choice_the_caller_does_not_settle_is_reported() {
         ("cycle", "self.round();"),
         ("same", "if self.kind == 1 { self.flagged(); }"),
     ] {
-        assert_eq!(found(name, &format!("fn add(&self) {{\n{state}\n{call}\n}}")), [3], "{name}");
+        assert_eq!(
+            found(name, &format!("fn add(&self) {{\n{state}\n{call}\n}}")),
+            [3],
+            "{name}"
+        );
     }
 }
 
@@ -301,7 +327,10 @@ fn a_file_that_names_no_lock_is_still_followed() {
             "use std::sync::RwLock;\npub struct Store { pub map: RwLock<u8> }\nimpl Store {\n\
         fn add(&self) {\nlet map = self.map.write().unwrap();\nself.pass();\n}\n}\n",
         ),
-        ("src/pass.rs", "use crate::store::Store;\nimpl Store { pub fn pass(&self) { self.show(); } }\n"),
+        (
+            "src/pass.rs",
+            "use crate::store::Store;\nimpl Store { pub fn pass(&self) { self.show(); } }\n",
+        ),
         (
             "src/show.rs",
             "use crate::store::Store;\n\

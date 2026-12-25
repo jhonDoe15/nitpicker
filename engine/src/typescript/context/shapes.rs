@@ -31,7 +31,10 @@ fn names<'b>(parameters: &'b FormalParameters) -> (Vec<Option<&'b str>>, bool) {
 impl<'b, 'a> Callable<'b, 'a> {
     pub fn function(function: &'b Function<'a>) -> Self {
         let (names, rest) = names(&function.params);
-        let body = function.body.as_ref().map_or(Body::None, |body| Body::Statements(&body.statements));
+        let body = function
+            .body
+            .as_ref()
+            .map_or(Body::None, |body| Body::Statements(&body.statements));
         Callable { names, rest, body }
     }
 
@@ -111,7 +114,11 @@ fn hands_on(reader: &Reader, callable: &Callable, call: &CallExpression) -> bool
         matches!(passed, Some(Expression::Identifier(id)) if callable.names[at] == Some(id.name.as_str()))
     };
     call.arguments.len() == count
-        && call.arguments.iter().enumerate().all(|(at, argument)| same(at, argument))
+        && call
+            .arguments
+            .iter()
+            .enumerate()
+            .all(|(at, argument)| same(at, argument))
         && own_callee(reader, callable, &call.callee)
 }
 
@@ -123,13 +130,13 @@ fn passes_on(reader: &Reader, callable: &Callable, value: &Expression) -> bool {
     }
 }
 
-fn assigned<'b, 'a>(
-    reader: &Reader,
-    callable: &Callable,
-    statement: &'b Statement<'a>,
-) -> Option<&'b Expression<'a>> {
-    let Statement::ExpressionStatement(statement) = statement else { return None };
-    let Expression::AssignmentExpression(assignment) = &statement.expression else { return None };
+fn assigned<'b, 'a>(reader: &Reader, callable: &Callable, statement: &'b Statement<'a>) -> Option<&'b Expression<'a>> {
+    let Statement::ExpressionStatement(statement) = statement else {
+        return None;
+    };
+    let Expression::AssignmentExpression(assignment) = &statement.expression else {
+        return None;
+    };
     let stored = match &assignment.left {
         AssignmentTarget::AssignmentTargetIdentifier(id) => outer(reader, callable, &id.name),
         AssignmentTarget::StaticMemberExpression(member) => matches!(member.object, Expression::ThisExpression(_)),
@@ -140,7 +147,9 @@ fn assigned<'b, 'a>(
 }
 
 fn returns_this(statement: &Statement) -> bool {
-    let Statement::ReturnStatement(back) = statement else { return false };
+    let Statement::ReturnStatement(back) = statement else {
+        return false;
+    };
     matches!(back.argument, Some(Expression::ThisExpression(_)))
 }
 
@@ -155,15 +164,15 @@ fn returned(reader: &Reader, callable: &Callable, value: &Expression) -> Shape {
 
 pub fn method(reader: &Reader, callable: &Callable) -> Shape {
     let one = callable.names.len() == 1;
-    let stores_parameter = |statement| {
-        one && assigned(reader, callable, statement).is_some_and(|value| callable.holds(value))
-    };
+    let stores_parameter =
+        |statement| one && assigned(reader, callable, statement).is_some_and(|value| callable.holds(value));
     match &callable.body {
         Body::None => Shape::Body,
         Body::Value(value) => returned(reader, callable, value),
-        Body::Statements([Statement::ReturnStatement(back)]) => {
-            back.argument.as_ref().map_or(Shape::Body, |value| returned(reader, callable, value))
-        }
+        Body::Statements([Statement::ReturnStatement(back)]) => back
+            .argument
+            .as_ref()
+            .map_or(Shape::Body, |value| returned(reader, callable, value)),
         Body::Statements([Statement::ExpressionStatement(only)]) if passes_on(reader, callable, &only.expression) => {
             Shape::PassThrough
         }
@@ -174,8 +183,12 @@ pub fn method(reader: &Reader, callable: &Callable) -> Shape {
 }
 
 fn calls_super(statement: &Statement) -> bool {
-    let Statement::ExpressionStatement(only) = statement else { return false };
-    let Expression::CallExpression(call) = &only.expression else { return false };
+    let Statement::ExpressionStatement(only) = statement else {
+        return false;
+    };
+    let Expression::CallExpression(call) = &only.expression else {
+        return false;
+    };
     matches!(call.callee, Expression::Super(_))
 }
 
@@ -184,14 +197,20 @@ fn stored_value(callable: &Callable, value: &Expression) -> bool {
     if callable.holds(value) || value.is_literal() {
         return true;
     }
-    let Expression::NewExpression(made) = value else { return false };
+    let Expression::NewExpression(made) = value else {
+        return false;
+    };
     made.arguments.iter().all(|argument| {
-        argument.as_expression().is_some_and(|argument| callable.holds(argument) || argument.is_literal())
+        argument
+            .as_expression()
+            .is_some_and(|argument| callable.holds(argument) || argument.is_literal())
     })
 }
 
 pub fn constructor(reader: &Reader, callable: &Callable) -> Shape {
-    let Body::Statements(statements) = &callable.body else { return Shape::Accessor };
+    let Body::Statements(statements) = &callable.body else {
+        return Shape::Accessor;
+    };
     let wiring = statements.iter().all(|statement| {
         let stored = assigned(reader, callable, statement).is_some_and(|value| stored_value(callable, value));
         calls_super(statement) || stored

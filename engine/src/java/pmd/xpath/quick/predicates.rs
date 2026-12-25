@@ -10,7 +10,9 @@ pub struct Predicates {
 
 impl From<Vec<Expr>> for Predicates {
     fn from(list: Vec<Expr>) -> Predicates {
-        let one_by_one = list.iter().all(|predicate| condition(predicate) && !asks_place(predicate));
+        let one_by_one = list
+            .iter()
+            .all(|predicate| condition(predicate) && !asks_place(predicate));
         Predicates { list, one_by_one }
     }
 }
@@ -24,7 +26,12 @@ impl Deref for Predicates {
 
 fn condition(predicate: &Expr) -> bool {
     match predicate {
-        Expr::And(..) | Expr::Or(..) | Expr::General(..) | Expr::Single(..) | Expr::Nodes(..) | Expr::Quantified(..) => true,
+        Expr::And(..)
+        | Expr::Or(..)
+        | Expr::General(..)
+        | Expr::Single(..)
+        | Expr::Nodes(..)
+        | Expr::Quantified(..) => true,
         Expr::Call(name, _) => gives_a_flag(name.as_ref()),
         _ => nodes_only(predicate),
     }

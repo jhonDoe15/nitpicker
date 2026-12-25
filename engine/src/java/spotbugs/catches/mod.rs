@@ -26,25 +26,49 @@ const RUNTIME: &str = "java.lang.RuntimeException";
 
 /// The type each `catch` of a `try` takes, when it takes one only.
 fn caught(context: &Context, clause: Node) -> Option<String> {
-    let parameter = children(clause).into_iter().find(|part| part.kind() == "catch_formal_parameter")?;
-    let listed = children(parameter).into_iter().find(|part| part.kind() == "catch_type")?;
-    let [single] = named_children(listed)[..] else { return None };
+    let parameter = children(clause)
+        .into_iter()
+        .find(|part| part.kind() == "catch_formal_parameter")?;
+    let listed = children(parameter)
+        .into_iter()
+        .find(|part| part.kind() == "catch_type")?;
+    let [single] = named_children(listed)[..] else {
+        return None;
+    };
     context.resolver.type_node(single).map(|kind| kind.erased().name())
 }
 
 /// Whether the handler's code reads the caught exception.
 fn reads_exception(context: &Context, clause: Node) -> bool {
-    let Some(parameter) = children(clause).into_iter().find(|part| part.kind() == "catch_formal_parameter") else { return false };
-    let Some(name) = parameter.child_by_field_name("name").map(|name| context.text(name).to_string()) else { return false };
-    let Some(body) = clause.child_by_field_name("body") else { return false };
+    let Some(parameter) = children(clause)
+        .into_iter()
+        .find(|part| part.kind() == "catch_formal_parameter")
+    else {
+        return false;
+    };
+    let Some(name) = parameter
+        .child_by_field_name("name")
+        .map(|name| context.text(name).to_string())
+    else {
+        return false;
+    };
+    let Some(body) = clause.child_by_field_name("body") else {
+        return false;
+    };
     let mut read = false;
     walk(body, |node| {
         if node.kind() == "identifier" && context.text(node) == name {
             let written = crate::engine::source::parent(node).is_some_and(|holder| {
-                holder.kind() == "assignment_expression" && holder.child_by_field_name("left").is_some_and(|left| left.id() == node.id())
+                holder.kind() == "assignment_expression"
+                    && holder
+                        .child_by_field_name("left")
+                        .is_some_and(|left| left.id() == node.id())
             });
             let member = crate::engine::source::parent(node).is_some_and(|holder| {
-                holder.kind() == "field_access" && holder.child_by_field_name("field").is_some_and(|field| field.id() == node.id())
+                holder.kind() == "field_access"
+                    && holder
+                        .child_by_field_name("field")
+                        .is_some_and(|field| field.id() == node.id())
             });
             read |= !written && !member;
         }
@@ -63,9 +87,17 @@ pub fn catches(context: &Context) {
             tries.push(tried);
         }
     });
-    tries.sort_by_key(|tried| children(*tried).into_iter().find(|part| part.kind() == "catch_clause").map_or(tried.end_byte(), |clause| clause.start_byte()));
+    tries.sort_by_key(|tried| {
+        children(*tried)
+            .into_iter()
+            .find(|part| part.kind() == "catch_clause")
+            .map_or(tried.end_byte(), |clause| clause.start_byte())
+    });
     for tried in tries {
-        let clauses: Vec<Node> = children(tried).into_iter().filter(|part| part.kind() == "catch_clause").collect();
+        let clauses: Vec<Node> = children(tried)
+            .into_iter()
+            .filter(|part| part.kind() == "catch_clause")
+            .collect();
         let types: Vec<Option<String>> = clauses.iter().map(|clause| caught(context, *clause)).collect();
         if types.iter().any(|kind| kind.as_deref() == Some(RUNTIME)) {
             continue;
@@ -75,7 +107,9 @@ pub fn catches(context: &Context) {
                 continue;
             }
             let thrown = thrown::thrown(context, tried);
-            let Some(all) = thrown.within(tried.start_byte(), tried.end_byte()) else { continue };
+            let Some(all) = thrown.within(tried.start_byte(), tried.end_byte()) else {
+                continue;
+            };
             if (all.is_empty() && !thrown.calls) || all.contains(EXCEPTION) {
                 continue;
             }
@@ -88,14 +122,26 @@ pub fn catches(context: &Context) {
                 })
                 .filter(|priority| *priority <= 2)
                 .collect();
-            let Some(parameter) = children(*clause).into_iter().find(|part| part.kind() == "catch_formal_parameter") else { continue };
+            let Some(parameter) = children(*clause)
+                .into_iter()
+                .find(|part| part.kind() == "catch_formal_parameter")
+            else {
+                continue;
+            };
             for priority in priorities {
                 for label in place::methods(context, *clause) {
                     if !seen.insert((label.clone(), priority)) {
                         continue;
                     }
                     let message = format!("Exception is caught when Exception is not thrown in {label}");
-                    context.report_placed(PATTERN, *clause, context.line(parameter), message, place::function(&label), priority);
+                    context.report_placed(
+                        PATTERN,
+                        *clause,
+                        context.line(parameter),
+                        message,
+                        place::function(&label),
+                        priority,
+                    );
                 }
             }
         }

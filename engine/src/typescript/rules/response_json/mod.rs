@@ -10,34 +10,57 @@ const FETCH_OWNERS: [&str; 3] = ["globalThis", "window", "self"];
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
 fn message(name: &str) -> String {
-    format!("`{name}.json()` runs before `{name}.ok` or the status is checked, so an HTML error page from a proxy fails as an opaque `SyntaxError` and the status is lost; check `{name}.ok` first, or read `{name}.text()` and parse it inside `try`.")
+    format!(
+        "`{name}.json()` runs before `{name}.ok` or the status is checked, so an HTML error page from a proxy fails as an opaque `SyntaxError` and the status is lost; check `{name}.ok` first, or read `{name}.text()` and parse it inside `try`."
+    )
 }
 
 fn callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
         return name_of(Some(callee));
     }
-    (callee.is("MemberExpression") && !callee.flag("computed")).then(|| name_of(callee.node("property"))).flatten()
+    (callee.is("MemberExpression") && !callee.flag("computed"))
+        .then(|| name_of(callee.node("property")))
+        .flatten()
 }
 
 fn is_fetch_call(node: Option<Node>) -> bool {
-    let Some(callee) = node.filter(|node| node.is("CallExpression")).and_then(|node| node.node("callee")) else { return false };
+    let Some(callee) = node
+        .filter(|node| node.is("CallExpression"))
+        .and_then(|node| node.node("callee"))
+    else {
+        return false;
+    };
     if callee_name(callee).as_deref() != Some("fetch") {
         return false;
     }
-    let owner = callee.node("object").filter(|object| callee.is("MemberExpression") && object.is("Identifier"));
+    let owner = callee
+        .node("object")
+        .filter(|object| callee.is("MemberExpression") && object.is("Identifier"));
     callee.is("Identifier") || name_of(owner).is_some_and(|owner| FETCH_OWNERS.contains(&owner.as_str()))
 }
 
 fn property_name(member: Node) -> Option<String> {
-    member.node("property").filter(|property| property.is("Identifier") && !member.flag("computed")).and_then(|property| name_of(Some(property)))
+    member
+        .node("property")
+        .filter(|property| property.is("Identifier") && !member.flag("computed"))
+        .and_then(|property| name_of(Some(property)))
 }
 
 fn is_then_callback_of_fetch(parameter: Node) -> bool {
-    let Some(callback) = parameter.parent().filter(|callback| callback.is("ArrowFunctionExpression") || callback.is("FunctionExpression")) else { return false };
-    let Some(call) = callback.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let Some(callback) = parameter
+        .parent()
+        .filter(|callback| callback.is("ArrowFunctionExpression") || callback.is("FunctionExpression"))
+    else {
+        return false;
+    };
+    let Some(call) = callback.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"));
-    let then = callee.and_then(|callee| callee.node("property")).is_some_and(|property| property.is("Identifier") && name_of(Some(property)).as_deref() == Some("then"));
+    let then = callee
+        .and_then(|callee| callee.node("property"))
+        .is_some_and(|property| property.is("Identifier") && name_of(Some(property)).as_deref() == Some("then"));
     callback.list("params").first().copied().flatten() == Some(parameter)
         && call.list("arguments").first().copied().flatten() == Some(callback)
         && then
@@ -48,7 +71,15 @@ fn is_response_origin(definition: &Def) -> bool {
     match definition.kind {
         DefKind::Variable if definition.node.is("VariableDeclarator") => {
             let init = definition.node.node("init");
-            let value = init.map(|init| if init.is("AwaitExpression") { init.node("argument") } else { Some(init) }).flatten();
+            let value = init
+                .map(|init| {
+                    if init.is("AwaitExpression") {
+                        init.node("argument")
+                    } else {
+                        Some(init)
+                    }
+                })
+                .flatten();
             definition.node.node("id") == Some(definition.name) && is_fetch_call(value)
         }
         DefKind::Parameter => definition.name.is("Identifier") && is_then_callback_of_fetch(definition.name),
@@ -73,13 +104,17 @@ fn is_in_try_with_catch(node: Node) -> bool {
 fn is_caught(call: Node) -> bool {
     call.parent().is_some_and(|outer| {
         let property = outer.node("property").filter(|property| property.is("Identifier"));
-        outer.is("MemberExpression") && outer.node("object") == Some(call) && name_of(property).as_deref() == Some("catch")
+        outer.is("MemberExpression")
+            && outer.node("object") == Some(call)
+            && name_of(property).as_deref() == Some("catch")
     })
 }
 
 fn is_plain_body_use(identifier: Node) -> bool {
     identifier.parent().is_some_and(|parent| {
-        parent.is("MemberExpression") && parent.node("object") == Some(identifier) && property_name(parent).is_some_and(|name| BODY_READERS.contains(&name.as_str()))
+        parent.is("MemberExpression")
+            && parent.node("object") == Some(identifier)
+            && property_name(parent).is_some_and(|name| BODY_READERS.contains(&name.as_str()))
     })
 }
 
@@ -103,10 +138,14 @@ fn json_read(node: Node) -> Option<Target> {
 /// A `typeof` in a type reads the value, as ESLint counts references.
 fn in_type_query(identifier: Node) -> bool {
     let mut node = identifier;
-    while let Some(parent) = node.parent().filter(|parent| parent.is("TSQualifiedName") && parent.node("left") == Some(node)) {
+    while let Some(parent) = node
+        .parent()
+        .filter(|parent| parent.is("TSQualifiedName") && parent.node("left") == Some(node))
+    {
         node = parent;
     }
-    node.parent().is_some_and(|parent| parent.is("TSTypeQuery") && parent.node("exprName") == Some(node))
+    node.parent()
+        .is_some_and(|parent| parent.is("TSTypeQuery") && parent.node("exprName") == Some(node))
 }
 
 /// Whether the call sits where ESLint's `getScope` gives a scope its references are not in: a switch
@@ -120,7 +159,14 @@ fn in_scope_header(call: Node) -> bool {
             "SwitchStatement" => return ancestor.node("discriminant") == Some(child),
             "ClassDeclaration" | "ClassExpression" => return ancestor.nodes("decorators").contains(&child),
             kind if FUNCTIONS.contains(&kind) => return decorated && ancestor.nodes("params").contains(&child),
-            "BlockStatement" | "Program" | "StaticBlock" | "ForStatement" | "ForInStatement" | "ForOfStatement" | "CatchClause" | "TSModuleDeclaration" => return false,
+            "BlockStatement"
+            | "Program"
+            | "StaticBlock"
+            | "ForStatement"
+            | "ForInStatement"
+            | "ForOfStatement"
+            | "CatchClause"
+            | "TSModuleDeclaration" => return false,
             _ => child = ancestor,
         }
     }
@@ -129,22 +175,30 @@ fn in_scope_header(call: Node) -> bool {
 
 /// `import a = r.b;`: ESLint counts the root of the entity name as a read of `r`.
 fn read_by_import_equals(scopes: &Scopes, view_node: Node, variable: oxc_semantic::SymbolId, before: u32) -> bool {
-    view_node.view.nodes().filter(|node| node.is("TSImportEqualsDeclaration")).any(|declaration| {
-        let mut root = declaration.node("moduleReference");
-        while let Some(qualified) = root.filter(|root| root.is("TSQualifiedName")) {
-            root = qualified.node("left");
-        }
-        root.filter(|root| root.is("Identifier") && root.start() < before).is_some_and(|root| {
-            root.name().is_some_and(|name| scopes.variable_by_name(&name, root.start()) == Some(variable))
+    view_node
+        .view
+        .nodes()
+        .filter(|node| node.is("TSImportEqualsDeclaration"))
+        .any(|declaration| {
+            let mut root = declaration.node("moduleReference");
+            while let Some(qualified) = root.filter(|root| root.is("TSQualifiedName")) {
+                root = qualified.node("left");
+            }
+            root.filter(|root| root.is("Identifier") && root.start() < before)
+                .is_some_and(|root| {
+                    root.name()
+                        .is_some_and(|name| scopes.variable_by_name(&name, root.start()) == Some(variable))
+                })
         })
-    })
 }
 
 fn unchecked(scopes: &Scopes, node: Node, target: Node) -> bool {
     if in_scope_header(node) {
         return false;
     }
-    let Some(variable) = scopes.variable_named(target) else { return false };
+    let Some(variable) = scopes.variable_named(target) else {
+        return false;
+    };
     let definitions = scopes.defs(variable);
     if !definitions.iter().any(is_response_origin) {
         return false;
@@ -153,7 +207,10 @@ fn unchecked(scopes: &Scopes, node: Node, target: Node) -> bool {
         return false;
     }
     !scopes.references(variable).iter().any(|reference| {
-        (reference.read || in_type_query(reference.identifier)) && reference.identifier != target && reference.identifier.start() < node.start() && !is_plain_body_use(reference.identifier)
+        (reference.read || in_type_query(reference.identifier))
+            && reference.identifier != target
+            && reference.identifier.start() < node.start()
+            && !is_plain_body_use(reference.identifier)
     })
 }
 

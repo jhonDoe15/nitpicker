@@ -1,9 +1,9 @@
 //! `nested-lookup.mts`: a loop in a loop that only looks for the items that match.
 use super::super::lookup::receivers::source_of;
 use super::super::runs::number_value;
-use super::super::scans::moving::{moves_meanwhile, Search};
+use super::super::scans::moving::{Search, moves_meanwhile};
 use super::super::scans::repetition::is_repeated;
-use super::comparison::{comparison_in, is_constant_value, item_of, sides_comparison, Comparison, Item};
+use super::comparison::{Comparison, Item, comparison_in, is_constant_value, item_of, sides_comparison};
 use crate::typescript::rules::repeated_runs::{is_function, member_name, unwrapped};
 use crate::typescript::rules::repeated_work::{first_def, text_of};
 use crate::typescript::rules::support::declared::Module;
@@ -19,8 +19,17 @@ struct Inner<'v, 't> {
 
 fn for_of_inner<'v, 't>(node: Node<'v>) -> Option<Inner<'v, 't>> {
     let left = node.node("left").filter(|left| left.is("VariableDeclaration"))?;
-    let item = item_of(left.nodes("declarations").first().and_then(|declarator| declarator.node("id")))?;
-    Some(Inner { list: node.node("right")?, item, body: node.node("body")?, skip: "ContinueStatement" })
+    let item = item_of(
+        left.nodes("declarations")
+            .first()
+            .and_then(|declarator| declarator.node("id")),
+    )?;
+    Some(Inner {
+        list: node.node("right")?,
+        item,
+        body: node.node("body")?,
+        skip: "ContinueStatement",
+    })
 }
 
 fn counter_of(node: Node) -> Option<String> {
@@ -52,7 +61,12 @@ fn counted_inner<'v, 't>(text: &'t str, node: Node<'v>) -> Option<Inner<'v, 't>>
     let list = bounded_list(node.node("test")?, &counter)?;
     let element = format!("{}[{counter}]", text_of(text, list));
     let item = Item::Element { text, element, counter };
-    Some(Inner { list, item, body: node.node("body")?, skip: "ContinueStatement" })
+    Some(Inner {
+        list,
+        item,
+        body: node.node("body")?,
+        skip: "ContinueStatement",
+    })
 }
 
 fn each_inner<'v, 't>(call: Node<'v>) -> Option<Inner<'v, 't>> {
@@ -60,13 +74,27 @@ fn each_inner<'v, 't>(call: Node<'v>) -> Option<Inner<'v, 't>> {
     if !callee.is("MemberExpression") || member_name(callee).as_deref() != Some("forEach") {
         return None;
     }
-    let callback = call.list("arguments").first().copied().flatten().filter(|callback| is_function(*callback))?;
+    let callback = call
+        .list("arguments")
+        .first()
+        .copied()
+        .flatten()
+        .filter(|callback| is_function(*callback))?;
     let item = item_of(callback.list("params").first().copied().flatten())?;
-    Some(Inner { list: callee.node("object")?, item, body: callback.node("body")?, skip: "ReturnStatement" })
+    Some(Inner {
+        list: callee.node("object")?,
+        item,
+        body: callback.node("body")?,
+        skip: "ReturnStatement",
+    })
 }
 
 fn statements_of(body: Node) -> Vec<Node> {
-    if body.is("BlockStatement") { body.nodes("body") } else { vec![body] }
+    if body.is("BlockStatement") {
+        body.nodes("body")
+    } else {
+        vec![body]
+    }
 }
 
 fn skips(node: Node, skip: &str) -> bool {
@@ -95,10 +123,15 @@ fn matched<'v>(inner: &Inner<'v, '_>) -> Option<Comparison<'v>> {
 fn is_file_constant<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
     let value = unwrapped(node);
     let definition = value.is("Identifier").then(|| first_def(scopes, value)).flatten();
-    let Some(declarator) = definition.filter(|definition| definition.kind == DefKind::Variable).map(|definition| definition.node) else {
+    let Some(declarator) = definition
+        .filter(|definition| definition.kind == DefKind::Variable)
+        .map(|definition| definition.node)
+    else {
         return false;
     };
-    let Some(declaration) = declarator.parent() else { return false };
+    let Some(declaration) = declarator.parent() else {
+        return false;
+    };
     declaration.text("kind").as_deref() == Some("const")
         && declaration.parent().is_some_and(|program| program.is("Program"))
         && declarator.node("init").is_some_and(is_constant_value)
@@ -117,6 +150,16 @@ pub fn nested_lookup<'v>(module: &Module<'_, '_, 'v>, text: &str, node: Node<'v>
     let source = source_of(module, text, list)?;
     let found = is_repeated(module, node, source.boundary)
         && !comparison.compared.iter().all(|value| is_file_constant(module, *value))
-        && !moves_meanwhile(module, text, &Search { node, boundary: source.boundary, list, method: "for" }, &comparison);
+        && !moves_meanwhile(
+            module,
+            text,
+            &Search {
+                node,
+                boundary: source.boundary,
+                list,
+                method: "for",
+            },
+            &comparison,
+        );
     found.then(|| (source.name, comparison.keys.join(" and ")))
 }

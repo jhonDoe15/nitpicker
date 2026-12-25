@@ -61,7 +61,9 @@ pub fn holds_no_text(value: &str) -> bool {
 }
 
 pub fn generated(view: &View, bindings: &Bindings, access: u32) -> bool {
-    let Some(name) = view.field(access, "field").map(|field| view.text(field)) else { return false };
+    let Some(name) = view.field(access, "field").map(|field| view.text(field)) else {
+        return false;
+    };
     let made = |value: u32| GENERATED.iter().any(|maker| view.text(value).contains(maker));
     view.all().any(|set| match view.kind(set) {
         "field_initializer" => {

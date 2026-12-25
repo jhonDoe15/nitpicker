@@ -8,13 +8,19 @@ use std::sync::{Arc, LazyLock, Mutex};
 static CACHE: LazyLock<Mutex<HashMap<PathBuf, Option<Arc<HashSet<String>>>>>> = LazyLock::new(Default::default);
 
 fn function_name(function: &Function, is_default: bool) -> Option<String> {
-    let name = if is_default { Some("default".to_string()) } else { function.id.as_ref().map(|id| id.name.to_string()) };
+    let name = if is_default {
+        Some("default".to_string())
+    } else {
+        function.id.as_ref().map(|id| id.name.to_string())
+    };
     name.filter(|_| function.r#async)
 }
 
 fn variable_names(variables: &VariableDeclaration, found: &mut Vec<String>) {
     for declarator in &variables.declarations {
-        let BindingPattern::BindingIdentifier(name) = &declarator.id else { continue };
+        let BindingPattern::BindingIdentifier(name) = &declarator.id else {
+            continue;
+        };
         let asynchronous = match &declarator.init {
             Some(Expression::ArrowFunctionExpression(arrow)) => arrow.r#async,
             Some(Expression::FunctionExpression(function)) => function.r#async,
@@ -48,7 +54,9 @@ fn names_of(program: &Program) -> HashSet<String> {
 
 /// The names, or `None` when the file does not parse cleanly.
 fn read(file: &Path) -> Option<Arc<HashSet<String>>> {
-    let Ok(bytes) = std::fs::read(file) else { return Some(Arc::default()) };
+    let Ok(bytes) = std::fs::read(file) else {
+        return Some(Arc::default());
+    };
     let text = crate::engine::encoding::typescript_lossy(&bytes);
     let path = file.to_string_lossy();
     with_side_parsed(&path, &text, |parsed| names_of(parsed.program)).map(Arc::new)

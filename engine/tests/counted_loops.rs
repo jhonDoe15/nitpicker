@@ -20,9 +20,15 @@ fn counted_pages_and_guarded_workers_are_quiet_in_source() {
     let report: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let findings = report["findings"].as_array().expect("findings").iter();
-    let mut reported: Vec<u64> = findings.map(|finding| finding["line"].as_u64().expect("line")).collect();
+    let mut reported: Vec<u64> = findings
+        .map(|finding| finding["line"].as_u64().expect("line"))
+        .collect();
     reported.sort_unstable();
     let source = std::fs::read_to_string(fixture.join("p/CountedLoops.java")).expect("fixture");
-    let loud = source.lines().zip(1..).filter(|(line, _)| line.ends_with("// loud")).map(|(_, number)| number);
+    let loud = source
+        .lines()
+        .zip(1..)
+        .filter(|(line, _)| line.ends_with("// loud"))
+        .map(|(_, number)| number);
     assert_eq!(reported, loud.collect::<Vec<u64>>());
 }

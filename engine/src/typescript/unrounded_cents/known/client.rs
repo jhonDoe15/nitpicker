@@ -1,7 +1,7 @@
-use crate::typescript::unrounded_cents::known::schema::key_name;
 use super::Known;
 use crate::typescript::support::nodes::Nodes;
 use crate::typescript::unrounded_cents::flow::callee;
+use crate::typescript::unrounded_cents::known::schema::key_name;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, AssignmentTarget, Expression, IdentifierReference, Statement, TSType, TSTypeAnnotation};
 use oxc_span::GetSpan;
@@ -26,7 +26,10 @@ const HOSTS: [(&str, &str); 6] = [
 ];
 
 pub fn service_of(source: &str) -> Option<&'static str> {
-    PACKAGES.iter().find(|(package, _)| *package == source).map(|(_, service)| *service)
+    PACKAGES
+        .iter()
+        .find(|(package, _)| *package == source)
+        .map(|(_, service)| *service)
 }
 
 pub type Imported = HashMap<String, &'static str>;
@@ -58,8 +61,13 @@ pub fn packages(nodes: &Nodes) -> Imported {
 }
 
 fn required(expression: &Expression) -> Option<&'static str> {
-    let Expression::CallExpression(call) = expression.without_parentheses() else { return None };
-    match (callee(&call.callee)?, call.arguments.first().and_then(Argument::as_expression)?) {
+    let Expression::CallExpression(call) = expression.without_parentheses() else {
+        return None;
+    };
+    match (
+        callee(&call.callee)?,
+        call.arguments.first().and_then(Argument::as_expression)?,
+    ) {
         ((None, "require"), Expression::StringLiteral(source)) => service_of(source.value.as_str()?),
         ((None, wrapper), inner) if wrapper.starts_with("__import") || wrapper.starts_with("_interop") => {
             required(inner)
@@ -71,7 +79,9 @@ fn required(expression: &Expression) -> Option<&'static str> {
 pub fn of_value(expression: &Expression, imported: &Imported) -> Option<&'static str> {
     let made = match expression.get_inner_expression() {
         Expression::NewExpression(made) => &made.callee,
-        Expression::CallExpression(call) => return required(expression).or_else(|| constructed(&call.callee, imported)),
+        Expression::CallExpression(call) => {
+            return required(expression).or_else(|| constructed(&call.callee, imported));
+        }
         _ => return None,
     };
     constructed(made, imported)
@@ -94,7 +104,10 @@ fn constructed(made: &Expression, imported: &Imported) -> Option<&'static str> {
 
 fn named_after(name: &str, imported: &Imported) -> Option<&'static str> {
     let name = name.to_ascii_lowercase();
-    imported.values().copied().find(|service| name.contains(&service.to_ascii_lowercase()))
+    imported
+        .values()
+        .copied()
+        .find(|service| name.contains(&service.to_ascii_lowercase()))
 }
 
 fn typed(annotation: Option<&TSTypeAnnotation>, imported: &Imported) -> Option<&'static str> {
@@ -130,7 +143,10 @@ fn of_field(nodes: &Nodes, field: &str, imported: &Imported) -> Option<&'static 
             _ => None,
         },
         AstKind::FormalParameter(parameter)
-            if parameter.pattern.get_binding_identifier().is_some_and(|name| name.name == field) =>
+            if parameter
+                .pattern
+                .get_binding_identifier()
+                .is_some_and(|name| name.name == field) =>
         {
             typed(parameter.type_annotation.as_deref(), imported)
         }
@@ -145,9 +161,7 @@ fn of_field(nodes: &Nodes, field: &str, imported: &Imported) -> Option<&'static 
 
 fn of_name(nodes: &Nodes, known: &Known, name: &IdentifierReference, imported: &Imported) -> Option<&'static str> {
     let declared = nodes.symbol(name).and_then(|symbol| match nodes.declaration(symbol) {
-        AstKind::VariableDeclarator(declarator) => {
-            declarator.init.as_ref().and_then(|init| of_value(init, imported))
-        }
+        AstKind::VariableDeclarator(declarator) => declarator.init.as_ref().and_then(|init| of_value(init, imported)),
         AstKind::FormalParameter(parameter) => typed(parameter.type_annotation.as_deref(), imported),
         AstKind::ImportSpecifier(_) | AstKind::ImportDefaultSpecifier(_) => known.client(name.name.as_str()),
         _ => None,
@@ -162,7 +176,10 @@ fn of_address(nodes: &Nodes, arguments: &[Argument]) -> Option<&'static str> {
         Expression::Identifier(name) => nodes.initializer(name).map_or(written, |init| nodes.text(init.span())),
         _ => written,
     };
-    HOSTS.iter().find(|(host, _)| text.contains(host)).map(|(_, service)| *service)
+    HOSTS
+        .iter()
+        .find(|(host, _)| text.contains(host))
+        .map(|(_, service)| *service)
 }
 
 pub fn of_call<'b>(
@@ -188,7 +205,10 @@ pub fn of_call<'b>(
 
 pub fn amount_field(service: &str, name: &str, parent: Option<&str>) -> bool {
     match service {
-        "Stripe" => matches!(name, "amount" | "unit_amount" | "amount_off" | "application_fee_amount" | "flat_amount"),
+        "Stripe" => matches!(
+            name,
+            "amount" | "unit_amount" | "amount_off" | "application_fee_amount" | "flat_amount"
+        ),
         "Razorpay" | "Paystack" => name == "amount",
         "Square" => name == "amount" && parent.is_some_and(is_money),
         "Adyen" => name == "value" && parent == Some("amount"),

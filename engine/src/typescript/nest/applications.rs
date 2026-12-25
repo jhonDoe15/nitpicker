@@ -76,11 +76,17 @@ fn written(object: &Expression) -> String {
 
 /// What the second argument of `connectMicroservice` says, and whether the set-up waits for the start.
 fn hybrid(argument: Option<&Argument>) -> (Takes, bool) {
-    let Some(argument) = argument else { return (Takes::None, false) };
-    let Some(Expression::ObjectExpression(object)) = argument.as_expression() else { return (Takes::Unknown, false) };
+    let Some(argument) = argument else {
+        return (Takes::None, false);
+    };
+    let Some(Expression::ObjectExpression(object)) = argument.as_expression() else {
+        return (Takes::Unknown, false);
+    };
     let (mut takes, mut is_deferred) = (Takes::None, false);
     for property in &object.properties {
-        let ObjectPropertyKind::ObjectProperty(property) = property else { return (Takes::Unknown, false) };
+        let ObjectPropertyKind::ObjectProperty(property) = property else {
+            return (Takes::Unknown, false);
+        };
         let value = match &property.value {
             Expression::BooleanLiteral(value) => Some(value.value),
             _ => None,
@@ -99,7 +105,10 @@ fn hybrid(argument: Option<&Argument>) -> (Takes, bool) {
 impl<'a> Reader<'_, 'a> {
     fn place(&self, at: u32) -> (usize, usize) {
         let lines = &self.parsed.lines;
-        (lines.line(at) as usize, lines.column_utf16(self.parsed.text, at) as usize + 1)
+        (
+            lines.line(at) as usize,
+            lines.column_utf16(self.parsed.text, at) as usize + 1,
+        )
     }
 
     fn call(&mut self, call: &CallExpression<'a>) {
@@ -107,15 +116,29 @@ impl<'a> Reader<'_, 'a> {
         let body = self.bodies.last_mut().expect("body");
         match name {
             "create" | "createMicroservice" if written(object) == "NestFactory" => {
-                let root = call.arguments.first().and_then(Argument::as_expression).and_then(class_name);
+                let root = call
+                    .arguments
+                    .first()
+                    .and_then(Argument::as_expression)
+                    .and_then(class_name);
                 let is_microservice = name == "createMicroservice";
                 let place = self.place(call.span().start);
-                self.calls.created.push(Created { place, root, is_microservice });
+                self.calls.created.push(Created {
+                    place,
+                    root,
+                    is_microservice,
+                });
             }
             "connectMicroservice" => {
                 let (takes, is_deferred) = hybrid(call.arguments.get(1));
                 let target = written(object);
-                body.connects.push(Connect { start: call.span().start, target, kept_in: None, takes, is_deferred });
+                body.connects.push(Connect {
+                    start: call.span().start,
+                    target,
+                    kept_in: None,
+                    takes,
+                    is_deferred,
+                });
             }
             "useGlobalPipes" => {
                 body.registers.push((written(object), call.span().start));
@@ -132,7 +155,10 @@ impl<'a> Reader<'_, 'a> {
     fn close(&mut self) {
         let body = self.bodies.pop().expect("body");
         for one in body.connects {
-            let has_own = one.kept_in.as_ref().is_some_and(|kept| body.registers.iter().any(|(on, _)| on == kept));
+            let has_own = one
+                .kept_in
+                .as_ref()
+                .is_some_and(|kept| body.registers.iter().any(|(on, _)| on == kept));
             let on_target = body.registers.iter().filter(|(on, _)| *on == one.target);
             let is_late =
                 on_target.clone().any(|(_, at)| *at > one.start) && on_target.clone().all(|(_, at)| *at > one.start);
@@ -141,7 +167,10 @@ impl<'a> Reader<'_, 'a> {
                 Takes::All if is_late && !one.is_deferred => Takes::Earlier,
                 takes => takes,
             };
-            self.calls.connected.push(Connection { place: self.place(one.start), takes });
+            self.calls.connected.push(Connection {
+                place: self.place(one.start),
+                takes,
+            });
         }
     }
 }
@@ -161,7 +190,9 @@ impl<'a> Visit<'a> for Reader<'_, 'a> {
 
     fn visit_variable_declarator(&mut self, declarator: &VariableDeclarator<'a>) {
         walk::walk_variable_declarator(self, declarator);
-        let (BindingPattern::BindingIdentifier(name), Some(init)) = (&declarator.id, &declarator.init) else { return };
+        let (BindingPattern::BindingIdentifier(name), Some(init)) = (&declarator.id, &declarator.init) else {
+            return;
+        };
         let start = init.get_inner_expression().span().start;
         let body = self.bodies.last_mut().expect("body");
         let kept = body.connects.iter_mut().filter(|one| one.start == start);
@@ -175,7 +206,11 @@ impl<'a> Visit<'a> for Reader<'_, 'a> {
 }
 
 pub fn calls(parsed: &ParsedFile) -> Calls {
-    let mut reader = Reader { parsed, bodies: vec![Body::default()], calls: Calls::default() };
+    let mut reader = Reader {
+        parsed,
+        bodies: vec![Body::default()],
+        calls: Calls::default(),
+    };
     reader.visit_program(parsed.program);
     reader.close();
     reader.calls

@@ -20,7 +20,9 @@ impl Lower<'_> {
 
     fn binary(&self, node: Node, holds: bool) -> Vec<Check> {
         let parts = ["left", "right", "operator"].map(|field| node.child_by_field_name(field));
-        let [Some(left), Some(right), Some(operator)] = parts else { return self.whole(node, holds) };
+        let [Some(left), Some(right), Some(operator)] = parts else {
+            return self.whole(node, holds);
+        };
         let operator = self.text(operator);
         if (operator == "&&" && holds) || (operator == "||" && !holds) {
             return [self.checks(left, holds), self.checks(right, holds)].concat();
@@ -43,13 +45,20 @@ impl Lower<'_> {
             "binary_expression" => self.binary(node, holds),
             "instanceof_expression" => {
                 let operator = if holds { "instanceof" } else { "not-instanceof" };
-                let kind = node.child_by_field_name("right").map(|it| Value::Source { text: self.text(it).into() });
-                let left = node.child_by_field_name("left").map_or(Value::Opaque, |it| self.operand(it));
+                let kind = node.child_by_field_name("right").map(|it| Value::Source {
+                    text: self.text(it).into(),
+                });
+                let left = node
+                    .child_by_field_name("left")
+                    .map_or(Value::Opaque, |it| self.operand(it));
                 Check::of(left, operator, kind)
             }
             "method_invocation" => {
                 let name = node.child_by_field_name("name").map_or("", |it| self.text(it));
-                let arguments = node.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+                let arguments = node
+                    .child_by_field_name("arguments")
+                    .map(named_children)
+                    .unwrap_or_default();
                 match (node.child_by_field_name("object"), arguments.as_slice()) {
                     (Some(object), [] | [_]) => {
                         let operator = format!("{}call:{name}", if holds { "" } else { "not-" });

@@ -30,8 +30,14 @@ fn is_word(character: char) -> bool {
 fn names_orm(text: &str) -> bool {
     let characters: Vec<char> = text.chars().collect();
     characters.windows(3).enumerate().any(|(at, window)| {
-        let orm = window.iter().zip("orm".chars()).all(|(written, wanted)| written.to_ascii_lowercase() == wanted);
-        let before = at.checked_sub(1).and_then(|index| characters.get(index)).is_some_and(|character| is_word(*character));
+        let orm = window
+            .iter()
+            .zip("orm".chars())
+            .all(|(written, wanted)| written.to_ascii_lowercase() == wanted);
+        let before = at
+            .checked_sub(1)
+            .and_then(|index| characters.get(index))
+            .is_some_and(|character| is_word(*character));
         let after = characters.get(at + 3).is_some_and(|character| is_word(*character));
         orm && !before && !after
     })
@@ -41,14 +47,26 @@ static MODEL_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z]").expe
 
 fn is_sequelize_construction(scope: &ModuleScope, init: Option<Node>) -> bool {
     let names = scope.orm_locals("Sequelize");
-    init.is_some_and(|init| init.is("NewExpression") && constructed_name(init).is_some_and(|name| names.contains(&name)))
+    init.is_some_and(|init| {
+        init.is("NewExpression") && constructed_name(init).is_some_and(|name| names.contains(&name))
+    })
 }
 
 fn is_model<'s>(scope: &ModuleScope<'_, '_, 's>, receiver: Node<'s>) -> bool {
     let target = unwrapped(receiver);
-    let Some(name) = target.name().filter(|name| target.is("Identifier") && MODEL_NAME.is_match(name)) else { return false };
-    let declared = defs(scope.scopes, target).first().is_some_and(|definition| definition.kind == DefKind::ClassName);
-    declared || scope.binding(&name).is_some_and(|binding| binding.source.starts_with('.'))
+    let Some(name) = target
+        .name()
+        .filter(|name| target.is("Identifier") && MODEL_NAME.is_match(name))
+    else {
+        return false;
+    };
+    let declared = defs(scope.scopes, target)
+        .first()
+        .is_some_and(|definition| definition.kind == DefKind::ClassName);
+    declared
+        || scope
+            .binding(&name)
+            .is_some_and(|binding| binding.source.starts_with('.'))
 }
 
 fn is_sequelize_instance<'s>(scope: &ModuleScope<'_, '_, 's>, receiver: Node<'s>) -> bool {
@@ -68,7 +86,9 @@ fn is_data_source<'s>(scope: &ModuleScope<'_, '_, 's>, receiver: Node<'s>) -> bo
 }
 
 fn ensures_schema<'s>(scope: &ModuleScope<'_, '_, 's>, call: Node<'s>) -> bool {
-    let Some(options) = object_of(scope.scopes, call.nodes("arguments").first().copied()) else { return false };
+    let Some(options) = object_of(scope.scopes, call.nodes("arguments").first().copied()) else {
+        return false;
+    };
     ENSURE_OPTIONS.iter().any(|key| {
         let value = property_named(scope.scopes, Some(options), key);
         value.is_some() && is_switched_on(scope.scopes, value)
@@ -89,7 +109,9 @@ fn is_schema_call<'s>(scope: &ModuleScope<'_, '_, 's>, call: Node<'s>, method: &
 }
 
 fn syncs_models<'s>(scope: &ModuleScope<'_, '_, 's>, object: Node<'s>) -> bool {
-    scope.has(Family::Sequelize) && !has_key(scope.scopes, object, SYNCHRONIZE) && !has_opaque_spread(scope.scopes, object)
+    scope.has(Family::Sequelize)
+        && !has_key(scope.scopes, object, SYNCHRONIZE)
+        && !has_opaque_spread(scope.scopes, object)
 }
 
 fn property_form<'s>(scope: &ModuleScope<'_, '_, 's>, node: Node<'s>) -> Option<String> {
@@ -100,7 +122,10 @@ fn property_form<'s>(scope: &ModuleScope<'_, '_, 's>, node: Node<'s>) -> Option<
         return None;
     }
     if SYNC_KEYS.contains(&key.as_str()) {
-        let value = node.node("value").and_then(|value| scope.short_text(value)).unwrap_or("true");
+        let value = node
+            .node("value")
+            .and_then(|value| scope.short_text(value))
+            .unwrap_or("true");
         return Some(format!("{key}: {value}"));
     }
     syncs_models(scope, object).then(|| "autoLoadModels: true` without `synchronize: false".to_string())

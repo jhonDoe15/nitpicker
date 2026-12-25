@@ -28,7 +28,8 @@ pub(super) fn fill_number_underscores(text: &str, code: &Code, bytes: &mut Optio
 /// as an octal integer and an error. Its leading `0` becomes a `1`, which keeps the kind of literal; the rules read
 /// its value from the real text.
 pub(super) fn decimal_floats_after_zero(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
-    static NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b0[0-9_][0-9_]*(?:[eE][+-]?[0-9_]+)?[dDfF]?\b").expect("pattern"));
+    static NUMBER: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\b0[0-9_][0-9_]*(?:[eE][+-]?[0-9_]+)?[dDfF]?\b").expect("pattern"));
     for number in NUMBER.find_iter(text) {
         let written = number.as_str();
         let floating = written.ends_with(['d', 'D', 'f', 'F']) || written.contains(['e', 'E']);

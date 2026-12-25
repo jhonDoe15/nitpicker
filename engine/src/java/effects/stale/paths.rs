@@ -7,13 +7,16 @@ use crate::java::effects::flow::program::Program;
 use std::collections::HashSet;
 
 fn next(flow: &MethodFlow, index: usize) -> Vec<usize> {
-    let Some(insn) = flow.insn(index) else { return vec![index + 1] };
+    let Some(insn) = flow.insn(index) else {
+        return vec![index + 1];
+    };
     match &insn.operand {
         Operand::Jump(target) if insn.opcode == GOTO => vec![*target as usize],
         Operand::Jump(target) => vec![*target as usize, index + 1],
-        Operand::Switch(switch) => {
-            std::iter::once(&switch.default).chain(&switch.targets).map(|target| *target as usize).collect()
-        }
+        Operand::Switch(switch) => std::iter::once(&switch.default)
+            .chain(&switch.targets)
+            .map(|target| *target as usize)
+            .collect(),
         _ if (IRETURN..=RETURN).contains(&insn.opcode) || insn.opcode == ATHROW => Vec::new(),
         _ => vec![index + 1],
     }
@@ -27,7 +30,10 @@ pub fn nothing_found(program: &Program, flow: &MethodFlow, load: usize) -> HashS
         let Some(insn) = flow.insn(index) else { continue };
         let Operand::Jump(target) = &insn.operand else { continue };
         let value = flow.operands(index).first().copied();
-        let asked = value.and_then(|value| flow.call(*value.first()? as usize).map(|call| (value[0] as usize, call)));
+        let asked = value.and_then(|value| {
+            flow.call(*value.first()? as usize)
+                .map(|call| (value[0] as usize, call))
+        });
         let jumps_on_nothing = match insn.opcode {
             IFNULL | IFNONNULL if found(value) => insn.opcode == IFNULL,
             IFEQ | IFNE => match asked {
@@ -69,7 +75,11 @@ pub fn leads(
             continue;
         }
         seen[index] = true;
-        open.extend(next(flow, index).into_iter().filter(|step| !closed.contains(&(index, *step))));
+        open.extend(
+            next(flow, index)
+                .into_iter()
+                .filter(|step| !closed.contains(&(index, *step))),
+        );
     }
     false
 }

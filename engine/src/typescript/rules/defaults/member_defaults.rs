@@ -23,12 +23,18 @@ pub struct MemberDefault<'v, 'c> {
 fn member_name(node: Node) -> Option<String> {
     let target = unwrapped(node);
     if !target.is("MemberExpression") {
-        return target.is("Identifier").then(|| target.name().map(|name| name.into_owned())).flatten();
+        return target
+            .is("Identifier")
+            .then(|| target.name().map(|name| name.into_owned()))
+            .flatten();
     }
     if target.flag("computed") {
         return None;
     }
-    target.node("property").and_then(|property| property.name()).map(|name| name.into_owned())
+    target
+        .node("property")
+        .and_then(|property| property.name())
+        .map(|name| name.into_owned())
 }
 
 fn is_text_literal(node: Node) -> bool {

@@ -21,8 +21,14 @@ pub fn member_name_node(expression: &At) -> Option<At> {
 fn is_assigned_pattern(literal: &At) -> Option<At> {
     let assignment = literal.parent().filter(|parent| parent.is(k::BINARY_EXPRESSION))?;
     let target = assignment.child("left").is_some_and(|left| left.same(literal));
-    let assigns = assignment.child("operatorToken").is_some_and(|operator| operator.is(k::EQUALS_TOKEN));
-    if target && assigns { assignment.child("right") } else { None }
+    let assigns = assignment
+        .child("operatorToken")
+        .is_some_and(|operator| operator.is(k::EQUALS_TOKEN));
+    if target && assigns {
+        assignment.child("right")
+    } else {
+        None
+    }
 }
 
 /// `patternSource`: the value a destructured element is taken from, and the key it is taken by.
@@ -47,7 +53,9 @@ fn destructured_lookup(types: &mut Types, element: &At) -> Option<ContainerApi> 
 
 /// `directLookup`: the container lookup this node is.
 pub fn direct_lookup(types: &mut Types, node: &At) -> Option<ContainerApi> {
-    let Some(name) = member_name_node(node) else { return destructured_lookup(types, node) };
+    let Some(name) = member_name_node(node) else {
+        return destructured_lookup(types, node);
+    };
     name.text().filter(|text| is_lookup_member_name(text))?;
     let symbol = types.symbol_at_handle(&name.handle());
     container_api_of(types, symbol.as_deref())

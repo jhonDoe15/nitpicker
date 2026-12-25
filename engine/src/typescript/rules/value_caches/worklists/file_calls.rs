@@ -9,7 +9,12 @@ const MODULE: u32 = u32::MAX;
 pub type Key = (u32, String);
 
 fn is_callable(node: Option<Node>) -> Option<Node> {
-    node.filter(|node| matches!(node.kind(), "ArrowFunctionExpression" | "FunctionExpression" | "FunctionDeclaration"))
+    node.filter(|node| {
+        matches!(
+            node.kind(),
+            "ArrowFunctionExpression" | "FunctionExpression" | "FunctionDeclaration"
+        )
+    })
 }
 
 fn is_module_level(statement: Option<Node>) -> bool {
@@ -56,7 +61,10 @@ pub fn file_functions(program: Node) -> HashMap<Key, Node> {
 
 /// `enclosingOwner`.
 pub fn enclosing_owner(node: Node) -> u32 {
-    node.ancestors().find(|ancestor| ancestor.is("ClassBody")).and_then(|body| body.parent()).map_or(MODULE, |class| class.index)
+    node.ancestors()
+        .find(|ancestor| ancestor.is("ClassBody"))
+        .and_then(|body| body.parent())
+        .map_or(MODULE, |class| class.index)
 }
 
 /// `calledKey`.
@@ -65,6 +73,13 @@ pub fn called_key(call: Node, owner: u32) -> Option<Key> {
     if callee.is("Identifier") {
         return Some((MODULE, callee.name().unwrap_or_default().into_owned()));
     }
-    let on_this = callee.is("MemberExpression") && !callee.flag("computed") && callee.node("object").is_some_and(|object| object.is("ThisExpression"));
-    on_this.then(|| (owner, name_of(callee.node("property")).unwrap_or_else(|| "undefined".to_string())))
+    let on_this = callee.is("MemberExpression")
+        && !callee.flag("computed")
+        && callee.node("object").is_some_and(|object| object.is("ThisExpression"));
+    on_this.then(|| {
+        (
+            owner,
+            name_of(callee.node("property")).unwrap_or_else(|| "undefined".to_string()),
+        )
+    })
 }

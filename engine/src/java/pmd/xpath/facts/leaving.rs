@@ -46,7 +46,11 @@ impl Machine<'_, '_> {
 
     fn loop_body(&self, found: u32) -> Option<u32> {
         let kids = self.children(found);
-        if self.name(found) == "DoStatement" { kids.first().copied() } else { kids.last().copied() }
+        if self.name(found) == "DoStatement" {
+            kids.first().copied()
+        } else {
+            kids.last().copied()
+        }
     }
 
     /// Goes up from the node to the outermost loop, one parent at a time, with where the code read so far goes.
@@ -59,7 +63,12 @@ impl Machine<'_, '_> {
                 "TryStatement" => self.after_part_of_try(parent, at, left, outermost),
                 _ if left => End::Leaves,
                 "Block" | "SwitchFallthroughBranch" => {
-                    let after = self.children(parent).iter().copied().skip_while(|kid| *kid != at).skip(1);
+                    let after = self
+                        .children(parent)
+                        .iter()
+                        .copied()
+                        .skip_while(|kid| *kid != at)
+                        .skip(1);
                     self.run(after, outermost)
                 }
                 "IfStatement" if self.children(parent).first() == Some(&at) => self.end(parent, outermost),
@@ -70,7 +79,9 @@ impl Machine<'_, '_> {
             left = next == End::Leaves;
             at = parent;
             if next == End::Jumps {
-                let Some(ended) = self.ended_switch(parent, outermost) else { return false };
+                let Some(ended) = self.ended_switch(parent, outermost) else {
+                    return false;
+                };
                 at = ended;
             }
         }
@@ -95,7 +106,11 @@ impl Machine<'_, '_> {
     fn after_part_of_try(&self, whole: u32, part: u32, left: bool, outermost: u32) -> End {
         let same = if left { End::Leaves } else { End::Goes };
         if self.name(part) == "FinallyClause" {
-            return if !left && self.jumps_from(whole, outermost) { End::Jumps } else { same };
+            return if !left && self.jumps_from(whole, outermost) {
+                End::Jumps
+            } else {
+                same
+            };
         }
         let body = self.kids_named(whole, "Block").first().copied();
         let own = match self.name(part) {
@@ -105,10 +120,16 @@ impl Machine<'_, '_> {
         };
         let mut ends = vec![if self.name(part) == "CatchClause" { same } else { own }];
         if matches!(self.name(part), "Block" | "ResourceList") {
-            let bodies = self.kids_named(whole, "CatchClause").into_iter().filter_map(|clause| self.children(clause).last().copied());
+            let bodies = self
+                .kids_named(whole, "CatchClause")
+                .into_iter()
+                .filter_map(|clause| self.children(clause).last().copied());
             ends.extend(bodies.map(|body| self.end(body, outermost)));
         }
-        let last = self.kids_named(whole, "FinallyClause").into_iter().any(|clause| self.jumps_from(clause, outermost));
+        let last = self
+            .kids_named(whole, "FinallyClause")
+            .into_iter()
+            .any(|clause| self.jumps_from(clause, outermost));
         if last || ends.contains(&End::Jumps) {
             End::Jumps
         } else if ends.iter().all(|end| *end == End::Leaves) {
@@ -119,7 +140,10 @@ impl Machine<'_, '_> {
     }
 
     fn run(&self, statements: impl Iterator<Item = u32>, outermost: u32) -> End {
-        statements.map(|statement| self.end(statement, outermost)).find(|end| *end != End::Goes).unwrap_or(End::Goes)
+        statements
+            .map(|statement| self.end(statement, outermost))
+            .find(|end| *end != End::Goes)
+            .unwrap_or(End::Goes)
     }
 
     fn end(&self, statement: u32, outermost: u32) -> End {
@@ -147,8 +171,10 @@ impl Machine<'_, '_> {
     /// loop.
     fn jumps_from(&self, statement: u32, outermost: u32) -> bool {
         std::iter::once(statement).chain(self.below(statement)).any(|jump| {
-            matches!(self.name(jump), "BreakStatement" | "ContinueStatement" | "YieldStatement")
-                && !self.breaks_out(jump, outermost)
+            matches!(
+                self.name(jump),
+                "BreakStatement" | "ContinueStatement" | "YieldStatement"
+            ) && !self.breaks_out(jump, outermost)
                 && self.target(jump).is_none_or(|target| target < statement)
         })
     }

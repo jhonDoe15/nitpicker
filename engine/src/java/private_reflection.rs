@@ -36,9 +36,15 @@ impl FileRule for ReflectionOnPrivateMemberInTest {
     }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
-        let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let Some(project) = project.downcast_ref::<JavaProject>() else {
+            return;
+        };
         let roots = project.request.paths("--main-roots");
-        let test = if roots.is_empty() { is_test_source(&file.path) } else { !under_any(&file.path, &roots) };
+        let test = if roots.is_empty() {
+            is_test_source(&file.path)
+        } else {
+            !under_any(&file.path, &roots)
+        };
         if !test || !file.text.contains("ReflectionTestUtils") {
             return;
         }
@@ -55,7 +61,9 @@ fn access(resolver: &Resolver, call: Node) -> Option<Access> {
         _ => return None,
     };
     let of_utility = match call.field("object") {
-        Some(object) => resolver.class_name(call, resolver.file.text_of(object)).is_some_and(|name| name == UTILITY),
+        Some(object) => resolver
+            .class_name(call, resolver.file.text_of(object))
+            .is_some_and(|name| name == UTILITY),
         None => imported_alone(resolver.file, resolver.file.text_of(call.field("name")?)),
     };
     of_utility.then_some(access)
@@ -64,10 +72,13 @@ fn access(resolver: &Resolver, call: Node) -> Option<Access> {
 /// Whether an unqualified call of the name can only be the utility's: it is imported, and the file declares no
 /// method of that name.
 fn imported_alone(file: &SourceFile, name: &str) -> bool {
-    let imported = [name, "*"].iter().any(|member| file.text.contains(&format!("{STATIC_IMPORT}{member};")));
+    let imported = [name, "*"]
+        .iter()
+        .any(|member| file.text.contains(&format!("{STATIC_IMPORT}{member};")));
     let mut declared = false;
     walk(file.tree.root_node(), |node| {
-        declared |= node.kind() == "method_declaration" && node.field("name").is_some_and(|own| file.text_of(own) == name);
+        declared |=
+            node.kind() == "method_declaration" && node.field("name").is_some_and(|own| file.text_of(own) == name);
     });
     imported && !declared
 }
@@ -94,7 +105,10 @@ fn named_member<'t>(resolver: &Resolver, arguments: &[Node<'t>]) -> Option<(Stri
 fn declared_here(file: &SourceFile, simple: &str) -> bool {
     let mut declared = false;
     walk(file.tree.root_node(), |node| {
-        let kind = matches!(node.kind(), "class_declaration" | "record_declaration" | "enum_declaration");
+        let kind = matches!(
+            node.kind(),
+            "class_declaration" | "record_declaration" | "enum_declaration"
+        );
         declared |= kind && node.field("name").is_some_and(|name| file.text_of(name) == simple);
     });
     declared
@@ -115,8 +129,18 @@ fn is_private(index: &TypeIndex, class: &str, member: &str, access: Access) -> b
     while let Some(name) = current.filter(|name| index.from_source(name) && seen.insert(name.clone())) {
         let Some(info) = index.get(&name) else { return false };
         let private: Vec<bool> = match access {
-            Access::Read => info.fields.iter().filter(|field| field.name == member).map(|field| field.is_private).collect(),
-            Access::Call => info.methods.iter().filter(|method| method.name == member).map(|method| method.is_private).collect(),
+            Access::Read => info
+                .fields
+                .iter()
+                .filter(|field| field.name == member)
+                .map(|field| field.is_private)
+                .collect(),
+            Access::Call => info
+                .methods
+                .iter()
+                .filter(|method| method.name == member)
+                .map(|method| method.is_private)
+                .collect(),
         };
         if !private.is_empty() {
             return private.iter().all(|&private| private);
@@ -133,8 +157,14 @@ fn check_call(resolver: &Resolver, node: Node, out: &mut Vec<Finding>) {
     let Some(access) = access(resolver, node) else { return };
     let Some(list) = node.field("arguments") else { return };
     let mut cursor = list.walk();
-    let arguments: Vec<Node> = list.named_children(&mut cursor).filter(|child| !child.kind().ends_with("comment")).map(unwrap).collect();
-    let Some((class, at, member)) = named_member(resolver, &arguments) else { return };
+    let arguments: Vec<Node> = list
+        .named_children(&mut cursor)
+        .filter(|child| !child.kind().ends_with("comment"))
+        .map(unwrap)
+        .collect();
+    let Some((class, at, member)) = named_member(resolver, &arguments) else {
+        return;
+    };
     let simple = class.rsplit('.').next().unwrap_or(&class);
     if !declared_here(resolver.file, simple) && is_private(resolver.index, &class, &member, access) {
         let message = format!(

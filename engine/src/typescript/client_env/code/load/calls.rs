@@ -40,7 +40,9 @@ impl<'m, 'b> Eval<'m, 'b> {
             return Err(Thrown(first.causes.clone()));
         }
         match self.module.symbol(callee) {
-            Some(symbol) => self.followed(symbol, &given).map_err(|thrown| self.at_call(thrown, &given, call)),
+            Some(symbol) => self
+                .followed(symbol, &given)
+                .map_err(|thrown| self.at_call(thrown, &given, call)),
             None if name == "Boolean" => Ok(as_boolean(given.first())),
             None => Ok(Val::unknown()),
         }

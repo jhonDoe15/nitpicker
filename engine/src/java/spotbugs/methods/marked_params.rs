@@ -23,23 +23,40 @@ const NULLABLE_NAMES: &[&str] = &["javax.annotation.Nullable", "edu.umd.cs.findb
 /// The priority of a mark written as the full names of annotations, if any of them is one SpotBugs reads.
 fn priority_of(context: &Context, names: &[String]) -> Option<u8> {
     let high = names.iter().any(|name| {
-        CHECK_FOR_NULL_NAMES.contains(&name.as_str()) || context.resolver.index.get_seen(name).is_some_and(|class| class.flags & flag::CHECK_FOR_NULL != 0)
+        CHECK_FOR_NULL_NAMES.contains(&name.as_str())
+            || context
+                .resolver
+                .index
+                .get_seen(name)
+                .is_some_and(|class| class.flags & flag::CHECK_FOR_NULL != 0)
     });
     if high {
         Some(1)
     } else {
-        names.iter().any(|name| NULLABLE_NAMES.contains(&name.as_str())).then_some(2)
+        names
+            .iter()
+            .any(|name| NULLABLE_NAMES.contains(&name.as_str()))
+            .then_some(2)
     }
 }
 
 /// Whether a parameter is written `@Nonnull(when = MAYBE)` of JSR-305.
 fn maybe_nonnull(context: &Context, parameter: Node) -> bool {
-    let Some(holder) = crate::java::helpers::modifiers(parameter) else { return false };
-    children(holder).into_iter().filter(|part| part.kind() == "annotation").any(|annotation| {
-        let name = annotation.child_by_field_name("name").map(|name| context.text(name));
-        name.and_then(|name| context.resolver.class_name(parameter, name)).as_deref() == Some("javax.annotation.Nonnull")
-            && annotation.child_by_field_name("arguments").is_some_and(|pairs| context.text(pairs).contains("MAYBE"))
-    })
+    let Some(holder) = crate::java::helpers::modifiers(parameter) else {
+        return false;
+    };
+    children(holder)
+        .into_iter()
+        .filter(|part| part.kind() == "annotation")
+        .any(|annotation| {
+            let name = annotation.child_by_field_name("name").map(|name| context.text(name));
+            name.and_then(|name| context.resolver.class_name(parameter, name))
+                .as_deref()
+                == Some("javax.annotation.Nonnull")
+                && annotation
+                    .child_by_field_name("arguments")
+                    .is_some_and(|pairs| context.text(pairs).contains("MAYBE"))
+        })
 }
 
 /// The mark of the parameter at `at`: written on it, or else on the same parameter of a method it overrides.
@@ -50,15 +67,23 @@ fn mark(context: &Context, own: &str, declaration: Node, parameter: Node, at: us
     if let Some(found) = priority_of(context, &context.resolver.annotation_names(parameter)) {
         return Some(found);
     }
-    if declaration.kind() != "method_declaration" || has_modifier(declaration, "static") || has_modifier(declaration, "private") {
+    if declaration.kind() != "method_declaration"
+        || has_modifier(declaration, "static")
+        || has_modifier(declaration, "private")
+    {
         return None;
     }
     let name = declaration.child_by_field_name("name").map(|name| context.text(name))?;
-    let (erased, _, _) = context.resolver.parameters(declaration.child_by_field_name("parameters"));
+    let (erased, _, _) = context
+        .resolver
+        .parameters(declaration.child_by_field_name("parameters"));
     let index = context.resolver.index;
     let inherited = index.lineage(own).iter().find_map(|ancestor| {
         let info = index.get(ancestor)?;
-        let above = info.methods.iter().find(|method| method.name == name && method.parameters == erased && !method.is_static)?;
+        let above = info
+            .methods
+            .iter()
+            .find(|method| method.name == name && method.parameters == erased && !method.is_static)?;
         priority_of(context, above.detail.parameter_annotations.get(at)?)
     });
     // A mark taken from the overridden method is one step less sure, and a medium one drops below what SpotBugs reports.
@@ -75,7 +100,10 @@ pub(super) fn first_line<'a>(declaration: Node<'a>, body: Node<'a>) -> Option<No
         return declaration.child_by_field_name("name");
     }
     if first.kind() == "try_statement" && first.child_by_field_name("resources").is_none() {
-        return first.child_by_field_name("body").and_then(first_statement).or(Some(first));
+        return first
+            .child_by_field_name("body")
+            .and_then(first_statement)
+            .or(Some(first));
     }
     Some(first)
 }
@@ -84,20 +112,51 @@ pub fn marked_nullable<'a>(context: &Context<'a>, own: &str, declaration: Node<'
     if !context.wants(&[PATTERN]) {
         return;
     }
-    let Some(body) = declaration.child_by_field_name("body") else { return };
-    let parameters = declaration.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-    let listed: Vec<Node> = parameters.into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).collect();
-    let marked: Vec<(usize, Node, u8)> =
-        listed.iter().enumerate().filter_map(|(at, parameter)| mark(context, own, declaration, *parameter, at).map(|found| (at, *parameter, found))).collect();
+    let Some(body) = declaration.child_by_field_name("body") else {
+        return;
+    };
+    let parameters = declaration
+        .child_by_field_name("parameters")
+        .map(named_children)
+        .unwrap_or_default();
+    let listed: Vec<Node> = parameters
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
+        .collect();
+    let marked: Vec<(usize, Node, u8)> = listed
+        .iter()
+        .enumerate()
+        .filter_map(|(at, parameter)| {
+            mark(context, own, declaration, *parameter, at).map(|found| (at, *parameter, found))
+        })
+        .collect();
     if marked.is_empty() {
         return;
     }
     let bits = nulls::dereferenced_parameters(context, own, declaration, true);
-    let Some(first) = first_line(declaration, body) else { return };
+    let Some(first) = first_line(declaration, body) else {
+        return;
+    };
     let label = names::method(context, own, declaration, None);
     for (_, parameter, priority) in marked.into_iter().filter(|(at, ..)| *at < 64 && bits & (1 << at) != 0) {
-        let name = parameter.child_by_field_name("name").or_else(|| named_children(parameter).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|part| part.child_by_field_name("name"))).map_or("?", |name| context.text(name));
+        let name = parameter
+            .child_by_field_name("name")
+            .or_else(|| {
+                named_children(parameter)
+                    .into_iter()
+                    .find(|part| part.kind() == "variable_declarator")
+                    .and_then(|part| part.child_by_field_name("name"))
+            })
+            .map_or("?", |name| context.text(name));
         let message = format!("{name} must be non-null but is marked as nullable");
-        context.report_listed(PATTERN, first, context.line(first), message, place::variable(&label, name), priority, vec![name.to_string()]);
+        context.report_listed(
+            PATTERN,
+            first,
+            context.line(first),
+            message,
+            place::variable(&label, name),
+            priority,
+            vec![name.to_string()],
+        );
     }
 }

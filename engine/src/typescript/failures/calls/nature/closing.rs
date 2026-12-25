@@ -59,15 +59,20 @@ const HANDLES: &[&str] = &[
     "ws",
 ];
 /// Words behind the name of a thing that say how it is held or closed: `browserRef.current`, `closeServerSafely`.
-const HOLDING: &[&str] =
-    &["ref", "current", "instance", "object", "thread", "promise", "all", "every", "down", "now", "safe", "quiet"];
+const HOLDING: &[&str] = &[
+    "ref", "current", "instance", "object", "thread", "promise", "all", "every", "down", "now", "safe", "quiet",
+];
 /// Words after which a name says how, not what: `closeWithTimeout`.
-const HOW: &[&str] = &["with", "if", "on", "after", "before", "when", "and", "or", "in", "by", "for", "from", "of"];
+const HOW: &[&str] = &[
+    "with", "if", "on", "after", "before", "when", "and", "or", "in", "by", "for", "from", "of",
+];
 
 /// The last word that says what a name stands for.
 fn head(words: impl DoubleEndedIterator<Item = String>) -> Option<String> {
     let named = words.map(|word| word.trim_end_matches(char::is_numeric).to_string());
-    named.rev().find(|word| !word.is_empty() && !word.ends_with("ly") && !HOLDING.contains(&word.as_str()))
+    named
+        .rev()
+        .find(|word| !word.is_empty() && !word.ends_with("ly") && !HOLDING.contains(&word.as_str()))
 }
 
 fn is_handle(word: &str) -> bool {
@@ -78,10 +83,16 @@ impl Called {
     /// What is closed: `pool` of `closePool(x)`, else `tickets` of `client.tickets.close(x)`, else `server` of
     /// `close(server)`.
     fn closed(&self) -> Option<String> {
-        let named = self.words().into_iter().skip(1).take_while(|word| !HOW.contains(&word.as_str()));
+        let named = self
+            .words()
+            .into_iter()
+            .skip(1)
+            .take_while(|word| !HOW.contains(&word.as_str()));
         let named = head(named.collect::<Vec<_>>().into_iter());
         let store = || head(words(&self.store).into_iter()).filter(|word| word != "this");
-        named.or_else(store).or_else(|| head(words(&self.given.first()?.text).into_iter()))
+        named
+            .or_else(store)
+            .or_else(|| head(words(&self.given.first()?.text).into_iter()))
     }
 
     /// Gives back what the program itself holds: `closePool(pool)`, `worker.stop()`.

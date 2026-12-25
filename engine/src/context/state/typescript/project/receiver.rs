@@ -34,7 +34,11 @@ pub fn judge(classes: &Classes, receiver: &Receiver, owner: usize) -> Verdict {
         Chain::Misses => {
             let inherited = !matches!(classes.inherits(owner, class), Chain::Misses);
             let shaped = typed && !classes.list[class].nominal;
-            if shaped || ((typed || this) && inherited) { Verdict::Unsure } else { Verdict::NotOurs }
+            if shaped || ((typed || this) && inherited) {
+                Verdict::Unsure
+            } else {
+                Verdict::NotOurs
+            }
         }
     }
 }
@@ -61,7 +65,10 @@ fn scope(node: Node) -> Scope {
 }
 
 fn encloses(kind: &str) -> bool {
-    let block = matches!(kind, "Program" | "BlockStatement" | "StaticBlock" | "SwitchStatement" | "CatchClause");
+    let block = matches!(
+        kind,
+        "Program" | "BlockStatement" | "StaticBlock" | "SwitchStatement" | "CatchClause"
+    );
     block || kind.starts_with("For") || kind.contains("Function")
 }
 
@@ -70,7 +77,10 @@ fn hoists(kind: &str) -> bool {
 }
 
 fn this_parameter(function: Node) -> Option<Node> {
-    function.nodes("params").into_iter().find(|it| it.text("name").is_some_and(|name| name == "this"))
+    function
+        .nodes("params")
+        .into_iter()
+        .find(|it| it.text("name").is_some_and(|name| name == "this"))
 }
 
 pub struct Bindings<'c> {
@@ -81,7 +91,8 @@ pub struct Bindings<'c> {
 
 impl<'c> Bindings<'c> {
     fn class(&self, name: Option<String>, made: impl Fn(usize) -> Receiver) -> Receiver {
-        name.and_then(|name| self.classes.named(self.file, &name)).map_or(Receiver::Unknown, made)
+        name.and_then(|name| self.classes.named(self.file, &name))
+            .map_or(Receiver::Unknown, made)
     }
 
     pub fn annotated(&self, node: Node) -> Option<Receiver> {
@@ -98,7 +109,10 @@ impl<'c> Bindings<'c> {
     }
 
     fn bind(&mut self, scope: &Scope, name: String, receiver: Receiver) {
-        let entry = self.found.entry((scope.clone(), name)).or_insert_with(|| receiver.clone());
+        let entry = self
+            .found
+            .entry((scope.clone(), name))
+            .or_insert_with(|| receiver.clone());
         if *entry != receiver {
             *entry = Receiver::Unknown;
         }
@@ -118,7 +132,11 @@ impl<'c> Bindings<'c> {
     }
 
     pub fn of(classes: &'c Classes, file: usize, program: Node) -> Bindings<'c> {
-        let mut found = Bindings { classes, file, found: HashMap::new() };
+        let mut found = Bindings {
+            classes,
+            file,
+            found: HashMap::new(),
+        };
         for node in program.descendants() {
             match node.kind() {
                 "VariableDeclarator" => {
@@ -138,7 +156,9 @@ impl<'c> Bindings<'c> {
                     }
                 }
                 "CatchClause" => {
-                    node.node("param").into_iter().for_each(|it| found.pattern(&scope(node), it, None));
+                    node.node("param")
+                        .into_iter()
+                        .for_each(|it| found.pattern(&scope(node), it, None));
                 }
                 _ => {}
             }
@@ -150,7 +170,9 @@ impl<'c> Bindings<'c> {
         let name = node.text("name").unwrap_or_default().into_owned();
         let mut scopes = node.ancestors().filter(|it| encloses(it.kind()));
         let bound = scopes.find_map(|it| self.found.get(&(scope(it), name.clone())));
-        bound.cloned().unwrap_or_else(|| self.class(Some(name), Receiver::Exact))
+        bound
+            .cloned()
+            .unwrap_or_else(|| self.class(Some(name), Receiver::Exact))
     }
 
     fn this(&self, node: Node) -> Receiver {
@@ -172,7 +194,9 @@ impl<'c> Bindings<'c> {
     }
 
     fn declared_this(&self, function: Node) -> Receiver {
-        this_parameter(function).and_then(|it| self.annotated(it)).unwrap_or(Receiver::Unknown)
+        this_parameter(function)
+            .and_then(|it| self.annotated(it))
+            .unwrap_or(Receiver::Unknown)
     }
 
     pub fn variable(&self, node: Node) -> bool {
@@ -182,14 +206,18 @@ impl<'c> Bindings<'c> {
     }
 
     fn property(&self, node: Node, name: &str) -> Receiver {
-        let holder = node.ancestors().find(|it| matches!(it.kind(), "ClassDeclaration" | "ClassExpression"));
+        let holder = node
+            .ancestors()
+            .find(|it| matches!(it.kind(), "ClassDeclaration" | "ClassExpression"));
         let Some(holder) = holder else { return Receiver::Unknown };
         let declared = members(holder).into_iter().filter(|it| it.is("PropertyDefinition"));
         let mut declared = declared.filter(|it| text(*it, "key").is_some_and(|key| key == name));
         let parameter = parameter_properties(holder).into_iter().filter_map(binding);
         let mut parameter = parameter.filter(|it| it.text("name").is_some_and(|key| key == name));
         let found = declared.next().and_then(|it| self.annotated(it));
-        found.or_else(|| parameter.next().and_then(|it| self.annotated(it))).unwrap_or(Receiver::Unknown)
+        found
+            .or_else(|| parameter.next().and_then(|it| self.annotated(it)))
+            .unwrap_or(Receiver::Unknown)
     }
 
     pub fn of_object(&self, object: Node) -> Receiver {
@@ -197,9 +225,9 @@ impl<'c> Bindings<'c> {
             "ThisExpression" => self.this(object),
             "Identifier" => self.name(object),
             "NewExpression" => self.value(object),
-            "TSNonNullExpression" | "ParenthesizedExpression" => {
-                object.node("expression").map_or(Receiver::Unknown, |it| self.of_object(it))
-            }
+            "TSNonNullExpression" | "ParenthesizedExpression" => object
+                .node("expression")
+                .map_or(Receiver::Unknown, |it| self.of_object(it)),
             "MemberExpression" if object.node("object").is_some_and(|it| it.is("ThisExpression")) => {
                 text(object, "property").map_or(Receiver::Unknown, |name| self.property(object, &name))
             }

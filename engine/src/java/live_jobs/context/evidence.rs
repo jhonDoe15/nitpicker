@@ -12,8 +12,21 @@ use std::sync::LazyLock;
 use tree_sitter::Node;
 
 /// Text of a test method that waits until a result is there, whichever run brought it.
-const WAITS: [&str; 7] = ["sleep(", "await", "Awaitility", "untilAsserted", "timeout(", "eventually", "waitFor"];
-const REPEATS: [&str; 4] = ["for_statement", "enhanced_for_statement", "while_statement", "do_statement"];
+const WAITS: [&str; 7] = [
+    "sleep(",
+    "await",
+    "Awaitility",
+    "untilAsserted",
+    "timeout(",
+    "eventually",
+    "waitFor",
+];
+const REPEATS: [&str; 4] = [
+    "for_statement",
+    "enhanced_for_statement",
+    "while_statement",
+    "do_statement",
+];
 const MAX_HELPERS: usize = 10;
 
 /// An annotation that rolls the test back in a transaction of its own, or skips it.
@@ -58,7 +71,9 @@ fn with_helpers<'f>(file: &'f SourceFile, method: Node) -> Option<Vec<&'f str>> 
                 return None;
             }
             read.extend(
-                own.into_iter().filter(|own| read.iter().all(|known| known.id() != own.id())).collect::<Vec<_>>(),
+                own.into_iter()
+                    .filter(|own| read.iter().all(|known| known.id() != own.id()))
+                    .collect::<Vec<_>>(),
             );
         }
     }
@@ -73,14 +88,21 @@ fn named(file: &SourceFile, declaration: Node, name: &str) -> bool {
 pub fn is_settled(project: &JavaProject, file: &SourceFile, method: Node) -> bool {
     let own = |name: &str| {
         let ending = format!(".{name}");
-        let mut sources = project.sources.iter().filter(|(class, _)| *class == name || class.ends_with(&ending));
+        let mut sources = project
+            .sources
+            .iter()
+            .filter(|(class, _)| *class == name || class.ends_with(&ending));
         sources.any(|(_, path)| HAS_APART.is_match(&std::fs::read_to_string(path).unwrap_or_default()))
     };
-    let Some(texts) = with_helpers(file, method) else { return true };
+    let Some(texts) = with_helpers(file, method) else {
+        return true;
+    };
     let waits = |text: &str| WAITS.iter().any(|mark| text.contains(mark));
     let holds = |text: &str| text.contains("TestTransaction") || text.contains(".getTransaction(");
     texts.into_iter().any(|text| waits(text) || holds(text))
-        || annotations(file, method).iter().any(|(name, _)| APART.is_match(name) || own(name))
+        || annotations(file, method)
+            .iter()
+            .any(|(name, _)| APART.is_match(name) || own(name))
 }
 
 /// Whether the call runs in the test's own thread and outside of what another call wraps around it: a transaction, an
@@ -128,7 +150,9 @@ impl<'f> Expected<'f> {
                 return;
             }
             if node.end_byte() <= call.start_byte() {
-                expected.untaken.extend(untaken(file, node).filter(|_| only_reads_between(file, node, call)));
+                expected
+                    .untaken
+                    .extend(untaken(file, node).filter(|_| only_reads_between(file, node, call)));
                 return;
             }
             expected.result |= needs_result(file, call, node);
@@ -164,12 +188,16 @@ fn untaken<'f>(file: &'f SourceFile, assertion: Node) -> Option<(String, &'f str
             given.into_iter().find_map(|value| checks::state(file, value))
         }
     };
-    state.filter(|state| checks::is_untaken(state)).map(|state| (read.store, state))
+    state
+        .filter(|state| checks::is_untaken(state))
+        .map(|state| (read.store, state))
 }
 
 /// Whether nothing between an assertion and the run may make rows due that were not before.
 fn only_reads_between(file: &SourceFile, assertion: Node, call: Node) -> bool {
-    let Some(method) = enclosing_method(call) else { return false };
+    let Some(method) = enclosing_method(call) else {
+        return false;
+    };
     let mut reads = true;
     walk(method, |node| {
         let between = node.start_byte() >= assertion.end_byte() && node.end_byte() <= call.start_byte();
@@ -199,7 +227,9 @@ fn needs_result(file: &SourceFile, call: Node, assertion: Node) -> bool {
 
 /// Whether the assertion needs a finished state in a row read after the call, a state the test did not write itself.
 fn needs_finished(file: &SourceFile, call: Node, assertion: Node) -> bool {
-    let Some(check) = checks::read(file, assertion) else { return false };
+    let Some(check) = checks::read(file, assertion) else {
+        return false;
+    };
     let Claim::State(state) = check.claim else { return false };
     let body = enclosing_method(call).and_then(|method| method.field("body"));
     let before = body.map_or("", |body| &file.text[body.start_byte()..call.start_byte()]);

@@ -6,7 +6,9 @@
 use std::process::Command;
 
 const SOURCES: &[(&str, &str)] = &[
-    ("acct/Signup.java", "package acct;
+    (
+        "acct/Signup.java",
+        "package acct;
 
 import kit.Letters;
 
@@ -16,8 +18,11 @@ public class Signup {
         return user + \":\" + password.length();
     }
 }
-"),
-    ("game/Board.java", "package game;
+",
+    ),
+    (
+        "game/Board.java",
+        "package game;
 
 import kit.Dice;
 
@@ -27,8 +32,11 @@ public class Board {
         return score * 2;
     }
 }
-"),
-    ("kit/Dice.java", "package kit;
+",
+    ),
+    (
+        "kit/Dice.java",
+        "package kit;
 
 import java.util.Random;
 
@@ -39,8 +47,11 @@ public class Dice {
         return FACES.nextInt(6) + 1;
     }
 }
-"),
-    ("kit/Letters.java", "package kit;
+",
+    ),
+    (
+        "kit/Letters.java",
+        "package kit;
 
 import java.util.Random;
 
@@ -56,11 +67,16 @@ public class Letters {
         return out.toString();
     }
 }
-"),
+",
+    ),
 ];
 
 fn findings(flags: &[&str]) -> Vec<String> {
-    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-random-callers-{}-{}", flags.len(), std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "nitpicker-spotbugs-random-callers-{}-{}",
+        flags.len(),
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     for (file, source) in SOURCES {
         let path = dir.join(file);
@@ -68,16 +84,34 @@ fn findings(flags: &[&str]) -> Vec<String> {
         std::fs::write(path, source).expect("write");
     }
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).args(flags).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_SpotBugs", "--out"])
+        .arg(&out)
+        .args(flags)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<String> = report["findings"]
         .as_array()
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"].as_str() == Some("PREDICTABLE_RANDOM"))
-        .map(|finding| format!("{}:{}", finding["file"].as_str().expect("file").rsplit('/').next().expect("name"), finding["line"]))
+        .map(|finding| {
+            format!(
+                "{}:{}",
+                finding["file"]
+                    .as_str()
+                    .expect("file")
+                    .rsplit('/')
+                    .next()
+                    .expect("name"),
+                finding["line"]
+            )
+        })
         .collect();
     found.sort();
     found

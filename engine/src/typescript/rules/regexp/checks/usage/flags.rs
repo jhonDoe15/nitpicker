@@ -12,8 +12,23 @@ use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
 
 const OWNED: &str = "The flags of this RegExp literal are useless because only the source of the regex is used.";
-const LOOPS: [&str; 5] = ["WhileStatement", "DoWhileStatement", "ForStatement", "ForInStatement", "ForOfStatement"];
-const METHODS: [(&str, usize); 8] = [("search", 1), ("split", 1), ("test", 1), ("exec", 1), ("match", 1), ("matchAll", 1), ("replace", 2), ("replaceAll", 2)];
+const LOOPS: [&str; 5] = [
+    "WhileStatement",
+    "DoWhileStatement",
+    "ForStatement",
+    "ForInStatement",
+    "ForOfStatement",
+];
+const METHODS: [(&str, usize); 8] = [
+    ("search", 1),
+    ("split", 1),
+    ("test", 1),
+    ("exec", 1),
+    ("match", 1),
+    ("matchAll", 1),
+    ("replace", 2),
+    ("replaceAll", 2),
+];
 
 /// Where a node is met: its code path and the innermost loop or loop statement around it there.
 type Place = (u32, Option<u32>);
@@ -87,7 +102,13 @@ impl<'v> Walker<'_, '_, '_, '_, 'v> {
                 continue;
             }
             let at = state.list.len();
-            let mut reference = Reference { regexp: index, define: None, reads: Vec::new(), used: Vec::new(), track: true };
+            let mut reference = Reference {
+                regexp: index,
+                define: None,
+                reads: Vec::new(),
+                used: Vec::new(),
+                track: true,
+            };
             state.map.insert(regexp.node.index, at);
             for found in &found {
                 match found {
@@ -105,15 +126,23 @@ impl<'v> Walker<'_, '_, '_, '_, 'v> {
     }
 
     fn method_call(&mut self, call: Node<'v>) {
-        let Some((object, name)) = known_method(call, &METHODS) else { return };
+        let Some((object, name)) = known_method(call, &METHODS) else {
+            return;
+        };
         let first = call.nodes("arguments").first().copied();
         let place = self.place();
         let tracker = self.tracker;
         for state in &mut self.flags {
             let short_circuit = state.short_circuit;
-            let target = if matches!(name.as_str(), "test" | "exec") { Some(object) } else { first };
+            let target = if matches!(name.as_str(), "test" | "exec") {
+                Some(object)
+            } else {
+                first
+            };
             let Some(target) = target else { continue };
-            let Some(&at) = state.map.get(&target.index) else { continue };
+            let Some(&at) = state.map.get(&target.index) else {
+                continue;
+            };
             let reference = &mut state.list[at];
             match name.as_str() {
                 "search" | "split" => {
@@ -211,25 +240,67 @@ fn global_message(reference: &Reference) -> Option<&'static str> {
     Some(match reference.used.as_slice() {
         [("split", _)] => "The 'g' flag is unnecessary because 'String.prototype.split' ignores the 'g' flag.",
         [("search", _)] => "The 'g' flag is unnecessary because 'String.prototype.search' ignores the 'g' flag.",
-        [("exec", nodes)] if nodes.len() == 1 => "The 'g' flag is unnecessary because the regex is used only once in 'RegExp.prototype.exec'.",
-        [("test", nodes)] if nodes.len() == 1 => "The 'g' flag is unnecessary because the regex is used only once in 'RegExp.prototype.test'.",
+        [("exec", nodes)] if nodes.len() == 1 => {
+            "The 'g' flag is unnecessary because the regex is used only once in 'RegExp.prototype.exec'."
+        }
+        [("test", nodes)] if nodes.len() == 1 => {
+            "The 'g' flag is unnecessary because the regex is used only once in 'RegExp.prototype.test'."
+        }
         _ => "The 'g' flag is unnecessary because the regex does not use global search.",
     })
 }
 
-pub fn check<'v>(text: &str, scopes: &Scopes<'_, 'v>, tracker: &Tracker<'_, '_, 'v>, program: Node<'v>, found: &[Found<'v>], parsed: &[Option<Pattern>], reports: &mut Vec<(&'static str, Span, String)>) {
+pub fn check<'v>(
+    text: &str,
+    scopes: &Scopes<'_, 'v>,
+    tracker: &Tracker<'_, '_, 'v>,
+    program: Node<'v>,
+    found: &[Found<'v>],
+    parsed: &[Option<Pattern>],
+    reports: &mut Vec<(&'static str, Span, String)>,
+) {
     owned(found, parsed, reports);
-    let valid: Vec<usize> = (0..found.len()).filter(|index| parsed[*index].is_some() && found[*index].flags.as_deref().is_some_and(|flags| flags.contains(['g', 'y']))).collect();
+    let valid: Vec<usize> = (0..found.len())
+        .filter(|index| {
+            parsed[*index].is_some()
+                && found[*index]
+                    .flags
+                    .as_deref()
+                    .is_some_and(|flags| flags.contains(['g', 'y']))
+        })
+        .collect();
     if valid.is_empty() {
         return;
     }
-    let (literals, calls): (Vec<usize>, Vec<usize>) = valid.into_iter().partition(|index| found[*index].node.is("Literal"));
-    let literals = literals.into_iter().map(|index| (found[index].node.index, index)).collect();
+    let (literals, calls): (Vec<usize>, Vec<usize>) =
+        valid.into_iter().partition(|index| found[*index].node.is("Literal"));
+    let literals = literals
+        .into_iter()
+        .map(|index| (found[index].node.index, index))
+        .collect();
     let flags = [
-        Flag { flag: 'g', short_circuit: &["match", "matchAll", "replace", "replaceAll"], list: Vec::new(), map: HashMap::new() },
-        Flag { flag: 'y', short_circuit: &["search", "exec", "test", "match", "matchAll", "replace", "replaceAll"], list: Vec::new(), map: HashMap::new() },
+        Flag {
+            flag: 'g',
+            short_circuit: &["match", "matchAll", "replace", "replaceAll"],
+            list: Vec::new(),
+            map: HashMap::new(),
+        },
+        Flag {
+            flag: 'y',
+            short_circuit: &["search", "exec", "test", "match", "matchAll", "replace", "replaceAll"],
+            list: Vec::new(),
+            map: HashMap::new(),
+        },
     ];
-    let mut walker = Walker { scopes, tracker, found, calls, literals, stack: Vec::new(), flags };
+    let mut walker = Walker {
+        scopes,
+        tracker,
+        found,
+        calls,
+        literals,
+        stack: Vec::new(),
+        flags,
+    };
     walk(program, &mut walker);
     for state in &walker.flags {
         for reference in &state.list {
@@ -239,11 +310,19 @@ pub fn check<'v>(text: &str, scopes: &Scopes<'_, 'v>, tracker: &Tracker<'_, '_, 
             let message = if state.flag == 'g' {
                 global_message(reference)
             } else {
-                reference.reads.iter().all(|(_, read)| read.marked).then_some("The 'y' flag is unnecessary because 'String.prototype.split' ignores the 'y' flag.")
+                reference
+                    .reads
+                    .iter()
+                    .all(|(_, read)| read.marked)
+                    .then_some("The 'y' flag is unnecessary because 'String.prototype.split' ignores the 'y' flag.")
             };
             if let Some(message) = message {
                 let regexp = &found[reference.regexp];
-                reports.push((USELESS_FLAG, flag_span(text, regexp.node, regexp.flags_node, state.flag), message.to_string()));
+                reports.push((
+                    USELESS_FLAG,
+                    flag_span(text, regexp.node, regexp.flags_node, state.flag),
+                    message.to_string(),
+                ));
             }
         }
     }
@@ -252,7 +331,9 @@ pub fn check<'v>(text: &str, scopes: &Scopes<'_, 'v>, tracker: &Tracker<'_, '_, 
 /// `createOwnedRegExpFlagsVisitor`: a literal whose flags a `RegExp` call drops, reading only its source.
 fn owned(found: &[Found], parsed: &[Option<Pattern>], reports: &mut Vec<(&'static str, Span, String)>) {
     for (regexp, pattern) in found.iter().zip(parsed) {
-        let (Some(_), Some(source)) = (pattern, &regexp.source) else { continue };
+        let (Some(_), Some(source)) = (pattern, &regexp.source) else {
+            continue;
+        };
         if regexp.node.is("Literal") {
             continue;
         }

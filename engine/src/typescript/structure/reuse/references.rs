@@ -35,7 +35,11 @@ impl<'a> Names<'a> {
                 AstKind::IdentifierReference(identifier) => {
                     let named_only = matches!(
                         parent,
-                        Some(AstKind::ExportSpecifier(_) | AstKind::ExportDefaultDeclaration(_) | AstKind::TSExportAssignment(_))
+                        Some(
+                            AstKind::ExportSpecifier(_)
+                                | AstKind::ExportDefaultDeclaration(_)
+                                | AstKind::TSExportAssignment(_)
+                        )
                     );
                     if !named_only {
                         references.push((node.start, identifier.name.as_str()));
@@ -89,7 +93,11 @@ impl<'a> Names<'a> {
         for (at, name) in &references {
             reads.entry(name).or_insert((*at, *at)).1 = *at;
         }
-        Names { references, declared, reads }
+        Names {
+            references,
+            declared,
+            reads,
+        }
     }
 
     pub fn declared_in(&self, span: Span) -> impl Iterator<Item = &'a str> + '_ {
@@ -99,14 +107,20 @@ impl<'a> Names<'a> {
     /// Names read inside the spans and declared in none of them, each once, in JavaScript's sort order.
     pub fn free(&self, spans: &[Span]) -> Vec<&'a str> {
         let declared: std::collections::HashSet<&str> = spans.iter().flat_map(|span| self.declared_in(*span)).collect();
-        let mut free: Vec<&str> =
-            spans.iter().flat_map(|span| within(&self.references, *span)).map(|(_, name)| *name).filter(|name| !declared.contains(name)).collect();
+        let mut free: Vec<&str> = spans
+            .iter()
+            .flat_map(|span| within(&self.references, *span))
+            .map(|(_, name)| *name)
+            .filter(|name| !declared.contains(name))
+            .collect();
         free.sort_unstable_by(|left, right| by_code_unit(left, right));
         free.dedup();
         free
     }
 
     pub fn read_outside(&self, name: &str, span: Span) -> bool {
-        self.reads.get(name).is_some_and(|(first, last)| *first < span.0 || *last >= span.1)
+        self.reads
+            .get(name)
+            .is_some_and(|(first, last)| *first < span.0 || *last >= span.1)
     }
 }

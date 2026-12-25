@@ -31,7 +31,9 @@ fn callee_name(callee: Node) -> Option<String> {
 
 /// `isPackageLookup`.
 pub fn is_package_lookup(call: Node) -> bool {
-    let Some(callee) = call.node("callee").map(plain) else { return false };
+    let Some(callee) = call.node("callee").map(plain) else {
+        return false;
+    };
     let name = callee_name(callee).unwrap_or_default();
     if name == "resolve" {
         return callee.is("MemberExpression") && callee.node("object").is_some_and(is_require_source);

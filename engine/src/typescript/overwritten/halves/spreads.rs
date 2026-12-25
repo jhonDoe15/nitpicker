@@ -40,7 +40,9 @@ pub struct Setter<'b> {
 
 impl Setter<'_> {
     pub fn asks(&self, input: &[Part]) -> bool {
-        self.terms.iter().any(|term| matches!(&term.kind, Kind::Has(path) if path == input))
+        self.terms
+            .iter()
+            .any(|term| matches!(&term.kind, Kind::Has(path) if path == input))
     }
 }
 
@@ -89,8 +91,10 @@ impl<'b> Inputs<'_, 'b> {
             Expression::Identifier(identifier) if left > 0 => {
                 let init = self.nodes.initializer(identifier)?;
                 let symbol = self.nodes.symbol(identifier)?;
-                let only_spread =
-                    self.nodes.uses(symbol).all(|id| matches!(self.nodes.above(id).1, AstKind::SpreadElement(_)));
+                let only_spread = self
+                    .nodes
+                    .uses(symbol)
+                    .all(|id| matches!(self.nodes.above(id).1, AstKind::SpreadElement(_)));
                 only_spread.then(|| self.optional(init, left - 1))?
             }
             _ => None,
@@ -180,13 +184,21 @@ impl<'b> Inputs<'_, 'b> {
 }
 
 pub fn entries<'b>(inputs: &Inputs<'_, 'b>, object: &'b ObjectExpression<'b>) -> Vec<Entry<'b>> {
-    let entries = object.properties.iter().enumerate().map(|(at, property)| match property {
-        ObjectPropertyKind::SpreadProperty(spread) => {
-            Entry { at, plain: None, setters: inputs.setters(at, &spread.argument) }
-        }
-        ObjectPropertyKind::ObjectProperty(property) => {
-            Entry { at, plain: inputs.key(&property.key, property.computed), setters: Vec::new() }
-        }
-    });
+    let entries = object
+        .properties
+        .iter()
+        .enumerate()
+        .map(|(at, property)| match property {
+            ObjectPropertyKind::SpreadProperty(spread) => Entry {
+                at,
+                plain: None,
+                setters: inputs.setters(at, &spread.argument),
+            },
+            ObjectPropertyKind::ObjectProperty(property) => Entry {
+                at,
+                plain: inputs.key(&property.key, property.computed),
+                setters: Vec::new(),
+            },
+        });
     entries.collect()
 }

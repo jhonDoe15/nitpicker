@@ -11,7 +11,11 @@ const THINGS: [&str; 5] = ["browser", "client", "dom", "node", "server"];
 
 pub fn named_side(name: &str) -> Option<Side> {
     let plain = name.to_ascii_lowercase().replace('_', "");
-    match plain.trim_start_matches("is").trim_start_matches("on").trim_start_matches("in").trim_start_matches("running")
+    match plain
+        .trim_start_matches("is")
+        .trim_start_matches("on")
+        .trim_start_matches("in")
+        .trim_start_matches("running")
     {
         "server" | "serverside" | "ssr" | "node" => Some(Side::Server),
         "browser" | "client" | "clientside" | "canusedom" | "hasdom" | "dom" | "hydrated" => Some(Side::Browser),
@@ -33,7 +37,10 @@ fn is_flag(module: &Module, symbol: SymbolId) -> bool {
         AstKind::VariableDeclarator(declarator) => {
             let init = declarator.init.as_ref().map(Expression::get_inner_expression);
             is_boolean(declarator.type_annotation.as_ref().map(|note| &note.type_annotation))
-                || matches!(init, Some(Expression::BooleanLiteral(_) | Expression::BinaryExpression(_)))
+                || matches!(
+                    init,
+                    Some(Expression::BooleanLiteral(_) | Expression::BinaryExpression(_))
+                )
                 || matches!(init, Some(Expression::UnaryExpression(unary))
                     if unary.operator == UnaryOperator::LogicalNot)
         }

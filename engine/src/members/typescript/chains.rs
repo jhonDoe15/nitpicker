@@ -19,7 +19,9 @@ fn member(value: &Expression) -> Option<(String, Option<String>)> {
     match value.get_inner_expression() {
         Expression::StringLiteral(text) => Some((text.value.as_str()?.to_string(), None)),
         Expression::StaticMemberExpression(member) => {
-            let Expression::Identifier(owner) = member.object.get_inner_expression() else { return None };
+            let Expression::Identifier(owner) = member.object.get_inner_expression() else {
+                return None;
+            };
             let typed = owner.name.starts_with(char::is_uppercase);
             typed.then(|| (member.property.name.to_string(), Some(owner.name.to_string())))
         }
@@ -40,10 +42,20 @@ impl<'a> Source<'_, 'a> {
         for (subject, other) in [(left, right), (right, left)] {
             let written = || self.text(subject.span());
             if absent(other) {
-                return Some(Compared { test: Test::absent(written()), subject });
+                return Some(Compared {
+                    test: Test::absent(written()),
+                    subject,
+                });
             }
             if let Some((name, owner)) = member(other).filter(|_| member(subject).is_none()) {
-                return Some(Compared { test: Test { subject: written(), named: vec![name], owner }, subject });
+                return Some(Compared {
+                    test: Test {
+                        subject: written(),
+                        named: vec![name],
+                        owner,
+                    },
+                    subject,
+                });
             }
         }
         None
@@ -57,12 +69,21 @@ impl<'a> Source<'_, 'a> {
             },
             Expression::UnaryExpression(not) if not.operator == UnaryOperator::LogicalNot => {
                 let subject = not.argument.without_parentheses();
-                matches!(subject, Expression::Identifier(_) | Expression::StaticMemberExpression(_))
-                    .then(|| Compared { test: Test::absent(self.text(subject.span())), subject })
+                matches!(
+                    subject,
+                    Expression::Identifier(_) | Expression::StaticMemberExpression(_)
+                )
+                .then(|| Compared {
+                    test: Test::absent(self.text(subject.span())),
+                    subject,
+                })
             }
             Expression::LogicalExpression(either) if either.operator == LogicalOperator::Or => {
                 let (first, second) = (self.compared(&either.left)?, self.compared(&either.right)?);
-                Some(Compared { test: first.test.or(second.test)?, subject: first.subject })
+                Some(Compared {
+                    test: first.test.or(second.test)?,
+                    subject: first.subject,
+                })
             }
             _ => None,
         }
@@ -70,13 +91,19 @@ impl<'a> Source<'_, 'a> {
 
     fn line_and_column(&self, span: Span) -> (usize, usize) {
         let lines = &self.parsed.lines;
-        (lines.line(span.start) as usize, lines.column_utf16(self.parsed.text, span.start) as usize + 1)
+        (
+            lines.line(span.start) as usize,
+            lines.column_utf16(self.parsed.text, span.start) as usize + 1,
+        )
     }
 
     fn around(&self, id: NodeId) -> String {
         let nodes = self.semantic.nodes();
         let around = nodes.ancestors(id).map(|above| above.kind()).find(|above| {
-            matches!(above, AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) | AstKind::Program(_))
+            matches!(
+                above,
+                AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) | AstKind::Program(_)
+            )
         });
         around.map(|above| self.text(above.span())).unwrap_or_default()
     }
@@ -148,7 +175,14 @@ fn chain<'b, 'a>(source: &Source<'_, 'a>, first: &'b IfStatement<'a>) -> Chain<'
     }
     let arms = tests.len();
     let leaves = all_leave && otherwise.is_none();
-    Chain { test: joined(tests), subject, arms, leaves, otherwise, conditions: conditions.join(" ") }
+    Chain {
+        test: joined(tests),
+        subject,
+        arms,
+        leaves,
+        otherwise,
+        conditions: conditions.join(" "),
+    }
 }
 
 /// The decisions in one list of statements.
@@ -162,8 +196,12 @@ fn statements<'a>(source: &Source<'_, 'a>, id: NodeId, list: &[Statement<'a>], f
         .collect();
     let around = source.around(id);
     for (at, chain) in chains.iter().enumerate() {
-        let Some(chain) = chain.as_ref().filter(|chain| !chain.leaves) else { continue };
-        let (Some(test), Some(subject)) = (chain.test.clone(), chain.subject) else { continue };
+        let Some(chain) = chain.as_ref().filter(|chain| !chain.leaves) else {
+            continue;
+        };
+        let (Some(test), Some(subject)) = (chain.test.clone(), chain.subject) else {
+            continue;
+        };
         if chain.otherwise.is_none() && chain.arms < 2 || source.narrowed(id, &test.subject) {
             continue;
         }
@@ -172,8 +210,14 @@ fn statements<'a>(source: &Source<'_, 'a>, id: NodeId, list: &[Statement<'a>], f
             None => (list[at].span(), Form::NoBranch),
         };
         let mut one = source.found(test, subject, span, form);
-        one.fallback = chain.otherwise.map(|otherwise| source.text(otherwise.span())).unwrap_or_default();
-        one.after = list.get(at + 1).map(|next| source.text(next.span())).unwrap_or_default();
+        one.fallback = chain
+            .otherwise
+            .map(|otherwise| source.text(otherwise.span()))
+            .unwrap_or_default();
+        one.after = list
+            .get(at + 1)
+            .map(|next| source.text(next.span()))
+            .unwrap_or_default();
         one.around.clone_from(&around);
         found.push(one);
     }
@@ -188,7 +232,9 @@ fn statements<'a>(source: &Source<'_, 'a>, id: NodeId, list: &[Statement<'a>], f
         })
         .collect();
     for (first, end, test) in runs(&arms) {
-        let Some(subject) = chains[first].as_ref().and_then(|chain| chain.subject) else { continue };
+        let Some(subject) = chains[first].as_ref().and_then(|chain| chain.subject) else {
+            continue;
+        };
         if source.narrowed(id, &test.subject) {
             continue;
         }

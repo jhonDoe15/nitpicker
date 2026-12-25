@@ -6,13 +6,17 @@ const DEEPEST: usize = 16;
 
 impl Project<'_> {
     fn constant(&self, from: usize, written: &Constant, depth: usize) -> Option<Constant> {
-        let Some(rest) = written.strip_prefix(IMPORTED) else { return Some(written.clone()) };
+        let Some(rest) = written.strip_prefix(IMPORTED) else {
+            return Some(written.clone());
+        };
         if depth > DEEPEST {
             return None;
         }
         let mut parts = rest.split(IMPORTED);
         let (source, name, member) = (parts.next()?, parts.next()?, parts.next());
-        let Target::Project(targets) = self.target(from, source) else { return None };
+        let Target::Project(targets) = self.target(from, source) else {
+            return None;
+        };
         let (file, local) = targets.into_iter().find_map(|at| self.origin(at, name))?;
         let found = &self.files[*file];
         match member {
@@ -20,7 +24,10 @@ impl Project<'_> {
                 let shown = || Constant::member(format!("{local}.{member}"), found.file.clone());
                 found.enums.contains(local).then(shown)
             }
-            None => found.constants.get(local).and_then(|value| self.constant(*file, value, depth + 1)),
+            None => found
+                .constants
+                .get(local)
+                .and_then(|value| self.constant(*file, value, depth + 1)),
         }
     }
 
@@ -46,7 +53,9 @@ impl Project<'_> {
                 Use::Method { constants, .. } => constants.iter_mut().for_each(settle),
                 Use::Passed { into, file, others, .. } => {
                     others.iter_mut().for_each(settle);
-                    let Some(source) = file.as_deref().and_then(|file| file.strip_prefix(IMPORTED)) else { continue };
+                    let Some(source) = file.as_deref().and_then(|file| file.strip_prefix(IMPORTED)) else {
+                        continue;
+                    };
                     let origin = match self.target(from, source) {
                         Target::Project(targets) => targets.into_iter().find_map(|at| self.origin(at, into)),
                         _ => None,

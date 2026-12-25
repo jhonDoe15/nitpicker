@@ -28,7 +28,12 @@ fn plain_name<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Strin
 }
 
 pub fn unescaped(mut name: String) -> String {
-    if let Some(private) = name.strip_prefix("__#").and_then(|rest| rest.split_once('@')).map(|(_, private)| private).filter(|private| private.starts_with('#')) {
+    if let Some(private) = name
+        .strip_prefix("__#")
+        .and_then(|rest| rest.split_once('@'))
+        .map(|(_, private)| private)
+        .filter(|private| private.starts_with('#'))
+    {
         return private.to_string();
     }
     if name.starts_with("___") {
@@ -147,10 +152,17 @@ impl Server {
             .and_then(|projects| projects.iter().find(|project| project["configFileName"] == tsconfig))
             .ok_or_else(|| format!("{tsconfig} is not among the opened projects"))?;
         let options = &project["parsedCommandLine"]["options"];
-        let id = project["handle"].as_u64().ok_or_else(|| format!("{tsconfig} came back without a project number"))?;
+        let id = project["handle"]
+            .as_u64()
+            .ok_or_else(|| format!("{tsconfig} came back without a project number"))?;
         self.project = id;
         let root_files = project["parsedCommandLine"]["fileNames"].as_array().map(Vec::len);
-        Ok(Project { id, root_dir: options["rootDir"].as_str().map(String::from), options: options.clone(), root_files })
+        Ok(Project {
+            id,
+            root_dir: options["rootDir"].as_str().map(String::from),
+            options: options.clone(),
+            root_files,
+        })
     }
 
     /// Releases the snapshot, so the server holds no program or types until the next project is loaded.
@@ -166,73 +178,123 @@ impl Server {
 
     /// The files of the program.
     pub fn source_file_names(&mut self, project: &Project) -> Result<Vec<String>, String> {
-        self.read("getSourceFileNames", json!({ "snapshot": self.snapshot, "project": project.id }))
+        self.read(
+            "getSourceFileNames",
+            json!({ "snapshot": self.snapshot, "project": project.id }),
+        )
     }
 
     pub fn node_table(&mut self, project: &Project, file: &str) -> Result<NodeTable, String> {
         let parameters = json!({ "snapshot": self.snapshot, "project": project.id, "file": file });
-        NodeTable::read(self.channel.request("getSourceFile", parameters.to_string().as_bytes())?).map_err(|error| format!("{file}: {error}"))
+        NodeTable::read(
+            self.channel
+                .request("getSourceFile", parameters.to_string().as_bytes())?,
+        )
+        .map_err(|error| format!("{file}: {error}"))
     }
 
     pub fn symbols_at(&mut self, project: &Project, locations: &[String]) -> Result<Vec<Option<Symbol>>, String> {
         if locations.is_empty() {
             return Ok(Vec::new());
         }
-        self.read("getSymbolsAtLocations", json!({ "snapshot": self.snapshot, "project": project.id, "locations": locations }))
+        self.read(
+            "getSymbolsAtLocations",
+            json!({ "snapshot": self.snapshot, "project": project.id, "locations": locations }),
+        )
     }
 
     /// Symbols of the tokens that start at these offsets of one file: no node table needed.
     #[cfg(test)]
-    pub fn symbols_at_positions(&mut self, project: &Project, file: &str, positions: &[u32]) -> Result<Vec<Option<Symbol>>, String> {
+    pub fn symbols_at_positions(
+        &mut self,
+        project: &Project,
+        file: &str,
+        positions: &[u32],
+    ) -> Result<Vec<Option<Symbol>>, String> {
         if positions.is_empty() {
             return Ok(Vec::new());
         }
-        self.read("getSymbolsAtPositions", json!({ "snapshot": self.snapshot, "project": project.id, "file": file, "positions": positions }))
+        self.read(
+            "getSymbolsAtPositions",
+            json!({ "snapshot": self.snapshot, "project": project.id, "file": file, "positions": positions }),
+        )
     }
 
     pub fn types_at(&mut self, project: &Project, locations: &[String]) -> Result<Vec<Option<Type>>, String> {
         if locations.is_empty() {
             return Ok(Vec::new());
         }
-        self.read("getTypeAtLocations", json!({ "snapshot": self.snapshot, "project": project.id, "locations": locations }))
+        self.read(
+            "getTypeAtLocations",
+            json!({ "snapshot": self.snapshot, "project": project.id, "locations": locations }),
+        )
     }
 
     pub fn symbol_of_type(&mut self, project: &Project, kind: &Type) -> Result<Option<Symbol>, String> {
         if kind.symbol.is_none() {
             return Ok(None);
         }
-        self.read("getSymbolOfType", json!({ "snapshot": self.snapshot, "project": project.id, "objectId": kind.id }))
+        self.read(
+            "getSymbolOfType",
+            json!({ "snapshot": self.snapshot, "project": project.id, "objectId": kind.id }),
+        )
     }
 
     pub fn properties_of(&mut self, project: &Project, kind: u64) -> Result<Vec<Symbol>, String> {
-        let found: Option<Vec<Symbol>> = self.read("getPropertiesOfType", json!({ "snapshot": self.snapshot, "project": project.id, "type": kind }))?;
+        let found: Option<Vec<Symbol>> = self.read(
+            "getPropertiesOfType",
+            json!({ "snapshot": self.snapshot, "project": project.id, "type": kind }),
+        )?;
         Ok(found.unwrap_or_default())
     }
 
     pub fn property_of(&mut self, project: &Project, kind: u64, name: &str) -> Result<Option<Symbol>, String> {
-        self.read("getPropertyOfType", json!({ "snapshot": self.snapshot, "project": project.id, "type": kind, "name": name }))
+        self.read(
+            "getPropertyOfType",
+            json!({ "snapshot": self.snapshot, "project": project.id, "type": kind, "name": name }),
+        )
     }
 
-    pub fn type_of_symbol_at(&mut self, project: &Project, symbol: u64, location: &str) -> Result<Option<Type>, String> {
-        self.read("getTypeOfSymbolAtLocation", json!({ "snapshot": self.snapshot, "project": project.id, "symbol": symbol, "location": location }))
+    pub fn type_of_symbol_at(
+        &mut self,
+        project: &Project,
+        symbol: u64,
+        location: &str,
+    ) -> Result<Option<Type>, String> {
+        self.read(
+            "getTypeOfSymbolAtLocation",
+            json!({ "snapshot": self.snapshot, "project": project.id, "symbol": symbol, "location": location }),
+        )
     }
 
     /// `construct` false asks for call signatures.
     pub fn signatures_of(&mut self, project: &Project, kind: u64, construct: bool) -> Result<Vec<Signature>, String> {
-        let found: Option<Vec<Signature>> =
-            self.read("getSignaturesOfType", json!({ "snapshot": self.snapshot, "project": project.id, "type": kind, "kind": u8::from(construct) }))?;
+        let found: Option<Vec<Signature>> = self.read(
+            "getSignaturesOfType",
+            json!({ "snapshot": self.snapshot, "project": project.id, "type": kind, "kind": u8::from(construct) }),
+        )?;
         Ok(found.unwrap_or_default())
     }
 
     /// Any other question, decoded: `parameters` without the snapshot and the project.
-    pub fn answer<T: for<'de> Deserialize<'de>>(&mut self, project: &Project, method: &str, mut parameters: Value) -> Result<T, String> {
+    pub fn answer<T: for<'de> Deserialize<'de>>(
+        &mut self,
+        project: &Project,
+        method: &str,
+        mut parameters: Value,
+    ) -> Result<T, String> {
         parameters["snapshot"] = json!(self.snapshot);
         parameters["project"] = json!(project.id);
         self.read(method, parameters)
     }
 
     /// Many questions of one method in one exchange, answers in the order of the questions.
-    pub fn answer_many<T: for<'de> Deserialize<'de>>(&mut self, project: &Project, method: &str, parameters: Vec<Value>) -> Result<Vec<T>, String> {
+    pub fn answer_many<T: for<'de> Deserialize<'de>>(
+        &mut self,
+        project: &Project,
+        method: &str,
+        parameters: Vec<Value>,
+    ) -> Result<Vec<T>, String> {
         let mut payloads = Vec::with_capacity(parameters.len());
         for mut parameters in parameters {
             parameters["snapshot"] = json!(self.snapshot);
@@ -243,7 +305,10 @@ impl Server {
         let bodies = self.channel.request_many(method, &payloads)?;
         bodies
             .iter()
-            .map(|body| self.decoded(method, body).and_then(|answer| serde_json::from_value(answer).map_err(|error| format!("{method}: {error}"))))
+            .map(|body| {
+                self.decoded(method, body)
+                    .and_then(|answer| serde_json::from_value(answer).map_err(|error| format!("{method}: {error}")))
+            })
             .collect()
     }
 

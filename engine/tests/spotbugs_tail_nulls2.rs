@@ -26,7 +26,8 @@ fn run_spotbugs(name: &str, files: &[(&str, &str)]) -> BTreeSet<Row> {
         .status()
         .expect("engine runs");
     assert!(status.success(), "engine failed for {name}");
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let _ = std::fs::remove_dir_all(&dir);
     let prefix = format!("{}/", dir.display());
@@ -72,14 +73,54 @@ public class Q {
 "#;
     let found = null_findings(&run_spotbugs("positives", &[("p/Q.java", src)]));
     let expected: BTreeSet<Row> = [
-        ("p/Q.java".into(), "NP_NULL_ON_SOME_PATH".into(), 10, "Possible null pointer dereference of x in p.Q.E1_or_whl(Object, int[], int)".into()),
-        ("p/Q.java".into(), "NP_NULL_ON_SOME_PATH".into(), 11, "Possible null pointer dereference of x in p.Q.reversed_or_whl(Object)".into()),
-        ("p/Q.java".into(), "NP_NULL_ON_SOME_PATH".into(), 12, "Possible null pointer dereference of x in p.Q.or_for(Object)".into()),
-        ("p/Q.java".into(), "NP_NULL_ON_SOME_PATH".into(), 13, "Possible null pointer dereference of x in p.Q.or_do(Object)".into()),
-        ("p/Q.java".into(), "NP_NULL_ON_SOME_PATH".into(), 14, "Possible null pointer dereference of x in p.Q.parenthesized_or_whl(Object)".into()),
-        ("p/Q.java".into(), "NP_NULL_ON_SOME_PATH".into(), 15, "Possible null pointer dereference of x in p.Q.nested_and_or_whl(Object)".into()),
-        ("p/Q.java".into(), "NP_NULL_ON_SOME_PATH".into(), 16, "Possible null pointer dereference of x in p.Q.field_deref_or_whl(Q$Box)".into()),
-        ("p/Q.java".into(), "NP_NULL_ON_SOME_PATH".into(), 17, "Possible null pointer dereference of Q.obj in p.Q.member_or_whl()".into()),
+        (
+            "p/Q.java".into(),
+            "NP_NULL_ON_SOME_PATH".into(),
+            10,
+            "Possible null pointer dereference of x in p.Q.E1_or_whl(Object, int[], int)".into(),
+        ),
+        (
+            "p/Q.java".into(),
+            "NP_NULL_ON_SOME_PATH".into(),
+            11,
+            "Possible null pointer dereference of x in p.Q.reversed_or_whl(Object)".into(),
+        ),
+        (
+            "p/Q.java".into(),
+            "NP_NULL_ON_SOME_PATH".into(),
+            12,
+            "Possible null pointer dereference of x in p.Q.or_for(Object)".into(),
+        ),
+        (
+            "p/Q.java".into(),
+            "NP_NULL_ON_SOME_PATH".into(),
+            13,
+            "Possible null pointer dereference of x in p.Q.or_do(Object)".into(),
+        ),
+        (
+            "p/Q.java".into(),
+            "NP_NULL_ON_SOME_PATH".into(),
+            14,
+            "Possible null pointer dereference of x in p.Q.parenthesized_or_whl(Object)".into(),
+        ),
+        (
+            "p/Q.java".into(),
+            "NP_NULL_ON_SOME_PATH".into(),
+            15,
+            "Possible null pointer dereference of x in p.Q.nested_and_or_whl(Object)".into(),
+        ),
+        (
+            "p/Q.java".into(),
+            "NP_NULL_ON_SOME_PATH".into(),
+            16,
+            "Possible null pointer dereference of x in p.Q.field_deref_or_whl(Q$Box)".into(),
+        ),
+        (
+            "p/Q.java".into(),
+            "NP_NULL_ON_SOME_PATH".into(),
+            17,
+            "Possible null pointer dereference of Q.obj in p.Q.member_or_whl()".into(),
+        ),
     ]
     .into_iter()
     .collect();
@@ -107,9 +148,12 @@ public class N {
 }
 "#;
     let found = null_findings(&run_spotbugs("negatives", &[("p/N.java", src)]));
-    let expected: BTreeSet<Row> = [
-        ("p/N.java".into(), "NP_ALWAYS_NULL".into(), 16, "Null pointer dereference of x in p.N.always_null(Object)".into()),
-    ]
+    let expected: BTreeSet<Row> = [(
+        "p/N.java".into(),
+        "NP_ALWAYS_NULL".into(),
+        16,
+        "Null pointer dereference of x in p.N.always_null(Object)".into(),
+    )]
     .into_iter()
     .collect();
     assert_eq!(found, expected);

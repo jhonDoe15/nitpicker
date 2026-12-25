@@ -1,8 +1,8 @@
 //! `&`, `|` and `^` of fixed-width values, read unsigned: a mask of low bits is a remainder, anything else is said
 //! bit by bit, each bit a whole unknown that is 0 or 1. `a | b` is `a + b - (a & b)` and `a ^ b` is `a + b - 2(a & b)`.
 use super::divide::floored;
-use super::ranged::{constant, difference, product, sum, Ranged};
-use super::{at_most, compared, index_of, wrapped, Derived, Vector, Width};
+use super::ranged::{Ranged, constant, difference, product, sum};
+use super::{Derived, Vector, Width, at_most, compared, index_of, wrapped};
 use crate::solver::formula::encode::Encoding;
 use crate::solver::formula::{Arith, Compare};
 use num_bigint::BigInt;
@@ -27,21 +27,34 @@ fn weighted(parts: &[Ranged]) -> Ranged {
 fn bits_of(encoding: &mut Encoding, value: &Ranged) -> Vec<Ranged> {
     let length = usize::try_from(value.most.bits()).unwrap_or(0);
     if let Some(known) = value.known() {
-        return (0..length).map(|place| constant(&BigInt::from(u8::from(known.bit(place as u64))))).collect();
+        return (0..length)
+            .map(|place| constant(&BigInt::from(u8::from(known.bit(place as u64)))))
+            .collect();
     }
     let own = match value.value.as_ref() {
         Arith::Unknown(unknown) => Some(*unknown),
         _ => None,
     };
-    if let Some(known) = own.and_then(|unknown| encoding.bits_of.get(&unknown)).filter(|known| known.len() == length) {
-        return known.iter().map(|unknown| unit(Rc::new(Arith::Unknown(*unknown)))).collect();
+    if let Some(known) = own
+        .and_then(|unknown| encoding.bits_of.get(&unknown))
+        .filter(|known| known.len() == length)
+    {
+        return known
+            .iter()
+            .map(|unknown| unit(Rc::new(Arith::Unknown(*unknown))))
+            .collect();
     }
     let mark = encoding.facts.len();
     let parts: Vec<Ranged> = (0..length).map(|_| bit(encoding)).collect();
-    encoding.facts.push(compared(Compare::Equal, &value.value, &weighted(&parts).value));
+    encoding
+        .facts
+        .push(compared(Compare::Equal, &value.value, &weighted(&parts).value));
     encoding.follows_from(mark);
     let made: Vec<usize> = parts.iter().map(index_of).collect();
-    encoding.derived.push(Derived::Bits { value: value.value.clone(), bits: made.clone() });
+    encoding.derived.push(Derived::Bits {
+        value: value.value.clone(),
+        bits: made.clone(),
+    });
     if let Some(unknown) = own {
         encoding.bits_of.insert(unknown, made);
     }
@@ -49,7 +62,11 @@ fn bits_of(encoding: &mut Encoding, value: &Ranged) -> Vec<Ranged> {
 }
 
 fn unit(value: Rc<Arith>) -> Ranged {
-    Ranged { value, least: BigInt::zero(), most: BigInt::one() }
+    Ranged {
+        value,
+        least: BigInt::zero(),
+        most: BigInt::one(),
+    }
 }
 
 fn same(left: &Ranged, right: &Ranged) -> bool {
@@ -73,13 +90,25 @@ pub fn masked(encoding: &mut Encoding, value: &Ranged, mask: &BigInt, bits: u32)
         return constant(mask);
     }
     if is_low_mask(mask) {
-        return if *mask >= value.most { value.clone() } else { floored(encoding, value, &(mask + 1)).1 };
+        return if *mask >= value.most {
+            value.clone()
+        } else {
+            floored(encoding, value, &(mask + 1)).1
+        };
     }
     let top = mask.bits();
     let lowest = mask.trailing_zeros().unwrap_or(0);
     let window = BigInt::one() << top;
-    let low = if value.most < window { value.clone() } else { floored(encoding, value, &window).1 };
-    let middle = if lowest == 0 { low } else { floored(encoding, &low, &(BigInt::one() << lowest)).0 };
+    let low = if value.most < window {
+        value.clone()
+    } else {
+        floored(encoding, value, &window).1
+    };
+    let middle = if lowest == 0 {
+        low
+    } else {
+        floored(encoding, &low, &(BigInt::one() << lowest)).0
+    };
     let parts = bits_of(encoding, &middle);
     let mut result = constant(&BigInt::zero());
     for (place, part) in parts.iter().enumerate() {
@@ -99,18 +128,34 @@ pub fn masked(encoding: &mut Encoding, value: &Ranged, mask: &BigInt, bits: u32)
 fn both(encoding: &mut Encoding, left: &Ranged, right: &Ranged) -> Ranged {
     let length = left.most.bits().min(right.most.bits());
     let window = BigInt::one() << length;
-    let low = |encoding: &mut Encoding, value: &Ranged| if value.most < window { value.clone() } else { floored(encoding, value, &window).1 };
+    let low = |encoding: &mut Encoding, value: &Ranged| {
+        if value.most < window {
+            value.clone()
+        } else {
+            floored(encoding, value, &window).1
+        }
+    };
     let (one, other) = (low(encoding, left), low(encoding, right));
     let (first, second) = (bits_of(encoding, &one), bits_of(encoding, &other));
     let mark = encoding.facts.len();
     let mut kept = Vec::new();
     for (one, other) in first.iter().zip(&second) {
         let common = bit(encoding);
-        encoding.derived.push(Derived::Common { common: index_of(&common), one: one.value.clone(), other: other.value.clone() });
-        encoding.facts.push(compared(Compare::AtMost, &common.value, &one.value));
-        encoding.facts.push(compared(Compare::AtMost, &common.value, &other.value));
+        encoding.derived.push(Derived::Common {
+            common: index_of(&common),
+            one: one.value.clone(),
+            other: other.value.clone(),
+        });
+        encoding
+            .facts
+            .push(compared(Compare::AtMost, &common.value, &one.value));
+        encoding
+            .facts
+            .push(compared(Compare::AtMost, &common.value, &other.value));
         let floor = difference(&sum(one, other), &constant(&BigInt::one()));
-        encoding.facts.push(compared(Compare::AtMost, &floor.value, &common.value));
+        encoding
+            .facts
+            .push(compared(Compare::AtMost, &floor.value, &common.value));
         kept.push(common);
     }
     encoding.follows_from(mark);
@@ -143,7 +188,11 @@ pub fn joined(encoding: &mut Encoding, operator: &str, left: &Vector, right: &Ve
         _ => difference(&total, &product(&constant(&BigInt::from(2)), &common)),
     };
     if result.known().is_none() {
-        let floor = if operator == "|" { (&first.least).max(&second.least).clone() } else { BigInt::zero() };
+        let floor = if operator == "|" {
+            (&first.least).max(&second.least).clone()
+        } else {
+            BigInt::zero()
+        };
         result.least = result.least.max(floor);
         result.most = result.most.min((&first.most + &second.most).min(top));
     }

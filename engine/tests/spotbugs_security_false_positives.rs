@@ -18,7 +18,8 @@ fn lines(rule: &str, source: &str, flags: &[&str]) -> Vec<u64> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<u64> = report["findings"]
         .as_array()
@@ -34,7 +35,12 @@ fn lines(rule: &str, source: &str, flags: &[&str]) -> Vec<u64> {
 
 /// The lines of the source that end in the mark.
 fn marked(source: &str, mark: &str) -> Vec<u64> {
-    source.lines().enumerate().filter(|(_, line)| line.ends_with(mark)).map(|(at, _)| at as u64 + 1).collect()
+    source
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| line.ends_with(mark))
+        .map(|(at, _)| at as u64 + 1)
+        .collect()
 }
 
 fn check(rule: &str, source: &str) {

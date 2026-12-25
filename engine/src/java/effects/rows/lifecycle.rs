@@ -24,7 +24,9 @@ const AUDITED: &str = "Lorg/hibernate/envers/Audited;";
 const AGGREGATE: &str = "org/springframework/data/domain/AbstractAggregateRoot";
 
 fn named(member: &dyn Fn(&str) -> bool, names: &[&str]) -> bool {
-    NAMESPACES.iter().any(|namespace| names.iter().any(|name| member(&format!("{namespace}{name};"))))
+    NAMESPACES
+        .iter()
+        .any(|namespace| names.iter().any(|name| member(&format!("{namespace}{name};"))))
 }
 
 fn has<T: Annotated>(member: &T) -> impl Fn(&str) -> bool + '_ {
@@ -64,7 +66,11 @@ pub fn skips_bulk(program: &Program, entity: &str, removal: bool) -> bool {
     let ancestors = program.index.ancestors(entity);
     for kind in std::iter::once(entity).chain(ancestors.order.iter().map(|name| &**name)) {
         let header = program.index.library(kind);
-        if header.as_ref().and_then(|header| header.class()).is_some_and(|node| declares(node, removal)) {
+        if header
+            .as_ref()
+            .and_then(|header| header.class())
+            .is_some_and(|node| declares(node, removal))
+        {
             return true;
         }
     }

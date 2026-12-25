@@ -1,9 +1,9 @@
 //! The places in instance methods that build or read the ambient form of a handed-in collaborator.
-use crate::java::helpers::arguments;
 use super::handed::{Handed, Kind};
 use super::{ID, absent, time};
 use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, children, parent, walk};
+use crate::java::helpers::arguments;
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::{Receiver, unwrap};
 use crate::java::types::scope::Resolver;
@@ -26,8 +26,20 @@ const ASYNC_STAGES: &[(&str, usize)] = &[
     ("applyToEitherAsync", 2),
 ];
 
-const CONFIGURING: &[&str] =
-    &["configure", "register", "enable", "disable", "set", "with", "add", "activate", "deactivate", "findAndRegister", "copy", "newBuilder"];
+const CONFIGURING: &[&str] = &[
+    "configure",
+    "register",
+    "enable",
+    "disable",
+    "set",
+    "with",
+    "add",
+    "activate",
+    "deactivate",
+    "findAndRegister",
+    "copy",
+    "newBuilder",
+];
 /// Accessors through which a new client or mapper is set up.
 const SETTINGS: &[&str] = &["getFactory", "getMessageConverters", "getInterceptors"];
 /// The names of a mapper that stands for the JSON mapper of the application, not for one format or purpose.
@@ -40,26 +52,42 @@ struct Site {
 }
 
 pub fn report(file: &SourceFile, resolver: &Resolver, class: Node, handed: &[Handed], out: &mut Vec<Finding>) {
-    let Some(body) = class.child_by_field_name("body") else { return };
+    let Some(body) = class.child_by_field_name("body") else {
+        return;
+    };
     let measures = OnceCell::new();
     let absent = OnceCell::new();
     walk(body, |node| {
-        if !matches!(node.kind(), "method_invocation" | "object_creation_expression") || !in_instance_method(node, body) {
+        if !matches!(node.kind(), "method_invocation" | "object_creation_expression") || !in_instance_method(node, body)
+        {
             return;
         }
         let Some(site) = site(file, resolver, node) else { return };
-        let plain = |held: &&Handed| held.kind != Kind::Mapper || PLAIN_MAPPERS.contains(&held.field.to_ascii_lowercase().as_str());
-        let Some(held) = handed.iter().filter(|held| held.kind == site.kind).find(plain) else { return };
-        if absent.get_or_init(|| absent::tested(file, body)).contains(held.field.as_str())
+        let plain = |held: &&Handed| {
+            held.kind != Kind::Mapper || PLAIN_MAPPERS.contains(&held.field.to_ascii_lowercase().as_str())
+        };
+        let Some(held) = handed.iter().filter(|held| held.kind == site.kind).find(plain) else {
+            return;
+        };
+        if absent
+            .get_or_init(|| absent::tested(file, body))
+            .contains(held.field.as_str())
             || made_by_factory(file, node)
             || site.kind == Kind::Clock && *measures.get_or_init(|| time::measures(file, resolver, body))
         {
             return;
         }
         let given = if held.inherited {
-            format!("passes `{}` to its superclass but uses `{}` here. Use what it passes on", held.field, site.used)
+            format!(
+                "passes `{}` to its superclass but uses `{}` here. Use what it passes on",
+                held.field, site.used
+            )
         } else {
-            format!("is given `{field}` but uses `{used}` here. Use `{field}`", field = held.field, used = site.used)
+            format!(
+                "is given `{field}` but uses `{used}` here. Use `{field}`",
+                field = held.field,
+                used = site.used
+            )
         };
         out.push(Finding {
             file: file.path.clone(),
@@ -96,14 +124,24 @@ fn in_instance_method(node: Node, body: Node) -> bool {
 /// What a `newX`, `createX` or `buildX` method returns is a new one on purpose.
 fn made_by_factory(file: &SourceFile, node: Node) -> bool {
     let mut at = node;
-    while let Some(up) = parent(at).filter(|up| up.kind() == "method_invocation" && up.child_by_field_name("object").is_some_and(|object| object.id() == at.id())) {
+    while let Some(up) = parent(at).filter(|up| {
+        up.kind() == "method_invocation"
+            && up
+                .child_by_field_name("object")
+                .is_some_and(|object| object.id() == at.id())
+    }) {
         at = up;
     }
-    let Some(statement) = parent(at).filter(|up| up.kind() == "return_statement") else { return false };
+    let Some(statement) = parent(at).filter(|up| up.kind() == "return_statement") else {
+        return false;
+    };
     let mut current = parent(statement);
     while let Some(up) = current {
         if up.kind() == "method_declaration" {
-            let name = up.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
+            let name = up
+                .child_by_field_name("name")
+                .map(|name| file.text_of(name))
+                .unwrap_or_default();
             return FACTORY_PREFIXES.iter().any(|prefix| name.starts_with(prefix));
         }
         current = parent(up);
@@ -119,21 +157,35 @@ fn site(file: &SourceFile, resolver: &Resolver, node: Node) -> Option<Site> {
     let count = arguments(node).len();
     let object = node.child_by_field_name("object")?;
     let receiver = resolver.receiver(unwrap(object))?;
-    let found = |kind: Kind, used: &str| Some(Site { kind, used: used.to_string() });
+    let found = |kind: Kind, used: &str| {
+        Some(Site {
+            kind,
+            used: used.to_string(),
+        })
+    };
     match receiver {
         Receiver::Static(class) => match (class.as_str(), name, count) {
             ("java.lang.System", "currentTimeMillis", 0) => found(Kind::Clock, "System.currentTimeMillis()"),
             ("java.lang.Math", "random", 0) => found(Kind::Random, "Math.random()"),
-            ("java.util.concurrent.ThreadLocalRandom", "current", 0) => found(Kind::Random, "ThreadLocalRandom.current()"),
+            ("java.util.concurrent.ThreadLocalRandom", "current", 0) => {
+                found(Kind::Random, "ThreadLocalRandom.current()")
+            }
             (FUTURE, "supplyAsync" | "runAsync", 1) => found(Kind::Executor, "the common pool"),
             ("java.net.http.HttpClient", "newHttpClient", 0) => found(Kind::HttpClient, "HttpClient.newHttpClient()"),
-            ("org.springframework.web.client.RestClient", "create", 0) => found(Kind::RestClient, "RestClient.create()"),
-            ("org.springframework.web.reactive.function.client.WebClient", "create", 0) => found(Kind::WebClient, "WebClient.create()"),
+            ("org.springframework.web.client.RestClient", "create", 0) => {
+                found(Kind::RestClient, "RestClient.create()")
+            }
+            ("org.springframework.web.reactive.function.client.WebClient", "create", 0) => {
+                found(Kind::WebClient, "WebClient.create()")
+            }
             _ => None,
         },
         Receiver::Value(kind) => {
             let stage = matches!(kind.name().as_str(), FUTURE | STAGE);
-            (stage && ASYNC_STAGES.contains(&(name, count))).then(|| Site { kind: Kind::Executor, used: format!("{name} without an executor") })
+            (stage && ASYNC_STAGES.contains(&(name, count))).then(|| Site {
+                kind: Kind::Executor,
+                used: format!("{name} without an executor"),
+            })
         }
     }
 }
@@ -159,16 +211,26 @@ fn created(file: &SourceFile, resolver: &Resolver, node: Node) -> Option<Site> {
         }
         _ => return None,
     };
-    Some(Site { kind, used: format!("new {}()", file.text_of(written)) })
+    Some(Site {
+        kind,
+        used: format!("new {}()", file.text_of(written)),
+    })
 }
 
 /// A new client or mapper that is called on the spot. One that is kept, returned or handed on, or whose first call
 /// sets it up, may be configured on purpose.
 fn used_as_built(file: &SourceFile, node: Node) -> bool {
     let Some(up) = parent(node) else { return false };
-    if up.kind() != "method_invocation" || up.child_by_field_name("object").is_none_or(|object| object.id() != node.id()) {
+    if up.kind() != "method_invocation"
+        || up
+            .child_by_field_name("object")
+            .is_none_or(|object| object.id() != node.id())
+    {
         return false;
     }
-    let name = up.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
+    let name = up
+        .child_by_field_name("name")
+        .map(|name| file.text_of(name))
+        .unwrap_or_default();
     !SETTINGS.contains(&name) && !CONFIGURING.iter().any(|start| name.starts_with(start))
 }

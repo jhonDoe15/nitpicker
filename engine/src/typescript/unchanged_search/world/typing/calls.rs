@@ -10,8 +10,19 @@ toLocaleDateString toLocaleTimeString toISOString padStart padEnd repeat replace
 substring charAt charCodeAt codePointAt localeCompare search test normalize getTime valueOf getFullYear getMonth \
 getDate getDay getHours getMinutes getSeconds getMilliseconds getTimezoneOffset push unshift delete hasOwnProperty \
 isSubsetOf isSupersetOf isDisjointFrom ";
-const SAME: [&str; 11] =
-    ["filter", "slice", "sort", "toSorted", "reverse", "toReversed", "concat", "splice", "with", "fill", "add"];
+const SAME: [&str; 11] = [
+    "filter",
+    "slice",
+    "sort",
+    "toSorted",
+    "reverse",
+    "toReversed",
+    "concat",
+    "splice",
+    "with",
+    "fill",
+    "add",
+];
 const ELEMENT: [&str; 6] = ["find", "findLast", "pop", "shift", "at", "get"];
 
 impl World {
@@ -24,13 +35,26 @@ impl World {
 
     pub(super) fn call_type(&self, module: usize, id: Id) -> Typed {
         let code = self.module(module);
-        let Kind::Call { callee, given, .. } = code.kind(id) else { return self.unknown() };
+        let Kind::Call { callee, given, .. } = code.kind(id) else {
+            return self.unknown();
+        };
         let first = given.first().map(|item| item.value);
-        let list_of = |element: Typed| Typed { module: element.module, written: Type::List(Box::new(element.written)) };
-        let plain = || Typed { module, written: Type::Plain };
+        let list_of = |element: Typed| Typed {
+            module: element.module,
+            written: Type::List(Box::new(element.written)),
+        };
+        let plain = || Typed {
+            module,
+            written: Type::Plain,
+        };
         match self.called(module, id) {
-            Called::Project { module: home, function, .. } => self.answer_type(home, function),
-            Called::Class { module: home, class } => Typed { module: home, written: Type::Instance(class) },
+            Called::Project {
+                module: home, function, ..
+            } => self.answer_type(home, function),
+            Called::Class { module: home, class } => Typed {
+                module: home,
+                written: Type::Instance(class),
+            },
             Called::Method { object, name } => {
                 let owner = self.type_of(module, object);
                 match name.as_str() {
@@ -45,16 +69,26 @@ impl World {
                     "map" => list_of(self.callback_type(module, first)),
                     "flatMap" => {
                         let inner = self.callback_type(module, first);
-                        if matches!(inner.written, Type::List(_)) { inner } else { list_of(self.unknown()) }
+                        if matches!(inner.written, Type::List(_)) {
+                            inner
+                        } else {
+                            list_of(self.unknown())
+                        }
                     }
-                    "split" | "match" => Typed { module, written: Type::List(Box::new(Type::Plain)) },
+                    "split" | "match" => Typed {
+                        module,
+                        written: Type::List(Box::new(Type::Plain)),
+                    },
                     "keys" | "values" => {
                         let part = usize::from(name == "values");
                         match &owner.written {
                             Type::Named(_, given) => {
                                 list_of(self.settled(owner.module, &given.get(part).cloned().unwrap_or(Type::Unknown)))
                             }
-                            _ if part == 0 => Typed { module, written: Type::List(Box::new(Type::Plain)) },
+                            _ if part == 0 => Typed {
+                                module,
+                                written: Type::List(Box::new(Type::Plain)),
+                            },
                             _ => owner,
                         }
                     }
@@ -67,20 +101,34 @@ impl World {
                 }
             }
             Called::Global { name, .. } => match name.as_str() {
-                "Object.keys" => Typed { module, written: Type::List(Box::new(Type::Plain)) },
+                "Object.keys" => Typed {
+                    module,
+                    written: Type::List(Box::new(Type::Plain)),
+                },
                 "Object.values" | "Object.entries" => {
-                    let Some(object) = first.map(|first| self.type_of(module, first)) else { return self.unknown() };
+                    let Some(object) = first.map(|first| self.type_of(module, first)) else {
+                        return self.unknown();
+                    };
                     let value = match object.written {
                         Type::Record(_, value) | Type::Shape { index: Some(value), .. } => *value,
                         _ => Type::Unknown,
                     };
-                    let element = if name == "Object.values" { value } else { Type::Tuple(vec![Type::Plain, value]) };
-                    Typed { module: object.module, written: Type::List(Box::new(element)) }
+                    let element = if name == "Object.values" {
+                        value
+                    } else {
+                        Type::Tuple(vec![Type::Plain, value])
+                    };
+                    Typed {
+                        module: object.module,
+                        written: Type::List(Box::new(element)),
+                    }
                 }
                 "Array.from" => match given.get(1) {
                     Some(callback) => list_of(self.callback_type(module, Some(callback.value))),
-                    None => first
-                        .map_or_else(|| self.unknown(), |first| list_of(self.element(&self.type_of(module, first)))),
+                    None => first.map_or_else(
+                        || self.unknown(),
+                        |first| list_of(self.element(&self.type_of(module, first))),
+                    ),
                 },
                 "Object.assign" | "Object.freeze" => {
                     first.map_or_else(|| self.unknown(), |first| self.type_of(module, first))
@@ -91,7 +139,10 @@ impl World {
                 },
                 "Map" | "WeakMap" | "WeakSet" | "Date" | "RegExp" => {
                     if matches!(code.kind(*callee), Kind::Global(_)) {
-                        Typed { module, written: Type::Named(name, Vec::new()) }
+                        Typed {
+                            module,
+                            written: Type::Named(name, Vec::new()),
+                        }
                     } else {
                         self.unknown()
                     }
@@ -116,7 +167,9 @@ impl World {
 
     fn unread_type(&self, module: usize, id: Id) -> Typed {
         let code = self.module(module);
-        let Kind::Call { callee, given, .. } = code.kind(id) else { return self.unknown() };
+        let Kind::Call { callee, given, .. } = code.kind(id) else {
+            return self.unknown();
+        };
         let named = match code.kind(*callee) {
             Kind::Name(symbol) => code.symbols[*symbol].name.as_str(),
             Kind::Member { name, .. } => name.as_str(),

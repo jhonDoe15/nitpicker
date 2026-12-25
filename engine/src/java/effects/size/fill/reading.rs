@@ -38,5 +38,6 @@ pub(super) fn hashed(flow: &MethodFlow, at: usize) -> bool {
 }
 
 fn hashes(flow: &MethodFlow, at: usize) -> bool {
-    flow.call(at).is_some_and(|call| &*call.owner == OBJECTS && &*call.name == "hash")
+    flow.call(at)
+        .is_some_and(|call| &*call.owner == OBJECTS && &*call.name == "hash")
 }

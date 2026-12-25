@@ -41,7 +41,11 @@ fn env(unicode: bool, ignore_case: bool) -> Env {
     let space = CharSet::of(max, SPACES);
     let digit = CharSet::of(max, [(0x30, 0x39)]);
     let basic = CharSet::of(max, WORD);
-    let word = if unicode && ignore_case { UNICODE.with_variants(&basic) } else { basic };
+    let word = if unicode && ignore_case {
+        UNICODE.with_variants(&basic)
+    } else {
+        basic
+    };
     let folding: Option<&'static Folding> = match (ignore_case, unicode) {
         (false, _) => None,
         (true, true) => Some(&UNICODE),

@@ -1,6 +1,6 @@
 //! How PMD tells test classes and test methods apart, and what it still knows of a call it cannot pin down.
-use crate::engine::source::Up;
 use super::ctx::Ctx;
+use crate::engine::source::Up;
 use crate::java::types::model::Type;
 
 const JUNIT5_TESTS: &[&str] = &[
@@ -20,8 +20,8 @@ impl Ctx<'_, '_, '_> {
     pub fn top_level_expression(&self, expression: u32) -> u32 {
         let mut top = expression;
         while let Some(parent) = self.parent(top) {
-            let argument_list = self.is(parent, "ArgumentList")
-                && self.parent(parent).is_some_and(|call| self.is_expression(call));
+            let argument_list =
+                self.is(parent, "ArgumentList") && self.parent(parent).is_some_and(|call| self.is_expression(call));
             if !self.is_expression(parent) && !argument_list {
                 break;
             }
@@ -69,14 +69,22 @@ impl Ctx<'_, '_, '_> {
     pub fn class_name(&self, declaration: u32) -> Option<String> {
         let source = self.tree.nodes[declaration as usize].source?;
         let names = &self.machine.resolver.scope.names;
-        names.get(&source.id()).or_else(|| source.up().and_then(|parent| names.get(&parent.id()))).cloned()
+        names
+            .get(&source.id())
+            .or_else(|| source.up().and_then(|parent| names.get(&parent.id())))
+            .cloned()
     }
 
     /// PMD's `getBinaryName`: nested, local and anonymous classes joined to their top-level class with `$`.
     pub fn binary_name(&self, declaration: u32) -> Option<String> {
-        let top = self.ancestors(declaration).filter(|at| super::ctx::TYPE_DECLARATIONS.contains(&self.name(*at))).last();
+        let top = self
+            .ancestors(declaration)
+            .filter(|at| super::ctx::TYPE_DECLARATIONS.contains(&self.name(*at)))
+            .last();
         let name = self.class_name(declaration)?;
-        let Some(top) = top.and_then(|top| self.class_name(top)) else { return Some(name) };
+        let Some(top) = top.and_then(|top| self.class_name(top)) else {
+            return Some(name);
+        };
         let rest = name.strip_prefix(top.as_str())?;
         Some(format!("{top}{}", rest.replace('.', "$")))
     }
@@ -114,9 +122,7 @@ impl Ctx<'_, '_, '_> {
         if self.has_modifier(method, "static") || self.kid(method, "Block").is_none() {
             return false;
         }
-        self.is_junit5_method(method)
-            || self.is_junit4_method(method)
-            || self.is_junit3_method(method)
+        self.is_junit5_method(method) || self.is_junit4_method(method) || self.is_junit3_method(method)
     }
 
     pub fn is_test_method(&self, method: u32) -> bool {

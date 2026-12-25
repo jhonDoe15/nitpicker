@@ -41,7 +41,12 @@ const TYPEORM: &[Client] = &[Client::Typeorm];
 const EITHER: &[Client] = &[Client::Prisma, Client::Typeorm];
 
 const fn method(name: &'static str, reach: Reach, clients: &'static [Client], bare: bool) -> Method {
-    Method { name, reach, clients, bare }
+    Method {
+        name,
+        reach,
+        clients,
+        bare,
+    }
 }
 
 const METHODS: [Method; 18] = [
@@ -76,7 +81,9 @@ pub struct Site {
 
 fn where_of(options: &At) -> Option<At> {
     options.listed("properties").iter().find_map(|property| {
-        let name = property.child("name").filter(|name| key_name(name).as_deref() == Some(WHERE))?;
+        let name = property
+            .child("name")
+            .filter(|name| key_name(name).as_deref() == Some(WHERE))?;
         match property.kind() {
             k::PROPERTY_ASSIGNMENT => property.child("initializer"),
             k::SHORTHAND_PROPERTY_ASSIGNMENT => Some(name),
@@ -86,12 +93,24 @@ fn where_of(options: &At) -> Option<At> {
 }
 
 fn site_of(node: &At) -> Option<Site> {
-    let callee = node.child("expression").filter(|callee| node.is(k::CALL_EXPRESSION) && callee.is(k::PROPERTY_ACCESS_EXPRESSION))?;
+    let callee = node
+        .child("expression")
+        .filter(|callee| node.is(k::CALL_EXPRESSION) && callee.is(k::PROPERTY_ACCESS_EXPRESSION))?;
     let name = member_name(&callee)?;
     let method = METHODS.iter().find(|method| method.name == name)?;
-    let argument = node.listed("arguments").into_iter().find(|argument| argument.is(k::OBJECT_LITERAL_EXPRESSION))?;
+    let argument = node
+        .listed("arguments")
+        .into_iter()
+        .find(|argument| argument.is(k::OBJECT_LITERAL_EXPRESSION))?;
     let filter = if method.bare { argument } else { where_of(&argument)? };
-    Some(Site { call: node.clone(), callee, method: method.name, reach: method.reach, clients: method.clients, filter })
+    Some(Site {
+        call: node.clone(),
+        callee,
+        method: method.name,
+        reach: method.reach,
+        clients: method.clients,
+        filter,
+    })
 }
 
 /// Whether the text can hold such a call at all, asked before the compiler's tree is.

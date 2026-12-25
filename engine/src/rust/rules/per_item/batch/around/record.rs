@@ -7,7 +7,9 @@ fn names_self(view: &View, node: u32) -> bool {
 }
 
 fn binds_self(view: &View, call: u32) -> bool {
-    let links = receiver(view, call).map(|on| behind_locals(view, on)).unwrap_or_default();
+    let links = receiver(view, call)
+        .map(|on| behind_locals(view, on))
+        .unwrap_or_default();
     links.into_iter().any(|link| match view.kind(link) {
         "macro_invocation" => names_self(view, link),
         _ => callee(view, link) == Some("bind") && arguments(view, link).iter().any(|given| names_self(view, *given)),
@@ -21,7 +23,9 @@ fn consumed(view: &View, function: u32) -> bool {
 }
 
 pub fn saves_itself(view: &View, node: u32) -> bool {
-    let Some(function) = outer_function(view, node) else { return false };
+    let Some(function) = outer_function(view, node) else {
+        return false;
+    };
     let mut inserts = calls(view, function).into_iter().filter(|call| {
         library(view, *call).is_some_and(|found| statement(view, *call, found) == Some(Statement::Insert))
     });

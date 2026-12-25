@@ -1,13 +1,13 @@
 //! How dependency-cruiser's compiler transpile is set up, as far as it changes which module names survive it: the
 //! module format the compiler writes, `verbatimModuleSyntax`, the JSX transform and the target.
-use oxc_ast::ast::{Class, ClassElement, Decorator, FormalParameter, PrivateIdentifier};
-use oxc_ast::ast::PropertyDefinitionType;
 use crate::typescript::ParsedFile;
 use oxc_ast::ast::ImportDeclarationSpecifier::ImportSpecifier;
+use oxc_ast::ast::PropertyDefinitionType;
+use oxc_ast::ast::{Class, ClassElement, Decorator, FormalParameter, PrivateIdentifier};
 use oxc_ast::ast::{Declaration, ModuleExportName, Statement, TemplateLiteral};
-use oxc_span::GetSpan;
 use oxc_ast_visit::{Visit, walk};
 use oxc_semantic::Semantic;
+use oxc_span::GetSpan;
 
 /// `--transpile <comma list>`: `cjs` when the compiler writes CommonJS (a `node16`-`nodenext` module setting, for which
 /// the transpile of a `.ts` input always picks CommonJS), `verbatim` for `verbatimModuleSyntax`, `tsx` when every
@@ -63,7 +63,11 @@ impl Transpile {
 /// static block, an auto-accessor, or a decorator when `decorators` says the compiler keeps them. Its fallback parser
 /// can lose what comes after.
 pub(super) fn late_class_start(program: &oxc_ast::ast::Program, decorators: bool) -> Option<u32> {
-    let mut found = LateClassSyntax { classes: Vec::new(), first: None, decorators };
+    let mut found = LateClassSyntax {
+        classes: Vec::new(),
+        first: None,
+        decorators,
+    };
     found.visit_program(program);
     found.first
 }
@@ -163,32 +167,61 @@ fn redeclares_import(parsed: &ParsedFile, semantic: &Semantic) -> bool {
 
 /// Words the fallback JavaScript reader of dependency-cruiser does not take as the alias of `export * as`.
 const LOOSE_ALIASES: [&str; 32] = [
-    "async", "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else",
-    "export", "extends", "finally", "for", "function", "if", "in", "instanceof", "new", "return", "switch", "throw",
-    "try", "typeof", "var", "void", "while", "with", "enum", "super",
+    "async",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "debugger",
+    "default",
+    "delete",
+    "do",
+    "else",
+    "export",
+    "extends",
+    "finally",
+    "for",
+    "function",
+    "if",
+    "in",
+    "instanceof",
+    "new",
+    "return",
+    "switch",
+    "throw",
+    "try",
+    "typeof",
+    "var",
+    "void",
+    "while",
+    "with",
+    "enum",
+    "super",
 ];
 
 /// Whether an import or export statement is one the fallback parser of dependency-cruiser misreads when its strict
 /// JavaScript reader fails on newer syntax: a binding named `from`, a string module export name, or `export * as`
 /// with a keyword alias. It reads such a statement as ending early.
 fn names_from(statement: &Statement) -> bool {
-    let misread = |name: &ModuleExportName| {
-        name.name() == "from" || matches!(name, ModuleExportName::StringLiteral(_))
-    };
+    let misread = |name: &ModuleExportName| name.name() == "from" || matches!(name, ModuleExportName::StringLiteral(_));
     match statement {
         Statement::ImportDeclaration(import) => import.specifiers.iter().flatten().any(|specifier| {
-            specifier.local().name == "from"
-                || matches!(specifier, ImportSpecifier(it) if misread(&it.imported))
+            specifier.local().name == "from" || matches!(specifier, ImportSpecifier(it) if misread(&it.imported))
         }),
-        Statement::ExportFromDeclaration(export) => {
-            export.specifiers.iter().any(|it| misread(&it.local) || misread(&it.exported))
-        }
-        Statement::ExportNamedDeclaration(export) => {
-            export.specifiers.iter().any(|it| misread(&it.local) || misread(&it.exported))
-        }
-        Statement::ExportAllDeclaration(export) => export.exported.as_ref().is_some_and(|alias| {
-            LOOSE_ALIASES.contains(&alias.name().as_str()) || misread(alias)
-        }),
+        Statement::ExportFromDeclaration(export) => export
+            .specifiers
+            .iter()
+            .any(|it| misread(&it.local) || misread(&it.exported)),
+        Statement::ExportNamedDeclaration(export) => export
+            .specifiers
+            .iter()
+            .any(|it| misread(&it.local) || misread(&it.exported)),
+        Statement::ExportAllDeclaration(export) => export
+            .exported
+            .as_ref()
+            .is_some_and(|alias| LOOSE_ALIASES.contains(&alias.name().as_str()) || misread(alias)),
         _ => false,
     }
 }
@@ -227,10 +260,10 @@ impl<'a> Visit<'a> for FirstTemplate {
 /// `try` block the compiler writes as an assignment.
 fn esm_assignment_in_using(parsed: &ParsedFile) -> bool {
     let body = &parsed.program.body;
-    let using = |statement: &Statement| {
-        matches!(statement, Statement::VariableDeclaration(declaration) if declaration.kind.is_using())
-    };
-    body.iter().any(|statement| matches!(statement, Statement::TSExportAssignment(_))) && body.iter().any(using)
+    let using = |statement: &Statement| matches!(statement, Statement::VariableDeclaration(declaration) if declaration.kind.is_using());
+    body.iter()
+        .any(|statement| matches!(statement, Statement::TSExportAssignment(_)))
+        && body.iter().any(using)
 }
 
 /// Whether the CommonJS emit rewrites what the JavaScript reader looks for: a top-level binding named `require` or
@@ -239,7 +272,14 @@ fn esm_assignment_in_using(parsed: &ParsedFile) -> bool {
 fn cjs_rewrites(parsed: &ParsedFile, semantic: &Semantic) -> bool {
     let scoping = semantic.scoping();
     let root = scoping.root_scope_id();
-    let assignments =
-        parsed.program.body.iter().filter(|statement| matches!(statement, Statement::TSExportAssignment(_))).count();
-    assignments > 1 || ["require", "define"].iter().any(|name| scoping.get_binding(root, (*name).into()).is_some())
+    let assignments = parsed
+        .program
+        .body
+        .iter()
+        .filter(|statement| matches!(statement, Statement::TSExportAssignment(_)))
+        .count();
+    assignments > 1
+        || ["require", "define"]
+            .iter()
+            .any(|name| scoping.get_binding(root, (*name).into()).is_some())
 }

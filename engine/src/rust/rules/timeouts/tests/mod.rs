@@ -13,11 +13,18 @@ const ALL: &str = "reqwest = \"0.12\"\nureq = \"3\"\ntokio = \"1\"\ntonic = \"0.
 
 fn found(name: &str, dependencies: &str, sources: &[(&str, &str)]) -> Vec<usize> {
     let rule = ClientWithoutTimeout::default();
-    run(&rule, &format!("limits-{name}"), dependencies, sources).into_iter().map(|(_, line)| line).collect()
+    run(&rule, &format!("limits-{name}"), dependencies, sources)
+        .into_iter()
+        .map(|(_, line)| line)
+        .collect()
 }
 
 fn quiet(name: &str, source: &str) {
-    assert_eq!(found(name, ALL, &[("src/lib.rs", source)]), Vec::<usize>::new(), "{source}");
+    assert_eq!(
+        found(name, ALL, &[("src/lib.rs", source)]),
+        Vec::<usize>::new(),
+        "{source}"
+    );
 }
 
 fn expect(name: &str, source: &str, lines: &[usize]) {
@@ -26,7 +33,10 @@ fn expect(name: &str, source: &str, lines: &[usize]) {
 
 fn lines(rule: &dyn FileRule, name: &str, dependencies: &str, source: &str) -> Vec<usize> {
     let sources = [("src/lib.rs", "mod a;\n"), ("src/a.rs", source)];
-    run(rule, name, dependencies, &sources).into_iter().map(|(_, line)| line).collect()
+    run(rule, name, dependencies, &sources)
+        .into_iter()
+        .map(|(_, line)| line)
+        .collect()
 }
 
 #[test]
@@ -45,7 +55,10 @@ fn chain() {
     ureq::Agent::config_builder().build();
 }
 ";
-    assert_eq!(lines(&ClientWithoutTimeout::default(), "client", DEPENDENCIES, source), vec![4, 7, 10, 11, 12]);
+    assert_eq!(
+        lines(&ClientWithoutTimeout::default(), "client", DEPENDENCIES, source),
+        vec![4, 7, 10, 11, 12]
+    );
 }
 
 #[test]
@@ -57,10 +70,21 @@ fn accepts_a_client_that_may_get_a_limit() {
         "async fn f() { tokio::select! { _ = reqwest::Client::new().get(U).send() => {} _ = sleep(L) => {} } }\n";
     let blocking = "fn f() { reqwest::blocking::Client::new(); }\n";
     let in_test = "#[cfg(test)]\nmod tests {\n    fn f() { reqwest::Client::new(); }\n}\n";
-    for (name, source) in [connect, per_request, kept, raced, blocking, in_test].iter().enumerate() {
-        let found = lines(&ClientWithoutTimeout::default(), &format!("limited-{name}"), DEPENDENCIES, source);
+    for (name, source) in [connect, per_request, kept, raced, blocking, in_test]
+        .iter()
+        .enumerate()
+    {
+        let found = lines(
+            &ClientWithoutTimeout::default(),
+            &format!("limited-{name}"),
+            DEPENDENCIES,
+            source,
+        );
         assert_eq!(found, Vec::<usize>::new(), "{source}");
     }
     let other = "use reqwest::Client;\nfn f() { Client::new(); }\n";
-    assert_eq!(lines(&ClientWithoutTimeout::default(), "absent", "", other), Vec::<usize>::new());
+    assert_eq!(
+        lines(&ClientWithoutTimeout::default(), "absent", "", other),
+        Vec::<usize>::new()
+    );
 }

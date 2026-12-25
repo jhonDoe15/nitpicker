@@ -22,13 +22,22 @@ fn is_named(node: Option<Node>, names: &[&str]) -> bool {
 }
 
 fn is_member_request(callee: Node) -> bool {
-    let Some(object) = callee.node("object").filter(|object| callee.is("MemberExpression") && object.is("Identifier")) else { return false };
-    let global_fetch = is_named(Some(object), &GLOBAL_OBJECTS) && !callee.flag("computed") && name_of(callee.node("property")).as_deref() == Some("fetch");
+    let Some(object) = callee
+        .node("object")
+        .filter(|object| callee.is("MemberExpression") && object.is("Identifier"))
+    else {
+        return false;
+    };
+    let global_fetch = is_named(Some(object), &GLOBAL_OBJECTS)
+        && !callee.flag("computed")
+        && name_of(callee.node("property")).as_deref() == Some("fetch");
     is_named(Some(object), &REQUEST_LIBRARIES) || global_fetch
 }
 
 fn sends_request(node: Node) -> bool {
-    let Some(callee) = node.node("callee") else { return false };
+    let Some(callee) = node.node("callee") else {
+        return false;
+    };
     if node.is("NewExpression") {
         return callee.is("Identifier") && callee.name().as_deref() == Some("XMLHttpRequest");
     }
@@ -36,14 +45,25 @@ fn sends_request(node: Node) -> bool {
 }
 
 fn is_timer_callback(function: Node) -> bool {
-    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
-    argument(call, 0) == Some(function) && call.node("callee").and_then(callee_name).is_some_and(|name| TIMER_FUNCTIONS.contains(&name.as_str()))
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
+    argument(call, 0) == Some(function)
+        && call
+            .node("callee")
+            .and_then(callee_name)
+            .is_some_and(|name| TIMER_FUNCTIONS.contains(&name.as_str()))
 }
 
 fn is_promise_callback(function: Node) -> bool {
-    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
-    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
-    call.nodes("arguments").contains(&function) && callee_name(callee).is_some_and(|name| PROMISE_CALLBACKS.contains(&name.as_str()))
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
+    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
+        return false;
+    };
+    call.nodes("arguments").contains(&function)
+        && callee_name(callee).is_some_and(|name| PROMISE_CALLBACKS.contains(&name.as_str()))
 }
 
 /// `directCallsOf`: the calls of the function itself, or of the name it is declared under.
@@ -53,14 +73,22 @@ fn direct_calls<'s>(scopes: &Scopes<'_, 's>, function: Node<'s>) -> Vec<Node<'s>
         return vec![call];
     }
     let symbols = if function.is("FunctionDeclaration") {
-        function.node("id").and_then(|id| scopes.variable_named(id)).into_iter().collect()
+        function
+            .node("id")
+            .and_then(|id| scopes.variable_named(id))
+            .into_iter()
+            .collect()
     } else {
         match parent.filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(function)) {
             Some(declarator) => declared_variables(scopes, declarator),
             None => Vec::new(),
         }
     };
-    symbols.into_iter().flat_map(|symbol| references_of(scopes, symbol)).filter_map(|reference| called_by(reference.identifier)).collect()
+    symbols
+        .into_iter()
+        .flat_map(|symbol| references_of(scopes, symbol))
+        .filter_map(|reference| called_by(reference.identifier))
+        .collect()
 }
 
 fn starting_function<'s>(scopes: &Scopes<'_, 's>, function: Node<'s>) -> Option<Node<'s>> {
@@ -68,7 +96,10 @@ fn starting_function<'s>(scopes: &Scopes<'_, 's>, function: Node<'s>) -> Option<
     if is_timer_callback(function) || is_promise_callback(function) {
         return Some(outer);
     }
-    direct_calls(scopes, function).into_iter().any(|call| enclosing_function(call) == Some(outer)).then_some(outer)
+    direct_calls(scopes, function)
+        .into_iter()
+        .any(|call| enclosing_function(call) == Some(outer))
+        .then_some(outer)
 }
 
 /// `ownerChain`: the functions from the node's own up to the effect callback that starts them, or none.
@@ -92,9 +123,13 @@ fn owner_chain<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Vec<Node<'s>> {
 }
 
 fn is_state_setter(node: Option<Node>) -> bool {
-    node.filter(|node| node.is("Identifier")).and_then(|node| node.name()).is_some_and(|name| {
-        name.strip_prefix("set").and_then(|rest| rest.chars().next()).is_some_and(|first| first.is_ascii_uppercase())
-    })
+    node.filter(|node| node.is("Identifier"))
+        .and_then(|node| node.name())
+        .is_some_and(|name| {
+            name.strip_prefix("set")
+                .and_then(|rest| rest.chars().next())
+                .is_some_and(|first| first.is_ascii_uppercase())
+        })
 }
 
 #[derive(Default)]
@@ -133,13 +168,19 @@ impl<'s> State<'s> {
     fn async_origin(&self, chain: &[Node<'s>], anchor: Node<'s>) -> Option<Node<'s>> {
         for (index, function) in chain.iter().enumerate() {
             let before = if index == 0 { anchor } else { chain[index - 1] };
-            let awaited = self.awaits_in.get(&function.index).and_then(|awaits| awaits.iter().find(|node| node.start() < before.end()));
+            let awaited = self
+                .awaits_in
+                .get(&function.index)
+                .and_then(|awaits| awaits.iter().find(|node| node.start() < before.end()));
             if let Some(awaited) = awaited {
                 return Some(*awaited);
             }
             if is_promise_callback(*function) {
                 let call = function.parent().filter(|call| call.is("CallExpression"))?;
-                return call.node("callee").filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object"));
+                return call
+                    .node("callee")
+                    .filter(|callee| callee.is("MemberExpression"))
+                    .and_then(|callee| callee.node("object"));
             }
         }
         None

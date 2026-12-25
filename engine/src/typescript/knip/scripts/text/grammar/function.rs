@@ -26,7 +26,9 @@ impl Parser<'_> {
         if self.peek_word() == Some("function") {
             self.at += 1;
         }
-        let Some(Token::Word(name)) = self.tokens.get(self.at) else { return None };
+        let Some(Token::Word(name)) = self.tokens.get(self.at) else {
+            return None;
+        };
         let name = name.text.clone();
         self.at += 1;
         let parameters = self.peek_operator() == Some("(") && self.operator_at(1) == Some(")");

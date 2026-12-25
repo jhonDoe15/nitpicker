@@ -19,7 +19,10 @@ pub struct Globber {
 impl Globber {
     /// For the workspace `cwd`, an absolute real path; `None` when its gitignore files cannot be read exactly.
     pub fn new(cwd: &str) -> Option<Globber> {
-        Some(Globber { cwd: cwd.to_string(), gitignores: Gitignores::read(cwd)? })
+        Some(Globber {
+            cwd: cwd.to_string(),
+            gitignores: Gitignores::read(cwd)?,
+        })
     }
 
     /// knip's `_glob({ cwd, dir, patterns, gitignore, label })`: absolute paths, sorted.

@@ -12,7 +12,10 @@ pub struct Constant {
 
 impl Constant {
     pub fn member(shown: String, declared: String) -> Self {
-        Constant { shown, declared: Some(declared) }
+        Constant {
+            shown,
+            declared: Some(declared),
+        }
     }
 }
 

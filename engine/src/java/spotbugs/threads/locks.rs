@@ -14,13 +14,18 @@ fn change(context: &Context, step: Node) -> Option<(String, i32)> {
     if step.kind() != "method_invocation" {
         return None;
     }
-    let empty = step.child_by_field_name("arguments").is_some_and(|arguments| arguments.named_child_count() == 0);
+    let empty = step
+        .child_by_field_name("arguments")
+        .is_some_and(|arguments| arguments.named_child_count() == 0);
     let by = match step.child_by_field_name("name").map(|name| context.text(name)) {
         Some("lock" | "lockInterruptibly") if empty => 1,
         Some("unlock") if empty => -1,
         _ => return None,
     };
-    let object = step.child_by_field_name("object").map(|object| context.text(object).replace(char::is_whitespace, "")).unwrap_or_default();
+    let object = step
+        .child_by_field_name("object")
+        .map(|object| context.text(object).replace(char::is_whitespace, ""))
+        .unwrap_or_default();
     Some((object.strip_prefix("this.").map(String::from).unwrap_or(object), by))
 }
 
@@ -35,7 +40,9 @@ fn apply(counts: &mut Counts, change: Option<(String, i32)>) {
 }
 
 fn meet(a: &Counts, b: &Counts) -> Counts {
-    a.iter().filter_map(|(object, count)| Some((object.clone(), (*count).min(*b.get(object)?)))).collect()
+    a.iter()
+        .filter_map(|(object, count)| Some((object.clone(), (*count).min(*b.get(object)?))))
+        .collect()
 }
 
 /// How many locks are held where each step of a body starts, the least over the paths that reach it.
@@ -51,7 +58,12 @@ impl Held {
             return Held { at };
         }
         let graph = cfg::build(context.file, body, &|_| Vec::new());
-        if !graph.blocks.iter().flat_map(|block| &block.steps).any(|step| change(context, *step).is_some()) {
+        if !graph
+            .blocks
+            .iter()
+            .flat_map(|block| &block.steps)
+            .any(|step| change(context, *step).is_some())
+        {
             return Held { at };
         }
         let count = graph.blocks.len();
@@ -75,9 +87,17 @@ impl Held {
                     Exit::Branch(_, holds, fails) => next.extend([(*holds, held.clone()), (*fails, held.clone())]),
                     Exit::Any(all) => next.extend(all.iter().map(|to| (*to, held.clone()))),
                 }
-                next.extend(graph.blocks[block].catches.iter().flatten().map(|catch| (catch.block, lowest.clone())));
+                next.extend(
+                    graph.blocks[block]
+                        .catches
+                        .iter()
+                        .flatten()
+                        .map(|catch| (catch.block, lowest.clone())),
+                );
                 for (to, value) in next {
-                    let merged = entry[to].as_ref().map_or_else(|| value.clone(), |old| meet(old, &value));
+                    let merged = entry[to]
+                        .as_ref()
+                        .map_or_else(|| value.clone(), |old| meet(old, &value));
                     if entry[to].as_ref() != Some(&merged) {
                         entry[to] = Some(merged);
                         changed = true;

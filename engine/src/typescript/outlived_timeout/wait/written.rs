@@ -13,14 +13,32 @@ impl<'w> World<'w> {
         let is_waited = |call: &At<'w>| {
             matches!(call.kind(), AstKind::CallExpression(_))
                 && call.called() == "then"
-                && call.callee().and_then(At::member).is_some_and(|(object, _)| root(object).0 == object)
-                && call.arguments().iter().any(|argument| settlers.settles(*argument).is_some())
+                && call
+                    .callee()
+                    .and_then(At::member)
+                    .is_some_and(|(object, _)| root(object).0 == object)
+                && call
+                    .arguments()
+                    .iter()
+                    .any(|argument| settlers.settles(*argument).is_some())
         };
-        let is_delayed = |at: At<'w>| timers.iter().flat_map(|timer| &timer.regions).any(|region| region.holds(at));
-        let chains: Vec<At<'w>> =
-            settlers.executor.all().filter(is_waited).filter(|chain| !is_delayed(*chain)).collect();
-        let sets: Vec<Name<'w>> =
-            timers.iter().flat_map(|timer| &timer.regions).flat_map(|region| set_in(*region)).collect();
+        let is_delayed = |at: At<'w>| {
+            timers
+                .iter()
+                .flat_map(|timer| &timer.regions)
+                .any(|region| region.holds(at))
+        };
+        let chains: Vec<At<'w>> = settlers
+            .executor
+            .all()
+            .filter(is_waited)
+            .filter(|chain| !is_delayed(*chain))
+            .collect();
+        let sets: Vec<Name<'w>> = timers
+            .iter()
+            .flat_map(|timer| &timer.regions)
+            .flat_map(|region| set_in(*region))
+            .collect();
         if chains.iter().any(|chain| takes_late(*chain, &sets, settlers.resolve)) {
             return None;
         }
@@ -31,15 +49,23 @@ impl<'w> World<'w> {
             .collect();
         let (limit, state) = (first.limit, first.state);
         let regions = timers.into_iter().flat_map(|timer| timer.regions).collect();
-        (!works.is_empty()).then_some(Wait { at, works, limit, state, regions, is_repeated: false })
+        (!works.is_empty()).then_some(Wait {
+            at,
+            works,
+            limit,
+            state,
+            regions,
+            is_repeated: false,
+        })
     }
 
     /// `resolve(await work())` in a function that the executor runs.
     fn awaited_inside(&self, settlers: &Settlers<'w>) -> Vec<super::Work<'w>> {
-        let calls = settlers
-            .executor
-            .all()
-            .filter(|at| at.callee().and_then(At::name).is_some_and(|name| Some(name) == settlers.resolve));
+        let calls = settlers.executor.all().filter(|at| {
+            at.callee()
+                .and_then(At::name)
+                .is_some_and(|name| Some(name) == settlers.resolve)
+        });
         let given = calls.filter_map(|call| match call.argument(0)?.kind() {
             AstKind::AwaitExpression(it) => self.work(call.to(&it.argument)),
             _ => None,
@@ -59,8 +85,12 @@ fn set_in(region: At) -> Vec<Name> {
 
 /// `(value) => { if (!late) return resolve(value); close(value); }`: what comes late is not lost.
 fn takes_late<'w>(chain: At<'w>, sets: &[Name<'w>], resolve: Option<Name<'w>>) -> bool {
-    let Some(handler) = chain.argument(0).filter(|handler| handler.is_function()) else { return false };
-    let Some(given) = handler.parameters().first().and_then(|given| given.bound()) else { return false };
+    let Some(handler) = chain.argument(0).filter(|handler| handler.is_function()) else {
+        return false;
+    };
+    let Some(given) = handler.parameters().first().and_then(|given| given.bound()) else {
+        return false;
+    };
     let asks = handler.all().any(|at| match at.kind() {
         AstKind::IfStatement(it) => {
             let only_leaves = at.to(&it.consequent).text().trim_matches(['{', '}', ';', ' ', '\n']) == "return";
@@ -70,7 +100,9 @@ fn takes_late<'w>(chain: At<'w>, sets: &[Name<'w>], resolve: Option<Name<'w>>) -
     });
     let uses = |at: At<'w>| {
         matches!(at.kind(), AstKind::CallExpression(_))
-            && at.callee().is_some_and(|callee| resolve.is_none() || callee.name() != resolve)
+            && at
+                .callee()
+                .is_some_and(|callee| resolve.is_none() || callee.name() != resolve)
             && at.reads(given)
     };
     asks && handler.all().any(uses)

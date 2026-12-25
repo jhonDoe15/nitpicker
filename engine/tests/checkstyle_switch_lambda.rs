@@ -38,9 +38,15 @@ fn names(source: &str) -> Vec<(u64, String)> {
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.contains("LambdaParameterName")))
+        .filter(|finding| {
+            finding["rule"]
+                .as_str()
+                .is_some_and(|rule| rule.contains("LambdaParameterName"))
+        })
         .map(|finding| {
-            let name = finding["message"].as_str().and_then(|message| message.split('\'').nth(1));
+            let name = finding["message"]
+                .as_str()
+                .and_then(|message| message.split('\'').nth(1));
             (finding["line"].as_u64().expect("line"), name.expect("name").to_string())
         })
         .collect();

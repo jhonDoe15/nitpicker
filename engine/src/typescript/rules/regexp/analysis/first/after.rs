@@ -31,7 +31,9 @@ impl Ops<FirstConsumed> for After<'_, '_, '_> {
     }
 
     fn continue_outside(&mut self, assertion: Id, backward: bool) -> bool {
-        let Kind::Assertion(look) = self.analysis.pattern.node(assertion).kind else { return false };
+        let Kind::Assertion(look) = self.analysis.pattern.node(assertion).kind else {
+            return false;
+        };
         assertion_backward(look) != backward
     }
 }
@@ -66,7 +68,13 @@ impl Analysis<'_> {
 
     fn first_consumed_after_in(&self, id: Id, backward: bool, words: &mut Words) -> FirstConsumed {
         let mut ops = After { analysis: self, words };
-        follow_after(self.pattern, id, FirstConsumed::empty_concat(self.env.max), &mut ops, backward)
+        follow_after(
+            self.pattern,
+            id,
+            FirstConsumed::empty_concat(self.env.max),
+            &mut ops,
+            backward,
+        )
     }
 
     pub(super) fn first_char_after_in(&self, id: Id, backward: bool, words: &mut Words) -> FirstLook {

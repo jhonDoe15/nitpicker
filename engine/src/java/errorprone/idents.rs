@@ -1,16 +1,25 @@
 //! Error Prone's `FindIdentifiers.findAllIdents`, by name: the variables visible at a node, as `VariableNamer` sees them.
 use super::Context;
+use super::idents_found::{Kind, Var, add_fields, add_locals, names_of, static_imports};
 use super::shape::is_class;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::{declarators, has_modifier};
 use std::collections::HashSet;
-use super::idents_found::{Kind, Var, add_fields, add_locals, names_of, static_imports};
 use tree_sitter::Node;
 
 /// Kinds javac has no tree for: the walk passes through them.
 const TRANSPARENT: [&str; 11] = [
-    "argument_list", "formal_parameters", "resource_specification", "catch_formal_parameter", "finally_clause", "dimensions_expr", "class_body", "enum_body",
-    "interface_body", "annotation_type_body", "enum_body_declarations",
+    "argument_list",
+    "formal_parameters",
+    "resource_specification",
+    "catch_formal_parameter",
+    "finally_clause",
+    "dimensions_expr",
+    "class_body",
+    "enum_body",
+    "interface_body",
+    "annotation_type_body",
+    "enum_body_declarations",
 ];
 
 fn up(node: Node) -> Option<Node> {
@@ -27,11 +36,25 @@ fn is_expression(node: Node) -> bool {
         return !super::reach::is_statement_switch(node);
     }
     kind.ends_with("_expression")
-        || matches!(kind, "method_invocation" | "field_access" | "array_access" | "method_reference" | "identifier" | "this" | "array_initializer")
+        || matches!(
+            kind,
+            "method_invocation"
+                | "field_access"
+                | "array_access"
+                | "method_reference"
+                | "identifier"
+                | "this"
+                | "array_initializer"
+        )
 }
 
 pub(super) fn class_body(node: Node) -> Option<Node> {
-    children(node).into_iter().find(|part| matches!(part.kind(), "class_body" | "enum_body" | "interface_body" | "annotation_type_body"))
+    children(node).into_iter().find(|part| {
+        matches!(
+            part.kind(),
+            "class_body" | "enum_body" | "interface_body" | "annotation_type_body"
+        )
+    })
 }
 
 pub(super) fn is_class_tree(node: Node) -> bool {
@@ -50,17 +73,26 @@ fn bindings(context: &Context, condition: Node, negated: bool, out: &mut Vec<Var
             }
         }
         "parenthesized_expression" => {
-            if let Some(inner) = named_children(condition).into_iter().find(|part| !part.kind().ends_with("comment")) {
+            if let Some(inner) = named_children(condition)
+                .into_iter()
+                .find(|part| !part.kind().ends_with("comment"))
+            {
                 bindings(context, inner, negated, out);
             }
         }
-        "unary_expression" if condition.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "!") => {
+        "unary_expression"
+            if condition
+                .child_by_field_name("operator")
+                .is_some_and(|operator| context.text(operator) == "!") =>
+        {
             if let Some(operand) = condition.child_by_field_name("operand") {
                 bindings(context, operand, !negated, out);
             }
         }
         "binary_expression" => {
-            let operator = condition.child_by_field_name("operator").map_or("", |operator| context.text(operator));
+            let operator = condition
+                .child_by_field_name("operator")
+                .map_or("", |operator| context.text(operator));
             if (operator == "&&" && !negated) || (operator == "||" && negated) {
                 for side in ["left", "right"] {
                     if let Some(operand) = condition.child_by_field_name(side) {
@@ -78,9 +110,16 @@ fn record_bindings(context: &Context, pattern: Node, out: &mut Vec<Var>) {
         match part.kind() {
             "record_pattern_body" | "record_pattern" => record_bindings(context, part, out),
             "record_pattern_component" => {
-                if let Some(nested) = named_children(part).into_iter().find(|inner| inner.kind() == "record_pattern") {
+                if let Some(nested) = named_children(part)
+                    .into_iter()
+                    .find(|inner| inner.kind() == "record_pattern")
+                {
                     record_bindings(context, nested, out);
-                } else if let Some(name) = named_children(part).into_iter().filter(|inner| inner.kind() == "identifier").last() {
+                } else if let Some(name) = named_children(part)
+                    .into_iter()
+                    .filter(|inner| inner.kind() == "identifier")
+                    .last()
+                {
                     out.push(Var::local(context, name, part));
                 }
             }
@@ -99,8 +138,15 @@ fn in_static_context(node: Node) -> bool {
             "constructor_declaration" | "compact_constructor_declaration" => return false,
             "static_initializer" => return true,
             "field_declaration" | "constant_declaration" => {
-                let is_static = at.kind() == "constant_declaration" || has_modifier(at, "static") || parent(at).is_some_and(|body| body.kind() == "interface_body");
-                return is_static && declarators(at).into_iter().any(|declarator| declarator.child_by_field_name("value").is_some_and(|value| value.id() == prev.id()));
+                let is_static = at.kind() == "constant_declaration"
+                    || has_modifier(at, "static")
+                    || parent(at).is_some_and(|body| body.kind() == "interface_body");
+                return is_static
+                    && declarators(at).into_iter().any(|declarator| {
+                        declarator
+                            .child_by_field_name("value")
+                            .is_some_and(|value| value.id() == prev.id())
+                    });
             }
             "explicit_constructor_invocation" => return true,
             _ => {}
@@ -113,12 +159,22 @@ fn in_static_context(node: Node) -> bool {
 
 fn static_symbol(context: &Context, node: Node) -> bool {
     match node.kind() {
-        "method_invocation" => context.resolver.resolve_call(node).is_some_and(|resolved| resolved.method.is_static),
+        "method_invocation" => context
+            .resolver
+            .resolve_call(node)
+            .is_some_and(|resolved| resolved.method.is_static),
         "method_declaration" => has_modifier(node, "static"),
-        "field_declaration" | "constant_declaration" => node.kind() == "constant_declaration" || has_modifier(node, "static") || parent(node).is_some_and(|body| body.kind() == "interface_body"),
+        "field_declaration" | "constant_declaration" => {
+            node.kind() == "constant_declaration"
+                || has_modifier(node, "static")
+                || parent(node).is_some_and(|body| body.kind() == "interface_body")
+        }
         _ if is_class(node) => {
             has_modifier(node, "static")
-                || (parent(node).is_some_and(|up| up.kind() != "program") && (node.kind() != "class_declaration" || parent(node).is_some_and(|up| matches!(up.kind(), "interface_body" | "annotation_type_body"))))
+                || (parent(node).is_some_and(|up| up.kind() != "program")
+                    && (node.kind() != "class_declaration"
+                        || parent(node)
+                            .is_some_and(|up| matches!(up.kind(), "interface_body" | "annotation_type_body"))))
         }
         _ => false,
     }
@@ -136,7 +192,8 @@ fn visible(context: &Context, leaf: Node, var: &Var, classes: &[String]) -> bool
                 }
                 let crosses = at.kind() == "lambda_expression"
                     || (at.kind() == "object_creation_expression" && class_body(at).is_some())
-                    || (at.kind() == "class_declaration" && parent(at).is_some_and(|up| matches!(up.kind(), "block" | "constructor_body")));
+                    || (at.kind() == "class_declaration"
+                        && parent(at).is_some_and(|up| matches!(up.kind(), "block" | "constructor_body")));
                 if crosses {
                     let reaches = std::iter::successors(up(at), |each| up(*each)).any(|each| each.id() == *owner);
                     return !reaches || var.final_local;
@@ -145,7 +202,13 @@ fn visible(context: &Context, leaf: Node, var: &Var, classes: &[String]) -> bool
             }
             true
         }
-        Kind::Field { owner, is_static, is_private, public_or_protected, package } => {
+        Kind::Field {
+            owner,
+            is_static,
+            is_private,
+            public_or_protected,
+            package,
+        } => {
             if !is_static {
                 if in_static_context(leaf) {
                     return false;
@@ -156,7 +219,9 @@ fn visible(context: &Context, leaf: Node, var: &Var, classes: &[String]) -> bool
                         break;
                     }
                     if static_symbol(context, at) {
-                        let reaches = std::iter::successors(up(at), |each| up(*each)).any(|each| is_class_tree(each) && context.resolver.scope.names.get(&each.id()) == Some(owner));
+                        let reaches = std::iter::successors(up(at), |each| up(*each)).any(|each| {
+                            is_class_tree(each) && context.resolver.scope.names.get(&each.id()) == Some(owner)
+                        });
                         if reaches {
                             return false;
                         }
@@ -182,8 +247,14 @@ pub fn all_idents(context: &Context, leaf: Node) -> HashSet<String> {
     let mut prev = leaf;
     let mut current = up(leaf);
     while let Some(at) = current {
-        if at.kind() == "binary_expression" && at.child_by_field_name("right").is_some_and(|right| right.id() == prev.id()) {
-            let operator = at.child_by_field_name("operator").map_or("", |operator| context.text(operator));
+        if at.kind() == "binary_expression"
+            && at
+                .child_by_field_name("right")
+                .is_some_and(|right| right.id() == prev.id())
+        {
+            let operator = at
+                .child_by_field_name("operator")
+                .map_or("", |operator| context.text(operator));
             if let (true, Some(left)) = (matches!(operator, "&&" | "||"), at.child_by_field_name("left")) {
                 bindings(context, left, operator == "||", &mut found);
             }
@@ -206,7 +277,11 @@ pub fn all_idents(context: &Context, leaf: Node) -> HashSet<String> {
                     if statement.kind() == "local_variable_declaration" {
                         add_locals(context, statement, &mut found);
                     }
-                    if statement.kind() == "if_statement" && statement.child_by_field_name("consequence").is_some_and(|then| !super::reach::can_complete_normally(context, then)) {
+                    if statement.kind() == "if_statement"
+                        && statement
+                            .child_by_field_name("consequence")
+                            .is_some_and(|then| !super::reach::can_complete_normally(context, then))
+                    {
                         if let Some(condition) = statement.child_by_field_name("condition") {
                             bindings(context, condition, true, &mut found);
                         }
@@ -235,52 +310,91 @@ pub fn all_idents(context: &Context, leaf: Node) -> HashSet<String> {
                 }
             }
             "catch_clause" => {
-                if let Some(parameter) = children(at).into_iter().find(|part| part.kind() == "catch_formal_parameter") {
+                if let Some(parameter) = children(at)
+                    .into_iter()
+                    .find(|part| part.kind() == "catch_formal_parameter")
+                {
                     for name in names_of(parameter) {
-                        found.push(Var { name: context.text(name).to_string(), kind: Kind::Always, final_local: true });
+                        found.push(Var {
+                            name: context.text(name).to_string(),
+                            kind: Kind::Always,
+                            final_local: true,
+                        });
                     }
                 }
             }
             "for_statement" => {
-                for part in named_children(at).into_iter().filter(|part| part.kind() == "local_variable_declaration") {
+                for part in named_children(at)
+                    .into_iter()
+                    .filter(|part| part.kind() == "local_variable_declaration")
+                {
                     add_locals(context, part, &mut found);
                 }
             }
             "enhanced_for_statement" => add_locals(context, at, &mut found),
             "try_with_resources_statement" => {
-                let resources: Vec<Node> = at.child_by_field_name("resources").map(named_children).unwrap_or_default().into_iter().filter(|part| part.kind() == "resource").collect();
+                let resources: Vec<Node> = at
+                    .child_by_field_name("resources")
+                    .map(named_children)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|part| part.kind() == "resource")
+                    .collect();
                 let within = resources.iter().any(|resource| resource.id() == prev.id());
-                let in_block = at.child_by_field_name("body").is_some_and(|body| body.id() == prev.id());
-                for resource in resources.iter().take_while(|resource| !within || resource.id() != prev.id()) {
+                let in_block = at
+                    .child_by_field_name("body")
+                    .is_some_and(|body| body.id() == prev.id());
+                for resource in resources
+                    .iter()
+                    .take_while(|resource| !within || resource.id() != prev.id())
+                {
                     if within || in_block {
                         for name in names_of(*resource) {
-                            found.push(Var { name: context.text(name).to_string(), kind: Kind::Always, final_local: true });
+                            found.push(Var {
+                                name: context.text(name).to_string(),
+                                kind: Kind::Always,
+                                final_local: true,
+                            });
                         }
                     }
                 }
             }
             "if_statement" => {
                 if let Some(condition) = at.child_by_field_name("condition") {
-                    if at.child_by_field_name("consequence").is_some_and(|then| then.id() == prev.id()) {
+                    if at
+                        .child_by_field_name("consequence")
+                        .is_some_and(|then| then.id() == prev.id())
+                    {
                         bindings(context, condition, false, &mut found);
                     }
-                    if at.child_by_field_name("alternative").is_some_and(|otherwise| otherwise.id() == prev.id()) {
+                    if at
+                        .child_by_field_name("alternative")
+                        .is_some_and(|otherwise| otherwise.id() == prev.id())
+                    {
                         bindings(context, condition, true, &mut found);
                     }
                 }
             }
             "ternary_expression" => {
                 if let Some(condition) = at.child_by_field_name("condition") {
-                    if at.child_by_field_name("consequence").is_some_and(|then| then.id() == prev.id()) {
+                    if at
+                        .child_by_field_name("consequence")
+                        .is_some_and(|then| then.id() == prev.id())
+                    {
                         bindings(context, condition, false, &mut found);
                     }
-                    if at.child_by_field_name("alternative").is_some_and(|otherwise| otherwise.id() == prev.id()) {
+                    if at
+                        .child_by_field_name("alternative")
+                        .is_some_and(|otherwise| otherwise.id() == prev.id())
+                    {
                         bindings(context, condition, true, &mut found);
                     }
                 }
             }
             "program" => static_imports(context, at, &mut found),
-            _ if is_class(at) || (is_class_tree(at) && parent(prev).is_some_and(|body| body.kind() == "class_body")) => {
+            _ if is_class(at)
+                || (is_class_tree(at) && parent(prev).is_some_and(|body| body.kind() == "class_body")) =>
+            {
                 if let Some(name) = context.resolver.scope.names.get(&at.id()) {
                     classes.push(name.clone());
                 }
@@ -291,5 +405,9 @@ pub fn all_idents(context: &Context, leaf: Node) -> HashSet<String> {
         prev = at;
         current = up(at);
     }
-    found.into_iter().filter(|var| visible(context, leaf, var, &classes)).map(|var| var.name).collect()
+    found
+        .into_iter()
+        .filter(|var| visible(context, leaf, var, &classes))
+        .map(|var| var.name)
+        .collect()
 }

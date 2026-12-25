@@ -36,8 +36,11 @@ const PORTED: [&str; 18] = [
 
 /// The default-package `Flow` of the fixture is a list, but ArchRules' class path holds its own default-package
 /// `Flow` first, so `Class.forName("Flow")` loads the rule class and ArchRules misses the list.
-const KNOWN_DIFFERENCES: [(&str, &str, &str); 1] =
-    [("spring-request-state", "ShadowedHolder", "flow:add:RequestContextHolder.getRequestAttributes()")];
+const KNOWN_DIFFERENCES: [(&str, &str, &str); 1] = [(
+    "spring-request-state",
+    "ShadowedHolder",
+    "flow:add:RequestContextHolder.getRequestAttributes()",
+)];
 
 /// `OuterHolder` only nests a `@SpringBootTest` class without tests, which is a fixture and not a test.
 const KNOWN_OMISSIONS: [(&str, &str); 1] = [("spring-test-placement", "shop.tests.OuterHolder")];
@@ -50,14 +53,24 @@ fn fixtures() -> PathBuf {
 fn engine(with_stubs: bool) -> Value {
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-spring-arch-{}-{run}.json", std::process::id()));
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-engine-spring-arch-{}-{run}.json",
+        std::process::id()
+    ));
     let classes = fixtures().join("spring-arch-classes");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg("spring-arch").arg(&out).arg(classes.join("main")).arg(classes.join("unit")).arg(classes.join("other"));
+    command
+        .arg("spring-arch")
+        .arg(&out)
+        .arg(classes.join("main"))
+        .arg(classes.join("unit"))
+        .arg(classes.join("other"));
     if with_stubs {
         command.arg("--classpath").arg(classes.join("stubs"));
     }
-    command.arg("--roles").arg(fixtures().join("spring-arch").join("roles.txt"));
+    command
+        .arg("--roles")
+        .arg(fixtures().join("spring-arch").join("roles.txt"));
     let status = command.status().expect("engine runs");
     assert!(status.success());
     let report = std::fs::read_to_string(&out).expect("report");
@@ -66,24 +79,47 @@ fn engine(with_stubs: bool) -> Value {
 }
 
 fn ported(report: &Value) -> Vec<Value> {
-    report["violations"].as_array().expect("violations").iter().filter(|row| PORTED.contains(&row["rule"].as_str().expect("rule"))).cloned().collect()
+    report["violations"]
+        .as_array()
+        .expect("violations")
+        .iter()
+        .filter(|row| PORTED.contains(&row["rule"].as_str().expect("rule")))
+        .cloned()
+        .collect()
 }
 
 #[test]
 fn ported_rows_equal_archunits() {
-    let expected: Value = serde_json::from_str(&std::fs::read_to_string(fixtures().join("../expected/spring-arch.json")).expect("expected")).expect("json");
+    let expected: Value = serde_json::from_str(
+        &std::fs::read_to_string(fixtures().join("../expected/spring-arch.json")).expect("expected"),
+    )
+    .expect("json");
     let found = engine(true);
     assert_eq!(found["root"], expected["root"]);
     assert_eq!(found["root"], "shop");
     let (found, mut expected) = (ported(&found), ported(&expected));
     // Every ported rule is exercised, so an empty comparison cannot pass.
     for rule in PORTED {
-        assert!(expected.iter().any(|row| row["rule"] == rule), "no expected row for {rule}");
+        assert!(
+            expected.iter().any(|row| row["rule"] == rule),
+            "no expected row for {rule}"
+        );
     }
-    let known = |row: &Value| KNOWN_DIFFERENCES.iter().any(|(rule, class, detail)| row["rule"] == *rule && row["className"] == *class && row["detail"] == *detail);
+    let known = |row: &Value| {
+        KNOWN_DIFFERENCES
+            .iter()
+            .any(|(rule, class, detail)| row["rule"] == *rule && row["className"] == *class && row["detail"] == *detail)
+    };
     assert!(!expected.iter().any(known));
-    let omitted = |row: &Value| KNOWN_OMISSIONS.iter().any(|(rule, class)| row["rule"] == *rule && row["className"] == *class);
-    assert_eq!(expected.iter().filter(|row| omitted(row)).count(), KNOWN_OMISSIONS.len());
+    let omitted = |row: &Value| {
+        KNOWN_OMISSIONS
+            .iter()
+            .any(|(rule, class)| row["rule"] == *rule && row["className"] == *class)
+    };
+    assert_eq!(
+        expected.iter().filter(|row| omitted(row)).count(),
+        KNOWN_OMISSIONS.len()
+    );
     expected.retain(|row| !omitted(row));
     assert_eq!(found.iter().filter(|row| known(row)).count(), KNOWN_DIFFERENCES.len());
     let found: Vec<Value> = found.into_iter().filter(|row| !known(row)).collect();
@@ -92,18 +128,28 @@ fn ported_rows_equal_archunits() {
 
 #[test]
 fn no_spring_on_the_class_path_means_no_root_and_no_spring_rows() {
-    let expected: Value = serde_json::from_str(&std::fs::read_to_string(fixtures().join("../expected/spring-arch-no-spring.json")).expect("expected")).expect("json");
+    let expected: Value = serde_json::from_str(
+        &std::fs::read_to_string(fixtures().join("../expected/spring-arch-no-spring.json")).expect("expected"),
+    )
+    .expect("json");
     let found = engine(false);
     assert!(found["root"].is_null() && expected["root"].is_null());
     let found = ported(&found);
-    assert!(found.iter().all(|row| ["ddd-", "contract-"].iter().any(|prefix| row["rule"].as_str().is_some_and(|rule| rule.starts_with(prefix)))));
+    assert!(found.iter().all(|row| {
+        ["ddd-", "contract-"]
+            .iter()
+            .any(|prefix| row["rule"].as_str().is_some_and(|rule| rule.starts_with(prefix)))
+    }));
     assert!(found.iter().any(|row| row["rule"] == "contract-infrastructure-type"));
     assert_eq!(found, ported(&expected));
 }
 
 #[test]
 fn a_roles_file_that_cannot_be_read_fails_the_run_as_archrules_does() {
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-spring-arch-roles-{}.json", std::process::id()));
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-engine-spring-arch-roles-{}.json",
+        std::process::id()
+    ));
     let classes = fixtures().join("spring-arch-classes");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg("spring-arch")

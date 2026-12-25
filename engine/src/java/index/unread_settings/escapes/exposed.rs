@@ -27,8 +27,18 @@ fn given(view: &View, member: &Member) -> Option<Symbol> {
 
 fn givers<'a>(view: &View<'a>) -> Givers<'a> {
     let mut found = Givers::new();
-    for owner in view.index.modules.values().flat_map(|module| &module.types).filter(|found| found.role != Role::Test) {
-        for member in owner.members.iter().filter(|member| member.access & (PUBLIC | ACC_SYNTHETIC) == PUBLIC) {
+    for owner in view
+        .index
+        .modules
+        .values()
+        .flat_map(|module| &module.types)
+        .filter(|found| found.role != Role::Test)
+    {
+        for member in owner
+            .members
+            .iter()
+            .filter(|member| member.access & (PUBLIC | ACC_SYNTHETIC) == PUBLIC)
+        {
             if let Some(kind) = given(view, member) {
                 found.entry(kind).or_default().push((owner.name, member));
             }
@@ -54,14 +64,21 @@ fn is_accessor(view: &View, owner: Symbol, member: &Member) -> bool {
 
 fn is_read(view: &View, member: &Member) -> bool {
     let is_method = view.index.names.text(member.name).contains('(');
-    let users = if is_method { view.getter_users(member.name) } else { view.users(member.name) };
+    let users = if is_method {
+        view.getter_users(member.name)
+    } else {
+        view.users(member.name)
+    };
     matches!(users, Answer::Known(users)
         if users.iter().any(|user| user.role != Role::Test && user.kind != Kind::Write))
 }
 
 impl Exposed {
     pub fn read(view: &View, shapes: &Shapes) -> Exposed {
-        let mut exposed = Exposed { holders: shapes.holders.clone(), ..Exposed::default() };
+        let mut exposed = Exposed {
+            holders: shapes.holders.clone(),
+            ..Exposed::default()
+        };
         let givers = givers(view);
         let mut pending: Vec<Symbol> = shapes.types.keys().copied().collect();
         while let Some(name) = pending.pop() {
@@ -78,7 +95,10 @@ impl Exposed {
                 exposed.escaped.insert(name);
             }
             if !shapes.types.contains_key(&name) {
-                let parents = view.ancestors(name).into_iter().filter(|parent| view.type_of(*parent).is_some());
+                let parents = view
+                    .ancestors(name)
+                    .into_iter()
+                    .filter(|parent| view.type_of(*parent).is_some());
                 for parent in parents {
                     exposed.holders.insert((parent, name));
                     pending.push(parent);

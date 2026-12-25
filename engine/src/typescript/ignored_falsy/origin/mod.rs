@@ -1,14 +1,12 @@
 pub mod uploads;
 
 use crate::typescript::ParsedFile;
+use crate::typescript::ignored_falsy::field::Lazy;
 use crate::typescript::ignored_falsy::field::built;
 use crate::typescript::ignored_falsy::field::shapes::{Shape, key_name};
-use crate::typescript::ignored_falsy::field::Lazy;
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{
-    Argument, BindingPattern, Expression, FormalParameter, IdentifierReference, TSType,
-};
+use oxc_ast::ast::{Argument, BindingPattern, Expression, FormalParameter, IdentifierReference, TSType};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 
@@ -67,7 +65,9 @@ fn request_part(steps: &[&str]) -> Option<(Sent, usize)> {
 
 fn is_request(receiver: &Expression) -> bool {
     path(receiver).is_some_and(|(root, steps)| {
-        std::iter::once(root.name.as_str()).chain(steps).any(|step| matches!(step, "req" | "request"))
+        std::iter::once(root.name.as_str())
+            .chain(steps)
+            .any(|step| matches!(step, "req" | "request"))
     })
 }
 
@@ -89,13 +89,25 @@ impl<'n, 'b> Origins<'n, 'b> {
         let text = parsed.text;
         let only_forms = text.contains(".urlencoded(") && !text.contains(".json(") && !text.contains("bodyParser.json");
         let forms = only_forms || text.contains("formidable(") || uploads::handles(parsed.path);
-        let server = parsed.program.directives.iter().any(|directive| directive.directive == "use server");
-        Origins { nodes, forms, server, uploads: uploads::spans(nodes) }
+        let server = parsed
+            .program
+            .directives
+            .iter()
+            .any(|directive| directive.directive == "use server");
+        Origins {
+            nodes,
+            forms,
+            server,
+            uploads: uploads::spans(nodes),
+        }
     }
 
     pub fn of_value(&self, fields: &Lazy, value: &'b Expression<'b>) -> Option<Origin> {
         let (root, steps) = path(value)?;
-        if std::iter::once(root.name.as_str()).chain(steps.iter().copied()).any(|step| step == "session") {
+        if std::iter::once(root.name.as_str())
+            .chain(steps.iter().copied())
+            .any(|step| step == "session")
+        {
             return None;
         }
         let mut origin = self.of_name(fields, root, &steps, 0)?;
@@ -113,13 +125,7 @@ impl<'n, 'b> Origins<'n, 'b> {
         self.uploads.iter().any(|span| span.start <= at && at < span.end)
     }
 
-    fn of_name(
-        &self,
-        fields: &Lazy,
-        name: &IdentifierReference<'b>,
-        steps: &[&str],
-        depth: usize,
-    ) -> Option<Origin> {
+    fn of_name(&self, fields: &Lazy, name: &IdentifierReference<'b>, steps: &[&str], depth: usize) -> Option<Origin> {
         let symbol = self.nodes.symbol(name)?;
         if let Some((sent, skip)) = request_part(steps)
             && matches!(name.name.as_str(), "req" | "request" | "ctx")
@@ -142,25 +148,22 @@ impl<'n, 'b> Origins<'n, 'b> {
         Some(origin)
     }
 
-    fn of_source(
-        &self,
-        fields: &Lazy,
-        source: &'b Expression<'b>,
-        steps: &[&str],
-        depth: usize,
-    ) -> Option<Origin> {
+    fn of_source(&self, fields: &Lazy, source: &'b Expression<'b>, steps: &[&str], depth: usize) -> Option<Origin> {
         if depth > DEPTH {
             return None;
         }
         match source.get_inner_expression() {
             Expression::AwaitExpression(found) => self.of_source(fields, &found.argument, steps, depth + 1),
             Expression::CallExpression(call) => {
-                let Expression::StaticMemberExpression(member) = &call.callee else { return None };
+                let Expression::StaticMemberExpression(member) = &call.callee else {
+                    return None;
+                };
                 let first = call.arguments.first().and_then(Argument::as_expression);
                 match member.property.name.as_str() {
-                    "json" if call.arguments.is_empty() && is_request(&member.object) => {
-                        Some(Origin { sent: self.body(), shape: None })
-                    }
+                    "json" if call.arguments.is_empty() && is_request(&member.object) => Some(Origin {
+                        sent: self.body(),
+                        shape: None,
+                    }),
                     "parse" | "safeParse" | "parseAsync" => {
                         let mut origin = self.of_source(fields, first?, &[], depth + 1)?;
                         if self.nodes.text(member.object.span()).starts_with("formidable") {
@@ -208,26 +211,42 @@ impl<'n, 'b> Origins<'n, 'b> {
         }
     }
 
-    fn of_parameter(
-        &self,
-        fields: &Lazy,
-        function: NodeId,
-        parameter: &'b FormalParameter<'b>,
-    ) -> Option<Origin> {
+    fn of_parameter(&self, fields: &Lazy, function: NodeId, parameter: &'b FormalParameter<'b>) -> Option<Origin> {
         let shape = self.annotated(fields, parameter);
-        let decorators: Vec<&str> =
-            parameter.decorators.iter().map(|decorator| self.nodes.text(decorator.span)).collect();
-        if decorators.iter().any(|text| text.starts_with("@Body") || text.starts_with("@Args")) {
-            return Some(Origin { sent: Sent::Body, shape });
+        let decorators: Vec<&str> = parameter
+            .decorators
+            .iter()
+            .map(|decorator| self.nodes.text(decorator.span))
+            .collect();
+        if decorators
+            .iter()
+            .any(|text| text.starts_with("@Body") || text.starts_with("@Args"))
+        {
+            return Some(Origin {
+                sent: Sent::Body,
+                shape,
+            });
         }
-        if decorators.iter().any(|text| text.starts_with("@Query") || text.starts_with("@Param")) {
-            return Some(Origin { sent: Sent::Address, shape });
+        if decorators
+            .iter()
+            .any(|text| text.starts_with("@Query") || text.starts_with("@Param"))
+        {
+            return Some(Origin {
+                sent: Sent::Address,
+                shape,
+            });
         }
         if let Some(schema) = self.procedure_input(function, parameter) {
-            return Some(Origin { sent: Sent::Body, shape: fields.shape(schema) });
+            return Some(Origin {
+                sent: Sent::Body,
+                shape: fields.shape(schema),
+            });
         }
         if self.is_resolver(function, parameter) {
-            return Some(Origin { sent: Sent::Body, shape });
+            return Some(Origin {
+                sent: Sent::Body,
+                shape,
+            });
         }
         let sent = match &parameter.pattern {
             _ if self.server => Sent::Body,
@@ -241,9 +260,15 @@ impl<'n, 'b> Origins<'n, 'b> {
         if !matches!(parameter.pattern, BindingPattern::ObjectPattern(_)) {
             return None;
         }
-        let (_, AstKind::CallExpression(call)) = self.nodes.above(function) else { return None };
-        let Expression::StaticMemberExpression(member) = &call.callee else { return None };
-        let Expression::CallExpression(input) = &member.object else { return None };
+        let (_, AstKind::CallExpression(call)) = self.nodes.above(function) else {
+            return None;
+        };
+        let Expression::StaticMemberExpression(member) = &call.callee else {
+            return None;
+        };
+        let Expression::CallExpression(input) = &member.object else {
+            return None;
+        };
         match input.arguments.first().and_then(Argument::as_expression)? {
             Expression::Identifier(schema) => Some(schema.name.as_str()),
             _ => None,
@@ -254,7 +279,11 @@ impl<'n, 'b> Origins<'n, 'b> {
         let AstKind::ArrowFunctionExpression(arrow) = self.nodes.semantic.nodes().kind(function) else {
             return false;
         };
-        let second = arrow.params.items.get(1).is_some_and(|second| second.span == parameter.span);
+        let second = arrow
+            .params
+            .items
+            .get(1)
+            .is_some_and(|second| second.span == parameter.span);
         second
             && self.nodes.semantic.nodes().ancestor_ids(function).any(|id| {
                 matches!(self.nodes.semantic.nodes().kind(id), AstKind::ObjectProperty(property)

@@ -1,13 +1,13 @@
 //! Checks that need the compiler's types: the engine walks its own tree and asks the API server in batches.
 //! All checks of a run share one session, so the project is loaded once.
+mod ambient;
 pub mod design;
+mod global_types;
 pub mod plan;
 pub mod public_contracts;
 pub mod report_types;
 pub mod serve;
 pub mod sources;
-mod ambient;
-mod global_types;
 pub mod typecheck;
 pub mod unused_api;
 
@@ -28,7 +28,8 @@ pub struct Options {
 }
 
 fn read_input<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, String> {
-    let text = crate::engine::encoding::read_typescript(path).map_err(|error| format!("cannot read {path}: {error}"))?;
+    let text =
+        crate::engine::encoding::read_typescript(path).map_err(|error| format!("cannot read {path}: {error}"))?;
     serde_json::from_str(&text).map_err(|error| format!("cannot read {path}: {error}"))
 }
 
@@ -43,18 +44,27 @@ fn run_check(name: &str, session: &mut Session, sources: &Sources, options: &Opt
             Ok(json!({ "findings": findings, "counts": counts }))
         }
         "unused-api" => {
-            let path = options.inputs.get(name).ok_or("the unused-api check needs --input unused-api=<file>")?;
+            let path = options
+                .inputs
+                .get(name)
+                .ok_or("the unused-api check needs --input unused-api=<file>")?;
             let input: unused_api::Input = read_input(path)?;
             let registry = unused_api::check(session, &input)?;
             serde_json::to_value(&registry).map_err(|error| error.to_string())
         }
         "design" => {
-            let path = options.inputs.get(name).ok_or("the design check needs --input design=<file>")?;
+            let path = options
+                .inputs
+                .get(name)
+                .ok_or("the design check needs --input design=<file>")?;
             let input: design::Input = read_input(path)?;
             design::check(session, &input)
         }
         "report-types" => {
-            let path = options.inputs.get(name).ok_or("the report-types check needs --input report-types=<file>")?;
+            let path = options
+                .inputs
+                .get(name)
+                .ok_or("the report-types check needs --input report-types=<file>")?;
             let input: report_types::Input = read_input(path)?;
             Ok(report_types::check(session, &input))
         }
@@ -76,11 +86,19 @@ pub fn dump_trees(compiler: &Path, tsconfig: &str) -> Result<String, String> {
         writeln!(out, "# {path}").unwrap();
         for index in 1..table.count() {
             let kind = table.kind(index);
-            let documentation = std::iter::successors(Some(index), |node| table.parent(*node)).any(|node| table.kind(node) == crate::typescript::types::tables::kind::JS_DOC);
+            let documentation = std::iter::successors(Some(index), |node| table.parent(*node))
+                .any(|node| table.kind(node) == crate::typescript::types::tables::kind::JS_DOC);
             if kind == NODE_LIST || documentation {
                 continue;
             }
-            write!(out, "{index} {kind} {} {} {}", table.pos(index), table.end(index), table.start(index)).unwrap();
+            write!(
+                out,
+                "{index} {kind} {} {} {}",
+                table.pos(index),
+                table.end(index),
+                table.start(index)
+            )
+            .unwrap();
             if let Some(text) = table.text(index).filter(|_| index != 1) {
                 write!(out, " {}", serde_json::to_string(&*text).expect("json")).unwrap();
             }

@@ -1,6 +1,8 @@
 //! `exhaustive-union-predicate`: a boolean result computed by comparing a value with only some members of its
 //! union, so a member added later is silently classified as the default.
-use super::union_forms::{Comparison, Literal, is_plain_reference, literal_value, membership_comparisons, switch_comparisons};
+use super::union_forms::{
+    Comparison, Literal, is_plain_reference, literal_value, membership_comparisons, switch_comparisons,
+};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -19,7 +21,9 @@ fn comparison_for(operator: &str) -> Option<&'static str> {
 }
 
 fn operator_of(node: Node) -> String {
-    node.text("operator").map(|operator| operator.into_owned()).unwrap_or_default()
+    node.text("operator")
+        .map(|operator| operator.into_owned())
+        .unwrap_or_default()
 }
 
 fn comparison_of<'v>(node: Node<'v>, operator: &str) -> Option<Comparison<'v>> {
@@ -27,7 +31,11 @@ fn comparison_of<'v>(node: Node<'v>, operator: &str) -> Option<Comparison<'v>> {
         return None;
     }
     let (left, right) = (node.node("left")?, node.node("right")?);
-    let (subject, literal) = if literal_value(right).is_some() { (left, right) } else { (right, left) };
+    let (subject, literal) = if literal_value(right).is_some() {
+        (left, right)
+    } else {
+        (right, left)
+    };
     let value = literal_value(literal)?;
     is_plain_reference(subject).then_some(Comparison { subject, value })
 }
@@ -36,9 +44,17 @@ fn operand_comparisons<'v>(node: Node<'v>, logical: &str) -> Option<Vec<Comparis
     if let Some(comparison) = comparison_of(node, comparison_for(logical).unwrap_or_default()) {
         return Some(vec![comparison]);
     }
-    let negated = if node.is("UnaryExpression") && operator_of(node) == "!" { node.node("argument") } else { None };
+    let negated = if node.is("UnaryExpression") && operator_of(node) == "!" {
+        node.node("argument")
+    } else {
+        None
+    };
     if logical == "||" {
-        return if negated.is_none() { membership_comparisons(node) } else { None };
+        return if negated.is_none() {
+            membership_comparisons(node)
+        } else {
+            None
+        };
     }
     negated.and_then(membership_comparisons)
 }
@@ -47,7 +63,9 @@ fn is_chain_operand(call: Node) -> bool {
     let Some(parent) = call.parent() else { return false };
     let negated = parent.is("UnaryExpression") && operator_of(parent) == "!";
     let operand = if negated { parent } else { call };
-    operand.parent().is_some_and(|above| above.is("LogicalExpression") && operator_of(above) == if negated { "&&" } else { "||" })
+    operand
+        .parent()
+        .is_some_and(|above| above.is("LogicalExpression") && operator_of(above) == if negated { "&&" } else { "||" })
 }
 
 fn is_value_slot(parent: Node, node: Node) -> bool {
@@ -81,8 +99,16 @@ fn is_predicate_value(node: Node) -> bool {
 }
 
 fn returns_type_predicate(node: Node) -> bool {
-    let owner = node.ancestors().find(|ancestor| matches!(ancestor.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression"));
-    owner.and_then(|owner| owner.node("returnType")).and_then(|annotation| annotation.node("typeAnnotation")).is_some_and(|annotation| annotation.is("TSTypePredicate"))
+    let owner = node.ancestors().find(|ancestor| {
+        matches!(
+            ancestor.kind(),
+            "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression"
+        )
+    });
+    owner
+        .and_then(|owner| owner.node("returnType"))
+        .and_then(|annotation| annotation.node("typeAnnotation"))
+        .is_some_and(|annotation| annotation.is("TSTypePredicate"))
 }
 
 fn logical_operands<'v>(node: Node<'v>, operator: &str) -> Vec<Node<'v>> {
@@ -102,11 +128,20 @@ fn logical_operands<'v>(node: Node<'v>, operator: &str) -> Vec<Node<'v>> {
 
 fn chain_comparisons(node: Node) -> Option<Vec<Comparison>> {
     let operator = operator_of(node);
-    let continues_chain = node.parent().is_some_and(|parent| parent.is("LogicalExpression") && operator_of(parent) == operator);
-    if comparison_for(&operator).is_none() || continues_chain || !is_predicate_value(node) || returns_type_predicate(node) {
+    let continues_chain = node
+        .parent()
+        .is_some_and(|parent| parent.is("LogicalExpression") && operator_of(parent) == operator);
+    if comparison_for(&operator).is_none()
+        || continues_chain
+        || !is_predicate_value(node)
+        || returns_type_predicate(node)
+    {
         return None;
     }
-    let operands: Option<Vec<Vec<Comparison>>> = logical_operands(node, &operator).into_iter().map(|operand| operand_comparisons(operand, &operator)).collect();
+    let operands: Option<Vec<Vec<Comparison>>> = logical_operands(node, &operator)
+        .into_iter()
+        .map(|operand| operand_comparisons(operand, &operator))
+        .collect();
     Some(operands?.into_iter().flatten().collect())
 }
 
@@ -118,7 +153,10 @@ fn call_comparisons(node: Node) -> Option<Vec<Comparison>> {
 fn shared_subject<'v>(text: &str, comparisons: &[Comparison<'v>]) -> Option<Node<'v>> {
     let first = comparisons.first()?.subject;
     let source = |node: Node| &text[node.start() as usize..node.end() as usize];
-    comparisons.iter().all(|comparison| source(comparison.subject) == source(first)).then_some(first)
+    comparisons
+        .iter()
+        .all(|comparison| source(comparison.subject) == source(first))
+        .then_some(first)
 }
 
 fn partial_union(types: &RefCell<Types>, text: &str, comparisons: &[Comparison]) -> Option<String> {
@@ -134,13 +172,18 @@ fn partial_union(types: &RefCell<Types>, text: &str, comparisons: &[Comparison])
             compared.push(&comparison.value);
         }
     }
-    let is_subset = members.len() >= MINIMUM_MEMBERS && compared.len() < members.len() && compared.iter().all(|value| members.contains(value));
+    let is_subset = members.len() >= MINIMUM_MEMBERS
+        && compared.len() < members.len()
+        && compared.iter().all(|value| members.contains(value));
     if !is_subset {
         return None;
     }
     let alias = types.alias_of_value(&kind, subject.start(), subject.end());
     let in_project = types.is_written_in_project(alias.as_ref(), subject.start(), subject.end());
-    let narrows = subject.is("MemberExpression") && subject.node("object").is_some_and(|object| types.is_union_at(object.start(), object.end()).unwrap_or(false));
+    let narrows = subject.is("MemberExpression")
+        && subject
+            .node("object")
+            .is_some_and(|object| types.is_union_at(object.start(), object.end()).unwrap_or(false));
     if !in_project || narrows {
         return None;
     }
@@ -148,7 +191,9 @@ fn partial_union(types: &RefCell<Types>, text: &str, comparisons: &[Comparison])
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let text = context.file.slice(0, context.file.text.len() as u32);
     let mut found = Vec::new();
     for node in view.nodes() {

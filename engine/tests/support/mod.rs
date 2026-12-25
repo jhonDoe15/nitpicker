@@ -21,11 +21,7 @@ pub fn write_tree(folder: &Path, files: &[(&str, &str)]) -> PathBuf {
     listed
 }
 
-pub fn found(
-    case: &str,
-    base: &[(&str, &str)],
-    head: &[(&str, &str)],
-) -> Vec<(String, String, u64)> {
+pub fn found(case: &str, base: &[(&str, &str)], head: &[(&str, &str)]) -> Vec<(String, String, u64)> {
     found_with(case, &[], base, head)
 }
 
@@ -62,11 +58,7 @@ pub fn found_with(
         .iter()
         .map(|finding| {
             let text = |key: &str| finding[key].as_str().expect("text").to_string();
-            (
-                text("rule"),
-                text("file"),
-                finding["line"].as_u64().expect("line"),
-            )
+            (text("rule"), text("file"), finding["line"].as_u64().expect("line"))
         })
         .collect()
 }

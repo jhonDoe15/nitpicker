@@ -70,7 +70,10 @@ impl Outline {
     fn function(&mut self, name: &str, span: Span) {
         self.functions.insert(name.to_string(), span);
         if name == "default" {
-            self.links.exports.entry("default".to_string()).or_insert_with(|| "default".to_string());
+            self.links
+                .exports
+                .entry("default".to_string())
+                .or_insert_with(|| "default".to_string());
         }
     }
 
@@ -120,7 +123,9 @@ impl Outline {
                 }
                 ClassElement::PropertyDefinition(property) => {
                     let value = property.value.as_ref().map(Expression::get_inner_expression);
-                    value.filter(|value| value.is_function()).map(|value| (&property.key, value.span(), stops(value)))
+                    value
+                        .filter(|value| value.is_function())
+                        .map(|value| (&property.key, value.span(), stops(value)))
                 }
                 _ => None,
             };

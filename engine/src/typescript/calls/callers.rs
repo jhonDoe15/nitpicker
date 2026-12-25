@@ -33,7 +33,9 @@ fn inline_scripts(page: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut at = 0;
     while let Some(start) = lower[at..].find("<script").map(|start| start + at) {
-        let Some(open) = lower[start..].find('>').map(|end| end + start + 1) else { break };
+        let Some(open) = lower[start..].find('>').map(|end| end + start + 1) else {
+            break;
+        };
         let end = lower[open..].find("</script").map_or(page.len(), |end| end + open);
         let kind = kind(&lower[start..open]);
         if !NOT_CODE.iter().any(|other| kind.contains(other)) && !page[open..end].trim().is_empty() {
@@ -46,10 +48,20 @@ fn inline_scripts(page: &str) -> Vec<&str> {
 
 /// Reads a caller outside the listed files, which can only take functions of the project by importing them.
 pub fn read(project: &Path, file: &str) -> Outside {
-    let Some(text) = text_of(&project.join(file)) else { return Outside::default() };
-    let ending = Path::new(file).extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+    let Some(text) = text_of(&project.join(file)) else {
+        return Outside::default();
+    };
+    let ending = Path::new(file)
+        .extension()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_ascii_lowercase();
     let page = PAGES.contains(&ending.as_str());
-    let scripts = if page { inline_scripts(&text) } else { vec![text.as_str()] };
+    let scripts = if page {
+        inline_scripts(&text)
+    } else {
+        vec![text.as_str()]
+    };
     let mut outside = Outside::default();
     for script in scripts {
         let scanned = crate::engine::guard::file(PASS, file, || {

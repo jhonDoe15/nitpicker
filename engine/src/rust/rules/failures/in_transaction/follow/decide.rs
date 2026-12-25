@@ -17,15 +17,18 @@ impl Follower<'_, '_> {
     fn joined(&mut self, outer: u32, value: Value) -> Step {
         let view = &self.file.view;
         let mut top = outer;
-        while let Some(next) =
-            view.parent(top).filter(|next| matches!(view.kind(*next), "binary_expression" | "parenthesized_expression"))
+        while let Some(next) = view
+            .parent(top)
+            .filter(|next| matches!(view.kind(*next), "binary_expression" | "parenthesized_expression"))
         {
             top = next;
         }
         let choice = view.parent(top).filter(|choice| view.kind(*choice) == "if_expression");
         let marks = view.marks(outer);
-        let is_sure =
-            matches!((marks, value), ("&&", Value::Truth { good: true }) | ("||", Value::Truth { good: false }));
+        let is_sure = matches!(
+            (marks, value),
+            ("&&", Value::Truth { good: true }) | ("||", Value::Truth { good: false })
+        );
         let is_plain = top == outer;
         match choice {
             Some(choice) => self.decide(choice, value, !(is_sure && is_plain)),
@@ -57,7 +60,9 @@ impl Follower<'_, '_> {
             in_chain = true;
             outer = view.parent(chain);
         }
-        let Some(choice) = outer.filter(|outer| view.kind(*outer) == "if_expression") else { return self.lose(value) };
+        let Some(choice) = outer.filter(|outer| view.kind(*outer) == "if_expression") else {
+            return self.lose(value);
+        };
         if is_chain {
             return self.decide(choice, value, true);
         }
@@ -93,7 +98,10 @@ impl Follower<'_, '_> {
     fn handed_on(&mut self, choice: u32) -> Step {
         let failed = self.found.choices[&choice].failed.clone();
         for value in super::told::values_of(self.file, &failed) {
-            if self.seen.insert((choice, matches!(value, Value::Result | Value::Handed))) {
+            if self
+                .seen
+                .insert((choice, matches!(value, Value::Result | Value::Handed)))
+            {
                 self.follow(choice, value);
             }
         }

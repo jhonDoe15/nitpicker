@@ -43,7 +43,10 @@ impl Classes {
             for class in summary.classes {
                 let id = list.len();
                 if !class.name.is_empty() {
-                    local.entry((at, class.name.clone())).and_modify(|found| *found = None).or_insert(Some(id));
+                    local
+                        .entry((at, class.name.clone()))
+                        .and_modify(|found| *found = None)
+                        .or_insert(Some(id));
                 }
                 list.push(class);
             }
@@ -52,9 +55,20 @@ impl Classes {
         }
         let mut holders: HashMap<String, Vec<usize>> = HashMap::new();
         for (id, class) in list.iter().enumerate() {
-            class.fields.iter().for_each(|field| holders.entry(field.clone()).or_default().push(id));
+            class
+                .fields
+                .iter()
+                .for_each(|field| holders.entry(field.clone()).or_default().push(id));
         }
-        Classes { list, holders, files, by_path, imports, exports, local }
+        Classes {
+            list,
+            holders,
+            files,
+            by_path,
+            imports,
+            exports,
+            local,
+        }
     }
 
     fn module(&self, from: usize, specifier: &str) -> Option<usize> {
@@ -63,7 +77,11 @@ impl Classes {
         }
         let path = joined(&self.files[from], specifier)?;
         let stem = COMPILED.iter().find_map(|ending| path.strip_suffix(ending));
-        let found = |base: &str| ENDINGS.iter().find_map(|ending| self.by_path.get(&format!("{base}{ending}")));
+        let found = |base: &str| {
+            ENDINGS
+                .iter()
+                .find_map(|ending| self.by_path.get(&format!("{base}{ending}")))
+        };
         found(&path).or_else(|| stem.and_then(found)).copied()
     }
 
@@ -114,7 +132,9 @@ impl Classes {
             if current == wanted {
                 return Chain::Holds;
             }
-            let Some(parent) = &self.list[current].extends else { return Chain::Misses };
+            let Some(parent) = &self.list[current].extends else {
+                return Chain::Misses;
+            };
             match self.named(self.list[current].file, parent) {
                 Some(next) if seen.insert(next) => current = next,
                 _ => return Chain::Unknown,

@@ -15,7 +15,9 @@ fn classes(folder: &str) -> String {
 }
 
 fn work(name: &str) -> PathBuf {
-    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("effects-session").join(name);
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("effects-session")
+        .join(name);
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("work folder");
     folder
@@ -40,7 +42,13 @@ fn shop() -> Vec<Value> {
     let (stubs, library) = (classes("stubs"), classes("library"));
     vec![
         module("library", &library, &[&stubs], &[], &[]),
-        module("shop", &classes("module"), &[&stubs, &library], &[&library], &["library"]),
+        module(
+            "shop",
+            &classes("module"),
+            &[&stubs, &library],
+            &[&library],
+            &["library"],
+        ),
     ]
 }
 
@@ -61,7 +69,12 @@ fn command(folder: &Path, modules: &[Value], arguments: &[&str]) {
     let modules: Vec<Value> = modules.iter().map(|module| placed(module, folder)).collect();
     let request = folder.join("request.json");
     std::fs::write(&request, json!({ "modules": modules }).to_string()).expect("request");
-    let run = engine().args(arguments).arg("effects").arg(&request).output().expect("engine runs");
+    let run = engine()
+        .args(arguments)
+        .arg("effects")
+        .arg(&request)
+        .output()
+        .expect("engine runs");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
 }
 
@@ -123,7 +136,10 @@ fn every_order(count: usize) -> Vec<Vec<usize>> {
         order.insert(at, count - 1);
         order
     };
-    shorter.iter().flat_map(|order| (0..count).map(|at| insert(order, at))).collect()
+    shorter
+        .iter()
+        .flat_map(|order| (0..count).map(|at| insert(order, at)))
+        .collect()
 }
 
 #[test]
@@ -141,7 +157,8 @@ fn every_arrival_order_equals_the_command() {
                 send(&inbox, &modules[*module], &found);
                 std::thread::sleep(Duration::from_millis(30));
             }
-            ids.iter().for_each(|id| assert_eq!(answer(&inbox, id)["status"], "done", "{id} {order:?}"));
+            ids.iter()
+                .for_each(|id| assert_eq!(answer(&inbox, id)["status"], "done", "{id} {order:?}"));
             finish(&inbox, child);
             assert_same(&wanted, &found, &ids);
         }
@@ -210,7 +227,9 @@ fn the_consumer_view_switch_holds_in_a_session() {
     command(&wanted, &modules, &switch);
     let child = session(&inbox, &switch);
     modules.iter().for_each(|module| send(&inbox, module, &found));
-    ["caller", "helper", "store"].iter().for_each(|id| assert_eq!(answer(&inbox, id)["status"], "done"));
+    ["caller", "helper", "store"]
+        .iter()
+        .for_each(|id| assert_eq!(answer(&inbox, id)["status"], "done"));
     finish(&inbox, child);
     assert_same(&wanted, &found, &["caller", "helper", "store"]);
 }
@@ -293,7 +312,10 @@ fn an_entry_that_changes_between_requests_is_read_again() {
         let mut pending = vec![PathBuf::new()];
         while let Some(inside) = pending.pop() {
             std::fs::create_dir_all(copy.join(&inside)).expect("folder");
-            for entry in std::fs::read_dir(Path::new(&classes(from)).join(&inside)).expect("classes").flatten() {
+            for entry in std::fs::read_dir(Path::new(&classes(from)).join(&inside))
+                .expect("classes")
+                .flatten()
+            {
                 let name = inside.join(entry.file_name());
                 if entry.path().is_dir() {
                     pending.push(name);
@@ -326,8 +348,15 @@ fn a_module_rebuilt_in_place_is_read_again() {
     std::fs::create_dir_all(&wanted).expect("folder");
     std::fs::create_dir_all(&package).expect("folder");
     let compile = |whole: bool| {
-        for entry in std::fs::read_dir(Path::new(&classes("library")).join("lib")).expect("classes").flatten() {
-            let bytes = if whole { std::fs::read(entry.path()).expect("class") } else { Vec::new() };
+        for entry in std::fs::read_dir(Path::new(&classes("library")).join("lib"))
+            .expect("classes")
+            .flatten()
+        {
+            let bytes = if whole {
+                std::fs::read(entry.path()).expect("class")
+            } else {
+                Vec::new()
+            };
             std::fs::write(package.join(entry.file_name()), bytes).expect("written");
         }
     };
@@ -351,15 +380,26 @@ fn a_module_rebuilt_in_place_is_read_again() {
 fn a_unit_that_waits_for_another_outlasts_the_idle_time() {
     let folder = work("patience");
     let modules = homes();
-    let consumer = modules.iter().find(|module| !module["needs"].as_array().expect("needs").is_empty()).expect("one");
+    let consumer = modules
+        .iter()
+        .find(|module| !module["needs"].as_array().expect("needs").is_empty())
+        .expect("one");
     let inbox = folder.join("inbox");
     let mut command = engine();
-    let mut child = command.args(["session", "--idle-seconds", "1", "--inbox"]).arg(&inbox).spawn().expect("starts");
+    let mut child = command
+        .args(["session", "--idle-seconds", "1", "--inbox"])
+        .arg(&inbox)
+        .spawn()
+        .expect("starts");
     waits(|| inbox.join("session.json").is_file(), "session.json");
     let sent = Instant::now();
     send(&inbox, consumer, &folder.join("found"));
     let id = consumer["id"].as_str().expect("id");
     assert_eq!(answer(&inbox, id)["status"], "done");
-    assert!(sent.elapsed() >= Duration::from_secs(5), "given up after {:?}", sent.elapsed());
+    assert!(
+        sent.elapsed() >= Duration::from_secs(5),
+        "given up after {:?}",
+        sent.elapsed()
+    );
     assert!(child.wait().expect("ends").success());
 }

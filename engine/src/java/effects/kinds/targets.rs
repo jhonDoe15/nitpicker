@@ -23,7 +23,10 @@ pub struct Body {
 impl Body {
     fn of(program: &Program, declaring: &Loaded, name: &str, desc: &str) -> Body {
         let home = program.index.imported(&declaring.class.name).cloned();
-        Body { key: program::key(&declaring.class.name, name, desc), home }
+        Body {
+            key: program::key(&declaring.class.name, name, desc),
+            home,
+        }
     }
 }
 
@@ -72,7 +75,11 @@ fn find(program: &Program, owner: &str, name: &str, desc: &str) -> Target {
     };
     let implementations = program.index.implementations(&declaring.class.name);
     let bodies: Vec<Option<Body>> = implementations.iter().map(|class| body(&class.class.name)).collect();
-    let made = if bodies.is_empty() { Vec::new() } else { functions(program, &declaring.class.name, name, desc) };
+    let made = if bodies.is_empty() {
+        Vec::new()
+    } else {
+        functions(program, &declaring.class.name, name, desc)
+    };
     Target::Implementations(bodies, made)
 }
 
@@ -94,7 +101,11 @@ fn functions(program: &Program, interface: &str, name: &str, desc: &str) -> Vec<
             Some((class, _)) => Function::Body(Body::of(program, &class, &runs.name, &runs.desc)),
             None => {
                 let flow = program.flow(&made.class, made.method);
-                Function::Library(Call { flow, index: made.index, target: runs.clone() })
+                Function::Library(Call {
+                    flow,
+                    index: made.index,
+                    target: runs.clone(),
+                })
             }
         });
     }

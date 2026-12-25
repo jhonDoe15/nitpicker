@@ -19,7 +19,11 @@ fn row_at(rows: &[u32], from: u32, byte: u32) -> u32 {
 pub fn flat(tree: &tree_sitter_library::Tree, text: &[u8], grammar: &'static Grammar) -> Nodes {
     let root = tree.root_node();
     let broken = root.has_error();
-    let mut nodes = Nodes { entries: Vec::with_capacity(root.descendant_count()), rows: rows_of(text), grammar };
+    let mut nodes = Nodes {
+        entries: Vec::with_capacity(root.descendant_count()),
+        rows: rows_of(text),
+        grammar,
+    };
     let mut cursor = root.walk();
     let mut open: Vec<u32> = Vec::new();
     let mut row = 0;
@@ -40,7 +44,17 @@ pub fn flat(tree: &tree_sitter_library::Tree, text: &[u8], grammar: &'static Gra
             nodes.entries[parent as usize].flags |= FIELDS;
         }
         let end_row = row_at(&nodes.rows, row, end);
-        nodes.entries.push(Entry { start, end, start_row: row, end_row, parent, after: at + 1, kind, field, flags });
+        nodes.entries.push(Entry {
+            start,
+            end,
+            start_row: row,
+            end_row,
+            parent,
+            after: at + 1,
+            kind,
+            field,
+            flags,
+        });
         if cursor.goto_first_child() {
             open.push(at);
             continue;

@@ -1,6 +1,6 @@
 //! Which client a call goes through, when the file shows how it was built and that its own retries are on.
-use crate::typescript::rules::support::nodes::is_function;
 use super::File;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::retry_loops::descendants;
@@ -15,8 +15,10 @@ pub enum ClientKind {
     Model,
 }
 
-const MODEL_CLIENTS: [(&str, &[&str]); 2] =
-    [("openai", &["default", "OpenAI", "AzureOpenAI"]), ("@anthropic-ai/sdk", &["default", "Anthropic"])];
+const MODEL_CLIENTS: [(&str, &[&str]); 2] = [
+    ("openai", &["default", "OpenAI", "AzureOpenAI"]),
+    ("@anthropic-ai/sdk", &["default", "Anthropic"]),
+];
 const AWS_PACKAGE: &str = "@aws-sdk/client-";
 pub const RETRY_OPTIONS: [&str; 4] = ["maxRetries", "maxAttempts", "retryMode", "retryStrategy"];
 const ASSIGNMENTS: [&str; 3] = ["=", "??=", "||="];
@@ -30,7 +32,10 @@ pub fn is_client_module(module: &str) -> bool {
 
 fn client_kind(file: &File, callee: Node) -> Option<ClientKind> {
     let binding = file.binding(callee)?;
-    if MODEL_CLIENTS.iter().any(|(module, names)| *module == binding.module && names.contains(&binding.name.as_str())) {
+    if MODEL_CLIENTS
+        .iter()
+        .any(|(module, names)| *module == binding.module && names.contains(&binding.name.as_str()))
+    {
         return Some(ClientKind::Model);
     }
     (binding.module.starts_with(AWS_PACKAGE) && binding.name.ends_with("Client")).then_some(ClientKind::Aws)
@@ -68,12 +73,20 @@ fn assigned_value<'v>(target: Node<'v>) -> Option<Node<'v>> {
 
 fn variable_value<'v>(file: &File<'_, '_, 'v>, name: Node<'v>) -> Option<Node<'v>> {
     let variable = file.scopes.find_by_name(&name.name()?, name)?;
-    if file.scopes.defs(variable).iter().any(|definition| definition.kind != DefKind::Variable) {
+    if file
+        .scopes
+        .defs(variable)
+        .iter()
+        .any(|definition| definition.kind != DefKind::Variable)
+    {
         return None;
     }
     let references = file.scopes.references(variable).into_iter();
     only_value(
-        references.filter(|reference| reference.write).map(|reference| assigned_value(reference.identifier)).collect(),
+        references
+            .filter(|reference| reference.write)
+            .map(|reference| assigned_value(reference.identifier))
+            .collect(),
     )
 }
 
@@ -84,16 +97,23 @@ pub fn is_own_field(node: Node, name: &str) -> bool {
 }
 
 fn is_written(node: Node) -> bool {
-    node.parent().is_some_and(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(node))
+    node.parent()
+        .is_some_and(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(node))
 }
 
 fn written_field<'v>(node: Node<'v>, name: &str) -> Option<Option<Node<'v>>> {
     if node.is("TSParameterProperty") {
         let parameter = node.node("parameter").filter(|parameter| parameter.is("Identifier"));
-        return parameter.filter(|parameter| parameter.name().as_deref() == Some(name)).map(|_| None);
+        return parameter
+            .filter(|parameter| parameter.name().as_deref() == Some(name))
+            .map(|_| None);
     }
     if node.is("PropertyDefinition") && static_key(node).as_deref() == Some(name) {
-        return if node.get("value") == Value::Null { None } else { Some(node.node("value")) };
+        return if node.get("value") == Value::Null {
+            None
+        } else {
+            Some(node.node("value"))
+        };
     }
     (is_own_field(node, name) && is_written(node)).then(|| assigned_value(node))
 }
@@ -101,28 +121,45 @@ fn written_field<'v>(node: Node<'v>, name: &str) -> Option<Option<Node<'v>>> {
 fn field_value<'v>(field: Node<'v>) -> Option<Node<'v>> {
     let owner = field.ancestors().find(|node| node.is("ClassBody"))?;
     let name = member_name(field)?;
-    only_value(owner.descendants().into_iter().filter_map(|node| written_field(node, &name)).collect())
+    only_value(
+        owner
+            .descendants()
+            .into_iter()
+            .filter_map(|node| written_field(node, &name))
+            .collect(),
+    )
 }
 
 /// `resolveFunction`: the function a name stands for, when the file declares it once.
 pub fn resolve_function<'v>(file: &File<'_, '_, 'v>, name: Node<'v>) -> Option<Node<'v>> {
     let text = name.is("Identifier").then(|| name.name()).flatten()?;
     let definitions = file.scopes.defs(file.scopes.find_by_name(&text, name)?);
-    let [definition] = definitions.as_slice() else { return None };
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
     if definition.kind == DefKind::FunctionName {
         return Some(definition.node);
     }
     let declaration = definition.node.parent()?;
     let constant = definition.kind == DefKind::Variable && declaration.text("kind").as_deref() == Some("const");
-    definition.node.node("init").filter(|init| constant && is_function(*init))
+    definition
+        .node
+        .node("init")
+        .filter(|init| constant && is_function(*init))
 }
 
 fn returned_values(function: Node) -> Vec<Option<Node>> {
-    let Some(body) = function.node("body") else { return Vec::new() };
+    let Some(body) = function.node("body") else {
+        return Vec::new();
+    };
     if !body.is("BlockStatement") {
         return vec![Some(body)];
     }
-    descendants(body).into_iter().filter(|node| node.is("ReturnStatement")).map(|node| node.node("argument")).collect()
+    descendants(body)
+        .into_iter()
+        .filter(|node| node.is("ReturnStatement"))
+        .map(|node| node.node("argument"))
+        .collect()
 }
 
 fn possible_values<'v>(file: &File<'_, '_, 'v>, node: Node<'v>) -> Vec<Option<Node<'v>>> {
@@ -133,41 +170,61 @@ fn possible_values<'v>(file: &File<'_, '_, 'v>, node: Node<'v>) -> Vec<Option<No
         }
         "LogicalExpression" => vec![node.node("left"), node.node("right")],
         "CallExpression" => {
-            let called = node.node("callee").and_then(|callee| resolve_function(file, unwrapped(callee)));
-            called.filter(|called| is_function(*called)).map(returned_values).unwrap_or_default()
+            let called = node
+                .node("callee")
+                .and_then(|callee| resolve_function(file, unwrapped(callee)));
+            called
+                .filter(|called| is_function(*called))
+                .map(returned_values)
+                .unwrap_or_default()
         }
         _ => Vec::new(),
     }
 }
 
 pub fn called_name(call: Node) -> String {
-    let Some(called) = call.node("callee").map(unwrapped) else { return String::new() };
+    let Some(called) = call.node("callee").map(unwrapped) else {
+        return String::new();
+    };
     if called.is("MemberExpression") {
         return member_name(called).unwrap_or_default();
     }
-    called.name().filter(|_| called.is("Identifier")).map(|name| name.into_owned()).unwrap_or_default()
+    called
+        .name()
+        .filter(|_| called.is("Identifier"))
+        .map(|name| name.into_owned())
+        .unwrap_or_default()
 }
 
 fn is_rebuilt_alike(options: Option<Node>) -> bool {
     let nodes = options.map(|options| options.descendants()).unwrap_or_default();
-    !nodes.into_iter().any(|node| node.is("CallExpression") && PICKS_NEXT.is_match(&called_name(node)))
+    !nodes
+        .into_iter()
+        .any(|node| node.is("CallExpression") && PICKS_NEXT.is_match(&called_name(node)))
 }
 
 /// The bodies of a class's methods and accessors with one name.
 pub fn own_methods<'v>(owner: Node<'v>, name: &str) -> Vec<Node<'v>> {
     let named = |member: &Node| {
-        let key = member.node("key").filter(|key| member.is("MethodDefinition") && key.is("Identifier"));
+        let key = member
+            .node("key")
+            .filter(|key| member.is("MethodDefinition") && key.is("Identifier"));
         key.and_then(|key| key.name()).as_deref() == Some(name)
     };
     let methods = owner.nodes("body").into_iter().filter(named);
-    methods.filter_map(|member| member.node("value")?.node("body")).collect()
+    methods
+        .filter_map(|member| member.node("value")?.node("body"))
+        .collect()
 }
 
 pub fn method_of<'v>(call: Node<'v>) -> Vec<Node<'v>> {
     let owner = call.ancestors().find(|node| node.is("ClassBody"));
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"));
     let own = callee.filter(|callee| callee.node("object").is_some_and(|object| object.is("ThisExpression")));
-    owner.zip(own.and_then(member_name)).map(|(owner, name)| own_methods(owner, &name)).unwrap_or_default()
+    owner
+        .zip(own.and_then(member_name))
+        .map(|(owner, name)| own_methods(owner, &name))
+        .unwrap_or_default()
 }
 
 type Known = HashMap<u32, Option<ClientKind>>;
@@ -176,7 +233,11 @@ fn found_kind<'v>(file: &File<'_, '_, 'v>, node: Node<'v>, known: &mut Known) ->
     if node.is("NewExpression") {
         let options = node.nodes("arguments").first().copied();
         let default = leaves_out(options, &RETRY_OPTIONS) && is_rebuilt_alike(options);
-        return if default { client_kind(file, node.node("callee")?) } else { None };
+        return if default {
+            client_kind(file, node.node("callee")?)
+        } else {
+            None
+        };
     }
     let values = possible_values(file, node).into_iter().filter(is_set);
     let kinds: Vec<_> = values.map(|value| kind_of(file, value, known)).collect();

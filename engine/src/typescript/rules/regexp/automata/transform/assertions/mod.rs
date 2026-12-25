@@ -23,12 +23,21 @@ enum Verdict {
 }
 
 fn verdicts(negate: bool) -> (Verdict, Verdict) {
-    if negate { (Verdict::Reject, Verdict::Accept) } else { (Verdict::Accept, Verdict::Reject) }
+    if negate {
+        (Verdict::Reject, Verdict::Accept)
+    } else {
+        (Verdict::Accept, Verdict::Reject)
+    }
 }
 
 /// `getTrivialResult`.
 fn trivial(element: &Element) -> Verdict {
-    let Element::Assertion { alternatives, negate, .. } = element else { return Verdict::Depends };
+    let Element::Assertion {
+        alternatives, negate, ..
+    } = element
+    else {
+        return Verdict::Depends;
+    };
     let (accept, reject) = verdicts(*negate);
     if alternatives.is_empty() {
         reject
@@ -41,7 +50,15 @@ fn trivial(element: &Element) -> Verdict {
 
 /// `getTrivialResultWithAfter`.
 fn with_after(element: &mut Element, after: &Look, ctx: &mut Ctx) -> Verdict {
-    let Element::Assertion { alternatives, behind, negate, .. } = element else { return Verdict::Depends };
+    let Element::Assertion {
+        alternatives,
+        behind,
+        negate,
+        ..
+    } = element
+    else {
+        return Verdict::Depends;
+    };
     let (accept, reject) = verdicts(*negate);
     if try_remove_rejecting(alternatives, &after.char, after.edge, *behind, ctx.max) {
         ctx.signal();
@@ -81,7 +98,10 @@ fn remove_trivial(elements: &mut Vec<Element>, ctx: &mut Ctx) {
             }
             Verdict::Reject => {
                 ctx.signal();
-                *elements = vec![Element::Alternation { alternatives: Vec::new(), source: (0, 0) }];
+                *elements = vec![Element::Alternation {
+                    alternatives: Vec::new(),
+                    source: (0, 0),
+                }];
                 break;
             }
             _ => {}
@@ -99,7 +119,15 @@ pub fn unnecessary_concat(elements: &mut Vec<Element>, ctx: &mut Ctx) {
 
 /// `removeUnnecessaryAssertions`' `onAssertion`: `removeDeadBranches` and `removeEdgeAssertion`.
 pub fn unnecessary_assertion(element: &mut Element, ctx: &mut Ctx) {
-    let Element::Assertion { alternatives, behind, negate, .. } = element else { return };
+    let Element::Assertion {
+        alternatives,
+        behind,
+        negate,
+        ..
+    } = element
+    else {
+        return;
+    };
     let backward = !*behind;
     for concat in alternatives.iter_mut() {
         remove_dead(concat, backward, ctx);
@@ -107,15 +135,23 @@ pub fn unnecessary_assertion(element: &mut Element, ctx: &mut Ctx) {
     if alternatives.len() != 2 {
         return;
     }
-    let character =
-        alternatives.iter().position(|concat| matches!(concat.elements.as_slice(), [Element::Class { .. }]));
+    let character = alternatives
+        .iter()
+        .position(|concat| matches!(concat.elements.as_slice(), [Element::Class { .. }]));
     let edge = alternatives.iter().position(|concat| match concat.elements.as_slice() {
-        [Element::Assertion { alternatives: inner, behind: kind, negate: true, .. }] => {
-            *kind == *behind && single_character(inner).is_some_and(|chars| chars.is_all())
-        }
+        [
+            Element::Assertion {
+                alternatives: inner,
+                behind: kind,
+                negate: true,
+                ..
+            },
+        ] => *kind == *behind && single_character(inner).is_some_and(|chars| chars.is_all()),
         _ => false,
     });
-    let (Some(_), Some(edge)) = (character, edge) else { return };
+    let (Some(_), Some(edge)) = (character, edge) else {
+        return;
+    };
     ctx.signal();
     alternatives.remove(edge);
     if let [Element::Class { chars, .. }] = alternatives[0].elements.as_mut_slice() {
@@ -173,7 +209,9 @@ fn concat_mut<'t>(root: &'t mut [Concat], steps: &[(usize, usize)], alternative:
 fn walk(root: &mut [Concat], steps: &mut Vec<(usize, usize)>, alternative: usize, ctx: &mut Ctx) {
     let len = concat_mut(root, steps, alternative).elements.len();
     for element in 0..len {
-        let count = concat_mut(root, steps, alternative).elements[element].alternatives().map_or(0, Vec::len);
+        let count = concat_mut(root, steps, alternative).elements[element]
+            .alternatives()
+            .map_or(0, Vec::len);
         steps.push((alternative, element));
         for inner in 0..count {
             walk(root, steps, inner, ctx);
@@ -196,7 +234,10 @@ fn walk(root: &mut [Concat], steps: &mut Vec<(usize, usize)>, alternative: usize
             }
             Verdict::Reject => {
                 ctx.signal();
-                concat.elements = vec![Element::Alternation { alternatives: Vec::new(), source: (0, 0) }];
+                concat.elements = vec![Element::Alternation {
+                    alternatives: Vec::new(),
+                    source: (0, 0),
+                }];
                 break;
             }
             Verdict::Depends => index += 1,
@@ -207,7 +248,9 @@ fn walk(root: &mut [Concat], steps: &mut Vec<(usize, usize)>, alternative: usize
 /// `analyzeAssertion` of the element at `index`.
 fn analyze(root: &mut [Concat], steps: &[(usize, usize)], alternative: usize, index: usize, ctx: &mut Ctx) -> Verdict {
     let concat = concat_mut(root, steps, alternative);
-    let Element::Assertion { behind, .. } = concat.elements[index] else { return Verdict::Depends };
+    let Element::Assertion { behind, .. } = concat.elements[index] else {
+        return Verdict::Depends;
+    };
     let first = trivial(&concat.elements[index]);
     if first != Verdict::Depends {
         return first;
@@ -216,7 +259,12 @@ fn analyze(root: &mut [Concat], steps: &[(usize, usize)], alternative: usize, in
     let mut at = index as isize + step;
     while at >= 0 && (at as usize) < concat.elements.len() {
         let look = match &concat.elements[at as usize] {
-            Element::Assertion { behind: kind, negate, alternatives, .. } => {
+            Element::Assertion {
+                behind: kind,
+                negate,
+                alternatives,
+                ..
+            } => {
                 if *kind != behind || *negate {
                     at += step;
                     continue;

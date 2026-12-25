@@ -44,8 +44,12 @@ impl Found {
     /// The check to follow, when most writing actions make one.
     fn usual(&self) -> Option<&str> {
         let checked: usize = self.checks.values().sum();
-        let most = self.checks.iter().max_by(|left, right| left.1.cmp(right.1).then(right.0.cmp(left.0)));
-        most.filter(|_| checked >= MIN_CHECKED && checked * 2 > self.writing).map(|(name, _)| name.as_str())
+        let most = self
+            .checks
+            .iter()
+            .max_by(|left, right| left.1.cmp(right.1).then(right.0.cmp(left.0)));
+        most.filter(|_| checked >= MIN_CHECKED && checked * 2 > self.writing)
+            .map(|(name, _)| name.as_str())
     }
 }
 
@@ -69,12 +73,16 @@ fn action(graph: &mut Graph, relative: &str, action: Action, found: &mut Found) 
         *found.checks.entry(check).or_default() += 1;
         return;
     }
-    let Some(module) = graph.module(&action.file) else { return };
+    let Some(module) = graph.module(&action.file) else {
+        return;
+    };
     let piece = &module.pieces[&action.local];
-    let mut own = piece
-        .writes
-        .iter()
-        .filter(|write| write.client.as_ref().is_none_or(|client| graph.is_privileged(&action.file, client)));
+    let mut own = piece.writes.iter().filter(|write| {
+        write
+            .client
+            .as_ref()
+            .is_none_or(|client| graph.is_privileged(&action.file, client))
+    });
     let picked = own.find(|write| write.picked);
     let acts_as_user = picked.is_none() && own.next().is_none() && !piece.writes.is_empty();
     if reach.hint || acts_as_user {
@@ -83,15 +91,22 @@ fn action(graph: &mut Graph, relative: &str, action: Action, found: &mut Found) 
     found.writing += 1;
     if let Some(write) = picked.filter(|_| !names::is_open(&action.name)) {
         let (place, deletes) = (piece.place, write.deletes);
-        found.open.push(Open { file: relative.to_string(), action, place, deletes });
+        found.open.push(Open {
+            file: relative.to_string(),
+            action,
+            place,
+            deletes,
+        });
     }
 }
 
 /// Whether the module is part of the browser code, or renders it and hands it functions.
 fn is_view(file: &str, text: &str) -> bool {
     let name = file.rsplit('/').next().unwrap_or(file);
-    let is_hook =
-        name.starts_with("use-") || name.strip_prefix("use").is_some_and(|rest| rest.starts_with(char::is_uppercase));
+    let is_hook = name.starts_with("use-")
+        || name
+            .strip_prefix("use")
+            .is_some_and(|rest| rest.starts_with(char::is_uppercase));
     let signs = ["'react'", "\"react\"", "react-query", "'swr'", "\"swr\"", "use client"];
     is_hook || file.ends_with(".tsx") || file.ends_with(".jsx") || signs.iter().any(|sign| text.contains(sign))
 }
@@ -118,13 +133,17 @@ fn check(project: &Path, files: &[String], names: &[String]) -> (Vec<Value>, Vec
     for relative in files {
         let file = project.join(relative);
         if graph.module(&file).is_none() {
-            found.hand_backs.push(report::fact_hand_back(relative, Reason::Unparsed, Some("cannot parse")));
+            found
+                .hand_backs
+                .push(report::fact_hand_back(relative, Reason::Unparsed, Some("cannot parse")));
         }
         for each in graph.actions(&file) {
             action(&mut graph, relative, each, &mut found);
         }
     }
-    let Some(check) = found.usual().map(str::to_string) else { return (Vec::new(), found.hand_backs) };
+    let Some(check) = found.usual().map(str::to_string) else {
+        return (Vec::new(), found.hand_backs);
+    };
     if found.open.is_empty() {
         return (Vec::new(), found.hand_backs);
     }
@@ -178,7 +197,10 @@ pub fn run(args: &[String]) {
         .collect();
     names.sort();
     names.dedup();
-    let checked: Vec<_> = apps(&project, &names).par_iter().map(|files| check(&project, files, &names)).collect();
+    let checked: Vec<_> = apps(&project, &names)
+        .par_iter()
+        .map(|files| check(&project, files, &names))
+        .collect();
     let (mut findings, mut hand_backs) = (Vec::new(), Vec::new());
     for (found, lost) in checked {
         findings.extend(found);

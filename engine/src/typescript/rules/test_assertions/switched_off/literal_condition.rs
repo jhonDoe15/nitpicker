@@ -61,9 +61,17 @@ fn text_number(text: &str) -> f64 {
     }
     let body = trimmed.strip_prefix('+').unwrap_or(trimmed);
     let (sign, unsigned) = body.strip_prefix('-').map_or((1.0, body), |rest| (-1.0, rest));
-    let normalized = if unsigned.starts_with('.') { format!("0{unsigned}") } else { unsigned.to_string() };
+    let normalized = if unsigned.starts_with('.') {
+        format!("0{unsigned}")
+    } else {
+        unsigned.to_string()
+    };
     let normalized = normalized.replace(".e", ".0e").replace(".E", ".0E");
-    let normalized = if normalized.ends_with('.') { format!("{normalized}0") } else { normalized };
+    let normalized = if normalized.ends_with('.') {
+        format!("{normalized}0")
+    } else {
+        normalized
+    };
     sign * normalized.parse::<f64>().unwrap_or(f64::NAN)
 }
 
@@ -136,11 +144,21 @@ fn binary(operator: &str, left: &Js, right: &Js) -> Option<Js> {
         "!=" => loosely_equal(left, right).map(|equal| Js::Bool(!truthy(&equal))),
         "===" => Some(Js::Bool(strictly_equal(left, right))),
         "!==" => Some(Js::Bool(!strictly_equal(left, right))),
-        "<" => Some(compare(left, right, std::cmp::Ordering::is_lt, |left, right| left < right)),
-        "<=" => Some(compare(left, right, std::cmp::Ordering::is_le, |left, right| left <= right)),
-        ">" => Some(compare(left, right, std::cmp::Ordering::is_gt, |left, right| left > right)),
-        ">=" => Some(compare(left, right, std::cmp::Ordering::is_ge, |left, right| left >= right)),
-        "+" if matches!(left, Js::Text(_)) || matches!(right, Js::Text(_)) => Some(Js::Text([string(left), string(right)].concat())),
+        "<" => Some(compare(left, right, std::cmp::Ordering::is_lt, |left, right| {
+            left < right
+        })),
+        "<=" => Some(compare(left, right, std::cmp::Ordering::is_le, |left, right| {
+            left <= right
+        })),
+        ">" => Some(compare(left, right, std::cmp::Ordering::is_gt, |left, right| {
+            left > right
+        })),
+        ">=" => Some(compare(left, right, std::cmp::Ordering::is_ge, |left, right| {
+            left >= right
+        })),
+        "+" if matches!(left, Js::Text(_)) || matches!(right, Js::Text(_)) => {
+            Some(Js::Text([string(left), string(right)].concat()))
+        }
         "+" => arithmetic(|left, right| left + right),
         "-" => arithmetic(|left, right| left - right),
         "*" => arithmetic(|left, right| left * right),
@@ -162,7 +180,8 @@ fn unary(operator: &str, value: &Js) -> Option<Js> {
 }
 
 fn literal(node: Node) -> Option<Js> {
-    if node.has("regex") && node.get("regex") != Value::Null || node.has("bigint") && node.get("bigint") != Value::Null {
+    if node.has("regex") && node.get("regex") != Value::Null || node.has("bigint") && node.get("bigint") != Value::Null
+    {
         return None;
     }
     match node.get("value") {
@@ -227,7 +246,11 @@ fn fold(node: Option<Node>, depth: usize) -> Option<Js> {
                 Some("??") => !nullish(&left),
                 _ => false,
             };
-            if decided { Some(left) } else { fold(node.node("right"), next) }
+            if decided {
+                Some(left)
+            } else {
+                fold(node.node("right"), next)
+            }
         }
         "ConditionalExpression" => {
             let test = fold(node.node("test"), next)?;

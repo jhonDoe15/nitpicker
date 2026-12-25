@@ -53,7 +53,11 @@ fn loaded(context: &Context, array: Node, depth: usize) -> Option<(String, Strin
 
 /// A top-level class, interface or record whose public fields count.
 pub fn counted_class(info: &ClassInfo) -> bool {
-    let simple = info.name.get(info.package.len()..).unwrap_or_default().trim_start_matches('.');
+    let simple = info
+        .name
+        .get(info.package.len()..)
+        .unwrap_or_default()
+        .trim_start_matches('.');
     !simple.contains('.') && info.flags & (flag::ENUM | flag::ANNOTATION) == 0
 }
 
@@ -62,10 +66,22 @@ fn rank(write: &Write) -> (super::writes::Order, &String) {
 }
 
 /// Which of the two patterns a field takes, if any: the first store or element store a method of its class makes.
-pub fn decide(info: &ClassInfo, declared: &Field, stores: &[Write], elements: &[Write], primitive: bool) -> Option<&'static str> {
-    let store = stores.iter().filter(|write| primitive && sets_inside(write)).min_by(|a, b| rank(a).cmp(&rank(b)));
+pub fn decide(
+    info: &ClassInfo,
+    declared: &Field,
+    stores: &[Write],
+    elements: &[Write],
+    primitive: bool,
+) -> Option<&'static str> {
+    let store = stores
+        .iter()
+        .filter(|write| primitive && sets_inside(write))
+        .min_by(|a, b| rank(a).cmp(&rank(b)));
     let public = declared.flags & flag::PUBLIC != 0;
-    let element = elements.iter().filter(|write| public && counted_class(info) && sets_inside(write)).min_by(|a, b| rank(a).cmp(&rank(b)));
+    let element = elements
+        .iter()
+        .filter(|write| public && counted_class(info) && sets_inside(write))
+        .min_by(|a, b| rank(a).cmp(&rank(b)));
     match (store, element) {
         (Some(store), Some(element)) if rank(element) < rank(store) => Some(ARRAY),
         (Some(_), _) => Some("PA_PUBLIC_PRIMITIVE_ATTRIBUTE"),

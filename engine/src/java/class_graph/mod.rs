@@ -12,7 +12,10 @@ use std::path::{Path, PathBuf};
 const SKIPPED: [&str; 1] = ["module-info.class"];
 
 fn hand_back(why: &str) -> ! {
-    crate::engine::stop::stop(crate::cli::args::HANDED_BACK, &format!("nitpicker-engine: java-class-edges: {why}"))
+    crate::engine::stop::stop(
+        crate::cli::args::HANDED_BACK,
+        &format!("nitpicker-engine: java-class-edges: {why}"),
+    )
 }
 
 fn class_files(folder: &Path) -> Vec<PathBuf> {
@@ -21,7 +24,12 @@ fn class_files(folder: &Path) -> Vec<PathBuf> {
         .into_iter()
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_file())
-        .filter(|entry| entry.file_name().to_str().is_some_and(|name| name.ends_with(".class") && !SKIPPED.contains(&name)))
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.ends_with(".class") && !SKIPPED.contains(&name))
+        })
         .map(|entry| entry.into_path())
         .collect()
 }
@@ -45,7 +53,8 @@ pub fn run(args: &[String]) {
         let read: Result<Vec<_>, String> = files
             .par_iter()
             .map(|path| {
-                let bytes = std::fs::read(path).map_err(|problem| format!("cannot read {}: {problem}", path.display()))?;
+                let bytes =
+                    std::fs::read(path).map_err(|problem| format!("cannot read {}: {problem}", path.display()))?;
                 reader::edges_of(&bytes).map_err(|_| format!("cannot read the class file {}", path.display()))
             })
             .collect();

@@ -21,7 +21,9 @@ const MINUTE: f64 = 60.0;
 const SOON: f64 = 10.0;
 
 fn unit_seconds(annotation: &str) -> Option<f64> {
-    let Some(unit) = UNIT.captures(annotation) else { return Some(0.001) };
+    let Some(unit) = UNIT.captures(annotation) else {
+        return Some(0.001);
+    };
     Some(match &unit[1] {
         "NANOSECONDS" => 1e-9,
         "MICROSECONDS" => 1e-6,
@@ -47,7 +49,10 @@ fn duration(text: &str, unit: f64) -> Option<f64> {
     let parts = ISO.captures(text)?;
     let part = |index: usize| parts.get(index).and_then(|part| part.as_str().parse::<f64>().ok());
     let scales = [(1, 86400.0), (2, 3600.0), (3, MINUTE), (4, 1.0)];
-    let counted: Vec<f64> = scales.iter().filter_map(|(index, scale)| Some(part(*index)? * scale)).collect();
+    let counted: Vec<f64> = scales
+        .iter()
+        .filter_map(|(index, scale)| Some(part(*index)? * scale))
+        .collect();
     (!counted.is_empty()).then(|| counted.iter().sum())
 }
 
@@ -55,8 +60,18 @@ fn duration(text: &str, unit: f64) -> Option<f64> {
 fn constant(project: &JavaProject, written: &str) -> Option<f64> {
     let (owner, name) = written.rsplit_once('.').unwrap_or(("", written));
     let ending = format!(".{}", owner.rsplit('.').next().unwrap_or_default());
-    let known = owner.is_empty() || project.sources.keys().any(|class| class.ends_with(&ending) || class == owner);
-    project.numbers.get(name).copied().flatten().filter(|_| known).map(|value| value as f64)
+    let known = owner.is_empty()
+        || project
+            .sources
+            .keys()
+            .any(|class| class.ends_with(&ending) || class == owner);
+    project
+        .numbers
+        .get(name)
+        .copied()
+        .flatten()
+        .filter(|_| known)
+        .map(|value| value as f64)
 }
 
 /// The value of `1000`, `10_000L`, `30 * 60 * 1000` or a constant of the project.
@@ -71,7 +86,10 @@ fn number(project: &JavaProject, text: &str) -> Option<f64> {
 /// The value of one attribute of an annotation, up to the comma or bracket that ends it.
 fn attribute<'a>(annotation: &'a str, name: &str) -> Option<&'a str> {
     let mut written = ATTRIBUTE.captures_iter(annotation);
-    written.find(|found| &found[1] == name).and_then(|found| found.get(2)).map(|value| value.as_str().trim())
+    written
+        .find(|found| &found[1] == name)
+        .and_then(|found| found.get(2))
+        .map(|value| value.as_str().trim())
 }
 
 /// The longest time an attribute may give: `None` when it is not known, `Some(None)` when it is not written.
@@ -80,9 +98,15 @@ fn longest(project: &JavaProject, settings: &Settings, annotation: &str, name: &
     if let Some(written) = attribute(annotation, name) {
         return number(project, written).map(|count| Some(count * unit));
     }
-    let Some(written) = attribute(annotation, &format!("{name}String")) else { return Some(None) };
+    let Some(written) = attribute(annotation, &format!("{name}String")) else {
+        return Some(None);
+    };
     let text = written.strip_prefix('"')?.strip_suffix('"')?;
-    let values: Option<Vec<f64>> = settings.resolve(text)?.iter().map(|value| duration(value, unit)).collect();
+    let values: Option<Vec<f64>> = settings
+        .resolve(text)?
+        .iter()
+        .map(|value| duration(value, unit))
+        .collect();
     values.map(|values| values.into_iter().reduce(f64::max))
 }
 
@@ -90,7 +114,11 @@ fn longest(project: &JavaProject, settings: &Settings, annotation: &str, name: &
 pub fn fires_every(project: &JavaProject, settings: &Settings, annotation: &str) -> Option<f64> {
     if let Some(cron) = attribute(annotation, "cron") {
         let text = cron.strip_prefix('"')?.strip_suffix('"')?;
-        return settings.resolve(text)?.iter().all(|cron| EVERY_MINUTE.is_match(cron)).then_some(MINUTE);
+        return settings
+            .resolve(text)?
+            .iter()
+            .all(|cron| EVERY_MINUTE.is_match(cron))
+            .then_some(MINUTE);
     }
     let first = longest(project, settings, annotation, "initialDelay")?.unwrap_or_default();
     let delay = longest(project, settings, annotation, "fixedDelay")?;
@@ -109,9 +137,18 @@ mod tests {
         let every = |text: &str| fires_every(&project, &Settings::default(), text);
         assert_eq!(every("@Scheduled(fixedDelay = 5000)"), Some(5.0));
         assert_eq!(every("@Scheduled(fixedRate = 2 * 10_000L)"), Some(20.0));
-        assert_eq!(every("@Scheduled(fixedRate = 20, timeUnit = TimeUnit.SECONDS)"), Some(20.0));
-        assert_eq!(every("@Scheduled(fixedDelayString = \"${relay.every:PT5S}\")"), Some(5.0));
-        assert_eq!(every("@Scheduled(fixedDelayString = \"500ms\", initialDelayString = \"1s\")"), Some(0.5));
+        assert_eq!(
+            every("@Scheduled(fixedRate = 20, timeUnit = TimeUnit.SECONDS)"),
+            Some(20.0)
+        );
+        assert_eq!(
+            every("@Scheduled(fixedDelayString = \"${relay.every:PT5S}\")"),
+            Some(5.0)
+        );
+        assert_eq!(
+            every("@Scheduled(fixedDelayString = \"500ms\", initialDelayString = \"1s\")"),
+            Some(0.5)
+        );
         assert_eq!(every("@Scheduled(cron = \"0 * * * * *\")"), Some(60.0));
         for slow in [
             "@Scheduled(fixedDelay = 5, timeUnit = TimeUnit.MINUTES)",

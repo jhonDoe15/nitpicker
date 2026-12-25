@@ -10,7 +10,17 @@ use crate::java::effects::flow::origins::Origins;
 use std::rc::Rc;
 
 /// Calls without code in the build that may write any property of an object they are given.
-const FILLERS: &[&str] = &["copy", "map", "update", "merge", "populate", "fill", "patch", "readerForUpdating", "apply"];
+const FILLERS: &[&str] = &[
+    "copy",
+    "map",
+    "update",
+    "merge",
+    "populate",
+    "fill",
+    "patch",
+    "readerForUpdating",
+    "apply",
+];
 
 /// What was put in a field, by its name; `None` is a value nothing is known of.
 type Put = (String, Option<Given>);
@@ -22,15 +32,26 @@ pub struct Object {
 
 impl Object {
     fn empty(class: &str) -> Given {
-        Given::Object(Rc::new(Object { class: class.to_string(), fields: Vec::new() }))
+        Given::Object(Rc::new(Object {
+            class: class.to_string(),
+            fields: Vec::new(),
+        }))
     }
 
     pub fn field(&self, name: &str) -> Option<Given> {
-        let puts: Vec<_> = self.fields.iter().filter(|(field, _)| field == name).map(|(_, given)| given).collect();
+        let puts: Vec<_> = self
+            .fields
+            .iter()
+            .filter(|(field, _)| field == name)
+            .map(|(_, given)| given)
+            .collect();
         if puts.iter().any(|given| given.is_none()) {
             return None;
         }
-        let set = puts.into_iter().flatten().rfind(|given| !matches!(given, Given::Nothing));
+        let set = puts
+            .into_iter()
+            .flatten()
+            .rfind(|given| !matches!(given, Given::Nothing));
         Some(set.cloned().unwrap_or(Given::Nothing))
     }
 
@@ -40,7 +61,10 @@ impl Object {
     }
 
     pub fn with(&self, puts: Vec<Put>) -> Object {
-        Object { class: self.class.clone(), fields: self.fields.iter().cloned().chain(puts).collect() }
+        Object {
+            class: self.class.clone(),
+            fields: self.fields.iter().cloned().chain(puts).collect(),
+        }
     }
 }
 
@@ -49,9 +73,14 @@ type Holds<'h> = &'h dyn Fn(Sources<'_>) -> bool;
 
 /// The field a setter that has no code in the build writes, by its name.
 fn property(call: &Member) -> Option<String> {
-    let rest = call.name.strip_prefix("set").filter(|_| descriptor::argument_count(&call.desc) == 1)?;
+    let rest = call
+        .name
+        .strip_prefix("set")
+        .filter(|_| descriptor::argument_count(&call.desc) == 1)?;
     let mut letters = rest.chars();
-    letters.next().map(|first| first.to_lowercase().chain(letters).collect())
+    letters
+        .next()
+        .map(|first| first.to_lowercase().chain(letters).collect())
 }
 
 pub struct Made<'t, 'a> {
@@ -70,8 +99,13 @@ impl<'t, 'a> Made<'t, 'a> {
         if !self.tracer.program.index.is_project(class) {
             return None;
         }
-        let fields = self.tracer.once((self.at.flow.id, node as usize), None, || self.changes(node, class))?;
-        Some(Given::Object(Rc::new(Object { class: class.to_string(), fields })))
+        let fields = self
+            .tracer
+            .once((self.at.flow.id, node as usize), None, || self.changes(node, class))?;
+        Some(Given::Object(Rc::new(Object {
+            class: class.to_string(),
+            fields,
+        })))
     }
 
     /// Whether `node` is an `Optional` asked for its value or a fallback.
@@ -84,7 +118,11 @@ impl<'t, 'a> Made<'t, 'a> {
     /// back to, as `find(...).orElseGet(Row::new)` does.
     pub fn given(&self, node: u32) -> Option<Rc<Object>> {
         let (flow, index) = (&self.at.flow, node as usize);
-        let given = match flow.call(index).filter(|_| self.falls_back(node)).map(|call| &*call.name) {
+        let given = match flow
+            .call(index)
+            .filter(|_| self.falls_back(node))
+            .map(|call| &*call.name)
+        {
             Some("orElse") => self.tracer.value(self.at, flow.argument(index, 0), self.depth + 1),
             Some("orElseGet") => self.supplied(index),
             _ => self.tracer.value(self.at, Some(&[node]), self.depth),
@@ -105,11 +143,16 @@ impl<'t, 'a> Made<'t, 'a> {
         if let Some(constructor) = supplier.reference.as_ref().filter(|target| &*target.name == "<init>") {
             let class = constructor.owner.to_string();
             let flow = self.tracer.body(&class, constructor)?;
-            let body = Bound { flow, slots: vec![(0, Object::empty(&class))] };
+            let body = Bound {
+                flow,
+                slots: vec![(0, Object::empty(&class))],
+            };
             let fields = Made::new(self.tracer, &body, self.depth + 1).puts(0)?;
             return Some(Given::Object(Rc::new(Object { class, fields })));
         }
-        let [body] = &captured(self.tracer, self.at, supplier)[..] else { return None };
+        let [body] = &captured(self.tracer, self.at, supplier)[..] else {
+            return None;
+        };
         self.tracer.returned(body, None, self.depth + 1)
     }
 
@@ -135,7 +178,8 @@ impl<'t, 'a> Made<'t, 'a> {
         let origins = Origins::new(flow);
         let holds = |value: Sources<'_>| origins.identity(Some(value)).parameters.items().contains(&slot);
         let key = (flow.id, usize::MAX - slot as usize);
-        self.tracer.once(key, Some(Vec::new()), || self.written(0, &class, &holds))
+        self.tracer
+            .once(key, Some(Vec::new()), || self.written(0, &class, &holds))
     }
 
     fn written(&self, from: usize, class: &str, holds: Holds<'_>) -> Option<Vec<Put>> {
@@ -170,16 +214,31 @@ impl<'t, 'a> Made<'t, 'a> {
             return None;
         }
         let on_it = own == 1 && taken[0] == 0;
-        let empty = Object::empty(if on_it && &*call.name == "<init>" { &call.owner } else { class });
+        let empty = Object::empty(if on_it && &*call.name == "<init>" {
+            &call.owner
+        } else {
+            class
+        });
         let receiver = on_it.then(|| empty.clone());
         let known = |value: Sources<'_>| holds(value).then(|| empty.clone());
-        let Some(body) = self.tracer.bound_with(self.at, index, call, receiver, self.depth + 1, &known) else {
+        let Some(body) = self
+            .tracer
+            .bound_with(self.at, index, call, receiver, self.depth + 1, &known)
+        else {
             let fills = taken.iter().any(|at| *at >= own) && FILLERS.iter().any(|name| call.name.starts_with(name));
-            return if on_it { self.outside(index, call) } else { (!fills).then(Vec::new) };
+            return if on_it {
+                self.outside(index, call)
+            } else {
+                (!fills).then(Vec::new)
+            };
         };
         let mut found = Vec::new();
         for at in taken {
-            let slot = if at < own { 0 } else { body.flow.parameter_slot(at - own) };
+            let slot = if at < own {
+                0
+            } else {
+                body.flow.parameter_slot(at - own)
+            };
             found.extend(Made::new(self.tracer, &body, self.depth + 1).puts(slot)?);
         }
         Some(found)
@@ -194,7 +253,10 @@ impl<'t, 'a> Made<'t, 'a> {
             for made in made.iter().filter(|made| made.index == index) {
                 for flow in &made.bodies {
                     let slot = slot(flow, position);
-                    let body = Bound { flow: flow.clone(), slots: vec![(slot, Object::empty(class))] };
+                    let body = Bound {
+                        flow: flow.clone(),
+                        slots: vec![(slot, Object::empty(class))],
+                    };
                     found.extend(Made::new(self.tracer, &body, self.depth + 1).puts(slot)?);
                 }
                 let outside = made.reference.as_ref().filter(|_| made.bodies.is_empty());
@@ -210,7 +272,10 @@ impl<'t, 'a> Made<'t, 'a> {
         if &*call.name == "<init>" {
             return (descriptor::argument_count(&call.desc) == 0).then(Vec::new);
         }
-        let given = || self.tracer.value(self.at, self.at.flow.argument(index, 0), self.depth + 1);
+        let given = || {
+            self.tracer
+                .value(self.at, self.at.flow.argument(index, 0), self.depth + 1)
+        };
         Some(property(call).map(|name| (name, given())).into_iter().collect())
     }
 }

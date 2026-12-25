@@ -38,13 +38,23 @@ impl Judge<'_> {
                             parts.extend(test.iter().chain(step));
                             named = test.filter(|_| step.is_some()).and_then(|test| self.counted(test));
                         }
-                        found.push(Turn { node: above, parts, list, named, method: None });
+                        found.push(Turn {
+                            node: above,
+                            parts,
+                            list,
+                            named,
+                            method: None,
+                        });
                     }
                 }
                 Kind::Function(function) => {
                     let handed = self.world().handed_to(0, *function);
-                    let Some((call, place)) = handed.filter(|_| !code.function(*function).waits) else { break };
-                    let Kind::Call { given, .. } = code.kind(call) else { break };
+                    let Some((call, place)) = handed.filter(|_| !code.function(*function).waits) else {
+                        break;
+                    };
+                    let Kind::Call { given, .. } = code.kind(call) else {
+                        break;
+                    };
                     let (list, method) = match self.world().called(0, call) {
                         Called::Method { object, name } if place == 0 && runs_for_each(&name) => (object, name),
                         Called::Global { name, .. } if name == "Array.from" && place == 1 => (given[0].value, name),
@@ -69,7 +79,12 @@ impl Judge<'_> {
 
     /// The list whose length a counting loop runs up to.
     fn counted(&self, test: Id) -> Option<Id> {
-        let Kind::Binary { left, right, operator: Operator::Less | Operator::More } = self.code.kind(test) else {
+        let Kind::Binary {
+            left,
+            right,
+            operator: Operator::Less | Operator::More,
+        } = self.code.kind(test)
+        else {
             return None;
         };
         [*left, *right].into_iter().find_map(|side| match self.code.kind(side) {
@@ -82,9 +97,17 @@ impl Judge<'_> {
     fn ends_soon(&self, test: Id) -> bool {
         match self.code.kind(test) {
             Kind::Literal(_) => true,
-            Kind::Logic { joint: Joint::And, left, right } => self.ends_soon(*left) || self.ends_soon(*right),
+            Kind::Logic {
+                joint: Joint::And,
+                left,
+                right,
+            } => self.ends_soon(*left) || self.ends_soon(*right),
             Kind::Logic { left, right, .. } => self.ends_soon(*left) && self.ends_soon(*right),
-            Kind::Binary { left, right, operator: Operator::Less | Operator::More | Operator::Different } => {
+            Kind::Binary {
+                left,
+                right,
+                operator: Operator::Less | Operator::More | Operator::Different,
+            } => {
                 let bound = |side: Id, other: Id| match self.world().number(0, side) {
                     Some(number) if number.abs() <= 1.0 => self.starts_small(other),
                     Some(_) => true,
@@ -103,22 +126,29 @@ impl Judge<'_> {
             Kind::Step(inner) | Kind::Unary(inner) => *inner,
             _ => counter,
         };
-        let Kind::Name(symbol) = self.code.kind(counter) else { return None };
-        self.code.symbols[*symbol].sources.iter().find_map(|source| match source.from {
-            From::Value(id) => Some(id),
-            _ => None,
-        })
+        let Kind::Name(symbol) = self.code.kind(counter) else {
+            return None;
+        };
+        self.code.symbols[*symbol]
+            .sources
+            .iter()
+            .find_map(|source| match source.from {
+                From::Value(id) => Some(id),
+                _ => None,
+            })
     }
 
     fn starts_small(&self, counter: Id) -> bool {
         if let Kind::Member { object, name } = self.code.kind(counter) {
             return name == "length" && self.world().is_few(0, *object);
         }
-        self.counter_start(counter).is_some_and(|start| self.world().is_small_number(0, start))
+        self.counter_start(counter)
+            .is_some_and(|start| self.world().is_small_number(0, start))
     }
 
     fn starts_large(&self, counter: Id) -> bool {
-        self.counter_start(counter).is_some_and(|start| !self.world().is_small_number(0, start))
+        self.counter_start(counter)
+            .is_some_and(|start| !self.world().is_small_number(0, start))
     }
 
     /// The method runs its callback for the elements of a list, as far as the code shows.
@@ -145,10 +175,24 @@ impl Judge<'_> {
 
     pub fn has_many_turns(&self, turn: &Turn) -> bool {
         match self.code.kind(turn.node) {
-            Kind::Loop { turns: Turns::Of { waits, .. }, .. } if *waits => false,
-            Kind::Loop { turns: Turns::In { object }, .. } => !self.world().has_few_keys(0, *object),
-            Kind::Loop { turns: Turns::Test { test, .. }, .. } => match test {
-                Some(test) if matches!(self.code.kind(*test), Kind::Literal(Literal::Flag(_) | Literal::Number(_))) => {
+            Kind::Loop {
+                turns: Turns::Of { waits, .. },
+                ..
+            } if *waits => false,
+            Kind::Loop {
+                turns: Turns::In { object },
+                ..
+            } => !self.world().has_few_keys(0, *object),
+            Kind::Loop {
+                turns: Turns::Test { test, .. },
+                ..
+            } => match test {
+                Some(test)
+                    if matches!(
+                        self.code.kind(*test),
+                        Kind::Literal(Literal::Flag(_) | Literal::Number(_))
+                    ) =>
+                {
                     false
                 }
                 Some(test) => !self.ends_soon(*test),
@@ -164,7 +208,9 @@ impl Judge<'_> {
 
     /// `Array.from({ length: 4 }, ...)`.
     fn is_short(&self, turn: &Turn, list: Id) -> bool {
-        let Kind::Object(entries) = self.code.kind(list) else { return false };
+        let Kind::Object(entries) = self.code.kind(list) else {
+            return false;
+        };
         turn.method.as_deref() == Some("Array.from")
             && entries.iter().any(|(_, value)| self.world().is_small_number(0, *value))
     }

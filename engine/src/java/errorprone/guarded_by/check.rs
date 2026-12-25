@@ -3,8 +3,8 @@ use super::bind::ast::parse;
 use super::bind::text_env::{MethodInfo, TextEnv};
 use super::bind::{MethodSym, Sym, VarKind, VarSym, bind};
 use super::lock::{LocalKey, Lock};
-use crate::java::errorprone::hierarchy::{declared_method, formals};
 use crate::java::errorprone::Context;
+use crate::java::errorprone::hierarchy::{declared_method, formals};
 use crate::java::helpers::has_modifier;
 use crate::java::javac::locals::Scopes;
 use crate::java::types::model::{Method, Type};
@@ -21,11 +21,14 @@ pub struct Shared<'t> {
 
 impl<'t> Shared<'t> {
     pub fn new() -> Shared<'t> {
-        Shared { scopes: OnceCell::new() }
+        Shared {
+            scopes: OnceCell::new(),
+        }
     }
 
     pub fn scopes(&self, context: &Context<'t>) -> &Scopes<'t> {
-        self.scopes.get_or_init(|| Scopes::of(context.file, context.file.tree.root_node()))
+        self.scopes
+            .get_or_init(|| Scopes::of(context.file, context.file.tree.root_node()))
     }
 
     /// Reports; the name `GuardedByChecker` suppresses as well.
@@ -39,7 +42,10 @@ impl<'t> Shared<'t> {
 
 /// Whether the declaration itself suppresses the check.
 pub fn own_suppressed(context: &Context, declaration: Node) -> bool {
-    context.suppress_strings(declaration).iter().any(|name| NAMES.contains(&name.as_str()))
+    context
+        .suppress_strings(declaration)
+        .iter()
+        .any(|name| NAMES.contains(&name.as_str()))
 }
 
 fn static_member(declaration: Node, interface: bool) -> bool {
@@ -47,17 +53,49 @@ fn static_member(declaration: Node, interface: bool) -> bool {
 }
 
 /// The environment for the strings of a field declared in `class`.
-pub fn field_env<'c, 't>(context: &'c Context<'t>, class: String, name: &str, declaration: Node<'t>, ty: Option<Type>) -> TextEnv<'c, 't> {
+pub fn field_env<'c, 't>(
+    context: &'c Context<'t>,
+    class: String,
+    name: &str,
+    declaration: Node<'t>,
+    ty: Option<Type>,
+) -> TextEnv<'c, 't> {
     let interface = declaration.kind() == "constant_declaration" || declaration.kind() == "enum_constant";
-    let itself = VarSym { kind: VarKind::Field, owner: class.clone(), name: name.to_string(), is_static: static_member(declaration, interface), ty, key: LocalKey::Declared(0) };
-    TextEnv { context, enclosing: class, itself: Some(Sym::Var(itself)), method: None }
+    let itself = VarSym {
+        kind: VarKind::Field,
+        owner: class.clone(),
+        name: name.to_string(),
+        is_static: static_member(declaration, interface),
+        ty,
+        key: LocalKey::Declared(0),
+    };
+    TextEnv {
+        context,
+        enclosing: class,
+        itself: Some(Sym::Var(itself)),
+        method: None,
+    }
 }
 
 fn method_info(context: &Context, method: Node, method_sym: &Method) -> MethodInfo {
     let parameters = formals(method);
     MethodInfo {
-        names: parameters.iter().filter_map(|part| part.child_by_field_name("name").or_else(|| crate::engine::source::children(*part).into_iter().find(|kid| kid.kind() == "variable_declarator").and_then(|kid| kid.child_by_field_name("name")))).map(|name| context.text(name).to_string()).collect(),
-        keys: parameters.iter().map(|part| LocalKey::Declared(part.start_byte())).collect(),
+        names: parameters
+            .iter()
+            .filter_map(|part| {
+                part.child_by_field_name("name").or_else(|| {
+                    crate::engine::source::children(*part)
+                        .into_iter()
+                        .find(|kid| kid.kind() == "variable_declarator")
+                        .and_then(|kid| kid.child_by_field_name("name"))
+                })
+            })
+            .map(|name| context.text(name).to_string())
+            .collect(),
+        keys: parameters
+            .iter()
+            .map(|part| LocalKey::Declared(part.start_byte()))
+            .collect(),
         types: method_sym.parameters.clone(),
         arguments: None,
     }
@@ -67,8 +105,19 @@ fn method_info(context: &Context, method: Node, method_sym: &Method) -> MethodIn
 pub fn method_env<'c, 't>(context: &'c Context<'t>, method: Node<'t>) -> Option<TextEnv<'c, 't>> {
     let owner = enclosing_type(context.file, context.resolver.scope, method)?;
     let (_, found) = declared_method(context, method)?;
-    let itself = MethodSym { owner: owner.clone(), name: found.name.clone(), parameters: found.parameters.clone(), returns: found.returns.clone(), is_static: found.is_static };
-    Some(TextEnv { context, enclosing: owner, itself: Some(Sym::Method(itself)), method: Some(method_info(context, method, found)) })
+    let itself = MethodSym {
+        owner: owner.clone(),
+        name: found.name.clone(),
+        parameters: found.parameters.clone(),
+        returns: found.returns.clone(),
+        is_static: found.is_static,
+    };
+    Some(TextEnv {
+        context,
+        enclosing: owner,
+        itself: Some(Sym::Method(itself)),
+        method: Some(method_info(context, method, found)),
+    })
 }
 
 /// `GuardedByUtils.isGuardedByValid`: the message when a string cannot be bound or a static member is guarded by an instance.
@@ -82,7 +131,8 @@ pub fn invalid<'t>(env: &TextEnv<'_, 't>, guards: &[String], is_static: bool) ->
     }
     for lock in &bound {
         let parameter = matches!(lock.root(), Lock::Local { parameter: true, .. });
-        let static_guard = matches!(lock, Lock::Class(_)) || matches!(lock, Lock::Select(_, member) if member.is_static());
+        let static_guard =
+            matches!(lock, Lock::Class(_)) || matches!(lock, Lock::Select(_, member) if member.is_static());
         if is_static && !static_guard && !parameter {
             return Some("static member guarded by instance");
         }

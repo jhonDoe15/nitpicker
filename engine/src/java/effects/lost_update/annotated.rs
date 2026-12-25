@@ -5,7 +5,10 @@ use crate::java::effects::classes::index::ClassIndex;
 const OF_THE_LANGUAGE: &[&str] = &["java/lang/", "kotlin/"];
 
 pub fn simple(name: &str) -> &str {
-    name.trim_end_matches(';').rsplit(['/', '$', '.']).next().unwrap_or(name)
+    name.trim_end_matches(';')
+        .rsplit(['/', '$', '.'])
+        .next()
+        .unwrap_or(name)
 }
 
 pub fn above(index: &ClassIndex, name: &str) -> Vec<Annotation> {
@@ -15,7 +18,12 @@ pub fn above(index: &ClassIndex, name: &str) -> Vec<Annotation> {
         let name = internal_name(&one.desc);
         OF_THE_LANGUAGE.iter().any(|package| name.starts_with(package))
     };
-    class.into_iter().flat_map(|class| class.annotations()).filter(|one| !of_the_language(one)).cloned().collect()
+    class
+        .into_iter()
+        .flat_map(|class| class.annotations())
+        .filter(|one| !of_the_language(one))
+        .cloned()
+        .collect()
 }
 
 pub fn carried<'a>(index: &ClassIndex, own: impl Iterator<Item = &'a Annotation>) -> Vec<String> {

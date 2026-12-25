@@ -8,7 +8,9 @@ impl<'t> Walker<'_, '_, 't> {
         let mut declared = Vec::new();
         if let Some(resources) = node.child_by_field_name("resources") {
             for resource in children(resources).into_iter().filter(|part| part.kind() == "resource") {
-                let item = resource.child_by_field_name("value").map_or(Item::Other, |value| self.eval(value, state));
+                let item = resource
+                    .child_by_field_name("value")
+                    .map_or(Item::Other, |value| self.eval(value, state));
                 if let Some(name) = resource.child_by_field_name("name") {
                     declared.push(self.text(name).to_string());
                     state.insert(self.text(name).to_string(), item);
@@ -16,7 +18,9 @@ impl<'t> Walker<'_, '_, 't> {
             }
         }
         let mut caught = state.clone();
-        let Some(body) = node.child_by_field_name("body") else { return true };
+        let Some(body) = node.child_by_field_name("body") else {
+            return true;
+        };
         walk(body, |inner| {
             let target = match inner.kind() {
                 "assignment_expression" => inner.child_by_field_name("left"),
@@ -38,7 +42,10 @@ impl<'t> Walker<'_, '_, 't> {
             match part.kind() {
                 "catch_clause" => {
                     let mut inside = caught.clone();
-                    if part.child_by_field_name("body").is_none_or(|handler| self.exec(handler, &mut inside)) {
+                    if part
+                        .child_by_field_name("body")
+                        .is_none_or(|handler| self.exec(handler, &mut inside))
+                    {
                         ends.push(inside);
                     }
                 }
@@ -60,7 +67,9 @@ impl<'t> Walker<'_, '_, 't> {
         if let Some(condition) = node.child_by_field_name("condition") {
             self.eval(condition, state);
         }
-        let Some(body) = node.child_by_field_name("body") else { return true };
+        let Some(body) = node.child_by_field_name("body") else {
+            return true;
+        };
         let entry = state.clone();
         self.breaks.push(Vec::new());
         let mut ends = Vec::new();
@@ -68,7 +77,9 @@ impl<'t> Walker<'_, '_, 't> {
         let mut total = false;
         for group in named_children(body) {
             let parts = named_children(group);
-            total |= parts.iter().any(|part| part.kind() == "switch_label" && self.text(*part).starts_with("default"));
+            total |= parts
+                .iter()
+                .any(|part| part.kind() == "switch_label" && self.text(*part).starts_with("default"));
             let mut inside = fall.take().map_or(entry.clone(), |open| meet(open, &entry));
             if group.kind() == "switch_rule" {
                 let completes = parts.last().is_none_or(|last| match last.kind() {

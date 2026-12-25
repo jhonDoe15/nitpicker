@@ -23,12 +23,16 @@ const CAMEL_HELPERS: [&str; 4] = ["TestUtils", "TestUtil", "TestHelpers", "TestH
 
 /// A folder or a file that only tests use.
 fn is_test_helper(relative: &str) -> bool {
-    let (folders, name) = relative.rsplit_once('/').map_or(("", relative), |(folders, name)| (folders, name));
+    let (folders, name) = relative
+        .rsplit_once('/')
+        .map_or(("", relative), |(folders, name)| (folders, name));
     let stem = name.split_once('.').map_or(name, |(stem, _)| stem);
     folders.split('/').chain([stem]).any(|part| {
         let lower = part.to_ascii_lowercase().replace('_', "-");
         part == "spec"
-            || HELPERS.iter().any(|helper| lower == *helper || lower.ends_with(&format!("-{helper}")))
+            || HELPERS
+                .iter()
+                .any(|helper| lower == *helper || lower.ends_with(&format!("-{helper}")))
             || ["testutils", "testhelpers"].contains(&lower.as_str())
             || CAMEL_HELPERS.iter().any(|helper| part.ends_with(helper))
     })
@@ -49,9 +53,18 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
     let mut answers = HashMap::new();
     let mut rows = BTreeMap::new();
     for write in writes::all(&nodes) {
-        let Some(origin) = origins::of(&nodes, module, write.object) else { continue };
-        let asked = (origin.source, origin.export.clone(), origin.path.clone(), write.change.clone());
-        let answer = answers.entry(asked).or_insert_with(|| values::changed(module, &origin, &write.change));
+        let Some(origin) = origins::of(&nodes, module, write.object) else {
+            continue;
+        };
+        let asked = (
+            origin.source,
+            origin.export.clone(),
+            origin.path.clone(),
+            write.change.clone(),
+        );
+        let answer = answers
+            .entry(asked)
+            .or_insert_with(|| values::changed(module, &origin, &write.change));
         let Some(changed) = answer.clone() else { continue };
         if told.insert(changed) {
             let message = format!(
@@ -67,5 +80,13 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
 
 pub fn run(args: &[String]) {
     let concerned = |text: &str| text.contains("import");
-    each_file(COMMAND, args, Check { considered, concerned, found: |parsed| Some(rows(parsed)) });
+    each_file(
+        COMMAND,
+        args,
+        Check {
+            considered,
+            concerned,
+            found: |parsed| Some(rows(parsed)),
+        },
+    );
 }

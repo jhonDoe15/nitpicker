@@ -28,23 +28,47 @@ fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
 fn store_rules_report_what_the_eslint_rules_report() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let fixtures = root.join("fixtures").join("typescript-react-stores");
-    let lines: Vec<String> = FILES.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
+    let lines: Vec<String> = FILES
+        .iter()
+        .map(|name| format!("{}\t{name}", fixtures.join(name).display()))
+        .collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-react-stores-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-lint", "--rules", RULES, "--files"])
+        .arg(&list)
+        .output()
+        .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let found: Vec<Row> = lint_rows::rows(&output.stdout);
     let expected_file = root.join("expected").join("typescript-react-stores.json");
-    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected_file).expect("rows")).expect("json");
-    let (asked, plain): (Vec<Row>, Vec<Row>) = found.into_iter().partition(|row| row.get(7).is_some_and(|conditions| !conditions.is_null()));
-    let questions: std::collections::BTreeSet<String> = asked.iter().map(|row| row[7][0][0].as_str().unwrap_or_default().to_string()).collect();
-    let kept: Vec<Row> = asked.iter().map(|row| row[..7].to_vec()).filter(|row| expected.contains(row)).collect();
+    let expected: Vec<Row> =
+        serde_json::from_str(&std::fs::read_to_string(expected_file).expect("rows")).expect("json");
+    let (asked, plain): (Vec<Row>, Vec<Row>) = found
+        .into_iter()
+        .partition(|row| row.get(7).is_some_and(|conditions| !conditions.is_null()));
+    let questions: std::collections::BTreeSet<String> = asked
+        .iter()
+        .map(|row| row[7][0][0].as_str().unwrap_or_default().to_string())
+        .collect();
+    let kept: Vec<Row> = asked
+        .iter()
+        .map(|row| row[..7].to_vec())
+        .filter(|row| expected.contains(row))
+        .collect();
     let denied = asked.len() - kept.len();
-    assert_eq!(sorted([plain.clone(), kept].concat()), sorted(expected.clone()), "plain and answered rows");
+    assert_eq!(
+        sorted([plain.clone(), kept].concat()),
+        sorted(expected.clone()),
+        "plain and answered rows"
+    );
     assert!(plain.iter().all(|row| row.len() == 7));
     assert_eq!(questions.into_iter().collect::<Vec<_>>(), ["without-react-compiler"]);
-    assert_eq!(denied, 2, "the subscribe function and the memo props of the compiled project are asked about and not kept");
+    assert_eq!(
+        denied, 2,
+        "the subscribe function and the memo props of the compiled project are asked about and not kept"
+    );
     let reporting: std::collections::BTreeSet<&str> = expected.iter().filter_map(|row| row[1].as_str()).collect();
     assert_eq!(reporting.len(), 3, "every rule reports in the fixtures");
 }

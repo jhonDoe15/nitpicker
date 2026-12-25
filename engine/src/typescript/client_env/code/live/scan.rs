@@ -58,7 +58,13 @@ impl<'m, 'b> Live<'m, 'b> {
                 AstKind::ImportExpression(import) => {
                     if let Some(source) = literal(&import.source) {
                         for name in dynamic::wanted(module, id) {
-                            self.next.push((source.clone(), Want { name: Some(name), ..Want::default() }));
+                            self.next.push((
+                                source.clone(),
+                                Want {
+                                    name: Some(name),
+                                    ..Want::default()
+                                },
+                            ));
                         }
                     }
                 }
@@ -85,7 +91,12 @@ impl<'m, 'b> Live<'m, 'b> {
                             false => members,
                         };
                         let reader = reader.clone().filter(|_| !members.is_empty());
-                        let want = Want { members, arguments: taken.arguments, reader, ..Want::default() };
+                        let want = Want {
+                            members,
+                            arguments: taken.arguments,
+                            reader,
+                            ..Want::default()
+                        };
                         self.symbol(symbol, &want);
                     }
                 }
@@ -154,9 +165,14 @@ fn is_returned(module: &Module, id: NodeId, region: Span) -> bool {
 /// The value a parameter has when the caller gives none. The caller of a shared function can hand in the browser's own.
 fn is_default(module: &Module, id: NodeId, region: Span) -> bool {
     let above = module.semantic.nodes().ancestors(id).map(|above| above.kind());
-    above.take_while(|kind| kind.span().start >= region.start).any(|kind| matches!(kind, AstKind::FormalParameter(_)))
+    above
+        .take_while(|kind| kind.span().start >= region.start)
+        .any(|kind| matches!(kind, AstKind::FormalParameter(_)))
 }
 
 fn is_type_use(module: &Module, id: NodeId) -> bool {
-    matches!(module.above(id).1, AstKind::TSTypeQuery(_) | AstKind::TSQualifiedName(_) | AstKind::TSTypeReference(_))
+    matches!(
+        module.above(id).1,
+        AstKind::TSTypeQuery(_) | AstKind::TSQualifiedName(_) | AstKind::TSTypeReference(_)
+    )
 }

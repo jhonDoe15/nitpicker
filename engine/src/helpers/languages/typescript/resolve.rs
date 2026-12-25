@@ -20,8 +20,9 @@ fn joined(folder: &str, specifier: &str) -> Option<String> {
 pub fn resolve(listing: &Listing, from: &str, specifier: &str) -> Option<String> {
     let folder = from.rsplit_once('/').map_or("", |(folder, _)| folder);
     let base = joined(folder, specifier)?;
-    let swapped =
-        SWAPPED.iter().filter_map(|(written, real)| base.strip_suffix(written).map(|stem| format!("{stem}{real}")));
+    let swapped = SWAPPED
+        .iter()
+        .filter_map(|(written, real)| base.strip_suffix(written).map(|stem| format!("{stem}{real}")));
     let extended = EXTENSIONS.iter().map(|extension| format!("{base}.{extension}"));
     let indexed = EXTENSIONS.iter().map(|extension| format!("{base}/index.{extension}"));
     std::iter::once(base.clone())

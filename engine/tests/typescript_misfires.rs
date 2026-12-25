@@ -7,8 +7,19 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const UNTYPED: [&str; 11] =
-    ["affix.ts", "listings.ts", "parse.ts", "prefix.ts", "processes.ts", "realpath-bases.ts", "realpaths.ts", "recursion.ts", "report.ts", "spread.ts", "timeouts.test.ts"];
+const UNTYPED: [&str; 11] = [
+    "affix.ts",
+    "listings.ts",
+    "parse.ts",
+    "prefix.ts",
+    "processes.ts",
+    "realpath-bases.ts",
+    "realpaths.ts",
+    "recursion.ts",
+    "report.ts",
+    "spread.ts",
+    "timeouts.test.ts",
+];
 const UNTYPED_RULES: &str = "no-unanchored-affix-replace,no-prefix-without-boundary,no-unguarded-json-parse,\
                              no-accumulating-group-spread,no-raised-test-timeout,\
                              require-promise-reject,no-filtered-positional-pairing,\
@@ -28,8 +39,15 @@ const SHAPES: [&str; 8] = [
 const SHAPE_RULES: &str = "no-unescaped-html-interpolation,no-cleanup-skipped-on-failure,no-mismatched-precondition-message,\
                            require-error-listener,report-module-load-effects";
 const LOGGER_SETTINGS: &str = "\tno-dropped-log-arguments.loggers=[\"winston\"]";
-const TYPED: [&str; 5] = ["branches.ts", "coercions.ts", "keys.ts", "replacements.ts", "widening.ts"];
-const TYPED_RULES: &str = "no-ambiguous-lookup-key,no-expanding-replacement-string,no-known-value-widening,no-decided-condition";
+const TYPED: [&str; 5] = [
+    "branches.ts",
+    "coercions.ts",
+    "keys.ts",
+    "replacements.ts",
+    "widening.ts",
+];
+const TYPED_RULES: &str =
+    "no-ambiguous-lookup-key,no-expanding-replacement-string,no-known-value-widening,no-decided-condition";
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/typescript-misfires")
@@ -49,7 +67,8 @@ fn compiler() -> Option<PathBuf> {
         _ => return None,
     };
     let name = if cfg!(windows) { "tsc.exe" } else { "tsc" };
-    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../node_modules/@typescript/typescript-{platform}/lib/{name}"));
     installed.is_file().then_some(installed)
 }
 
@@ -60,7 +79,13 @@ fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
 
 fn lint(folder: &str, files: &[&str], rules: &str, compiler: Option<&Path>) -> Vec<Row> {
     let root = fixtures().join(folder);
-    let scratch = |extension: &str| std::env::temp_dir().join(format!("nitpicker-misfires-{}-{}.{extension}", folder.replace('/', "-"), std::process::id()));
+    let scratch = |extension: &str| {
+        std::env::temp_dir().join(format!(
+            "nitpicker-misfires-{}-{}.{extension}",
+            folder.replace('/', "-"),
+            std::process::id()
+        ))
+    };
     let (list, out) = (scratch("tsv"), scratch("json"));
     let line = |file: &str| {
         let settings = match file {
@@ -73,9 +98,17 @@ fn lint(folder: &str, files: &[&str], rules: &str, compiler: Option<&Path>) -> V
     let lines: Vec<String> = files.iter().map(|file| line(file)).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["typescript-lint", "--rules", rules, "--files"]).arg(&list).arg("--out").arg(&out);
+    command
+        .args(["typescript-lint", "--rules", rules, "--files"])
+        .arg(&list)
+        .arg("--out")
+        .arg(&out);
     if let Some(compiler) = compiler {
-        command.arg("--compiler").arg(compiler).arg("--project").arg(root.join("tsconfig.json"));
+        command
+            .arg("--compiler")
+            .arg(compiler)
+            .arg("--project")
+            .arg(root.join("tsconfig.json"));
     }
     assert!(command.status().expect("engine runs").success());
     let rows = lint_rows::rows(std::fs::read_to_string(&out).expect("rows"));
@@ -90,19 +123,28 @@ fn expected(name: &str) -> Vec<Row> {
 
 #[test]
 fn untyped_rules_stay_silent_on_the_misfire_cases() {
-    assert_eq!(lint("untyped", &UNTYPED, UNTYPED_RULES, None), expected("untyped.expected.json"));
+    assert_eq!(
+        lint("untyped", &UNTYPED, UNTYPED_RULES, None),
+        expected("untyped.expected.json")
+    );
 }
 
 #[test]
 fn typed_rules_stay_silent_on_the_misfire_cases() {
     if let Some(compiler) = compiler() {
-        assert_eq!(lint("typed", &TYPED, TYPED_RULES, Some(&compiler)), expected("typed.expected.json"));
+        assert_eq!(
+            lint("typed", &TYPED, TYPED_RULES, Some(&compiler)),
+            expected("typed.expected.json")
+        );
     }
 }
 
 #[test]
 fn other_spellings_report_only_the_real_findings() {
-    assert_eq!(lint("shapes", &SHAPES, SHAPE_RULES, None), expected("shapes.expected.json"));
+    assert_eq!(
+        lint("shapes", &SHAPES, SHAPE_RULES, None),
+        expected("shapes.expected.json")
+    );
 }
 
 #[test]
@@ -116,19 +158,36 @@ fn types_and_functions_of_other_files_settle_what_a_name_holds() {
         "trees/passed.ts",
         "trees/walks.ts",
     ];
-    assert_eq!(lint("declared", &files, rules, None), expected("declared.expected.json"));
+    assert_eq!(
+        lint("declared", &files, rules, None),
+        expected("declared.expected.json")
+    );
 }
 
 #[test]
 fn a_git_call_is_judged_by_its_own_environment() {
     let files = ["calls.test.js", "process.test.js", "unrelated.test.js"];
-    assert_eq!(lint("gitenv", &files, "no-inherited-git-environment", None), expected("gitenv.expected.json"));
+    assert_eq!(
+        lint("gitenv", &files, "no-inherited-git-environment", None),
+        expected("gitenv.expected.json")
+    );
 }
 
 #[test]
 fn a_file_that_imports_a_broken_one_goes_back_to_the_javascript_rules() {
-    let found = lint("declared/lists", &["broken.test.ts"], "no-partial-output-assertion", None);
-    assert_eq!(found.iter().map(|row| row[1].as_str().expect("rule")).collect::<Vec<_>>(), ["!parse"]);
+    let found = lint(
+        "declared/lists",
+        &["broken.test.ts"],
+        "no-partial-output-assertion",
+        None,
+    );
+    assert_eq!(
+        found
+            .iter()
+            .map(|row| row[1].as_str().expect("rule"))
+            .collect::<Vec<_>>(),
+        ["!parse"]
+    );
 }
 
 #[test]

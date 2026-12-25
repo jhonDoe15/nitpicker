@@ -27,7 +27,13 @@ impl Thrown {
         if self.lost.iter().any(inside) {
             return None;
         }
-        Some(self.found.iter().filter(|(at, _)| inside(at)).map(|(_, kind)| kind.clone()).collect())
+        Some(
+            self.found
+                .iter()
+                .filter(|(at, _)| inside(at))
+                .map(|(_, kind)| kind.clone())
+                .collect(),
+        )
     }
 }
 
@@ -39,7 +45,10 @@ struct Gather<'c, 'a> {
 impl Gather<'_, '_> {
     fn declared(&mut self, at: usize, listed: Option<Vec<Type>>) {
         match listed {
-            Some(listed) => self.thrown.found.extend(listed.iter().map(|kind| (at, kind.erased().name()))),
+            Some(listed) => self
+                .thrown
+                .found
+                .extend(listed.iter().map(|kind| (at, kind.erased().name()))),
             None => self.thrown.lost.push(at),
         }
     }
@@ -52,10 +61,23 @@ impl Gather<'_, '_> {
             self.thrown.lost.push(at);
             return;
         };
-        if self.context.resolver.index.get(&name).is_some_and(|info| info.is_interface) {
+        if self
+            .context
+            .resolver
+            .index
+            .get(&name)
+            .is_some_and(|info| info.is_interface)
+        {
             return;
         }
-        let closes = self.context.resolver.index.methods(&name, "close").into_iter().find(|(_, method)| method.parameters.is_empty()).map(|(_, method)| method.throws.clone());
+        let closes = self
+            .context
+            .resolver
+            .index
+            .methods(&name, "close")
+            .into_iter()
+            .find(|(_, method)| method.parameters.is_empty())
+            .map(|(_, method)| method.throws.clone());
         self.declared(at, closes);
     }
 
@@ -64,11 +86,23 @@ impl Gather<'_, '_> {
         let resolver = self.context.resolver;
         let (call, _) = resolver.call_formals(node)?;
         let method = &call.method;
-        let class_bound = |name: &str| resolver.index.get(&call.declaring).and_then(|info| info.type_parameters.iter().find(|(own, _)| own == name).map(|(_, bound)| bound.clone()));
+        let class_bound = |name: &str| {
+            resolver.index.get(&call.declaring).and_then(|info| {
+                info.type_parameters
+                    .iter()
+                    .find(|(own, _)| own == name)
+                    .map(|(_, bound)| bound.clone())
+            })
+        };
         let listed = method.throws.iter().map(|thrown| match thrown {
             Type::Variable(name) => {
-                let own = method.type_parameters.iter().position(|own| own == name).and_then(|at| method.type_bounds.get(at).cloned());
-                own.or_else(|| class_bound(name)).map_or_else(|| Type::class(THROWABLE), |bound| bound.erased())
+                let own = method
+                    .type_parameters
+                    .iter()
+                    .position(|own| own == name)
+                    .and_then(|at| method.type_bounds.get(at).cloned());
+                own.or_else(|| class_bound(name))
+                    .map_or_else(|| Type::class(THROWABLE), |bound| bound.erased())
             }
             other => other.erased(),
         });
@@ -78,8 +112,13 @@ impl Gather<'_, '_> {
     /// Whether a call is `clone()` of an array, which declares no exception.
     fn array_clone(&self, node: Node) -> bool {
         node.kind() == "method_invocation"
-            && node.child_by_field_name("name").is_some_and(|name| self.context.text(name) == "clone")
-            && node.child_by_field_name("object").and_then(|object| self.context.resolver.type_of(object)).is_some_and(|kind| matches!(kind, Type::Array(_)))
+            && node
+                .child_by_field_name("name")
+                .is_some_and(|name| self.context.text(name) == "clone")
+            && node
+                .child_by_field_name("object")
+                .and_then(|object| self.context.resolver.type_of(object))
+                .is_some_and(|kind| matches!(kind, Type::Array(_)))
     }
 
     /// Whether a call is made on an interface: SpotBugs finds no exceptions for it.
@@ -113,7 +152,10 @@ impl Gather<'_, '_> {
             "synchronized_statement" => self.thrown.found.push((node.start_byte(), THROWABLE.to_string())),
             "try_with_resources_statement" => {
                 if let Some(resources) = node.child_by_field_name("resources") {
-                    children(resources).into_iter().filter(|part| part.kind() == "resource").for_each(|resource| self.close(resource));
+                    children(resources)
+                        .into_iter()
+                        .filter(|part| part.kind() == "resource")
+                        .for_each(|resource| self.close(resource));
                 }
             }
             _ => {}
@@ -126,17 +168,35 @@ impl Gather<'_, '_> {
 
 /// The type of a resource: its written type, else (`var`, or a variable named alone) the type of its value.
 pub fn resource_type(context: &Context, resource: Node) -> Option<Type> {
-    let written = resource.child_by_field_name("type").filter(|kind| context.text(*kind) != "var").and_then(|kind| context.resolver.type_node(kind));
-    let value = || resource.child_by_field_name("value").or_else(|| resource.named_child(0)).and_then(|value| context.resolver.type_of(value));
+    let written = resource
+        .child_by_field_name("type")
+        .filter(|kind| context.text(*kind) != "var")
+        .and_then(|kind| context.resolver.type_node(kind));
+    let value = || {
+        resource
+            .child_by_field_name("value")
+            .or_else(|| resource.named_child(0))
+            .and_then(|value| context.resolver.type_of(value))
+    };
     written.or_else(value)
 }
 
 /// What the code of the `try` (its resources and body) can throw.
 pub fn thrown(context: &Context, tried: Node) -> Thrown {
-    let mut gather = Gather { context, thrown: Thrown { found: Vec::new(), lost: Vec::new(), calls: false } };
+    let mut gather = Gather {
+        context,
+        thrown: Thrown {
+            found: Vec::new(),
+            lost: Vec::new(),
+            calls: false,
+        },
+    };
     if tried.kind() == "try_with_resources_statement" {
         if let Some(resources) = tried.child_by_field_name("resources") {
-            children(resources).into_iter().filter(|part| part.kind() == "resource").for_each(|resource| gather.close(resource));
+            children(resources)
+                .into_iter()
+                .filter(|part| part.kind() == "resource")
+                .for_each(|resource| gather.close(resource));
             gather.visit(resources);
         }
     }

@@ -32,7 +32,10 @@ pub enum Size {
 
 impl Size {
     pub fn data(from: impl Into<String>, filtered: bool) -> Size {
-        Size::Data { from: from.into(), filtered }
+        Size::Data {
+            from: from.into(),
+            filtered,
+        }
     }
 
     pub fn is_data(&self) -> bool {
@@ -41,9 +44,10 @@ impl Size {
 
     fn join(self, other: Size) -> Size {
         match (self, other) {
-            (Size::Data { from, filtered }, Size::Data { filtered: second, .. }) => {
-                Size::Data { from, filtered: filtered || second }
-            }
+            (Size::Data { from, filtered }, Size::Data { filtered: second, .. }) => Size::Data {
+                from,
+                filtered: filtered || second,
+            },
             (Size::Fixed, Size::Fixed) => Size::Fixed,
             _ => Size::Unknown,
         }
@@ -63,11 +67,19 @@ struct Frame<'f> {
 
 impl Frame<'_> {
     fn root(flow: Rc<MethodFlow>) -> Frame<'static> {
-        Frame { flow, caller: None, writing: false }
+        Frame {
+            flow,
+            caller: None,
+            writing: false,
+        }
     }
 
     fn writing(flow: Rc<MethodFlow>) -> Frame<'static> {
-        Frame { flow, caller: None, writing: true }
+        Frame {
+            flow,
+            caller: None,
+            writing: true,
+        }
     }
 }
 
@@ -85,7 +97,15 @@ impl<'a> Sizes<'a> {
     pub fn new(program: &'a Program, roots: Vec<String>) -> Sizes<'a> {
         let (steps, places, mappers) = (Cell::new(0), OnceCell::new(), OnceCell::new());
         let (active, fields) = (RefCell::default(), RefCell::default());
-        Sizes { program, steps, places, roots, mappers, active, fields }
+        Sizes {
+            program,
+            steps,
+            places,
+            roots,
+            mappers,
+            active,
+            fields,
+        }
     }
 
     pub fn of(&self, flow: &Rc<MethodFlow>, value: Option<Sources<'_>>) -> Size {
@@ -101,15 +121,13 @@ impl<'a> Sizes<'a> {
         }
         let identity = Origins::new(flow).identity(value);
         let terminals = identity.terminals.items().iter().map(|at| *at as usize);
-        let produced = terminals.filter(|at| !flow.is(*at, ACONST_NULL) && !(frame.writing
-            && self.skipped(frame, *at)));
+        let produced =
+            terminals.filter(|at| !flow.is(*at, ACONST_NULL) && !(frame.writing && self.skipped(frame, *at)));
         let mut found: Vec<Size> = produced.map(|at| self.terminal(frame, at, depth)).collect();
         for position in 0..descriptor::argument_count(&flow.def().desc) {
             let slot = flow.parameter_slot(position);
             if identity.parameters.contains(slot) || identity.slots.contains(slot) {
-                let mine = |value: Option<Sources<'_>>| {
-                    Origins::new(flow).identity(value).parameters.contains(slot)
-                };
+                let mine = |value: Option<Sources<'_>>| Origins::new(flow).identity(value).parameters.contains(slot);
                 let sent = self.parameter(frame, position, depth);
                 let changed = sent.is_data() && !self.unchanged(frame, &mine);
                 found.push(if changed { Size::Unknown } else { sent });
@@ -128,12 +146,18 @@ impl<'a> Sizes<'a> {
             return self.new_collection(frame, at, depth);
         }
         if flow.is(at, NEWARRAY) || flow.is(at, ANEWARRAY) {
-            return if self.constant(flow, flow.top(at)) { Size::Fixed } else { Size::Unknown };
+            return if self.constant(flow, flow.top(at)) {
+                Size::Fixed
+            } else {
+                Size::Unknown
+            };
         }
         if flow.field(at).is_some() {
             return self.field(flow, at, depth);
         }
-        let Some(call) = flow.call(at) else { return Size::Unknown };
+        let Some(call) = flow.call(at) else {
+            return Size::Unknown;
+        };
         let found = self.call(frame, at, depth);
         let kept = self.holds_elements(descriptor::returns(&call.desc));
         if found.is_data() && kept && !self.unchanged(frame, &|value| fill::holds(flow, value, at)) {

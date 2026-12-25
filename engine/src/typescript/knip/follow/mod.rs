@@ -26,7 +26,15 @@ pub struct Store<'a> {
 impl<'a> Store<'a> {
     pub fn new(cwd: String, manifest: &'a Value, monorepo: bool) -> Store<'a> {
         let (waiting, seen, pending, handled) = (Vec::new(), BTreeMap::new(), Vec::new(), Vec::new());
-        Store { cwd, manifest, monorepo, waiting, seen, pending, handled }
+        Store {
+            cwd,
+            manifest,
+            monorepo,
+            waiting,
+            seen,
+            pending,
+            handled,
+        }
     }
 
     /// The config files of one plugin already read, lent to one of its runs and given back with `keep_seen`.
@@ -50,9 +58,12 @@ impl<'a> Store<'a> {
             Handled::Nothing => return,
             Handled::Pending(reason) => return self.pending.push(reason.to_string()),
         };
-        let Some(relative) = file.strip_prefix(&self.cwd).and_then(|rest| rest.strip_prefix('/')) else { return };
+        let Some(relative) = file.strip_prefix(&self.cwd).and_then(|rest| rest.strip_prefix('/')) else {
+            return;
+        };
         if self.monorepo {
-            self.pending.push("config files in a workspace with workspaces".to_string());
+            self.pending
+                .push("config files in a workspace with workspaces".to_string());
             return;
         }
         if self.seen.get(plugin).is_some_and(|seen| seen.contains(relative)) {

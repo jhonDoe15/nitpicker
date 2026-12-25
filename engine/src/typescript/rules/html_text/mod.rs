@@ -18,7 +18,10 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let text = context.file.text;
     let mut found = Vec::new();
-    for node in view.nodes().filter(|node| node.is("TemplateLiteral") || node.is("BinaryExpression")) {
+    for node in view
+        .nodes()
+        .filter(|node| node.is("TemplateLiteral") || node.is("BinaryExpression"))
+    {
         if !is_fragment_top(node) {
             continue;
         }
@@ -33,6 +36,11 @@ pub fn check(context: &mut Context) {
         }
     }
     for (value, shown) in found {
-        context.report_range(RULE, value.start(), Some(value.end()), MESSAGE.replace("{{ value }}", &shown));
+        context.report_range(
+            RULE,
+            value.start(),
+            Some(value.end()),
+            MESSAGE.replace("{{ value }}", &shown),
+        );
     }
 }

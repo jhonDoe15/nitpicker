@@ -21,7 +21,11 @@ pub fn is_hook_name(name: &str) -> bool {
 }
 
 pub fn string_literal(node: Node) -> Option<String> {
-    if node.is("Literal") { node.text("value").map(|text| text.into_owned()) } else { None }
+    if node.is("Literal") {
+        node.text("value").map(|text| text.into_owned())
+    } else {
+        None
+    }
 }
 
 fn key_name(key: Node, computed: bool) -> Option<String> {
@@ -39,15 +43,23 @@ fn assigned_name(left: Node) -> Option<String> {
         return left.name().map(|name| name.into_owned());
     }
     let property = left.node("property")?;
-    if left.is("MemberExpression") { key_name(property, left.flag("computed")) } else { None }
+    if left.is("MemberExpression") {
+        key_name(property, left.flag("computed"))
+    } else {
+        None
+    }
 }
 
 fn member_binding(function: Node, parent: Node) -> Option<String> {
     let key = |parent: Node| key_name(parent.node("key")?, parent.flag("computed"));
     let owns = parent.node("value") == Some(function);
     match parent.kind() {
-        "MethodDefinition" => (parent.text("kind").as_deref() == Some("method") && owns).then(|| key(parent)).flatten(),
-        "Property" => (owns && parent.text("kind").as_deref() == Some("init")).then(|| key(parent)).flatten(),
+        "MethodDefinition" => (parent.text("kind").as_deref() == Some("method") && owns)
+            .then(|| key(parent))
+            .flatten(),
+        "Property" => (owns && parent.text("kind").as_deref() == Some("init"))
+            .then(|| key(parent))
+            .flatten(),
         "PropertyDefinition" => owns.then(|| key(parent)).flatten(),
         _ => None,
     }
@@ -62,15 +74,24 @@ fn binding_name(function: Node) -> Option<String> {
         }
         "VariableDeclarator" => {
             let id = parent.node("id").filter(|id| id.is("Identifier"))?;
-            (parent.node("init") == Some(function)).then(|| id.name().map(|name| name.into_owned())).flatten()
+            (parent.node("init") == Some(function))
+                .then(|| id.name().map(|name| name.into_owned()))
+                .flatten()
         }
         _ => member_binding(function, parent),
     }
 }
 
 pub fn enclosing_names(function: Node) -> Vec<String> {
-    let own = if function.is("ArrowFunctionExpression") { None } else { function.node("id").and_then(|id| id.name()) };
-    own.map(|name| name.into_owned()).into_iter().chain(binding_name(function)).collect()
+    let own = if function.is("ArrowFunctionExpression") {
+        None
+    } else {
+        function.node("id").and_then(|id| id.name())
+    };
+    own.map(|name| name.into_owned())
+        .into_iter()
+        .chain(binding_name(function))
+        .collect()
 }
 
 pub fn is_accessor_or_constructor(function: Node) -> bool {

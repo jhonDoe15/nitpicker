@@ -26,12 +26,19 @@ impl Lower<'_> {
             "self" => self.holder.clone(),
             "identifier" => {
                 let kind = self.local(self.text(object)).cloned().flatten()?;
-                let associated = kind.trim_start_matches(['&', ' ']).trim_start_matches("mut ").split_once("::");
+                let associated = kind
+                    .trim_start_matches(['&', ' '])
+                    .trim_start_matches("mut ")
+                    .split_once("::");
                 if associated.is_some_and(|(first, _)| first.starts_with(|c: char| c.is_ascii_uppercase())) {
                     return None;
                 }
                 let own = base(&kind) == "Self";
-                if own { self.holder.clone() } else { Some(base(&kind).to_string()) }
+                if own {
+                    self.holder.clone()
+                } else {
+                    Some(base(&kind).to_string())
+                }
             }
             "field_expression" => {
                 let holder = self.type_of(object.child_by_field_name("value")?)?;
@@ -48,7 +55,10 @@ impl Lower<'_> {
         }
         let name = self.text(node.child_by_field_name("field")?);
         let object = node.child_by_field_name("value")?;
-        self.fields.iter().any(|field| field == name).then(|| (name.to_string(), object))
+        self.fields
+            .iter()
+            .any(|field| field == name)
+            .then(|| (name.to_string(), object))
     }
 
     pub(super) fn on_self(&self, object: Node) -> bool {
@@ -69,7 +79,9 @@ impl Lower<'_> {
     }
 
     fn call_value(&self, node: Node) -> Value {
-        let Some(function) = node.child_by_field_name("function") else { return Value::Opaque };
+        let Some(function) = node.child_by_field_name("function") else {
+            return Value::Opaque;
+        };
         let arguments = node.child_by_field_name("arguments").map(children).unwrap_or_default();
         let written = self.text(function);
         if written == "Some" {
@@ -78,8 +90,12 @@ impl Lower<'_> {
         if written == "Default::default" {
             return Value::Default;
         }
-        let object = function.child_by_field_name("value").filter(|_| function.kind() == "field_expression");
-        let name = function.child_by_field_name("field").map_or(written, |it| self.text(it));
+        let object = function
+            .child_by_field_name("value")
+            .filter(|_| function.kind() == "field_expression");
+        let name = function
+            .child_by_field_name("field")
+            .map_or(written, |it| self.text(it));
         let read = object.filter(|_| arguments.is_empty()).and_then(|object| {
             let how = match name {
                 "len" => How::Length,
@@ -91,23 +107,37 @@ impl Lower<'_> {
         });
         read.unwrap_or_else(|| {
             let arguments = arguments.iter().map(|argument| self.value(*argument)).collect();
-            Value::Call { name: name.to_string(), arguments }
+            Value::Call {
+                name: name.to_string(),
+                arguments,
+            }
         })
     }
 
     fn comparison(&self, node: Node) -> Value {
         let parts = ["left", "right", "operator"].map(|field| node.child_by_field_name(field));
-        let [Some(left), Some(right), Some(operator)] = parts else { return Value::Opaque };
+        let [Some(left), Some(right), Some(operator)] = parts else {
+            return Value::Opaque;
+        };
         let operator = self.text(operator);
-        let known = matches!(self.value(right), Value::Null | Value::Literal { .. } | Value::Constant { .. });
+        let known = matches!(
+            self.value(right),
+            Value::Null | Value::Literal { .. } | Value::Constant { .. }
+        );
         let compared = (known && COMPARISONS.contains(&operator))
             .then(|| How::Compare(format!("{operator} {}", self.text(right))));
-        compared.and_then(|how| self.derived(left, how)).unwrap_or(Value::Opaque)
+        compared
+            .and_then(|how| self.derived(left, how))
+            .unwrap_or(Value::Opaque)
     }
 
     pub(super) fn value(&self, node: Node) -> Value {
-        let literal = || Value::Literal { text: self.text(node).to_string() };
-        let constant = || Value::Constant { text: self.text(node).to_string() };
+        let literal = || Value::Literal {
+            text: self.text(node).to_string(),
+        };
+        let constant = || Value::Constant {
+            text: self.text(node).to_string(),
+        };
         match node.kind() {
             "boolean_literal" if self.text(node) == "true" => Value::True,
             "boolean_literal" => Value::False,
@@ -121,8 +151,13 @@ impl Lower<'_> {
             }),
             "field_expression" => self.derived(node, How::Same).unwrap_or_else(|| {
                 let object = node.child_by_field_name("value");
-                let name = node.child_by_field_name("field").map_or("", |it| self.text(it)).to_string();
-                object.and_then(|it| self.derived(it, How::Member(name))).unwrap_or(Value::Opaque)
+                let name = node
+                    .child_by_field_name("field")
+                    .map_or("", |it| self.text(it))
+                    .to_string();
+                object
+                    .and_then(|it| self.derived(it, How::Member(name)))
+                    .unwrap_or(Value::Opaque)
             }),
             "struct_expression" | "array_expression" | "closure_expression" | "tuple_expression" => Value::Present,
             "parenthesized_expression" => node.named_child(0).map_or(Value::Opaque, |inner| self.value(inner)),
@@ -191,7 +226,9 @@ pub(super) fn unaccounted(lower: &Lower, places: &[Node]) -> Vec<String> {
         if node.kind() == "struct_pattern" {
             found.extend(destructured(lower.file, node, &lower.owner));
         }
-        let Some((field, _)) = lower.field_of(node) else { continue };
+        let Some((field, _)) = lower.field_of(node) else {
+            continue;
+        };
         let listed = lower.accounted.contains(&node.id()) || super::owners::tested(lower.file, node);
         if !listed && written(lower.file, node) {
             found.push(field);

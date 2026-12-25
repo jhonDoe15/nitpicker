@@ -6,7 +6,14 @@ fn rows(case: &str, rule: &str) -> Vec<(u64, String, String, u64)> {
     let out = std::env::temp_dir().join(format!("nitpicker-{case}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(root)
-        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only", rule, "--out"])
+        .args([
+            "--rules",
+            "_SpotBugs",
+            "--spotbugs-exact",
+            "--spotbugs-only",
+            rule,
+            "--out",
+        ])
         .arg(&out)
         .status()
         .expect("engine runs");
@@ -40,7 +47,8 @@ fn wrong_loop_counter() {
         (16, "Loops.down(int)"),
         (47, "Loops.adjacent(int)"),
         (57, "Loops.prior(int)"),
-    ].map(|(line, label)| {
+    ]
+    .map(|(line, label)| {
         let message = format!("Complicated, subtle or wrong increment in for-loop {label}");
         (line, label.to_owned(), message, 2)
     });
@@ -100,7 +108,10 @@ fn ends(case: &str, files: &[(&str, &str)]) {
 #[test]
 fn a_circle_of_calls_through_other_files_ends() {
     let back = "package p;\npublic class B {\n    A a;\n    int step(int depth) {\n        return depth == 0 ? 0 : a.back(depth - 1);\n    }\n}\n";
-    let storing = back.replace("int step(int depth) {\n", "int step(int depth) {\n        a.left = depth;\n");
+    let storing = back.replace(
+        "int step(int depth) {\n",
+        "int step(int depth) {\n        a.left = depth;\n",
+    );
     let on = back.replace("A a;", "C c;").replace("a.back(", "c.on(");
     let third = "package p;\npublic class C {\n    A a;\n    int on(int depth) {\n        return depth == 0 ? 0 : a.back(depth - 1);\n    }\n}\n";
     ends("two", &[("A.java", CIRCLE_A), ("B.java", back)]);

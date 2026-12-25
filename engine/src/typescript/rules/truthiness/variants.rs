@@ -1,7 +1,7 @@
 //! `inspectVariantTypes` and `determineReportType`: what kinds of value a condition's type holds, and which of
 //! them the options let through.
-use super::options::Problem;
 use super::options::Options;
+use super::options::Problem;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::type_flags as flags;
@@ -21,8 +21,14 @@ pub const NEVER: u16 = 1 << 10;
 const NULLISH_FLAGS: u32 = flags::NULL | flags::UNDEFINED | flags::VOID_LIKE;
 const NUMBER_FLAGS: u32 = flags::NUMBER_LIKE | flags::BIG_INT_LIKE;
 const ANY_FLAGS: u32 = flags::TYPE_PARAMETER | flags::ANY | flags::UNKNOWN;
-const KNOWN_FLAGS: u32 =
-    NULLISH_FLAGS | flags::BOOLEAN_LIKE | flags::STRING_LIKE | NUMBER_FLAGS | flags::TYPE_PARAMETER | flags::ANY | flags::UNKNOWN | flags::NEVER;
+const KNOWN_FLAGS: u32 = NULLISH_FLAGS
+    | flags::BOOLEAN_LIKE
+    | flags::STRING_LIKE
+    | NUMBER_FLAGS
+    | flags::TYPE_PARAMETER
+    | flags::ANY
+    | flags::UNKNOWN
+    | flags::NEVER;
 
 fn has(part: &Type, wanted: u32) -> bool {
     part.flags & wanted != 0
@@ -30,30 +36,53 @@ fn has(part: &Type, wanted: u32) -> bool {
 
 /// `unionConstituents`: the members of a union, or the type itself.
 pub fn constituents(types: &mut Types, kind: &Type) -> Vec<Type> {
-    if has(kind, flags::UNION) { types.parts(kind).to_vec() } else { vec![kind.clone()] }
+    if has(kind, flags::UNION) {
+        types.parts(kind).to_vec()
+    } else {
+        vec![kind.clone()]
+    }
 }
 
 /// `intersectionConstituents`: the members of an intersection, or the type itself.
 pub fn intersection_constituents(types: &mut Types, kind: &Type) -> Vec<Type> {
-    if has(kind, flags::INTERSECTION) { types.parts(kind).to_vec() } else { vec![kind.clone()] }
+    if has(kind, flags::INTERSECTION) {
+        types.parts(kind).to_vec()
+    } else {
+        vec![kind.clone()]
+    }
 }
 
 fn is_true_literal(part: &Type) -> bool {
     has(part, flags::BOOLEAN_LITERAL)
-        && (part.intrinsic_name.as_deref() == Some("true") || part.value.as_ref().and_then(serde_json::Value::as_bool) == Some(true))
+        && (part.intrinsic_name.as_deref() == Some("true")
+            || part.value.as_ref().and_then(serde_json::Value::as_bool) == Some(true))
 }
 
 fn is_truthy_string(part: &Type) -> bool {
-    has(part, flags::STRING_LITERAL) && part.value.as_ref().and_then(serde_json::Value::as_str).is_some_and(|text| !text.is_empty())
+    has(part, flags::STRING_LITERAL)
+        && part
+            .value
+            .as_ref()
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|text| !text.is_empty())
 }
 
 fn is_truthy_number(part: &Type) -> bool {
-    has(part, flags::NUMBER_LITERAL) && part.value.as_ref().and_then(serde_json::Value::as_f64).is_some_and(|number| number != 0.0)
+    has(part, flags::NUMBER_LITERAL)
+        && part
+            .value
+            .as_ref()
+            .and_then(serde_json::Value::as_f64)
+            .is_some_and(|number| number != 0.0)
 }
 
 /// `isBrandedBoolean`: an intersection with `boolean` or a boolean literal among its members.
 fn is_branded_boolean(types: &mut Types, part: &Type) -> bool {
-    has(part, flags::INTERSECTION) && types.parts(part).iter().any(|member| has(member, flags::BOOLEAN | flags::BOOLEAN_LITERAL))
+    has(part, flags::INTERSECTION)
+        && types
+            .parts(part)
+            .iter()
+            .any(|member| has(member, flags::BOOLEAN | flags::BOOLEAN_LITERAL))
 }
 
 pub fn variants(types: &mut Types, parts: &[Type]) -> u16 {
@@ -63,17 +92,31 @@ pub fn variants(types: &mut Types, parts: &[Type]) -> u16 {
     }
     let booleans: Vec<&Type> = parts.iter().filter(|part| has(part, flags::BOOLEAN_LIKE)).collect();
     match booleans.as_slice() {
-        [single] => found |= if is_true_literal(single) { TRUTHY_BOOLEAN } else { BOOLEAN },
+        [single] => {
+            found |= if is_true_literal(single) {
+                TRUTHY_BOOLEAN
+            } else {
+                BOOLEAN
+            }
+        }
         [_, _] => found |= BOOLEAN,
         _ => {}
     }
     let strings: Vec<&Type> = parts.iter().filter(|part| has(part, flags::STRING_LIKE)).collect();
     if !strings.is_empty() {
-        found |= if strings.iter().all(|part| is_truthy_string(part)) { TRUTHY_STRING } else { STRING };
+        found |= if strings.iter().all(|part| is_truthy_string(part)) {
+            TRUTHY_STRING
+        } else {
+            STRING
+        };
     }
     let numbers: Vec<&Type> = parts.iter().filter(|part| has(part, NUMBER_FLAGS)).collect();
     if !numbers.is_empty() {
-        found |= if numbers.iter().all(|part| is_truthy_number(part)) { TRUTHY_NUMBER } else { NUMBER };
+        found |= if numbers.iter().all(|part| is_truthy_number(part)) {
+            TRUTHY_NUMBER
+        } else {
+            NUMBER
+        };
     }
     if parts.iter().any(|part| has(part, flags::ENUM_LIKE)) {
         found |= ENUM;

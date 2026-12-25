@@ -9,25 +9,37 @@ const SNIPPET: usize = 40;
 const PROSE_WORDS: usize = 2;
 const SCRIPT_CALL: &str = "redis.call(";
 const KEYWORDS: [&str; 20] = [
-    "select", "from", "where", "and", "or", "on", "set", "values", "join", "group", "order", "by", "having", "limit", "offset", "union", "then", "else", "end", "local",
+    "select", "from", "where", "and", "or", "on", "set", "values", "join", "group", "order", "by", "having", "limit",
+    "offset", "union", "then", "else", "end", "local",
 ];
 
-static FULL_QUERY: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^\s*(?:select|insert\s+into|update\s+\S+\s+set|delete\s+from|merge\s+into|with\s+\S+\s+as)(?-u:\b)").expect("pattern"));
+static FULL_QUERY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)^\s*(?:select|insert\s+into|update\s+\S+\s+set|delete\s+from|merge\s+into|with\s+\S+\s+as)(?-u:\b)",
+    )
+    .expect("pattern")
+});
 static FRAGMENT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^\s*(?:and|or|where|order\s+by|group\s+by|having|limit|set|on|(?:left\s+|inner\s+|right\s+)?join)(?-u:\b)").expect("pattern")
 });
 // The fancy-regex patterns spell the ASCII `\b` of the original as a lookaround, as they take no `(?-u:)` group.
 static END_OPERATOR: LazyLock<Backtracking> = LazyLock::new(|| {
-    Backtracking::new(r"(?i)(?:<>|!=|<=|>=|(?<![-=<>!])[=<>]|(?<![A-Za-z0-9_])(?:not\s+)?(?:i?like|in|between))\s*$").expect("pattern")
+    Backtracking::new(r"(?i)(?:<>|!=|<=|>=|(?<![-=<>!])[=<>]|(?<![A-Za-z0-9_])(?:not\s+)?(?:i?like|in|between))\s*$")
+        .expect("pattern")
 });
 static MID_OPERATOR: LazyLock<Backtracking> = LazyLock::new(|| {
     Backtracking::new(r"(?i)(?:<>|!=|<=|>=|(?<![-=<>!])=|(?<![A-Za-z0-9_])(?:i?like|in))\s+(?:and|or|order|group|limit|having|union)(?![A-Za-z0-9_])").expect("pattern")
 });
-static STRUCTURE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?-u:\b)(?:from|where|set|values|join|and|or|on|having)(?-u:\b)").expect("pattern"));
-static INSERT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)insert\s+into\s+[^\s(]+\s*\(([^)]*)\)\s*values\s*\(").expect("pattern"));
+static STRUCTURE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(?-u:\b)(?:from|where|set|values|join|and|or|on|having)(?-u:\b)").expect("pattern")
+});
+static INSERT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)insert\s+into\s+[^\s(]+\s*\(([^)]*)\)\s*values\s*\(").expect("pattern"));
 static PROSE_WORD: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)(?-u:\b)(?:the|this|that|these|those|are|was|were|been|of|to|which|because|should|would|could)(?-u:\b)").expect("pattern")
+    Regex::new(
+        r"(?i)(?-u:\b)(?:the|this|that|these|those|are|was|were|been|of|to|which|because|should|would|could)(?-u:\b)",
+    )
+    .expect("pattern")
 });
 static WORD_END: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[A-Za-z0-9_]$").expect("pattern"));
 static WORD_START: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_]").expect("pattern"));
@@ -135,8 +147,16 @@ fn operand_problem(text: &str, complete: bool) -> Option<Problem> {
         return None;
     }
     let middle = MID_OPERATOR.find(text).ok().flatten();
-    let found = middle.or_else(|| if complete { END_OPERATOR.find(text).ok().flatten() } else { None })?;
-    Some(Problem::Operand { snippet: around(text, utf16_len(&text[..found.start()])) })
+    let found = middle.or_else(|| {
+        if complete {
+            END_OPERATOR.find(text).ok().flatten()
+        } else {
+            None
+        }
+    })?;
+    Some(Problem::Operand {
+        snippet: around(text, utf16_len(&text[..found.start()])),
+    })
 }
 
 pub fn query_text_problem(text: &str, complete: bool) -> Option<Problem> {
@@ -149,7 +169,11 @@ pub fn query_text_problem(text: &str, complete: bool) -> Option<Problem> {
 fn joined_snippet(left: &str, right: &str) -> String {
     let (left, right) = (units(left), units(right));
     let half = SNIPPET / 2;
-    let joined = format!("{}{}", string_of(&left[left.len().saturating_sub(half)..]), string_of(&right[..half.min(right.len())]));
+    let joined = format!(
+        "{}{}",
+        string_of(&left[left.len().saturating_sub(half)..]),
+        string_of(&right[..half.min(right.len())])
+    );
     SPACES.replace_all(&joined, " ").into_owned()
 }
 
@@ -157,9 +181,12 @@ pub fn run_together(left: &str, right: &str) -> Option<Problem> {
     let last = LAST_WORD.captures(left).map(|found| found[1].to_lowercase());
     let first = FIRST_WORD.captures(right).map(|found| found[1].to_lowercase());
     let together = WORD_END.is_match(left) && WORD_START.is_match(right);
-    let keyword = last.is_some_and(|word| KEYWORDS.contains(&word.as_str())) || first.is_some_and(|word| KEYWORDS.contains(&word.as_str()));
+    let keyword = last.is_some_and(|word| KEYWORDS.contains(&word.as_str()))
+        || first.is_some_and(|word| KEYWORDS.contains(&word.as_str()));
     let query = is_query_text(left) || is_query_text(right) || format!("{left}{right}").contains(SCRIPT_CALL);
-    (together && keyword && query).then(|| Problem::Joined { snippet: joined_snippet(left, right) })
+    (together && keyword && query).then(|| Problem::Joined {
+        snippet: joined_snippet(left, right),
+    })
 }
 
 pub fn message(problem: &Problem) -> String {
@@ -168,7 +195,9 @@ pub fn message(problem: &Problem) -> String {
             "The query text `...{snippet}...` has a comparison operator with no operand after it, so the statement fails on the path that uses this fragment. Add a bind placeholder or the value."
         ),
         Problem::Count { columns, values } => {
-            format!("The INSERT lists {columns} columns but {values} values. Give each column one value or bind placeholder.")
+            format!(
+                "The INSERT lists {columns} columns but {values} values. Give each column one value or bind placeholder."
+            )
         }
         Problem::Joined { snippet } => format!(
             "The query parts join into `...{snippet}...`, which runs two words together. Start each appended fragment with a space."

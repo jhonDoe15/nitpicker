@@ -3,10 +3,15 @@ use super::super::runs::{equality_sides, references_name, returned_expression};
 use crate::typescript::rules::repeated_runs::{is_function, member_name, unwrapped};
 use crate::typescript::rules::support::view::Node;
 
-const FLAGS: &[&str] = &["active", "checked", "deleted", "disabled", "done", "enabled", "ok", "selected", "visible"];
+const FLAGS: &[&str] = &[
+    "active", "checked", "deleted", "disabled", "done", "enabled", "ok", "selected", "visible",
+];
 
 fn is_flag(name: &str) -> bool {
-    let named = |prefix: &str| name.strip_prefix(prefix).is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()));
+    let named = |prefix: &str| {
+        name.strip_prefix(prefix)
+            .is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()))
+    };
     FLAGS.contains(&name) || named("is") || named("has")
 }
 
@@ -16,7 +21,15 @@ fn compares_flags(key: &str, other: Node) -> bool {
     is_flag(key.rsplit('.').next().unwrap_or(key)) && name.is_some_and(|name| is_flag(&name))
 }
 
-const KEY_STEPS: &[&str] = &["getTime", "toISOString", "toLowerCase", "toString", "toUpperCase", "trim", "valueOf"];
+const KEY_STEPS: &[&str] = &[
+    "getTime",
+    "toISOString",
+    "toLowerCase",
+    "toString",
+    "toUpperCase",
+    "trim",
+    "valueOf",
+];
 
 pub struct Comparison<'v> {
     pub keys: Vec<String>,
@@ -25,7 +38,11 @@ pub struct Comparison<'v> {
 
 pub enum Item<'t> {
     Named(String),
-    Element { text: &'t str, element: String, counter: String },
+    Element {
+        text: &'t str,
+        element: String,
+        counter: String,
+    },
     Destructured(Vec<(String, String)>),
 }
 
@@ -34,7 +51,12 @@ impl Item<'_> {
         match self {
             Item::Named(name) => node.is("Identifier") && node.name().as_deref() == Some(name.as_str()),
             Item::Element { text, element, .. } => text[node.start() as usize..node.end() as usize] == *element,
-            Item::Destructured(bindings) => node.is("Identifier") && bindings.iter().any(|(name, _)| node.name().as_deref() == Some(name.as_str())),
+            Item::Destructured(bindings) => {
+                node.is("Identifier")
+                    && bindings
+                        .iter()
+                        .any(|(name, _)| node.name().as_deref() == Some(name.as_str()))
+            }
         }
     }
 
@@ -92,7 +114,13 @@ fn pattern_bindings(pattern: Node, prefix: &str, found: &mut Vec<(String, String
         if !property.is("Property") || property.flag("computed") {
             continue;
         }
-        let Some(key) = property.node("key").filter(|key| key.is("Identifier")).and_then(|key| key.name()) else { continue };
+        let Some(key) = property
+            .node("key")
+            .filter(|key| key.is("Identifier"))
+            .and_then(|key| key.name())
+        else {
+            continue;
+        };
         let Some(value) = property.node("value") else { continue };
         if value.is("ObjectPattern") {
             pattern_bindings(value, &format!("{prefix}{key}."), found);
@@ -135,19 +163,31 @@ fn conjuncts<'v>(node: Node<'v>, found: &mut Vec<Node<'v>>) {
 
 fn match_sides<'v>(item: &Item, left: Node<'v>, right: Node<'v>) -> Option<(String, Node<'v>)> {
     let candidates = [(item.key_of(left), right), (item.key_of(right), left)];
-    let (key, other) = candidates.into_iter().find(|(key, side)| key.is_some() && !item.is_used_by(*side))?;
-    if is_constant_value(other) { None } else { key.map(|key| (key, other)) }
+    let (key, other) = candidates
+        .into_iter()
+        .find(|(key, side)| key.is_some() && !item.is_used_by(*side))?;
+    if is_constant_value(other) {
+        None
+    } else {
+        key.map(|key| (key, other))
+    }
 }
 
 pub fn sides_comparison<'v>(item: &Item, left: Node<'v>, right: Node<'v>) -> Option<Comparison<'v>> {
     let (key, other) = match_sides(item, left, right).filter(|(key, other)| !compares_flags(key, *other))?;
-    Some(Comparison { keys: vec![key], compared: vec![other] })
+    Some(Comparison {
+        keys: vec![key],
+        compared: vec![other],
+    })
 }
 
 pub fn comparison_in<'v>(item: &Item, expression: Node<'v>) -> Option<Comparison<'v>> {
     let mut parts = Vec::new();
     conjuncts(expression, &mut parts);
-    let mut comparison = Comparison { keys: Vec::new(), compared: Vec::new() };
+    let mut comparison = Comparison {
+        keys: Vec::new(),
+        compared: Vec::new(),
+    };
     let mut only_flags = true;
     for part in parts {
         let (left, right) = equality_sides(Some(part))?;

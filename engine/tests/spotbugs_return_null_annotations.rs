@@ -26,7 +26,8 @@ fn run_spotbugs(name: &str, files: &[(&str, &str)]) -> BTreeSet<Row> {
         .status()
         .expect("engine runs");
     assert!(status.success(), "engine failed for {name}");
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let _ = std::fs::remove_dir_all(&dir);
     let prefix = format!("{}/", dir.display());
@@ -46,7 +47,10 @@ fn run_spotbugs(name: &str, files: &[(&str, &str)]) -> BTreeSet<Row> {
 }
 
 fn return_null_findings(rows: &BTreeSet<Row>) -> BTreeSet<Row> {
-    rows.iter().filter(|row| row.1.ends_with("_RETURN_NULL")).cloned().collect()
+    rows.iter()
+        .filter(|row| row.1.ends_with("_RETURN_NULL"))
+        .cloned()
+        .collect()
 }
 
 #[test]
@@ -72,7 +76,10 @@ public class Impl extends Base implements Api {
     @edu.umd.cs.findbugs.annotations.UnknownNullness Boolean own() { return null; }
 }
 "#;
-    assert_eq!(return_null_findings(&run_spotbugs("silent", &[("p/Impl.java", src)])), BTreeSet::new());
+    assert_eq!(
+        return_null_findings(&run_spotbugs("silent", &[("p/Impl.java", src)])),
+        BTreeSet::new()
+    );
 }
 
 #[test]

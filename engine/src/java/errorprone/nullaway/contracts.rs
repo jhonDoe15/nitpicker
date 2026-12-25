@@ -25,7 +25,11 @@ fn clauses(call: &Call) -> Vec<(Vec<&str>, &str)> {
         .filter_map(|clause| {
             let parts = java_split(clause, "->");
             let [given, result] = parts.as_slice() else { return None };
-            let given: Vec<&str> = if given.trim().is_empty() { Vec::new() } else { java_split(given, ",").into_iter().map(str::trim).collect() };
+            let given: Vec<&str> = if given.trim().is_empty() {
+                Vec::new()
+            } else {
+                java_split(given, ",").into_iter().map(str::trim).collect()
+            };
             (given.len() == call.method.parameters.len()).then_some((given, result.trim()))
         })
         .collect()
@@ -83,7 +87,13 @@ pub(super) fn updates<'t>(
 ) -> Vec<(Node<'t>, Side)> {
     let last = call.method.parameters.len().wrapping_sub(1);
     let packed = packed(call, arguments.len(), whole);
-    let argument = |at: usize| if packed && at == last { None } else { arguments.get(at).copied() };
+    let argument = |at: usize| {
+        if packed && at == last {
+            None
+        } else {
+            arguments.get(at).copied()
+        }
+    };
     let mut found = Vec::new();
     'clauses: for (given, result) in clauses(call) {
         let mut undecided: Option<(Option<Node>, u8)> = None;
@@ -99,7 +109,9 @@ pub(super) fn updates<'t>(
                         }
                         continue 'clauses;
                     }
-                    let Some((target, is_null)) = null_test(written, &value) else { continue 'clauses };
+                    let Some((target, is_null)) = null_test(written, &value) else {
+                        continue 'clauses;
+                    };
                     let nullness = if is_null == wanted { NULL } else { NONNULL };
                     if value(target) == nullness {
                         continue;
@@ -119,7 +131,9 @@ pub(super) fn updates<'t>(
                 _ => continue 'clauses,
             }
         }
-        let Some((Some(target), NULL)) = undecided else { continue };
+        let Some((Some(target), NULL)) = undecided else {
+            continue;
+        };
         let side = match result {
             "false" => Side::Then,
             "true" => Side::Else,

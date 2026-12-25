@@ -21,7 +21,12 @@ pub struct Session<'p> {
 
 impl<'p> Session<'p> {
     pub fn begin(plugin: &'p Plugin) -> Session<'p> {
-        Session { plugin, instance: None, fuel: FUEL_PER_FILE, stopped: None }
+        Session {
+            plugin,
+            instance: None,
+            fuel: FUEL_PER_FILE,
+            stopped: None,
+        }
     }
 
     fn stop(&mut self, why: String) {
@@ -31,13 +36,21 @@ impl<'p> Session<'p> {
     }
 
     /// The plugin's reports on a node its rule's match accepted, none once it has stopped on this file.
-    pub fn check(&mut self, tree: &dyn Tree, lines: &Lines, captures: &[(String, Vec<u32>)], node: u32) -> Option<Vec<Report>> {
+    pub fn check(
+        &mut self,
+        tree: &dyn Tree,
+        lines: &Lines,
+        captures: &[(String, Vec<u32>)],
+        node: u32,
+    ) -> Option<Vec<Report>> {
         if self.stopped.is_some() {
             return None;
         }
         if self.instance.is_none() {
             if self.plugin.retired(MOST_STOPS) {
-                self.stopped = Some(format!("the plugin was not run: it stopped on {MOST_STOPS} other files of this run"));
+                self.stopped = Some(format!(
+                    "the plugin was not run: it stopped on {MOST_STOPS} other files of this run"
+                ));
                 return None;
             }
             match self.plugin.instance() {

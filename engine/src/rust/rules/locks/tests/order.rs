@@ -17,7 +17,12 @@ fn found(name: &str, methods: &str) -> Vec<usize> {
     let text = format!("{HEAD}{methods}\n}}\n");
     let first = HEAD.lines().count();
     let sources = [("src/lib.rs", text.as_str())];
-    let found = run(&OppositeLockOrder::default(), &format!("order-{name}"), "tokio = \"1\"\n", &sources);
+    let found = run(
+        &OppositeLockOrder::default(),
+        &format!("order-{name}"),
+        "tokio = \"1\"\n",
+        &sources,
+    );
     found.into_iter().map(|(_, line)| line - first).collect()
 }
 
@@ -35,7 +40,14 @@ fn two_methods_that_lock_in_opposite_orders_are_reported_once() {
     assert_eq!(both("direct", [JOBS, WORKERS], [WORKERS, JOBS]), [7]);
     assert_eq!(both("call", [JOBS, "self.count();"], [WORKERS, JOBS]), [7]);
     assert_eq!(both("calls", [JOBS, "self.total();"], [WORKERS, JOBS]), [7]);
-    assert_eq!(both("temporary", [JOBS, "self.workers.lock().unwrap().clear();"], [WORKERS, JOBS]), [7]);
+    assert_eq!(
+        both(
+            "temporary",
+            [JOBS, "self.workers.lock().unwrap().clear();"],
+            [WORKERS, JOBS]
+        ),
+        [7]
+    );
 }
 
 #[test]
@@ -48,7 +60,10 @@ fn the_order_that_fewer_methods_use_is_reported() {
 #[test]
 fn one_order_everywhere_is_left_alone() {
     assert_eq!(both("same", [JOBS, WORKERS], [JOBS, WORKERS]), NONE);
-    assert_eq!(both("dropped", [JOBS, "drop(jobs); self.count();"], [WORKERS, JOBS]), NONE);
+    assert_eq!(
+        both("dropped", [JOBS, "drop(jobs); self.count();"], [WORKERS, JOBS]),
+        NONE
+    );
     assert_eq!(both("tried", [JOBS, "self.workers.try_lock();"], [WORKERS, JOBS]), NONE);
     assert_eq!(both("told", [JOBS, "self.maybe(false);"], [WORKERS, JOBS]), NONE);
     assert_eq!(both("closure", [JOBS, "run(|| self.count());"], [WORKERS, JOBS]), NONE);
@@ -56,8 +71,14 @@ fn one_order_everywhere_is_left_alone() {
 
 #[test]
 fn locks_that_both_sides_read_do_not_wait() {
-    let (names, sizes) = ("let names = self.names.read().unwrap();", "let sizes = self.sizes.read().unwrap();");
-    let (rename, resize) = ("let names = self.names.write().unwrap();", "let sizes = self.sizes.write().unwrap();");
+    let (names, sizes) = (
+        "let names = self.names.read().unwrap();",
+        "let sizes = self.sizes.read().unwrap();",
+    );
+    let (rename, resize) = (
+        "let names = self.names.write().unwrap();",
+        "let sizes = self.sizes.write().unwrap();",
+    );
     assert_eq!(both("reads", [names, sizes], [sizes, names]), NONE);
     assert_eq!(both("one-write", [names, resize], [sizes, names]), NONE);
     assert_eq!(both("same-side", [names, resize], [resize, rename]), [7]);
@@ -132,10 +153,19 @@ fn a_method_that_owns_or_borrows_self_alone_is_left_alone() {
 #[test]
 fn tokio_locks_count_when_they_are_awaited() {
     let method = |name: &str, first: &str, second: &str| format!("async fn {name}(&self) {{\n{first}\n{second}\n}}\n");
-    let (slow, late) = ("let slow = self.slow.lock().await;", "let late = self.late.write().await;");
-    assert_eq!(found("tokio", &(method("one", slow, late) + &method("two", late, slow))), [3]);
+    let (slow, late) = (
+        "let slow = self.slow.lock().await;",
+        "let late = self.late.write().await;",
+    );
+    assert_eq!(
+        found("tokio", &(method("one", slow, late) + &method("two", late, slow))),
+        [3]
+    );
     let lazy = "let slow = self.slow.lock();";
-    assert_eq!(found("lazy", &(method("one", slow, late) + &method("two", late, lazy))), NONE);
+    assert_eq!(
+        found("lazy", &(method("one", slow, late) + &method("two", late, lazy))),
+        NONE
+    );
 }
 
 #[test]
@@ -169,10 +199,22 @@ fn helpers() -> String {
 fn every_call_of_a_helper_counts_where_it_stands() {
     let gate = "let gate = self.gate.lock().unwrap();";
     let kept = [
-        ("under-test", "pub fn run(&mut self, x: bool) { if x { self.one(); self.two(); } }".to_string()),
-        ("in-closure", "pub fn run(&mut self) { list.iter().for_each(|_| { self.one(); self.two(); }); }".to_string()),
-        ("by-type", "pub fn run(&mut self) { Self::one(self); Self::two(self); }".to_string()),
-        ("gated-test", format!("pub fn run(&self, x: bool) {{ {gate} if x {{ self.one(); self.two(); }} }}")),
+        (
+            "under-test",
+            "pub fn run(&mut self, x: bool) { if x { self.one(); self.two(); } }".to_string(),
+        ),
+        (
+            "in-closure",
+            "pub fn run(&mut self) { list.iter().for_each(|_| { self.one(); self.two(); }); }".to_string(),
+        ),
+        (
+            "by-type",
+            "pub fn run(&mut self) { Self::one(self); Self::two(self); }".to_string(),
+        ),
+        (
+            "gated-test",
+            format!("pub fn run(&self, x: bool) {{ {gate} if x {{ self.one(); self.two(); }} }}"),
+        ),
         (
             "two-deep",
             format!("pub fn run(&self) {{ {gate} self.mid(); }}\nfn mid(&self) {{ self.one(); self.two(); }}"),
@@ -181,7 +223,10 @@ fn every_call_of_a_helper_counts_where_it_stands() {
             "asked",
             "pub fn run(&self) { match *self.gate.lock().unwrap() { () => { self.one(); self.two(); } } }".into(),
         ),
-        ("named", "pub fn run(&self) { let _held = self.enter(); self.one(); self.two(); }".to_string()),
+        (
+            "named",
+            "pub fn run(&self) { let _held = self.enter(); self.one(); self.two(); }".to_string(),
+        ),
         (
             "matched",
             "pub fn run(&self) { let held = match self.gate.lock() { Ok(g) => g, Err(e) => e.into_inner() };\n\
@@ -195,7 +240,10 @@ fn every_call_of_a_helper_counts_where_it_stands() {
     let beside = [
         ("open-test", "pub fn run(&self, x: bool) { if x { self.two(); } }"),
         ("spawned", "pub fn run(&self) { scope.spawn(|| self.two()); }"),
-        ("copied", "pub fn run(&self) { let this = self.clone(); std::thread::spawn(move || this.two()); }"),
+        (
+            "copied",
+            "pub fn run(&self) { let this = self.clone(); std::thread::spawn(move || this.two()); }",
+        ),
     ];
     let gated = format!("pub fn all(&self) {{ {gate} self.one(); self.two(); }}\n");
     for (name, caller) in beside {
@@ -220,13 +268,18 @@ fn only_the_first_run_is_known_to_be_alone() {
     assert_eq!(found("init", &pair("init_pool")), NONE);
     assert_eq!(found("initiate", &pair("initiate_transfer")), [7]);
     let sink = format!("}}\nimpl BaseSinkImpl for Pool {{\nfn start(&self) {{\n{JOBS}\n{WORKERS}\n}}\n");
-    assert_eq!(found("sink", &format!("pub fn two(&self) {{\n{WORKERS}\n{JOBS}\n}}\n{sink}")), NONE);
+    assert_eq!(
+        found("sink", &format!("pub fn two(&self) {{\n{WORKERS}\n{JOBS}\n}}\n{sink}")),
+        NONE
+    );
 }
 
 #[test]
 fn methods_built_for_different_targets_are_not_compared() {
     let pair = |one: &str, two: &str| {
-        helpers().replace("fn one", &format!("{one} fn one")).replace("fn two", &format!("{two} fn two"))
+        helpers()
+            .replace("fn one", &format!("{one} fn one"))
+            .replace("fn two", &format!("{two} fn two"))
     };
     assert_eq!(found("targets", &pair("#[cfg(unix)]", "#[cfg(windows)]")), NONE);
     assert_eq!(found("one-target", &pair("#[cfg(unix)]", "#[cfg(unix)]")), [7]);

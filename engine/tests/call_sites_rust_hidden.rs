@@ -34,7 +34,11 @@ fn keeps_calls_through_unusual_paths() {
 fn leaves_unknown_what_another_crate_name_or_module_file_hides() {
     let lib = "[package]\nname = \"my-util\"\nversion = \"0.1.0\"\n[lib]\nname = \"util\"\n";
     let renamed = facts_with(
-        &[("Cargo.toml", lib), ("src/lib.rs", "pub fn f() {}\n"), ("src/main.rs", "fn main() { util::f(); }\n")],
+        &[
+            ("Cargo.toml", lib),
+            ("src/lib.rs", "pub fn f() {}\n"),
+            ("src/main.rs", "fn main() { util::f(); }\n"),
+        ],
         &[],
     );
     assert_eq!(reason(&renamed, "f"), "a use of it does not resolve");
@@ -50,8 +54,12 @@ fn leaves_unknown_what_another_crate_name_or_module_file_hides() {
         ],
         &[],
     );
-    let reasons: Vec<&Value> =
-        platforms["functions"].as_array().expect("functions").iter().map(|it| &it["incomplete"]).collect();
+    let reasons: Vec<&Value> = platforms["functions"]
+        .as_array()
+        .expect("functions")
+        .iter()
+        .map(|it| &it["incomplete"])
+        .collect();
     assert!(reasons.contains(&&json!("its module is not found")), "{platforms:#}");
 }
 
@@ -69,11 +77,20 @@ fn keeps_same_named_functions_of_separate_crates_apart() {
         .expect("functions")
         .iter()
         .filter(|it| it["name"] == "setup")
-        .map(|it| (&it["file"], it["calls"].as_array().expect("calls").len(), &it["incomplete"]))
+        .map(|it| {
+            (
+                &it["file"],
+                it["calls"].as_array().expect("calls").len(),
+                &it["incomplete"],
+            )
+        })
         .collect();
     assert_eq!(
         setups,
-        [(&json!("src/lib.rs"), 2, &Value::Null), (&json!("src/main.rs"), 1, &Value::Null)],
+        [
+            (&json!("src/lib.rs"), 2, &Value::Null),
+            (&json!("src/main.rs"), 1, &Value::Null)
+        ],
         "{found:#}"
     );
     assert_eq!(found["library"], json!([]));
@@ -99,7 +116,10 @@ fn follows_results_through_tails_patterns_and_shadowing() {
          }\n",
     );
     assert_eq!(each(&found, "tail", "uses"), [json!([{ "kind": "returned" }])]);
-    assert_eq!(each(&found, "none", "uses"), [json!([{ "kind": "check", "against": null }])]);
+    assert_eq!(
+        each(&found, "none", "uses"),
+        [json!([{ "kind": "check", "against": null }])]
+    );
     assert_eq!(each(&found, "other", "uses"), [json!([{ "kind": "opaque" }])]);
     assert_eq!(each(&found, "bound", "uses"), [json!([])]);
 }

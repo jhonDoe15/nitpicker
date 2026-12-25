@@ -41,7 +41,10 @@ fn member_issue(parent: &str, spot: &Spot) -> Value {
 /// The export issues of a workspace whose files are read, per file. `IssueCollector` keeps one issue per member name,
 /// so a member declared twice counts once.
 pub(super) fn issues_in(analysed: &Analysed, config: &Value) -> Result<Vec<Value>, Hand> {
-    let include_entry = config.get("includeEntryExports").and_then(Value::as_bool).unwrap_or(false);
+    let include_entry = config
+        .get("includeEntryExports")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     if !analysed.unsettled.is_empty() {
         return Err(analysed.unsettled.clone());
     }
@@ -55,9 +58,16 @@ pub(super) fn issues_in(analysed: &Analysed, config: &Value) -> Result<Vec<Value
     let exports: HashMap<PathBuf, BTreeSet<String>> =
         facts.iter().map(|(path, found)| (path.clone(), names(found))).collect();
     let entries: HashSet<PathBuf> = analysed.entries.iter().map(PathBuf::from).collect();
-    let graph = Graph { imported_by: &imported_by, exports: &exports, entries: &entries };
+    let graph = Graph {
+        imported_by: &imported_by,
+        exports: &exports,
+        entries: &entries,
+    };
     let hidden = ignore_matchers(&analysed.cwd, config, &["ignore"])?;
-    let off: Vec<&str> = TYPES.into_iter().filter(|kind| config["rules"][*kind] == "off").collect();
+    let off: Vec<&str> = TYPES
+        .into_iter()
+        .filter(|kind| config["rules"][*kind] == "off")
+        .collect();
     let mut issues = Vec::new();
     for (path, found) in facts {
         let file = path.to_string_lossy();
@@ -76,12 +86,21 @@ pub(super) fn issues_in(analysed: &Analysed, config: &Value) -> Result<Vec<Value
                 if !listed.insert((&parent.spot.name, &member.spot.name)) {
                     continue;
                 }
-                let kind = if parent.kind == Kind::Enum { "enumMembers" } else { "namespaceMembers" };
-                by_type.entry(kind).or_default().push(member_issue(&parent.spot.name, &member.spot));
+                let kind = if parent.kind == Kind::Enum {
+                    "enumMembers"
+                } else {
+                    "namespaceMembers"
+                };
+                by_type
+                    .entry(kind)
+                    .or_default()
+                    .push(member_issue(&parent.spot.name, &member.spot));
             }
         }
         let duplicates = found.duplicates.iter().filter(|spots| spots.len() > 1);
-        let duplicates: Vec<Value> = duplicates.map(|spots| Value::Array(spots.iter().map(issue).collect())).collect();
+        let duplicates: Vec<Value> = duplicates
+            .map(|spots| Value::Array(spots.iter().map(issue).collect()))
+            .collect();
         if !duplicates.is_empty() {
             by_type.insert("duplicates", duplicates);
         }
@@ -130,7 +149,11 @@ fn unused_members<'f>(
             || member.refs_in_file
             || is_member_referenced(graph, path, &format!("{name}.{}", member.spot.name))
     };
-    item.members.iter().filter(|member| !used(member)).map(|member| (item, member)).collect()
+    item.members
+        .iter()
+        .filter(|member| !used(member))
+        .map(|member| (item, member))
+        .collect()
 }
 
 fn always_ignored(tags: &BTreeSet<String>) -> bool {
@@ -147,7 +170,10 @@ fn unused_in<'f>(
     found: &'f Facts,
     include_entry: bool,
 ) -> Result<Unused<'f>, Hand> {
-    let mut unused = Unused { exports: Vec::new(), members: Vec::new() };
+    let mut unused = Unused {
+        exports: Vec::new(),
+        members: Vec::new(),
+    };
     let imports = graph.imported_by.get(path);
     for item in &found.exports {
         let name = item.spot.name.as_str();
@@ -160,7 +186,10 @@ fn unused_in<'f>(
                 if !include_entry {
                     continue;
                 }
-                let tagged = facts.get(&entry).and_then(|other| other.export(name)).map(|other| &other.tags);
+                let tagged = facts
+                    .get(&entry)
+                    .and_then(|other| other.export(name))
+                    .map(|other| &other.tags);
                 if !referenced && tagged.is_some_and(always_ignored) {
                     continue;
                 }
@@ -192,7 +221,9 @@ fn used_in_used_export(
     visited: &mut Option<HashSet<String>>,
 ) -> bool {
     for containing in &item.referenced_in {
-        let Some(outer) = found.export(containing) else { continue };
+        let Some(outer) = found.export(containing) else {
+            continue;
+        };
         if outer.kind.is_type() {
             continue;
         }

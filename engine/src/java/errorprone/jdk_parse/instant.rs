@@ -56,8 +56,23 @@ pub fn epoch_day(year: i64, month: i64, day: i64) -> i64 {
     total - 719_528
 }
 
-fn epoch_seconds(year: i64, month: i64, day: i64, hour: i64, minute: i64, second: i64, plus_day: i64, offset: i64) -> Option<i64> {
-    if !(1..=12).contains(&month) || day < 1 || day > month_length(year, month) || hour > 23 || minute > 59 || second > 59 {
+fn epoch_seconds(
+    year: i64,
+    month: i64,
+    day: i64,
+    hour: i64,
+    minute: i64,
+    second: i64,
+    plus_day: i64,
+    offset: i64,
+) -> Option<i64> {
+    if !(1..=12).contains(&month)
+        || day < 1
+        || day > month_length(year, month)
+        || hour > 23
+        || minute > 59
+        || second > 59
+    {
         return None;
     }
     if offset.abs() > 18 * 3600 {
@@ -69,7 +84,12 @@ fn epoch_seconds(year: i64, month: i64, day: i64, hour: i64, minute: i64, second
 
 pub fn instant(ctx: &mut Ctx, text: &[u16], position: usize) -> Result<isize, String> {
     let mut inner = ctx.copy();
-    let end = parse(&mut inner, if ctx.jdk >= 26 { INSTANT_26 } else { INSTANT }, text, position)?;
+    let end = parse(
+        &mut inner,
+        if ctx.jdk >= 26 { INSTANT_26 } else { INSTANT },
+        text,
+        position,
+    )?;
     if end < 0 {
         return Ok(end);
     }
@@ -94,5 +114,9 @@ pub fn instant(ctx: &mut Ctx, text: &[u16], position: usize) -> Result<isize, St
     };
     seconds = seconds.wrapping_add(shift);
     let success = ctx.set(Field::InstantSeconds, seconds, position, end as usize);
-    Ok(if success < 0 { success } else { ctx.set(Field::Nano, nano, position, success as usize) })
+    Ok(if success < 0 {
+        success
+    } else {
+        ctx.set(Field::Nano, nano, position, success as usize)
+    })
 }

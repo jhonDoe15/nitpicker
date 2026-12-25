@@ -22,33 +22,75 @@ pub struct Handler {
     pub first: bool,
 }
 
-const fn source(modules: Modules, factories: &'static [&'static str], constructors: &'static [&'static str], servers: &'static [&'static str]) -> EmitterSource {
-    EmitterSource { modules, factories, constructors, servers }
+const fn source(
+    modules: Modules,
+    factories: &'static [&'static str],
+    constructors: &'static [&'static str],
+    servers: &'static [&'static str],
+) -> EmitterSource {
+    EmitterSource {
+        modules,
+        factories,
+        constructors,
+        servers,
+    }
 }
 
-const fn handler(modules: Modules, names: &'static [&'static str], owner: Option<&'static str>, first: bool) -> Handler {
-    Handler { modules, names, owner, first }
+const fn handler(
+    modules: Modules,
+    names: &'static [&'static str],
+    owner: Option<&'static str>,
+    first: bool,
+) -> Handler {
+    Handler {
+        modules,
+        names,
+        owner,
+        first,
+    }
 }
 
 pub static EMITTER_SOURCES: [EmitterSource; 13] = [
     source(node!("fs"), &["createReadStream", "createWriteStream"], &[], &[]),
-    source(node!("net"), &["connect", "createConnection"], &["Socket"], &["createServer", "Server"]),
+    source(
+        node!("net"),
+        &["connect", "createConnection"],
+        &["Socket"],
+        &["createServer", "Server"],
+    ),
     source(node!("tls"), &["connect"], &["TLSSocket"], &["createServer", "Server"]),
     source(node!("dgram"), &["createSocket"], &[], &[]),
-    source(&["http", "node:http", "https", "node:https"], &["request", "get"], &["ClientRequest"], &[]),
+    source(
+        &["http", "node:http", "https", "node:https"],
+        &["request", "get"],
+        &["ClientRequest"],
+        &[],
+    ),
     source(node!("http2"), &["connect"], &[], &[]),
     source(node!("child_process"), &["spawn", "fork"], &[], &[]),
     source(
         node!("zlib"),
         &[
-            "createGzip", "createGunzip", "createDeflate", "createInflate", "createDeflateRaw", "createInflateRaw", "createUnzip",
-            "createBrotliCompress", "createBrotliDecompress",
+            "createGzip",
+            "createGunzip",
+            "createDeflate",
+            "createInflate",
+            "createDeflateRaw",
+            "createInflateRaw",
+            "createUnzip",
+            "createBrotliCompress",
+            "createBrotliDecompress",
         ],
         &[],
         &[],
     ),
     source(node!("worker_threads"), &[], &["Worker"], &[]),
-    source(&["redis", "@redis/client"], &["createClient", "createCluster"], &[], &[]),
+    source(
+        &["redis", "@redis/client"],
+        &["createClient", "createCluster"],
+        &[],
+        &[],
+    ),
     source(&["pg"], &[], &["Client", "Pool"], &[]),
     source(&["ws"], &[], &["WebSocket", "default"], &[]),
     source(&["imapflow"], &[], &["ImapFlow"], &[]),
@@ -56,19 +98,53 @@ pub static EMITTER_SOURCES: [EmitterSource; 13] = [
 
 const LISTEN_METHODS: [&str; 5] = ["on", "once", "addListener", "prependListener", "prependOnceListener"];
 const CHAINABLE_METHODS: [&str; 16] = [
-    "on", "once", "addListener", "prependListener", "prependOnceListener", "setEncoding", "setTimeout", "setKeepAlive", "setNoDelay",
-    "setMaxListeners", "pause", "resume", "ref", "unref", "cork", "uncork",
+    "on",
+    "once",
+    "addListener",
+    "prependListener",
+    "prependOnceListener",
+    "setEncoding",
+    "setTimeout",
+    "setKeepAlive",
+    "setNoDelay",
+    "setMaxListeners",
+    "pause",
+    "resume",
+    "ref",
+    "unref",
+    "cork",
+    "uncork",
 ];
 const CONSUMING_METHODS: [&str; 6] = ["toArray", "forEach", "reduce", "some", "every", "find"];
 
 pub static HANDLING_CALLS: [Handler; 4] = [
-    handler(&["stream", "node:stream", "stream/promises", "node:stream/promises"], &["pipeline", "finished"], None, false),
+    handler(
+        &["stream", "node:stream", "stream/promises", "node:stream/promises"],
+        &["pipeline", "finished"],
+        None,
+        false,
+    ),
     handler(node!("events"), &["once", "on"], None, true),
-    handler(node!("stream/consumers"), &["text", "json", "buffer", "arrayBuffer", "blob"], None, true),
+    handler(
+        node!("stream/consumers"),
+        &["text", "json", "buffer", "arrayBuffer", "blob"],
+        None,
+        true,
+    ),
     handler(&["@nestjs/common"], &["StreamableFile"], None, true),
 ];
 
-pub static INPUT_READERS: [Handler; 1] = [handler(&["readline", "node:readline", "readline/promises", "node:readline/promises"], &["createInterface"], None, false)];
+pub static INPUT_READERS: [Handler; 1] = [handler(
+    &[
+        "readline",
+        "node:readline",
+        "readline/promises",
+        "node:readline/promises",
+    ],
+    &["createInterface"],
+    None,
+    false,
+)];
 
 pub static HANDLING_STATICS: [Handler; 4] = [
     handler(node!("events"), &["once", "on"], Some("EventEmitter"), true),

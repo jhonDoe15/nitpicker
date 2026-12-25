@@ -6,12 +6,20 @@ mod handed;
 use std::path::Path;
 use std::process::Command;
 
-const CHECKS: [&str; 4] = ["MissingFail", "TruthAssertExpected", "MutableGuiceModule", "StaticMockMember"];
+const CHECKS: [&str; 4] = [
+    "MissingFail",
+    "TruthAssertExpected",
+    "MutableGuiceModule",
+    "StaticMockMember",
+];
 
 type Row = (String, u64, u64, String, String);
 
 fn report() -> serde_json::Value {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-test-checks");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("errorprone-test-checks");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-test-checks-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&source)
@@ -30,7 +38,8 @@ fn relative(finding: &serde_json::Value) -> String {
 }
 
 fn under_the_fixture(file: &str) -> String {
-    file[file.find("errorprone-test-checks/").expect("under the fixture folder") + "errorprone-test-checks/".len()..].to_string()
+    file[file.find("errorprone-test-checks/").expect("under the fixture folder") + "errorprone-test-checks/".len()..]
+        .to_string()
 }
 
 #[test]
@@ -42,22 +51,44 @@ fn test_checks_match_error_prone_and_hand_back_unsure_names() {
         .map(|(file, check)| (under_the_fixture(&file), check))
         .filter(|(_, check)| CHECKS.contains(&check.as_str()))
         .collect();
-    let wanted = [("probes/MixedLogReferences.java", "MissingFail"), ("probes/PatternOrField.java", "MissingFail")];
-    assert_eq!(handed, wanted.map(|(file, check)| (file.to_string(), check.to_string())));
+    let wanted = [
+        ("probes/MixedLogReferences.java", "MissingFail"),
+        ("probes/PatternOrField.java", "MissingFail"),
+    ];
+    assert_eq!(
+        handed,
+        wanted.map(|(file, check)| (file.to_string(), check.to_string()))
+    );
     let mut rows: Vec<Row> = findings
         .iter()
         .filter(|finding| finding["rule"].as_str().is_some_and(|rule| CHECKS.contains(&rule)))
         .map(|finding| {
             let rule = finding["rule"].as_str().expect("rule").to_string();
-            let message = finding["message"].as_str().expect("message").trim_start_matches(&format!("[{rule}] ")).to_string();
-            (relative(finding), finding["line"].as_u64().expect("line"), finding["column"].as_u64().expect("column"), rule, message)
+            let message = finding["message"]
+                .as_str()
+                .expect("message")
+                .trim_start_matches(&format!("[{rule}] "))
+                .to_string();
+            (
+                relative(finding),
+                finding["line"].as_u64().expect("line"),
+                finding["column"].as_u64().expect("column"),
+                rule,
+                message,
+            )
         })
         .filter(|row| !handed.contains(&(row.0.clone(), row.3.clone())))
         .collect();
     rows.sort();
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("expected").join("errorprone-test-checks.json");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("expected")
+        .join("errorprone-test-checks.json");
     let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(path).expect("expected")).expect("rows");
-    let mut expected: Vec<Row> = expected.into_iter().filter(|row| !handed.contains(&(row.0.clone(), row.3.clone()))).collect();
+    let mut expected: Vec<Row> = expected
+        .into_iter()
+        .filter(|row| !handed.contains(&(row.0.clone(), row.3.clone())))
+        .collect();
     expected.sort();
     assert_eq!(rows.len(), 23);
     assert_eq!(rows, expected);

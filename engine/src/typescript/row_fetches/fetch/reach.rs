@@ -128,9 +128,14 @@ fn written(module: Module, name: &str) -> Option<String> {
         other => other.as_declaration(),
     });
     let init = declarations.into_iter().find_map(|declaration| {
-        let Declaration::VariableDeclaration(variables) = declaration else { return None };
+        let Declaration::VariableDeclaration(variables) = declaration else {
+            return None;
+        };
         let named = |id: &oxc_ast::ast::BindingIdentifier| id.name == name;
-        let found = variables.declarations.iter().find(|each| each.id.get_binding_identifier().is_some_and(named));
+        let found = variables
+            .declarations
+            .iter()
+            .find(|each| each.id.get_binding_identifier().is_some_and(named));
         found?.init.as_ref()
     })?;
     match init.get_inner_expression() {
@@ -142,7 +147,9 @@ fn written(module: Module, name: &str) -> Option<String> {
 
 /// The text a constant name starts with, declared in the module or imported from a project file.
 pub fn text_constant(module: Module, name: &str) -> Option<String> {
-    let Some((source, exported)) = module.import(name) else { return written(module, name) };
+    let Some((source, exported)) = module.import(name) else {
+        return written(module, name);
+    };
     let file = Modules::shared().followed(source, Path::new(module.path))?;
     let path = file.to_string_lossy().into_owned();
     let text = crate::engine::encoding::read_typescript(&file).ok()?;

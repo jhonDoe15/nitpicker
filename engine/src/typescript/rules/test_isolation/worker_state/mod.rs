@@ -6,7 +6,9 @@ mod state;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::test_quality::test_calls::{callback_of, chain_has_property, is_suite_call, test_callback};
+use crate::typescript::rules::test_quality::test_calls::{
+    callback_of, chain_has_property, is_suite_call, test_callback,
+};
 use crate::typescript::rules::test_runtime::runner_apis::Apis;
 use state::{env_write, worker_state_call};
 
@@ -38,22 +40,34 @@ fn option_is(call: Node, name: &str, value: bool) -> bool {
         argument.is("ObjectExpression")
             && argument.nodes("properties").into_iter().any(|property| {
                 property.is("Property")
-                    && property.node("key").is_some_and(|key| key.is("Identifier") && key.name().as_deref() == Some(name))
-                    && property.node("value").is_some_and(|literal| literal.is("Literal") && literal.get("value") == Value::Bool(value))
+                    && property
+                        .node("key")
+                        .is_some_and(|key| key.is("Identifier") && key.name().as_deref() == Some(name))
+                    && property
+                        .node("value")
+                        .is_some_and(|literal| literal.is("Literal") && literal.get("value") == Value::Bool(value))
             })
     })
 }
 
 fn mode_of(call: Node) -> Mode {
-    let Some(callee) = call.node("callee") else { return Mode::Inherit };
-    if chain_has_property(callee, SEQUENTIAL) || option_is(call, SEQUENTIAL, true) || option_is(call, CONCURRENT, false) {
+    let Some(callee) = call.node("callee") else {
+        return Mode::Inherit;
+    };
+    if chain_has_property(callee, SEQUENTIAL) || option_is(call, SEQUENTIAL, true) || option_is(call, CONCURRENT, false)
+    {
         return Mode::Sequential;
     }
-    if chain_has_property(callee, CONCURRENT) || option_is(call, CONCURRENT, true) { Mode::Concurrent } else { Mode::Inherit }
+    if chain_has_property(callee, CONCURRENT) || option_is(call, CONCURRENT, true) {
+        Mode::Concurrent
+    } else {
+        Mode::Inherit
+    }
 }
 
 fn is_switched_off(call: Node) -> bool {
-    call.node("callee").is_some_and(|callee| SWITCHED_OFF.iter().any(|name| chain_has_property(callee, name)))
+    call.node("callee")
+        .is_some_and(|callee| SWITCHED_OFF.iter().any(|name| chain_has_property(callee, name)))
 }
 
 fn suite_of(call: Node) -> Option<Node> {
@@ -65,17 +79,28 @@ fn runs_concurrently(call: Node, by_default: bool) -> bool {
     if own != Mode::Inherit {
         return own == Mode::Concurrent;
     }
-    let suite = call.ancestors().filter(|ancestor| is_suite_call(*ancestor)).map(mode_of).find(|mode| *mode != Mode::Inherit);
+    let suite = call
+        .ancestors()
+        .filter(|ancestor| is_suite_call(*ancestor))
+        .map(mode_of)
+        .find(|mode| *mode != Mode::Inherit);
     suite.map_or(by_default, |mode| mode == Mode::Concurrent)
 }
 
 fn each_hook_body(call: Node) -> Option<Node> {
     let callee = call.node("callee").filter(|callee| callee.is("Identifier"))?;
-    callee.name().is_some_and(|name| EACH_HOOKS.contains(&name.as_ref())).then(|| callback_of(call)).flatten()
+    callee
+        .name()
+        .is_some_and(|name| EACH_HOOKS.contains(&name.as_ref()))
+        .then(|| callback_of(call))
+        .flatten()
 }
 
 fn weight_of(owner: &Owner) -> usize {
-    let repeated = owner.call.node("callee").is_some_and(|callee| REPEATED_CASES.iter().any(|name| chain_has_property(callee, name)));
+    let repeated = owner
+        .call
+        .node("callee")
+        .is_some_and(|callee| REPEATED_CASES.iter().any(|name| chain_has_property(callee, name)));
     if repeated { REPEATED_WEIGHT } else { 1 }
 }
 
@@ -84,25 +109,47 @@ fn owner_of(owners: &[Owner], node: Node) -> Option<usize> {
 }
 
 fn concurrent_tests_beside(owners: &[Owner], suite: Option<Node>) -> usize {
-    owners.iter().filter(|test| !test.hook && test.concurrent && suite_of(test.call) == suite).map(weight_of).sum()
+    owners
+        .iter()
+        .filter(|test| !test.hook && test.concurrent && suite_of(test.call) == suite)
+        .map(weight_of)
+        .sum()
 }
 
 fn runs_beside_others(owners: &[Owner], owner: &Owner) -> bool {
     if !owner.hook {
         return owner.concurrent && concurrent_tests_beside(owners, suite_of(owner.call)) >= 2;
     }
-    let container = owner.call.parent().and_then(|parent| parent.parent()).unwrap_or(owner.call);
+    let container = owner
+        .call
+        .parent()
+        .and_then(|parent| parent.parent())
+        .unwrap_or(owner.call);
     owners.iter().any(|test| {
-        !test.hook && test.concurrent && container.contains(test.call) && concurrent_tests_beside(owners, suite_of(test.call)) >= 2
+        !test.hook
+            && test.concurrent
+            && container.contains(test.call)
+            && concurrent_tests_beside(owners, suite_of(test.call)) >= 2
     })
 }
 
-fn visit_call<'v>(scopes: &Scopes<'_, 'v>, apis: &Apis, owners: &mut Vec<Owner<'v>>, by_default: bool, node: Node<'v>) -> Option<String> {
+fn visit_call<'v>(
+    scopes: &Scopes<'_, 'v>,
+    apis: &Apis,
+    owners: &mut Vec<Owner<'v>>,
+    by_default: bool,
+    node: Node<'v>,
+) -> Option<String> {
     let test = test_callback(scopes, node);
     let hook = if test.is_none() { each_hook_body(node) } else { None };
     if let Some(body) = test.or(hook) {
         let concurrent = test.is_some() && !is_switched_off(node) && runs_concurrently(node, by_default);
-        owners.push(Owner { call: node, body, hook: hook.is_some(), concurrent });
+        owners.push(Owner {
+            call: node,
+            body,
+            hook: hook.is_some(),
+            concurrent,
+        });
     }
     let owner = owner_of(owners, node)?;
     worker_state_call(apis, scopes, node, owners[owner].body)

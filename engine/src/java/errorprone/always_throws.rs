@@ -1,7 +1,5 @@
 //! AlwaysThrows and NewFileSystem: calls that fail at runtime whatever happens before them. AlwaysThrows asks the
 //! engine's models of the JDK parsers (`jdk_parse`) what the call with a constant argument throws.
-use crate::engine::nodes::java_kinds::Tag;
-use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::already_pure::Constants;
 use super::consts::{Const, constant};
@@ -10,41 +8,69 @@ use super::java_text::{double_to_string, float_to_string};
 use super::jdk_parse::failure;
 use super::owners::receiver_name;
 use super::positions::{arguments, preferred};
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::parent;
+use crate::java::errorprone::parts::name_text;
 use crate::java::types::model::Method;
 use crate::java::types::project::jdk_major;
 use tree_sitter::Node;
 
 const PARSED: [&str; 12] = [
-    "java.time.Duration", "java.time.Instant", "java.time.LocalDate", "java.time.LocalDateTime", "java.time.LocalTime",
-    "java.time.MonthDay", "java.time.OffsetDateTime", "java.time.OffsetTime", "java.time.Period", "java.time.Year",
-    "java.time.YearMonth", "java.time.ZonedDateTime",
+    "java.time.Duration",
+    "java.time.Instant",
+    "java.time.LocalDate",
+    "java.time.LocalDateTime",
+    "java.time.LocalTime",
+    "java.time.MonthDay",
+    "java.time.OffsetDateTime",
+    "java.time.OffsetTime",
+    "java.time.Period",
+    "java.time.Year",
+    "java.time.YearMonth",
+    "java.time.ZonedDateTime",
 ];
 const MAP: &str = "com.google.common.collect.ImmutableMap";
 const BI_MAP: &str = "com.google.common.collect.ImmutableBiMap";
 
 fn parameters(method: &Method) -> Vec<String> {
-    method.parameters.iter().map(|parameter| parameter.erased().name()).collect()
+    method
+        .parameters
+        .iter()
+        .map(|parameter| parameter.erased().name())
+        .collect()
 }
 
 /// The method of the call when its name is one of the names and its receiver class passes the test.
-fn matched(context: &Context, call: Node, is_static: bool, names: &[&str], class: impl Fn(&str) -> bool) -> Option<Method> {
+fn matched(
+    context: &Context,
+    call: Node,
+    is_static: bool,
+    names: &[&str],
+    class: impl Fn(&str) -> bool,
+) -> Option<Method> {
     if call.tag() != "method_invocation" || !names.contains(&name_text(context, call)) {
         return None;
     }
     let owner = receiver_name(context, call, is_static)?;
-    class(&owner).then(|| context.resolver.resolve_call(call).map(|resolved| resolved.method)).flatten()
+    class(&owner)
+        .then(|| context.resolver.resolve_call(call).map(|resolved| resolved.method))
+        .flatten()
 }
 
 fn is_put(context: &Context, call: Node, owner: &str) -> bool {
     let objects = ["java.lang.Object".to_string(), "java.lang.Object".to_string()];
     let builder = format!("{owner}.Builder");
-    matched(context, call, false, &["put"], |class| context.resolver.index.is_subtype(class, &builder))
-        .is_some_and(|method| parameters(&method) == objects)
+    matched(context, call, false, &["put"], |class| {
+        context.resolver.index.is_subtype(class, &builder)
+    })
+    .is_some_and(|method| parameters(&method) == objects)
 }
 
 fn is_of(context: &Context, call: Node, owner: &str) -> bool {
-    matched(context, call, true, &["of"], |class| context.resolver.index.is_subtype(class, owner)).is_some()
+    matched(context, call, true, &["of"], |class| {
+        context.resolver.index.is_subtype(class, owner)
+    })
+    .is_some()
 }
 
 /// A key as Error Prone's multiset holds it: what tells keys apart, how the key prints, and the hash code of a literal.
@@ -58,25 +84,56 @@ fn java_hash(value: &Const) -> i32 {
     match value {
         Const::Int(value) => *value,
         Const::Long(value) => (*value ^ ((*value as u64) >> 32) as i64) as i32,
-        Const::Float(value) => if value.is_nan() { 0x7fc0_0000 } else { value.to_bits() as i32 },
+        Const::Float(value) => {
+            if value.is_nan() {
+                0x7fc0_0000
+            } else {
+                value.to_bits() as i32
+            }
+        }
         Const::Double(value) => {
-            let bits = if value.is_nan() { 0x7ff8_0000_0000_0000 } else { value.to_bits() };
+            let bits = if value.is_nan() {
+                0x7ff8_0000_0000_0000
+            } else {
+                value.to_bits()
+            };
             (bits ^ (bits >> 32)) as i32
         }
-        Const::Bool(value) => if *value { 1231 } else { 1237 },
+        Const::Bool(value) => {
+            if *value {
+                1231
+            } else {
+                1237
+            }
+        }
         Const::Char(value) => i32::from(*value),
-        Const::Str(text) => text.encode_utf16().fold(0i32, |hash, unit| hash.wrapping_mul(31).wrapping_add(i32::from(unit))),
+        Const::Str(text) => text
+            .encode_utf16()
+            .fold(0i32, |hash, unit| hash.wrapping_mul(31).wrapping_add(i32::from(unit))),
     }
 }
 
 /// Literal keys are `Literal` records, equal by value; other keys stand for symbols.
 fn key<'t>(context: &Context, constants: &Constants<'_, 't, 't>, node: Node<'t>) -> Option<Key> {
     let found = constants.expression(node)?;
-    let literal = found.key == "null" || ["S:", "B:", "C:", "I:", "J:", "L:"].iter().any(|kind| found.key.starts_with(kind));
+    let literal = found.key == "null"
+        || ["S:", "B:", "C:", "I:", "J:", "L:"]
+            .iter()
+            .any(|kind| found.key.starts_with(kind));
     if !literal {
-        return Some(Key { id: found.key, shown: found.shown, hash: None });
+        return Some(Key {
+            id: found.key,
+            shown: found.shown,
+            hash: None,
+        });
     }
-    let Some(value) = constant(context, node) else { return Some(Key { id: found.key, shown: found.shown, hash: Some(0) }) };
+    let Some(value) = constant(context, node) else {
+        return Some(Key {
+            id: found.key,
+            shown: found.shown,
+            hash: Some(0),
+        });
+    };
     let (id, shown) = match &value {
         Const::Int(number) => (format!("I:{number}"), number.to_string()),
         Const::Long(number) => (format!("J:{number}"), number.to_string()),
@@ -86,7 +143,11 @@ fn key<'t>(context: &Context, constants: &Constants<'_, 't, 't>, node: Node<'t>)
         Const::Char(unit) => (format!("C:{unit}"), String::from_utf16_lossy(&[*unit])),
         Const::Str(text) => (format!("S:{text}"), text.clone()),
     };
-    Some(Key { id, shown, hash: Some(java_hash(&value)) })
+    Some(Key {
+        id,
+        shown,
+        hash: Some(java_hash(&value)),
+    })
 }
 
 /// The bucket of a hash code in a `HashMap` holding that many entries.
@@ -105,7 +166,9 @@ fn repeated<'t>(context: &Context, call: Node, keys: &[Node<'t>]) -> bool {
     let constants = Constants::new(context);
     let mut counted: Vec<(Key, usize)> = Vec::new();
     for node in keys {
-        let Some(found) = key(context, &constants, *node) else { continue };
+        let Some(found) = key(context, &constants, *node) else {
+            continue;
+        };
         match counted.iter_mut().find(|(seen, _)| seen.id == found.id) {
             Some(entry) => entry.1 += 1,
             None => counted.push((found, 1)),
@@ -182,19 +245,28 @@ fn thrown(context: &Context, call: Node) -> Option<String> {
         let kind = owner.rsplit('.').next().unwrap_or_default().to_string();
         return failure(&kind, &constant_text(context, call)?, jdk_major());
     }
-    let hex = matched(context, call, true, &["fromHex"], |class| class == "com.google.protobuf.ByteString");
+    let hex = matched(context, call, true, &["fromHex"], |class| {
+        class == "com.google.protobuf.ByteString"
+    });
     if hex.is_some_and(|method| parameters(&method) == ["java.lang.String"]) {
         return failure("ByteString", &constant_text(context, call)?, jdk_major());
     }
     if matched(context, call, true, &["fromString"], |class| class == "java.util.UUID").is_some() {
         return failure("UUID", &constant_text(context, call)?, jdk_major());
     }
-    let shifted = matched(context, call, false, &["plus", "minus"], |class| class == "java.time.Instant");
+    let shifted = matched(context, call, false, &["plus", "minus"], |class| {
+        class == "java.time.Instant"
+    });
     if shifted.is_some_and(|method| parameters(&method) == ["java.time.temporal.TemporalAmount"]) {
         let list = arguments(call);
-        let period = matched(context, *list.first()?, true, &["ofMonths", "ofYears"], |class| class == "java.time.Period");
+        let period = matched(context, *list.first()?, true, &["ofMonths", "ofYears"], |class| {
+            class == "java.time.Period"
+        });
         if list.len() == 1 && period.is_some() {
-            return Some("UnsupportedTemporalTypeException: Instant.plus() and minus() do not support non-days-based Periods.".into());
+            return Some(
+                "UnsupportedTemporalTypeException: Instant.plus() and minus() do not support non-days-based Periods."
+                    .into(),
+            );
         }
     }
     None
@@ -211,9 +283,15 @@ pub fn always_throws(context: &Context, call: Node) {
 }
 
 pub fn new_file_system(context: &Context, call: Node) {
-    let Some(method) = matched(context, call, true, &["newFileSystem"], |class| class == "java.nio.file.FileSystems") else { return };
+    let Some(method) = matched(context, call, true, &["newFileSystem"], |class| {
+        class == "java.nio.file.FileSystems"
+    }) else {
+        return;
+    };
     let list = arguments(call);
-    if parameters(&method) != ["java.nio.file.Path", "java.lang.ClassLoader"] || list.get(1).is_none_or(|loader| loader.kind() != "null_literal") {
+    if parameters(&method) != ["java.nio.file.Path", "java.lang.ClassLoader"]
+        || list.get(1).is_none_or(|loader| loader.kind() != "null_literal")
+    {
         return;
     }
     let fix = Fix::new().insert(list[1].start_byte(), "(ClassLoader) ");

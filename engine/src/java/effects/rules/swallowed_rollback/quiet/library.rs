@@ -66,7 +66,12 @@ const COLLECTIONS: &[&str] = &[
     "java/util/LinkedHashMap",
     "java/util/TreeMap",
 ];
-const PLAIN: &[&str] = &["java/lang/Object", "java/lang/CharSequence", "java/lang/Class", "org/slf4j/Marker"];
+const PLAIN: &[&str] = &[
+    "java/lang/Object",
+    "java/lang/CharSequence",
+    "java/lang/Class",
+    "org/slf4j/Marker",
+];
 const EMPTY: &[&str] = &["java/lang/", "java/util/"];
 
 fn value(owner: &str) -> bool {
@@ -84,7 +89,9 @@ pub enum Taken {
 }
 
 pub fn taken(descriptor: &str) -> Taken {
-    let Some(name) = descriptor.trim_start_matches('[').strip_prefix('L') else { return Taken::Plain };
+    let Some(name) = descriptor.trim_start_matches('[').strip_prefix('L') else {
+        return Taken::Plain;
+    };
     let name = name.trim_end_matches(';');
     let exception = name.starts_with("java/") && (name.ends_with("Exception") || name.ends_with("Throwable"));
     if value(name) || PLAIN.contains(&name) || exception {
@@ -110,7 +117,9 @@ pub fn made_here(flow: &MethodFlow, given: Option<Sources<'_>>) -> bool {
 }
 
 fn factory(call: &Member) -> bool {
-    let guava = ["Sets", "Lists", "Maps"].iter().any(|one| call.owner.ends_with(&format!("common/collect/{one}")));
+    let guava = ["Sets", "Lists", "Maps"]
+        .iter()
+        .any(|one| call.owner.ends_with(&format!("common/collect/{one}")));
     let of = matches!(&*call.owner, "java/util/List" | "java/util/Set" | "java/util/Map") && &*call.name == "of";
     let collections = &*call.owner == "java/util/Collections" && call.name.starts_with("empty");
     guava && call.name.starts_with("new") || of || collections

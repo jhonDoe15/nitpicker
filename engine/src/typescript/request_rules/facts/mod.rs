@@ -75,7 +75,10 @@ pub fn is_nest(source: &str) -> bool {
 }
 
 fn wrappers(marks: &[Decorator]) -> impl Iterator<Item = String> {
-    marks.iter().filter(|mark| !mark.source.as_deref().is_some_and(is_nest)).map(|mark| mark.local.clone())
+    marks
+        .iter()
+        .filter(|mark| !mark.source.as_deref().is_some_and(is_nest))
+        .map(|mark| mark.local.clone())
 }
 
 /// Validation packages and NestJS say what their decorators do; any other may register rules for the whole class.
@@ -128,10 +131,16 @@ impl Source for FileFacts {
 
 impl FileFacts {
     fn class(&mut self, parsed: &ParsedFile, class: &Class) {
-        let Some(name) = class.id.as_ref().map(|name| name.name.to_string()) else { return };
+        let Some(name) = class.id.as_ref().map(|name| name.name.to_string()) else {
+            return;
+        };
         let own = marks(parsed, &self.links, &class.decorators);
-        let type_parameters: Vec<&str> =
-            class.type_parameters.iter().flat_map(|list| &list.params).map(|one| one.name.name.as_str()).collect();
+        let type_parameters: Vec<&str> = class
+            .type_parameters
+            .iter()
+            .flat_map(|list| &list.params)
+            .map(|one| one.name.name.as_str())
+            .collect();
         let controller = own.iter().any(handles).then(|| Controller {
             name: &name,
             pipe: used_pipe(&own),
@@ -148,7 +157,10 @@ impl FileFacts {
                 _ => {}
             }
         }
-        let bases = class.heritage.as_ref().map_or(Some(Vec::new()), |heritage| bases(&heritage.expression));
+        let bases = class
+            .heritage
+            .as_ref()
+            .map_or(Some(Vec::new()), |heritage| bases(&heritage.expression));
         let is_schema = own.iter().any(|mark| {
             mark.source.as_deref() == Some("@nestjs/graphql") && matches!(mark.name.as_str(), "InputType" | "ArgsType")
         });
@@ -167,8 +179,16 @@ impl FileFacts {
     }
 
     fn field(&self, parsed: &ParsedFile, property: &PropertyDefinition, parameters: &[&str]) -> Option<Field> {
-        let name = property.key.static_name().filter(|_| !property.r#static)?.as_str()?.to_string();
-        let held = property.type_annotation.as_ref().and_then(|kind| held(&kind.type_annotation));
+        let name = property
+            .key
+            .static_name()
+            .filter(|_| !property.r#static)?
+            .as_str()?
+            .to_string();
+        let held = property
+            .type_annotation
+            .as_ref()
+            .and_then(|kind| held(&kind.type_annotation));
         Some(Field {
             name,
             held: held.filter(|held| !parameters.contains(&held.name.as_str())),
@@ -180,5 +200,8 @@ impl FileFacts {
 }
 
 fn place(parsed: &ParsedFile, span: Span) -> (usize, usize) {
-    (parsed.lines.line(span.start) as usize, parsed.lines.column_utf16(parsed.text, span.start) as usize + 1)
+    (
+        parsed.lines.line(span.start) as usize,
+        parsed.lines.column_utf16(parsed.text, span.start) as usize + 1,
+    )
 }

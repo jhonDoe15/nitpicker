@@ -85,9 +85,9 @@ impl<'m, 'b> Eval<'m, 'b> {
     /// `z.object({...})`.
     pub fn schema(&self, method: &str, argument: Option<&'b Expression<'b>>) -> Val {
         match method {
-            "object" | "strictObject" | "looseObject" => {
-                self.shape(argument).map_or_else(Val::unknown, |keys| Val::of(State::Schema(keys)))
-            }
+            "object" | "strictObject" | "looseObject" => self
+                .shape(argument)
+                .map_or_else(Val::unknown, |keys| Val::of(State::Schema(keys))),
             _ => Val::unknown(),
         }
     }
@@ -108,7 +108,9 @@ impl<'m, 'b> Eval<'m, 'b> {
                 missing.map(|key| self.cause(key, env.source, argument)).collect()
             }
             State::Object(entries) => {
-                let missing = required.filter_map(|key| entries.get(key)).filter(|value| value.is_undefined());
+                let missing = required
+                    .filter_map(|key| entries.get(key))
+                    .filter(|value| value.is_undefined());
                 missing.flat_map(|value| value.causes.clone()).collect()
             }
             _ => Vec::new(),

@@ -143,10 +143,7 @@ fn stored_json(base: &Tree, head: &Tree) -> Vec<Value> {
     if !changed.iter().any(|source| source.path.ends_with(".java")) {
         return Vec::new();
     }
-    let changes: Vec<&Source> = changed
-        .into_iter()
-        .filter(|source| moves_data(&source.path))
-        .collect();
+    let changes: Vec<&Source> = changed.into_iter().filter(|source| moves_data(&source.path)).collect();
     let found = persisted::json::findings(&base.sources, &head.sources, &changes);
     rows(persisted::json::RULE, &found)
 }
@@ -157,8 +154,7 @@ fn uses_sqlx(configs: &[Config], path: &str) -> bool {
         .any(|config| config.text.contains("sqlx"))
 }
 
-const VALIDATION_OFF: &str =
-    r"(?i)(validate-?on-?migrate\s*[:=>]\s*false|clean-?on-?validation-?error\s*[:=>]\s*true)";
+const VALIDATION_OFF: &str = r"(?i)(validate-?on-?migrate\s*[:=>]\s*false|clean-?on-?validation-?error\s*[:=>]\s*true)";
 const MISSING_IGNORED: &str = r"(?i)ignore-?migration-?patterns.*:\s*missing";
 
 fn allows(config: &Config, pattern: &regex::Regex) -> bool {
@@ -169,17 +165,13 @@ fn allows(config: &Config, pattern: &regex::Regex) -> bool {
     !profile
         && config.text.lines().any(|line| {
             let line = line.trim_start();
-            !["#", "//", "<!--"]
-                .iter()
-                .any(|mark| line.starts_with(mark))
-                && pattern.is_match(line)
+            !["#", "//", "<!--"].iter().any(|mark| line.starts_with(mark)) && pattern.is_match(line)
         })
 }
 
 fn allowed(head: &Tree, path: &str, pattern: &str) -> bool {
     let pattern = regex::Regex::new(pattern).expect("pattern");
-    let flyway =
-        |migration: &Migration| matches!(migration.runner, Runner::Flyway | Runner::FlywayCode);
+    let flyway = |migration: &Migration| matches!(migration.runner, Runner::Flyway | Runner::FlywayCode);
     let mine = head
         .migrations
         .iter()
@@ -188,9 +180,7 @@ fn allowed(head: &Tree, path: &str, pattern: &str) -> bool {
     head.configs
         .iter()
         .filter(|config| allows(config, &pattern))
-        .any(|config| {
-            config.covers(path) || !mine.clone().any(|migration| config.covers(&migration.path))
-        })
+        .any(|config| config.covers(path) || !mine.clone().any(|migration| config.covers(&migration.path)))
 }
 
 fn finding(file: &str, rule: &str, line: usize, message: &str) -> Value {
@@ -198,13 +188,8 @@ fn finding(file: &str, rule: &str, line: usize, message: &str) -> Value {
 }
 
 fn not_null(base: &Tree, head: &Tree) -> Vec<Value> {
-    let known = |migration: &Migration| {
-        base.migrations
-            .iter()
-            .any(|old| old.migration.path == migration.path)
-    };
-    let mut schemas: std::collections::HashMap<&str, not_null::Schema> =
-        std::collections::HashMap::new();
+    let known = |migration: &Migration| base.migrations.iter().any(|old| old.migration.path == migration.path);
+    let mut schemas: std::collections::HashMap<&str, not_null::Schema> = std::collections::HashMap::new();
     let mut found = Vec::new();
     for version in &head.migrations {
         let migration = &version.migration;
@@ -215,10 +200,7 @@ fn not_null(base: &Tree, head: &Tree) -> Vec<Value> {
             }
             continue;
         }
-        let failures = schemas
-            .entry(&migration.set)
-            .or_default()
-            .apply(&version.text, new);
+        let failures = schemas.entry(&migration.set).or_default().apply(&version.text, new);
         if failures.is_empty() {
             continue;
         }
@@ -228,19 +210,12 @@ fn not_null(base: &Tree, head: &Tree) -> Vec<Value> {
             .filter(|other| other.migration.set == migration.set)
             .map(|other| other.text.as_str())
             .collect();
-        if dialect::postgres(
-            &migration.path,
-            &set,
-            dialect::declared(&head.configs, &migration.path),
-        ) {
-            found.extend(failures.iter().map(|failure| {
-                finding(
-                    &migration.path,
-                    not_null::RULE,
-                    failure.line,
-                    &failure.message,
-                )
-            }));
+        if dialect::postgres(&migration.path, &set, dialect::declared(&head.configs, &migration.path)) {
+            found.extend(
+                failures
+                    .iter()
+                    .map(|failure| finding(&migration.path, not_null::RULE, failure.line, &failure.message)),
+            );
         }
     }
     found
@@ -256,8 +231,7 @@ pub fn findings(base: (&str, &str), head: (&str, &str), json: bool) -> Vec<Value
     let edits = changed::changed(&base.migrations, &head.migrations);
     let tolerated = |change: &changed::Changed| {
         let flyway = base.migrations.iter().any(|old| {
-            old.migration.path == change.file
-                && matches!(old.migration.runner, Runner::Flyway | Runner::FlywayCode)
+            old.migration.path == change.file && matches!(old.migration.runner, Runner::Flyway | Runner::FlywayCode)
         });
         flyway
             && (allowed(&head, &change.file, VALIDATION_OFF)

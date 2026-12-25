@@ -11,8 +11,19 @@ const POLYMORPHIC_PACKAGE: &str = "java/lang/invoke/";
 const ACC_VARARGS: u32 = 0x0080;
 const ACC_NATIVE: u32 = 0x0100;
 const ACC_INTERFACE: u32 = 0x0200;
-const PORTABLE_PACKAGES: [&str; 6] = ["java/", "javax/", "org/ietf/jgss/", "org/omg/", "org/w3c/dom/", "org/xml/sax/"];
-const HEADER: Options = Options { skip_code: true, skip_debug: true, skip_frames: true };
+const PORTABLE_PACKAGES: [&str; 6] = [
+    "java/",
+    "javax/",
+    "org/ietf/jgss/",
+    "org/omg/",
+    "org/w3c/dom/",
+    "org/xml/sax/",
+];
+const HEADER: Options = Options {
+    skip_code: true,
+    skip_debug: true,
+    skip_frames: true,
+};
 
 /// `ClassMetadata`: what the check asks of a class it does not scan.
 pub struct Meta {
@@ -32,7 +43,10 @@ impl Meta {
         let mut polymorphic = HashSet::new();
         let package = class.name.starts_with(POLYMORPHIC_PACKAGE);
         for method in &class.methods {
-            methods.entry(method.name.clone()).or_default().push(method.desc.clone());
+            methods
+                .entry(method.name.clone())
+                .or_default()
+                .push(method.desc.clone());
             let wild = method.access & ACC_VARARGS != 0 && method.access & ACC_NATIVE != 0;
             if package && wild && &*method.desc == POLYMORPHIC_DESC {
                 polymorphic.insert(method.name.clone());
@@ -51,7 +65,9 @@ impl Meta {
     }
 
     pub fn has_method(&self, name: &str, desc: &str) -> bool {
-        self.methods.get(name).is_some_and(|descs| descs.iter().any(|known| &**known == desc))
+        self.methods
+            .get(name)
+            .is_some_and(|descs| descs.iter().any(|known| &**known == desc))
     }
 
     pub fn methods_named<'a>(&'a self, name: &str) -> impl Iterator<Item = &'a Arc<str>> {
@@ -88,10 +104,18 @@ impl Classes {
         let source = |entry: &String| match store.entry(entry) {
             Entry::Folder(folder) => Some(Source::Folder(folder)),
             Entry::Archive(jar) => Some(Source::Archive(jar)),
-            Entry::Neither => Path::new(entry).is_file().then(|| store.jar(Path::new(entry))).flatten().map(Source::Archive),
+            Entry::Neither => Path::new(entry)
+                .is_file()
+                .then(|| store.jar(Path::new(entry)))
+                .flatten()
+                .map(Source::Archive),
         };
         let path = entries.iter().filter_map(source).collect();
-        Classes { store, path, known: Mutex::default() }
+        Classes {
+            store,
+            path,
+            known: Mutex::default(),
+        }
     }
 
     fn read(&self, name: &str) -> Option<Meta> {
@@ -112,11 +136,19 @@ impl Classes {
     }
 
     pub fn meta(&self, name: &str) -> Option<Arc<Meta>> {
-        if let Some(known) = self.known.lock().expect("no thread panics while it holds the map").get(name) {
+        if let Some(known) = self
+            .known
+            .lock()
+            .expect("no thread panics while it holds the map")
+            .get(name)
+        {
             return known.clone();
         }
         let meta = self.read(name).map(Arc::new);
-        self.known.lock().expect("no thread panics while it holds the map").insert(name.to_string(), meta.clone());
+        self.known
+            .lock()
+            .expect("no thread panics while it holds the map")
+            .insert(name.to_string(), meta.clone());
         meta
     }
 }

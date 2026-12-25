@@ -46,7 +46,10 @@ fn is_safe_rel(value: Option<&Js>) -> bool {
 }
 
 fn elements<'v>(context: &Context<'_, 'v>) -> Vec<Node<'v>> {
-    context.estree.map(|(view, _)| view.nodes().filter(|node| node.is("JSXElement")).collect()).unwrap_or_default()
+    context
+        .estree
+        .map(|(view, _)| view.nodes().filter(|node| node.is("JSXElement")).collect())
+        .unwrap_or_default()
 }
 
 pub fn inner_html(context: &mut Context) {
@@ -56,7 +59,12 @@ pub fn inner_html(context: &mut Context) {
     }
     for element in elements(context) {
         if let Some(prop) = find_attribute(scopes, element, INNER_HTML_PROP) {
-            report(context, INNER_HTML, prop, "Using 'dangerouslySetInnerHTML' may have security implications.");
+            report(
+                context,
+                INNER_HTML,
+                prop,
+                "Using 'dangerouslySetInnerHTML' may have security implications.",
+            );
         }
     }
 }
@@ -64,11 +72,18 @@ pub fn inner_html(context: &mut Context) {
 pub fn button_type(context: &mut Context) {
     let Some((_, scopes)) = context.estree else { return };
     for element in elements(context) {
-        if dom_element_type(scopes, element).as_deref() != Some("button") || find_attribute(scopes, element, "type").is_some() {
+        if dom_element_type(scopes, element).as_deref() != Some("button")
+            || find_attribute(scopes, element, "type").is_some()
+        {
             continue;
         }
         if let Some(opening) = element.node("openingElement") {
-            report(context, BUTTON_TYPE, opening, "Missing an explicit type attribute for button.");
+            report(
+                context,
+                BUTTON_TYPE,
+                opening,
+                "Missing an explicit type attribute for button.",
+            );
         }
     }
 }
@@ -90,7 +105,8 @@ fn unsafe_target(context: &mut Context, scopes: &Scopes, element: Node) {
     if !is_external_link(static_attribute(scopes, element, "href").as_ref()) {
         return;
     }
-    let message = "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.";
+    let message =
+        "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.";
     let Some(rel) = find_attribute(scopes, element, "rel") else {
         if let Some(opening) = element.node("openingElement") {
             report(context, TARGET_BLANK, opening, message);
@@ -105,7 +121,10 @@ fn unsafe_target(context: &mut Context, scopes: &Scopes, element: Node) {
 /// `RE_JAVASCRIPT_PROTOCOL`: `javascript:` after leading control characters and spaces, with tabs and line breaks
 /// allowed between the letters, case folded as a `u` and `i` regular expression folds it.
 fn is_javascript_url(text: &str) -> bool {
-    let mut chars = text.chars().skip_while(|unit| *unit <= '\u{1f}' || *unit == ' ').peekable();
+    let mut chars = text
+        .chars()
+        .skip_while(|unit| *unit <= '\u{1f}' || *unit == ' ')
+        .peekable();
     for wanted in "javascript".chars() {
         let Some(found) = chars.next() else { return false };
         if !(found.eq_ignore_ascii_case(&wanted) || wanted == 's' && found == '\u{17f}') {
@@ -120,7 +139,10 @@ fn is_javascript_url(text: &str) -> bool {
 fn attribute_value(scopes: &Scopes, value: Node) -> Option<Js> {
     match value.kind() {
         "Literal" => value.text("value").map(|text| Js::Str(text.into_owned())),
-        "JSXExpressionContainer" => value.node("expression").filter(|expression| !expression.is("JSXEmptyExpression")).and_then(|expression| static_value(scopes, expression)),
+        "JSXExpressionContainer" => value
+            .node("expression")
+            .filter(|expression| !expression.is("JSXEmptyExpression"))
+            .and_then(|expression| static_value(scopes, expression)),
         _ => None,
     }
 }
@@ -131,8 +153,14 @@ fn attribute_value(scopes: &Scopes, value: Node) -> Option<Js> {
 fn never_string(scopes: &Scopes, node: Option<Node>, depth: usize) -> bool {
     let Some(node) = node.map(unwrap) else { return false };
     match node.kind() {
-        "ObjectExpression" | "ArrayExpression" | "NewExpression" | "ArrowFunctionExpression" | "FunctionExpression" | "ClassExpression"
-        | "JSXElement" | "JSXFragment" => true,
+        "ObjectExpression"
+        | "ArrayExpression"
+        | "NewExpression"
+        | "ArrowFunctionExpression"
+        | "FunctionExpression"
+        | "ClassExpression"
+        | "JSXElement"
+        | "JSXFragment" => true,
         "Identifier" if depth < 8 => never_string(scopes, resolve(scopes, node), depth + 1),
         _ => false,
     }
@@ -143,7 +171,9 @@ pub fn script_url(context: &mut Context) {
     let mut unsure = take_unsure();
     for attribute in view.nodes().filter(|node| node.is("JSXAttribute")) {
         let named = attribute.node("name").is_some_and(|name| name.is("JSXIdentifier"));
-        let Some(value) = attribute.node("value").filter(|_| named) else { continue };
+        let Some(value) = attribute.node("value").filter(|_| named) else {
+            continue;
+        };
         let found = attribute_value(scopes, value);
         if take_unsure() && !never_string(scopes, value.node("expression"), 0) {
             unsure = true;
@@ -151,7 +181,12 @@ pub fn script_url(context: &mut Context) {
         if let Some(Js::Str(text)) = found
             && is_javascript_url(&text)
         {
-            report(context, SCRIPT_URL, value, "Using a `javascript:` URL is a security risk and should be avoided.");
+            report(
+                context,
+                SCRIPT_URL,
+                value,
+                "Using a `javascript:` URL is a security risk and should be avoided.",
+            );
         }
     }
     if unsure {

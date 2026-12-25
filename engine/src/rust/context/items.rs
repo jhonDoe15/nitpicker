@@ -46,7 +46,8 @@ fn blank(name: String, kind: MemberKind, line: usize, visibility: Visibility) ->
 
 impl Reader<'_> {
     fn name(&self, item: Node) -> String {
-        item.child_by_field_name("name").map_or_else(String::new, |name| self.file.text_of(name).to_string())
+        item.child_by_field_name("name")
+            .map_or_else(String::new, |name| self.file.text_of(name).to_string())
     }
 
     fn callable(&self, item: Node, visibility: Visibility, wrapped: Option<&HashSet<String>>) -> Member {
@@ -57,8 +58,16 @@ impl Reader<'_> {
         match item.child_by_field_name("body") {
             None => member.is_abstract = true,
             Some(body) => {
-                let counted = self.functions.get(&item.start_byte()).map_or(0, |found| found.statements);
-                let signature = Signature { file: self.file, parameters: &parameters, plain, wrapped };
+                let counted = self
+                    .functions
+                    .get(&item.start_byte())
+                    .map_or(0, |found| found.statements);
+                let signature = Signature {
+                    file: self.file,
+                    parameters: &parameters,
+                    plain,
+                    wrapped,
+                };
                 member.statements = counted + signature.arms(body);
                 member.shape = signature.shape(body);
             }
@@ -85,7 +94,9 @@ impl Reader<'_> {
     }
 
     fn fields(&self, item: Node) -> Vec<Member> {
-        let Some(body) = item.child_by_field_name("body") else { return Vec::new() };
+        let Some(body) = item.child_by_field_name("body") else {
+            return Vec::new();
+        };
         named_children(body)
             .into_iter()
             .filter(|field| field.kind() == "field_declaration" && !self.tested(*field))
@@ -109,7 +120,10 @@ impl Reader<'_> {
         };
         if item.kind() == "trait_item" {
             if let Some(bounds) = item.child_by_field_name("bounds") {
-                unit.supertypes = named_children(bounds).into_iter().filter_map(|b| head_name(self.file, b)).collect();
+                unit.supertypes = named_children(bounds)
+                    .into_iter()
+                    .filter_map(|b| head_name(self.file, b))
+                    .collect();
             }
             if let Some(body) = item.child_by_field_name("body") {
                 unit.members = self.callables(body, None, |_| visibility);
@@ -122,7 +136,9 @@ impl Reader<'_> {
 
     fn implementation(&self, item: Node) -> Option<Implementation> {
         let name = head_name(self.file, item.child_by_field_name("type")?)?;
-        let implements = item.child_by_field_name("trait").and_then(|node| head_name(self.file, node));
+        let implements = item
+            .child_by_field_name("trait")
+            .and_then(|node| head_name(self.file, node));
         let body = item.child_by_field_name("body")?;
         let wrapped = self.wrappers.get(&name);
         let mut members = if implements.is_some() {
@@ -135,7 +151,12 @@ impl Reader<'_> {
         if exposed(self.file, item) {
             members.iter_mut().for_each(|member| member.entry = true);
         }
-        Some(Implementation { name, line: self.file.line(item), implements, members })
+        Some(Implementation {
+            name,
+            line: self.file.line(item),
+            implements,
+            members,
+        })
     }
 
     fn module(&mut self, holder: Node, package: String) {
@@ -202,8 +223,17 @@ pub fn of(file: &SourceFile, shown: &str, package: &str) -> Vec<Collected> {
     if is_test(&inner) {
         return Vec::new();
     }
-    let functions = functions(file).into_iter().map(|function| (function.at, function)).collect();
-    let mut reader = Reader { file, shown, functions, wrappers: HashMap::new(), out: Vec::new() };
+    let functions = functions(file)
+        .into_iter()
+        .map(|function| (function.at, function))
+        .collect();
+    let mut reader = Reader {
+        file,
+        shown,
+        functions,
+        wrappers: HashMap::new(),
+        out: Vec::new(),
+    };
     reader.module(root, package.to_string());
     reader.out
 }

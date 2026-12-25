@@ -11,7 +11,9 @@ const INNER: &[&str] = &["#![allow(", "#![expect("];
 
 /// Whether the text of a file allows dead code in all of it.
 pub fn in_text(text: &str) -> bool {
-    let starts = text.lines().any(|line| INNER.iter().any(|start| line.trim_start().starts_with(start)));
+    let starts = text
+        .lines()
+        .any(|line| INNER.iter().any(|start| line.trim_start().starts_with(start)));
     starts
         && INNER.iter().flat_map(|start| text.split(start).skip(1)).any(|rest| {
             let lints = rest.split_once(")]").map_or("", |(lints, _)| lints);
@@ -21,9 +23,13 @@ pub fn in_text(text: &str) -> bool {
 
 /// Whether a module around the one at `place` of the library allows dead code or hands its modules to a macro.
 pub fn around(package: &Package, place: &[String]) -> bool {
-    let Some(library) = package.crates.first() else { return false };
+    let Some(library) = package.crates.first() else {
+        return false;
+    };
     (0..place.len()).any(|depth| {
-        let Some(outer) = library.module(&place[..depth]) else { return false };
+        let Some(outer) = library.module(&place[..depth]) else {
+            return false;
+        };
         let text = std::fs::read_to_string(&outer.file).unwrap_or_default();
         in_text(&text) || !is_declared_plainly(&text, &place[depth])
     })
@@ -34,7 +40,10 @@ fn is_declared_plainly(text: &str, module: &str) -> bool {
     text.match_indices(&declaration).all(|(at, _)| {
         let before = &text[..at];
         let own = &before[before.rfind([';', '}']).map_or(0, |end| end + 1)..];
-        own.split("#[").skip(1).filter_map(|rest| rest.rsplit_once(']')).all(|(attribute, _)| is_plain(attribute))
+        own.split("#[")
+            .skip(1)
+            .filter_map(|rest| rest.rsplit_once(']'))
+            .all(|(attribute, _)| is_plain(attribute))
     })
 }
 
@@ -46,9 +55,17 @@ fn table_of(folder: &Path) -> Option<Table> {
 pub fn in_manifest(package: &Package) -> bool {
     let own = table_of(&package.directory).unwrap_or_default();
     let Some(lints) = own.get("lints") else { return false };
-    let shared = package.workspace.as_deref().filter(|_| lints.get("workspace").is_some()).and_then(table_of);
-    let lints = shared.as_ref().map_or(Some(lints), |root| root.get("workspace")?.get("lints"));
-    let Some(rustc) = lints.and_then(|lints| lints.get("rust")) else { return false };
+    let shared = package
+        .workspace
+        .as_deref()
+        .filter(|_| lints.get("workspace").is_some())
+        .and_then(table_of);
+    let lints = shared
+        .as_ref()
+        .map_or(Some(lints), |root| root.get("workspace")?.get("lints"));
+    let Some(rustc) = lints.and_then(|lints| lints.get("rust")) else {
+        return false;
+    };
     LINTS
         .iter()
         .filter_map(|lint| rustc.get(lint))

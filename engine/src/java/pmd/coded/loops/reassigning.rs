@@ -11,7 +11,9 @@ fn written(ctx: &Ctx, usage: u32) -> bool {
 }
 
 fn assignment_operator(ctx: &Ctx, usage: u32) -> Option<String> {
-    let parent = ctx.parent(usage).filter(|parent| ctx.is(*parent, "AssignmentExpression"))?;
+    let parent = ctx
+        .parent(usage)
+        .filter(|parent| ctx.is(*parent, "AssignmentExpression"))?;
     Some(ctx.text(parent, "Operator"))
 }
 
@@ -86,11 +88,23 @@ pub fn avoid_reassigning_loop_variables(ctx: &Ctx, out: &mut Vec<Hit>) {
         }
         let names: HashSet<String> = variables.iter().map(|variable| ctx.text(*variable, "Name")).collect();
         let mut labels = HashSet::new();
-        for at in ctx.ancestors(statement).take_while(|at| ctx.is(*at, "LabeledStatement")) {
+        for at in ctx
+            .ancestors(statement)
+            .take_while(|at| ctx.is(*at, "LabeledStatement"))
+        {
             labels.insert(ctx.text(at, "Label"));
         }
-        let roam = Roam { ctx, names: &names, labels: &labels };
-        let mut flow = Flow { guarded: false, may_exit: false, break_hidden: false, continue_hidden: false };
+        let roam = Roam {
+            ctx,
+            names: &names,
+            labels: &labels,
+        };
+        let mut flow = Flow {
+            guarded: false,
+            may_exit: false,
+            break_hidden: false,
+            continue_hidden: false,
+        };
         if let Some(body) = ctx.kids(statement).last().copied() {
             roam.node(&mut flow, body, out);
         }
@@ -112,14 +126,23 @@ struct Flow {
 
 impl Flow {
     fn copy(&self, guarded: bool, break_hidden: bool, continue_hidden: bool) -> Flow {
-        Flow { guarded, may_exit: false, break_hidden, continue_hidden }
+        Flow {
+            guarded,
+            may_exit: false,
+            break_hidden,
+            continue_hidden,
+        }
     }
 }
 
 impl Roam<'_, '_, '_, '_, '_> {
     fn node(&self, flow: &mut Flow, node: u32, out: &mut Vec<Hit>) -> bool {
         let ctx = self.ctx;
-        let statements = if ctx.is(node, "Block") { ctx.kids(node).to_vec() } else { vec![node] };
+        let statements = if ctx.is(node, "Block") {
+            ctx.kids(node).to_vec()
+        } else {
+            vec![node]
+        };
         self.statements(flow, &statements, out)
     }
 
@@ -153,8 +176,11 @@ impl Roam<'_, '_, '_, '_, '_> {
                     if let Some(&tested) = kids.first() {
                         self.check(flow, tested, out);
                     }
-                    let branches: Vec<u32> =
-                        kids.iter().copied().filter(|kid| SWITCH_BRANCHES.contains(&ctx.name(*kid))).collect();
+                    let branches: Vec<u32> = kids
+                        .iter()
+                        .copied()
+                        .filter(|kid| SWITCH_BRANCHES.contains(&ctx.name(*kid)))
+                        .collect();
                     let mut inner = flow.copy(true, true, false);
                     flow.may_exit |= self.statements(&mut inner, &branches, out);
                 }
@@ -166,7 +192,9 @@ impl Roam<'_, '_, '_, '_, '_> {
                     let mut then = flow.copy(true, flow.break_hidden, flow.continue_hidden);
                     flow.may_exit |= kids.get(1).is_some_and(|branch| self.node(&mut then, *branch, out));
                     let mut otherwise = flow.copy(flow.guarded, flow.break_hidden, flow.continue_hidden);
-                    flow.may_exit |= kids.get(2).is_some_and(|branch| self.node(&mut otherwise, *branch, out));
+                    flow.may_exit |= kids
+                        .get(2)
+                        .is_some_and(|branch| self.node(&mut otherwise, *branch, out));
                 }
                 _ if ctx.is_expression(statement) => self.check(flow, statement, out),
                 "LocalClassStatement" => {}
@@ -190,7 +218,11 @@ impl Roam<'_, '_, '_, '_, '_> {
             if !self.names.contains(&name) {
                 continue;
             }
-            let reported = if only_write { strictly_written(ctx, at) } else { read_and_written(ctx, at) };
+            let reported = if only_write {
+                strictly_written(ctx, at)
+            } else {
+                read_and_written(ctx, at)
+            };
             if reported {
                 out.push(hit_with(at, &[&name]));
             }

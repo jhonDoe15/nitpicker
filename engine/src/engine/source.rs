@@ -61,7 +61,10 @@ impl Names {
         Names(names)
     }
     fn get(&self, start: usize, end: usize) -> Option<&str> {
-        let at = self.0.binary_search_by_key(&(start, end), |(from, to, _)| (*from, *to)).ok()?;
+        let at = self
+            .0
+            .binary_search_by_key(&(start, end), |(from, to, _)| (*from, *to))
+            .ok()?;
         Some(&self.0[at].2)
     }
 }
@@ -116,8 +119,16 @@ pub fn normalize(text: &str) -> (String, Vec<usize>) {
 
 impl SourceFile {
     pub fn attributes_above(&self, node: Node) -> Vec<&str> {
-        let above = self.above.0.get_or_init(|| AttributesAbove::read(self.tree.root_node()));
-        above.get(&node.id()).into_iter().flatten().map(|range| &self.text[range.clone()]).collect()
+        let above = self
+            .above
+            .0
+            .get_or_init(|| AttributesAbove::read(self.tree.root_node()));
+        above
+            .get(&node.id())
+            .into_iter()
+            .flatten()
+            .map(|range| &self.text[range.clone()])
+            .collect()
     }
     pub fn text_of(&self, node: Node) -> &str {
         if !self.names.0.is_empty() {
@@ -131,7 +142,11 @@ impl SourceFile {
     /// splits comment text on `\n` only, so a few of its checks see a lone `\r` as part of a line.
     pub fn as_written(&self, range: std::ops::Range<usize>) -> std::borrow::Cow<'_, str> {
         let from = self.lone_returns.partition_point(|&at| at < range.start);
-        let inside: Vec<usize> = self.lone_returns[from..].iter().copied().take_while(|&at| at < range.end).collect();
+        let inside: Vec<usize> = self.lone_returns[from..]
+            .iter()
+            .copied()
+            .take_while(|&at| at < range.end)
+            .collect();
         let mut text = std::borrow::Cow::Borrowed(&self.text[range.clone()]);
         if !inside.is_empty() {
             let mut owned = text.into_owned();
@@ -243,8 +258,13 @@ impl ParentTable {
         if TABLE.with(|table| table.borrow().as_ref().is_some_and(|table| table.root == root.id())) {
             return ParentTable { replaced: None };
         }
-        let made = Table { root: root.id(), unwrapped: Found::default() };
-        ParentTable { replaced: Some(TABLE.with(|table| table.borrow_mut().replace(made))) }
+        let made = Table {
+            root: root.id(),
+            unwrapped: Found::default(),
+        };
+        ParentTable {
+            replaced: Some(TABLE.with(|table| table.borrow_mut().replace(made))),
+        }
     }
 }
 
@@ -269,7 +289,11 @@ impl<'t> Up<'t> for Node<'t> {
 
 /// Climbs from `state` with `next`, which gives the answer or the state one step up. Every state passed keeps the
 /// answer in `memo`, so a rule that climbs from every node of a deep tree passes each node once.
-pub fn climb<K: Copy + Eq + std::hash::Hash, T: Copy>(memo: &mut std::collections::HashMap<K, T>, mut state: K, next: impl Fn(K) -> Result<T, K>) -> T {
+pub fn climb<K: Copy + Eq + std::hash::Hash, T: Copy>(
+    memo: &mut std::collections::HashMap<K, T>,
+    mut state: K,
+    next: impl Fn(K) -> Result<T, K>,
+) -> T {
     let mut passed = Vec::new();
     let answer = loop {
         if let Some(&known) = memo.get(&state) {
@@ -297,7 +321,9 @@ pub fn in_table_of(root: Node, node: Node) -> bool {
 }
 
 fn first_inner(node: Node) -> Option<Node> {
-    named_children(node).into_iter().find(|inner| !inner.kind().ends_with("comment"))
+    named_children(node)
+        .into_iter()
+        .find(|inner| !inner.kind().ends_with("comment"))
 }
 
 /// The expression inside any number of parentheses (the innermost parenthesized expression when it holds none).
@@ -308,7 +334,13 @@ pub fn unparenthesized(node: Node) -> Node {
     }
     let known = |at: Node| {
         let mine = |table: &&Table| table.root == at.root().id();
-        TABLE.with(|table| table.borrow().as_ref().filter(mine).map(|table| table.unwrapped.get(&at.id()).copied()))
+        TABLE.with(|table| {
+            table
+                .borrow()
+                .as_ref()
+                .filter(mine)
+                .map(|table| table.unwrapped.get(&at.id()).copied())
+        })
     };
     let Some(cached) = known(node) else {
         let mut current = node;

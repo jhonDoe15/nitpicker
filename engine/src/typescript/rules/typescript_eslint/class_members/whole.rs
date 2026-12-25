@@ -21,7 +21,10 @@ impl<'v> Walk<'_, '_, 'v> {
             return;
         }
         for property in pattern.nodes("properties") {
-            match property.node("key").and_then(|key| member_name(key, property.flag("computed"))) {
+            match property
+                .node("key")
+                .and_then(|key| member_name(key, property.flag("computed")))
+            {
                 Some(name) => self.count_around(at, &name.key, false),
                 None => self.read_whole(source, at),
             }
@@ -45,7 +48,8 @@ impl<'v> Walk<'_, '_, 'v> {
                 "TSUnionType" => waiting.extend(index.nodes("types")),
                 "TSLiteralType" => {
                     let name = index.node("literal").and_then(|literal| member_name(literal, true));
-                    self.outside.extend(name.map(|name| -> (Key, bool) { (name.key, false) }));
+                    self.outside
+                        .extend(name.map(|name| -> (Key, bool) { (name.key, false) }));
                 }
                 _ => {}
             }

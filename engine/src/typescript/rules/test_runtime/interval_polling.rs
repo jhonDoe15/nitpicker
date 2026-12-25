@@ -26,7 +26,10 @@ pub fn check(context: &mut Context) {
         .filter(|node| node.is("CallExpression") && node.node("callee").is_some_and(is_set_interval))
         .map(|node| (node.start(), node.end()))
         .collect();
-    let message = format!("Prefer {} over setInterval polling in tests.", runner_word(context, RULE, "poll-instead"));
+    let message = format!(
+        "Prefer {} over setInterval polling in tests.",
+        runner_word(context, RULE, "poll-instead")
+    );
     for (start, end) in found {
         context.report_range(RULE, start, Some(end), message.clone());
     }

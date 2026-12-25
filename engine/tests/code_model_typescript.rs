@@ -13,7 +13,10 @@ fn files(root: &Path) -> Vec<String> {
             let path = entry.expect("entry").path();
             if path.is_dir() {
                 folders.push(path);
-            } else if path.extension().is_some_and(|extension| extension == "ts" || extension == "tsx") {
+            } else if path
+                .extension()
+                .is_some_and(|extension| extension == "ts" || extension == "tsx")
+            {
                 let relative = path.strip_prefix(root).expect("inside the fixture");
                 found.push(relative.to_string_lossy().replace('\\', "/"));
             }
@@ -51,7 +54,12 @@ fn model() -> Value {
 }
 
 fn row<'v>(model: &'v Value, package: &str) -> &'v Value {
-    model["depth"].as_array().expect("depth").iter().find(|row| row["package"] == package).expect("package row")
+    model["depth"]
+        .as_array()
+        .expect("depth")
+        .iter()
+        .find(|row| row["package"] == package)
+        .expect("package row")
 }
 
 fn member<'v>(model: &'v Value, file: &str, name: &str) -> &'v Value {
@@ -112,14 +120,23 @@ fn reads_the_shape_of_each_member() {
 fn judges_a_package_whose_entry_exports_nothing_by_folder() {
     let model = model();
     assert_eq!(row(&model, "packages/app/src/jobs/")["interfaceMembers"], 1);
-    assert!(model["depth"].as_array().expect("depth").iter().all(|row| row["package"] != "app"));
+    assert!(
+        model["depth"]
+            .as_array()
+            .expect("depth")
+            .iter()
+            .all(|row| row["package"] != "app")
+    );
 }
 
 #[test]
 fn leaves_a_package_with_unknown_entries_unjudged() {
     let model = model();
     let rows = model["depth"].as_array().expect("depth");
-    assert!(rows.iter().all(|row| row["package"] != "built" && row["package"] != "packages/built/src/"));
+    assert!(
+        rows.iter()
+            .all(|row| row["package"] != "built" && row["package"] != "packages/built/src/")
+    );
 }
 
 #[test]
@@ -132,5 +149,11 @@ fn counts_the_statements_inside_a_curried_function() {
 fn hands_back_a_file_the_parser_rejects() {
     let model = model();
     assert_eq!(model["handBacks"][0]["file"], "src/broken/broken.ts");
-    assert!(model["depth"].as_array().expect("depth").iter().all(|row| row["package"] != "src/broken/"));
+    assert!(
+        model["depth"]
+            .as_array()
+            .expect("depth")
+            .iter()
+            .all(|row| row["package"] != "src/broken/")
+    );
 }

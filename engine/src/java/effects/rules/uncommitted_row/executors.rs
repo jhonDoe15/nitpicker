@@ -18,7 +18,9 @@ const EXECUTOR: &str = "java/util/concurrent/Executor";
 
 /// The names annotations give what they are on.
 fn names(given: &[Annotation]) -> impl Iterator<Item = String> {
-    let elements = given.iter().flat_map(|own| ["value", "name"].map(|element| (own, element)));
+    let elements = given
+        .iter()
+        .flat_map(|own| ["value", "name"].map(|element| (own, element)));
     elements.flat_map(|(own, element)| annotations::strings(Some(own), element))
 }
 
@@ -35,7 +37,10 @@ impl<'a> Executors<'a> {
             (0..flow.len()).any(|at| flow.call(at).is_some_and(|call| &*call.owner == SYNCHRONIZATIONS))
         };
         let own = program.index.implementations(EXECUTOR).iter();
-        let waiting = own.filter(|kind| program.bodies(kind).iter().any(|flow| asks(flow))).cloned().collect();
+        let waiting = own
+            .filter(|kind| program.bodies(kind).iter().any(|flow| asks(flow)))
+            .cloned()
+            .collect();
         Executors { program, waiting }
     }
 
@@ -43,7 +48,9 @@ impl<'a> Executors<'a> {
         let flow = &site.flow;
         let runner = || {
             let given = 1..descriptor::argument_count(&site.target.desc);
-            given.into_iter().any(|position| self.holds_back(flow, flow.argument(site.index, position)))
+            given
+                .into_iter()
+                .any(|position| self.holds_back(flow, flow.argument(site.index, position)))
         };
         match start.via {
             "scheduler" => true,
@@ -103,6 +110,9 @@ impl<'a> Executors<'a> {
             Some(Operand::Type(class)) if flow.is(at, NEW) => self.own(Some(class)),
             _ => false,
         };
-        self.program.bodies(node).iter().any(|flow| named(flow) && (0..flow.len()).any(|at| new(flow, at)))
+        self.program
+            .bodies(node)
+            .iter()
+            .any(|flow| named(flow) && (0..flow.len()).any(|at| new(flow, at)))
     }
 }

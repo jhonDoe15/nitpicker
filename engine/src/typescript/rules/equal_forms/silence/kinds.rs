@@ -11,7 +11,9 @@ const PRIMITIVE: u32 =
 impl Reader<'_> {
     fn has_only(&self, node: Node, flags: u32) -> bool {
         let mut types = self.facts.types.borrow_mut();
-        let Some(kind) = types.type_at(node.start(), node.end()) else { return false };
+        let Some(kind) = types.type_at(node.start(), node.end()) else {
+            return false;
+        };
         types.parts(&kind).iter().all(|part| part.flags & flags != 0)
     }
 

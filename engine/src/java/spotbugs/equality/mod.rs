@@ -11,7 +11,12 @@ mod incompatible;
 use super::Context;
 use super::classes::Shape;
 
-pub const PATTERNS: [&[&str]; 4] = [equals::PATTERNS, casts::PATTERNS, incompatible::PATTERNS, hashcode::PATTERNS];
+pub const PATTERNS: [&[&str]; 4] = [
+    equals::PATTERNS,
+    casts::PATTERNS,
+    incompatible::PATTERNS,
+    hashcode::PATTERNS,
+];
 
 pub fn check(context: &Context, shape: &Shape) {
     equals::check(context, shape);

@@ -53,11 +53,23 @@ fn a_format_written_in_two_typescript_modules_is_reported_in_both() {
     let found = reported(
         "formats",
         &[
-            ("src/a.ts", "const SOURCE = /\\.[cm]?[jt]sx?$/u;\nexport const a = (p: string) => SOURCE.test(p);\n"),
-            ("src/b.ts", "export const b = (p: string) => new RegExp('\\\\.[cm]?[jt]sx?$', 'u').test(p);\n"),
+            (
+                "src/a.ts",
+                "const SOURCE = /\\.[cm]?[jt]sx?$/u;\nexport const a = (p: string) => SOURCE.test(p);\n",
+            ),
+            (
+                "src/b.ts",
+                "export const b = (p: string) => new RegExp('\\\\.[cm]?[jt]sx?$', 'u').test(p);\n",
+            ),
         ],
     );
-    assert_eq!(found, [at("repeated-format", "src/a.ts", 1), at("repeated-format", "src/b.ts", 1)]);
+    assert_eq!(
+        found,
+        [
+            at("repeated-format", "src/a.ts", 1),
+            at("repeated-format", "src/b.ts", 1)
+        ]
+    );
 }
 
 #[test]
@@ -69,15 +81,32 @@ fn java_and_rust_formats_are_reported_outside_tests() {
                 "src/main/java/a/A.java",
                 "class A { static final Object P = Pattern.compile(\"[a-z]+-\\\\d{4}-id\"); }\n",
             ),
-            ("src/main/java/a/B.java", "class B { Object p() { return Pattern.compile(\"[a-z]+-\\\\d{4}-id\"); } }\n"),
-            ("src/lib.rs", "fn a() { regex::Regex::new(r\"^rel-v(\\d+)\\.(\\d+)$\"); }\n"),
+            (
+                "src/main/java/a/B.java",
+                "class B { Object p() { return Pattern.compile(\"[a-z]+-\\\\d{4}-id\"); } }\n",
+            ),
+            (
+                "src/lib.rs",
+                "fn a() { regex::Regex::new(r\"^rel-v(\\d+)\\.(\\d+)$\"); }\n",
+            ),
             ("src/b.rs", "fn b() { Regex::new(r\"^rel-v(\\d+)\\.(\\d+)$\"); }\n"),
-            ("src/c.rs", "#[cfg(test)]\nmod tests { fn c() { Regex::new(r\"^tag-x(\\d+)\\.(\\d+)$\"); } }\n"),
+            (
+                "src/c.rs",
+                "#[cfg(test)]\nmod tests { fn c() { Regex::new(r\"^tag-x(\\d+)\\.(\\d+)$\"); } }\n",
+            ),
             ("src/d.rs", "fn d() { Regex::new(r\"^tag-x(\\d+)\\.(\\d+)$\"); }\n"),
         ],
     );
     let files: Vec<&str> = found.iter().map(|(_, file, _)| file.as_str()).collect();
-    assert_eq!(files, ["src/b.rs", "src/lib.rs", "src/main/java/a/A.java", "src/main/java/a/B.java"]);
+    assert_eq!(
+        files,
+        [
+            "src/b.rs",
+            "src/lib.rs",
+            "src/main/java/a/A.java",
+            "src/main/java/a/B.java"
+        ]
+    );
 }
 
 #[test]
@@ -148,7 +177,10 @@ fn a_java_list_of_an_enum_is_reported() {
     let found = reported(
         "enum",
         &[
-            ("src/main/java/a/Role.java", "package a;\nenum Role { ADMIN, EDITOR, VIEWER }\n"),
+            (
+                "src/main/java/a/Role.java",
+                "package a;\nenum Role { ADMIN, EDITOR, VIEWER }\n",
+            ),
             (
                 "src/main/java/a/Roles.java",
                 concat!(
@@ -178,7 +210,12 @@ fn rust_tests_behind_comments_and_combined_conditions_are_not_read() {
     let whole = format!("#![cfg(test)]\n{used}");
     let found = reported(
         "tests",
-        &[("src/a.rs", used), ("src/b.rs", &commented), ("src/c.rs", &combined), ("src/d.rs", &whole)],
+        &[
+            ("src/a.rs", used),
+            ("src/b.rs", &commented),
+            ("src/c.rs", &combined),
+            ("src/d.rs", &whole),
+        ],
     );
     assert_eq!(found, []);
 }
@@ -189,7 +226,10 @@ fn a_new_java_array_of_an_enum_is_reported_and_a_reassigned_list_is_no_source() 
         "arrays",
         &[
             ("src/Role.java", "enum Role { ADMIN, EDITOR, VIEWER }\n"),
-            ("src/Roles.java", "class Roles { Object ALL = new String[] {\"ADMIN\", \"EDITOR\", \"VIEWER\"}; }\n"),
+            (
+                "src/Roles.java",
+                "class Roles { Object ALL = new String[] {\"ADMIN\", \"EDITOR\", \"VIEWER\"}; }\n",
+            ),
             (
                 "src/size.ts",
                 concat!(
@@ -211,9 +251,17 @@ fn java_formats(name: &str, members: &[&str]) -> Vec<String> {
     let files: Vec<(String, String)> = members
         .iter()
         .enumerate()
-        .map(|(at, member)| (format!("src/main/java/a/A{at}.java"), format!("class A{at} {{\n  {member}\n}}\n")))
+        .map(|(at, member)| {
+            (
+                format!("src/main/java/a/A{at}.java"),
+                format!("class A{at} {{\n  {member}\n}}\n"),
+            )
+        })
         .collect();
-    let given: Vec<(&str, &str)> = files.iter().map(|(file, text)| (file.as_str(), text.as_str())).collect();
+    let given: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(file, text)| (file.as_str(), text.as_str()))
+        .collect();
     let named = |(_, file, line): (String, String, u64)| format!("{}:{line}", file.rsplit('/').next().expect("name"));
     reported(name, &given).into_iter().map(named).collect()
 }
@@ -232,7 +280,18 @@ fn java_formats_given_to_string_methods_and_annotations_are_read() {
             &format!("@Pattern(regexp = {CODE}, message = \"wrong code\") String code;"),
         ],
     );
-    assert_eq!(found, ["A0.java:2", "A1.java:2", "A2.java:2", "A3.java:2", "A4.java:2", "A5.java:2", "A6.java:2"]);
+    assert_eq!(
+        found,
+        [
+            "A0.java:2",
+            "A1.java:2",
+            "A2.java:2",
+            "A3.java:2",
+            "A4.java:2",
+            "A5.java:2",
+            "A6.java:2"
+        ]
+    );
 }
 
 #[test]
@@ -245,7 +304,11 @@ fn java_texts_that_are_no_format_are_not_read() {
         format!("@Size(message = {CODE}) String code;"),
     ];
     for (at, member) in quiet.iter().enumerate() {
-        assert_eq!(java_formats(&format!("no-format-{at}"), &[member, member]), [""; 0], "{member}");
+        assert_eq!(
+            java_formats(&format!("no-format-{at}"), &[member, member]),
+            [""; 0],
+            "{member}"
+        );
     }
 }
 

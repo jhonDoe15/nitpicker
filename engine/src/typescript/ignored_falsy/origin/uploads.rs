@@ -10,7 +10,10 @@ use std::sync::OnceLock;
 static HANDLERS: OnceLock<HashSet<PathBuf>> = OnceLock::new();
 
 fn option<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
-    args.iter().position(|argument| argument == name).and_then(|at| args.get(at + 1)).map(String::as_str)
+    args.iter()
+        .position(|argument| argument == name)
+        .and_then(|at| args.get(at + 1))
+        .map(String::as_str)
 }
 
 fn imported(line: &str) -> Option<&str> {
@@ -24,7 +27,9 @@ fn found(project: &Path, list: &str) -> HashSet<PathBuf> {
     let mut handlers = HashSet::new();
     for relative in list.lines() {
         let file = project.join(relative);
-        let Ok(text) = crate::engine::encoding::read_typescript(&file) else { continue };
+        let Ok(text) = crate::engine::encoding::read_typescript(&file) else {
+            continue;
+        };
         if !text.contains("multer") {
             continue;
         }
@@ -35,8 +40,12 @@ fn found(project: &Path, list: &str) -> HashSet<PathBuf> {
 }
 
 pub fn scan(args: &[String]) {
-    let (Some(project), Some(files)) = (option(args, "--project"), option(args, "--files")) else { return };
-    let Ok(list) = crate::engine::encoding::read_typescript(files) else { return };
+    let (Some(project), Some(files)) = (option(args, "--project"), option(args, "--files")) else {
+        return;
+    };
+    let Ok(list) = crate::engine::encoding::read_typescript(files) else {
+        return;
+    };
     let _ = HANDLERS.set(found(Path::new(project), &list));
 }
 
@@ -47,13 +56,17 @@ fn takes_files(text: &str) -> bool {
 
 fn is_middleware(nodes: &Nodes, argument: &Argument) -> bool {
     let listed = match argument {
-        Argument::ArrayExpression(array) => {
-            array.elements.iter().filter_map(|element| element.as_expression()).collect()
-        }
+        Argument::ArrayExpression(array) => array
+            .elements
+            .iter()
+            .filter_map(|element| element.as_expression())
+            .collect(),
         other => other.as_expression().into_iter().collect::<Vec<_>>(),
     };
     let declared = listed.iter().any(|each| {
-        let Expression::Identifier(name) = each else { return false };
+        let Expression::Identifier(name) = each else {
+            return false;
+        };
         let declarator = nodes.symbol(name).and_then(|symbol| nodes.declarator(symbol));
         declarator.is_some_and(|found| takes_files(nodes.text(found.span)))
     });
@@ -61,7 +74,9 @@ fn is_middleware(nodes: &Nodes, argument: &Argument) -> bool {
 }
 
 fn named(nodes: &Nodes, argument: &Argument) -> Option<Span> {
-    let Argument::Identifier(name) = argument else { return None };
+    let Argument::Identifier(name) = argument else {
+        return None;
+    };
     let symbol = nodes.symbol(name)?;
     let declared = nodes.semantic.scoping().symbol_declaration(symbol);
     Some(nodes.semantic.nodes().kind(declared).span())
@@ -90,5 +105,7 @@ pub fn spans(nodes: &Nodes) -> Vec<Span> {
 }
 
 pub fn handles(file: &str) -> bool {
-    HANDLERS.get().is_some_and(|handlers| handlers.contains(Path::new(file)))
+    HANDLERS
+        .get()
+        .is_some_and(|handlers| handlers.contains(Path::new(file)))
 }

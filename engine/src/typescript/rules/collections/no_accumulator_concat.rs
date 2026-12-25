@@ -1,16 +1,20 @@
 //! `no-accumulator-concat`: `concat` onto the accumulator array on every step of `reduce` or of a loop copies it
 //! each time, so the work grows with the square of the list.
 use super::copies::accumulator_copy;
-use crate::typescript::rules::repeated_work::text_of;
-use crate::typescript::rules::value_collections::costly_forms::scans::fixed::{iterates_fixed_list, only_fixed_repeats};
-use crate::typescript::rules::value_collections::growing_copies::copies::{collection_copy, joined_bytes, property_concat};
 use super::fixes::reduce::Facts as Fixing;
 use super::loops::{Site, enclosing_loop};
 use crate::typescript::rules::Context;
-use crate::typescript::rules::support::fixes::{Fixes, Suggestion};
+use crate::typescript::rules::repeated_work::text_of;
 use crate::typescript::rules::support::declared::Module;
+use crate::typescript::rules::support::fixes::{Fixes, Suggestion};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
+use crate::typescript::rules::value_collections::costly_forms::scans::fixed::{
+    iterates_fixed_list, only_fixed_repeats,
+};
+use crate::typescript::rules::value_collections::growing_copies::copies::{
+    collection_copy, joined_bytes, property_concat,
+};
 use std::cell::RefCell;
 use std::path::Path;
 
@@ -63,21 +67,36 @@ fn reducer_of(call: Node) -> Option<Node> {
     let method = callee.node("property")?.name()?;
     let first = callback.nodes("params").first().copied();
     let reduces = matches!(method.as_ref(), "reduce" | "reduceRight");
-    (reduces && is_function_expression(callback) && first.is_some_and(|first| first.is("Identifier"))).then_some(callback)
+    (reduces && is_function_expression(callback) && first.is_some_and(|first| first.is("Identifier")))
+        .then_some(callback)
 }
 
 fn is_concat_of(value: Node, name: &str) -> bool {
-    let callee = if value.is("CallExpression") { value.node("callee") } else { None };
+    let callee = if value.is("CallExpression") {
+        value.node("callee")
+    } else {
+        None
+    };
     callee.is_some_and(|callee| {
         callee.is("MemberExpression")
-            && callee.node("object").is_some_and(|object| object.is("Identifier") && object.name().is_some_and(|found| found == name))
-            && callee.node("property").and_then(|property| property.name()).is_some_and(|property| property == "concat")
+            && callee
+                .node("object")
+                .is_some_and(|object| object.is("Identifier") && object.name().is_some_and(|found| found == name))
+            && callee
+                .node("property")
+                .and_then(|property| property.name())
+                .is_some_and(|property| property == "concat")
     })
 }
 
 fn enclosing_reducer(node: Node) -> Option<Node> {
     node.ancestors().find(|ancestor| {
-        is_function_expression(*ancestor) && ancestor.parent().filter(|call| call.is("CallExpression")).and_then(reducer_of) == Some(*ancestor)
+        is_function_expression(*ancestor)
+            && ancestor
+                .parent()
+                .filter(|call| call.is("CallExpression"))
+                .and_then(reducer_of)
+                == Some(*ancestor)
     })
 }
 
@@ -91,9 +110,16 @@ impl<'s> Facts<'_, '_, 's> {
     }
 
     fn reduce_concat(&self, call: Node) -> Option<bool> {
-        let object = call.node("callee").filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object"));
-        let Some(object) = object.filter(|object| object.is("Identifier")) else { return Some(false) };
-        let Some(reducer) = enclosing_reducer(call) else { return Some(false) };
+        let object = call
+            .node("callee")
+            .filter(|callee| callee.is("MemberExpression"))
+            .and_then(|callee| callee.node("object"));
+        let Some(object) = object.filter(|object| object.is("Identifier")) else {
+            return Some(false);
+        };
+        let Some(reducer) = enclosing_reducer(call) else {
+            return Some(false);
+        };
         let accumulator = reducer.nodes("params").first().and_then(|first| first.name());
         match accumulator {
             Some(name) if is_concat_of(call, &name) => self.is_array_value(object),
@@ -116,22 +142,33 @@ impl<'s> Facts<'_, '_, 's> {
     }
 
     fn outside_definition(&self, target: Node, site: &Site) -> bool {
-        let definition = self.module.variable_named(target).and_then(|symbol| self.module.defs(symbol).into_iter().next());
+        let definition = self
+            .module
+            .variable_named(target)
+            .and_then(|symbol| self.module.defs(symbol).into_iter().next());
         definition.is_some_and(|definition| !site.node().contains(definition.name))
     }
 
     fn loop_copy(&self, assignment: Node<'s>) -> Option<Option<String>> {
-        let (Some(left), Some(right)) = (assignment.node("left"), assignment.node("right")) else { return Some(None) };
+        let (Some(left), Some(right)) = (assignment.node("left"), assignment.node("right")) else {
+            return Some(None);
+        };
         if let Some(member) = property_concat(&self.module, self.text, assignment) {
             return Some(self.is_array_value(member)?.then(|| self.text_of(member)));
         }
         let name = left.name().filter(|_| left.is("Identifier"));
-        let Some(name) = name.filter(|name| assignment.text("operator").is_some_and(|operator| operator == "=") && is_concat_of(right, name))
-        else {
+        let Some(name) = name.filter(|name| {
+            assignment.text("operator").is_some_and(|operator| operator == "=") && is_concat_of(right, name)
+        }) else {
             return Some(None);
         };
-        let Some(site) = enclosing_loop(assignment, self.types)? else { return Some(None) };
-        let declared = self.module.variable_named(left).and_then(|symbol| self.module.defs(symbol).into_iter().next());
+        let Some(site) = enclosing_loop(assignment, self.types)? else {
+            return Some(None);
+        };
+        let declared = self
+            .module
+            .variable_named(left)
+            .and_then(|symbol| self.module.defs(symbol).into_iter().next());
         let fixed = declared.is_some_and(|definition| only_fixed_repeats(&self.module, assignment, definition.name));
         if !self.outside_definition(left, &site) || fixed {
             return Some(None);
@@ -145,27 +182,52 @@ fn offered(fixing: &Fixing, node: Node, message: &str) -> Fixes {
         let fix = enclosing_reducer(node).and_then(|reducer| fixing.concat_reduce_fix(reducer));
         return Fixes::fix(fix.into_iter().collect());
     }
-    let symbol = node.node("left").filter(|left| node.is("AssignmentExpression") && left.is("Identifier")).and_then(|left| fixing.scopes.variable_named(left));
+    let symbol = node
+        .node("left")
+        .filter(|left| node.is("AssignmentExpression") && left.is("Identifier"))
+        .and_then(|left| fixing.scopes.variable_named(left));
     let edits = symbol.and_then(|symbol| fixing.loop_concat_fix(symbol));
-    let suggest = edits.map(|edits| Suggestion { message_id: "pushOntoArray".into(), data: None, edits });
-    Fixes { fix: Vec::new(), suggest: suggest.into_iter().collect() }
+    let suggest = edits.map(|edits| Suggestion {
+        message_id: "pushOntoArray".into(),
+        data: None,
+        edits,
+    });
+    Fixes {
+        fix: Vec::new(),
+        suggest: suggest.into_iter().collect(),
+    }
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
-    let facts = Facts { module: Module { scopes, path: Path::new(context.file.path), imported: false }, types, text: context.file.text };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
+    let facts = Facts {
+        module: Module {
+            scopes,
+            path: Path::new(context.file.path),
+            imported: false,
+        },
+        types,
+        text: context.file.text,
+    };
     let fixing = Fixing { context, scopes, types };
     let mut found = Vec::new();
     for node in view.nodes() {
         let hit = match node.kind() {
             "CallExpression" => facts.reduce_hit(node),
             "AssignmentExpression" => facts.loop_copy(node).map(|name| name.map(|name| loop_concat(&name))),
-            "NewExpression" => Some(collection_copy(&facts.module, context.file.text, node).map(|(name, copy)| collection_message(&name, &copy))),
+            "NewExpression" => Some(
+                collection_copy(&facts.module, context.file.text, node)
+                    .map(|(name, copy)| collection_message(&name, &copy)),
+            ),
             _ => continue,
         };
         let hit = hit.map(|hit| hit.map(|message| (offered(&fixing, node, &message), message)));
         match hit {
-            Some(hit) if types.borrow().refused.is_none() => found.extend(hit.map(|(fixes, message)| (node.start(), node.end(), message, fixes))),
+            Some(hit) if types.borrow().refused.is_none() => {
+                found.extend(hit.map(|(fixes, message)| (node.start(), node.end(), message, fixes)))
+            }
             _ => {
                 types.borrow_mut().refuse("no type for an accumulator");
                 return;

@@ -1,13 +1,23 @@
 //! A `const` list, map, set or object that one test changes and another reads is shared like a `let`.
-use super::depends::{Step, depends};
 use super::super::test_calls::{enclosing_function, resolve_function, test_callback};
+use super::depends::{Step, depends};
 use super::{callee_parts, identifier_name, is_top_level_or_suite_level};
 use crate::typescript::rules::security_values::{is_function_node, variable_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, View};
 use std::collections::{HashMap, HashSet};
 
-const ARRAY_MUTATORS: &[&str] = &["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"];
+const ARRAY_MUTATORS: &[&str] = &[
+    "push",
+    "pop",
+    "shift",
+    "unshift",
+    "splice",
+    "sort",
+    "reverse",
+    "fill",
+    "copyWithin",
+];
 const MAP_MUTATORS: &[&str] = &["set", "delete", "clear"];
 const SET_MUTATORS: &[&str] = &["add", "delete", "clear"];
 const RESET_HOOKS: [&str; 2] = ["beforeEach", "afterEach"];
@@ -61,7 +71,11 @@ fn callbacks<'s>(view: &'s View, scopes: &Scopes<'_, 's>) -> Callbacks {
         let Some(callee) = call.node("callee") else { continue };
         let name = callee_parts(callee).1.unwrap_or_default();
         let hooks = call.nodes("arguments").into_iter().filter_map(|argument| {
-            let function = if is_function_node(argument) { Some(argument) } else { resolve_function(scopes, Some(argument)) };
+            let function = if is_function_node(argument) {
+                Some(argument)
+            } else {
+                resolve_function(scopes, Some(argument))
+            };
             function.map(|function| function.start())
         });
         if RESET_HOOKS.contains(&name.as_str()) {
@@ -82,7 +96,13 @@ fn declared_name(function: Node) -> Option<Node> {
 }
 
 /// The tests and hooks that run the code at `node`, through the functions of the file that hold it.
-fn places<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, node: Node<'s>, depth: usize, found: &mut HashSet<(Place, u32)>) {
+fn places<'s>(
+    scopes: &Scopes<'_, 's>,
+    callbacks: &Callbacks,
+    node: Node<'s>,
+    depth: usize,
+    found: &mut HashSet<(Place, u32)>,
+) {
     let mut holder = enclosing_function(node);
     while let Some(function) = holder {
         let start = function.start();
@@ -91,7 +111,11 @@ fn places<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, node: Node<'s>, de
             return;
         }
         if callbacks.reset_hooks.contains(&start) || callbacks.last_hooks.contains(&start) {
-            let hook = if callbacks.reset_hooks.contains(&start) { Place::ResetHook } else { Place::Elsewhere };
+            let hook = if callbacks.reset_hooks.contains(&start) {
+                Place::ResetHook
+            } else {
+                Place::Elsewhere
+            };
             found.insert((hook, node.start()));
             return;
         }
@@ -118,17 +142,26 @@ struct Use<'v> {
 fn use_of(reference: Node) -> Use {
     let mut path = reference;
     let mut members = 0;
-    while let Some(parent) = path.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(path)) {
+    while let Some(parent) = path
+        .parent()
+        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(path))
+    {
         path = parent;
         members += 1;
     }
-    let called = path.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(path));
-    let method = (called && members > 0).then(|| identifier_name(path.node("property"))).flatten();
+    let called = path
+        .parent()
+        .is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(path));
+    let method = (called && members > 0)
+        .then(|| identifier_name(path.node("property")))
+        .flatten();
     Use { path, members, method }
 }
 
 fn writes_member(found: &Use) -> bool {
-    let Some(parent) = found.path.parent().filter(|_| found.members > 0) else { return false };
+    let Some(parent) = found.path.parent().filter(|_| found.members > 0) else {
+        return false;
+    };
     match parent.kind() {
         "AssignmentExpression" => parent.node("left") == Some(found.path),
         "UpdateExpression" => true,
@@ -138,7 +171,9 @@ fn writes_member(found: &Use) -> bool {
 }
 
 fn mutates(kind: Kind, found: &Use) -> bool {
-    let Some(method) = found.method.as_deref() else { return writes_member(found) };
+    let Some(method) = found.method.as_deref() else {
+        return writes_member(found);
+    };
     let mutators: &[&[&str]] = match kind {
         _ if found.members > 1 => &[ARRAY_MUTATORS, MAP_MUTATORS, SET_MUTATORS],
         Kind::Array => &[ARRAY_MUTATORS],
@@ -154,19 +189,29 @@ fn memoizes(reference: Node, found: &Use) -> bool {
     if !matches!(found.method.as_deref(), Some("set" | "add")) {
         return false;
     }
-    let Some(function) = enclosing_function(reference) else { return false };
+    let Some(function) = enclosing_function(reference) else {
+        return false;
+    };
     let inner = function.descendants();
     let looks = inner.iter().any(|node| {
         let callee = node.node("callee").filter(|_| node.is("CallExpression"));
-        let same = callee.and_then(|callee| callee.node("object")).and_then(|object| object.name()) == reference.name();
-        same && matches!(callee.map(callee_parts).and_then(|parts| parts.1).as_deref(), Some("get" | "has"))
+        let same = callee
+            .and_then(|callee| callee.node("object"))
+            .and_then(|object| object.name())
+            == reference.name();
+        same && matches!(
+            callee.map(callee_parts).and_then(|parts| parts.1).as_deref(),
+            Some("get" | "has")
+        )
     });
     let answers = |node: &Node| node.is("IfStatement") && node.subtree().any(|part| part.is("ReturnStatement"));
     looks && inner.iter().any(answers)
 }
 
 fn assigns_into(reference: Node) -> bool {
-    let Some(call) = reference.parent().filter(|parent| parent.is("CallExpression")) else { return false };
+    let Some(call) = reference.parent().filter(|parent| parent.is("CallExpression")) else {
+        return false;
+    };
     let object = call.node("callee").and_then(|callee| callee.node("object"));
     let assign = call.node("callee").map(callee_parts).and_then(|parts| parts.1);
     identifier_name(object).as_deref() == Some("Object")
@@ -180,7 +225,8 @@ fn discarded(found: &Use) -> bool {
         return true;
     }
     let call = found.path.parent();
-    call.and_then(|call| call.parent()).is_some_and(|parent| matches!(parent.kind(), "ExpressionStatement" | "ArrowFunctionExpression"))
+    call.and_then(|call| call.parent())
+        .is_some_and(|parent| matches!(parent.kind(), "ExpressionStatement" | "ArrowFunctionExpression"))
 }
 
 fn empties(found: &Use) -> bool {
@@ -190,7 +236,9 @@ fn empties(found: &Use) -> bool {
         Some("pop" | "shift") => in_loop(found.path),
         Some("splice") => {
             let first = parent.and_then(|call| call.list("arguments").first().copied().flatten());
-            first.is_some_and(|first| first.is("Literal") && first.get("value") == crate::typescript::rules::support::view::Value::Number(0.0))
+            first.is_some_and(|first| {
+                first.is("Literal") && first.get("value") == crate::typescript::rules::support::view::Value::Number(0.0)
+            })
         }
         Some(_) => false,
         None => writes_member(found) && parent.is_some_and(|parent| parent.text("operator").as_deref() != Some("+=")),
@@ -208,30 +256,41 @@ fn empties_whole(found: &Use) -> bool {
 
 /// The property read first on the value: `user` of `state.user.name`.
 fn property_of(reference: Node) -> Option<String> {
-    let member = reference.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(reference))?;
+    let member = reference
+        .parent()
+        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(reference))?;
     identifier_name(member.node("property").filter(|_| !member.flag("computed")))
 }
 
 /// `state.user = value`, which leaves nothing of the property an earlier test wrote.
 fn sets_property(found: &Use) -> bool {
-    let assigned = found.path.parent().is_some_and(|parent| parent.text("operator").as_deref() == Some("="));
+    let assigned = found
+        .path
+        .parent()
+        .is_some_and(|parent| parent.text("operator").as_deref() == Some("="));
     found.members == 1 && assigned && writes_member(found)
 }
 
 fn in_loop(node: Node) -> bool {
     let boundary = enclosing_function(node);
     let inside = node.ancestors().take_while(|ancestor| Some(*ancestor) != boundary);
-    inside.map(|ancestor| ancestor.kind()).any(|kind| matches!(kind, "WhileStatement" | "DoWhileStatement" | "ForStatement"))
+    inside
+        .map(|ancestor| ancestor.kind())
+        .any(|kind| matches!(kind, "WhileStatement" | "DoWhileStatement" | "ForStatement"))
 }
 
 fn in_finally(node: Node) -> bool {
     std::iter::successors(Some(node), |current| current.parent()).any(|current| {
-        current.parent().is_some_and(|parent| parent.is("TryStatement") && parent.node("finalizer") == Some(current))
+        current
+            .parent()
+            .is_some_and(|parent| parent.is("TryStatement") && parent.node("finalizer") == Some(current))
     })
 }
 
 fn shared<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, id: Node<'s>, kind: Kind) -> bool {
-    let Some(symbol) = variable_of(scopes, id) else { return false };
+    let Some(symbol) = variable_of(scopes, id) else {
+        return false;
+    };
     let mut steps = Vec::new();
     for reference in scopes.references(symbol).into_iter().filter(|reference| reference.read) {
         let found = use_of(reference.identifier);
@@ -263,7 +322,11 @@ fn shared<'s>(scopes: &Scopes<'_, 's>, callbacks: &Callbacks, id: Node<'s>, kind
 }
 
 /// The declarators of the constant collections the tests of the file share.
-pub fn shared_constants<'s>(view: &'s View, scopes: &Scopes<'_, 's>, reset: &HashSet<String>) -> Vec<(Node<'s>, String)> {
+pub fn shared_constants<'s>(
+    view: &'s View,
+    scopes: &Scopes<'_, 's>,
+    reset: &HashSet<String>,
+) -> Vec<(Node<'s>, String)> {
     let callbacks = callbacks(view, scopes);
     let mut kinds = HashMap::new();
     for node in view.nodes().filter(|node| node.is("VariableDeclaration")) {

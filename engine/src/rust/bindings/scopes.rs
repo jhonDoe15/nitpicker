@@ -32,16 +32,29 @@ impl Scopes {
     fn add(&mut self, view: &View, node: u32, holder: u32, hint: Hint, scope: Range<usize>) {
         let name = view.text(node).to_string();
         self.by_name.entry(name.clone()).or_default().push(self.list.len());
-        self.list.push(Binding { name, node, holder, hint, scope, live: None });
+        self.list.push(Binding {
+            name,
+            node,
+            holder,
+            hint,
+            scope,
+            live: None,
+        });
     }
 }
 
 /// The bindings of a file, each typed from the bindings before it, with what each identifier
 /// reads and how long each `let` value lives.
 pub fn collect(view: &View, typer: &Typer) -> Scopes {
-    let mut scopes = Scopes { list: Vec::new(), by_name: HashMap::new(), reads: HashMap::new() };
+    let mut scopes = Scopes {
+        list: Vec::new(),
+        by_name: HashMap::new(),
+        reads: HashMap::new(),
+    };
     for node in view.all() {
-        let Some((holder, pattern, scope)) = pattern_of(view, node) else { continue };
+        let Some((holder, pattern, scope)) = pattern_of(view, node) else {
+            continue;
+        };
         let hint = {
             let start = |id: u32| view.nodes[id as usize].start;
             let read = |id: u32| scopes.visible(view.text(id), start(id));
@@ -78,9 +91,16 @@ pub(in crate::rust) fn pattern_of(view: &View, node: u32) -> Option<(u32, u32, R
         }
         "let_condition" => {
             let outer = view.parent(node)?;
-            let outer = if view.kind(outer) == "let_chain" { view.parent(outer)? } else { outer };
+            let outer = if view.kind(outer) == "let_chain" {
+                view.parent(outer)?
+            } else {
+                outer
+            };
             let guarded = || view.parent(outer).filter(|_| view.kind(outer) == "match_pattern");
-            let reached = view.field(outer, "consequence").or_else(|| view.field(outer, "body")).or_else(guarded)?;
+            let reached = view
+                .field(outer, "consequence")
+                .or_else(|| view.field(outer, "body"))
+                .or_else(guarded)?;
             Some((node, pattern?, after(node, reached)))
         }
         "for_expression" => Some((node, pattern?, span(view.field(node, "body")?))),
@@ -90,7 +110,9 @@ pub(in crate::rust) fn pattern_of(view: &View, node: u32) -> Option<(u32, u32, R
             Some((node, pattern, after(pattern, node)))
         }
         _ => {
-            let list = view.parent(node).filter(|list| view.kind(*list) == "closure_parameters")?;
+            let list = view
+                .parent(node)
+                .filter(|list| view.kind(*list) == "closure_parameters")?;
             let body = view.field(view.parent(list)?, "body")?;
             Some((list, node, span(body)))
         }
@@ -116,7 +138,9 @@ fn local(view: &View, node: u32) -> bool {
     let field = view.nodes[node as usize].field;
     view.kind(node) == "identifier"
         && field.is_none_or(|field| !NAMES.contains(&field))
-        && view.parent(node).is_none_or(|parent| !PATHS.contains(&view.kind(parent)))
+        && view
+            .parent(node)
+            .is_none_or(|parent| !PATHS.contains(&view.kind(parent)))
 }
 
 /// Whether a node of a pattern binds a name: an identifier that names a local, or the shorthand
@@ -133,7 +157,9 @@ fn lives(view: &View, scopes: &mut Scopes) {
         if view.kind(scopes.list[*at].holder) != LET {
             continue;
         }
-        let Some((byte, by)) = ending(view, *node) else { continue };
+        let Some((byte, by)) = ending(view, *node) else {
+            continue;
+        };
         let earliest = ends.entry(*at).or_insert((byte, by));
         if byte < earliest.0 {
             *earliest = (byte, by);
@@ -142,7 +168,11 @@ fn lives(view: &View, scopes: &mut Scopes) {
     for (at, binding) in scopes.list.iter_mut().enumerate() {
         if view.kind(binding.holder) == LET {
             let (end, by) = ends.get(&at).copied().unwrap_or((binding.scope.end, End::Block));
-            binding.live = Some(Live { start: binding.scope.start, end, by });
+            binding.live = Some(Live {
+                start: binding.scope.start,
+                end,
+                by,
+            });
         }
     }
 }
@@ -159,9 +189,7 @@ fn ending(view: &View, node: u32) -> Option<(usize, End)> {
             let dropped = callee(view, call) == Some("drop") && arguments(view, call).len() == 1;
             Some((end(call), if dropped { End::Dropped(call) } else { End::Moved(call) }))
         }
-        "assignment_expression" if field == Some("left") => {
-            Some((end(parent), End::Reassigned(parent)))
-        }
+        "assignment_expression" if field == Some("left") => Some((end(parent), End::Reassigned(parent))),
         LET if field == Some("value") => Some((end(parent), End::Moved(parent))),
         "return_expression" => Some((end(parent), End::Moved(parent))),
         _ => None,

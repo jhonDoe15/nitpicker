@@ -213,7 +213,10 @@ impl Parser {
         let prior_output = self.arena[prior].output.clone().unwrap_or_default();
         let prev_output = self.prev().output.clone().unwrap_or_default();
         if prior_kind == "slash" && prior_prev_kind != "bos" && !after_star && is_end {
-            chars::cut(&mut self.output, (prior_output.clone() + &prev_output).encode_utf16().count());
+            chars::cut(
+                &mut self.output,
+                (prior_output.clone() + &prev_output).encode_utf16().count(),
+            );
             self.arena[prior].output = Some(format!("(?:{prior_output}"));
             let output = format!("{globstar}|$)");
             let prev = self.prev_mut();
@@ -225,7 +228,10 @@ impl Parser {
         }
         if prior_kind == "slash" && prior_prev_kind != "bos" && rest.starts_with('/') {
             let end = if rest.chars().nth(1).is_some() { "|$" } else { "" };
-            chars::cut(&mut self.output, (prior_output.clone() + &prev_output).encode_utf16().count());
+            chars::cut(
+                &mut self.output,
+                (prior_output.clone() + &prev_output).encode_utf16().count(),
+            );
             self.arena[prior].output = Some(format!("(?:{prior_output}"));
             let output = format!("{globstar}\\/|\\/{end})");
             let prev = self.prev_mut();
@@ -262,6 +268,8 @@ impl Parser {
 fn expand_range(mut args: Vec<String>) -> Option<String> {
     args.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
     let simple = args.len() == 2
-        && args.iter().all(|arg| arg.chars().count() == 1 && arg.chars().all(|c| c.is_ascii_alphanumeric()));
+        && args
+            .iter()
+            .all(|arg| arg.chars().count() == 1 && arg.chars().all(|c| c.is_ascii_alphanumeric()));
     simple.then(|| format!("[{}]", args.join("-")))
 }

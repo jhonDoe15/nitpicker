@@ -8,7 +8,10 @@ fn a_raw_or_diamond_construction_keeps_its_supertypes() {
     let write = |name: &str, text: &str| std::fs::write(folder.join(name), text).expect("file");
     write("src/a/Base.java", "package a; public class Base {}\n");
     write("src/a/GBase.java", "package a; public class GBase<S> {}\n");
-    write("src/a/GSub.java", "package a; public class GSub<T extends GSub<T>> extends Base {}\n");
+    write(
+        "src/a/GSub.java",
+        "package a; public class GSub<T extends GSub<T>> extends Base {}\n",
+    );
     write("src/a/Raw.java", "package a; public class Raw extends GBase {}\n");
     write(
         "src/U.java",
@@ -25,6 +28,11 @@ fn a_raw_or_diamond_construction_keeps_its_supertypes() {
         .expect("engine");
     let _ = std::fs::remove_dir_all(&folder);
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("report");
-    let lines: Vec<u64> = report["findings"].as_array().expect("findings").iter().filter_map(|found| found["line"].as_u64()).collect();
+    let lines: Vec<u64> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter_map(|found| found["line"].as_u64())
+        .collect();
     assert_eq!(lines, [3, 4, 5, 6]);
 }

@@ -5,9 +5,9 @@ mod states;
 mod swaps;
 
 use super::child::{Child, is_cover};
-use crate::typescript::support::nodes::Nodes;
 use crate::typescript::row_fetches::find::{Module, function_named};
 use crate::typescript::row_fetches::render::deferred;
+use crate::typescript::support::nodes::Nodes;
 use crate::typescript::support::words::words;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
@@ -23,8 +23,9 @@ use std::rc::Rc;
 use swaps::Site;
 
 /// Words of wrappers that show one of the things in them at a time.
-const SWITCHES: [&str; 10] =
-    ["route", "routes", "router", "step", "steps", "stepper", "carousel", "swiper", "slide", "switch"];
+const SWITCHES: [&str; 10] = [
+    "route", "routes", "router", "step", "steps", "stepper", "carousel", "swiper", "slide", "switch",
+];
 /// Attributes of a wrapper that shows what is in it only at times.
 const OPENS: [&str; 7] = ["open", "show", "isOpen", "visible", "opened", "active", "in"];
 
@@ -65,7 +66,9 @@ impl<'b> Reader<'_, '_, 'b> {
     fn has(&self, element: &JSXOpeningElement, names: &[&str]) -> bool {
         element.attributes.iter().any(|attribute| match attribute {
             JSXAttributeItem::Attribute(attribute) => names.contains(&self.text(attribute.name.span())),
-            JSXAttributeItem::SpreadAttribute(spread) => names.contains(&"key") && self.text(spread.span).contains("key"),
+            JSXAttributeItem::SpreadAttribute(spread) => {
+                names.contains(&"key") && self.text(spread.span).contains("key")
+            }
         })
     }
 
@@ -110,14 +113,18 @@ impl<'b> Reader<'_, '_, 'b> {
     fn child(&self, name: &str, known: &mut Known) -> Rc<Child> {
         let made = || {
             let mut child = Child::default();
-            function_named(self.module, name, &mut |found, callable| child = super::child::read(found, callable));
+            function_named(self.module, name, &mut |found, callable| {
+                child = super::child::read(found, callable)
+            });
             Rc::new(child)
         };
         known.entry(name.to_string()).or_insert_with(made).clone()
     }
 
     fn element(&self, id: NodeId, element: &'b JSXOpeningElement<'b>, known: &mut Known) -> Option<Stale> {
-        let JSXElementName::IdentifierReference(name) = &element.name else { return None };
+        let JSXElementName::IdentifierReference(name) = &element.name else {
+            return None;
+        };
         let props = self.props(element);
         if props.is_empty() || self.has(element, &["key", "ref"]) || !self.is_fixed(id) {
             return None;
@@ -146,7 +153,13 @@ impl<'b> Reader<'_, '_, 'b> {
                 child: name.name.to_string(),
                 prop: prop.to_string(),
                 value: self.text(value.span()).split_whitespace().collect::<Vec<_>>().join(" "),
-                setter: self.states.nodes.semantic.scoping().symbol_name(followed.state.setter).to_string(),
+                setter: self
+                    .states
+                    .nodes
+                    .semantic
+                    .scoping()
+                    .symbol_name(followed.state.setter)
+                    .to_string(),
                 copies,
             })
         })
@@ -154,10 +167,23 @@ impl<'b> Reader<'_, '_, 'b> {
 }
 
 /// The children that a component of the file keeps while it swaps a value they got.
-pub fn read<'b>(nodes: &Nodes<'b>, module: Module<'b, 'b>, body: &'b FunctionBody<'b>, known: &mut Known) -> Vec<Stale> {
+pub fn read<'b>(
+    nodes: &Nodes<'b>,
+    module: Module<'b, 'b>,
+    body: &'b FunctionBody<'b>,
+    known: &mut Known,
+) -> Vec<Stale> {
     let states = States::of(nodes, &body.statements);
-    let Some(component) = nodes.owner(body.span).filter(|_| !states.all.is_empty()) else { return Vec::new() };
-    let reader = Reader { module, states: &states, component, body: body.span, statements: &body.statements };
+    let Some(component) = nodes.owner(body.span).filter(|_| !states.all.is_empty()) else {
+        return Vec::new();
+    };
+    let reader = Reader {
+        module,
+        states: &states,
+        component,
+        body: body.span,
+        statements: &body.statements,
+    };
     let elements = nodes.within(body.span).filter_map(|(id, kind)| match kind {
         AstKind::JSXOpeningElement(element) => reader.element(id, element, known),
         _ => None,

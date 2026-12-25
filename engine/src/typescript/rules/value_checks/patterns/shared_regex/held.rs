@@ -15,14 +15,22 @@ fn literal_flags(node: Node) -> Option<String> {
         return None;
     }
     match node.get("regex") {
-        Value::Node(index) => Some(node.view.at(index).text("flags").map(|flags| flags.into_owned()).unwrap_or_default()),
+        Value::Node(index) => Some(
+            node.view
+                .at(index)
+                .text("flags")
+                .map(|flags| flags.into_owned())
+                .unwrap_or_default(),
+        ),
         _ => None,
     }
 }
 
 fn is_regexp_call(node: Node) -> bool {
     (node.is("NewExpression") || node.is("CallExpression"))
-        && node.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("RegExp"))
+        && node
+            .node("callee")
+            .is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("RegExp"))
 }
 
 fn creation_flags<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<String> {
@@ -55,7 +63,9 @@ fn property_name(member: Node) -> Option<String> {
 }
 
 fn key_name(key: Option<Node>) -> Option<String> {
-    key.filter(|key| key.is("Identifier") || key.is("PrivateIdentifier")).and_then(|key| key.name()).map(|name| name.into_owned())
+    key.filter(|key| key.is("Identifier") || key.is("PrivateIdentifier"))
+        .and_then(|key| key.name())
+        .map(|name| name.into_owned())
 }
 
 fn enclosing_class(node: Node) -> Option<Node> {
@@ -64,24 +74,47 @@ fn enclosing_class(node: Node) -> Option<Node> {
 
 fn constructor_assignment<'s>(class: Node<'s>, name: &str) -> Option<Node<'s>> {
     let members = class.node("body")?.nodes("body");
-    let constructor = members.into_iter().find(|member| member.is("MethodDefinition") && member.text("kind").as_deref() == Some("constructor"))?;
-    let statements = constructor.node("value").and_then(|value| value.node("body")).map(|body| body.nodes("body")).unwrap_or_default();
-    statements.into_iter().filter(|statement| statement.is("ExpressionStatement")).filter_map(|statement| statement.node("expression")).find_map(|expression| {
-        let left = expression.node("left").filter(|left| expression.is("AssignmentExpression") && left.is("MemberExpression"))?;
-        let on_this = left.node("object").is_some_and(|object| object.is("ThisExpression"));
-        if on_this && property_name(left).as_deref() == Some(name) { expression.node("right") } else { None }
-    })
+    let constructor = members
+        .into_iter()
+        .find(|member| member.is("MethodDefinition") && member.text("kind").as_deref() == Some("constructor"))?;
+    let statements = constructor
+        .node("value")
+        .and_then(|value| value.node("body"))
+        .map(|body| body.nodes("body"))
+        .unwrap_or_default();
+    statements
+        .into_iter()
+        .filter(|statement| statement.is("ExpressionStatement"))
+        .filter_map(|statement| statement.node("expression"))
+        .find_map(|expression| {
+            let left = expression
+                .node("left")
+                .filter(|left| expression.is("AssignmentExpression") && left.is("MemberExpression"))?;
+            let on_this = left.node("object").is_some_and(|object| object.is("ThisExpression"));
+            if on_this && property_name(left).as_deref() == Some(name) {
+                expression.node("right")
+            } else {
+                None
+            }
+        })
 }
 
 fn class_member_value<'s>(class: Node<'s>, name: &str, is_static: bool) -> Option<Node<'s>> {
     let members = class.node("body").map(|body| body.nodes("body")).unwrap_or_default();
     let member = members.into_iter().find(|member| {
-        member.is("PropertyDefinition") && !member.flag("computed") && member.flag("static") == is_static && key_name(member.node("key")).as_deref() == Some(name)
+        member.is("PropertyDefinition")
+            && !member.flag("computed")
+            && member.flag("static") == is_static
+            && key_name(member.node("key")).as_deref() == Some(name)
     });
     if let Some(value) = member.and_then(|member| member.node("value")) {
         return Some(value);
     }
-    if is_static { None } else { constructor_assignment(class, name) }
+    if is_static {
+        None
+    } else {
+        constructor_assignment(class, name)
+    }
 }
 
 fn only_definition<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<(SymbolId, Def<'s>)> {
@@ -98,8 +131,16 @@ fn variable_value<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<N
     if definition.kind != DefKind::Variable || !definition.node.node("id").is_some_and(|id| id.is("Identifier")) {
         return None;
     }
-    let writes = scopes.references(symbol).into_iter().filter(|reference| reference.write).count();
-    if writes <= 1 { definition.node.node("init") } else { None }
+    let writes = scopes
+        .references(symbol)
+        .into_iter()
+        .filter(|reference| reference.write)
+        .count();
+    if writes <= 1 {
+        definition.node.node("init")
+    } else {
+        None
+    }
 }
 
 fn object_property_value<'s>(object: Node<'s>, name: &str) -> Option<Node<'s>> {
@@ -107,14 +148,20 @@ fn object_property_value<'s>(object: Node<'s>, name: &str) -> Option<Node<'s>> {
         property.is("Property")
             && !property.flag("computed")
             && property.text("kind").as_deref() == Some("init")
-            && property.node("key").and_then(|key| key_name(Some(key)).or_else(|| string_value(Some(key)))).as_deref() == Some(name)
+            && property
+                .node("key")
+                .and_then(|key| key_name(Some(key)).or_else(|| string_value(Some(key))))
+                .as_deref()
+                == Some(name)
     })?;
     property.node("value")
 }
 
 fn this_member_value<'s>(member: Node<'s>, name: &str) -> Option<Node<'s>> {
     let class = enclosing_class(member)?;
-    let is_static = enclosing_scope(member).and_then(|scope| scope.parent()).is_some_and(|holder| holder.flag("static"));
+    let is_static = enclosing_scope(member)
+        .and_then(|scope| scope.parent())
+        .is_some_and(|holder| holder.flag("static"));
     class_member_value(class, name, is_static)
 }
 
@@ -133,18 +180,29 @@ fn member_value<'s>(scopes: &Scopes<'_, 's>, member: Node<'s>) -> Option<Node<'s
         return class_member_value(definition.node, &name, true);
     }
     let value = unwrapped(variable_value(scopes, object)?);
-    if value.is("ObjectExpression") { object_property_value(value, &name) } else { None }
+    if value.is("ObjectExpression") {
+        object_property_value(value, &name)
+    } else {
+        None
+    }
 }
 
 fn held_value<'s>(scopes: &Scopes<'_, 's>, target: Node<'s>) -> Option<Node<'s>> {
     if target.is("Identifier") {
         return variable_value(scopes, target);
     }
-    if target.is("MemberExpression") { member_value(scopes, target) } else { None }
+    if target.is("MemberExpression") {
+        member_value(scopes, target)
+    } else {
+        None
+    }
 }
 
 pub fn held_regex<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Held<'s>> {
     let value = held_value(scopes, unwrapped(node))?;
     let flag = stateful_flag(creation_flags(scopes, value))?;
-    Some(Held { creation: unwrapped(value), flag })
+    Some(Held {
+        creation: unwrapped(value),
+        flag,
+    })
 }

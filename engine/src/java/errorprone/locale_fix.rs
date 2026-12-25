@@ -1,10 +1,10 @@
 //! The fixes DefaultLocale suggests: pass a locale, or move to the call that takes one.
+use super::Context;
+use super::fix_helpers::qualify_type;
+use super::fixes::Fix;
+use super::values::value_name;
 use crate::engine::source::Up;
 use crate::java::helpers::arguments;
-use super::Context;
-use super::fixes::Fix;
-use super::fix_helpers::qualify_type;
-use super::values::value_name;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -24,12 +24,22 @@ pub const DISPLAYING: [Locale; 3] = [Locale::Root, Locale::Default, Locale::Disp
 pub fn qualify_static_import(context: &Context, at: Node, qualified: &str, fix: &mut Fix) -> String {
     let (class, name) = qualified.rsplit_once('.').unwrap_or_default();
     let scope = context.resolver.scope;
-    let imported = scope.static_single.get(name).is_some_and(|owners| owners.iter().any(|owner| owner == class))
+    let imported = scope
+        .static_single
+        .get(name)
+        .is_some_and(|owners| owners.iter().any(|owner| owner == class))
         || scope.static_on_demand.iter().any(|owner| owner == class);
     let used = |part: &Node| {
-        value_name(*part) || part.up().is_some_and(|holder| holder.kind() == "method_invocation" && holder.child_by_field_name("object").is_none())
+        value_name(*part)
+            || part.up().is_some_and(|holder| {
+                holder.kind() == "method_invocation" && holder.child_by_field_name("object").is_none()
+            })
     };
-    let mut written = context.scopes.uses(name).iter().filter(|part| part.kind() != "field_access");
+    let mut written = context
+        .scopes
+        .uses(name)
+        .iter()
+        .filter(|part| part.kind() != "field_access");
     let conflict = !context.scopes.methods(name).is_empty() || (!imported && written.any(used));
     if conflict {
         return format!("{}.{name}", qualify_type(context, at, class, fix));
@@ -43,8 +53,14 @@ fn replacement(context: &Context, at: Node, fix: &mut Fix, locale: Locale) -> St
     match locale {
         Locale::Root => "Locale.ROOT".to_string(),
         Locale::Default => "Locale.getDefault()".to_string(),
-        Locale::Format => format!("Locale.getDefault({})", qualify_static_import(context, at, "java.util.Locale.Category.FORMAT", fix)),
-        Locale::Display => format!("Locale.getDefault({})", qualify_static_import(context, at, "java.util.Locale.Category.DISPLAY", fix)),
+        Locale::Format => format!(
+            "Locale.getDefault({})",
+            qualify_static_import(context, at, "java.util.Locale.Category.FORMAT", fix)
+        ),
+        Locale::Display => format!(
+            "Locale.getDefault({})",
+            qualify_static_import(context, at, "java.util.Locale.Category.DISPLAY", fix)
+        ),
     }
 }
 
@@ -62,7 +78,11 @@ pub fn each(context: &Context, at: Node, locales: &[Locale], build: impl Fn(Fix,
 
 /// The end of what is called: the method name, or the written class of a creation.
 pub fn select_end(call: Node) -> usize {
-    let select = if call.kind() == "object_creation_expression" { call.child_by_field_name("type") } else { call.child_by_field_name("name") };
+    let select = if call.kind() == "object_creation_expression" {
+        call.child_by_field_name("type")
+    } else {
+        call.child_by_field_name("name")
+    };
     select.map_or(call.end_byte(), |select| select.end_byte())
 }
 
@@ -85,7 +105,11 @@ pub fn appended(context: &Context, call: Node, locales: &[Locale]) -> Vec<Fix> {
 }
 
 fn joined(context: &Context, nodes: &[Node]) -> String {
-    nodes.iter().map(|node| context.text(*node)).collect::<Vec<&str>>().join(", ")
+    nodes
+        .iter()
+        .map(|node| context.text(*node))
+        .collect::<Vec<&str>>()
+        .join(", ")
 }
 
 fn replaced(call: Node, text: String) -> impl Fn(Fix) -> Fix {
@@ -95,22 +119,41 @@ fn replaced(call: Node, text: String) -> impl Fn(Fix) -> Fix {
 /// `"{0}".formatted(a)` becomes `String.format(locale, "{0}", a)`.
 pub fn formatted(context: &Context, call: Node) -> Vec<Fix> {
     let given = arguments(call);
-    let receiver = call.child_by_field_name("object").map(|object| context.text(object)).unwrap_or_default();
-    each(context, call, &FORMATTING, |fix, text| replaced(call, format!("String.format({text}, {receiver}, {})", joined(context, &given)))(fix))
+    let receiver = call
+        .child_by_field_name("object")
+        .map(|object| context.text(object))
+        .unwrap_or_default();
+    each(context, call, &FORMATTING, |fix, text| {
+        replaced(
+            call,
+            format!("String.format({text}, {receiver}, {})", joined(context, &given)),
+        )(fix)
+    })
 }
 
 pub fn message_format(context: &Context, call: Node) -> Vec<Fix> {
     let given = arguments(call);
-    let Some((pattern, rest)) = given.split_first() else { return Vec::new() };
+    let Some((pattern, rest)) = given.split_first() else {
+        return Vec::new();
+    };
     each(context, call, &FORMATTING, |mut fix, text| {
         let class = qualify_type(context, call, "java.text.MessageFormat", &mut fix);
-        replaced(call, format!("new {class}({}, {text}).format({})", context.text(*pattern), joined(context, rest)))(fix)
+        replaced(
+            call,
+            format!(
+                "new {class}({}, {text}).format({})",
+                context.text(*pattern),
+                joined(context, rest)
+            ),
+        )(fix)
     })
 }
 
 pub fn resource_bundle(context: &Context, call: Node) -> Vec<Fix> {
     let first = arguments(call).first().map(|first| first.end_byte());
-    each(context, call, &PLAIN, |fix, text| first.map_or(fix.clone(), |end| fix.insert(end, format!(", {text}"))))
+    each(context, call, &PLAIN, |fix, text| {
+        first.map_or(fix.clone(), |end| fix.insert(end, format!(", {text}")))
+    })
 }
 
 /// `DateFormat.getInstance()` and the factories that take a style.
@@ -152,7 +195,10 @@ pub fn simple_date_format(context: &Context, call: Node) -> Vec<Fix> {
         Some(last) => fix.insert(last.end_byte(), format!(", {text}")),
         None => {
             let short = qualify_static_import(context, call, "java.text.DateFormat.SHORT", &mut fix);
-            replaced(call, format!("DateFormat.getDateTimeInstance({short}, {short}, {text})"))(fix)
+            replaced(
+                call,
+                format!("DateFormat.getDateTimeInstance({short}, {short}, {text})"),
+            )(fix)
         }
     })
 }
@@ -163,7 +209,10 @@ pub fn formatter(context: &Context, call: Node) -> Vec<Fix> {
     if given.len() == 1 {
         let index = context.resolver.index;
         let kind = context.resolver.type_of(given[0]);
-        let under = |above: &str| kind.as_ref().is_some_and(|kind| matches!(kind, Type::Class(..)) && index.is_subtype(&kind.erased().name(), above));
+        let under = |above: &str| {
+            kind.as_ref()
+                .is_some_and(|kind| matches!(kind, Type::Class(..)) && index.is_subtype(&kind.erased().name(), above))
+        };
         if !under("java.lang.Appendable") || under("java.io.PrintStream") {
             return Vec::new();
         }

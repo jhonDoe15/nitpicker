@@ -39,13 +39,24 @@ pub struct Tree {
 
 impl Tree {
     pub fn leaf(kind: Kind, name: String, pos: usize, end: usize) -> Tree {
-        Tree { kind, name, pos, end, code: "", children: Vec::new(), described: 0 }
+        Tree {
+            kind,
+            name,
+            pos,
+            end,
+            code: "",
+            children: Vec::new(),
+            described: 0,
+        }
     }
     pub fn text(pos: usize, end: usize) -> Tree {
         Tree::leaf(Kind::Text, String::new(), pos, end)
     }
     pub fn erroneous(name: String, pos: usize, end: usize, code: &'static str) -> Tree {
-        Tree { code, ..Tree::leaf(Kind::Erroneous, name, pos, end) }
+        Tree {
+            code,
+            ..Tree::leaf(Kind::Erroneous, name, pos, end)
+        }
     }
     /// What follows the name or reference of a tag: the text of `@param x text`, all of `@return text`.
     pub fn description(&self) -> &[Tree] {
@@ -86,7 +97,8 @@ impl DocComment {
 
 /// Whitespace as `Character.isWhitespace` has it: no-break spaces are not.
 pub fn is_space(character: char) -> bool {
-    matches!(character, '\u{1c}'..='\u{1f}') || (character.is_whitespace() && !matches!(character, '\u{a0}' | '\u{2007}' | '\u{202f}' | '\u{85}'))
+    matches!(character, '\u{1c}'..='\u{1f}')
+        || (character.is_whitespace() && !matches!(character, '\u{a0}' | '\u{2007}' | '\u{202f}' | '\u{85}'))
 }
 
 /// The text of a doc comment without its delimiters and without the leading asterisks of its lines.
@@ -128,7 +140,12 @@ fn decode(raw: &str, start: usize) -> Decoded {
         while source.get(at).map(|next| next.1) == Some('u') {
             at += 1;
         }
-        let digits: String = source[at..].iter().take(4).map(|next| next.1).take_while(char::is_ascii_hexdigit).collect();
+        let digits: String = source[at..]
+            .iter()
+            .take(4)
+            .map(|next| next.1)
+            .take_while(char::is_ascii_hexdigit)
+            .collect();
         at += digits.len();
         if digits.len() == 4 {
             let unit = u32::from_str_radix(&digits, 16).unwrap_or(0xfffd);
@@ -146,7 +163,13 @@ impl Comment {
         }
         let decoded = decode(raw, start);
         let close = decoded.len().checked_sub(2).filter(|close| *close >= 3)?;
-        let mut comment = Comment { text: Vec::new(), offsets: Vec::new(), end: decoded[close].1, limit: decoded[close].1, fixed: false };
+        let mut comment = Comment {
+            text: Vec::new(),
+            offsets: Vec::new(),
+            end: decoded[close].1,
+            limit: decoded[close].1,
+            fixed: false,
+        };
         let mut from = 3usize;
         let mut first = true;
         while from <= close {
@@ -156,7 +179,11 @@ impl Comment {
             }
             let last = to == close;
             comment.line(&decoded, from, to, first, last);
-            from = if !last && decoded[to].0 == '\r' && to + 1 < close && decoded[to + 1].0 == '\n' { to + 2 } else { to + 1 };
+            from = if !last && decoded[to].0 == '\r' && to + 1 < close && decoded[to + 1].0 == '\n' {
+                to + 2
+            } else {
+                to + 1
+            };
             first = false;
         }
         Some(comment)
@@ -188,7 +215,10 @@ impl Comment {
             begin = from;
         }
         if last {
-            if decoded[begin..to_text].iter().all(|(character, _)| *character == '*' || is_space(*character)) {
+            if decoded[begin..to_text]
+                .iter()
+                .all(|(character, _)| *character == '*' || is_space(*character))
+            {
                 begin = to_text;
             }
             self.limit = decoded[to_text].1;
@@ -210,7 +240,13 @@ impl Comment {
     /// The comment Lombok sets on a field after writing accessors from it: its text, every position at `at`.
     pub fn rewritten(text: &str, at: usize) -> Comment {
         let text: Vec<char> = text.chars().collect();
-        Comment { offsets: vec![at; text.len()], text, end: at, limit: at, fixed: true }
+        Comment {
+            offsets: vec![at; text.len()],
+            text,
+            end: at,
+            limit: at,
+            fixed: true,
+        }
     }
 
     /// Whether this is Lombok's replacement comment, whose positions all fall at the start of the field.

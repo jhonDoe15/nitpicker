@@ -24,7 +24,8 @@ const PRISMA_PACKAGES: [&str; 2] = [".prisma/client", "@prisma/client"];
 const REDIS_PACKAGES: [&str; 2] = ["@redis/client", "redis"];
 const IOREDIS: &str = "ioredis";
 const MAX_BASES: usize = 12;
-static NODE_REDIS_COMMANDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"/client/commands\.d\.ts$").expect("pattern"));
+static NODE_REDIS_COMMANDS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"/client/commands\.d\.ts$").expect("pattern"));
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Orm {
@@ -53,12 +54,20 @@ struct Found {
 
 impl Found {
     fn plain(orm: Orm) -> Found {
-        Found { orm, entity: None, model: None }
+        Found {
+            orm,
+            entity: None,
+            model: None,
+        }
     }
 }
 
 fn object_flags_of(kind: &Type) -> u32 {
-    if kind.flags & type_flags::OBJECT != 0 { kind.object_flags } else { 0 }
+    if kind.flags & type_flags::OBJECT != 0 {
+        kind.object_flags
+    } else {
+        0
+    }
 }
 
 impl Types {
@@ -71,7 +80,10 @@ impl Types {
 
     fn is_named_client(&mut self, kind: &Type, name: &str, packages: &[&str]) -> bool {
         let named = self.symbol(kind).is_some_and(|symbol| symbol.name == name);
-        named && self.declared_package(kind).is_some_and(|package| packages.contains(&package.as_str()))
+        named
+            && self
+                .declared_package(kind)
+                .is_some_and(|package| packages.contains(&package.as_str()))
     }
 
     /// `repositoryEntity`: the entity type argument of the TypeORM `Repository` the type is or extends.
@@ -84,7 +96,11 @@ impl Types {
             let repository = self.symbol(&kind).is_some_and(|symbol| symbol.name == "Repository");
             if repository && package.is_some_and(|package| TYPEORM_PACKAGES.contains(&package.as_str())) {
                 let reference = object_flags_of(&kind) & object_flags::REFERENCE != 0;
-                return if reference { self.type_arguments(&kind).into_iter().next() } else { None };
+                return if reference {
+                    self.type_arguments(&kind).into_iter().next()
+                } else {
+                    None
+                };
             }
             if pending.len() < MAX_BASES && object_flags_of(&kind) & object_flags::CLASS_OR_INTERFACE != 0 {
                 pending.extend(self.base_types(&kind));
@@ -103,19 +119,37 @@ impl<'v> Ask<'_, '_, 'v> {
         if TYPEORM_PACKAGES.contains(&package) && owner == Some("Repository") {
             let found = self.type_of(receiver)?;
             let entity = self.types.borrow_mut().repository_entity(&found)?;
-            return Some(Found { orm: Orm::Typeorm, entity: Some(entity), model: None });
+            return Some(Found {
+                orm: Orm::Typeorm,
+                entity: Some(entity),
+                model: None,
+            });
         }
-        if let Some(model) = owner.and_then(|owner| owner.strip_suffix("Delegate")).filter(|_| PRISMA_PACKAGES.contains(&package)) {
-            let object = receiver.node("object").filter(|_| receiver.is("MemberExpression") && !receiver.flag("computed"))?;
+        if let Some(model) = owner
+            .and_then(|owner| owner.strip_suffix("Delegate"))
+            .filter(|_| PRISMA_PACKAGES.contains(&package))
+        {
+            let object = receiver
+                .node("object")
+                .filter(|_| receiver.is("MemberExpression") && !receiver.flag("computed"))?;
             let client = self.type_of(object)?;
-            let plain = self.types.borrow_mut().is_named_client(&client, "PrismaClient", &PRISMA_PACKAGES);
-            return plain.then(|| Found { orm: Orm::Prisma, entity: None, model: Some(model.to_string()) });
+            let plain = self
+                .types
+                .borrow_mut()
+                .is_named_client(&client, "PrismaClient", &PRISMA_PACKAGES);
+            return plain.then(|| Found {
+                orm: Orm::Prisma,
+                entity: None,
+                model: Some(model.to_string()),
+            });
         }
         if package == IOREDIS {
             let found = self.type_of(receiver)?;
             let mut types = self.types.borrow_mut();
             let kind = types.non_nullable(&found)?;
-            return types.is_named_client(&kind, "Redis", &[IOREDIS]).then(|| Found::plain(Orm::Ioredis));
+            return types
+                .is_named_client(&kind, "Redis", &[IOREDIS])
+                .then(|| Found::plain(Orm::Ioredis));
         }
         let command = REDIS_PACKAGES.contains(&package) && NODE_REDIS_COMMANDS.is_match(&file.replace('\\', "/"));
         command.then(|| Found::plain(Orm::NodeRedis))
@@ -123,21 +157,39 @@ impl<'v> Ask<'_, '_, 'v> {
 
     /// `ormCall`.
     pub fn orm_call(&self, call: Node<'v>) -> Option<OrmCall<'v>> {
-        let callee = call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
+        let callee = call
+            .node("callee")
+            .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
         let receiver = callee.node("object")?;
         let (declaration, method) = {
             let mut types = self.types.borrow_mut();
             let compiler = compiler_call(&mut types, call)?;
-            let name = compiler.child("expression").filter(|callee| callee.is(k::PROPERTY_ACCESS_EXPRESSION))?.child("name")?;
+            let name = compiler
+                .child("expression")
+                .filter(|callee| callee.is(k::PROPERTY_ACCESS_EXPRESSION))?
+                .child("name")?;
             (callee_declaration(&mut types, &name)?, name.text()?)
         };
         let file = declaration.path.to_string();
         let package = self.types.borrow_mut().declaring_package(&file)?;
         let owner = container_name(&declaration);
         let found = self.found_of(receiver, &file, &package, owner.as_deref())?;
-        let versioned = if found.orm == Orm::Prisma { "@prisma/client" } else { package.as_str() };
+        let versioned = if found.orm == Orm::Prisma {
+            "@prisma/client"
+        } else {
+            package.as_str()
+        };
         let version = package_version(&file, versioned);
-        Some(OrmCall { orm: found.orm, version, method, receiver, entity: found.entity, model: found.model, declaration_file: file, package })
+        Some(OrmCall {
+            orm: found.orm,
+            version,
+            method,
+            receiver,
+            entity: found.entity,
+            model: found.model,
+            declaration_file: file,
+            package,
+        })
     }
 }
 
@@ -147,9 +199,13 @@ impl Ask<'_, '_, '_> {
         match (orm.orm, &orm.entity, &orm.model) {
             (Orm::Typeorm, Some(entity), _) => {
                 let dependencies = project_dependencies(self.context.file.path);
-                self.types.borrow_mut().typeorm_key_column(entity, property, &dependencies)
+                self.types
+                    .borrow_mut()
+                    .typeorm_key_column(entity, property, &dependencies)
             }
-            (Orm::Prisma, _, Some(model)) => prisma::prisma_key(&prisma::prisma_schema(&orm.declaration_file)?, model, property),
+            (Orm::Prisma, _, Some(model)) => {
+                prisma::prisma_key(&prisma::prisma_schema(&orm.declaration_file)?, model, property)
+            }
             _ => None,
         }
     }

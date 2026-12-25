@@ -14,14 +14,20 @@ static LOG_CHECK: LazyLock<Regex> = LazyLock::new(|| {
 
 fn callee<'t>(source: &Source<'t>, call: At) -> Option<&'t str> {
     let called = source.tree.bare(source.tree.child(call, 0)?);
-    let name = if source.tree.kind(called) == Kind::Member { source.tree.last_child(called)? } else { called };
+    let name = if source.tree.kind(called) == Kind::Member {
+        source.tree.last_child(called)?
+    } else {
+        called
+    };
     Some(source.written(name))
 }
 
 fn hook(source: &Source, at: At) -> bool {
     let at = source.tree.bare(at);
     let named = callee(source, at).filter(|_| source.tree.kind(at) == Kind::Call);
-    let after = named.and_then(|name| name.strip_prefix("use")).and_then(|rest| rest.chars().next());
+    let after = named
+        .and_then(|name| name.strip_prefix("use"))
+        .and_then(|rest| rest.chars().next());
     !source.java && after.is_some_and(char::is_uppercase)
 }
 
@@ -47,14 +53,21 @@ fn logger(source: &Source, mut at: At) -> bool {
 
 fn logs(source: &Source, call: At) -> bool {
     let tree = &source.tree;
-    let called = tree.child(call, 0).filter(|_| tree.kind(call) == Kind::Call).map(|called| tree.bare(called));
-    let receiver = called.filter(|called| tree.kind(*called) == Kind::Member).and_then(|called| tree.child(called, 0));
+    let called = tree
+        .child(call, 0)
+        .filter(|_| tree.kind(call) == Kind::Call)
+        .map(|called| tree.bare(called));
+    let receiver = called
+        .filter(|called| tree.kind(*called) == Kind::Member)
+        .and_then(|called| tree.child(called, 0));
     receiver.is_some_and(|receiver| logger(source, receiver))
 }
 
 fn checks_a_log(source: &Source, at: At) -> bool {
     let tree = &source.tree;
-    let test = tree.child(at, 0).filter(|_| tree.kind(at) == Kind::If && tree.child(at, 2).is_none());
+    let test = tree
+        .child(at, 0)
+        .filter(|_| tree.kind(at) == Kind::If && tree.child(at, 2).is_none());
     test.is_some_and(|test| {
         let mut calls = tree.within(test).filter(|inner| tree.kind(*inner) == Kind::Call);
         calls.any(|call| callee(source, call).is_some_and(|name| LOG_CHECK.is_match(name)))
@@ -62,7 +75,10 @@ fn checks_a_log(source: &Source, at: At) -> bool {
 }
 
 pub fn behind_a_log_check(source: &Source, block: &Block) -> bool {
-    let own = source.tree.above(block.first()).take_while(|up| !source.tree.is(*up, FUNCTIONS));
+    let own = source
+        .tree
+        .above(block.first())
+        .take_while(|up| !source.tree.is(*up, FUNCTIONS));
     own.into_iter().any(|up| checks_a_log(source, up))
 }
 
@@ -71,7 +87,9 @@ fn only_logs(source: &Source, at: At) -> bool {
     match tree.kind(at) {
         Kind::Block => tree.child(at, 0).is_some() && tree.children(at).all(|inner| only_logs(source, inner)),
         Kind::If => tree.child(at, 2).is_none() && tree.child(at, 1).is_some_and(|then| only_logs(source, then)),
-        Kind::Expression => tree.child(at, 0).is_some_and(|written| logs(source, tree.bare(written))),
+        Kind::Expression => tree
+            .child(at, 0)
+            .is_some_and(|written| logs(source, tree.bare(written))),
         _ => false,
     }
 }
@@ -101,7 +119,9 @@ pub fn is(source: &Source, statement: At) -> bool {
     let tree = &source.tree;
     match tree.kind(statement) {
         Kind::Declaration => {
-            let declared = tree.children(statement).filter(|child| tree.kind(*child) == Kind::Declarator);
+            let declared = tree
+                .children(statement)
+                .filter(|child| tree.kind(*child) == Kind::Declarator);
             let mut values = declared.filter_map(|declarator| tree.child(declarator, 1));
             values.all(|value| reads(source, value) || hook(source, value))
         }

@@ -3,10 +3,10 @@
 //! `<samp>`. Text, a child expression of an element, and the values of the attributes the default include patterns
 //! name are checked: any element's `aria-label`, `aria-description`, `aria-details` and `aria-errormessage`, a
 //! lowercase tag's `placeholder` and `title`, and `img`'s `alt`.
-use crate::typescript::strings::is_space;
 use super::Run;
 use super::checks::{is_letter, text_of};
 use crate::typescript::rules::support::view::{Node, View};
+use crate::typescript::strings::is_space;
 
 pub const RULE: &str = "formatjs/no-literal-string-in-jsx";
 const CONTAINER: &str = "JSXExpressionContainer";
@@ -22,7 +22,10 @@ pub fn check(run: &mut Run, view: &View) {
             "JSXAttribute" if is_included(node) => attribute(run, node),
             "JSXText" if node.text("value").is_some_and(|text| !text.chars().all(is_space)) => report(run, node),
             CONTAINER if node.parent().is_some_and(|parent| parent.is("JSXElement")) => {
-                if let Some(expression) = node.node(EXPRESSION).filter(|expression| !expression.is("JSXEmptyExpression")) {
+                if let Some(expression) = node
+                    .node(EXPRESSION)
+                    .filter(|expression| !expression.is("JSXEmptyExpression"))
+                {
                     expression_text(run, expression);
                 }
             }
@@ -35,7 +38,11 @@ fn attribute(run: &mut Run, node: Node) {
     let Some(value) = node.node("value") else { return };
     if value.is(LITERAL) && value.text("value").is_some_and(|text| !text.is_empty()) {
         report(run, node);
-    } else if let Some(expression) = value.node(EXPRESSION).filter(|_| value.is(CONTAINER)).filter(|expression| !expression.is("JSXEmptyExpression")) {
+    } else if let Some(expression) = value
+        .node(EXPRESSION)
+        .filter(|_| value.is(CONTAINER))
+        .filter(|expression| !expression.is("JSXEmptyExpression"))
+    {
         expression_text(run, expression);
     }
 }
@@ -65,7 +72,9 @@ fn templated(node: Node) -> bool {
     let quasis = node.nodes("quasis");
     match quasis.as_slice() {
         [quasi] => match quasi.get("value") {
-            crate::typescript::rules::support::view::Value::Node(at) => quasi.view.at(at).text("raw").is_some_and(|raw| !raw.is_empty()),
+            crate::typescript::rules::support::view::Value::Node(at) => {
+                quasi.view.at(at).text("raw").is_some_and(|raw| !raw.is_empty())
+            }
             _ => false,
         },
         _ => true,
@@ -76,21 +85,46 @@ fn templated(node: Node) -> bool {
 fn tag_name(name: Node) -> Option<String> {
     match name.kind() {
         "JSXIdentifier" => Some(name.text("name")?.into_owned()),
-        "JSXMemberExpression" => Some(format!("{}.{}", tag_name(name.node("object")?)?, name.node("property")?.text("name")?)),
-        "JSXNamespacedName" => Some(format!("{}:{}", name.node("namespace")?.text("name")?, name.node("name")?.text("name")?)),
+        "JSXMemberExpression" => Some(format!(
+            "{}.{}",
+            tag_name(name.node("object")?)?,
+            name.node("property")?.text("name")?
+        )),
+        "JSXNamespacedName" => Some(format!(
+            "{}:{}",
+            name.node("namespace")?.text("name")?,
+            name.node("name")?.text("name")?
+        )),
         _ => None,
     }
 }
 
 /// The default include patterns, which picomatch reads as `*` for any tag, `[a-z]*([a-z0-9])` for a lowercase name.
 fn is_included(attribute: Node) -> bool {
-    let Some(name) = attribute.node("name") else { return false };
-    let local = if name.is("JSXNamespacedName") { name.node("name") } else { Some(name) };
-    let Some(prop) = local.and_then(|local| local.text("name")) else { return false };
-    let tag = attribute.parent().and_then(|opening| opening.node("name")).and_then(tag_name).unwrap_or_default();
-    let lowercase = tag.chars().next().is_some_and(|first| first.is_ascii_lowercase()) && tag.chars().all(|character| character.is_ascii_lowercase() || character.is_ascii_digit());
-    matches!(prop.as_ref(), "aria-label" | "aria-description" | "aria-details" | "aria-errormessage")
-        || (lowercase && matches!(prop.as_ref(), "placeholder" | "title"))
+    let Some(name) = attribute.node("name") else {
+        return false;
+    };
+    let local = if name.is("JSXNamespacedName") {
+        name.node("name")
+    } else {
+        Some(name)
+    };
+    let Some(prop) = local.and_then(|local| local.text("name")) else {
+        return false;
+    };
+    let tag = attribute
+        .parent()
+        .and_then(|opening| opening.node("name"))
+        .and_then(tag_name)
+        .unwrap_or_default();
+    let lowercase = tag.chars().next().is_some_and(|first| first.is_ascii_lowercase())
+        && tag
+            .chars()
+            .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit());
+    matches!(
+        prop.as_ref(),
+        "aria-label" | "aria-description" | "aria-details" | "aria-errormessage"
+    ) || (lowercase && matches!(prop.as_ref(), "placeholder" | "title"))
         || (tag == "img" && prop == "alt")
 }
 
@@ -103,9 +137,16 @@ fn report(run: &mut Run, node: Node) {
 
 /// `dropCodeSamples`: the nearest element or attribute at or above the node is a `code`, `pre`, `kbd` or `samp` element.
 fn in_code_sample(node: Node) -> bool {
-    let nearest = std::iter::once(node).chain(node.ancestors()).find(|node| node.is("JSXElement") || node.is("JSXAttribute"));
-    let name = nearest.filter(|element| element.is("JSXElement")).and_then(|element| element.node("openingElement")).and_then(|opening| opening.node("name"));
-    name.filter(|name| name.is("JSXIdentifier")).and_then(|name| name.text("name")).is_some_and(|name| CODE_ELEMENTS.contains(&name.as_ref()))
+    let nearest = std::iter::once(node)
+        .chain(node.ancestors())
+        .find(|node| node.is("JSXElement") || node.is("JSXAttribute"));
+    let name = nearest
+        .filter(|element| element.is("JSXElement"))
+        .and_then(|element| element.node("openingElement"))
+        .and_then(|opening| opening.node("name"));
+    name.filter(|name| name.is("JSXIdentifier"))
+        .and_then(|name| name.text("name"))
+        .is_some_and(|name| CODE_ELEMENTS.contains(&name.as_ref()))
 }
 
 /// The symbols the preset's filter decodes by name; any other name stays as written.
@@ -163,13 +204,17 @@ fn entity(text: &str) -> Option<(usize, String)> {
             _ if !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()) => (digits, 10),
             _ => return None,
         };
-        match u32::from_str_radix(digits, radix).ok().filter(|code| *code <= MAX_CODE_POINT) {
+        match u32::from_str_radix(digits, radix)
+            .ok()
+            .filter(|code| *code <= MAX_CODE_POINT)
+        {
             Some(code) => char::from_u32(code).map(String::from).unwrap_or_default(),
             None => text[..length].to_string(),
         }
     } else {
         let mut characters = inner.chars();
-        let named = characters.next().is_some_and(|first| first.is_ascii_alphabetic()) && characters.all(|character| character.is_ascii_alphanumeric());
+        let named = characters.next().is_some_and(|first| first.is_ascii_alphabetic())
+            && characters.all(|character| character.is_ascii_alphanumeric());
         if !named {
             return None;
         }

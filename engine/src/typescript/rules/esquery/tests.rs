@@ -3,7 +3,11 @@ use super::{AttrOp, AttrValue, Op, Sel};
 use serde_json::{Value as Json, json};
 
 fn number(value: f64) -> Json {
-    if value.fract() == 0.0 && value.abs() < 1e15 { json!(value as i64) } else { json!(value) }
+    if value.fract() == 0.0 && value.abs() < 1e15 {
+        json!(value as i64)
+    } else {
+        json!(value)
+    }
 }
 
 fn side(sel: &(Sel, bool)) -> Json {
@@ -49,7 +53,9 @@ fn tree(sel: &Sel) -> Json {
                     AttrValue::Text(text) => json!({"type": "literal", "value": text}),
                     AttrValue::Number(value) => json!({"type": "literal", "value": number(*value)}),
                     AttrValue::Type(kind) => json!({"type": "type", "value": kind}),
-                    AttrValue::Regex { pattern, flags } => json!({"type": "regexp", "value": {"regex": pattern, "flags": flags}}),
+                    AttrValue::Regex { pattern, flags } => {
+                        json!({"type": "regexp", "value": {"regex": pattern, "flags": flags}})
+                    }
                 };
             }
             found
@@ -67,7 +73,10 @@ fn without_loose_subjects(tree: &mut Json, kept: bool) {
     if !kept {
         fields.remove("subject");
     }
-    let binary = matches!(fields.get("type").and_then(Json::as_str), Some("child" | "descendant" | "sibling" | "adjacent"));
+    let binary = matches!(
+        fields.get("type").and_then(Json::as_str),
+        Some("child" | "descendant" | "sibling" | "adjacent")
+    );
     for (key, value) in fields.iter_mut() {
         match value {
             Json::Array(items) => items.iter_mut().for_each(|item| without_loose_subjects(item, false)),

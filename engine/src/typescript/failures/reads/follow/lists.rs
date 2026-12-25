@@ -9,8 +9,17 @@ use oxc_ast::AstKind;
 use oxc_ast::ast::{AssignmentTarget, CallExpression, Expression, SimpleAssignmentTarget};
 use oxc_span::Span;
 
-const SAME_ITEMS: &[&str] =
-    &["slice", "sort", "reverse", "toSorted", "toReversed", "values", "keys", "entries", "flat"];
+const SAME_ITEMS: &[&str] = &[
+    "slice",
+    "sort",
+    "reverse",
+    "toSorted",
+    "toReversed",
+    "values",
+    "keys",
+    "entries",
+    "flat",
+];
 pub(super) const EACH: &[&str] = &["map", "flatMap", "forEach"];
 const KEEPS: &[&str] = &["not", "notIn", "NOT", "$nin", "$not", "$ne"];
 
@@ -23,9 +32,19 @@ impl<'b> Run<'_, 'b> {
                 if let Some(each) = argument(call, 0) {
                     self.skip_each(call, each);
                 }
-                if name == "forEach" { Value::unknown() } else { Value { rebuilt: Some(Rebuilt::List), ..list } }
+                if name == "forEach" {
+                    Value::unknown()
+                } else {
+                    Value {
+                        rebuilt: Some(Rebuilt::List),
+                        ..list
+                    }
+                }
             }
-            "filter" => Value { rebuilt: Some(Rebuilt::List), ..list },
+            "filter" => Value {
+                rebuilt: Some(Rebuilt::List),
+                ..list
+            },
             _ if SAME_ITEMS.contains(&name) => list,
             "some" | "includes" => Value::flag(false, true),
             "every" => Value::flag(true, true),
@@ -125,15 +144,25 @@ impl<'b> Run<'_, 'b> {
         let nodes = self.nodes;
         let called = Called::of(call, nodes.text(call.span));
         let is_list = |value: &Value| value.own && value.is_list();
-        let takes_all = nodes.names(call.span).any(|name| self.known.get(&name).is_some_and(is_list));
+        let takes_all = nodes
+            .names(call.span)
+            .any(|name| self.known.get(&name).is_some_and(is_list));
         if called.is_stored_change() && takes_all && is_awaited(nodes, call) {
-            self.note(What::Skipped { called, list: call.span }, call.span.start);
+            self.note(
+                What::Skipped {
+                    called,
+                    list: call.span,
+                },
+                call.span.start,
+            );
         }
     }
 
     fn uses_item(&self, call: Span, region: Span) -> bool {
         let scoping = self.nodes.semantic.scoping();
-        self.nodes.names(call).any(|name| region.contains_inclusive(scoping.symbol_span(name)))
+        self.nodes
+            .names(call)
+            .any(|name| region.contains_inclusive(scoping.symbol_span(name)))
     }
 
     /// One call for all items, whose list of ids has nothing in it.

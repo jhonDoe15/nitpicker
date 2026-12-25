@@ -17,13 +17,23 @@ pub struct Names<'a> {
 
 pub fn plain(name: &str) -> String {
     let last = name.rsplit('.').next().unwrap_or(name);
-    last.chars().filter(|letter| letter.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+    last.chars()
+        .filter(|letter| letter.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 impl<'a> Names<'a> {
     pub fn new(eval: &Eval<'a>) -> Names<'a> {
-        let tables = Tables { index: &eval.program.index, ids: RefCell::default(), lineages: RefCell::default() };
-        Names { tables, classes: RefCell::default() }
+        let tables = Tables {
+            index: &eval.program.index,
+            ids: RefCell::default(),
+            lineages: RefCell::default(),
+        };
+        Names {
+            tables,
+            classes: RefCell::default(),
+        }
     }
 
     pub fn table(&self, eval: &Eval, table: &str) -> Option<Arc<str>> {
@@ -32,13 +42,19 @@ impl<'a> Names<'a> {
             return known.clone();
         }
         let classes = eval.program.index.project_classes();
-        let named = classes.iter().filter(|class| stored(class) && self.tables.is_table(&class.class.name, table));
+        let named = classes
+            .iter()
+            .filter(|class| stored(class) && self.tables.is_table(&class.class.name, table));
         let mut found: Vec<Arc<str>> = named.map(|class| class.class.name.clone()).collect();
         if found.is_empty() {
             let same = classes.iter().filter(|class| plain(simple(&class.class.name)) == key);
             found.extend(same.map(|class| class.class.name.clone()));
         }
-        let only = if let [only] = &found[..] { Some(only.clone()) } else { None };
+        let only = if let [only] = &found[..] {
+            Some(only.clone())
+        } else {
+            None
+        };
         self.classes.borrow_mut().insert(key, only.clone());
         only
     }
@@ -49,7 +65,10 @@ impl<'a> Names<'a> {
 
     pub fn property(&self, eval: &Eval, class: &Arc<str>, name: &str) -> Option<Column> {
         let own = eval.lineage(class);
-        let fields = own.iter().flat_map(|loaded| &loaded.class.fields).filter(|field| field.access & ACC_STATIC == 0);
+        let fields = own
+            .iter()
+            .flat_map(|loaded| &loaded.class.fields)
+            .filter(|field| field.access & ACC_STATIC == 0);
         let mut found: Vec<_> = fields.filter(|field| plain(&field.name) == plain(name)).collect();
         found.truncate(1);
         found.first().map(|field| Column::of(class, &field.name))
@@ -57,7 +76,10 @@ impl<'a> Names<'a> {
 
     pub fn stored_as(&self, eval: &Eval, class: &Arc<str>, column: &str) -> Option<Column> {
         let own = eval.lineage(class);
-        let fields = own.iter().flat_map(|loaded| &loaded.class.fields).filter(|field| holds_moments(&field.desc));
+        let fields = own
+            .iter()
+            .flat_map(|loaded| &loaded.class.fields)
+            .filter(|field| holds_moments(&field.desc));
         let mut named = fields.filter(|field| self.tables.column(class, &field.name) == plain(column));
         named.next().map(|field| Column::of(class, &field.name))
     }
@@ -67,12 +89,17 @@ impl<'a> Names<'a> {
         let element = eval.ask_field(class, &column.name, |_, field| {
             element_type(field.signature.as_deref()).or_else(|| object_name(&field.desc).map(String::from))
         });
-        element.flatten().filter(|name| eval.program.index.is_project(name)).map(Arc::from)
+        element
+            .flatten()
+            .filter(|name| eval.program.index.is_project(name))
+            .map(Arc::from)
     }
 
     pub fn path(&self, eval: &Eval, class: &Arc<str>, path: &[&str]) -> Option<Column> {
         let (last, before) = path.split_last()?;
-        let owner = before.iter().try_fold(class.clone(), |class, name| self.inside(eval, &class, name))?;
+        let owner = before
+            .iter()
+            .try_fold(class.clone(), |class, name| self.inside(eval, &class, name))?;
         self.property(eval, &owner, last)
     }
 

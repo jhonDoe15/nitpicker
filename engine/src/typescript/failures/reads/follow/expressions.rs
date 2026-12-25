@@ -14,7 +14,8 @@ impl<'b> Run<'_, 'b> {
     pub(super) fn value(&mut self, expression: &'b Expression<'b>) -> Value {
         let value = self.worked_out(expression);
         if value.rebuilt.is_some() {
-            self.worth.insert(expression.get_inner_expression().span(), value.clone());
+            self.worth
+                .insert(expression.get_inner_expression().span(), value.clone());
         }
         value
     }
@@ -61,9 +62,10 @@ impl<'b> Run<'_, 'b> {
             Expression::UnaryExpression(unary) => self.not(unary.operator, &unary.argument),
             Expression::BinaryExpression(binary) => self.compared(binary),
             Expression::AssignmentExpression(set) => self.assign(set),
-            Expression::SequenceExpression(sequence) => {
-                sequence.expressions.iter().fold(Value::unknown(), |_, each| self.value(each))
-            }
+            Expression::SequenceExpression(sequence) => sequence
+                .expressions
+                .iter()
+                .fold(Value::unknown(), |_, each| self.value(each)),
             Expression::TemplateLiteral(template) => {
                 template.expressions.iter().for_each(|each| drop(self.value(each)));
                 Value::unknown()
@@ -84,7 +86,10 @@ impl<'b> Run<'_, 'b> {
         }
         if base.own && base.is_missing() {
             if member.optional() {
-                return Value { is_cut: true, ..Value::empty(Empty::Undefined, true) };
+                return Value {
+                    is_cut: true,
+                    ..Value::empty(Empty::Undefined, true)
+                };
             }
             self.has_thrown = true;
             return Value::unknown();
@@ -141,7 +146,11 @@ impl<'b> Run<'_, 'b> {
                 }
             }
         }
-        if is_rebuilt { Value::rebuilt(Rebuilt::Object) } else { Value::unknown() }
+        if is_rebuilt {
+            Value::rebuilt(Rebuilt::Object)
+        } else {
+            Value::unknown()
+        }
     }
 
     pub(super) fn bind(&mut self, pattern: &'b BindingPattern<'b>, value: Value) {
@@ -154,7 +163,14 @@ impl<'b> Run<'_, 'b> {
             }
             BindingPattern::AssignmentPattern(given) => {
                 let is_left_out = value.kind == Kind::Empty(Empty::Undefined) && value.own;
-                let value = if is_left_out { Value { own: true, ..self.value(&given.right) } } else { value };
+                let value = if is_left_out {
+                    Value {
+                        own: true,
+                        ..self.value(&given.right)
+                    }
+                } else {
+                    value
+                };
                 self.bind(&given.left, value);
             }
             BindingPattern::ObjectPattern(object) => {
@@ -162,7 +178,10 @@ impl<'b> Run<'_, 'b> {
                 for property in &object.properties {
                     let name = property.key.static_name();
                     let name = name.as_ref().and_then(|name| name.as_str());
-                    self.bind(&property.value, name.map_or_else(Value::unknown, |name| value.member(name)));
+                    self.bind(
+                        &property.value,
+                        name.map_or_else(Value::unknown, |name| value.member(name)),
+                    );
                 }
             }
             BindingPattern::ArrayPattern(list) => {
@@ -187,13 +206,19 @@ impl<'b> Run<'_, 'b> {
             self.set_member(&set.left);
             return value;
         };
-        let Some(symbol) = self.nodes.symbol(name) else { return self.value(&set.right) };
+        let Some(symbol) = self.nodes.symbol(name) else {
+            return self.value(&set.right);
+        };
         let before = self.known.get(&symbol).cloned().unwrap_or_else(Value::unknown);
         let is_open = match set.operator {
             AssignmentOperator::Assign => true,
             AssignmentOperator::LogicalOr | AssignmentOperator::LogicalNullish => {
                 let needs = set.operator.to_logical_operator() == Some(LogicalOperator::Or);
-                let is_open = if needs { before.truth() == Some(false) } else { before.is_missing() };
+                let is_open = if needs {
+                    before.truth() == Some(false)
+                } else {
+                    before.is_missing()
+                };
                 if !is_open || !before.own {
                     self.maybe(set.span.start, 0, |run| run.value(&set.right));
                     return before;
@@ -203,7 +228,11 @@ impl<'b> Run<'_, 'b> {
             _ => false,
         };
         let was_plain = set.operator.is_assign();
-        let value = if was_plain { self.value(&set.right) } else { self.because(|run| run.value(&set.right)) };
+        let value = if was_plain {
+            self.value(&set.right)
+        } else {
+            self.because(|run| run.value(&set.right))
+        };
         if before.own {
             self.takes_place(&value);
         }
@@ -216,7 +245,10 @@ impl<'b> Run<'_, 'b> {
 
     /// `settings.theme = theme` changes the empty value itself.
     fn set_member(&mut self, target: &'b AssignmentTarget<'b>) {
-        let Some(member) = target.as_simple_assignment_target().and_then(|target| target.as_member_expression()) else {
+        let Some(member) = target
+            .as_simple_assignment_target()
+            .and_then(|target| target.as_member_expression())
+        else {
             return;
         };
         let value = self.value(member.object());
@@ -226,7 +258,11 @@ impl<'b> Run<'_, 'b> {
         if let Kind::Empty(kind @ (Empty::List | Empty::Object(_))) = &value.kind
             && value.own
         {
-            let rebuilt = if *kind == Empty::List { Rebuilt::List } else { Rebuilt::Object };
+            let rebuilt = if *kind == Empty::List {
+                Rebuilt::List
+            } else {
+                Rebuilt::Object
+            };
             self.rebuild(member.object(), rebuilt);
         }
     }
@@ -247,7 +283,9 @@ impl<'b> Run<'_, 'b> {
                     self.value(&spread.argument);
                     Value::unknown()
                 }
-                argument => argument.as_expression().map_or_else(Value::unknown, |given| self.argument(given)),
+                argument => argument
+                    .as_expression()
+                    .map_or_else(Value::unknown, |given| self.argument(given)),
             });
         }
         values

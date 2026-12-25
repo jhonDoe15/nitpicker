@@ -29,7 +29,9 @@ struct FileFacts {
 /// the snippets of both agree.
 pub fn parse_units(text: &str, display: &str) -> Result<Vec<Unit>, String> {
     let mut parser = tree_sitter::Parser::new();
-    parser.set_language(&tree_sitter_java::LANGUAGE.into()).map_err(|problem| problem.to_string())?;
+    parser
+        .set_language(&tree_sitter_java::LANGUAGE.into())
+        .map_err(|problem| problem.to_string())?;
     let tree = parser.parse(text, None).ok_or("the parser gave no tree")?;
     if !crate::engine::guard::within_limit(&tree) {
         return Err(crate::engine::guard::TOO_DEEP.to_string());
@@ -49,12 +51,18 @@ pub fn write_facts(files: &[(String, String)], out: &mut dyn std::io::Write) -> 
                     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
                     let text = String::from_utf8_lossy(&bytes);
                     let near_duplicate_units = parse_units(&text, display)?;
-                    let facts = FileFacts { path: display.clone(), near_duplicate_units, definitions: definitions::read(&text) };
+                    let facts = FileFacts {
+                        path: display.clone(),
+                        near_duplicate_units,
+                        definitions: definitions::read(&text),
+                    };
                     Ok::<String, String>(serde_json::to_string(&facts).expect("json"))
                 };
-                crate::engine::guard::file("java-reuse", display, line).and_then(|line| line).unwrap_or_else(|reason| {
-                    report::fact_hand_back_line(display, report::Reason::Unparsed, Some(&reason)).to_string()
-                })
+                crate::engine::guard::file("java-reuse", display, line)
+                    .and_then(|line| line)
+                    .unwrap_or_else(|reason| {
+                        report::fact_hand_back_line(display, report::Reason::Unparsed, Some(&reason)).to_string()
+                    })
             })
             .collect();
         for line in lines {

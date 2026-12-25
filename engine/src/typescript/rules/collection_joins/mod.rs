@@ -61,11 +61,20 @@ pub struct Joins<'c, 'a, 's> {
 
 fn message(orm: Orm, first: &str, second: &str) -> String {
     let advice = match orm {
-        Orm::TypeOrm => "Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all.",
-        Orm::Sequelize => "Load the collections in separate queries: separate: true on the hasMany include, or one query per collection in Promise.all.",
-        Orm::MikroOrm => "Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection.",
+        Orm::TypeOrm => {
+            "Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all."
+        }
+        Orm::Sequelize => {
+            "Load the collections in separate queries: separate: true on the hasMany include, or one query per collection in Promise.all."
+        }
+        Orm::MikroOrm => {
+            "Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection."
+        }
     };
-    format!("{} {advice} {EXCEPTION}", PRODUCT.replace("{{first}}", first).replace("{{second}}", second))
+    format!(
+        "{} {advice} {EXCEPTION}",
+        PRODUCT.replace("{{first}}", first).replace("{{second}}", second)
+    )
 }
 
 impl<'s> Joins<'_, '_, 's> {
@@ -80,9 +89,15 @@ impl<'s> Joins<'_, '_, 's> {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     let load_strategy = LoadStrategy::from_setting(context.setting(&format!("{RULE}.load-strategy")));
-    let joins = Joins { scopes, types, load_strategy };
+    let joins = Joins {
+        scopes,
+        types,
+        load_strategy,
+    };
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         for site in joins.sites(node) {

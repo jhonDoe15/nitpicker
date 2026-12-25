@@ -44,7 +44,9 @@ impl FileRule for UncommittedTransaction {
             if in_test(&view, begin) {
                 continue;
             }
-            let Some(body) = bindings.body(binding.holder) else { continue };
+            let Some(body) = bindings.body(binding.holder) else {
+                continue;
+            };
             let uses = uses(&view, &bindings, binding, body.node);
             if uses.writes.is_empty() || uses.let_go {
                 continue;
@@ -100,8 +102,10 @@ fn begun(view: &View, binding: &Binding) -> Option<u32> {
 
 fn uses(view: &View, bindings: &Bindings, binding: &Binding, body: u32) -> Uses {
     let mut uses = Uses::default();
-    let mut used: Vec<u32> =
-        view.below(body).filter(|node| bindings.resolve(*node).is_some_and(|read| read.node == binding.node)).collect();
+    let mut used: Vec<u32> = view
+        .below(body)
+        .filter(|node| bindings.resolve(*node).is_some_and(|read| read.node == binding.node))
+        .collect();
     used.sort_unstable();
     for node in used {
         classify(view, node, &mut uses);
@@ -111,7 +115,10 @@ fn uses(view: &View, bindings: &Bindings, binding: &Binding, body: u32) -> Uses 
 
 fn classify(view: &View, node: u32, uses: &mut Uses) {
     let Some(parent) = view.parent(node) else { return };
-    let method_call = |field: u32| view.parent(field).filter(|call| view.field(*call, "function") == Some(field));
+    let method_call = |field: u32| {
+        view.parent(field)
+            .filter(|call| view.field(*call, "function") == Some(field))
+    };
     if view.kind(parent) == "field_expression" && view.field(parent, "value") == Some(node) {
         let Some(call) = method_call(parent) else {
             uses.let_go = true;
@@ -131,8 +138,9 @@ fn classify(view: &View, node: u32, uses: &mut Uses) {
         return;
     }
     let mut at = node;
-    while let Some(outer) =
-        view.parent(at).filter(|outer| matches!(view.kind(*outer), "reference_expression" | "unary_expression"))
+    while let Some(outer) = view
+        .parent(at)
+        .filter(|outer| matches!(view.kind(*outer), "reference_expression" | "unary_expression"))
     {
         at = outer;
     }
@@ -144,7 +152,9 @@ fn classify(view: &View, node: u32, uses: &mut Uses) {
 }
 
 fn lent(view: &View, node: u32, uses: &mut Uses) {
-    let Some(list) = view.parent(node).filter(|list| view.kind(*list) == "arguments") else { return };
+    let Some(list) = view.parent(node).filter(|list| view.kind(*list) == "arguments") else {
+        return;
+    };
     let Some(call) = view.parent(list) else { return };
     if callee(view, call).is_some_and(|method| RUNS.contains(&method)) {
         uses.statements.push(call);
@@ -156,7 +166,9 @@ fn lent(view: &View, node: u32, uses: &mut Uses) {
 
 fn fails(view: &View, body: u32) -> bool {
     let block = view.field(body, "body").unwrap_or(body);
-    let Some(last) = view.children(block).last() else { return false };
+    let Some(last) = view.children(block).last() else {
+        return false;
+    };
     let text = view.text(*last);
     let value = text.strip_prefix("return ").unwrap_or(text);
     let called = value.split(['(', '!']).next().unwrap_or_default();
@@ -174,7 +186,10 @@ fn early_success(view: &View, bindings: &Bindings, body: u32, uses: &Uses) -> Op
                 .any(|call| view.nodes[*call as usize].end < start(*node) && !apart(view, *call, *node))
             && start(*node) < commit
             && bindings.body(*node).is_some_and(|around| around.node == body)
-            && view.children(*node).first().is_some_and(|value| view.text(*value).starts_with("Ok("))
+            && view
+                .children(*node)
+                .first()
+                .is_some_and(|value| view.text(*value).starts_with("Ok("))
             && !on_purpose(view, *node, body, &uses.statements)
     })
 }
@@ -207,7 +222,9 @@ fn on_purpose(view: &View, exit: u32, body: u32, statements: &[u32]) -> bool {
         if condition.is_some_and(|condition| {
             let text = view.text(condition);
             condition != at && (text.contains("rows_affected") || text.contains("dry"))
-                || statements.iter().any(|call| view.below(condition).any(|inner| inner == *call))
+                || statements
+                    .iter()
+                    .any(|call| view.below(condition).any(|inner| inner == *call))
                 || results.iter().any(|name| reads(view, condition, name))
         }) {
             return true;
@@ -226,7 +243,9 @@ fn results(view: &View, statements: &[u32]) -> Vec<String> {
                 "let_declaration" => {
                     let pattern = view.field(outer, "pattern");
                     names.extend(
-                        pattern.into_iter().flat_map(|pattern| crate::rust::rules::support::bound(view, pattern)),
+                        pattern
+                            .into_iter()
+                            .flat_map(|pattern| crate::rust::rules::support::bound(view, pattern)),
                     );
                     break;
                 }
