@@ -34,6 +34,7 @@ describe('sources without the rows of their tables', () => {
       'const a = [`' + OPEN + 'load(b)} c`];',
       'const _ = [`' + OPEN + '_(_)}`];',
     ],
+    ['a row that spreads another', 'const a = [{ ...b }];', 'const _ = [{ ..._ }];'],
     ['a call beside no row', 'const a = { b: load(c) };', 'const _ = { _: _(_) };'],
     ['a call in a plain list', 'const a = [load(b), load(c)];', 'const _ = [_(_), _(_)];'],
     [
