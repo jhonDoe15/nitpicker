@@ -143,8 +143,7 @@ fn seconds_for(name: &str, members: &str) -> (Vec<Value>, f64) {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lost-update-sources").join(name);
     std::fs::create_dir_all(&folder).expect("source folder");
     let source = folder.join("Many.java");
-    let imports =
-        ["java.util.Map", "java.util.concurrent.locks.ReentrantLock"].map(|class| format!("import {class};\n"));
+    let imports = ["java.util.*", "java.util.concurrent.locks.ReentrantLock"].map(|class| format!("import {class};\n"));
     let fields = "Meters meters; ReentrantLock lock; Map<Object, Object> next;";
     let text = format!("package rows;\n{}public class Many {{ {fields}\n{members} }}\n", imports.concat());
     std::fs::write(&source, text).expect("source");
@@ -173,10 +172,12 @@ fn many_requests_that_share_doubling_helpers_behind_a_lock_are_quick() {
 
 #[test]
 fn a_value_that_doubles_at_every_step_is_given_up_on() {
+    let list = "List<Object> known = new ArrayList<>(); known.add(id);";
     let steps = "x = ((Map<Object, Object>) x).get(x); ".repeat(40);
     let after = "Meter m = meters.findById(id).orElseThrow(); m.coins = (Integer) x + m.coins; meters.save(m);";
-    let members = format!("public void walk(Long id, Object x) {{ {steps} {after} }}");
-    let (_, seconds) = seconds_for("doubling-value", &members);
+    let members = format!("public void walk(Long id, Object x) {{ {list} {steps} {after} }}");
+    let (rows, seconds) = seconds_for("doubling-value", &members);
+    assert_eq!(rows.len(), 1);
     assert!(seconds < 5.0, "{seconds} s");
 }
 
