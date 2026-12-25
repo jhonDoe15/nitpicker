@@ -1,0 +1,16 @@
+diff --git a/src/app/api/export/leads/route.ts b/src/app/api/export/leads/route.ts
+index 1176b18..a7f9e7e 100644
+--- a/src/app/api/export/leads/route.ts
++++ b/src/app/api/export/leads/route.ts
+@@ -41,9 +41,8 @@ export async function GET(req: Request) {
+       }),
+       ...(status && { status: status as any }),
+       ...(source && { activity: { type: source as any } }),
+-      ...(startDate && endDate && { createdAt: { gte: startDate, lte: endDate } }),
+-      ...(startDate && !endDate && { createdAt: { gte: startDate } }),
+-      ...(endDate && !startDate && { createdAt: { lte: endDate } }),
++      ...(startDate && { createdAt: { gte: startDate } }),
++      ...(endDate && { createdAt: { lte: endDate } }),
+     },
+     include: {
+       accountManager: { select: { firstName: true, lastName: true } },

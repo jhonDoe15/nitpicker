@@ -3,3 +3,4 @@ pub mod no_unordered_query;
 mod options;
 pub mod sql_order;
 pub mod texts;
+mod uses;
