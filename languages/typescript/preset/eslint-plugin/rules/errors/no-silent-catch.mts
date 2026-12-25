@@ -8,6 +8,7 @@ import {
   endsOrThrows,
   keepsFailure,
   recovers,
+  retriesUntilFlagFlips,
   returnsSecondSource,
   tellsListener,
 } from './silent-catch/recovery.mts';
@@ -130,7 +131,11 @@ function handlingVisitors(open: Entry[], sourceCode: SourceCode): TSESLint.RuleL
       markHandled(open);
     },
     ReturnStatement(node) {
-      if (isFailureReturn(node) || isBooleanFailureReturn(node) || recoversOnReturn(sourceCode, node)) {
+      if (
+        isFailureReturn(node) ||
+        isBooleanFailureReturn(node) ||
+        recoversOnReturn(sourceCode, node)
+      ) {
         markHandled(open);
       }
     },
@@ -175,7 +180,9 @@ export const rule: TSESLint.RuleModule<'silent'> = {
       'CatchClause:exit'(node) {
         const entry = open.pop();
         const used =
-          onlyParsesText(node) || isUsed(sourceCode, node, caughtReferences(sourceCode, node));
+          onlyParsesText(node) ||
+          retriesUntilFlagFlips(node) ||
+          isUsed(sourceCode, node, caughtReferences(sourceCode, node));
         if (isSilent(entry, used)) {
           context.report({ node, messageId: 'silent' });
         }

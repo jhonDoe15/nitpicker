@@ -83,3 +83,10 @@ fn what_a_catch_does_not_own_is_not_a_log() {
 fn a_getter_that_asks_again_and_a_recovery_on_another_object_are_silent() {
     assert_marked("SecondSource.java");
 }
+
+/// A loop that runs until the last statement of the `try` flips its flag tries again, so nothing is swallowed. A loop
+/// that serves on, one the catch leaves and one the catch ends by itself lose the failure.
+#[test]
+fn a_loop_that_tries_again_until_it_succeeds_is_silent() {
+    assert_marked("RetryLoops.java");
+}

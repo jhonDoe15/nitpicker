@@ -1,0 +1,77 @@
+declare function store(key: string): Promise<void>;
+declare const logger: { warn(...parts: unknown[]): void };
+
+export async function triesUntilNoCollision(key: string): Promise<void> {
+  let collision = true;
+  while (collision) {
+    try {
+      await store(key);
+      collision = false;
+    } catch (error) {
+      logger.warn('not stored', error);
+    }
+  }
+}
+
+export async function triesUntilDone(key: string): Promise<void> {
+  let done = false;
+  while (!done) {
+    try {
+      await store(key);
+      done = true;
+    } catch (error) {
+      logger.warn('not stored', error);
+    }
+  }
+}
+
+export async function triesAtLeastOnce(key: string): Promise<void> {
+  let collision = true;
+  do {
+    try {
+      await store(key);
+      collision = false;
+    } catch (error) {
+      logger.warn('not stored', error);
+    }
+  } while (collision);
+}
+
+export async function serves(key: string): Promise<void> {
+  let running = true;
+  while (running) {
+    try {
+      await store(key);
+      if (key === 'stop') {
+        running = false;
+      }
+    } catch (error) { // swallowed
+      logger.warn('not stored', error);
+    }
+  }
+}
+
+export async function givesUp(key: string): Promise<void> {
+  let collision = true;
+  while (collision) {
+    try {
+      await store(key);
+      collision = false;
+    } catch (error) { // swallowed
+      logger.warn('not stored', error);
+      break;
+    }
+  }
+}
+
+export async function flipsTheWrongWay(key: string): Promise<void> {
+  let first = false;
+  while (!first) {
+    try {
+      await store(key);
+      first = false;
+    } catch (error) { // swallowed
+      logger.warn('not stored', error);
+    }
+  }
+}

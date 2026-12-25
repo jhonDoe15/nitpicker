@@ -72,6 +72,29 @@ pub fn only_parses_text(handler: Node) -> bool {
     parses && answers && statements.iter().all(|statement| only_parses(*statement))
 }
 
+pub fn retries_until_the_flag_flips(handler: Node) -> bool {
+    let Some(attempt) = handler.parent() else { return false };
+    let header = attempt.parent().and_then(|block| block.parent()).and_then(|round| match round.kind() {
+        "WhileStatement" | "DoWhileStatement" | "ForStatement" => round.node("test"),
+        _ => None,
+    });
+    let last = attempt.node("block").and_then(|block| block.nodes("body").pop());
+    let set = last.and_then(|statement| statement.node("expression")).filter(|node| node.is("AssignmentExpression"));
+    let (Some(header), Some(set)) = (header, set.filter(|set| set.text("operator").as_deref() == Some("="))) else {
+        return false;
+    };
+    let flag = set.node("left").filter(|left| left.is("Identifier")).and_then(|left| left.name());
+    let value = set.node("right").map(|right| right.get("value"));
+    let (Some(flag), Some(Value::Bool(value))) = (flag, value) else { return false };
+    let flips = |node: Node| node.is("Identifier") && node.name().as_ref() == Some(&flag);
+    let negated = |node: Node| node.parent().is_some_and(|parent| {
+        parent.is("UnaryExpression") && parent.text("operator").as_deref() == Some("!")
+    });
+    let waits = std::iter::once(header).chain(header.subtree()).any(|node| flips(node) && negated(node) == value);
+    let leaves = handler.subtree().any(|node| node.is("BreakStatement") || node.is("ReturnStatement"));
+    waits && !leaves
+}
+
 fn recovers_by_name<'s>(logs: &Logs<'_, '_, 's>, call: Node<'s>) -> bool {
     let Some(name) = callee_name(call) else { return false };
     let callee = call.node("callee").map(unwrap);

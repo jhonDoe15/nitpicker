@@ -1,7 +1,7 @@
 use super::failure_signals::{is_boolean_failure_return, records_failure_state};
 use super::super::silent::logs::Logs;
 use super::super::silent::names::last_name;
-use super::super::silent::recovery::{only_parses_text, is_empty_collection, is_empty_object, keeps_failure, recovers, ends_or_throws, returns_a_second_source, tells_listener};
+use super::super::silent::recovery::{only_parses_text, is_empty_collection, is_empty_object, keeps_failure, recovers, ends_or_throws, returns_a_second_source, retries_until_the_flag_flips, tells_listener};
 use super::shapes::{in_catch_scope, log_level, property_name, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
@@ -88,7 +88,7 @@ fn declared_names(handler: Node) -> Vec<String> {
 pub fn handles_in_body<'s>(logs: &Logs<'_, '_, 's>, handler: Node<'s>) -> bool {
     let scoped: Vec<Node> = handler.subtree().filter(|node| in_catch_scope(*node, handler)).collect();
     let declared = declared_names(handler);
-    only_parses_text(handler) || scoped.into_iter().any(|node| match node.kind() {
+    only_parses_text(handler) || retries_until_the_flag_flips(handler) || scoped.into_iter().any(|node| match node.kind() {
         "ThrowStatement" => true,
         "ReturnStatement" => is_failure_return(node) || is_boolean_failure_return(node) || recovers(logs, node) || returns_a_second_source(logs, node, handler),
         "ExpressionStatement" => recovers(logs, node),

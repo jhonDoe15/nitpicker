@@ -75,9 +75,7 @@ function recoversByName(sourceCode: SourceCode, outer: TSESTree.CallExpression):
 }
 
 function isCall(node: TSESTree.Node): boolean {
-  return (
-    node.type === AST_NODE_TYPES.CallExpression || node.type === AST_NODE_TYPES.NewExpression
-  );
+  return node.type === AST_NODE_TYPES.CallExpression || node.type === AST_NODE_TYPES.NewExpression;
 }
 
 function ownCall(call: TSESTree.CallExpression): boolean {
@@ -169,6 +167,45 @@ export function returnsSecondSource(
       asksSource(sourceCode, call, true)
     );
   });
+}
+
+function isNegated(node: TSESTree.Node): boolean {
+  return node.parent?.type === AST_NODE_TYPES.UnaryExpression && node.parent.operator === '!';
+}
+
+function headerOf(attempt: TSESTree.TryStatement): TSESTree.Node | undefined {
+  const round = attempt.parent.parent;
+  return round?.type === AST_NODE_TYPES.WhileStatement ||
+    round?.type === AST_NODE_TYPES.DoWhileStatement ||
+    round?.type === AST_NODE_TYPES.ForStatement
+    ? (round.test ?? undefined)
+    : undefined;
+}
+
+export function retriesUntilFlagFlips(clause: TSESTree.CatchClause): boolean {
+  const last = clause.parent.block.body.at(-1);
+  const set = last?.type === AST_NODE_TYPES.ExpressionStatement ? last.expression : undefined;
+  const header = headerOf(clause.parent);
+  if (
+    header === undefined ||
+    set?.type !== AST_NODE_TYPES.AssignmentExpression ||
+    set.operator !== '=' ||
+    set.left.type !== AST_NODE_TYPES.Identifier ||
+    set.right.type !== AST_NODE_TYPES.Literal ||
+    typeof set.right.value !== 'boolean'
+  ) {
+    return false;
+  }
+  const { name } = set.left;
+  const value = set.right.value;
+  const flips = (node: TSESTree.Node): boolean =>
+    node.type === AST_NODE_TYPES.Identifier && node.name === name;
+  const waits = subtree(header).some((node) => flips(node) && isNegated(node) === value);
+  const leaves = subtree(clause).some(
+    (node) =>
+      node.type === AST_NODE_TYPES.BreakStatement || node.type === AST_NODE_TYPES.ReturnStatement,
+  );
+  return waits && !leaves;
 }
 
 function keyName(property: TSESTree.ObjectLiteralElement): string {
