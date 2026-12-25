@@ -27,13 +27,13 @@ pub fn is_function(kind: u32) -> bool {
     )
 }
 
-fn function_around(table: &NodeTable, node: u32) -> u32 {
+pub fn function_around(table: &NodeTable, node: u32) -> u32 {
     std::iter::successors(table.parent(node), |node| table.parent(*node))
         .find(|node| is_function(table.kind(*node)))
         .unwrap_or(ROOT)
 }
 
-fn contains(table: &NodeTable, outer: u32, inner: u32) -> bool {
+pub fn contains(table: &NodeTable, outer: u32, inner: u32) -> bool {
     std::iter::successors(Some(inner), |node| table.parent(*node)).any(|node| node == outer)
 }
 
@@ -124,23 +124,5 @@ impl<'t> Uses<'t> {
                 && contains(self.table, scope, *node)
         });
         (!is_exported(self.table, name)).then(|| uses.collect())
-    }
-
-    /// Every `this.name` in the class of a method or field, or nothing when only other code calls it.
-    pub fn of_member(&self, member: u32) -> Option<Vec<u32>> {
-        let class = self.table.parent(member)?;
-        let name = self.table.child(member, "name").filter(|name| self.table.kind(*name) == K::IDENTIFIER)?;
-        let accesses = self.named(&text(self.table, name)).iter().filter_map(|node| self.table.parent(*node));
-        let own: Vec<u32> = accesses
-            .filter(|access| {
-                self.table.kind(*access) == K::PROPERTY_ACCESS_EXPRESSION
-                    && self
-                        .table
-                        .child(*access, "expression")
-                        .is_some_and(|owner| self.table.kind(owner) == K::THIS_KEYWORD)
-                    && contains(self.table, class, *access)
-            })
-            .collect();
-        (!own.is_empty()).then_some(own)
     }
 }
