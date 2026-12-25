@@ -18,6 +18,7 @@ import {
   rustUnitFindings,
 } from './structure/engine/engine-findings.mts';
 import { rustRuleFindings } from './rules/engine-rules.mts';
+import { certainPlaces } from './rules/certain-results/certain-results.mts';
 import { withoutDeadCode } from './rules/unused-items/reported-once.mts';
 import { droppedErrorsOnce } from './rules/dropped-errors/reported-once.mts';
 import { buildSkipped } from './source-only/build-skipped.mts';
@@ -99,7 +100,7 @@ type Steps = {
 function cargoFindings(
   context: RustContext,
   workspace: CargoWorkspace,
-  { sources, failures }: Steps,
+  { sources, failures, found }: Steps & { readonly found: readonly FindingRow[] },
 ): FindingRow[] {
   const unformatted = attempt(() => unformattedFiles(context, workspace), failures) ?? [];
   const diagnostics: Diagnostic[] =
@@ -109,6 +110,7 @@ function cargoFindings(
     ...lintFindings(diagnostics, {
       projectRoot: context.projectRoot,
       sources: new Map(sources.map((source) => [source.path, source])),
+      certain: certainPlaces(found),
     }),
   ];
 }
@@ -148,8 +150,10 @@ function snapshotFindings(
   workspace: CargoWorkspace | undefined,
   steps: Steps,
 ): FindingRow[] {
-  const built = workspace === undefined ? [] : cargoFindings(context, workspace, steps);
-  return droppedErrorsOnce(built, withoutDeadCode(sourceFindings(context, steps), built));
+  const found = sourceFindings(context, steps);
+  const built =
+    workspace === undefined ? [] : cargoFindings(context, workspace, { ...steps, found });
+  return droppedErrorsOnce(built, withoutDeadCode(found, built));
 }
 
 function sourceOnly(context: RustContext, policy: RustPolicy, part: string): Outcome {

@@ -15,6 +15,7 @@ use chat::chat_reply;
 use once::sets_once;
 use quiet::{nothing_lost, only_writes};
 use removes::only_removes;
+pub use removes::removes;
 use std::collections::HashMap;
 use std::path::Path;
 

@@ -80,3 +80,13 @@ Known limits:
 - Unique keys that are only written as attributes of a SeaORM model or in a Diesel `table!` are not read.
 - A saving helper that only inserts, but logs a text that starts with a word such as `update`, counts as one that changes
   the row, so a refused insert through it is reported.
+
+## Results with no failure to answer
+
+`rust/rules/certain/` reports marks, not findings: `_CertainResult`, and `_CertainResult-in-tests` for test code. The
+preset asks for them beside its rules, takes the places out of what clippy reports
+(`languages/rust/adapters/rules/certain-results/`) and never shows them. A mark must have the line and column clippy
+gives: the start of the whole call chain, or of the `let`. Two unwraps in one chain share that place, so such a chain
+gets no mark. The patterns are compiled with the engine's own `regex` and `fancy-regex` crates once every file is read,
+because a constant may be in another file. The items of `lazy_static!` and `thread_local!` are read from a copy of the
+file with the macro's own words blanked, so each item keeps its place.

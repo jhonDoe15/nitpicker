@@ -6,7 +6,8 @@ use crate::rust::rules::support::{View, callee, receiver};
 const REMOVALS: &[&str] = &["fs::remove_file", "fs::remove_dir", "fs::remove_dir_all"];
 const HANDING: &[&str] = &["map", "map_err", "inspect_err", "context", "with_context", "or_else"];
 
-fn removes(view: &View, node: u32) -> bool {
+/// Whether an expression is the result of removing a file or a folder, its error handed on or not.
+pub fn removes(view: &View, node: u32) -> bool {
     match view.kind(node) {
         "await_expression" => view.children(node).first().is_some_and(|inner| removes(view, *inner)),
         "call_expression" => {

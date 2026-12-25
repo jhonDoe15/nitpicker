@@ -280,6 +280,18 @@ entry points too, because it fails the build. An error that only a blanket `deny
 not say when the project turned the same lint on as a warning (`#![warn(clippy::unwrap_used)]`), so
 such a lint in a test is not reported either; deny the lint by name to have it reported.
 
+Some results have no failure to answer, so `unwrap_used`, `expect_used` and
+`let_underscore_must_use` leave them alone, unless the project denies the lint by name:
+
+- a regular expression of the `regex` or `fancy-regex` crate whose whole text is in the source and
+  that compiles: a literal, a constant, `concat!`, or `format!` of those, also through a builder or a
+  set. One that takes a value the program gets at run time, or that does not compile, is reported.
+- `write!` and `writeln!` into a `String`. Into anything else they are reported.
+- in tests, `let _ =` on `remove_file`, `remove_dir` or `remove_dir_all`, which often find nothing to
+  remove. Any other result dropped in a test is reported.
+
+The nitpicker engine finds these places; without it the lints report them.
+
 "Tests" are files under `tests/` and `benches/`, files named `test.rs` or `tests.rs` or ending in
 `_test.rs` or `_tests.rs`, modules under `#[cfg(test)]` or `#[cfg(all(test, ...))]`, and functions
 under `#[test]`, `#[<path>::test(...)]` or `#[rstest]` (found by their rustfmt layout). A file that another file declares as a test module (`#[cfg(test)] mod fixtures;`) is a test too; only the nitpicker engine finds these, so without it they count as production code. "Entry points" are

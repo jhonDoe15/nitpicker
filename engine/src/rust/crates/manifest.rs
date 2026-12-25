@@ -37,6 +37,8 @@ pub struct Dependency {
     pub elsewhere: bool,
     /// The features the manifest enables, those of `[workspace.dependencies]` included for `workspace = true`.
     pub features: Vec<String>,
+    /// Whether the package's default features are on, as they are unless the manifest says `default-features = false`.
+    pub default_features: bool,
     /// The features that the package's own `[features]` can turn on: `sqlite` for `lite = ["sqlx/sqlite"]`.
     pub optional_features: Vec<String>,
     /// The folder of a `path` dependency, absolute: a crate of the same workspace, whose modules can be read.
@@ -260,11 +262,13 @@ fn dependency(name: &str, written: &Value, directory: &Path, shared: Option<&Sha
     if from_workspace {
         features.extend(strings(Some(written), "features"));
     }
+    let kept = |table: &Value| ["default-features", "default_features"].iter().find_map(|key| table.get(*key)?.as_bool());
+    let default_features = base.and_then(kept).or_else(|| kept(written)).unwrap_or(true);
     let requirement = requirement.map(str::to_string);
     let version = lock.version(&package, requirement.as_deref()).or_else(|| requirement.clone());
     let elsewhere = ELSEWHERE.iter().any(|key| field(key).is_some());
     let path = field(PATH).map(|folder| normal(&base_directory.join(folder)));
-    Dependency { package, version, requirement, elsewhere, features, optional_features: Vec::new(), path }
+    Dependency { package, version, requirement, elsewhere, features, default_features, optional_features: Vec::new(), path }
 }
 
 /// The features of a dependency that the package's own `[features]` name: `name/feature` or `name?/feature`.
