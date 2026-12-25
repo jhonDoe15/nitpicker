@@ -10,7 +10,6 @@ const REPORT_ONLY_RULES = new Set([
   'nitpicker/react-no-hydration-mismatch',
   'nitpicker/no-full-list-for-early-answer',
   'nitpicker/no-key-list-lookup',
-  'nitpicker/no-full-split-for-first-part',
 ]);
 
 const LONG_DOC_COMMENT = /^This doc comment's description is \d+ lines \(limit \d+\)\./u;

@@ -28,7 +28,6 @@
   "eslint/nitpicker/no-btoa-on-runtime-text": ["bug", "reliability"],
   "eslint/nitpicker/no-cache-per-inner-unit": ["performance"],
   "eslint/nitpicker/no-full-list-for-early-answer": ["performance"],
-  "eslint/nitpicker/no-full-split-for-first-part": ["performance"],
   "eslint/nitpicker/no-key-list-lookup": ["performance"],
   "eslint/nitpicker/no-known-value-widening": ["maintainability"],
   "eslint/nitpicker/no-recursive-walk-per-visited-node": ["performance"],

@@ -699,11 +699,6 @@ the engine's table of equal forms and report only where every condition of the p
 that could throw where it would run less often, a real array, plain object, `Map` or `Set` by type, no `NaN`, `undefined`,
 hole or type guard that would change the answer, and a library that has the shorter form.
 
-First part of a text: `nitpicker/no-full-split-for-first-part` (production source, in `eslint-lint`, type-aware, engine
-only, report-only) reports `text.split('\n')[0]`, which cuts the whole text into lines to read one, and names
-`text.split('\n', 1)[0]`. It reads the same table and stays silent for other separators and for text that is short by its
-name or its value, such as an error message or a title.
-
 Costly collection forms: `nitpicker/no-costly-collection-form` (production source, in `eslint-lint`)
 reports three forms with a cheaper equivalent: an array that is appended to and searched with
 `includes`, `indexOf` or an identity `some` inside a loop, callback or recursive function (a `Set`); a

@@ -256,30 +256,6 @@
       "where": { "$SET": ["set"], "$K": ["not-nan", "fixed"], "$X": [] },
       "cost": { "slow": { "lists": 1, "reads": "all" }, "fast": { "lists": 0, "reads": "one" } },
       "message": "Every value of `$SET` is listed on each pass to test for one. Ask the set: `$SET.has($K)`."
-    },
-    {
-      "id": "split-first",
-      "rule": "no-full-split-for-first-part",
-      "forms": [
-        { "slow": "$TEXT.split($S)[0]", "fast": "$TEXT.split($S, 1)[0]" },
-        { "slow": "$TEXT.split($S)?.[0]", "fast": "$TEXT.split($S, 1)?.[0]" },
-        { "slow": "$TEXT.split($S).at(0)", "fast": "$TEXT.split($S, 1).at(0)" },
-        { "slow": "$TEXT.split($S)?.at(0)", "fast": "$TEXT.split($S, 1)?.at(0)" },
-        { "slow": "$TEXT.split($S).shift()", "fast": "$TEXT.split($S, 1).shift()" },
-        { "slow": "$TEXT.split($S)?.shift()", "fast": "$TEXT.split($S, 1)?.shift()" },
-        { "slow": "$TEXT?.split($S)[0]", "fast": "$TEXT?.split($S, 1)[0]" },
-        { "slow": "$TEXT?.split($S)?.[0]", "fast": "$TEXT?.split($S, 1)?.[0]" },
-        { "slow": "$TEXT?.split($S).at(0)", "fast": "$TEXT?.split($S, 1).at(0)" },
-        { "slow": "$TEXT?.split($S)?.at(0)", "fast": "$TEXT?.split($S, 1)?.at(0)" },
-        { "slow": "$TEXT?.split($S).shift()", "fast": "$TEXT?.split($S, 1).shift()" },
-        { "slow": "$TEXT?.split($S)?.shift()", "fast": "$TEXT?.split($S, 1)?.shift()" }
-      ],
-      "where": { "$TEXT": ["text", "can-be-long"], "$S": ["line-break"] },
-      "cost": {
-        "slow": { "lists": 1, "reads": "all" },
-        "fast": { "lists": 1, "reads": "until-answer" }
-      },
-      "message": "`split` cuts all of `$TEXT` into parts, although only the first one is read. Ask for one part: `split($S, 1)`."
     }
   ]
 }

@@ -416,8 +416,6 @@ Promise.all([getUser(id), listOrders(id)])`, not two awaits in a row (`nitpicker
 - Ask an object, map or set for one key directly, above all in a loop: `Object.hasOwn(handlers, name)` not
   `Object.keys(handlers).includes(name)`, `byId.has(id)` not `[...byId.keys()].includes(id)`
   (`nitpicker/no-key-list-lookup`, report-only).
-- Ask `split` for the parts you read when the text can be long: `output.split('\n', 1)[0]` not
-  `output.split('\n')[0]` (`nitpicker/no-full-split-for-first-part`, report-only).
 - Compare HTTP text case-insensitively and parse structured headers: lowercase a header value, media
   type, charset, scheme, cookie name or file extension (`value.toLowerCase()`) before comparing it, and
   parse `Accept*`, `Content-Type`, `Cache-Control`, `If-None-Match` and `Cookie` with the `content-type`,

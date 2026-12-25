@@ -1,4 +1,3 @@
-import { rule as ruleNoKeyListLookup } from '../../rules/equal-forms/no-key-list-lookup.mts';
 import { rule as ruleNoKeywordRegexOverSource } from '../../rules/source-text/no-keyword-regex-over-source.mts';
 import { rule as ruleNoKnownValueWidening } from '../../rules/widening/no-known-value-widening.mts';
 import { rule as ruleNoLazyRelationInLoop } from '../../rules/effects/no-lazy-relation-in-loop.mts';
@@ -98,9 +97,9 @@ import { rule as ruleNoSqlStringBuilding } from '../../rules/security/sql/no-sql
 import { rule as ruleNoStaleRetryAfterConflict } from '../../rules/writes/stale-retries/no-stale-retry-after-conflict.mts';
 import { rule as ruleNoStatPerListedEntry } from '../../rules/repeated-work/listings/no-stat-per-listed-entry.mts';
 import { rule as ruleNoStatusOnlySpawnCheck } from '../../rules/processes/results/no-status-only-spawn-check.mts';
+import { rule as ruleNoStderrAsFailure } from '../../rules/processes/results/no-stderr-as-failure.mts';
 
 export const partRules = {
-  'no-key-list-lookup': ruleNoKeyListLookup,
   'no-keyword-regex-over-source': ruleNoKeywordRegexOverSource,
   'no-known-value-widening': ruleNoKnownValueWidening,
   'no-lazy-relation-in-loop': ruleNoLazyRelationInLoop,
@@ -201,4 +200,5 @@ export const partRules = {
   'no-stale-retry-after-conflict': ruleNoStaleRetryAfterConflict,
   'no-stat-per-listed-entry': ruleNoStatPerListedEntry,
   'no-status-only-spawn-check': ruleNoStatusOnlySpawnCheck,
+  'no-stderr-as-failure': ruleNoStderrAsFailure,
 };

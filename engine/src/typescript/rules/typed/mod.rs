@@ -97,7 +97,6 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-forwarding-wrapper", forwarding::no_forwarding_wrapper::check),
     (equal_forms::FULL_LIST, equal_forms::no_full_list_for_early_answer),
     (equal_forms::KEY_LIST, equal_forms::no_key_list_lookup),
-    (equal_forms::FULL_SPLIT, equal_forms::no_full_split_for_first_part),
     ("no-in-presence-check", presence_rules::no_in_presence_check::check),
     ("no-local-time-zone", time_zones::no_local_time_zone::check),
     ("no-loaded-rows-saved-back", saved_rows::no_loaded_rows_saved_back::check),

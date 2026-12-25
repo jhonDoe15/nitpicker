@@ -110,7 +110,6 @@ no-filtered-positional-pairing	eslint/nitpicker/no-filtered-positional-pairing	D
 no-first-test-charged-setup	eslint/nitpicker/no-first-test-charged-setup	"{{name}}" is memoized lazily at module level and filled by a call, so whichever test runs first pays for its setup, reports show that test as slow, and test order starts to matter.
 no-fixed-port-in-tests	eslint/nitpicker/no-fixed-port-in-tests	Start test servers on port 0 instead of a fixed port.
 no-full-list-for-early-answer	eslint/nitpicker/no-full-list-for-early-answer	Report a list filtered, mapped or reversed to the end before a question that a few elements answer.
-no-full-split-for-first-part	eslint/nitpicker/no-full-split-for-first-part	Report a text split at every line break to read only the first part.
 no-key-list-lookup	eslint/nitpicker/no-key-list-lookup	Report every key of an object, map or set listed on each pass to test for one.
 no-misplaced-middleware	eslint/nitpicker/no-misplaced-middleware	Register Express middleware where it takes effect.
 no-unhandled-request-passthrough	eslint/nitpicker/no-unhandled-request-passthrough	Make a mock server fail on a request that no handler matches.

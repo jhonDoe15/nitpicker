@@ -3,15 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { callbackFor, valueReader, type World } from './callbacks.mts';
 import { randomFrom, type Random } from './random.mts';
 import type { FormCase } from './table.mts';
-import {
-  collectionFor,
-  listFor,
-  objectFor,
-  type Rules,
-  separatorFor,
-  textFor,
-  wantedFor,
-} from './values.mts';
+import { collectionFor, listFor, objectFor, type Rules, wantedFor } from './values.mts';
 
 export type Broken = { readonly hole: string; readonly condition: string };
 
@@ -25,7 +17,6 @@ type Holes = Readonly<Record<string, unknown>>;
 
 const MISSING_SHARE = 0.1;
 const LIST = '$LIST';
-const TEXT = '$TEXT';
 
 function rulesOf(formCase: FormCase, hole: string, broken: Broken | undefined): Rules {
   const conditions = formCase.pair.where[hole] ?? [];
@@ -58,10 +49,6 @@ function sourceFor(formCase: FormCase, random: Random, broken: Broken | undefine
     const isMissing = formCase.form.slow.startsWith('$LIST?.') && random.chance(MISSING_SHARE);
     return isMissing ? undefined : listFor(random, rules(LIST));
   }
-  if (Object.hasOwn(formCase.pair.where, TEXT)) {
-    const isMissing = formCase.form.slow.startsWith('$TEXT?.') && random.chance(MISSING_SHARE);
-    return isMissing ? undefined : textFor(random, rules(TEXT));
-  }
   if (Object.hasOwn(formCase.pair.where, '$O')) {
     return objectFor(random, rules('$O'));
   }
@@ -88,11 +75,8 @@ function holesFor(
   };
   const holes = Object.keys(formCase.pair.where).map((hole) => {
     const rules = rulesOf(formCase, hole, broken);
-    if ([LIST, TEXT, '$O', '$MAP', '$SET'].includes(hole)) {
+    if ([LIST, '$O', '$MAP', '$SET'].includes(hole)) {
       return [hole, source] as const;
-    }
-    if (hole === '$S') {
-      return [hole, separatorFor(random)] as const;
     }
     return hole === '$K'
       ? ([hole, valueReader(wantedFor(random, rules), rules, world)] as const)

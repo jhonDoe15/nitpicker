@@ -1,4 +1,4 @@
-//! `no-full-list-for-early-answer`, `no-key-list-lookup` and `no-full-split-for-first-part`: code in the slower form of a pair of the shared table of
+//! `no-full-list-for-early-answer` and `no-key-list-lookup`: code in the slower form of a pair of the shared table of
 //! equal forms, where every condition of the pair is visibly met. What cannot be seen counts as not met.
 mod compiled;
 mod conditions;
@@ -20,7 +20,6 @@ use std::cell::RefCell;
 
 pub const FULL_LIST: &str = "no-full-list-for-early-answer";
 pub const KEY_LIST: &str = "no-key-list-lookup";
-pub const FULL_SPLIT: &str = "no-full-split-for-first-part";
 const LONGEST: usize = 60;
 /// Expressions that need no parentheses as an operand or in front of a method.
 const STANDS_ALONE: [&str; 6] =
@@ -83,8 +82,7 @@ fn check(context: &mut Context, rule: &'static str) {
     }
     let facts = Facts { scopes, types, text: context.file.text };
     let mut found = Vec::new();
-    let kinds = ["CallExpression", "ChainExpression", "MemberExpression"];
-    for node in view.nodes().filter(|node| kinds.contains(&node.kind())) {
+    for node in view.nodes().filter(|node| node.is("CallExpression") || node.is("ChainExpression")) {
         if let Some(message) = finding(facts, rule, node) {
             found.push((node.start(), node.end(), message));
         }
@@ -103,8 +101,4 @@ pub fn no_full_list_for_early_answer(context: &mut Context) {
 
 pub fn no_key_list_lookup(context: &mut Context) {
     check(context, KEY_LIST);
-}
-
-pub fn no_full_split_for_first_part(context: &mut Context) {
-    check(context, FULL_SPLIT);
 }

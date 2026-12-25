@@ -7,7 +7,7 @@ use crate::equal_forms::{Pair, TYPESCRIPT, read};
 use crate::typescript::rules::repeated_runs::{called_member, member_name, unwrapped};
 use crate::typescript::rules::repeated_work::is_global;
 use crate::typescript::rules::support::scope::Scopes;
-use crate::typescript::rules::support::view::{Node, Value, View};
+use crate::typescript::rules::support::view::{Node, View};
 use std::sync::LazyLock;
 
 /// What a method of the cheaper form is called on: a part of the slower form, or a global such as `Object`.
@@ -18,7 +18,7 @@ pub enum Owner {
 
 pub struct Entry {
     pub pair: &'static Pair<Condition>,
-    /// The method the slower form calls last or the place it reads, by which a node finds the entries it can match.
+    /// The method the slower form calls last, by which a node finds the entries it can match.
     last: String,
     slow: (View, u32),
     globals: Vec<String>,
@@ -35,16 +35,8 @@ static ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| {
         .collect()
 });
 
-fn last_step(node: Node) -> Option<String> {
-    let step = unwrapped(node);
-    if step.is("MemberExpression") {
-        let place = step.node("property").filter(|_| step.flag("computed"))?;
-        return match place.get("value") {
-            Value::Number(number) if place.is("Literal") => Some(format!("[{number}]")),
-            _ => None,
-        };
-    }
-    member_name(called_member(step).filter(|_| step.is("CallExpression"))?)
+fn last_method(node: Node) -> Option<String> {
+    member_name(called_member(unwrapped(node)).filter(|_| unwrapped(node).is("CallExpression"))?)
 }
 
 /// The names of a pattern that are neither holes nor properties: globals.
@@ -75,7 +67,7 @@ impl Entry {
         let slow = compile(slow, true)?;
         let (fast, fast_root) = compile(fast, true)?;
         let root = slow.0.at(slow.1);
-        let last = last_step(root).ok_or("the slower form must end in a method call or in the place of an element")?;
+        let last = last_method(root).ok_or("the slower form must end in a method call")?;
         let globals = globals(root);
         let calls = fast.at(fast_root).descendants().into_iter().filter(|node| node.is("CallExpression"));
         let needs = calls.filter_map(needed).collect();
@@ -99,7 +91,7 @@ impl Entry {
 }
 
 pub fn entries_of<'n>(rule: &'n str, node: Node<'n>) -> impl Iterator<Item = &'static Entry> + 'n {
-    let last = last_step(node);
+    let last = last_method(node);
     ENTRIES.iter().filter(move |entry| entry.pair.rule == rule && last.as_deref() == Some(entry.last.as_str()))
 }
 

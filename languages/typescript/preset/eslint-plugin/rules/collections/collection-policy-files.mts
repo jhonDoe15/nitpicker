@@ -17,6 +17,5 @@ export const COLLECTION_POLICY_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/collections/pipelines/spreads.mjs',
   'languages/typescript/preset/eslint-plugin/rules/equal-forms/engine-only-rule.mjs',
   'languages/typescript/preset/eslint-plugin/rules/equal-forms/no-full-list-for-early-answer.mjs',
-  'languages/typescript/preset/eslint-plugin/rules/equal-forms/no-full-split-for-first-part.mjs',
   'languages/typescript/preset/eslint-plugin/rules/equal-forms/no-key-list-lookup.mjs',
 ];

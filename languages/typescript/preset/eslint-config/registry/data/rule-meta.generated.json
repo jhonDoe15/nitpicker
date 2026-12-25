@@ -2289,18 +2289,6 @@
             "messages": {}
           }
         },
-        "no-full-split-for-first-part": {
-          "file": "rules/equal-forms/no-full-split-for-first-part.mjs",
-          "meta": {
-            "type": "suggestion",
-            "docs": {
-              "description": "Report a text split at every line break to read only the first part",
-              "requiresTypeChecking": true
-            },
-            "schema": [],
-            "messages": {}
-          }
-        },
         "no-generic-name": {
           "file": "rules/naming/no-generic-name.mjs",
           "meta": {

@@ -71,18 +71,6 @@ export function collectionFor(random: Random, rules: Rules): object {
   return rules.has('set') || random.chance(EVEN_SHARE) ? new Set(values) : new Map(entries);
 }
 
-const PIECES = ['a', '', '\n', '\r\n', '\n\n', 'b c'];
-const SEPARATORS = ['\n', '', /\r?\n/u, /(\n)/u, /\n*/u, '\n\n'];
-
-export function textFor(random: Random, rules: Rules): unknown {
-  const text = Array.from({ length: random.below(LONGEST) }, () => random.pick(PIECES)).join('');
-  return rules.breaks('text') ? { split: (_: unknown, limit?: number) => [limit, text] } : text;
-}
-
-export function separatorFor(random: Random): unknown {
-  return random.pick(SEPARATORS);
-}
-
 export function wantedFor(random: Random, rules: Rules): unknown {
   if (rules.breaks('string')) {
     return 1;
