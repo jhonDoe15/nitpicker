@@ -1,12 +1,10 @@
-import { escapeRegExp as escapedText } from '../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import {
   closingBrace,
   outermostClasses,
   topLevelClasses,
   type Scope,
 } from './sources/class-ranges.mts';
-
-const escapeRegExp: (value: string) => string = escapedText;
 
 const CALL = /^(.+?)\((?:[^()]|\([^()]*\))*\)(?:\[\d+\])?$/u;
 const INDEXED = /^([\p{L}_$][\p{L}\p{N}_$]*)\[\d+\]$/u;

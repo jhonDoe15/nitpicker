@@ -5,8 +5,6 @@ import { JAVA_TOOLS } from './gradle-presets.mts';
 
 type FindingRuleEntry = { readonly rule: string; readonly paths?: unknown };
 
-const checkstyleName: (rule: string) => string = checkstyleRuleName;
-
 const KOTLIN_PATH = /\.kts?$/u;
 const CLASS_TOOLS = new Set(['archunit', 'coupling']);
 
@@ -18,9 +16,9 @@ export function isJavaFindingRule(rule: string): boolean {
 export function validateJavaFindingRule(entry: FindingRuleEntry, label: string): void {
   const [tool = ''] = entry.rule.split('/');
   const checkstyleRule = entry.rule.slice('checkstyle/'.length);
-  if (tool === 'checkstyle' && checkstyleName(checkstyleRule) !== checkstyleRule) {
+  if (tool === 'checkstyle' && checkstyleRuleName(checkstyleRule) !== checkstyleRule) {
     throw configError(
-      `"${label}" names a Checkstyle check by class; findings print the check's name, so write "checkstyle/${checkstyleName(checkstyleRule)}"`,
+      `"${label}" names a Checkstyle check by class; findings print the check's name, so write "checkstyle/${checkstyleRuleName(checkstyleRule)}"`,
     );
   }
   if (

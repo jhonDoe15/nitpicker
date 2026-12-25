@@ -8,14 +8,10 @@ import {
 } from '../catalog/kotlin/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import { textOf } from '../../../shared/values/readers.mts';
-import {
-  asSentence,
-  counterpartsOf,
-  guideCell,
-  optionalGuideCell,
-  ruleEntry,
-} from './typed/entry-views.mts';
-import type { RuleEntry } from './typed/entry-views.mts';
+import { asSentence, ruleEntry } from '../../../shared/reference/entry.mts';
+import { counterpartsOf } from '../../../shared/reference/counterparts.mts';
+import { guideCell, optionalGuideCell } from '../../../shared/reference/build/guide-tables.mts';
+import type { RuleEntry } from '../../../shared/reference/typed/entry-types.mts';
 import { springMessage } from '../adapters/kotlin/review-rules/spring/spring-messages.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from './catalog-rules.mts';
 import { ESCAPING_MESSAGE } from '../adapters/kotlin/review-rules/tests/coroutines/escapes/escaping-launches.mts';

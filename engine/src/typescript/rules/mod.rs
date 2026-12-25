@@ -235,10 +235,6 @@ impl<'a> Context<'a, '_> {
         self.file.slice(span.start, span.end)
     }
 
-    pub fn report(&mut self, rule: &str, span: Span, message: String) {
-        self.report_at(rule, span.start, message);
-    }
-
     pub fn report_at(&mut self, rule: &str, start: u32, message: String) {
         self.report_range(rule, start, None, message);
     }

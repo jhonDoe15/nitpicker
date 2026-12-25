@@ -14,8 +14,6 @@ import {
   gradle,
   maven,
   fixtures,
-  DATED,
-  FAILING_TEST,
   GUARD,
   GUARD_TEST,
   SHAPES,
@@ -24,6 +22,7 @@ import {
   twinProjects,
   comparable,
 } from '../__tests__/maven-preset-project.mts';
+import { DATED, FAILING_TEST } from '../test-support/maven-e2e-sources.mts';
 import { withoutEngine } from '../../adapters/effects/test-support/effects-not-run.mts';
 
 const MODE_TEST = `package demo;

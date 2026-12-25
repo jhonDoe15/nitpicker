@@ -16,7 +16,6 @@ import {
 import { ingestRulesReport } from '../ingest/rules-report.mts';
 import { applyRuleHints, exceptionRoute } from '../rules/typed/rule-hint-views.mts';
 
-const testFilesOf: (root: string) => string[] = readTestFiles;
 const readJson: (text: string) => unknown = JSON.parse;
 
 const enabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
@@ -205,7 +204,7 @@ function readFindings(
   checkRules(context);
   lint(context);
   const report = readJson(readFileSync(path.join(reportRoot, RUFF_REPORT), 'utf8'));
-  const testFiles = testFilesOf(reportRoot);
+  const testFiles = readTestFiles(reportRoot);
   const ruff = ruffFindings(report, {
     roots: [projectRoot],
     projectRoot,

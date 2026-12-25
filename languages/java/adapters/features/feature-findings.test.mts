@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { exceptionHint as exceptionHintUntyped } from '../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import type { JavaPolicy } from '../typed/java-values.mts';
 import {
   type FeatureModule,
@@ -9,7 +9,6 @@ import {
   rows,
 } from './test-support/feature-project.mts';
 
-const exceptionHint: (rule: string, file: string) => string = exceptionHintUntyped;
 const { project: featureProject, remove } = featureProjects();
 
 afterEach(remove);

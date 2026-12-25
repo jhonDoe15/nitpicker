@@ -32,16 +32,18 @@ fn label<'f>(view: &View<'f>, node: u32) -> Option<&'f str> {
     parts.copied().find(|part| view.kind(*part) == "label").map(|label| view.text(label).trim_end_matches(':'))
 }
 
-fn broken(view: &View, exit: u32) -> Option<Leave> {
-    let Some(name) = label(view, exit) else { return enclosing_loop(view, exit).map(Leave::Loop) };
+/// The loop that a `break` or `continue` is about: the one with the label, or the innermost.
+pub fn loop_of(view: &View, exit: u32) -> Option<u32> {
     let mut around = enclosing_loop(view, exit);
-    while let Some(pass) = around {
-        if label(view, pass) == Some(name) {
-            return Some(Leave::Loop(pass));
-        }
+    let Some(name) = label(view, exit) else { return around };
+    while let Some(pass) = around.filter(|pass| label(view, *pass) != Some(name)) {
         around = enclosing_loop(view, pass);
     }
-    None
+    around
+}
+
+fn broken(view: &View, exit: u32) -> Option<Leave> {
+    loop_of(view, exit).map(Leave::Loop)
 }
 
 fn weaker(left: Leave, right: Leave) -> Option<Leave> {

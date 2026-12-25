@@ -1,11 +1,6 @@
 import { headOf, type Source } from '../source/java-source.mts';
-import {
-  compact,
-  lineOf,
-  splitTopLevel,
-  type Method,
-  type TypeBlock,
-} from '../source/java-text.mts';
+import { compact, splitTopLevel, type Method, type TypeBlock } from '../source/java-text.mts';
+import { lineAt } from '../../../../../shared/conventions/lines.mts';
 
 export type ForwarderKind = 'wrapper' | 'shim';
 export type Signature = { readonly types: readonly string[]; readonly names: readonly string[] };
@@ -106,7 +101,7 @@ function markAt(method: Method): number {
 }
 
 function declined(method: Method, source: Source, reason: string): Parsed {
-  return { declined: reason, line: lineOf(source.text, markAt(method)) };
+  return { declined: reason, line: lineAt(source.text, markAt(method)) };
 }
 
 function isPlainStatic(kind: ForwarderKind, { modifiers, annotations }: Method): boolean {
@@ -232,7 +227,7 @@ export function parseForwarder(
       returns: compact(method.returns),
       target,
       qualifier: groups?.['qualifier'],
-      line: lineOf(source.text, markAt(method)),
+      line: lineAt(source.text, markAt(method)),
       range: deletion(source, method),
     },
   };

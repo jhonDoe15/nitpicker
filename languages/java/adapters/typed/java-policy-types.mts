@@ -4,7 +4,6 @@ import type {
   RunnerConfig,
 } from '../../../../core/tooling/runner-language/configure/configure-types.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
-import { declaredToolDigest } from '../tool-config/declared/declared-choices.mts';
 import { callUntyped, javaPolicyOf, type JavaPolicy } from './java-values.mts';
 
 export type JavaRunnerConfig = RunnerConfig & {
@@ -43,7 +42,3 @@ export function parseArguments(
   const parsed = callUntyped(parseRunnerArguments, argumentList, spec);
   return { ...fieldsOf(parsed), policy: javaPolicyOf(fieldOf(parsed, 'policy')) };
 }
-export const toolDigest: (
-  declared: Record<string, readonly string[] | undefined>,
-  policyRoot: string,
-) => string = declaredToolDigest;

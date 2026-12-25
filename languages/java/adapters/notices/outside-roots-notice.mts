@@ -1,18 +1,8 @@
-import { outsideRootsNotice as untypedOutsideRootsNotice } from '../../../../shared/notices/outside-roots-message.mts';
-import { globMatcher as untypedGlobMatcher } from '../../../../shared/paths/glob.mts';
+import { outsideRootsNotice } from '../../../../shared/notices/outside-roots-message.mts';
+import { globMatcher } from '../../../../shared/paths/glob.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { HIDDEN_FOLDER_PATH } from '../../../../shared/patterns/file-patterns.mts';
 import { liesUnderRoot } from '../../builds/paths/module-path.mts';
-
-const outsideRootsNotice: (request: {
-  readonly files: readonly string[];
-  readonly kind: string;
-  readonly where: string;
-  readonly effect: string;
-  readonly destination: string;
-}) => string[] = untypedOutsideRootsNotice;
-const globMatcher: (glob: string) => { readonly test: (file: string) => boolean } =
-  untypedGlobMatcher;
 
 const CONVENTIONAL_SOURCE_SET = /(?:^|\/)src\/[^/]+\/(?:java|kotlin)\//u;
 const BUILD_OUTPUT = /(?:^|\/)(?:build|target|out|node_modules)\//u;

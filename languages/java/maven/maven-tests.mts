@@ -40,10 +40,6 @@ type JacocoRun = {
   readonly timeoutMs?: unknown;
 };
 
-const patternMatcher: (pattern: string) => { test(file: string): boolean } = globMatcher;
-const failedCases: (report: string, options: { readonly retriesPass: boolean }) => TestFailure[] =
-  failedCaseEntries;
-
 const DEFAULT_ARCHUNIT_INCLUDES = '**/*ArchTest.class,**/*ArchitectureTest.class';
 const JUNIT_ENGINE_JAR = /^junit-platform-engine-.+\.jar$/u;
 const TESTNG_JAR = /^testng-\d.*\.jar$/u;
@@ -56,7 +52,7 @@ export function archunitPatterns(includes: string = DEFAULT_ARCHUNIT_INCLUDES): 
 }
 
 export function archunitMatcher(includes: string = DEFAULT_ARCHUNIT_INCLUDES): ArchunitMatch {
-  const patterns = archunitPatterns(includes).map((pattern) => patternMatcher(pattern));
+  const patterns = archunitPatterns(includes).map((pattern) => globMatcher(pattern));
   return (className: string) => {
     const file = `${className.replaceAll('.', '/').replace(/\$.*$/u, '')}.class`;
     return patterns.some((pattern) => pattern.test(file));
@@ -138,7 +134,7 @@ export function collectTestResults({
   copyArchunitReports(reports, reportDir, isArchunit);
   const failures = reports
     .filter((report) => !isArchunit(suiteNameOf(report)))
-    .flatMap((report) => failedCases(report, { retriesPass: retriesPass === true }));
+    .flatMap((report) => failedCaseEntries(report, { retriesPass: retriesPass === true }));
   requireArchunitRun(module, reports, isArchunit);
   return testOutcome({
     moduleName,

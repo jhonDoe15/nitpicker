@@ -1,7 +1,7 @@
 import type { Node } from 'web-tree-sitter';
 import type { PlacedNode, ShapeNode } from '../jvm-types.mts';
 import { at, codeChildren, field, present, required } from '../tree/nodes.mts';
-import { placedWithSnippet } from '../jvm-views.mts';
+import { withSnippet } from '../../../../../shared/near-duplicates/unit-parts.mts';
 
 const PREFIX_OPERATORS = new Set(['!', '-', '+']);
 const POSTFIX_CHAINS = new Set(['navigation_expression', 'call_expression', 'index_expression']);
@@ -63,6 +63,6 @@ export function liftingPrefix(
     .toReversed()
     .reduce<PlacedNode>(
       (lifted, { value }) => at({ kind: 'unary', value }, source, [lifted]),
-      placedWithSnippet(built, text),
+      withSnippet(built, text),
     );
 }

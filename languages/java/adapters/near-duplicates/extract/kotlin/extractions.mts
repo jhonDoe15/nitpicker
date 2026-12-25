@@ -11,14 +11,13 @@ import type {
   SourceFile,
 } from '../../extract-types.mts';
 import type { KotlinRequest } from './request.mts';
+import { collected, outcomeOf } from '../../../../../../shared/fix/recipes/extract/outcomes.mts';
+import { lastSegment } from '../../../../../../shared/fix/recipes/extract/names.mts';
+import { nearDuplicateMatches } from '../../../../../../shared/rules/near-duplicates/near-duplicates.mts';
 import {
-  collected,
-  lastSegment,
-  nearDuplicateMatches,
-  outcomeOf,
   partialCandidates,
   wholeCandidates,
-} from '../../jvm-views.mts';
+} from '../../../../../../shared/fix/recipes/extract/candidates.mts';
 import { kotlinUnits } from '../../kotlin/units.mts';
 import { descendants, holesOf, pairOf, present, required, runsOf } from '../syntax.mts';
 import { partialExtraction } from './partial/partial.mts';

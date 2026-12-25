@@ -8,9 +8,6 @@ import { readKotlinDesign } from '../report/kotlin-report.mts';
 type Evaluator = (facts: unknown, options: unknown) => Finding[];
 type Environment = Record<string, string | undefined>;
 
-const evaluateShared: Evaluator = sharedFactFindings;
-const readPolicy: (environment: Environment) => unknown = readHeadPolicyFile;
-
 export const DESIGN_TOOL = 'structure';
 export const DESIGN_FAILURE_RULE = 'design-facts';
 
@@ -61,7 +58,7 @@ function evaluate(
         language: 'kotlin',
         analyzerName: DESIGN_TOOL,
         rules: designRulesOf('kotlin'),
-        policy: readPolicy(environment ?? {}),
+        policy: readHeadPolicyFile(environment ?? {}),
       },
     );
   } catch (error) {
@@ -73,7 +70,7 @@ export function kotlinDesignFindings(
   reportRoot: string,
   {
     environment,
-    evaluator = evaluateShared,
+    evaluator = sharedFactFindings,
   }: { environment?: Environment | undefined; evaluator?: Evaluator } = {},
 ): Finding[] {
   const { design, problem } = designOf(reportRoot);

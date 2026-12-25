@@ -624,6 +624,7 @@ version = "0.0.1"
 dependencies = [
  "encoding_rs",
  "fancy-regex",
+ "memchr",
  "mimalloc",
  "num-bigint",
  "num-integer",

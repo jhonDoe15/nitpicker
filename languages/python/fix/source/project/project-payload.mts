@@ -1,5 +1,5 @@
 import type { ProjectPayload, ProjectPayloadInput } from '../../typed/script-types.mts';
-import { collectProjectFiles } from '../../typed/core-views.mts';
+import { collectProjectFiles } from '../../../../../core/fix/all-files/project-files.mts';
 
 const PYTHON_FILE = /\.py$/u;
 const TEXT_FILE = /\.(?:toml|cfg|ini|ya?ml|json|pyi|ipynb|txt)$/u;

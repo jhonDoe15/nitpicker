@@ -12,13 +12,8 @@ import {
   resource,
   readSpringConfigFindings,
 } from './__tests__/spring-config-projects.mts';
-import { readTestProfiles as readProfilesUntyped } from './spring-profiles.mts';
+import { readTestProfiles } from './spring-profiles.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
-
-const readTestProfiles: (
-  projectRoot: string,
-  testSourceRoots: string[] | undefined,
-) => Iterable<string> = readProfilesUntyped;
 
 const extraRoots: string[] = [];
 const { gitCheckout } = useGitCheckouts();

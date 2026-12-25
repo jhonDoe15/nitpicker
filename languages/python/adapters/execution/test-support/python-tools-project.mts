@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fieldOf, parseJson, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { createRootTracker } from '../environments/base/test-support/temporary-projects.mts';
 import { installFakeToolchain, spawnFakeToolsAsText } from '../../test-support/fake-toolchain.mts';
-import { createToolContext, type ToolContext } from '../../test-support/typed/tool-context.mts';
+import { createToolContext } from '../../python-tools.mts';
+import type { ToolContext } from '../../typed/context/tool-context-types.mts';
 import { UNTESTABLE_LINES } from '../../configuration/coverage-config/python-coverage-config.mts';
 
 const tracker = createRootTracker();

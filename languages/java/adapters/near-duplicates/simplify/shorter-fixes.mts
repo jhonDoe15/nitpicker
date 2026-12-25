@@ -1,6 +1,6 @@
 import type { Node, Parser } from 'web-tree-sitter';
 import { shorterConditions } from '../../../../../shared/rules/shorter/condition-sites.mts';
-import { depthFirst } from '../jvm-views.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
 import type { Unit } from '../jvm-types.mts';
 
 type Site = ReturnType<typeof shorterConditions>[number];

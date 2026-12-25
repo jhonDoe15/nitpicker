@@ -33,8 +33,6 @@ import type {
 type Alias = { entity: string; key: string | undefined; chainedField?: string | undefined };
 type Stepper = (owner: Alias | undefined, field: string) => FetchOwner | undefined;
 type CriteriaState = { aliases: Map<string, Alias>; step: Stepper };
-
-const crossedOf: (joined: Joined) => unknown = crossedCollections;
 const RULE = 'JpaMultipleCollectionFetch';
 const QUERY_CALLS = new Set(['createQuery', 'createSelectionQuery']);
 const FETCH = 'fetch';
@@ -43,7 +41,7 @@ const NAMED_QUERY = /NamedQuery\s*\(/u;
 const CHAINED_FETCH = /^([\w$]+)\.fetch(?:<[^>]*>)?\(\s*"([\w$]+)"/u;
 
 function crossed(joined: Joined, node: Declaration, symbol: string): Reported[] {
-  return crossedOf(joined) === undefined ? [] : [report(RULE, node, symbol)];
+  return crossedCollections(joined) === undefined ? [] : [report(RULE, node, symbol)];
 }
 
 function queryText(entry: Annotation): string {
@@ -202,7 +200,7 @@ function functionCriteria(
     if (end !== undefined && invocation.assignedTo !== undefined) {
       aliases.set(invocation.assignedTo, end);
     }
-    if (end !== undefined && crossedOf(sameRoot(joined, end.key)) !== undefined) {
+    if (end !== undefined && crossedCollections(sameRoot(joined, end.key)) !== undefined) {
       return [report(RULE, invocation, symbolOf(view, invocation.scope, FETCH))];
     }
   }

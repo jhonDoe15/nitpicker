@@ -200,7 +200,7 @@ describe('renderConsoleSummary', () => {
       toolErrors: [],
     };
 
-    it('prints the rule once and one line per message with all its lines', () => {
+    it('prints one line per message with all its lines', () => {
       const summary = summaryOf(report, { color: false });
 
       expect(summary).toBe(
@@ -208,9 +208,9 @@ describe('renderConsoleSummary', () => {
           '',
           'Quality gate summary',
           '✖ 4 new enforceable violations',
-          '  eslint-lint/functional/prefer-immutable-types',
-          '    src/main/a.ts:9, 11, 26 Variable is mutable.',
-          '    src/main/a.ts:12 Parameter is mutable.',
+          '  src/main/a.ts',
+          '    lines 9, 11, 26: Variable is mutable. [eslint-lint/functional/prefer-immutable-types]',
+          '    line 12: Parameter is mutable. [eslint-lint/functional/prefer-immutable-types]',
           'Full diagnostics: reports/quality/diff/combined/report.txt',
           '',
         ].join('\n'),

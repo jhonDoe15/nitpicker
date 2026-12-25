@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
 import type { Classpaths } from '../typed/maven-values.mts';
 import { minimumJava } from '../jdk/maven-jdk.mts';
-import { moduleEffectsOptions as untypedModuleEffectsOptions } from '../../adapters/effects/effects-options.mts';
+import { moduleEffectsOptions } from '../../adapters/effects/effects-options.mts';
 
 type EffectsModule = { readonly basedir: string; readonly outputDirectory: string };
 export type EffectsContext = {
@@ -14,9 +14,6 @@ export type EffectsContext = {
   readonly spawn?: JavaSpawn | undefined;
   readonly environment: JavaEnvironment;
 };
-
-const moduleEffectsOptions: (options: readonly string[], moduleDir: string) => string[] =
-  untypedModuleEffectsOptions;
 const NAME = 'effects';
 const EFFECTS_TOOL = 'The effects engine';
 const EFFECTS_JDK = 17;

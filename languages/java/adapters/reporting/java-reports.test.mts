@@ -1,10 +1,9 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseAnalyzerReport as parseAnalyzerReportUntyped } from '../../../../core/diff/comparison/finding-schema.mts';
+import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
 import { withoutRouteFields } from '../../../../core/exceptions/test-support/route-check.mts';
 import { ingestFormatCheck } from '../../../../shared/ingest/format-check.mts';
-import type { Finding } from '../../../../shared/values/findings.mts';
 import { findingsOf } from '../typed/java-values.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import { readJavaFindings as readFindings } from './java-reports.mts';
@@ -15,11 +14,6 @@ import {
 } from './__tests__/java-report-project.mts';
 
 const readReadout = readingFrom(readFindings);
-
-const parseAnalyzerReport: (
-  report: { readonly findings: unknown },
-  preset: string,
-) => { readonly findings: readonly Finding[] } = parseAnalyzerReportUntyped;
 
 type Options = Readonly<Record<string, unknown>>;
 type Row = (string | RegExp)[];
@@ -435,13 +429,13 @@ describe('readJavaFindings with the effects engine running beside it', () => {
     writeFileSync(serial.report, DEGRADED);
     const beside = effectsProject();
     const joins: number[] = [];
-    function awaitEffects(): void {
+    function awaitEngineReports(): void {
       joins.push(joins.length);
       writeFileSync(beside.report, DEGRADED);
     }
 
     const before = readJavaFindings(serial.root).findings;
-    const after = readJavaFindings(beside.root, { awaitEffects }).findings;
+    const after = readJavaFindings(beside.root, { awaitEngineReports }).findings;
 
     expect(after).toEqual(before);
     expect(joins).toEqual([0]);

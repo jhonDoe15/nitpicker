@@ -6,13 +6,10 @@ import {
   type JavaFinding,
   type JavaPolicy,
 } from '../typed/java-values.mts';
-import { baselinePathsOf as untypedBaselinePathsOf } from '../../../../shared/rules/facts/baseline.mts';
+import { baselinePathsOf } from '../../../../shared/rules/facts/baseline.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { jvmStatedValueFindings } from './source/jvm-stated-values.mts';
-import {
-  pathInside as untypedPathInside,
-  projectSourceFiles as untypedProjectSourceFiles,
-} from '../review-rules/java-sources.mts';
+import { pathInside, projectSourceFiles as sourceFilesOf } from '../review-rules/java-sources.mts';
 import { engineJavaFiles, type EngineJavaFile } from './units/engine-units.mts';
 import { javaUnitFacts } from './units/java-units.mts';
 import { isGeneratedJvm } from '../generated/generated-sources.mts';
@@ -38,21 +35,6 @@ import {
   kotlinEntryPointFindings,
   typeAliasReexports,
 } from './kotlin-type-aliases.mts';
-
-const baselinePathsOf: (options: {
-  snapshot: string;
-  baselineMovesFile: unknown;
-}) => Map<string, string> = untypedBaselinePathsOf;
-const pathInside: (root: string, file: string) => string = untypedPathInside;
-const sourceFilesOf: (
-  root: string,
-  options: {
-    projects: readonly ReuseProject[];
-    kotlin: boolean;
-    exclude: readonly string[] | undefined;
-    test: boolean;
-  },
-) => ReadonlyMap<string, unknown> = untypedProjectSourceFiles;
 
 const REUSE_TOOL = 'structure';
 const COUPLING_TOOL = 'coupling';

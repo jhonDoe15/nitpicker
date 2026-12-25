@@ -63,18 +63,20 @@ function isModuleFolder(folder: string, root: string): boolean {
 
 export function ownFilesOf(
   projectRoot: string,
-  root: string,
   otherRoots: readonly string[],
-): (file: string) => boolean {
-  const folder = path.resolve(projectRoot, root);
-  const nested = otherRoots
-    .map((other) => path.relative(folder, path.resolve(projectRoot, other)))
-    .filter((other) => other !== '' && other.split(path.sep)[0] !== '..');
-  const apart = [...(isModuleFolder(folder, root) ? BUILD_OUTPUTS : []), ...nested].map(
-    (inner) => path.join(folder, inner) + path.sep,
-  );
-  return (file) => {
-    const full = path.resolve(projectRoot, file);
-    return !apart.some((inner) => full.startsWith(inner));
+): (root: string) => (file: string) => boolean {
+  const others = [...new Set(otherRoots.map((other) => path.resolve(projectRoot, other)))];
+  return (root) => {
+    const folder = path.resolve(projectRoot, root);
+    const inside = folder.endsWith(path.sep) ? folder : folder + path.sep;
+    const outputs = isModuleFolder(folder, root)
+      ? BUILD_OUTPUTS.map((output) => inside + output)
+      : [];
+    const nested = others.filter((other) => other.startsWith(inside));
+    const apart = [...outputs, ...nested].map((inner) => inner + path.sep);
+    return (file) => {
+      const full = path.resolve(projectRoot, file);
+      return !apart.some((inner) => full.startsWith(inner));
+    };
   };
 }

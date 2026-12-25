@@ -1,7 +1,7 @@
 import { topLevelParts as splitTopLevel } from '../../source/frames/bracket-depths.mts';
 import {
-  descriptionLines as untypedDescriptionLines,
-  tagsHaveContent as untypedTagsHaveContent,
+  descriptionLines,
+  tagsHaveContent,
 } from '../../../../shared/rules/doc-comments/doc-comments.mts';
 import type {
   DocComment,
@@ -23,9 +23,6 @@ type DeclarationRules = {
 type FoundDeclaration = { readonly scope: Scope; readonly declared: Declared };
 
 type TagOptions = { readonly blockTag: RegExp; readonly marker?: RegExp };
-
-const descriptionLines: (text: string, options: TagOptions) => string[] = untypedDescriptionLines;
-const tagsHaveContent: (text: string, options: TagOptions) => boolean = untypedTagsHaveContent;
 
 export const IDENTIFIER = String.raw`[\p{L}_$][\p{L}\p{N}_$]*`;
 

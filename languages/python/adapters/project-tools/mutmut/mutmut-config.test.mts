@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createToolContext } from '../../test-support/typed/tool-context.mts';
-import type { ToolContext } from '../../test-support/typed/tool-context.mts';
-import type { ToolSettings } from '../../typed/context/tool-context-types.mts';
+import { createToolContext } from '../../python-tools.mts';
+import type { ToolContext, ToolSettings } from '../../typed/context/tool-context-types.mts';
 import { ignoredMutmutKeys, readMutmutConfig, writeMutmutConfig } from './mutmut-config.mts';
 import { section, TEST_PATTERNS } from '../../mutation/test-support/mutmut-section.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';

@@ -1,6 +1,6 @@
 import type { Node } from 'web-tree-sitter';
 import type { Edit, ImportedName, SourceFile } from '../../../extract-types.mts';
-import { wordIn } from '../../../jvm-views.mts';
+import { wordIn } from '../../../word-in.mts';
 import { descendants, parentOf, present, required } from '../../syntax.mts';
 
 export const IMPORT_NODE = 'import_declaration';

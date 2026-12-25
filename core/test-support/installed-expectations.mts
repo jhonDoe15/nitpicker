@@ -34,6 +34,7 @@ export type InstalledLinks = {
 
 const EXAMPLE_PATH = 'src/main/example.ts';
 const ENFORCEABLE = 'enforceable';
+const EXAMPLE_FUNCTION = { name: 'example', startLine: 1, endLine: 4 };
 const PRETTIER_MESSAGE =
   'These lines are not formatted with Prettier. Run `nitpicker --fix` to format the changed files; it skips a file that was already unformatted on the base, so format such lines by hand.';
 const DEBUGGER_MESSAGE =
@@ -49,6 +50,7 @@ export function expectedDirtyFindings(links: InstalledLinks): object[] {
         'message:`debugger` statement is not allowed|node:LastStatement|syntax:3e60f1dc2469d9ea675d7a1c|occurrence:1',
       message: DEBUGGER_MESSAGE,
       classification: ENFORCEABLE,
+      enclosingFunction: EXAMPLE_FUNCTION,
       symbol: 'example',
       location: { line: 2, column: 3 },
       helpUri: installedHelpUri(links, 'eslint-lint/no-debugger'),
@@ -68,6 +70,7 @@ export function expectedDirtyFindings(links: InstalledLinks): object[] {
       identity: 'format-diff:3021261b8c9abc3d63b74d13',
       message: PRETTIER_MESSAGE,
       classification: ENFORCEABLE,
+      enclosingFunction: EXAMPLE_FUNCTION,
       location: { line: 1, endLine: 1 },
       helpUri: installedHelpUri(links, 'prettier-format/prettier/prettier'),
     },
@@ -78,6 +81,7 @@ export function expectedDirtyFindings(links: InstalledLinks): object[] {
       identity: 'format-diff:92772ea69de4f061a708c457',
       message: PRETTIER_MESSAGE,
       classification: ENFORCEABLE,
+      enclosingFunction: EXAMPLE_FUNCTION,
       location: { line: 3, endLine: 3 },
       helpUri: installedHelpUri(links, 'prettier-format/prettier/prettier'),
     },
@@ -90,8 +94,10 @@ export function expectedSnapshotOutput(): string {
     '',
     'Quality snapshot summary',
     '✖ 2 enforceable findings',
-    `  prettier-format/prettier/prettier: ${PRETTIER_MESSAGE}`,
-    '    src/main/example.ts:1, 3',
+    '  src/main/example.ts',
+    '    example (lines 1-4)',
+    '      Style:',
+    `        lines 1, 3: ${PRETTIER_MESSAGE} [prettier-format/prettier/prettier]`,
     'By analyzer:',
     '  prettier-format: 2 enforceable, 0 descriptive',
     'Ran only: prettier-format. Run nitpicker without --analyzer before you finish.',
@@ -108,9 +114,12 @@ Quality gate summary
 ✖ 3 new enforceable violations
   by area: format 2 · lint 1
   by label: bug 1 · style 2 (focus with --label <label>)
-  eslint-lint/no-debugger: ${DEBUGGER_MESSAGE.replace(' If', '\n    src/main/example.ts:2:3\n    If')}
-  prettier-format/prettier/prettier: ${PRETTIER_MESSAGE}
-    src/main/example.ts:1, 3
+  src/main/example.ts
+    example (lines 1-4)
+      line 2: ${DEBUGGER_MESSAGE.replace(/ If.*$/su, '')} [eslint-lint/no-debugger]
+      Style:
+        lines 1, 3: ${PRETTIER_MESSAGE} [prettier-format/prettier/prettier]
+  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".
 Ran only: eslint-lint, prettier-format. Run nitpicker without --analyzer before you finish.
 Full diagnostics: reports/dirty/report.txt
 nitpicker: base 2 analyzers cached (node_modules/.cache/nitpicker; use --no-cache to rerun)

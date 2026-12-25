@@ -10,6 +10,7 @@ use super::lookup::receivers::{source_of, unchanged_boundary, Source};
 use super::runs::returned_expression;
 use crate::typescript::rules::repeated_runs::{is_function, member_name, some_node, unwrapped};
 use crate::typescript::rules::repeated_work::{first_def, text_of};
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use super::lookup::written::is_short_list;
@@ -57,7 +58,7 @@ fn changes_per_pass<'v>(scopes: &Scopes<'_, 'v>, callback: Node<'v>, call: Node<
     })
 }
 
-fn mapped_source<'v>(scopes: &Scopes<'_, 'v>, text: &str, mapped: Node<'v>) -> Option<Source<'v>> {
+fn mapped_source<'v>(module: &Module<'_, '_, 'v>, text: &str, mapped: Node<'v>) -> Option<Source<'v>> {
     if !mapped.is("CallExpression") {
         return None;
     }
@@ -67,15 +68,15 @@ fn mapped_source<'v>(scopes: &Scopes<'_, 'v>, text: &str, mapped: Node<'v>) -> O
         return None;
     }
     let list = callee.node("object")?;
-    if is_short_list(scopes, list) || changes_per_pass(scopes, callback, mapped) {
+    if is_short_list(module, list) || changes_per_pass(module, callback, mapped) {
         return None;
     }
-    let boundary = unchanged_boundary(scopes, list)?;
+    let boundary = unchanged_boundary(module, list)?;
     Some(Source { boundary, name: text_of(text, mapped).to_string() })
 }
 
 /// The scan's message, when the call scans a derived list that does not change, once per pass.
-pub fn membership_scan<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>) -> Option<String> {
+pub fn membership_scan<'v>(module: &Module<'_, '_, 'v>, text: &str, call: Node<'v>) -> Option<String> {
     let callee = unwrapped(call.node("callee")?);
     let method = if callee.is("MemberExpression") { member_name(callee)? } else { return None };
     let arguments = call.list("arguments");
@@ -86,13 +87,13 @@ pub fn membership_scan<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>) 
     let value = value?;
     let receiver = unwrapped(callee.node("object")?);
     let source = if receiver.is("Identifier") {
-        is_array_binding(scopes, receiver).then(|| source_of(scopes, text, receiver)).flatten()
+        is_array_binding(module, receiver).then(|| source_of(module, text, receiver)).flatten()
     } else {
-        mapped_source(scopes, text, receiver)
+        mapped_source(module, text, receiver)
     }?;
-    if !is_repeated(scopes, call, source.boundary)
-        || !reads_element(scopes, value, call)
-        || is_dedupe_comparison(call, &mut |identifier| is_index_parameter(scopes, identifier))
+    if !is_repeated(module, call, source.boundary)
+        || !reads_element(module, value, call)
+        || is_dedupe_comparison(call, &mut |identifier| is_index_parameter(module, identifier))
     {
         return None;
     }

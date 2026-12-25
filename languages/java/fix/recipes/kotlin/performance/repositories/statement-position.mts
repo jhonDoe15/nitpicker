@@ -1,4 +1,5 @@
-import { closingIndex, enclosingOpen, matchingOpenParen } from '../../shared/kotlin-scan.mts';
+import { closingIndex, enclosingOpen } from '../../../../../adapters/kotlin/scan/kotlin-source.mts';
+import { matchingOpenParen } from '../../shared/kotlin-scan.mts';
 
 const CONTINUING_END = /(?:[=+\-*/%&|<>!?:.,([]|->|\breturn|\belse|\bin|\bis|\bas|\bby)$/u;
 const CONTROL_HEADER = /\b(?:if|while|for|when|catch)\s*$/u;

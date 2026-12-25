@@ -2,8 +2,8 @@ import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { collectJavaFindings } from '../../../adapters/java-diff.mts';
+import { DATED } from '../../test-support/maven-e2e-sources.mts';
 import {
-  DATED,
   enabled,
   maven,
   twinProjects,

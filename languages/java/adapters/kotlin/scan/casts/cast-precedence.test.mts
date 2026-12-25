@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withoutCoveredCasts as untypedWithoutCoveredCasts } from './cast-precedence.mts';
+import { withoutCoveredCasts } from './cast-precedence.mts';
 
 type Cast = {
   tool: string;
@@ -7,8 +7,6 @@ type Cast = {
   path: string;
   location: { line: number };
 };
-
-const withoutCoveredCasts: (findings: Cast[]) => Cast[] = untypedWithoutCoveredCasts;
 
 function at(tool: string, rule: string, line: number, file = 'A.kt'): Cast {
   return { tool, rule, path: file, location: { line } };

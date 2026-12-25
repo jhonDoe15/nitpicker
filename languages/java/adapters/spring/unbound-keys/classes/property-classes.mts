@@ -1,7 +1,7 @@
 import { classesIn } from './class-members.mts';
 import { lastArgument, typeParts } from './property-types.mts';
 import { closingIndex } from './source-structure.mts';
-import { appendAll } from '../../typed/shared-views.mts';
+import { appendAll } from '../../../../../../shared/lists/items.mjs';
 import type {
   Binding,
   ClassDeclaration,

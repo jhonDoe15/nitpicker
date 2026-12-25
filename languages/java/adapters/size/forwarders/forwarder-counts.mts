@@ -4,8 +4,6 @@ import { javaOutline, type JavaOutline } from '../../../guards/clones/members.mt
 import { projectFile } from '../../../../../shared/ingest/report-records.mts';
 import { fieldOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
 
-const projectFileOf: (root: string, file: string) => string | undefined = projectFile;
-
 function forwardersAt({ types, members }: JavaOutline, line: number): number {
   const owner = types.findLastIndex((type) => type.start <= line && line <= type.brace);
   return members.filter(
@@ -20,7 +18,7 @@ export function forwarderCounts(): (entry: unknown, projectRoot: unknown) => obj
     const methods = numberOr(fieldOf(entry, 'methods'), 0);
     const absolute =
       typeof projectRoot === 'string' && file.endsWith('.java')
-        ? projectFileOf(projectRoot, file)
+        ? projectFile(projectRoot, file)
         : undefined;
     if (methods === 0 || absolute === undefined || !existsSync(absolute)) {
       return {};

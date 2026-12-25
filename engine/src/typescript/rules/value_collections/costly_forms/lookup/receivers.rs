@@ -7,6 +7,7 @@ use super::read_only::{is_assignment_target, is_hook_dependency, is_read_only_us
 use crate::typescript::rules::repeated_runs::{member_name, outer_of, unwrapped};
 use crate::typescript::rules::repeated_work::{first_def, text_of};
 use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -179,18 +180,18 @@ fn path_of(node: Node) -> Option<(Node, Vec<String>)> {
 }
 
 /// `unchangedBoundary`.
-pub fn unchanged_boundary<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Option<Node<'v>> {
+pub fn unchanged_boundary<'v>(module: &Module<'_, '_, 'v>, node: Node<'v>) -> Option<Node<'v>> {
     let (root, path) = path_of(node)?;
-    if is_short_list(scopes, root) {
+    if is_short_list(module, node) {
         return None;
     }
-    let symbol = variable_of(scopes, root)?;
-    let names: Vec<Node> = scopes.defs(symbol).iter().map(|definition| definition.name).collect();
-    let changed = eslint_references(scopes, symbol)
+    let symbol = variable_of(module, root)?;
+    let names: Vec<Node> = module.defs(symbol).iter().map(|definition| definition.name).collect();
+    let changed = eslint_references(module, symbol)
         .iter()
         .filter(|reference| !names.contains(&reference.identifier))
-        .any(|reference| reference.write || changes_path(scopes, reference.identifier, &path));
-    if changed { None } else { declaration_of(&first_def(scopes, root)?) }
+        .any(|reference| reference.write || changes_path(module, reference.identifier, &path));
+    if changed { None } else { declaration_of(&first_def(module, root)?) }
 }
 
 fn values_of(node: Node) -> Option<Node> {
@@ -213,18 +214,18 @@ fn fallback_of(node: Node) -> Option<Node> {
 }
 
 /// `sourceOf`: the code that holds the list's declaration and the name the message gives it.
-pub fn source_of<'v>(scopes: &Scopes<'_, 'v>, text: &str, receiver: Node<'v>) -> Option<Source<'v>> {
-    if is_short_list(scopes, receiver) {
+pub fn source_of<'v>(module: &Module<'_, '_, 'v>, text: &str, receiver: Node<'v>) -> Option<Source<'v>> {
+    if is_short_list(module, receiver) {
         return None;
     }
     let written = text_of(text, receiver);
     let name = if receiver.is("LogicalExpression") { format!("({written})") } else { written.to_string() };
     let boundary = if receiver.is("Identifier") {
-        variable_boundary(scopes, receiver)
+        variable_boundary(module, receiver)
     } else if receiver.is("MemberExpression") && this_field(receiver).is_some() {
-        field_source(scopes, receiver)
+        field_source(module, receiver)
     } else {
-        unchanged_boundary(scopes, fallback_of(receiver).or_else(|| values_of(receiver)).unwrap_or(receiver))
+        unchanged_boundary(module, fallback_of(receiver).or_else(|| values_of(receiver)).unwrap_or(receiver))
     }?;
     Some(Source { boundary, name })
 }

@@ -1,7 +1,7 @@
 import type { Node } from 'web-tree-sitter';
 import type { KotlinContext, PlacedNode, ShapeNode } from '../jvm-types.mts';
 import { at, codeChildren, present, required, typeNode } from '../tree/nodes.mts';
-import { placedWithSnippet } from '../jvm-views.mts';
+import { withSnippet } from '../../../../../shared/near-duplicates/unit-parts.mts';
 import { isPrefix, liftingPrefix, operatorText } from './prefixes.mts';
 
 function argumentOf(argument: Node, context: KotlinContext): ShapeNode {
@@ -52,7 +52,7 @@ function prefixedCall(
 ): PlacedNode {
   const call = at('call', source, [calleeOf(operand, context), ...argumentsOf(parts, context)]);
   const text = source.text.slice(operand.startIndex - source.startIndex);
-  return placedWithSnippet(call, text);
+  return withSnippet(call, text);
 }
 
 export function callOf(source: Node, context: KotlinContext): PlacedNode {

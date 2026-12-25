@@ -57,8 +57,10 @@ report it and lists only those findings. A focused run is never a pass either: t
      [troubleshooting](https://github.com/jhonDoe15/nitpicker/blob/main/docs/troubleshooting.md),
      the fix is there.
 
-   If the console output is cut off, read `reports/quality/diff/report.txt`, then
-   `new-findings.json` and `tool-errors.json` in the same folder.
+   The summary lists findings by file and function. If it leaves some out, print the rest of a file
+   with `npx nitpicker show --path <file>`. If the console output is cut off, read
+   `reports/quality/diff/report.txt`, then `new-findings.json` and `tool-errors.json` in the same
+   folder.
 
    A note such as `Note: 1 existing lint finding in edited code (not failing, no more than before)`
    or a "Touched, still over limit" list names held findings in code you edited. It never fails the
@@ -68,10 +70,11 @@ report it and lists only those findings. A focused run is never a pass either: t
    `reason = "..."` and a human's yes), `#![allow]` on a crate or module, `#[cfg(test)]` around
    production code, config `exclude`/`exceptions`, legacy entries, or weakened tests (`#[ignore]`
    added to get past a failure). If a finding seems wrong, stop and ask.
-5. Code that is right despite a rule: a finding message may end with the `exceptions` entry that
-   would accept it (`If this is intended, add {...} to "exceptions" in nitpicker.config.json.`).
-   That entry is for a human reviewer. Never add one, and never fill in its `reason`, to get past
-   the gate: stop and ask a human, and quote the finding with its entry.
+5. Code that is right despite a rule: in the full report, a finding message may end with the
+   `exceptions` entry that would accept it
+   (`If this is intended, add {...} to "exceptions" in nitpicker.config.json.`). That entry is for a
+   human reviewer. Never add one, and never fill in its `reason`, to get past the gate: stop and ask
+   a human, and quote the finding with its entry.
 
 Before you change code other crates use, or fix a bug, read
 [beyond-the-gate.md](beyond-the-gate.md).

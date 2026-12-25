@@ -6,7 +6,7 @@ import type {
   RuleOptions,
 } from '../../typed/review-finding-types.mts';
 import type { SpringView } from '../../spring/typed/spring-shapes.mts';
-import { escapeRegExp } from '../../../../../builds/typed/regex-views.mts';
+import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import { ruleViews } from '../../spring/view/spring-view.mts';
 
 type Scope = ReturnType<SpringView['chain']>[number];

@@ -3,9 +3,8 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
-import { ingestCrap as untypedIngestCrap } from '../../ingest/crap.mts';
+import { ingestCrap } from '../../ingest/crap.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../shared/values/readers.mts';
-import type { JavaFinding } from '../typed/java-values.mts';
 import { INITIALIZERS } from './test-support/initializer-sources.mts';
 import { compiledMetrics, runMetrics } from './test-support/compiled-metrics.mts';
 
@@ -15,12 +14,6 @@ type Measured = {
   readonly stderr: string;
   structure: Entry[];
 };
-
-const ingestCrap: (
-  structure: unknown,
-  jacocoXml: string,
-  options?: { readonly sourceRoots: readonly string[] },
-) => { readonly findings: readonly JavaFinding[] } = untypedIngestCrap;
 
 const SOURCE_ROOT = 'src/main/java';
 const EMPTY_JACOCO = '<report name="empty"></report>';

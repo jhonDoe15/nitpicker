@@ -1,8 +1,8 @@
 import {
-  BRACES as BRACES_UNTYPED,
-  PARENTHESES as PARENTHESES_UNTYPED,
-  balancedEnd as balancedEndUntyped,
-  depthChange as depthChangeUntyped,
+  BRACES,
+  PARENTHESES,
+  balancedEnd,
+  depthChange,
 } from '../../../../../shared/source-text/brackets/balanced.mts';
 import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
@@ -34,11 +34,6 @@ const BLANKED = /"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|\/\/[^\r\n]*|\/\*[\
 export function blanked(source: string): string {
   return source.replaceAll(BLANKED, (text) => text.replaceAll(/[^\r\n]/gu, ' '));
 }
-const BRACES: readonly string[] = BRACES_UNTYPED;
-const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
-const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
-  balancedEndUntyped;
-const depthChange: (character: string, left: string, right: string) => number = depthChangeUntyped;
 
 const CLASS_HEADER = /\b(?:class|record)\s+([A-Za-z_$][\w$]*)(?=[\s<({])[^;{}=]*\{/gu;
 const EXTENDS = /\bextends\s+([\w$.]+)/u;

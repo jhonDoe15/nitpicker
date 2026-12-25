@@ -4,24 +4,14 @@ import type { FactsModule, FactsView } from '../../typed/review-context-types.mt
 import type { FindingFactory, ReviewFinding } from '../../typed/review-finding-types.mts';
 import type { CallFact } from './unused-option-types.mts';
 import type { CallerNote, OptionUnit, SiteCall } from './unused-option-sites.mts';
-import {
-  MESSAGES,
-  messageFields as untypedMessageFields,
-} from '../../../../../../../shared/policy.mts';
-import { exceptionText as untypedExceptionText } from '../../../../../../../shared/rules/exceptions.mts';
+import { MESSAGES, messageFields } from '../../../../../../../shared/policy.mts';
+import { exceptionText } from '../../../../../../../shared/rules/exceptions.mts';
 import { UNUSED_OPTION_SCOPES } from '../../../../../../../shared/unused-api/unused-api-policy.mts';
 import { grouping } from '../../kotlin-facts.mts';
 import { declaredNames } from '../../spring/spring-names.mts';
 import { callReaches, typeAliasNames } from './call-reach.mts';
 import { callerNote, hiddenCallers, hiddenInternalCallers } from './unused-option-gaps.mts';
 import { limitedUnits, publicFunctionUnits } from './unused-option-units.mts';
-
-const messageFields: (
-  template: unknown,
-  values: { name: string; scope: string; exception: string },
-) => { message: string; allowedForm?: string } = untypedMessageFields;
-const exceptionText: (rule: string, path: string) => string = untypedExceptionText;
-const declaredOf: (files: KotlinFile[]) => Set<string> = declaredNames;
 
 type CallIndex = Map<string, SiteCall[]>;
 type JudgeOptions = {
@@ -217,7 +207,7 @@ function publicFindings(
   }
   const declared = build.memo(
     'unused-option-declared',
-    () => declaredOf(build.files),
+    () => declaredNames(build.files),
     (value): value is Set<string> => value instanceof Set,
   );
   const units = own

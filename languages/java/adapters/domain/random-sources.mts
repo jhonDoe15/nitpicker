@@ -1,11 +1,5 @@
 import { readFileSync } from 'node:fs';
-import {
-  blankLiterals as blankLiteralsUntyped,
-  pathInside as pathInsideUntyped,
-} from '../review-rules/java-sources.mts';
-
-const blankLiterals: (text: string) => string = blankLiteralsUntyped;
-const pathInside: (base: string, relative: string) => string = pathInsideUntyped;
+import { blankLiterals, pathInside } from '../review-rules/java-sources.mts';
 
 const SOURCES = [
   {

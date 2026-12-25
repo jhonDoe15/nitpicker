@@ -8,12 +8,7 @@ import {
   META_PROXIED,
   PROXIED,
 } from '../../kotlin/review-rules/spring/spring-types.mts';
-import {
-  closingOf as untypedClosingOf,
-  javaResolver as untypedJavaResolver,
-  topLevel as untypedTopLevel,
-  typeDeclarations as untypedTypeDeclarations,
-} from './java-declarations.mts';
+import { closingOf, javaResolver, topLevel, typeDeclarations } from './java-declarations.mts';
 import { textOf, textsOf } from '../../../../../shared/values/readers.mts';
 
 type TypeDeclaration = {
@@ -26,16 +21,6 @@ type TypeDeclaration = {
   readonly qualified: string;
 };
 type Resolve = (name: string) => string[];
-
-const closingOf: (text: string, open: number) => number = untypedClosingOf;
-const topLevel: (text: string) => string = untypedTopLevel;
-const typeDeclarations: (text: string, packageName: string) => TypeDeclaration[] =
-  untypedTypeDeclarations;
-const javaResolver: (
-  text: string,
-  packageName: string,
-  types: readonly TypeDeclaration[],
-) => Resolve = untypedJavaResolver;
 
 export type ProxyAnnotations = {
   readonly proxied: readonly string[];

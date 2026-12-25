@@ -6,7 +6,7 @@ import type {
 } from '../../../../../core/fix/typed/fix-types.mts';
 import { exceptedOf, GENERATED } from '../logic/tree-fix-recipe.mts';
 import { unusedImport, wordCount, type Source, type SpanEdit } from '../source/java-source.mts';
-import { lineOf } from '../source/java-text.mts';
+import { lineAt } from '../../../../../shared/conventions/lines.mts';
 import { projectSources } from '../source/project-sources.mts';
 import { callerEdits, type Project } from './forwarder-callers.mts';
 import {
@@ -111,7 +111,7 @@ function markNotes(recipe: ForwarderRecipe, source: Source): string[] {
     )
     .map(
       ({ index }) =>
-        `${TOOL}/${recipe.rule} in ${source.path}:${String(lineOf(source.text, index))}: left as is, the deprecated declaration is not a static method that only forwards to its replacement`,
+        `${TOOL}/${recipe.rule} in ${source.path}:${String(lineAt(source.text, index))}: left as is, the deprecated declaration is not a static method that only forwards to its replacement`,
     );
 }
 

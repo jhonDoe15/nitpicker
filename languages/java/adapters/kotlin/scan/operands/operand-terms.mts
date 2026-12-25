@@ -1,6 +1,5 @@
-import { chainEnd } from '../../../../../../shared/traversal.mts';
+import { chainEnd, depthFirst } from '../../../../../../shared/traversal.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
-import { depthFirst } from '../typed/typed-scan.mts';
 import { expressionRanges } from './expression-ranges.mts';
 import { rangeTree } from './expression-trees.mts';
 import { closingTokens, kotlinTokens } from './kotlin-tokens.mts';

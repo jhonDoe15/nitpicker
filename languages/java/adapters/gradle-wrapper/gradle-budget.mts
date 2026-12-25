@@ -1,22 +1,12 @@
 import {
   MAX_TIMER_MS,
   MINUTE_MS,
-  minutesSetting as untypedMinutesSetting,
-  analyzerDeadlineMs as untypedAnalyzerDeadlineMs,
-  sizeAllowanceMs as untypedSizeAllowanceMs,
+  minutesSetting,
+  analyzerDeadlineMs,
+  sizeAllowanceMs,
 } from '../../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import type { JavaEnvironment } from '../typed/java-values.mts';
 import type { TimeBudget } from '../typed/java-run-options.mts';
-
-const minutesSetting: (
-  environment: JavaEnvironment,
-  variable: string,
-  options: { fallbackMs: number; maxMinutes: number },
-) => number = untypedMinutesSetting;
-const analyzerDeadlineMs: (environment: JavaEnvironment) => number | undefined =
-  untypedAnalyzerDeadlineMs;
-
-const sizeAllowanceMs: (environment: JavaEnvironment) => number = untypedSizeAllowanceMs;
 
 const DEFAULT_COMMAND_MS = 15 * MINUTE_MS;
 const MAX_BUILD_STAGES = 2;

@@ -1,5 +1,5 @@
 import { textOf } from '../../../../../../shared/values/readers.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { closingIndex, enclosingOpen, lineStart } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 

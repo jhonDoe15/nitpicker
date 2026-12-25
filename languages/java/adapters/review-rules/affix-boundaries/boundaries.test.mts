@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parse, sourceRunners } from '../test-support/source-runners.mts';
+import { parseSource } from '../max-value-sums/source/source-file.mts';
+import { sourceRunners } from '../test-support/source-runners.mts';
 import { textOf } from '../token-calls/calls.mts';
 import { affixBoundaryRule } from './affix-boundaries.mts';
 import { findAffixChecks } from './affix-calls.mts';
@@ -65,7 +66,7 @@ describe('a second call in the same condition', () => {
 
 describe('the start of an initializer', () => {
   it('runs to the end of a file that does not close the statement', () => {
-    const source = parse('String root = base + "/"', { file: 'A.java', kotlin: false });
+    const source = parseSource('String root = base + "/"', { file: 'A.java', kotlin: false });
     const range = initializerOf(source, 'root');
     expect(range === undefined ? '' : textOf(source, range)).toBe('base+"/"');
   });
