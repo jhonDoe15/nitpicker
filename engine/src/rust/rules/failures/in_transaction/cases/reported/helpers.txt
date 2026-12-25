@@ -1,0 +1,102 @@
+== a helper that was lent the transaction fails and the caller logs it
+impl Daemon {
+    async fn process(&self, changes: Vec<Change>) -> anyhow::Result<()> {
+        let mut tx = self.pool.begin().await?;
+        for change in changes {
+            if let Err(err) = self.apply(&mut tx, change).await { //~
+                tracing::error!(?err, "failed to apply change");
+            }
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+    async fn apply(&self, tx: &mut sqlx::Transaction<'_, Postgres>, change: Change) -> anyhow::Result<()> {
+        sqlx::query("UPDATE gateways SET owner = $1").bind(change.owner).execute(&mut **tx).await?;
+        Ok(())
+    }
+}
+== the helper is in another file
+use crate::audit;
+pub async fn rename(pool: &PgPool, id: i64, name: &str) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE teams SET name = $1 WHERE id = $2").bind(name).bind(id).execute(&mut *tx).await?;
+    let _ = audit::record(&mut tx, id, "renamed").await; //~
+    tx.commit().await?;
+    Ok(())
+}
+@@ src/audit.rs
+pub async fn record(tx: &mut Transaction<'_, Postgres>, id: i64, what: &str) -> sqlx::Result<()> {
+    sqlx::query("INSERT INTO audit VALUES ($1, $2)").bind(id).bind(what).execute(&mut **tx).await.map(|_| ())
+}
+@@ src/lib.rs
+mod a;
+mod audit;
+== the helper takes any executor
+pub async fn rename(pool: &PgPool, id: i64) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE teams SET name = 'x' WHERE id = $1").bind(id).execute(&mut *tx).await?;
+    if let Err(e) = record(&mut *tx, id).await { //~
+        log::warn!("no audit row: {e}");
+    }
+    tx.commit().await?;
+    Ok(())
+}
+async fn record<'e, E: Executor<'e, Database = Postgres>>(executor: E, id: i64) -> sqlx::Result<()> {
+    sqlx::query("INSERT INTO audit VALUES ($1)").bind(id).execute(executor).await?;
+    Ok(())
+}
+== the helper drops the failure itself
+pub async fn rename(pool: &PgPool, id: i64) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE teams SET name = 'x' WHERE id = $1").bind(id).execute(&mut *tx).await?;
+    record(&mut tx, id).await;
+    tx.commit().await?;
+    Ok(())
+}
+async fn record(tx: &mut Transaction<'_, Postgres>, id: i64) {
+    let written = sqlx::query("INSERT INTO audit VALUES ($1)").bind(id).execute(&mut **tx).await; //~
+    if let Err(error) = written {
+        tracing::warn!(%error, "no audit row");
+    }
+}
+== two callers of such a helper give one finding
+pub async fn rename(pool: &PgPool, id: i64) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE teams SET name = 'x' WHERE id = $1").bind(id).execute(&mut *tx).await?;
+    record(&mut tx, id).await;
+    tx.commit().await?;
+    Ok(())
+}
+pub async fn close(pool: &PgPool, id: i64) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM teams WHERE id = $1").bind(id).execute(&mut *tx).await?;
+    record(&mut tx, id).await;
+    tx.commit().await?;
+    Ok(())
+}
+async fn record(tx: &mut Transaction<'_, Postgres>, id: i64) {
+    let _ = sqlx::query("INSERT INTO audit VALUES ($1)").bind(id).execute(&mut **tx).await; //~
+}
+== the write that is lost was made by a helper
+pub async fn close(pool: &PgPool, id: i64) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    remove_team(&mut tx, id).await?;
+    let _ = sqlx::query("INSERT INTO audit VALUES ($1)").bind(id).execute(&mut *tx).await; //~
+    tx.commit().await?;
+    Ok(())
+}
+async fn remove_team(tx: &mut Transaction<'_, Postgres>, id: i64) -> sqlx::Result<()> {
+    sqlx::query("DELETE FROM teams WHERE id = $1").bind(id).execute(&mut **tx).await?;
+    Ok(())
+}
+== the helper takes the connection of the transaction
+pub async fn rename(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE teams SET name = 'x' WHERE id = $1").bind(id).execute(&mut *tx).await?;
+    let _ = record(&mut *tx, id).await; //~
+    tx.commit().await
+}
+async fn record(conn: &mut PgConnection, id: i64) -> sqlx::Result<()> {
+    sqlx::query("INSERT INTO audit VALUES ($1)").bind(id).execute(&mut *conn).await?;
+    Ok(())
+}

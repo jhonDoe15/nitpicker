@@ -913,7 +913,8 @@ Known upstream bug: PMD 7.16.0 drops supertypes without type parameters from a r
 The type index is built from outlines: each file with the bodies of methods, constructors and initializers
 blanked (kept when a class is declared inside). The outlines are dropped before the rules run, and each file is
 parsed again for its rules and dropped when they are done, so the peak does not grow with the full trees of the
-whole project. Class files are listed at start and read on first use.
+whole project. Class files are listed at start and read on first use. A Rust call is the exception: its passes
+share one tree per file, kept until the call ends.
 
 ### Several Java calls in one process (`java-requests`)
 

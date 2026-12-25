@@ -1,15 +1,22 @@
 //! `keyedLookup`: `find`, `filter` or `some` on a list by one key, repeated for every item.
+pub mod field;
 pub mod read_only;
 pub mod receivers;
+pub mod written;
 
-use super::runs::{equality_sides, references_name, repeated_role, returned_expression, single_parameter, Role};
-use super::scans::fixed::{is_index_parameter, only_fixed_repeats, reads_element};
-use crate::typescript::rules::repeated_runs::{member_chain, member_name, unwrapped};
-use crate::typescript::rules::repeated_work::text_of;
+use super::matches::comparison::{callback_comparison, item_of, Comparison};
+use super::matches::lodash::lodash_lookup;
+use super::scans::fixed::{is_index_parameter, reads_element};
+use super::scans::moving::{moves_meanwhile, Search};
+use super::scans::repetition::is_repeated;
+use super::runs::eslint_references;
+use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name, outer_of, unwrapped};
+use crate::typescript::rules::repeated_work::{first_def, text_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use read_only::is_dedupe_comparison;
-use receivers::receiver_boundary;
+use receivers::source_of;
 
 const LOOKUPS: &[&str] = &["filter", "find", "findIndex", "findLast", "findLastIndex", "some"];
 
@@ -20,50 +27,56 @@ pub struct Lookup {
     pub key: String,
 }
 
-fn key_path(node: Node, parameter: &str) -> Option<String> {
-    let chain = member_chain(node);
-    let root = *chain.last()?;
-    if chain.len() < 2 || !root.is("Identifier") || root.name().as_deref() != Some(parameter) {
-        return None;
+fn is_walked<'v>(scopes: &Scopes<'_, 'v>, text: &str, index: Node<'v>, list: Node<'v>, compared: &[Node<'v>]) -> bool {
+    let Some(function) = first_def(scopes, index).map(|definition| definition.node).filter(|node| is_function(*node)) else { return false };
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let searched = text_of(text, list);
+    let params = function.list("params");
+    let receiver = called_member(call).and_then(|callee| callee.node("object"));
+    let walks = receiver.into_iter().chain(params.get(2).copied().flatten()).any(|node| text_of(text, node) == searched);
+    let item = item_of(params.first().copied().flatten());
+    walks && item.is_some_and(|item| compared.iter().all(|value| item.is_used_by(*value)))
+}
+
+pub fn is_dedupe<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>, list: Node<'v>, compared: &[Node<'v>]) -> bool {
+    std::iter::once(call).chain(reads_of_holder(scopes, call)).any(|node| {
+        is_dedupe_comparison(node, &mut |identifier| {
+            is_index_parameter(scopes, identifier) && is_walked(scopes, text, identifier, list, compared)
+        })
+    })
+}
+
+fn reads_of_holder<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> Vec<Node<'v>> {
+    let declarator = outer_of(call).parent().filter(|parent| parent.is("VariableDeclarator"));
+    let symbol = declarator.and_then(|declarator| declarator.node("id")).and_then(|id| variable_of(scopes, id));
+    let references = symbol.map(|symbol| eslint_references(scopes, symbol)).unwrap_or_default();
+    references.into_iter().map(|reference| reference.identifier).collect()
+}
+
+fn lookup_call<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> Option<(Node<'v>, String, Comparison<'v>)> {
+    if let Some(lodash) = lodash_lookup(scopes, call) {
+        return Some((lodash.list, lodash.method, lodash.comparison));
     }
-    let keys: Option<Vec<String>> = chain[..chain.len() - 1].iter().rev().map(|member| member_name(*member)).collect();
-    keys.map(|keys| keys.join("."))
-}
-
-fn is_constant_value(node: Node) -> bool {
-    let value = unwrapped(node);
-    value.is("Literal") || (value.is("TemplateLiteral") && value.list("expressions").is_empty())
-}
-
-fn lookup_key(callback: Node) -> Option<(String, Node)> {
-    let parameter = single_parameter(Some(callback))?;
-    let (left, right) = equality_sides(returned_expression(Some(callback)))?;
-    let candidates = [(key_path(left, &parameter), right), (key_path(right, &parameter), left)];
-    let (key, other) = candidates.into_iter().find(|(key, other)| key.is_some() && !references_name(*other, &parameter))?;
-    if is_constant_value(other) { None } else { key.map(|key| (key, other)) }
-}
-
-/// `keyedLookup`.
-pub fn keyed_lookup<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>) -> Option<Lookup> {
     let callee = unwrapped(call.node("callee")?);
     if !callee.is("MemberExpression") {
         return None;
     }
     let method = member_name(callee).filter(|method| LOOKUPS.contains(&method.as_str()))?;
     let arguments = call.list("arguments");
-    let argument = arguments.first().copied().flatten()?;
-    if arguments.len() != 1 {
-        return None;
-    }
-    let (key, compared) = lookup_key(argument)?;
-    let receiver = unwrapped(callee.node("object")?);
-    let boundary = receiver_boundary(scopes, receiver)?;
-    let role = repeated_role(call, boundary, false)?;
-    if role == Role::Handler
-        || is_dedupe_comparison(call, &mut |identifier| is_index_parameter(scopes, identifier))
-        || (method == "filter" && (only_fixed_repeats(call, boundary) || !reads_element(scopes, compared, call)))
+    let [Some(argument)] = arguments.as_slice() else { return None };
+    Some((unwrapped(callee.node("object")?), method, callback_comparison(*argument)?))
+}
+
+/// `keyedLookup`.
+pub fn keyed_lookup<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>) -> Option<Lookup> {
+    let (list, method, comparison) = lookup_call(scopes, call)?;
+    let source = source_of(scopes, text, list)?;
+    if !is_repeated(scopes, call, source.boundary)
+        || is_dedupe(scopes, text, call, list, &comparison.compared)
+        || moves_meanwhile(scopes, text, &Search { node: call, boundary: source.boundary, list, method: &method }, &comparison)
+        || (method == "filter" && !comparison.compared.iter().any(|compared| reads_element(scopes, *compared, call)))
     {
         return None;
     }
-    Some(Lookup { group: method == "filter", name: text_of(text, receiver).to_string(), method, key })
+    Some(Lookup { group: method == "filter", name: source.name, method, key: comparison.keys.join(" and ") })
 }

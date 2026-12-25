@@ -107,7 +107,7 @@ tester.run('no-send-without-return branch shapes', rule, {
 
 const REFUSALS = Array.from(
   { length: 150 },
-  (_, index) => `if (!req.body.field${String(index)}) { res.status(400).json({}); }`,
+  (_, index) => `if (!field${String(index)}) { res.status(400).json({}); }`,
 ).join(' ');
 const OPEN_REFUSAL = 'function g(req, res) { if (!ok) { res.status(400).json({}); } save(); }';
 

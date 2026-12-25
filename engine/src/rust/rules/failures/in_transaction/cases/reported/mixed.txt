@@ -1,0 +1,102 @@
+== right and wrong statements in one service
+use crate::audit;
+use sqlx::{PgPool, Postgres, Transaction};
+
+pub struct Teams {
+    pool: PgPool,
+    mail: Mailer,
+}
+
+impl Teams {
+    pub async fn create(&self, new: NewTeam) -> Result<Team, Error> {
+        let mut tx = self.pool.begin().await?;
+        let team: Team = sqlx::query_as("INSERT INTO teams (name) VALUES ($1) RETURNING *")
+            .bind(&new.name)
+            .fetch_one(&mut *tx)
+            .await?;
+        for member in &new.members {
+            if let Err(error) = self.add_member(&mut tx, team.id, *member).await { //~
+                tracing::warn!(%error, member, "not added");
+            }
+        }
+        tx.commit().await?;
+        if let Err(error) = self.mail.welcome(&team).await {
+            tracing::warn!(%error, "no welcome mail");
+        }
+        Ok(team)
+    }
+
+    async fn add_member(&self, tx: &mut Transaction<'_, Postgres>, team: i64, member: i64) -> Result<(), Error> {
+        sqlx::query("INSERT INTO members (team, member) VALUES ($1, $2)")
+            .bind(team)
+            .bind(member)
+            .execute(&mut **tx)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn import(&self, team: i64, members: &[i64]) -> Result<usize, Error> {
+        let mut tx = self.pool.begin().await?;
+        let mut added = 0;
+        for member in members {
+            let mut step = tx.begin().await?;
+            match self.add_member(&mut step, team, *member).await {
+                Ok(()) => {
+                    step.commit().await?;
+                    added += 1;
+                }
+                Err(error) => tracing::warn!(%error, member, "not added"),
+            }
+        }
+        tx.commit().await?;
+        Ok(added)
+    }
+
+    pub async fn rename(&self, team: i64, name: &str) -> Result<(), Error> {
+        let mut tx = self.pool.begin().await?;
+        let old: Option<String> = sqlx::query_scalar("SELECT name FROM teams WHERE id = $1 FOR UPDATE")
+            .bind(team)
+            .fetch_optional(&mut *tx)
+            .await
+            .unwrap_or_default();
+        sqlx::query("UPDATE teams SET name = $1 WHERE id = $2").bind(name).bind(team).execute(&mut *tx).await?;
+        audit::renamed(&mut tx, team, old).await;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn remove(&self, team: i64) -> Result<(), Error> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("DELETE FROM members WHERE team = $1").bind(team).execute(&mut *tx).await?;
+        let gone = sqlx::query("DELETE FROM teams WHERE id = $1").bind(team).execute(&mut *tx).await?;
+        if gone.rows_affected() == 0 {
+            return Err(Error::NotFound);
+        }
+        let _ = self.mail.goodbye(team).await;
+        tx.commit().await?;
+        Ok(())
+    }
+}
+@@ src/audit.rs
+use sqlx::{PgPool, Postgres, Transaction};
+
+pub async fn renamed(tx: &mut Transaction<'_, Postgres>, team: i64, old: Option<String>) {
+    let row = sqlx::query("INSERT INTO audit (team, old) VALUES ($1, $2)") //~
+        .bind(team)
+        .bind(old)
+        .execute(&mut **tx)
+        .await;
+    if let Err(error) = row {
+        tracing::error!(%error, "no audit row");
+    }
+}
+
+pub async fn seen(pool: &PgPool, team: i64) {
+    let row = sqlx::query("UPDATE teams SET seen = now() WHERE id = $1").bind(team).execute(pool).await;
+    if let Err(error) = row {
+        tracing::debug!(%error, "not marked as seen");
+    }
+}
+@@ src/lib.rs
+mod a;
+mod audit;
