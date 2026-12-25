@@ -62,8 +62,7 @@ describe('a test of a sibling workspace package', () => {
       runTestRuntime,
     );
 
-    expect(findings.filter(({ classification }) => classification === 'enforceable')).toMatchObject(
-      [{ path: 'test/none.test.ts' }],
-    );
+    const reported = findings.filter(({ classification }) => classification === 'enforceable');
+    expect(reported.map(({ path: file }) => file)).toEqual(['test/none.test.ts']);
   });
 });

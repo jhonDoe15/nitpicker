@@ -81,6 +81,20 @@ function isDynamicDependency(dependency: GraphDependency): boolean {
   );
 }
 
+function addImportEdges(
+  known: Edge[],
+  imports: readonly WorkspaceImport[],
+  targets: Set<string>,
+): void {
+  for (const { specifier, target, runtime } of imports) {
+    if (!known.some((edge) => edge.specifier === specifier)) {
+      const resolved = normalizePath(target);
+      targets.add(resolved);
+      known.push({ target: resolved, kind: runtime ? 'runtime' : 'type-only', dynamic: false });
+    }
+  }
+}
+
 function addWorkspaceEdges(
   edges: Map<string, Edge[]>,
   imports: (source: string) => readonly WorkspaceImport[],
@@ -88,15 +102,8 @@ function addWorkspaceEdges(
 ): Set<string> {
   const targets = new Set<string>();
   for (const [source, known] of edges) {
-    if (isProductionModule(source)) {
-      continue;
-    }
-    for (const { specifier, target, runtime } of imports(source)) {
-      if (!known.some((edge) => edge.specifier === specifier)) {
-        const resolved = normalizePath(target);
-        targets.add(resolved);
-        known.push({ target: resolved, kind: runtime ? 'runtime' : 'type-only', dynamic: false });
-      }
+    if (!isProductionModule(source)) {
+      addImportEdges(known, imports(source), targets);
     }
   }
   return targets;
