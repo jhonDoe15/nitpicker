@@ -160,8 +160,10 @@ const REVIEWED: [(&str, &str); 39] = [
 
 #[test]
 fn knip_sources_are_the_ones_this_port_follows() {
-    let sources: Vec<(&str, &str)> =
-        table().sources.iter().map(|(file, digest)| (file.as_str(), digest.as_str())).collect();
+    let written: Value = serde_json::from_str(include_str!("table/args.json")).expect("args.json");
+    let listed = written["sources"].as_object().expect("sources").iter();
+    let mut sources: Vec<(&str, &str)> = listed.map(|(file, digest)| (file.as_str(), digest.as_str().expect("digest"))).collect();
+    sources.sort();
     let mut reviewed = REVIEWED.to_vec();
     reviewed.sort();
     assert_eq!(sources, reviewed);
