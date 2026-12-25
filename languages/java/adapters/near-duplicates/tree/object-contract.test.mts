@@ -62,6 +62,7 @@ type Equals = {
   readonly local?: string;
   readonly objects?: string;
   readonly read?: readonly string[];
+  readonly isRecord?: boolean;
   readonly body?: (owner: string, local: string) => string;
 };
 
@@ -89,9 +90,25 @@ const OTHER_TYPE = (
 ) => `    if (o == null || getClass() != o.getClass()) return false;
     Snapshot ${local} = Snapshot.of(${owner}.class, o);`;
 
+function recordHeader(owner: string, fields: readonly string[]): string {
+  return `public record ${owner}(${fields.map((field) => `String ${field}`).join(', ')}) {`;
+}
+
+function classHeader(owner: string, fields: readonly string[]): string {
+  const declared = fields.map((field) => `  private String ${field.replace('this.', '')};`);
+  return [`public class ${owner} {`, ...declared].join('\n');
+}
+
 function equalsOf(
   owner: string,
-  { fields, local = 'that', objects = 'Objects', read = fields, body = CAST }: Equals,
+  {
+    fields,
+    local = 'that',
+    objects = 'Objects',
+    read = fields,
+    isRecord = false,
+    body = CAST,
+  }: Equals,
 ): string {
   const tests = fields.map(
     (field, index) => `${objects}.equals(${field}, ${local}.${String(read[index])})`,
@@ -100,8 +117,7 @@ function equalsOf(
 
 import java.util.Objects;
 
-public class ${owner} {
-${fields.map((field) => `  private String ${field.replace('this.', '')};`).join('\n')}
+${isRecord ? recordHeader(owner, fields) : classHeader(owner, fields)}
 
   public boolean equals(Object o) {
     if (this == o) return true;
@@ -131,6 +147,7 @@ describe('equals methods of unrelated classes', () => {
       { fields: ['this.assignment'], read: ['assignment'] },
       { fields: ['this.process'], read: ['process'] },
     ],
+    ['the components of a record', { ...build, isRecord: true }, { ...wrapper, isRecord: true }],
     ['a cast to a generic type', { ...build, body: GENERIC }, { ...wrapper, body: GENERIC }],
     ['an inferred local', { ...build, body: VARIABLE }, { ...wrapper, body: VARIABLE }],
     [
@@ -152,6 +169,16 @@ describe('equals methods of unrelated classes', () => {
       'compare a field with another field of the argument',
       { fields: ['assignment', 'agent'] },
       { fields: ['process', 'agent'], read: ['agent', 'agent'] },
+    ],
+    [
+      'compare a record component with another one of the argument',
+      { fields: ['assignment', 'agent'], isRecord: true },
+      { fields: ['process', 'agent'], read: ['agent', 'agent'], isRecord: true },
+    ],
+    [
+      'read the components of a local of another type',
+      { ...build, isRecord: true, body: OTHER_TYPE },
+      { ...wrapper, isRecord: true, body: OTHER_TYPE },
     ],
     [
       'read the fields of a local of another type',
@@ -215,26 +242,38 @@ describe('some shared lines in Object contract methods', () => {
   const left = 'audit.record(this);';
   const right = 'if (cached != 0) { return cached; }';
 
-  it.each(['hashCode', 'toString'])('stay silent in %s of unrelated classes', (name) => {
-    expect(reported(sumOf(name, fields, left), sumOf(name, fields, right))).toEqual([]);
+  it('stay silent in hashCode of unrelated classes', () => {
+    expect(reported(sumOf('hashCode', fields, left), sumOf('hashCode', fields, right))).toEqual([]);
   });
 
-  it.each([
-    ['a loop in hashCode', 'hashCode', 'for (String part : parts) { result += part.length(); }'],
-    ['a loop in toString', 'toString', 'for (String part : parts) { result += part.length(); }'],
-    [
-      'a decision in toString',
-      'toString',
-      'if (isFailed()) { result += 1; } else { result += 2; }',
-    ],
-  ])('are still reported with %s', (_name, name, shared) => {
+  it('are still reported in toString', () => {
+    expect(reported(sumOf('toString', fields, left), sumOf('toString', fields, right))).toEqual([
+      'StampB.toString()',
+    ]);
+  });
+
+  it('are still reported inside a loop of hashCode that is not shared', () => {
+    const inLoop = (head: string, before: string) =>
+      sumOf('hashCode', fields, `${before}\n    ${head} {`);
+    const closed = (method: Method) => () =>
+      method().replace('    return result;', '    total += result; }\n    return total;');
+
+    expect(
+      reported(
+        closed(inLoop('for (Part part : parts)', left)),
+        closed(inLoop('while (source.next())', right)),
+      ),
+    ).toEqual(['StampB.hashCode()']);
+  });
+
+  it('are still reported with a loop in hashCode', () => {
     const body = (before: string) => () =>
-      sumOf(name, fields, before)().replace(
+      sumOf('hashCode', fields, before)().replace(
         '    return result;',
-        `    ${shared}\n    return result;`,
+        '    for (String part : parts) { result += part.length(); }\n    return result;',
       );
 
-    expect(reported(body(left), body(right))).toEqual([`StampB.${name}()`]);
+    expect(reported(body(left), body(right))).toEqual(['StampB.hashCode()']);
   });
 
   it('stay silent with a null check in hashCode', () => {

@@ -33,6 +33,12 @@ function argumentMember(node: TreeNode, { owner, tree }: Contract): string | und
     : undefined;
 }
 
+function plainName({ kind, binding, value }: TreeNode): string | undefined {
+  return kind === 'name' && binding === 'free' && value !== undefined && /^\w+$/u.test(value)
+    ? value
+    : undefined;
+}
+
 function isOwnType(node: TreeNode, { owner }: Contract): boolean {
   return node.kind === 'type' && simpleName(node.value ?? node.text ?? '') === owner;
 }
@@ -51,15 +57,20 @@ type Sides = {
   readonly leftNames: readonly string[];
   readonly rightNames: readonly string[];
   readonly ownPairs: ReadonlySet<string>;
+  readonly argumentPairs: ReadonlySet<string>;
 };
 
 function pairOf(left: string | undefined, right: string | undefined): string | undefined {
   return left === undefined || right === undefined ? undefined : `${left}|${right}`;
 }
 
-function isSameFieldOfArgument({ a, b }: NearHole, { left, right, ownPairs }: Sides): boolean {
-  const pair = pairOf(argumentMember(a, left), argumentMember(b, right));
-  return pair !== undefined && ownPairs.has(pair);
+function isSameFieldOfArgument({ a, b }: NearHole, sides: Sides): boolean {
+  const { left, right, ownPairs, argumentPairs } = sides;
+  const read = pairOf(argumentMember(a, left), argumentMember(b, right));
+  const named = pairOf(plainName(a), plainName(b));
+  return (
+    (read !== undefined && ownPairs.has(read)) || (named !== undefined && argumentPairs.has(named))
+  );
 }
 
 function isNameHole(hole: NearHole, sides: Sides): boolean {
@@ -82,7 +93,10 @@ function namesOf(holes: readonly TreeNode[], contract: Contract): string[] {
 }
 
 function sidesOf(holes: readonly NearHole[], left: Contract, right: Contract): Sides {
-  const ownPairs = holes.map(({ a, b }) => pairOf(ownMember(a, left), ownMember(b, right)));
+  function pairsOf(read: (node: TreeNode, contract: Contract) => string | undefined): Set<string> {
+    const pairs = holes.map(({ a, b }) => pairOf(read(a, left), read(b, right)));
+    return new Set(pairs.filter((pair) => pair !== undefined));
+  }
   return {
     left,
     right,
@@ -94,7 +108,8 @@ function sidesOf(holes: readonly NearHole[], left: Contract, right: Contract): S
       holes.map(({ b }) => b),
       right,
     ),
-    ownPairs: new Set(ownPairs.filter((pair) => pair !== undefined)),
+    ownPairs: new Set([...pairsOf(ownMember), ...pairsOf(plainName)]),
+    argumentPairs: pairsOf(argumentMember),
   };
 }
 

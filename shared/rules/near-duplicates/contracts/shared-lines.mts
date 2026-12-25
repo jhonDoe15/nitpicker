@@ -7,10 +7,10 @@ export function onlyCombinesFields(
   { tree }: { readonly tree: TreeNode },
   { start, end }: NearRun,
 ): boolean {
-  return !nodesOf(tree).some(
-    (node) =>
-      (isLoop(node) || (method === 'toString' && node.kind === 'if')) &&
-      Number(node.start) >= start &&
-      Number(node.end) <= end,
+  return (
+    method !== 'toString' &&
+    !nodesOf(tree).some(
+      (node) => isLoop(node) && Number(node.start) <= end && Number(node.end) >= start,
+    )
   );
 }
