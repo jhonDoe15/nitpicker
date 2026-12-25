@@ -1,0 +1,26 @@
+{
+  "451cebc024ef": {
+    "verdict": "true",
+    "reason": "The added loop builds the same percent format for every share."
+  },
+  "105a97c044ad": {
+    "verdict": "unrelated",
+    "reason": "It is about the locale, time zone or import of the format, not about building it on every turn."
+  },
+  "2356bffa8ea5": {
+    "verdict": "unrelated",
+    "reason": "It is about the locale, time zone or import of the format, not about building it on every turn."
+  },
+  "4aa443ade8ff": {
+    "verdict": "true",
+    "reason": "The same percent format is built again for every key of the dataset."
+  },
+  "e79355a96c40": {
+    "verdict": "true",
+    "reason": "The same percent format is built again for every key of the dataset."
+  },
+  "f2c4fae699f8": {
+    "verdict": "debatable",
+    "reason": "The loop runs over a constant array of eight entries that is declared in another file, so the saving is small."
+  }
+}

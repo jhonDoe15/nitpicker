@@ -112,6 +112,21 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["core/projects/policy/base-plan.mts"],
+      "reason": "A base tree that cannot be inspected has no plan, and the caller already handles a base without one, as it does for a project folder the base does not have."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["languages/java/builds/lint/engine/engine-lint.mts"],
+      "reason": "The engine only stands in for javac. A failure is logged and undefined is returned, so javac runs the lint compile and nothing is lost."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": ["languages/typescript/adapters/quality-areas/knip/runs/knip-runs.mts"],
+      "reason": "The knip child writes one report per run. A failure is written to stderr, and the parent fails the runs whose report is missing."
+    },
+    {
       "rule": "nitpicker/no-shell-string-command",
       "paths": ["core/doctor/doctor-checks.mts"],
       "reason": "On Windows the Gradle and Maven launchers are batch files that start only through a shell. The caller passes the command and arguments already quoted by the same target functions that run the build."
