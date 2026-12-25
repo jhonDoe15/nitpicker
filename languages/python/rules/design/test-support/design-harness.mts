@@ -10,7 +10,7 @@ import type {
   DesignOptions,
   DesignReport,
   DesignEntry,
-} from '../typed/design-fact-types.mts';
+} from './design-fact-types.mts';
 import { withoutPlace } from '../../../../../shared/rules/design/test-support/places.mts';
 import { byText } from '../../../../../shared/text-order/by-text.mts';
 import { writeLines } from '../../../../../shared/filesystem.mts';
