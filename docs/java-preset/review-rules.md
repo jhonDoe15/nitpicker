@@ -695,7 +695,7 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   `collect`/`toList`). So does a collection or array whose size was checked earlier in the method:
   an `if` before the loop, in the same block or one around it, that ends in `return` or `throw`
   when `size()` or `length` is over a limit (`>`, `>=` or mirrored, alone or one side of `||`).
-  After that check the method must not assign the name, declare it again, call a method on it
+  After that check the method, its `else` branch included, must not assign the name, declare it again, call a method on it
   whose name starts with `add`, `put`, `offer`, `push`, `insert`, `compute` or `merge` (or pass
   such a method as a reference), or pass it first to `addAll`; an alias or a helper that fills it
   is not followed. A written limit counts when it is a number from 2 to 100 (101 with `>=`), or a
@@ -722,8 +722,10 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   or the local it names, is a stream `map` over a collection. These pass: a concurrency argument
   (`flatMap(this::fetch, 8)`), `concatMap`, a `buffer`, `window`, `collectList`, `reduce`, or
   a `take` or `limitRequest` whose size does not read the collection's size in the chain before
-  `flatMap` (one batch call per chunk is the allowed form), a fixed collection as in
-  `UnboundedFanOut`, two or three publishers passed one by one (`Mono.zip(a, b)`), and a `Flux`
+  `flatMap` (one batch call per chunk is the allowed form); a collection or array whose size was
+  checked earlier in the method, under the same conditions and limits as in `UnboundedFanOut`, when
+  only `map`, `filter`, `distinct`, `sort`, `take` and other steps that add no elements come between
+  the source and `flatMap`; a fixed collection as in `UnboundedFanOut`, two or three publishers passed one by one (`Mono.zip(a, b)`), and a `Flux`
   that does not start from a collection (a parameter, a query result), which may be a stream of
   events rather than a fan-out. Limits: a source `Flux` held in a local is not followed, and Kotlin
   Flow is covered by the Kotlin preset only. `flatMapDelayError` and the `DelayError` merges always
