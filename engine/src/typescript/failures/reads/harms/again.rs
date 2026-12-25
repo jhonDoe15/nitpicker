@@ -3,10 +3,11 @@ use super::Judge;
 use crate::typescript::failures::calls::view::method;
 use crate::typescript::failures::calls::{Act, Called, Relation};
 use crate::typescript::failures::reads::follow::{Event, Site, What};
+use crate::typescript::failures::signs::awaited::is_awaited;
 use crate::typescript::support::words::words;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{CallExpression, Expression};
-use oxc_span::GetSpan;
+use oxc_span::{GetSpan, Span};
 
 /// Things that are built and not stored, that a name can stand for only once, or that hold other things.
 const NOT_STORED: &[&str] = &[
@@ -43,25 +44,60 @@ const NOT_STORED: &[&str] = &[
     "token",
     "session",
 ];
-const PLACEHOLDER: &[&str] = &["default", "empty", "initial", "fallback", "mock", "draft"];
+/// Things that hold for one visit, so a new one is made each time.
+const ONE_TIME: &[&str] = &["session", "checkout", "code", "otp", "challenge", "nonce", "captcha"];
+const PLACEHOLDER: &[&str] = &[
+    "default",
+    "empty",
+    "initial",
+    "fallback",
+    "mock",
+    "draft",
+    "guest",
+    "demo",
+    "sample",
+    "anonymous",
+    "temporary",
+    "temp",
+    "tmp",
+    "dummy",
+    "stub",
+    "placeholder",
+];
+/// What goes out says anything, and not the thing that was looked for.
+const TEXTS: &[&str] = &["message", "mail", "email", "notification", "reply", "text", "sms", "alert"];
 const SENDING: &[&str] = &["send", "post", "charge"];
 const SAYS_KNOWN: &[&str] = &["existing", "already", "exists", "duplicate", "exist"];
 /// What the code says where it expects that the store refuses a duplicate, or does nothing about it.
 const EXPECTED: &[&str] =
     &["P2002", "23505", "409", "11000", "onflict", "xists", "ALREADY", "ONFLICT", "XISTS", "uplicate"];
+/// Ways to say that a second one is left out, in small letters.
 const HARMLESS: &[&str] = &[
-    "onConflict",
-    "skipDuplicates",
-    "ON CONFLICT",
-    "on conflict",
-    "INSERT OR IGNORE",
-    "ON DUPLICATE KEY",
-    "dempoten",
+    "onconflict",
+    "skipduplicate",
+    "ignoreduplicate",
+    "orignore(",
+    "insertorignore",
+    "onduplicate",
+    "idempoten",
     "upsert",
-    "IF NOT EXISTS",
+    "ifnotexist",
+    "ifmissing",
+    "ifabsent",
+    "ifneeded",
+    "findorcreate",
+    "getorcreate",
+    "connectorcreate",
+    "updateorcreate",
+    "createorupdate",
+    "on conflict",
+    "insert ignore",
+    "insert or ignore",
+    "on duplicate key",
+    "where not exists",
+    "if not exists",
+    "merge into",
     "overwrite: true",
-    "findOrCreate",
-    "connectOrCreate",
 ];
 
 /// Something goes out, unlike `api.post('/hooks')`, which makes a thing.
@@ -69,8 +105,17 @@ pub fn sends(called: &Called) -> bool {
     called.name != "post" && SENDING.contains(&called.first_word().as_str())
 }
 
+fn name_of<'b>(call: &'b CallExpression<'b>) -> &'b str {
+    method(call).map_or("", |(_, name)| name)
+}
+
+fn is_harmless(text: &str) -> bool {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    HARMLESS.iter().any(|sign| text.contains(sign))
+}
+
 fn handles_duplicates(text: &str) -> bool {
-    HARMLESS.iter().any(|sign| text.contains(sign)) || EXPECTED.iter().any(|sign| text.contains(sign))
+    is_harmless(text) || EXPECTED.iter().any(|sign| text.contains(sign))
 }
 
 impl<'b> Judge<'_, 'b> {
@@ -120,7 +165,9 @@ impl<'b> Judge<'_, 'b> {
     fn is_new_thing(&self, called: &Called, takes_place: bool) -> bool {
         let words = called.words();
         let is_built = words.last().is_some_and(|word| NOT_STORED.contains(&word.as_str()))
-            || words.iter().any(|word| PLACEHOLDER.contains(&word.as_str()));
+            || words.iter().any(|word| PLACEHOLDER.contains(&word.as_str()))
+            || called.is_about(ONE_TIME)
+            || (sends(called) && called.is_about(TEXTS));
         if is_built {
             return false;
         }
@@ -136,7 +183,7 @@ impl<'b> Judge<'_, 'b> {
         let nodes = self.scope.nodes;
         let says = |name: &str| words(name).iter().any(|word| SAYS_KNOWN.contains(&word.as_str()));
         let region = match &self.entry.site {
-            Site::Call(span, _) | Site::Clause(span) => *span,
+            Site::Call(span, _) | Site::Clause { tried: span, .. } => *span,
         };
         let names = nodes.semantic.nodes().iter().filter_map(|node| match node.kind() {
             AstKind::VariableDeclarator(variable) => {
@@ -149,28 +196,46 @@ impl<'b> Judge<'_, 'b> {
         names.into_iter().any(|name| says(&name)) || says(&self.entry.drop.read.name)
     }
 
+    /// The code that runs when the thing cannot be made looks for it once more.
+    fn looks_again(&self, region: Span) -> bool {
+        let nodes = self.scope.nodes;
+        nodes.within(region).any(|(_, kind)| match kind {
+            AstKind::CallExpression(call) => {
+                let called = Called::of(call, nodes.text(call.span));
+                let is_same = self.reads().any(|read| read.shown == called.shown);
+                let is_read = called.act == Some(Act::Read) && is_awaited(nodes, call);
+                is_same || (is_read && self.relation(&called) == Relation::Same)
+            }
+            _ => false,
+        })
+    }
+
     /// The store refuses a second one, and the code knows.
     fn is_expected(&self, call: &'b CallExpression<'b>) -> bool {
         let nodes = self.scope.nodes;
-        let has_sign = |text: &str| HARMLESS.iter().any(|sign| text.contains(sign));
         let own = nodes.text(nodes.semantic.nodes().kind(self.entry.function).span());
         // CouchDB refuses a document without the revision that is stored.
-        if own.contains("_rev:") || has_sign(nodes.text(call.span)) || self.target_says(call, handles_duplicates) {
+        if own.contains("_rev:") || is_harmless(nodes.text(call.span)) || self.target_says(call, handles_duplicates) {
             return true;
         }
         let above = nodes.semantic.nodes().ancestors(call.node_id.get()).map(|above| above.kind());
         let mut inside = above.take_while(|kind| !matches!(kind, AstKind::Function(_)));
         inside.any(|kind| match kind {
-            AstKind::TryStatement(tried) if tried.block.span.contains_inclusive(call.span) => {
-                tried.handler.as_ref().is_some_and(|handler| handles_duplicates(nodes.text(handler.span)))
-            }
+            AstKind::TryStatement(tried) if tried.block.span.contains_inclusive(call.span) => tried
+                .handler
+                .as_ref()
+                .is_some_and(|handler| handles_duplicates(nodes.text(handler.span)) || self.looks_again(handler.span)),
             AstKind::CallExpression(around)
                 if method(around).is_some_and(|(_, name)| name == "catch" || name == "then") =>
             {
-                let given = around.arguments.iter().any(|given| handles_duplicates(nodes.text(given.span())));
+                let given = around.arguments.iter().any(|given| {
+                    let is_handler = given.as_expression().is_some_and(|given| given.is_function());
+                    handles_duplicates(nodes.text(given.span()))
+                        || (name_of(around) == "catch" && is_handler && self.looks_again(given.span()))
+                });
                 given && around.callee.span().contains_inclusive(call.span)
             }
-            AstKind::CallExpression(around) => has_sign(nodes.text(around.callee.span())),
+            AstKind::CallExpression(around) => is_harmless(nodes.text(around.callee.span())),
             _ => false,
         })
     }

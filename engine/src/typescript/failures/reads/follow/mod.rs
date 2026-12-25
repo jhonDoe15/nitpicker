@@ -7,6 +7,7 @@ mod lists;
 mod statements;
 
 use crate::typescript::failures::calls::Called;
+use crate::typescript::failures::reads::links::Scope;
 use crate::typescript::failures::reads::values::{Kind, Value};
 use crate::typescript::failures::signs::claims::Known;
 use crate::typescript::failures::signs::empty::Empty;
@@ -23,7 +24,11 @@ pub enum Site {
     /// The expression with this place has the empty value.
     Call(Span, Empty),
     /// The `try` statement at this place stops at the read, and its `catch` clause runs.
-    Clause(Span),
+    Clause {
+        tried: Span,
+        /// The read that fails.
+        read: Span,
+    },
 }
 
 pub enum What<'b> {
@@ -76,6 +81,7 @@ enum Flow {
 }
 
 pub struct Run<'r, 'b> {
+    scope: &'r Scope<'r, 'b>,
     nodes: &'r Nodes<'b>,
     site: &'r Site,
     known: HashMap<SymbolId, Value>,
@@ -100,8 +106,10 @@ pub struct Run<'r, 'b> {
 }
 
 impl<'r, 'b> Run<'r, 'b> {
-    pub fn of(nodes: &'r Nodes<'b>, function: NodeId, site: &'r Site) -> Vec<Event<'b>> {
+    pub fn of(scope: &'r Scope<'r, 'b>, function: NodeId, site: &'r Site) -> Vec<Event<'b>> {
+        let nodes = scope.nodes;
         let mut run = Run {
+            scope,
             nodes,
             site,
             known: HashMap::new(),

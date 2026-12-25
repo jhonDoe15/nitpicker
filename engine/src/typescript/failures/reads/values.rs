@@ -26,6 +26,8 @@ pub struct Value {
     pub rebuilt: Option<Rebuilt>,
     /// The event that made it.
     pub made: Option<usize>,
+    /// It was picked because nothing was found: `sessions ? undefined : 'Could not load'`.
+    pub tells: bool,
     /// An optional chain ended early.
     pub is_cut: bool,
 }
@@ -36,7 +38,7 @@ impl Value {
     }
 
     pub fn of(kind: Kind, own: bool) -> Value {
-        Value { kind, own, rebuilt: None, made: None, is_cut: false }
+        Value { kind, own, rebuilt: None, made: None, tells: false, is_cut: false }
     }
 
     pub fn empty(empty: Empty, own: bool) -> Value {

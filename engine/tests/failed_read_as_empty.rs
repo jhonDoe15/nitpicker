@@ -30,6 +30,12 @@ cases!(right_and_wrong_routes_of_one_server_are_told_apart, "mixed/account_serve
 cases!(only_what_is_really_made_twice_is_reported, "real_code/made_again");
 cases!(stored_settings_and_lists_that_are_lost_are_reported, "real_code/lost");
 cases!(every_good_way_to_handle_the_failure_is_silent, "real_code/ways_out");
+cases!(a_store_that_refuses_a_second_one_under_its_name_is_silent, "kinds/keys");
+cases!(one_more_of_something_that_may_be_there_twice_is_silent, "kinds/one_more");
+cases!(calls_that_never_return_stop_the_work, "kinds/stops");
+cases!(an_answer_that_tells_of_the_failure_is_silent, "kinds/told");
+cases!(work_that_is_made_up_for_or_only_closes_down_is_silent, "kinds/work");
+cases!(the_harm_next_to_each_silent_kind_is_reported, "kinds/reported");
 cases!(right_and_wrong_callers_of_one_repository_are_told_apart, "mixed/workspace_module");
 
 const ADVICE: &str = "Let the failure through, stop with an answer that says it failed, or return a result that \
@@ -98,4 +104,25 @@ export async function signOut(userId: string) {
          `src/reset.ts` is skipped, and line 5 goes on as if it had run. {ADVICE}"
     );
     assert_eq!(messages("caller", &[("src/reset.ts", reset), ("src/sessions.ts", sessions)]), [expected]);
+}
+
+#[test]
+fn the_message_names_the_read_that_leaves_the_value_empty() {
+    let text = "import { createOrder, getOrder, listLines } from './orders';
+export async function open(id: string) {
+  let order = null;
+  let lines = [];
+  try {
+    order = await getOrder(id);
+    lines = await listLines(id);
+  } catch {}
+  if (!order) order = await createOrder(id);
+  return { order, lines };
+}
+";
+    let expected = format!(
+        "When `getOrder` fails, this default reads as \"nothing found\", and `createOrder` on line 9 runs although \
+         there may be one already. {ADVICE}"
+    );
+    assert_eq!(messages("first-read", &[("src/orders.ts", text)]), [expected]);
 }

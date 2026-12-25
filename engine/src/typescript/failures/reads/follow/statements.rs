@@ -138,8 +138,10 @@ impl<'b> Run<'_, 'b> {
 
     fn tries(&mut self, tried: &'b TryStatement<'b>) -> Flow {
         let mut flow = Flow::Next;
-        if *self.site == Site::Clause(tried.span) {
-            self.fails(tried.block.span);
+        if let Site::Clause { tried: own, read } = *self.site
+            && own == tried.span
+        {
+            self.fails(tried.block.span, read);
             if let Some(handler) = &tried.handler {
                 self.is_clause = true;
                 flow = self.statements(&handler.body.body);
@@ -178,9 +180,25 @@ impl<'b> Run<'_, 'b> {
         flow
     }
 
+    /// The names that a block writes to, with where the statement that does so ends.
+    fn written(&self, block: Span) -> impl Iterator<Item = (SymbolId, u32)> {
+        let nodes = self.nodes;
+        nodes.within(block).filter_map(|(id, kind)| {
+            let AstKind::IdentifierReference(name) = kind else { return None };
+            let scoping = nodes.semantic.scoping();
+            let is_set = name.reference_id.get().is_some_and(|id| scoping.get_reference(id).is_write());
+            let mut above = nodes.semantic.nodes().ancestors(id).map(|above| above.kind());
+            let line = above.find(|kind| matches!(kind, AstKind::ExpressionStatement(_)))?;
+            nodes.symbol(name).filter(|_| is_set).map(|symbol| (symbol, line.span().end))
+        })
+    }
+
     /// The read in the block fails: what the block would have set keeps the empty value from before.
-    fn fails(&mut self, block: Span) {
+    /// What it has set before that read keeps its value.
+    fn fails(&mut self, block: Span, read: Span) {
         self.has_failed = true;
+        let done: Vec<SymbolId> =
+            self.written(block).filter(|(_, end)| *end <= read.start).map(|(name, _)| name).collect();
         let filled: Vec<SymbolId> = self
             .nodes
             .within(block)
@@ -195,7 +213,9 @@ impl<'b> Run<'_, 'b> {
             })
             .collect();
         for symbol in filled {
-            if let Some(value) = self.known.get_mut(&symbol) {
+            if done.contains(&symbol) {
+                self.known.insert(symbol, Value::unknown());
+            } else if let Some(value) = self.known.get_mut(&symbol) {
                 value.own = matches!(value.kind, Kind::Empty(_));
             }
         }

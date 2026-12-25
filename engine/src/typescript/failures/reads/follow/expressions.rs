@@ -148,6 +148,7 @@ impl<'b> Run<'_, 'b> {
         match pattern {
             BindingPattern::BindingIdentifier(name) => {
                 if let Some(symbol) = name.symbol_id.get() {
+                    self.counted.extend(value.tells.then_some(symbol));
                     self.known.insert(symbol, value);
                 }
             }
@@ -207,6 +208,8 @@ impl<'b> Run<'_, 'b> {
             self.takes_place(&value);
         }
         let value = if is_open { value } else { Value::unknown() };
+        let is_told = value.tells || (self.because && was_plain && value.kind != Kind::Unknown && !value.own);
+        self.counted.extend((is_told && self.has_failed).then_some(symbol));
         self.known.insert(symbol, value.clone());
         value
     }

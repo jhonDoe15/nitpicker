@@ -1,11 +1,12 @@
 //! What a call says by its names: what it does, and to which thing.
 mod given;
+mod nature;
 pub mod things;
 pub mod verbs;
 pub mod view;
 
 use crate::typescript::support::words::words;
-use given::{Given, given, has_same_id};
+use given::{Given, given};
 use oxc_ast::ast::{CallExpression, Expression};
 use oxc_span::Span;
 use things::{of_path, table, things};
@@ -66,12 +67,6 @@ const RUNS_SQL: &[&str] = &[
 const NAMING_A_TABLE: &[&str] = &["collection", "from", "table", "into"];
 const OUTDATED: &[&str] = &["expired", "stale", "orphan", "unused", "outdated", "obsolete", "expires", "expiry"];
 const OLDER: &[&str] = &["old", "older", "oldest", "previous", "stale", "expired", "outdated", "obsolete", "orphans"];
-const KEEPS_COPIES: &[&str] = &["cache", "redis", "memo", "memoize", "memcached"];
-const IN_BROWSER: &[&str] = &["localStorage", "sessionStorage", "AsyncStorage", "SecureStore", "indexedDB"];
-const IN_ANSWERS: &[&str] =
-    &["res", "response", "reply", "Response", "headers", "params", "searchParams", "formData", "cookies"];
-/// Objects of the language, whose methods are named like reads and changes.
-const LANGUAGE: &[&str] = &["Promise", "Object", "Array", "Reflect", "Map", "Set", "JSON", "Math"];
 
 /// The names of a callee from its root on, with the calls in it.
 fn chain<'b>(callee: &'b Expression<'b>, names: &mut Vec<String>, calls: &mut Vec<(String, &'b CallExpression<'b>)>) {
@@ -121,6 +116,13 @@ fn table_given(name: &str, call: &CallExpression) -> Option<String> {
     }
 }
 
+/// How many calls at the start of a chain only build what the rest is called on: `createStore({ .. }).lookup(key)`.
+fn built_only(calls: &[(String, &CallExpression)]) -> usize {
+    let is_plain = calls.first().is_some_and(|(_, call)| matches!(view(&call.callee), View::Name(_)));
+    let goes_on = calls.get(1).is_some_and(|(name, _)| !HANDING_ON.contains(&name.as_str()));
+    usize::from(is_plain && goes_on)
+}
+
 fn method_of(call: &CallExpression) -> Option<String> {
     literal(options(call).find_map(|given| property(given, "method"))?)
 }
@@ -159,7 +161,8 @@ impl Called {
         let mut called = Called::named(&call.callee);
         calls.push((called.name.clone(), call));
         let sql = calls.iter().filter(|(name, _)| RUNS_SQL.contains(&name.as_str())).find_map(|(_, call)| sql_of(call));
-        let acts = calls.iter().filter_map(|(name, _)| Some((name, Act::of_name(name)?)));
+        let made = built_only(&calls);
+        let acts = calls[made..].iter().filter_map(|(name, _)| Some((name, Act::of_name(name)?)));
         let acts: Vec<(&String, Act)> = acts.collect();
         let told = acts.iter().find(|(_, act)| act.is_change()).or(acts.last());
         if let Some((name, act)) = told {
@@ -195,14 +198,9 @@ impl Called {
         }
         let part =
             |at: Span| text[(at.start - call.span.start) as usize..(at.end - call.span.start) as usize].to_string();
-        called.given = given(call, part);
+        called.given = calls.iter().flat_map(|(_, call)| given(call, part)).collect();
         called.is_outdated = has_word(text, OUTDATED);
         called
-    }
-
-    /// Asks what a thing is like and not whether there is one: `isBlacklistedEmail`.
-    pub fn is_about_quality(&self) -> bool {
-        self.words().first().is_some_and(|word| word == "is") && things(&self.name).len() > 1
     }
 
     pub fn relation(&self, other: &Called) -> Relation {
@@ -213,10 +211,10 @@ impl Called {
         }
     }
 
-    /// Makes the thing under the id that this call looked it up by.
-    pub fn is_keyed_like(&self, made: &Called) -> bool {
-        let by_key = ["get", "retrieve", "describe"].contains(&self.name.as_str()) || self.name.starts_with("Describe");
-        has_same_id(&self.given, by_key, &made.given)
+    /// The first name of what the call is made on: `db` of `this.db.user.delete`.
+    pub fn holder(&self) -> Option<&str> {
+        let shown = self.shown.strip_prefix("this.").unwrap_or(&self.shown);
+        shown.split_once('.').map(|(holder, _)| holder)
     }
 
     /// The call is also given the members of this object.
@@ -226,33 +224,6 @@ impl Called {
 
     pub fn is_same_store(&self, other: &Called) -> bool {
         !self.store.is_empty() && self.store != "this" && self.store == other.store
-    }
-
-    /// Keeps copies of what is stored elsewhere.
-    pub fn is_cache(&self) -> bool {
-        has_word(&self.shown, KEEPS_COPIES) || self.shown.split('.').any(|name| name.eq_ignore_ascii_case("kv"))
-    }
-
-    pub fn is_in_browser(&self) -> bool {
-        let is_item = ["getItem", "setItem", "removeItem"].contains(&self.name.as_str());
-        let store = self.store.to_ascii_lowercase();
-        (is_item && store.ends_with("storage"))
-            || self.shown.split('.').any(|name| IN_BROWSER.contains(&name))
-            || self.shown.starts_with("chrome.storage")
-    }
-
-    /// Changes something that outlives the program, as far as its names say.
-    pub fn is_stored_change(&self) -> bool {
-        let root = self.root();
-        self.act.is_some_and(Act::is_change)
-            && !self.is_cache()
-            && !self.is_in_browser()
-            && !IN_ANSWERS.contains(&root)
-            && !IN_ANSWERS.contains(&self.store.rsplit('.').next().unwrap_or_default())
-    }
-
-    pub fn is_of_language(&self) -> bool {
-        LANGUAGE.contains(&self.root())
     }
 
     pub fn has_thing(&self) -> bool {
@@ -270,6 +241,11 @@ impl Called {
     pub fn first_word(&self) -> String {
         self.words().into_iter().next().unwrap_or_default()
     }
+}
+
+/// The method hands on the answer of the call it is made on.
+pub fn hands_on(name: &str) -> bool {
+    HANDING_ON.contains(&name)
 }
 
 /// The call that starts a promise: `find()` of `find().then(..).catch(..)`.

@@ -9,7 +9,7 @@ use crate::typescript::support::words::words;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{AssignmentTarget, CallExpression, Expression, TryStatement};
 use oxc_semantic::{NodeId, SymbolId};
-use oxc_span::GetSpan;
+use oxc_span::{GetSpan, Span};
 use std::collections::HashMap;
 
 /// A read that hides its failure behind an empty value.
@@ -48,6 +48,8 @@ const FILE_CALLS: &[&str] = &[
     "Deno.read",
     "Bun.file",
 ];
+/// Calls that run a program, which refuses to make a second thing under its name.
+const RUNNING: &[&str] = &["exec", "execa", "spawn", "shell", "sh"];
 const BODIES: &[&str] = &["request", "req", "res", "response", "fs", "fsp", "Deno", "Bun"];
 
 pub struct Reader<'r, 'b> {
@@ -94,7 +96,12 @@ impl<'b> Reader<'_, 'b> {
             Some(act) => act == Act::Read,
             None => self.is_in_reader(function) && !called.is_of_language() && !called.name.is_empty(),
         };
-        let is_other = called.is_cache() || called.is_in_browser() || BODIES.contains(&called.root());
+        let runs_program = called.act.is_none() && RUNNING.contains(&called.first_word().as_str());
+        let is_other = called.is_of_files()
+            || runs_program
+            || called.is_cache()
+            || called.is_in_browser()
+            || BODIES.contains(&called.root());
         (is_read && !is_other && !self.is_file(call, &called)).then_some(called)
     }
 
@@ -113,15 +120,22 @@ impl<'b> Reader<'_, 'b> {
             ("then", 2) => argument(call, 1)?,
             _ => return None,
         };
-        let dropped = handler(given)?;
+        let dropped = handler(given).filter(|_| !self.has_stop(given.span()))?;
         let function = self.scope.nodes.function(call.node_id.get())?;
         let read = self.read(started(object)?, function)?;
         let site = Site::Call(call.span, dropped.empty.clone());
         Some(Entry { function, site, drop: self.drop(dropped, read) })
     }
 
-    fn of_clause(&self, tried: &'b TryStatement<'b>) -> Option<Entry> {
-        let clause = tried.handler.as_ref()?;
+    /// The handler calls something that throws in its turn.
+    fn has_stop(&self, region: Span) -> bool {
+        let mut kinds = self.scope.nodes.within(region);
+        kinds.any(|(_, kind)| matches!(kind, AstKind::CallExpression(call) if self.scope.stops(call)))
+    }
+
+    /// One entry for each read in the block that can fail, the last one first.
+    fn of_clause(&self, tried: &'b TryStatement<'b>) -> Option<Vec<Entry>> {
+        let clause = tried.handler.as_ref().filter(|clause| !self.has_stop(clause.span))?;
         let function = self.scope.nodes.function(tried.node_id.get())?;
         let dropped = match ending(&clause.body.body)? {
             Ending::Returns(dropped) | Ending::Sets(dropped) => dropped,
@@ -129,17 +143,29 @@ impl<'b> Reader<'_, 'b> {
         };
         let nodes = self.scope.nodes;
         let awaited = nodes.within(tried.block.span).filter(|(id, _)| nodes.function(*id) == Some(function));
-        let calls: Vec<Called> = awaited
+        let mut calls: Vec<(Span, Called)> = awaited
             .filter_map(|(_, kind)| match kind {
-                AstKind::AwaitExpression(waited) => self.read(started(&waited.argument)?, function),
+                AstKind::AwaitExpression(waited) => {
+                    Some((waited.span, self.read(started(&waited.argument)?, function)?))
+                }
                 _ => None,
             })
             .collect();
-        let read = calls.iter().rfind(|call| call.act == Some(Act::Read)).or(calls.last())?.clone();
-        if self.is_told_by_null(tried, function, &dropped.empty) {
+        if calls.is_empty() || self.is_told_by_null(tried, function, &dropped.empty) {
             return None;
         }
-        Some(Entry { function, site: Site::Clause(tried.span), drop: self.drop(dropped, read) })
+        let says_so = |(_, called): &(Span, Called)| called.act == Some(Act::Read);
+        if calls.iter().any(says_so) {
+            calls.retain(says_so);
+        } else {
+            calls.drain(..calls.len() - 1);
+        }
+        let entry = |(read, called)| Entry {
+            function,
+            site: Site::Clause { tried: tried.span, read },
+            drop: self.drop(dropped.clone(), called),
+        };
+        Some(calls.into_iter().rev().map(entry).collect())
     }
 
     /// The block fills a variable with a `Map` or `Set`, which is never null, and the code asks whether it is null.
@@ -175,10 +201,10 @@ impl<'b> Reader<'_, 'b> {
         let whole = self.parsed.program.span;
         let kinds = self.scope.nodes.within(whole);
         kinds
-            .filter_map(|(_, kind)| match kind {
-                AstKind::CallExpression(call) => self.of_call(call),
-                AstKind::TryStatement(tried) => self.of_clause(tried),
-                _ => None,
+            .flat_map(|(_, kind)| match kind {
+                AstKind::CallExpression(call) => self.of_call(call).into_iter().collect(),
+                AstKind::TryStatement(tried) => self.of_clause(tried).unwrap_or_default(),
+                _ => Vec::new(),
             })
             .collect()
     }

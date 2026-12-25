@@ -1,17 +1,23 @@
 //! Finds the function of the project that a call runs: in the same file, through imports, or as the method of a class.
 mod outline;
+mod stopping;
 
+use crate::typescript::failures::calls::Called;
 use crate::typescript::failures::calls::view::{View, member_name, view};
+use crate::typescript::failures::signs::logs::is_throwing;
 use crate::typescript::resolve::{Modules, with_side_parsed};
 use crate::typescript::support::nodes::Nodes;
 use outline::{Outline, class_made};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Class, ClassElement, Expression, MemberExpression, TSType, TSTypeAnnotation, TSTypeName};
+use oxc_ast::ast::{
+    CallExpression, Class, ClassElement, Expression, MemberExpression, TSType, TSTypeAnnotation, TSTypeName,
+};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::Span;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use stopping::is_end;
 
 const MAX_PASSES: usize = 8;
 
@@ -99,6 +105,13 @@ impl<'b> Scope<'_, 'b> {
             View::Member(member) => self.member(member),
             _ => None,
         }
+    }
+
+    /// The call throws or ends the program, so nothing after it runs.
+    pub fn stops(&self, call: &'b CallExpression<'b>) -> bool {
+        let is_known = |key: Key| self.files.outline(&key.file).is_some_and(|file| file.stopping.contains(&key.name));
+        self.target(&call.callee)
+            .map_or_else(|| is_end(call) || is_throwing(&Called::named(&call.callee).name), is_known)
     }
 
     fn is_top_level(&self, symbol: SymbolId) -> bool {

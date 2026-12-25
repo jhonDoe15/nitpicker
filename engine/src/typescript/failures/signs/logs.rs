@@ -7,8 +7,18 @@ use oxc_ast::ast::{CallExpression, Expression, Statement};
 const LOGGERS: &[&str] = &["console", "logger", "log", "sentry", "debug", "winston", "pino", "bugsnag", "rollbar"];
 const REPORTS: &[&str] = &["captureException", "captureError", "captureMessage", "reportError", "recordException"];
 
+const THROWING: &[&str] = &["throw", "throws", "rethrow", "reject"];
+
+/// The name says that the call ends in an exception: `logAndRethrow`.
+pub fn is_throwing(name: &str) -> bool {
+    words(name).iter().any(|word| THROWING.contains(&word.as_str()))
+}
+
 pub fn is_log(call: &CallExpression) -> bool {
     let called = Called::named(&call.callee);
+    if is_throwing(&called.name) {
+        return false;
+    }
     let mut names = called.shown.split('.');
     names.any(|name| {
         let words = words(name);

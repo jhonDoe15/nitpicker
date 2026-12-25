@@ -7,6 +7,7 @@ use super::follow::{Event, Run, What};
 use super::links::Scope;
 use crate::typescript::failures::calls::{Act, Called, Relation, is_left_over};
 use crate::typescript::failures::signs::done::marks_done;
+use crate::typescript::support::words::words;
 use oxc_ast::ast::CallExpression;
 use oxc_span::Span;
 
@@ -29,7 +30,25 @@ impl Harm {
 
 /// Removals that take back an access or a copy, and nothing that still has parts.
 const LIGHT: &[&str] = &["invalidate", "expire", "detach", "block"];
-const SHORT_LIVED: &[&str] = &["lock", "temp", "tmp", "timer", "timeout", "interval", "listener"];
+const SHORT_LIVED: &[&str] = &[
+    "lock",
+    "temp",
+    "tmp",
+    "timer",
+    "timeout",
+    "interval",
+    "listener",
+    "status",
+    "loading",
+    "loader",
+    "progress",
+    "spinner",
+    "toast",
+    "overlay",
+    "message",
+    "typing",
+    "indicator",
+];
 
 pub struct Judge<'r, 'b> {
     pub scope: &'r Scope<'r, 'b>,
@@ -70,7 +89,7 @@ impl<'b> Judge<'_, 'b> {
     }
 
     fn removes_what_held_them(called: &Called) -> bool {
-        let words = called.words();
+        let words = words(if called.is_given_nothing() { &called.shown } else { &called.name });
         called.act == Some(Act::Remove)
             && !LIGHT.contains(&called.first_word().as_str())
             && !words.iter().any(|word| SHORT_LIVED.contains(&word.as_str()))
@@ -80,6 +99,7 @@ impl<'b> Judge<'_, 'b> {
         let was_removed = skipped.act == Some(Act::Remove);
         match &event.what {
             What::Claimed => was_removed && !self.is_outdated() && !is_left_over(self.scope.nodes.text(list)),
+            What::Ran { called, .. } if called.closes_down() => false,
             What::Ran { call, called, .. } => {
                 let is_made = called.act == Some(Act::Make) && !again::sends(called);
                 (!event.repeats && Self::removes_what_held_them(called))
@@ -90,9 +110,27 @@ impl<'b> Judge<'_, 'b> {
         }
     }
 
+    /// The same things are removed by a condition of their own, or somebody looks what is left.
+    fn is_made_up_for(&self, events: &[Event<'b>], event: &Event<'b>, skipped: &Called) -> bool {
+        events.iter().filter(|other| other.meets(event) || other.because).any(|other| match &other.what {
+            What::Ran { called, .. } => {
+                let is_elsewhere = skipped.holder().is_some_and(|holder| called.holder() != Some(holder));
+                skipped.act == Some(Act::Remove)
+                    && called.act == skipped.act
+                    && called.relation(skipped) == Relation::Same
+                    && !is_elsewhere
+            }
+            What::Read { called } => other.start > event.start && called.relation(skipped) == Relation::Same,
+            _ => false,
+        })
+    }
+
     fn skipped(&self, events: &[Event<'b>]) -> Option<Harm> {
         events.iter().enumerate().find_map(|(at, event)| {
             let What::Skipped { called, list } = &event.what else { return None };
+            if self.is_made_up_for(events, event, called) {
+                return None;
+            }
             let harm = |relied: u32| Harm::Skipped { shown: called.shown.clone(), start: event.start, relied };
             if event.is_past {
                 let left = events[..at].iter().find(|one| matches!(one.what, What::Claimed) && one.because);
@@ -127,7 +165,7 @@ impl<'b> Judge<'_, 'b> {
     }
 
     pub fn harm(&self) -> (Option<Harm>, Vec<Event<'b>>) {
-        let events = Run::of(self.scope.nodes, self.entry.function, &self.entry.site);
+        let events = Run::of(self.scope, self.entry.function, &self.entry.site);
         let ran = (0..events.len()).filter_map(|at| self.ran(&events, at));
         let found = self.skipped(&events).into_iter().chain(ran).min_by_key(Harm::start);
         (found, events)

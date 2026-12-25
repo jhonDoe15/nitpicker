@@ -1,21 +1,48 @@
 //! What a call does with the empty value, and which changes run.
 use super::lists::EACH;
 use super::{Run, What};
-use crate::typescript::failures::calls::view::{View, argument, method, view};
-use crate::typescript::failures::calls::{Act, Called};
+use crate::typescript::failures::calls::view::{View, argument, method, options, property, view};
+use crate::typescript::failures::calls::{Act, Called, hands_on};
 use crate::typescript::failures::reads::values::{Rebuilt, Value};
 use crate::typescript::failures::signs::awaited::{function_body, is_awaited};
 use crate::typescript::failures::signs::claims;
 use crate::typescript::failures::signs::empty::Empty;
+use crate::typescript::support::words::words;
+use oxc_ast::AstKind;
 use oxc_ast::ast::{
     ArrowFunctionBody, CallExpression, Expression, NewExpression, ObjectExpression, ObjectPropertyKind,
 };
 use oxc_span::GetSpan;
 
 /// Members of a change that leave out what they are not given.
-const PARTIAL: &[&str] = &["data", "set", "$set", "update", "create", "values"];
+const PARTIAL: &[&str] = &["data", "set", "$set", "update", "values"];
 /// Members that add to a list, or only pick what is changed.
-const ADDING: &[&str] = &["where", "connect", "connectOrCreate", "push", "$push", "$addToSet", "createMany", "include"];
+const ADDING: &[&str] = &[
+    "where",
+    "connect",
+    "connectOrCreate",
+    "push",
+    "$push",
+    "$addToSet",
+    "createMany",
+    "include",
+    "create",
+    "$setOnInsert",
+];
+/// Calls that store each row of a list they are given, and leave all other rows alone.
+const SAVING_ROWS: &[&str] = &[
+    "save",
+    "saveAll",
+    "saveMany",
+    "insertMany",
+    "upsertMany",
+    "bulkSave",
+    "bulkPut",
+    "bulkWrite",
+    "bulkCreate",
+    "putMany",
+];
+const CHECKING: &[&str] = &["assert", "invariant"];
 
 impl<'b> Run<'_, 'b> {
     pub(super) fn call(&mut self, call: &'b CallExpression<'b>) -> Value {
@@ -45,7 +72,33 @@ impl<'b> Run<'_, 'b> {
         self.loops += usize::from(repeats);
         let given = self.arguments(&call.arguments);
         self.loops -= usize::from(repeats);
+        self.tells(call);
+        if self.stops(call, &given) {
+            self.has_thrown = true;
+            return Value::unknown();
+        }
         self.runs(call, &given)
+    }
+
+    /// The call never returns, or it checks the empty value and throws.
+    fn stops(&self, call: &'b CallExpression<'b>, given: &[Value]) -> bool {
+        if !self.has_failed {
+            return false;
+        }
+        let name = words(Called::named(&call.callee).root());
+        let is_check = name.first().is_some_and(|word| CHECKING.contains(&word.as_str()));
+        // `assertNotEmpty(sessions)` says itself what it asks for.
+        let is_refused = |value: &Value| value.own && (name.len() > 1 || value.truth() != Some(true));
+        (is_check && given.iter().any(is_refused)) || self.scope.stops(call)
+    }
+
+    /// `warnings.push(..)` that runs because nothing was found: the list says that something went wrong.
+    fn tells(&mut self, call: &'b CallExpression<'b>) {
+        if let Some((list, "push" | "add" | "set")) = method(call).filter(|_| self.because && self.has_failed)
+            && let View::Name(list) = view(list)
+        {
+            self.counted.extend(self.nodes.symbol(list));
+        }
     }
 
     fn of_nothing(&mut self, call: &'b CallExpression<'b>, name: &str) -> Value {
@@ -139,27 +192,38 @@ impl<'b> Run<'_, 'b> {
         if !called.is_stored_change() || !is_awaited(self.nodes, call) {
             return Value::unknown();
         }
+        if self.only_builds(call) {
+            return Value::unknown();
+        }
         if self.has_no_ids(&called, call, given) {
             self.note(What::Skipped { called, list: call.span }, start);
             return Value::unknown();
         }
         let is_partial = called.act == Some(Act::Patch) || called.first_word() == "upsert";
-        let loses = call
-            .arguments
-            .iter()
-            .any(|argument| argument.as_expression().is_some_and(|argument| self.loses(argument, is_partial)));
+        let is_merged =
+            options(call).any(|given| property(given, "merge").or(property(given, "mergeFields")).is_some());
+        let saves_rows = SAVING_ROWS.contains(&called.name.as_str()) && call.arguments.len() == 1;
+        let mut arguments = call.arguments.iter().filter_map(|argument| argument.as_expression());
+        let loses = !is_merged && arguments.any(|argument| self.loses(argument, is_partial, saves_rows));
         let made = self.note(What::Ran { call, called, takes_place: false, loses }, start);
         Value { made, ..Value::unknown() }
     }
 
+    /// What the call makes is only used to call something on it: `createStore({ .. }).lookup(key)`.
+    fn only_builds(&self, call: &'b CallExpression<'b>) -> bool {
+        let is_plain = matches!(view(&call.callee), View::Name(_));
+        let (_, above) = self.nodes.above(call.node_id.get());
+        is_plain && matches!(above, AstKind::StaticMemberExpression(member) if !hands_on(&member.property.name))
+    }
+
     /// What is stored was made from the empty value and stands for everything there is.
-    fn loses(&self, given: &'b Expression<'b>, is_partial: bool) -> bool {
+    fn loses(&self, given: &'b Expression<'b>, is_partial: bool, saves_rows: bool) -> bool {
         let value = self.worth.get(&given.get_inner_expression().span()).cloned().or_else(|| match view(given) {
             View::Name(name) => self.known.get(&self.nodes.symbol(name)?).cloned(),
             _ => None,
         });
         match value.and_then(|value| value.rebuilt) {
-            Some(Rebuilt::List) => return true,
+            Some(Rebuilt::List) => return !saves_rows,
             Some(Rebuilt::Object) if !is_partial => return true,
             _ => {}
         }
@@ -170,15 +234,11 @@ impl<'b> Run<'_, 'b> {
     }
 
     fn member_loses(&self, object: &'b ObjectExpression<'b>, is_partial: bool) -> bool {
-        let merges = object.properties.iter().any(|property| {
-            matches!(property, ObjectPropertyKind::ObjectProperty(one) if one.key.is_specific_static_name("merge"))
-        });
-        !merges
-            && object.properties.iter().any(|property| {
-                let ObjectPropertyKind::ObjectProperty(property) = property else { return false };
-                let name = property.key.static_name();
-                let name = name.as_ref().and_then(|name| name.as_str()).unwrap_or_default();
-                !ADDING.contains(&name) && self.loses(&property.value, is_partial && PARTIAL.contains(&name))
-            })
+        object.properties.iter().any(|property| {
+            let ObjectPropertyKind::ObjectProperty(property) = property else { return false };
+            let name = property.key.static_name();
+            let name = name.as_ref().and_then(|name| name.as_str()).unwrap_or_default();
+            !ADDING.contains(&name) && self.loses(&property.value, is_partial && PARTIAL.contains(&name), false)
+        })
     }
 }

@@ -1,9 +1,29 @@
 //! Answers that claim success.
+use super::empty::empty;
 use crate::typescript::failures::calls::view::{View, argument, method, options, property, view};
+use crate::typescript::support::words::words;
 use oxc_ast::ast::{CallExpression, Expression, NewExpression, ObjectExpression, ObjectPropertyKind};
 use oxc_span::{GetSpan, Span};
 
 const CLAIMING: &[&str] = &["ok", "success", "done", "deleted", "revoked", "removed"];
+/// Members that say what did not work.
+const TROUBLE: &[&str] = &[
+    "warning",
+    "warnings",
+    "warn",
+    "partial",
+    "incomplete",
+    "degraded",
+    "problem",
+    "problems",
+    "issue",
+    "issues",
+    "failed",
+    "failure",
+    "failures",
+    "notice",
+    "skipped",
+];
 const ANSWERING: &[&str] = &["json", "send", "jsonp", "end", "body", "text"];
 
 /// What the code around an answer knows about its values.
@@ -21,6 +41,10 @@ enum Said {
     Nothing,
 }
 
+fn says_trouble(name: &str) -> bool {
+    words(name).iter().any(|word| TROUBLE.contains(&word.as_str()))
+}
+
 fn object<'b>(object: &'b ObjectExpression<'b>, known: &mut impl Known<'b>) -> Said {
     let mut said = Said::Nothing;
     for property in &object.properties {
@@ -30,6 +54,7 @@ fn object<'b>(object: &'b ObjectExpression<'b>, known: &mut impl Known<'b>) -> S
         if CLAIMING.contains(&name.as_str()) && known.is_true(value) {
             said = Said::Success;
         } else if name.starts_with("error")
+            || (says_trouble(&name) && !matches!(value, Expression::Identifier(_)) && empty(value).is_none())
             || matches!(value, Expression::NumericLiteral(_))
             || known.tells_number(value.span())
         {

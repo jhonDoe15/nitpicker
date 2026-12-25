@@ -65,7 +65,7 @@ impl<'b> Run<'_, 'b> {
             Some(is_taken) => {
                 let taken = if is_taken { &choice.consequent } else { &choice.alternate };
                 let value = self.because(|run| run.value(taken));
-                self.stands_in(value)
+                Value { tells: value.kind == Kind::Unknown, ..self.stands_in(value) }
             }
             None => {
                 let one = self.maybe(at, 0, |run| run.value(&choice.consequent));

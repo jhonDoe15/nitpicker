@@ -81,11 +81,17 @@ fn message(harm: &Harm, drop: &Drop, file: &str, line: impl Fn(u32) -> usize) ->
 /// What one file does with the empty values that come in at these places.
 fn judged(reader: &Reader, entries: Vec<Entry>) -> Seen {
     let mut seen = Seen::default();
+    let mut known = HashSet::new();
     for entry in entries {
+        let at = (entry.function, entry.drop.place);
+        if known.contains(&at) && entry.drop.helper.is_none() {
+            continue;
+        }
         let (harm, events) = Judge { scope: &reader.scope, entry: &entry }.harm();
         let drop = &entry.drop;
         if let Some(harm) = harm {
             let line = |start: u32| reader.parsed.lines.line(start) as usize;
+            known.insert(at);
             seen.found.push(((drop.file.clone(), drop.place), message(&harm, drop, reader.relative, line)));
         }
         let handed = events.iter().find_map(|event| match &event.what {
@@ -93,6 +99,7 @@ fn judged(reader: &Reader, entries: Vec<Entry>) -> Seen {
             _ => None,
         });
         if let Some(empty) = handed {
+            known.insert(at);
             seen.handed.push((reader.scope.key_of(entry.function), Drop { empty, ..drop.clone() }));
         }
     }

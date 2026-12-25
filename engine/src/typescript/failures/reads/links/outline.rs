@@ -1,18 +1,22 @@
 //! What a file declares at its top level, by name, with where the bodies of its functions stand.
+use super::stopping::{never_returns, stops};
 use crate::typescript::ParsedFile;
 use crate::typescript::failures::calls::view::{View, view};
 use crate::typescript::nest::names::Links;
 use oxc_ast::ast::{
-    Class, ClassElement, Declaration, ExportDefaultDeclarationKind, Expression, Statement, VariableDeclaration,
+    Class, ClassElement, Declaration, ExportDefaultDeclarationKind, Expression, Function, Statement,
+    VariableDeclaration,
 };
 use oxc_span::{GetSpan, Span};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub struct Outline {
     pub text: String,
     pub links: Links,
     /// Functions by name, and methods as `Class.method`.
     pub functions: HashMap<String, Span>,
+    /// Those of them that never return.
+    pub stopping: HashSet<String>,
     pub classes: Vec<String>,
     /// Constants that hold an object of a class.
     pub objects: HashMap<String, String>,
@@ -34,6 +38,7 @@ impl Outline {
             text: parsed.text.to_string(),
             links: Links::of(parsed),
             functions: HashMap::new(),
+            stopping: HashSet::new(),
             classes: Vec::new(),
             objects: HashMap::new(),
         };
@@ -43,7 +48,7 @@ impl Outline {
                 Statement::ExportDefaultDeclaration(export) => match &export.declaration {
                     ExportDefaultDeclarationKind::FunctionDeclaration(function) => {
                         let name = function.id.as_ref().map_or("default", |name| name.name.as_str());
-                        outline.function(name, function.span);
+                        outline.declared(name, function);
                     }
                     ExportDefaultDeclarationKind::ClassDeclaration(class) => outline.class(class),
                     other => {
@@ -69,11 +74,16 @@ impl Outline {
         }
     }
 
+    fn declared(&mut self, name: &str, function: &Function) {
+        self.function(name, function.span);
+        self.stopping.extend(never_returns(function).then(|| name.to_string()));
+    }
+
     fn declaration(&mut self, declaration: &Declaration) {
         match declaration {
             Declaration::FunctionDeclaration(function) => {
                 if let Some(name) = &function.id {
-                    self.function(&name.name, function.span);
+                    self.declared(&name.name, function);
                 }
             }
             Declaration::ClassDeclaration(class) => self.class(class),
@@ -94,6 +104,7 @@ impl Outline {
         let value = value.get_inner_expression();
         if value.is_function() {
             self.function(name, value.span());
+            self.stopping.extend(stops(value).then(|| name.to_string()));
         } else if let Some(class) = class_made(value) {
             self.objects.insert(name.to_string(), class);
         }
@@ -104,18 +115,22 @@ impl Outline {
         self.classes.push(name.to_string());
         for element in &class.body.body {
             let method = match element {
-                ClassElement::MethodDefinition(method) => Some((&method.key, method.value.span)),
+                ClassElement::MethodDefinition(method) => {
+                    Some((&method.key, method.value.span, never_returns(&method.value)))
+                }
                 ClassElement::PropertyDefinition(property) => {
                     let value = property.value.as_ref().map(Expression::get_inner_expression);
-                    value.filter(|value| value.is_function()).map(|value| (&property.key, value.span()))
+                    value.filter(|value| value.is_function()).map(|value| (&property.key, value.span(), stops(value)))
                 }
                 _ => None,
             };
-            if let Some((key, span)) = method
+            if let Some((key, span, stops)) = method
                 && let Some(method) = key.name()
                 && let Some(method) = method.as_str()
             {
-                self.functions.insert(format!("{name}.{method}"), span);
+                let name = format!("{name}.{method}");
+                self.stopping.extend(stops.then(|| name.clone()));
+                self.functions.insert(name, span);
             }
         }
     }
