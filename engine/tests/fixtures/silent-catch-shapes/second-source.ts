@@ -140,3 +140,22 @@ function load(id: string): string {
   run(id);
   return id;
 }
+
+const getNone = () => 'none';
+
+export function readsAnArrowConstant(id: string): string {
+  try {
+    return load(id);
+  } catch { // swallowed
+    return getNone();
+  }
+}
+
+export async function returnsALocalSetLater(id: string): Promise<string | undefined> {
+  try {
+    return await fromNetwork(id);
+  } catch { // swallowed
+    let order: string | undefined;
+    return order;
+  }
+}

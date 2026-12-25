@@ -75,3 +75,29 @@ export async function flipsTheWrongWay(key: string): Promise<void> {
     }
   }
 }
+
+export async function loopsForever(key: string): Promise<void> {
+  let done = false;
+  for (;;) {
+    try {
+      await store(key);
+      done = true;
+    } catch (error) { // swallowed
+      logger.warn('not stored', error);
+    }
+  }
+}
+
+export async function setsTheFlagFromACall(key: string): Promise<void> {
+  let done = false;
+  while (!done) {
+    try {
+      await store(key);
+      done = isStored(key);
+    } catch (error) { // swallowed
+      logger.warn('not stored', error);
+    }
+  }
+}
+
+declare function isStored(key: string): boolean;
