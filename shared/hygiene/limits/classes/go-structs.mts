@@ -64,11 +64,16 @@ export function goFacts(file: string, source: string): Fact[] {
       textOf(match[2]),
     ]),
   );
-  return [...text.matchAll(STRUCT)].flatMap((entity) => {
-    const open = entity.index + entity[0].length - 1;
-    const body = text.slice(open + 1, closingIndex(text, open));
-    return body.split(/\r?\n/u).flatMap((line, offset) => {
-      const field = FIELD.exec(line);
+  return [...text.matchAll(STRUCT)]
+    .flatMap((entity) => {
+      const open = entity.index + entity[0].length - 1;
+      const first = lineAt(text, open + 1);
+      const body = text.slice(open + 1, closingIndex(text, open));
+      return body
+        .split(/\r?\n/u)
+        .map((line, offset) => ({ entity, field: FIELD.exec(line), line: first + offset }));
+    })
+    .flatMap(({ entity, field, line }) => {
       if (field === null) {
         return [];
       }
@@ -80,7 +85,7 @@ export function goFacts(file: string, source: string): Fact[] {
         fieldNames: [name, gormColumn(tag), JSON_NAME.exec(tag)?.[1]],
         label: `${textOf(entity[1])}.${name}`,
         file,
-        line: lineAt(text, open + 1) + offset,
+        line,
         style: 'go',
       };
       return [
@@ -91,5 +96,4 @@ export function goFacts(file: string, source: string): Fact[] {
           : [makeFact({ ...names, kind: 'validation', bounds })]),
       ];
     });
-  });
 }

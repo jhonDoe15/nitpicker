@@ -1,9 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../../../analysis/constant-resolution.mts';
-import { declarationOf } from '../../../analysis/imported/source-modules.mts';
+import { declarationOf, valueAt, type Place } from '../../../analysis/imported/source-modules.mts';
 import {
   callName,
   memberName,
+  staticKey,
   unwrapped,
   type Context,
 } from '../../../security/security-values.mts';
@@ -53,8 +54,33 @@ function isNamed(node: MaybeNode): boolean {
   return node?.type === AST_NODE_TYPES.Identifier || node?.type === AST_NODE_TYPES.MemberExpression;
 }
 
+function listedValue(object: MaybeNode, name: string | undefined): MaybeNode {
+  if (object?.type !== AST_NODE_TYPES.ObjectExpression) {
+    return undefined;
+  }
+  const last = object.properties.findLast(
+    (property) => property.type === AST_NODE_TYPES.SpreadElement || staticKey(property) === name,
+  );
+  return last?.type === AST_NODE_TYPES.Property ? unwrapped(last.value) : undefined;
+}
+
+function listedPlace(module: FileContext, member: TSESTree.MemberExpression): Place | undefined {
+  const owner = valueAt(module, unwrapped(member.object));
+  const listed = listedValue(unwrapped(owner?.node), memberName(member));
+  return owner !== undefined && listed !== undefined && isNamed(listed)
+    ? { module: owner.module, node: listed }
+    : undefined;
+}
+
+export function tablePlace(module: FileContext, node: TSESTree.Node): Place {
+  const listed =
+    node.type === AST_NODE_TYPES.MemberExpression ? listedPlace(module, node) : undefined;
+  return listed ?? { module, node };
+}
+
 export function declaredLabel(module: FileContext, node: TSESTree.Node): string {
-  const found = isNamed(node) ? declarationOf(module, node) : undefined;
+  const place = tablePlace(module, node);
+  const found = isNamed(place.node) ? declarationOf(place.module, place.node) : undefined;
   if (found === undefined || 'package' in found) {
     return module.sourceCode.getText(node);
   }

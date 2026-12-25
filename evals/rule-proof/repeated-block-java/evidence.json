@@ -1,0 +1,215 @@
+{
+  "id": "repeated-block-java",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 15,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 1,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "tomcat-third-registration",
+      "kind": "seeded",
+      "total": 3,
+      "findings": [
+        {
+          "key": "724c4f555055",
+          "rule": "repeated-block",
+          "file": "java/org/apache/catalina/tribes/group/ChannelInterceptorBase.java",
+          "line": 193,
+          "message": "These 7 lines are also written in `java/org/apache/catalina/tribes/group/RegisteredHeartbeat.java` and `java/org/apache/catalina/tribes/transport/ReceiverBase.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "09fec3305b87",
+          "rule": "repeated-block",
+          "file": "java/org/apache/catalina/tribes/group/RegisteredHeartbeat.java",
+          "line": 18,
+          "message": "These 7 lines are also written in `java/org/apache/catalina/tribes/group/ChannelInterceptorBase.java` and `java/org/apache/catalina/tribes/transport/ReceiverBase.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "3468e06928a9",
+          "rule": "repeated-block",
+          "file": "java/org/apache/catalina/tribes/transport/ReceiverBase.java",
+          "line": 145,
+          "message": "These 7 lines are also written in `java/org/apache/catalina/tribes/group/ChannelInterceptorBase.java` and `java/org/apache/catalina/tribes/group/RegisteredHeartbeat.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "9e4194fd2b06",
+          "rule": "NullAway",
+          "file": "java/org/apache/catalina/tribes/group/RegisteredHeartbeat.java",
+          "line": 23,
+          "message": "[NullAway] assigning @Nullable expression to @NonNull field",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "tomcat-tribes",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "724c4f555055",
+          "rule": "repeated-block",
+          "file": "java/org/apache/catalina/tribes/group/ChannelInterceptorBase.java",
+          "line": 193,
+          "message": "These 7 lines are also written in `java/org/apache/catalina/tribes/transport/ReceiverBase.java` and `java/org/apache/catalina/tribes/transport/ReplicationTransmitter.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "3468e06928a9",
+          "rule": "repeated-block",
+          "file": "java/org/apache/catalina/tribes/transport/ReceiverBase.java",
+          "line": 145,
+          "message": "These 7 lines are also written in `java/org/apache/catalina/tribes/group/ChannelInterceptorBase.java` and `java/org/apache/catalina/tribes/transport/ReplicationTransmitter.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "c3fae8f90d8a",
+          "rule": "repeated-block",
+          "file": "java/org/apache/catalina/tribes/transport/ReplicationTransmitter.java",
+          "line": 105,
+          "message": "These 7 lines are also written in `java/org/apache/catalina/tribes/group/ChannelInterceptorBase.java` and `java/org/apache/catalina/tribes/transport/ReceiverBase.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "hazelcast-map-operations",
+      "kind": "sample",
+      "total": 7,
+      "findings": [
+        {
+          "key": "eec52e928805",
+          "rule": "repeated-block",
+          "file": "hazelcast/src/main/java/com/hazelcast/cache/impl/operation/CacheGetAllOperationFactory.java",
+          "line": 76,
+          "message": "These 4 lines are also written in `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MultipleEntryBackupOperation.java`, `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MultipleEntryOperation.java` and `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MultipleEntryOperationFactory.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "0ddb48b0d25d",
+          "rule": "repeated-block",
+          "file": "hazelcast/src/main/java/com/hazelcast/cache/impl/operation/CacheNearCacheStateHolder.java",
+          "line": 113,
+          "message": "These 2 lines are also written in `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MapChunk.java` and `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MapNearCacheStateHolder.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "4d43cfdfdf1b",
+          "rule": "repeated-block",
+          "file": "hazelcast/src/main/java/com/hazelcast/map/impl/operation/MapChunk.java",
+          "line": 441,
+          "message": "These 2 lines are also written in `hazelcast/src/main/java/com/hazelcast/cache/impl/operation/CacheNearCacheStateHolder.java` and `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MapNearCacheStateHolder.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "b2d4091fdab5",
+          "rule": "repeated-block",
+          "file": "hazelcast/src/main/java/com/hazelcast/map/impl/operation/MapNearCacheStateHolder.java",
+          "line": 121,
+          "message": "These 2 lines are also written in `hazelcast/src/main/java/com/hazelcast/cache/impl/operation/CacheNearCacheStateHolder.java` and `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MapChunk.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "ef44f4f0a8b4",
+          "rule": "repeated-block",
+          "file": "hazelcast/src/main/java/com/hazelcast/map/impl/operation/MultipleEntryBackupOperation.java",
+          "line": 69,
+          "message": "These 4 lines are also written in `hazelcast/src/main/java/com/hazelcast/cache/impl/operation/CacheGetAllOperationFactory.java`, `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MultipleEntryOperation.java` and `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MultipleEntryOperationFactory.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "75f02da24ad4",
+          "rule": "repeated-block",
+          "file": "hazelcast/src/main/java/com/hazelcast/map/impl/operation/MultipleEntryOperation.java",
+          "line": 161,
+          "message": "These 4 lines are also written in `hazelcast/src/main/java/com/hazelcast/cache/impl/operation/CacheGetAllOperationFactory.java`, `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MultipleEntryBackupOperation.java` and `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MultipleEntryOperationFactory.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "147cb2553759",
+          "rule": "repeated-block",
+          "file": "hazelcast/src/main/java/com/hazelcast/map/impl/operation/MultipleEntryOperationFactory.java",
+          "line": 54,
+          "message": "These 4 lines are also written in `hazelcast/src/main/java/com/hazelcast/cache/impl/operation/CacheGetAllOperationFactory.java`, `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MultipleEntryBackupOperation.java` and `hazelcast/src/main/java/com/hazelcast/map/impl/operation/MultipleEntryOperation.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "hazelcast-discovery",
+      "kind": "sample",
+      "total": 4,
+      "findings": [
+        {
+          "key": "7c91150453a3",
+          "rule": "repeated-block",
+          "file": "hazelcast/src/main/java/com/hazelcast/azure/AzureComputeApi.java",
+          "line": 148,
+          "message": "These 5 lines are also written in `hazelcast/src/main/java/com/hazelcast/gcp/GcpComputeApi.java`, `hazelcast/src/main/java/com/hazelcast/kubernetes/KubernetesApiProvider.java` and `hazelcast/src/main/java/com/hazelcast/kubernetes/KubernetesClient.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "ca3135764c73",
+          "rule": "repeated-block",
+          "file": "hazelcast/src/main/java/com/hazelcast/gcp/GcpComputeApi.java",
+          "line": 103,
+          "message": "These 5 lines are also written in `hazelcast/src/main/java/com/hazelcast/azure/AzureComputeApi.java`, `hazelcast/src/main/java/com/hazelcast/kubernetes/KubernetesApiProvider.java` and `hazelcast/src/main/java/com/hazelcast/kubernetes/KubernetesClient.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "3fcfd724960b",
+          "rule": "repeated-block",
+          "file": "hazelcast/src/main/java/com/hazelcast/kubernetes/KubernetesApiProvider.java",
+          "line": 96,
+          "message": "These 5 lines are also written in `hazelcast/src/main/java/com/hazelcast/azure/AzureComputeApi.java`, `hazelcast/src/main/java/com/hazelcast/gcp/GcpComputeApi.java` and `hazelcast/src/main/java/com/hazelcast/kubernetes/KubernetesClient.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        },
+        {
+          "key": "2d33b8eca9c9",
+          "rule": "repeated-block",
+          "file": "hazelcast/src/main/java/com/hazelcast/kubernetes/KubernetesClient.java",
+          "line": 626,
+          "message": "These 5 lines are also written in `hazelcast/src/main/java/com/hazelcast/azure/AzureComputeApi.java`, `hazelcast/src/main/java/com/hazelcast/gcp/GcpComputeApi.java` and `hazelcast/src/main/java/com/hazelcast/kubernetes/KubernetesApiProvider.java`. Move them into one function and call it from each.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

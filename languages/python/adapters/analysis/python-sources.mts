@@ -226,19 +226,22 @@ export function listProductionModules(
   sourceRoots: readonly string[],
 ): PythonModule[] {
   const seen = new Set<string>();
-  return existingSourceRoots(projectRoot, sourceRoots).flatMap((root) => {
-    const [importRoot = ''] =
-      root === WHOLE_PROJECT ? [path.resolve(projectRoot)] : importRoots(projectRoot, [root]);
-    return productionFilesOf(projectRoot, root).flatMap((absolute) => {
-      const file = relativePosix(projectRoot, absolute);
-      const module = moduleName(importRoot, absolute);
+  return existingSourceRoots(projectRoot, sourceRoots)
+    .flatMap((root) => {
+      const [importRoot = ''] =
+        root === WHOLE_PROJECT ? [path.resolve(projectRoot)] : importRoots(projectRoot, [root]);
+      return productionFilesOf(projectRoot, root).map((absolute) => ({
+        file: relativePosix(projectRoot, absolute),
+        module: moduleName(importRoot, absolute),
+      }));
+    })
+    .flatMap(({ file, module }) => {
       if (seen.has(module) || module === '') {
         return [];
       }
       seen.add(module);
       return [{ file, module, isPackage: path.basename(file) === '__init__.py' }];
     });
-  });
 }
 
 const OUTSIDE_SKIPPED = new Set([...INSTALLED_DIRECTORIES, 'venv', 'env', 'build', 'dist']);
