@@ -54,6 +54,15 @@ pub fn only(flow: &MethodFlow, start: usize, other: usize) -> Vec<usize> {
     (0..flow.len()).filter(|at| own[*at] && !others[*at]).collect()
 }
 
+fn works(flow: &MethodFlow, at: usize) -> bool {
+    let Some(insn) = flow.insn(at) else { return false };
+    let leaves = |index: usize| flow.insn(index).is_some_and(|after| matches!(after.opcode, POP | POP2));
+    match insn.opcode {
+        ISTORE..=ASTORE | IINC | PUTFIELD | PUTSTATIC | ATHROW => true,
+        _ => flow.call(at).is_some_and(|call| returns(&call.desc) == "V" || next(flow, at).is_some_and(leaves)),
+    }
+}
+
 fn way(flow: &MethodFlow, start: usize, other: usize, head: Option<usize>) -> Way {
     if returns(&flow.def().desc) == "Z" {
         return match answer(flow, start) {
@@ -65,9 +74,7 @@ fn way(flow: &MethodFlow, start: usize, other: usize, head: Option<usize>) -> Wa
     let Some(head) = head else { return Way::Unclear };
     let within = |start: usize| if start == head { vec![false; flow.len()] } else { reach::until(flow, start, head) };
     let (own, others) = (within(start), within(other));
-    let does = |mine: &[bool], other: &[bool]| {
-        (0..flow.len()).any(|at| mine[at] && !other[at] && (flow.call(at).is_some() || flow.is(at, ATHROW)))
-    };
+    let does = |mine: &[bool], other: &[bool]| (0..flow.len()).any(|at| mine[at] && !other[at] && works(flow, at));
     match (does(&own, &others), does(&others, &own)) {
         (false, true) => Way::Dropped,
         (true, _) => Way::Kept,

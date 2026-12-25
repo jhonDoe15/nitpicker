@@ -1,6 +1,7 @@
 package yard;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Two conditions are one range only when both have to hold for the same row. */
@@ -43,5 +44,18 @@ public class Yard {
             return false;
         }
         return !cleaning.getDoneAt().isAfter(to.atStartOfDay()); // reported
+    }
+
+    public List<Cleaning> eachEndInTwoTests(List<Cleaning> all, LocalDate from, LocalDate to) {
+        var start = from.atStartOfDay();
+        var end = to.plusDays(1).atStartOfDay();
+        List<Cleaning> found = new ArrayList<>();
+        for (Cleaning one : all) {
+            if ((one.getDoneAt().isAfter(start) || one.getDoneAt().equals(start))
+                    && (one.getDoneAt().isBefore(end) || one.getDoneAt().equals(end))) {
+                found.add(one);
+            }
+        }
+        return found;
     }
 }
