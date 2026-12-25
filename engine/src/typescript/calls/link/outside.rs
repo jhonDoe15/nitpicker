@@ -52,7 +52,7 @@ fn texts(value: &Value) -> Vec<String> {
 
 /// The files that `exports` in the manifest of a folder gives for a path below the package's name.
 fn subpath(folder: &Path, rest: &str) -> Vec<String> {
-    let manifest = std::fs::read_to_string(folder.join("package.json")).unwrap_or_default();
+    let manifest = crate::engine::encoding::read_typescript(folder.join("package.json")).unwrap_or_default();
     let manifest: Value = serde_json::from_str(&manifest).unwrap_or_default();
     texts(&manifest["exports"][format!("./{rest}")])
 }

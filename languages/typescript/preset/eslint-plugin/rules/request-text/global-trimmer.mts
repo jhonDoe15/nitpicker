@@ -3,6 +3,7 @@ import path from 'node:path';
 import { readStamped as untypedReadStamped } from '../../../modules/stamped-file-cache.mts';
 import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
 import { PLAIN_SCRIPT_FILE } from '../../../../../../shared/patterns/file-patterns.mts';
+import { decodedText } from '../../../../../../shared/source-text/encoding/marked-text.mts';
 
 type Stamped<Value> = { readonly stamp: string; readonly value: Value };
 
@@ -58,7 +59,7 @@ function scan(root: string): boolean {
   return projectFilesUnder(root)
     .filter(readable)
     .slice(0, MAX_FILES)
-    .some((file) => registersTrimmer(readFileSync(file, 'utf8')));
+    .some((file) => registersTrimmer(decodedText(readFileSync(file))));
 }
 
 export function hasGlobalTrimmer(fileName: string): boolean {

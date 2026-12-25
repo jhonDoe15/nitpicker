@@ -55,7 +55,7 @@ pub fn run(args: &[String]) {
 /// inputs that were followed; `plugins` shows each enabled plugin's first run. When `pending` (here or in a plugin)
 /// is not empty, the answer is incomplete.
 pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value {
-    let text = std::fs::read_to_string(dir.join("package.json")).unwrap_or_default();
+    let text = crate::engine::encoding::read_typescript(dir.join("package.json")).unwrap_or_default();
     let parsed: Option<Value> = serde_json::from_str(&text).ok().filter(Value::is_object);
     let manifest = parsed.clone().unwrap_or(json!({}));
     let workspace = Workspace { dir, manifest: &manifest, dependencies: dependencies_of(&manifest), config };

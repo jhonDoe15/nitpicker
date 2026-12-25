@@ -129,7 +129,7 @@ fn is_transpiled(path: &str) -> bool {
 }
 
 fn file_entry(path: &str, transpile: &transpile::Transpile) -> Result<(Vec<Value>, Vec<Value>), String> {
-    let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+    let text = crate::engine::encoding::read_typescript(path).map_err(|error| error.to_string())?;
     let (dependencies, kept) = super::with_parsed(path, &text, |parsed| {
         if parsed.panicked || !parsed.errors.is_empty() {
             return Err(parsed.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));

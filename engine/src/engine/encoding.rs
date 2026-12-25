@@ -62,18 +62,25 @@ pub fn decode(bytes: &[u8], set: Charset) -> String {
     }
 }
 
-/// A file's text as TypeScript reads it: `std::fs::read_to_string`, which also reads UTF-16 by its byte order mark
-/// and leaves that mark out.
-pub fn read_typescript(path: &str) -> std::io::Result<String> {
+pub fn read_typescript(path: impl AsRef<std::path::Path>) -> std::io::Result<String> {
     typescript_text(std::fs::read(path)?)
 }
 
 fn typescript_text(bytes: Vec<u8>) -> std::io::Result<String> {
-    let utf16 = [(&b"\xFF\xFE"[..], encoding_rs::UTF_16LE), (&b"\xFE\xFF"[..], encoding_rs::UTF_16BE)];
-    if let Some((rest, set)) = utf16.iter().find_map(|(mark, set)| bytes.strip_prefix(*mark).map(|rest| (rest, set))) {
-        return Ok(set.decode_without_bom_handling(rest).0.into_owned());
+    match utf16_text(&bytes) {
+        Some(text) => Ok(text),
+        None => String::from_utf8(bytes).map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error.utf8_error())),
     }
-    String::from_utf8(bytes).map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error.utf8_error()))
+}
+
+pub fn typescript_lossy(bytes: &[u8]) -> String {
+    utf16_text(bytes).unwrap_or_else(|| String::from_utf8_lossy(bytes).into_owned())
+}
+
+fn utf16_text(bytes: &[u8]) -> Option<String> {
+    let marks = [(&b"\xFF\xFE"[..], encoding_rs::UTF_16LE), (&b"\xFE\xFF"[..], encoding_rs::UTF_16BE)];
+    let (rest, set) = marks.iter().find_map(|(mark, set)| bytes.strip_prefix(*mark).map(|rest| (rest, set)))?;
+    Some(set.decode_without_bom_handling(rest).0.into_owned())
 }
 
 /// UTF-8 as the JDK decodes it: each malformed unit becomes one U+FFFD, as in `String::from_utf8_lossy`, except that a
@@ -105,7 +112,7 @@ pub fn decode_utf8(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_utf8, typescript_text};
+    use super::{decode_utf8, typescript_lossy, typescript_text};
 
     #[test]
     fn decodes_malformed_utf8_as_the_jdk_does() {
@@ -136,5 +143,7 @@ mod tests {
             assert_eq!(typescript_text(bytes.to_vec()).unwrap(), "a\u{e9}", "{bytes:02X?}");
         }
         assert!(typescript_text(b"a\xE9".to_vec()).is_err());
+        assert_eq!(typescript_lossy(b"\xFF\xFEa\x00"), "a");
+        assert_eq!(typescript_lossy(b"a\xE9"), "a\u{FFFD}");
     }
 }

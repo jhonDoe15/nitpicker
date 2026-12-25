@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { decodedText } from '../../../../../../shared/source-text/encoding/marked-text.mts';
 
 const EXTENSIONS = ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.jsx'];
 const INDEX_FILES = ['index.ts', 'index.tsx', 'index.mts', 'index.js'];
@@ -21,7 +22,7 @@ export function moduleText(importer: string, specifier: string): string | undefi
     (file) =>
       path.extname(file) !== '' && statSync(file, { throwIfNoEntry: false })?.isFile() === true,
   );
-  return found === undefined ? undefined : readFileSync(found, 'utf8');
+  return found === undefined ? undefined : decodedText(readFileSync(found));
 }
 
 const IDENTIFIER = /[A-Za-z_$][\w$]*/gu;
