@@ -56,6 +56,11 @@ export const TEST_DECLARATION = new RegExp(
   'u',
 );
 
+export const DECLARES_KOTEST_SPEC = new RegExp(
+  String.raw`:\s*(?:${KOTEST_STYLES.join('|')})\b`,
+  'u',
+);
+
 export function isTestMarker(className: string): boolean {
   return TEST_MARKERS.has(className);
 }

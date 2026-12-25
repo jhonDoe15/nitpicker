@@ -59,11 +59,13 @@ function argumentsFor(
   call: TSESTree.CallExpression,
   sources: readonly TSESTree.Node[],
 ): TSESTree.Node[] {
+  const passed = new Map<string | undefined, TSESTree.Node | undefined>(
+    helper.params.flatMap((param, index) =>
+      param.type === AST_NODE_TYPES.Identifier ? [[param.name, call.arguments[index]]] : [],
+    ),
+  );
   return sources.flatMap((source) => {
-    const index = helper.params.findIndex(
-      (param) => param.type === AST_NODE_TYPES.Identifier && param.name === nameOf(source),
-    );
-    const argument = call.arguments[index];
+    const argument = passed.get(nameOf(source));
     return argument === undefined ? [] : [argument];
   });
 }
