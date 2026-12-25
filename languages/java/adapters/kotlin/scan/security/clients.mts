@@ -94,7 +94,7 @@ function copiesRequest(code: string, match: RegExpExecArray): boolean {
 
 function requestsWithoutTimeout(code: string): number[] {
   return untimedBuilds(code, REQUEST_BUILDER, ['timeout'])
-    .filter((match) => !copiesRequest(code, match) && !onlyLimitedAnswers(code, match.index))
+    .filter((match) => !(copiesRequest(code, match) || onlyLimitedAnswers(code, match.index)))
     .map(({ index }) => index);
 }
 

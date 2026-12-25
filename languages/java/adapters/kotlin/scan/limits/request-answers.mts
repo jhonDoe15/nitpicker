@@ -10,21 +10,25 @@ const KEPT_IN = /\bva[lr]\s+([A-Za-z_]\w*)\s*(?::[^=\n]*)?=\s*(?:[\w.]+\s*\.\s*)
 const SENDS = /\.\s*sendAsync\s*$/;
 const STEP = /\s*\??\.\s*([A-Za-z_]\w*)\s*(?:<[^<>()]*>\s*)?(?=[({])/y;
 const LAMBDA = /\s*(?=\{)/y;
-const GIVEN_BACK = /(?:\breturn\s+|\)\s*(?::[^=(){}]*)?=\s*)[\w.\s]*$/;
+const GIVEN_BACK = /(?:\breturn\s|\)\s*(?::[^=(){}]*)?=)[\w.\s]*$/;
 const DEADLINE_BLOCK = /\bwithTimeout(?:OrNull)?\s*\([^{}]*$/;
 const LIMITS = new Set(['orTimeout', 'completeOnTimeout']);
 const WAITS = new Set(['get', 'join', 'await']);
 
 function stepsAfter(code: string, from: number): Step[] {
   const steps: Step[] = [];
-  STEP.lastIndex = from;
-  for (let step = STEP.exec(code); step !== null; step = STEP.exec(code)) {
-    const open = STEP.lastIndex;
-    const close = closingIndex(code, open);
-    steps.push({ name: present(step[1]), bare: code.slice(open + 1, close).trim() === '' });
-    LAMBDA.lastIndex = close + 1;
-    const lambda = code.charAt(open) === '(' && LAMBDA.test(code);
-    STEP.lastIndex = (lambda ? closingIndex(code, LAMBDA.lastIndex) : close) + 1;
+  const starts = [from];
+  for (const start of starts) {
+    STEP.lastIndex = start;
+    const step = STEP.exec(code);
+    if (step !== null) {
+      const open = STEP.lastIndex;
+      const close = closingIndex(code, open);
+      steps.push({ name: present(step[1]), bare: code.slice(open + 1, close).trim() === '' });
+      LAMBDA.lastIndex = close + 1;
+      const lambda = code.charAt(open) === '(' && LAMBDA.test(code);
+      starts.push((lambda ? closingIndex(code, LAMBDA.lastIndex) : close) + 1);
+    }
   }
   return steps;
 }

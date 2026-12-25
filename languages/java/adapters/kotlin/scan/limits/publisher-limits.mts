@@ -2,7 +2,7 @@ import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
 
-const INNERMOST = /\([^(){}]*\)|\{[^(){}]*\}/g;
+const BRACKET = /[(){}]/g;
 const STEP = /\.\s*([A-Za-z_]\w*)\s*(?:<[^<>]*>\s*)?@/g;
 const OTHER_PUBLISHER = /\.\s*timeout\s*\(\s*(?:Mono|Flux)\b/;
 const EXPRESSION = String.raw`([^\n]*(?:\n[ \t]*\??\.[^\n]*)*)`;
@@ -40,8 +40,20 @@ const STARTS_MORE = new Set([
 ]);
 
 function topLevel(expression: string): string {
-  const inner = expression.replaceAll(INNERMOST, '@');
-  return inner === expression ? inner : topLevel(inner);
+  const opens: number[] = [];
+  let text = '';
+  let cursor = 0;
+  for (const { index, 0: bracket } of expression.matchAll(BRACKET)) {
+    text += expression.slice(cursor, index);
+    cursor = index + 1;
+    if (bracket === '(' || bracket === '{') {
+      opens.push(text.length);
+      text += bracket;
+    } else {
+      text = `${text.slice(0, opens.pop())}@`;
+    }
+  }
+  return text + expression.slice(cursor);
 }
 
 function stepNames(expression: string): string[] {
@@ -64,7 +76,7 @@ function onlyGroup(code: string, pattern: string): string | undefined {
 }
 
 function helperBody(code: string, name: string): string | undefined {
-  const heads = [...code.matchAll(new RegExp(String.raw`\bfun\s+${name}\s*\(`, 'g'))];
+  const heads = [...code.matchAll(new RegExp(String.raw`\bfun\s+${escapeRegExp(name)}\s*\(`, 'g'))];
   const [head] = heads;
   if (head === undefined || heads.length > 1) {
     return undefined;
@@ -78,10 +90,9 @@ function startingValue(code: string, expression: string): string | undefined {
   if (name === undefined) {
     return undefined;
   }
-  const own = escapeRegExp(name);
   return call === '('
-    ? helperBody(code, own)
-    : onlyGroup(code, String.raw`\bval\s+${own}\s*(?::[^=\n]*)?=\s*${EXPRESSION}`);
+    ? helperBody(code, name)
+    : onlyGroup(code, String.raw`\bval\s+${escapeRegExp(name)}\s*(?::[^=\n]*)?=\s*${EXPRESSION}`);
 }
 
 export function publisherIsLimited(code: string, expression: string): boolean {

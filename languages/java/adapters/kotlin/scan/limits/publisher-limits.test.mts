@@ -32,6 +32,11 @@ describe('a blocking wait and the timeout of its publisher', () => {
       ].concat('        return limited.block()', '    }'),
     ],
     [
+      'inside an argument of another call',
+      ['    fun a(m: Mono<String>) = println(m.timeout(LIMIT).block())'],
+    ],
+    ['after a closing brace', ['    fun a(m: Mono<String>) { b() }; m.timeout(LIMIT).block()']],
+    [
       'in a helper',
       [
         '    fun a(sku: String): String? = remote(sku).toMono().block()',
