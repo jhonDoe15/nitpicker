@@ -101,10 +101,14 @@ fn built_here(view: &View, kind: Kind, call: u32) -> bool {
     kind == Kind::Client || built(view, call)
 }
 
-fn waiting(view: &View, call: u32, message: String) -> impl Iterator<Item = Waiting> {
+fn only_runs_in(view: &View, limits: &Limits, kind: Kind, call: u32) -> Option<u32> {
+    let made = matches!(kind, Kind::Client | Kind::Builder);
+    outer_function(view, call).filter(|scope| !made || !Flow::of(view, limits.values, (*scope, call), &[]).leaves())
+}
+
+fn waiting(view: &View, call: u32, message: String, function: Option<u32>) -> impl Iterator<Item = Waiting> {
     let mut own = Vec::new();
     report(view, call, ID, message, &mut own);
-    let function = outer_function(view, call);
     own.into_iter().map(move |finding| Waiting { finding, function })
 }
 
@@ -134,7 +138,14 @@ fn check(view: &View, under: &LazyCell<Under, impl FnOnce() -> Under>, out: &mut
     found.retain(|(call, (kind, _))| !in_a_browser(view, *call) && unlimited(view, &limits, *kind, *call));
     found
         .into_iter()
-        .flat_map(|(call, (kind, path))| waiting(view, call, message(kind, &path)))
+        .flat_map(|(call, (kind, path))| {
+            waiting(
+                view,
+                call,
+                message(kind, &path),
+                only_runs_in(view, &limits, kind, call),
+            )
+        })
         .collect()
 }
 

@@ -1,6 +1,5 @@
 mod under;
 
-use under::made_before;
 pub use under::{Under, may_limit};
 
 use crate::rust::bindings::Bindings;
@@ -213,19 +212,15 @@ impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
         let view = self.view;
         let limits = view.all().filter(|node| match view.kind(*node) {
             "call_expression" => self.limits_requests(*node),
-            "macro_invocation" => select(view, *node) && self.races_a_timer(*node),
+            "macro_invocation" => {
+                select(view, *node) && view.text(*node).contains("sleep") && !waits_for_something_else(view, *node)
+            }
             _ => false,
         });
         limits
             .filter(|node| !in_test(view, *node))
             .map(|limit| self.written(limit))
             .collect()
-    }
-
-    fn races_a_timer(&self, select: u32) -> bool {
-        let made = |future: &u32| made_before(self.view, self.bindings, self.values, *future);
-        let timed = self.view.text(select).contains("sleep") || futures(self.view, select).iter().any(made);
-        timed && !waits_for_something_else(self.view, select)
     }
 
     pub fn somewhere(&self, own: u32) -> bool {

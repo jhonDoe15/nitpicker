@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 pub const BODIES: &[&str] = &["closure_expression", "async_block"];
 const HOLDS: &[&str] = &["Ok", "Some", "Arc::new", "Rc::new", "Box::new", "Box::pin"];
+const KEEPS: &[&str] = &["build", "clone", "expect", "map_err", "unwrap", "unwrap_or_default"];
 const ADDS: &[&str] = &["spawn", "push", "push_back", "extend"];
 
 #[derive(Default)]
@@ -69,6 +70,10 @@ pub fn holds(view: &View, call: u32) -> bool {
     HOLDS.iter().any(|name| head.ends_with(name))
 }
 
+fn makes(view: &View, call: u32) -> bool {
+    callee(view, call).is_some_and(|name| name.starts_with(char::is_uppercase))
+}
+
 fn still_it(view: &View, node: u32) -> bool {
     let given = view.kind(node) == "arguments" && !view.parent(node).is_some_and(|call| holds(view, call));
     !given && !BODIES.contains(&view.kind(node))
@@ -127,6 +132,35 @@ impl<'v, 'f> Flow<'v, 'f> {
             callee(self.view, *call).is_some_and(|name| names.contains(&name))
                 && receiver(self.view, *call).is_some_and(|on| self.own.contains(&on))
         })
+    }
+
+    pub fn leaves(&self) -> bool {
+        self.names.iter().any(|name| self.is_given_back(*name))
+    }
+
+    fn is_given_back(&self, name: u32) -> bool {
+        let (view, mut at) = (self.view, name);
+        while at != self.scope && !drops_its_value(view, at) {
+            let Some(outer) = view.parent(at) else { return false };
+            let call = view.parent(outer).filter(|call| view.kind(*call) == "call_expression");
+            at = match view.kind(outer) {
+                "return_expression" => return true,
+                "assignment_expression" => {
+                    let place = view.field(outer, "left");
+                    return place.is_some_and(|place| view.kind(place) == "field_expression");
+                }
+                "field_expression" => {
+                    match call.filter(|call| callee(view, *call).is_some_and(|by| KEEPS.contains(&by))) {
+                        Some(call) => call,
+                        None => return false,
+                    }
+                }
+                "arguments" if call.is_some_and(|call| holds(view, call) || makes(view, call)) => outer,
+                "arguments" | "closure_expression" | "async_block" | "reference_expression" => return false,
+                _ => outer,
+            };
+        }
+        at == self.scope
     }
 
     pub fn given_to(&self) -> Vec<(u32, usize)> {

@@ -100,6 +100,15 @@ impl Api { fn new() -> Api { let client = reqwest::Client::new(); client.get(U).
 fn market() { let mut market = Market::of(Api::new()); market = market.with_timeout(LIMIT); market.start(); }
 ";
     expect("held", source, &[3]);
+    let own = "
+struct Api { client: reqwest::Client, timeout: u64 }
+impl Api {
+    fn new() -> Api { Api { client: reqwest::Client::new(), timeout: 5 } }
+    fn waits() -> Api { Api::new().with_timeout_secs(9) }
+    fn with_timeout_secs(mut self, timeout: u64) -> Api { self.timeout = timeout; self }
+}
+";
+    expect("own-setter", own, &[4]);
     let request = "
 fn request(u: &str) -> Request { let r = ureq::get(u); r.clone().call(); r }
 fn f() { let r = if A { request(U) } else { request(V) }; Ok(r).map(|r| r.timeout(LIMIT)); }

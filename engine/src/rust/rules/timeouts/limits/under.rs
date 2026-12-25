@@ -29,13 +29,9 @@ impl Under {
 }
 
 fn timer(view: &View, bindings: &Bindings, values: &Values, node: u32) -> bool {
-    names_a_timer(view.text(node)) || made_before(view, bindings, values, node)
-}
-
-pub fn made_before(view: &View, bindings: &Bindings, values: &Values, node: u32) -> bool {
-    view.below(node)
-        .filter_map(|name| bindings.resolve(name))
-        .any(|binding| {
+    let names = view.below(node);
+    names_a_timer(view.text(node))
+        || names.filter_map(|name| bindings.resolve(name)).any(|binding| {
             let kind = view.field(binding.holder, "type").map_or("", |kind| view.text(kind));
             TIMERS.iter().any(|word| kind.contains(word))
                 || values
