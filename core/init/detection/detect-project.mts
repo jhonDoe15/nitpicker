@@ -22,7 +22,7 @@ type DetectionConfig = {
 const presetMarker: (projectRoot: string) => Detected | undefined = detectedPreset;
 const scriptPresetOf: (config: DetectionConfig, projectRoot: string) => string | undefined =
   scriptProjectPreset;
-export const OWN_DESCRIBERS: ReadonlySet<string> = new Set(['python', 'go']);
+export const OWN_DESCRIBERS: ReadonlySet<string> = new Set(['python', 'go', 'rust']);
 
 function defaultRoots(): string[] {
   return [...typescriptRuntime.sourceRoots];
@@ -164,11 +164,10 @@ export function detectProject(projectRoot: string): InitProject {
     return describeNodeProject(projectRoot, scriptPreset);
   }
   const marker = presetMarker(projectRoot);
-  if (marker !== undefined && OWN_DESCRIBERS.has(marker.preset)) {
-    return describeByEntry(projectRoot, marker.preset);
-  }
   if (marker !== undefined) {
-    return describeJvmProject(projectRoot, marker);
+    return JVM_PRESETS.has(marker.preset)
+      ? describeJvmProject(projectRoot, marker)
+      : describeByEntry(projectRoot, marker.preset);
   }
   return packageWithoutSources(projectRoot, existing, config);
 }

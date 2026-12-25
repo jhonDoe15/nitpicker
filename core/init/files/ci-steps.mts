@@ -49,6 +49,9 @@ const PNPM_BY_LOCKFILE: readonly (readonly [string, number])[] = [
 ];
 const LOCKFILE_VERSION = /^lockfileVersion:\s*['"]?(?<version>[\d.]+)/mu;
 const JAVA_VERSION = 21;
+const RUST_COMPONENTS = 'rustup component add clippy rustfmt llvm-tools-preview';
+const CARGO_TOOLS =
+  'cargo-llvm-cov@0.9.4,cargo-nextest,cargo-mutants,cargo-deny@0.22.3,cargo-machete';
 const BUILDABLE_PYPROJECT = /^\s*\[(?:project|build-system)\]/mu;
 const REQUIREMENTS_FILE = /^requirements[\w.-]*\.txt$/u;
 const PIP_INSTALL = 'python -m pip install';
@@ -210,6 +213,10 @@ const FAMILY_STEPS: Readonly<
   go: (root, { repository }) => ({
     environment: goEnvironment(root, repository),
     install: run('echo "GOTOOLCHAIN=auto" >> "$GITHUB_ENV"'),
+  }),
+  rust: () => ({
+    environment: step('taiki-e/install-action@v2.77.0', { tool: CARGO_TOOLS }),
+    install: run(RUST_COMPONENTS),
   }),
   jvm: () => ({
     environment: step('actions/setup-java@v6.1.0', {
