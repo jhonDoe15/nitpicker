@@ -147,7 +147,7 @@ build its per-language objects). Other lists of presets and file extensions are 
 
 The descriptor holds static data and cheap functions. All fields are optional: `validate` (checks of the config),
 `conventions`, `labels` (of findings from the language's own tools), `isTouchedRule`, `isBroadRule`, `lintTools`,
-`fixers`, `spanCommands` (the engine command that lists the functions of the language's files) and `layoutRoots`. Existing descriptors also carry named data, such as `settings.exceptionRules`, that core
+`fixers`, `spanCommands` (the engine command, or the reader, that lists the functions of the language's files) and `layoutRoots`. Existing descriptors also carry named data, such as `settings.exceptionRules`, that core
 reads as `DESCRIPTORS.<language>`; #4827 tracks replacing that with hooks, so don't add more of it.
 
 The entry holds the code. `analyzers`, `configureAnalyzer` and `fix` are required. `notices`, `conventions`,
