@@ -176,7 +176,9 @@ describe('the names a differing value declares or a copy passes in', () => {
   it('counts no parameter of a copy that is not a function', () => {
     const block = { ...caller, tree: bodyOf(caller) };
 
-    expect(adviceAbout('return rows;', block)).toContain('reads rows as a function');
+    expect(adviceAbout('return rows;', block)).toBe(
+      ' Pass the value that reads rows as a function, because only the extracted function has it.',
+    );
     expect(adviceAbout('return rows;', caller)).toBe('');
   });
 });
