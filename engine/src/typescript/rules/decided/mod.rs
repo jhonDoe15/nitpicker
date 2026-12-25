@@ -12,11 +12,11 @@ pub mod scan;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
-use built::{helper_note, Built};
-use facts::{deciding_fact, reason_or_default, relevant_facts, verdict_of, Fact};
-use flow::sites::CoercionSite;
+use built::{Built, helper_note};
+use facts::{Fact, deciding_fact, reason_or_default, relevant_facts, verdict_of};
 use flow::Check;
-use scan::{outside_functions, Scan};
+use flow::sites::CoercionSite;
+use scan::{Scan, outside_functions};
 use std::collections::HashSet;
 
 const RULE: &str = "no-decided-condition";
@@ -24,15 +24,22 @@ const REFERENCES: [&str; 4] = ["Identifier", "MemberExpression", "ChainExpressio
 
 fn message(id: &str, condition: &str, reason: &str) -> String {
     match id {
-        "alwaysTrue" => format!("`{condition}` is always true here: {reason}. Remove the check, or fix the condition that was meant."),
-        "alwaysFalse" => format!("`{condition}` is always false here: {reason}, so the code it guards never runs. Remove it, or fix the condition that was meant."),
-        "coercionTrue" => format!("`{condition}` is always true here: {reason}. Use the value itself, or fix the test that was meant."),
+        "alwaysTrue" => format!(
+            "`{condition}` is always true here: {reason}. Remove the check, or fix the condition that was meant."
+        ),
+        "alwaysFalse" => format!(
+            "`{condition}` is always false here: {reason}, so the code it guards never runs. Remove it, or fix the condition that was meant."
+        ),
+        "coercionTrue" => format!(
+            "`{condition}` is always true here: {reason}. Use the value itself, or fix the test that was meant."
+        ),
         _ => format!("`{condition}` is always false here: {reason}. Use `false`, or fix the test that was meant."),
     }
 }
 
 fn is_nullish(node: Node) -> bool {
-    (node.is("Literal") && node.text("raw").as_deref() == Some("null")) || (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
+    (node.is("Literal") && node.text("raw").as_deref() == Some("null"))
+        || (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
 }
 
 /// `isNarrowingTest`: a truthiness test of one reference, or one compared with `null` or `undefined`.
@@ -58,7 +65,8 @@ fn is_value_read(node: Node) -> bool {
     }
     let Some(parent) = node.parent() else { return true };
     let is_object = parent.is("MemberExpression") && parent.node("object") == Some(node);
-    let is_property = parent.is("MemberExpression") && parent.node("property") == Some(node) && !parent.flag("computed");
+    let is_property =
+        parent.is("MemberExpression") && parent.node("property") == Some(node) && !parent.flag("computed");
     let is_callee = parent.is("CallExpression") && parent.node("callee") == Some(node);
     !(is_object || is_property || is_callee)
 }
@@ -88,17 +96,24 @@ fn is_read_of_property(node: Node) -> bool {
         return false;
     }
     let named = !node.flag("computed") || node.node("property").is_some_and(|property| property.is("Literal"));
-    let callee = node.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node));
+    let callee = node
+        .parent()
+        .is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node));
     named && !callee
 }
 
 impl<'s> Scan<'s, '_> {
     pub fn report(&self, node: Node, id: &str, condition: &str, reason: &str) {
-        self.found.borrow_mut().push((node.start(), node.end(), message(id, condition, reason)));
+        self.found
+            .borrow_mut()
+            .push((node.start(), node.end(), message(id, condition, reason)));
     }
 
     fn is_narrowed(&self, node: Node) -> bool {
-        outside_functions(node).into_iter().filter(|read| is_value_read(*read)).all(|read| !self.is_union(read))
+        outside_functions(node)
+            .into_iter()
+            .filter(|read| is_value_read(*read))
+            .all(|read| !self.is_union(read))
     }
 
     fn reason_for(&self, facts: &[Fact], query: &Built, verdict: bool) -> String {
@@ -120,13 +135,20 @@ impl<'s> Scan<'s, '_> {
         }
         let query = self.condition_term(node);
         let known = self.facts_at_end(node, relevant_facts(facts, &self.fact_names(node)));
-        let Some(verdict) = verdict_of(&known, &query) else { return false };
+        let Some(verdict) = verdict_of(&known, &query) else {
+            return false;
+        };
         if !self.is_narrowed(node) {
             return false;
         }
         self.reported.borrow_mut().insert(node.index);
         let reason = self.reason_for(&known, &query, verdict);
-        self.report(node, if verdict { "alwaysTrue" } else { "alwaysFalse" }, self.text(node), &reason);
+        self.report(
+            node,
+            if verdict { "alwaysTrue" } else { "alwaysFalse" },
+            self.text(node),
+            &reason,
+        );
         true
     }
 
@@ -151,14 +173,24 @@ impl<'s> Scan<'s, '_> {
     }
 
     fn check_coercion(&self, site: &CoercionSite<'s>, facts: &[Fact]) {
-        let known = relevant_facts(&joined(facts, &self.coercion_guard_facts(site)), &self.fact_names(site.operand));
+        let known = relevant_facts(
+            &joined(facts, &self.coercion_guard_facts(site)),
+            &self.fact_names(site.operand),
+        );
         let query = self.condition_term(site.operand);
-        let Some(verdict) = verdict_of(&known, &query) else { return };
+        let Some(verdict) = verdict_of(&known, &query) else {
+            return;
+        };
         if !self.is_narrowed(site.operand) {
             return;
         }
         let reason = self.reason_for(&known, &query, verdict);
-        self.report(site.node, if verdict { "coercionTrue" } else { "coercionFalse" }, self.text(site.node), &reason);
+        self.report(
+            site.node,
+            if verdict { "coercionTrue" } else { "coercionFalse" },
+            self.text(site.node),
+            &reason,
+        );
     }
 
     fn analyze(&self, statements: Vec<Node<'s>>, initial: &[Fact]) {
@@ -203,7 +235,9 @@ impl<'s> Scan<'s, '_> {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
+    let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
     if types.borrow().refused.is_some() {
         return;
     }

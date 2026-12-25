@@ -8,15 +8,23 @@ use crate::typescript::rules::support::view::Node;
 const ORDER_KEYS: [&str; 2] = ["orderBy", "order"];
 
 fn is_find_call(call: Node) -> bool {
-    let callee = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression"));
-    callee.and_then(member_name).is_some_and(|name| name.starts_with("find"))
+    let callee = call
+        .node("callee")
+        .map(unwrapped)
+        .filter(|callee| callee.is("MemberExpression"));
+    callee
+        .and_then(member_name)
+        .is_some_and(|name| name.starts_with("find"))
 }
 
 fn keeps_order(identifier: Node) -> bool {
     let site = outer_of(identifier);
     let Some(parent) = site.parent() else { return true };
     match parent.kind() {
-        "MemberExpression" => parent.node("object") == Some(site) && member_name(parent).is_some_and(|name| !ORDER_KEYS.contains(&name.as_str())),
+        "MemberExpression" => {
+            parent.node("object") == Some(site)
+                && member_name(parent).is_some_and(|name| !ORDER_KEYS.contains(&name.as_str()))
+        }
         "SpreadElement" | "ReturnStatement" => true,
         "CallExpression" => is_find_call(parent),
         _ => false,
@@ -30,6 +38,14 @@ pub fn named_options<'s>(scopes: &Scopes<'_, 's>, argument: Node<'s>) -> Option<
         return Some(target);
     }
     let declared = defs(scopes, target);
-    let kept = declared.iter().all(|definition| later_references(scopes, definition.name).iter().all(|reference| keeps_order(reference.identifier)));
-    if kept { resolve_constant(scopes, Some(target)).map(unwrapped) } else { None }
+    let kept = declared.iter().all(|definition| {
+        later_references(scopes, definition.name)
+            .iter()
+            .all(|reference| keeps_order(reference.identifier))
+    });
+    if kept {
+        resolve_constant(scopes, Some(target)).map(unwrapped)
+    } else {
+        None
+    }
 }

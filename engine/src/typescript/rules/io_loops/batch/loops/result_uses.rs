@@ -13,11 +13,48 @@ pub enum ResultKind {
 }
 
 const DELETE: &str = "delete";
-const LIST_READS: [&str; 15] =
-    ["map", "filter", "forEach", "some", "every", "find", "findIndex", "includes", "indexOf", "slice", "join", "reduce", "flatMap", "at", "concat"];
-const ESCAPES: [&str; 14] = ["push", "add", "set", "log", "info", "warn", "error", "debug", "stringify", "String", "Boolean", "keys", "values", "entries"];
+const LIST_READS: [&str; 15] = [
+    "map",
+    "filter",
+    "forEach",
+    "some",
+    "every",
+    "find",
+    "findIndex",
+    "includes",
+    "indexOf",
+    "slice",
+    "join",
+    "reduce",
+    "flatMap",
+    "at",
+    "concat",
+];
+const ESCAPES: [&str; 14] = [
+    "push",
+    "add",
+    "set",
+    "log",
+    "info",
+    "warn",
+    "error",
+    "debug",
+    "stringify",
+    "String",
+    "Boolean",
+    "keys",
+    "values",
+    "entries",
+];
 const STORING: [&str; 3] = ["push", "add", "set"];
-const PRIMITIVE_FLAGS: u32 = f::STRING_LIKE | f::NUMBER_LIKE | f::BOOLEAN_LIKE | f::BIG_INT_LIKE | f::ENUM_LIKE | f::NULL | f::UNDEFINED | f::VOID;
+const PRIMITIVE_FLAGS: u32 = f::STRING_LIKE
+    | f::NUMBER_LIKE
+    | f::BOOLEAN_LIKE
+    | f::BIG_INT_LIKE
+    | f::ENUM_LIKE
+    | f::NULL
+    | f::UNDEFINED
+    | f::VOID;
 const READ_OPERATORS: [&str; 3] = ["!", "typeof", "void"];
 
 #[derive(Clone, Copy)]
@@ -27,8 +64,12 @@ struct Chain<'v> {
 }
 
 fn property_name(member: Node) -> String {
-    let property = member.node("property").filter(|property| !member.flag("computed") && property.is("Identifier"));
-    property.and_then(|property| property.name()).map_or_else(|| "[]".to_string(), |name| name.into_owned())
+    let property = member
+        .node("property")
+        .filter(|property| !member.flag("computed") && property.is("Identifier"));
+    property
+        .and_then(|property| property.name())
+        .map_or_else(|| "[]".to_string(), |name| name.into_owned())
 }
 
 fn climb(identifier: Node) -> Option<(Chain, Vec<String>)> {
@@ -37,7 +78,10 @@ fn climb(identifier: Node) -> Option<(Chain, Vec<String>)> {
     for parent in identifier.ancestors() {
         if parent.is("MemberExpression") && parent.node("object") == Some(top) {
             names.push(property_name(parent));
-        } else if !matches!(parent.kind(), "TSNonNullExpression" | "ChainExpression" | "TSAsExpression") {
+        } else if !matches!(
+            parent.kind(),
+            "TSNonNullExpression" | "ChainExpression" | "TSAsExpression"
+        ) {
             return Some((Chain { top, parent }, names));
         }
         top = parent;
@@ -78,10 +122,17 @@ fn settled(chain: Chain) -> Chain {
 fn is_safe_flow(start: Chain) -> bool {
     let Chain { top, parent } = settled(start);
     match parent.kind() {
-        "CallExpression" => parent.node("callee") != Some(top) && ESCAPES.contains(&last_name(parent.node("callee")).as_str()),
-        "UnaryExpression" => parent.text("operator").is_some_and(|operator| READ_OPERATORS.contains(&operator.as_ref())),
+        "CallExpression" => {
+            parent.node("callee") != Some(top) && ESCAPES.contains(&last_name(parent.node("callee")).as_str())
+        }
+        "UnaryExpression" => parent
+            .text("operator")
+            .is_some_and(|operator| READ_OPERATORS.contains(&operator.as_ref())),
         "IfStatement" | "ConditionalExpression" => parent.node("test") == Some(top),
-        kind => matches!(kind, "ReturnStatement" | "TemplateLiteral" | "BinaryExpression" | "SpreadElement"),
+        kind => matches!(
+            kind,
+            "ReturnStatement" | "TemplateLiteral" | "BinaryExpression" | "SpreadElement"
+        ),
     }
 }
 
@@ -89,7 +140,9 @@ fn is_writing_node(node: Node) -> bool {
     match node.kind() {
         "AssignmentExpression" | "UpdateExpression" => true,
         "UnaryExpression" => node.text("operator").as_deref() == Some(DELETE),
-        "CallExpression" => node.node("callee").is_some_and(|callee| callee.is("MemberExpression") && MUTATING_METHODS.contains(&property_name(callee).as_str())),
+        "CallExpression" => node.node("callee").is_some_and(|callee| {
+            callee.is("MemberExpression") && MUTATING_METHODS.contains(&property_name(callee).as_str())
+        }),
         _ => false,
     }
 }
@@ -119,7 +172,8 @@ fn is_condition(Chain { top, parent }: Chain) -> bool {
 
 /// The node of the variable scope a node is in: its function, class field initializer or static block.
 fn variable_scope(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| is_function(*ancestor) || ancestor.is("StaticBlock") || ancestor.is("PropertyDefinition"))
+    node.ancestors()
+        .find(|ancestor| is_function(*ancestor) || ancestor.is("StaticBlock") || ancestor.is("PropertyDefinition"))
 }
 
 impl<'v> Ask<'_, '_, 'v> {
@@ -128,29 +182,48 @@ impl<'v> Ask<'_, '_, 'v> {
     }
 
     fn is_allowed_use(&self, identifier: Node, kind: ResultKind) -> bool {
-        let Some((chain, names)) = climb(identifier).filter(|(chain, _)| !is_write(*chain)) else { return false };
+        let Some((chain, names)) = climb(identifier).filter(|(chain, _)| !is_write(*chain)) else {
+            return false;
+        };
         let Chain { top, parent } = chain;
         if parent.is("CallExpression") && parent.node("callee") == Some(top) {
             return is_call_read(&names, kind) && parent.nodes("arguments").into_iter().all(is_plain_argument);
         }
-        (!names.is_empty() && self.is_primitive(top)) || is_safe_flow(chain) || (!names.is_empty() && is_condition(chain))
+        (!names.is_empty() && self.is_primitive(top))
+            || is_safe_flow(chain)
+            || (!names.is_empty() && is_condition(chain))
     }
 
     fn result_references(&self, declarator: Node<'v>) -> Option<Vec<Node<'v>>> {
         let id = declarator.node("id").filter(|id| id.is("Identifier"))?;
         let variable = self.scopes.variable_named(id)?;
-        Some(self.scopes.references(variable).into_iter().map(|reference| reference.identifier).filter(|identifier| *identifier != id).collect())
+        Some(
+            self.scopes
+                .references(variable)
+                .into_iter()
+                .map(|reference| reference.identifier)
+                .filter(|identifier| *identifier != id)
+                .collect(),
+        )
     }
 
     /// `isReadOnlyResult`.
     pub fn is_read_only_result(&self, declarator: Node<'v>, kind: ResultKind) -> bool {
-        let Some(references) = self.result_references(declarator) else { return false };
+        let Some(references) = self.result_references(declarator) else {
+            return false;
+        };
         let declared = variable_scope(declarator);
-        references.into_iter().all(|identifier| identifier.is("Identifier") && variable_scope(identifier) == declared && self.is_allowed_use(identifier, kind))
+        references.into_iter().all(|identifier| {
+            identifier.is("Identifier")
+                && variable_scope(identifier) == declared
+                && self.is_allowed_use(identifier, kind)
+        })
     }
 
     fn is_stored(&self, identifier: Node) -> bool {
-        let Some((Chain { top, parent }, _)) = climb(identifier) else { return false };
+        let Some((Chain { top, parent }, _)) = climb(identifier) else {
+            return false;
+        };
         parent.is("CallExpression")
             && parent.node("callee") != Some(top)
             && STORING.contains(&last_name(parent.node("callee")).as_str())
@@ -159,6 +232,9 @@ impl<'v> Ask<'_, '_, 'v> {
 
     /// `isStoredResult`.
     pub fn is_stored_result(&self, declarator: Node<'v>) -> bool {
-        self.result_references(declarator).unwrap_or_default().into_iter().any(|identifier| identifier.is("Identifier") && self.is_stored(identifier))
+        self.result_references(declarator)
+            .unwrap_or_default()
+            .into_iter()
+            .any(|identifier| identifier.is("Identifier") && self.is_stored(identifier))
     }
 }

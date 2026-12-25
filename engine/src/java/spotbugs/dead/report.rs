@@ -86,21 +86,13 @@ fn returned(node: Node) -> bool {
     holder.is_some_and(|holder| holder.kind() == "return_statement")
 }
 
-fn priority(
-    method: &Method,
-    fate: &Fate,
-    var: &Var,
-    value: Value,
-    iinc: bool,
-    shadows: bool,
-) -> u8 {
+fn priority(method: &Method, fate: &Fate, var: &Var, value: Value, iinc: bool, shadows: bool) -> u8 {
     let (layout, parameter) = (method.layout, var.kind == Kind::Parameter && !var.late);
     if entry(method, var) {
         return 1;
     }
     let mut priority: i32 = if shadows || parameter { 1 } else { 2 };
-    let copy =
-        matches!(value, Value::Copy(copied) if small(&value_type(method, &layout.vars[copied])));
+    let copy = matches!(value, Value::Copy(copied) if small(&value_type(method, &layout.vars[copied])));
     match value {
         Value::Copy(copied) if copied == fate.var => {
             priority += if parameter || shadows {
@@ -133,18 +125,18 @@ pub fn report(method: &Method) {
             || method.handlers.contains(&line(context, fate.node))
             || (value::duplicated(fate.node, &var.ty) && !entry(method, var))
             || value::narrowed(method.context, fate.node, &var.ty)
-            || (fate.killed && (var.kind != Kind::Parameter || var.late) && value::dup_constant(method.context, method.layout, fate.node, &var.ty))
+            || (fate.killed
+                && (var.kind != Kind::Parameter || var.late)
+                && value::dup_constant(method.context, method.layout, fate.node, &var.ty))
         {
             continue;
         }
-        let iinc = matches!(
-            fate.node.kind(),
-            "update_expression" | "assignment_expression"
-        ) && value::increment(context, method.layout, fate.node);
+        let iinc = matches!(fate.node.kind(), "update_expression" | "assignment_expression")
+            && value::increment(context, method.layout, fate.node);
         let name = name(method, fate, var);
         let entry = entry(method, var);
-        let postfix = fate.node.kind() == "update_expression"
-            && !context.text(fate.node).trim_start().starts_with(['+', '-']);
+        let postfix =
+            fate.node.kind() == "update_expression" && !context.text(fate.node).trim_start().starts_with(['+', '-']);
         if iinc && postfix && returned(fate.node) {
             found.push(Found {
                 pattern: RETURN,
@@ -201,11 +193,14 @@ fn bound(var: &Var, node: Node) -> bool {
 /// Stores never reported: to a handler's exception, a resource, a variable of a `switch` pattern, and the
 /// parameters of a compact constructor.
 fn skipped(method: &Method, var: &Var) -> bool {
-    let cleaned = var.kind == Kind::Local && parent(var.decl).is_some_and(|declaration| annotated(method.context, declaration, "Cleanup"));
+    let cleaned = var.kind == Kind::Local
+        && parent(var.decl).is_some_and(|declaration| annotated(method.context, declaration, "Cleanup"));
     match var.kind {
         _ if cleaned => true,
         Kind::Catch | Kind::Resource => true,
-        Kind::Pattern => crate::engine::source::ancestor(var.decl, &["switch_label"]).is_some() && !component_reported(method, var),
+        Kind::Pattern => {
+            crate::engine::source::ancestor(var.decl, &["switch_label"]).is_some() && !component_reported(method, var)
+        }
         Kind::Parameter => method.compact,
         _ => false,
     }
@@ -221,38 +216,61 @@ fn component_reported(method: &Method, var: &Var) -> bool {
     if decl.kind() != "record_pattern_component" {
         return false;
     }
-    let (Some(label), Some(record)) = (ancestor(decl, &["switch_label"]), ancestor(decl, &["record_pattern"])) else { return false };
-    let Some(block) = ancestor(label, &["switch_block"]) else { return false };
+    let (Some(label), Some(record)) = (ancestor(decl, &["switch_label"]), ancestor(decl, &["record_pattern"])) else {
+        return false;
+    };
+    let Some(block) = ancestor(label, &["switch_block"]) else {
+        return false;
+    };
     if children(label).iter().any(|part| part.kind() == "guard") {
         return false;
     }
-    let last = parent(decl).is_some_and(|body| named_children(body).into_iter().rfind(|part| part.kind() == "record_pattern_component") == Some(decl));
-    let record_type = |pattern: Node| pattern.named_child(0).map(|written| method.context.text(written).to_string());
+    let last = parent(decl).is_some_and(|body| {
+        named_children(body)
+            .into_iter()
+            .rfind(|part| part.kind() == "record_pattern_component")
+            == Some(decl)
+    });
+    let record_type = |pattern: Node| {
+        pattern
+            .named_child(0)
+            .map(|written| method.context.text(written).to_string())
+    };
     let mut shared = false;
-    walk(block, |part| shared |= part.kind() == "record_pattern" && ancestor(part, &["switch_label"]) != Some(label) && record_type(part) == record_type(record));
+    walk(block, |part| {
+        shared |= part.kind() == "record_pattern"
+            && ancestor(part, &["switch_label"]) != Some(label)
+            && record_type(part) == record_type(record)
+    });
     // A binding that takes the component's own type is copied from a temporary, which SpotBugs does not report
     // for a `String` or a primitive; one that narrows the component is a checked cast and always is.
     let component = method.context.resolver.record_component(decl);
-    let written_var = decl.named_child(0).is_some_and(|written| method.context.text(written) == "var");
-    let total = written_var || component.as_ref().zip(var.ty.as_ref()).is_some_and(|(component, own)| component.erased() == own.erased());
-    let held = if written_var { component.as_ref() } else { var.ty.as_ref() };
-    let copied = total && match held {
-        Some(Type::Primitive(_)) => true,
-        Some(Type::Class(name, _)) => name == "java.lang.String",
-        _ => false,
+    let written_var = decl
+        .named_child(0)
+        .is_some_and(|written| method.context.text(written) == "var");
+    let total = written_var
+        || component
+            .as_ref()
+            .zip(var.ty.as_ref())
+            .is_some_and(|(component, own)| component.erased() == own.erased());
+    let held = if written_var {
+        component.as_ref()
+    } else {
+        var.ty.as_ref()
     };
+    let copied = total
+        && match held {
+            Some(Type::Primitive(_)) => true,
+            Some(Type::Class(name, _)) => name == "java.lang.String",
+            _ => false,
+        };
     last && !shared && !copied
 }
 
 /// IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN: a parameter whose value is never read, at its first store.
 fn overwritten<'a>(method: &Method<'_, 'a>, fates: &[&Fate<'a>], found: &mut Vec<Found<'a>>) {
     let mut ordered: Vec<&Fate<'a>> = fates.to_vec();
-    ordered.sort_by_key(|fate| {
-        (
-            fate.node.end_byte(),
-            std::cmp::Reverse(fate.node.start_byte()),
-        )
-    });
+    ordered.sort_by_key(|fate| (fate.node.end_byte(), std::cmp::Reverse(fate.node.start_byte())));
     let mut seen = HashSet::new();
     for fate in ordered {
         let var = &method.layout.vars[fate.var];
@@ -355,9 +373,7 @@ fn emit(method: &Method, found: Vec<Found>) {
 fn line(context: &Context, node: Node) -> usize {
     match node.kind() {
         "enhanced_for_statement" => context.line(node),
-        "variable_declarator" => {
-            line_before(context, node, node.end_byte()).max(context.line(node))
-        }
+        "variable_declarator" => line_before(context, node, node.end_byte()).max(context.line(node)),
         _ => line_before(context, node, node.end_byte()),
     }
 }
@@ -403,8 +419,7 @@ fn covered(method: &Method, fate: &Fate, var: &Var) -> bool {
         Kind::Pattern => pattern_covered(method.context, node, var.decl),
         Kind::Each => node.child_by_field_name("body").is_some_and(emits),
         Kind::Local if node.kind() == "variable_declarator" => {
-            let later =
-                std::iter::successors(node.next_named_sibling(), |next| next.next_named_sibling());
+            let later = std::iter::successors(node.next_named_sibling(), |next| next.next_named_sibling());
             if later
                 .filter(|next| next.kind() == "variable_declarator")
                 .any(|next| next.child_by_field_name("value").is_some())
@@ -417,16 +432,14 @@ fn covered(method: &Method, fate: &Fate, var: &Var) -> bool {
             !closes(method, fate.var, statement, parent(statement), true)
         }
         Kind::Local => {
-            let Some(statement) = crate::engine::source::ancestor(node, &["expression_statement"])
-            else {
+            let Some(statement) = crate::engine::source::ancestor(node, &["expression_statement"]) else {
                 return true;
             };
             let assigned = method.live.fates.values().any(|other| {
                 other.var == fate.var
                     && other.node.start_byte() < node.start_byte()
                     && parent(statement_of(other.node)).is_some_and(|block| {
-                        block.start_byte() <= node.start_byte()
-                            && node.end_byte() <= block.end_byte()
+                        block.start_byte() <= node.start_byte() && node.end_byte() <= block.end_byte()
                     })
             });
             let declared = var.decl.child_by_field_name("value").is_some();
@@ -450,15 +463,30 @@ fn pattern_covered(context: &Context, node: Node, decl: Node) -> bool {
         let Some(holder) = parent(current) else { return true };
         match holder.kind() {
             "parenthesized_expression" => current = holder,
-            "unary_expression" if holder.child_by_field_name("operator").is_some_and(|op| context.text(op) == "!") => current = holder,
+            "unary_expression"
+                if holder
+                    .child_by_field_name("operator")
+                    .is_some_and(|op| context.text(op) == "!") =>
+            {
+                current = holder
+            }
             "binary_expression"
-                if holder.child_by_field_name("operator").is_some_and(|op| matches!(context.text(op), "&&" | "||"))
-                    && holder.child_by_field_name("right").is_some_and(|right| right.id() == current.id()) =>
+                if holder
+                    .child_by_field_name("operator")
+                    .is_some_and(|op| matches!(context.text(op), "&&" | "||"))
+                    && holder
+                        .child_by_field_name("right")
+                        .is_some_and(|right| right.id() == current.id()) =>
             {
                 current = holder;
             }
-            "if_statement" if holder.child_by_field_name("condition").is_some_and(|cond| cond.id() == current.id()) => {
-                return holder.child_by_field_name("consequence").is_some_and(emits) || holder.child_by_field_name("alternative").is_some_and(emits);
+            "if_statement"
+                if holder
+                    .child_by_field_name("condition")
+                    .is_some_and(|cond| cond.id() == current.id()) =>
+            {
+                return holder.child_by_field_name("consequence").is_some_and(emits)
+                    || holder.child_by_field_name("alternative").is_some_and(emits);
             }
             _ => return true,
         }
@@ -466,31 +494,19 @@ fn pattern_covered(context: &Context, node: Node, decl: Node) -> bool {
 }
 
 fn statement_of(node: Node) -> Node {
-    crate::engine::source::ancestor(
-        node,
-        &["expression_statement", "local_variable_declaration"],
-    )
-    .unwrap_or(node)
+    crate::engine::source::ancestor(node, &["expression_statement", "local_variable_declaration"]).unwrap_or(node)
 }
 
 /// Whether nothing of the variable's range runs after a statement: no code follows it before its block ends,
 /// and the block it is in is not the method's body, and the way out of it is not a jump that still counts.
-fn closes(
-    method: &Method,
-    var: usize,
-    mut statement: Node,
-    scope: Option<Node>,
-    declared: bool,
-) -> bool {
+fn closes(method: &Method, var: usize, mut statement: Node, scope: Option<Node>, declared: bool) -> bool {
     loop {
         let Some(holder) = parent(statement) else {
             return false;
         };
         match holder.kind() {
             "block" | "switch_block_statement_group" | "constructor_body" => {
-                let after = std::iter::successors(statement.next_named_sibling(), |next| {
-                    next.next_named_sibling()
-                });
+                let after = std::iter::successors(statement.next_named_sibling(), |next| next.next_named_sibling());
                 if after.into_iter().any(emits) || holder.id() == method.body.id() {
                     return false;
                 }
@@ -518,9 +534,7 @@ fn closes(
 
 fn stores_in(method: &Method, var: usize, node: Node) -> bool {
     method.live.fates.values().any(|fate| {
-        fate.var == var
-            && node.start_byte() <= fate.node.start_byte()
-            && fate.node.end_byte() <= node.end_byte()
+        fate.var == var && node.start_byte() <= fate.node.start_byte() && fate.node.end_byte() <= node.end_byte()
     })
 }
 
@@ -528,9 +542,9 @@ fn stores_in(method: &Method, var: usize, node: Node) -> bool {
 pub(super) fn emits(node: Node) -> bool {
     match node.kind() {
         "block" => named_children(node).into_iter().any(emits),
-        "local_variable_declaration" => named_children(node).into_iter().any(|part| {
-            part.kind() == "variable_declarator" && part.child_by_field_name("value").is_some()
-        }),
+        "local_variable_declaration" => named_children(node)
+            .into_iter()
+            .any(|part| part.kind() == "variable_declarator" && part.child_by_field_name("value").is_some()),
         "empty_statement"
         | "line_comment"
         | "block_comment"

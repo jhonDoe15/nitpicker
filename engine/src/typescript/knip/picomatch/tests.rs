@@ -6,14 +6,23 @@ fn source(glob: &str, dot: bool) -> String {
 }
 
 fn matches(glob: &str, path: &str, dot: bool) -> bool {
-    Matcher::new(glob, Options::new(dot, false)).expect("glob").is_match(path).expect("answer")
+    Matcher::new(glob, Options::new(dot, false))
+        .expect("glob")
+        .is_match(path)
+        .expect("answer")
 }
 
 #[test]
 fn sources_are_picomatch_strings() {
-    assert_eq!(source("foo/**", false), "^(?:foo(?:\\/(?!\\.)(?:(?:(?!(?:^|\\/)\\.).)*?)|$))$");
+    assert_eq!(
+        source("foo/**", false),
+        "^(?:foo(?:\\/(?!\\.)(?:(?:(?!(?:^|\\/)\\.).)*?)|$))$"
+    );
     assert_eq!(source("*.js", false), "^(?:(?!\\.)(?=.)[^/]*?\\.js\\/?)$");
-    assert_eq!(source("**/foo.js", false), "^(?:(?:^|\\/|(?:(?:(?!(?:^|\\/)\\.).)*?)\\/)foo\\.js)$");
+    assert_eq!(
+        source("**/foo.js", false),
+        "^(?:(?:^|\\/|(?:(?:(?!(?:^|\\/)\\.).)*?)\\/)foo\\.js)$"
+    );
 }
 
 #[test]
@@ -101,12 +110,18 @@ fn the_quick_expression_answers_as_the_javascript_one() {
     for dot in [false, true] {
         for glob in globs {
             let source = make_re(glob, Options::new(dot, true)).expect("source");
-            let Some(expression) = Quick::new(&source) else { continue };
+            let Some(expression) = Quick::new(&source) else {
+                continue;
+            };
             quick += 1;
             let slow = crate::typescript::js_regex::JsRegex::new(&source, "").expect("source");
             for path in paths {
                 let units: Vec<u16> = path.encode_utf16().collect();
-                assert_eq!(expression.is_match(path), slow.test(&units), "{glob} on {path}: {source}");
+                assert_eq!(
+                    expression.is_match(path),
+                    slow.test(&units),
+                    "{glob} on {path}: {source}"
+                );
             }
         }
     }
@@ -115,9 +130,18 @@ fn the_quick_expression_answers_as_the_javascript_one() {
 
 #[test]
 fn an_expression_with_other_pieces_stays_with_the_javascript_matcher() {
-    for source in
-        ["^(?:[a-z])$", "^(?<name>a)$", "^(?<!a)b$", "^\\w$", "^a{2}$", "^\u{e9}$", "a$", "^a|b$", "^(?:a", "^a)$"]
-    {
+    for source in [
+        "^(?:[a-z])$",
+        "^(?<name>a)$",
+        "^(?<!a)b$",
+        "^\\w$",
+        "^a{2}$",
+        "^\u{e9}$",
+        "a$",
+        "^a|b$",
+        "^(?:a",
+        "^a)$",
+    ] {
         assert!(Quick::new(source).is_none(), "{source}");
     }
     let any = Quick::new("^(?:.*)$").expect("an expression");

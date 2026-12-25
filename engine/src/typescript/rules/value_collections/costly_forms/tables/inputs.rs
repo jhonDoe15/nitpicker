@@ -1,8 +1,8 @@
 //! `tables/inputs.mts`: what a function reads from outside to build a table: its parameters and the names around it.
 use super::changes::changes_within;
 use super::reads::{function_made, is_member_read, is_method_owner, is_polling};
-use crate::typescript::rules::repeated_runs::member_name;
 use crate::typescript::rules::repeated_runs::invariance::is_plain_path;
+use crate::typescript::rules::repeated_runs::member_name;
 use crate::typescript::rules::repeated_work::{code_nodes, is_const_declarator};
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
@@ -10,7 +10,12 @@ use crate::typescript::rules::support::view::Node;
 use std::collections::BTreeSet;
 
 const VARYING: &[&str] = &["AwaitExpression", "ThisExpression", "YieldExpression"];
-const VARYING_CALLS: &[(&str, &str)] = &[("Date", "now"), ("Math", "random"), ("crypto", "randomUUID"), ("performance", "now")];
+const VARYING_CALLS: &[(&str, &str)] = &[
+    ("Date", "now"),
+    ("Math", "random"),
+    ("crypto", "randomUUID"),
+    ("performance", "now"),
+];
 
 #[derive(Clone, Default)]
 pub struct Inputs<'v> {
@@ -30,12 +35,17 @@ struct Reading<'c, 'a, 'v> {
 impl<'v> Reading<'_, '_, 'v> {
     fn parameter(&mut self, definition: &Def<'v>) -> bool {
         let params = self.function.list("params");
-        let index = params.iter().position(|param| param.is_some_and(|param| !param.is("RestElement") && param.contains(definition.name)));
+        let index = params
+            .iter()
+            .position(|param| param.is_some_and(|param| !param.is("RestElement") && param.contains(definition.name)));
         index.map(|index| self.inputs.parameters.insert(index)).is_some()
     }
 
     fn constant(&mut self, definition: &Def<'v>) -> bool {
-        let value = definition.node.node("init").filter(|value| is_const_declarator(definition.node) && is_plain_path(*value));
+        let value = definition
+            .node
+            .node("init")
+            .filter(|value| is_const_declarator(definition.node) && is_plain_path(*value));
         value.map(|value| self.follow(value)).is_some()
     }
 
@@ -53,13 +63,19 @@ impl<'v> Reading<'_, '_, 'v> {
             self.inputs.around.push(definition.name);
             return true;
         }
-        if definition.kind == DefKind::Parameter { self.parameter(definition) } else { self.constant(definition) }
+        if definition.kind == DefKind::Parameter {
+            self.parameter(definition)
+        } else {
+            self.constant(definition)
+        }
     }
 
     /// Whether the name stands for something that is known to stay the same while the function runs.
     fn name(&mut self, expression: Node<'v>, name: Node<'v>) -> bool {
         let found = defs(self.scopes, name);
-        let Some(definition) = found.first() else { return is_steady_global(name) };
+        let Some(definition) = found.first() else {
+            return is_steady_global(name);
+        };
         if expression.contains(definition.name) || definition.kind == DefKind::Type {
             return true;
         }
@@ -76,13 +92,22 @@ impl<'v> Reading<'_, '_, 'v> {
 
 fn is_steady_global(name: Node) -> bool {
     let text = name.name().unwrap_or_default();
-    let member = name.parent().filter(|member| member.is("MemberExpression")).and_then(member_name).unwrap_or_default();
+    let member = name
+        .parent()
+        .filter(|member| member.is("MemberExpression"))
+        .and_then(member_name)
+        .unwrap_or_default();
     text != "arguments" && !is_member_read(name) && !VARYING_CALLS.contains(&(text.as_ref(), member.as_str()))
 }
 
 /// `inputsOf`: nothing when a value is read that may differ from call to call for another reason.
 pub fn inputs_of<'v>(scopes: &Scopes<'_, 'v>, function: Node<'v>, expressions: &[Node<'v>]) -> Option<Inputs<'v>> {
-    let mut reading = Reading { scopes, function, inputs: Inputs::default(), expressions: expressions.to_vec() };
+    let mut reading = Reading {
+        scopes,
+        function,
+        inputs: Inputs::default(),
+        expressions: expressions.to_vec(),
+    };
     let mut next = 0;
     while let Some(expression) = reading.expressions.get(next).copied() {
         next += 1;

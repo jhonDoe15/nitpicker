@@ -11,7 +11,12 @@ use tree_sitter::Node;
 
 /// A member whose parameter types are not their own erasure: javac warns when it is called through a raw type.
 fn unchecked_member(method: &Method) -> bool {
-    !method.is_static && method.generic_parameters.iter().zip(&method.parameters).any(|(generic, erased)| generic != erased)
+    !method.is_static
+        && method
+            .generic_parameters
+            .iter()
+            .zip(&method.parameters)
+            .any(|(generic, erased)| generic != erased)
 }
 
 /// Reports the call of a member through a raw type, when javac does; the reason why the engine cannot tell, if so.
@@ -22,24 +27,46 @@ pub fn raw_call(unchecked: &Unchecked, node: Node, call: &Call) -> Option<&'stat
     if children(node).iter().any(|part| part.kind() == "class_body") {
         return Some("an anonymous class of a raw type, whose constructor javac calls unchecked");
     }
-    if arguments(node).into_iter().any(|argument| matches!(unwrap(argument).kind(), "lambda_expression" | "method_reference")) {
+    if arguments(node)
+        .into_iter()
+        .any(|argument| matches!(unwrap(argument).kind(), "lambda_expression" | "method_reference"))
+    {
         return Some("a lambda or method reference passed to a member of a raw type");
     }
     let index = unchecked.lint.index;
-    let method = Method { type_parameters: own_parameters(unchecked, node, call), ..call.method.clone() };
+    let method = Method {
+        type_parameters: own_parameters(unchecked, node, call),
+        ..call.method.clone()
+    };
     if annotated_parameters(index, &call.declaring, &call.method) {
         return Some("a member of a raw type whose parameter types javac prints with their annotations");
     }
-    let Some(member) = method_shown(index, &call.declaring, &method, &[]) else { return Some("a member of a raw type whose signature the engine does not know") };
+    let Some(member) = method_shown(index, &call.declaring, &method, &[]) else {
+        return Some("a member of a raw type whose signature the engine does not know");
+    };
     let line = super::super::casts::line_at(node);
-    unchecked.lint.report(line, UNCHECKED, format!("unchecked call to {member} as a member of the raw type {}", class_shown(index, &call.declaring)));
+    unchecked.lint.report(
+        line,
+        UNCHECKED,
+        format!(
+            "unchecked call to {member} as a member of the raw type {}",
+            class_shown(index, &call.declaring)
+        ),
+    );
     None
 }
 
 /// An argument whose type holds a raw type: fine in a call through a raw type, where the parameter is a type without
 /// type arguments, and where it is a type variable that decides nothing else.
-pub fn argument_use<'t>(unchecked: &Unchecked, list: Node<'t>, (argument, value): (Node<'t>, Node<'t>), kind: &Type) -> Use<'t> {
-    let Some(call) = parent(list) else { return Use::Unsure("an argument outside a call") };
+pub fn argument_use<'t>(
+    unchecked: &Unchecked,
+    list: Node<'t>,
+    (argument, value): (Node<'t>, Node<'t>),
+    kind: &Type,
+) -> Use<'t> {
+    let Some(call) = parent(list) else {
+        return Use::Unsure("an argument outside a call");
+    };
     let resolver = unchecked.resolver;
     let resolved = match call.kind() {
         "method_invocation" => resolver.resolve_call(call),
@@ -47,26 +74,50 @@ pub fn argument_use<'t>(unchecked: &Unchecked, list: Node<'t>, (argument, value)
         "explicit_constructor_invocation" => resolver.resolve_delegation(call),
         _ => None,
     };
-    let Some(resolved) = resolved else { return Use::Unsure("an argument of a call the engine does not resolve") };
+    let Some(resolved) = resolved else {
+        return Use::Unsure("an argument of a call the engine does not resolve");
+    };
     let method = &resolved.method;
     if (resolved.raw || super::super::values::created_raw(unchecked, call)) && !method.is_static {
         return Use::Fine;
     }
-    let position = arguments(call).iter().position(|part| part.id() == argument.id()).unwrap_or(0);
-    let Some(formal) = formal(unchecked, method, position, argument) else { return Use::Unsure("an argument without a parameter") };
+    let position = arguments(call)
+        .iter()
+        .position(|part| part.id() == argument.id())
+        .unwrap_or(0);
+    let Some(formal) = formal(unchecked, method, position, argument) else {
+        return Use::Unsure("an argument without a parameter");
+    };
     let inferred = own_parameters(unchecked, call, &resolved);
     let own = |part: &Type| matches!(part, Type::Variable(name) if inferred.contains(name));
     if formal.contains(&own) {
-        let alone = method.generic_parameters.iter().filter(|other| other.contains(&own)).count() == 1 && !method.generic_returns.contains(&own);
-        return if alone && free_variable(method, formal) { Use::Fine } else { Use::Unsure("a value of a raw type passed where the parameter is inferred") };
+        let alone = method
+            .generic_parameters
+            .iter()
+            .filter(|other| other.contains(&own))
+            .count()
+            == 1
+            && !method.generic_returns.contains(&own);
+        return if alone && free_variable(method, formal) {
+            Use::Fine
+        } else {
+            Use::Unsure("a value of a raw type passed where the parameter is inferred")
+        };
     }
     if !formal.mentions_variable() && reifiable(formal) {
         return Use::Fine;
     }
     if value.id() != argument.id() {
-        return Use::Unsure("a branch of a conditional or a value in parentheses passed where the parameter has type arguments");
+        return Use::Unsure(
+            "a branch of a conditional or a value in parentheses passed where the parameter has type arguments",
+        );
     }
-    let formal = formal.substitute(&unchecked.lint.index.declared_map(&resolver.captured(&resolved.receiver), &resolved.declaring));
+    let formal = formal.substitute(
+        &unchecked
+            .lint
+            .index
+            .declared_map(&resolver.captured(&resolved.receiver), &resolved.declaring),
+    );
     if !unchecked.known(&formal) || !raw_conversion(unchecked, kind, &formal) {
         return Use::Unsure("a value of a raw type passed where the parameter has type arguments");
     }
@@ -84,7 +135,12 @@ fn own_parameters(unchecked: &Unchecked, node: Node, call: &Call) -> Vec<String>
     if method.name != "<init>" || crate::java::javac::classes::diamond(unchecked.lint.file, node) {
         return method.type_parameters.clone();
     }
-    let class = unchecked.lint.index.get(&call.declaring).map(|info| info.type_parameters.iter().map(|(name, _)| name).collect::<Vec<_>>()).unwrap_or_default();
+    let class = unchecked
+        .lint
+        .index
+        .get(&call.declaring)
+        .map(|info| info.type_parameters.iter().map(|(name, _)| name).collect::<Vec<_>>())
+        .unwrap_or_default();
     let own = method.type_parameters.len().saturating_sub(class.len());
     let listed = method.type_parameters[own..].iter().eq(class);
     method.type_parameters[..if listed { own } else { method.type_parameters.len() }].to_vec()
@@ -107,7 +163,8 @@ fn formal<'m>(unchecked: &Unchecked, method: &'m Method, position: usize, argume
 fn free_variable(method: &Method, formal: &Type) -> bool {
     let Type::Variable(name) = formal else { return false };
     let at = method.type_parameters.iter().position(|own| own == name);
-    at.and_then(|at| method.type_bounds.get(at)).is_some_and(|bound| *bound == Type::class(crate::java::types::model::OBJECT))
+    at.and_then(|at| method.type_bounds.get(at))
+        .is_some_and(|bound| *bound == Type::class(crate::java::types::model::OBJECT))
 }
 
 /// Whether the erasure of the result of an unchecked call can be seen: the call is a value, of a type that is not its
@@ -115,11 +172,14 @@ fn free_variable(method: &Method, formal: &Type) -> bool {
 fn erases_result(unchecked: &Unchecked, call: Node, method: &Method) -> bool {
     match call.kind() {
         "method_invocation" => {
-            let statement = parent(call).filter(|holder| holder.kind() == "expression_statement").and_then(parent);
+            let statement = parent(call)
+                .filter(|holder| holder.kind() == "expression_statement")
+                .and_then(parent);
             statement.is_none_or(|holder| holder.kind() == "switch_rule") && method.generic_returns != method.returns
         }
         "object_creation_expression" => {
-            crate::java::javac::classes::diamond(unchecked.lint.file, call) || children(call).iter().any(|part| part.kind() == "class_body")
+            crate::java::javac::classes::diamond(unchecked.lint.file, call)
+                || children(call).iter().any(|part| part.kind() == "class_body")
         }
         _ => false,
     }
@@ -137,9 +197,19 @@ fn applied(unchecked: &Unchecked, node: Node, call: &Call) {
         flags if flags & flag::RECORD != 0 => "record",
         _ => "class",
     });
-    let what = if call.method.name == "<init>" { "constructor" } else { "method" };
+    let what = if call.method.name == "<init>" {
+        "constructor"
+    } else {
+        "method"
+    };
     let shown = class_shown(index, &call.declaring);
     let line = super::super::casts::line_at(node);
-    unchecked.lint.report(line, UNCHECKED, format!("unchecked method invocation: {what} {} in {kind} {shown} is applied to given types", call.method.name));
+    unchecked.lint.report(
+        line,
+        UNCHECKED,
+        format!(
+            "unchecked method invocation: {what} {} in {kind} {shown} is applied to given types",
+            call.method.name
+        ),
+    );
 }
-

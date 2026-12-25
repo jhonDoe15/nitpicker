@@ -17,14 +17,19 @@ fn given(kind: &Kind) -> Vec<Id> {
         Kind::If { test, yes, no } => [*test, *yes].into_iter().chain(*no).collect(),
         Kind::Choice { test, yes, no } => vec![*test, *yes, *no],
         Kind::Switch { on, cases } => {
-            let cases = cases.iter().flat_map(|(test, body)| test.iter().copied().chain([*body]));
+            let cases = cases
+                .iter()
+                .flat_map(|(test, body)| test.iter().copied().chain([*body]));
             [*on].into_iter().chain(cases).collect()
         }
         Kind::Try { body, catch, last } => [*body].into_iter().chain(*catch).chain(*last).collect(),
         Kind::Labeled { body, .. } => vec![*body],
         Kind::Member { object, .. } => vec![*object],
         Kind::Index { object, key } => vec![*object, *key],
-        Kind::Call { callee, given, .. } => [*callee].into_iter().chain(given.iter().map(|item| item.value)).collect(),
+        Kind::Call { callee, given, .. } => [*callee]
+            .into_iter()
+            .chain(given.iter().map(|item| item.value))
+            .collect(),
         Kind::Binary { left, right, .. } | Kind::Logic { left, right, .. } => vec![*left, *right],
         Kind::Assign { target, value, .. } => vec![*target, *value],
         _ => Vec::new(),
@@ -54,19 +59,35 @@ impl Module {
                 found
             }
             Kind::Array(items) => items.iter().map(|item| item.value).collect(),
-            Kind::Element { attributes, children, .. } => {
-                attributes.iter().map(|(_, value)| *value).chain(children.iter().copied()).collect()
-            }
+            Kind::Element {
+                attributes, children, ..
+            } => attributes
+                .iter()
+                .map(|(_, value)| *value)
+                .chain(children.iter().copied())
+                .collect(),
             Kind::Function(function) => {
                 let function = &self.functions[*function];
                 let parameters = function.parameters.iter().filter_map(|one| one.default);
-                parameters.chain(function.defaults.iter().copied()).chain([function.body]).collect()
+                parameters
+                    .chain(function.defaults.iter().copied())
+                    .chain([function.body])
+                    .collect()
             }
             Kind::Class(class) => {
                 let class = &self.classes[*class];
-                let methods = class.methods.iter().map(|(_, function)| *function).chain(class.constructor);
+                let methods = class
+                    .methods
+                    .iter()
+                    .map(|(_, function)| *function)
+                    .chain(class.constructor);
                 let methods = methods.map(|function| self.functions[function].node);
-                class.fields.iter().filter_map(|field| field.value).chain(methods).collect()
+                class
+                    .fields
+                    .iter()
+                    .filter_map(|field| field.value)
+                    .chain(methods)
+                    .collect()
             }
             other => given(other),
         }
@@ -144,10 +165,13 @@ impl Module {
         if function.is_expression {
             return vec![function.body];
         }
-        let given = self.run_in(function.body).into_iter().filter_map(|id| match self.kind(id) {
-            Kind::Return(value) => *value,
-            _ => None,
-        });
+        let given = self
+            .run_in(function.body)
+            .into_iter()
+            .filter_map(|id| match self.kind(id) {
+                Kind::Return(value) => *value,
+                _ => None,
+            });
         given.collect()
     }
 

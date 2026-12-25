@@ -31,7 +31,12 @@ pub fn null_typed(node: Node) -> bool {
     match node.kind() {
         "null_literal" => true,
         "parenthesized_expression" => node.named_child(0).is_some_and(null_typed),
-        "ternary_expression" => [node.child_by_field_name("consequence"), node.child_by_field_name("alternative")].into_iter().all(|branch| branch.is_some_and(null_typed)),
+        "ternary_expression" => [
+            node.child_by_field_name("consequence"),
+            node.child_by_field_name("alternative"),
+        ]
+        .into_iter()
+        .all(|branch| branch.is_some_and(null_typed)),
         _ => false,
     }
 }
@@ -40,7 +45,8 @@ pub fn null_typed(node: Node) -> bool {
 pub fn outermost(node: Node) -> Node {
     let mut expression = node;
     while let Some(holder) = parent(expression) {
-        let wraps = holder.kind() == "parenthesized_expression" || (holder.kind() == "ternary_expression" && null_typed(holder));
+        let wraps = holder.kind() == "parenthesized_expression"
+            || (holder.kind() == "ternary_expression" && null_typed(holder));
         if !wraps {
             break;
         }
@@ -49,19 +55,37 @@ pub fn outermost(node: Node) -> Node {
     expression
 }
 
-fn declared_in<'t>(class: Node<'t>, name: &str, file: &crate::engine::source::SourceFile) -> Option<(Node<'t>, Option<Node<'t>>)> {
+fn declared_in<'t>(
+    class: Node<'t>,
+    name: &str,
+    file: &crate::engine::source::SourceFile,
+) -> Option<(Node<'t>, Option<Node<'t>>)> {
     let body = class.child_by_field_name("body")?;
     for member in children(body) {
         if matches!(member.kind(), "field_declaration" | "constant_declaration") {
-            for declarator in children(member).into_iter().filter(|part| part.kind() == "variable_declarator") {
-                if declarator.child_by_field_name("name").is_some_and(|written| file.text_of(written) == name) {
+            for declarator in children(member)
+                .into_iter()
+                .filter(|part| part.kind() == "variable_declarator")
+            {
+                if declarator
+                    .child_by_field_name("name")
+                    .is_some_and(|written| file.text_of(written) == name)
+                {
                     return Some((member, Some(declarator)));
                 }
             }
         }
     }
-    let components = (class.kind() == "record_declaration").then(|| class.child_by_field_name("parameters")).flatten();
-    named_children(components?).into_iter().find(|part| part.child_by_field_name("name").is_some_and(|written| file.text_of(written) == name)).map(|part| (part, None))
+    let components = (class.kind() == "record_declaration")
+        .then(|| class.child_by_field_name("parameters"))
+        .flatten();
+    named_children(components?)
+        .into_iter()
+        .find(|part| {
+            part.child_by_field_name("name")
+                .is_some_and(|written| file.text_of(written) == name)
+        })
+        .map(|part| (part, None))
 }
 
 impl<'c> Targets<'c> {
@@ -79,50 +103,88 @@ impl<'c> Targets<'c> {
     /// The local variable or parameter a simple name stands for, searched from its use up to the class around it.
     fn local(&self, usage: Node<'c>, name: &str) -> Option<Target<'c>> {
         let file = self.context.file;
-        let named = |node: Node| node.child_by_field_name("name").is_some_and(|written| file.text_of(written) == name);
+        let named = |node: Node| {
+            node.child_by_field_name("name")
+                .is_some_and(|written| file.text_of(written) == name)
+        };
         let mut inner = usage;
         let mut current = parent(usage);
         while let Some(node) = current {
             match node.kind() {
                 "block" | "constructor_body" | "switch_block_statement_group" => {
-                    for statement in children(node).into_iter().take_while(|statement| statement.start_byte() < inner.start_byte()) {
+                    for statement in children(node)
+                        .into_iter()
+                        .take_while(|statement| statement.start_byte() < inner.start_byte())
+                    {
                         let mut bound = false;
                         crate::engine::source::walk(statement, |part| {
-                            bound |= matches!(part.kind(), "type_pattern" | "record_pattern") && named_children(part).iter().any(|binding| binding.kind() == "identifier" && file.text_of(*binding) == name);
+                            bound |= matches!(part.kind(), "type_pattern" | "record_pattern")
+                                && named_children(part)
+                                    .iter()
+                                    .any(|binding| binding.kind() == "identifier" && file.text_of(*binding) == name);
                         });
                         if bound {
                             return Some(Target::Unknown);
                         }
                         if statement.kind() == "local_variable_declaration" {
-                            if let Some(declarator) = children(statement).into_iter().find(|part| part.kind() == "variable_declarator" && named(*part)) {
+                            if let Some(declarator) = children(statement)
+                                .into_iter()
+                                .find(|part| part.kind() == "variable_declarator" && named(*part))
+                            {
                                 return Some(self.known(statement, Some(declarator)));
                             }
                         }
                     }
                 }
                 "for_statement" => {
-                    let init = node.child_by_field_name("init").filter(|init| init.kind() == "local_variable_declaration");
-                    if let Some((init, declarator)) = init.and_then(|init| children(init).into_iter().find(|part| named(*part)).map(|found| (init, found))) {
+                    let init = node
+                        .child_by_field_name("init")
+                        .filter(|init| init.kind() == "local_variable_declaration");
+                    if let Some((init, declarator)) = init.and_then(|init| {
+                        children(init)
+                            .into_iter()
+                            .find(|part| named(*part))
+                            .map(|found| (init, found))
+                    }) {
                         return Some(self.known(init, Some(declarator)));
                     }
                 }
-                "enhanced_for_statement" | "catch_clause" | "try_with_resources_statement" | "lambda_expression" | "switch_rule" | "instanceof_expression" => {
+                "enhanced_for_statement"
+                | "catch_clause"
+                | "try_with_resources_statement"
+                | "lambda_expression"
+                | "switch_rule"
+                | "instanceof_expression" => {
                     let mut found = false;
-                    crate::engine::source::walk(node, |part| found |= part.kind() == "identifier" && file.text_of(part) == name && part.start_byte() < usage.start_byte());
+                    crate::engine::source::walk(node, |part| {
+                        found |= part.kind() == "identifier"
+                            && file.text_of(part) == name
+                            && part.start_byte() < usage.start_byte()
+                    });
                     if found {
                         return Some(Target::Unknown);
                     }
                 }
                 "method_declaration" | "constructor_declaration" => {
-                    let parameters = node.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-                    if let Some(parameter) = parameters.into_iter().find(|parameter| parameter.kind() == "formal_parameter" && named(*parameter)) {
+                    let parameters = node
+                        .child_by_field_name("parameters")
+                        .map(named_children)
+                        .unwrap_or_default();
+                    if let Some(parameter) = parameters
+                        .into_iter()
+                        .find(|parameter| parameter.kind() == "formal_parameter" && named(*parameter))
+                    {
                         return Some(self.known(parameter, None));
                     }
                     let mut spread = false;
-                    crate::engine::source::walk(node.child_by_field_name("parameters")?, |part| spread |= part.kind() == "identifier" && file.text_of(part) == name);
+                    crate::engine::source::walk(node.child_by_field_name("parameters")?, |part| {
+                        spread |= part.kind() == "identifier" && file.text_of(part) == name
+                    });
                     return spread.then_some(Target::Unknown);
                 }
-                "compact_constructor_declaration" | "class_body" | "interface_body" | "enum_body" | "program" => return None,
+                "compact_constructor_declaration" | "class_body" | "interface_body" | "enum_body" | "program" => {
+                    return None;
+                }
                 _ => {}
             }
             inner = node;
@@ -137,15 +199,27 @@ impl<'c> Targets<'c> {
         let scope = self.context.resolver.scope;
         let mut current = parent(at);
         while let Some(node) = current {
-            if node.kind() == "object_creation_expression" && children(node).iter().any(|part| part.kind() == "class_body") {
+            if node.kind() == "object_creation_expression"
+                && children(node).iter().any(|part| part.kind() == "class_body")
+            {
                 return Target::Unknown;
             }
             if TYPE_DECLARATIONS.contains(&node.kind()) {
                 if let Some((declaration, declarator)) = declared_in(node, name, self.context.file) {
-                    return if declarator.is_some() { self.known(declaration, declarator) } else { self.known(declaration, None) };
+                    return if declarator.is_some() {
+                        self.known(declaration, declarator)
+                    } else {
+                        self.known(declaration, None)
+                    };
                 }
-                let Some(class) = scope.names.get(&node.id()) else { return Target::Unknown };
-                let inherited = index.lineage(class).iter().skip(1).any(|ancestor| index.get(ancestor).is_none_or(|info| info.fields.iter().any(|field| field.name == name)));
+                let Some(class) = scope.names.get(&node.id()) else {
+                    return Target::Unknown;
+                };
+                let inherited = index.lineage(class).iter().skip(1).any(|ancestor| {
+                    index
+                        .get(ancestor)
+                        .is_none_or(|info| info.fields.iter().any(|field| field.name == name))
+                });
                 if inherited || innermost {
                     return Target::Unknown;
                 }
@@ -162,8 +236,14 @@ impl<'c> Targets<'c> {
                 let name = file.text_of(left);
                 self.local(left, name).unwrap_or_else(|| self.field(left, name, false))
             }
-            "field_access" if left.child_by_field_name("object").is_some_and(|object| object.kind() == "this") => {
-                let Some(name) = left.child_by_field_name("field") else { return Target::Unknown };
+            "field_access"
+                if left
+                    .child_by_field_name("object")
+                    .is_some_and(|object| object.kind() == "this") =>
+            {
+                let Some(name) = left.child_by_field_name("field") else {
+                    return Target::Unknown;
+                };
                 self.field(left, file.text_of(name), true)
             }
             _ => Target::Unknown,
@@ -178,8 +258,12 @@ impl<'c> Targets<'c> {
             _ => return Target::Unknown,
         };
         let index = self.context.resolver.index;
-        let Type::Class(name, arguments) = &target.0 else { return Target::Unknown };
-        let Some((declaring, method)) = index.functional_method(name) else { return Target::Unknown };
+        let Type::Class(name, arguments) = &target.0 else {
+            return Target::Unknown;
+        };
+        let Some((declaring, method)) = index.functional_method(name) else {
+            return Target::Unknown;
+        };
         let mut plain = Vec::new();
         for argument in arguments {
             plain.push(match argument {
@@ -191,14 +275,18 @@ impl<'c> Targets<'c> {
         if !method.type_parameters.is_empty() {
             return Target::Unknown;
         }
-        let Some(returned) = self.classes.method_return(&declaring.name, method) else { return Target::Unknown };
+        let Some(returned) = self.classes.method_return(&declaring.name, method) else {
+            return Target::Unknown;
+        };
         let map: HashMap<String, Type> = index.interface_map(&Type::Class(name.clone(), plain), &declaring.name);
         Target::Known(returned.substitute(&map), target.1)
     }
 
     /// The type a place asks of the expression standing in it.
     pub fn place(&self, expression: Node<'c>) -> Target<'c> {
-        let Some(holder) = parent(expression) else { return Target::Unchecked };
+        let Some(holder) = parent(expression) else {
+            return Target::Unchecked;
+        };
         let file = self.context.file;
         match holder.kind() {
             "variable_declarator" if holder.child_by_field_name("value") == Some(expression) => match parent(holder) {
@@ -207,17 +295,29 @@ impl<'c> Targets<'c> {
             },
             "resource" if holder.child_by_field_name("value") == Some(expression) => self.known(holder, None),
             "assignment_expression" if holder.child_by_field_name("right") == Some(expression) => {
-                let plain = holder.child_by_field_name("operator").is_some_and(|operator| file.text_of(operator) == "=");
+                let plain = holder
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| file.text_of(operator) == "=");
                 match holder.child_by_field_name("left") {
                     Some(left) if plain => self.assigned(left),
                     _ => Target::Unchecked,
                 }
             }
-            "return_statement" => match crate::engine::source::ancestor(holder, &["lambda_expression", "method_declaration", "class_body", "constructor_declaration"]) {
-                Some(method) if method.kind() == "method_declaration" => match self.printing.generic_declared_type(method, None) {
-                    Some(kind) => Target::Known(kind, heads(method)),
-                    None => Target::Unknown,
-                },
+            "return_statement" => match crate::engine::source::ancestor(
+                holder,
+                &[
+                    "lambda_expression",
+                    "method_declaration",
+                    "class_body",
+                    "constructor_declaration",
+                ],
+            ) {
+                Some(method) if method.kind() == "method_declaration" => {
+                    match self.printing.generic_declared_type(method, None) {
+                        Some(kind) => Target::Known(kind, heads(method)),
+                        None => Target::Unknown,
+                    }
+                }
                 Some(lambda) if lambda.kind() == "lambda_expression" => self.lambda(lambda),
                 _ => Target::Unchecked,
             },
@@ -225,7 +325,10 @@ impl<'c> Targets<'c> {
             "cast_expression" if holder.child_by_field_name("value") == Some(expression) => {
                 let mut cursor = holder.walk();
                 let written: Vec<Node> = holder.children_by_field_name("type", &mut cursor).collect();
-                let types: Option<Vec<Type>> = written.iter().map(|kind| self.printing.generic_type_node(*kind)).collect();
+                let types: Option<Vec<Type>> = written
+                    .iter()
+                    .map(|kind| self.printing.generic_type_node(*kind))
+                    .collect();
                 match (types, written.len()) {
                     (Some(mut types), 1) => Target::Known(types.remove(0), written),
                     (Some(types), _) => Target::Bounds(types, written),
@@ -235,8 +338,16 @@ impl<'c> Targets<'c> {
             "ternary_expression" if holder.child_by_field_name("condition") != Some(expression) => {
                 let conditional = outermost(holder);
                 let poly = parent(conditional).is_some_and(|around| {
-                    matches!(around.kind(), "variable_declarator" | "return_statement" | "argument_list" | "lambda_expression" | "ternary_expression" | "resource")
-                        || (around.kind() == "assignment_expression" && around.child_by_field_name("right") == Some(conditional))
+                    matches!(
+                        around.kind(),
+                        "variable_declarator"
+                            | "return_statement"
+                            | "argument_list"
+                            | "lambda_expression"
+                            | "ternary_expression"
+                            | "resource"
+                    ) || (around.kind() == "assignment_expression"
+                        && around.child_by_field_name("right") == Some(conditional))
                 });
                 if poly { self.place(conditional) } else { Target::Unknown }
             }
@@ -248,8 +359,14 @@ impl<'c> Targets<'c> {
     /// The parameter a `null` argument is passed to, for a method of a class around the call or a constructor of a
     /// class of this file, called without inference.
     fn argument(&self, list: Node<'c>, argument: Node<'c>) -> Target<'c> {
-        let Some(call) = parent(list) else { return Target::Unknown };
-        let position = named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).position(|part| part == argument).unwrap_or(0);
+        let Some(call) = parent(list) else {
+            return Target::Unknown;
+        };
+        let position = named_children(list)
+            .into_iter()
+            .filter(|part| !part.kind().ends_with("comment"))
+            .position(|part| part == argument)
+            .unwrap_or(0);
         if super::unsafe_wildcard_params::without_lower_bound(self, call, position) {
             return Target::Unchecked;
         }
@@ -257,11 +374,17 @@ impl<'c> Targets<'c> {
         let (class, name, arguments) = match call.kind() {
             "method_invocation" => {
                 let receiver = call.child_by_field_name("object");
-                if receiver.is_some_and(|object| object.kind() != "this") || call.child_by_field_name("type_arguments").is_some() {
+                if receiver.is_some_and(|object| object.kind() != "this")
+                    || call.child_by_field_name("type_arguments").is_some()
+                {
                     return Target::Unknown;
                 }
-                let Some(resolved) = self.context.resolver.resolve_call(call) else { return Target::Unknown };
-                if !resolved.method.type_parameters.is_empty() || !enclosing_types(scope, call).contains(&resolved.declaring) {
+                let Some(resolved) = self.context.resolver.resolve_call(call) else {
+                    return Target::Unknown;
+                };
+                if !resolved.method.type_parameters.is_empty()
+                    || !enclosing_types(scope, call).contains(&resolved.declaring)
+                {
                     return Target::Unknown;
                 }
                 (resolved.declaring, resolved.method.name.clone(), None)
@@ -269,11 +392,15 @@ impl<'c> Targets<'c> {
             "object_creation_expression" => {
                 let outer = children(call).first().is_some_and(|first| first.kind() != "new");
                 let body = children(call).iter().any(|part| part.kind() == "class_body");
-                let Some(written) = call.child_by_field_name("type") else { return Target::Unknown };
+                let Some(written) = call.child_by_field_name("type") else {
+                    return Target::Unknown;
+                };
                 if outer || body {
                     return Target::Unknown;
                 }
-                let Some(Type::Class(class, arguments)) = self.printing.generic_type_node(written) else { return Target::Unknown };
+                let Some(Type::Class(class, arguments)) = self.printing.generic_type_node(written) else {
+                    return Target::Unknown;
+                };
                 let diamond = written.kind() == "generic_type" && arguments.is_empty();
                 if diamond {
                     return Target::Unknown;
@@ -288,5 +415,8 @@ impl<'c> Targets<'c> {
 
 /// The modifiers and the type of a declaration, where javac reads the annotations of its type.
 pub fn heads<'t>(declaration: Node<'t>) -> Vec<Node<'t>> {
-    children(declaration).into_iter().filter(|part| part.kind() == "modifiers" || declaration.child_by_field_name("type") == Some(*part)).collect()
+    children(declaration)
+        .into_iter()
+        .filter(|part| part.kind() == "modifiers" || declaration.child_by_field_name("type") == Some(*part))
+        .collect()
 }

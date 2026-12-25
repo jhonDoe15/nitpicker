@@ -23,10 +23,18 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    pub const NONE: Ctx = Ctx { element: false, concurrent: false, later: false };
+    pub const NONE: Ctx = Ctx {
+        element: false,
+        concurrent: false,
+        later: false,
+    };
 
     fn each(concurrent: bool) -> Ctx {
-        Ctx { element: true, concurrent, later: false }
+        Ctx {
+            element: true,
+            concurrent,
+            later: false,
+        }
     }
 }
 
@@ -65,7 +73,13 @@ fn bare(name: &str) -> &str {
 
 impl<'a> Walker<'a> {
     pub fn new(program: &'a Program, tracking: bool) -> Walker<'a> {
-        Walker { program, tracking, fixed: false, polls: true, modes: RefCell::default() }
+        Walker {
+            program,
+            tracking,
+            fixed: false,
+            polls: true,
+            modes: RefCell::default(),
+        }
     }
 
     /// The walker for a rule that counts a loop over a fixed collection as a fixed number of calls.
@@ -100,8 +114,15 @@ impl<'a> Walker<'a> {
             let outer = self.at(flow, lambda.index, ctx);
             if self.later(flow, lambda) {
                 if self.tracking && (outer.element || outer.later) {
-                    let later = Ctx { element: false, concurrent: false, later: true };
-                    lambda.bodies.iter().for_each(|body| self.walk_in(body, later, visitor, path));
+                    let later = Ctx {
+                        element: false,
+                        concurrent: false,
+                        later: true,
+                    };
+                    lambda
+                        .bodies
+                        .iter()
+                        .for_each(|body| self.walk_in(body, later, visitor, path));
                 }
                 continue;
             }
@@ -109,7 +130,10 @@ impl<'a> Walker<'a> {
             if let Some(target) = &lambda.reference {
                 visitor.reference(flow, lambda.index, target, inner);
             }
-            lambda.bodies.iter().for_each(|body| self.walk_in(body, inner, visitor, path));
+            lambda
+                .bodies
+                .iter()
+                .for_each(|body| self.walk_in(body, inner, visitor, path));
         }
         path.remove(&flow.id);
     }
@@ -122,12 +146,18 @@ impl<'a> Walker<'a> {
             let counted = !(self.fixed && found.fixed) && (self.polls || !found.polling);
             found.repeats(index) && !found.paging && counted && !found.attempt(index)
         };
-        if self.program.loops(flow).iter().any(repeats) { Ctx::each(ctx.concurrent) } else { ctx }
+        if self.program.loops(flow).iter().any(repeats) {
+            Ctx::each(ctx.concurrent)
+        } else {
+            ctx
+        }
     }
 
     fn inner(&self, flow: &MethodFlow, lambda: &Use, base: Ctx) -> Ctx {
-        let Some((consumer, call)) =
-            lambda.consumer.filter(|_| self.tracking).and_then(|at| Some((at, flow.call(at)?)))
+        let Some((consumer, call)) = lambda
+            .consumer
+            .filter(|_| self.tracking)
+            .and_then(|at| Some((at, flow.call(at)?)))
         else {
             return base;
         };
@@ -136,7 +166,11 @@ impl<'a> Walker<'a> {
             let concurrent = PARALLEL.contains(&bare(&call.name)) || self.parallel(flow, consumer);
             return Ctx::each(base.concurrent || concurrent);
         }
-        if self.matches(ASYNC, call) && base.element { Ctx::each(true) } else { base }
+        if self.matches(ASYNC, call) && base.element {
+            Ctx::each(true)
+        } else {
+            base
+        }
     }
 
     pub fn iterating(&self, call: &Member) -> bool {
@@ -148,7 +182,9 @@ impl<'a> Walker<'a> {
     }
 
     pub fn later(&self, flow: &MethodFlow, lambda: &Use) -> bool {
-        let Some((consumer, call)) = lambda.consumer.and_then(|at| Some((at, flow.call(at)?))) else { return false };
+        let Some((consumer, call)) = lambda.consumer.and_then(|at| Some((at, flow.call(at)?))) else {
+            return false;
+        };
         if self.matches(LATER, call) || tables::listener(&call.name) {
             return true;
         }
@@ -162,7 +198,9 @@ impl<'a> Walker<'a> {
         }
         let origins = Origins::new(flow);
         for index in consumer + 1..flow.len() {
-            let stored = [ARETURN, PUTFIELD, PUTSTATIC, AASTORE].iter().any(|opcode| flow.is(index, *opcode));
+            let stored = [ARETURN, PUTFIELD, PUTSTATIC, AASTORE]
+                .iter()
+                .any(|opcode| flow.is(index, *opcode));
             let passed = flow.call(index).is_some_and(|call| !JOINS.contains(&&*call.name));
             if !stored && !passed {
                 continue;
@@ -187,7 +225,9 @@ impl<'a> Walker<'a> {
 
     /// Whether the function object runs apart from the method that makes it.
     pub fn detached(&self, flow: &MethodFlow, lambda: &Use) -> bool {
-        let Some(call) = lambda.consumer.and_then(|at| flow.call(at)) else { return true };
+        let Some(call) = lambda.consumer.and_then(|at| flow.call(at)) else {
+            return true;
+        };
         self.later(flow, lambda) || self.synchronization(flow, lambda) || (self.is_async(call) && !self.joined(flow))
     }
 
@@ -209,7 +249,9 @@ impl<'a> Walker<'a> {
 
     fn matches(&self, table: Table, call: &Member) -> bool {
         let name = bare(&call.name);
-        table.iter().any(|(kind, names)| names.contains(&name) && self.program.index.is_subtype(&call.owner, kind))
+        table
+            .iter()
+            .any(|(kind, names)| names.contains(&name) && self.program.index.is_subtype(&call.owner, kind))
     }
 
     /// Whether the stream a call belongs to runs in parallel: the last `parallel` or `sequential` on the pipeline
@@ -240,10 +282,12 @@ impl<'a> Walker<'a> {
             } else if let Some(made) = flow.call(at).filter(|made| self.streams(&made.owner))
                 && from_step(flow.receiver(at))
             {
-                ways.push(tables::after(&made.name).unwrap_or_else(|| match self.mode_after(flow, at) {
-                    After::Open => tables::mode(&made.name).map_or(After::Open, After::set),
-                    later => later,
-                }));
+                ways.push(
+                    tables::after(&made.name).unwrap_or_else(|| match self.mode_after(flow, at) {
+                        After::Open => tables::mode(&made.name).map_or(After::Open, After::set),
+                        later => later,
+                    }),
+                );
             }
         }
         let mode = After::of(&ways);
@@ -256,12 +300,18 @@ impl<'a> Walker<'a> {
             return false;
         }
         let stream = |source: &u32| {
-            let Some(made) = flow.call(*source as usize) else { return false };
-            tables::mode(&made.name).unwrap_or_else(|| {
-                self.streams(&made.owner) && self.parallel_before(flow, *source as usize, depth + 1)
-            })
+            let Some(made) = flow.call(*source as usize) else {
+                return false;
+            };
+            tables::mode(&made.name)
+                .unwrap_or_else(|| self.streams(&made.owner) && self.parallel_before(flow, *source as usize, depth + 1))
         };
-        Origins::new(flow).identity(flow.receiver(call)).terminals.items().iter().any(stream)
+        Origins::new(flow)
+            .identity(flow.receiver(call))
+            .terminals
+            .items()
+            .iter()
+            .any(stream)
     }
 
     fn streams(&self, owner: &str) -> bool {

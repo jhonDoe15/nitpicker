@@ -15,7 +15,11 @@ pub struct Branches {
 impl Branches {
     /// The way of a condition, or nothing while both are open.
     fn pick(&self, condition: String) -> Option<bool> {
-        let way = self.ways.iter().find(|(known, _)| *known == condition).map(|(_, way)| *way);
+        let way = self
+            .ways
+            .iter()
+            .find(|(known, _)| *known == condition)
+            .map(|(_, way)| *way);
         if way.is_none() {
             self.open.borrow_mut().get_or_insert(condition);
         }
@@ -25,7 +29,10 @@ impl Branches {
     fn with(&self, condition: &str, way: bool) -> Branches {
         let mut ways = self.ways.clone();
         ways.push((condition.to_string(), way));
-        Branches { ways, open: RefCell::default() }
+        Branches {
+            ways,
+            open: RefCell::default(),
+        }
     }
 }
 
@@ -54,7 +61,11 @@ fn choice_of(node: Node) -> Option<(Node, Option<Node>, Option<Node>)> {
         return Some((node.node("test")?, node.node("consequent"), node.node("alternate")));
     }
     let both = node.is("LogicalExpression") && node.text("operator").as_deref() == Some("&&");
-    if both { Some((node.node("left")?, node.node("right"), None)) } else { None }
+    if both {
+        Some((node.node("left")?, node.node("right"), None))
+    } else {
+        None
+    }
 }
 
 /// `chosen`.

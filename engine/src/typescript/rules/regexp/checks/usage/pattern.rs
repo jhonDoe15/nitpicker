@@ -31,7 +31,9 @@ pub fn check(run: &mut Run) {
 /// `extractLazyEndQuantifiers`: the lazy quantifiers each alternative ends with, through groups at the end.
 fn lazy_end_quantifiers(run: &Run, alternatives: &[Id], found: &mut Vec<Id>) {
     for alternative in alternatives {
-        let Some(&last) = run.pattern.children(*alternative).last() else { continue };
+        let Some(&last) = run.pattern.children(*alternative).last() else {
+            continue;
+        };
         let node = run.pattern.node(last);
         match node.kind {
             Kind::Quantifier => {
@@ -61,7 +63,9 @@ fn lazy_ends(run: &mut Run) {
             "The quantifier can be removed because the quantifier is lazy and has a minimum of 1.".to_string()
         } else {
             let min = string_of(&Js::Num(min)).unwrap_or_default();
-            format!("The quantifier can be replaced with '{{{min}}}' because the quantifier is lazy and has a minimum of {min}.")
+            format!(
+                "The quantifier can be replaced with '{{{min}}}' because the quantifier is lazy and has a minimum of {min}."
+            )
         };
         run.report_node(LAZY_ENDS, lazy, message);
     }
@@ -69,9 +73,14 @@ fn lazy_ends(run: &mut Run) {
 
 /// `isTopLevel`: the group is the whole pattern.
 fn top_level(run: &Run, group: Id) -> bool {
-    let Some(parent) = run.pattern.parent(group) else { return false };
+    let Some(parent) = run.pattern.parent(group) else {
+        return false;
+    };
     let alone = run.pattern.node(parent).kind == Kind::Alternative && run.pattern.children(parent).len() == 1;
-    alone && run.pattern.parent(parent).is_some_and(|holder| run.pattern.node(holder).kind == Kind::Pattern && run.pattern.children(holder).len() == 1)
+    alone
+        && run.pattern.parent(parent).is_some_and(|holder| {
+            run.pattern.node(holder).kind == Kind::Pattern && run.pattern.children(holder).len() == 1
+        })
 }
 
 fn non_capturing(run: &mut Run, group: Id, whole: bool) {
@@ -92,7 +101,9 @@ fn non_capturing(run: &mut Run, group: Id, whole: bool) {
             return;
         }
     } else {
-        let Some(parent) = parent.filter(|parent| run.pattern.node(*parent).kind == Kind::Alternative) else { return };
+        let Some(parent) = parent.filter(|parent| run.pattern.node(*parent).kind == Kind::Alternative) else {
+            return;
+        };
         if run.pattern.children(parent).len() != 1 {
             return;
         }

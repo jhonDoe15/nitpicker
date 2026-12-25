@@ -1,9 +1,5 @@
 pub fn quoted(text: &str) -> Vec<String> {
-    text.split('"')
-        .skip(1)
-        .step_by(2)
-        .map(str::to_string)
-        .collect()
+    text.split('"').skip(1).step_by(2).map(str::to_string).collect()
 }
 
 pub fn decapitalized(name: &str) -> String {
@@ -15,10 +11,7 @@ pub fn decapitalized(name: &str) -> String {
 }
 
 pub fn explicit(arguments: &str) -> Option<Option<String>> {
-    let inside = arguments
-        .trim_start_matches('(')
-        .trim_end_matches(')')
-        .trim();
+    let inside = arguments.trim_start_matches('(').trim_end_matches(')').trim();
     let value = match inside.split_once("value") {
         Some((_, after)) if after.trim_start().starts_with('=') => {
             after.trim_start().trim_start_matches('=').trim_start()

@@ -33,7 +33,12 @@ fn package_name(root: &Path, file: &str) -> Option<String> {
 
 impl<'r> Project<'r> {
     pub fn of(root: &'r Path, read: &'r Read) -> Project<'r> {
-        let mut project = Project { root, read, fields: HashMap::new(), types: HashMap::new() };
+        let mut project = Project {
+            root,
+            read,
+            fields: HashMap::new(),
+            types: HashMap::new(),
+        };
         for field in &read.fields {
             project.fields.entry(&field.name).or_default().push(field);
         }
@@ -67,7 +72,9 @@ impl<'r> Project<'r> {
     /// The module hands out `name`, and it is the declared type.
     fn gives(&self, module: &str, name: &str, declared: (&str, &str), depth: usize) -> bool {
         let (target, set) = declared;
-        let Some(names) = self.read.names.get(module).filter(|_| depth < MAX_BARRELS) else { return false };
+        let Some(names) = self.read.names.get(module).filter(|_| depth < MAX_BARRELS) else {
+            return false;
+        };
         if names.types.contains(name) {
             return module == target && name == set;
         }
@@ -75,18 +82,25 @@ impl<'r> Project<'r> {
             return self.leads(module, import, (declared, &import.name), depth + 1);
         }
         names.wildcards.iter().any(|source| {
-            let import = Import { source: source.clone(), name: name.to_string() };
+            let import = Import {
+                source: source.clone(),
+                name: name.to_string(),
+            };
             self.leads(module, &import, (declared, name), depth + 1)
         })
     }
 
     /// The type, as written in the file, is the one with this name that `target` declares.
     fn is_type(&self, file: &str, written: &str, target: &str, name: &str) -> bool {
-        let Some(names) = self.read.names.get(file) else { return false };
+        let Some(names) = self.read.names.get(file) else {
+            return false;
+        };
         if is_java(file) {
             return self.is_class(file, names, written, target, name);
         }
-        let (first, rest) = written.split_once('.').map_or((written, None), |(first, rest)| (first, Some(rest)));
+        let (first, rest) = written
+            .split_once('.')
+            .map_or((written, None), |(first, rest)| (first, Some(rest)));
         if names.types.contains(first) {
             return file == target && written == name;
         }
@@ -106,7 +120,9 @@ impl<'r> Project<'r> {
         if names.types.iter().any(|own| last(own) == last(written)) {
             return file == target;
         }
-        let Some(there) = self.read.names.get(target) else { return false };
+        let Some(there) = self.read.names.get(target) else {
+            return false;
+        };
         let full = format!("{}.{name}", there.package);
         let first = written.split('.').next().unwrap_or(written);
         if let Some(import) = names.imports.get(first) {
@@ -132,8 +148,15 @@ impl<'r> Project<'r> {
 
     fn is_member(&self, file: &str, owner: Option<&str>, name: &str, set: &ClosedSet) -> bool {
         let same = |each: &&&Field| is_java(&each.file) == is_java(file);
-        let named =
-            |name: &str| -> Vec<&Field> { self.fields.get(name).into_iter().flatten().filter(same).copied().collect() };
+        let named = |name: &str| -> Vec<&Field> {
+            self.fields
+                .get(name)
+                .into_iter()
+                .flatten()
+                .filter(same)
+                .copied()
+                .collect()
+        };
         let mut all = named(name);
         if is_java(file) {
             all.extend(field(name).into_iter().flat_map(|field| named(&field)));
@@ -162,9 +185,10 @@ impl<'r> Project<'r> {
     pub fn is_over(&self, switch: &Switch, set: &ClosedSet) -> bool {
         if let Some(tag) = &set.tag {
             return match &switch.over {
-                Over::Member { owner: Some(owner), name } => {
-                    name == tag && self.is_type(&switch.file, owner, &set.file, &set.name)
-                }
+                Over::Member {
+                    owner: Some(owner),
+                    name,
+                } => name == tag && self.is_type(&switch.file, owner, &set.file, &set.name),
                 _ => false,
             };
         }

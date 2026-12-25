@@ -60,19 +60,12 @@ impl Project {
             }
         };
         let suffix = format!(".{written}");
-        let inheritable = entity.extends
-            && enums
-                .values()
-                .flatten()
-                .any(|value| value.name.ends_with(&suffix));
+        let inheritable = entity.extends && enums.values().flatten().any(|value| value.name.ends_with(&suffix));
         if nested.is_none() && inheritable {
             return None;
         }
         let first_part = format!(".{}", written.split('.').next().unwrap_or(written));
-        let imported = file
-            .imports
-            .iter()
-            .find(|import| import.ends_with(&first_part));
+        let imported = file.imports.iter().find(|import| import.ends_with(&first_part));
         let candidates: Vec<String> = if let Some(nested) = nested {
             vec![nested]
         } else if let Some(import) = imported {
@@ -93,10 +86,7 @@ impl Project {
             }
             found
         };
-        let mut matches = candidates
-            .iter()
-            .filter_map(|name| enums.get(name))
-            .flatten();
+        let mut matches = candidates.iter().filter_map(|name| enums.get(name)).flatten();
         let first = matches.next()?;
         matches.next().is_none().then_some(*first)
     }
@@ -121,10 +111,7 @@ impl Project {
                         .iter()
                         .find(|import| import.ends_with(&format!(".{written}")));
                     let local = qualified(&file.package, written);
-                    imported
-                        .cloned()
-                        .into_iter()
-                        .chain([local, written.clone()])
+                    imported.cloned().into_iter().chain([local, written.clone()])
                 })
             })
             .filter_map(|name| enums.get_key_value(&name).map(|(known, _)| known.as_str()))
@@ -144,11 +131,7 @@ impl Project {
                         continue;
                     }
                     found.insert(
-                        (
-                            file.path.as_str(),
-                            entity.name.as_str(),
-                            field.name.as_str(),
-                        ),
+                        (file.path.as_str(), entity.name.as_str(), field.name.as_str()),
                         Persisted {
                             stored: field.stored,
                             column: &field.column,
@@ -186,8 +169,7 @@ pub(super) fn rewritten(changes: &[&Source], column: &str, constants: &[String])
         let changes_rows = ["update", "alter", "delete", "modifydatatype"]
             .iter()
             .any(|verb| word(&text, verb));
-        let renames_type = text.contains("alter type")
-            && constants.iter().any(|one| word(&text, &one.to_lowercase()));
+        let renames_type = text.contains("alter type") && constants.iter().any(|one| word(&text, &one.to_lowercase()));
         renames_type || changes_rows && names.iter().any(|name| word(&text, name))
     })
 }
@@ -197,13 +179,12 @@ fn harm(stored: Stored, base: &[String], head: &[String]) -> Option<String> {
         Stored::Name => base
             .iter()
             .find(|constant| !head.contains(constant))
-            .map(|gone| {
-                format!("removes or renames {gone}. Rows that hold the name {gone} no longer load")
-            }),
+            .map(|gone| format!("removes or renames {gone}. Rows that hold the name {gone} no longer load")),
         Stored::Position => {
-            let (at, old) = base.iter().enumerate().find(|(at, constant)| {
-                *at >= head.len() || head[*at] != **constant && head.contains(*constant)
-            })?;
+            let (at, old) = base
+                .iter()
+                .enumerate()
+                .find(|(at, constant)| *at >= head.len() || head[*at] != **constant && head.contains(*constant))?;
             Some(match head.get(at) {
                 Some(new) => {
                     format!("moves {old}. Rows that hold the position {at} now read as {new}")

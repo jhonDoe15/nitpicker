@@ -14,17 +14,27 @@ use position::{is_css_template, position_of};
 const RULE: &str = "react-no-hardcoded-colors";
 
 fn message(color: &str) -> String {
-    format!("Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal {color}. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).")
+    format!(
+        "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal {color}. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`)."
+    )
 }
 
 /// The text a node holds: a string literal's value, or a template text's cooked value, else its raw one.
 fn text_of(node: Node) -> Option<Vec<u32>> {
     if node.is("Literal") {
-        return node.view.utf16(node.get("value")).filter(|_| matches!(node.get("value"), Value::Text(..))).map(|units| text::decode(&units));
+        return node
+            .view
+            .utf16(node.get("value"))
+            .filter(|_| matches!(node.get("value"), Value::Text(..)))
+            .map(|units| text::decode(&units));
     }
-    let Value::Node(index) = node.get("value") else { return None };
+    let Value::Node(index) = node.get("value") else {
+        return None;
+    };
     let value = node.view.at(index);
-    let units = [value.get("cooked"), value.get("raw")].into_iter().find(|field| matches!(field, Value::Text(..)))?;
+    let units = [value.get("cooked"), value.get("raw")]
+        .into_iter()
+        .find(|field| matches!(field, Value::Text(..)))?;
     node.view.utf16(units).map(|units| text::decode(&units))
 }
 
@@ -35,8 +45,19 @@ fn check_text(source: &str, node: Node, whole: bool) -> Option<String> {
         return None;
     }
     let named_allowed = position.color_attribute || (position.color_position && position.style);
-    let context = find::Context { whole, css: is_css_template(node), style: position.style, color_position: position.color_position };
-    find_color(&characters, &context).or_else(|| if whole && named_allowed { named_color(&characters) } else { None })
+    let context = find::Context {
+        whole,
+        css: is_css_template(node),
+        style: position.style,
+        color_position: position.color_position,
+    };
+    find_color(&characters, &context).or_else(|| {
+        if whole && named_allowed {
+            named_color(&characters)
+        } else {
+            None
+        }
+    })
 }
 
 pub fn check(context: &mut Context) {

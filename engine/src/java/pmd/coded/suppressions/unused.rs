@@ -29,7 +29,9 @@ fn unused_variables(ctx: &Ctx, scope: u32) -> bool {
 }
 
 fn outside_modifiers(ctx: &Ctx, scope: u32, id: u32) -> bool {
-    !ctx.ancestors(id).take_while(|at| *at != scope).any(|at| ctx.is(at, "ModifierList"))
+    !ctx.ancestors(id)
+        .take_while(|at| *at != scope)
+        .any(|at| ctx.is(at, "ModifierList"))
 }
 
 /// The type parameter a written type names, as the closest declaration with a type parameter of that name.
@@ -40,12 +42,16 @@ fn named_parameter(ctx: &Ctx, written: u32) -> Option<u32> {
     let name = ctx.text(written, "SimpleName");
     ctx.ancestors(written).find_map(|owner| {
         let parameters = ctx.kid(owner, "TypeParameters")?;
-        ctx.kids_named(parameters, "TypeParameter").find(|parameter| ctx.text(*parameter, "Name") == name)
+        ctx.kids_named(parameters, "TypeParameter")
+            .find(|parameter| ctx.text(*parameter, "Name") == name)
     })
 }
 
 fn unused_type_parameters(ctx: &Ctx, scope: u32) -> bool {
-    let seen: Vec<u32> = ctx.below(scope).filter(|at| outside_modifiers(ctx, scope, *at)).collect();
+    let seen: Vec<u32> = ctx
+        .below(scope)
+        .filter(|at| outside_modifiers(ctx, scope, *at))
+        .collect();
     let mut parameters: Vec<u32> = seen.iter().copied().filter(|at| ctx.is(*at, "TypeParameter")).collect();
     for &written in seen.iter().filter(|at| ctx.is(**at, "ClassType")) {
         if let Some(parameter) = named_parameter(ctx, written) {
@@ -77,7 +83,9 @@ fn private(ctx: &Ctx, declaration: u32) -> bool {
 
 /// PMD looks for uses with `getRoot().descendants()`, which does not enter nested types or lambdas.
 fn used(ctx: &Ctx, declaration: u32) -> bool {
-    let Some(name) = ctx.class_name(declaration) else { return false };
+    let Some(name) = ctx.class_name(declaration) else {
+        return false;
+    };
     ctx.descendants(0)
         .into_iter()
         .filter(|at| ctx.is(*at, "ClassType"))

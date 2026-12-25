@@ -39,7 +39,12 @@ pub(super) struct Info {
 
 impl Info {
     pub fn new() -> Info {
-        Info { min: 0, max: 0, bounded: true, fixed: true }
+        Info {
+            min: 0,
+            max: 0,
+            bounded: true,
+            fixed: true,
+        }
     }
 }
 

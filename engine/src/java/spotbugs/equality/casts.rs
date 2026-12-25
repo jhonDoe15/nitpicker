@@ -1,8 +1,8 @@
 //! BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS: `equals(Object)` casts its argument before anything has tested the
 //! argument's class, outside a `try` that handles the failure.
+use super::super::classes::{Shape, lines};
 use super::super::{Context, names, place};
 use super::equals::{is, methods, takes};
-use super::super::classes::{Shape, lines};
 use crate::engine::source::{ancestor, children, named_children, walk};
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::unwrap;
@@ -30,7 +30,10 @@ impl<'t> Walk<'_, '_, 't> {
     /// A call that tests the argument's class: `o.getClass()`, `c.isInstance(o)` or `super.equals(o)`.
     fn tests(&self, call: Node) -> bool {
         let name = call.child_by_field_name("name").map(|name| self.context.text(name));
-        let arguments = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+        let arguments = call
+            .child_by_field_name("arguments")
+            .map(named_children)
+            .unwrap_or_default();
         let object = call.child_by_field_name("object");
         match name {
             Some("getClass") => object.is_some_and(|object| self.alias(object)),
@@ -44,14 +47,18 @@ impl<'t> Walk<'_, '_, 't> {
     }
 
     fn casts(&self, cast: Node) -> bool {
-        let target = cast.child_by_field_name("type").and_then(|written| self.context.resolver.type_node(written));
+        let target = cast
+            .child_by_field_name("type")
+            .and_then(|written| self.context.resolver.type_node(written));
         let argument = cast.child_by_field_name("value").is_some_and(|value| self.alias(value));
         argument && target.is_some_and(|kind| !is(&kind, OBJECT))
     }
 
     /// The first type pattern of a `switch` on the argument, which javac writes as a cast.
     fn pattern(&self, switch: Node<'t>) -> Option<Node<'t>> {
-        let on = switch.child_by_field_name("condition").is_some_and(|condition| self.alias(condition));
+        let on = switch
+            .child_by_field_name("condition")
+            .is_some_and(|condition| self.alias(condition));
         let mut found = None;
         walk(switch, |part| {
             if found.is_none() && matches!(part.kind(), "type_pattern" | "record_pattern") {
@@ -112,8 +119,15 @@ impl<'t> Walk<'_, '_, 't> {
 
 /// The line javac gives the code of the statement that holds the cast.
 fn line_of(context: &Context, cast: Node) -> usize {
-    let holders = ["local_variable_declaration", "expression_statement", "return_statement", "if_statement"];
-    let Some(statement) = ancestor(cast, &holders) else { return context.line(cast) };
+    let holders = [
+        "local_variable_declaration",
+        "expression_statement",
+        "return_statement",
+        "if_statement",
+    ];
+    let Some(statement) = ancestor(cast, &holders) else {
+        return context.line(cast);
+    };
     if statement.kind() == "local_variable_declaration" {
         let declarator = ancestor(cast, &["variable_declarator"]).and_then(|part| part.child_by_field_name("name"));
         return declarator.map_or_else(|| context.line(statement), |name| context.line(name));
@@ -136,13 +150,27 @@ pub fn check(context: &Context, shape: &Shape) {
         };
         let parameter = context.text(argument).to_string();
         let aliases = HashSet::from([parameter.clone()]);
-        let mut found = Walk { context, aliases, parameter, tested: false, cast: None };
+        let mut found = Walk {
+            context,
+            aliases,
+            parameter,
+            tested: false,
+            cast: None,
+        };
         found.visit(body, false);
         let Some(cast) = found.cast else { continue };
         let short = names::short(&binary).to_string();
         let message = format!("Equals method for {binary} assumes the argument is of type {short}");
         let place = place::function(&format!("{binary}.equals(Object)"));
         let arguments = vec![binary.clone(), short];
-        context.report_listed(PATTERNS[0], method, line_of(context, cast), message, place, 2, arguments);
+        context.report_listed(
+            PATTERNS[0],
+            method,
+            line_of(context, cast),
+            message,
+            place,
+            2,
+            arguments,
+        );
     }
 }

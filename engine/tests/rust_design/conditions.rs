@@ -76,10 +76,23 @@ impl<'a, T: Clone> Shown<'a, T> {
 #[test]
 fn fields_of_fields_and_comparisons_with_a_constant_are_read() {
     let limits = "cache.limits.soft && !cache.limits.names.is_empty()";
-    each("deep", limits, &["let l = other.limits(); !l.names.is_empty() && l.soft"], 2);
+    each(
+        "deep",
+        limits,
+        &["let l = other.limits(); !l.names.is_empty() && l.soft"],
+        2,
+    );
     let kind = "cache.kind == Kind::Disk && cache.size != 0";
-    each("constant", kind, &["other.size != 0 && crate::Kind::Disk == other.kind"], 2);
-    let others = ["cache.kind == Kind::Memory && cache.size != 0", "cache.kind == Kind::Disk && cache.size != 1"];
+    each(
+        "constant",
+        kind,
+        &["other.size != 0 && crate::Kind::Disk == other.kind"],
+        2,
+    );
+    let others = [
+        "cache.kind == Kind::Memory && cache.size != 0",
+        "cache.kind == Kind::Disk && cache.size != 1",
+    ];
     each("other-constant", kind, &others, 0);
 }
 
@@ -113,14 +126,25 @@ fn tests_examples_and_generated_files_are_left_alone() {
         ("tests/all.rs", copy.clone()),
         ("src/b.rs", format!("// @generated\n{copy}")),
         ("src/b.rs", format!("#[cfg(test)]\nmod tests {{\n{copy}}}\n")),
-        ("src/b.rs", format!("#[cfg(test)]\n{}", copy.replace("use crate::*;\n", ""))),
+        (
+            "src/b.rs",
+            format!("#[cfg(test)]\n{}", copy.replace("use crate::*;\n", "")),
+        ),
     ];
     for (at, (file, text)) in quiet.iter().enumerate() {
-        let files = [("src/lib.rs", CACHE), ("src/a.rs", copy.as_str()), (*file, text.as_str())];
+        let files = [
+            ("src/lib.rs", CACHE),
+            ("src/a.rs", copy.as_str()),
+            (*file, text.as_str()),
+        ];
         assert_eq!(found(&format!("quiet-{at}"), &files), [], "{file} {at}");
     }
     let twice = format!("{CACHE}#[cfg(unix)]\npub struct Cache;\n");
-    let files = [("src/lib.rs", twice.as_str()), ("src/a.rs", copy.as_str()), ("src/b.rs", copy.as_str())];
+    let files = [
+        ("src/lib.rs", twice.as_str()),
+        ("src/a.rs", copy.as_str()),
+        ("src/b.rs", copy.as_str()),
+    ];
     assert_eq!(found("declared-twice", &files), []);
 }
 
@@ -137,11 +161,26 @@ fn a_method_that_answers_it_is_named_and_not_reported() {
         assert_eq!((rows[0].0.as_str(), rows[0].1), ("src/a.rs", 3));
         rows[0].2.clone()
     };
-    let same = named("home", "pub(crate) fn live(&self) -> bool { self.enabled() || self.bypassing() }");
-    assert!(same.contains("`Cache::live()` in src/lib.rs already decides it; call that"), "{same}");
-    let opposite = named("opposite", "pub fn off(&self) -> bool { !(self.enabled() || self.bypassing()) }");
-    assert!(opposite.contains("`Cache::off()` in src/lib.rs decides the opposite; call it with `!`"), "{opposite}");
-    let nearby = named("nearby", "fn live(&self) -> bool { return self.enabled() || self.bypassing(); }");
+    let same = named(
+        "home",
+        "pub(crate) fn live(&self) -> bool { self.enabled() || self.bypassing() }",
+    );
+    assert!(
+        same.contains("`Cache::live()` in src/lib.rs already decides it; call that"),
+        "{same}"
+    );
+    let opposite = named(
+        "opposite",
+        "pub fn off(&self) -> bool { !(self.enabled() || self.bypassing()) }",
+    );
+    assert!(
+        opposite.contains("`Cache::off()` in src/lib.rs decides the opposite; call it with `!`"),
+        "{opposite}"
+    );
+    let nearby = named(
+        "nearby",
+        "fn live(&self) -> bool { return self.enabled() || self.bypassing(); }",
+    );
     assert!(nearby.contains("already decides it; call that"), "{nearby}");
     let partly = "pub fn act(&self, on: bool) -> bool { self.enabled() || self.bypassing() }";
     assert_eq!(advised("partly", partly, SAME).len(), 2);
@@ -172,11 +211,19 @@ fn a_method_is_offered_only_where_its_visibility_reaches() {
         let body = "self.enabled() || self.bypassing()";
         format!("use crate::*;\nimpl Cache {{ {reach} fn live(&self) -> bool {{ {body} }} }}\n")
     };
-    let cases = [("pub(super)", "src/b.rs", false), ("pub(super)", "src/a/two.rs", true), ("", "src/a/two.rs", false)];
+    let cases = [
+        ("pub(super)", "src/b.rs", false),
+        ("pub(super)", "src/a/two.rs", true),
+        ("", "src/a/two.rs", false),
+    ];
     for (at, (reach, caller, usable)) in cases.into_iter().enumerate() {
         let home = written(reach);
         let folder = "pub mod one;\npub mod two;\n";
-        let mut files = vec![("src/lib.rs", CACHE), ("src/a/mod.rs", folder), ("src/a/one.rs", home.as_str())];
+        let mut files = vec![
+            ("src/lib.rs", CACHE),
+            ("src/a/mod.rs", folder),
+            ("src/a/one.rs", home.as_str()),
+        ];
         files.push((caller, copy.as_str()));
         let rows = found(&format!("reach-{at}"), &files);
         assert_eq!(rows.len(), 1, "{rows:?}");
@@ -195,16 +242,28 @@ fn names_that_a_function_declares_are_not_those_of_the_module() {
         (user(limited), user(&format!("const LIMIT: u32 = 2; {limited}")), 0),
         (counted.clone(), counted.clone(), 2),
         (counted.clone(), counted.replace("check(", "check<const N: u32>("), 0),
-        (user("let c = held(); c.enabled() || c.bypassing()"), user("let c = held(); c.enabled() || c.bypassing()"), 2),
+        (
+            user("let c = held(); c.enabled() || c.bypassing()"),
+            user("let c = held(); c.enabled() || c.bypassing()"),
+            2,
+        ),
         (
             user("let c = held(); c.enabled() || c.bypassing()"),
             user("struct Other; fn held() -> Other { Other } let c = held(); c.enabled() || c.bypassing()"),
             0,
         ),
-        (user(SAME), user(&format!("struct Cache; let cache: Cache = Cache; {SAME}")), 0),
+        (
+            user(SAME),
+            user(&format!("struct Cache; let cache: Cache = Cache; {SAME}")),
+            0,
+        ),
     ];
     for (at, (first, second, expected)) in pairs.into_iter().enumerate() {
-        let files = [("src/lib.rs", lib.as_str()), ("src/a.rs", &first), ("src/b.rs", &second)];
+        let files = [
+            ("src/lib.rs", lib.as_str()),
+            ("src/a.rs", &first),
+            ("src/b.rs", &second),
+        ];
         assert_eq!(found(&format!("local-{at}"), &files).len(), expected, "{second}");
     }
 }
@@ -217,13 +276,21 @@ fn a_constant_or_a_method_with_two_declarations_decides_nothing() {
         format!("const LIMIT: u32 = {limit};\n{asked}fn main() {{}}\n")
     };
     let (one, two) = (program(1), program(2));
-    let files = [("src/lib.rs", CACHE), ("src/bin/one.rs", one.as_str()), ("src/bin/two.rs", two.as_str())];
+    let files = [
+        ("src/lib.rs", CACHE),
+        ("src/bin/one.rs", one.as_str()),
+        ("src/bin/two.rs", two.as_str()),
+    ];
     assert_eq!(found("two-programs", &files), []);
     let methods = "pub fn on(&self) -> bool { true } pub fn off(&self) -> bool { true }";
     let lib = format!("{CACHE}pub struct W<T>(T);\nimpl W<u8> {{ {methods} }}\nimpl W<u16> {{ {methods} }}\n");
     let asked = |kind: &str| format!("use crate::*;\npub fn check(w: &W<{kind}>) -> bool {{ w.on() || w.off() }}\n");
     let (one, two) = (asked("u8"), asked("u16"));
-    let files = [("src/lib.rs", lib.as_str()), ("src/a.rs", one.as_str()), ("src/b.rs", two.as_str())];
+    let files = [
+        ("src/lib.rs", lib.as_str()),
+        ("src/a.rs", one.as_str()),
+        ("src/b.rs", two.as_str()),
+    ];
     assert_eq!(found("specialised", &files), []);
 }
 
@@ -248,21 +315,36 @@ pub struct Around<T> { pub it: T, pub on: bool }
     ];
     for (at, body) in bodies.iter().enumerate() {
         let text = user(body).replace("cache: &Cache", "guard: Guard, around: Around<Cache>, cache: &Cache");
-        let files = [("src/lib.rs", lib.as_str()), ("src/a.rs", text.as_str()), ("src/b.rs", text.as_str())];
+        let files = [
+            ("src/lib.rs", lib.as_str()),
+            ("src/a.rs", text.as_str()),
+            ("src/b.rs", text.as_str()),
+        ];
         assert_eq!(found(&format!("through-{at}"), &files), [], "{body}");
     }
 }
 
 #[test]
 fn a_comment_stays_out_of_the_message() {
-    let (a, b) = (user("cache.enabled() // why\n || cache /* é */ .bypassing()"), user(SAME));
+    let (a, b) = (
+        user("cache.enabled() // why\n || cache /* é */ .bypassing()"),
+        user(SAME),
+    );
     let rows = found("comments", &[("src/lib.rs", CACHE), ("src/a.rs", &a), ("src/b.rs", &b)]);
-    assert!(rows[0].2.starts_with("`cache.enabled() || cache .bypassing()`"), "{rows:?}");
+    assert!(
+        rows[0].2.starts_with("`cache.enabled() || cache .bypassing()`"),
+        "{rows:?}"
+    );
 }
 
 #[test]
 fn a_long_function_is_read_in_a_short_time() {
-    let line = |at: usize| format!("let y{at} = y{}; let x = y{at}.enabled() || y{at}.bypassing();\n", at - 1);
+    let line = |at: usize| {
+        format!(
+            "let y{at} = y{}; let x = y{at}.enabled() || y{at}.bypassing();\n",
+            at - 1
+        )
+    };
     let aliases: String = (1..3000).map(line).collect();
     let steps = "stats.add(1);\n".repeat(4000);
     let text = user(&format!("let y0 = cache;\n{aliases}{steps}true"));

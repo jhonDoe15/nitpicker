@@ -19,5 +19,11 @@ pub struct Cases {
 }
 
 pub fn case(name: &'static str, files: &[(&str, &str)]) -> Case {
-    Case { name, files: files.iter().map(|(path, text)| (path.to_string(), text.to_string())).collect() }
+    Case {
+        name,
+        files: files
+            .iter()
+            .map(|(path, text)| (path.to_string(), text.to_string()))
+            .collect(),
+    }
 }

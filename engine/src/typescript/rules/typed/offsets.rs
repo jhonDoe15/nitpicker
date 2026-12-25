@@ -11,7 +11,10 @@ impl Utf16 {
     pub fn of(text: &str) -> Utf16 {
         let mark = u32::from(text.starts_with('\u{feff}'));
         if text.is_ascii() {
-            return Utf16 { units: Vec::new(), mark };
+            return Utf16 {
+                units: Vec::new(),
+                mark,
+            };
         }
         let mut units = vec![0; text.len() + 1];
         let mut counted = 0;
@@ -24,7 +27,11 @@ impl Utf16 {
     }
 
     pub fn at(&self, offset: u32) -> u32 {
-        let counted = if self.units.is_empty() { offset } else { self.units[offset as usize] };
+        let counted = if self.units.is_empty() {
+            offset
+        } else {
+            self.units[offset as usize]
+        };
         counted.saturating_sub(self.mark)
     }
 }

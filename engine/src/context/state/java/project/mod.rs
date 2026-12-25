@@ -39,7 +39,11 @@ fn unit(request: &Request, relative: &str) -> Option<Unit> {
         .filter(|_| inside)
         .filter(|file| crate::engine::guard::within_limit(&file.tree))
         .filter(|file| !java.broken(file))?;
-    Some(Unit { relative: relative.to_string(), scope: FileScope::of(&file), file })
+    Some(Unit {
+        relative: relative.to_string(),
+        scope: FileScope::of(&file),
+        file,
+    })
 }
 
 struct Owned {
@@ -48,7 +52,10 @@ struct Owned {
 }
 
 fn targets(accesses: &[Access]) -> HashMap<usize, String> {
-    accesses.iter().filter_map(|access| Some((access.node.id(), access.target.clone()?))).collect()
+    accesses
+        .iter()
+        .filter_map(|access| Some((access.node.id(), access.target.clone()?)))
+        .collect()
 }
 
 fn lower(units: &[Unit], targets: &[HashMap<usize, String>], project: &JavaProject) -> Vec<Owned> {
@@ -57,7 +64,11 @@ fn lower(units: &[Unit], targets: &[HashMap<usize, String>], project: &JavaProje
         .zip(targets)
         .enumerate()
         .flat_map_iter(|(at, (unit, targets))| {
-            let project = owners::Project { scope: &unit.scope, targets, index: &project.index };
+            let project = owners::Project {
+                scope: &unit.scope,
+                targets,
+                index: &project.index,
+            };
             let found = owners::lowered(&unit.file, Some(&project));
             found.into_iter().map(move |lowered| Owned { unit: at, lowered })
         })
@@ -87,7 +98,9 @@ fn visit(
 ) -> Vec<Joined> {
     let mut touched: BTreeMap<usize, Vec<&Access>> = BTreeMap::new();
     for access in accesses {
-        let Some(owner) = access.target.as_deref().and_then(|target| owners.get(target)) else { continue };
+        let Some(owner) = access.target.as_deref().and_then(|target| owners.get(target)) else {
+            continue;
+        };
         touched.entry(*owner).or_default().push(access);
     }
     let _parents = ParentTable::of(unit.file.tree.root_node());
@@ -96,8 +109,13 @@ fn visit(
         .map(|(owner, accesses)| {
             let Owned { unit: home, lowered } = &owned[owner];
             let own = *home == at;
-            let hits: Vec<Hit> =
-                accesses.iter().map(|access| Hit { node: access.node, name: access.name.clone() }).collect();
+            let hits: Vec<Hit> = accesses
+                .iter()
+                .map(|access| Hit {
+                    node: access.node,
+                    name: access.name.clone(),
+                })
+                .collect();
             let described = external::Owner {
                 name: &lowered.declared.name,
                 full_name: lowered.full_name.as_deref().unwrap_or_default(),
@@ -110,21 +128,36 @@ fn visit(
                 external.accounted.contains(&id) || (own && lowered.accounted.contains(&id))
             };
             let written = accesses.iter().filter(|access| access.written);
-            let missed = written.filter(|access| !reached(access)).map(|access| access.name.clone()).collect();
-            Joined { owner, external, missed }
+            let missed = written
+                .filter(|access| !reached(access))
+                .map(|access| access.name.clone())
+                .collect();
+            Joined {
+                owner,
+                external,
+                missed,
+            }
         })
         .collect()
 }
 
 fn join(owned: &mut [Owned], units: &[Unit], accesses: &[Vec<Access>], targets: &[HashMap<usize, String>]) {
-    let names = owned.iter().enumerate().filter_map(|(at, one)| Some((one.lowered.full_name.as_deref()?, at)));
+    let names = owned
+        .iter()
+        .enumerate()
+        .filter_map(|(at, one)| Some((one.lowered.full_name.as_deref()?, at)));
     let owners: HashMap<&str, usize> = names.collect();
     let joined: Vec<Vec<Joined>> = units
         .par_iter()
         .enumerate()
         .map(|(at, unit)| visit(at, unit, &accesses[at], &targets[at], &owners, owned, units))
         .collect();
-    for Joined { owner, external, missed } in joined.into_iter().flatten() {
+    for Joined {
+        owner,
+        external,
+        missed,
+    } in joined.into_iter().flatten()
+    {
         let lowered = &mut owned[owner].lowered;
         for name in missed {
             open(lowered, &name, Open::Unrecognised);
@@ -145,7 +178,11 @@ struct Unresolved {
 impl Unresolved {
     fn add(&mut self, accesses: &[Access]) {
         for access in accesses.iter().filter(|access| access.target.is_none()) {
-            let names = if access.written { &mut self.written } else { &mut self.read };
+            let names = if access.written {
+                &mut self.written
+            } else {
+                &mut self.read
+            };
             names.insert(access.name.clone());
         }
     }
@@ -225,10 +262,16 @@ pub fn read(request: &Request) -> (Vec<(String, Vec<Declared>)>, Vec<Value>) {
         }
         states[unit].1.push(lowered.finish());
     }
-    let hand_backs = broken.iter().map(|file| fact_hand_back(file, Reason::Unparsed, None)).collect();
+    let hand_backs = broken
+        .iter()
+        .map(|file| fact_hand_back(file, Reason::Unparsed, None))
+        .collect();
     (states, hand_backs)
 }
 
 pub(super) fn reflective(file: &SourceFile) -> bool {
-    REFLECTION.iter().chain(&["getFields", "getField("]).any(|name| file.text.contains(name))
+    REFLECTION
+        .iter()
+        .chain(&["getFields", "getField("])
+        .any(|name| file.text.contains(name))
 }

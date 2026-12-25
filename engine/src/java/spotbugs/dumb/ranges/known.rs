@@ -92,11 +92,9 @@ impl<'c, 'a> Known<'c, 'a> {
     fn given(&self, node: Node, wide: bool) -> Option<Vec<Given<'a>>> {
         let key = field_key(self.context, node)?;
         let class = *self.context.classes.get(&key.0)?;
-        let body = class.child_by_field_name("body").or_else(|| {
-            children(class)
-                .into_iter()
-                .find(|part| part.kind() == "class_body")
-        })?;
+        let body = class
+            .child_by_field_name("body")
+            .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))?;
         let member = children(body).into_iter().find(|member| {
             let named = |part: &Node| {
                 part.child_by_field_name("name")
@@ -105,9 +103,7 @@ impl<'c, 'a> Known<'c, 'a> {
             matches!(member.kind(), "field_declaration" | "constant_declaration")
                 && declarators(*member).iter().any(named)
         })?;
-        if member.kind() == "constant_declaration"
-            || has_modifier(member, "public")
-            || has_modifier(member, "volatile")
+        if member.kind() == "constant_declaration" || has_modifier(member, "public") || has_modifier(member, "volatile")
         {
             return None;
         }
@@ -141,19 +137,13 @@ impl<'c, 'a> Known<'c, 'a> {
     }
 
     /// One answer when every value agrees, worked out by `of`.
-    fn agreed<T: PartialEq>(
-        &self,
-        values: Vec<Given<'a>>,
-        of: &dyn Fn(Node<'a>) -> Option<T>,
-    ) -> Option<T> {
+    fn agreed<T: PartialEq>(&self, values: Vec<Given<'a>>, of: &dyn Fn(Node<'a>) -> Option<T>) -> Option<T> {
         let mut answers = values.into_iter().map(|given| match given {
             Given::Value(value) => of(value),
             Given::Default | Given::Unknown => None,
         });
         let first = answers.next()??;
-        answers
-            .all(|answer| answer.as_ref() == Some(&first))
-            .then_some(first)
+        answers.all(|answer| answer.as_ref() == Some(&first)).then_some(first)
     }
 
     /// The values a local holds at a use, each store as its stored value.
@@ -166,21 +156,17 @@ impl<'c, 'a> Known<'c, 'a> {
         let (writes, declared) = locals.as_ref();
         let found = reaching(node, writes, body);
         let covered = found.first().is_some_and(|store| {
-            store.end_byte() <= node.start_byte()
-                && always_before(*store, node, body)
-                && same_arm(*store, node)
+            store.end_byte() <= node.start_byte() && always_before(*store, node, body) && same_arm(*store, node)
         });
         let declared = declared.iter().any(|end| *end <= node.start_byte());
         let incoming = (!covered && !declared).then_some(Given::Unknown);
         let held: Vec<Given> = found
             .into_iter()
             .map(|store| match store.kind() {
-                "variable_declarator" => store
-                    .child_by_field_name("value")
-                    .map_or(Given::Unknown, Given::Value),
-                "assignment_expression" if operator(self.context, store) == "=" => store
-                    .child_by_field_name("right")
-                    .map_or(Given::Unknown, Given::Value),
+                "variable_declarator" => store.child_by_field_name("value").map_or(Given::Unknown, Given::Value),
+                "assignment_expression" if operator(self.context, store) == "=" => {
+                    store.child_by_field_name("right").map_or(Given::Unknown, Given::Value)
+                }
                 // A compound store or `++`/`--` is judged as a value by `number_at`; the other kinds give None.
                 "assignment_expression" | "update_expression" => Given::Value(store),
                 _ => Given::Unknown,
@@ -197,8 +183,7 @@ impl<'c, 'a> Known<'c, 'a> {
         if let Some(found) = self.locals.borrow().get(&key) {
             return found.clone();
         }
-        let own =
-            |part: Node| ancestor(part, OWNERS).is_some_and(|around| around.id() == body.id());
+        let own = |part: Node| ancestor(part, OWNERS).is_some_and(|around| around.id() == body.id());
         let found: Vec<Node> = writes(self.context, body, name)
             .into_iter()
             .filter(|part| own(*part))
@@ -281,10 +266,7 @@ impl<'c, 'a> Known<'c, 'a> {
         match node.kind() {
             "cast_expression" => {
                 let value = self.number_at(node.child_by_field_name("value")?, depth + 1)?;
-                match node
-                    .child_by_field_name("type")
-                    .map(|kind| self.context.text(kind))
-                {
+                match node.child_by_field_name("type").map(|kind| self.context.text(kind)) {
                     Some("int") => Some(value),
                     Some("short") => Some(i32::from(value as i16)),
                     Some("char") => Some(i32::from(value as u16)),
@@ -305,9 +287,7 @@ impl<'c, 'a> Known<'c, 'a> {
                     .filter(|kind| matches!(kind, crate::java::types::model::Type::Array(_)))?;
                 self.length_at(object, depth + 1)
             }
-            _ => self.followed(node, depth, Some(0), true, &|value, depth| {
-                self.number_at(value, depth)
-            }),
+            _ => self.followed(node, depth, Some(0), true, &|value, depth| self.number_at(value, depth)),
         }
     }
 
@@ -318,13 +298,13 @@ impl<'c, 'a> Known<'c, 'a> {
         let (target, operand, op) = if node.kind() == "update_expression" {
             let part = |kind: &str| children(node).into_iter().any(|part| part.kind() == kind);
             let postfix = children(node).first().is_some_and(|first| first.kind() == "identifier");
-            let unused = parent(node).is_some_and(|up| {
-                matches!(up.kind(), "expression_statement" | "for_statement")
-            });
+            let unused = parent(node).is_some_and(|up| matches!(up.kind(), "expression_statement" | "for_statement"));
             if postfix && !unused {
                 return None;
             }
-            let target = named_children(node).into_iter().find(|part| part.kind() == "identifier")?;
+            let target = named_children(node)
+                .into_iter()
+                .find(|part| part.kind() == "identifier")?;
             (target, None, if part("++") { "+=" } else { "-=" })
         } else {
             let op = operator(self.context, node);
@@ -387,9 +367,7 @@ impl<'c, 'a> Known<'c, 'a> {
                 self.number_at(size.named_child(0)?, depth + 1)
             }
             "cast_expression" => self.length_at(node.child_by_field_name("value")?, depth + 1),
-            _ => self.followed(node, depth, None, true, &|value, depth| {
-                self.length_at(value, depth)
-            }),
+            _ => self.followed(node, depth, None, true, &|value, depth| self.length_at(value, depth)),
         }
     }
 
@@ -419,9 +397,7 @@ impl<'c, 'a> Known<'c, 'a> {
                 }
                 if name == "toString" && object.kind() == "object_creation_expression" {
                     let built = self.context.resolver.resolve_constructor(object)?;
-                    let arguments = object
-                        .child_by_field_name("arguments")
-                        .map(named_children)?;
+                    let arguments = object.child_by_field_name("arguments").map(named_children)?;
                     let [argument] = arguments[..] else {
                         return None;
                     };
@@ -441,9 +417,7 @@ impl<'c, 'a> Known<'c, 'a> {
                 }
             }
             "cast_expression" => self.text_at(node.child_by_field_name("value")?, depth + 1),
-            _ => self.followed(node, depth, None, false, &|value, depth| {
-                self.text_at(value, depth)
-            }),
+            _ => self.followed(node, depth, None, false, &|value, depth| self.text_at(value, depth)),
         }
     }
 }
@@ -451,9 +425,7 @@ impl<'c, 'a> Known<'c, 'a> {
 /// Whether no `if` or `?:` around both puts the store and the use on different arms.
 fn same_arm(store: Node, usage: Node) -> bool {
     let inside = |part: Option<Node>, node: Node| {
-        part.is_some_and(|part| {
-            part.start_byte() <= node.start_byte() && node.end_byte() <= part.end_byte()
-        })
+        part.is_some_and(|part| part.start_byte() <= node.start_byte() && node.end_byte() <= part.end_byte())
     };
     let mut at = parent(store);
     while let Some(node) = at {
@@ -462,9 +434,7 @@ fn same_arm(store: Node, usage: Node) -> bool {
                 node.child_by_field_name("consequence"),
                 node.child_by_field_name("alternative"),
             ];
-            if arms
-                .iter()
-                .any(|arm| inside(*arm, store) && !inside(*arm, usage))
+            if arms.iter().any(|arm| inside(*arm, store) && !inside(*arm, usage))
                 && arms.iter().any(|arm| inside(*arm, usage))
             {
                 return false;

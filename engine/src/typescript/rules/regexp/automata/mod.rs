@@ -4,10 +4,10 @@ pub mod dfa;
 pub mod languages;
 pub mod nfa;
 pub mod parser;
-pub mod transform;
-pub mod tree;
 #[cfg(test)]
 mod tests;
+pub mod transform;
+pub mod tree;
 
 use crate::typescript::rules::regexp::ast::Id;
 use nfa::{Factory, Graph, Unsupported};
@@ -25,7 +25,10 @@ const LIMIT: usize = 1000;
 
 /// `toNfa` of `canAbsorbElementFormal`: the element parsed and built with node limits of 1000.
 fn element_nfa(graph: &mut Graph, parser: &mut Parser, id: Id) -> Result<nfa::Nfa, Fail> {
-    let options = Options { max_nodes: LIMIT, ..Options::new(Backreferences::Throw, Assertions::Throw) };
+    let options = Options {
+        max_nodes: LIMIT,
+        ..Options::new(Backreferences::Throw, Assertions::Throw)
+    };
     let expression = parser.parse(id, options)?;
     let mut factory = Factory::new(LIMIT);
     let unsupported = (Unsupported::Throw, Unsupported::Throw);

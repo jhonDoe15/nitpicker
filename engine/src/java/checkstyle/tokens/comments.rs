@@ -63,8 +63,5 @@ fn line_content(file: &SourceFile, node: Node) -> String {
 }
 
 fn starts_without_space(content: &str) -> bool {
-    !content.starts_with(' ')
-        && !content.starts_with('/')
-        && content != "\n"
-        && !content.ends_with("//\n")
+    !content.starts_with(' ') && !content.starts_with('/') && content != "\n" && !content.ends_with("//\n")
 }

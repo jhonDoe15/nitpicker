@@ -23,7 +23,10 @@ fn takes_from(code: &Module, used: Id) -> bool {
     match code.kind(above) {
         Kind::Index { object, .. } => *object == used,
         Kind::Member { name, .. } => TAKES.contains(&name.as_str()) || runs_for_each(name),
-        Kind::Loop { turns: Turns::Of { list, .. }, .. } => *list == used,
+        Kind::Loop {
+            turns: Turns::Of { list, .. },
+            ..
+        } => *list == used,
         Kind::Array(_) => true,
         _ => false,
     }
@@ -31,7 +34,9 @@ fn takes_from(code: &Module, used: Id) -> bool {
 
 /// The value is an element of the list itself, so putting it back adds no place.
 fn is_own(code: &Module, value: Id, list: Symbol) -> bool {
-    let Kind::Name(symbol) = code.kind(value) else { return false };
+    let Kind::Name(symbol) = code.kind(value) else {
+        return false;
+    };
     code.symbols[*symbol].sources.iter().any(|source| {
         let from = match source.from {
             From::Element(id) | From::Key(id) | From::Value(id) => id,
@@ -56,12 +61,21 @@ impl Searches<'_> {
         let mut found = Vec::new();
         for id in running {
             match code.kind(*id) {
-                Kind::Loop { turns: Turns::Of { list, .. }, .. } => {
+                Kind::Loop {
+                    turns: Turns::Of { list, .. },
+                    ..
+                } => {
                     if let Kind::Name(list) = code.kind(*list) {
-                        found.push(Visit { list: *list, region: *id });
+                        found.push(Visit {
+                            list: *list,
+                            region: *id,
+                        });
                     }
                 }
-                Kind::Loop { turns: Turns::Test { .. }, .. } => {
+                Kind::Loop {
+                    turns: Turns::Test { .. },
+                    ..
+                } => {
                     let named: BTreeSet<Symbol> = code
                         .run_in(*id)
                         .into_iter()
@@ -79,7 +93,10 @@ impl Searches<'_> {
                         && let (Kind::Name(list), Some(first)) = (code.kind(*object), given.first())
                         && matches!(code.kind(first.value), Kind::Function(_))
                     {
-                        found.push(Visit { list: *list, region: first.value });
+                        found.push(Visit {
+                            list: *list,
+                            region: first.value,
+                        });
                     }
                 }
                 _ => {}
@@ -108,7 +125,9 @@ impl Searches<'_> {
         for id in self.running(module, visit.region) {
             match code.kind(id) {
                 Kind::Call { callee, given, .. } => {
-                    let Kind::Member { object, name } = code.kind(*callee) else { continue };
+                    let Kind::Member { object, name } = code.kind(*callee) else {
+                        continue;
+                    };
                     if !is_name(&code, *object, visit.list) {
                         continue;
                     }
@@ -120,7 +139,9 @@ impl Searches<'_> {
                     };
                     for item in added.iter().filter(|item| !is_own(&code, item.value, visit.list)) {
                         let trails = self.flow.trails(module, item.value);
-                        let steps = trails.into_iter().filter(|trail| trail.steps & (NAMED | LOOKED_UP) != 0);
+                        let steps = trails
+                            .into_iter()
+                            .filter(|trail| trail.steps & (NAMED | LOOKED_UP) != 0);
                         let before = over.len();
                         let found: Vec<Origin> = steps.map(|trail| trail.origin).collect();
                         over.extend(found.iter().copied());
@@ -142,8 +163,11 @@ impl Searches<'_> {
                         continue;
                     }
                     let trails = self.flow.trails(module, *value);
-                    let deeper: Vec<Origin> =
-                        trails.iter().filter(|trail| goes_deeper(trail.steps)).map(|trail| trail.origin).collect();
+                    let deeper: Vec<Origin> = trails
+                        .iter()
+                        .filter(|trail| goes_deeper(trail.steps))
+                        .map(|trail| trail.origin)
+                        .collect();
                     many |= !deeper.is_empty();
                     over.extend(deeper);
                 }
@@ -156,18 +180,26 @@ impl Searches<'_> {
     /// The loop goes through all elements of the list, and not only to one of them.
     fn is_list(&self, module: usize, visit: &Visit) -> bool {
         let code = self.flow.world.module(module);
-        code.symbols[visit.list].uses.iter().filter(|used| code.holds(visit.region, **used)).any(|used| {
-            match code.kind(code.parent(*used)) {
-                Kind::Loop { turns: Turns::Of { list, .. }, .. } => list == used,
+        code.symbols[visit.list]
+            .uses
+            .iter()
+            .filter(|used| code.holds(visit.region, **used))
+            .any(|used| match code.kind(code.parent(*used)) {
+                Kind::Loop {
+                    turns: Turns::Of { list, .. },
+                    ..
+                } => list == used,
                 Kind::Member { name, .. } => runs_for_each(name) && !name.starts_with("find"),
                 _ => false,
-            }
-        })
+            })
     }
 
     pub fn worklists(&self, (module, function): Target) -> BTreeSet<Origin> {
         let code = self.flow.world.module(module);
         let running = self.running(module, code.function(function).node);
-        self.visits(module, &running).iter().flat_map(|visit| self.grown(module, visit)).collect()
+        self.visits(module, &running)
+            .iter()
+            .flat_map(|visit| self.grown(module, visit))
+            .collect()
     }
 }

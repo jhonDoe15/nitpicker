@@ -21,7 +21,10 @@ impl Walk<'_> {
         if hold.transaction != read.transaction && hold.transaction.is_some() {
             return false;
         }
-        let shown = hold.keys.iter().any(|(_, value)| value.ways().iter().all(Value::is_key));
+        let shown = hold
+            .keys
+            .iter()
+            .any(|(_, value)| value.ways().iter().all(Value::is_key));
         let same = |(_, held): &(String, Value)| read.keys.iter().any(|(_, key)| key.meets(held));
         let through = |(_, key): &(String, Value)| hold.row.is_some_and(|row| key.comes_from(row));
         let unclear = |(_, key): &(String, Value)| key.ways().iter().any(|way| self.is_unclear(way));
@@ -41,7 +44,9 @@ impl Walk<'_> {
         let read = &self.reads[number];
         let id = read.entity.as_deref().and_then(|entity| self.world.tables.id(entity));
         let of_the_object = |(column, value): &(String, Value)| {
-            let name = id.as_deref().filter(|id| self.is_id(read.entity.as_deref(), id, column));
+            let name = id
+                .as_deref()
+                .filter(|id| self.is_id(read.entity.as_deref(), id, column));
             name.is_some_and(|id| value.meets(&Value::Row(number).field(id)))
         };
         if keys.iter().any(of_the_object) {
@@ -50,7 +55,9 @@ impl Walk<'_> {
         let named = |column: &str| self.key_name(entity, column);
         let of_read = |column: &str| self.key_name(read.entity.as_deref(), column);
         let partner = |(column, value): &(String, Value)| {
-            keys.iter().find(|(other, _)| named(other) == of_read(column)).map(|(_, other)| other.meets(value))
+            keys.iter()
+                .find(|(other, _)| named(other) == of_read(column))
+                .map(|(_, other)| other.meets(value))
         };
         let answers: Vec<Option<bool>> = read.keys.iter().map(partner).collect();
         !answers.is_empty() && answers.iter().all(|answer| *answer == Some(true))

@@ -1,9 +1,15 @@
 //! `toTerm` of `analysis/logic/estree-terms.mts`: an ESTree node as a term, its unmodeled parts kept as source text.
-use super::{json_units, Term};
+use super::{Term, json_units};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::js_number;
 
-const TRANSPARENT: [&str; 5] = ["TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression", "TSTypeAssertion", "TSInstantiationExpression"];
+const TRANSPARENT: [&str; 5] = [
+    "TSAsExpression",
+    "TSNonNullExpression",
+    "TSSatisfiesExpression",
+    "TSTypeAssertion",
+    "TSInstantiationExpression",
+];
 const COMPOSITES: [&str; 11] = [
     "UnaryExpression",
     "BinaryExpression",
@@ -82,7 +88,11 @@ fn decimal_bigint(text: &str) -> String {
             carry /= 10;
         }
     }
-    decimal.iter().rev().map(|digit| char::from_digit(*digit, 10).unwrap_or('0')).collect()
+    decimal
+        .iter()
+        .rev()
+        .map(|digit| char::from_digit(*digit, 10).unwrap_or('0'))
+        .collect()
 }
 
 fn literal_value(node: Node) -> String {
@@ -141,8 +151,14 @@ fn leaf(node: Node, source: &str) -> Term {
         "Identifier" => Term::new("name", node.name().as_deref(), Vec::new()),
         "ThisExpression" => Term::new("this", None, Vec::new()),
         "BreakStatement" | "ContinueStatement" => {
-            let label = node.node("label").and_then(|label| label.name().map(|name| name.into_owned()));
-            Term::new(if node.is("BreakStatement") { "break" } else { "continue" }, label.as_deref(), Vec::new())
+            let label = node
+                .node("label")
+                .and_then(|label| label.name().map(|name| name.into_owned()));
+            Term::new(
+                if node.is("BreakStatement") { "break" } else { "continue" },
+                label.as_deref(),
+                Vec::new(),
+            )
         }
         _ => opaque(node, text_of(source, node)),
     }
@@ -176,11 +192,19 @@ fn composite(node: Node, children: Vec<Term>) -> Term {
             let property = node.node("property");
             let name = property.and_then(|property| property.name()).unwrap_or_default();
             let private = property.is_some_and(|property| property.is("PrivateIdentifier"));
-            Term::new("member", Some(&if private { format!("#{name}") } else { name.into_owned() }), children)
+            Term::new(
+                "member",
+                Some(&if private { format!("#{name}") } else { name.into_owned() }),
+                children,
+            )
         }
         "CallExpression" => Term::new("call", None, children),
         "IfStatement" => {
-            let children = children.into_iter().enumerate().map(|(index, child)| if index == 0 { child } else { as_block(child) }).collect();
+            let children = children
+                .into_iter()
+                .enumerate()
+                .map(|(index, child)| if index == 0 { child } else { as_block(child) })
+                .collect();
             Term::new("if", None, children)
         }
         _ => Term::new("block", None, children),
@@ -188,7 +212,9 @@ fn composite(node: Node, children: Vec<Term>) -> Term {
 }
 
 pub fn text_of<'s>(source: &'s str, node: Node) -> &'s str {
-    source.get(node.start() as usize..node.end() as usize).unwrap_or_default()
+    source
+        .get(node.start() as usize..node.end() as usize)
+        .unwrap_or_default()
 }
 
 /// The term of one node without its parts: an operator, or a leaf. A transparent wrapper with no expression is opaque.
@@ -196,7 +222,11 @@ pub fn shape(node: Node, source: &str) -> Term {
     if is_transparent(node) {
         return opaque(node, text_of(source, node));
     }
-    if is_composite(node) { composite(node, Vec::new()) } else { leaf(node, source) }
+    if is_composite(node) {
+        composite(node, Vec::new())
+    } else {
+        leaf(node, source)
+    }
 }
 
 pub fn to_term(node: Node, source: &str) -> Term {
@@ -205,11 +235,21 @@ pub fn to_term(node: Node, source: &str) -> Term {
 
 /// `toTerm` with `isBoolean`: a node the test accepts is marked as holding a boolean.
 pub fn to_typed_term(node: Node, source: &str, is_boolean: &dyn Fn(Node) -> bool) -> Term {
-    let children: Vec<Term> = parts(node).into_iter().map(|part| to_typed_term(part, source, is_boolean)).collect();
+    let children: Vec<Term> = parts(node)
+        .into_iter()
+        .map(|part| to_typed_term(part, source, is_boolean))
+        .collect();
     if is_transparent(node) {
-        return children.into_iter().next().unwrap_or_else(|| opaque(node, text_of(source, node)));
+        return children
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| opaque(node, text_of(source, node)));
     }
-    let shape = if is_composite(node) { composite(node, children) } else { leaf(node, source) };
+    let shape = if is_composite(node) {
+        composite(node, children)
+    } else {
+        leaf(node, source)
+    };
     let mut placed = shape.placed(Some((node.start(), node.end())));
     placed.boolean = is_boolean(node);
     placed

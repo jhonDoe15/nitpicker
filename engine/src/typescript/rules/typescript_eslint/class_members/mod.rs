@@ -68,12 +68,17 @@ fn is_class(node: Node) -> bool {
 impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
     /// The nearest class around `at` with this name.
     fn class_named(&self, at: At, name: &str) -> Option<At> {
-        self.outwards(at)
-            .find_map(|scope| scope.class.filter(|class| self.classes[*class].name.as_deref() == Some(name)))
+        self.outwards(at).find_map(|scope| {
+            scope
+                .class
+                .filter(|class| self.classes[*class].name.as_deref() == Some(name))
+        })
     }
 
     fn outwards(&self, at: At) -> impl Iterator<Item = &Scope> {
-        std::iter::successors(Some(&self.scopes[at]), |scope| scope.upper.map(|upper| &self.scopes[upper]))
+        std::iter::successors(Some(&self.scopes[at]), |scope| {
+            scope.upper.map(|upper| &self.scopes[upper])
+        })
     }
 
     fn opened(&mut self, scope: Scope) -> At {
@@ -83,9 +88,17 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
 
     fn class_scope(&mut self, node: Node<'v>, upper: At) -> At {
         let name = node.node("id").and_then(|id| id.name()).map(|name| name.into_owned());
-        self.classes.push(Class { name, members: Members::of(node) });
+        self.classes.push(Class {
+            name,
+            members: Members::of(node),
+        });
         let class = Some(self.classes.len() - 1);
-        self.opened(Scope { upper: Some(upper), class, this: class, side: Side::Instance })
+        self.opened(Scope {
+            upper: Some(upper),
+            class,
+            this: class,
+            side: Side::Instance,
+        })
     }
 
     /// The class `this` stands for in a function or static block, and on which side.
@@ -98,16 +111,28 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
             (parent.is("MethodDefinition") || parent.is("PropertyDefinition")) && parent.node("value") == Some(node)
         });
         if let Some(member) = member {
-            return (class, if member.flag("static") { Side::Static } else { Side::Instance });
+            return (
+                class,
+                if member.flag("static") {
+                    Side::Static
+                } else {
+                    Side::Instance
+                },
+            );
         }
         let declared = node
             .nodes("params")
             .first()
             .copied()
             .filter(|first| first.is("Identifier") && first.name().as_deref() == Some("this"));
-        let named =
-            declared.and_then(annotation_of).and_then(annotated_class).filter(|(_, side)| *side == Side::Instance);
-        (named.and_then(|(name, _)| self.class_named(upper, &name)), Side::Instance)
+        let named = declared
+            .and_then(annotation_of)
+            .and_then(annotated_class)
+            .filter(|(_, side)| *side == Side::Instance);
+        (
+            named.and_then(|(name, _)| self.class_named(upper, &name)),
+            Side::Instance,
+        )
     }
 
     /// The class whose members `object.name` reads or writes, with their side.
@@ -124,7 +149,12 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
             return Some((class, Side::Static));
         }
         let variable = self.names.variable_named(object)?;
-        match self.held.entry(variable).or_insert_with(|| held_by(self.names, variable)).clone() {
+        match self
+            .held
+            .entry(variable)
+            .or_insert_with(|| held_by(self.names, variable))
+            .clone()
+        {
             Held::This => self.outwards(at).find_map(|scope| Some((scope.this?, scope.side))),
             Held::Class(name, side) => self.class_named(at, &name).map(|class| (class, side)),
             Held::Unknown => None,
@@ -136,13 +166,17 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
     }
 
     fn member_expression(&mut self, node: Node<'v>, at: At) {
-        let (Some(property), Some(object)) = (node.node("property"), node.node("object")) else { return };
+        let (Some(property), Some(object)) = (node.node("property"), node.node("object")) else {
+            return;
+        };
         if property.is("PrivateIdentifier") {
             return;
         }
         let class = self.class_of(object, at);
         let Some(name) = keys::member_name(property, node.flag("computed")) else {
-            class.into_iter().for_each(|(class, _)| self.classes[class].members.read_all());
+            class
+                .into_iter()
+                .for_each(|(class, _)| self.classes[class].members.read_all());
             return;
         };
         let writes = usage::is_write(node);
@@ -166,7 +200,9 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
     }
 
     fn names_around(&self, at: At) -> Vec<&str> {
-        self.classes_around(at).filter_map(|class| self.classes[class].name.as_deref()).collect()
+        self.classes_around(at)
+            .filter_map(|class| self.classes[class].name.as_deref())
+            .collect()
     }
 
     /// A use of the name on an object that may be of any class around it.
@@ -183,7 +219,9 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
         if declares && parent.node("key") == Some(node) {
             return;
         }
-        let Some(name) = keys::member_name(node, false) else { return };
+        let Some(name) = keys::member_name(node, false) else {
+            return;
+        };
         let reached: Vec<At> = self.outwards(at).filter_map(|scope| scope.this).collect();
         for class in reached {
             for side in [Side::Instance, Side::Static] {
@@ -201,7 +239,10 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
             "PrivateIdentifier" => self.private_name(node, at),
             "ObjectPattern" => self.pattern(node, at),
             "JSXMemberExpression" => {
-                if let Some(name) = node.node("property").and_then(|property| keys::member_name(property, false)) {
+                if let Some(name) = node
+                    .node("property")
+                    .and_then(|property| keys::member_name(property, false))
+                {
                     self.count_around(at, &name.key, false);
                 }
             }
@@ -212,7 +253,12 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
             _ if is_class(node) => return self.class_scope(node, at),
             _ if is_function(node) || node.is("StaticBlock") => {
                 let (this, side) = self.rebound(node, at);
-                return self.opened(Scope { upper: Some(at), class: None, this, side });
+                return self.opened(Scope {
+                    upper: Some(at),
+                    class: None,
+                    this,
+                    side,
+                });
             }
             _ => {}
         }
@@ -225,15 +271,28 @@ pub fn check(context: &mut Context) {
     if !view.nodes().any(is_class) {
         return;
     }
-    let mut walk = Walk { names, scopes: Vec::new(), classes: Vec::new(), held: HashMap::new(), outside: Vec::new() };
-    let outermost = walk.opened(Scope { upper: None, class: None, this: None, side: Side::Instance });
+    let mut walk = Walk {
+        names,
+        scopes: Vec::new(),
+        classes: Vec::new(),
+        held: HashMap::new(),
+        outside: Vec::new(),
+    };
+    let outermost = walk.opened(Scope {
+        upper: None,
+        class: None,
+        this: None,
+        side: Side::Instance,
+    });
     let mut waiting = vec![(view.program(), outermost)];
     while let Some((node, at)) = waiting.pop() {
         let inside = walk.visit(node, at);
         waiting.extend(node.children().into_iter().map(|child| (child, inside)));
     }
     for (key, writes) in std::mem::take(&mut walk.outside) {
-        walk.classes.iter_mut().for_each(|class| class.members.count(&key, writes));
+        walk.classes
+            .iter_mut()
+            .for_each(|class| class.members.count(&key, writes));
     }
     let unused: Vec<(u32, u32, String)> = walk
         .classes

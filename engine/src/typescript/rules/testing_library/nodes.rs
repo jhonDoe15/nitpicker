@@ -3,9 +3,28 @@ use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::{Node, Value};
 
 const VALID_LEFT_HAND_SIDES: [&str; 23] = [
-    "CallExpression", "ClassExpression", "ClassDeclaration", "FunctionExpression", "Literal", "TemplateLiteral", "MemberExpression",
-    "ArrayExpression", "ArrayPattern", "Identifier", "JSXElement", "JSXFragment", "JSXOpeningElement", "MetaProperty", "ObjectExpression",
-    "ObjectPattern", "Super", "ThisExpression", "TSNullKeyword", "TaggedTemplateExpression", "TSNonNullExpression", "TSAsExpression",
+    "CallExpression",
+    "ClassExpression",
+    "ClassDeclaration",
+    "FunctionExpression",
+    "Literal",
+    "TemplateLiteral",
+    "MemberExpression",
+    "ArrayExpression",
+    "ArrayPattern",
+    "Identifier",
+    "JSXElement",
+    "JSXFragment",
+    "JSXOpeningElement",
+    "MetaProperty",
+    "ObjectExpression",
+    "ObjectPattern",
+    "Super",
+    "ThisExpression",
+    "TSNullKeyword",
+    "TaggedTemplateExpression",
+    "TSNonNullExpression",
+    "TSAsExpression",
     "ArrowFunctionExpression",
 ];
 
@@ -30,7 +49,9 @@ pub fn is_kind(node: Option<Node>, kind: &str) -> bool {
 }
 
 pub fn string_literal(node: Option<Node>) -> Option<String> {
-    node.filter(|node| node.is("Literal")).and_then(|node| node.text("value")).map(|value| value.into_owned())
+    node.filter(|node| node.is("Literal"))
+        .and_then(|node| node.text("value"))
+        .map(|value| value.into_owned())
 }
 
 fn quasi(node: Node, field: &str) -> Option<String> {
@@ -45,7 +66,11 @@ fn quasi(node: Node, field: &str) -> Option<String> {
 /// `isStringNode` with `getStringValue`: a string literal, or a template literal of one piece (its raw text).
 pub fn string_node(node: Option<Node>) -> Option<String> {
     let node = node?;
-    if node.is("TemplateLiteral") { quasi(node, "raw") } else { string_literal(Some(node)) }
+    if node.is("TemplateLiteral") {
+        quasi(node, "raw")
+    } else {
+        string_literal(Some(node))
+    }
 }
 
 /// `isSupportedAccessor` with `getAccessorValue`.
@@ -89,7 +114,9 @@ pub fn closest_call(node: Node, restricted: bool) -> Option<Node> {
 }
 
 pub fn closest_of<'v>(node: Node<'v>, wanted: fn(Node) -> bool) -> Option<Node<'v>> {
-    std::iter::once(node).chain(node.ancestors()).find(|candidate| wanted(*candidate))
+    std::iter::once(node)
+        .chain(node.ancestors())
+        .find(|candidate| wanted(*candidate))
 }
 
 pub fn closest_declarator(node: Node) -> Option<Node> {
@@ -138,7 +165,10 @@ pub fn deepest_identifier(node: Option<Node>) -> Option<Node> {
 
 pub fn reference_node(node: Node) -> Node {
     let mut current = node;
-    while let Some(parent) = current.parent().filter(|parent| matches!(parent.kind(), "MemberExpression" | "CallExpression")) {
+    while let Some(parent) = current
+        .parent()
+        .filter(|parent| matches!(parent.kind(), "MemberExpression" | "CallExpression"))
+    {
         current = parent;
     }
     current
@@ -167,22 +197,36 @@ pub fn statement_call(statement: Node) -> Option<Node> {
     match statement.kind() {
         "ExpressionStatement" => call_from(statement.node("expression")),
         "ReturnStatement" => call_from(statement.node("argument")),
-        "VariableDeclaration" => call_from(statement.nodes("declarations").first().and_then(|declaration| declaration.node("init"))),
+        "VariableDeclaration" => call_from(
+            statement
+                .nodes("declarations")
+                .first()
+                .and_then(|declaration| declaration.node("init")),
+        ),
         _ => None,
     }
 }
 
 pub fn is_empty_function(node: Node) -> bool {
-    is_function(node) && node.node("body").is_some_and(|body| body.is("BlockStatement") && body.nodes("body").is_empty())
+    is_function(node)
+        && node
+            .node("body")
+            .is_some_and(|body| body.is("BlockStatement") && body.nodes("body").is_empty())
 }
 
 fn collect_bindings<'v>(pattern: Option<Node<'v>>, found: &mut Vec<Node<'v>>) {
     let Some(pattern) = pattern else { return };
     match pattern.kind() {
         "Identifier" => found.push(pattern),
-        "ObjectPattern" => pattern.nodes("properties").into_iter().for_each(|property| collect_bindings(Some(property), found)),
+        "ObjectPattern" => pattern
+            .nodes("properties")
+            .into_iter()
+            .for_each(|property| collect_bindings(Some(property), found)),
         "Property" => collect_bindings(pattern.node("value"), found),
-        "ArrayPattern" => pattern.nodes("elements").into_iter().for_each(|element| collect_bindings(Some(element), found)),
+        "ArrayPattern" => pattern
+            .nodes("elements")
+            .into_iter()
+            .for_each(|element| collect_bindings(Some(element), found)),
         "RestElement" => collect_bindings(pattern.node("argument"), found),
         "AssignmentPattern" => collect_bindings(pattern.node("left"), found),
         _ => {}

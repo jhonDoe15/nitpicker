@@ -25,7 +25,8 @@ fn run_spotbugs(name: &str, files: &[(&str, &str)]) -> BTreeSet<Row> {
         .status()
         .expect("engine runs");
     assert!(status.success(), "engine failed for {name}");
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let _ = std::fs::remove_dir_all(&dir);
     let prefix = format!("{}/", dir.display());
@@ -45,7 +46,10 @@ fn run_spotbugs(name: &str, files: &[(&str, &str)]) -> BTreeSet<Row> {
 }
 
 fn setters(rows: &BTreeSet<Row>) -> BTreeSet<Row> {
-    rows.iter().filter(|row| row.1 == "ME_ENUM_FIELD_SETTER").cloned().collect()
+    rows.iter()
+        .filter(|row| row.1 == "ME_ENUM_FIELD_SETTER")
+        .cloned()
+        .collect()
 }
 
 #[test]
@@ -109,17 +113,72 @@ public enum E {
 "#;
     let found = setters(&run_spotbugs("classic", &[("p/E.java", src)]));
     let expected: BTreeSet<Row> = [
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 8, "p.E.fallthrough(int, int) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 9, "p.E.fallthrough(int, int) unconditionally sets the field g"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 11, "p.E.fallthrough(int, int) unconditionally sets the field h"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 16, "p.E.breakFirst(int, int) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 24, "p.E.breakLast(int, int) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 25, "p.E.breakLast(int, int) unconditionally sets the field g"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 27, "p.E.breakLast(int, int) unconditionally sets the field h"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 32, "p.E.singleBreakInBlock(int, int) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 34, "p.E.singleBreakInBlock(int, int) unconditionally sets the field h"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 39, "p.E.labeledBreak(int, int) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 46, "p.E.emptySwitch(int, int) unconditionally sets the field f"),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            8,
+            "p.E.fallthrough(int, int) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            9,
+            "p.E.fallthrough(int, int) unconditionally sets the field g",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            11,
+            "p.E.fallthrough(int, int) unconditionally sets the field h",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            16,
+            "p.E.breakFirst(int, int) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            24,
+            "p.E.breakLast(int, int) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            25,
+            "p.E.breakLast(int, int) unconditionally sets the field g",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            27,
+            "p.E.breakLast(int, int) unconditionally sets the field h",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            32,
+            "p.E.singleBreakInBlock(int, int) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            34,
+            "p.E.singleBreakInBlock(int, int) unconditionally sets the field h",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            39,
+            "p.E.labeledBreak(int, int) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            46,
+            "p.E.emptySwitch(int, int) unconditionally sets the field f",
+        ),
     ]
     .into_iter()
     .map(|(f, r, l, m)| (f.to_string(), r.to_string(), l, m.to_string()))
@@ -180,14 +239,54 @@ public enum E {
 "#;
     let found = setters(&run_spotbugs("arrow_expr", &[("p/E.java", src)]));
     let expected: BTreeSet<Row> = [
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 8, "p.E.arrowTwo(int, int) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 16, "p.E.arrowOne(int, int) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 18, "p.E.arrowOne(int, int) unconditionally sets the field h"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 25, "p.E.exprSingle(int, int) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 29, "p.E.exprAssign(int, int) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 36, "p.E.exprTwoWithStore(int, int) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 44, "p.E.exprYieldSingle(int, int) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 46, "p.E.exprYieldSingle(int, int) unconditionally sets the field g"),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            8,
+            "p.E.arrowTwo(int, int) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            16,
+            "p.E.arrowOne(int, int) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            18,
+            "p.E.arrowOne(int, int) unconditionally sets the field h",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            25,
+            "p.E.exprSingle(int, int) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            29,
+            "p.E.exprAssign(int, int) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            36,
+            "p.E.exprTwoWithStore(int, int) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            44,
+            "p.E.exprYieldSingle(int, int) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            46,
+            "p.E.exprYieldSingle(int, int) unconditionally sets the field g",
+        ),
     ]
     .into_iter()
     .map(|(f, r, l, m)| (f.to_string(), r.to_string(), l, m.to_string()))
@@ -264,19 +363,84 @@ public enum E {
 "#;
     let found = setters(&run_spotbugs("types", &[("p/E.java", src)]));
     let expected: BTreeSet<Row> = [
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 16, "p.E.stringEmpty(int, String) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 21, "p.E.stringDefault(int, String) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 23, "p.E.stringDefault(int, String) unconditionally sets the field h"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 28, "p.E.stringNullAndLit(int, String) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 29, "p.E.stringNullAndLit(int, String) unconditionally sets the field g"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 32, "p.E.stringNullAndLit(int, String) unconditionally sets the field h"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 37, "p.E.enumSwitch(int, E) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 39, "p.E.enumSwitch(int, E) unconditionally sets the field h"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 44, "p.E.boxedSwitch(int, Integer) unconditionally sets the field f"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 46, "p.E.boxedSwitch(int, Integer) unconditionally sets the field h"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 51, "p.E.patternSwitch(int, Object) unconditionally sets the field s"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 52, "p.E.patternSwitch(int, Object) unconditionally sets the field g"),
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 54, "p.E.patternSwitch(int, Object) unconditionally sets the field h"),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            16,
+            "p.E.stringEmpty(int, String) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            21,
+            "p.E.stringDefault(int, String) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            23,
+            "p.E.stringDefault(int, String) unconditionally sets the field h",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            28,
+            "p.E.stringNullAndLit(int, String) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            29,
+            "p.E.stringNullAndLit(int, String) unconditionally sets the field g",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            32,
+            "p.E.stringNullAndLit(int, String) unconditionally sets the field h",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            37,
+            "p.E.enumSwitch(int, E) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            39,
+            "p.E.enumSwitch(int, E) unconditionally sets the field h",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            44,
+            "p.E.boxedSwitch(int, Integer) unconditionally sets the field f",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            46,
+            "p.E.boxedSwitch(int, Integer) unconditionally sets the field h",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            51,
+            "p.E.patternSwitch(int, Object) unconditionally sets the field s",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            52,
+            "p.E.patternSwitch(int, Object) unconditionally sets the field g",
+        ),
+        (
+            "p/E.java",
+            "ME_ENUM_FIELD_SETTER",
+            54,
+            "p.E.patternSwitch(int, Object) unconditionally sets the field h",
+        ),
     ]
     .into_iter()
     .map(|(f, r, l, m)| (f.to_string(), r.to_string(), l, m.to_string()))
@@ -324,9 +488,12 @@ public enum E {
 }
 "#;
     let found = setters(&run_spotbugs("jumps_merges", &[("p/E.java", src)]));
-    let expected: BTreeSet<Row> = [
-        ("p/E.java", "ME_ENUM_FIELD_SETTER", 32, "p.E.assignedOnlyInCase(int, int) unconditionally sets the field f"),
-    ]
+    let expected: BTreeSet<Row> = [(
+        "p/E.java",
+        "ME_ENUM_FIELD_SETTER",
+        32,
+        "p.E.assignedOnlyInCase(int, int) unconditionally sets the field f",
+    )]
     .into_iter()
     .map(|(f, r, l, m)| (f.to_string(), r.to_string(), l, m.to_string()))
     .collect();

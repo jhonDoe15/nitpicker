@@ -56,7 +56,10 @@ impl Parser {
             value = format!("\\{value}");
         }
         let rest = self.remaining();
-        let run: String = rest.chars().take_while(|char| !"@![].,$*+?^{}()|\\/".contains(*char)).collect();
+        let run: String = rest
+            .chars()
+            .take_while(|char| !"@![].,$*+?^{}()|\\/".contains(*char))
+            .collect();
         if !run.is_empty() {
             value.push_str(&run);
             self.index += run.chars().count() as isize;
@@ -176,7 +179,10 @@ impl Parser {
             addition.push_str(ONE_CHAR);
         }
         self.output.push_str(&addition);
-        self.prev_mut().output.get_or_insert_with(String::new).push_str(&addition);
+        self.prev_mut()
+            .output
+            .get_or_insert_with(String::new)
+            .push_str(&addition);
     }
 }
 /// `/<([!=]|\w+>)/.test(rest)`.
@@ -189,7 +195,10 @@ fn named_or_look(rest: &str) -> bool {
         if matches!(chars.get(at + 1), Some('!' | '=')) {
             return true;
         }
-        let word = chars[at + 1..].iter().take_while(|c| c.is_ascii_alphanumeric() || **c == '_').count();
+        let word = chars[at + 1..]
+            .iter()
+            .take_while(|c| c.is_ascii_alphanumeric() || **c == '_')
+            .count();
         word > 0 && chars.get(at + 1 + word) == Some(&'>')
     })
 }

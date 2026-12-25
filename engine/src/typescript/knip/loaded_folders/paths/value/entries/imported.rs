@@ -1,7 +1,7 @@
 //! What a constant of another module holds.
-use crate::typescript::knip::loaded_folders::read_module;
-use crate::typescript::knip::loaded_folders::paths::module::{DEFAULT, Module, WHOLE};
 use super::super::{Reader, Texts};
+use crate::typescript::knip::loaded_folders::paths::module::{DEFAULT, Module, WHOLE};
+use crate::typescript::knip::loaded_folders::read_module;
 use crate::typescript::resolve::Modules;
 use oxc_ast::ast::{BindingPattern, Declaration, ExportDefaultDeclarationKind, Expression, Statement};
 use oxc_semantic::SymbolId;
@@ -15,7 +15,9 @@ enum Found<'b> {
 }
 
 fn declared<'b>(declaration: &'b Declaration<'b>, name: &str) -> Option<&'b Expression<'b>> {
-    let Declaration::VariableDeclaration(variables) = declaration else { return None };
+    let Declaration::VariableDeclaration(variables) = declaration else {
+        return None;
+    };
     let named = variables
         .declarations
         .iter()
@@ -88,10 +90,16 @@ impl Reader<'_, '_> {
         }
         let file = Modules::shared().followed(source, &self.module.file)?;
         read_module(&file, |module| {
-            let reader = Reader { modules: self.modules + 1, ..Reader::of(module, self.root) };
+            let reader = Reader {
+                modules: self.modules + 1,
+                ..Reader::of(module, self.root)
+            };
             exported(module, name).into_iter().find_map(|found| match found {
                 Found::Value(value) => {
-                    let texts: Texts = ask(&reader, value).into_iter().filter(|text| text.start.is_none()).collect();
+                    let texts: Texts = ask(&reader, value)
+                        .into_iter()
+                        .filter(|text| text.start.is_none())
+                        .collect();
                     (!texts.is_empty()).then_some(texts)
                 }
                 Found::Elsewhere(source, name) => reader.constant_of(&source, &name, ask),

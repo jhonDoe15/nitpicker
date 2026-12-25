@@ -93,8 +93,10 @@ impl<'w> Follow<'_, 'w> {
             AstKind::ArrayExpression(_) => self.gathered(above, state),
             AstKind::CallExpression(_) if above.callee() != Some(promise) => self.handed_over(above, state),
             _ => {
-                let chained =
-                    above.member().map(|(_, name)| (name, above.up())).filter(|(_, call)| call.callee() == Some(above));
+                let chained = above
+                    .member()
+                    .map(|(_, name)| (name, above.up()))
+                    .filter(|(_, call)| call.callee() == Some(above));
                 if let Some((name, call)) = chained {
                     self.chained(call, name, state);
                 }
@@ -119,8 +121,12 @@ impl<'w> Follow<'_, 'w> {
 
     /// A promise that is returned without `await` is not caught by the `try` around it.
     fn awaits_returned(&self, end: At<'w>) -> bool {
-        let AstKind::ReturnStatement(it) = end.kind() else { return false };
-        it.argument.as_ref().is_some_and(|value| matches!(end.to(value).bare().kind(), AstKind::AwaitExpression(_)))
+        let AstKind::ReturnStatement(it) = end.kind() else {
+            return false;
+        };
+        it.argument
+            .as_ref()
+            .is_some_and(|value| matches!(end.to(value).bare().kind(), AstKind::AwaitExpression(_)))
     }
 
     /// `Promise.all([promise])`.
@@ -158,7 +164,9 @@ impl<'w> Follow<'_, 'w> {
             }
             _ => None,
         };
-        let Some(handler) = handler else { return self.settled(call, state) };
+        let Some(handler) = handler else {
+            return self.settled(call, state);
+        };
         self.handled(handler, call);
     }
 

@@ -11,7 +11,10 @@ pub struct Bindings {
 
 impl Bindings {
     fn negated(self) -> Bindings {
-        Bindings { when_true: self.when_false, when_false: self.when_true }
+        Bindings {
+            when_true: self.when_false,
+            when_false: self.when_true,
+        }
     }
 
     fn is_empty(&self) -> bool {
@@ -32,11 +35,20 @@ impl Walk<'_, '_, '_, '_> {
                     .filter(|right| ctx.is(*right, "PatternExpression"))
                     .map(|right| self.binders(right))
                     .unwrap_or_default(),
-                "&&" => Bindings { when_true: [operand(0).when_true, operand(1).when_true].concat(), when_false: Vec::new() },
-                "||" => Bindings { when_true: Vec::new(), when_false: [operand(0).when_false, operand(1).when_false].concat() },
+                "&&" => Bindings {
+                    when_true: [operand(0).when_true, operand(1).when_true].concat(),
+                    when_false: Vec::new(),
+                },
+                "||" => Bindings {
+                    when_true: Vec::new(),
+                    when_false: [operand(0).when_false, operand(1).when_false].concat(),
+                },
                 _ => Bindings::default(),
             },
-            "PatternExpression" => ctx.nth(expression, 0).map(|pattern| self.pattern(pattern)).unwrap_or_default(),
+            "PatternExpression" => ctx
+                .nth(expression, 0)
+                .map(|pattern| self.pattern(pattern))
+                .unwrap_or_default(),
             _ => Bindings::default(),
         }
     }
@@ -45,13 +57,22 @@ impl Walk<'_, '_, '_, '_> {
         let ctx = self.ctx;
         match ctx.name(pattern) {
             "TypePattern" => Bindings {
-                when_true: ctx.kid(pattern, "VariableId").filter(|variable| ctx.text(*variable, "Name") != "_").into_iter().collect(),
+                when_true: ctx
+                    .kid(pattern, "VariableId")
+                    .filter(|variable| ctx.text(*variable, "Name") != "_")
+                    .into_iter()
+                    .collect(),
                 when_false: Vec::new(),
             },
             "RecordPattern" => Bindings {
                 when_true: ctx
                     .kid(pattern, "PatternList")
-                    .map(|list| ctx.kids(list).iter().flat_map(|kid| self.pattern(*kid).when_true).collect())
+                    .map(|list| {
+                        ctx.kids(list)
+                            .iter()
+                            .flat_map(|kid| self.pattern(*kid).when_true)
+                            .collect()
+                    })
                     .unwrap_or_default(),
                 when_false: Vec::new(),
             },
@@ -124,7 +145,9 @@ impl Walk<'_, '_, '_, '_> {
     fn may_bind(&self, expression: u32) -> bool {
         let ctx = self.ctx;
         match ctx.name(expression) {
-            "UnaryExpression" if ctx.text(expression, "Operator") == "!" => ctx.nth(expression, 0).is_some_and(|inner| self.may_bind(inner)),
+            "UnaryExpression" if ctx.text(expression, "Operator") == "!" => {
+                ctx.nth(expression, 0).is_some_and(|inner| self.may_bind(inner))
+            }
             "InfixExpression" if matches!(ctx.text(expression, "Operator").as_str(), "&&" | "||") => true,
             _ => !self.binders(expression).is_empty(),
         }
@@ -135,7 +158,9 @@ impl Walk<'_, '_, '_, '_> {
         let ctx = self.ctx;
         for kid in ctx.kids(declaration).to_vec() {
             if ctx.is(kid, "VariableDeclarator") {
-                ctx.kid(kid, "VariableId").into_iter().for_each(|variable| self.declare(variable));
+                ctx.kid(kid, "VariableId")
+                    .into_iter()
+                    .for_each(|variable| self.declare(variable));
             }
             self.kids_of(kid);
         }
@@ -149,7 +174,10 @@ impl Walk<'_, '_, '_, '_> {
         match ctx.name(statement) {
             "LabeledStatement" => kids.first().map(|inner| self.statement(*inner)).unwrap_or_default(),
             "IfStatement" => {
-                let bindings = kids.first().map(|condition| self.binders(*condition)).unwrap_or_default();
+                let bindings = kids
+                    .first()
+                    .map(|condition| self.binders(*condition))
+                    .unwrap_or_default();
                 kids.first().into_iter().for_each(|condition| self.node(*condition));
                 if let Some(&then) = kids.get(1) {
                     self.scoped(|walk| {
@@ -167,7 +195,9 @@ impl Walk<'_, '_, '_, '_> {
                     return Vec::new();
                 }
                 let then_completes = kids.get(1).is_none_or(|then| can_complete_normally(ctx, *then));
-                let else_completes = kids.get(2).is_none_or(|otherwise| can_complete_normally(ctx, *otherwise));
+                let else_completes = kids
+                    .get(2)
+                    .is_none_or(|otherwise| can_complete_normally(ctx, *otherwise));
                 match (then_completes, else_completes) {
                     (true, false) => bindings.when_true,
                     (false, true) => bindings.when_false,
@@ -175,7 +205,10 @@ impl Walk<'_, '_, '_, '_> {
                 }
             }
             "WhileStatement" => {
-                let bindings = kids.first().map(|condition| self.binders(*condition)).unwrap_or_default();
+                let bindings = kids
+                    .first()
+                    .map(|condition| self.binders(*condition))
+                    .unwrap_or_default();
                 kids.first().into_iter().for_each(|condition| self.node(*condition));
                 if let Some(&body) = kids.get(1) {
                     self.scoped(|walk| {
@@ -183,7 +216,11 @@ impl Walk<'_, '_, '_, '_> {
                         walk.statement(body);
                     });
                 }
-                if self.no_break_out(statement) { bindings.when_false } else { Vec::new() }
+                if self.no_break_out(statement) {
+                    bindings.when_false
+                } else {
+                    Vec::new()
+                }
             }
             "ForStatement" => {
                 let mut bindings = Bindings::default();
@@ -207,7 +244,11 @@ impl Walk<'_, '_, '_, '_> {
                         }
                     }
                 });
-                if !bindings.when_false.is_empty() && self.no_break_out(statement) { bindings.when_false } else { Vec::new() }
+                if !bindings.when_false.is_empty() && self.no_break_out(statement) {
+                    bindings.when_false
+                } else {
+                    Vec::new()
+                }
             }
             _ => {
                 self.node(statement);
@@ -220,8 +261,15 @@ impl Walk<'_, '_, '_, '_> {
     /// it, `Some(None)` for a constant of an enum from elsewhere, `None` when the name is no constant of the type.
     fn constant(&self, enum_type: &str, name: &str) -> Option<Option<u32>> {
         let ctx = self.ctx;
-        let own = self.types.get(enum_type).and_then(|fields| fields.iter().find(|(known, _)| known == name)).map(|(_, at)| *at);
-        if let Some(variable) = own.filter(|variable| ctx.parent(*variable).is_some_and(|parent| ctx.is(parent, "EnumConstant"))) {
+        let own = self
+            .types
+            .get(enum_type)
+            .and_then(|fields| fields.iter().find(|(known, _)| known == name))
+            .map(|(_, at)| *at);
+        if let Some(variable) = own.filter(|variable| {
+            ctx.parent(*variable)
+                .is_some_and(|parent| ctx.is(parent, "EnumConstant"))
+        }) {
             return Some(Some(variable));
         }
         let index = &ctx.machine.resolver.index;
@@ -232,11 +280,18 @@ impl Walk<'_, '_, '_, '_> {
     /// Whether no `break` in a loop's body leaves the loop or a statement around it.
     fn no_break_out(&self, ring: u32) -> bool {
         let ctx = self.ctx;
-        let Some(body) = ctx.kids(ring).last().copied() else { return true };
-        let containing: Vec<u32> =
-            std::iter::once(ring).chain(ctx.ancestors(ring)).filter(|at| is_break_target(ctx, *at)).collect();
+        let Some(body) = ctx.kids(ring).last().copied() else {
+            return true;
+        };
+        let containing: Vec<u32> = std::iter::once(ring)
+            .chain(ctx.ancestors(ring))
+            .filter(|at| is_break_target(ctx, *at))
+            .collect();
         !ctx.below(body).filter(|at| ctx.is(*at, "BreakStatement")).any(|found| {
-            let crossing = ctx.ancestors(found).take_while(|at| *at != body).any(|at| super::BOUNDARIES.contains(&ctx.name(at)));
+            let crossing = ctx
+                .ancestors(found)
+                .take_while(|at| *at != body)
+                .any(|at| super::BOUNDARIES.contains(&ctx.name(at)));
             !crossing && break_target(ctx, found).is_some_and(|target| containing.contains(&target))
         })
     }
@@ -248,13 +303,24 @@ impl Walk<'_, '_, '_, '_> {
         let ctx = self.ctx;
         let kids = ctx.kids(switch).to_vec();
         kids.first().into_iter().for_each(|tested| self.node(*tested));
-        let tested = kids.first().and_then(|tested| ctx.type_of(*tested)).map(|kind| kind.erased().name());
+        let tested = kids
+            .first()
+            .and_then(|tested| ctx.type_of(*tested))
+            .map(|kind| kind.erased().name());
         self.scoped(|walk| {
             for &branch in kids.iter().skip(1) {
                 let Some(label) = ctx.nth(branch, 0) else { continue };
-                let bound: Vec<u32> = ctx.kids(label).iter().flat_map(|kid| walk.pattern(*kid).when_true).collect();
+                let bound: Vec<u32> = ctx
+                    .kids(label)
+                    .iter()
+                    .flat_map(|kid| walk.pattern(*kid).when_true)
+                    .collect();
                 for kid in ctx.kids(label).to_vec() {
-                    match tested.as_deref().filter(|_| ctx.is(kid, "VariableAccess")).and_then(|enum_type| walk.constant(enum_type, &ctx.text(kid, "Name"))) {
+                    match tested
+                        .as_deref()
+                        .filter(|_| ctx.is(kid, "VariableAccess"))
+                        .and_then(|enum_type| walk.constant(enum_type, &ctx.text(kid, "Name")))
+                    {
                         Some(constant) => constant.into_iter().for_each(|variable| walk.bind(kid, variable)),
                         None => walk.node(kid),
                     }

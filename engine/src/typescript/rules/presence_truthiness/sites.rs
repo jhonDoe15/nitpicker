@@ -3,7 +3,12 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
 const REFERENCES: [&str; 3] = ["Identifier", "MemberExpression", "ChainExpression"];
-const EXITS: [&str; 4] = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
+const EXITS: [&str; 4] = [
+    "ReturnStatement",
+    "ThrowStatement",
+    "ContinueStatement",
+    "BreakStatement",
+];
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
 pub fn is_reference(node: Node) -> bool {
@@ -22,11 +27,18 @@ fn plain_text(text: &str, node: Node) -> String {
 /// `usesValue`: whether the branch reads the tested value again.
 pub fn uses_value(text: &str, branch: Node, test: Node) -> bool {
     let wanted = plain_text(text, test);
-    branch.descendants().into_iter().any(|node| is_reference(node) && plain_text(text, node) == wanted)
+    branch
+        .descendants()
+        .into_iter()
+        .any(|node| is_reference(node) && plain_text(text, node) == wanted)
 }
 
 pub fn exits_at_end(branch: Node) -> bool {
-    let last = if branch.is("BlockStatement") { branch.nodes("body").last().copied() } else { Some(branch) };
+    let last = if branch.is("BlockStatement") {
+        branch.nodes("body").last().copied()
+    } else {
+        Some(branch)
+    };
     last.is_some_and(|last| EXITS.contains(&last.kind()))
 }
 
@@ -78,7 +90,9 @@ fn pattern_names(pattern: Node) -> Vec<String> {
 
 /// `returnedExpression`: the body of an arrow function, or what the only statement of a callback returns.
 fn returned_expression(function: Node) -> Option<Node> {
-    let body = function.node("body").filter(|_| function.is("ArrowFunctionExpression") || function.is("FunctionExpression"))?;
+    let body = function
+        .node("body")
+        .filter(|_| function.is("ArrowFunctionExpression") || function.is("FunctionExpression"))?;
     if !body.is("BlockStatement") {
         return Some(body);
     }
@@ -89,29 +103,45 @@ fn returned_expression(function: Node) -> Option<Node> {
 }
 
 fn returned_identifier(body: Node) -> Option<Node> {
-    let doubled = negated_operand(body).filter(|inner| inner.is("UnaryExpression")).and_then(|inner| inner.node("argument"));
+    let doubled = negated_operand(body)
+        .filter(|inner| inner.is("UnaryExpression"))
+        .and_then(|inner| inner.node("argument"));
     Some(doubled.unwrap_or(body)).filter(|value| value.is("Identifier"))
 }
 
 /// `predicateSubject`: the parameter a one-parameter callback returns as it is, or as `!!value`.
 pub fn predicate_subject(node: Node) -> Option<Node> {
-    let [parameter] = node.nodes("params")[..] else { return None };
+    let [parameter] = node.nodes("params")[..] else {
+        return None;
+    };
     let returned = returned_identifier(returned_expression(node)?)?;
     let name = returned.name()?;
-    pattern_names(parameter).iter().any(|known| *known == *name).then_some(returned)
+    pattern_names(parameter)
+        .iter()
+        .any(|known| *known == *name)
+        .then_some(returned)
 }
 
 pub fn is_parameter(scopes: &Scopes, node: Node) -> bool {
     if !node.is("Identifier") {
         return false;
     }
-    scopes.variable_named(node).is_some_and(|variable| scopes.defs(variable).iter().any(|definition| definition.kind == DefKind::Parameter))
+    scopes.variable_named(node).is_some_and(|variable| {
+        scopes
+            .defs(variable)
+            .iter()
+            .any(|definition| definition.kind == DefKind::Parameter)
+    })
 }
 
 /// `isFilterCall`: `.filter(predicate)` with one argument; the array and the predicate.
 pub fn filter_call(node: Node) -> Option<(Node, Node)> {
-    let callee = node.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let callee = node
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
     let named = callee.node("property").and_then(|property| property.name()).as_deref() == Some("filter");
-    let [predicate] = node.list("arguments")[..] else { return None };
+    let [predicate] = node.list("arguments")[..] else {
+        return None;
+    };
     Some((callee.node("object")?, predicate?)).filter(|_| named)
 }

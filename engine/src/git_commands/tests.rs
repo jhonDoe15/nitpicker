@@ -1,7 +1,9 @@
 use super::{Verdict, changes_elsewhere, classify, handles_git_variables, of_line};
 
 fn words(line: &str) -> Vec<Option<String>> {
-    line.split(' ').map(|word| (word != "?").then(|| word.to_string())).collect()
+    line.split(' ')
+        .map(|word| (word != "?").then(|| word.to_string()))
+        .collect()
 }
 
 #[test]
@@ -60,10 +62,18 @@ fn identity_and_config_variables_do_not_handle_the_repository_ones() {
 
 #[test]
 fn a_function_named_after_cleaning_or_checking_the_variables_handles_them() {
-    for call in ["assert_git_env_isolated();", "scrubGitEnvironment(env)", "remove_git_env(&mut cmd)"] {
+    for call in [
+        "assert_git_env_isolated();",
+        "scrubGitEnvironment(env)",
+        "remove_git_env(&mut cmd)",
+    ] {
         assert!(handles_git_variables(call), "{call}");
     }
-    for call in ["apply_isolated_git_environment(&mut cmd)", "git_env(&mut cmd)", "// clean git env"] {
+    for call in [
+        "apply_isolated_git_environment(&mut cmd)",
+        "git_env(&mut cmd)",
+        "// clean git env",
+    ] {
         assert!(!handles_git_variables(call), "{call}");
     }
 }

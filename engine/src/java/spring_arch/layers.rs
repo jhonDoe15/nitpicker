@@ -1,9 +1,9 @@
 //! `Layers.java` and `Roles.java`: controllers, services and repositories keep to their layer. Rules `spring-controller-repository`,
 //! `spring-controller-controller`, `spring-controller-entity`, `spring-service-web` and `spring-repository-service`.
 use super::signature::{JType, Parameter};
-use super::web::outbound::{outbound, Sends};
+use super::web::outbound::{Sends, outbound};
 use super::world::{self, ACC_SYNTHETIC};
-use super::{add, Classes, Found};
+use super::{Classes, Found, add};
 use crate::java::types::compiled::{CompiledClass, CompiledMethod};
 use std::collections::{HashMap, HashSet};
 
@@ -15,7 +15,10 @@ const REPOSITORY_SERVICE: &str = "spring-repository-service";
 const CLASS_LITERAL: &str = "java.lang.Class";
 const REACTIVE_CLIENT: &str = "org.springframework.web.reactive.function.client.";
 pub(super) const RESPONSE_ENTITY: &str = "org.springframework.http.ResponseEntity";
-const HANDLER_ANNOTATIONS: &[&str] = &["org.springframework.web.bind.annotation.RequestMapping", "org.springframework.web.bind.annotation.ModelAttribute"];
+const HANDLER_ANNOTATIONS: &[&str] = &[
+    "org.springframework.web.bind.annotation.RequestMapping",
+    "org.springframework.web.bind.annotation.ModelAttribute",
+];
 
 const CONTROLLER: &str = "org.springframework.stereotype.Controller";
 const ADVICE: &str = "org.springframework.web.bind.annotation.ControllerAdvice";
@@ -64,7 +67,9 @@ impl Roles {
     /// Reads the `role=name` lines of the file; a missing file maps nothing, as an empty property does.
     pub fn load(file: Option<&str>) -> Roles {
         let mut mapped: HashMap<String, Vec<String>> = HashMap::new();
-        let text = file.and_then(|path| std::fs::read_to_string(path).ok()).unwrap_or_default();
+        let text = file
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .unwrap_or_default();
         for line in text.split('\n').map(|line| line.strip_suffix('\r').unwrap_or(line)) {
             if let Some((role, name)) = line.split_once('=').filter(|(role, _)| !role.is_empty()) {
                 mapped.entry(role.to_string()).or_default().push(name.to_string());
@@ -75,7 +80,9 @@ impl Roles {
 
     fn mapped(&self, classes: &Classes, role: &str, name: &str) -> bool {
         self.mapped.get(role).is_some_and(|markers| {
-            markers.iter().any(|marker| classes.meta_annotated(name, marker) || (name != marker && classes.assignable(name, marker)))
+            markers.iter().any(|marker| {
+                classes.meta_annotated(name, marker) || (name != marker && classes.assignable(name, marker))
+            })
         })
     }
 
@@ -99,7 +106,8 @@ impl Roles {
     }
 
     pub fn is_web_layer(&self, classes: &Classes, name: &str) -> bool {
-        self.is_controller(classes, name) || classes.meta_annotated(name, ADVICE)
+        self.is_controller(classes, name)
+            || classes.meta_annotated(name, ADVICE)
             || (!name.starts_with(REACTIVE_CLIENT) && WEB_PACKAGES.iter().any(|package| name.starts_with(package)))
     }
 }
@@ -126,7 +134,10 @@ pub fn check(classes: &Classes, roles: &Roles, sink: &mut Vec<Found>) {
                     add(sink, classes, SERVICE_WEB, name, target);
                 }
             }
-            if own_signature_types(classes, name, class).iter().any(|found| found == RESPONSE_ENTITY) {
+            if own_signature_types(classes, name, class)
+                .iter()
+                .any(|found| found == RESPONSE_ENTITY)
+            {
                 add(sink, classes, SERVICE_WEB, name, RESPONSE_ENTITY);
             }
         }
@@ -159,7 +170,14 @@ fn held_types(classes: &Classes, name: &str, class: &CompiledClass) -> Vec<Strin
         }
     }
     for method in world::code_units(class) {
-        types.extend(method.calls.iter().chain(&method.handles).filter(|call| call.name == "<init>").map(|call| call.owner.clone()));
+        types.extend(
+            method
+                .calls
+                .iter()
+                .chain(&method.handles)
+                .filter(|call| call.name == "<init>")
+                .map(|call| call.owner.clone()),
+        );
     }
     types
 }
@@ -186,7 +204,13 @@ fn collect(classes: &Classes, owner: &str, method: &[Parameter], kind: &JType, o
 }
 
 /// The base class of a type's erasure; a type variable erases to its first bound.
-fn erased_base(classes: &Classes, owner: &str, method: &[Parameter], kind: &JType, seen: &mut HashSet<String>) -> Option<String> {
+fn erased_base(
+    classes: &Classes,
+    owner: &str,
+    method: &[Parameter],
+    kind: &JType,
+    seen: &mut HashSet<String>,
+) -> Option<String> {
     match kind {
         JType::Class(name, _) => Some(name.clone()),
         JType::Array(component) => erased_base(classes, owner, method, component, seen),
@@ -213,7 +237,14 @@ fn own_signature_types(classes: &Classes, name: &str, class: &CompiledClass) -> 
     let mut types = Vec::new();
     let sent = outbound(classes, name, class, Sends::Entity);
     for field in class.fields.iter().filter(|_| sent.is_empty()) {
-        world::involved(classes, name, &[], &world::field_type(field), &mut types, &mut HashSet::new());
+        world::involved(
+            classes,
+            name,
+            &[],
+            &world::field_type(field),
+            &mut types,
+            &mut HashSet::new(),
+        );
     }
     let own = world::code_units(class).filter(|method| method.access & ACC_SYNTHETIC == 0);
     for method in own.filter(|method| !sent.iter().any(|found| std::ptr::eq(*found, *method))) {
@@ -227,11 +258,23 @@ fn entity_in_signature(classes: &Classes, name: &str, sink: &mut Vec<Found>) {
     for holder in hierarchy(classes, name) {
         let Some(class) = classes.class(&holder) else { continue };
         for method in world::methods(class) {
-            if !HANDLER_ANNOTATIONS.iter().any(|annotation| classes.meta_in(&method.annotations, annotation)) {
+            if !HANDLER_ANNOTATIONS
+                .iter()
+                .any(|annotation| classes.meta_in(&method.annotations, annotation))
+            {
                 continue;
             }
-            for entity in signature_types(classes, &holder, method).into_iter().filter(|found| classes.is_entity(found)) {
-                add(sink, classes, CONTROLLER_ENTITY, name, &format!("{}:{entity}", method.name));
+            for entity in signature_types(classes, &holder, method)
+                .into_iter()
+                .filter(|found| classes.is_entity(found))
+            {
+                add(
+                    sink,
+                    classes,
+                    CONTROLLER_ENTITY,
+                    name,
+                    &format!("{}:{entity}", method.name),
+                );
             }
         }
     }

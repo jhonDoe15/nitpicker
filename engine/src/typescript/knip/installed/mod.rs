@@ -45,7 +45,9 @@ pub(super) fn package_names(manifest: &Value) -> Result<Vec<String>, String> {
 /// one at the monorepo root above (`pnpm-workspace.yaml` or `workspaces`).
 fn load(dir: &Path, package: &str) -> Option<Value> {
     let read = |base: &Path| {
-        let text = crate::engine::encoding::read_typescript(base.join("node_modules").join(package).join("package.json")).ok()?;
+        let text =
+            crate::engine::encoding::read_typescript(base.join("node_modules").join(package).join("package.json"))
+                .ok()?;
         parse(&text)
     };
     read(dir).or_else(|| monorepo_root_above(dir).and_then(|root| read(&root)))
@@ -57,7 +59,9 @@ fn monorepo_root_above(start: &Path) -> Option<PathBuf> {
         if current.join("pnpm-workspace.yaml").exists() {
             return Some(current.to_path_buf());
         }
-        let manifest = crate::engine::encoding::read_typescript(current.join("package.json")).ok().and_then(|text| parse(&text));
+        let manifest = crate::engine::encoding::read_typescript(current.join("package.json"))
+            .ok()
+            .and_then(|text| parse(&text));
         if let Some(manifest) = manifest
             && truthy(manifest.get("workspaces"))
         {
@@ -113,7 +117,10 @@ pub fn read(dir: &Path, package_names: &[String]) -> Result<Installed, String> {
                 },
                 None => false,
             };
-            found.hosts.entry(peer.clone()).or_default().push(Host { name: name.clone(), peer_optional: optional });
+            found.hosts.entry(peer.clone()).or_default().push(Host {
+                name: name.clone(),
+                peer_optional: optional,
+            });
         }
         if !is_definitely_typed(name) && (truthy(manifest.get("types")) || truthy(manifest.get("typings"))) {
             found.typed.insert(name.clone());

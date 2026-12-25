@@ -10,7 +10,11 @@ const NESTED: &str = "regexp/no-trivially-nested-assertion";
 const EXTRA: &str = "regexp/no-extra-lookaround-assertions";
 
 fn look_name(look: Look) -> &'static str {
-    if look == Look::Lookahead { "lookahead" } else { "lookbehind" }
+    if look == Look::Lookahead {
+        "lookahead"
+    } else {
+        "lookbehind"
+    }
 }
 
 pub fn check(run: &mut Run) {
@@ -23,17 +27,36 @@ pub fn check(run: &mut Run) {
         }
         if run.wants(EMPTY_LOOKAROUND) && are_potentially_empty(run.pattern, &node.children, run.flags) {
             let result = if node.negate { "reject" } else { "accept" };
-            run.report_node(EMPTY_LOOKAROUND, id, format!("Unexpected empty {}. It will trivially {result} all inputs.", look_name(look)));
+            run.report_node(
+                EMPTY_LOOKAROUND,
+                id,
+                format!(
+                    "Unexpected empty {}. It will trivially {result} all inputs.",
+                    look_name(look)
+                ),
+            );
         }
         nested(run, id);
         for alternative in &node.children {
             let elements = run.pattern.children(*alternative);
-            let edge = if look == Look::Lookahead { elements.last() } else { elements.first() };
+            let edge = if look == Look::Lookahead {
+                elements.last()
+            } else {
+                elements.first()
+            };
             let Some(&inner) = edge else { continue };
             let inner_node = run.pattern.node(inner);
             if inner_node.kind == node.kind && !inner_node.negate {
-                let shape = if inner_node.children.len() == 1 { "can be inlined" } else { "can be converted into a group" };
-                run.report_node(EXTRA, inner, format!("This {} assertion is useless and {shape}.", look_name(look)));
+                let shape = if inner_node.children.len() == 1 {
+                    "can be inlined"
+                } else {
+                    "can be converted into a group"
+                };
+                run.report_node(
+                    EXTRA,
+                    inner,
+                    format!("This {} assertion is useless and {shape}.", look_name(look)),
+                );
             }
         }
     }
@@ -46,11 +69,20 @@ fn optional(run: &mut Run, id: Id) {
         return;
     }
     let pattern = run.pattern;
-    let Some(quantifier) = pattern.ancestors(id).find(|at| pattern.node(*at).kind == Kind::Quantifier && pattern.node(*at).min == 0.0) else { return };
+    let Some(quantifier) = pattern
+        .ancestors(id)
+        .find(|at| pattern.node(*at).kind == Kind::Quantifier && pattern.node(*at).min == 0.0)
+    else {
+        return;
+    };
     let mut element = id;
     while let Some(parent) = pattern.parent(element).filter(|parent| *parent != quantifier) {
         if pattern.node(parent).kind == Kind::Alternative {
-            if pattern.children(parent).iter().any(|other| *other != element && !is_zero_length(pattern, *other, run.flags)) {
+            if pattern
+                .children(parent)
+                .iter()
+                .any(|other| *other != element && !is_zero_length(pattern, *other, run.flags))
+            {
                 return;
             }
             let Some(holder) = pattern.parent(parent) else { return };
@@ -65,7 +97,9 @@ fn optional(run: &mut Run, id: Id) {
     }
     let (quantifier_node, inner) = (pattern.node(quantifier), pattern.node(pattern.element(quantifier)));
     let text = run.text(inner.end, quantifier_node.end);
-    let message = format!("This assertion effectively optional and does not change the pattern. Either remove the assertion or change the parent quantifier '{text}'.");
+    let message = format!(
+        "This assertion effectively optional and does not change the pattern. Either remove the assertion or change the parent quantifier '{text}'."
+    );
     run.report_node(OPTIONAL, id, message);
 }
 
@@ -73,14 +107,26 @@ fn optional(run: &mut Run, id: Id) {
 fn nested(run: &mut Run, id: Id) {
     let pattern = run.pattern;
     let node = pattern.node(id);
-    if !run.wants(NESTED) || pattern.parent(id).is_some_and(|parent| pattern.node(parent).kind == Kind::Quantifier) {
+    if !run.wants(NESTED)
+        || pattern
+            .parent(id)
+            .is_some_and(|parent| pattern.node(parent).kind == Kind::Quantifier)
+    {
         return;
     }
-    let [alternative] = node.children.as_slice() else { return };
-    let [inner] = pattern.children(*alternative) else { return };
+    let [alternative] = node.children.as_slice() else {
+        return;
+    };
+    let [inner] = pattern.children(*alternative) else {
+        return;
+    };
     let inner_node = pattern.node(*inner);
     let Kind::Assertion(look) = inner_node.kind else { return };
-    if node.negate && inner_node.is_lookaround() && inner_node.negate && pattern.has_descendant(*inner, Kind::CapturingGroup) {
+    if node.negate
+        && inner_node.is_lookaround()
+        && inner_node.negate
+        && pattern.has_descendant(*inner, Kind::CapturingGroup)
+    {
         return;
     }
     if node.negate && matches!(look, Look::Start | Look::End) {

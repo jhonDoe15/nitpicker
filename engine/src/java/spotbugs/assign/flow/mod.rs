@@ -2,17 +2,17 @@
 //! along each path (paths that meet are merged). Measured: what makes a value read from a field out of date does
 //! so for all code after it in that order, on any path: a call (also `new`, and one on a path that returns), a
 //! store into the field, the head of a loop that javac writes a jump back to (even one without calls).
+mod access;
 mod branches;
 mod convert;
-mod access;
 mod exprs;
 pub mod values;
 
 use super::super::Context;
 use crate::engine::source::{named_children, walk};
-use values::{Key, Mode, Numbers, Site, State, Val, merge, merge_all};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
+use values::{Key, Mode, Numbers, Site, State, Val, merge, merge_all};
 
 /// A store into a field of the object in a local variable (or `this`) of the value just read from that field.
 pub struct Store<'a> {
@@ -78,11 +78,30 @@ impl<'c, 'a> Walk<'c, 'a> {
     pub fn with_mode(context: &'c Context<'a>, own: &str, mode: Mode) -> Self {
         let origins = HashMap::from([(Val::This, "this".to_string())]);
         let (found, sites, puts) = (Vec::new(), Vec::new(), Vec::new());
-        Walk { context, own: own.to_string(), numbers: Numbers::default(), found, targets: Vec::new(), calls: 0, fields: HashMap::new(), first: HashMap::new(), outer: None, mode, sites, puts, origins, captured: None, kills: Vec::new() }
+        Walk {
+            context,
+            own: own.to_string(),
+            numbers: Numbers::default(),
+            found,
+            targets: Vec::new(),
+            calls: 0,
+            fields: HashMap::new(),
+            first: HashMap::new(),
+            outer: None,
+            mode,
+            sites,
+            puts,
+            origins,
+            captured: None,
+            kills: Vec::new(),
+        }
     }
 
     pub fn epoch(&self, field: &Key) -> (u32, u32) {
-        (if self.mode == Mode::Stack { 0 } else { self.calls }, self.fields.get(field).copied().unwrap_or(0))
+        (
+            if self.mode == Mode::Stack { 0 } else { self.calls },
+            self.fields.get(field).copied().unwrap_or(0),
+        )
     }
 
     pub fn stored(&mut self, field: &Key) {
@@ -93,7 +112,11 @@ impl<'c, 'a> Walk<'c, 'a> {
     /// The value a variable holds where it is first used without a store before.
     pub fn first(&mut self, name: &str) -> Val {
         let numbers = &self.numbers;
-        let value = self.first.entry(name.to_string()).or_insert_with(|| numbers.fresh()).clone();
+        let value = self
+            .first
+            .entry(name.to_string())
+            .or_insert_with(|| numbers.fresh())
+            .clone();
         self.origins.entry(value.clone()).or_insert_with(|| name.to_string());
         value
     }
@@ -106,14 +129,23 @@ impl<'c, 'a> Walk<'c, 'a> {
         let mut state = state?;
         let field = |name: &str| node.child_by_field_name(name);
         match node.kind() {
-            "block" | "constructor_body" | "switch_block_statement_group" => self.statements(&named_children(node), Some(state)),
+            "block" | "constructor_body" | "switch_block_statement_group" => {
+                self.statements(&named_children(node), Some(state))
+            }
             "field_declaration" => {
                 for declarator in crate::java::helpers::declarators(node) {
-                    let Some(value) = declarator.child_by_field_name("value") else { continue };
+                    let Some(value) = declarator.child_by_field_name("value") else {
+                        continue;
+                    };
                     let kept = self.expression(value, &mut state);
-                    let declared = node.child_by_field_name("type").and_then(|kind| self.context.resolver.type_node(kind));
+                    let declared = node
+                        .child_by_field_name("type")
+                        .and_then(|kind| self.context.resolver.type_node(kind));
                     self.convert(value, &declared);
-                    let name = declarator.child_by_field_name("name").map(|name| self.context.text(name).to_string()).unwrap_or_default();
+                    let name = declarator
+                        .child_by_field_name("name")
+                        .map(|name| self.context.text(name).to_string())
+                        .unwrap_or_default();
                     self.initialized(declarator, name, kept);
                 }
                 Some(state)
@@ -125,7 +157,10 @@ impl<'c, 'a> Walk<'c, 'a> {
             "if_statement" => {
                 match self.constant(field("condition")) {
                     Some(true) => return field("consequence").and_then(|part| self.statement(part, Some(state))),
-                    Some(false) => return field("alternative").map_or(Some(state.clone()), |part| self.statement(part, Some(state))),
+                    Some(false) => {
+                        return field("alternative")
+                            .map_or(Some(state.clone()), |part| self.statement(part, Some(state)));
+                    }
                     None => {}
                 }
                 self.condition(field("condition"), &mut state);
@@ -138,9 +173,16 @@ impl<'c, 'a> Walk<'c, 'a> {
             }
             "while_statement" | "for_statement" | "enhanced_for_statement" | "do_statement" => self.looped(node, state),
             "labeled_statement" => {
-                let label = named_children(node).into_iter().find(|part| part.kind() == "identifier").map(|part| self.context.text(part).to_string());
-                let body = named_children(node).into_iter().rfind(|part| part.kind() != "identifier");
-                self.targeted(label, false, |walk| body.and_then(|body| walk.statement(body, Some(state))))
+                let label = named_children(node)
+                    .into_iter()
+                    .find(|part| part.kind() == "identifier")
+                    .map(|part| self.context.text(part).to_string());
+                let body = named_children(node)
+                    .into_iter()
+                    .rfind(|part| part.kind() != "identifier");
+                self.targeted(label, false, |walk| {
+                    body.and_then(|body| walk.statement(body, Some(state)))
+                })
             }
             "switch_expression" | "switch_statement" => {
                 self.switched(node, &mut state);
@@ -148,39 +190,60 @@ impl<'c, 'a> Walk<'c, 'a> {
             }
             "try_statement" | "try_with_resources_statement" => self.tried(node, state),
             "synchronized_statement" => {
-                self.condition(named_children(node).into_iter().find(|part| part.kind() == "parenthesized_expression"), &mut state);
+                self.condition(
+                    named_children(node)
+                        .into_iter()
+                        .find(|part| part.kind() == "parenthesized_expression"),
+                    &mut state,
+                );
                 self.statement(field("body")?, Some(state))
             }
             "return_statement" | "throw_statement" | "yield_statement" => {
-                named_children(node).into_iter().for_each(|part| drop(self.expression(part, &mut state)));
+                named_children(node)
+                    .into_iter()
+                    .for_each(|part| drop(self.expression(part, &mut state)));
                 if node.kind() == "yield_statement" {
                     self.leave(None, true, state);
                 }
                 None
             }
             "break_statement" => {
-                let label = named_children(node).into_iter().find(|part| part.kind() == "identifier").map(|part| self.context.text(part).to_string());
+                let label = named_children(node)
+                    .into_iter()
+                    .find(|part| part.kind() == "identifier")
+                    .map(|part| self.context.text(part).to_string());
                 self.leave(label, false, state);
                 None
             }
             "continue_statement" => {
-                let label = named_children(node).into_iter().find(|part| part.kind() == "identifier").map(|part| self.context.text(part).to_string());
-                let target = self.targets.iter_mut().rev().find(|target| match (&target.looping, &label) {
-                    (Some(_), None) => true,
-                    (Some(own), Some(label)) => own.as_deref() == Some(label),
-                    _ => false,
-                });
+                let label = named_children(node)
+                    .into_iter()
+                    .find(|part| part.kind() == "identifier")
+                    .map(|part| self.context.text(part).to_string());
+                let target = self
+                    .targets
+                    .iter_mut()
+                    .rev()
+                    .find(|target| match (&target.looping, &label) {
+                        (Some(_), None) => true,
+                        (Some(own), Some(label)) => own.as_deref() == Some(label),
+                        _ => false,
+                    });
                 if let Some(target) = target {
                     target.continues.push(Some(state));
                 }
                 None
             }
             "assert_statement" => {
-                named_children(node).into_iter().for_each(|part| drop(self.expression(part, &mut state)));
+                named_children(node)
+                    .into_iter()
+                    .for_each(|part| drop(self.expression(part, &mut state)));
                 self.called();
                 Some(state)
             }
-            "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | ";" => Some(state),
+            "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | ";" => {
+                Some(state)
+            }
             _ => {
                 self.expression(node, &mut state);
                 Some(state)
@@ -204,8 +267,19 @@ impl<'c, 'a> Walk<'c, 'a> {
         }
     }
 
-    pub fn targeted(&mut self, label: Option<String>, breakable: bool, inside: impl FnOnce(&mut Self) -> Option<State>) -> Option<State> {
-        self.targets.push(Target { label, breakable, states: Vec::new(), looping: None, continues: Vec::new() });
+    pub fn targeted(
+        &mut self,
+        label: Option<String>,
+        breakable: bool,
+        inside: impl FnOnce(&mut Self) -> Option<State>,
+    ) -> Option<State> {
+        self.targets.push(Target {
+            label,
+            breakable,
+            states: Vec::new(),
+            looping: None,
+            continues: Vec::new(),
+        });
         let end = inside(self);
         let target = self.targets.pop().expect("target");
         let mut all = target.states;
@@ -216,8 +290,16 @@ impl<'c, 'a> Walk<'c, 'a> {
     /// The body of a loop: the state at its end merged with the `continue`s, and the states of its `break`s.
     fn body(&mut self, node: Node<'a>, state: State) -> (Option<State>, Vec<Option<State>>) {
         let label = super::reach::loop_label(self.context, node);
-        self.targets.push(Target { label: None, breakable: true, states: Vec::new(), looping: Some(label), continues: Vec::new() });
-        let end = node.child_by_field_name("body").and_then(|body| self.statement(body, Some(state)));
+        self.targets.push(Target {
+            label: None,
+            breakable: true,
+            states: Vec::new(),
+            looping: Some(label),
+            continues: Vec::new(),
+        });
+        let end = node
+            .child_by_field_name("body")
+            .and_then(|body| self.statement(body, Some(state)));
         let target = self.targets.pop().expect("target");
         let mut ends = target.continues;
         ends.push(end);
@@ -239,7 +321,11 @@ impl<'c, 'a> Walk<'c, 'a> {
                 calls.push(part);
             }
             stores.extend(target.and_then(|target| self.field(target)).map(|access| access.field));
-            changed.extend(target.filter(|target| target.kind() == "identifier").map(|target| self.context.text(target).to_string()));
+            changed.extend(
+                target
+                    .filter(|target| target.kind() == "identifier")
+                    .map(|target| self.context.text(target).to_string()),
+            );
         });
         if self.mode == Mode::Assign || (self.mode == Mode::Numbers && !calls.is_empty()) {
             self.invoked(calls);
@@ -266,7 +352,9 @@ impl<'c, 'a> Walk<'c, 'a> {
         if node.kind() == "enhanced_for_statement" {
             self.condition(field("value"), &mut state);
         }
-        let never_again = node.kind() == "do_statement" && field("condition").is_some_and(|condition| self.context.text(condition).replace(['(', ')', ' '], "") == "false");
+        let never_again = node.kind() == "do_statement"
+            && field("condition")
+                .is_some_and(|condition| self.context.text(condition).replace(['(', ')', ' '], "") == "false");
         if !never_again && super::reach::loops_back(self.context, node) {
             self.head(node, &mut state);
         }
@@ -279,7 +367,11 @@ impl<'c, 'a> Walk<'c, 'a> {
             return merge_all(breaks, &self.numbers);
         }
         self.condition(field("condition"), &mut state);
-        if node.kind() == "enhanced_for_statement" && !field("value").and_then(|value| self.type_of(value)).is_some_and(|kind| matches!(kind, crate::java::types::model::Type::Array(_))) {
+        if node.kind() == "enhanced_for_statement"
+            && !field("value")
+                .and_then(|value| self.type_of(value))
+                .is_some_and(|kind| matches!(kind, crate::java::types::model::Type::Array(_)))
+        {
             self.called();
         }
         let exit = state.clone();

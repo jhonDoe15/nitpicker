@@ -59,13 +59,19 @@ pub fn always_consumes(element: &Element) -> bool {
 }
 
 pub fn alternatives_always_consume(alternatives: &[Concat]) -> bool {
-    alternatives.iter().all(|concat| concat.elements.iter().any(always_consumes))
+    alternatives
+        .iter()
+        .all(|concat| concat.elements.iter().any(always_consumes))
 }
 
 /// `isTriviallyAccepting` of an assertion.
 pub fn trivially_accepting(element: &Element) -> bool {
     match element {
-        Element::Assertion { alternatives, negate: true, .. } => alternatives.is_empty(),
+        Element::Assertion {
+            alternatives,
+            negate: true,
+            ..
+        } => alternatives.is_empty(),
         Element::Assertion { alternatives, .. } => alternatives_potentially_empty(alternatives),
         _ => false,
     }
@@ -87,7 +93,9 @@ pub fn length_range(element: &Element) -> Option<(f64, f64)> {
         Element::Alternation { alternatives, .. } => alternatives_length_range(alternatives),
         Element::Assertion { .. } => Some((0.0, 0.0)),
         Element::Class { chars, .. } => (!chars.is_empty()).then_some((1.0, 1.0)),
-        Element::Quantifier { alternatives, min, max, .. } => {
+        Element::Quantifier {
+            alternatives, min, max, ..
+        } => {
             if *max == 0.0 {
                 return Some((0.0, 0.0));
             }
@@ -129,13 +137,35 @@ pub fn equal(one: &Element, other: &Element) -> bool {
             equal_alternatives(a, b)
         }
         (
-            Element::Assertion { alternatives: a, behind, negate, .. },
-            Element::Assertion { alternatives: b, behind: other_behind, negate: other_negate, .. },
+            Element::Assertion {
+                alternatives: a,
+                behind,
+                negate,
+                ..
+            },
+            Element::Assertion {
+                alternatives: b,
+                behind: other_behind,
+                negate: other_negate,
+                ..
+            },
         ) => behind == other_behind && negate == other_negate && equal_alternatives(a, b),
         (Element::Class { chars: a, .. }, Element::Class { chars: b, .. }) => a.ranges == b.ranges,
         (
-            Element::Quantifier { alternatives: a, min, max, lazy, .. },
-            Element::Quantifier { alternatives: b, min: other_min, max: other_max, lazy: other_lazy, .. },
+            Element::Quantifier {
+                alternatives: a,
+                min,
+                max,
+                lazy,
+                ..
+            },
+            Element::Quantifier {
+                alternatives: b,
+                min: other_min,
+                max: other_max,
+                lazy: other_lazy,
+                ..
+            },
         ) => min == other_min && max == other_max && lazy == other_lazy && equal_alternatives(a, b),
         (Element::Unknown { id: a, .. }, Element::Unknown { id: b, .. }) => a == b,
         _ => false,
@@ -166,7 +196,10 @@ pub fn count_nodes(element: &Element) -> usize {
     match element.alternatives() {
         None => 1,
         Some(alternatives) => {
-            alternatives.iter().map(|concat| concat.elements.iter().map(count_nodes).sum::<usize>() + 1).sum::<usize>()
+            alternatives
+                .iter()
+                .map(|concat| concat.elements.iter().map(count_nodes).sum::<usize>() + 1)
+                .sum::<usize>()
                 + 1
         }
     }

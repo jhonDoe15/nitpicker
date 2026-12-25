@@ -18,7 +18,11 @@ fn something_is_made_again_because_the_lookup_failed() {
 
 #[test]
 fn a_stored_value_is_overwritten_with_what_was_built_on_the_default() {
-    check(rule, "read-written-back", include_str!("cases/reported/written_back.txt"));
+    check(
+        rule,
+        "read-written-back",
+        include_str!("cases/reported/written_back.txt"),
+    );
 }
 
 #[test]
@@ -48,7 +52,10 @@ fn what_belongs_to_another_rule_or_to_no_rule_is_silent() {
 
 fn told(name: &str, files: &[(&str, &str)]) -> Vec<(usize, usize, String)> {
     let found = found(rule().as_ref(), name, &case(name, "", files));
-    found.into_iter().map(|one| (one.line, one.column, one.message)).collect()
+    found
+        .into_iter()
+        .map(|one| (one.line, one.column, one.message))
+        .collect()
 }
 
 const ADVICE: &str = "Let the failure through, or log it and return a result that tells \"none\" from \
@@ -123,6 +130,10 @@ async fn sign_out(pool: &PgPool) -> sqlx::Result<()> {
         "When this query fails, that reads as \"nothing found\" here: the `DELETE` on line 4 of `src/a.rs` is skipped, \
          and line 6 goes on as if it had run. {ADVICE}"
     );
-    let files = [("src/a.rs", caller), ("src/lib.rs", "mod a;\nmod sessions;\n"), ("src/sessions.rs", sessions)];
+    let files = [
+        ("src/a.rs", caller),
+        ("src/lib.rs", "mod a;\nmod sessions;\n"),
+        ("src/sessions.rs", sessions),
+    ];
     assert_eq!(told("read-message-caller", &files), [(2, 73, expected)]);
 }

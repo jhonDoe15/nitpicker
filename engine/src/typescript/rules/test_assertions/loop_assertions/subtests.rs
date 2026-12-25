@@ -14,17 +14,21 @@ fn is_subtest_shaped(call: Option<Node>) -> bool {
 
 fn is_test_context(scopes: &Scopes, identifier: Node) -> bool {
     let found = defs(scopes, identifier);
-    let Some(parameter) = found.first().filter(|definition| definition.kind == DefKind::Parameter) else { return false };
+    let Some(parameter) = found.first().filter(|definition| definition.kind == DefKind::Parameter) else {
+        return false;
+    };
     let function = parameter.node;
     is_function_node(function)
         && function.list("params").first().copied().flatten() == Some(parameter.name)
-        && (is_nested_test(scopes, function) || (is_subtest_shaped(function.parent()) && function.parent().and_then(callback_of) == Some(function)))
+        && (is_nested_test(scopes, function)
+            || (is_subtest_shaped(function.parent()) && function.parent().and_then(callback_of) == Some(function)))
 }
 
 /// `subtestCallback`.
 pub fn subtest_callback<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Node<'s>> {
     let object = call.node("callee").and_then(|callee| callee.node("object"));
-    let subtest = is_subtest_shaped(Some(call)) && object.is_some_and(|object| object.is("Identifier") && is_test_context(scopes, object));
+    let subtest = is_subtest_shaped(Some(call))
+        && object.is_some_and(|object| object.is("Identifier") && is_test_context(scopes, object));
     if subtest { callback_of(call) } else { None }
 }
 
@@ -34,5 +38,8 @@ pub fn test_body<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Node<'s>
 
 pub fn is_test_boundary(scopes: &Scopes, node: Node) -> bool {
     is_nested_test(scopes, node)
-        || (is_function_node(node) && node.parent().is_some_and(|parent| parent.is("CallExpression") && subtest_callback(scopes, parent) == Some(node)))
+        || (is_function_node(node)
+            && node
+                .parent()
+                .is_some_and(|parent| parent.is("CallExpression") && subtest_callback(scopes, parent) == Some(node)))
 }

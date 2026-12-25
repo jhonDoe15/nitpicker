@@ -22,19 +22,32 @@ const LEASED: [Lib; 3] = [Lib::PgConnection, Lib::MysqlConnection, Lib::TypeormR
 impl<'w> Case<'_, 'w> {
     pub fn taken(&self) -> Option<Found<'w>> {
         let ends = self.ends();
-        let is_destroyed = |name: Name<'w>| ends.iter().any(|end| matches!(end, End::Destroyed(gone) if *gone == name));
+        let is_destroyed = |name: Name<'w>| {
+            ends.iter()
+                .any(|end| matches!(end, End::Destroyed(gone) if *gone == name))
+        };
         let connection = ends.iter().find_map(|end| match end {
             End::Connection(name, advice) if !is_destroyed(*name) => Some((self.use_of(*name)?, advice.clone())),
             _ => None,
         });
         let is_over = |site: At<'w>| self.database_stops(site) || self.is_waited_for(site);
-        let connection = connection.filter(|(site, _)| !is_over(*site)).or_else(|| self.ended_transaction());
+        let connection = connection
+            .filter(|(site, _)| !is_over(*site))
+            .or_else(|| self.ended_transaction());
         if let Some((site, names)) = connection.filter(|(site, _)| !self.is_ping(*site)) {
-            return Some(Found { harm: Harm::ConnectionTaken, site, names });
+            return Some(Found {
+                harm: Harm::ConnectionTaken,
+                site,
+                names,
+            });
         }
         let is_locked = ends.iter().any(|end| matches!(end, End::Lock)) || self.runs_under_lock();
         let site = self.locked_write().filter(|_| is_locked)?;
-        Some(Found { harm: Harm::LockTaken, site, names: String::new() })
+        Some(Found {
+            harm: Harm::LockTaken,
+            site,
+            names: String::new(),
+        })
     }
 
     /// `select 1` and `select version(), now()` ask nothing but whether the database is there.
@@ -47,7 +60,11 @@ impl<'w> Case<'_, 'w> {
         static CHECKS: LazyLock<Regex> = LazyLock::new(|| {
             Regex::new(r"(?i)health|heartbeat|^ping|^probe|isalive|liveness|readiness").expect("pattern")
         });
-        let is_check = || site.ancestors().filter_map(super::name_of).any(|name| CHECKS.is_match(&name));
+        let is_check = || {
+            site.ancestors()
+                .filter_map(super::name_of)
+                .any(|name| CHECKS.is_match(&name))
+        };
         text.is_some_and(|text| {
             ASKS.is_match(&text) || text.trim_start().to_ascii_lowercase().starts_with("select") && is_check()
         })
@@ -66,7 +83,9 @@ impl<'w> Case<'_, 'w> {
             let is_later = again.function() == call.function() && again.span().start < call.span().start;
             again.holds(call) || !again.holds(site) && call.function() == site.function() && !is_later
         };
-        self.later_on_same(site).into_iter().any(|call| self.is_rollback(call) && is_before(call))
+        self.later_on_same(site)
+            .into_iter()
+            .any(|call| self.is_rollback(call) && is_before(call))
     }
 
     fn is_rollback(&self, call: At<'w>) -> bool {
@@ -78,9 +97,13 @@ impl<'w> Case<'_, 'w> {
     /// What the code after the timeout does on the same connection as the one query that the work is.
     fn later_on_same(&self, site: At<'w>) -> Vec<At<'w>> {
         let object = |call: At<'w>| call.callee().and_then(At::member).and_then(|(object, _)| object.name());
-        let Some(name) = object(site).filter(|_| self.is_only_call(site)) else { return Vec::new() };
+        let Some(name) = object(site).filter(|_| self.is_only_call(site)) else {
+            return Vec::new();
+        };
         let own = self.after.regions.iter().flat_map(|region| region.own());
-        let waits = own.filter(|at| matches!(at.kind(), AstKind::AwaitExpression(_))).map(At::awaited);
+        let waits = own
+            .filter(|at| matches!(at.kind(), AstKind::AwaitExpression(_)))
+            .map(At::awaited);
         waits
             .filter(|call| {
                 object(*call) == Some(name)
@@ -90,13 +113,19 @@ impl<'w> Case<'_, 'w> {
     }
 
     fn is_only_call(&self, site: At<'w>) -> bool {
-        let Some(body) = self.work.body else { return self.work.site == site };
-        body.all().filter(|at| matches!(at.kind(), AstKind::CallExpression(_))).eq([site])
+        let Some(body) = self.work.body else {
+            return self.work.site == site;
+        };
+        body.all()
+            .filter(|at| matches!(at.kind(), AstKind::CallExpression(_)))
+            .eq([site])
     }
 
     /// The connection that the work uses is closed for good.
     pub fn is_destroyed(&self) -> bool {
-        self.ends().iter().any(|end| matches!(end, End::Destroyed(name) if self.use_of(*name).is_some()))
+        self.ends()
+            .iter()
+            .any(|end| matches!(end, End::Destroyed(name) if self.use_of(*name).is_some()))
     }
 
     fn ends(&self) -> Vec<End<'w>> {
@@ -145,7 +174,11 @@ impl<'w> Case<'_, 'w> {
             let ended: Vec<At<'w>> = ended.collect();
             let is_used = |at: At<'w>| at.is_name() && !ended.iter().any(|ended| ended.holds(at));
             let names = self.lent_names(name);
-            let uses_one = work.all().filter(|at| is_used(*at)).filter_map(At::name).any(|used| names.contains(&used));
+            let uses_one = work
+                .all()
+                .filter(|at| is_used(*at))
+                .filter_map(At::name)
+                .any(|used| names.contains(&used));
             return uses_one.then_some(work);
         };
         let names = self.lent_names(name);
@@ -158,21 +191,31 @@ impl<'w> Case<'_, 'w> {
     /// The names of the same thing in the functions that it is lent to.
     fn lent_names(&self, name: Name<'w>) -> Vec<Name<'w>> {
         let lent = self.after.lent.iter().filter_map(|lent| {
-            let index = lent.call.arguments().iter().position(|argument| argument.name() == Some(name))?;
+            let index = lent
+                .call
+                .arguments()
+                .iter()
+                .position(|argument| argument.name() == Some(name))?;
             lent.callback.parameters().get(index)?.bound()
         });
         std::iter::once(name).chain(lent).collect()
     }
 
     fn ends_in(&self, region: At<'w>) -> Vec<End<'w>> {
-        let calls = region.own().filter(|at| matches!(at.kind(), AstKind::CallExpression(_)));
+        let calls = region
+            .own()
+            .filter(|at| matches!(at.kind(), AstKind::CallExpression(_)));
         calls.filter_map(|call| self.end(call)).collect()
     }
 
     fn end(&self, call: At<'w>) -> Option<End<'w>> {
         let callee = call.callee()?;
         let Some((object, method)) = callee.member() else {
-            return self.world.thing(callee).filter(|thing| thing.lib == Lib::Release).map(|_| End::Lock);
+            return self
+                .world
+                .thing(callee)
+                .filter(|thing| thing.lib == Lib::Release)
+                .map(|_| End::Lock);
         };
         let thing = self.world.thing(object)?;
         let name = object.name();
@@ -197,7 +240,9 @@ impl<'w> Case<'_, 'w> {
 
     /// `redis.set(key, .., 'NX')` earlier in the function that deletes the key.
     fn is_simple_lock(&self, call: At<'w>) -> bool {
-        let (Some(function), Some(key)) = (call.function(), call.argument(0)) else { return false };
+        let (Some(function), Some(key)) = (call.function(), call.argument(0)) else {
+            return false;
+        };
         function.own().any(|at| {
             let is_exclusive = |argument: &At<'w>| argument.text().to_ascii_uppercase().contains("NX");
             matches!(at.kind(), AstKind::CallExpression(_))
@@ -209,21 +254,34 @@ impl<'w> Case<'_, 'w> {
 
     /// The wait runs in a function that a transaction calls, which rolls back when the function fails.
     fn ended_transaction(&self) -> Option<(At<'w>, String)> {
-        self.after.lent.iter().filter(|lent| self.is_near(lent.call)).find_map(|lent| {
-            let Callee::Method { thing, names } = self.world.callee(lent.call) else { return None };
-            let is_open = matches!(thing.lib, Lib::Drizzle | Lib::DrizzleTx | Lib::TypeormSource | Lib::TypeormManager);
-            if !is_open || names.last() != Some(&"transaction") {
-                return None;
-            }
-            let given = lent.callback.parameters().into_iter().find_map(At::bound)?;
-            Some((self.use_of(given)?, String::new()))
-        })
+        self.after
+            .lent
+            .iter()
+            .filter(|lent| self.is_near(lent.call))
+            .find_map(|lent| {
+                let Callee::Method { thing, names } = self.world.callee(lent.call) else {
+                    return None;
+                };
+                let is_open = matches!(
+                    thing.lib,
+                    Lib::Drizzle | Lib::DrizzleTx | Lib::TypeormSource | Lib::TypeormManager
+                );
+                if !is_open || names.last() != Some(&"transaction") {
+                    return None;
+                }
+                let given = lent.callback.parameters().into_iter().find_map(At::bound)?;
+                Some((self.use_of(given)?, String::new()))
+            })
     }
 
     fn runs_under_lock(&self) -> bool {
-        self.after.lent.iter().filter(|lent| self.is_near(lent.call)).any(|lent| match self.world.callee(lent.call) {
-            Callee::Method { thing, names } => thing.lib == Lib::Mutex && names == ["runExclusive"],
-            _ => false,
-        })
+        self.after
+            .lent
+            .iter()
+            .filter(|lent| self.is_near(lent.call))
+            .any(|lent| match self.world.callee(lent.call) {
+                Callee::Method { thing, names } => thing.lib == Lib::Mutex && names == ["runExclusive"],
+                _ => false,
+            })
     }
 }

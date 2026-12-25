@@ -31,7 +31,10 @@ const LIFECYCLE: &[&str] = &[
     "Ljavax/annotation/PreDestroy;",
 ];
 const CALLBACKS: &[(&str, &str)] = &[
-    ("org/springframework/beans/factory/InitializingBean", "afterPropertiesSet"),
+    (
+        "org/springframework/beans/factory/InitializingBean",
+        "afterPropertiesSet",
+    ),
     ("org/springframework/beans/factory/DisposableBean", "destroy"),
 ];
 
@@ -92,7 +95,13 @@ fn by_spring(program: &Program, flow: &MethodFlow) -> bool {
 impl<'a> Walk<'a> {
     pub fn new(program: &'a Program, report: &'a mut Report) -> Walk<'a> {
         let facts = Rc::new(Facts::new(program));
-        Walk { raised: Raised::new(facts.clone()), facts, graph: Graph::default(), report, told: HashSet::new() }
+        Walk {
+            raised: Raised::new(facts.clone()),
+            facts,
+            graph: Graph::default(),
+            report,
+            told: HashSet::new(),
+        }
     }
 
     pub fn run(&mut self) {
@@ -106,19 +115,29 @@ impl<'a> Walk<'a> {
             let proxy = self.facts.proxy(flow.owner_name(), &def.name, &def.desc);
             let opens = matches!(&proxy, Proxy::Transaction(one) if one.propagation.opens());
             if opens && !by_spring(program, flow) {
-                let transaction = Transaction { scope: "@Transactional".into(), opener: flow.name.clone() };
+                let transaction = Transaction {
+                    scope: "@Transactional".into(),
+                    opener: flow.name.clone(),
+                };
                 self.start(flow, &transaction, &self.facts.manager(&proxy), true);
             }
         }
         for flow in &flows {
             for at in 0..flow.len() {
-                let Some(call) = flow.call(at).filter(|call| targets::is_template(program, call)) else { continue };
+                let Some(call) = flow.call(at).filter(|call| targets::is_template(program, call)) else {
+                    continue;
+                };
                 let template = self.facts.template(flow, at).filter(|one| one.propagation.opens());
                 let Some(template) = template else { continue };
                 let scope = summaries::label(&call.owner, &call.name, &call.desc);
-                let transaction = Transaction { scope, opener: flow.name.clone() };
+                let transaction = Transaction {
+                    scope,
+                    opener: flow.name.clone(),
+                };
                 for made in program.lambdas(flow).iter().filter(|made| made.consumer == Some(at)) {
-                    made.bodies.iter().for_each(|body| self.start(body, &transaction, &template.manager, false));
+                    made.bodies
+                        .iter()
+                        .for_each(|body| self.start(body, &transaction, &template.manager, false));
                 }
             }
         }
@@ -132,7 +151,11 @@ impl<'a> Walk<'a> {
         if self.graph.inside(&place).is_none() || (annotated && self.raised.only_itself(flow)) {
             return;
         }
-        let mut visit = Visit { transaction, steps: Vec::new(), seen: HashSet::new() };
+        let mut visit = Visit {
+            transaction,
+            steps: Vec::new(),
+            seen: HashSet::new(),
+        };
         self.visit(&place, &mut visit);
     }
 
@@ -167,7 +190,11 @@ impl<'a> Walk<'a> {
             };
             let mut next: Vec<Value> = Vec::new();
             for value in returned {
-                let value = if step.values == step.after { value } else { Value::Unknown };
+                let value = if step.values == step.after {
+                    value
+                } else {
+                    Value::Unknown
+                };
                 let ends = follower.after_call(&step.caller, step.after, value, changed.clone());
                 next.extend(ends.returns);
             }

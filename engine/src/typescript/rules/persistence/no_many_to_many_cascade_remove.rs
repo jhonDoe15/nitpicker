@@ -14,20 +14,43 @@ fn removes(scopes: &Scopes, orm: Orm, cascade: &Cascade) -> bool {
         Orm::MikroOrm => &["all", "remove"],
         Orm::Sequelize => return false,
     };
-    cascade.values.iter().any(|value| cascade_name(scopes, *value).is_some_and(|name| removing.contains(&name.as_str())))
+    cascade
+        .values
+        .iter()
+        .any(|value| cascade_name(scopes, *value).is_some_and(|name| removing.contains(&name.as_str())))
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let program = view.program();
     let mut reported: Vec<(u32, u32, u32, &str)> = Vec::new();
-    for node in view.nodes().filter(|node| node.is("CallExpression") || node.is("NewExpression")) {
+    for node in view
+        .nodes()
+        .filter(|node| node.is("CallExpression") || node.is("NewExpression"))
+    {
         for relation in relations_at(scopes, program, node) {
-            let Some(cascade) = relation.cascade.as_ref().filter(|_| relation.kind == RelationKind::ManyToMany) else { continue };
-            if reported.iter().any(|(index, ..)| *index == cascade.node.index) || !removes(scopes, relation.orm, cascade) {
+            let Some(cascade) = relation
+                .cascade
+                .as_ref()
+                .filter(|_| relation.kind == RelationKind::ManyToMany)
+            else {
+                continue;
+            };
+            if reported.iter().any(|(index, ..)| *index == cascade.node.index)
+                || !removes(scopes, relation.orm, cascade)
+            {
                 continue;
             }
-            reported.push((cascade.node.index, cascade.node.start(), cascade.node.end(), if relation.orm == Orm::MikroOrm { MIKRO_ORM_CASCADE } else { TYPEORM_CASCADE }));
+            reported.push((
+                cascade.node.index,
+                cascade.node.start(),
+                cascade.node.end(),
+                if relation.orm == Orm::MikroOrm {
+                    MIKRO_ORM_CASCADE
+                } else {
+                    TYPEORM_CASCADE
+                },
+            ));
         }
     }
     for (_, start, end, message) in reported {

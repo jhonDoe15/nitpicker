@@ -9,7 +9,15 @@ use crate::rust::rules::support::{View, arguments, callee, in_test, receiver, re
 
 const ID: &str = "no-unbounded-input-allocation";
 
-const COLLECTIONS: &[&str] = &["Vec", "VecDeque", "String", "BytesMut", "HashMap", "HashSet", "BinaryHeap"];
+const COLLECTIONS: &[&str] = &[
+    "Vec",
+    "VecDeque",
+    "String",
+    "BytesMut",
+    "HashMap",
+    "HashSet",
+    "BinaryHeap",
+];
 
 const GROWS: &[&str] = &["reserve", "reserve_exact", "resize"];
 
@@ -22,15 +30,24 @@ fn size(view: &View, node: u32) -> Option<u32> {
             let given = arguments(view, node);
             if name == "with_capacity" || name == "zeroed" {
                 let function = view.text(view.field(node, "function")?);
-                let mut owners = function.split("::").map(|part| part.split('<').next().unwrap_or_default());
-                return owners.any(|owner| COLLECTIONS.contains(&owner)).then(|| given.first().copied()).flatten();
+                let mut owners = function
+                    .split("::")
+                    .map(|part| part.split('<').next().unwrap_or_default());
+                return owners
+                    .any(|owner| COLLECTIONS.contains(&owner))
+                    .then(|| given.first().copied())
+                    .flatten();
             }
-            (GROWS.contains(&name) && receiver(view, node).is_some()).then(|| given.first().copied()).flatten()
+            (GROWS.contains(&name) && receiver(view, node).is_some())
+                .then(|| given.first().copied())
+                .flatten()
         }
         "macro_invocation" => {
             let named = view.field(node, "macro").is_some_and(|name| view.text(name) == "vec");
             let list = *view.children(node).last()?;
-            (named && view.marks(list) == "repeat").then(|| view.children(list).last().copied()).flatten()
+            (named && view.marks(list) == "repeat")
+                .then(|| view.children(list).last().copied())
+                .flatten()
         }
         _ => None,
     }
@@ -52,14 +69,19 @@ impl FileRule for UnboundedInputAllocation {
             if in_test(&view, node) {
                 continue;
             }
-            let Some(found) = unbounded(&view, &bindings, node, size) else { continue };
+            let Some(found) = unbounded(&view, &bindings, node, size) else {
+                continue;
+            };
             let mut message = format!(
                 "`{}` reads the number that sizes this allocation and nothing bounds it, so a huge value from a \
                  peer or a damaged file makes the process allocate that much: reject a size over a limit first.",
                 found.source
             );
             if let Some(less) = found.subtracted {
-                message.push_str(&format!(" `{}` also underflows when the number is too small.", view.text(less)));
+                message.push_str(&format!(
+                    " `{}` also underflows when the number is too small.",
+                    view.text(less)
+                ));
             }
             report(&view, node, ID, message, out);
         }

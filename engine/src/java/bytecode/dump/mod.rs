@@ -22,7 +22,13 @@ enum Values {
     None,
 }
 
-fn frames<I: Interpreter>(out: &mut String, owner: &str, method: &Method, mut interpreter: I, show: impl Fn(&I::Value) -> String) {
+fn frames<I: Interpreter>(
+    out: &mut String,
+    owner: &str,
+    method: &Method,
+    mut interpreter: I,
+    show: impl Fn(&I::Value) -> String,
+) {
     let found: Vec<Option<Frame<I::Value>>> = match analysis::analyze(owner, method, &mut interpreter) {
         Ok(found) => found,
         Err(_) => {
@@ -89,19 +95,39 @@ fn classes(input: &str, found: &mut Vec<(String, Vec<u8>)>) {
         for entry in walkdir::WalkDir::new(path).into_iter().filter_map(Result::ok) {
             if entry.file_type().is_file() && entry.path().extension().is_some_and(|extension| extension == "class") {
                 let relative = entry.path().strip_prefix(path).unwrap_or(entry.path());
-                let name = relative.components().map(|part| part.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
-                found.push((name, std::fs::read(entry.path()).unwrap_or_else(|_| fail(&format!("cannot read {input}")))));
+                let name = relative
+                    .components()
+                    .map(|part| part.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                found.push((
+                    name,
+                    std::fs::read(entry.path()).unwrap_or_else(|_| fail(&format!("cannot read {input}"))),
+                ));
             }
         }
     } else if input.ends_with(".class") {
-        let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-        found.push((name, std::fs::read(path).unwrap_or_else(|_| fail(&format!("cannot read {input}")))));
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        found.push((
+            name,
+            std::fs::read(path).unwrap_or_else(|_| fail(&format!("cannot read {input}"))),
+        ));
     } else {
         let file = std::fs::File::open(path).unwrap_or_else(|_| fail(&format!("cannot read {input}")));
         let mut archive = zip::ZipArchive::new(file).unwrap_or_else(|_| fail(&format!("{input} is not a jar")));
         for index in 0..archive.len() {
-            let Ok(mut entry) = archive.by_index(index) else { continue };
-            let Some(name) = entry.name().ok().map(|name| name.into_owned()).filter(|name| name.ends_with(".class")) else {
+            let Ok(mut entry) = archive.by_index(index) else {
+                continue;
+            };
+            let Some(name) = entry
+                .name()
+                .ok()
+                .map(|name| name.into_owned())
+                .filter(|name| name.ends_with(".class"))
+            else {
                 continue;
             };
             let mut bytes = Vec::new();
@@ -113,7 +139,8 @@ fn classes(input: &str, found: &mut Vec<(String, Vec<u8>)>) {
 }
 
 pub fn run(args: &[String]) {
-    let (mut digest, mut stats, mut values, mut options, mut only) = (false, false, Values::Source, Options::default(), None);
+    let (mut digest, mut stats, mut values, mut options, mut only) =
+        (false, false, Values::Source, Options::default(), None);
     let mut found = Vec::new();
     let mut index = 0;
     while index < args.len() {
@@ -148,7 +175,14 @@ pub fn run(args: &[String]) {
     let shown = |(_, data): &(String, Vec<u8>)| {
         let (text, notes) = class_text(data, options, values);
         let hex = |hash: &[u8]| hash.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
-        (if digest { hex(&Sha256::digest(text.as_bytes())) } else { text }, notes)
+        (
+            if digest {
+                hex(&Sha256::digest(text.as_bytes()))
+            } else {
+                text
+            },
+            notes,
+        )
     };
     let shown: Vec<(String, Vec<String>)> = found.par_iter().map(shown).collect();
     let mut out = String::new();
@@ -169,7 +203,9 @@ pub fn run(args: &[String]) {
 /// `--stats`: decodes every class and analyses every method with the source interpreter, and prints only totals.
 fn print_stats(found: &[(String, Vec<u8>)], options: Options) {
     let count = |(_, data): &(String, Vec<u8>)| {
-        let Ok(class) = ClassFile::read(data, options) else { return [1, 1, 0, 0, 0, 0] };
+        let Ok(class) = ClassFile::read(data, options) else {
+            return [1, 1, 0, 0, 0, 0];
+        };
         let mut totals = [1, 0, 0, 0, 0, 0];
         for method in class.methods.iter().filter(|method| method.code.is_some()) {
             totals[2] += 1;
@@ -183,5 +219,7 @@ fn print_stats(found: &[(String, Vec<u8>)], options: Options) {
     };
     let add = |first: [usize; 6], second: [usize; 6]| std::array::from_fn(|at| first[at] + second[at]);
     let [classes, unreadable, methods, nodes, frames, failed] = found.par_iter().map(count).reduce(|| [0; 6], add);
-    println!("classes {classes} unreadable {unreadable} methods {methods} nodes {nodes} frames {frames} unanalyzable {failed}");
+    println!(
+        "classes {classes} unreadable {unreadable} methods {methods} nodes {nodes} frames {frames} unanalyzable {failed}"
+    );
 }

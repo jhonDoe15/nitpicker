@@ -16,8 +16,11 @@ fn name_is(node: Option<Node>, wanted: &str) -> bool {
 }
 
 fn is_runner_call(node: Node) -> bool {
-    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else { return false };
-    is_test_function_chain(callee) || (callee.is("Identifier") && callee.name().is_some_and(|name| TEST_HOOKS.contains(&name.as_ref())))
+    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else {
+        return false;
+    };
+    is_test_function_chain(callee)
+        || (callee.is("Identifier") && callee.name().is_some_and(|name| TEST_HOOKS.contains(&name.as_ref())))
 }
 
 fn fixed_port(scopes: &Scopes, node: Option<Node>) -> Option<f64> {
@@ -35,7 +38,10 @@ fn is_port_key(property: Node) -> bool {
 
 fn port_option(scopes: &Scopes, node: Option<Node>) -> Option<f64> {
     let object = node.filter(|node| node.is("ObjectExpression"))?;
-    let property = object.nodes("properties").into_iter().find(|candidate| candidate.is("Property") && is_port_key(*candidate))?;
+    let property = object
+        .nodes("properties")
+        .into_iter()
+        .find(|candidate| candidate.is("Property") && is_port_key(*candidate))?;
     fixed_port(scopes, property.node("value"))
 }
 
@@ -54,12 +60,17 @@ fn is_web_socket_server(callee: Node) -> bool {
     }
     callee.is("MemberExpression")
         && name_is(callee.node("property"), "Server")
-        && callee.node("object").and_then(|object| object.name()).is_some_and(|name| WEB_SOCKET_NAMESPACES.contains(&name.as_ref()))
+        && callee
+            .node("object")
+            .and_then(|object| object.name())
+            .is_some_and(|name| WEB_SOCKET_NAMESPACES.contains(&name.as_ref()))
 }
 
 fn server_port(scopes: &Scopes, call: Node) -> Option<f64> {
     let callee = call.node("callee")?;
-    is_web_socket_server(callee).then(|| port_option(scopes, call.list("arguments").first().copied().flatten())).flatten()
+    is_web_socket_server(callee)
+        .then(|| port_option(scopes, call.list("arguments").first().copied().flatten()))
+        .flatten()
 }
 
 pub fn check(context: &mut Context) {

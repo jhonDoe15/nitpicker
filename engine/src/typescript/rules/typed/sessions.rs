@@ -39,7 +39,11 @@ pub fn typed_findings(files: &[&Listed], selection: &Selection, types: &RefCell<
 /// `typed_findings`, and why the session can take no more files. A panic can leave it half way through a request, and a
 /// compiler that stopped answers nothing, which reads like a file without findings: that file and the ones after it get
 /// a `!types` row.
-fn findings_until_failure(files: &[&Listed], selection: &Selection, types: &RefCell<Types>) -> (Vec<Reported>, Option<String>) {
+fn findings_until_failure(
+    files: &[&Listed],
+    selection: &Selection,
+    types: &RefCell<Types>,
+) -> (Vec<Reported>, Option<String>) {
     let mut findings = Vec::new();
     let mut failed: Option<String> = None;
     for file in files {
@@ -47,10 +51,26 @@ fn findings_until_failure(files: &[&Listed], selection: &Selection, types: &RefC
             findings.extend(unparsed(&file.display, "!types", reason));
             continue;
         }
-        let typed = || lint_file(&file.path, &file.display, &file.settings, (&selection.names, &selection.typed, true), Some(types));
+        let typed = || {
+            lint_file(
+                &file.path,
+                &file.display,
+                &file.settings,
+                (&selection.names, &selection.typed, true),
+                Some(types),
+            )
+        };
         let linted = guard::file("typescript-lint types", &file.display, typed);
-        let answered = types.try_borrow_mut().is_ok_and(|mut types| types.session.server.channel.is_usable());
-        match linted.and_then(|found| if answered { Ok(found) } else { Err("the compiler stopped answering".to_string()) }) {
+        let answered = types
+            .try_borrow_mut()
+            .is_ok_and(|mut types| types.session.server.channel.is_usable());
+        match linted.and_then(|found| {
+            if answered {
+                Ok(found)
+            } else {
+                Err("the compiler stopped answering".to_string())
+            }
+        }) {
             Ok(found) => findings.extend(found),
             Err(reason) => {
                 findings.extend(unparsed(&file.display, "!types", &reason));
@@ -63,7 +83,10 @@ fn findings_until_failure(files: &[&Listed], selection: &Selection, types: &RefC
 
 fn trace_round_trips(types: &RefCell<Types>) {
     if crate::engine::settings::debugging("trace") {
-        eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
+        eprintln!(
+            "compiler round trips: {}",
+            types.borrow().session.server.channel.round_trips
+        );
     }
 }
 
@@ -86,12 +109,20 @@ fn worked(waiting: &Waiting, selection: &Selection, types: Types, failure: &Once
 
 /// The number that `--typed-sessions` gives.
 pub fn count(given: &str) -> Result<usize, &'static str> {
-    given.parse::<NonZeroUsize>().map(NonZeroUsize::get).map_err(|_| "--typed-sessions needs a number above zero")
+    given
+        .parse::<NonZeroUsize>()
+        .map(NonZeroUsize::get)
+        .map_err(|_| "--typed-sessions needs a number above zero")
 }
 
 /// The typed rules' findings from up to `sessions` compilers. A session that does not open, or that a file breaks,
 /// leaves its share to the others; files that no session is left for get a `!types` row that says why.
-pub fn findings(files: &[&Listed], selection: &Selection, (compiler, project): (&Path, &str), sessions: usize) -> Vec<Reported> {
+pub fn findings(
+    files: &[&Listed],
+    selection: &Selection,
+    (compiler, project): (&Path, &str),
+    sessions: usize,
+) -> Vec<Reported> {
     let (waiting, failure) = (Waiting::of(files), OnceLock::new());
     let session = || match Types::open(compiler, project) {
         Ok(types) => worked(&waiting, selection, types, &failure),
@@ -103,11 +134,20 @@ pub fn findings(files: &[&Listed], selection: &Selection, (compiler, project): (
     let useful = sessions.clamp(1, files.len().div_ceil(FILES_AT_ONCE).max(1));
     let mut findings = std::thread::scope(|scope| {
         let others: Vec<_> = (1..useful)
-            .filter_map(|_| std::thread::Builder::new().stack_size(guard::STACK).spawn_scoped(scope, &session).ok())
+            .filter_map(|_| {
+                std::thread::Builder::new()
+                    .stack_size(guard::STACK)
+                    .spawn_scoped(scope, &session)
+                    .ok()
+            })
             .collect();
         let mut findings = session();
         for other in others {
-            findings.extend(other.join().unwrap_or_else(|payload| std::panic::resume_unwind(payload)));
+            findings.extend(
+                other
+                    .join()
+                    .unwrap_or_else(|payload| std::panic::resume_unwind(payload)),
+            );
         }
         findings
     });

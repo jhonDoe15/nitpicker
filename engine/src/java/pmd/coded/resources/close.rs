@@ -12,7 +12,11 @@ const NOT_IN_FINALLY: &str =
     "''{0}'' is not closed within a finally block, thus might not be closed at all in case of exceptions";
 
 fn saying(node: u32, pattern: &str, name: String) -> Hit {
-    Hit { node, args: vec![name], message: Some(pattern.to_string()) }
+    Hit {
+        node,
+        args: vec![name],
+        message: Some(pattern.to_string()),
+    }
 }
 
 pub fn close_resource(ctx: &Ctx, out: &mut Vec<Hit>) {
@@ -27,7 +31,9 @@ pub fn close_resource(ctx: &Ctx, out: &mut Vec<Hit>) {
                 }
             }
             "MethodCall" if settings.close_not_in_finally => {
-                let Some(closed) = ctx.qualifier(id).filter(|at| ctx.is(*at, "VariableAccess")) else { continue };
+                let Some(closed) = ctx.qualifier(id).filter(|at| ctx.is(*at, "VariableAccess")) else {
+                    continue;
+                };
                 let name = ctx.text(closed, "Name");
                 if close_target(ctx, &settings, id)
                     && ctx.enclosing(closed, &["FinallyClause"]).is_none()
@@ -42,7 +48,13 @@ pub fn close_resource(ctx: &Ctx, out: &mut Vec<Hit>) {
 }
 
 /// Checks one method or constructor; false where PMD stops the rule on the file with an exception.
-fn check_method(ctx: &Ctx, settings: &Settings, method: u32, reported: &mut HashSet<String>, out: &mut Vec<Hit>) -> bool {
+fn check_method(
+    ctx: &Ctx,
+    settings: &Settings,
+    method: u32,
+    reported: &mut HashSet<String>,
+    out: &mut Vec<Hit>,
+) -> bool {
     for variable in resource_variables(ctx, settings, method) {
         let runtime = type_of_variable(ctx, variable);
         let kind = wrapped_type(ctx, settings, variable).or(runtime);
@@ -62,8 +74,14 @@ fn check_method(ctx: &Ctx, settings: &Settings, method: u32, reported: &mut Hash
         };
         if unclosed {
             reported.insert(name);
-            let Some(printed) = type_name(ctx, variable, runtime) else { return false };
-            out.push(Hit { node: variable, args: vec![printed], message: None });
+            let Some(printed) = type_name(ctx, variable, runtime) else {
+                return false;
+            };
+            out.push(Hit {
+                node: variable,
+                args: vec![printed],
+                message: None,
+            });
         } else if !allowed(ctx, settings, kind)
             && let Some(statement) = super::reassign::reassigned_before_closed(ctx, settings, variable, method)
         {
@@ -81,7 +99,9 @@ pub(super) fn refers_to(ctx: &Ctx, expression: Option<u32>, variable: u32) -> bo
 }
 
 fn resource_variables(ctx: &Ctx, settings: &Settings, method: u32) -> Vec<u32> {
-    let Some(body) = ctx.kid(method, "Block") else { return Vec::new() };
+    let Some(body) = ctx.kid(method, "Block") else {
+        return Vec::new();
+    };
     ctx.descendants(body)
         .into_iter()
         .filter(|at| ctx.is(*at, "VariableId"))
@@ -99,7 +119,8 @@ fn resource_variables(ctx: &Ctx, settings: &Settings, method: u32) -> Vec<u32> {
                 .is_some_and(|owner| ctx.annotation_present(owner, "lombok.Cleanup"))
         })
         .filter(|variable| {
-            !initializer(ctx, *variable).is_some_and(|value| ctx.matches_sig(value, "java.nio.file.FileSystems#getDefault()"))
+            !initializer(ctx, *variable)
+                .is_some_and(|value| ctx.matches_sig(value, "java.nio.file.FileSystems#getDefault()"))
         })
         .collect()
 }
@@ -113,7 +134,9 @@ fn not_in_own_try_with_resources(ctx: &Ctx, variable: u32) -> bool {
 
 /// PMD `isVariableSpecifiedInTryWithResource`.
 fn specified_in_try(ctx: &Ctx, variable: u32, statement: u32) -> bool {
-    let Some(resources) = ctx.kid(statement, "ResourceList") else { return false };
+    let Some(resources) = ctx.kid(statement, "ResourceList") else {
+        return false;
+    };
     let below = ctx.descendants(resources);
     if below.contains(&variable) {
         return true;
@@ -147,14 +170,18 @@ fn wrapped_type(ctx: &Ctx, settings: &Settings, variable: u32) -> Option<u32> {
 /// PMD `getWrappedVariableName`: the first variable read in the value that is not the target of a call.
 fn wrapped_variable(ctx: &Ctx, variable: u32) -> Option<u32> {
     let value = initializer(ctx, variable)?;
-    std::iter::once(value).chain(ctx.descendants(value)).find(|at| {
-        ctx.is(*at, "VariableAccess") && !ctx.parent(*at).is_some_and(|parent| ctx.is(parent, "MethodCall"))
-    })
+    std::iter::once(value)
+        .chain(ctx.descendants(value))
+        .find(|at| ctx.is(*at, "VariableAccess") && !ctx.parent(*at).is_some_and(|parent| ctx.is(parent, "MethodCall")))
 }
 
 fn wrapping_resource_in_try(ctx: &Ctx, variable: u32) -> bool {
-    let Some(wrapped) = wrapped_variable(ctx, variable) else { return false };
-    let Some(declared) = ctx.usages().declaration(wrapped) else { return false };
+    let Some(wrapped) = wrapped_variable(ctx, variable) else {
+        return false;
+    };
+    let Some(declared) = ctx.usages().declaration(wrapped) else {
+        return false;
+    };
     ctx.ancestors(declared)
         .filter(|at| ctx.is(*at, "TryStatement"))
         .collect::<Vec<_>>()
@@ -163,22 +190,30 @@ fn wrapping_resource_in_try(ctx: &Ctx, variable: u32) -> bool {
 }
 
 fn wraps_parameter(ctx: &Ctx, settings: &Settings, variable: u32, method: u32) -> bool {
-    let Some(wrapped) = wrapped_variable(ctx, variable) else { return false };
-    let Some(parameters) = ctx.kid(method, "FormalParameters") else { return false };
+    let Some(wrapped) = wrapped_variable(ctx, variable) else {
+        return false;
+    };
+    let Some(parameters) = ctx.kid(method, "FormalParameters") else {
+        return false;
+    };
     let mut used = ctx.parent(wrapped);
     if used.is_some_and(|at| ctx.is(at, "CastExpression")) {
         used = used.and_then(|at| ctx.parent(at));
     }
     let plain_use = used.is_some_and(|at| matches!(ctx.name(at), "VariableDeclarator" | "AssignmentExpression"));
     ctx.kids_named(parameters, "FormalParameter").any(|parameter| {
-        let Some(id) = ctx.kid(parameter, "VariableId") else { return false };
+        let Some(id) = ctx.kid(parameter, "VariableId") else {
+            return false;
+        };
         (resource_or_subtype(ctx, settings, parameter) || plain_use) && refers_to(ctx, Some(wrapped), id)
     })
 }
 
 /// Whether the variable is closed or returned; nothing where PMD fails on a `try` written before it on its line.
 fn closed(ctx: &Ctx, settings: &Settings, variable: u32) -> Option<bool> {
-    let Some(method) = ctx.ancestors(variable).find(|at| matches!(ctx.name(*at), "Block" | "ConstructorDeclaration"))
+    let Some(method) = ctx
+        .ancestors(variable)
+        .find(|at| matches!(ctx.name(*at), "Block" | "ConstructorDeclaration"))
     else {
         return Some(false);
     };
@@ -201,27 +236,45 @@ fn try_closes(ctx: &Ctx, settings: &Settings, statement: u32, variable: u32) -> 
     if try_with_resources_naming(ctx, statement, variable) {
         return Some(true);
     }
-    Some(match ctx.kid(statement, "FinallyClause").and_then(|finally| ctx.kid(finally, "Block")) {
-        Some(block) => block_closes(ctx, settings, block, variable),
-        None => false,
-    })
+    Some(
+        match ctx
+            .kid(statement, "FinallyClause")
+            .and_then(|finally| ctx.kid(finally, "Block"))
+        {
+            Some(block) => block_closes(ctx, settings, block, variable),
+            None => false,
+        },
+    )
 }
 
 fn statement(ctx: &Ctx, id: u32) -> bool {
     let name = ctx.name(id);
-    name.ends_with("Statement") || matches!(name, "Block" | "LocalVariableDeclaration" | "ExplicitConstructorInvocation")
+    name.ends_with("Statement")
+        || matches!(
+            name,
+            "Block" | "LocalVariableDeclaration" | "ExplicitConstructorInvocation"
+        )
 }
 
 /// PMD `anyCriticalStatementBetween`; nothing where PMD's `subList` throws on a `try` before the declaration.
 fn critical_between(ctx: &Ctx, variable: u32, statement_node: u32) -> Option<bool> {
-    let Some(declared) = ctx.ancestors(variable).find(|at| statement(ctx, *at)) else { return Some(false) };
+    let Some(declared) = ctx.ancestors(variable).find(|at| statement(ctx, *at)) else {
+        return Some(false);
+    };
     if initializer(ctx, variable).is_some_and(|value| ctx.is(value, "NullLiteral"))
         || ctx.parent(declared) != ctx.parent(statement_node)
     {
         return Some(false);
     }
-    let Some(parent) = ctx.parent(declared) else { return Some(false) };
-    let siblings: Vec<u32> = ctx.kids(parent).iter().copied().filter(|at| statement(ctx, *at)).collect();
+    let Some(parent) = ctx.parent(declared) else {
+        return Some(false);
+    };
+    let siblings: Vec<u32> = ctx
+        .kids(parent)
+        .iter()
+        .copied()
+        .filter(|at| statement(ctx, *at))
+        .collect();
     let top = siblings.iter().position(|at| *at == declared).unwrap_or(0);
     let bottom = siblings.iter().position(|at| *at == statement_node).unwrap_or(0);
     let between = siblings.get(top + 1..bottom)?;
@@ -243,12 +296,15 @@ fn block_closes(ctx: &Ctx, settings: &Settings, block: u32, variable: u32) -> bo
 }
 
 fn not_conditional(ctx: &Ctx, block: u32, call: u32, variable: u32) -> bool {
-    let Some(statement) = ctx.enclosing(call, &["IfStatement"]) else { return true };
+    let Some(statement) = ctx.enclosing(call, &["IfStatement"]) else {
+        return true;
+    };
     if !ctx.descendants(block).contains(&statement) {
         return true;
     }
     let condition = ctx.nth(statement, 0);
-    if let Some(condition) = condition.filter(|at| ctx.is(*at, "InfixExpression") && ctx.text(*at, "Operator") == "!=") {
+    if let Some(condition) = condition.filter(|at| ctx.is(*at, "InfixExpression") && ctx.text(*at, "Operator") == "!=")
+    {
         let (left, right) = (ctx.nth(condition, 0), ctx.nth(condition, 1));
         let null = |side: Option<u32>| side.is_some_and(|at| ctx.is(at, "NullLiteral"));
         if (refers_to(ctx, left, variable) && null(right)) || (refers_to(ctx, right, variable) && null(left)) {
@@ -282,19 +338,26 @@ fn chained_close_target(ctx: &Ctx, settings: &Settings, call: u32) -> bool {
 }
 
 pub(super) fn closing_call(ctx: &Ctx, settings: &Settings, call: u32, variable: u32) -> bool {
-    if !ctx.is(call, "MethodCall") || !(close_target(ctx, settings, call) || chained_close_target(ctx, settings, call)) {
+    if !ctx.is(call, "MethodCall") || !(close_target(ctx, settings, call) || chained_close_target(ctx, settings, call))
+    {
         return false;
     }
-    let Some(arguments) = ctx.kid(call, "ArgumentList") else { return false };
-    ctx.descendants(arguments).into_iter().any(|at| refers_to(ctx, Some(at), variable))
+    let Some(arguments) = ctx.kid(call, "ArgumentList") else {
+        return false;
+    };
+    ctx.descendants(arguments)
+        .into_iter()
+        .any(|at| refers_to(ctx, Some(at), variable))
 }
 
 fn returned(ctx: &Ctx, variable: u32, method: u32) -> bool {
-    ctx.below(method).filter(|at| ctx.is(*at, "ReturnStatement")).any(|statement| {
-        ctx.descendants(statement).into_iter().any(|access| {
-            ctx.is(access, "VariableAccess")
-                && !ctx.parent(access).is_some_and(|parent| ctx.is(parent, "MethodCall"))
-                && refers_to(ctx, Some(access), variable)
+    ctx.below(method)
+        .filter(|at| ctx.is(*at, "ReturnStatement"))
+        .any(|statement| {
+            ctx.descendants(statement).into_iter().any(|access| {
+                ctx.is(access, "VariableAccess")
+                    && !ctx.parent(access).is_some_and(|parent| ctx.is(parent, "MethodCall"))
+                    && refers_to(ctx, Some(access), variable)
+            })
         })
-    })
 }

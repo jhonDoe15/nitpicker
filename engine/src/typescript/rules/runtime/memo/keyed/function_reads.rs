@@ -1,7 +1,7 @@
 //! Ported from `keyed/entries/function-reads.mts`: the entries one function asks for, in one walk of its body.
 use super::makers::{own_nodes, returned_from, static_method};
-use crate::typescript::rules::support::nodes::{name_of, unwrap_expression};
 use crate::typescript::rules::runtime::lifecycles::scopes::source_of;
+use crate::typescript::rules::support::nodes::{name_of, unwrap_expression};
 use crate::typescript::rules::support::view::Node;
 use std::collections::{HashMap, HashSet};
 
@@ -19,7 +19,11 @@ pub struct FunctionReads {
 
 pub fn value_of(node: Node) -> Node {
     let inner = unwrap_expression(node);
-    let awaited = if inner.is("AwaitExpression") { inner.node("argument") } else { None };
+    let awaited = if inner.is("AwaitExpression") {
+        inner.node("argument")
+    } else {
+        None
+    };
     awaited.map_or(inner, unwrap_expression)
 }
 
@@ -45,9 +49,19 @@ fn served_parts<'v>(written: Node<'v>, found: &mut Vec<Node<'v>>) {
     let value = value_of(written);
     found.push(value);
     let parts: Vec<Node> = match value.kind() {
-        "LogicalExpression" => ["left", "right"].into_iter().filter_map(|key| value.node(key)).collect(),
-        "ConditionalExpression" => ["consequent", "alternate"].into_iter().filter_map(|key| value.node(key)).collect(),
-        _ => static_method(value).filter(|(name, _)| name == "then").map(|(_, receiver)| receiver).into_iter().collect(),
+        "LogicalExpression" => ["left", "right"]
+            .into_iter()
+            .filter_map(|key| value.node(key))
+            .collect(),
+        "ConditionalExpression" => ["consequent", "alternate"]
+            .into_iter()
+            .filter_map(|key| value.node(key))
+            .collect(),
+        _ => static_method(value)
+            .filter(|(name, _)| name == "then")
+            .map(|(_, receiver)| receiver)
+            .into_iter()
+            .collect(),
     };
     for part in parts {
         served_parts(part, found);
@@ -56,7 +70,9 @@ fn served_parts<'v>(written: Node<'v>, found: &mut Vec<Node<'v>>) {
 
 fn handled_apart(node: Node) -> Option<String> {
     let (_, receiver) = static_method(node).filter(|(name, _)| name == "catch" || name == "then")?;
-    let dropped = node.parent().is_some_and(|parent| matches!(parent.kind(), "ExpressionStatement" | "UnaryExpression"));
+    let dropped = node
+        .parent()
+        .is_some_and(|parent| matches!(parent.kind(), "ExpressionStatement" | "UnaryExpression"));
     name_of(Some(receiver)).filter(|_| dropped)
 }
 
@@ -69,19 +85,23 @@ impl FunctionReads {
             served_parts(value, &mut served);
         }
         for node in nodes {
-            reads.asked.extend(entry_asked(source, node, "get").or_else(|| entry_asked(source, node, "has")));
+            reads
+                .asked
+                .extend(entry_asked(source, node, "get").or_else(|| entry_asked(source, node, "has")));
             reads.handled_apart.extend(handled_apart(node));
             if let Some(argument) = node.node("argument").filter(|_| node.is("AwaitExpression")) {
                 served_parts(argument, &mut served);
             }
-            let assigned =
-                assigned_in(node).and_then(|(target, value)| name_of(Some(target)).zip(entry_asked(source, value_of(value), "get")));
+            let assigned = assigned_in(node)
+                .and_then(|(target, value)| name_of(Some(target)).zip(entry_asked(source, value_of(value), "get")));
             if let Some((name, entry)) = assigned {
                 reads.names.entry(entry).or_default().insert(name);
             }
         }
         for value in served {
-            reads.served_names.extend(name_of(Some(value)).filter(|_| value.is("Identifier")));
+            reads
+                .served_names
+                .extend(name_of(Some(value)).filter(|_| value.is("Identifier")));
             reads.served_entries.extend(entry_asked(source, value, "get"));
         }
         reads

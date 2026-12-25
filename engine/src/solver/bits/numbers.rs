@@ -1,8 +1,8 @@
 //! Number and yes/no expressions as circuits. A number keeps only as many bits as the numbers it can be need, or as
 //! are read of it, and an unknown that a fixed-width operation added is wired to the value it comes from.
-use super::gates::{extended, written, Bits, Gates};
-use super::limits::{from_zero, needed, Limits, Source};
-use super::sat::{Lit, FALSE, TRUE};
+use super::gates::{Bits, Gates, extended, written};
+use super::limits::{Limits, Source, from_zero, needed};
+use super::sat::{FALSE, Lit, TRUE};
 use crate::solver::formula::encode::Encoding;
 use crate::solver::formula::{Arith, Bool, Compare};
 use num_traits::Signed;
@@ -49,7 +49,11 @@ impl<'a> Circuit<'a> {
     /// The low `width` bits of an expression, or fewer when the last of them is its sign already.
     fn number(&mut self, arith: &Rc<Arith>, width: usize) -> Option<Bits> {
         let width = width.min(needed(&self.limits_of(arith)?));
-        if let Some(known) = self.numbers.get(&Rc::as_ptr(arith)).filter(|known| known.len() >= width) {
+        if let Some(known) = self
+            .numbers
+            .get(&Rc::as_ptr(arith))
+            .filter(|known| known.len() >= width)
+        {
             return Some(known[..width].to_vec());
         }
         let bits = match arith.as_ref() {
@@ -72,7 +76,11 @@ impl<'a> Circuit<'a> {
                 let test = self.truth(test)?;
                 let (first, second) = (self.number(when_true, width)?, self.number(when_false, width)?);
                 let (first, second) = (extended(&first, width), extended(&second, width));
-                first.iter().zip(&second).map(|(one, other)| self.gates.choice(test, *one, *other)).collect()
+                first
+                    .iter()
+                    .zip(&second)
+                    .map(|(one, other)| self.gates.choice(test, *one, *other))
+                    .collect()
             }
         };
         self.numbers.insert(Rc::as_ptr(arith), bits.clone());
@@ -82,12 +90,22 @@ impl<'a> Circuit<'a> {
     fn product(&mut self, left: &Rc<Arith>, right: &Rc<Arith>, width: usize) -> Option<Bits> {
         let known = |arith: &Arith| matches!(arith, Arith::Constant(_));
         let shorter = needed(&self.limits_of(left)?) <= needed(&self.limits_of(right)?);
-        let (by, value) = if known(left) || (shorter && !known(right)) { (left, right) } else { (right, left) };
+        let (by, value) = if known(left) || (shorter && !known(right)) {
+            (left, right)
+        } else {
+            (right, left)
+        };
         let bits = self.number(value, width)?;
         if let Arith::Constant(factor) = by.as_ref() {
             let size = factor.numerator().abs();
-            let made = self.gates.product(&written(&size, needed(&from_zero(size.clone()))), &bits, width);
-            return Some(if factor.is_negative() { self.gates.difference(&[FALSE], &made, width) } else { made });
+            let made = self
+                .gates
+                .product(&written(&size, needed(&from_zero(size.clone()))), &bits, width);
+            return Some(if factor.is_negative() {
+                self.gates.difference(&[FALSE], &made, width)
+            } else {
+                made
+            });
         }
         let mut times = self.number(by, width)?;
         if needed(&self.limits_of(by)?) > width {

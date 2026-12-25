@@ -14,12 +14,7 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
     }
     let statements: Vec<Node> = named_children(node)
         .into_iter()
-        .filter(|part| {
-            !matches!(
-                part.kind(),
-                "line_comment" | "block_comment" | "switch_label"
-            )
-        })
+        .filter(|part| !matches!(part.kind(), "line_comment" | "block_comment" | "switch_label"))
         .collect();
     let mut used: Vec<Option<HashSet<&str>>> = vec![None; statements.len()];
     for (at, statement) in statements.iter().enumerate() {
@@ -115,10 +110,7 @@ pub fn declaration_start(declaration: Node) -> Node {
             "generic_type" => kind = part.named_child(0),
             "scoped_type_identifier" => {
                 let mut cursor = part.walk();
-                let dot = part
-                    .children(&mut cursor)
-                    .filter(|child| child.kind() == ".")
-                    .last();
+                let dot = part.children(&mut cursor).filter(|child| child.kind() == ".").last();
                 return dot.unwrap_or(declaration);
             }
             _ => break,
@@ -134,8 +126,7 @@ fn receiver(file: &SourceFile, statement: Node) -> Option<String> {
     if call.kind() != "method_invocation" {
         return None;
     }
-    call.child_by_field_name("object")
-        .map(|object| instance(file, object))
+    call.child_by_field_name("object").map(|object| instance(file, object))
 }
 
 fn instance(file: &SourceFile, node: Node) -> String {
@@ -147,16 +138,11 @@ fn instance(file: &SourceFile, node: Node) -> String {
     };
     match node.kind() {
         "method_invocation" | "parenthesized_expression" | "cast_expression" => String::new(),
-        "field_access" => match node
-            .child_by_field_name("object")
-            .map(|object| instance(file, object))
-        {
+        "field_access" => match node.child_by_field_name("object").map(|object| instance(file, object)) {
             Some(object) if !object.is_empty() => {
                 format!(
                     "{object}.{}",
-                    node.child_by_field_name("field")
-                        .map(plain)
-                        .unwrap_or_default()
+                    node.child_by_field_name("field").map(plain).unwrap_or_default()
                 )
             }
             _ => String::new(),
@@ -170,9 +156,7 @@ fn instance(file: &SourceFile, node: Node) -> String {
         "object_creation_expression" => {
             format!(
                 "new {}",
-                node.child_by_field_name("type")
-                    .map(plain)
-                    .unwrap_or_default()
+                node.child_by_field_name("type").map(plain).unwrap_or_default()
             )
         }
         _ => plain(node),

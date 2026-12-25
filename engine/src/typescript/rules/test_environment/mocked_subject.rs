@@ -15,10 +15,14 @@ static INFRASTRUCTURE_SEAM: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?:^|[/.-])(?:fixtures?|infrastructure|seams?)(?:[/.-]|$)").expect("seam pattern"));
 
 static SCRIPT_EXTENSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\.[cm]?[jt]sx?$").expect("extension"));
-static TEST_SUFFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\.(?:test|spec|e2e-spec|e2e|unit|integration)$").expect("suffix"));
+static TEST_SUFFIX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\.(?:test|spec|e2e-spec|e2e|unit|integration)$").expect("suffix"));
 
 fn comparable(name: &str) -> String {
-    name.chars().filter(|character| !matches!(character, '-' | '_' | '.')).collect::<String>().to_lowercase()
+    name.chars()
+        .filter(|character| !matches!(character, '-' | '_' | '.'))
+        .collect::<String>()
+        .to_lowercase()
 }
 
 fn base_name(path: &str) -> &str {
@@ -37,14 +41,23 @@ fn module_name(source: &str) -> String {
     if stem != "index" {
         return comparable(&stem);
     }
-    let folder = source.trim_end_matches('/').rsplit_once('/').map(|(folder, _)| folder).unwrap_or("");
+    let folder = source
+        .trim_end_matches('/')
+        .rsplit_once('/')
+        .map(|(folder, _)| folder)
+        .unwrap_or("");
     comparable(base_name(folder))
 }
 
 fn loaded_module(node: Node) -> Option<Option<String>> {
     let callee = node.node("callee")?;
-    let name = if callee.is("Identifier") { callee.name().map(|name| name.into_owned()) } else { member_name(callee) }?;
-    matches!(name.as_str(), "require" | "importActual" | "requireActual").then(|| string_literal(node.nodes("arguments").first().copied()))
+    let name = if callee.is("Identifier") {
+        callee.name().map(|name| name.into_owned())
+    } else {
+        member_name(callee)
+    }?;
+    matches!(name.as_str(), "require" | "importActual" | "requireActual")
+        .then(|| string_literal(node.nodes("arguments").first().copied()))
 }
 
 pub fn check(context: &mut Context) {
@@ -56,13 +69,19 @@ pub fn check(context: &mut Context) {
     for node in view.nodes() {
         apis.observe(node);
         if node.is("ImportDeclaration") {
-            let source = string_literal(node.node("source")).filter(|source| is_runtime_import(node) && !INFRASTRUCTURE_SEAM.is_match(source));
+            let source = string_literal(node.node("source"))
+                .filter(|source| is_runtime_import(node) && !INFRASTRUCTURE_SEAM.is_match(source));
             imported.extend(source);
         } else if node.is("ImportExpression") {
             loaded.push(string_literal(node.node("source")));
         } else if node.is("CallExpression") {
             loaded.extend(loaded_module(node));
-            mocks.extend(module_mocks(&apis, node).into_iter().flatten().map(|name| (node.start(), node.end(), name)));
+            mocks.extend(
+                module_mocks(&apis, node)
+                    .into_iter()
+                    .flatten()
+                    .map(|name| (node.start(), node.end(), name)),
+            );
         }
     }
     let subject = test_subject_name(context.file.path);

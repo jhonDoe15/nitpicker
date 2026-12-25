@@ -32,15 +32,11 @@ impl<'a> Source<'a> {
                     .extend(values);
             }
             if self.field(inner, "name") == "when"
-                && let (Some(mock), Some(before)) =
-                    (given.first(), inner.child_by_field_name("object"))
+                && let (Some(mock), Some(before)) = (given.first(), inner.child_by_field_name("object"))
                 && self.field(before, "name") == "doReturn"
             {
                 let values = self.arguments(before).into_iter().map(|one| self.of(one));
-                found
-                    .entry((bare(self.of(*mock)), name))
-                    .or_default()
-                    .extend(values);
+                found.entry((bare(self.of(*mock)), name)).or_default().extend(values);
             }
         });
         found

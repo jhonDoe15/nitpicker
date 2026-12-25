@@ -41,7 +41,9 @@ impl<'b> Context<'_, 'b> {
         ];
         let source = self.nodes.semantic.source_text();
         signs.iter().any(|sign| source.contains(sign.as_str()))
-            || ["toUpperCase", "toLowerCase"].iter().any(|call| source.contains(&format!("{written}.{call}(")))
+            || ["toUpperCase", "toLowerCase"]
+                .iter()
+                .any(|call| source.contains(&format!("{written}.{call}(")))
     }
 
     fn is_used_as_list(&self, value: &Value) -> bool {
@@ -59,12 +61,18 @@ impl<'b> Context<'_, 'b> {
         if origin.sent == Sent::Argument && !self.is_stored_from(expression.span().start) {
             return None;
         }
-        Some(Value { expression, name, origin })
+        Some(Value {
+            expression,
+            name,
+            origin,
+        })
     }
 
     pub fn empty(&self, value: &Value, field: &str, target: Option<&Shape>, usage: Use) -> Option<Empty> {
-        let declared: Vec<Decl> = [value.origin.shape.as_ref().and_then(|shape| shape.get(value.name)),
-            target.and_then(|shape| shape.get(field))]
+        let declared: Vec<Decl> = [
+            value.origin.shape.as_ref().and_then(|shape| shape.get(value.name)),
+            target.and_then(|shape| shape.get(field)),
+        ]
         .into_iter()
         .flatten()
         .cloned()

@@ -25,7 +25,14 @@ pub fn check(context: &mut Context) {
         if kind == "CallExpression" || kind == "NewExpression" {
             for relation in relations_at(scopes, program, node) {
                 if let Some(eager) = relation.eager {
-                    report(eager, if relation.orm == Orm::MikroOrm { MIKRO_ORM_EAGER } else { TYPEORM_EAGER });
+                    report(
+                        eager,
+                        if relation.orm == Orm::MikroOrm {
+                            MIKRO_ORM_EAGER
+                        } else {
+                            TYPEORM_EAGER
+                        },
+                    );
                 }
             }
         }

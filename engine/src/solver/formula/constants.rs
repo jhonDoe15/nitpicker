@@ -11,7 +11,11 @@ fn operands<'a>(node: &Term, children: &[&'a Term]) -> Option<(&'a str, &'a str)
     if node.bits.is_some() || children.iter().any(|child| child.bits.is_some()) {
         return None;
     }
-    let literal = |child: &&'a Term| Some(*child).filter(|child| child.kind == "literal" && is_exact_number(child))?.value();
+    let literal = |child: &&'a Term| {
+        Some(*child)
+            .filter(|child| child.kind == "literal" && is_exact_number(child))?
+            .value()
+    };
     match (node.kind, children) {
         ("unary", [operand]) if node.value() == Some("-") => Some(("0", literal(operand)?)),
         ("binary", [left, right]) => Some((literal(left)?, literal(right)?)),
@@ -47,7 +51,9 @@ fn is_single(value: f64) -> bool {
 
 /// Whether the node is arithmetic on number literals that cannot give NaN.
 pub fn is_finite_constant(node: &Term, children: &[&Term]) -> bool {
-    operands(node, children).and_then(|texts| rounded(node, texts)).is_some_and(f64::is_finite)
+    operands(node, children)
+        .and_then(|texts| rounded(node, texts))
+        .is_some_and(f64::is_finite)
 }
 
 /// The literal that arithmetic on two literals gives, unless floats round it on the way.

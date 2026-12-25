@@ -18,23 +18,35 @@ fn text_and_regex<'v>(method: &str, object: Node<'v>, first: Option<Node<'v>>) -
     if TEXT_METHODS.contains(&method) {
         return Some((object, first));
     }
-    REGEX_METHODS.contains(&method).then(|| (first.unwrap_or(object), Some(object)))
+    REGEX_METHODS
+        .contains(&method)
+        .then(|| (first.unwrap_or(object), Some(object)))
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some(callee) = node.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed")) else { continue };
+        let Some(callee) = node
+            .node("callee")
+            .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))
+        else {
+            continue;
+        };
         let method = name_of(callee.node("property")).unwrap_or_else(|| "undefined".to_string());
         let first = node.list("arguments").first().copied().flatten();
         let Some(object) = callee.node("object") else { continue };
-        let Some((text, Some(regex))) = text_and_regex(&method, object, first) else { continue };
+        let Some((text, Some(regex))) = text_and_regex(&method, object, first) else {
+            continue;
+        };
         if first.is_none() {
             continue;
         }
         let keyword = regex_pattern(scopes, regex).is_some_and(|pattern| has_keyword(&pattern));
-        if keyword && holds_source_text(scopes, view.program(), text) && !skips_comments_in(enclosing_function(node).unwrap_or(view.program())) {
+        if keyword
+            && holds_source_text(scopes, view.program(), text)
+            && !skips_comments_in(enclosing_function(node).unwrap_or(view.program()))
+        {
             found.push((node.start(), node.end()));
         }
     }

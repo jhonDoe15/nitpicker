@@ -1,6 +1,6 @@
 //! Which variable a name or a field access stands for, as a value two uses can be compared by.
-use super::vars::{Named, named};
 use super::Context;
+use super::vars::{Named, named};
 use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_type;
@@ -18,16 +18,21 @@ pub enum VarSym {
 
 fn field_of_declarator(context: &Context, declarator: Node) -> Option<VarSym> {
     let class = enclosing_type(context.file, context.resolver.scope, declarator)?;
-    Some(VarSym::Field(class, context.text(declarator.child_by_field_name("name")?).to_string()))
+    Some(VarSym::Field(
+        class,
+        context.text(declarator.child_by_field_name("name")?).to_string(),
+    ))
 }
 
 fn plain(context: &Context, name: Node) -> Option<VarSym> {
     match named(context, name) {
-        Some(Named::Variable(declarator)) => match crate::engine::source::parent(declarator).map(|holder| holder.kind()) {
-            Some("field_declaration" | "constant_declaration") => field_of_declarator(context, declarator),
-            Some("local_variable_declaration") => Some(VarSym::Local(declarator.id())),
-            _ => Some(VarSym::Other(declarator.id())),
-        },
+        Some(Named::Variable(declarator)) => {
+            match crate::engine::source::parent(declarator).map(|holder| holder.kind()) {
+                Some("field_declaration" | "constant_declaration") => field_of_declarator(context, declarator),
+                Some("local_variable_declaration") => Some(VarSym::Local(declarator.id())),
+                _ => Some(VarSym::Other(declarator.id())),
+            }
+        }
         Some(Named::Other(declaration)) => Some(VarSym::Other(declaration.id())),
         None => match context.resolver.binding(name, context.text(name))? {
             Binding::Field(_, info, field) => Some(VarSym::Field(info.name.clone(), field.name.clone())),

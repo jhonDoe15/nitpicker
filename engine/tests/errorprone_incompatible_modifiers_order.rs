@@ -14,9 +14,15 @@ fn messages(source: &str) -> Vec<String> {
     }
     std::fs::write(dir.join("Cases.java"), source).expect("source");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_ErrorProne", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_ErrorProne", "--out"])
+        .arg(&out)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     report["findings"]
         .as_array()
@@ -45,5 +51,9 @@ class Cases {
 fn value_modifiers_come_before_modifier_ones_even_when_written_after() {
     let rows = messages(SOURCE);
     assert_eq!(rows.len(), 1, "{rows:?}");
-    assert!(rows[0].contains("the following modifiers: [public, final]"), "{}", rows[0]);
+    assert!(
+        rows[0].contains("the following modifiers: [public, final]"),
+        "{}",
+        rows[0]
+    );
 }

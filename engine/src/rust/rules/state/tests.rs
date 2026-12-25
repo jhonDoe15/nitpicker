@@ -130,7 +130,11 @@ fn flow(graph: &Graph, start: usize) {
 fn worklist_joins_that_can_shrink_are_reported() {
     assert_eq!(lines(&ShrinkingWorklistJoin, "src/a.rs", WORKLISTS), [9, 18]);
     let found = messages(&ShrinkingWorklistJoin, WORKLISTS);
-    assert!(found[0].contains("replaces the stored state of a successor"), "{}", found[0]);
+    assert!(
+        found[0].contains("replaces the stored state of a successor"),
+        "{}",
+        found[0]
+    );
     assert!(found[1].contains("removes facts from a copy"), "{}", found[1]);
 }
 
@@ -241,5 +245,8 @@ impl Texts {
 
 #[test]
 fn entries_made_only_for_keys_the_map_does_not_hold_replace_nothing() {
-    assert_eq!(lines(&ReplacingCollectionMerge, "src/a.rs", FRESH), [15, 20, 24, 28, 32, 43, 46, 49]);
+    assert_eq!(
+        lines(&ReplacingCollectionMerge, "src/a.rs", FRESH),
+        [15, 20, 24, 28, 32, 43, 46, 49]
+    );
 }

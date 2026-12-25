@@ -32,7 +32,9 @@ fn parsed(file: &super::ParsedFile) -> Result<(), String> {
 }
 
 fn text_of(path: &Path) -> Option<String> {
-    std::fs::read(path).ok().map(|bytes| crate::engine::encoding::typescript_lossy(&bytes))
+    std::fs::read(path)
+        .ok()
+        .map(|bytes| crate::engine::encoding::typescript_lossy(&bytes))
 }
 
 type Read = Result<scan::Scanned, (Value, String, String)>;
@@ -40,7 +42,11 @@ type Read = Result<scan::Scanned, (Value, String, String)>;
 fn read(project: &Path, relative: &str, test: bool) -> Read {
     let path = project.join(relative);
     let inside = crate::context::command::inside(relative);
-    let text = if inside { text_of(&path).unwrap_or_default() } else { String::new() };
+    let text = if inside {
+        text_of(&path).unwrap_or_default()
+    } else {
+        String::new()
+    };
     let lost = |detail: &str, text: String| {
         let hand_back = report::fact_hand_back(relative, Reason::Unparsed, Some(detail));
         Err((hand_back, relative.to_string(), text))
@@ -76,8 +82,11 @@ pub fn facts(request: &Request) -> (Facts, Vec<Value>) {
             }
         }
     }
-    let outside: Vec<callers::Outside> =
-        request.callers.par_iter().map(|file| callers::read(request.project, file)).collect();
+    let outside: Vec<callers::Outside> = request
+        .callers
+        .par_iter()
+        .map(|file| callers::read(request.project, file))
+        .collect();
     let mut scripts = Vec::new();
     for file in outside {
         scripts.extend(file.scripts);

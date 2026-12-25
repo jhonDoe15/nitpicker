@@ -41,18 +41,23 @@ fn own_closed_body(program: &Program, owner: &str, name: &str, desc: &str) -> bo
     if !program.index.is_project(owner) {
         return false;
     }
-    let Some((declaring, method)) = program.declaration(owner, name, desc) else { return false };
+    let Some((declaring, method)) = program.declaration(owner, name, desc) else {
+        return false;
+    };
     let method = declaring.method(method);
     method.access & (ACC_PRIVATE | ACC_STATIC | ACC_FINAL) != 0 && stays_inside(program, method)
 }
 
 fn stays_inside(program: &Program, method: &Method) -> bool {
     let Some(code) = method.code.as_ref() else { return false };
-    code.nodes.iter().filter_map(Node::insn).all(|insn| match &insn.operand {
-        Operand::Method(call) => program.index.is_project(&call.owner) || pure_library(&call.owner),
-        Operand::Dynamic(call) => &*call.bootstrap.member.owner == STRING_CONCAT,
-        _ => true,
-    })
+    code.nodes
+        .iter()
+        .filter_map(Node::insn)
+        .all(|insn| match &insn.operand {
+            Operand::Method(call) => program.index.is_project(&call.owner) || pure_library(&call.owner),
+            Operand::Dynamic(call) => &*call.bootstrap.member.owner == STRING_CONCAT,
+            _ => true,
+        })
 }
 
 fn classify(program: &Program, _summaries: &Summaries, call: &Call) -> Option<Sum> {

@@ -22,10 +22,16 @@ pub fn fixed(context: &Context, method: &Compiled) -> bool {
 }
 
 fn join_points<'f>(context: &'f Context, declaration: Node) -> Vec<&'f str> {
-    let Some(parameters) = declaration.child_by_field_name("parameters") else { return Vec::new() };
+    let Some(parameters) = declaration.child_by_field_name("parameters") else {
+        return Vec::new();
+    };
     named_children(parameters)
         .into_iter()
-        .filter(|parameter| parameter.child_by_field_name("type").is_some_and(|kind| context.text(kind).rsplit('.').next() == Some(JOIN_POINT)))
+        .filter(|parameter| {
+            parameter
+                .child_by_field_name("type")
+                .is_some_and(|kind| context.text(kind).rsplit('.').next() == Some(JOIN_POINT))
+        })
         .filter_map(|parameter| parameter.child_by_field_name("name"))
         .map(|name| context.text(name))
         .collect()
@@ -35,7 +41,11 @@ fn proceeds(context: &Context, method: &Compiled) -> bool {
     let join_points = join_points(context, method.member);
     method.nodes.iter().any(|node| {
         node.kind() == "method_invocation"
-            && node.child_by_field_name("name").is_some_and(|name| context.text(name) == "proceed")
-            && node.child_by_field_name("object").is_some_and(|object| join_points.contains(&context.text(object)))
+            && node
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == "proceed")
+            && node
+                .child_by_field_name("object")
+                .is_some_and(|object| join_points.contains(&context.text(object)))
     })
 }

@@ -43,8 +43,13 @@ const STOPS: [&str; 28] = [
 ];
 const STOP_SUFFIXES: [&str; 4] = ["requested", "down", "signaled", "signalled"];
 const TAKING_VERBS: [&str; 6] = ["next", "take", "pop", "shift", "dequeue", "poll"];
-const WRAPPERS: [&str; 5] =
-    ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
+const WRAPPERS: [&str; 5] = [
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+    "ChainExpression",
+];
 
 fn is_stop_name(name: &str) -> bool {
     let words = words_of(name);
@@ -54,9 +59,11 @@ fn is_stop_name(name: &str) -> bool {
 }
 
 fn plain(node: Node) -> Node {
-    std::iter::successors(Some(node), |inner| inner.node("expression").filter(|_| WRAPPERS.contains(&inner.kind())))
-        .last()
-        .unwrap_or(node)
+    std::iter::successors(Some(node), |inner| {
+        inner.node("expression").filter(|_| WRAPPERS.contains(&inner.kind()))
+    })
+    .last()
+    .unwrap_or(node)
 }
 
 fn tested_parts(test: Node) -> Vec<Node> {
@@ -77,8 +84,11 @@ fn tested_parts(test: Node) -> Vec<Node> {
 
 fn is_stop_flag(test: Node) -> bool {
     let test = plain(test);
-    let asked =
-        if test.is("CallExpression") && test.nodes("arguments").is_empty() { test.node("callee") } else { Some(test) };
+    let asked = if test.is("CallExpression") && test.nodes("arguments").is_empty() {
+        test.node("callee")
+    } else {
+        Some(test)
+    };
     is_stop_name(&callee_name(asked))
 }
 
@@ -95,7 +105,11 @@ fn tests_only_stop_flags(test: Node) -> bool {
 }
 
 fn leaves(statement: Node) -> bool {
-    let last = if statement.is("BlockStatement") { statement.nodes("body").last().copied() } else { Some(statement) };
+    let last = if statement.is("BlockStatement") {
+        statement.nodes("body").last().copied()
+    } else {
+        Some(statement)
+    };
     last.is_some_and(|last| matches!(last.kind(), "ReturnStatement" | "BreakStatement" | "ThrowStatement"))
 }
 
@@ -112,14 +126,23 @@ fn stops_from_body(lp: Node) -> bool {
 }
 
 fn ends_on_stop(lp: Node) -> bool {
-    if is_open_loop(lp) { stops_from_body(lp) } else { lp.node("test").is_some_and(tests_only_stop_flags) }
+    if is_open_loop(lp) {
+        stops_from_body(lp)
+    } else {
+        lp.node("test").is_some_and(tests_only_stop_flags)
+    }
 }
 
 fn takes_next(node: Node) -> bool {
     let verb = |callee: Node| {
-        words_of(&callee_name(Some(callee))).first().is_some_and(|word| TAKING_VERBS.contains(&word.as_str()))
+        words_of(&callee_name(Some(callee)))
+            .first()
+            .is_some_and(|word| TAKING_VERBS.contains(&word.as_str()))
     };
-    is_consuming_call(node) || node.node("callee").is_some_and(|callee| node.is("CallExpression") && verb(callee))
+    is_consuming_call(node)
+        || node
+            .node("callee")
+            .is_some_and(|callee| node.is("CallExpression") && verb(callee))
 }
 
 fn takes_something_new(types: &RefCell<Types>, call: Node, lp: Node) -> Option<bool> {
@@ -135,7 +158,9 @@ fn takes_something_new(types: &RefCell<Types>, call: Node, lp: Node) -> Option<b
 
 /// `isWorkerCall`; `None` when the compiler refused.
 pub fn is_worker_call(types: &RefCell<Types>, call: Node, lp: Option<Node>) -> Option<bool> {
-    let Some(lp) = lp.filter(|lp| is_tested_loop(Some(*lp))) else { return Some(false) };
+    let Some(lp) = lp.filter(|lp| is_tested_loop(Some(*lp))) else {
+        return Some(false);
+    };
     if !ends_on_stop(lp) {
         return Some(false);
     }

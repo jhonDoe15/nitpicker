@@ -24,10 +24,20 @@ fn run(version: &str) -> (BTreeMap<Row, String>, Vec<(String, String)>) {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures");
     let source = fixtures.join("errorprone-lombok-shared");
     let run = RUNS.fetch_add(1, Ordering::Relaxed);
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-lombok-shared-{version}-{}-{run}.json", std::process::id()));
+    let out = std::env::temp_dir().join(format!(
+        "nitpicker-engine-lombok-shared-{version}-{}-{run}.json",
+        std::process::id()
+    ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&source)
-        .args(["--rules", "_ErrorProne", "--lombok", "--lombok-version", version, "--out"])
+        .args([
+            "--rules",
+            "_ErrorProne",
+            "--lombok",
+            "--lombok-version",
+            version,
+            "--out",
+        ])
         .arg(&out)
         .arg("--classes")
         .arg(fixtures.join("errorprone-lombok-shared-classes"))
@@ -35,13 +45,19 @@ fn run(version: &str) -> (BTreeMap<Row, String>, Vec<(String, String)>) {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let prefix = format!("{}/", source.display());
     let written = format!("{prefix}old/");
-    let handed = handed::handed_back(&report, &prefix).into_iter().filter(|(file, _)| file.starts_with("old/")).collect();
+    let handed = handed::handed_back(&report, &prefix)
+        .into_iter()
+        .filter(|(file, _)| file.starts_with("old/"))
+        .collect();
     let findings = report["findings"].as_array().expect("findings").iter();
-    let findings = findings.filter(|finding| finding["rule"] != "_Crash" && finding["file"].as_str().is_some_and(|file| file.starts_with(&written)));
+    let findings = findings.filter(|finding| {
+        finding["rule"] != "_Crash" && finding["file"].as_str().is_some_and(|file| file.starts_with(&written))
+    });
     let rows = findings
         .map(|finding| {
             let file = finding["file"].as_str().expect("file");
@@ -58,7 +74,10 @@ fn run(version: &str) -> (BTreeMap<Row, String>, Vec<(String, String)>) {
 }
 
 fn expected() -> Vec<Row> {
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("expected").join("errorprone-lombok-shared.json");
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("expected")
+        .join("errorprone-lombok-shared.json");
     serde_json::from_str(&std::fs::read_to_string(file).expect("expected")).expect("rows")
 }
 
@@ -66,9 +85,15 @@ fn expected() -> Vec<Row> {
 fn a_file_with_a_qualified_name_lombok_copies_goes_back_to_error_prone_for_that_check() {
     let (found, handed) = run("1.18.36");
     let file = |name: &str| (name.to_string(), FULLY_QUALIFIED.to_string());
-    assert_eq!(handed, [file("old/Copied.java"), file("old/Made.java"), file("old/Wild.java")]);
+    assert_eq!(
+        handed,
+        [file("old/Copied.java"), file("old/Made.java"), file("old/Wild.java")]
+    );
     let compared: Vec<Row> = found.into_keys().collect();
-    let mut wanted: Vec<Row> = expected().into_iter().filter(|row| !(row.1 == FULLY_QUALIFIED && handed.iter().any(|(name, _)| *name == row.0))).collect();
+    let mut wanted: Vec<Row> = expected()
+        .into_iter()
+        .filter(|row| !(row.1 == FULLY_QUALIFIED && handed.iter().any(|(name, _)| *name == row.0)))
+        .collect();
     wanted.sort();
     assert_eq!(compared, wanted);
 }
@@ -76,13 +101,23 @@ fn a_file_with_a_qualified_name_lombok_copies_goes_back_to_error_prone_for_that_
 #[test]
 fn a_member_utility_class_that_keeps_its_outer_instance_can_be_static_without_a_fix() {
     let (found, _) = run("1.18.36");
-    let message = found.iter().find(|(row, _)| row.0 == "old/Holder.java" && row.1 == "ClassCanBeStatic").map(|(_, message)| message.as_str());
-    assert_eq!(message, Some("[ClassCanBeStatic] Inner class is non-static but does not reference enclosing class"));
+    let message = found
+        .iter()
+        .find(|(row, _)| row.0 == "old/Holder.java" && row.1 == "ClassCanBeStatic")
+        .map(|(_, message)| message.as_str());
+    assert_eq!(
+        message,
+        Some("[ClassCanBeStatic] Inner class is non-static but does not reference enclosing class")
+    );
 }
 
 #[test]
 fn from_lombok_1_18_38_the_copies_are_its_own_and_nothing_goes_back() {
     let (found, handed) = run("1.18.38");
     assert_eq!(handed, vec![]);
-    assert!(found.keys().any(|row| row.0 == "old/Copied.java" && row.1 == FULLY_QUALIFIED));
+    assert!(
+        found
+            .keys()
+            .any(|row| row.0 == "old/Copied.java" && row.1 == FULLY_QUALIFIED)
+    );
 }

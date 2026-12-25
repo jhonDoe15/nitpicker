@@ -261,11 +261,7 @@ fn settings() -> String {
 
 /// The text of `nitpicker-engine --help`.
 pub fn overview() -> String {
-    let width = COMMANDS
-        .iter()
-        .map(|command| command.name.len())
-        .max()
-        .unwrap_or(0);
+    let width = COMMANDS.iter().map(|command| command.name.len()).max().unwrap_or(0);
     let listed = |internal: bool| -> String {
         COMMANDS
             .iter()

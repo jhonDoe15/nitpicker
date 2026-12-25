@@ -33,7 +33,9 @@ impl FileRule for UncheckedResponseJson {
             if !receiver(&view, call).is_some_and(|node| origin::unchecked(&view, node)) {
                 continue;
             }
-            let Some(target) = target::of(&view, call) else { continue };
+            let Some(target) = target::of(&view, call) else {
+                continue;
+            };
             if !envelope::success_only(&view, target) && !loose::read_without_error(&view, target, call) {
                 continue;
             }
@@ -49,7 +51,9 @@ impl FileRule for UncheckedResponseJson {
 }
 
 fn decode_name(view: &View, call: u32) -> u32 {
-    let Some(function) = view.field(call, "function") else { return call };
+    let Some(function) = view.field(call, "function") else {
+        return call;
+    };
     let access = view.field(function, "function").unwrap_or(function);
     view.field(access, "field").unwrap_or(call)
 }

@@ -8,8 +8,10 @@
 use super::method::MethodFlow;
 use super::origins::Origins;
 use super::reach::leaving;
-use crate::java::bytecode::code::opcodes::{GOTO, IRETURN, JSR, LOOKUPSWITCH, PUTFIELD, PUTSTATIC, RETURN, TABLESWITCH};
-use crate::java::context::lifecycle::{signal_owner, worker_body, ATOMIC_FLAG, STOP_SIGNALS};
+use crate::java::bytecode::code::opcodes::{
+    GOTO, IRETURN, JSR, LOOKUPSWITCH, PUTFIELD, PUTSTATIC, RETURN, TABLESWITCH,
+};
+use crate::java::context::lifecycle::{ATOMIC_FLAG, STOP_SIGNALS, signal_owner, worker_body};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -68,7 +70,9 @@ impl Region<'_> {
         if !self.inside(successor) {
             return true;
         }
-        let Some(next) = real(self.flow, successor) else { return true };
+        let Some(next) = real(self.flow, successor) else {
+            return true;
+        };
         if returns(self.flow.opcode(next)) {
             return true;
         }
@@ -88,20 +92,30 @@ impl Region<'_> {
             return false;
         }
         let origins = Origins::new(self.flow);
-        let from = |call: usize, at: usize| self.flow.operands(at).iter().any(|operand| {
-            origins.depends_on(Some(operand), |source| source == call)
-        });
+        let from = |call: usize, at: usize| {
+            self.flow
+                .operands(at)
+                .iter()
+                .any(|operand| origins.depends_on(Some(operand), |source| source == call))
+        };
         let other_element = |call: usize, at: usize| self.inside(at) && element(at) && !from(call, at);
         let takes_other = |call: usize| {
             let operands = self.flow.operands(call);
-            operands.iter().any(|operand| origins.depends_on(Some(operand), |at| other_element(call, at)))
+            operands
+                .iter()
+                .any(|operand| origins.depends_on(Some(operand), |at| other_element(call, at)))
         };
         let inside = |index: usize| self.inside(index) && io(index) && !takes_other(index);
         for index in self.start..=self.end {
             if !self.conditional(index) || !self.exits(index) {
                 continue;
             }
-            if self.flow.operands(index).iter().any(|operand| origins.depends_on(Some(operand), inside)) {
+            if self
+                .flow
+                .operands(index)
+                .iter()
+                .any(|operand| origins.depends_on(Some(operand), inside))
+            {
                 return true;
             }
         }
@@ -122,25 +136,38 @@ impl Region<'_> {
     fn polls(&self) -> bool {
         let range = || self.start..=self.end;
         let written = |name: &str| {
-            range().any(|index| [PUTFIELD, PUTSTATIC].map(i32::from).contains(&self.flow.opcode(index)) && self.flow.field(index).is_some_and(|field| &*field.name == name))
+            range().any(|index| {
+                [PUTFIELD, PUTSTATIC].map(i32::from).contains(&self.flow.opcode(index))
+                    && self.flow.field(index).is_some_and(|field| &*field.name == name)
+            })
         };
         let flag = ATOMIC_FLAG.replace('.', "/");
         let signal = |producer: u32| {
             let at = producer as usize;
-            self.flow.field(at).is_some_and(|field| &*field.desc == "Z" && !written(&field.name))
+            self.flow
+                .field(at)
+                .is_some_and(|field| &*field.desc == "Z" && !written(&field.name))
                 || self.flow.call(at).is_some_and(|call| {
                     &*call.desc == "()Z"
                         && ((STOP_SIGNALS.contains(&&*call.name) && signal_owner(&call.owner))
                             || (&*call.name == "get" && *call.owner == *flag))
                 })
         };
-        let switches = range().any(|index| [TABLESWITCH, LOOKUPSWITCH].map(i32::from).contains(&self.flow.opcode(index)));
+        let switches = range().any(|index| {
+            [TABLESWITCH, LOOKUPSWITCH]
+                .map(i32::from)
+                .contains(&self.flow.opcode(index))
+        });
         !switches
-            && range().filter(|index| self.conditional(*index) && self.exits(*index)).all(|index| {
-                let operands = self.flow.operands(index);
-                !operands.is_empty()
-                    && operands.iter().all(|operand| !operand.is_empty() && operand.iter().all(|at| signal(*at)))
-            })
+            && range()
+                .filter(|index| self.conditional(*index) && self.exits(*index))
+                .all(|index| {
+                    let operands = self.flow.operands(index);
+                    !operands.is_empty()
+                        && operands
+                            .iter()
+                            .all(|operand| !operand.is_empty() && operand.iter().all(|at| signal(*at)))
+                })
     }
 
     fn leaves_on_success(&self, from: usize, to: usize) -> bool {
@@ -179,11 +206,23 @@ pub fn find(flow: &MethodFlow, tests: [&dyn Fn(usize) -> bool; 4]) -> Vec<Loop> 
         }
     }
     let found = |(start, end): (&usize, &usize)| {
-        let region = Region { flow, start: *start, end: *end };
+        let region = Region {
+            flow,
+            start: *start,
+            end: *end,
+        };
         let (paging, attempts) = (region.paging(io, element), region.attempts());
         let polling = worker_body(&flow.def().name, &*flow.def().desc == "()V") && flow.analyzed() && region.polls();
         let (fixed, leaving) = (region.fixed([element, fixed, bound]), leaving(flow, *start, *end));
-        Loop { start: *start, end: *end, paging, attempts, fixed, polling, leaving }
+        Loop {
+            start: *start,
+            end: *end,
+            paging,
+            attempts,
+            fixed,
+            polling,
+            leaving,
+        }
     };
     regions.iter().map(found).collect()
 }

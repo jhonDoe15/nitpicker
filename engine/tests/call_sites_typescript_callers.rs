@@ -179,7 +179,10 @@ fn steps(facts: &Value) -> Vec<String> {
 
 fn callers(count: usize) -> Vec<(&'static str, String)> {
     let names = ["src/one.ts", "src/two.ts", "src/three.ts"];
-    let mut files = vec![("src/library.ts", LIBRARY.to_string()), ("src/none.ts", "export {};".to_string())];
+    let mut files = vec![
+        ("src/library.ts", LIBRARY.to_string()),
+        ("src/none.ts", "export {};".to_string()),
+    ];
     files.extend(names.iter().take(count).map(|name| {
         let short = name.trim_start_matches("src/").trim_end_matches(".ts");
         (*name, CALLER.replace("NAME", short))
@@ -212,10 +215,18 @@ fn needs_callers_in_two_files_and_none_in_a_template() {
     let one = "import { empty } from './library';\n\
         export const all = [empty('a') || '', empty('b') || '', empty('c') || ''];\n";
     let library = ("src/library.ts", LIBRARY.to_string());
-    let single = facts(&folder("one-file"), &[library.clone(), ("src/one.ts", one.to_string())], "");
+    let single = facts(
+        &folder("one-file"),
+        &[library.clone(), ("src/one.ts", one.to_string())],
+        "",
+    );
     assert!(steps(&single).is_empty());
     let page = format!("<script setup lang=\"ts\">\n{one}</script>\n<template>{{{{ all }}}}</template>\n");
-    let files = [library, ("src/one.ts", one.to_string()), ("src/two.ts", one.to_string())];
+    let files = [
+        library,
+        ("src/one.ts", one.to_string()),
+        ("src/two.ts", one.to_string()),
+    ];
     assert_eq!(steps(&facts(&folder("two-files"), &files, "")), vec!["empty ''"]);
     let templated = [files.as_slice(), &[("src/Page.vue", page)]].concat();
     assert!(steps(&facts(&folder("templated"), &templated, "")).is_empty());
@@ -238,7 +249,15 @@ fn lists_the_fields_no_caller_reads() {
         .iter()
         .map(|row| format!("{} {}", row["name"].as_str().unwrap_or(""), row["fields"]))
         .collect();
-    assert_eq!(listed, vec!["useOrders [\"retry\"]", "perhaps [\"b\"]", "later [\"b\"]", "plainMethod [\"a\",\"b\"]"]);
+    assert_eq!(
+        listed,
+        vec![
+            "useOrders [\"retry\"]",
+            "perhaps [\"b\"]",
+            "later [\"b\"]",
+            "plainMethod [\"a\",\"b\"]"
+        ]
+    );
 }
 
 #[test]
@@ -248,7 +267,11 @@ fn tells_enums_of_the_same_name_in_different_files_apart() {
     let caller = "import { empty } from './library';\nexport const chosen = () => empty('NAME') ?? Mode.Default;\n";
     let own = ["one", "two", "three"].map(|name| (name, format!("{declared}{caller}").replace("NAME", name)));
     let shared = ["one", "two", "three"].map(|name| {
-        let head = if name == "one" { "export enum Mode { Default = 'one' }\n" } else { "import { Mode } from './one';\n" };
+        let head = if name == "one" {
+            "export enum Mode { Default = 'one' }\n"
+        } else {
+            "import { Mode } from './one';\n"
+        };
         (name, format!("{head}{caller}").replace("NAME", name))
     });
     let found = |folder_name: &str, callers: [(&str, String); 3]| {

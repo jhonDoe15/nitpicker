@@ -4,7 +4,14 @@ use crate::rust::rules::crates::model_of;
 use crate::rust::rules::support::View;
 use std::path::Path;
 
-const LIBRARIES: &[&str] = &["sqlx", "tokio-postgres", "postgres", "sea-orm", "diesel", "diesel-async"];
+const LIBRARIES: &[&str] = &[
+    "sqlx",
+    "tokio-postgres",
+    "postgres",
+    "sea-orm",
+    "diesel",
+    "diesel-async",
+];
 const POOLS: &[&str] = &["deadpool-postgres", "bb8-postgres"];
 const ONE_DATABASE: &[(&str, Database)] = &[
     ("tokio-postgres", Database::Postgres),
@@ -88,23 +95,36 @@ pub fn uses_a_library(view: &View) -> bool {
 
 pub fn has_models(view: &View) -> bool {
     let model = model_of(view.file);
-    ["diesel", "diesel-async", "sea-orm"].iter().any(|library| model.dependency(library).is_some())
+    ["diesel", "diesel-async", "sea-orm"]
+        .iter()
+        .any(|library| model.dependency(library).is_some())
 }
 
 fn is_checked(view: &View, model: &Model, form: Form) -> bool {
-    let mut used = LIBRARIES.iter().filter(|library| may_begin(library, form) && is_used(model, library)).peekable();
+    let mut used = LIBRARIES
+        .iter()
+        .filter(|library| may_begin(library, form) && is_used(model, library))
+        .peekable();
     let path = Path::new(&view.file.path);
     used.peek().is_some()
         && used.all(|library| for_crate_of(&format!("{library}/failed-transaction-commits"), path) == Answer::Holds)
 }
 
 fn databases(model: &Model) -> Vec<Database> {
-    let single = ONE_DATABASE.iter().filter(|(library, _)| model.dependency(library).is_some());
+    let single = ONE_DATABASE
+        .iter()
+        .filter(|(library, _)| model.dependency(library).is_some());
     let mut found: Vec<Database> = single.map(|(_, database)| *database).collect();
     for library in ["sqlx", "sea-orm", "diesel", "diesel-async"] {
-        let Some(dependency) = model.dependency(library) else { continue };
-        let features: Vec<&str> =
-            dependency.features.iter().chain(&dependency.optional_features).map(String::as_str).collect();
+        let Some(dependency) = model.dependency(library) else {
+            continue;
+        };
+        let features: Vec<&str> = dependency
+            .features
+            .iter()
+            .chain(&dependency.optional_features)
+            .map(String::as_str)
+            .collect();
         let has = |known: &[&str]| features.iter().any(|feature| known.contains(feature));
         let (postgres, other) = (has(POSTGRES_FEATURES), has(OTHER_FEATURES));
         found.extend(postgres.then_some(Database::Postgres));
@@ -118,7 +138,9 @@ fn databases(model: &Model) -> Vec<Database> {
 }
 
 fn names_only_postgres(view: &View) -> bool {
-    let named = view.all().filter(|node| matches!(view.kind(*node), "identifier" | "type_identifier"));
+    let named = view
+        .all()
+        .filter(|node| matches!(view.kind(*node), "identifier" | "type_identifier"));
     let mut has_postgres = false;
     for name in named.map(|node| view.text(node)) {
         if OTHER_NAMES.contains(&name) || OTHER_STARTS.iter().any(|start| name.starts_with(start)) {

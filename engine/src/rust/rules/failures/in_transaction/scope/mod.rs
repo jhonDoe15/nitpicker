@@ -73,9 +73,17 @@ pub fn is_test_code(view: &View, node: u32) -> bool {
 }
 
 pub fn method_on(view: &View, value: u32) -> Option<u32> {
-    let field = view.parent(value).filter(|outer| view.kind(*outer) == "field_expression")?;
-    let outer = view.parent(field).filter(|_| view.field(field, "value") == Some(value))?;
-    let call = if view.kind(outer) == "generic_function" { view.parent(outer)? } else { outer };
+    let field = view
+        .parent(value)
+        .filter(|outer| view.kind(*outer) == "field_expression")?;
+    let outer = view
+        .parent(field)
+        .filter(|_| view.field(field, "value") == Some(value))?;
+    let call = if view.kind(outer) == "generic_function" {
+        view.parent(outer)?
+    } else {
+        outer
+    };
     (view.kind(call) == "call_expression" && receiver(view, call) == Some(value)).then_some(call)
 }
 
@@ -115,7 +123,9 @@ pub fn closure_home(view: &View, closure: u32) -> Option<(u32, u32)> {
             }
             "call_expression" if callee(view, at).is_some_and(|name| BOXES.contains(&name)) => receiver(view, at)?,
             "call_expression"
-                if view.field(at, "function").is_some_and(|path| view.text(path).ends_with("Box::pin")) =>
+                if view
+                    .field(at, "function")
+                    .is_some_and(|path| view.text(path).ends_with("Box::pin")) =>
             {
                 *view.children(view.field(at, "arguments")?).first()?
             }
@@ -128,5 +138,7 @@ fn holds_a_future(view: &View, node: u32) -> bool {
     let text = view.text(node);
     view.kind(node) == "async_block"
         || text.starts_with("Box::pin(")
-        || BOXES.iter().any(|name| view.kind(node) == "call_expression" && callee(view, node) == Some(name))
+        || BOXES
+            .iter()
+            .any(|name| view.kind(node) == "call_expression" && callee(view, node) == Some(name))
 }

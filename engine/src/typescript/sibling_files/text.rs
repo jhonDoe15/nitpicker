@@ -9,7 +9,11 @@ pub fn utf16_order(left: &str, right: &str) -> Ordering {
 
 /// `path.resolve(base, specifier)` for an absolute `base`: no trailing slash, `.` and `..` folded.
 pub fn resolve(base: &str, specifier: &str) -> String {
-    let joined = if specifier.starts_with('/') { specifier.to_string() } else { format!("{base}/{specifier}") };
+    let joined = if specifier.starts_with('/') {
+        specifier.to_string()
+    } else {
+        format!("{base}/{specifier}")
+    };
     let mut parts: Vec<&str> = Vec::new();
     for part in joined.split('/') {
         match part {
@@ -33,7 +37,12 @@ pub fn dirname(path: &str) -> &str {
 
 /// `path.relative(from, to)` for two resolved absolute paths, with `/` between segments.
 pub fn relative(from: &str, to: &str) -> String {
-    let split = |path: &'_ str| -> Vec<String> { path.split('/').filter(|part| !part.is_empty()).map(String::from).collect() };
+    let split = |path: &'_ str| -> Vec<String> {
+        path.split('/')
+            .filter(|part| !part.is_empty())
+            .map(String::from)
+            .collect()
+    };
     let (from, to) = (split(from), split(to));
     let shared = from.iter().zip(&to).take_while(|(left, right)| left == right).count();
     let ups = std::iter::repeat_n("..".to_string(), from.len() - shared);
@@ -43,7 +52,9 @@ pub fn relative(from: &str, to: &str) -> String {
 /// `target.replace('*', middle)`: the first `*` only, with the `$` patterns of a replacement string.
 pub fn replace_first_star(target: &[u16], middle: &[u16]) -> Vec<u16> {
     let star = u16::from(b'*');
-    let Some(at) = target.iter().position(|unit| *unit == star) else { return target.to_vec() };
+    let Some(at) = target.iter().position(|unit| *unit == star) else {
+        return target.to_vec();
+    };
     let (before, after) = (&target[..at], &target[at + 1..]);
     let mut out = before.to_vec();
     let dollar = u16::from(b'$');
@@ -99,9 +110,12 @@ fn segments_match(pattern: &[&str], path: &[&str]) -> bool {
         None => path.is_empty(),
         Some((&"**", [])) => !path.is_empty() && path.iter().all(|segment| plain(segment)),
         Some((&"**", rest)) => {
-            segments_match(rest, path) || matches!(path.split_first(), Some((first, later)) if plain(first) && segments_match(pattern, later))
+            segments_match(rest, path)
+                || matches!(path.split_first(), Some((first, later)) if plain(first) && segments_match(pattern, later))
         }
-        Some((segment, rest)) => matches!(path.split_first(), Some((first, later)) if segment_matches(segment, first) && segments_match(rest, later)),
+        Some((segment, rest)) => {
+            matches!(path.split_first(), Some((first, later)) if segment_matches(segment, first) && segments_match(rest, later))
+        }
     }
 }
 
@@ -111,7 +125,8 @@ fn plain(segment: &str) -> bool {
 
 fn segment_matches(pattern: &str, text: &str) -> bool {
     let magic = pattern.contains(['*', '?']);
-    if magic && (text.is_empty() || text == "." || text == ".." || (text.starts_with('.') && !pattern.starts_with('.'))) {
+    if magic && (text.is_empty() || text == "." || text == ".." || (text.starts_with('.') && !pattern.starts_with('.')))
+    {
         return false;
     }
     let pattern: Vec<char> = pattern.chars().collect();

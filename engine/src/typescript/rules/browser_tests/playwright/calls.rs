@@ -43,7 +43,11 @@ const EXTEND_DEPTH: usize = 64;
 
 /// `VALID_CHAINS`.
 fn is_valid_chain(links: &str) -> bool {
-    let described = |head: &str| links.strip_prefix(head).is_some_and(|tail| DESCRIBE_TAILS.contains(&tail));
+    let described = |head: &str| {
+        links
+            .strip_prefix(head)
+            .is_some_and(|tail| DESCRIBE_TAILS.contains(&tail))
+    };
     HOOKS.contains(&links)
         || HOOKS.iter().any(|hook| links.strip_prefix("test.") == Some(hook))
         || described("describe")
@@ -84,7 +88,10 @@ struct Chain<'v> {
 
 impl<'v> Chain<'v> {
     fn of(call: Node<'v>) -> Option<Chain<'v>> {
-        let mut chain = Chain { nodes: Vec::new(), leaves: Vec::new() };
+        let mut chain = Chain {
+            nodes: Vec::new(),
+            leaves: Vec::new(),
+        };
         chain.build(call, false).then_some(chain)
     }
 
@@ -122,7 +129,12 @@ pub struct Calls<'s, 'a, 'v> {
 
 impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
     pub fn new(view: &'v View, scopes: &'s Scopes<'a, 'v>) -> Self {
-        Calls { scopes, view, givens: OnceCell::new(), cache: HashMap::new() }
+        Calls {
+            scopes,
+            view,
+            givens: OnceCell::new(),
+            cache: HashMap::new(),
+        }
     }
 
     pub fn dereference(&self, node: Option<Node<'v>>) -> Option<Node<'v>> {
@@ -146,7 +158,11 @@ impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
     /// it.
     fn resolved(&self, head: Node<'v>) -> (Option<String>, String) {
         let ident = string_value(Some(head));
-        let local = if ident == "expect" || ident.ends_with("Expect") { "expect".to_string() } else { ident };
+        let local = if ident == "expect" || ident.ends_with("Expect") {
+            "expect".to_string()
+        } else {
+            ident
+        };
         if local == "test" || local == "expect" {
             return (None, local);
         }
@@ -154,32 +170,41 @@ impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
     }
 
     fn is_test_extend(&self, node: Node<'v>, depth: usize) -> bool {
-        let Some(callee) =
-            node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))
+        let Some(callee) = node
+            .node("callee")
+            .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))
         else {
             return false;
         };
         if string_value(callee.node("property")) != "extend" || depth > EXTEND_DEPTH {
             return false;
         }
-        let Some(object) = callee.node("object").filter(|object| object.is("Identifier")) else { return false };
+        let Some(object) = callee.node("object").filter(|object| object.is("Identifier")) else {
+            return false;
+        };
         let (original, local) = self.resolved(object);
         if original.unwrap_or(local) == "test" {
             return true;
         }
-        self.dereference(Some(object)).is_some_and(|found| self.is_test_extend(found, depth + 1))
+        self.dereference(Some(object))
+            .is_some_and(|found| self.is_test_extend(found, depth + 1))
     }
 
     fn parsed(&self, call: Node<'v>) -> Parsed<'v> {
-        let Some(chain) = Chain::of(call).filter(|chain| !chain.nodes.is_empty()) else { return Parsed::Nothing };
+        let Some(chain) = Chain::of(call).filter(|chain| !chain.nodes.is_empty()) else {
+            return Parsed::Nothing;
+        };
         let first = chain.nodes[0];
         let mut rest: Vec<Node<'v>> = chain.nodes[1..].to_vec();
         let (original, local) = self.resolved(first);
         let mut name = original.unwrap_or(local);
-        let mut links: Vec<String> =
-            std::iter::once(name.clone()).chain(rest.iter().map(|link| string_value(Some(*link)))).collect();
+        let mut links: Vec<String> = std::iter::once(name.clone())
+            .chain(rest.iter().map(|link| string_value(Some(*link))))
+            .collect();
         if group_of(&name) == "unknown"
-            && self.dereference(Some(first)).is_some_and(|found| self.is_test_extend(found, 0))
+            && self
+                .dereference(Some(first))
+                .is_some_and(|found| self.is_test_extend(found, 0))
         {
             name = "test".to_string();
             links[0] = name.clone();
@@ -200,10 +225,16 @@ impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
             return expect_call(&chain, first, &rest, stage_matchers);
         }
         let inner = &chain.nodes[..chain.nodes.len() - 1];
-        if inner.iter().any(|link| !link.parent().is_some_and(|parent| parent.is("MemberExpression"))) {
+        if inner
+            .iter()
+            .any(|link| !link.parent().is_some_and(|parent| parent.is("MemberExpression")))
+        {
             return Parsed::Nothing;
         }
-        if call.parent().is_some_and(|parent| parent.is("CallExpression") || parent.is("MemberExpression")) {
+        if call
+            .parent()
+            .is_some_and(|parent| parent.is("CallExpression") || parent.is("MemberExpression"))
+        {
             return Parsed::Nothing;
         }
         let arguments = call.list("arguments");
@@ -213,8 +244,13 @@ impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
             "test" if arguments.len() < 2 || !last_is_function => "config",
             _ => group,
         };
-        let found =
-            FnCall { head: first, kind, matcher_args: Vec::new(), matcher_name: String::new(), modifiers: Vec::new() };
+        let found = FnCall {
+            head: first,
+            kind,
+            matcher_args: Vec::new(),
+            matcher_name: String::new(),
+            modifiers: Vec::new(),
+        };
         Parsed::Call(found)
     }
 }
@@ -251,7 +287,9 @@ fn modifiers_and_matcher<'v>(chain: &Chain<'v>, members: &[Node<'v>], mut stage_
                 return Matched::Nothing;
             }
             let parent = member.parent().filter(|parent| parent.is("MemberExpression"));
-            let called = parent.and_then(|parent| parent.parent()).filter(|outer| outer.is("CallExpression"));
+            let called = parent
+                .and_then(|parent| parent.parent())
+                .filter(|outer| outer.is("CallExpression"));
             return match called {
                 Some(_) => Matched::Matcher(*member, modifiers),
                 None => Matched::Unknown,
@@ -272,7 +310,10 @@ fn expect_call<'v>(chain: &Chain<'v>, head: Node<'v>, members: &[Node<'v>], stag
         Matched::Matcher(matcher, modifiers) => (matcher, modifiers),
         Matched::Unknown | Matched::NotFound => return Parsed::Nothing,
     };
-    let outer = matcher.parent().and_then(|member| member.parent()).expect("a matcher sits in a called member");
+    let outer = matcher
+        .parent()
+        .and_then(|member| member.parent())
+        .expect("a matcher sits in a called member");
     let found = FnCall {
         head,
         kind: "expect",

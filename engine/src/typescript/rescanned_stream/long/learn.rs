@@ -21,10 +21,18 @@ enum Found {
 impl Lengths {
     pub fn of(sources: &Sources, text: &str) -> Lengths {
         let header = text.to_ascii_lowercase().contains("content-length");
-        let mut lengths = Lengths { header, ..Lengths::default() };
+        let mut lengths = Lengths {
+            header,
+            ..Lengths::default()
+        };
         for _ in 0..PASSES {
-            let found: Vec<Found> =
-                sources.nodes.semantic.nodes().iter().flat_map(|node| lengths.found(sources, node.id())).collect();
+            let found: Vec<Found> = sources
+                .nodes
+                .semantic
+                .nodes()
+                .iter()
+                .flat_map(|node| lengths.found(sources, node.id()))
+                .collect();
             let before = lengths.count();
             for each in found {
                 match each {
@@ -50,13 +58,18 @@ impl Lengths {
         match sources.kind(id) {
             AstKind::VariableDeclarator(declarator) => self.declared(sources, declarator),
             AstKind::AssignmentExpression(set) if set.operator == AssignmentOperator::Assign => {
-                let Some(place) = sources.target(&set.left) else { return Vec::new() };
+                let Some(place) = sources.target(&set.left) else {
+                    return Vec::new();
+                };
                 let (owner, member) = match &set.left {
                     AssignmentTarget::AssignmentTargetIdentifier(name) => (Some(name.name.as_str()), None),
                     AssignmentTarget::StaticMemberExpression(member) => {
                         let other = !matches!(member.object, Expression::ThisExpression(_));
                         let owner = last_name(&member.object).filter(|_| other);
-                        (Some(member.property.name.as_str()), owner.map(|owner| (owner, &member.property.name)))
+                        (
+                            Some(member.property.name.as_str()),
+                            owner.map(|owner| (owner, &member.property.name)),
+                        )
                     }
                     _ => (None, None),
                 };
@@ -77,7 +90,9 @@ impl Lengths {
                 _ => Vec::new(),
             },
             AstKind::CallExpression(call) => {
-                let Some(function) = sources.function_of(&call.callee) else { return Vec::new() };
+                let Some(function) = sources.function_of(&call.callee) else {
+                    return Vec::new();
+                };
                 let passed = call.arguments.iter().enumerate().filter_map(|(at, argument)| {
                     let place = sources.parameter_place(function, at)?;
                     let name = sources.nodes.semantic.scoping().symbol_name(place.symbol?);
@@ -98,9 +113,9 @@ impl Lengths {
                     .zip(leave.argument.as_ref())
                     .map_or_else(Vec::new, |(function, value)| self.returned(sources, function, value))
             }
-            AstKind::ArrowFunctionExpression(arrow) => {
-                arrow.get_expression().map_or_else(Vec::new, |value| self.returned(sources, id, value))
-            }
+            AstKind::ArrowFunctionExpression(arrow) => arrow
+                .get_expression()
+                .map_or_else(Vec::new, |value| self.returned(sources, id, value)),
             _ => Vec::new(),
         }
     }
@@ -119,8 +134,12 @@ impl Lengths {
     /// The members of an object that is written out which hold a length.
     fn lengths_in<'b>(&self, sources: &Sources<'b>, object: &'b ObjectExpression<'b>) -> Vec<String> {
         let held = object.properties.iter().filter_map(|property| {
-            let ObjectPropertyKind::ObjectProperty(property) = property else { return None };
-            let PropertyKey::StaticIdentifier(key) = &property.key else { return None };
+            let ObjectPropertyKind::ObjectProperty(property) = property else {
+                return None;
+            };
+            let PropertyKey::StaticIdentifier(key) = &property.key else {
+                return None;
+            };
             self.is_length(sources, &property.value).then(|| key.name.to_string())
         });
         held.collect()
@@ -141,7 +160,10 @@ impl Lengths {
             Expression::ObjectExpression(object) => self.lengths_in(sources, object),
             Expression::CallExpression(call) => {
                 let called = sources.function_of(&call.callee);
-                let returned = self.returned_fields.iter().filter(|(function, _)| Some(*function) == called);
+                let returned = self
+                    .returned_fields
+                    .iter()
+                    .filter(|(function, _)| Some(*function) == called);
                 returned.map(|(_, name)| name.clone()).collect()
             }
             _ => Vec::new(),
@@ -149,7 +171,9 @@ impl Lengths {
     }
 
     fn declared<'b>(&self, sources: &Sources<'b>, declarator: &'b VariableDeclarator<'b>) -> Vec<Found> {
-        let Some(value) = &declarator.init else { return Vec::new() };
+        let Some(value) = &declarator.init else {
+            return Vec::new();
+        };
         match &declarator.id {
             BindingPattern::BindingIdentifier(name) => {
                 let place = Place::of(name.symbol_id());

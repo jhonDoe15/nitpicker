@@ -24,14 +24,25 @@ impl Seen {
             "type_item" if ancestor(node, &["impl_item", "trait_item"]).is_some() => {}
             "type_parameters" => {
                 for child in children(node) {
-                    let named = child.child_by_field_name("left").or_else(|| child.child_by_field_name("name"));
+                    let named = child
+                        .child_by_field_name("left")
+                        .or_else(|| child.child_by_field_name("name"));
                     let named = named.unwrap_or(child);
                     self.dereferenced.insert(file.text[named.byte_range()].to_string());
                 }
             }
             "use_as_clause" | "type_item" => {
-                let (from, to) = if node.kind() == "type_item" { ("type", "name") } else { ("path", "alias") };
-                self.ambiguous.extend([text(from), text(to)].into_iter().flatten().map(|it| base(it).to_string()));
+                let (from, to) = if node.kind() == "type_item" {
+                    ("type", "name")
+                } else {
+                    ("path", "alias")
+                };
+                self.ambiguous.extend(
+                    [text(from), text(to)]
+                        .into_iter()
+                        .flatten()
+                        .map(|it| base(it).to_string()),
+                );
             }
             "enum_variant" => self.ambiguous.extend(text("name").map(str::to_string)),
             "impl_item"
@@ -62,9 +73,16 @@ impl Seen {
 pub fn of<'f>(files: impl Iterator<Item = &'f SourceFile>) -> Index {
     let mut seen = Seen::default();
     files.for_each(|file| seen.file(file));
-    let twice = seen.declared.iter().filter(|(_, count)| **count > 1).map(|(name, _)| name.clone());
+    let twice = seen
+        .declared
+        .iter()
+        .filter(|(_, count)| **count > 1)
+        .map(|(name, _)| name.clone());
     seen.ambiguous.extend(twice);
     let mut types = seen.types;
     types.retain(|name, _| !seen.ambiguous.contains(name) && !seen.dereferenced.contains(name));
-    Index { types, ambiguous: seen.ambiguous }
+    Index {
+        types,
+        ambiguous: seen.ambiguous,
+    }
 }

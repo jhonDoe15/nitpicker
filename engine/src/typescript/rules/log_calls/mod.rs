@@ -1,10 +1,10 @@
 //! The pino, bunyan and winston call rules: `no-interpolated-log-message` and `no-dropped-log-arguments`. Both
 //! act only when the file's package lists one of these loggers (the `loggers` fact) and the receiver is followed
 //! back to the factory that made it.
-mod formats;
-mod origins;
 pub mod dropped;
+mod formats;
 pub mod interpolated;
+mod origins;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::unwrapped;
@@ -27,13 +27,21 @@ fn present(context: &Context, rule: &str) -> Vec<String> {
 /// `logReceiver`: the object of a `.trace/.debug/.info/.warn/.error/.fatal(...)` call.
 fn log_receiver(call: Node) -> Option<Node> {
     let callee = unwrapped(call.node("callee")?);
-    let property = callee.node("property").filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
-    LOG_METHODS.contains(&property.name()?.as_ref()).then(|| callee.node("object")).flatten()
+    let property = callee
+        .node("property")
+        .filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
+    LOG_METHODS
+        .contains(&property.name()?.as_ref())
+        .then(|| callee.node("object"))
+        .flatten()
 }
 
 fn present_logger<'s>(origins: &Origins<'_, '_, 's>, receiver: Option<Node<'s>>, present: &[String]) -> Option<Logger> {
     let logger = origins.logger_of(receiver?)?;
-    present.iter().any(|name| name == logger.library.name()).then_some(logger)
+    present
+        .iter()
+        .any(|name| name == logger.library.name())
+        .then_some(logger)
 }
 
 /// `isObjectArgument` without types: an object literal, or `new <Name>Error(...)`.
@@ -41,8 +49,12 @@ fn is_object_argument(node: Node) -> bool {
     if node.is("ObjectExpression") {
         return true;
     }
-    let callee = node.node("callee").filter(|callee| node.is("NewExpression") && callee.is("Identifier"));
-    callee.and_then(|callee| callee.name()).is_some_and(|name| ERROR_CLASS.is_match(&name))
+    let callee = node
+        .node("callee")
+        .filter(|callee| node.is("NewExpression") && callee.is("Identifier"));
+    callee
+        .and_then(|callee| callee.name())
+        .is_some_and(|name| ERROR_CLASS.is_match(&name))
 }
 
 /// `isPrimitiveArgument` without types: a literal other than a regular expression, or a template.
@@ -60,17 +72,33 @@ fn is_string_literal(node: Node) -> bool {
 }
 
 /// Runs `visit` on each log call of a present logger, then reports what it returned.
-fn each_log_call(context: &mut Context, rule: &str, visit: &dyn Fn(&Origins, Node, Logger, &str) -> Option<(u32, u32, String)>) {
+fn each_log_call(
+    context: &mut Context,
+    rule: &str,
+    visit: &dyn Fn(&Origins, Node, Logger, &str) -> Option<(u32, u32, String)>,
+) {
     let Some((view, scopes)) = context.estree else { return };
     let present = present(context, rule);
-    if !present.iter().any(|name| matches!(name.as_str(), "pino" | "bunyan" | "winston")) {
+    if !present
+        .iter()
+        .any(|name| matches!(name.as_str(), "pino" | "bunyan" | "winston"))
+    {
         return;
     }
     let text = context.file.text;
     let origins = Origins::of(scopes, view.program());
     let mut found = Vec::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
-        let receiver = if rule == dropped::RULE && call.nodes("arguments").iter().any(|argument| argument.is("SpreadElement")) { None } else { log_receiver(call) };
+        let receiver = if rule == dropped::RULE
+            && call
+                .nodes("arguments")
+                .iter()
+                .any(|argument| argument.is("SpreadElement"))
+        {
+            None
+        } else {
+            log_receiver(call)
+        };
         if let Some(logger) = present_logger(&origins, receiver, &present) {
             found.extend(visit(&origins, call, logger, text));
         }

@@ -12,7 +12,9 @@ const SPACE: &str = "[ \\t\\n\\x0B\\x0C\\r]";
 const ANY: &str = "[^\\n\\r\\x{85}\\x{2028}\\x{2029}]";
 
 fn type_part() -> String {
-    format!("((?:{ALPHA}{WORD}*\\.)*(?:{ALPHA}{WORD}*))?(?:#{WORD}*(?:\\(([.A-Za-z0-9_ \\t\\n\\x0B\\x0C\\r,\\[\\]]*)\\))?)?")
+    format!(
+        "((?:{ALPHA}{WORD}*\\.)*(?:{ALPHA}{WORD}*))?(?:#{WORD}*(?:\\(([.A-Za-z0-9_ \\t\\n\\x0B\\x0C\\r,\\[\\]]*)\\))?)?"
+    )
 }
 
 static PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
@@ -31,7 +33,8 @@ static PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     .collect()
 });
 
-static PARAMETER_SPLIT: LazyLock<Regex> = LazyLock::new(|| Regex::new("[ \\t\\n\\x0B\\x0C\\r]*,[ \\t\\n\\x0B\\x0C\\r]*").expect("split"));
+static PARAMETER_SPLIT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new("[ \\t\\n\\x0B\\x0C\\r]*,[ \\t\\n\\x0B\\x0C\\r]*").expect("split"));
 
 /// PMD's `removeCommentMarkup` for one line.
 fn without_markup(line: &str) -> &str {
@@ -55,7 +58,11 @@ fn lines(text: &str) -> Vec<&str> {
     while !rest.is_empty() {
         let end = rest.find(['\n', '\r']).unwrap_or(rest.len());
         found.push(&rest[..end]);
-        let skip = if rest[end..].starts_with("\r\n") { 2 } else { usize::from(end < rest.len()) };
+        let skip = if rest[end..].starts_with("\r\n") {
+            2
+        } else {
+            usize::from(end < rest.len())
+        };
         rest = &rest[end + skip..];
     }
     found
@@ -142,10 +149,16 @@ fn named(ctx: &Ctx, state: &mut State, reference: &str) -> bool {
     let index = ctx.machine.resolver.index;
     let compact: String = reference.chars().filter(|c| !c.is_whitespace()).collect();
     if !state.wide_types.is_empty() {
-        let Some(class) = class_part(&compact) else { return false };
-        state.wide_types.retain(|entry| !index.has(&format!("{}.{class}", entry.name)));
+        let Some(class) = class_part(&compact) else {
+            return false;
+        };
+        state
+            .wide_types
+            .retain(|entry| !index.has(&format!("{}.{class}", entry.name)));
     }
-    state.wide_static.retain(|entry| !(index.has(&entry.name) && index.has(&format!("{}.{reference}", entry.name))));
+    state
+        .wide_static
+        .retain(|entry| !(index.has(&entry.name) && index.has(&format!("{}.{reference}", entry.name))));
     true
 }
 
@@ -158,6 +171,7 @@ fn class_part(name: &str) -> Option<&str> {
     let class = &name[..end];
     let mut chars = class.chars();
     let first = chars.next()?;
-    let valid = (first.is_alphabetic() || first == '_' || first == '$') && chars.all(|c| c.is_alphanumeric() || c == '_' || c == '$' || c == '.');
+    let valid = (first.is_alphabetic() || first == '_' || first == '$')
+        && chars.all(|c| c.is_alphanumeric() || c == '_' || c == '$' || c == '.');
     valid.then_some(class)
 }

@@ -26,7 +26,11 @@ fn leave(reason: &str) -> ! {
 /// file reached twice (through a link or two roots) kept once at the first path seen, then sorted; a directory that
 /// is one of its own ancestors skipped with a `cpd-skipped.txt` line; a broken link ignored.
 fn java_files(roots: &[PathBuf], skipped: &mut Vec<String>) -> Vec<String> {
-    let mut walk = Walk { files: Vec::new(), real: std::collections::HashSet::new(), skipped };
+    let mut walk = Walk {
+        files: Vec::new(),
+        real: std::collections::HashSet::new(),
+        skipped,
+    };
     for root in roots {
         walk.visit(root, &mut Vec::new());
     }
@@ -50,13 +54,15 @@ impl Walk<'_> {
             }
             return;
         };
-        let real = std::fs::canonicalize(path).unwrap_or_else(|problem| leave(&format!("cannot resolve {shown}: {problem}")));
+        let real =
+            std::fs::canonicalize(path).unwrap_or_else(|problem| leave(&format!("cannot resolve {shown}: {problem}")));
         if metadata.is_dir() {
             if ancestors.contains(&real) {
                 self.skipped.push(format!("{shown}: symbolic link loop"));
                 return;
             }
-            let entries = std::fs::read_dir(path).unwrap_or_else(|problem| leave(&format!("cannot walk {shown}: {problem}")));
+            let entries =
+                std::fs::read_dir(path).unwrap_or_else(|problem| leave(&format!("cannot walk {shown}: {problem}")));
             ancestors.push(real);
             for entry in entries {
                 let entry = entry.unwrap_or_else(|problem| leave(&format!("cannot walk {shown}: {problem}")));
@@ -81,7 +87,8 @@ fn tokenize(files: &[String]) -> Vec<tokens::Read> {
     let fresh: Vec<(String, tokens::Read, tokens::Detector)> = files
         .par_iter()
         .map(|file| {
-            let bytes = std::fs::read(Path::new(file)).unwrap_or_else(|problem| leave(&format!("cannot read {file}: {problem}")));
+            let bytes = std::fs::read(Path::new(file))
+                .unwrap_or_else(|problem| leave(&format!("cannot read {file}: {problem}")));
             let source = errors::decoded(&bytes);
             let (read, end) = file_tokens(file, &source, tokens::Detector::default());
             (source, read, end)
@@ -103,7 +110,11 @@ fn tokenize(files: &[String]) -> Vec<tokens::Read> {
 }
 
 fn escaped(value: &str) -> String {
-    value.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 pub fn run(args: &[String]) {
@@ -165,15 +176,24 @@ pub fn run(args: &[String]) {
     }
     let found = matches::find(&code, window);
     let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n");
-    xml.push_str("<pmd-cpd xmlns=\"https://pmd-code.org/schema/cpd-report\" pmdVersion=\"7.16.0\" version=\"1.0.0\">\n");
+    xml.push_str(
+        "<pmd-cpd xmlns=\"https://pmd-code.org/schema/cpd-report\" pmdVersion=\"7.16.0\" version=\"1.0.0\">\n",
+    );
     for (file, tokens) in files.iter().zip(&tokenized) {
-        xml.push_str(&format!("   <file path=\"{}\" totalNumberOfTokens=\"{}\"/>\n", escaped(file), tokens.entries.len()));
+        xml.push_str(&format!(
+            "   <file path=\"{}\" totalNumberOfTokens=\"{}\"/>\n",
+            escaped(file),
+            tokens.entries.len()
+        ));
     }
     for found in &found {
         let first = *found.marks.first().expect("a match has marks") as usize;
         let last = first + found.tokens as usize - 1;
-        let lines = places[last].2 .0 - places[first].1 .0 + 1;
-        xml.push_str(&format!("   <duplication lines=\"{lines}\" tokens=\"{}\">\n", found.tokens));
+        let lines = places[last].2.0 - places[first].1.0 + 1;
+        xml.push_str(&format!(
+            "   <duplication lines=\"{lines}\" tokens=\"{}\">\n",
+            found.tokens
+        ));
         for &mark in &found.marks {
             let (start, end) = (mark as usize, mark as usize + found.tokens as usize - 1);
             let (file, (line, column), _) = places[start];
@@ -186,17 +206,28 @@ pub fn run(args: &[String]) {
         xml.push_str("   </duplication>\n");
     }
     for (file, message) in &lexical {
-        xml.push_str(&format!("   <error filename=\"{}\" msg=\"{}\"/>\n", escaped(file), escaped(message)));
+        xml.push_str(&format!(
+            "   <error filename=\"{}\" msg=\"{}\"/>\n",
+            escaped(file),
+            escaped(message)
+        ));
     }
     xml.push_str("</pmd-cpd>\n");
     crate::engine::cancel::before_write();
     if !skipped.is_empty() {
         let list = Path::new(&report).with_file_name("cpd-skipped.txt");
         let text: String = skipped.iter().map(|line| format!("{line}\n")).collect();
-        std::fs::write(&list, text).unwrap_or_else(|problem| leave(&format!("cannot write {}: {problem}", list.display())));
+        std::fs::write(&list, text)
+            .unwrap_or_else(|problem| leave(&format!("cannot write {}: {problem}", list.display())));
     }
     std::fs::write(&report, xml).unwrap_or_else(|problem| leave(&format!("cannot write {report}: {problem}")));
-    eprintln!("{} files, {} tokens, {} duplications; {:.0} ms", files.len(), code.ids.len(), found.len(), started.elapsed().as_secs_f64() * 1e3);
+    eprintln!(
+        "{} files, {} tokens, {} duplications; {:.0} ms",
+        files.len(),
+        code.ids.len(),
+        found.len(),
+        started.elapsed().as_secs_f64() * 1e3
+    );
 }
 
 /// `--debug cpd-tokens=<file>`: every token as `image, line, column, end line, end column`, a block per file.
@@ -207,7 +238,10 @@ fn dump_tokens(path: &str, files: &[String], tokenized: &[tokens::FileTokens]) {
         for entry in &tokens.entries {
             let (line, column) = entry.begin;
             let (end_line, end_column) = entry.end;
-            out.push_str(&format!("{}\t{line}\t{column}\t{end_line}\t{end_column}\n", tokens.image(entry)));
+            out.push_str(&format!(
+                "{}\t{line}\t{column}\t{end_line}\t{end_column}\n",
+                tokens.image(entry)
+            ));
         }
         let (line, column) = tokens.entries.last().map_or((1, 1), |entry| entry.end);
         out.push_str(&format!("EOF\t{line}\t{column}\t{line}\t{column}\n"));

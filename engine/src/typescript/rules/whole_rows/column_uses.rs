@@ -16,7 +16,8 @@ use std::sync::LazyLock;
 
 const COUNTS: [&str; 2] = ["count", "countBy"];
 const SINGLES: [&str; 4] = ["findOne", "findOneBy", "findFirst", "findUnique"];
-static LOCKING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)lock|forUpdate|skipLocked|pessimistic").expect("pattern"));
+static LOCKING: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)lock|forUpdate|skipLocked|pessimistic").expect("pattern"));
 
 pub struct ColumnUse<'v> {
     pub node: Node<'v>,
@@ -49,17 +50,33 @@ impl<'v> Uses<'_, '_, 'v> {
         if self.rows.is_ids_write(mapped.call, query) {
             return None;
         }
-        let model = self.types.borrow_mut().is_model_field(awaited.start(), awaited.end(), &mapped.field);
-        model.then_some(ColumnUse { node: mapped.call, field: Some(mapped.field), existence: None })
+        let model = self
+            .types
+            .borrow_mut()
+            .is_model_field(awaited.start(), awaited.end(), &mapped.field);
+        model.then_some(ColumnUse {
+            node: mapped.call,
+            field: Some(mapped.field),
+            existence: None,
+        })
     }
 
     fn is_locking(&self, call: Node) -> bool {
-        call.nodes("arguments").into_iter().any(|argument| LOCKING.is_match(&self.rows.source[argument.start() as usize..argument.end() as usize]))
+        call.nodes("arguments")
+            .into_iter()
+            .any(|argument| LOCKING.is_match(&self.rows.source[argument.start() as usize..argument.end() as usize]))
     }
 
     pub fn existence_use(&self, awaited: Node<'v>) -> Option<ColumnUse<'v>> {
-        let call = awaited.node("argument").map(unwrapped).filter(|call| is_member_call(*call))?;
-        if call.nodes("arguments").into_iter().any(|argument| is_function(unwrapped(argument))) {
+        let call = awaited
+            .node("argument")
+            .map(unwrapped)
+            .filter(|call| is_member_call(*call))?;
+        if call
+            .nodes("arguments")
+            .into_iter()
+            .any(|argument| is_function(unwrapped(argument)))
+        {
             return None;
         }
         if is_projection(call) || self.is_locking(call) {
@@ -69,6 +86,10 @@ impl<'v> Uses<'_, '_, 'v> {
         let counted = is_orm_call(&self.scope, call, &COUNTS) && is_count_test(site);
         let found = is_orm_call(&self.scope, call, &SINGLES) && is_boolean_use(site);
         let existence = Existence { awaited, site };
-        ((counted || found) && !self.is_foreign(call)).then_some(ColumnUse { node: call, field: None, existence: Some(existence) })
+        ((counted || found) && !self.is_foreign(call)).then_some(ColumnUse {
+            node: call,
+            field: None,
+            existence: Some(existence),
+        })
     }
 }

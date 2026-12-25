@@ -20,20 +20,28 @@ pub fn unnecessary(ctx: &Ctx, quiet: &Suppressions) -> Vec<(Place, String)> {
     let mut found = Vec::new();
     if quiet.annotated() {
         for &annotation in ctx.all("Annotation") {
-            let Some(warning) = warning(ctx.tree, ctx.file, ctx.machine.resolver, annotation) else { continue };
+            let Some(warning) = warning(ctx.tree, ctx.file, ctx.machine.resolver, annotation) else {
+                continue;
+            };
             let mut unused_parts = Vec::new();
             let mut whole = true;
             for (part, value) in &warning.parts {
                 if quiet.part_used(*part) {
                     whole = false;
                 } else if pmd_name(value) || (value == "unused" && unused::unambiguous(ctx, annotation)) {
-                    unused_parts.push((Place::Node(*part), format!("Unnecessary suppression \"{value}\" in @SuppressWarnings annotation")));
+                    unused_parts.push((
+                        Place::Node(*part),
+                        format!("Unnecessary suppression \"{value}\" in @SuppressWarnings annotation"),
+                    ));
                 } else {
                     whole = false;
                 }
             }
             if !warning.parts.is_empty() && whole {
-                found.push((Place::Node(annotation), "Unnecessary @SuppressWarnings annotation".to_string()));
+                found.push((
+                    Place::Node(annotation),
+                    "Unnecessary @SuppressWarnings annotation".to_string(),
+                ));
             } else {
                 found.extend(unused_parts);
             }
@@ -51,7 +59,10 @@ pub fn report(ctx: &Ctx, quiet: &Suppressions, rule: &str, out: &mut Vec<crate::
     let count = found.len();
     for (place, reason) in found {
         let (line, column) = match place {
-            Place::Node(node) => (ctx.whole(node, "BeginLine").unwrap_or(0) as usize, ctx.whole(node, "BeginColumn").unwrap_or(0) as usize),
+            Place::Node(node) => (
+                ctx.whole(node, "BeginLine").unwrap_or(0) as usize,
+                ctx.whole(node, "BeginColumn").unwrap_or(0) as usize,
+            ),
             Place::Comment(byte) => ctx.tree.place(ctx.file, byte),
         };
         let message = super::formatted(&reason, &[]);
@@ -63,7 +74,8 @@ pub fn report(ctx: &Ctx, quiet: &Suppressions, rule: &str, out: &mut Vec<crate::
             message,
             symbol: None,
             priority: None,
-            arguments: None, end: None,
+            arguments: None,
+            end: None,
         });
     }
     count

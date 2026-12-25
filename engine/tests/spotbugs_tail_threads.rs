@@ -30,11 +30,7 @@ fn analyze(name: &str, source: &str) -> BTreeSet<Row> {
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| {
-            finding["rule"]
-                .as_str()
-                .is_some_and(|rule| rule.starts_with("AT_"))
-        })
+        .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.starts_with("AT_")))
         .map(|finding| {
             (
                 finding["rule"].as_str().expect("rule").to_string(),
@@ -181,16 +177,8 @@ fn issue_2773_local_slot_zero_flow_variants_and_negatives() {
     let found = analyze("QFlow", source);
     let msg = "Shared primitive variable \"f\" in one thread may not yield the value of the most recent write from another thread".to_string();
     let expected: BTreeSet<Row> = [
-        (
-            "AT_STALE_THREAD_WRITE_OF_PRIMITIVE".to_string(),
-            4,
-            msg.clone(),
-        ),
-        (
-            "AT_STALE_THREAD_WRITE_OF_PRIMITIVE".to_string(),
-            5,
-            msg.clone(),
-        ),
+        ("AT_STALE_THREAD_WRITE_OF_PRIMITIVE".to_string(), 4, msg.clone()),
+        ("AT_STALE_THREAD_WRITE_OF_PRIMITIVE".to_string(), 5, msg.clone()),
         ("AT_STALE_THREAD_WRITE_OF_PRIMITIVE".to_string(), 6, msg),
     ]
     .into_iter()

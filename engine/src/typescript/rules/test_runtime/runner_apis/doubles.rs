@@ -40,12 +40,19 @@ fn node_timer_method(apis: &Apis, callee: Node) -> Option<String> {
     let method = member_name(callee);
     let timers = callee.node("object").filter(|_| callee.is("MemberExpression"))?;
     let is_timers = timers.is("MemberExpression") && member_name(timers).as_deref() == Some("timers");
-    if is_timers && timers.node("object").and_then(|object| apis.kind_of_object(object)) == Some("node") { method } else { None }
+    if is_timers && timers.node("object").and_then(|object| apis.kind_of_object(object)) == Some("node") {
+        method
+    } else {
+        None
+    }
 }
 
 fn timer_method(apis: &Apis, callee: Node) -> Option<Called> {
     match node_timer_method(apis, callee) {
-        Some(method) => Some(Called { kind: Some("node"), method: Some(method) }),
+        Some(method) => Some(Called {
+            kind: Some("node"),
+            method: Some(method),
+        }),
         None => apis.called(callee),
     }
 }
@@ -60,7 +67,13 @@ fn listed(methods: fn(&str) -> &'static [&'static str], called: &Called) -> bool
 /// `fakeTimerChange`: whether a call switches fake timers on or off, and for which clock.
 pub fn fake_timer_change(apis: &Apis, call: Node) -> Option<TimerChange> {
     let called = timer_method(apis, call.node("callee")?)?;
-    let fake = if listed(timers_on, &called) { true } else if listed(timers_off, &called) { false } else { return None };
+    let fake = if listed(timers_on, &called) {
+        true
+    } else if listed(timers_off, &called) {
+        false
+    } else {
+        return None;
+    };
     let kind = match called.kind? {
         "fakeTimers" | "clock" => "sinon",
         kind => kind,
@@ -72,7 +85,8 @@ pub fn fake_timer_change(apis: &Apis, call: Node) -> Option<TimerChange> {
 pub fn wait_kind(apis: &Apis, call: Node) -> Option<&'static str> {
     let callee = call.node("callee")?;
     if callee.is("Identifier") {
-        return (callee.name().and_then(|name| apis.kind_named(name.as_ref())) == Some("waitFor")).then_some("testing-library");
+        return (callee.name().and_then(|name| apis.kind_named(name.as_ref())) == Some("waitFor"))
+            .then_some("testing-library");
     }
     let is_vitest = callee.is("MemberExpression")
         && member_name(callee).as_deref() == Some("waitFor")
@@ -81,13 +95,17 @@ pub fn wait_kind(apis: &Apis, call: Node) -> Option<&'static str> {
 }
 
 fn is_spy_call(apis: &Apis, callee: Node) -> bool {
-    member_name(callee).as_deref() == Some("spyOn") || apis.called(callee).is_some_and(|called| listed(spy_methods, &called))
+    member_name(callee).as_deref() == Some("spyOn")
+        || apis.called(callee).is_some_and(|called| listed(spy_methods, &called))
 }
 
 /// `spiedMember`: the object a spy call replaces a member of, and the argument naming that member.
 pub fn spied_pair<'v>(apis: &Apis, call: Node<'v>) -> Option<(Node<'v>, Node<'v>)> {
     let arguments = call.nodes("arguments");
-    let (target, property) = (arguments.first().copied().filter(|target| !target.is("Literal"))?, *arguments.get(1)?);
+    let (target, property) = (
+        arguments.first().copied().filter(|target| !target.is("Literal"))?,
+        *arguments.get(1)?,
+    );
     is_spy_call(apis, call.node("callee")?).then_some((target, property))
 }
 
@@ -110,19 +128,33 @@ fn key_name(property: Node) -> Option<String> {
         return key.name().map(|name| name.into_owned());
     }
     let text = key.is("Literal") && matches!(key.get("value"), Value::Text(..));
-    if text { key.text("value").map(|value| value.into_owned()) } else { None }
+    if text {
+        key.text("value").map(|value| value.into_owned())
+    } else {
+        None
+    }
 }
 
 /// `listedNames(options, key)?.includes('Date')`.
 fn lists_date(options: Option<Node>, key: &str) -> Option<bool> {
-    let property = options?.nodes("properties").into_iter().find(|candidate| key_name(*candidate).as_deref() == Some(key))?;
+    let property = options?
+        .nodes("properties")
+        .into_iter()
+        .find(|candidate| key_name(*candidate).as_deref() == Some(key))?;
     let names = property.node("value").filter(|value| value.is("ArrayExpression"))?;
-    let is_date = |element: Node| element.is("Literal") && matches!(element.get("value"), Value::Text(..)) && element.text("value").as_deref() == Some("Date");
+    let is_date = |element: Node| {
+        element.is("Literal")
+            && matches!(element.get("value"), Value::Text(..))
+            && element.text("value").as_deref() == Some("Date")
+    };
     Some(names.list("elements").into_iter().flatten().any(is_date))
 }
 
 fn fakes_date(call: Node) -> bool {
-    let options = call.nodes("arguments").into_iter().find(|argument| argument.is("ObjectExpression"));
+    let options = call
+        .nodes("arguments")
+        .into_iter()
+        .find(|argument| argument.is("ObjectExpression"));
     if ["apis", "toFake"].iter().find_map(|key| lists_date(options, key)) == Some(false) {
         return false;
     }
@@ -131,7 +163,9 @@ fn fakes_date(call: Node) -> bool {
 
 /// `setsFakeClock`: whether a call sets the fake clock's time, or switches on fake timers that fake `Date`.
 pub fn sets_fake_clock(apis: &Apis, call: Node) -> bool {
-    let Some(callee) = call.node("callee") else { return false };
+    let Some(callee) = call.node("callee") else {
+        return false;
+    };
     if timer_method(apis, callee).is_some_and(|called| listed(clock_setters, &called)) {
         return true;
     }

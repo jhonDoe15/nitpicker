@@ -16,8 +16,14 @@ impl<'w> Order<'w> {
     pub fn of(region: At<'w>) -> Order<'w> {
         let own: Vec<At<'w>> = region.own().collect();
         let waits: Vec<At<'w>> = own.iter().copied().filter(|at| is_wait(*at)).collect();
-        let loops = own.into_iter().filter(|at| at.is_loop() && waits.iter().any(|wait| at.holds(*wait))).collect();
-        Order { loops, waited: waits.iter().map(|wait| wait.span().end).min() }
+        let loops = own
+            .into_iter()
+            .filter(|at| at.is_loop() && waits.iter().any(|wait| at.holds(*wait)))
+            .collect();
+        Order {
+            loops,
+            waited: waits.iter().map(|wait| wait.span().end).min(),
+        }
     }
 
     /// Whether this may run once the time is over: after a wait, or on a later turn.
@@ -78,7 +84,11 @@ fn takes_first(call: At, around: At) -> bool {
                 )
         })
     };
-    let exits: Vec<At> = around.own().filter(is_exit).filter(|at| at.span().end > call.span().start).collect();
+    let exits: Vec<At> = around
+        .own()
+        .filter(is_exit)
+        .filter(|at| at.span().end > call.span().start)
+        .collect();
     if exits.iter().any(|exit| goes_on_when_paused(*exit)) {
         return true;
     }
@@ -90,8 +100,10 @@ fn takes_first(call: At, around: At) -> bool {
         return true;
     }
     let is_next = |at: At| matches!(at.kind(), AstKind::ContinueStatement(_)) && at.span().start > call.span().end;
-    let is_failure =
-        |at: At| at.ancestors().any(|above| matches!(above.kind(), AstKind::CatchClause(_)) && around.holds(above));
+    let is_failure = |at: At| {
+        at.ancestors()
+            .any(|above| matches!(above.kind(), AstKind::CatchClause(_)) && around.holds(above))
+    };
     if around.own().any(|at| is_next(at) && !is_failure(at)) {
         return false;
     }

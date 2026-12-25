@@ -36,7 +36,11 @@ pub struct Options {
 
 impl Options {
     pub fn new(backreferences: Backreferences, assertions: Assertions) -> Options {
-        Options { backreferences, assertions, max_nodes: 10_000 }
+        Options {
+            backreferences,
+            assertions,
+            max_nodes: 10_000,
+        }
     }
 }
 
@@ -57,7 +61,11 @@ impl Context {
     /// `NodeCreator`: one more node, refused past the limit.
     fn node(&self) -> Result<(), Fail> {
         self.nodes.set(self.nodes.get() + 1);
-        if self.nodes.get() > self.limit { Err(Fail::Thrown) } else { Ok(()) }
+        if self.nodes.get() > self.limit {
+            Err(Fail::Thrown)
+        } else {
+            Ok(())
+        }
     }
 }
 
@@ -81,7 +89,13 @@ impl<'p> Parser<'p> {
     pub fn new(pattern: &'p Pattern, flags: Flags) -> Parser<'p> {
         let env = env::of(flags.unicode || flags.unicode_sets, flags.ignore_case);
         let max = if flags.unicode { 0x10ffff } else { 0xffff };
-        Parser { pattern, flags, max, env, constant: HashMap::new() }
+        Parser {
+            pattern,
+            flags,
+            max,
+            env,
+            constant: HashMap::new(),
+        }
     }
 
     fn span(&self, id: Id) -> Span {
@@ -112,12 +126,18 @@ impl<'p> Parser<'p> {
                 Made::EmptySet => Vec::new(),
                 Made::EmptyConcat => {
                     context.node()?;
-                    vec![Concat { elements: Vec::new(), source }]
+                    vec![Concat {
+                        elements: Vec::new(),
+                        source,
+                    }]
                 }
                 Made::Node(Element::Alternation { alternatives, .. }) if context.simplify => alternatives,
                 Made::Node(made) => {
                     context.node()?;
-                    vec![Concat { elements: vec![made], source }]
+                    vec![Concat {
+                        elements: vec![made],
+                        source,
+                    }]
                 }
             },
         };
@@ -127,7 +147,9 @@ impl<'p> Parser<'p> {
     fn alternatives(&mut self, ids: &[Id], context: &Context) -> Result<Vec<Concat>, Fail> {
         let mut out = Vec::new();
         for id in ids {
-            let Some(concat) = self.concatenation(*id, context)? else { continue };
+            let Some(concat) = self.concatenation(*id, context)? else {
+                continue;
+            };
             match concat.elements.as_slice() {
                 [Element::Alternation { alternatives, .. }] if context.simplify => out.extend(alternatives.clone()),
                 _ => out.push(concat),
@@ -141,12 +163,17 @@ impl<'p> Parser<'p> {
         if context.backward {
             elements.reverse();
         }
-        let Some(mut made) = self.elements(&elements, context)? else { return Ok(None) };
+        let Some(mut made) = self.elements(&elements, context)? else {
+            return Ok(None);
+        };
         if context.backward {
             made.reverse();
         }
         context.node()?;
-        Ok(Some(Concat { elements: joined(made, context), source: self.span(id) }))
+        Ok(Some(Concat {
+            elements: joined(made, context),
+            source: self.span(id),
+        }))
     }
 
     /// `_createElements`: a failing element only fails the alternative when the alternative stays.

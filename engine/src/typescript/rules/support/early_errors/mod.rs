@@ -57,11 +57,16 @@ pub use syntax::Verdict;
 /// syntax its own checks reject. A file oxc read as a script that ESLint reads as a module is to be parsed again.
 pub fn parsed(file: &ParsedFile) -> Verdict {
     if file.panicked {
-        let too_deep = file.errors.first().filter(|error| *error == crate::engine::guard::TOO_DEEP);
+        let too_deep = file
+            .errors
+            .first()
+            .filter(|error| *error == crate::engine::guard::TOO_DEEP);
         return Verdict::Refused(too_deep.cloned().unwrap_or_else(|| "the parser gave up".to_string()));
     }
     let type_templates = || type_templates::only_in_literal_types(file.program);
-    let allowed = |error: &&String| PLACEMENTS.contains(&error.as_str()) || error.as_str() == type_templates::BAD_ESCAPE && type_templates();
+    let allowed = |error: &&String| {
+        PLACEMENTS.contains(&error.as_str()) || error.as_str() == type_templates::BAD_ESCAPE && type_templates()
+    };
     if let Some(error) = file.errors.iter().find(|error| !allowed(error)) {
         return Verdict::Refused(error.clone());
     }
@@ -82,16 +87,25 @@ pub fn refused(built: &SemanticBuilderReturn) -> Option<String> {
     }
     let allowed = redeclarations::shared_redeclarations(&built.semantic);
     let members = redeclarations::class_member_names(&built.semantic);
-    built.diagnostics.iter().find(|diagnostic| {
-        let spans: Vec<u32> = diagnostic.labels.iter().filter_map(|label| u32::try_from(label.offset()).ok()).collect();
-        let redeclared = diagnostic.message.ends_with("has already been declared");
-        let message = diagnostic.message.as_ref();
-        let placement = CHECKED_PLACEMENTS.contains(&message)
-            || CHECKER_ERRORS.contains(&message)
-            || message.starts_with("`let` cannot be declared as a variable name inside of a `")
-            || message.starts_with("Private identifier '") && message.ends_with("is not allowed outside class bodies");
-        let twice = matches!(spans[..], [first, again] if members.contains(&first) && members.contains(&again));
-        !(placement || redeclared && (twice || matches!(spans[..], [first, again] if allowed.contains(&(first, again)))))
-    }).map(|diagnostic| diagnostic.message.to_string())
+    built
+        .diagnostics
+        .iter()
+        .find(|diagnostic| {
+            let spans: Vec<u32> = diagnostic
+                .labels
+                .iter()
+                .filter_map(|label| u32::try_from(label.offset()).ok())
+                .collect();
+            let redeclared = diagnostic.message.ends_with("has already been declared");
+            let message = diagnostic.message.as_ref();
+            let placement = CHECKED_PLACEMENTS.contains(&message)
+                || CHECKER_ERRORS.contains(&message)
+                || message.starts_with("`let` cannot be declared as a variable name inside of a `")
+                || message.starts_with("Private identifier '")
+                    && message.ends_with("is not allowed outside class bodies");
+            let twice = matches!(spans[..], [first, again] if members.contains(&first) && members.contains(&again));
+            !(placement
+                || redeclared && (twice || matches!(spans[..], [first, again] if allowed.contains(&(first, again)))))
+        })
+        .map(|diagnostic| diagnostic.message.to_string())
 }
-

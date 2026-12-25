@@ -29,7 +29,10 @@ fn groups(code: &Code, window: usize) -> Vec<Vec<u32>> {
         let at = i as usize;
         if ids[at] != 0 {
             let last = ids[at + window];
-            last_hash = MOD.wrapping_mul(last_hash).wrapping_add(ids[at]).wrapping_sub(last_mod.wrapping_mul(last));
+            last_hash = MOD
+                .wrapping_mul(last_hash)
+                .wrapping_add(ids[at])
+                .wrapping_sub(last_mod.wrapping_mul(last));
             hashed.push((last_hash, at as u32));
         } else {
             last_hash = 0;
@@ -73,8 +76,17 @@ const MATRIX_MARKS: usize = 8192;
 
 impl Pairs {
     fn new(marks: &[u32]) -> Pairs {
-        let bits = if marks.len() <= MATRIX_MARKS { vec![0; (marks.len() * marks.len()).div_ceil(64)] } else { Vec::new() };
-        Pairs { marks: marks.to_vec(), bits, wide: HashSet::new(), lowest: marks.to_vec() }
+        let bits = if marks.len() <= MATRIX_MARKS {
+            vec![0; (marks.len() * marks.len()).div_ceil(64)]
+        } else {
+            Vec::new()
+        };
+        Pairs {
+            marks: marks.to_vec(),
+            bits,
+            wide: HashSet::new(),
+            lowest: marks.to_vec(),
+        }
     }
 
     fn contains(&self, a: usize, b: usize) -> bool {
@@ -114,10 +126,17 @@ impl Collector<'_> {
     /// (whose pair extends to the left, so PMD passes over it) are jumped as a whole, and once direct comparing
     /// has cost as much as the rest of the code, the lengths of all pairs with `first` come from one Z array.
     fn collect(&mut self, marks: &[u32]) {
-        let before: Vec<i32> = marks.iter().map(|&mark| if mark == 0 { 0 } else { self.ids[mark as usize - 1] }).collect();
+        let before: Vec<i32> = marks
+            .iter()
+            .map(|&mark| if mark == 0 { 0 } else { self.ids[mark as usize - 1] })
+            .collect();
         let mut run_end = vec![marks.len(); marks.len()];
         for at in (0..marks.len().saturating_sub(1)).rev() {
-            run_end[at] = if before[at] == before[at + 1] { run_end[at + 1] } else { at + 1 };
+            run_end[at] = if before[at] == before[at + 1] {
+                run_end[at + 1]
+            } else {
+                at + 1
+            };
         }
         let mut i = 0;
         while i + 1 < marks.len() {
@@ -158,12 +177,21 @@ impl Collector<'_> {
     /// finds the same one: with as many tokens any other mark merges, a longer match holds the pair when a mark
     /// starts before it close enough, a shorter one is replaced when a mark starts inside the new pair.
     fn meet(found: &Match, first: u32, second: u32, dupes: u32) -> Meeting {
-        let other_than_first = |low: u32, high: u32| low <= high && found.marks.range(low..=high).any(|&mark| mark != first);
+        let other_than_first =
+            |low: u32, high: u32| low <= high && found.marks.range(low..=high).any(|&mark| mark != first);
         if dupes == found.tokens {
-            if found.marks.iter().any(|&mark| mark != first) { Meeting::Same } else { Meeting::Apart }
+            if found.marks.iter().any(|&mark| mark != first) {
+                Meeting::Same
+            } else {
+                Meeting::Apart
+            }
         } else if found.tokens > dupes {
             let low = (second + dupes).saturating_sub(found.tokens);
-            if second > 0 && other_than_first(low, second - 1) { Meeting::Inside } else { Meeting::Apart }
+            if second > 0 && other_than_first(low, second - 1) {
+                Meeting::Inside
+            } else {
+                Meeting::Apart
+            }
         } else if other_than_first(second + 1, second + dupes - found.tokens) {
             Meeting::Covers
         } else {
@@ -196,7 +224,10 @@ impl Collector<'_> {
                 Meeting::Apart => index += 1,
             }
         }
-        matches.push(Match { tokens: dupes, marks: BTreeSet::from([first, second]) });
+        matches.push(Match {
+            tokens: dupes,
+            marks: BTreeSet::from([first, second]),
+        });
         self.tree.insert(lowest, matches);
         self.register(first_place, second_place);
     }
@@ -212,7 +243,12 @@ struct Lengths<'a> {
 
 impl<'a> Lengths<'a> {
     fn new(ids: &'a [i32], first: u32) -> Lengths<'a> {
-        Lengths { ids, first, spent: 0, z: None }
+        Lengths {
+            ids,
+            first,
+            spent: 0,
+            z: None,
+        }
     }
 
     fn common(&mut self, second: u32) -> u32 {
@@ -239,7 +275,11 @@ fn z_array(ids: &[i32]) -> Vec<u32> {
     let mut z = vec![0u32; ids.len()];
     let (mut left, mut right) = (0usize, 0usize);
     for at in 1..ids.len() {
-        let mut length = if at < right { (z[at - left] as usize).min(right - at) } else { 0 };
+        let mut length = if at < right {
+            (z[at - left] as usize).min(right - at)
+        } else {
+            0
+        };
         while at + length < ids.len() && same(length, at + length) {
             length += 1;
         }
@@ -264,9 +304,17 @@ pub fn find(code: &Code, window: usize) -> Vec<Match> {
     let mut matches: Vec<(u32, Match)> = groups
         .par_iter()
         .flat_map_iter(|marks| {
-            let mut collector = Collector { ids: &code.ids, window: window as u32, tree: BTreeMap::new(), seen: Pairs::new(marks) };
+            let mut collector = Collector {
+                ids: &code.ids,
+                window: window as u32,
+                tree: BTreeMap::new(),
+                seen: Pairs::new(marks),
+            };
             collector.collect(marks);
-            collector.tree.into_iter().flat_map(|(key, matches)| matches.into_iter().map(move |found| (key, found)))
+            collector
+                .tree
+                .into_iter()
+                .flat_map(|(key, matches)| matches.into_iter().map(move |found| (key, found)))
         })
         .collect();
     matches.sort_by_key(|(key, found)| (std::cmp::Reverse(found.tokens), found.marks.first().copied(), *key));

@@ -48,11 +48,23 @@ pub trait Interpreter {
     fn new_operation(&mut self, at: usize, insn: &Insn) -> Analysed<Self::Value>;
     fn copy_operation(&mut self, at: usize, insn: &Insn, value: &Self::Value) -> Analysed<Self::Value>;
     fn unary_operation(&mut self, at: usize, insn: &Insn, value: &Self::Value) -> Analysed<Self::Value>;
-    fn binary_operation(&mut self, at: usize, insn: &Insn, first: &Self::Value, second: &Self::Value) -> Analysed<Self::Value>;
+    fn binary_operation(
+        &mut self,
+        at: usize,
+        insn: &Insn,
+        first: &Self::Value,
+        second: &Self::Value,
+    ) -> Analysed<Self::Value>;
     fn ternary_operation(&mut self, at: usize, insn: &Insn, values: [&Self::Value; 3]) -> Analysed<Self::Value>;
     fn nary_operation(&mut self, at: usize, insn: &Insn, values: &[Self::Value]) -> Analysed<Self::Value>;
     /// `expected` is the value of the method's return type; `None` in a `void` method.
-    fn return_operation(&mut self, _at: usize, _insn: &Insn, _value: &Self::Value, _expected: Option<&Self::Value>) -> Analysed<()> {
+    fn return_operation(
+        &mut self,
+        _at: usize,
+        _insn: &Insn,
+        _value: &Self::Value,
+        _expected: Option<&Self::Value>,
+    ) -> Analysed<()> {
         Ok(())
     }
     fn merge(&mut self, first: &Self::Value, second: &Self::Value) -> Self::Value;
@@ -71,11 +83,18 @@ struct Analyzer<'a, I: Interpreter> {
 
 /// `new Analyzer<>(interpreter).analyze(owner, method)`: the frame before each node of the method's code. Empty for
 /// an abstract or native method.
-pub fn analyze<I: Interpreter>(owner: &str, method: &Method, interpreter: &mut I) -> Analysed<Vec<Option<Frame<I::Value>>>> {
+pub fn analyze<I: Interpreter>(
+    owner: &str,
+    method: &Method,
+    interpreter: &mut I,
+) -> Analysed<Vec<Option<Frame<I::Value>>>> {
     if method.access & (ACC_ABSTRACT | ACC_NATIVE) != 0 {
         return Ok(Vec::new());
     }
-    let code = method.code.as_ref().ok_or(Unanalyzable("Execution can fall off the end of the code"))?;
+    let code = method
+        .code
+        .as_ref()
+        .ok_or(Unanalyzable("Execution can fall off the end of the code"))?;
     let size = code.nodes.len();
     let mut handlers = vec![Vec::new(); size];
     for (index, block) in code.try_catch.iter().enumerate() {
@@ -84,15 +103,26 @@ pub fn analyze<I: Interpreter>(owner: &str, method: &Method, interpreter: &mut I
         }
     }
     let subroutines = subroutine::find(code, &handlers)?;
-    let mut analyzer =
-        Analyzer { code, interpreter, frames: Vec::new(), subroutines, handlers, queued: vec![false; size], queue: Vec::new() };
+    let mut analyzer = Analyzer {
+        code,
+        interpreter,
+        frames: Vec::new(),
+        subroutines,
+        handlers,
+        queued: vec![false; size],
+        queue: Vec::new(),
+    };
     analyzer.frames.resize_with(size, || None);
     let (first, returns) = analyzer.initial_frame(owner, method)?;
     if size == 0 {
         return Err(Unanalyzable("no instructions"));
     }
     analyzer.merge(0, &first, None)?;
-    let kinds: Vec<String> = code.try_catch.iter().map(|block| format!("L{};", block.kind.as_deref().unwrap_or("java/lang/Throwable"))).collect();
+    let kinds: Vec<String> = code
+        .try_catch
+        .iter()
+        .map(|block| format!("L{};", block.kind.as_deref().unwrap_or("java/lang/Throwable")))
+        .collect();
     while let Some(index) = analyzer.queue.pop() {
         analyzer.queued[index as usize] = false;
         analyzer.step(index as usize, returns.as_ref(), &kinds)?;
@@ -129,7 +159,10 @@ impl<I: Interpreter> Analyzer<'_, I> {
     /// `Analyzer.merge`: merges the frame and the subroutine into those of a node; queues the node when either
     /// changed.
     fn merge(&mut self, index: usize, frame: &Frame<I::Value>, subroutine: Option<&Subroutine>) -> Analysed<()> {
-        let slot = self.frames.get_mut(index).ok_or(Unanalyzable("Execution can fall off the end of the code"))?;
+        let slot = self
+            .frames
+            .get_mut(index)
+            .ok_or(Unanalyzable("Execution can fall off the end of the code"))?;
         let mut changed = match slot {
             Some(old) => old.merge(frame, self.interpreter)?,
             None => {
@@ -157,7 +190,10 @@ impl<I: Interpreter> Analyzer<'_, I> {
         let Some(before) = &self.frames[jsr] else { return Ok(()) };
         after.keep_unused(before, used);
         let index = jsr + 1;
-        let slot = self.frames.get_mut(index).ok_or(Unanalyzable("Execution can fall off the end of the code"))?;
+        let slot = self
+            .frames
+            .get_mut(index)
+            .ok_or(Unanalyzable("Execution can fall off the end of the code"))?;
         let mut changed = match slot {
             Some(old) => old.merge(after, self.interpreter)?,
             None => {
@@ -183,7 +219,9 @@ impl<I: Interpreter> Analyzer<'_, I> {
     /// One round of the main loop of `Analyzer.analyze` for the node at `index`.
     fn step(&mut self, index: usize, returns: Option<&I::Value>, kinds: &[String]) -> Analysed<()> {
         let code = self.code;
-        let mut current = self.frames[index].clone().ok_or(Unanalyzable("queued node without a frame"))?;
+        let mut current = self.frames[index]
+            .clone()
+            .ok_or(Unanalyzable("queued node without a frame"))?;
         let mut subroutine = self.subroutines[index].clone();
         match &code.nodes[index] {
             Node::Insn(insn) => {
@@ -220,7 +258,9 @@ impl<I: Interpreter> Analyzer<'_, I> {
                                     let wide = matches!(insn.opcode, LLOAD | DLOAD | LSTORE | DSTORE);
                                     subroutine.uses(usize::from(var), wide)?;
                                 }
-                                Operand::Iinc { var, .. } if insn.opcode == IINC => subroutine.uses(usize::from(var), false)?,
+                                Operand::Iinc { var, .. } if insn.opcode == IINC => {
+                                    subroutine.uses(usize::from(var), false)?
+                                }
                                 _ => {}
                             }
                         }
@@ -234,7 +274,9 @@ impl<I: Interpreter> Analyzer<'_, I> {
         for position in 0..self.handlers[index].len() {
             let block = &code.try_catch[self.handlers[index][position] as usize];
             let kind = &kinds[self.handlers[index][position] as usize];
-            let mut handler = self.frames[index].clone().ok_or(Unanalyzable("queued node without a frame"))?;
+            let mut handler = self.frames[index]
+                .clone()
+                .ok_or(Unanalyzable("queued node without a frame"))?;
             handler.clear_stack();
             let exception = self.interpreter.new_exception_value(block, &handler, kind);
             handler.push(exception.clone())?;

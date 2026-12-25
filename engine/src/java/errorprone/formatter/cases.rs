@@ -76,21 +76,45 @@ fn differences(cases: &str, jdk: u32) -> (usize, Vec<String>) {
 #[test]
 fn formatter_matches_the_jdk() {
     let root = env!("CARGO_MANIFEST_DIR");
-    let mut files = vec![format!("{root}/tests/expected/formatter-cases-21.tsv@21"), format!("{root}/tests/expected/formatter-cases-25.tsv@25")];
-    files.extend(std::env::var("FORMATTER_CASES").unwrap_or_default().split(':').filter(|path| !path.is_empty()).map(String::from));
+    let mut files = vec![
+        format!("{root}/tests/expected/formatter-cases-21.tsv@21"),
+        format!("{root}/tests/expected/formatter-cases-25.tsv@25"),
+    ];
+    files.extend(
+        std::env::var("FORMATTER_CASES")
+            .unwrap_or_default()
+            .split(':')
+            .filter(|path| !path.is_empty())
+            .map(String::from),
+    );
     for entry in files {
         let (file, jdk) = entry.rsplit_once('@').expect("<file>@<jdk major version>");
-        let (count, wrong) = differences(&std::fs::read_to_string(file).expect("case file"), jdk.parse().expect("jdk"));
-        assert!(wrong.is_empty(), "{file}: {} of {count} differ\n{}", wrong.len(), wrong.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
+        let (count, wrong) = differences(
+            &std::fs::read_to_string(file).expect("case file"),
+            jdk.parse().expect("jdk"),
+        );
+        assert!(
+            wrong.is_empty(),
+            "{file}: {} of {count} differ\n{}",
+            wrong.len(),
+            wrong.iter().take(40).cloned().collect::<Vec<_>>().join("\n")
+        );
     }
 }
 
 #[test]
 fn general_format_of_powers_of_two_matches_the_jdk() {
-    let expected = std::fs::read_to_string(format!("{}/tests/expected/formatter-powers-of-two.tsv", env!("CARGO_MANIFEST_DIR")))
-        .expect("case file");
+    let expected = std::fs::read_to_string(format!(
+        "{}/tests/expected/formatter-powers-of-two.tsv",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .expect("case file");
     for line in expected.lines() {
         let (power, text) = line.split_once('\t').expect("power and text");
-        assert_eq!(super::float::general_two_digits(power.parse().expect("power")), text, "2^{power}");
+        assert_eq!(
+            super::float::general_two_digits(power.parse().expect("power")),
+            text,
+            "2^{power}"
+        );
     }
 }

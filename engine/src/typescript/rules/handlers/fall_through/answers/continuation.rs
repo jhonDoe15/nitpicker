@@ -24,7 +24,13 @@ const KEEPERS: [&str; 12] = [
     "set",
     "then",
 ];
-const TIMERS: [&str; 5] = ["setTimeout", "setInterval", "setImmediate", "requestAnimationFrame", "queueMicrotask"];
+const TIMERS: [&str; 5] = [
+    "setTimeout",
+    "setInterval",
+    "setImmediate",
+    "requestAnimationFrame",
+    "queueMicrotask",
+];
 
 /// The function whose last parameter the identifier names, when it is named as a continuation. The `done` of
 /// `pool.connect((err, client, done) => ..)` only gives the client back.
@@ -42,7 +48,10 @@ pub fn owner<'s>(file: &File<'_, '_, 's>, identifier: Node<'s>) -> Option<Node<'
 /// The call in `callback && callback(error)`, where the condition only asks for the callback.
 pub fn guarded_call(node: Node) -> Option<Node> {
     let is_guard = node.is("LogicalExpression") && node.text("operator").as_deref() == Some("&&");
-    let call = node.node("right").map(bare).filter(|call| is_guard && call.is("CallExpression"))?;
+    let call = node
+        .node("right")
+        .map(bare)
+        .filter(|call| is_guard && call.is("CallExpression"))?;
     let name = call.node("callee").filter(|callee| callee.is("Identifier"))?.name()?;
     let left = node.node("left")?;
     let asks_for_it = std::iter::once(left)
@@ -55,14 +64,18 @@ pub fn guarded_call(node: Node) -> Option<Node> {
 pub fn is_error_name(name: &str) -> bool {
     let name = name.trim_start_matches('_').to_ascii_lowercase();
     matches!(name.as_str(), "e" | "er" | "ex")
-        || ["err", "error", "exception", "failure"].iter().any(|ending| name.ends_with(ending))
+        || ["err", "error", "exception", "failure"]
+            .iter()
+            .any(|ending| name.ends_with(ending))
 }
 
 /// `{ errorCode: 2, text }`: an object with a filled entry that is named after an error.
 fn describes_error(object: Node) -> bool {
     object.nodes("properties").into_iter().any(|property| {
         let key = property.node("key").filter(|_| property.is("Property"));
-        let name = key.and_then(|key| key.name().or_else(|| key.text("value"))).unwrap_or_default();
+        let name = key
+            .and_then(|key| key.name().or_else(|| key.text("value")))
+            .unwrap_or_default();
         let is_filled = property.node("value").is_some_and(|value| {
             !is_nullish(value)
                 && !(value.is("ArrayExpression") && value.nodes("elements").is_empty())
@@ -76,7 +89,9 @@ fn describes_error(object: Node) -> bool {
 pub fn names_error<'s>(file: &File<'_, '_, 's>, value: Node<'s>) -> bool {
     match value.kind() {
         "Identifier" => {
-            let caught = file.definition(value).is_some_and(|definition| definition.kind == DefKind::CatchClause);
+            let caught = file
+                .definition(value)
+                .is_some_and(|definition| definition.kind == DefKind::CatchClause);
             caught || value.name().is_some_and(|name| is_error_name(&name))
         }
         "MemberExpression" => named_member(value).is_some_and(|name| is_error_name(&name)),
@@ -100,7 +115,10 @@ fn is_error<'s>(file: &File<'_, '_, 's>, value: Node<'s>) -> bool {
 fn is_literal(value: Node) -> bool {
     let is_joined = value.is("BinaryExpression")
         && value.text("operator").as_deref() == Some("+")
-        && [value.node("left"), value.node("right")].into_iter().flatten().any(is_literal);
+        && [value.node("left"), value.node("right")]
+            .into_iter()
+            .flatten()
+            .any(is_literal);
     is_joined || value.is("Literal") || value.is("TemplateLiteral") || is_nullish(value)
 }
 
@@ -111,7 +129,9 @@ fn is_kept<'s>(function: Node<'s>, name: &str) -> bool {
         return false;
     }
     let keeps = |call: &Node<'s>| {
-        let Some(callee) = call.node("callee").filter(|_| call.is("CallExpression")) else { return false };
+        let Some(callee) = call.node("callee").filter(|_| call.is("CallExpression")) else {
+            return false;
+        };
         match named_member(callee) {
             Some(method) => KEEPERS.contains(&method.as_str()),
             None => callee.name().is_some_and(|name| TIMERS.contains(&name.as_ref())),
@@ -122,7 +142,10 @@ fn is_kept<'s>(function: Node<'s>, name: &str) -> bool {
             .chain(argument.subtree())
             .any(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
     };
-    function.subtree().filter(keeps).any(|call| call.nodes("arguments").into_iter().any(passes))
+    function
+        .subtree()
+        .filter(keeps)
+        .any(|call| call.nodes("arguments").into_iter().any(passes))
 }
 
 /// Whether the function calls the callback for each of many things: in a loop that goes on after the call.
@@ -131,7 +154,13 @@ fn is_called_often<'s>(file: &File<'_, '_, 's>, function: Node<'s>, name: &str) 
         let after = statement
             .parent()
             .filter(|parent| parent.is("BlockStatement"))
-            .and_then(|block| block.nodes("body").into_iter().skip_while(|sibling| *sibling != statement).nth(1));
+            .and_then(|block| {
+                block
+                    .nodes("body")
+                    .into_iter()
+                    .skip_while(|sibling| *sibling != statement)
+                    .nth(1)
+            });
         statement.is("ReturnStatement")
             || after.is_some_and(|next| next.is("ReturnStatement") || next.is("BreakStatement"))
     };
@@ -139,8 +168,14 @@ fn is_called_often<'s>(file: &File<'_, '_, 's>, function: Node<'s>, name: &str) 
         call.is("CallExpression")
             && is_identifier(call.node("callee"), name)
             && enclosing_function(call) == Some(function)
-            && !call.nodes("arguments").first().is_some_and(|first| is_error(file, *first))
-            && call.ancestors().take_while(|parent| *parent != function).any(|parent| is_loop(parent))
+            && !call
+                .nodes("arguments")
+                .first()
+                .is_some_and(|first| is_error(file, *first))
+            && call
+                .ancestors()
+                .take_while(|parent| *parent != function)
+                .any(|parent| is_loop(parent))
             && !enclosing_statement(call).is_some_and(leaves)
     })
 }

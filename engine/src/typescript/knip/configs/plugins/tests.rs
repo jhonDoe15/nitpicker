@@ -35,7 +35,12 @@ fn run(name: &str, files: &[(&str, &str)], production: bool) -> (Value, String) 
 }
 
 fn plugin<'a>(answer: &'a Value, name: &str) -> &'a Value {
-    answer["plugins"].as_array().expect("plugins").iter().find(|p| p["name"] == name).expect(name)
+    answer["plugins"]
+        .as_array()
+        .expect("plugins")
+        .iter()
+        .find(|p| p["name"] == name)
+        .expect(name)
 }
 
 fn described(list: &Value, dir: &str) -> Vec<String> {
@@ -45,14 +50,21 @@ fn described(list: &Value, dir: &str) -> Vec<String> {
         .map(|input| {
             let optional = if input["optional"] == true { " optional" } else { "" };
             let (kind, id) = (text(&input["type"]), text(&input["specifier"]));
-            format!("{kind}:{id} dir={} in={}{optional}", text(&input["dir"]), text(&input["containingFile"]))
+            format!(
+                "{kind}:{id} dir={} in={}{optional}",
+                text(&input["dir"]),
+                text(&input["containingFile"])
+            )
         })
         .collect()
 }
 
 fn files() -> Vec<(&'static str, &'static str)> {
     vec![
-        ("package.json", r#"{"name":"fx","scripts":{"build":"tsc"},"dependencies":{"@actions/core":"1"}}"#),
+        (
+            "package.json",
+            r#"{"name":"fx","scripts":{"build":"tsc"},"dependencies":{"@actions/core":"1"}}"#,
+        ),
         (".github/workflows/ci.yml", CI),
         (".github/actions/setup/action.yml", ACTION),
         ("action.yml", ROOT_ACTION),
@@ -89,14 +101,23 @@ fn reads_workflow_steps_and_action_scripts_like_knip() {
             "entry:action.yml dir=- in=-"
         ]
     );
-    assert!(action["inputs"].as_array().expect("inputs").iter().all(|input| input["group"] == "github-action"));
+    assert!(
+        action["inputs"]
+            .as_array()
+            .expect("inputs")
+            .iter()
+            .all(|input| input["group"] == "github-action")
+    );
 }
 
 #[test]
 fn marks_every_step_input_optional_in_production() {
     let (answer, dir) = run("production", &files(), true);
     let inputs = described(&plugin(&answer, "github-actions")["inputs"], &dir);
-    let steps: Vec<&String> = inputs.iter().filter(|input| input.contains("in=.github/workflows")).collect();
+    let steps: Vec<&String> = inputs
+        .iter()
+        .filter(|input| input.contains("in=.github/workflows"))
+        .collect();
     assert_eq!(steps.len(), 6);
     assert!(steps.iter().all(|input| input.ends_with(" optional")));
 }
@@ -115,10 +136,19 @@ fn leaves_steps_knip_would_throw_on_or_cannot_place_to_knip() {
         let workflow = format!("jobs:\n  a:\n    steps:\n{}", step.replace("      - null\n", ""));
         let files = [("package.json", "{}"), (".github/workflows/w.yml", workflow.as_str())];
         let (answer, _) = run(&format!("refused-{index}"), &files, false);
-        assert_eq!(plugin(&answer, "github-actions")["pending"], json!(["config file .github/workflows/w.yml"]));
+        assert_eq!(
+            plugin(&answer, "github-actions")["pending"],
+            json!(["config file .github/workflows/w.yml"])
+        );
     }
     let workflow = "jobs:\n  a:\n    steps:\n      - working-directory: packages/a\n        run: node x.js\n";
-    let files = [("package.json", r#"{"workspaces":["packages/*"]}"#), (".github/workflows/w.yml", workflow)];
+    let files = [
+        ("package.json", r#"{"workspaces":["packages/*"]}"#),
+        (".github/workflows/w.yml", workflow),
+    ];
     let (answer, _) = run("monorepo", &files, false);
-    assert_eq!(plugin(&answer, "github-actions")["pending"], json!(["config file .github/workflows/w.yml"]));
+    assert_eq!(
+        plugin(&answer, "github-actions")["pending"],
+        json!(["config file .github/workflows/w.yml"])
+    );
 }

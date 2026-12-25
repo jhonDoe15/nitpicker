@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn classes(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/effects/classes").join(name)
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/effects/classes")
+        .join(name)
 }
 
 fn rows(output: &Path) -> Vec<(String, String, String)> {
@@ -22,7 +24,10 @@ fn rows(output: &Path) -> Vec<(String, String, String)> {
 }
 
 fn named(expected: &[(&str, &str, &str)]) -> Vec<(String, String, String)> {
-    expected.iter().map(|(method, holder, kind)| (method.to_string(), holder.to_string(), kind.to_string())).collect()
+    expected
+        .iter()
+        .map(|(method, holder, kind)| (method.to_string(), holder.to_string(), kind.to_string()))
+        .collect()
 }
 
 #[test]
@@ -30,14 +35,28 @@ fn only_io_through_statically_held_state_is_reported() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("effects-static-access");
     std::fs::create_dir_all(&folder).expect("work folder");
     let (input, output) = (folder.join("input.txt"), folder.join("effects.json"));
-    let text = format!("main {}\nclasspath {}\n", classes("static_access").display(), classes("stubs").display());
+    let text = format!(
+        "main {}\nclasspath {}\n",
+        classes("static_access").display(),
+        classes("stubs").display()
+    );
     std::fs::write(&input, text).expect("input");
     let _ = std::fs::remove_file(&output);
     let run = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["effects", "--input", input.to_str().expect("path"), "--output", output.to_str().expect("path")])
+        .args([
+            "effects",
+            "--input",
+            input.to_str().expect("path"),
+            "--output",
+            output.to_str().expect("path"),
+        ])
         .output()
         .expect("engine runs");
-    assert!(run.status.success(), "engine failed: {}", String::from_utf8_lossy(&run.stderr));
+    assert!(
+        run.status.success(),
+        "engine failed: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
     let found = rows(&output);
     let expected = [
         ("Composed.send", "Https", "remote"),
@@ -63,19 +82,33 @@ fn app_beside(name: &str, dependency: bool) -> Vec<(String, String, String)> {
         "dependency": if dependency { vec![&library] } else { Vec::new() }, "output": folder.join("app.json") })];
     if dependency {
         let output = folder.join("library.json");
-        modules.insert(0, json!({ "id": "library", "main": [library], "classpath": [stubs], "output": output }));
+        modules.insert(
+            0,
+            json!({ "id": "library", "main": [library], "classpath": [stubs], "output": output }),
+        );
     }
     let request = folder.join("request.json");
     std::fs::write(&request, json!({ "modules": modules }).to_string()).expect("request");
     let engine = env!("CARGO_BIN_EXE_nitpicker-engine");
-    let run = Command::new(engine).arg("effects").arg(&request).output().expect("engine runs");
-    assert!(run.status.success(), "engine failed: {}", String::from_utf8_lossy(&run.stderr));
+    let run = Command::new(engine)
+        .arg("effects")
+        .arg(&request)
+        .output()
+        .expect("engine runs");
+    assert!(
+        run.status.success(),
+        "engine failed: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
     rows(&folder.join("app.json"))
 }
 
 #[test]
 fn a_static_holder_in_another_module_of_the_build_is_reported() {
-    let expected = named(&[("Checkout.singleton", "Gateway", "remote"), ("Checkout.staticClient", "Https", "remote")]);
+    let expected = named(&[
+        ("Checkout.singleton", "Gateway", "remote"),
+        ("Checkout.staticClient", "Https", "remote"),
+    ]);
     assert_eq!(app_beside("module", true), expected);
 }
 

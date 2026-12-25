@@ -16,18 +16,24 @@ fn written(source: &Source, node: Node) -> Option<Over> {
 }
 
 pub fn typed(source: &Source, declaration: Node) -> Over {
-    declaration.child_by_field_name("type").and_then(|kind| written(source, kind)).unwrap_or_default()
+    declaration
+        .child_by_field_name("type")
+        .and_then(|kind| written(source, kind))
+        .unwrap_or_default()
 }
 
 /// The names that a variable or field declaration sets, with their values.
 pub fn declarators<'t>(declaration: Node<'t>) -> Vec<(Node<'t>, Option<Node<'t>>)> {
     let mut cursor = declaration.walk();
     let each = declaration.children_by_field_name("declarator", &mut cursor);
-    each.filter_map(|one| Some((one.child_by_field_name("name")?, one.child_by_field_name("value")))).collect()
+    each.filter_map(|one| Some((one.child_by_field_name("name")?, one.child_by_field_name("value"))))
+        .collect()
 }
 
 fn variable(source: &Source, declaration: Node, name: &str, depth: usize) -> Option<Over> {
-    let (_, value) = declarators(declaration).into_iter().find(|(own, _)| source.of(*own) == name)?;
+    let (_, value) = declarators(declaration)
+        .into_iter()
+        .find(|(own, _)| source.of(*own) == name)?;
     let own = typed(source, declaration);
     Some(match (own, value) {
         (Over::Unknown, Some(value)) if depth < 4 => over(source, value, depth + 1),
@@ -41,7 +47,11 @@ fn parameter(source: &Source, holder: Node, name: &str) -> Option<Over> {
         return (source.of(parameters) == name).then_some(Over::Unknown);
     }
     children(parameters).into_iter().find_map(|each| {
-        let own = if each.kind() == "identifier" { each } else { each.child_by_field_name("name")? };
+        let own = if each.kind() == "identifier" {
+            each
+        } else {
+            each.child_by_field_name("name")?
+        };
         (source.of(own) == name).then(|| typed(source, each))
     })
 }
@@ -78,7 +88,9 @@ fn enclosing(source: &Source, place: Node) -> Over {
     let mut around = place.up();
     while let Some(node) = around {
         if node.kind().ends_with("_declaration")
-            && node.child_by_field_name("body").is_some_and(|body| body.kind() != "block")
+            && node
+                .child_by_field_name("body")
+                .is_some_and(|body| body.kind() != "block")
             && let Some(name) = node.child_by_field_name("name")
         {
             return Over::Type(source.of(name).to_string());
@@ -95,8 +107,13 @@ fn owner(source: &Source, object: Option<Node>, place: Node, depth: usize) -> Ov
         Some(object) if object.kind() == "this" => enclosing(source, place),
         Some(object) if object.kind() == "identifier" => {
             let name = source.of(object);
-            let class =
-                || if name.starts_with(char::is_uppercase) { Over::Type(name.to_string()) } else { Over::Unknown };
+            let class = || {
+                if name.starts_with(char::is_uppercase) {
+                    Over::Type(name.to_string())
+                } else {
+                    Over::Unknown
+                }
+            };
             named(source, object, name, depth).unwrap_or_else(class)
         }
         Some(object) => match over(source, object, depth + 1) {
@@ -111,14 +128,22 @@ pub fn over(source: &Source, value: Node, depth: usize) -> Over {
         return Over::Unknown;
     }
     match value.kind() {
-        "parenthesized_expression" => {
-            children(value).into_iter().next().map(|inner| over(source, inner, depth + 1)).unwrap_or_default()
-        }
+        "parenthesized_expression" => children(value)
+            .into_iter()
+            .next()
+            .map(|inner| over(source, inner, depth + 1))
+            .unwrap_or_default(),
         "cast_expression" => typed(source, value),
         "identifier" => named(source, value, source.of(value), depth).unwrap_or_default(),
         "method_invocation" | "field_access" => {
-            let part = if value.kind() == "field_access" { "field" } else { "name" };
-            let Some(name) = value.child_by_field_name(part).map(|name| source.of(name)) else { return Over::Unknown };
+            let part = if value.kind() == "field_access" {
+                "field"
+            } else {
+                "name"
+            };
+            let Some(name) = value.child_by_field_name(part).map(|name| source.of(name)) else {
+                return Over::Unknown;
+            };
             let object = value.child_by_field_name("object");
             match object {
                 Some(object) if name == "valueOf" => Over::Type(source.of(object).to_string()),

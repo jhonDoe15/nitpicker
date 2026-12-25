@@ -38,11 +38,15 @@ const MADE: [&str; 3] = ["new Date(", "new Map(", "new Set("];
 
 fn mentions(text: &str, name: &str) -> bool {
     let part = |letter: char| letter.is_alphanumeric() || letter == '_' || letter == '$';
-    text.match_indices(name).any(|(at, _)| !text[..at].ends_with(part) && !text[at + name.len()..].starts_with(part))
+    text.match_indices(name)
+        .any(|(at, _)| !text[..at].ends_with(part) && !text[at + name.len()..].starts_with(part))
 }
 
 fn converts(text: &str) -> bool {
-    MADE.iter().any(|made| text.match_indices(made).any(|(at, _)| !text[at + made.len()..].starts_with(')')))
+    MADE.iter().any(|made| {
+        text.match_indices(made)
+            .any(|(at, _)| !text[at + made.len()..].starts_with(')'))
+    })
 }
 
 fn is_named_so(call: &CallExpression, words: &[String]) -> bool {
@@ -99,7 +103,9 @@ impl<'b> Reads<'_, 'b> {
 
     /// The name of a function outside the region whose body makes a date, map or set of something.
     fn function_converts(&self, named: &Expression<'b>, seen: &mut HashSet<&'b str>) -> bool {
-        let Expression::Identifier(name) = named.get_inner_expression() else { return false };
+        let Expression::Identifier(name) = named.get_inner_expression() else {
+            return false;
+        };
         if self.nodes.symbol(name).is_none() || !seen.insert(name.name.as_str()) {
             return false;
         }

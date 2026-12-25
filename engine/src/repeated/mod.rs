@@ -52,7 +52,8 @@ pub fn decided(mut atoms: Vec<Atom>, negated: bool) -> Option<Vec<Atom>> {
 }
 
 fn within(area: &str, outer: &str) -> bool {
-    area.strip_prefix(outer).is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
+    area.strip_prefix(outer)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
 }
 
 fn advice(site: &Site, name: &str, homes: &[(&Site, &Home)]) -> String {
@@ -67,7 +68,10 @@ fn advice(site: &Site, name: &str, homes: &[(&Site, &Home)]) -> String {
             format!("`{}()` in {} already decides it; call that", home.method, held.file)
         }
         Some((held, home)) => {
-            format!("`{}()` in {} decides the opposite; call it with `!`", home.method, held.file)
+            format!(
+                "`{}()` in {} decides the opposite; call it with `!`",
+                home.method, held.file
+            )
         }
         None => match homes.first() {
             Some((held, home)) => format!(
@@ -111,8 +115,10 @@ pub fn findings(sites: BTreeMap<Key, Vec<Site>>, named: impl Fn(&str) -> String)
         }
         let name = named(&subject);
         let decision = decision(&name, &atoms);
-        let homes: Vec<(&Site, &Home)> =
-            held.iter().filter_map(|site| site.home.as_ref().map(|home| (site, home))).collect();
+        let homes: Vec<(&Site, &Home)> = held
+            .iter()
+            .filter_map(|site| site.home.as_ref().map(|home| (site, home)))
+            .collect();
         for site in held.iter().filter(|site| site.home.is_none()) {
             let others: Vec<String> = held
                 .iter()

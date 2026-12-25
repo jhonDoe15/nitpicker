@@ -5,8 +5,16 @@ use crate::typescript::rules::test_runtime::production_runtime::first_token;
 
 const RULE: &str = "no-test-helpers-in-source";
 const TEST_SUPPORT_DIRECTORY: &str = "test-support";
-const HELPER_DIRECTORIES: [&str; 8] =
-    ["testing", "test-utils", "test-helpers", TEST_SUPPORT_DIRECTORY, "test-fixtures", "fixtures", "__fixtures__", "__mocks__"];
+const HELPER_DIRECTORIES: [&str; 8] = [
+    "testing",
+    "test-utils",
+    "test-helpers",
+    TEST_SUPPORT_DIRECTORY,
+    "test-fixtures",
+    "fixtures",
+    "__fixtures__",
+    "__mocks__",
+];
 const HELPER_WORDS: [&str; 4] = ["test-utils", "test-helpers", "test-support", "fixtures"];
 const EXCEPTION_ROUTE: &str = "An exception fits only when it is real production code.";
 
@@ -27,7 +35,9 @@ fn extension(base: &[char]) -> usize {
             pre_dot_state = -1;
         }
     }
-    let (Some(dot), Some(end)) = (start_dot, end) else { return 0 };
+    let (Some(dot), Some(end)) = (start_dot, end) else {
+        return 0;
+    };
     if pre_dot_state == 0 || (pre_dot_state == 1 && dot == end - 1 && dot == 1) {
         return 0;
     }
@@ -43,7 +53,9 @@ fn stem(base: &str) -> String {
 /// `^(?:.*[-.])?(?:test-utils|test-helpers|test-support|fixtures)$`.
 fn is_helper_stem(stem: &str) -> bool {
     HELPER_WORDS.iter().any(|word| {
-        let Some(before) = stem.strip_suffix(word) else { return false };
+        let Some(before) = stem.strip_suffix(word) else {
+            return false;
+        };
         let breaks = |character: char| matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}');
         before.is_empty() || ((before.ends_with('-') || before.ends_with('.')) && !before.contains(breaks))
     })
@@ -65,13 +77,24 @@ pub fn helper_name(filename: &str, colocated: bool) -> Option<String> {
 
 pub fn check(context: &mut Context) {
     let colocated = context.setting(&format!("{RULE}.colocated")) == Some("true");
-    let test_root = context.setting(&format!("{RULE}.test-root")).unwrap_or("test").to_string();
-    let path = context.setting(&format!("{RULE}.path")).map_or_else(|| context.display().to_string(), str::to_string);
-    let Some(name) = helper_name(&path, colocated) else { return };
+    let test_root = context
+        .setting(&format!("{RULE}.test-root"))
+        .unwrap_or("test")
+        .to_string();
+    let path = context
+        .setting(&format!("{RULE}.path"))
+        .map_or_else(|| context.display().to_string(), str::to_string);
+    let Some(name) = helper_name(&path, colocated) else {
+        return;
+    };
     let message = if colocated {
-        format!("This looks like a test helper ({name}), but it sits in production source outside a test-support/ folder. Tests in this project sit next to the code, and test-only modules go in a test-support/ folder beside the code they serve: move it there. {EXCEPTION_ROUTE}")
+        format!(
+            "This looks like a test helper ({name}), but it sits in production source outside a test-support/ folder. Tests in this project sit next to the code, and test-only modules go in a test-support/ folder beside the code they serve: move it there. {EXCEPTION_ROUTE}"
+        )
     } else {
-        format!("This looks like a test helper ({name}), but it sits in production source, so it is mutation-tested and shipped. Tests in this project live under {test_root}/, so move it to a test-support/ folder there ({test_root}/test-support/). {EXCEPTION_ROUTE}")
+        format!(
+            "This looks like a test helper ({name}), but it sits in production source, so it is mutation-tested and shipped. Tests in this project live under {test_root}/, so move it to a test-support/ folder there ({test_root}/test-support/). {EXCEPTION_ROUTE}"
+        )
     };
     let start = first_token(context.file.text) as u32;
     context.report_range(RULE, start, Some(context.file.text.len() as u32), message);

@@ -20,7 +20,9 @@ pub fn is_runtime_import(node: Node) -> bool {
     }
     let specifiers = node.nodes("specifiers");
     specifiers.is_empty()
-        || specifiers.iter().any(|specifier| !specifier.is("ImportSpecifier") || specifier.text("importKind").as_deref() != Some("type"))
+        || specifiers.iter().any(|specifier| {
+            !specifier.is("ImportSpecifier") || specifier.text("importKind").as_deref() != Some("type")
+        })
 }
 
 fn required_source(node: Node) -> Option<String> {
@@ -34,9 +36,13 @@ fn required_source(node: Node) -> Option<String> {
 /// `moduleSourceOf`.
 fn module_source(node: Node) -> Option<String> {
     match node.kind() {
-        "ImportDeclaration" | "ImportExpression" | "ExportNamedDeclaration" | "ExportAllDeclaration" => string_literal(node.node("source")),
+        "ImportDeclaration" | "ImportExpression" | "ExportNamedDeclaration" | "ExportAllDeclaration" => {
+            string_literal(node.node("source"))
+        }
         "TSImportEqualsDeclaration" => {
-            let reference = node.node("moduleReference").filter(|reference| reference.is("TSExternalModuleReference"))?;
+            let reference = node
+                .node("moduleReference")
+                .filter(|reference| reference.is("TSExternalModuleReference"))?;
             string_literal(reference.node("expression"))
         }
         "CallExpression" => required_source(node),
@@ -51,21 +57,37 @@ pub fn sources_of_statement(statement: Node) -> Vec<String> {
         inner.extend(statement.node("expression"));
     }
     if statement.is("VariableDeclaration") {
-        inner.extend(statement.nodes("declarations").into_iter().filter_map(|declarator| declarator.node("init")));
+        inner.extend(
+            statement
+                .nodes("declarations")
+                .into_iter()
+                .filter_map(|declarator| declarator.node("init")),
+        );
     }
-    std::iter::once(statement).chain(inner).filter_map(module_source).collect()
+    std::iter::once(statement)
+        .chain(inner)
+        .filter_map(module_source)
+        .collect()
 }
 
 /// `statementSources` of every statement of the program.
 fn statement_sources(program: Node) -> Vec<String> {
-    program.nodes("body").into_iter().flat_map(sources_of_statement).collect()
+    program
+        .nodes("body")
+        .into_iter()
+        .flat_map(sources_of_statement)
+        .collect()
 }
 
 fn runtime_sources(context: &Context) -> Vec<String> {
-    let Some((view, _)) = context.estree else { return Vec::new() };
+    let Some((view, _)) = context.estree else {
+        return Vec::new();
+    };
     view.nodes()
         .filter_map(|node| match node.kind() {
-            "ImportDeclaration" => is_runtime_import(node).then(|| string_literal(node.node("source"))).flatten(),
+            "ImportDeclaration" => is_runtime_import(node)
+                .then(|| string_literal(node.node("source")))
+                .flatten(),
             "ImportExpression" => string_literal(node.node("source")),
             "CallExpression" => required_source(node),
             _ => None,
@@ -98,14 +120,23 @@ pub fn check(context: &mut Context) {
     }
     let mut conditions: Vec<(String, String)> = Vec::new();
     let asked = runtime_sources(context).into_iter().map(|source| (PRODUCTION, source));
-    let browsers = statement_sources(view.program()).into_iter().map(|source| (BROWSER, source));
+    let browsers = statement_sources(view.program())
+        .into_iter()
+        .map(|source| (BROWSER, source));
     for (kind, source) in asked.chain(browsers) {
-        if !conditions.iter().any(|(known, value)| known == kind && *value == source) {
+        if !conditions
+            .iter()
+            .any(|(known, value)| known == kind && *value == source)
+        {
             conditions.push((kind.to_string(), source));
         }
     }
-    let helper = context.setting(&format!("{RULE}.helper-file")).unwrap_or(DEFAULT_HELPER_FILE);
-    let message = format!("This test imports no production code at runtime (only types, libraries, or helpers that import none). Import the code under test from the source root, directly or through a helper such as a render function that imports it. Shared helpers belong in {helper}.");
+    let helper = context
+        .setting(&format!("{RULE}.helper-file"))
+        .unwrap_or(DEFAULT_HELPER_FILE);
+    let message = format!(
+        "This test imports no production code at runtime (only types, libraries, or helpers that import none). Import the code under test from the source root, directly or through a helper such as a render function that imports it. Shared helpers belong in {helper}."
+    );
     let start = first_token(context.file.text) as u32;
     context.report_when(RULE, start, Some(context.file.text.len() as u32), message, conditions);
 }

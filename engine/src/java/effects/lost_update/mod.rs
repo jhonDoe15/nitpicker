@@ -35,7 +35,11 @@ impl Writers {
     }
 
     fn share(&self, finding: &Finding, alone: usize) -> bool {
-        let others = |column: &String| self.0.get(column).is_some_and(|roots| roots.iter().any(|root| *root != alone));
+        let others = |column: &String| {
+            self.0
+                .get(column)
+                .is_some_and(|roots| roots.iter().any(|root| *root != alone))
+        };
         finding.columns.iter().any(others)
     }
 }
@@ -64,7 +68,10 @@ pub fn run(program: &Program, report: &mut Report, settings: &[String]) {
         found.extend(findings.map(|finding| (finding, alone)));
     }
     for (number, root) in unread {
-        if found.iter().all(|(finding, alone)| alone.is_none_or(|alone| writers.share(finding, alone))) {
+        if found
+            .iter()
+            .all(|(finding, alone)| alone.is_none_or(|alone| writers.share(finding, alone)))
+        {
             break;
         }
         writers.add(number, Walk::of(&world, &root.flow, Until::TheEnd).written);

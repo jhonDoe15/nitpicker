@@ -10,11 +10,22 @@ use tree_sitter::Node;
 
 /// Fills `names` with the name of every class written in the file, by node.
 pub fn number(file: &SourceFile, package: &str, names: &mut FxHashMap<usize, String>) {
-    ClassNamer { file, counters: HashMap::new(), names }.inside(file.tree.root_node(), package, true);
+    ClassNamer {
+        file,
+        counters: HashMap::new(),
+        names,
+    }
+    .inside(file.tree.root_node(), package, true);
 }
 
-const MEMBER_HOLDERS: &[&str] =
-    &["program", "class_body", "interface_body", "enum_body", "enum_body_declarations", "annotation_type_body"];
+const MEMBER_HOLDERS: &[&str] = &[
+    "program",
+    "class_body",
+    "interface_body",
+    "enum_body",
+    "enum_body_declarations",
+    "annotation_type_body",
+];
 
 /// Arguments the compiler looks at only after the plain ones of the same call: their meaning depends on the
 /// method that gets chosen.
@@ -28,14 +39,25 @@ fn decided_late(file: &SourceFile, argument: Node) -> bool {
 }
 
 pub(crate) fn diamond(file: &SourceFile, creation: Node) -> bool {
-    let written = creation.child_by_field_name("type").filter(|written| written.kind() == "generic_type");
-    written.is_some_and(|written| children(written).into_iter().any(|part| part.kind() == "type_arguments" && part.named_child_count() == 0 && file.text_of(part).starts_with('<')))
+    let written = creation
+        .child_by_field_name("type")
+        .filter(|written| written.kind() == "generic_type");
+    written.is_some_and(|written| {
+        children(written).into_iter().any(|part| {
+            part.kind() == "type_arguments" && part.named_child_count() == 0 && file.text_of(part).starts_with('<')
+        })
+    })
 }
 
 fn unwrapped(argument: Node) -> Node {
     let mut inner = argument;
     while inner.kind() == "parenthesized_expression" {
-        let Some(held) = named_children(inner).into_iter().find(|part| !part.kind().ends_with("comment")) else { return inner };
+        let Some(held) = named_children(inner)
+            .into_iter()
+            .find(|part| !part.kind().ends_with("comment"))
+        else {
+            return inner;
+        };
         inner = held;
     }
     inner
@@ -43,11 +65,16 @@ fn unwrapped(argument: Node) -> Node {
 
 /// An anonymous class written with `<>`.
 fn inferred_class(file: &SourceFile, written: Node) -> bool {
-    written.kind() == "object_creation_expression" && children(written).iter().any(|part| part.kind() == "class_body") && diamond(file, written)
+    written.kind() == "object_creation_expression"
+        && children(written).iter().any(|part| part.kind() == "class_body")
+        && diamond(file, written)
 }
 
 fn arguments_of(list: Node) -> Vec<Node> {
-    named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
+    named_children(list)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect()
 }
 
 /// Numbers local and anonymous classes in the order the compiler meets them, which decides `Outer$1`, `Outer$2`.
@@ -62,7 +89,10 @@ struct ClassNamer<'f, 'n> {
 
 impl ClassNamer<'_, '_> {
     fn local(&mut self, enclosing: &str, simple: &str) -> String {
-        let count = self.counters.entry((enclosing.to_string(), simple.to_string())).or_insert(0);
+        let count = self
+            .counters
+            .entry((enclosing.to_string(), simple.to_string()))
+            .or_insert(0);
         *count += 1;
         format!("{enclosing}.{count}{simple}")
     }
@@ -111,7 +141,10 @@ impl ClassNamer<'_, '_> {
 
     fn creation_arguments(&mut self, creation: Node, parts: &[Node], enclosing: &str, top: bool) {
         let callee = Callee::of(self.file, creation);
-        for part in parts.iter().filter(|part| !matches!(part.kind(), "argument_list" | "class_body")) {
+        for part in parts
+            .iter()
+            .filter(|part| !matches!(part.kind(), "argument_list" | "class_body"))
+        {
             self.visit(creation, *part, enclosing, top);
         }
         if let Some(list) = parts.iter().find(|part| part.kind() == "argument_list") {
@@ -128,7 +161,10 @@ impl ClassNamer<'_, '_> {
         if let Some(list) = list {
             self.arguments(list, false, &callee, enclosing, top);
         }
-        for part in children(call).into_iter().filter(|part| list.is_none_or(|list| list.id() != part.id())) {
+        for part in children(call)
+            .into_iter()
+            .filter(|part| list.is_none_or(|list| list.id() != part.id()))
+        {
             self.visit(call, part, enclosing, top);
         }
         if let Some(list) = list {
@@ -147,7 +183,10 @@ impl ClassNamer<'_, '_> {
     fn visit(&mut self, holder: Node, child: Node, enclosing: &str, top: bool) {
         let kind = child.kind();
         if TYPE_DECLARATIONS.contains(&kind) {
-            let simple = child.child_by_field_name("name").map(|name| self.file.text_of(name)).unwrap_or_default();
+            let simple = child
+                .child_by_field_name("name")
+                .map(|name| self.file.text_of(name))
+                .unwrap_or_default();
             let name = if !MEMBER_HOLDERS.contains(&holder.kind()) {
                 self.local(enclosing, simple)
             } else if top && enclosing.is_empty() {
@@ -167,7 +206,10 @@ impl ClassNamer<'_, '_> {
             let parts = children(child);
             let callee = Callee::of(self.file, child);
             let list = parts.iter().copied().find(|part| part.kind() == "argument_list");
-            for part in parts.iter().filter(|part| !matches!(part.kind(), "argument_list" | "class_body")) {
+            for part in parts
+                .iter()
+                .filter(|part| !matches!(part.kind(), "argument_list" | "class_body"))
+            {
                 self.visit(child, *part, enclosing, top);
             }
             if let Some(list) = list {

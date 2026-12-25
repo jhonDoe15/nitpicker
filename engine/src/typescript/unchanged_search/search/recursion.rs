@@ -30,10 +30,13 @@ impl Searches<'_> {
         let code = self.flow.world.module(module);
         match code.kind(id) {
             Kind::Member { name, .. } => Some(name.clone()),
-            Kind::Name(symbol) => code.symbols[*symbol].sources.iter().find_map(|source| match source.path.last() {
-                Some(Part::Named(name)) => Some(name.clone()),
-                _ => None,
-            }),
+            Kind::Name(symbol) => code.symbols[*symbol]
+                .sources
+                .iter()
+                .find_map(|source| match source.path.last() {
+                    Some(Part::Named(name)) => Some(name.clone()),
+                    _ => None,
+                }),
             _ => None,
         }
     }
@@ -44,8 +47,13 @@ impl Searches<'_> {
         for passed in calls.iter().filter(|passed| passed.to == target) {
             let Some(call) = passed.call else { continue };
             for (_, id, trails) in &passed.given {
-                let Some(name) = self.member(target.0, *id) else { continue };
-                for trail in trails.iter().filter(|trail| trail.steps & (NAMED | EACH | LOOKED_UP) == NAMED) {
+                let Some(name) = self.member(target.0, *id) else {
+                    continue;
+                };
+                for trail in trails
+                    .iter()
+                    .filter(|trail| trail.steps & (NAMED | EACH | LOOKED_UP) == NAMED)
+                {
                     members.entry(trail.origin).or_default().push((call, name.clone()));
                 }
             }
@@ -60,18 +68,32 @@ impl Searches<'_> {
 
     pub fn recursions(&self, target: Target) -> BTreeSet<Origin> {
         let reached = self.reached(target);
-        let Some(calls) = reached.get(&target) else { return BTreeSet::new() };
-        let is_called = reached.values().any(|calls| calls.iter().any(|passed| passed.to == target));
+        let Some(calls) = reached.get(&target) else {
+            return BTreeSet::new();
+        };
+        let is_called = reached
+            .values()
+            .any(|calls| calls.iter().any(|passed| passed.to == target));
         if !is_called {
             return BTreeSet::new();
         }
         let mut over = self.branches(target, calls);
         let parameters = self.flow.world.module(target.0).function(target.1).parameters.len();
-        let start = (0..parameters)
-            .map(|index| (target, index, Trail { origin: Origin::Parameter(target.0, target.1, index), steps: 0 }));
+        let start = (0..parameters).map(|index| {
+            (
+                target,
+                index,
+                Trail {
+                    origin: Origin::Parameter(target.0, target.1, index),
+                    steps: 0,
+                },
+            )
+        });
         let mut left: Vec<State> = start.collect();
         for (from, calls) in &reached {
-            let given = calls.iter().flat_map(|passed| passed.given.iter().map(|given| (passed.to, given)));
+            let given = calls
+                .iter()
+                .flat_map(|passed| passed.given.iter().map(|given| (passed.to, given)));
             for (to, (index, _, trails)) in given {
                 let own = |trail: &&Trail| match trail.origin {
                     Origin::Parameter(home, function, _) => (home, function) != *from,
@@ -89,7 +111,10 @@ impl Searches<'_> {
                 for (place, _, trails) in &passed.given {
                     let mine = Origin::Parameter(at.0, at.1, index);
                     for step in trails.iter().filter(|step| step.origin == mine) {
-                        let next = Trail { origin: trail.origin, steps: trail.steps | step.steps };
+                        let next = Trail {
+                            origin: trail.origin,
+                            steps: trail.steps | step.steps,
+                        };
                         self.closes(target, passed.to, *place, next, &mut over);
                         if self.flow.world.step() && seen.insert((passed.to, *place, next)) {
                             left.push((passed.to, *place, next));

@@ -14,7 +14,12 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 const COMMAND: &str = "typescript-loaded-packages";
-const SECTIONS: [&str; 4] = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
+const SECTIONS: [&str; 4] = [
+    "dependencies",
+    "devDependencies",
+    "optionalDependencies",
+    "peerDependencies",
+];
 /// How many functions may hand a name on before one loads it.
 const MAX_ROUNDS: usize = 12;
 
@@ -22,29 +27,51 @@ const MAX_ROUNDS: usize = 12;
 fn listed(folder: &Path) -> Vec<String> {
     let text = std::fs::read_to_string(folder.join("package.json")).unwrap_or_default();
     let manifest: Value = serde_json::from_str(&text).unwrap_or_default();
-    let names = SECTIONS.iter().filter_map(|section| manifest.get(section)?.as_object()).flat_map(|names| names.keys());
+    let names = SECTIONS
+        .iter()
+        .filter_map(|section| manifest.get(section)?.as_object())
+        .flat_map(|names| names.keys());
     names.cloned().collect()
 }
 
 /// The packages that the manifests of the project and of the folders around its files name.
 fn packages_of(root: &Path, names: &[String]) -> BTreeSet<String> {
-    let folders: BTreeSet<&Path> = names.iter().flat_map(|name| Path::new(name).ancestors().skip(1)).collect();
-    folders.into_iter().flat_map(|folder| listed(&root.join(folder))).collect()
+    let folders: BTreeSet<&Path> = names
+        .iter()
+        .flat_map(|name| Path::new(name).ancestors().skip(1))
+        .collect();
+    folders
+        .into_iter()
+        .flat_map(|folder| listed(&root.join(folder)))
+        .collect()
 }
 
 fn answer(folder: &Path, names: &[String]) -> Value {
     let root = folder.canonicalize().unwrap_or_else(|_| folder.to_path_buf());
     let packages = packages_of(&root, names);
-    let project = Project { command: COMMAND, root: &root, names, aliases: Vec::new() };
+    let project = Project {
+        command: COMMAND,
+        root: &root,
+        names,
+        aliases: Vec::new(),
+    };
     let mut loaded = Loaded::new();
     let first = project.each(uses::may_load, |module| uses::named(module, &root));
-    project.followed(first, MAX_ROUNDS, |_, text| vec![text], |by, text| {
-        let Some(name) = PackageName::of(&text) else { return };
-        let found = packages.iter().filter(|package| name.stands_for(package));
-        loaded.entry(shown(by, &root)).or_default().extend(found.cloned());
-    });
+    project.followed(
+        first,
+        MAX_ROUNDS,
+        |_, text| vec![text],
+        |by, text| {
+            let Some(name) = PackageName::of(&text) else { return };
+            let found = packages.iter().filter(|package| name.stands_for(package));
+            loaded.entry(shown(by, &root)).or_default().extend(found.cloned());
+        },
+    );
     loaded.retain(|_, packages| !packages.is_empty());
-    let rows: Vec<Value> = loaded.into_iter().map(|(by, packages)| json!({ "by": by, "packages": packages })).collect();
+    let rows: Vec<Value> = loaded
+        .into_iter()
+        .map(|(by, packages)| json!({ "by": by, "packages": packages }))
+        .collect();
     json!({ "loaded": rows })
 }
 

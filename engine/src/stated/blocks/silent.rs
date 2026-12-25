@@ -33,7 +33,9 @@ const APART: &[&str] = &[
     "upgrade",
     "upgrades",
 ];
-const APART_ENDINGS: &[&str] = &["test", "tests", "spec", "specs", "mock", "mocks", "fixture", "fixtures", "stories"];
+const APART_ENDINGS: &[&str] = &[
+    "test", "tests", "spec", "specs", "mock", "mocks", "fixture", "fixtures", "stories",
+];
 const HEADER: usize = 3000;
 const AVERAGE_LINE: usize = 200;
 const RUNNERS: &[&str] = &["describe", "it", "test", "suite"];
@@ -67,7 +69,12 @@ fn apart(file: &str) -> bool {
     let named = words(stem);
     let ending = named.len() > 1 && named.last().is_some_and(|last| APART_ENDINGS.contains(&last.as_str()));
     let moves = named.iter().any(|word| word.starts_with("migrat"));
-    ending || moves || folders.split('/').flat_map(words).any(|word| APART.contains(&word.as_str()))
+    ending
+        || moves
+        || folders
+            .split('/')
+            .flat_map(words)
+            .any(|word| APART.contains(&word.as_str()))
 }
 
 fn runs_tests(source: &Source) -> bool {
@@ -77,7 +84,11 @@ fn runs_tests(source: &Source) -> bool {
         let runner = tree.child(*call, 0).filter(|called| tree.kind(*called) == Kind::Name);
         runner.is_some_and(|called| RUNNERS.contains(&source.written(called)))
     });
-    named.any(|call| tree.children(call).skip(2).any(|given| tree.kind(given) == Kind::Function))
+    named.any(|call| {
+        tree.children(call)
+            .skip(2)
+            .any(|given| tree.kind(given) == Kind::Function)
+    })
 }
 
 pub fn file(path: &str, source: &Source) -> bool {

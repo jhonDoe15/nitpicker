@@ -159,13 +159,20 @@ impl Printer {
         }
         let listed = self.inside(set);
         let negated = self.inside(&set.negate());
-        if listed.len() <= negated.len() { format!("[{listed}]") } else { format!("[^{negated}]") }
+        if listed.len() <= negated.len() {
+            format!("[{listed}]")
+        } else {
+            format!("[^{negated}]")
+        }
     }
 }
 
 /// `toCharSetSource(set, flags)`.
 pub fn source(set: &CharSet, flags: Flags) -> String {
-    Printer { env: env::of(flags.unicode || flags.unicode_sets, flags.ignore_case) }.print(set, flags.dot_all)
+    Printer {
+        env: env::of(flags.unicode || flags.unicode_sets, flags.ignore_case),
+    }
+    .print(set, flags.dot_all)
 }
 
 #[cfg(test)]

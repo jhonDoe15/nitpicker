@@ -30,9 +30,10 @@ pub(super) fn modified_utf8(raw: &[u8]) -> String {
         let (value, size) = match first {
             0x00..=0x7F => (u16::from(first), 1),
             0xC0..=0xDF if at + 1 < raw.len() => ((u16::from(first & 0x1F) << 6) | u16::from(raw[at + 1] & 0x3F), 2),
-            0xE0..=0xEF if at + 2 < raw.len() => {
-                ((u16::from(first & 0x0F) << 12) | (u16::from(raw[at + 1] & 0x3F) << 6) | u16::from(raw[at + 2] & 0x3F), 3)
-            }
+            0xE0..=0xEF if at + 2 < raw.len() => (
+                (u16::from(first & 0x0F) << 12) | (u16::from(raw[at + 1] & 0x3F) << 6) | u16::from(raw[at + 2] & 0x3F),
+                3,
+            ),
             _ => (0xFFFD, 1),
         };
         units.push(value);
@@ -69,7 +70,11 @@ impl<'a> Pool<'a> {
             index += if matches!(bytes.u1(at)?, 5 | 6) { 2 } else { 1 };
             at += size;
         }
-        Ok(Pool { bytes, offsets, end: at })
+        Ok(Pool {
+            bytes,
+            offsets,
+            end: at,
+        })
     }
 
     fn text(&self, index: usize) -> Read<String> {

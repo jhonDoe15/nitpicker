@@ -55,14 +55,23 @@ impl Ops<State> for Reach<'_, '_> {
             return state;
         }
         let element = repeated(self.analysis, id);
-        if self.char.is_subset_of(&element.consume.union(&element.assert)) { State::Continue } else { State::Stop }
+        if self.char.is_subset_of(&element.consume.union(&element.assert)) {
+            State::Continue
+        } else {
+            State::Stop
+        }
     }
 }
 
 /// `canReachChild(parent, child, repeatedChar, direction)`: whether the repeated character leads from entering the
 /// parent to the child.
 pub fn can_reach_child(analysis: &Analysis, parent: Id, child: Id, char: &CharSet, backward: bool) -> bool {
-    let mut ops = Reach { analysis, parent, child, char };
+    let mut ops = Reach {
+        analysis,
+        parent,
+        child,
+        char,
+    };
     follow_entering(analysis.pattern, parent, State::Continue, &mut ops, backward) == State::Found
 }
 

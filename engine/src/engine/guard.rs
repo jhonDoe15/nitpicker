@@ -26,7 +26,11 @@ static SLOW: OnceLock<Option<Duration>> = OnceLock::new();
 /// Reads `--slow-files <ms>`, quiets the panic hook for `TooDeep` and gives the worker pool the large stack.
 pub fn start() -> Result<(), String> {
     let slow = match super::settings::text("--slow-files") {
-        Some(limit) => Some(Duration::from_millis(limit.parse::<u64>().map_err(|_| "--slow-files needs a number of milliseconds")?)),
+        Some(limit) => Some(Duration::from_millis(
+            limit
+                .parse::<u64>()
+                .map_err(|_| "--slow-files needs a number of milliseconds")?,
+        )),
         None => None,
     };
     let _ = SLOW.set(slow);
@@ -36,7 +40,10 @@ pub fn start() -> Result<(), String> {
             earlier(info);
         }
     }));
-    rayon::ThreadPoolBuilder::new().stack_size(STACK).build_global().map_err(|problem| format!("no worker threads: {problem}"))
+    rayon::ThreadPoolBuilder::new()
+        .stack_size(STACK)
+        .build_global()
+        .map_err(|problem| format!("no worker threads: {problem}"))
 }
 
 /// Runs one pass over one file. A panic in `work` becomes the reason the caller is to analyze the file itself; the
@@ -50,7 +57,13 @@ pub fn file<R>(pass: &str, file: &str, work: impl FnOnce() -> R) -> Result<R, St
         }
         work()
     }))
-    .map_err(|payload| if super::stop::is_stop(payload.as_ref()) { std::panic::resume_unwind(payload) } else { reason(payload.as_ref()) });
+    .map_err(|payload| {
+        if super::stop::is_stop(payload.as_ref()) {
+            std::panic::resume_unwind(payload)
+        } else {
+            reason(payload.as_ref())
+        }
+    });
     let took = started.elapsed();
     if SLOW.get().copied().flatten().is_some_and(|limit| took > limit) {
         eprintln!("nitpicker-engine: slow file: {} ms {pass} {file}", took.as_millis());
@@ -65,9 +78,18 @@ pub fn file<R>(pass: &str, file: &str, work: impl FnOnce() -> R) -> Result<R, St
 /// Appends the crash to the file named by `NITPICKER_ENGINE_CRASHES`, where nitpicker reads it into its report: a
 /// caller that drops the file would otherwise say nothing about it.
 fn record_crash(pass: &str, file: &str, reason: &str) {
-    let Some(log) = std::env::var_os("NITPICKER_ENGINE_CRASHES") else { return };
-    let line = format!("{}\n", serde_json::json!({ "pass": pass, "file": file, "reason": reason }));
-    let written = std::fs::OpenOptions::new().create(true).append(true).open(&log).and_then(|mut out| out.write_all(line.as_bytes()));
+    let Some(log) = std::env::var_os("NITPICKER_ENGINE_CRASHES") else {
+        return;
+    };
+    let line = format!(
+        "{}\n",
+        serde_json::json!({ "pass": pass, "file": file, "reason": reason })
+    );
+    let written = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log)
+        .and_then(|mut out| out.write_all(line.as_bytes()));
     if let Err(problem) = written {
         eprintln!("nitpicker-engine: cannot record the crash on {file}: {problem}");
     }

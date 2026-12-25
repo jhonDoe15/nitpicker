@@ -1,8 +1,8 @@
 use super::shown::real;
+use crate::solver::model::sampled;
 use crate::solver::numbers::Rational;
 use crate::solver::theory::Outcome;
-use crate::solver::{self, by_sums, question, Counterexample, Options, Work, WORK_LIMIT};
-use crate::solver::model::sampled;
+use crate::solver::{self, Counterexample, Options, WORK_LIMIT, Work, by_sums, question};
 use crate::typescript::rules::logic_terms::Term;
 use num_bigint::BigInt;
 
@@ -32,7 +32,10 @@ fn binary(operator: &str, left: Term, right: Term) -> Term {
 }
 
 fn whole_numbers() -> Options {
-    Options { integers: true, ..Options::default() }
+    Options {
+        integers: true,
+        ..Options::default()
+    }
 }
 
 #[test]
@@ -47,7 +50,10 @@ fn a_refuted_bound_is_explained_by_a_value_that_breaks_it() {
 fn a_claim_the_conditions_settle_has_no_counterexample() {
     let conditions = [binary(">", name("x"), leaf("literal", "5"))];
     let claim = binary(">", name("x"), leaf("literal", "3"));
-    assert_eq!(solver::counterexample(&conditions, &claim, whole_numbers()), Counterexample::Impossible);
+    assert_eq!(
+        solver::counterexample(&conditions, &claim, whole_numbers()),
+        Counterexample::Impossible
+    );
 }
 
 fn octet(value: &str, signed: bool) -> Term {
@@ -69,11 +75,17 @@ fn small_fixed_width_bitwise_and_product_claims_are_refuted() {
             binary("!==", times, octet_literal("3", signed)),
         ];
         for claim in &claims {
-            assert!(counterexample(&[], claim, Options::default()).is_some(), "signed {signed}");
+            assert!(
+                counterexample(&[], claim, Options::default()).is_some(),
+                "signed {signed}"
+            );
         }
         let conditions = [binary("===", common, octet_literal("5", signed))];
         let claim = binary("===", a, octet_literal("1", signed));
-        assert!(counterexample(&conditions, &claim, Options::default()).is_some(), "signed {signed}");
+        assert!(
+            counterexample(&conditions, &claim, Options::default()).is_some(),
+            "signed {signed}"
+        );
     }
 }
 
@@ -102,8 +114,12 @@ fn a_not_a_number_value_is_shown_once_when_its_truth_is_read_too() {
 
 #[test]
 fn literals_and_not_a_number_flags_stay_hidden() {
-    let found =
-        counterexample(&[], &binary("===", name("s"), leaf("literal", "\"a\"")), Options::default()).expect("refuted");
+    let found = counterexample(
+        &[],
+        &binary("===", name("s"), leaf("literal", "\"a\"")),
+        Options::default(),
+    )
+    .expect("refuted");
     assert!(found.is_empty() || found.starts_with("name:\"s\" = "), "{found}");
     assert!(!found.contains(", "), "{found}");
 }
@@ -111,11 +127,25 @@ fn literals_and_not_a_number_flags_stay_hidden() {
 #[test]
 fn a_fixed_width_value_is_shown_in_its_own_sign() {
     let int = sized(name("x"), 32, true);
-    let grows = binary(">", sized(binary("+", int.clone(), sized(leaf("literal", "1"), 32, true)), 32, true), int);
-    assert_eq!(counterexample(&[], &grows, Options::default()).as_deref(), Some("name:\"x\" = 2147483647"));
+    let grows = binary(
+        ">",
+        sized(
+            binary("+", int.clone(), sized(leaf("literal", "1"), 32, true)),
+            32,
+            true,
+        ),
+        int,
+    );
+    assert_eq!(
+        counterexample(&[], &grows, Options::default()).as_deref(),
+        Some("name:\"x\" = 2147483647")
+    );
     let unsigned = sized(name("u"), 32, false);
     let below = binary("!==", unsigned, sized(leaf("literal", "4294967295"), 32, false));
-    assert_eq!(counterexample(&[], &below, Options::default()).as_deref(), Some("name:\"u\" = 4294967295"));
+    assert_eq!(
+        counterexample(&[], &below, Options::default()).as_deref(),
+        Some("name:\"u\" = 4294967295")
+    );
 }
 
 #[test]
@@ -130,7 +160,11 @@ fn real_numbers_print_as_the_javascript_solver_prints_them() {
 #[test]
 fn a_leaf_read_again_through_an_earlier_wrap_is_still_shown() {
     let word = |name_of: &str, signed: bool| sized(name(name_of), 16, signed);
-    let masked = sized(binary("&", word("b", true), sized(leaf("literal", "0"), 16, true)), 16, true);
+    let masked = sized(
+        binary("&", word("b", true), sized(leaf("literal", "0"), 16, true)),
+        16,
+        true,
+    );
     let conditions = [binary("===", masked, word("n", true))];
     let query = binary("!==", word("b", false), sized(leaf("literal", "65535"), 16, false));
     let found = counterexample(&conditions, &query, Options::default());
@@ -142,16 +176,26 @@ fn a_claim_the_search_gives_up_on_is_refuted_by_trying_numbers() {
     let long = |name_of: &str| sized(name(name_of), 64, true);
     let number = |value: &str| sized(leaf("literal", value), 64, true);
     let both = |operator: &str, left: Term, right: Term| sized(binary(operator, left, right), 64, true);
-    let left = both("|", both("&", long("a"), number("100")), both(">>", number("100"), number("-1")));
+    let left = both(
+        "|",
+        both("&", long("a"), number("100")),
+        both(">>", number("100"), number("-1")),
+    );
     let right = both("&", both("|", long("b"), long("a")), number("128"));
     let claim = binary("===", left, right);
     let work = Work::new(WORK_LIMIT);
     let (encoding, facts, asked) = question(&[], &claim, Options::default(), &work).ok().expect("encodes");
     let (outcome, _) = by_sums(&encoding, &facts, &asked, false, &work).ok().expect("lowers");
-    assert!(outcome == Outcome::Unknown, "the search now answers this itself: pick a question it gives up on");
+    assert!(
+        outcome == Outcome::Unknown,
+        "the search now answers this itself: pick a question it gives up on"
+    );
     assert!(sampled(outcome, &encoding, &facts, &asked).is_some());
     let found = counterexample(&[], &claim, Options::default()).expect("refuted");
-    assert!(found.contains("name:\"a\" = ") && found.contains("name:\"b\" = "), "{found}");
+    assert!(
+        found.contains("name:\"a\" = ") && found.contains("name:\"b\" = "),
+        "{found}"
+    );
     assert_eq!(counterexample(&[], &claim, Options::default()), Some(found));
 }
 
@@ -180,7 +224,9 @@ fn a_number_the_claim_leaves_free_is_shown_as_a_small_one() {
 fn a_name_read_signed_and_then_unsigned_is_tried_with_negative_numbers() {
     let conditions = [binary("<", octet("x", true), octet_literal("-100", true))];
     let claim = binary("<", octet("x", false), octet_literal("100", false));
-    let (encoding, facts, asked) = question(&conditions, &claim, Options::default(), &Work::new(WORK_LIMIT)).ok().expect("encodes");
+    let (encoding, facts, asked) = question(&conditions, &claim, Options::default(), &Work::new(WORK_LIMIT))
+        .ok()
+        .expect("encodes");
     assert!(sampled(Outcome::Unknown, &encoding, &facts, &asked).is_some());
     assert!(sampled(Outcome::Unsatisfiable, &encoding, &facts, &asked).is_none());
 }

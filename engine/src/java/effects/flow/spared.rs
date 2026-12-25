@@ -26,7 +26,10 @@ fn setter(program: &Program, flow: &MethodFlow, at: usize, call: &Member) -> boo
     let shape = name.is_some_and(char::is_uppercase)
         && call.desc.ends_with(")V")
         && descriptor::argument_count(&call.desc) == 1;
-    let Some((declaring, method)) = program.declaration(&call.owner, &call.name, &call.desc).filter(|_| shape) else {
+    let Some((declaring, method)) = program
+        .declaration(&call.owner, &call.name, &call.desc)
+        .filter(|_| shape)
+    else {
         return false;
     };
     let body = program.flow(&declaring, method);
@@ -45,7 +48,9 @@ fn setter(program: &Program, flow: &MethodFlow, at: usize, call: &Member) -> boo
 }
 
 fn cache(program: &Program, call: &Member) -> bool {
-    CACHES.iter().any(|(owner, names)| names.contains(&&*call.name) && program.index.is_subtype(&call.owner, owner))
+    CACHES
+        .iter()
+        .any(|(owner, names)| names.contains(&&*call.name) && program.index.is_subtype(&call.owner, owner))
 }
 
 /// Whether the value made at `made` is written to a field before any call takes it, and the method does not call
@@ -55,18 +60,30 @@ fn stored(flow: &MethodFlow, made: usize) -> bool {
         return false;
     }
     let origins = Origins::new(flow);
-    let store = (made + 1..flow.len()).filter(|at| flow.is(*at, PUTFIELD) || flow.is(*at, PUTSTATIC)).find(|at| {
-        let value = flow.operands(*at).last().copied();
-        origins.identity(value).terminals.contains(made as u32)
-    });
-    let Some(field) = store.and_then(|at| flow.field(at)) else { return false };
+    let store = (made + 1..flow.len())
+        .filter(|at| flow.is(*at, PUTFIELD) || flow.is(*at, PUTSTATIC))
+        .find(|at| {
+            let value = flow.operands(*at).last().copied();
+            origins.identity(value).terminals.contains(made as u32)
+        });
+    let Some(field) = store.and_then(|at| flow.field(at)) else {
+        return false;
+    };
     let reads_field = |source: &u32| {
         let source = *source as usize;
         (flow.is(source, GETFIELD) || flow.is(source, GETSTATIC))
-            && flow.field(source).is_some_and(|read| read.owner == field.owner && read.name == field.name)
+            && flow
+                .field(source)
+                .is_some_and(|read| read.owner == field.owner && read.name == field.name)
     };
     let invoked = |at: usize| {
-        flow.call(at).is_some() && origins.identity(flow.receiver(at)).terminals.items().iter().any(reads_field)
+        flow.call(at).is_some()
+            && origins
+                .identity(flow.receiver(at))
+                .terminals
+                .items()
+                .iter()
+                .any(reads_field)
     };
     !(store.unwrap_or(made) + 1..flow.len()).any(invoked)
 }

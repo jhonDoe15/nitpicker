@@ -3,7 +3,13 @@ use super::values::Walk;
 use crate::engine::source::{children, named_children};
 use tree_sitter::Node;
 
-const CLASSES: &[&str] = &["class_declaration", "record_declaration", "enum_declaration", "interface_declaration", "local_class_declaration"];
+const CLASSES: &[&str] = &[
+    "class_declaration",
+    "record_declaration",
+    "enum_declaration",
+    "interface_declaration",
+    "local_class_declaration",
+];
 
 impl<'c, 'a> Walk<'c, 'a> {
     fn branch(&mut self, node: Option<Node<'a>>) -> (bool, super::values::Env) {
@@ -29,7 +35,10 @@ impl<'c, 'a> Walk<'c, 'a> {
             "block" | "constructor_body" | "switch_block_statement_group" => {
                 let mark = self.env.locals.len();
                 let mut completes = true;
-                for statement in named_children(node).into_iter().filter(|statement| !statement.kind().ends_with("comment")) {
+                for statement in named_children(node)
+                    .into_iter()
+                    .filter(|statement| !statement.kind().ends_with("comment"))
+                {
                     if matches!(statement.kind(), "switch_label") {
                         continue;
                     }
@@ -39,9 +48,13 @@ impl<'c, 'a> Walk<'c, 'a> {
                 completes
             }
             "local_variable_declaration" => {
-                let declared = part("type").and_then(|kind| context.resolver.type_node(kind)).filter(|_| context.text(part("type").unwrap_or(node)) != "var");
+                let declared = part("type")
+                    .and_then(|kind| context.resolver.type_node(kind))
+                    .filter(|_| context.text(part("type").unwrap_or(node)) != "var");
                 for declarator in crate::java::helpers::declarators(node) {
-                    let Some(name) = declarator.child_by_field_name("name") else { continue };
+                    let Some(name) = declarator.child_by_field_name("name") else {
+                        continue;
+                    };
                     let value = match declarator.child_by_field_name("value") {
                         Some(value) => {
                             let found = self.eval(value);
@@ -49,7 +62,11 @@ impl<'c, 'a> Walk<'c, 'a> {
                         }
                         None => self.plain(declared.clone()),
                     };
-                    let value = if value.1.is_none() { (value.0, declared.clone()) } else { value };
+                    let value = if value.1.is_none() {
+                        (value.0, declared.clone())
+                    } else {
+                        value
+                    };
                     self.declare(context.text(name), value, declared.clone());
                 }
                 true
@@ -94,15 +111,25 @@ impl<'c, 'a> Walk<'c, 'a> {
             }
             "for_statement" | "enhanced_for_statement" => {
                 let mark = self.env.locals.len();
-                for init in children(node).into_iter().filter(|child| node.field_name_for_child(child_index(node, *child)) == Some("init")) {
+                for init in children(node)
+                    .into_iter()
+                    .filter(|child| node.field_name_for_child(child_index(node, *child)) == Some("init"))
+                {
                     self.statement(init);
                 }
                 if let Some(value) = part("value") {
                     self.eval(value);
                 }
                 let kinded = self.loop_head(node);
-                let updates: Vec<Node> = children(node).into_iter().filter(|child| node.field_name_for_child(child_index(node, *child)) == Some("update")).collect();
-                let each = || (node.kind() == "enhanced_for_statement").then(|| part("name")).flatten();
+                let updates: Vec<Node> = children(node)
+                    .into_iter()
+                    .filter(|child| node.field_name_for_child(child_index(node, *child)) == Some("update"))
+                    .collect();
+                let each = || {
+                    (node.kind() == "enhanced_for_statement")
+                        .then(|| part("name"))
+                        .flatten()
+                };
                 let declared = part("type").and_then(|kind| context.resolver.type_node(kind));
                 self.settle(&kinded, |walk| {
                     if let Some(condition) = part("condition") {
@@ -128,7 +155,10 @@ impl<'c, 'a> Walk<'c, 'a> {
                     self.eval(condition);
                 }
                 self.branch(part("body"));
-                for update in children(node).into_iter().filter(|child| node.field_name_for_child(child_index(node, *child)) == Some("update")) {
+                for update in children(node)
+                    .into_iter()
+                    .filter(|child| node.field_name_for_child(child_index(node, *child)) == Some("update"))
+                {
                     self.eval(update);
                 }
                 self.env = after;
@@ -141,7 +171,10 @@ impl<'c, 'a> Walk<'c, 'a> {
             }
             "try_statement" | "try_with_resources_statement" => self.attempt(node),
             "synchronized_statement" => {
-                for child in named_children(node).into_iter().filter(|child| child.kind() == "parenthesized_expression") {
+                for child in named_children(node)
+                    .into_iter()
+                    .filter(|child| child.kind() == "parenthesized_expression")
+                {
                     self.eval(child);
                 }
                 self.env.loads.clear();
@@ -149,7 +182,10 @@ impl<'c, 'a> Walk<'c, 'a> {
                 self.env.loads.clear();
                 completes
             }
-            "labeled_statement" => named_children(node).into_iter().filter(|child| child.kind() != "identifier").fold(true, |_, inner| self.statement(inner)),
+            "labeled_statement" => named_children(node)
+                .into_iter()
+                .filter(|child| child.kind() != "identifier")
+                .fold(true, |_, inner| self.statement(inner)),
             "return_statement" | "throw_statement" | "yield_statement" => {
                 for child in named_children(node) {
                     self.eval(child);
@@ -189,15 +225,23 @@ impl<'c, 'a> Walk<'c, 'a> {
         if let Some(condition) = node.child_by_field_name("condition") {
             self.eval(condition);
         }
-        let Some(body) = node.child_by_field_name("body") else { return };
+        let Some(body) = node.child_by_field_name("body") else {
+            return;
+        };
         let mut paths = vec![(true, self.env.clone())];
         for group in named_children(body) {
             let before = self.env.clone();
             let completes = match group.kind() {
-                "switch_rule" => named_children(group).into_iter().filter(|child| child.kind() != "switch_label").fold(true, |_, child| self.statement(child)),
+                "switch_rule" => named_children(group)
+                    .into_iter()
+                    .filter(|child| child.kind() != "switch_label")
+                    .fold(true, |_, child| self.statement(child)),
                 _ => self.statement(group),
             };
-            paths.push((completes || group.kind() == "switch_rule", std::mem::replace(&mut self.env, before)));
+            paths.push((
+                completes || group.kind() == "switch_rule",
+                std::mem::replace(&mut self.env, before),
+            ));
         }
         self.join(paths);
     }
@@ -226,12 +270,16 @@ impl<'c, 'a> Walk<'c, 'a> {
             match clause.kind() {
                 "catch_clause" => {
                     let before = std::mem::replace(&mut self.env, entry.clone());
-                    let parameter = children(clause).into_iter().find(|child| child.kind() == "catch_formal_parameter");
+                    let parameter = children(clause)
+                        .into_iter()
+                        .find(|child| child.kind() == "catch_formal_parameter");
                     if let Some(name) = parameter.and_then(|parameter| parameter.child_by_field_name("name")) {
                         let value = self.plain(None);
                         self.declare(self.context.text(name), value, None);
                     }
-                    let completes = clause.child_by_field_name("body").is_none_or(|body| self.statement(body));
+                    let completes = clause
+                        .child_by_field_name("body")
+                        .is_none_or(|body| self.statement(body));
                     paths.push((completes, std::mem::replace(&mut self.env, before)));
                 }
                 "finally_clause" => finally = named_children(clause).into_iter().find(|child| child.kind() == "block"),
@@ -247,5 +295,8 @@ impl<'c, 'a> Walk<'c, 'a> {
 }
 
 fn child_index(node: Node, child: Node) -> u32 {
-    children(node).iter().position(|candidate| candidate.id() == child.id()).unwrap_or_default() as u32
+    children(node)
+        .iter()
+        .position(|candidate| candidate.id() == child.id())
+        .unwrap_or_default() as u32
 }

@@ -41,7 +41,14 @@ const CLASSES: &[(&str, &str, bool)] = &[
 ];
 
 /// Characters an escape outside the classes above stands for.
-const PLAIN: &[(char, &str)] = &[('t', "\\t"), ('n', "\\n"), ('r', "\\r"), ('f', "\\f"), ('a', "\\x07"), ('e', "\\x1B")];
+const PLAIN: &[(char, &str)] = &[
+    ('t', "\\t"),
+    ('n', "\\n"),
+    ('r', "\\r"),
+    ('f', "\\f"),
+    ('a', "\\x07"),
+    ('e', "\\x1B"),
+];
 
 struct Reader<'a> {
     rest: &'a str,
@@ -52,7 +59,11 @@ struct Reader<'a> {
 
 /// The Rust form of a Java pattern, or nothing when it uses what this port does not know to match the same.
 pub fn translated(java: &str) -> Option<String> {
-    let mut reader = Reader { rest: java, out: String::with_capacity(java.len() * 2), folds: vec![false] };
+    let mut reader = Reader {
+        rest: java,
+        out: String::with_capacity(java.len() * 2),
+        folds: vec![false],
+    };
     while let Some(next) = reader.take() {
         match next {
             '(' => reader.group()?,
@@ -93,7 +104,9 @@ impl Reader<'_> {
 
     /// Whether a range dash follows: `-` not closing the class.
     fn range_follows(&self) -> bool {
-        self.rest.strip_prefix('-').is_some_and(|after| !after.is_empty() && !after.starts_with(']'))
+        self.rest
+            .strip_prefix('-')
+            .is_some_and(|after| !after.is_empty() && !after.starts_with(']'))
     }
 
     fn folds(&self) -> bool {
@@ -155,7 +168,11 @@ impl Reader<'_> {
             }
         }
         self.rest = &after[1..];
-        let written = if kept.is_empty() { String::new() } else { format!("(?{kept}") };
+        let written = if kept.is_empty() {
+            String::new()
+        } else {
+            format!("(?{kept}")
+        };
         if after.starts_with(':') {
             self.folds.push(fold);
             self.out.push_str(if written.is_empty() { "(?:" } else { &written });
@@ -179,7 +196,15 @@ impl Reader<'_> {
                 return None;
             }
             self.rest = &self.rest[java.len()..];
-            return Some(if within { rust.strip_prefix('[').and_then(|inner| inner.strip_suffix(']')).filter(|inner| !inner.starts_with('^')).unwrap_or(rust).to_string() } else { rust.to_string() });
+            return Some(if within {
+                rust.strip_prefix('[')
+                    .and_then(|inner| inner.strip_suffix(']'))
+                    .filter(|inner| !inner.starts_with('^'))
+                    .unwrap_or(rust)
+                    .to_string()
+            } else {
+                rust.to_string()
+            });
         }
         let next = self.take()?;
         if let Some((_, rust)) = PLAIN.iter().find(|(java, _)| *java == next) {
@@ -188,12 +213,14 @@ impl Reader<'_> {
         match next {
             'x' => {
                 let digits: String = self.rest.chars().take(2).collect();
-                (digits.len() == 2 && digits.chars().all(|digit| digit.is_ascii_hexdigit())).then(|| self.rest = &self.rest[2..])?;
+                (digits.len() == 2 && digits.chars().all(|digit| digit.is_ascii_hexdigit()))
+                    .then(|| self.rest = &self.rest[2..])?;
                 self.code(u32::from_str_radix(&digits, 16).ok()?, within)
             }
             'u' => {
                 let digits: String = self.rest.chars().take(4).collect();
-                (digits.len() == 4 && digits.chars().all(|digit| digit.is_ascii_hexdigit())).then(|| self.rest = &self.rest[4..])?;
+                (digits.len() == 4 && digits.chars().all(|digit| digit.is_ascii_hexdigit()))
+                    .then(|| self.rest = &self.rest[4..])?;
                 self.code(u32::from_str_radix(&digits, 16).ok()?, within)
             }
             'Q' => {
@@ -203,13 +230,23 @@ impl Reader<'_> {
             }
             'A' | 'z' if !within => Some(format!("\\{next}")),
             other if other.is_ascii_alphanumeric() => None,
-            other => Some(if within { format!("\\{other}") } else { self.quoted(other) }),
+            other => Some(if within {
+                format!("\\{other}")
+            } else {
+                self.quoted(other)
+            }),
         }
     }
 
     fn code(&self, value: u32, within: bool) -> Option<String> {
         let character = char::from_u32(value)?;
-        Some(if within { format!("\\x{{{value:X}}}") } else if character.is_ascii_alphabetic() { self.literal(character) } else { format!("\\x{{{value:X}}}") })
+        Some(if within {
+            format!("\\x{{{value:X}}}")
+        } else if character.is_ascii_alphabetic() {
+            self.literal(character)
+        } else {
+            format!("\\x{{{value:X}}}")
+        })
     }
 
     /// A class after `[`, with nested classes and `&&`; under `(?i)` each ASCII letter or range of them also lists the
@@ -266,8 +303,14 @@ impl Reader<'_> {
                     let escaped = self.escape(true)?;
                     last = single(&escaped);
                     out.push_str(&escaped);
-                    if let Some(letter) = last.filter(|letter| letter.is_ascii_alphabetic() && self.folds() && !self.range_follows()) {
-                        out.push(if letter.is_ascii_lowercase() { letter.to_ascii_uppercase() } else { letter.to_ascii_lowercase() });
+                    if let Some(letter) =
+                        last.filter(|letter| letter.is_ascii_alphabetic() && self.folds() && !self.range_follows())
+                    {
+                        out.push(if letter.is_ascii_lowercase() {
+                            letter.to_ascii_uppercase()
+                        } else {
+                            letter.to_ascii_lowercase()
+                        });
                     }
                 }
                 plain => {

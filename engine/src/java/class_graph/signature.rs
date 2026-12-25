@@ -106,6 +106,10 @@ impl Signature<'_> {
 }
 
 pub fn names(found: &mut Found, text: &str, bounds: bool) {
-    Signature { text: text.as_bytes(), at: 0, bounds }.all(found);
+    Signature {
+        text: text.as_bytes(),
+        at: 0,
+        bounds,
+    }
+    .all(found);
 }
-

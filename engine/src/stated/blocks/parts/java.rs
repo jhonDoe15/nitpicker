@@ -75,7 +75,10 @@ impl Reader<'_> {
     }
 
     fn fields(&mut self, node: Node, names: &[&str]) {
-        names.iter().filter_map(|name| node.child_by_field_name(name)).for_each(|child| self.node(child));
+        names
+            .iter()
+            .filter_map(|name| node.child_by_field_name(name))
+            .for_each(|child| self.node(child));
     }
 
     fn named(&mut self, node: Node, field: &str, kind: Kind) {
@@ -99,33 +102,48 @@ impl Reader<'_> {
                 reader.named(node, "name", Kind::Property);
             }
             reader.fields(node, &["type_arguments"]);
-            node.child_by_field_name("arguments").into_iter().for_each(|given| reader.rest(given));
+            node.child_by_field_name("arguments")
+                .into_iter()
+                .for_each(|given| reader.rest(given));
         });
     }
 
     fn operator(&self, node: Node) -> &str {
-        node.child_by_field_name("operator").map_or("", |operator| self.file.text_of(operator))
+        node.child_by_field_name("operator")
+            .map_or("", |operator| self.file.text_of(operator))
     }
 
     fn type_declaration(&mut self, node: Node) {
         self.within(Kind::Class, node, |reader| {
             reader.named(node, "name", Kind::Declared);
             reader.fields(node, &["type_parameters"]);
-            for parameter in node.child_by_field_name("parameters").map(named_children).unwrap_or_default() {
+            for parameter in node
+                .child_by_field_name("parameters")
+                .map(named_children)
+                .unwrap_or_default()
+            {
                 reader.node(parameter);
             }
-            node.child_by_field_name("body").into_iter().for_each(|body| reader.rest(body));
+            node.child_by_field_name("body")
+                .into_iter()
+                .for_each(|body| reader.rest(body));
         });
     }
 
     fn case(&mut self, node: Node, own: Kind) {
         let parts = named_children(node);
         let labels = parts.iter().filter(|part| part.kind() == "switch_label");
-        let default = labels.into_iter().any(|label| self.file.text_of(*label).starts_with("default"));
+        let default = labels
+            .into_iter()
+            .any(|label| self.file.text_of(*label).starts_with("default"));
         if default && own == Kind::Rule {
             self.tree.leaf(Kind::Default, node.start_byte()..node.start_byte());
         }
-        let kind = if default && own == Kind::Case { Kind::Default } else { own };
+        let kind = if default && own == Kind::Case {
+            Kind::Default
+        } else {
+            own
+        };
         self.within(kind, node, |reader| {
             for part in parts {
                 if part.kind() != "switch_label" {
@@ -171,8 +189,13 @@ impl Reader<'_> {
             "method_invocation" => self.call(node),
             "object_creation_expression" => self.within(Kind::New, node, |reader| {
                 reader.fields(node, &["type"]);
-                node.child_by_field_name("arguments").into_iter().for_each(|given| reader.rest(given));
-                for body in named_children(node).into_iter().filter(|child| child.kind() == "class_body") {
+                node.child_by_field_name("arguments")
+                    .into_iter()
+                    .for_each(|given| reader.rest(given));
+                for body in named_children(node)
+                    .into_iter()
+                    .filter(|child| child.kind() == "class_body")
+                {
                     reader.within(Kind::Class, body, |reader| reader.rest(body));
                 }
             }),
@@ -182,8 +205,11 @@ impl Reader<'_> {
             | "record_declaration"
             | "annotation_type_declaration" => self.type_declaration(node),
             "type_parameter" => {
-                let name = named_children(node).into_iter().find(|child| child.kind() == "type_identifier");
-                name.into_iter().for_each(|name| self.tree.leaf(Kind::Declared, name.byte_range()));
+                let name = named_children(node)
+                    .into_iter()
+                    .find(|child| child.kind() == "type_identifier");
+                name.into_iter()
+                    .for_each(|name| self.tree.leaf(Kind::Declared, name.byte_range()));
             }
             "enum_constant" => self.within(Kind::Other, node, |reader| reader.fields(node, &["arguments", "body"])),
             "binary_expression" => {
@@ -192,22 +218,41 @@ impl Reader<'_> {
                 self.within(kind, node, |reader| reader.rest(node));
             }
             "unary_expression" => {
-                let kind = if self.operator(node) == "-" { Kind::Minus } else { Kind::Unary };
+                let kind = if self.operator(node) == "-" {
+                    Kind::Minus
+                } else {
+                    Kind::Unary
+                };
                 self.within(kind, node, |reader| reader.rest(node));
             }
             "assignment_expression" => {
-                let kind = if self.operator(node) == "=" { Kind::Set } else { Kind::Change };
+                let kind = if self.operator(node) == "=" {
+                    Kind::Set
+                } else {
+                    Kind::Change
+                };
                 self.within(kind, node, |reader| reader.fields(node, &["left", "right"]));
             }
             "switch_block_statement_group" => self.case(node, Kind::Case),
             "switch_rule" => self.case(node, Kind::Rule),
             "break_statement" | "continue_statement" => {
-                let plain = if node.kind() == "break_statement" { Kind::Break } else { Kind::Continue };
-                let kind = if node.named_child_count() == 0 { plain } else { Kind::Jump };
+                let plain = if node.kind() == "break_statement" {
+                    Kind::Break
+                } else {
+                    Kind::Continue
+                };
+                let kind = if node.named_child_count() == 0 {
+                    plain
+                } else {
+                    Kind::Jump
+                };
                 self.tree.leaf(kind, node.byte_range());
             }
             "method_reference" => self.within(Kind::Other, node, |reader| {
-                named_children(node).into_iter().take(1).for_each(|child| reader.node(child));
+                named_children(node)
+                    .into_iter()
+                    .take(1)
+                    .for_each(|child| reader.node(child));
             }),
             "lambda_expression" => self.within(Kind::Function, node, |reader| {
                 match node.child_by_field_name("parameters") {
@@ -274,7 +319,10 @@ impl Reader<'_> {
 }
 
 pub fn read(file: &SourceFile) -> Tree {
-    let mut reader = Reader { file, tree: Tree::default() };
+    let mut reader = Reader {
+        file,
+        tree: Tree::default(),
+    };
     reader.node(file.tree.root_node());
     reader.tree
 }

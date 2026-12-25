@@ -48,8 +48,14 @@ fn says_trouble(name: &str) -> bool {
 fn object<'b>(object: &'b ObjectExpression<'b>, known: &mut impl Known<'b>) -> Said {
     let mut said = Said::Nothing;
     for property in &object.properties {
-        let ObjectPropertyKind::ObjectProperty(property) = property else { continue };
-        let name = property.key.static_name().and_then(|name| name.as_str().map(str::to_string)).unwrap_or_default();
+        let ObjectPropertyKind::ObjectProperty(property) = property else {
+            continue;
+        };
+        let name = property
+            .key
+            .static_name()
+            .and_then(|name| name.as_str().map(str::to_string))
+            .unwrap_or_default();
         let value = property.value.get_inner_expression();
         if CLAIMING.contains(&name.as_str()) && known.is_true(value) {
             said = Said::Success;
@@ -104,7 +110,10 @@ pub fn answers<'b>(call: &'b CallExpression<'b>, known: &mut impl Known<'b>) -> 
 }
 
 fn response<'b>(made: &'b NewExpression<'b>, known: &mut impl Known<'b>) -> bool {
-    let is_response = made.callee.get_identifier_reference().is_some_and(|name| name.name.ends_with("Response"));
+    let is_response = made
+        .callee
+        .get_identifier_reference()
+        .is_some_and(|name| name.name.ends_with("Response"));
     let mut given = made.arguments.iter().filter_map(|argument| argument.as_expression());
     let body = given.next();
     let Some(Expression::ObjectExpression(settings)) = given.next().map(Expression::get_inner_expression) else {

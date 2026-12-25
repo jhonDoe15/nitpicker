@@ -21,7 +21,9 @@ use std::path::Path;
 /// What the manifest scripts add: `inputs` (with `containingFile`), `configs` (plugin config files to read next)
 /// and the names of the scripts in `pending`.
 pub fn workspace_scripts(dir: &Path, manifest: &Value, production: bool) -> Value {
-    let Some(scripts) = manifest.get("scripts") else { return json!({ "inputs": [], "configs": [], "pending": [] }) };
+    let Some(scripts) = manifest.get("scripts") else {
+        return json!({ "inputs": [], "configs": [], "pending": [] });
+    };
     let Some(scripts) = scripts.as_object() else {
         return json!({ "inputs": [], "configs": [], "pending": ["<scripts>"] });
     };
@@ -29,8 +31,9 @@ pub fn workspace_scripts(dir: &Path, manifest: &Value, production: bool) -> Valu
     let mut pending = Vec::new();
     let mut development = Vec::new();
     let mut start = Vec::new();
-    for (name, script) in
-        js_order(scripts).into_iter().filter(|(name, _)| name.chars().next().is_some_and(is_word_char))
+    for (name, script) in js_order(scripts)
+        .into_iter()
+        .filter(|(name, _)| name.chars().next().is_some_and(is_word_char))
     {
         if name == "__proto__" {
             pending.push(name.clone());
@@ -63,17 +66,23 @@ pub fn workspace_scripts(dir: &Path, manifest: &Value, production: bool) -> Valu
 fn js_order(scripts: &serde_json::Map<String, Value>) -> Vec<(&String, &Value)> {
     let index = |name: &str| {
         let canonical = name == "0" || (!name.starts_with('0') && name.chars().all(|c| c.is_ascii_digit()));
-        name.parse::<u64>().ok().filter(|&value| canonical && value < u64::from(u32::MAX))
+        name.parse::<u64>()
+            .ok()
+            .filter(|&value| canonical && value < u64::from(u32::MAX))
     };
-    let mut indexed: Vec<(u64, (&String, &Value))> =
-        scripts.iter().filter_map(|entry| index(entry.0).map(|value| (value, entry))).collect();
+    let mut indexed: Vec<(u64, (&String, &Value))> = scripts
+        .iter()
+        .filter_map(|entry| index(entry.0).map(|value| (value, entry)))
+        .collect();
     indexed.sort_by_key(|(value, _)| *value);
     let rest = scripts.iter().filter(|(name, _)| index(name).is_none());
     indexed.into_iter().map(|(_, entry)| entry).chain(rest).collect()
 }
 
 fn is_in(inputs: &[Value], input: &Value) -> bool {
-    inputs.iter().any(|other| other["specifier"] == input["specifier"] && other["type"] == input["type"])
+    inputs
+        .iter()
+        .any(|other| other["specifier"] == input["specifier"] && other["type"] == input["type"])
 }
 
 fn is_word_char(c: char) -> bool {
@@ -84,14 +93,28 @@ fn context<'a>(dir: &Path, manifest: &'a Value) -> Context<'a> {
     let cwd = absolute(dir);
     let containing_file = text::js::join(&cwd, "package.json");
     let monorepo = manifest.get("workspaces").is_some() || dir.join("pnpm-workspace.yaml").exists();
-    Context { cwd, containing_file, manifest, known_bins_only: false, expanded: None, monorepo }
+    Context {
+        cwd,
+        containing_file,
+        manifest,
+        known_bins_only: false,
+        expanded: None,
+        monorepo,
+    }
 }
 
 /// The workspace directory as knip holds it: absolute, normalized, without a trailing slash.
 pub fn absolute(dir: &Path) -> String {
-    let cwd = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf()).to_string_lossy().to_string();
+    let cwd = std::path::absolute(dir)
+        .unwrap_or_else(|_| dir.to_path_buf())
+        .to_string_lossy()
+        .to_string();
     let cwd = text::js::join(&cwd, "");
-    if cwd.len() > 1 { cwd.trim_end_matches('/').to_string() } else { cwd }
+    if cwd.len() > 1 {
+        cwd.trim_end_matches('/').to_string()
+    } else {
+        cwd
+    }
 }
 
 pub use text::js::join as text_join;
@@ -133,7 +156,9 @@ fn script_inputs(script: &Value, context: &Context) -> Option<Inputs> {
 }
 
 fn kept(input: &Value) -> bool {
-    let Some(specifier) = input["specifier"].as_str().filter(|specifier| !specifier.is_empty()) else { return false };
+    let Some(specifier) = input["specifier"].as_str().filter(|specifier| !specifier.is_empty()) else {
+        return false;
+    };
     if specifier.contains("$__knip__") {
         return false;
     }

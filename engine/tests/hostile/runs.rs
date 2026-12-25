@@ -5,7 +5,8 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 /// The Java passes the callers run, in one process.
-const JAVA_PASSES: &str = "Checkstyle,MagicNumber,VisibilityModifier,_XPath,_PmdTree,_JavacLint,_JavacNames,_ErrorProne,_SpotBugs";
+const JAVA_PASSES: &str =
+    "Checkstyle,MagicNumber,VisibilityModifier,_XPath,_PmdTree,_JavacLint,_JavacNames,_ErrorProne,_SpotBugs";
 
 /// Exit status with which `cpd`, `java-structure` and `java-design-facts` leave a project to the old tool.
 const LEAVE_TO_JVM: i32 = 3;
@@ -26,15 +27,60 @@ pub struct Subcommand {
 }
 
 pub const SUBCOMMANDS: &[Subcommand] = &[
-    Subcommand { name: "typescript-lint", language: Language::TypeScript, output: Output::Json, may_leave: false },
-    Subcommand { name: "typescript-structure", language: Language::TypeScript, output: Output::Json, may_leave: false },
-    Subcommand { name: "typescript-reuse", language: Language::TypeScript, output: Output::JsonLines, may_leave: false },
-    Subcommand { name: "typescript-import-extract", language: Language::TypeScript, output: Output::JsonLines, may_leave: false },
-    Subcommand { name: "typescript-imports", language: Language::TypeScript, output: Output::JsonLines, may_leave: false },
-    Subcommand { name: "java", language: Language::Java, output: Output::Json, may_leave: false },
-    Subcommand { name: "java-structure", language: Language::Java, output: Output::Json, may_leave: true },
-    Subcommand { name: "java-design-facts", language: Language::Java, output: Output::Json, may_leave: true },
-    Subcommand { name: "cpd", language: Language::Java, output: Output::Xml, may_leave: true },
+    Subcommand {
+        name: "typescript-lint",
+        language: Language::TypeScript,
+        output: Output::Json,
+        may_leave: false,
+    },
+    Subcommand {
+        name: "typescript-structure",
+        language: Language::TypeScript,
+        output: Output::Json,
+        may_leave: false,
+    },
+    Subcommand {
+        name: "typescript-reuse",
+        language: Language::TypeScript,
+        output: Output::JsonLines,
+        may_leave: false,
+    },
+    Subcommand {
+        name: "typescript-import-extract",
+        language: Language::TypeScript,
+        output: Output::JsonLines,
+        may_leave: false,
+    },
+    Subcommand {
+        name: "typescript-imports",
+        language: Language::TypeScript,
+        output: Output::JsonLines,
+        may_leave: false,
+    },
+    Subcommand {
+        name: "java",
+        language: Language::Java,
+        output: Output::Json,
+        may_leave: false,
+    },
+    Subcommand {
+        name: "java-structure",
+        language: Language::Java,
+        output: Output::Json,
+        may_leave: true,
+    },
+    Subcommand {
+        name: "java-design-facts",
+        language: Language::Java,
+        output: Output::Json,
+        may_leave: true,
+    },
+    Subcommand {
+        name: "cpd",
+        language: Language::Java,
+        output: Output::Xml,
+        may_leave: true,
+    },
 ];
 
 pub struct Ran {
@@ -58,16 +104,28 @@ impl Workspace {
     }
 
     pub fn hostile(&self, language: Language) -> PathBuf {
-        if language == Language::TypeScript { self.root.join("d.ts") } else { self.root.join("src/A.java") }
+        if language == Language::TypeScript {
+            self.root.join("d.ts")
+        } else {
+            self.root.join("src/A.java")
+        }
     }
 
     fn write(&self, language: Language, hostile: &[u8]) -> PathBuf {
         std::fs::write(self.hostile(language), hostile).expect("hostile file");
         if language == Language::Java {
-            std::fs::write(self.root.join("src/Ok.java"), "class Ok { int f(int a) { return a + 1; } }\n").expect("ordinary file");
+            std::fs::write(
+                self.root.join("src/Ok.java"),
+                "class Ok { int f(int a) { return a + 1; } }\n",
+            )
+            .expect("ordinary file");
             return self.root.join("src");
         }
-        std::fs::write(self.root.join("ok.ts"), "import { b } from './b';\nexport function f(a: number) { return a + b; }\n").expect("ordinary file");
+        std::fs::write(
+            self.root.join("ok.ts"),
+            "import { b } from './b';\nexport function f(a: number) { return a + b; }\n",
+        )
+        .expect("ordinary file");
         let list = self.root.join("list.tsv");
         let lines = ["d.ts", "ok.ts"].map(|name| format!("{}\t{name}", self.root.join(name).display()));
         std::fs::write(&list, lines.join("\n")).expect("list");
@@ -83,11 +141,24 @@ impl Workspace {
         command.args(settings);
         match subcommand.name {
             "java" => command.arg(&input).args(["--rules", JAVA_PASSES, "--out"]).arg(&out),
-            "java-structure" => command.args(["java-structure", "--structure"]).arg(&out).arg("--classes").arg(self.root.join("classes")).arg("--project").arg(&self.root).arg("src"),
+            "java-structure" => command
+                .args(["java-structure", "--structure"])
+                .arg(&out)
+                .arg("--classes")
+                .arg(self.root.join("classes"))
+                .arg("--project")
+                .arg(&self.root)
+                .arg("src"),
             "java-design-facts" => {
                 let list = self.root.join("files.txt");
                 std::fs::write(&list, "src/A.java\nsrc/Ok.java\n").expect("list");
-                command.args(["java-design-facts", "--out"]).arg(&out).arg("--project").arg(&self.root).arg("--files").arg(&list)
+                command
+                    .args(["java-design-facts", "--out"])
+                    .arg(&out)
+                    .arg("--project")
+                    .arg(&self.root)
+                    .arg("--files")
+                    .arg(&list)
             }
             "cpd" => command.args(["cpd", "--report"]).arg(&out).arg(&input),
             name => command.args([name, "--files"]).arg(&input).arg("--out").arg(&out),
@@ -113,7 +184,15 @@ impl Drop for Workspace {
 /// Why the run did not survive: a crash, an exit status other than success (or the documented hand-back), or output
 /// that is not what the subcommand writes.
 pub fn problem(subcommand: &Subcommand, ran: &Ran) -> Option<String> {
-    let tail: String = ran.stderr.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect();
+    let tail: String = ran
+        .stderr
+        .chars()
+        .rev()
+        .take(400)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
     match ran.status {
         Some(0) => {}
         Some(LEAVE_TO_JVM) if subcommand.may_leave => return None,
@@ -121,10 +200,21 @@ pub fn problem(subcommand: &Subcommand, ran: &Ran) -> Option<String> {
     }
     let valid = match subcommand.output {
         Output::Json => serde_json::from_str::<serde_json::Value>(&ran.output).is_ok(),
-        Output::JsonLines => ran.output.lines().all(|line| serde_json::from_str::<serde_json::Value>(line).is_ok()) && !ran.output.is_empty(),
+        Output::JsonLines => {
+            ran.output
+                .lines()
+                .all(|line| serde_json::from_str::<serde_json::Value>(line).is_ok())
+                && !ran.output.is_empty()
+        }
         Output::Xml => ran.output.starts_with("<?xml"),
     };
-    (!valid).then(|| format!("output is not valid {:?}: {}", subcommand.output, ran.output.chars().take(200).collect::<String>()))
+    (!valid).then(|| {
+        format!(
+            "output is not valid {:?}: {}",
+            subcommand.output,
+            ran.output.chars().take(200).collect::<String>()
+        )
+    })
 }
 
 /// Whether the ordinary file kept its results: it is named in the output and not handed back.
@@ -133,7 +223,8 @@ pub fn kept_ordinary(subcommand: &Subcommand, ran: &Ran) -> bool {
         "typescript-structure" => ran.output.contains("\"source\":\"ok.ts\"") && !handed_back_file(ran, "ok.ts"),
         "typescript-lint" => !handed_back_file(ran, "ok.ts"),
         "typescript-reuse" | "typescript-import-extract" | "typescript-imports" => {
-            lines(ran).any(|line| line["handBack"].is_null() && (line["file"] == "ok.ts" || line["path"] == "ok.ts")) && !handed_back_line(ran, "ok.ts")
+            lines(ran).any(|line| line["handBack"].is_null() && (line["file"] == "ok.ts" || line["path"] == "ok.ts"))
+                && !handed_back_line(ran, "ok.ts")
         }
         "java" => ran.output.contains("Ok.java") && !unparsed_java(ran, "Ok.java"),
         _ => true,
@@ -156,12 +247,20 @@ pub fn handed_back(subcommand: &Subcommand, ran: &Ran) -> bool {
 
 /// The JSON lines after the header line.
 fn lines(ran: &Ran) -> impl Iterator<Item = serde_json::Value> + '_ {
-    ran.output.lines().skip(1).map(|line| serde_json::from_str(line).unwrap_or_default())
+    ran.output
+        .lines()
+        .skip(1)
+        .map(|line| serde_json::from_str(line).unwrap_or_default())
 }
 
 /// Whether a JSON line hands the file back as one the engine could not read.
 fn handed_back_line(ran: &Ran, name: &str) -> bool {
-    lines(ran).any(|line| line["handBack"]["reason"] == "unparsed" && line["handBack"]["file"].as_str().is_some_and(|file| file.ends_with(name)))
+    lines(ran).any(|line| {
+        line["handBack"]["reason"] == "unparsed"
+            && line["handBack"]["file"]
+                .as_str()
+                .is_some_and(|file| file.ends_with(name))
+    })
 }
 
 fn unparsed_java(ran: &Ran, name: &str) -> bool {
@@ -172,6 +271,8 @@ fn unparsed_java(ran: &Ran, name: &str) -> bool {
 fn handed_back_file(ran: &Ran, name: &str) -> bool {
     let report: serde_json::Value = serde_json::from_str(&ran.output).unwrap_or_default();
     report["handBacks"].as_array().is_some_and(|hand_backs| {
-        hand_backs.iter().any(|hand_back| hand_back["reason"] == "unparsed" && hand_back["file"].as_str().is_some_and(|file| file.ends_with(name)))
+        hand_backs.iter().any(|hand_back| {
+            hand_back["reason"] == "unparsed" && hand_back["file"].as_str().is_some_and(|file| file.ends_with(name))
+        })
     })
 }

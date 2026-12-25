@@ -11,9 +11,7 @@ pub fn skipped(value: &str, empty: Empty, does_more: bool, instead: Option<&str>
         None => "the old value stays".to_string(),
     };
     let fix = if does_more {
-        format!(
-            "Move the assignment out of this block and test there whether it was given: `{value} !== undefined`."
-        )
+        format!("Move the assignment out of this block and test there whether it was given: `{value} !== undefined`.")
     } else {
         test(value)
     };
@@ -45,14 +43,19 @@ pub fn always(written: &str, value: &str) -> String {
 }
 
 pub fn left_out(written: &str, value: &str, empty: Empty) -> String {
-    format!("`{written}` leaves out a given {}, so the old value stays. Write `{value}`.", empty.said())
+    format!(
+        "`{written}` leaves out a given {}, so the old value stays. Write `{value}`.",
+        empty.said()
+    )
 }
 
 pub fn replaced(written: &str, empty: Empty, result: &str, rest: &[&str], converted: bool) -> String {
     let start = format!("`{written}` treats a given {} as not given and {result}.", empty.said());
     if converted {
-        return format!("{start} `??` does not replace `NaN`, so test whether the text was given before it is \
-                        converted.");
+        return format!(
+            "{start} `??` does not replace `NaN`, so test whether the text was given before it is \
+                        converted."
+        );
     }
     format!("{start} Write `{}`.", rest.join(" ?? "))
 }

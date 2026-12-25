@@ -29,7 +29,10 @@ fn ranges(text: &str) -> Vec<(u32, u32)> {
 fn table() -> &'static Table {
     static TABLE: OnceLock<Table> = OnceLock::new();
     TABLE.get_or_init(|| {
-        let mut table = Table { spellings: HashMap::new(), overlays: HashMap::new() };
+        let mut table = Table {
+            spellings: HashMap::new(),
+            overlays: HashMap::new(),
+        };
         for line in include_str!("properties.tsv").lines() {
             let fields: Vec<&'static str> = line.split('\t').collect();
             match fields.as_slice() {
@@ -37,7 +40,13 @@ fn table() -> &'static Table {
                     table.spellings.insert(spelling, key);
                 }
                 [key, kind, runs] => {
-                    table.overlays.insert(key, Overlay { whole: *kind == "whole", ranges: ranges(runs) });
+                    table.overlays.insert(
+                        key,
+                        Overlay {
+                            whole: *kind == "whole",
+                            ranges: ranges(runs),
+                        },
+                    );
                 }
                 _ => {}
             }
@@ -63,12 +72,18 @@ impl Property {
             return Some(Property { pattern: None, flips });
         }
         let pattern = Regex::new(&format!(r"^\p{{{key}}}$")).ok()?;
-        Some(Property { pattern: Some(pattern), flips })
+        Some(Property {
+            pattern: Some(pattern),
+            flips,
+        })
     }
 
     pub fn contains(&self, character: char) -> bool {
         let code = character as u32;
-        let base = self.pattern.as_ref().is_some_and(|pattern| pattern.is_match(character.encode_utf8(&mut [0; 4])));
+        let base = self
+            .pattern
+            .as_ref()
+            .is_some_and(|pattern| pattern.is_match(character.encode_utf8(&mut [0; 4])));
         let flipped = self.flips.binary_search_by(|&(low, high)| {
             if high < code {
                 std::cmp::Ordering::Less

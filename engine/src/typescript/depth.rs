@@ -29,12 +29,19 @@ pub fn text_too_deep(text: &str, source_type: SourceType, options: ParseOptions)
     let stack = (levels * STACK_PER_LEVEL).clamp(crate::engine::guard::STACK, MOST_STACK);
     let probe = move || {
         let allocator = Allocator::default();
-        tree_too_deep(&Parser::new(&allocator, text, source_type).with_options(options).parse().program)
+        tree_too_deep(
+            &Parser::new(&allocator, text, source_type)
+                .with_options(options)
+                .parse()
+                .program,
+        )
     };
-    std::thread::scope(|scope| match std::thread::Builder::new().stack_size(stack).spawn_scoped(scope, probe) {
-        Ok(probe) => probe.join().unwrap_or(true),
-        Err(_) => true,
-    })
+    std::thread::scope(
+        |scope| match std::thread::Builder::new().stack_size(stack).spawn_scoped(scope, probe) {
+            Ok(probe) => probe.join().unwrap_or(true),
+            Err(_) => true,
+        },
+    )
 }
 
 /// Whether the tree nests deeper than `NESTING_LIMIT`; the walk stops at the limit, so it cannot overflow.

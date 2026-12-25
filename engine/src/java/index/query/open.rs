@@ -6,8 +6,13 @@ impl View<'_> {
         let types = self.types.keys().copied();
         let mut open: Vec<Symbol> = types.filter(|name| self.declared_twice_below(*name)).collect();
         for (method, overriders) in &self.overriders {
-            let bodied = self.members.get(method).is_some_and(|member| member.access & ABSTRACT == 0);
-            let in_class = self.declaring(*method).is_some_and(|(access, _)| access & INTERFACE == 0);
+            let bodied = self
+                .members
+                .get(method)
+                .is_some_and(|member| member.access & ABSTRACT == 0);
+            let in_class = self
+                .declaring(*method)
+                .is_some_and(|(access, _)| access & INTERFACE == 0);
             let shipped = |name: &Symbol| self.declaring(*name).is_none_or(|(_, role)| role != Role::Test);
             if bodied && in_class && overriders.iter().any(shipped) {
                 open.push(*method);

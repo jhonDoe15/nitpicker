@@ -50,17 +50,23 @@ impl Links {
                 is_type,
             };
             if let Some(local) = &import.default_name {
-                links.imports.insert(local.clone(), imported("default", import.type_only));
+                links
+                    .imports
+                    .insert(local.clone(), imported("default", import.type_only));
             }
             if let Some(local) = &import.namespace_name {
                 links.imports.insert(local.clone(), imported("*", import.type_only));
             }
             for named in &import.named {
-                links.imports.insert(named.local.clone(), imported(&named.imported, named.type_only));
+                links
+                    .imports
+                    .insert(named.local.clone(), imported(&named.imported, named.type_only));
             }
         }
         let exports = modules::exports(parsed);
-        links.exports.extend(exports.locals.into_iter().map(|one| (one.exported, one.local)));
+        links
+            .exports
+            .extend(exports.locals.into_iter().map(|one| (one.exported, one.local)));
         for passed in exports.reexports {
             if passed.star {
                 links.stars.push(passed.specifier);
@@ -68,7 +74,14 @@ impl Links {
             }
             for name in passed.names {
                 let source = passed.specifier.clone();
-                links.passed_on.insert(name.exported, Imported { source, name: name.imported, is_type: false });
+                links.passed_on.insert(
+                    name.exported,
+                    Imported {
+                        source,
+                        name: name.imported,
+                        is_type: false,
+                    },
+                );
             }
         }
         for statement in &parsed.program.body {
@@ -80,7 +93,8 @@ impl Links {
     fn declaration(&mut self, statement: &Statement) {
         match statement {
             Statement::ExportDeclaration(export) => {
-                self.exports.extend(declared(&export.declaration).map(|name| (name.clone(), name)));
+                self.exports
+                    .extend(declared(&export.declaration).map(|name| (name.clone(), name)));
             }
             Statement::ExportDefaultDeclaration(export) => {
                 let id = match &export.declaration {
@@ -88,7 +102,8 @@ impl Links {
                     ExportDefaultDeclarationKind::FunctionDeclaration(function) => function.id.as_ref(),
                     _ => None,
                 };
-                self.exports.extend(id.map(|name| ("default".to_string(), name.name.to_string())));
+                self.exports
+                    .extend(id.map(|name| ("default".to_string(), name.name.to_string())));
             }
             Statement::ExportFromDeclaration(export) => {
                 for specifier in &export.specifiers {
@@ -119,7 +134,10 @@ pub struct Files<T> {
 
 impl<T> Default for Files<T> {
     fn default() -> Self {
-        Files { known: RefCell::default(), unread: RefCell::default() }
+        Files {
+            known: RefCell::default(),
+            unread: RefCell::default(),
+        }
     }
 }
 
@@ -137,7 +155,9 @@ impl<T: Source> Files<T> {
         if let Some(known) = self.known.borrow().get(path) {
             return known.clone();
         }
-        let read = crate::engine::source::read_text(path).and_then(|text| T::read(path, &text)).map(Rc::new);
+        let read = crate::engine::source::read_text(path)
+            .and_then(|text| T::read(path, &text))
+            .map(Rc::new);
         if read.is_none() {
             self.unread.borrow_mut().insert(path.to_path_buf());
         }
@@ -173,7 +193,11 @@ impl<T: Source> Files<T> {
             return self.exported(&target, &passed.name, seen);
         }
         let stars = file.links().stars.iter().filter(|_| name != "default");
-        let targets: Vec<PathBuf> = stars.filter_map(|source| Modules::shared().followed(source, path)).collect();
-        targets.into_iter().find_map(|target| self.exported(&target, name, seen))
+        let targets: Vec<PathBuf> = stars
+            .filter_map(|source| Modules::shared().followed(source, path))
+            .collect();
+        targets
+            .into_iter()
+            .find_map(|target| self.exported(&target, name, seen))
     }
 }

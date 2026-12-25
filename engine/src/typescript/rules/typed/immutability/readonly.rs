@@ -18,11 +18,15 @@ fn is_numeric_name(name: &str) -> bool {
 }
 
 fn is_tuple_index(name: &str) -> bool {
-    name == "0" || (name.starts_with(|first: char| ('1'..='9').contains(&first)) && name.bytes().all(|byte| byte.is_ascii_digit()))
+    name == "0"
+        || (name.starts_with(|first: char| ('1'..='9').contains(&first))
+            && name.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
 fn is_javascript(path: &str) -> bool {
-    [".js", ".jsx", ".mjs", ".cjs"].iter().any(|extension| path.ends_with(extension))
+    [".js", ".jsx", ".mjs", ".cjs"]
+        .iter()
+        .any(|extension| path.ends_with(extension))
 }
 
 impl Types {
@@ -37,7 +41,11 @@ impl Types {
         let (mut seen_property, mut seen_readonly_signature) = (false, false);
         for part in self.constituents(kind, type_flags::UNION) {
             if self.member_named(&part, name).is_none() {
-                let number = if is_numeric_name(name) { self.index_info(&part, true) } else { None };
+                let number = if is_numeric_name(name) {
+                    self.index_info(&part, true)
+                } else {
+                    None
+                };
                 let index = number.or_else(|| self.index_info(&part, false));
                 if index.is_some_and(|index| index.readonly) {
                     if seen_property {
@@ -56,9 +64,14 @@ impl Types {
 
     fn is_readonly_in_intersection(&mut self, kind: &Type, name: &str) -> bool {
         for part in self.constituents(kind, type_flags::INTERSECTION) {
-            let Some(property) = self.member_named(&part, name) else { continue };
+            let Some(property) = self.member_named(&part, name) else {
+                continue;
+            };
             if property.flags & symbol_flags::TRANSIENT != 0 {
-                if is_tuple_index(name) && part.flags & type_flags::OBJECT != 0 && part.object_flags & object_flags::REFERENCE != 0 {
+                if is_tuple_index(name)
+                    && part.flags & type_flags::OBJECT != 0
+                    && part.object_flags & object_flags::REFERENCE != 0
+                {
                     let target = self.target_shape(&part).unwrap_or_default();
                     if target.object_flags & object_flags::TUPLE != 0 {
                         if target.readonly {
@@ -94,7 +107,9 @@ impl Types {
         };
         let (index, _, path) = parse_handle(&declaration)?;
         let table = self.table_of(path)?;
-        let well_known = name.strip_prefix("__@").is_some_and(|rest| !rest.is_empty() && !rest.contains('@'));
+        let well_known = name
+            .strip_prefix("__@")
+            .is_some_and(|rest| !rest.is_empty() && !rest.contains('@'));
         if let Some(token) = table.child(index, "readonlyToken").filter(|_| !well_known) {
             return Some(table.kind(token) != kind::MINUS_TOKEN);
         }
@@ -116,20 +131,26 @@ impl Types {
             return true;
         }
         for declaration in &property.declarations {
-            let Some((index, declared, path)) = parse_handle(declaration) else { continue };
+            let Some((index, declared, path)) = parse_handle(declaration) else {
+                continue;
+            };
             let Some(table) = self.table_of(path) else { return false };
             if is_javascript(path) && table.flags(index) & node_flags::HAS_JS_DOC != 0 {
                 self.refuse("a JavaScript declaration has a documentation comment");
                 return false;
             }
             let readonly = match declared {
-                kind::VARIABLE_DECLARATION => table.parent(index).is_some_and(|list| table.flags(list) & node_flags::CONST != 0),
+                kind::VARIABLE_DECLARATION => table
+                    .parent(index)
+                    .is_some_and(|list| table.flags(list) & node_flags::CONST != 0),
                 kind::CALL_EXPRESSION => {
                     self.refuse("a property is declared by a call");
                     return false;
                 }
                 kind::ENUM_MEMBER => true,
-                kind::PROPERTY_ASSIGNMENT | kind::SHORTHAND_PROPERTY_ASSIGNMENT => self.is_in_const_context(&table, index, path),
+                kind::PROPERTY_ASSIGNMENT | kind::SHORTHAND_PROPERTY_ASSIGNMENT => {
+                    self.is_in_const_context(&table, index, path)
+                }
                 _ => table.has_modifier(index, kind::READONLY_KEYWORD),
             };
             if readonly {
@@ -143,19 +164,28 @@ impl Types {
     fn is_in_const_context(&mut self, table: &Rc<NodeTable>, node: u32, path: &str) -> bool {
         let mut current = node;
         loop {
-            let Some(parent) = table.parent(current) else { return false };
+            let Some(parent) = table.parent(current) else {
+                return false;
+            };
             match table.kind(parent) {
-                kind::ARRAY_LITERAL_EXPRESSION | kind::OBJECT_LITERAL_EXPRESSION | kind::PARENTHESIZED_EXPRESSION | kind::TEMPLATE_EXPRESSION => {
+                kind::ARRAY_LITERAL_EXPRESSION
+                | kind::OBJECT_LITERAL_EXPRESSION
+                | kind::PARENTHESIZED_EXPRESSION
+                | kind::TEMPLATE_EXPRESSION => {
                     current = parent;
                 }
                 kind::AS_EXPRESSION | kind::TYPE_ASSERTION_EXPRESSION => return is_const_assertion(table, parent),
                 kind::CALL_EXPRESSION => return self.is_const_argument(table, parent, current, path),
                 kind::PROPERTY_ASSIGNMENT if table.child(parent, "initializer") == Some(current) => {
-                    let Some(object) = table.parent(parent) else { return false };
+                    let Some(object) = table.parent(parent) else {
+                        return false;
+                    };
                     current = object;
                 }
                 kind::SHORTHAND_PROPERTY_ASSIGNMENT => {
-                    let Some(object) = table.parent(parent) else { return false };
+                    let Some(object) = table.parent(parent) else {
+                        return false;
+                    };
                     current = object;
                 }
                 _ => return false,
@@ -166,16 +196,40 @@ impl Types {
     /// The call branch of `isInConstContext`: the parameter the argument goes to is an instantiated symbol whose
     /// type has, at the argument's own index, a property the checker made readonly.
     fn is_const_argument(&mut self, table: &Rc<NodeTable>, call: u32, argument: u32, path: &str) -> bool {
-        let Some(position) = table.listed(call, "arguments").iter().position(|listed| *listed == argument) else { return false };
-        let Some(parameters) = self.resolved_parameters(&table.handle(call, path)) else { return false };
-        let Some(parameter) = parameters.get(position).filter(|parameter| parameter.flags & symbol_flags::TRANSIENT != 0) else { return false };
-        let Some(parameter_type) = self.symbol_type(parameter.id) else { return false };
+        let Some(position) = table
+            .listed(call, "arguments")
+            .iter()
+            .position(|listed| *listed == argument)
+        else {
+            return false;
+        };
+        let Some(parameters) = self.resolved_parameters(&table.handle(call, path)) else {
+            return false;
+        };
+        let Some(parameter) = parameters
+            .get(position)
+            .filter(|parameter| parameter.flags & symbol_flags::TRANSIENT != 0)
+        else {
+            return false;
+        };
+        let Some(parameter_type) = self.symbol_type(parameter.id) else {
+            return false;
+        };
         let members = self.members(&parameter_type);
-        members.get(position).is_some_and(|member| member.flags & symbol_flags::TRANSIENT != 0 && member.check_flags & READONLY_CHECK != 0)
+        members.get(position).is_some_and(|member| {
+            member.flags & symbol_flags::TRANSIENT != 0 && member.check_flags & READONLY_CHECK != 0
+        })
     }
 }
 
 fn is_const_assertion(table: &NodeTable, assertion: u32) -> bool {
-    let Some(written) = table.child(assertion, "type").filter(|written| table.kind(*written) == kind::TYPE_REFERENCE) else { return false };
-    table.child(written, "typeName").is_some_and(|name| table.kind(name) == kind::IDENTIFIER && table.text(name).as_deref() == Some("const"))
+    let Some(written) = table
+        .child(assertion, "type")
+        .filter(|written| table.kind(*written) == kind::TYPE_REFERENCE)
+    else {
+        return false;
+    };
+    table
+        .child(written, "typeName")
+        .is_some_and(|name| table.kind(name) == kind::IDENTIFIER && table.text(name).as_deref() == Some("const"))
 }

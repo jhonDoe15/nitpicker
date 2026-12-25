@@ -2,7 +2,11 @@
 use crate::typescript::rules::support::view::Node;
 
 pub fn is_hook_name(name: &str) -> bool {
-    name == "use" || name.strip_prefix("use").and_then(|rest| rest.chars().next()).is_some_and(|first| first.is_ascii_uppercase() || first.is_ascii_digit())
+    name == "use"
+        || name
+            .strip_prefix("use")
+            .and_then(|rest| rest.chars().next())
+            .is_some_and(|first| first.is_ascii_uppercase() || first.is_ascii_digit())
 }
 
 fn starts_upper(name: &str) -> bool {
@@ -17,7 +21,8 @@ pub fn is_hook(node: Node) -> bool {
     if !node.is("MemberExpression") || node.flag("computed") || !node.node("property").is_some_and(is_hook) {
         return false;
     }
-    node.node("object").is_some_and(|object| object.is("Identifier") && object.name().is_some_and(|name| starts_upper(&name)))
+    node.node("object")
+        .is_some_and(|object| object.is("Identifier") && object.name().is_some_and(|name| starts_upper(&name)))
 }
 
 pub fn is_component_name(node: Node) -> bool {
@@ -34,7 +39,10 @@ pub fn is_react_function(node: Node, function: &str) -> bool {
 }
 
 fn called_by(node: Node, function: &str) -> bool {
-    let callee = node.parent().filter(|parent| parent.is("CallExpression") || parent.is("NewExpression")).and_then(|parent| parent.node("callee"));
+    let callee = node
+        .parent()
+        .filter(|parent| parent.is("CallExpression") || parent.is("NewExpression"))
+        .and_then(|parent| parent.node("callee"));
     callee.is_some_and(|callee| is_react_function(callee, function))
 }
 
@@ -56,7 +64,9 @@ pub fn function_name(node: Node) -> Option<Node> {
             let holds = |key: &str| parent.node(key) == Some(node);
             match parent.kind() {
                 "VariableDeclarator" if holds("init") => parent.node("id"),
-                "AssignmentExpression" if holds("right") && parent.text("operator").as_deref() == Some("=") => parent.node("left"),
+                "AssignmentExpression" if holds("right") && parent.text("operator").as_deref() == Some("=") => {
+                    parent.node("left")
+                }
                 "Property" if holds("value") && !parent.flag("computed") => parent.node("key"),
                 "AssignmentPattern" if holds("right") && !parent.flag("computed") => parent.node("left"),
                 _ => None,
@@ -69,21 +79,31 @@ pub fn function_name(node: Node) -> Option<Node> {
 /// `isInsideComponentOrHook`: the node or one around it is a component, a hook, or a `forwardRef` or `memo` callback.
 pub fn is_inside_component_or_hook(node: Node) -> bool {
     std::iter::once(node).chain(node.ancestors()).any(|each| {
-        function_name(each).is_some_and(|name| is_component_name(name) || is_hook(name)) || is_forward_ref_callback(each) || is_memo_callback(each)
+        function_name(each).is_some_and(|name| is_component_name(name) || is_hook(name))
+            || is_forward_ref_callback(each)
+            || is_memo_callback(each)
     })
 }
 
 pub fn is_inside(node: Node, kinds: &[&str]) -> bool {
-    std::iter::once(node).chain(node.ancestors()).any(|each| kinds.contains(&each.kind()))
+    std::iter::once(node)
+        .chain(node.ancestors())
+        .any(|each| kinds.contains(&each.kind()))
 }
 
 /// `getNodeWithoutReactNamespace`.
 pub fn without_react_namespace(node: Node) -> Node {
     let plain = node.is("MemberExpression")
         && !node.flag("computed")
-        && node.node("object").is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("React"))
+        && node
+            .node("object")
+            .is_some_and(|object| object.is("Identifier") && object.name().as_deref() == Some("React"))
         && node.node("property").is_some_and(|property| property.is("Identifier"));
-    if plain { node.node("property").unwrap_or(node) } else { node }
+    if plain {
+        node.node("property").unwrap_or(node)
+    } else {
+        node
+    }
 }
 
 pub fn is_use_effect_event(node: Node) -> bool {

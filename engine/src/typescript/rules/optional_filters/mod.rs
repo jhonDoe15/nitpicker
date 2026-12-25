@@ -67,11 +67,17 @@ fn matters(types: &mut Types, value: &Value, reach: Reach, alone: bool) -> bool 
 fn findings_at(types: &mut Types, site: &Site, checks: &mut Checks) -> Vec<(At, String)> {
     let filter = values::values_of_filter(types, &site.filter);
     let alone = filter.whole && filter.values.len() == 1;
-    let optional: Vec<Value> = filter.values.into_iter().filter(|value| !value.node.is(k::ELEMENT_ACCESS_EXPRESSION) && may_be_undefined(types, &value.node)).collect();
+    let optional: Vec<Value> = filter
+        .values
+        .into_iter()
+        .filter(|value| !value.node.is(k::ELEMENT_ACCESS_EXPRESSION) && may_be_undefined(types, &value.node))
+        .collect();
     if optional.is_empty() {
         return Vec::new();
     }
-    let Some(client) = clients::dropping_client(types, site) else { return Vec::new() };
+    let Some(client) = clients::dropping_client(types, site) else {
+        return Vec::new();
+    };
     let mut found = Vec::new();
     for value in optional {
         if matters(types, &value, site.reach, alone) && !is_guarded(types, &value, &site.call, checks) {
@@ -91,7 +97,11 @@ pub fn check(context: &mut Context) {
     let Some(root) = root_of(&mut types, &path) else { return };
     let mut found: Vec<(At, String)> = Vec::new();
     let sites = sites::sites_in(&root);
-    let mut checks = if sites.is_empty() { Checks::default() } else { checks_in(&root) };
+    let mut checks = if sites.is_empty() {
+        Checks::default()
+    } else {
+        checks_in(&root)
+    };
     for site in sites {
         for finding in findings_at(&mut types, &site, &mut checks) {
             match found.iter_mut().find(|(node, _)| node.same(&finding.0)) {

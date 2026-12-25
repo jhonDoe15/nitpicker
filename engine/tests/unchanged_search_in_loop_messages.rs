@@ -11,7 +11,9 @@ const half = (node: Node) => size(node) / 2;
 fn one(text: &str) -> Value {
     let files = [("use.ts".to_string(), format!("{SEARCH}{text}"))];
     let found = unchanged_search::findings(&files);
-    let [found] = found.try_into().unwrap_or_else(|all| panic!("not one finding: {all:?}"));
+    let [found] = found
+        .try_into()
+        .unwrap_or_else(|all| panic!("not one finding: {all:?}"));
     found
 }
 
@@ -66,7 +68,10 @@ fn an_inner_function_belongs_to_the_one_that_holds_it() {
 }
 export const shares = (root: Node, sizes: number[]) => sizes.map((each) => each / count(root));";
     let told = message(text);
-    assert!(told.starts_with("`count(root)` searches a graph or tree again on every turn"), "{told}");
+    assert!(
+        told.starts_with("`count(root)` searches a graph or tree again on every turn"),
+        "{told}"
+    );
 }
 
 #[test]
@@ -79,7 +84,11 @@ fn it_names_the_outermost_loop_that_changes_nothing() {
   ['a', 'b'].flatMap((kind) => nodes.map((node) => kind.length + node.id.length / size(root)));";
     assert!(message(fixed).contains("the loop over `nodes`,"), "{}", message(fixed));
     assert!(message(both).contains("the loop over `nodes`,"), "{}", message(both));
-    assert!(message(inner).contains("the loop over `node.next`,"), "{}", message(inner));
+    assert!(
+        message(inner).contains("the loop over `node.next`,"),
+        "{}",
+        message(inner)
+    );
 }
 
 #[test]
@@ -87,7 +96,11 @@ fn a_long_call_is_shortened_to_its_function() {
     let text = "type Trees = { theFirstNodeOfTheTree: Node; theLastNodeOfTheTree: Node };
 export const shares = (tree: Trees, sizes: number[]) =>
   sizes.map((each) => each / size({ id: 'both', next: [tree.theFirstNodeOfTheTree, tree.theLastNodeOfTheTree] }));";
-    assert!(message(text).starts_with("`size(...)` searches a graph or tree again on every turn"), "{}", message(text));
+    assert!(
+        message(text).starts_with("`size(...)` searches a graph or tree again on every turn"),
+        "{}",
+        message(text)
+    );
 }
 
 #[test]

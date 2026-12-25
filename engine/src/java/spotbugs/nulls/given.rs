@@ -5,7 +5,6 @@
 //!   method reference of its name, and every call hands over a value that cannot be null there: `this`, a new object, a
 //!   string literal, or a local or parameter nothing assigns that the caller dereferences in a statement or `if`
 //!   condition always run before the call.
-use crate::java::helpers::arguments;
 use super::super::Context;
 use super::chain::{assigned, kept};
 use super::effects::Unit;
@@ -13,6 +12,7 @@ use super::forward::{Kind, NULL, Origin, Site};
 use super::marks;
 use super::paths::strip;
 use crate::engine::source::{ancestor, children, named_children, parent, walk};
+use crate::java::helpers::arguments;
 use crate::java::types::model::{Method, Type, flag};
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
@@ -57,15 +57,25 @@ pub fn never_null<'a>(unit: &Unit<'_, 'a>, calls: &Calls<'a>, origin: &Origin, s
         return false;
     }
     let context = unit.finder.context;
-    let Some(method) = parent(unit.body).filter(|method| method.kind() == "method_declaration") else { return false };
-    let Some(parameters) = method.child_by_field_name("parameters") else { return false };
+    let Some(method) = parent(unit.body).filter(|method| method.kind() == "method_declaration") else {
+        return false;
+    };
+    let Some(parameters) = method.child_by_field_name("parameters") else {
+        return false;
+    };
     let named = |parameter: Node| {
-        parameter.child_by_field_name("name").is_some_and(|own| context.text(own) == name)
+        parameter
+            .child_by_field_name("name")
+            .is_some_and(|own| context.text(own) == name)
     };
     let parameter = |part: &Node| matches!(part.kind(), "formal_parameter" | "spread_parameter");
     let mut written = named_children(parameters).into_iter().filter(parameter);
-    let Some(position) = written.position(named).filter(|_| !assigned(context, name, unit.body)) else { return false };
-    let Some(known) = declared(context, unit.finder.class, method) else { return false };
+    let Some(position) = written.position(named).filter(|_| !assigned(context, name, unit.body)) else {
+        return false;
+    };
+    let Some(known) = declared(context, unit.finder.class, method) else {
+        return false;
+    };
     let index = context.resolver.index;
     let marked = position < 64 && marks::nonnull_parameters(index, unit.finder.class, known) & 1 << position != 0;
     let private = known.is_private && !called_by_name(context, method);
@@ -81,11 +91,16 @@ fn declared<'c>(context: &'c Context, class: &str, method: Node) -> Option<&'c M
 }
 
 fn called_by_name(context: &Context, method: Node) -> bool {
-    let modifiers = children(method).into_iter().filter(|part| part.kind() == "modifiers").flat_map(children);
-    modifiers.filter(|part| part.kind().ends_with("annotation")).any(|part| {
-        let name = part.child_by_field_name("name").map_or("", |name| context.text(name));
-        !PLAIN.contains(&name.rsplit('.').next().unwrap_or(name))
-    })
+    let modifiers = children(method)
+        .into_iter()
+        .filter(|part| part.kind() == "modifiers")
+        .flat_map(children);
+    modifiers
+        .filter(|part| part.kind().ends_with("annotation"))
+        .any(|part| {
+            let name = part.child_by_field_name("name").map_or("", |name| context.text(name));
+            !PLAIN.contains(&name.rsplit('.').next().unwrap_or(name))
+        })
 }
 
 /// Whether the file calls the method and every call hands over a value that cannot be null.
@@ -95,7 +110,9 @@ fn every_call(context: &Context, named: &Named, (class, method): (&str, &Method)
     }
     let mut called = false;
     for node in named.calls.get(method.name.as_str()).into_iter().flatten() {
-        let Some(call) = context.resolver.resolve_call(*node) else { return false };
+        let Some(call) = context.resolver.resolve_call(*node) else {
+            return false;
+        };
         if call.declaring != class || call.method.parameters != method.parameters {
             continue;
         }
@@ -125,8 +142,13 @@ fn dereferenced_before(context: &Context, call: Node, local: Node) -> bool {
                 return false;
             }
             "block" | "constructor_body" => {
-                let before = named_children(around).into_iter().take_while(|part| part.id() != inner.id());
-                if before.filter_map(always_run).any(|run| dereferences(context, run, local)) {
+                let before = named_children(around)
+                    .into_iter()
+                    .take_while(|part| part.id() != inner.id());
+                if before
+                    .filter_map(always_run)
+                    .any(|run| dereferences(context, run, local))
+                {
                     return true;
                 }
             }
@@ -169,9 +191,14 @@ fn dereferences(context: &Context, code: Node, local: Node) -> bool {
             }
             "ternary_expression" => pending.extend(node.child_by_field_name("condition")),
             "binary_expression" => {
-                let operator = node.child_by_field_name("operator").map_or("", |operator| context.text(operator));
+                let operator = node
+                    .child_by_field_name("operator")
+                    .map_or("", |operator| context.text(operator));
                 pending.extend(node.child_by_field_name("left"));
-                pending.extend(node.child_by_field_name("right").filter(|_| !matches!(operator, "&&" | "||")));
+                pending.extend(
+                    node.child_by_field_name("right")
+                        .filter(|_| !matches!(operator, "&&" | "||")),
+                );
             }
             _ => pending.extend(children(node)),
         }
@@ -182,10 +209,17 @@ fn dereferences(context: &Context, code: Node, local: Node) -> bool {
 /// Whether a member read through a value is static, or not known: reading it does not need the value.
 fn is_static(context: &Context, member: Node) -> bool {
     if member.kind() == "method_invocation" {
-        return context.resolver.resolve_call(member).is_none_or(|call| call.method.is_static);
+        return context
+            .resolver
+            .resolve_call(member)
+            .is_none_or(|call| call.method.is_static);
     }
-    let owner = member.child_by_field_name("object").and_then(|object| context.resolver.type_of(object));
-    let Some((Type::Class(owner, _), name)) = owner.zip(member.child_by_field_name("field")) else { return true };
+    let owner = member
+        .child_by_field_name("object")
+        .and_then(|object| context.resolver.type_of(object));
+    let Some((Type::Class(owner, _), name)) = owner.zip(member.child_by_field_name("field")) else {
+        return true;
+    };
     let field = context.resolver.index.field(&owner, context.text(name));
     field.is_none_or(|(_, field)| field.flags & flag::STATIC != 0)
 }

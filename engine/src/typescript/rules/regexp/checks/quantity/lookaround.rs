@@ -10,7 +10,9 @@ const RULE: &str = "regexp/optimal-lookaround-quantifier";
 fn invalid(run: &Run, alternatives: &[Id], ahead: bool, found: &mut Vec<Id>) {
     for alternative in alternatives {
         let elements = run.pattern.children(*alternative);
-        let Some(&last) = (if ahead { elements.last() } else { elements.first() }) else { continue };
+        let Some(&last) = (if ahead { elements.last() } else { elements.first() }) else {
+            continue;
+        };
         let node = run.pattern.node(last);
         match node.kind {
             Kind::Quantifier
@@ -29,7 +31,9 @@ pub fn check(run: &mut Run) {
         return;
     }
     for id in 0..run.pattern.nodes.len() {
-        let Kind::Assertion(look @ (Look::Lookahead | Look::Lookbehind)) = run.pattern.node(id).kind else { continue };
+        let Kind::Assertion(look @ (Look::Lookahead | Look::Lookbehind)) = run.pattern.node(id).kind else {
+            continue;
+        };
         let ahead = look == Look::Lookahead;
         let mut found = Vec::new();
         invalid(run, run.pattern.children(id), ahead, &mut found);
@@ -49,7 +53,11 @@ pub fn check(run: &mut Run) {
                     the lookaround."
                 ),
                 min => {
-                    let count = quant_text(Quant { min, max: min, greedy: None });
+                    let count = quant_text(Quant {
+                        min,
+                        max: min,
+                        greedy: None,
+                    });
                     format!(
                         "{start} The expression can be replaced with '{element}{count}' without affecting the \
                         lookaround."

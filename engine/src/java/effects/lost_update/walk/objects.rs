@@ -5,7 +5,13 @@ use std::sync::Arc;
 
 impl Walk<'_> {
     pub fn read_field(&self, object: &Value, name: &str, at: Site) -> Value {
-        Value::any(object.ways().iter().filter(|way| **way != Value::Nothing).map(|way| self.one_field(way, name, at)))
+        Value::any(
+            object
+                .ways()
+                .iter()
+                .filter(|way| **way != Value::Nothing)
+                .map(|way| self.one_field(way, name, at)),
+        )
     }
 
     fn one_field(&self, object: &Value, name: &str, at: Site) -> Value {
@@ -26,7 +32,10 @@ impl Walk<'_> {
 
     pub fn write_field(&mut self, object: &Value, owner: &str, name: &Arc<str>, value: &Value, at: Site) {
         for way in object.ways() {
-            let kept = Kept { value: value.clone(), at };
+            let kept = Kept {
+                value: value.clone(),
+                at,
+            };
             self.heap.entry((way.clone(), name.clone())).or_default().push(kept);
         }
         let of_a_row = object.ways().iter().any(|way| way.row().is_some());
@@ -61,18 +70,32 @@ impl Walk<'_> {
     }
 
     pub fn create(&mut self, object: &Value) {
-        let Some(transaction) = self.context.transaction else { return };
+        let Some(transaction) = self.context.transaction else {
+            return;
+        };
         for object in self.members(object) {
-            let Some(entity) = self.class_made(&object) else { continue };
-            let Some(id) = self.world.tables.id(&entity) else { continue };
+            let Some(entity) = self.class_made(&object) else {
+                continue;
+            };
+            let Some(id) = self.world.tables.id(&entity) else {
+                continue;
+            };
             let mut key = self.read_field(&object, &id, self.now);
             let generated = !key.ways().iter().any(Value::is_key);
             if generated {
                 key = self.make(None);
-                let kept = Kept { value: key.clone(), at: self.now };
+                let kept = Kept {
+                    value: key.clone(),
+                    at: self.now,
+                };
                 self.heap.entry((object, Arc::from(id))).or_default().push(kept);
             }
-            self.created.push(Created { transaction, entity, key, generated });
+            self.created.push(Created {
+                transaction,
+                entity,
+                key,
+                generated,
+            });
         }
     }
 

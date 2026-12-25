@@ -38,11 +38,21 @@ pub fn key(context: &Context, node: Node) -> Option<Key> {
             match context.resolver.binding(node, name)? {
                 Binding::Local(declared) => {
                     let kind = Kind::of(&declared.or_else(|| context.resolver.type_of(node))?)?;
-                    Some(Key { name: name.to_string(), kind, root: Some(name.to_string()), fields: Vec::new() })
+                    Some(Key {
+                        name: name.to_string(),
+                        kind,
+                        root: Some(name.to_string()),
+                        fields: Vec::new(),
+                    })
                 }
                 Binding::Field(..) => {
                     let path = path(context, node)?;
-                    Some(Key { name: path.name, kind: field_kind(context, node)?, root: path.root, fields: path.fields })
+                    Some(Key {
+                        name: path.name,
+                        kind: field_kind(context, node)?,
+                        root: path.root,
+                        fields: path.fields,
+                    })
                 }
             }
         }
@@ -51,25 +61,50 @@ pub fn key(context: &Context, node: Node) -> Option<Key> {
             let field = context.text(node.child_by_field_name("field")?);
             if field == "length" && matches!(context.resolver.type_of(object), Some(Type::Array(_))) {
                 let base = path(context, object)?;
-                return Some(Key { name: format!("{}.length", base.name), kind: Kind::Int, root: base.root, fields: base.fields });
+                return Some(Key {
+                    name: format!("{}.length", base.name),
+                    kind: Kind::Int,
+                    root: base.root,
+                    fields: base.fields,
+                });
             }
             let kind = field_kind(context, node)?;
             let path = path(context, node)?;
-            Some(Key { name: path.name, kind, root: path.root, fields: path.fields })
+            Some(Key {
+                name: path.name,
+                kind,
+                root: path.root,
+                fields: path.fields,
+            })
         }
         "method_invocation" => {
             let object = node.child_by_field_name("object")?;
-            let empty = node.child_by_field_name("arguments").is_some_and(|arguments| arguments.named_child_count() == 0);
-            let name = node.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+            let empty = node
+                .child_by_field_name("arguments")
+                .is_some_and(|arguments| arguments.named_child_count() == 0);
+            let name = node
+                .child_by_field_name("name")
+                .map(|name| context.text(name))
+                .unwrap_or_default();
             if empty && UNBOXING.contains(&name) {
-                return key(context, object).filter(|_| context.resolver.type_of(object).is_some_and(|kind| matches!(kind, Type::Class(..))));
+                return key(context, object).filter(|_| {
+                    context
+                        .resolver
+                        .type_of(object)
+                        .is_some_and(|kind| matches!(kind, Type::Class(..)))
+                });
             }
             let named = name == "length";
             if !empty || !named || !context.resolver.type_is(object, "java.lang.String") {
                 return None;
             }
             let base = path(context, object)?;
-            Some(Key { name: format!("{}.length()", base.name), kind: Kind::Int, root: base.root, fields: base.fields })
+            Some(Key {
+                name: format!("{}.length()", base.name),
+                kind: Kind::Int,
+                root: base.root,
+                fields: base.fields,
+            })
         }
         _ => None,
     }
@@ -89,23 +124,38 @@ fn field_kind(context: &Context, node: Node) -> Option<Kind> {
 fn path(context: &Context, node: Node) -> Option<Path> {
     let node = unwrap(node);
     match node.kind() {
-        "this" => Some(Path { name: "this".to_string(), root: None, fields: Vec::new() }),
+        "this" => Some(Path {
+            name: "this".to_string(),
+            root: None,
+            fields: Vec::new(),
+        }),
         "identifier" => {
             let name = context.text(node);
             match context.resolver.binding(node, name)? {
-                Binding::Local(_) => Some(Path { name: name.to_string(), root: Some(name.to_string()), fields: Vec::new() }),
+                Binding::Local(_) => Some(Path {
+                    name: name.to_string(),
+                    root: Some(name.to_string()),
+                    fields: Vec::new(),
+                }),
                 Binding::Field(_, declaring, field) => {
                     if field.flags & flag::STATIC != 0 {
                         return None;
                     }
                     let around = enclosing_types(context.resolver.scope, node);
                     let index = context.resolver.index;
-                    let holder = match around.iter().position(|class| index.is_subtype(class, &declaring.name))? {
+                    let holder = match around
+                        .iter()
+                        .position(|class| index.is_subtype(class, &declaring.name))?
+                    {
                         0 => "this",
                         1 => "this$0",
                         _ => return None,
                     };
-                    Some(Path { name: format!("{holder}.{name}"), root: None, fields: vec![(declaring.name.clone(), name.to_string())] })
+                    Some(Path {
+                        name: format!("{holder}.{name}"),
+                        root: None,
+                        fields: vec![(declaring.name.clone(), name.to_string())],
+                    })
                 }
             }
         }
@@ -120,7 +170,11 @@ fn path(context: &Context, node: Node) -> Option<Path> {
             let base = path(context, object)?;
             let mut fields = base.fields;
             fields.push((declaring, name));
-            Some(Path { name: format!("{}.{field}", base.name), root: base.root, fields })
+            Some(Path {
+                name: format!("{}.{field}", base.name),
+                root: base.root,
+                fields,
+            })
         }
         _ => None,
     }

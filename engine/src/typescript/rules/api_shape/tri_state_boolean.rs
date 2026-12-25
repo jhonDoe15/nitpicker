@@ -47,7 +47,10 @@ fn is_absent(node: Node) -> bool {
 }
 
 fn literal_bool(node: Node) -> Option<bool> {
-    let literal = node.node("literal").filter(|_| node.is("TSLiteralType")).filter(|literal| literal.is("Literal"))?;
+    let literal = node
+        .node("literal")
+        .filter(|_| node.is("TSLiteralType"))
+        .filter(|literal| literal.is("Literal"))?;
     match literal.get("value") {
         Value::Bool(value) => Some(value),
         _ => None,
@@ -72,26 +75,45 @@ fn is_tri_state_union(node: Node) -> bool {
 }
 
 fn resolved_type(node: Node) -> Node {
-    let is_promise = node.is("TSTypeReference") && node.node("typeName").and_then(|name| name.name()).as_deref() == Some("Promise");
-    let arguments = node.node("typeArguments").map(|arguments| arguments.nodes("params")).unwrap_or_default();
-    if is_promise && arguments.len() == 1 { bare_type(arguments[0]) } else { node }
+    let is_promise =
+        node.is("TSTypeReference") && node.node("typeName").and_then(|name| name.name()).as_deref() == Some("Promise");
+    let arguments = node
+        .node("typeArguments")
+        .map(|arguments| arguments.nodes("params"))
+        .unwrap_or_default();
+    if is_promise && arguments.len() == 1 {
+        bare_type(arguments[0])
+    } else {
+        node
+    }
 }
 
 fn is_tri_state(annotation: Option<Node>) -> bool {
-    annotation.and_then(|annotation| annotation.node("typeAnnotation")).is_some_and(|kind| is_tri_state_union(resolved_type(bare_type(kind))))
+    annotation
+        .and_then(|annotation| annotation.node("typeAnnotation"))
+        .is_some_and(|kind| is_tri_state_union(resolved_type(bare_type(kind))))
 }
 
 fn annotated_type(node: Node) -> Option<Node> {
-    node.node("typeAnnotation").and_then(|annotation| annotation.node("typeAnnotation")).map(bare_type)
+    node.node("typeAnnotation")
+        .and_then(|annotation| annotation.node("typeAnnotation"))
+        .map(bare_type)
 }
 
 fn is_props_type(node: Node) -> bool {
-    let owner = node.ancestors().find(|ancestor| ancestor.is("TSTypeAliasDeclaration") || ancestor.is("TSInterfaceDeclaration"));
-    owner.and_then(|owner| owner.node("id")).and_then(|id| id.name()).is_some_and(|name| name.ends_with("Props"))
+    let owner = node
+        .ancestors()
+        .find(|ancestor| ancestor.is("TSTypeAliasDeclaration") || ancestor.is("TSInterfaceDeclaration"));
+    owner
+        .and_then(|owner| owner.node("id"))
+        .and_then(|id| id.name())
+        .is_some_and(|name| name.ends_with("Props"))
 }
 
 fn is_override(owner: Option<Node>) -> bool {
-    owner.is_some_and(|owner| owner.is("MethodDefinition") && owner.flag("override") && owner.text("kind").as_deref() != Some("constructor"))
+    owner.is_some_and(|owner| {
+        owner.is("MethodDefinition") && owner.flag("override") && owner.text("kind").as_deref() != Some("constructor")
+    })
 }
 
 fn bare_parameter(mut parameter: Node) -> Node {
@@ -124,9 +146,14 @@ fn function_reports(node: Node, text: &str, found: &mut Vec<(u32, u32, String)>)
         if !bare.is("Identifier") {
             continue;
         }
-        let optional_boolean = bare.flag("optional") && annotated_type(bare).is_some_and(|kind| kind.is("TSBooleanKeyword"));
+        let optional_boolean =
+            bare.flag("optional") && annotated_type(bare).is_some_and(|kind| kind.is("TSBooleanKeyword"));
         if is_tri_state(bare.node("typeAnnotation")) || optional_boolean {
-            found.push((identifier_start(bare, text), bare.end(), message(&format!("`{}`", bare.name().unwrap_or_default()))));
+            found.push((
+                identifier_start(bare, text),
+                bare.end(),
+                message(&format!("`{}`", bare.name().unwrap_or_default())),
+            ));
         }
     }
     if let Some(returned) = node.node("returnType").filter(|returned| is_tri_state(Some(*returned))) {
@@ -135,9 +162,14 @@ fn function_reports(node: Node, text: &str, found: &mut Vec<(u32, u32, String)>)
 }
 
 fn member_reports(node: Node, found: &mut Vec<(u32, u32, String)>) {
-    let optional_boolean = node.flag("optional") && annotated_type(node).is_some_and(|kind| kind.is("TSBooleanKeyword")) && !is_props_type(node);
+    let optional_boolean = node.flag("optional")
+        && annotated_type(node).is_some_and(|kind| kind.is("TSBooleanKeyword"))
+        && !is_props_type(node);
     if is_tri_state(node.node("typeAnnotation")) || optional_boolean {
-        let name = node.node("key").and_then(|key| key.name()).map_or_else(|| "this member".to_string(), |name| name.into_owned());
+        let name = node
+            .node("key")
+            .and_then(|key| key.name())
+            .map_or_else(|| "this member".to_string(), |name| name.into_owned());
         found.push((node.start(), node.end(), message(&format!("`{name}`"))));
     }
 }

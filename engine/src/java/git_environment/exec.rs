@@ -13,8 +13,13 @@ pub fn started<'t>(commands: &Commands<'_, 't>, call: Node<'t>) -> Option<(Vec<W
     }
     let runs = |object: Node| object.kind() == "method_invocation" && call_name(commands.file, object) == "getRuntime";
     let runtime = call.child_by_field_name("object").is_some_and(|object| {
-        let held = (object.kind() == "identifier").then(|| commands.declarator(object)).flatten();
-        runs(held.and_then(|held| held.child_by_field_name("value")).unwrap_or(object))
+        let held = (object.kind() == "identifier")
+            .then(|| commands.declarator(object))
+            .flatten();
+        runs(
+            held.and_then(|held| held.child_by_field_name("value"))
+                .unwrap_or(object),
+        )
     });
     if !runtime {
         return None;
@@ -29,7 +34,9 @@ pub fn started<'t>(commands: &Commands<'_, 't>, call: Node<'t>) -> Option<(Vec<W
         _ => return None,
     };
     let words = match literal_text(commands.file, command) {
-        Some(line) => ["sh", "-c", line.as_str()].map(|word| Word::Known(word.to_string())).to_vec(),
+        Some(line) => ["sh", "-c", line.as_str()]
+            .map(|word| Word::Known(word.to_string()))
+            .to_vec(),
         None => commands.listed(&[command]),
     };
     Some((words, moved))

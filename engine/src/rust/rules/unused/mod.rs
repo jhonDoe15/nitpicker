@@ -47,7 +47,9 @@ impl FileRule for UnusedPublicItem {
     fn finish(&self, _project: &Project, out: &mut Vec<Finding>) {
         for (root, mut items) in std::mem::take(&mut *self.0.lock().expect("lock")) {
             let wanted = Wanted::new(items.iter().map(|item| item.name.as_str()));
-            let Some(names) = Names::of(&root, &wanted) else { continue };
+            let Some(names) = Names::of(&root, &wanted) else {
+                continue;
+            };
             items.retain(|item| names.only_in(item));
             items.sort_by(|left, right| {
                 (&left.finding.file, left.finding.line).cmp(&(&right.finding.file, right.finding.line))

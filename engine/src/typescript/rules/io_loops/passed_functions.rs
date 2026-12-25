@@ -24,7 +24,9 @@ pub struct Passed<'v> {
 
 /// The argument of a per-item method that names a function, with what the method iterates.
 fn named_argument(call: Node) -> Option<(Node, Node)> {
-    let callee = call.node("callee").filter(|callee| call.is("CallExpression") && callee.is("MemberExpression"))?;
+    let callee = call
+        .node("callee")
+        .filter(|callee| call.is("CallExpression") && callee.is("MemberExpression"))?;
     let method = name_of(callee.node("property"))?;
     let argument = call.nodes("arguments").first().copied()?;
     let named = argument.is("Identifier") || argument.is("MemberExpression") || is_bind_call(argument);
@@ -32,17 +34,26 @@ fn named_argument(call: Node) -> Option<(Node, Node)> {
 }
 
 fn target_of(argument: Node) -> Option<Node> {
-    if is_bind_call(argument) { argument.node("callee")?.node("object") } else { Some(argument) }
+    if is_bind_call(argument) {
+        argument.node("callee")?.node("object")
+    } else {
+        Some(argument)
+    }
 }
 
 /// `takesParts`: the function takes a list, or a part made by a chunk helper that isn't a piece of text.
 fn takes_parts(types: &mut Types, scopes: &Scopes, function: &At, iterated: Node) -> Option<bool> {
     let parameters = function.listed("parameters");
-    let Some(name) = parameters.first().and_then(|parameter| parameter.child("name")) else { return Some(false) };
+    let Some(name) = parameters.first().and_then(|parameter| parameter.child("name")) else {
+        return Some(false);
+    };
     let found = types.type_of(&name.handle())?;
     let kind = types.non_nullable(&found)?;
-    let members =
-        if kind.flags & type_flags::UNION == 0 { vec![kind.clone()] } else { types.parts(&kind).as_ref().clone() };
+    let members = if kind.flags & type_flags::UNION == 0 {
+        vec![kind.clone()]
+    } else {
+        types.parts(&kind).as_ref().clone()
+    };
     let is_text = members.iter().all(|member| member.flags & type_flags::STRING_LIKE != 0);
     Some(members.iter().all(|member| types.is_array_type(member)) || (!is_text && holds_parts(scopes, iterated)))
 }
@@ -55,14 +66,20 @@ pub fn passed_function<'v>(
     text: &str,
     call: Node<'v>,
 ) -> Option<Option<Passed<'v>>> {
-    let Some((node, iterated)) = named_argument(call) else { return Some(None) };
-    let Some(target) = target_of(node) else { return Some(None) };
+    let Some((node, iterated)) = named_argument(call) else {
+        return Some(None);
+    };
+    let Some(target) = target_of(node) else {
+        return Some(None);
+    };
     if !is_iteration_callback(types, node)? {
         return Some(None);
     }
     let mut types = types.borrow_mut();
     let compiler = compiler_node(&mut types, target)?;
-    let Some(function) = referenced_function(&mut types, &compiler) else { return Some(None) };
+    let Some(function) = referenced_function(&mut types, &compiler) else {
+        return Some(None);
+    };
     let name = &text[target.start() as usize..target.end() as usize];
     let effects = state.reference_effects(&mut types, &compiler, name);
     if effects.is_empty() || takes_parts(&mut types, scopes, &function, iterated)? {
@@ -73,5 +90,9 @@ pub fn passed_function<'v>(
     if result.is_some_and(|result| is_query_builder(&mut types, &result)) {
         return Some(None);
     }
-    Some(Some(Passed { node, effects, concurrent }))
+    Some(Some(Passed {
+        node,
+        effects,
+        concurrent,
+    }))
 }

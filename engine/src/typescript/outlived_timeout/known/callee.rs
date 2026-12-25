@@ -30,7 +30,9 @@ pub enum Callee<'w> {
 
 impl<'w> World<'w> {
     pub fn callee(&self, call: At<'w>) -> Callee<'w> {
-        let Some(callee) = call.callee() else { return Callee::Unknown };
+        let Some(callee) = call.callee() else {
+            return Callee::Unknown;
+        };
         match self.value(callee) {
             Value::Code(code) if code.is_function() => Callee::Own(code),
             Value::Package { package, path } => Callee::Package { package, path },
@@ -51,7 +53,10 @@ impl<'w> World<'w> {
     fn method(&self, callee: At<'w>) -> Option<Callee<'w>> {
         let (mut from, mut names) = (callee, Vec::new());
         if let Some(thing) = self.thing(callee).filter(|thing| thing.lib != Lib::Own) {
-            return Some(Callee::Method { thing, names: vec!["()"] });
+            return Some(Callee::Method {
+                thing,
+                names: vec!["()"],
+            });
         }
         while self.step(1) {
             let object = match from.member() {
@@ -81,13 +86,18 @@ impl<'w> World<'w> {
 
     /// The name of what a call runs, as it is written, without long arguments on the way.
     pub fn called(&self, call: At<'w>) -> String {
-        let Some(callee) = call.callee() else { return String::new() };
+        let Some(callee) = call.callee() else {
+            return String::new();
+        };
         let mut text = callee.text().to_string();
         let mut inner = callee;
         while let Some(object) = inner.member().map(|(object, _)| object).or_else(|| inner.callee()) {
-            let given = object
-                .callee()
-                .map(|name| (object.text(), &object.text()[name.text().len().min(object.text().len())..]));
+            let given = object.callee().map(|name| {
+                (
+                    object.text(),
+                    &object.text()[name.text().len().min(object.text().len())..],
+                )
+            });
             if let Some((_, arguments)) = given.filter(|(_, arguments)| arguments.len() > MAX_ARGUMENTS) {
                 text = text.replace(arguments, "(..)");
             }

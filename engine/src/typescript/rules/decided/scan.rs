@@ -1,16 +1,16 @@
 //! What one file's walk shares: the tree, its scopes, the compiler's answers, the effects found so far, and
 //! the facts each function captures where it is created.
-use crate::typescript::rules::support::nodes::is_function;
 use super::effects::Effects;
 use super::facts::Fact;
+use crate::typescript::ParsedFile;
+use crate::typescript::rules::logic_terms::ValueModel;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in_value};
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
-use crate::typescript::rules::logic_terms::ValueModel;
 use crate::typescript::types::tables::{symbol_flags, type_flags};
-use crate::typescript::ParsedFile;
 use oxc_semantic::Semantic;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -58,20 +58,36 @@ fn walk<'v>(root: Node<'v>, enters: &dyn Fn(Node<'v>) -> bool) -> Vec<Node<'v>> 
 
 /// `patternNames`: every identifier written in the pattern, type annotations and defaults too.
 pub fn pattern_names(pattern: Node) -> Vec<String> {
-    inside(pattern).into_iter().filter(|node| node.is("Identifier")).filter_map(|node| node.name().map(|name| name.into_owned())).collect()
+    inside(pattern)
+        .into_iter()
+        .filter(|node| node.is("Identifier"))
+        .filter_map(|node| node.name().map(|name| name.into_owned()))
+        .collect()
 }
 
 impl<'s, 'a> Scan<'s, 'a> {
-    pub fn new(view: &'s View, scopes: &'s Scopes<'a, 's>, semantic: &'s Semantic<'a>, file: &'s ParsedFile<'a>, types: Option<&'s RefCell<Types>>) -> Scan<'s, 'a> {
+    pub fn new(
+        view: &'s View,
+        scopes: &'s Scopes<'a, 's>,
+        semantic: &'s Semantic<'a>,
+        file: &'s ParsedFile<'a>,
+        types: Option<&'s RefCell<Types>>,
+    ) -> Scan<'s, 'a> {
         let scoping = semantic.scoping();
         let mut reassigned = HashSet::new();
         for symbol in scoping.symbol_ids() {
-            let written = scoping.get_resolved_references(symbol).any(|reference| reference.is_write());
+            let written = scoping
+                .get_resolved_references(symbol)
+                .any(|reference| reference.is_write());
             if written || scoping.symbol_flags(symbol).is_import() {
                 reassigned.insert(scoping.symbol_name(symbol).to_string());
             }
         }
-        let unresolved = scoping.root_unresolved_references().keys().map(|name| name.to_string()).collect();
+        let unresolved = scoping
+            .root_unresolved_references()
+            .keys()
+            .map(|name| name.to_string())
+            .collect();
         let scan = Scan {
             view,
             scopes,
@@ -91,7 +107,10 @@ impl<'s, 'a> Scan<'s, 'a> {
     }
 
     pub fn text(&self, node: Node) -> &'s str {
-        self.file.text.get(node.start() as usize..node.end() as usize).unwrap_or_default()
+        self.file
+            .text
+            .get(node.start() as usize..node.end() as usize)
+            .unwrap_or_default()
     }
 
     pub fn line(&self, node: Node) -> String {
@@ -124,18 +143,33 @@ impl<'s, 'a> Scan<'s, 'a> {
         if is_built_in_value(name) {
             return true;
         }
-        let Some(identifier) = through.into_iter().next() else { return false };
-        let Some(mut types) = self.types.map(RefCell::borrow_mut) else { return false };
-        let Some(handle) = types.handle_at(None, identifier.start(), identifier.end()) else { return false };
+        let Some(identifier) = through.into_iter().next() else {
+            return false;
+        };
+        let Some(mut types) = self.types.map(RefCell::borrow_mut) else {
+            return false;
+        };
+        let Some(handle) = types.handle_at(None, identifier.start(), identifier.end()) else {
+            return false;
+        };
         let found = types.session.symbol_at(&handle);
-        let Some(symbol) = types.answered(found.map(Some)).flatten() else { return false };
-        symbol.declarations.iter().any(|declaration| types.file_kind(declaration).default_library)
+        let Some(symbol) = types.answered(found.map(Some)).flatten() else {
+            return false;
+        };
+        symbol
+            .declarations
+            .iter()
+            .any(|declaration| types.file_kind(declaration).default_library)
     }
 
     /// The parts of the type at a node when it is a union, or the type alone (`partsOf`).
     pub fn type_parts(&self, node: Node) -> Vec<Type> {
-        let Some(mut types) = self.types.map(RefCell::borrow_mut) else { return Vec::new() };
-        let Some(kind) = types.type_at(node.start(), node.end()) else { return Vec::new() };
+        let Some(mut types) = self.types.map(RefCell::borrow_mut) else {
+            return Vec::new();
+        };
+        let Some(kind) = types.type_at(node.start(), node.end()) else {
+            return Vec::new();
+        };
         if kind.flags & type_flags::UNION == 0 {
             return vec![kind];
         }
@@ -143,8 +177,12 @@ impl<'s, 'a> Scan<'s, 'a> {
     }
 
     pub fn is_union(&self, node: Node) -> bool {
-        let Some(mut types) = self.types.map(RefCell::borrow_mut) else { return false };
-        types.type_at(node.start(), node.end()).is_some_and(|kind| kind.flags & type_flags::UNION != 0)
+        let Some(mut types) = self.types.map(RefCell::borrow_mut) else {
+            return false;
+        };
+        types
+            .type_at(node.start(), node.end())
+            .is_some_and(|kind| kind.flags & type_flags::UNION != 0)
     }
 
     /// Whether every part of the node's type has one of the flags.
@@ -156,8 +194,14 @@ impl<'s, 'a> Scan<'s, 'a> {
     /// by the type checker may run code or change. A read through an index signature is not plain: TypeScript 7
     /// answers it with the signature's `__index` symbol where TypeScript 6 answers none.
     fn ask_plain_properties(&self) {
-        let Some(mut types) = self.types.map(RefCell::borrow_mut) else { return };
-        let reads: Vec<Node> = self.view.nodes().filter(|node| super::is_read_of_property(*node)).collect();
+        let Some(mut types) = self.types.map(RefCell::borrow_mut) else {
+            return;
+        };
+        let reads: Vec<Node> = self
+            .view
+            .nodes()
+            .filter(|node| super::is_read_of_property(*node))
+            .collect();
         let mut asked = Vec::new();
         let mut handles = Vec::new();
         for read in reads {
@@ -179,7 +223,10 @@ impl<'s, 'a> Scan<'s, 'a> {
         for (index, symbol) in asked.into_iter().zip(symbols) {
             let named = symbol.filter(|symbol| symbol.name != "__index");
             let flags = named.map_or(0, |symbol| symbol.flags);
-            plain.insert(index, flags & symbol_flags::PROPERTY != 0 && flags & symbol_flags::ACCESSOR == 0);
+            plain.insert(
+                index,
+                flags & symbol_flags::PROPERTY != 0 && flags & symbol_flags::ACCESSOR == 0,
+            );
         }
     }
 
@@ -194,7 +241,10 @@ impl<'s, 'a> Scan<'s, 'a> {
             return Vec::new();
         }
         let plain = self.plain.borrow();
-        inside(root).into_iter().filter(|node| super::is_read_of_property(*node) && !plain.get(&node.index).copied().unwrap_or(false)).collect()
+        inside(root)
+            .into_iter()
+            .filter(|node| super::is_read_of_property(*node) && !plain.get(&node.index).copied().unwrap_or(false))
+            .collect()
     }
 }
 
@@ -215,15 +265,31 @@ const INDEX_SEARCHES: [(&str, &[Holder]); 5] = [
 
 fn is_typed_array(name: &str) -> bool {
     let name = name.strip_prefix("Big").unwrap_or(name);
-    let Some(rest) = ["Int", "Uint", "Float"].iter().find_map(|prefix| name.strip_prefix(prefix)) else { return false };
+    let Some(rest) = ["Int", "Uint", "Float"]
+        .iter()
+        .find_map(|prefix| name.strip_prefix(prefix))
+    else {
+        return false;
+    };
     let digits = rest.chars().take_while(char::is_ascii_digit).count();
     digits > 0 && matches!(&rest[digits..], "Array" | "ClampedArray")
 }
 
 fn is_math(call: Node, name: &str) -> bool {
-    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed")) else { return false };
-    let object = callee.node("object").filter(|object| object.is("Identifier")).and_then(|object| object.name());
-    let property = callee.node("property").filter(|property| property.is("Identifier")).and_then(|property| property.name());
+    let Some(callee) = call
+        .node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))
+    else {
+        return false;
+    };
+    let object = callee
+        .node("object")
+        .filter(|object| object.is("Identifier"))
+        .and_then(|object| object.name());
+    let property = callee
+        .node("property")
+        .filter(|property| property.is("Identifier"))
+        .and_then(|property| property.name());
     object.as_deref() == Some("Math") && property.as_deref() == Some(name)
 }
 
@@ -245,7 +311,10 @@ impl<'s> Scan<'s, '_> {
 
     /// `kindOf`: what every part of the object's non-nullable type holds, when they agree.
     fn holder_of(&self, object: Node) -> Option<Holder> {
-        let parts = self.types?.borrow_mut().non_nullable_members(object.start(), object.end())?;
+        let parts = self
+            .types?
+            .borrow_mut()
+            .non_nullable_members(object.start(), object.end())?;
         let mut kinds: Vec<Option<Holder>> = Vec::new();
         for part in &parts {
             let kind = self.holder_of_part(part);
@@ -268,9 +337,22 @@ impl<'s> Scan<'s, '_> {
     }
 
     fn is_index_search(&self, call: Node) -> bool {
-        let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed")) else { return false };
-        let Some(name) = callee.node("property").filter(|property| property.is("Identifier")).and_then(|property| property.name()) else { return false };
-        let Some((_, kinds)) = INDEX_SEARCHES.iter().find(|(search, _)| *search == name) else { return false };
+        let Some(callee) = call
+            .node("callee")
+            .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))
+        else {
+            return false;
+        };
+        let Some(name) = callee
+            .node("property")
+            .filter(|property| property.is("Identifier"))
+            .and_then(|property| property.name())
+        else {
+            return false;
+        };
+        let Some((_, kinds)) = INDEX_SEARCHES.iter().find(|(search, _)| *search == name) else {
+            return false;
+        };
         let kind = callee.node("object").and_then(|object| self.holder_of(object));
         kind.is_some_and(|kind| kinds.contains(&kind))
     }

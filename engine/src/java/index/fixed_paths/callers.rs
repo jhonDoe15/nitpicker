@@ -1,7 +1,7 @@
-use crate::java::helpers::arguments;
 use super::constants::{all_fixed, assigned};
 use super::source::Source;
 use crate::java::bytecode::descriptor::argument_count;
+use crate::java::helpers::arguments;
 use crate::java::index::query::{Answer, View};
 use crate::java::index::summary::{Kind, Role, Symbol};
 use crate::java::index::unused_methods::framework::{harmless_on_method, harmless_on_type};
@@ -21,7 +21,11 @@ pub struct Callers<'v, 'i> {
 
 impl<'v, 'i> Callers<'v, 'i> {
     pub fn new(view: &'v View<'i>) -> Self {
-        Callers { view, sources: RefCell::default(), known: RefCell::default() }
+        Callers {
+            view,
+            sources: RefCell::default(),
+            known: RefCell::default(),
+        }
     }
 
     pub fn source(&self, path: &str) -> Option<Rc<Source>> {
@@ -38,8 +42,13 @@ impl<'v, 'i> Callers<'v, 'i> {
         let owner = self.view.type_of(names.find(&source.owner(method))?)?;
         let (name, arity) = (source.name(method), source.parameters(method).len());
         let mut found = owner.members.iter().map(|member| member.name).filter(|member| {
-            let signature = names.text(*member).split_once('#').map_or("", |(_, signature)| signature);
-            signature.strip_prefix(name).is_some_and(|desc| desc.starts_with('(') && argument_count(desc) == arity)
+            let signature = names
+                .text(*member)
+                .split_once('#')
+                .map_or("", |(_, signature)| signature);
+            signature
+                .strip_prefix(name)
+                .is_some_and(|desc| desc.starts_with('(') && argument_count(desc) == arity)
         });
         found.next().filter(|_| found.next().is_none())
     }
@@ -62,15 +71,24 @@ impl<'v, 'i> Callers<'v, 'i> {
         let declaring = view.type_of(names.find(owner)?)?;
         let member = declaring.members.iter().find(|member| member.name == method)?;
         let inherited = member.access & (PRIVATE | STATIC) == 0;
-        if inherited && !self.family_closed(declaring.name) || member.access & VARARGS != 0 || name.starts_with("set") || !self.closed(method) {
+        if inherited && !self.family_closed(declaring.name)
+            || member.access & VARARGS != 0
+            || name.starts_with("set")
+            || !self.closed(method)
+        {
             return None;
         }
         let own = self.source(&declaring.source.as_ref()?.to_string_lossy())?;
-        let written = own.nodes("method_declaration").into_iter().find(|node| self.symbol(&own, *node) == Some(method))?;
+        let written = own
+            .nodes("method_declaration")
+            .into_iter()
+            .find(|node| self.symbol(&own, *node) == Some(method))?;
         if assigned(&own, written, (*own.parameters(written).get(at)?)?) {
             return None;
         }
-        let Answer::Known(users) = view.users(method) else { return None };
+        let Answer::Known(users) = view.users(method) else {
+            return None;
+        };
         let mut files = BTreeSet::new();
         for user in users.iter().filter(|user| user.role != Role::Test) {
             let from = names.text(user.from).split('#').next()?;
@@ -85,14 +103,19 @@ impl<'v, 'i> Callers<'v, 'i> {
     }
 
     fn closed(&self, method: Symbol) -> bool {
-        std::iter::once(method).chain(self.view.overridden(method)).all(|found| self.called_by_code_only(found) == Some(true))
+        std::iter::once(method)
+            .chain(self.view.overridden(method))
+            .all(|found| self.called_by_code_only(found) == Some(true))
     }
 
     fn called_by_code_only(&self, method: Symbol) -> Option<bool> {
         let (view, names) = (self.view, &self.view.index.names);
         let owner = view.type_of(names.find(names.text(method).split('#').next()?)?)?;
         let member = owner.members.iter().find(|member| member.name == method)?;
-        let harmless = member.annotations.iter().all(|annotation| harmless_on_method(names.text(*annotation)));
+        let harmless = member
+            .annotations
+            .iter()
+            .all(|annotation| harmless_on_method(names.text(*annotation)));
         let closed = view.published(method) == Answer::Known(false) && !view.named(method);
         Some(closed && harmless && self.plain_type(owner.name))
     }
@@ -104,13 +127,22 @@ impl<'v, 'i> Callers<'v, 'i> {
     }
 
     fn family_closed(&self, declaring: Symbol) -> bool {
-        let Answer::Known(below) = self.view.subtypes(declaring) else { return false };
-        std::iter::once(declaring).chain(below).all(|name| self.plain_type(name) && !self.view.extends_outside(name))
+        let Answer::Known(below) = self.view.subtypes(declaring) else {
+            return false;
+        };
+        std::iter::once(declaring)
+            .chain(below)
+            .all(|name| self.plain_type(name) && !self.view.extends_outside(name))
     }
 
     fn calls_fixed(&self, path: &str, (name, arity): (&str, usize), at: usize) -> bool {
         let Some(source) = self.source(path) else { return false };
-        let last = |node: Node| source.identifiers(node).last().is_some_and(|part| source.text(*part) == name);
+        let last = |node: Node| {
+            source
+                .identifiers(node)
+                .last()
+                .is_some_and(|part| source.text(*part) == name)
+        };
         let referenced = source.nodes("method_reference").into_iter().any(last);
         let calls: Vec<Vec<Node>> = source
             .nodes("method_invocation")
@@ -119,7 +151,14 @@ impl<'v, 'i> Callers<'v, 'i> {
             .map(arguments)
             .filter(|arguments| arguments.len() == arity)
             .collect();
-        let given = |method: Node, at: usize| self.symbol(&source, method).is_some_and(|method| self.fixed(method, at));
-        !referenced && !calls.is_empty() && calls.iter().all(|arguments| all_fixed(self, &source, arguments[at], &given))
+        let given = |method: Node, at: usize| {
+            self.symbol(&source, method)
+                .is_some_and(|method| self.fixed(method, at))
+        };
+        !referenced
+            && !calls.is_empty()
+            && calls
+                .iter()
+                .all(|arguments| all_fixed(self, &source, arguments[at], &given))
     }
 }

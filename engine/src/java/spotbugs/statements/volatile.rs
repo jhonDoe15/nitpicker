@@ -5,9 +5,9 @@
 //! VO_VOLATILE_REFERENCE_TO_ARRAY: a volatile field that holds an array, when the field is written and every write in
 //! the file is in a field initializer, a constructor or an initializer block. A field that is never written, or that a
 //! method or lambda writes too, is silent.
-use crate::engine::source::Up;
 use super::super::observed::field_key;
 use super::super::{Context, names};
+use crate::engine::source::Up;
 use crate::engine::source::{children, parent, walk};
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::{Type, flag};
@@ -20,7 +20,10 @@ fn in_setup(node: Node) -> bool {
     while let Some(holder) = current.up() {
         match holder.kind() {
             "lambda_expression" | "method_declaration" | "class_body" => return false,
-            "constructor_declaration" | "compact_constructor_declaration" | "static_initializer" | "field_declaration" => return true,
+            "constructor_declaration"
+            | "compact_constructor_declaration"
+            | "static_initializer"
+            | "field_declaration" => return true,
             "block" if holder.up().is_some_and(|outer| outer.kind() == "class_body") => return true,
             _ => current = holder,
         }
@@ -30,18 +33,40 @@ fn in_setup(node: Node) -> bool {
 
 /// Reports each volatile array field of the class that is only written during setup.
 pub fn arrays(context: &Context, class: Node) {
-    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { return };
-    let Some(body) = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body")) else { return };
+    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else {
+        return;
+    };
+    let Some(body) = class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
+    else {
+        return;
+    };
     let mut fields = Vec::new();
-    for member in children(body).into_iter().filter(|member| member.kind() == "field_declaration") {
-        let volatile = children(member).into_iter().filter(|part| part.kind() == "modifiers").flat_map(children).any(|part| context.text(part) == "volatile");
-        let array_type = member.child_by_field_name("type").is_some_and(|kind| kind.kind() == "array_type");
+    for member in children(body)
+        .into_iter()
+        .filter(|member| member.kind() == "field_declaration")
+    {
+        let volatile = children(member)
+            .into_iter()
+            .filter(|part| part.kind() == "modifiers")
+            .flat_map(children)
+            .any(|part| context.text(part) == "volatile");
+        let array_type = member
+            .child_by_field_name("type")
+            .is_some_and(|kind| kind.kind() == "array_type");
         if !volatile {
             continue;
         }
-        for declarator in children(member).into_iter().filter(|part| part.kind() == "variable_declarator") {
+        for declarator in children(member)
+            .into_iter()
+            .filter(|part| part.kind() == "variable_declarator")
+        {
             let dimensions = declarator.child_by_field_name("dimensions").is_some();
-            if let Some(name) = declarator.child_by_field_name("name").filter(|_| array_type || dimensions) {
+            if let Some(name) = declarator
+                .child_by_field_name("name")
+                .filter(|_| array_type || dimensions)
+            {
                 fields.push((declarator, context.text(name).to_string()));
             }
         }
@@ -53,12 +78,22 @@ pub fn arrays(context: &Context, class: Node) {
     let mut writes: std::collections::HashMap<String, (bool, bool)> = std::collections::HashMap::new();
     walk(context.file.tree.root_node(), |node| {
         let name = match node.kind() {
-            "variable_declarator" if node.child_by_field_name("value").is_some() && node.up().is_some_and(|holder| holder.kind() == "field_declaration") => {
-                let ours = node.up().and_then(|field| field.up()).is_some_and(|holder| holder.id() == body.id());
-                node.child_by_field_name("name").filter(|_| ours).map(|name| context.text(name).to_string())
+            "variable_declarator"
+                if node.child_by_field_name("value").is_some()
+                    && node.up().is_some_and(|holder| holder.kind() == "field_declaration") =>
+            {
+                let ours = node
+                    .up()
+                    .and_then(|field| field.up())
+                    .is_some_and(|holder| holder.id() == body.id());
+                node.child_by_field_name("name")
+                    .filter(|_| ours)
+                    .map(|name| context.text(name).to_string())
             }
             "assignment_expression" => {
-                let key = node.child_by_field_name("left").and_then(|left| field_key(context, left));
+                let key = node
+                    .child_by_field_name("left")
+                    .and_then(|left| field_key(context, left));
                 key.filter(|key| key.0 == own).map(|key| key.1)
             }
             _ => None,
@@ -76,7 +111,15 @@ pub fn arrays(context: &Context, class: Node) {
         let shown = format!("{}.{name}", names::binary(context, &own));
         let message = format!("{shown} is a volatile reference to an array; the array elements are non-volatile");
         let place = super::super::place::member(context, &own, &name);
-        context.report_listed("VO_VOLATILE_REFERENCE_TO_ARRAY", declarator, 0, message, place, 2, vec![shown]);
+        context.report_listed(
+            "VO_VOLATILE_REFERENCE_TO_ARRAY",
+            declarator,
+            0,
+            message,
+            place,
+            2,
+            vec![shown],
+        );
     }
 }
 
@@ -112,7 +155,11 @@ fn one(context: &Context, value: Node, long: bool) -> bool {
     let named = match value.kind() {
         "identifier" | "field_access" => {
             let key = field_key(context, value).filter(|_| context.resolver.constant_field(value));
-            let stored = key.and_then(|key| super::super::observed::field_stores(context).get(&key).and_then(|values| values.first().copied()));
+            let stored = key.and_then(|key| {
+                super::super::observed::field_stores(context)
+                    .get(&key)
+                    .and_then(|values| values.first().copied())
+            });
             stored.map(|stored| context.text(unwrap(stored)).replace(char::is_whitespace, ""))
         }
         _ => None,
@@ -130,15 +177,28 @@ fn field_of<'a>(context: &Context<'a>, key: &(String, String)) -> Option<&'a cra
 /// a lambda whose method returns nothing.
 fn unused(context: &Context, node: Node) -> bool {
     parent(node).is_some_and(|holder| match holder.kind() {
-        "lambda_expression" => holder.child_by_field_name("body").is_some_and(|body| body.id() == node.id()) && {
-            let target = context.resolver.lambda_target(holder);
-            let method = target.and_then(|target| context.resolver.index.functional_method(&target.erased().name()).map(|(_, method)| method.returns.clone()));
-            method == Some(Type::Primitive("void"))
-        },
+        "lambda_expression" => {
+            holder
+                .child_by_field_name("body")
+                .is_some_and(|body| body.id() == node.id())
+                && {
+                    let target = context.resolver.lambda_target(holder);
+                    let method = target.and_then(|target| {
+                        context
+                            .resolver
+                            .index
+                            .functional_method(&target.erased().name())
+                            .map(|(_, method)| method.returns.clone())
+                    });
+                    method == Some(Type::Primitive("void"))
+                }
+        }
         "expression_statement" => true,
         "for_statement" => holder.child_by_field_name("update").is_some_and(|_| {
             let mut cursor = holder.walk();
-            holder.children_by_field_name("update", &mut cursor).any(|update| update.id() == node.id())
+            holder
+                .children_by_field_name("update", &mut cursor)
+                .any(|update| update.id() == node.id())
         }),
         _ => false,
     })
@@ -156,12 +216,31 @@ pub fn check(context: &Context, node: Node, label: &str) {
     if field.flags & flag::STATIC != 0 || !matches!(field.kind, Type::Primitive("int" | "long")) {
         return;
     }
-    let at = parent(node).filter(|holder| holder.kind() == "expression_statement").unwrap_or(node);
-    let message = format!("Increment of volatile field {}.{} in {label}", names::binary(context, &key.0), key.1);
+    let at = parent(node)
+        .filter(|holder| holder.kind() == "expression_statement")
+        .unwrap_or(node);
+    let message = format!(
+        "Increment of volatile field {}.{} in {label}",
+        names::binary(context, &key.0),
+        key.1
+    );
     // SpotBugs names the field under the class whose method makes the increment, not the class that declares it.
     let signature = label.split('(').next().unwrap_or_default();
-    let accessing = signature.strip_prefix("new ").unwrap_or_else(|| signature.rsplit_once('.').map_or("", |(class, _)| class));
+    let accessing = signature
+        .strip_prefix("new ")
+        .unwrap_or_else(|| signature.rsplit_once('.').map_or("", |(class, _)| class));
     let place = format!("member:{accessing}.{}", key.1);
-    let arguments = vec![format!("{}.{}", names::binary(context, &key.0), key.1), label.to_string()];
-    context.report_listed("VO_VOLATILE_INCREMENT", at, context.line(at), message, place, 2, arguments);
+    let arguments = vec![
+        format!("{}.{}", names::binary(context, &key.0), key.1),
+        label.to_string(),
+    ];
+    context.report_listed(
+        "VO_VOLATILE_INCREMENT",
+        at,
+        context.line(at),
+        message,
+        place,
+        2,
+        arguments,
+    );
 }

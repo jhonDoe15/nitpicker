@@ -52,7 +52,11 @@ pub fn copy(graph: &mut Graph, factory: &mut Factory, source: &Nfa) -> Result<Nf
             graph.link(translated, target, &via);
         }
     }
-    let mut result = Nfa { initial, finals, max: source.max };
+    let mut result = Nfa {
+        initial,
+        finals,
+        max: source.max,
+    };
     normalize(graph, factory, &mut result)?;
     Ok(result)
 }
@@ -120,7 +124,11 @@ pub fn union_copy(graph: &mut Graph, base: &mut Nfa, other: &Nfa) -> Result<(), 
 /// `baseUnion`.
 pub fn union(graph: &mut Graph, base: &mut Nfa, alternative: &Nfa) {
     for last in &alternative.finals {
-        base.add_final(if *last == alternative.initial { base.initial } else { *last });
+        base.add_final(if *last == alternative.initial {
+            base.initial
+        } else {
+            *last
+        });
     }
     for (to, via) in graph.nodes[alternative.initial].out.0.clone() {
         graph.link(base.initial, to, &via);
@@ -161,8 +169,12 @@ fn merge_prefixes(graph: &mut Graph, base: &mut Nfa) {
         if graph.nodes[node].out.len() < 2 {
             continue;
         }
-        let mut candidates: Vec<State> =
-            graph.nodes[node].out.keys().into_iter().filter(|to| graph.nodes[*to].inc.len() == 1).collect();
+        let mut candidates: Vec<State> = graph.nodes[node]
+            .out
+            .keys()
+            .into_iter()
+            .filter(|to| graph.nodes[*to].inc.len() == 1)
+            .collect();
         while candidates.len() >= 2 {
             let current = candidates.pop().unwrap_or(node);
             let current_set = graph.nodes[node].out.get(current).cloned();
@@ -188,14 +200,22 @@ fn merge_prefixes(graph: &mut Graph, base: &mut Nfa) {
 }
 
 fn merge_suffixes(graph: &mut Graph, base: &mut Nfa) {
-    let mut suffixes: Vec<State> =
-        base.finals.iter().copied().filter(|last| graph.nodes[*last].out.is_empty()).collect();
+    let mut suffixes: Vec<State> = base
+        .finals
+        .iter()
+        .copied()
+        .filter(|last| graph.nodes[*last].out.is_empty())
+        .collect();
     while let Some(node) = suffixes.pop() {
         if graph.nodes[node].inc.len() < 2 {
             continue;
         }
-        let mut candidates: Vec<State> =
-            graph.nodes[node].inc.keys().into_iter().filter(|from| graph.nodes[*from].out.len() == 1).collect();
+        let mut candidates: Vec<State> = graph.nodes[node]
+            .inc
+            .keys()
+            .into_iter()
+            .filter(|from| graph.nodes[*from].out.len() == 1)
+            .collect();
         while candidates.len() >= 2 {
             let current = candidates.pop().unwrap_or(node);
             let current_set = graph.nodes[node].inc.get(current).cloned();

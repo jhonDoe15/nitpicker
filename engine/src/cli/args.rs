@@ -10,7 +10,10 @@ pub struct Args {
 
 impl Args {
     pub fn new(command: &'static str, args: &[String]) -> Args {
-        Args { command, rest: args.iter().cloned().collect() }
+        Args {
+            command,
+            rest: args.iter().cloned().collect(),
+        }
     }
 
     pub fn next(&mut self) -> Option<String> {
@@ -19,12 +22,16 @@ impl Args {
 
     /// The value after `flag`.
     pub fn value(&mut self, flag: &str) -> String {
-        self.rest.pop_front().unwrap_or_else(|| fail(&format!("{}: {flag} needs a value", self.command)))
+        self.rest
+            .pop_front()
+            .unwrap_or_else(|| fail(&format!("{}: {flag} needs a value", self.command)))
     }
 
     pub fn number<T: FromStr>(&mut self, flag: &str) -> T {
         let value = self.value(flag);
-        value.parse().unwrap_or_else(|_| fail(&format!("{}: {flag} needs a number, not {value:?}", self.command)))
+        value
+            .parse()
+            .unwrap_or_else(|_| fail(&format!("{}: {flag} needs a number, not {value:?}", self.command)))
     }
 
     /// The paths a flag names: the lines of the file it names, or, when no such file exists, the value itself split
@@ -42,7 +49,10 @@ impl Args {
     }
 
     pub fn unknown(&self, argument: &str) -> ! {
-        fail(&format!("{}: unknown argument {argument} (`nitpicker-engine {} --help` lists the flags)", self.command, self.command))
+        fail(&format!(
+            "{}: unknown argument {argument} (`nitpicker-engine {} --help` lists the flags)",
+            self.command, self.command
+        ))
     }
 
     pub fn required<T>(&self, value: Option<T>, flag: &str) -> T {
@@ -55,9 +65,18 @@ impl Args {
 pub fn path_list(value: String) -> Vec<std::path::PathBuf> {
     let lines: Vec<String> = match std::fs::read_to_string(&value) {
         Ok(listed) => listed.lines().map(String::from).collect(),
-        Err(_) => value.lines().flat_map(std::env::split_paths).map(|entry| entry.display().to_string()).collect(),
+        Err(_) => value
+            .lines()
+            .flat_map(std::env::split_paths)
+            .map(|entry| entry.display().to_string())
+            .collect(),
     };
-    lines.iter().map(|entry| entry.trim()).filter(|entry| !entry.is_empty()).map(std::path::PathBuf::from).collect()
+    lines
+        .iter()
+        .map(|entry| entry.trim())
+        .filter(|entry| !entry.is_empty())
+        .map(std::path::PathBuf::from)
+        .collect()
 }
 
 /// Exit status of a finished run.
@@ -84,7 +103,11 @@ pub fn read_bytes(path: &str) -> Vec<u8> {
 
 /// The non-empty lines of a list file.
 pub fn lines(path: &str) -> Vec<String> {
-    read(path).lines().filter(|line| !line.is_empty()).map(String::from).collect()
+    read(path)
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 pub fn write(path: &str, text: &str) {
@@ -96,7 +119,9 @@ pub fn write(path: &str, text: &str) {
 pub fn sink(out: Option<&str>) -> Box<dyn Write> {
     crate::engine::cancel::before_write();
     match out {
-        Some(path) => Box::new(std::io::BufWriter::new(std::fs::File::create(path).unwrap_or_else(|problem| fail(&format!("cannot write {path}: {problem}"))))),
+        Some(path) => Box::new(std::io::BufWriter::new(
+            std::fs::File::create(path).unwrap_or_else(|problem| fail(&format!("cannot write {path}: {problem}"))),
+        )),
         None => Box::new(std::io::BufWriter::new(std::io::stdout().lock())),
     }
 }
@@ -128,7 +153,10 @@ mod tests {
 
     #[test]
     fn a_written_list_splits_at_the_platform_separator() {
-        let joined = std::env::join_paths(["a.jar", "b"]).expect("join").into_string().expect("text");
+        let joined = std::env::join_paths(["a.jar", "b"])
+            .expect("join")
+            .into_string()
+            .expect("text");
         let expected = vec![PathBuf::from("a.jar"), PathBuf::from("b"), PathBuf::from("c.jar")];
         assert_eq!(path_list(format!("{joined}\nc.jar")), expected);
     }
@@ -143,6 +171,9 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_written_unix_list_splits_at_colons() {
-        assert_eq!(path_list("/a.jar:/b".to_string()), vec![PathBuf::from("/a.jar"), PathBuf::from("/b")]);
+        assert_eq!(
+            path_list("/a.jar:/b".to_string()),
+            vec![PathBuf::from("/a.jar"), PathBuf::from("/b")]
+        );
     }
 }

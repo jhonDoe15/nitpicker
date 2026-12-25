@@ -34,7 +34,9 @@ pub struct Shapes<'r> {
 
 pub fn children(node: Node) -> Vec<Node> {
     let mut cursor = node.walk();
-    node.named_children(&mut cursor).filter(|child| !child.is_extra()).collect()
+    node.named_children(&mut cursor)
+        .filter(|child| !child.is_extra())
+        .collect()
 }
 
 impl<'r> Shapes<'r> {
@@ -55,14 +57,18 @@ impl<'r> Shapes<'r> {
 
     fn named_class(&self, node: Node) -> Option<String> {
         let value = self.resolver.type_of(node);
-        let name = value.is_none().then(|| self.resolver.class_name(node, self.text(node))).flatten()?;
+        let name = value
+            .is_none()
+            .then(|| self.resolver.class_name(node, self.text(node)))
+            .flatten()?;
         self.run.usable(&name).then_some(name)
     }
 
     fn getter(&self, name: &str) -> bool {
-        ["get", "is"]
-            .iter()
-            .any(|prefix| name.strip_prefix(prefix).is_some_and(|rest| rest.starts_with(|c: char| c.is_uppercase())))
+        ["get", "is"].iter().any(|prefix| {
+            name.strip_prefix(prefix)
+                .is_some_and(|rest| rest.starts_with(|c: char| c.is_uppercase()))
+        })
     }
 
     fn read<'t>(&self, node: Node<'t>) -> Option<(Node<'t>, String)> {
@@ -139,10 +145,17 @@ impl<'r> Shapes<'r> {
         let statements = children(block);
         let from = statements.iter().position(|held| held.id() == declaration.id())?;
         for statement in &statements[from + 1..] {
-            let call = children(*statement).first().copied().filter(|held| held.kind() == "method_invocation");
-            let on_it =
-                call.filter(|held| self.field(*held, "object").is_some_and(|object| self.text(object) == variable));
-            let Some(call) = on_it.filter(|_| statement.kind() == "expression_statement") else { break };
+            let call = children(*statement)
+                .first()
+                .copied()
+                .filter(|held| held.kind() == "method_invocation");
+            let on_it = call.filter(|held| {
+                self.field(*held, "object")
+                    .is_some_and(|object| self.text(object) == variable)
+            });
+            let Some(call) = on_it.filter(|_| statement.kind() == "expression_statement") else {
+                break;
+            };
             let name = self.text(self.field(call, "name")?);
             if !name.starts_with("set") {
                 break;
@@ -164,7 +177,12 @@ impl<'r> Shapes<'r> {
                     ("setters", self.class(node)?)
                 } else {
                     for (at, argument) in arguments.iter().enumerate() {
-                        self.put(&mut writes, &mut roots, format!("{at:03}/{}", arguments.len()), *argument)?;
+                        self.put(
+                            &mut writes,
+                            &mut roots,
+                            format!("{at:03}/{}", arguments.len()),
+                            *argument,
+                        )?;
                     }
                     ("constructor", self.class(node)?)
                 }

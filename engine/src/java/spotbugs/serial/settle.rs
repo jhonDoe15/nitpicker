@@ -4,13 +4,19 @@
 //! known subclasses is a likely case (priority 2 in a class that commits or declares a `serialVersionUID`, else
 //! 3) unless a serializable class is known below it. A `Throwable` lowers each by one.
 use super::Pending;
-use crate::java::types::model::flag::ABSTRACT;
 use crate::engine::finding::Finding;
+use crate::java::types::model::flag::ABSTRACT;
 use crate::java::types::project::JavaProject;
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
-const QUIET: &[&str] = &["java.lang.Object", "java.lang.Iterable", "java.lang.CharSequence", "java.lang.Comparable", "java.lang.Cloneable"];
+const QUIET: &[&str] = &[
+    "java.lang.Object",
+    "java.lang.Iterable",
+    "java.lang.CharSequence",
+    "java.lang.Comparable",
+    "java.lang.Cloneable",
+];
 
 #[derive(Default)]
 pub struct Serial {
@@ -39,7 +45,8 @@ impl Serial {
 
     pub fn settle(&self, project: &JavaProject, out: &mut Vec<Finding>) {
         let pending: Vec<Pending> = self.pending.lock().expect("pending").drain(..).collect();
-        let comparators: Vec<(Finding, Vec<String>)> = self.comparators.lock().expect("comparators").drain(..).collect();
+        let comparators: Vec<(Finding, Vec<String>)> =
+            self.comparators.lock().expect("comparators").drain(..).collect();
         if pending.is_empty() && comparators.is_empty() {
             return;
         }
@@ -56,15 +63,32 @@ impl Serial {
         let known = Known { project, known, named };
         let mut tiers: HashMap<String, Option<u8>> = HashMap::new();
         for (finding, held) in comparators {
-            if !held.iter().any(|class| tiers.entry(class.clone()).or_insert_with(|| known.tier(class)).is_some()) {
+            if !held.iter().any(|class| {
+                tiers
+                    .entry(class.clone())
+                    .or_insert_with(|| known.tier(class))
+                    .is_some()
+            }) {
                 out.push(finding);
             }
         }
         for mut waiting in pending {
-            let tier = waiting.held.iter().filter_map(|class| *tiers.entry(class.clone()).or_insert_with(|| known.tier(class))).min();
+            let tier = waiting
+                .held
+                .iter()
+                .filter_map(|class| *tiers.entry(class.clone()).or_insert_with(|| known.tier(class)))
+                .min();
             let Some(tier) = tier else { continue };
-            let lowered = if tier == 0 { !waiting.committed } else { !(waiting.committed || waiting.versioned) };
-            let priority = 1 + tier + u8::from(lowered) + u8::from(waiting.throwable) + u8::from(waiting.inner && !waiting.committed);
+            let lowered = if tier == 0 {
+                !waiting.committed
+            } else {
+                !(waiting.committed || waiting.versioned)
+            };
+            let priority = 1
+                + tier
+                + u8::from(lowered)
+                + u8::from(waiting.throwable)
+                + u8::from(waiting.inner && !waiting.committed);
             if priority <= 2 {
                 waiting.finding.priority = Some(priority);
                 out.push(waiting.finding);
@@ -88,19 +112,32 @@ impl Known<'_> {
             return Some(0);
         }
         // SpotBugs cannot see through a hidden ancestor, so it reports no field of a class whose lineage touches one.
-        if index.touches_hidden(class) || QUIET.contains(&class) || index.is_subtype_seen(class, "java.io.Serializable") {
+        if index.touches_hidden(class) || QUIET.contains(&class) || index.is_subtype_seen(class, "java.io.Serializable")
+        {
             return None;
         }
         let info = index.get_seen(class)?;
         let open = info.is_interface || info.flags & ABSTRACT != 0;
         if !open {
-            let serializable = |name: &&String| name.as_str() != class && index.is_subtype(name, class) && index.is_subtype(name, "java.io.Serializable");
+            let serializable = |name: &&String| {
+                name.as_str() != class
+                    && index.is_subtype(name, class)
+                    && index.is_subtype(name, "java.io.Serializable")
+            };
             return Some(u8::from(self.named.iter().any(|name| serializable(&name))));
         }
-        let below: Vec<&String> = self.known.iter().filter(|name| name.as_str() != class && index.is_subtype(name, class)).collect();
+        let below: Vec<&String> = self
+            .known
+            .iter()
+            .filter(|name| name.as_str() != class && index.is_subtype(name, class))
+            .collect();
         let serializable = below.into_iter().any(|name| {
             let Some(info) = index.get(name) else { return false };
-            let first = info.is_interface || info.superclass.as_ref().is_none_or(|above| above == class || !index.is_subtype(above, class));
+            let first = info.is_interface
+                || info
+                    .superclass
+                    .as_ref()
+                    .is_none_or(|above| above == class || !index.is_subtype(above, class));
             first && index.is_subtype(name, "java.io.Serializable")
         });
         (!serializable).then_some(1)

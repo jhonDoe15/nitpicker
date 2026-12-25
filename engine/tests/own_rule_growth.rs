@@ -23,7 +23,10 @@ fn locations(rule: &str, fixture: &str) -> Vec<String> {
         .expect("findings")
         .iter()
         .map(|finding| {
-            let name = Path::new(finding["file"].as_str().expect("file")).file_name().expect("name").to_string_lossy();
+            let name = Path::new(finding["file"].as_str().expect("file"))
+                .file_name()
+                .expect("name")
+                .to_string_lossy();
             format!("{name}:{}", finding["line"].as_u64().expect("line"))
         })
         .collect();

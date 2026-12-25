@@ -92,10 +92,21 @@ const ITERATORS: &[&str] = &[
     "split",
     "split_whitespace",
 ];
-const PURE_FUNCTIONS: &[&str] =
-    &["Some", "Ok", "Err", "Reverse", "cmp::Reverse", "std::cmp::Reverse", "String::from", "Path::new", "String::new"];
+const PURE_FUNCTIONS: &[&str] = &[
+    "Some",
+    "Ok",
+    "Err",
+    "Reverse",
+    "cmp::Reverse",
+    "std::cmp::Reverse",
+    "String::from",
+    "Path::new",
+    "String::new",
+];
 /// Types and traits of the standard library whose methods are passed by name, as in `.map(str::to_lowercase)`.
-const LIBRARY: &[&str] = &["char", "str", "Clone", "OsStr", "Path", "PathBuf", "String", "ToOwned", "ToString"];
+const LIBRARY: &[&str] = &[
+    "char", "str", "Clone", "OsStr", "Path", "PathBuf", "String", "ToOwned", "ToString",
+];
 const PURE_MACROS: &[&str] = &["format", "matches", "vec"];
 const EFFECTS: &[&str] = &[
     "assignment_expression",
@@ -108,7 +119,11 @@ const EFFECTS: &[&str] = &[
 ];
 
 pub fn macro_name<'f>(view: &View<'f>, node: u32) -> &'f str {
-    view.field(node, "macro").map_or("", |name| view.text(name)).rsplit("::").next().unwrap_or_default()
+    view.field(node, "macro")
+        .map_or("", |name| view.text(name))
+        .rsplit("::")
+        .next()
+        .unwrap_or_default()
 }
 
 /// Whether a value handed to a method cannot be a function of the project: a closure, whose body is checked like the
@@ -118,8 +133,9 @@ fn is_pure_argument(view: &View, argument: u32, is_called: bool) -> bool {
         "closure_expression" => true,
         "identifier" | "scoped_identifier" => {
             let text = view.text(argument);
-            let library =
-                text.rsplit_once("::").is_some_and(|(owner, name)| LIBRARY.contains(&owner) && PURE.contains(&name));
+            let library = text
+                .rsplit_once("::")
+                .is_some_and(|(owner, name)| LIBRARY.contains(&owner) && PURE.contains(&name));
             library || PURE_FUNCTIONS.contains(&text) || !is_called && is_constant_or_local(view, text)
         }
         _ => !is_called || view.kind(argument).ends_with("_literal"),
@@ -148,7 +164,10 @@ fn is_pure_method(view: &View, call: u32, on: u32) -> bool {
         }
         _ => PURE.contains(&name) || CALLERS.contains(&name),
     };
-    is_known && given.iter().all(|argument| is_pure_argument(view, *argument, CALLERS.contains(&name)))
+    is_known
+        && given
+            .iter()
+            .all(|argument| is_pure_argument(view, *argument, CALLERS.contains(&name)))
 }
 
 /// Whether the arguments of a macro, which the tree holds as bare tokens, have no call that is not known and no block.
@@ -163,7 +182,11 @@ fn has_pure_tokens(view: &View, tokens: u32) -> bool {
                 Some('(') => called.is_empty() || is_known(called),
                 first => first == Some('['),
             };
-        called = if view.kind(*token) == "identifier" { view.text(*token) } else { "" };
+        called = if view.kind(*token) == "identifier" {
+            view.text(*token)
+        } else {
+            ""
+        };
         is_pure
     })
 }
@@ -174,7 +197,9 @@ pub fn is_pure(view: &View, node: u32) -> bool {
         "token_tree" => has_pure_tokens(view, node),
         "call_expression" => match receiver(view, node) {
             Some(on) => is_pure_method(view, node, on),
-            None => view.field(node, "function").is_some_and(|called| PURE_FUNCTIONS.contains(&view.text(called))),
+            None => view
+                .field(node, "function")
+                .is_some_and(|called| PURE_FUNCTIONS.contains(&view.text(called))),
         },
         kind => !EFFECTS.contains(&kind),
     }

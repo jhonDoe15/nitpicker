@@ -2,9 +2,9 @@
 //! Every function answers `None` where knip's answer is not known here, so the whole script is left to knip.
 use super::plugin_args;
 use super::runners;
+use super::text::grammar::parse;
 use super::text::js::{Js, dirname, is_prototype_key};
 use super::text::parse_args::{Options, parse_args};
-use super::text::grammar::parse;
 use super::text::shell::Command;
 use crate::typescript::knip::table::plugins;
 use regex::Regex;
@@ -50,7 +50,14 @@ impl Arg {
 }
 
 pub fn words_of(command: &Command) -> Vec<Arg> {
-    command.suffix.iter().map(|word| Arg::Word { text: word.text.clone(), value: word.value.clone() }).collect()
+    command
+        .suffix
+        .iter()
+        .map(|word| Arg::Word {
+            text: word.text.clone(),
+            value: word.value.clone(),
+        })
+        .collect()
 }
 
 pub fn values(words: &[Arg]) -> Vec<String> {
@@ -91,9 +98,20 @@ fn process_script(script: &str, context: &Context, functions: &mut HashSet<Strin
     let mut inputs = Vec::new();
     let mut expansions = Vec::new();
     for command in parsed.commands {
-        let words = command.name.iter().chain(command.prefix.iter().filter_map(|assignment| assignment.value.as_ref()));
-        expansions.extend(words.chain(&command.suffix).flat_map(|word| word.scripts.iter().cloned()));
-        if command.name.as_ref().is_some_and(|name| functions.contains(&extract_binary(&name.value))) {
+        let words = command
+            .name
+            .iter()
+            .chain(command.prefix.iter().filter_map(|assignment| assignment.value.as_ref()));
+        expansions.extend(
+            words
+                .chain(&command.suffix)
+                .flat_map(|word| word.scripts.iter().cloned()),
+        );
+        if command
+            .name
+            .as_ref()
+            .is_some_and(|name| functions.contains(&extract_binary(&name.value)))
+        {
             continue;
         }
         inputs.extend(process_command(&command, context)?);
@@ -106,7 +124,9 @@ fn process_script(script: &str, context: &Context, functions: &mut HashSet<Strin
 
 /// `fromArgs` of knip: the arguments joined back into a script and read again.
 pub fn from_args(args: &[Arg], context: &Context, overrides: Overrides) -> Option<Inputs> {
-    let Some(first) = args.first() else { return Some(Vec::new()) };
+    let Some(first) = args.first() else {
+        return Some(Vec::new());
+    };
     if !is_valid_binary(first.value().split(' ').next().unwrap_or_default()) {
         return Some(Vec::new());
     }
@@ -129,7 +149,9 @@ pub fn from_args(args: &[Arg], context: &Context, overrides: Overrides) -> Optio
 }
 
 fn process_command(command: &Command, context: &Context) -> Option<Inputs> {
-    let Some(name) = &command.name else { return Some(Vec::new()) };
+    let Some(name) = &command.name else {
+        return Some(Vec::new());
+    };
     let text = name.value.as_str();
     let binary = extract_binary(text);
     if binary.is_empty() || matches!(binary.as_str(), "." | "source" | "[") {
@@ -153,7 +175,12 @@ fn process_command(command: &Command, context: &Context) -> Option<Inputs> {
         return Some([answer?, node_options].concat());
     }
     if binary == "cross-env" || binary == "retry-cli" {
-        let rest: Vec<&str> = command.suffix.iter().filter(|word| word.text != "--").map(|w| w.text.as_str()).collect();
+        let rest: Vec<&str> = command
+            .suffix
+            .iter()
+            .filter(|word| word.text != "--")
+            .map(|w| w.text.as_str())
+            .collect();
         let spawned = dependencies_from_script(&rest.join(" "), context)?;
         return Some([vec![text_input("binary", &binary)], spawned].concat());
     }
@@ -174,8 +201,14 @@ fn process_command(command: &Command, context: &Context) -> Option<Inputs> {
 
 fn node_options(command: &Command) -> Option<Inputs> {
     let mut inputs = Vec::new();
-    for assignment in command.prefix.iter().filter(|assignment| assignment.name == "NODE_OPTIONS") {
-        let Some(value) = assignment.value.as_ref().filter(|value| !value.value.is_empty()) else { continue };
+    for assignment in command
+        .prefix
+        .iter()
+        .filter(|assignment| assignment.name == "NODE_OPTIONS")
+    {
+        let Some(value) = assignment.value.as_ref().filter(|value| !value.value.is_empty()) else {
+            continue;
+        };
         let args: Vec<String> = value.value.split(' ').map(str::to_string).collect();
         let require = node_args(&args)?.get("require");
         if require.truthy() {
@@ -190,12 +223,23 @@ fn node_options(command: &Command) -> Option<Inputs> {
 /// `parseNodeArgs` of knip.
 pub fn node_args(args: &[String]) -> Option<Js> {
     let aliases: &[&str] = &["r", "loader", "experimental-loader", "test-reporter", "watch", "import"];
-    parse_args(args, &Options { string: &["r"], alias: &[("require", aliases)], ..Options::default() })
+    parse_args(
+        args,
+        &Options {
+            string: &["r"],
+            alias: &[("require", aliases)],
+            ..Options::default()
+        },
+    )
 }
 
 pub fn fallback(binary: &str, words: &[Arg], context: &Context) -> Option<Inputs> {
     let end_of_command = matches!(binary, "dotenvx" | "env-cmd" | "op");
-    let options = Options { boolean: &["quiet", "verbose"], double_dash: end_of_command, ..Options::default() };
+    let options = Options {
+        boolean: &["quiet", "verbose"],
+        double_dash: end_of_command,
+        ..Options::default()
+    };
     let parsed = parse_args(&values(words), &options)?;
     let mut inputs = Vec::new();
     if binary.starts_with('.') || (binary.contains('/') && !binary.starts_with('/')) {
@@ -204,7 +248,10 @@ pub fn fallback(binary: &str, words: &[Arg], context: &Context) -> Option<Inputs
         inputs.push(text_input("binary", binary));
     }
     let positionals = parsed.get("_").flat();
-    if matches!(binary, "babel-node" | "esbuild" | "execa" | "jiti" | "oxnode" | "vite-node" | "zx") {
+    if matches!(
+        binary,
+        "babel-node" | "esbuild" | "execa" | "jiti" | "oxnode" | "vite-node" | "zx"
+    ) {
         inputs.push(input("deferResolve", positionals.first().unwrap_or(&Js::Undefined))?);
     }
     if matches!(parsed.get("--"), Js::List(items) if !items.is_empty()) {
@@ -221,8 +268,14 @@ pub fn fallback(binary: &str, words: &[Arg], context: &Context) -> Option<Inputs
 
 /// `argsAfter` of knip: the words after the first `token`, without `--` words.
 pub fn args_after(words: &[Arg], token: &str) -> Vec<Arg> {
-    let Some(at) = words.iter().position(|word| word.value() == token) else { return Vec::new() };
-    words[at + 1..].iter().filter(|word| word.value() != "--").map(copy).collect()
+    let Some(at) = words.iter().position(|word| word.value() == token) else {
+        return Vec::new();
+    };
+    words[at + 1..]
+        .iter()
+        .filter(|word| word.value() != "--")
+        .map(copy)
+        .collect()
 }
 
 /// `argsFrom` of knip: the words from the first one equal to `from` (strictly), or the last word when none is.
@@ -235,7 +288,10 @@ pub fn args_from(words: &[Arg], from: &Js) -> Vec<Arg> {
 pub fn copy(arg: &Arg) -> Arg {
     match arg {
         Arg::Text(text) => Arg::Text(text.clone()),
-        Arg::Word { text, value } => Arg::Word { text: text.clone(), value: value.clone() },
+        Arg::Word { text, value } => Arg::Word {
+            text: text.clone(),
+            value: value.clone(),
+        },
     }
 }
 
@@ -245,7 +301,10 @@ pub fn to_word_args(values: &[Js], words: &[Arg]) -> Option<Vec<Arg>> {
     let mut cursor = 0;
     for value in values {
         let text = value.string()?;
-        match words[cursor.min(words.len())..].iter().position(|word| word.value() == text) {
+        match words[cursor.min(words.len())..]
+            .iter()
+            .position(|word| word.value() == text)
+        {
             Some(offset) => {
                 args.push(copy(&words[cursor + offset]));
                 cursor += offset + 1;

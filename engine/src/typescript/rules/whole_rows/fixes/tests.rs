@@ -10,16 +10,30 @@ pub enum Polarity {
 }
 
 const STANDALONE: [&str; 9] = [
-    "IfStatement", "WhileStatement", "DoWhileStatement", "ReturnStatement", "VariableDeclarator", "ArrowFunctionExpression", "ExpressionStatement",
-    "LogicalExpression", "ConditionalExpression",
+    "IfStatement",
+    "WhileStatement",
+    "DoWhileStatement",
+    "ReturnStatement",
+    "VariableDeclarator",
+    "ArrowFunctionExpression",
+    "ExpressionStatement",
+    "LogicalExpression",
+    "ConditionalExpression",
 ];
 
 fn side_of<'v>(binary: Node<'v>, operand: Node<'v>) -> Option<Node<'v>> {
-    if binary.node("left") == Some(operand) { binary.node("right") } else { binary.node("left") }
+    if binary.node("left") == Some(operand) {
+        binary.node("right")
+    } else {
+        binary.node("left")
+    }
 }
 
 fn operator(binary: Node) -> String {
-    binary.text("operator").map(|operator| operator.into_owned()).unwrap_or_default()
+    binary
+        .text("operator")
+        .map(|operator| operator.into_owned())
+        .unwrap_or_default()
 }
 
 /// `nullPolarity`.
@@ -61,7 +75,11 @@ pub fn count_polarity(binary: Node, operand: Node) -> Option<Polarity> {
         "<=" | "===" | "==" => (Polarity::Absent, 0.0),
         _ => return None,
     };
-    let literal = if other.is("Literal") { other.get("value") } else { Value::Null };
+    let literal = if other.is("Literal") {
+        other.get("value")
+    } else {
+        Value::Null
+    };
     matches!(literal, Value::Number(number) if number == bound).then_some(polarity)
 }
 
@@ -74,7 +92,8 @@ fn is_operand(node: Node, parent: Node) -> bool {
         return parent.list("arguments").contains(&Some(node));
     }
     if parent.is("Property") {
-        return parent.node("value") == Some(node) && parent.parent().is_some_and(|object| object.is("ObjectExpression"));
+        return parent.node("value") == Some(node)
+            && parent.parent().is_some_and(|object| object.is("ObjectExpression"));
     }
     if parent.is("AssignmentExpression") {
         return parent.node("right") == Some(node);
@@ -85,7 +104,9 @@ fn is_operand(node: Node, parent: Node) -> bool {
 /// `placed`.
 pub fn placed(node: Node, text: &str) -> String {
     let safe = node.parent().is_some_and(|parent| {
-        STANDALONE.iter().any(|kind| parent.is(kind)) || is_operand(node, parent) || (parent.is("UnaryExpression") && parent.text("operator").as_deref() == Some("!"))
+        STANDALONE.iter().any(|kind| parent.is(kind))
+            || is_operand(node, parent)
+            || (parent.is("UnaryExpression") && parent.text("operator").as_deref() == Some("!"))
     });
     if safe { text.to_string() } else { format!("({text})") }
 }

@@ -79,7 +79,10 @@ fn trimmed<'t, 'a>(mut body: &'t [Token<'a>]) -> &'t [Token<'a>] {
     while matches!(body.last(), Some(Token::Mark(";"))) {
         body = &body[..body.len() - 1];
     }
-    if matches!((body.first(), body.last()), (Some(Token::Mark("{")), Some(Token::Mark("}")))) {
+    if matches!(
+        (body.first(), body.last()),
+        (Some(Token::Mark("{")), Some(Token::Mark("}")))
+    ) {
         body = &body[1..body.len() - 1];
     }
     if matches!(body.first(), Some(Token::Word("return"))) {
@@ -107,12 +110,20 @@ fn verbatim(tokens: &[Token], at: usize) -> bool {
 }
 
 pub fn body(scope: &Scope, text: &str) -> Body {
-    let Scope { source, fallback, bound, parameters } = scope;
+    let Scope {
+        source,
+        fallback,
+        bound,
+        parameters,
+    } = scope;
     let rust = source.language == "rust";
     let tokens = lex(text, !rust);
     let start = open(&tokens).unwrap_or(0);
-    let mut numbers: HashMap<&str, usize> =
-        parameters.iter().enumerate().map(|(at, name)| (name.as_str(), at)).collect();
+    let mut numbers: HashMap<&str, usize> = parameters
+        .iter()
+        .enumerate()
+        .map(|(at, name)| (name.as_str(), at))
+        .collect();
     let mut key = String::new();
     let mut origins = BTreeSet::new();
     let inner = trimmed(&tokens[start..]);

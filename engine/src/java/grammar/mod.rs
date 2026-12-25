@@ -75,14 +75,15 @@ fn mask_replacement_characters(text: &str, code: &Code, bytes: &mut Option<Vec<u
 }
 
 fn blank_parenthesized_targets(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
-    static TARGET: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\[[^\[\]]*\])*$").expect("pattern")
-    });
+    static TARGET: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\[[^\[\]]*\])*$").expect("pattern"));
     static ASSIGNMENT: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^\s*(?:>>>=|<<=|>>=|[-+*/%&|^]=|=)").expect("pattern"));
     let raw = text.as_bytes();
     for (close, _) in text.match_indices(')') {
-        let Some(sign) = ASSIGNMENT.find(&text[close + 1..]) else { continue };
+        let Some(sign) = ASSIGNMENT.find(&text[close + 1..]) else {
+            continue;
+        };
         if raw.get(close + 1 + sign.end()) == Some(&b'=') && sign.as_str().trim() == "=" {
             continue;
         }
@@ -104,7 +105,10 @@ fn blank_parenthesized_targets(text: &str, code: &Code, bytes: &mut Option<Vec<u
         if !code[open..=close].iter().all(|inside| *inside) {
             continue;
         }
-        let inner: String = text[open..=close].chars().filter(|character| !character.is_whitespace() && !matches!(character, '(' | ')')).collect();
+        let inner: String = text[open..=close]
+            .chars()
+            .filter(|character| !character.is_whitespace() && !matches!(character, '(' | ')'))
+            .collect();
         if !TARGET.is_match(&inner) {
             continue;
         }
@@ -122,7 +126,9 @@ fn blank_spread_annotations(text: &str, bytes: &mut Option<Vec<u8>>) {
     while let Some(found) = text[from..].find('@') {
         let start = from + found;
         from = start + 1;
-        let Some((_, dots)) = before_spread(text, start) else { continue };
+        let Some((_, dots)) = before_spread(text, start) else {
+            continue;
+        };
         let bytes = bytes.get_or_insert_with(|| text.as_bytes().to_vec());
         for byte in &mut bytes[start..dots] {
             if !byte.is_ascii_whitespace() {
@@ -151,11 +157,18 @@ fn join_record_pattern_names(text: &str, code: &Code, bytes: &mut Option<Vec<u8>
         if !code[case.start()] {
             continue;
         }
-        let end = if case.as_str() == "case" { label_end(text, code, case.end()) } else { pattern_end(text, code, case.end()) };
+        let end = if case.as_str() == "case" {
+            label_end(text, code, case.end())
+        } else {
+            pattern_end(text, code, case.end())
+        };
         let label = &text[case.end()..end];
         for name in DOTTED.find_iter(label) {
             let (from, to) = (case.end() + name.start(), case.end() + name.end());
-            if !code[from..to].iter().all(|inside| *inside) || !opens_record_body(&label[name.end()..]) || label[..name.start()].ends_with(['.', '$']) {
+            if !code[from..to].iter().all(|inside| *inside)
+                || !opens_record_body(&label[name.end()..])
+                || label[..name.start()].ends_with(['.', '$'])
+            {
                 continue;
             }
             let bytes = bytes.get_or_insert_with(|| text.as_bytes().to_vec());
@@ -170,10 +183,13 @@ fn join_record_pattern_names(text: &str, code: &Code, bytes: &mut Option<Vec<u8>
 
 /// Where the pattern after `instanceof` ends: after the parentheses of its record body, if it has one.
 fn pattern_end(text: &str, code: &[bool], from: usize) -> usize {
-    static RECORD_TYPE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^\s*[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+\s*(?:<[^()]*>)?\s*\(").expect("pattern"));
+    static RECORD_TYPE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^\s*[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+\s*(?:<[^()]*>)?\s*\(").expect("pattern")
+    });
     let bytes = text.as_bytes();
-    let Some(head) = RECORD_TYPE.find(&text[from..]) else { return from };
+    let Some(head) = RECORD_TYPE.find(&text[from..]) else {
+        return from;
+    };
     let open = from + head.end() - 1;
     let mut depth = 0usize;
     for at in open..bytes.len() {
@@ -221,7 +237,8 @@ fn label_end(text: &str, code: &[bool], from: usize) -> usize {
 }
 
 fn word_edge(bytes: &[u8], at: usize, length: usize) -> bool {
-    let word = |byte: Option<&u8>| byte.is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'$');
+    let word =
+        |byte: Option<&u8>| byte.is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'$');
     !word(at.checked_sub(1).and_then(|before| bytes.get(before))) && !word(bytes.get(at + length))
 }
 

@@ -5,7 +5,9 @@ use std::collections::HashSet;
 
 const CHEAP_RECEIVERS: [&str; 5] = ["console", "logger", "log", "Math", "JSON"];
 const BODY_READS: [&str; 4] = ["json", "text", "blob", "arrayBuffer"];
-const SYNC_TRANSFORMS: [&str; 11] = ["map", "filter", "find", "some", "every", "reduce", "flatMap", "slice", "at", "includes", "join"];
+const SYNC_TRANSFORMS: [&str; 11] = [
+    "map", "filter", "find", "some", "every", "reduce", "flatMap", "slice", "at", "includes", "join",
+];
 
 fn pure_statics(object: &str) -> &'static [&'static str] {
     match object {
@@ -21,7 +23,13 @@ fn pattern_parts(node: Node) -> Vec<Node> {
         "ObjectPattern" => node
             .nodes("properties")
             .into_iter()
-            .map(|property| if property.is("Property") { property.node("value").unwrap_or(property) } else { property })
+            .map(|property| {
+                if property.is("Property") {
+                    property.node("value").unwrap_or(property)
+                } else {
+                    property
+                }
+            })
             .collect(),
         "RestElement" => node.node("argument").into_iter().collect(),
         "AssignmentPattern" => node.node("left").into_iter().collect(),
@@ -65,41 +73,57 @@ fn member_root(start: Node) -> Node {
 }
 
 fn plain_member(call: Node) -> Option<Node> {
-    call.node("callee").filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))
+    call.node("callee")
+        .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))
 }
 
 fn transforms(call: Node) -> bool {
     let Some(callee) = plain_member(call) else { return false };
     let property = callee.node("property");
-    let method = property.filter(|property| property.is("Identifier")).and_then(|property| name_of(Some(property)));
+    let method = property
+        .filter(|property| property.is("Identifier"))
+        .and_then(|property| name_of(Some(property)));
     if method.is_some_and(|name| SYNC_TRANSFORMS.contains(&name.as_str())) {
         return true;
     }
     let root = callee.node("object").map(member_root);
-    if root.filter(|root| root.is("Identifier")).and_then(|root| name_of(Some(root))).is_some_and(|name| CHEAP_RECEIVERS.contains(&name.as_str())) {
+    if root
+        .filter(|root| root.is("Identifier"))
+        .and_then(|root| name_of(Some(root)))
+        .is_some_and(|name| CHEAP_RECEIVERS.contains(&name.as_str()))
+    {
         return true;
     }
-    let object = callee.node("object").filter(|object| object.is("Identifier")).and_then(|object| name_of(Some(object)));
+    let object = callee
+        .node("object")
+        .filter(|object| object.is("Identifier"))
+        .and_then(|object| name_of(Some(object)));
     object.is_some_and(|object| name_of(property).is_some_and(|name| pure_statics(&object).contains(&name.as_str())))
 }
 
 fn reads_body(call: Node) -> bool {
     let Some(callee) = plain_member(call) else { return false };
     let property = callee.node("property").filter(|property| property.is("Identifier"));
-    property.and_then(|property| name_of(Some(property))).is_some_and(|name| BODY_READS.contains(&name.as_str())) && call.nodes("arguments").is_empty()
+    property
+        .and_then(|property| name_of(Some(property)))
+        .is_some_and(|name| BODY_READS.contains(&name.as_str()))
+        && call.nodes("arguments").is_empty()
 }
 
 fn awaits_read(node: Node, is_read: &dyn Fn(Node) -> bool) -> bool {
     if !node.is("AwaitExpression") {
         return true;
     }
-    node.node("argument").is_some_and(|argument| argument.is("CallExpression") && (is_read(argument) || reads_body(argument)))
+    node.node("argument")
+        .is_some_and(|argument| argument.is("CallExpression") && (is_read(argument) || reads_body(argument)))
 }
 
 /// `isReadOnlyBody`: the body makes at least one read, every call in it is a read, a transform or a body read, and it
 /// writes nothing outside its own names, yields, throws or awaits anything but a read.
 pub fn is_read_only_body(function: Node, is_read: &dyn Fn(Node) -> bool) -> bool {
-    let Some(body) = function.node("body") else { return false };
+    let Some(body) = function.node("body") else {
+        return false;
+    };
     let nodes = walk(body, |_| false);
     let calls: Vec<Node> = nodes.iter().copied().filter(|node| node.is("CallExpression")).collect();
     let mut locals = HashSet::new();
@@ -110,8 +134,13 @@ pub fn is_read_only_body(function: Node, is_read: &dyn Fn(Node) -> bool) -> bool
     }
     let reads: Vec<Node> = calls.iter().copied().filter(|call| is_read(*call)).collect();
     !reads.is_empty()
-        && calls.iter().all(|call| transforms(*call) || reads_body(*call) || reads.iter().any(|read| read.contains(*call)))
+        && calls
+            .iter()
+            .all(|call| transforms(*call) || reads_body(*call) || reads.iter().any(|read| read.contains(*call)))
         && !nodes.iter().any(|node| {
-            writes_outside(*node, &locals) || node.is("YieldExpression") || node.is("ThrowStatement") || !awaits_read(*node, is_read)
+            writes_outside(*node, &locals)
+                || node.is("YieldExpression")
+                || node.is("ThrowStatement")
+                || !awaits_read(*node, is_read)
         })
 }

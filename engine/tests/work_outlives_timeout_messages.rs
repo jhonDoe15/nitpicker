@@ -54,7 +54,11 @@ fn a_finding_points_at_the_start_of_the_work_and_not_at_the_wait() {
 
 #[test]
 fn work_that_is_done_twice_advises_a_key_that_stays_the_same() {
-    assert_says(&only(RETRY), "done-twice", &["`resend.emails.send`", "again", "idempotency key"]);
+    assert_says(
+        &only(RETRY),
+        "done-twice",
+        &["`resend.emails.send`", "again", "idempotency key"],
+    );
 }
 
 #[test]
@@ -67,12 +71,20 @@ export async function refund(charge: string) {
     try { return await withTimeout(stripe.refunds.create({ charge, amount: 5 }, options), 5_000); } catch {}
   }
 }";
-    assert_says(&only(code), "done-twice", &["`stripe.refunds.create`", "before the first try"]);
+    assert_says(
+        &only(code),
+        "done-twice",
+        &["`stripe.refunds.create`", "before the first try"],
+    );
 }
 
 #[test]
 fn a_lent_connection_is_told_to_be_destroyed() {
-    assert_says(&only(LENT), "taken-away", &["`client.query`", "pool", "`client.release(true)`"]);
+    assert_says(
+        &only(LENT),
+        "taken-away",
+        &["`client.query`", "pool", "`client.release(true)`"],
+    );
 }
 
 #[test]
@@ -89,7 +101,11 @@ fn a_late_connection_is_told_to_be_handed_back() {
     let code = "import { Pool } from 'pg';
 const pool = new Pool({ max: 4 });
 export const open = () => withTimeout(pool.connect(), 5_000);";
-    assert_says(&only(code), "never-given-back", &["`pool.connect`", "`connectionTimeoutMillis`"]);
+    assert_says(
+        &only(code),
+        "never-given-back",
+        &["`pool.connect`", "`connectionTimeoutMillis`"],
+    );
 }
 
 #[test]
@@ -150,7 +166,10 @@ export async function checkout(cart: any) {
 
 #[test]
 fn a_finding_is_known_by_its_harm_and_its_work_so_that_moved_code_makes_no_new_one() {
-    let moved = format!("const LIMITS = {{ short: 1 }};\n{}", RECAP.replace("5_000", "LIMITS.short"));
+    let moved = format!(
+        "const LIMITS = {{ short: 1 }};\n{}",
+        RECAP.replace("5_000", "LIMITS.short")
+    );
     assert_eq!(only(&moved)["data"], only(RECAP)["data"]);
     assert_eq!(only(RECAP)["data"]["subject"], "summarize");
 }

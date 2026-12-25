@@ -37,7 +37,10 @@ struct Folders {
 
 impl Crate {
     pub fn new(root: PathBuf) -> Crate {
-        Crate { root, modules: Mutex::default() }
+        Crate {
+            root,
+            modules: Mutex::default(),
+        }
     }
 
     /// The module at a path of the crate, `[]` for the root.
@@ -46,13 +49,19 @@ impl Crate {
             return known.clone();
         }
         let found = match path.split_last() {
-            None => load(&self.root, self.root.parent().map(Path::to_path_buf).unwrap_or_default()),
+            None => load(
+                &self.root,
+                self.root.parent().map(Path::to_path_buf).unwrap_or_default(),
+            ),
             Some((name, outer)) => match self.module(outer)?.children.get(name)? {
                 Child::Inline(inline) => Some(inline.clone()),
                 Child::File { file, folder } => load(file, folder.clone()),
             },
         };
-        self.modules.lock().expect("module cache").insert(path.to_vec(), found.clone());
+        self.modules
+            .lock()
+            .expect("module cache")
+            .insert(path.to_vec(), found.clone());
         found
     }
 
@@ -63,7 +72,11 @@ impl Crate {
             return Some(Vec::new());
         }
         let relative = file.strip_prefix(self.root.parent()?).ok()?;
-        let mut path: Vec<String> = relative.with_extension("").iter().map(|part| part.to_string_lossy().into_owned()).collect();
+        let mut path: Vec<String> = relative
+            .with_extension("")
+            .iter()
+            .map(|part| part.to_string_lossy().into_owned())
+            .collect();
         if path.last().is_some_and(|last| last == "mod") {
             path.pop();
         }
@@ -76,13 +89,19 @@ impl Crate {
 
     /// Whether the module above `path` declares its last part as the file.
     fn declares(&self, path: &[String], file: &Path) -> bool {
-        let Some((name, outer)) = path.split_last() else { return false };
-        self.module(outer).is_some_and(|module| matches!(module.children.get(name), Some(Child::File { file: declared, .. }) if declared == file))
+        let Some((name, outer)) = path.split_last() else {
+            return false;
+        };
+        self.module(outer).is_some_and(
+            |module| matches!(module.children.get(name), Some(Child::File { file: declared, .. }) if declared == file),
+        )
     }
 
     /// Depth-first through the declared modules for the one whose file is `file`; `path` ends as its module path.
     fn search(&self, path: &mut Vec<String>, file: &Path, depth: usize) -> bool {
-        let Some(module) = self.module(path).filter(|_| depth < DEPTH) else { return false };
+        let Some(module) = self.module(path).filter(|_| depth < DEPTH) else {
+            return false;
+        };
         for (name, child) in &module.children {
             path.push(name.clone());
             let declared = matches!(child, Child::File { file: declared, .. } if declared == file);
@@ -100,17 +119,36 @@ impl Crate {
 fn load(file: &Path, folder: PathBuf) -> Option<Arc<Module>> {
     let source = crate::engine::runner::parse(&file.to_path_buf(), &crate::rust::Rust)?;
     let base = file.parent().map(Path::to_path_buf).unwrap_or_default();
-    Some(Arc::new(summary(&source, source.tree.root_node(), &Folders { folder, base })))
+    Some(Arc::new(summary(
+        &source,
+        source.tree.root_node(),
+        &Folders { folder, base },
+    )))
 }
 
 fn summary(source: &SourceFile, holder: Node, folders: &Folders) -> Module {
     let mut children = HashMap::new();
-    for item in named_children(holder).into_iter().filter(|item| item.kind() == "mod_item") {
-        let Some(name) = item.child_by_field_name("name").map(|name| scope::plain(source.text_of(name))) else { continue };
+    for item in named_children(holder)
+        .into_iter()
+        .filter(|item| item.kind() == "mod_item")
+    {
+        let Some(name) = item
+            .child_by_field_name("name")
+            .map(|name| scope::plain(source.text_of(name)))
+        else {
+            continue;
+        };
         let child = match item.child_by_field_name("body") {
             Some(body) => {
                 let folder = folders.folder.join(&name);
-                Some(Child::Inline(Arc::new(summary(source, body, &Folders { base: folder.clone(), folder }))))
+                Some(Child::Inline(Arc::new(summary(
+                    source,
+                    body,
+                    &Folders {
+                        base: folder.clone(),
+                        folder,
+                    },
+                ))))
             }
             None => declared_file(folders, &name, path_attribute(&crate::rust::attributes(source, item))),
         };
@@ -118,7 +156,11 @@ fn summary(source: &SourceFile, holder: Node, folders: &Folders) -> Module {
             children.entry(name).or_insert(child);
         }
     }
-    Module { file: normal(Path::new(&source.path)), scope: Arc::new(scope::of(source, holder)), children }
+    Module {
+        file: normal(Path::new(&source.path)),
+        scope: Arc::new(scope::of(source, holder)),
+        children,
+    }
 }
 
 /// The file `mod name;` loads: the `#[path]` one, else `name.rs` or `name/mod.rs`, whichever exists.
@@ -130,13 +172,23 @@ fn declared_file(folders: &Folders, name: &str, written: Option<String>) -> Opti
     }
     let folder = folders.folder.join(name);
     let candidates = [folders.folder.join(format!("{name}.rs")), folder.join("mod.rs")];
-    candidates.into_iter().find(|file| file.is_file()).map(|file| Child::File { file: normal(&file), folder })
+    candidates
+        .into_iter()
+        .find(|file| file.is_file())
+        .map(|file| Child::File {
+            file: normal(&file),
+            folder,
+        })
 }
 
 /// The file a `#[path = ".."]` attribute names.
 fn path_attribute(attributes: &[&str]) -> Option<String> {
     attributes.iter().find_map(|attribute| {
-        let inner = attribute.trim_start_matches('#').trim_start_matches('[').trim_end_matches(']').trim();
+        let inner = attribute
+            .trim_start_matches('#')
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .trim();
         let value = inner.strip_prefix("path")?.trim_start().strip_prefix('=')?.trim();
         value.strip_prefix('"')?.strip_suffix('"').map(str::to_string)
     })

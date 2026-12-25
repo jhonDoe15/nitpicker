@@ -1,8 +1,8 @@
 //! The matcher and access pairs of an authorization chain, in the order they are registered.
-use crate::java::helpers::arguments;
 use super::access::Access;
 use super::values::Constants;
 use crate::engine::source::{SourceFile, parent, walk};
+use crate::java::helpers::arguments;
 use tree_sitter::Node;
 
 const MATCHERS: [&str; 4] = ["requestMatchers", "antMatchers", "mvcMatchers", "pathMatchers"];

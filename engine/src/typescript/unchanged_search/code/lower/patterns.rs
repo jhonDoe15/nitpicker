@@ -35,7 +35,13 @@ impl Builder<'_> {
                 let Some(symbol) = Self::bound(identifier) else { return };
                 bound.symbols.push(symbol);
                 if let Some(from) = from {
-                    self.source(symbol, Source { from, path: path.to_vec() });
+                    self.source(
+                        symbol,
+                        Source {
+                            from,
+                            path: path.to_vec(),
+                        },
+                    );
                 }
             }
             BindingPattern::ObjectPattern(object) => {
@@ -66,7 +72,13 @@ impl Builder<'_> {
                 let before = bound.symbols.len();
                 self.bind(&assignment.left, from, path, bound);
                 for symbol in bound.symbols[before..].iter().copied() {
-                    self.source(symbol, Source { from: From::Value(default), path: Vec::new() });
+                    self.source(
+                        symbol,
+                        Source {
+                            from: From::Value(default),
+                            path: Vec::new(),
+                        },
+                    );
                 }
             }
         }
@@ -89,7 +101,13 @@ impl Builder<'_> {
             if let Kind::Name(symbol) = self.module.nodes[id].kind {
                 written.push(symbol);
                 if let Some(from) = from {
-                    self.source(symbol, Source { from, path: path.to_vec() });
+                    self.source(
+                        symbol,
+                        Source {
+                            from,
+                            path: path.to_vec(),
+                        },
+                    );
                 }
             }
             return id;

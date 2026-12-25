@@ -37,7 +37,13 @@ fn acts(statement: &Statement) -> bool {
 impl Live<'_, '_> {
     /// Values that are only declared count once a statement uses them.
     pub fn effects(&mut self) {
-        let acting = self.module.parsed.program.body.iter().filter(|statement| acts(statement));
+        let acting = self
+            .module
+            .parsed
+            .program
+            .body
+            .iter()
+            .filter(|statement| acts(statement));
         let spans: Vec<Span> = acting.map(|statement| statement.span()).collect();
         spans.into_iter().for_each(|span| self.runs(span));
     }

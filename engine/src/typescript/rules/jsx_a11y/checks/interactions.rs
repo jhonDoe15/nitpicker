@@ -4,9 +4,11 @@
 use super::Tag;
 use crate::typescript::rules::jsx_a11y::data::tables;
 use crate::typescript::rules::jsx_a11y::props::extract::text_of;
-use crate::typescript::rules::jsx_a11y::props::value::{Unsure, V};
 use crate::typescript::rules::jsx_a11y::props::inert::is_inert_handler;
-use crate::typescript::rules::jsx_a11y::props::{get_prop, has_any_prop, has_prop, literal_prop_value, prop_name, prop_value};
+use crate::typescript::rules::jsx_a11y::props::value::{Unsure, V};
+use crate::typescript::rules::jsx_a11y::props::{
+    get_prop, has_any_prop, has_prop, literal_prop_value, prop_name, prop_value,
+};
 use crate::typescript::rules::jsx_a11y::traits::elements::{is_interactive_element, is_non_interactive_element};
 use crate::typescript::rules::jsx_a11y::traits::roles::{
     explicit_role, is_abstract_role, is_interactive_role, is_non_interactive_role, is_presentation_role,
@@ -15,13 +17,29 @@ use crate::typescript::rules::jsx_a11y::traits::state::{is_content_editable, is_
 use crate::typescript::rules::jsx_a11y::{Checked, Run};
 use crate::typescript::rules::support::view::Node;
 
-const LIST_ROLES: &[&str] = &["listbox", "menu", "menubar", "radiogroup", "tablist", "tree", "treegrid"];
+const LIST_ROLES: &[&str] = &[
+    "listbox",
+    "menu",
+    "menubar",
+    "radiogroup",
+    "tablist",
+    "tree",
+    "treegrid",
+];
 
 /// The roles the preset allows on each element for `no-noninteractive-element-to-interactive-role`.
 fn allowed_interactive(kind: &str) -> &'static [&'static str] {
     match kind {
         "ul" | "ol" => LIST_ROLES,
-        "li" => &["menuitem", "menuitemradio", "menuitemcheckbox", "option", "row", "tab", "treeitem"],
+        "li" => &[
+            "menuitem",
+            "menuitemradio",
+            "menuitemcheckbox",
+            "option",
+            "row",
+            "tab",
+            "treeitem",
+        ],
         "table" => &["grid"],
         "td" => &["gridcell"],
         "fieldset" => &["radiogroup", "presentation"],
@@ -30,7 +48,16 @@ fn allowed_interactive(kind: &str) -> &'static [&'static str] {
 }
 
 /// The handlers the preset gives `no-noninteractive-element-interactions`.
-const NON_INTERACTIVE_HANDLERS: [&str; 8] = ["onClick", "onError", "onLoad", "onMouseDown", "onMouseUp", "onKeyPress", "onKeyDown", "onKeyUp"];
+const NON_INTERACTIVE_HANDLERS: [&str; 8] = [
+    "onClick",
+    "onError",
+    "onLoad",
+    "onMouseDown",
+    "onMouseUp",
+    "onKeyPress",
+    "onKeyDown",
+    "onKeyUp",
+];
 
 /// The handlers the preset lets each element have in `no-noninteractive-element-interactions`; the option object
 /// also has the key `handlers`, which the rule reads as an element type too.
@@ -43,18 +70,33 @@ fn allowed_handlers(kind: &str) -> Option<&'static [&'static str]> {
     }
 }
 
-const STATIC_HANDLERS: [&str; 6] = ["onClick", "onMouseDown", "onMouseUp", "onKeyPress", "onKeyDown", "onKeyUp"];
+const STATIC_HANDLERS: [&str; 6] = [
+    "onClick",
+    "onMouseDown",
+    "onMouseUp",
+    "onKeyPress",
+    "onKeyDown",
+    "onKeyUp",
+];
 
 pub fn attribute(run: &mut Run, node: Node, tag: &Tag) {
-    run.attempt("jsx-a11y/no-interactive-element-to-noninteractive-role", |run| to_non_interactive(run, node, tag));
-    run.attempt("jsx-a11y/no-noninteractive-element-to-interactive-role", |run| to_interactive(run, node, tag));
+    run.attempt("jsx-a11y/no-interactive-element-to-noninteractive-role", |run| {
+        to_non_interactive(run, node, tag)
+    });
+    run.attempt("jsx-a11y/no-noninteractive-element-to-interactive-role", |run| {
+        to_interactive(run, node, tag)
+    });
 }
 
 pub fn opening(run: &mut Run, tag: &Tag) {
     run.attempt("jsx-a11y/click-events-have-key-events", |run| click_keys(run, tag));
     run.attempt("jsx-a11y/mouse-events-have-key-events", |run| mouse_keys(run, tag));
-    run.attempt("jsx-a11y/no-noninteractive-element-interactions", |run| non_interactive_handlers(run, tag));
-    run.attempt("jsx-a11y/no-static-element-interactions", |run| static_handlers(run, tag));
+    run.attempt("jsx-a11y/no-noninteractive-element-interactions", |run| {
+        non_interactive_handlers(run, tag)
+    });
+    run.attempt("jsx-a11y/no-static-element-interactions", |run| {
+        static_handlers(run, tag)
+    });
 }
 
 fn to_non_interactive(run: &mut Run, node: Node, tag: &Tag) -> Checked {
@@ -75,8 +117,14 @@ fn to_non_interactive(run: &mut Run, node: Node, tag: &Tag) -> Checked {
         return Ok(());
     }
     let attributes = &tag.attributes;
-    if is_interactive_element(kind, attributes)? && (is_non_interactive_role(kind, attributes)? || is_presentation_role(attributes)?) {
-        run.report("jsx-a11y/no-interactive-element-to-noninteractive-role", node, "Interactive elements should not be assigned non-interactive roles.".into());
+    if is_interactive_element(kind, attributes)?
+        && (is_non_interactive_role(kind, attributes)? || is_presentation_role(attributes)?)
+    {
+        run.report(
+            "jsx-a11y/no-interactive-element-to-noninteractive-role",
+            node,
+            "Interactive elements should not be assigned non-interactive roles.".into(),
+        );
     }
     Ok(())
 }
@@ -91,7 +139,11 @@ fn to_interactive(run: &mut Run, node: Node, tag: &Tag) -> Checked {
         return Ok(());
     }
     if is_non_interactive_element(kind, &tag.attributes)? && is_interactive_role(&tag.attributes)? {
-        run.report("jsx-a11y/no-noninteractive-element-to-interactive-role", node, "Non-interactive elements should not be assigned interactive roles.".into());
+        run.report(
+            "jsx-a11y/no-noninteractive-element-to-interactive-role",
+            node,
+            "Non-interactive elements should not be assigned interactive roles.".into(),
+        );
     }
     Ok(())
 }
@@ -102,7 +154,11 @@ fn click_keys(run: &mut Run, tag: &Tag) -> Checked {
         return Ok(());
     }
     let kind = tag.kind()?;
-    if !tag.is_dom()? || is_hidden(kind, attributes)? || is_presentation_role(attributes)? || is_interactive_element(kind, attributes)? {
+    if !tag.is_dom()?
+        || is_hidden(kind, attributes)?
+        || is_presentation_role(attributes)?
+        || is_interactive_element(kind, attributes)?
+    {
         return Ok(());
     }
     if is_inert_handler(run.scopes(), get_prop(attributes, "onClick")?) {
@@ -125,14 +181,21 @@ fn first_with_value(attributes: &[Node], handlers: &[&'static str]) -> Result<Op
 }
 
 fn mouse_keys(run: &mut Run, tag: &Tag) -> Checked {
-    let Some(name) = tag.node.node("name").filter(|name| name.is("JSXIdentifier")) else { return Ok(()) };
+    let Some(name) = tag.node.node("name").filter(|name| name.is("JSXIdentifier")) else {
+        return Ok(());
+    };
     if !tables().dom.contains_key(&text_of(name, "name")?) {
         return Ok(());
     }
     let attributes = &tag.attributes;
-    let pairs = [(["onMouseOver", "onMouseEnter"], "onFocus"), (["onMouseOut", "onMouseLeave"], "onBlur")];
+    let pairs = [
+        (["onMouseOver", "onMouseEnter"], "onFocus"),
+        (["onMouseOut", "onMouseLeave"], "onBlur"),
+    ];
     for (handlers, companion) in pairs {
-        let Some(handler) = first_with_value(attributes, &handlers)? else { continue };
+        let Some(handler) = first_with_value(attributes, &handlers)? else {
+            continue;
+        };
         if prop_value(get_prop(attributes, companion)?)?.is_nullish() {
             let reported = get_prop(attributes, handler)?.ok_or(Unsure)?.node();
             let message = format!("{handler} must be accompanied by {companion} for accessibility.");
@@ -167,7 +230,10 @@ fn non_interactive_handlers(run: &mut Run, tag: &Tag) -> Checked {
     let mut attributes = tag.attributes.clone();
     if let Some(allowed) = allowed_handlers(kind) {
         let mut kept = Vec::new();
-        for attribute in attributes.into_iter().filter(|attribute| !attribute.is("JSXSpreadAttribute")) {
+        for attribute in attributes
+            .into_iter()
+            .filter(|attribute| !attribute.is("JSXSpreadAttribute"))
+        {
             if !allowed.contains(&prop_name(attribute)?.as_str()) {
                 kept.push(attribute);
             }
@@ -176,7 +242,12 @@ fn non_interactive_handlers(run: &mut Run, tag: &Tag) -> Checked {
     }
     let attributes = &attributes;
     let handled = has_handler(attributes, &NON_INTERACTIVE_HANDLERS)?;
-    if !tag.is_dom()? || !handled || is_content_editable(attributes)? || is_hidden(kind, attributes)? || is_presentation_role(attributes)? {
+    if !tag.is_dom()?
+        || !handled
+        || is_content_editable(attributes)?
+        || is_hidden(kind, attributes)?
+        || is_presentation_role(attributes)?
+    {
         return Ok(());
     }
     if is_interactive_element(kind, attributes)?
@@ -187,7 +258,11 @@ fn non_interactive_handlers(run: &mut Run, tag: &Tag) -> Checked {
         return Ok(());
     }
     let message = "Non-interactive elements should not be assigned mouse or keyboard event listeners.";
-    run.report("jsx-a11y/no-noninteractive-element-interactions", tag.node, message.into());
+    run.report(
+        "jsx-a11y/no-noninteractive-element-interactions",
+        tag.node,
+        message.into(),
+    );
     Ok(())
 }
 

@@ -88,33 +88,56 @@ impl Judge<'_> {
     fn taken(&self, file: &Rc<FileFacts>, bound: &Bound) -> Option<Taken> {
         let lost = |names: Vec<String>, message: fn(&str) -> String| {
             let message = message(names.first()?);
-            Some(Taken { given: Given::Lost(message), names })
+            Some(Taken {
+                given: Given::Lost(message),
+                names,
+            })
         };
         match &bound.written.form {
             Form::One(name) => self.one(file, name, bound.written.is_nullable),
-            Form::List(name) => Some(Taken { given: Given::List, names: self.ruled(file, std::slice::from_ref(name)) }),
+            Form::List(name) => Some(Taken {
+                given: Given::List,
+                names: self.ruled(file, std::slice::from_ref(name)),
+            }),
             Form::Extended(names) => lost(self.ruled(file, names), messages::extended),
             Form::Union(names) => {
                 let are_classes = names.iter().all(|name| self.fields.lookup.class(file, name).is_some());
                 let names = self.ruled(file, names);
                 let classes: Vec<&str> = names.iter().map(String::as_str).collect();
                 let message = (are_classes && !classes.is_empty()).then(|| messages::union(&classes))?;
-                Some(Taken { given: Given::Lost(message), names })
+                Some(Taken {
+                    given: Given::Lost(message),
+                    names,
+                })
             }
             Form::Mapped(helper, base) => {
                 let found = self.fields.lookup.class(file, &base.name)?;
-                let shape = self.fields.lookup.taken(&found, base.picked.clone(), base.omitted.clone());
+                let shape = self
+                    .fields
+                    .lookup
+                    .taken(&found, base.picked.clone(), base.omitted.clone());
                 let class = &found.class().name;
                 let given = Given::Lost(messages::mapped(helper, class));
-                self.fields.is_ruled(&found, &shape).then(|| Taken { given, names: vec![class.clone()] })
+                self.fields.is_ruled(&found, &shape).then(|| Taken {
+                    given,
+                    names: vec![class.clone()],
+                })
             }
         }
     }
 
     fn list(&mut self, parameter: &Parameter) {
-        let (Some(name), false) = (parameter.taken.names.first(), parameter.is_wrapped) else { return };
+        let (Some(name), false) = (parameter.taken.names.first(), parameter.is_wrapped) else {
+            return;
+        };
         let (bound, path) = (parameter.bound, parameter.file.path.clone());
-        say(&mut self.findings, path, bound.place, &bound.subject, messages::list(name));
+        say(
+            &mut self.findings,
+            path,
+            bound.place,
+            &bound.subject,
+            messages::list(name),
+        );
     }
 
     /// A pipe stands before the handler.
@@ -168,7 +191,11 @@ impl Judge<'_> {
                 let is_missing = self.unchecked(parameter).is_some() && application.signs.names_no_pipe();
                 if is_missing && !self.may_be_checked(application) {
                     let at = (application.file.clone(), application.created.place);
-                    self.calls.unpiped.entry(at).or_default().extend(parameter.taken.names.iter().cloned());
+                    self.calls
+                        .unpiped
+                        .entry(at)
+                        .or_default()
+                        .extend(parameter.taken.names.iter().cloned());
                 }
             }
         }
@@ -189,12 +216,20 @@ impl Judge<'_> {
                 Takes::Unknown => {}
                 Takes::None => {
                     if self.unchecked(parameter).is_some() && !self.may_be_checked(application) {
-                        self.calls.connected.entry(at).or_default().extend(parameter.taken.names.iter().cloned());
+                        self.calls
+                            .connected
+                            .entry(at)
+                            .or_default()
+                            .extend(parameter.taken.names.iter().cloned());
                     }
                 }
                 _ if is_late => {
                     if self.unchecked(parameter).is_some() && !self.may_be_checked(application) {
-                        self.calls.late.entry(at).or_default().extend(parameter.taken.names.iter().cloned());
+                        self.calls
+                            .late
+                            .entry(at)
+                            .or_default()
+                            .extend(parameter.taken.names.iter().cloned());
                     }
                 }
                 _ => self.under(parameter, application, puts_pipes),
@@ -254,7 +289,10 @@ pub fn findings(
     listed: &HashSet<PathBuf>,
     project: &Path,
 ) -> Findings {
-    let fields = Fields { lookup, by_hand: &all.by_hand };
+    let fields = Fields {
+        lookup,
+        by_hand: &all.by_hand,
+    };
     let mut judge = Judge {
         fields,
         listed,
@@ -263,19 +301,33 @@ pub fn findings(
         calls: Calls::default(),
         is_unclear: all.has_unread_calls,
     };
-    let piping: Vec<bool> = applications.iter().map(|application| puts_pipes(lookup, application)).collect();
+    let piping: Vec<bool> = applications
+        .iter()
+        .map(|application| puts_pipes(lookup, application))
+        .collect();
     for file in &lookup.bound {
         for bound in &file.bound {
             let inherited = lookup.inherited(file, &bound.owner);
             if inherited.pipe == Pipe::Other {
                 continue;
             }
-            let Some(taken) = judge.taken(file, bound) else { continue };
+            let Some(taken) = judge.taken(file, bound) else {
+                continue;
+            };
             let is_wrapped = inherited.is_open
                 || bound.wrappers.iter().any(|wrapper| lookup.may_pipe(file, wrapper))
-                || inherited.wrappers.iter().any(|(file, wrapper)| lookup.may_pipe(file, wrapper));
+                || inherited
+                    .wrappers
+                    .iter()
+                    .any(|(file, wrapper)| lookup.may_pipe(file, wrapper));
             let has_pipe = bound.has_pipe || inherited.pipe == Pipe::Nest;
-            let parameter = Parameter { file, bound, taken, has_pipe, is_wrapped };
+            let parameter = Parameter {
+                file,
+                bound,
+                taken,
+                has_pipe,
+                is_wrapped,
+            };
             let owners = applications.iter().zip(&piping);
             let owners: Vec<_> = owners.filter(|(one, _)| one.has(&file.path, &bound.owner)).collect();
             if owners.is_empty() {

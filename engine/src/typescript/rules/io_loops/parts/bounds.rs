@@ -3,13 +3,13 @@
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::loop_repeats::bounded::pass_changes::{pass_nodes, target_names, written_target};
 use crate::typescript::rules::loop_repeats::followed::picked_items::{
-    assigned_bindings, declared_bindings, picks_item, takes_picked, Binding,
+    Binding, assigned_bindings, declared_bindings, picks_item, takes_picked,
 };
 use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, is_function, name_of, pattern_names};
 use crate::typescript::rules::loop_repeats::paging::is_reference;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::types::tables::type_flags;
 use crate::typescript::rules::typed::types::Types;
+use crate::typescript::types::tables::type_flags;
 use std::cell::RefCell;
 use std::collections::HashSet;
 
@@ -20,8 +20,13 @@ const SIZES: [&str; 3] = [LENGTH, "size", "count"];
 
 fn declared<'v>(declaration: Option<Node<'v>>) -> Vec<Node<'v>> {
     let declaration = declaration.filter(|declaration| declaration.is("VariableDeclaration"));
-    let declarators = declaration.map(|declaration| declaration.nodes("declarations")).unwrap_or_default();
-    declarators.into_iter().filter_map(|declarator| declarator.node("id")).collect()
+    let declarators = declaration
+        .map(|declaration| declaration.nodes("declarations"))
+        .unwrap_or_default();
+    declarators
+        .into_iter()
+        .filter_map(|declarator| declarator.node("id"))
+        .collect()
 }
 
 fn item_names(found: &Site) -> HashSet<String> {
@@ -30,7 +35,10 @@ fn item_names(found: &Site) -> HashSet<String> {
         Site::Loop(lp) if lp.is("ForOfStatement") || lp.is("ForInStatement") => declared(lp.node("left")),
         Site::Loop(_) => Vec::new(),
     };
-    patterns.into_iter().flat_map(|pattern| pattern_names(Some(pattern))).collect()
+    patterns
+        .into_iter()
+        .flat_map(|pattern| pattern_names(Some(pattern)))
+        .collect()
 }
 
 fn counter_names(found: &Site) -> HashSet<String> {
@@ -39,14 +47,19 @@ fn counter_names(found: &Site) -> HashSet<String> {
         Site::Loop(lp) if lp.is("ForStatement") => declared(lp.node("init")),
         Site::Loop(_) => Vec::new(),
     };
-    patterns.into_iter().flat_map(|pattern| pattern_names(Some(pattern))).collect()
+    patterns
+        .into_iter()
+        .flat_map(|pattern| pattern_names(Some(pattern)))
+        .collect()
 }
 
 fn is_measure(node: Node) -> bool {
     if node.is("MemberExpression") {
         return callee_name(Some(node)) == LENGTH;
     }
-    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else { return false };
+    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else {
+        return false;
+    };
     if node.nodes("arguments").is_empty() {
         return SIZES.contains(&callee_name(Some(callee)).as_str());
     }
@@ -63,10 +76,15 @@ fn is_read_of(node: Node, name: &str) -> bool {
 
 fn stepped_names(nodes: &[Node], bindings: &[Binding]) -> Vec<String> {
     let names_of = |node: &Node| {
-        let names = written_target(*node).map(|target| target_names(Some(target))).unwrap_or_default();
+        let names = written_target(*node)
+            .map(|target| target_names(Some(target)))
+            .unwrap_or_default();
         let steps = !node.is("AssignmentExpression") || node.text("operator").as_deref() != Some("=");
         let reads_itself = |name: &String| takes_picked(&[*node], bindings, &|each| is_read_of(each, name));
-        names.into_iter().filter(|name| steps || reads_itself(name)).collect::<Vec<_>>()
+        names
+            .into_iter()
+            .filter(|name| steps || reads_itself(name))
+            .collect::<Vec<_>>()
     };
     nodes.iter().flat_map(names_of).collect()
 }
@@ -85,7 +103,9 @@ fn fields_read(bound: Node, target: Node) -> Vec<String> {
         if !target.is("Identifier") {
             return name_of(Some(node)).filter(|name| is_reference(node) && names.contains(name));
         }
-        let object = node.node("object").filter(|object| node.is("MemberExpression") && is_reference(*object))?;
+        let object = node
+            .node("object")
+            .filter(|object| node.is("MemberExpression") && is_reference(*object))?;
         name_of(Some(object)).filter(|name| names.contains(name))?;
         Some(callee_name(Some(node))).filter(|name| !name.is_empty())
     };
@@ -95,10 +115,14 @@ fn fields_read(bound: Node, target: Node) -> Vec<String> {
 /// `isRange`: the start and the end are two fields of one value that the pass works out.
 pub fn is_range(bounds: &[Node], found: &Site) -> bool {
     let [start, end, ..] = bounds else { return false };
-    declared_bindings(&pass_nodes(found.node())).into_iter().any(|(target, _)| {
-        let ends = fields_read(*end, target);
-        fields_read(*start, target).iter().any(|from| ends.iter().any(|to| to != from))
-    })
+    declared_bindings(&pass_nodes(found.node()))
+        .into_iter()
+        .any(|(target, _)| {
+            let ends = fields_read(*end, target);
+            fields_read(*start, target)
+                .iter()
+                .any(|from| ends.iter().any(|to| to != from))
+        })
 }
 
 /// `measuresItem`: the bound is a length of the item, or what a function works out from it, and no counter, no
@@ -112,11 +136,15 @@ pub fn measures_item(types: &RefCell<Types>, bound: Node, source: Node, found: &
         let named = is_reference(node) && name_of(Some(node)).is_some_and(|name| items.contains(&name));
         picks_item(node) || (named && !types.borrow_mut().has_only_type_flags(node, type_flags::NUMBER_LIKE))
     };
-    if !takes_picked(&[bound], &bindings, &|node| is_measure(node) && takes_picked(&[node], &bindings, &is_item)) {
+    if !takes_picked(&[bound], &bindings, &|node| {
+        is_measure(node) && takes_picked(&[node], &bindings, &is_item)
+    }) {
         return false;
     }
     let mut moving = counter_names(found);
     moving.extend(stepped_names(&nodes, &bindings));
     moving.extend(target_names(Some(source)));
-    !takes_picked(&[bound], &bindings, &|node| moving.contains(&callee_name(Some(node))) && !is_index(node))
+    !takes_picked(&[bound], &bindings, &|node| {
+        moving.contains(&callee_name(Some(node))) && !is_index(node)
+    })
 }

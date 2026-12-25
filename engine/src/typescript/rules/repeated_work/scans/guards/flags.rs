@@ -25,13 +25,25 @@ pub fn raised_flag(scopes: &Scopes, assignment: Node) -> Option<Flag> {
     }
     let name = list_of(scopes, assignment.node("left")?)?;
     let definitions = scopes.defs(name);
-    let start = flag_value(definitions.first().filter(|first| first.node.is("VariableDeclarator"))?.node.node("init"))?;
+    let start = flag_value(
+        definitions
+            .first()
+            .filter(|first| first.node.is("VariableDeclarator"))?
+            .node
+            .node("init"),
+    )?;
     let raises = |used: Node| {
         let set = used.parent().filter(|set| set.is("AssignmentExpression"));
         flag_value(set.and_then(|set| set.node("right"))) == Some(!start)
     };
-    let mut written = scopes.references(name).into_iter().filter(|reference| reference.write).map(|reference| reference.identifier);
-    written.all(|used| definitions.iter().any(|definition| definition.name == used) || raises(used)).then_some(Flag { name, start })
+    let mut written = scopes
+        .references(name)
+        .into_iter()
+        .filter(|reference| reference.write)
+        .map(|reference| reference.identifier);
+    written
+        .all(|used| definitions.iter().any(|definition| definition.name == used) || raises(used))
+        .then_some(Flag { name, start })
 }
 
 impl Flag {

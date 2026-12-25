@@ -12,7 +12,10 @@ const RULE: &str = "regexp/optimal-quantifier-concatenation";
 
 /// The capturing groups around an element, the same list for elements in the same groups.
 fn groups_around(run: &Run, id: Id) -> Vec<Id> {
-    run.pattern.ancestors(id).filter(|at| run.pattern.node(*at).kind == Kind::CapturingGroup).collect()
+    run.pattern
+        .ancestors(id)
+        .filter(|at| run.pattern.node(*at).kind == Kind::CapturingGroup)
+        .collect()
 }
 
 fn events(run: &Run, id: Id, out: &mut Vec<(Id, bool)>) {
@@ -41,7 +44,9 @@ pub fn check(run: &mut Run) {
 }
 
 fn quantifier(run: &mut Run, parser: &RefCell<Parser>, id: Id, simplified: &mut Vec<Id>) {
-    let Some(dependencies) = can_simplify(&run.analysis, parser, id) else { return };
+    let Some(dependencies) = can_simplify(&run.analysis, parser, id) else {
+        return;
+    };
     let stack = groups_around(run, id);
     let crosses = dependencies.iter().any(|at| groups_around(run, *at) != stack);
     let min = run.pattern.node(id).min;
@@ -63,8 +68,11 @@ fn quantifier(run: &mut Run, parser: &RefCell<Parser>, id: Id, simplified: &mut 
         };
         format!("{quant} can be removed because it is already included by {cause}.{cap}")
     } else {
-        let cap =
-            if involves { " This cannot be fixed automatically because it involves a capturing group." } else { "" };
+        let cap = if involves {
+            " This cannot be fixed automatically because it involves a capturing group."
+        } else {
+            ""
+        };
         format!("{quant} can be replaced with {} because of {cause}.{cap}", quoted(&fix))
     };
     run.report_node(RULE, id, message);
@@ -72,13 +80,20 @@ fn quantifier(run: &mut Run, parser: &RefCell<Parser>, id: Id, simplified: &mut 
 
 fn alternative(run: &mut Run, id: Id, simplified: &[Id]) {
     let elements = run.pattern.children(id).to_vec();
-    let done = |run: &Run, element: Id| simplified.iter().any(|at| run.pattern.descendants(*at).contains(&element));
+    let done = |run: &Run, element: Id| {
+        simplified
+            .iter()
+            .any(|at| run.pattern.descendants(*at).contains(&element))
+    };
     for pair in elements.windows(2) {
         let (left, right) = (pair[0], pair[1]);
         if done(run, left) || done(run, right) {
             continue;
         }
-        let found = Pairs { analysis: &run.analysis }.replacement(left, right);
+        let found = Pairs {
+            analysis: &run.analysis,
+        }
+        .replacement(left, right);
         let Some(found) = found else {
             run.refused = true;
             return;
@@ -101,7 +116,12 @@ fn alternative(run: &mut Run, id: Id, simplified: &[Id]) {
                 let (start, end) = (run.pattern.node(left).start, run.pattern.node(right).end);
                 run.report(RULE, (start, end), text);
             }
-            Found::Nested { message, raw, nested, dominate } => {
+            Found::Nested {
+                message,
+                raw,
+                nested,
+                dominate,
+            } => {
                 let (n, d, fix) = (run.mention(nested), run.mention(dominate), quoted(&raw));
                 let text = if message == "nestedRemove" {
                     format!("{n} can be removed because of {d}.{cap}")

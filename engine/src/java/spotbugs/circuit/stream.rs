@@ -2,17 +2,31 @@
 //! test or an array read leave behind, booleans javac materializes, calls returning `boolean`, and jumps that reset
 //! it all.
 use super::super::Context;
+use super::shapes::{constant_branch, constant_switch, ends_abruptly, null_test};
 use crate::engine::source::named_children;
 use crate::java::types::expr::unwrap;
-use super::shapes::{constant_branch, constant_switch, ends_abruptly, null_test};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 const COMPARISONS: &[&str] = &["==", "!=", "<", ">", "<=", ">="];
 const LOGICAL: &[&str] = &["&&", "||"];
-const SKIPPED: &[&str] = &["class_body", "lambda_expression", "class_declaration", "record_declaration", "enum_declaration", "interface_declaration"];
-const RESETS: &[&str] =
-    &["break_statement", "continue_statement", "switch_expression", "switch_statement", "try_statement", "try_with_resources_statement", "synchronized_statement"];
+const SKIPPED: &[&str] = &[
+    "class_body",
+    "lambda_expression",
+    "class_declaration",
+    "record_declaration",
+    "enum_declaration",
+    "interface_declaration",
+];
+const RESETS: &[&str] = &[
+    "break_statement",
+    "continue_statement",
+    "switch_expression",
+    "switch_statement",
+    "try_statement",
+    "try_with_resources_statement",
+    "synchronized_statement",
+];
 
 #[derive(Clone, Copy, Default)]
 pub struct Window {
@@ -42,7 +56,9 @@ pub struct Stream<'c, 't> {
 }
 
 fn operator<'a>(context: &'a Context, node: Node) -> &'a str {
-    node.child_by_field_name("operator").map(|operator| context.text(operator)).unwrap_or_default()
+    node.child_by_field_name("operator")
+        .map(|operator| context.text(operator))
+        .unwrap_or_default()
 }
 
 fn boolean(context: &Context, node: Node) -> bool {
@@ -53,7 +69,13 @@ fn boxed(context: &Context, node: Node) -> Option<bool> {
     match context.resolver.type_of(node)? {
         Type::Class(name, _) => match name.as_str() {
             "java.lang.Boolean" => Some(true),
-            "java.lang.Integer" | "java.lang.Long" | "java.lang.Double" | "java.lang.Float" | "java.lang.Short" | "java.lang.Byte" | "java.lang.Character" => Some(false),
+            "java.lang.Integer"
+            | "java.lang.Long"
+            | "java.lang.Double"
+            | "java.lang.Float"
+            | "java.lang.Short"
+            | "java.lang.Byte"
+            | "java.lang.Character" => Some(false),
             _ => None,
         },
         _ => None,
@@ -62,7 +84,13 @@ fn boxed(context: &Context, node: Node) -> Option<bool> {
 
 impl<'c, 't> Stream<'c, 't> {
     pub fn new(context: &'c Context<'t>) -> Self {
-        Stream { context, open: Window::default(), closed: Vec::new(), nulls: 0, reached: Vec::new() }
+        Stream {
+            context,
+            open: Window::default(),
+            closed: Vec::new(),
+            nulls: 0,
+            reached: Vec::new(),
+        }
     }
 
     fn reset(&mut self) {
@@ -106,7 +134,9 @@ impl<'c, 't> Stream<'c, 't> {
                 }
             }
             "if_statement" => {
-                node.child_by_field_name("condition").into_iter().for_each(|test| self.operand(test, true));
+                node.child_by_field_name("condition")
+                    .into_iter()
+                    .for_each(|test| self.operand(test, true));
                 let consequence = node.child_by_field_name("consequence");
                 consequence.into_iter().for_each(|then| self.walk(then, false));
                 if let Some(alternative) = node.child_by_field_name("alternative") {
@@ -120,8 +150,12 @@ impl<'c, 't> Stream<'c, 't> {
                 let mut cursor = node.walk();
                 let starts: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
                 starts.into_iter().for_each(|start| self.walk(start, false));
-                node.child_by_field_name("condition").into_iter().for_each(|test| self.operand(test, true));
-                node.child_by_field_name("body").into_iter().for_each(|body| self.walk(body, false));
+                node.child_by_field_name("condition")
+                    .into_iter()
+                    .for_each(|test| self.operand(test, true));
+                node.child_by_field_name("body")
+                    .into_iter()
+                    .for_each(|body| self.walk(body, false));
                 let mut cursor = node.walk();
                 let updates: Vec<Node> = node.children_by_field_name("update", &mut cursor).collect();
                 updates.into_iter().for_each(|update| self.walk(update, false));
@@ -137,21 +171,32 @@ impl<'c, 't> Stream<'c, 't> {
                     self.close(true);
                     self.open.call = true;
                 }
-                node.child_by_field_name("body").into_iter().for_each(|body| self.walk(body, false));
+                node.child_by_field_name("body")
+                    .into_iter()
+                    .for_each(|body| self.walk(body, false));
                 self.reset();
             }
             "do_statement" => {
-                node.child_by_field_name("body").into_iter().for_each(|body| self.walk(body, false));
-                node.child_by_field_name("condition").into_iter().for_each(|test| self.operand(test, true));
+                node.child_by_field_name("body")
+                    .into_iter()
+                    .for_each(|body| self.walk(body, false));
+                node.child_by_field_name("condition")
+                    .into_iter()
+                    .for_each(|test| self.operand(test, true));
             }
             "assert_statement" => {
                 if let Some(test) = named_children(node).into_iter().next() {
                     self.operand(test, true);
                 }
-                named_children(node).into_iter().skip(1).for_each(|part| self.walk(part, false));
+                named_children(node)
+                    .into_iter()
+                    .skip(1)
+                    .for_each(|part| self.walk(part, false));
             }
             "switch_expression" if constant_switch(context, node) => {
-                node.child_by_field_name("condition").into_iter().for_each(|value| self.operand(value, false));
+                node.child_by_field_name("condition")
+                    .into_iter()
+                    .for_each(|value| self.operand(value, false));
                 self.close(false);
             }
             kind if RESETS.contains(&kind) => {
@@ -165,22 +210,31 @@ impl<'c, 't> Stream<'c, 't> {
                 self.reset();
             }
             "ternary_expression" => {
-                node.child_by_field_name("condition").into_iter().for_each(|test| self.operand(test, true));
+                node.child_by_field_name("condition")
+                    .into_iter()
+                    .for_each(|test| self.operand(test, true));
                 let consequence = node.child_by_field_name("consequence");
                 consequence.into_iter().for_each(|value| self.walk(value, condition));
                 let constant = consequence.is_some_and(|value| constant_branch(context, value));
                 if !constant {
                     self.reset();
                 }
-                let materialized = consequence.is_some_and(|value| matches!(context.text(unwrap(value)), "1" | "true")) && (node.child_by_field_name("alternative").is_some_and(|value| matches!(context.text(unwrap(value)), "0" | "false")) || null_test(context, node.child_by_field_name("condition")));
-                node.child_by_field_name("alternative").into_iter().for_each(|value| self.walk(value, condition));
+                let materialized = consequence.is_some_and(|value| matches!(context.text(unwrap(value)), "1" | "true"))
+                    && (node
+                        .child_by_field_name("alternative")
+                        .is_some_and(|value| matches!(context.text(unwrap(value)), "0" | "false"))
+                        || null_test(context, node.child_by_field_name("condition")));
+                node.child_by_field_name("alternative")
+                    .into_iter()
+                    .for_each(|value| self.walk(value, condition));
                 if materialized && !condition {
                     self.close(false);
                 }
-
             }
             "unary_expression" if operator(context, node) == "!" => {
-                named_children(node).into_iter().for_each(|part| self.operand(part, true));
+                named_children(node)
+                    .into_iter()
+                    .for_each(|part| self.operand(part, true));
                 if !condition {
                     self.close(false);
                 }
@@ -188,25 +242,34 @@ impl<'c, 't> Stream<'c, 't> {
             "binary_expression" => self.binary(node, condition),
             "assignment_expression" => {
                 let (left, right) = (node.child_by_field_name("left"), node.child_by_field_name("right"));
-                left.filter(|left| left.kind() != "identifier").into_iter().for_each(|left| self.walk_target(left));
+                left.filter(|left| left.kind() != "identifier")
+                    .into_iter()
+                    .for_each(|left| self.walk_target(left));
                 right.into_iter().for_each(|right| self.walk(right, false));
                 if operator(context, node) == "&=" && left.is_some_and(|left| boolean(context, left)) {
                     self.reached(node);
                 }
             }
             "instanceof_expression" => {
-                named_children(node).into_iter().take(1).for_each(|part| self.walk(part, false));
+                named_children(node)
+                    .into_iter()
+                    .take(1)
+                    .for_each(|part| self.walk(part, false));
             }
             "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" => {
                 for part in named_children(node) {
-                    if part.kind() != "class_body" && !(node.kind() == "method_invocation" && Some(part) == node.child_by_field_name("name")) {
+                    if part.kind() != "class_body"
+                        && !(node.kind() == "method_invocation" && Some(part) == node.child_by_field_name("name"))
+                    {
                         self.walk(part, false);
                     }
                 }
                 self.invoked(node);
             }
             "array_access" => {
-                named_children(node).into_iter().for_each(|part| self.operand(part, false));
+                named_children(node)
+                    .into_iter()
+                    .for_each(|part| self.operand(part, false));
                 self.open.array = true;
             }
             _ => {
@@ -219,8 +282,13 @@ impl<'c, 't> Stream<'c, 't> {
 
     fn walk_target(&mut self, target: Node<'t>) {
         match target.kind() {
-            "array_access" => named_children(target).into_iter().for_each(|part| self.operand(part, false)),
-            "field_access" => target.child_by_field_name("object").into_iter().for_each(|object| self.walk(object, false)),
+            "array_access" => named_children(target)
+                .into_iter()
+                .for_each(|part| self.operand(part, false)),
+            "field_access" => target
+                .child_by_field_name("object")
+                .into_iter()
+                .for_each(|object| self.walk(object, false)),
             _ => {}
         }
     }
@@ -232,8 +300,13 @@ impl<'c, 't> Stream<'c, 't> {
             return;
         }
         let length = call.kind() == "method_invocation"
-            && call.child_by_field_name("name").is_some_and(|name| context.text(name) == "length")
-            && call.child_by_field_name("object").and_then(|object| context.resolver.type_of(object)).is_some_and(|kind| kind.erased().name() == "java.lang.String");
+            && call
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == "length")
+            && call
+                .child_by_field_name("object")
+                .and_then(|object| context.resolver.type_of(object))
+                .is_some_and(|kind| kind.erased().name() == "java.lang.String");
         if !length {
             self.open.call = true;
         }
@@ -242,7 +315,9 @@ impl<'c, 't> Stream<'c, 't> {
     fn binary(&mut self, node: Node<'t>, condition: bool) {
         let context = self.context;
         let op = operator(context, node);
-        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
+        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+            return;
+        };
         if LOGICAL.contains(&op) {
             self.operand(left, true);
             self.operand(right, true);
@@ -270,15 +345,29 @@ impl<'c, 't> Stream<'c, 't> {
             }
             return;
         }
-        let integral = matches!(context.resolver.type_of(node), Some(Type::Primitive("int" | "long" | "short" | "byte" | "char")));
+        let integral = matches!(
+            context.resolver.type_of(node),
+            Some(Type::Primitive("int" | "long" | "short" | "byte" | "char"))
+        );
         if matches!(op, "/" | "%") && integral {
             self.open.array = true;
         }
-        if op == "+" && context.resolver.type_of(node).is_some_and(|kind| kind.erased().name() == "java.lang.String") {
+        if op == "+"
+            && context
+                .resolver
+                .type_of(node)
+                .is_some_and(|kind| kind.erased().name() == "java.lang.String")
+        {
             self.open.call = true;
         }
-        let truth = |side: Node| matches!(context.resolver.type_of(side), Some(Type::Primitive("boolean"))) || boxed(context, side) == Some(true);
-        let integral = |side: Node| matches!(context.resolver.type_of(side), Some(Type::Primitive(kind)) if kind != "boolean") || boxed(context, side) == Some(false);
+        let truth = |side: Node| {
+            matches!(context.resolver.type_of(side), Some(Type::Primitive("boolean")))
+                || boxed(context, side) == Some(true)
+        };
+        let integral = |side: Node| {
+            matches!(context.resolver.type_of(side), Some(Type::Primitive(kind)) if kind != "boolean")
+                || boxed(context, side) == Some(false)
+        };
         if matches!(op, "&" | "|") && (truth(left) || truth(right)) && !integral(left) && !integral(right) {
             self.reached(node);
         }
@@ -289,6 +378,11 @@ impl<'c, 't> Stream<'c, 't> {
         let now = self.closed.last().copied();
         let null_before = self.nulls > usize::from(now.as_ref().is_some_and(counted));
         let before = self.closed.len().checked_sub(2).map(|at| self.closed[at]);
-        self.reached.push(Reached { op, now, before, null_before });
+        self.reached.push(Reached {
+            op,
+            now,
+            before,
+            null_before,
+        });
     }
 }

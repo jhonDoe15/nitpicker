@@ -5,8 +5,11 @@ use serde::Deserialize;
 use serde_json::json;
 
 const PASS: &str = "helpers";
-const LANGUAGES: &[(&str, &[&str])] =
-    &[("java", &["java"]), ("rust", &["rs"]), ("typescript", &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"])];
+const LANGUAGES: &[(&str, &[&str])] = &[
+    ("java", &["java"]),
+    ("rust", &["rs"]),
+    ("typescript", &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"]),
+];
 
 #[derive(Deserialize)]
 struct Ask {
@@ -78,7 +81,11 @@ pub fn run(args: &[String]) {
         })
         .collect();
     let inline = rules.is_none_or(|chosen: String| chosen.split(',').any(|rule| rule == "helper-spelled"));
-    let matches = if inline { matches(&index, &rows, &reach) } else { Vec::new() };
+    let matches = if inline {
+        matches(&index, &rows, &reach)
+    } else {
+        Vec::new()
+    };
     let probed = probe.then(|| findings(&rows, &groups, &matches, &reach));
     let mut body =
         json!({ "language": language, "helpers": rows, "groups": groups, "matches": matches, "answers": asked });

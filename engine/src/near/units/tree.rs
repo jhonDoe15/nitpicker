@@ -27,29 +27,58 @@ pub struct TreeNode {
 }
 
 pub const SNIPPET_LENGTH: usize = 60;
-pub const SNIPPET_KINDS: &[&str] = &["call", "new", "member", "index", "binary", "unary", "update", "assign", "conditional", "lambda", "expression"];
+pub const SNIPPET_KINDS: &[&str] = &[
+    "call",
+    "new",
+    "member",
+    "index",
+    "binary",
+    "unary",
+    "update",
+    "assign",
+    "conditional",
+    "lambda",
+    "expression",
+];
 const ELLIPSIS: &str = "...";
 
 /// A tree node on the lines of the syntax node `node`.
 pub fn at(kind: &'static str, node: tree_sitter::Node, children: Vec<TreeNode>) -> TreeNode {
     let (start, end) = (node.start_position().row as u32 + 1, node.end_position().row as u32 + 1);
-    TreeNode { kind, children, start: Some(start), end: Some(end), ..TreeNode::default() }
+    TreeNode {
+        kind,
+        children,
+        start: Some(start),
+        end: Some(end),
+        ..TreeNode::default()
+    }
 }
 
-pub fn valued(kind: &'static str, value: impl Into<String>, node: tree_sitter::Node, children: Vec<TreeNode>) -> TreeNode {
-    TreeNode { value: Some(value.into()), ..at(kind, node, children) }
+pub fn valued(
+    kind: &'static str,
+    value: impl Into<String>,
+    node: tree_sitter::Node,
+    children: Vec<TreeNode>,
+) -> TreeNode {
+    TreeNode {
+        value: Some(value.into()),
+        ..at(kind, node, children)
+    }
 }
 
 pub fn none() -> TreeNode {
-    TreeNode { kind: "none", ..TreeNode::default() }
+    TreeNode {
+        kind: "none",
+        ..TreeNode::default()
+    }
 }
 
 /// What a JavaScript regular expression matches with `\s`.
 pub fn is_space(character: char) -> bool {
     matches!(
         character,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}'
-            | '\u{3000}' | '\u{feff}'
+        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
     )
 }
 

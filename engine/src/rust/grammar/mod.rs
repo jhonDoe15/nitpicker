@@ -26,7 +26,10 @@ pub fn masked(text: &str) -> Option<String> {
     }
     let mut bytes = text.as_bytes().to_vec();
     for Mask { bytes: range, with } in masks {
-        bytes[range].iter_mut().filter(|byte| !byte.is_ascii_whitespace()).for_each(|byte| *byte = with);
+        bytes[range]
+            .iter_mut()
+            .filter(|byte| !byte.is_ascii_whitespace())
+            .for_each(|byte| *byte = with);
     }
     String::from_utf8(bytes).ok()
 }
@@ -40,13 +43,18 @@ fn mask(tokens: &Tokens, at: usize) -> Option<Mask> {
     let next = tokens.at(at + 1);
     let last = match tokens.at(at) {
         "#" if next == "[" => attribute(tokens, at),
-        "{" if patterns::is_struct_pattern(tokens, at) => return patterns::turbofish(tokens, at).map(|(first, last)| blank(tokens, first, last)),
+        "{" if patterns::is_struct_pattern(tokens, at) => {
+            return patterns::turbofish(tokens, at).map(|(first, last)| blank(tokens, first, last));
+        }
         "for" if next == "<" && tokens.before(at, 1) == "+" => tokens.generics_end(at + 1),
         "safe" if matches!(next, "fn" | "static") && is_foreign(tokens, at) => Some(at),
         "unsafe" if next == "static" && is_foreign(tokens, at) => Some(at),
         name if PRIMITIVES.contains(&name) && names_no_type(tokens, at) => {
             let end = tokens.bytes(at, at).end;
-            return Some(Mask { bytes: end - 1..end, with: b'_' });
+            return Some(Mask {
+                bytes: end - 1..end,
+                with: b'_',
+            });
         }
         _ => None,
     };
@@ -54,7 +62,10 @@ fn mask(tokens: &Tokens, at: usize) -> Option<Mask> {
 }
 
 fn blank(tokens: &Tokens, first: usize, last: usize) -> Mask {
-    Mask { bytes: tokens.bytes(first, last), with: b' ' }
+    Mask {
+        bytes: tokens.bytes(first, last),
+        with: b' ',
+    }
 }
 
 /// Whether the name of a primitive type is that of a function with a turbofish or of a macro.

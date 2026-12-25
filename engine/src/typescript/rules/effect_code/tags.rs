@@ -30,8 +30,14 @@ fn is_tag_check(node: Node) -> bool {
     if node.is("SwitchStatement") {
         return node.node("discriminant").is_some_and(is_tag_read);
     }
-    let Some((left, right)) = node.node("left").zip(node.node("right")) else { return false };
-    node.is("BinaryExpression") && node.text("operator").is_some_and(|operator| EQUALITY.contains(&operator.as_ref())) && compares_tag(left, right)
+    let Some((left, right)) = node.node("left").zip(node.node("right")) else {
+        return false;
+    };
+    node.is("BinaryExpression")
+        && node
+            .text("operator")
+            .is_some_and(|operator| EQUALITY.contains(&operator.as_ref()))
+        && compares_tag(left, right)
 }
 
 fn is_effect_catch(call: Node) -> bool {
@@ -41,9 +47,18 @@ fn is_effect_catch(call: Node) -> bool {
 /// `catchHandlerOf`: the closest `Effect` catch call that the check sits in a function argument of.
 fn catch_handler_of(check: Node) -> Option<Node> {
     let chain: Vec<Node> = std::iter::once(check).chain(check.ancestors()).collect();
-    chain.iter().copied().filter(|node| node.is("CallExpression")).find(|call| {
-        is_effect_catch(*call) && call.list("arguments").into_iter().flatten().any(|argument| FUNCTIONS.contains(&argument.kind()) && chain.contains(&argument))
-    })
+    chain
+        .iter()
+        .copied()
+        .filter(|node| node.is("CallExpression"))
+        .find(|call| {
+            is_effect_catch(*call)
+                && call
+                    .list("arguments")
+                    .into_iter()
+                    .flatten()
+                    .any(|argument| FUNCTIONS.contains(&argument.kind()) && chain.contains(&argument))
+        })
 }
 
 fn checks<'s>(program: Node<'s>) -> impl Iterator<Item = Node<'s>> {
@@ -51,7 +66,9 @@ fn checks<'s>(program: Node<'s>) -> impl Iterator<Item = Node<'s>> {
 }
 
 pub fn no_manual_error_tag(context: &mut Context) {
-    let Some(program) = effect_program(context, ERROR_TAG) else { return };
+    let Some(program) = effect_program(context, ERROR_TAG) else {
+        return;
+    };
     let mut found = Vec::new();
     for check in checks(program) {
         if let Some((_, method)) = catch_handler_of(check).and_then(static_callee) {
@@ -64,8 +81,13 @@ pub fn no_manual_error_tag(context: &mut Context) {
 }
 
 pub fn no_manual_tag_comparison(context: &mut Context) {
-    let Some(program) = effect_program(context, TAG_COMPARISON) else { return };
-    let found: Vec<(u32, u32)> = checks(program).filter(|check| catch_handler_of(*check).is_none()).map(|check| (check.start(), check.end())).collect();
+    let Some(program) = effect_program(context, TAG_COMPARISON) else {
+        return;
+    };
+    let found: Vec<(u32, u32)> = checks(program)
+        .filter(|check| catch_handler_of(*check).is_none())
+        .map(|check| (check.start(), check.end()))
+        .collect();
     for (start, end) in found {
         context.report_range(TAG_COMPARISON, start, Some(end), COMPARISON_MESSAGE.to_string());
     }

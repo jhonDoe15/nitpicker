@@ -24,7 +24,10 @@ fn exports(module: &Module) -> Vec<Span> {
                         function.id.iter().map(|id| id.name.as_str()).collect()
                     }
                     Declaration::VariableDeclaration(variables) => {
-                        let ids = variables.declarations.iter().flat_map(|each| each.id.get_binding_identifiers());
+                        let ids = variables
+                            .declarations
+                            .iter()
+                            .flat_map(|each| each.id.get_binding_identifiers());
                         ids.map(|id| id.name.as_str()).collect()
                     }
                     _ => Vec::new(),
@@ -55,13 +58,20 @@ pub fn server_symbols(module: &Module) -> HashSet<SymbolId> {
     loop {
         let mut grew = false;
         for symbol in &top {
-            let within = |span: Span| spans.iter().any(|outer| outer.start <= span.start && span.end <= outer.end);
+            let within = |span: Span| {
+                spans
+                    .iter()
+                    .any(|outer| outer.start <= span.start && span.end <= outer.end)
+            };
             let mut uses = module.value_uses(*symbol).map(|id| module.span(id)).peekable();
             if server.contains(symbol) || uses.peek().is_none() || !uses.all(within) {
                 continue;
             }
             server.insert(*symbol);
-            if matches!(module.declaration(*symbol), AstKind::VariableDeclarator(_) | AstKind::Function(_)) {
+            if matches!(
+                module.declaration(*symbol),
+                AstKind::VariableDeclarator(_) | AstKind::Function(_)
+            ) {
                 spans.push(module.declaration(*symbol).span());
             }
             grew = true;

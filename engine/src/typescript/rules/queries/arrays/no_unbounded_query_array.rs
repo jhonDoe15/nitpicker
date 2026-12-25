@@ -18,7 +18,8 @@ const RULE: &str = "no-unbounded-query-array";
 const NAME_LENGTH: usize = 30;
 const MAX_SOURCES: usize = 20;
 const LIMIT: &str = "PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account";
-const EXCEPTION: &str = "An exception fits only an array that its callers bound, such as a request field with a maximum length.";
+const EXCEPTION: &str =
+    "An exception fits only an array that its callers bound, such as a request field with a maximum length.";
 
 fn message(kind: SinkKind, name: &str) -> String {
     match kind {
@@ -34,7 +35,11 @@ fn message(kind: SinkKind, name: &str) -> String {
 fn choices_of(node: Node) -> Option<Vec<Node>> {
     let sides = match node.kind() {
         "ConditionalExpression" => [node.node("consequent"), node.node("alternate")],
-        "LogicalExpression" => [node.node("left").filter(|_| node.text("operator").as_deref() != Some("&&")), node.node("right")],
+        "LogicalExpression" => [
+            node.node("left")
+                .filter(|_| node.text("operator").as_deref() != Some("&&")),
+            node.node("right"),
+        ],
         _ => return None,
     };
     Some(sides.into_iter().flatten().collect())
@@ -53,7 +58,14 @@ impl<'s> Sink<'_, '_, '_, 's> {
             || (node.is("Literal") && node.text("raw").as_deref() == Some("null"))
             || !is_runtime_array(scopes, node, evidence)
             || is_chunked(scopes, self.call)
-            || is_list_of_choices(Module { scopes, path: self.path, imported: false }, node)
+            || is_list_of_choices(
+                Module {
+                    scopes,
+                    path: self.path,
+                    imported: false,
+                },
+                node,
+            )
     }
 
     /// `sourcesBehind`: the lists that decide the size of this one, or `None` when nothing limits it.
@@ -64,13 +76,24 @@ impl<'s> Sink<'_, '_, '_, 's> {
         if self.is_settled(node, evidence) {
             return Some(Vec::new());
         }
-        let init = Some(node).filter(|node| node.is("Identifier")).and_then(|name| const_init(self.scope.module.scopes, name));
-        let parts = checked_parts(&self.scope.module, self.call, node).or_else(|| limited_parts(self.scope, node)).or_else(|| choices_of(init?));
+        let init = Some(node)
+            .filter(|node| node.is("Identifier"))
+            .and_then(|name| const_init(self.scope.module.scopes, name));
+        let parts = checked_parts(&self.scope.module, self.call, node)
+            .or_else(|| limited_parts(self.scope, node))
+            .or_else(|| choices_of(init?));
         parts.map(|parts| parts.into_iter().map(|part| (part, Evidence::Spread)).collect())
     }
 
     fn is_unbounded(&self, array: Node<'s>, kind: SinkKind) -> bool {
-        let mut pending = vec![(array, if kind == SinkKind::In { Evidence::Value } else { Evidence::Rows })];
+        let mut pending = vec![(
+            array,
+            if kind == SinkKind::In {
+                Evidence::Value
+            } else {
+                Evidence::Rows
+            },
+        )];
         let mut at = 0;
         while at < pending.len() {
             let (node, evidence) = pending[at];
@@ -90,11 +113,21 @@ pub fn check(context: &mut Context) {
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         for (kind, array) in array_sinks(&scope, node) {
-            if !(Sink { scope: &scope, path: Path::new(context.file.path), call: node }).is_unbounded(array, kind) {
+            if !(Sink {
+                scope: &scope,
+                path: Path::new(context.file.path),
+                call: node,
+            })
+            .is_unbounded(array, kind)
+            {
                 continue;
             }
             let text = scope.module.source(unwrapped(array));
-            let name = if text.encode_utf16().count() > NAME_LENGTH || text.contains('\n') { "this array" } else { text };
+            let name = if text.encode_utf16().count() > NAME_LENGTH || text.contains('\n') {
+                "this array"
+            } else {
+                text
+            };
             found.push((array.start(), array.end(), message(kind, name)));
         }
     }

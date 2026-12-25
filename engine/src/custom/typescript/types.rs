@@ -9,7 +9,11 @@ use crate::typescript::types::tables::type_flags as flags;
 
 /// The primitive names, the flag of the type, and the flags of the literal types that are subtypes of it.
 const PRIMITIVES: &[(&str, u32, u32)] = &[
-    ("string", flags::STRING, flags::STRING_LITERAL | flags::TEMPLATE_LITERAL | flags::STRING_MAPPING),
+    (
+        "string",
+        flags::STRING,
+        flags::STRING_LITERAL | flags::TEMPLATE_LITERAL | flags::STRING_MAPPING,
+    ),
     ("number", flags::NUMBER, flags::NUMBER_LITERAL),
     ("bigint", flags::BIG_INT, flags::BIG_INT_LITERAL),
     ("boolean", flags::BOOLEAN, flags::BOOLEAN_LITERAL),
@@ -28,9 +32,15 @@ const DEPTH: usize = 16;
 
 pub fn matches(types: &std::cell::RefCell<Types>, node: Node, name: &str, exact: bool) -> bool {
     let mut types = types.borrow_mut();
-    let Some(found) = types.type_at(node.start(), named_end(node)) else { return false };
+    let Some(found) = types.type_at(node.start(), named_end(node)) else {
+        return false;
+    };
     let kept = matches!(name, "null" | "undefined") || found.flags & flags::ANY_OR_UNKNOWN != 0;
-    let found = if kept { found } else { types.non_nullable(&found).unwrap_or(found) };
+    let found = if kept {
+        found
+    } else {
+        types.non_nullable(&found).unwrap_or(found)
+    };
     Wanted { name, exact }.whole(&mut types, &found, 0)
 }
 
@@ -63,7 +73,11 @@ impl Wanted<'_> {
             return types.parts(kind).iter().any(|part| self.whole(types, part, depth));
         }
         if kind.flags & flags::TYPE_PARAMETER != 0 {
-            return !self.exact && depth < DEPTH && types.base_constraint(kind).is_some_and(|constraint| self.whole(types, &constraint, depth + 1));
+            return !self.exact
+                && depth < DEPTH
+                && types
+                    .base_constraint(kind)
+                    .is_some_and(|constraint| self.whole(types, &constraint, depth + 1));
         }
         primitive.is_none() && self.object(types, kind, depth)
     }
@@ -86,6 +100,9 @@ impl Wanted<'_> {
             return false;
         }
         let declared = types.target(kind).unwrap_or_else(|| kind.clone());
-        types.base_types(&declared).iter().any(|base| self.object(types, base, depth + 1))
+        types
+            .base_types(&declared)
+            .iter()
+            .any(|base| self.object(types, base, depth + 1))
     }
 }

@@ -32,9 +32,16 @@ impl Lower<'_> {
         let property = node.node("property")?;
         let plain = property.text("name")?;
         let private = property.is("PrivateIdentifier");
-        let name = if private { format!("#{plain}") } else { plain.into_owned() };
+        let name = if private {
+            format!("#{plain}")
+        } else {
+            plain.into_owned()
+        };
         let own = object.is("ThisExpression") || self.source(object) == self.owner;
-        self.fields.contains(&name).then_some((name, !own)).filter(|(_, other)| !other || private)
+        self.fields
+            .contains(&name)
+            .then_some((name, !own))
+            .filter(|(_, other)| !other || private)
     }
 
     fn origin(&self, node: Node) -> Option<Origin> {
@@ -75,11 +82,18 @@ impl Lower<'_> {
 
     fn comparison(&self, node: Node) -> Value {
         let parts = (node.node("left"), node.node("right"), node.text("operator"));
-        let (Some(left), Some(right), Some(operator)) = parts else { return Value::Opaque };
-        let known = matches!(self.value(right), Value::Null | Value::Literal { .. } | Value::Constant { .. });
+        let (Some(left), Some(right), Some(operator)) = parts else {
+            return Value::Opaque;
+        };
+        let known = matches!(
+            self.value(right),
+            Value::Null | Value::Literal { .. } | Value::Constant { .. }
+        );
         let compared = (known && COMPARISONS.contains(&operator.as_ref()))
             .then(|| How::Compare(format!("{operator} {}", self.source(right))));
-        compared.and_then(|how| self.derived(left, how)).unwrap_or(Value::Opaque)
+        compared
+            .and_then(|how| self.derived(left, how))
+            .unwrap_or(Value::Opaque)
     }
 
     fn member(&self, node: Node) -> Value {
@@ -93,7 +107,9 @@ impl Lower<'_> {
         if node.flag("computed") {
             Value::Opaque
         } else if capital(self.source(object)) && capital(&name) {
-            Value::Constant { text: self.source(node).to_string() }
+            Value::Constant {
+                text: self.source(node).to_string(),
+            }
         } else {
             let how = match name.as_ref() {
                 "length" | "size" => How::Length,
@@ -116,13 +132,19 @@ impl Lower<'_> {
             "UnaryExpression" if text().starts_with('-') => Value::Literal { text: text() },
             "ArrayExpression" => {
                 let elements = node.nodes("elements");
-                let spread = elements.first().filter(|it| elements.len() == 1 && it.is("SpreadElement"));
-                let copied = spread.and_then(|it| it.node("argument")).and_then(|it| self.derived(it, How::Copy));
+                let spread = elements
+                    .first()
+                    .filter(|it| elements.len() == 1 && it.is("SpreadElement"));
+                let copied = spread
+                    .and_then(|it| it.node("argument"))
+                    .and_then(|it| self.derived(it, How::Copy));
                 copied.unwrap_or(Value::Present)
             }
             "NewExpression" => {
                 let first = node.nodes("arguments").first().copied();
-                first.and_then(|it| self.derived(it, How::Copy)).unwrap_or(Value::Present)
+                first
+                    .and_then(|it| self.derived(it, How::Copy))
+                    .unwrap_or(Value::Present)
             }
             "ObjectExpression" | "ArrowFunctionExpression" | "FunctionExpression" => Value::Present,
             "Identifier" if text() == "undefined" => Value::Null,

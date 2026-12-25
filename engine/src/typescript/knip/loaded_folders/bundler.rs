@@ -24,7 +24,10 @@ pub fn loaded<'b>(reader: &Reader<'_, 'b>, module: &Module, root: &Path, call: &
     let name = member.property.name.as_str();
     match member.object.get_inner_expression() {
         Expression::ImportMeta(_) if GLOBS.contains(&name) => {
-            let patterns = reader.texts(first).into_iter().filter(|pattern| !pattern.fixed.starts_with('!'));
+            let patterns = reader
+                .texts(first)
+                .into_iter()
+                .filter(|pattern| !pattern.fixed.starts_with('!'));
             let whole = |pattern: Text| match pattern.fixed.starts_with('/') {
                 true => Text::fixed(root.to_string_lossy()).then(pattern),
                 false => pattern,
@@ -40,7 +43,11 @@ pub fn loaded<'b>(reader: &Reader<'_, 'b>, module: &Module, root: &Path, call: &
                 end: argument(2).and_then(data_ending).unwrap_or_default(),
                 ..if is_flat { Text::unknown() } else { Text::unknown_path() }
             };
-            reader.texts(first).into_iter().map(|folder| folder.joined(names.clone(), false)).collect()
+            reader
+                .texts(first)
+                .into_iter()
+                .map(|folder| folder.joined(names.clone(), false))
+                .collect()
         }
         _ => Texts::new(),
     }

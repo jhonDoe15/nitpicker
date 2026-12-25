@@ -27,13 +27,24 @@ pub struct Halves {
 impl Halves {
     pub fn of(source: &str) -> Halves {
         let mut used = [false; WINDOWS as usize];
-        for code in source.chars().map(u32::from).filter(|code| *code >= PRIVATE_AREA).chain(escaped_codes(source)) {
+        for code in source
+            .chars()
+            .map(u32::from)
+            .filter(|code| *code >= PRIVATE_AREA)
+            .chain(escaped_codes(source))
+        {
             if let Some(window) = window_of(code) {
                 used[window as usize] = true;
             }
         }
         let free = used.iter().position(|taken| !taken).unwrap_or(0) as u32;
-        Halves { base: if free < AREA_WINDOWS { PRIVATE_AREA + free * WINDOW } else { PRIVATE_PLANE + (free - AREA_WINDOWS) * WINDOW } }
+        Halves {
+            base: if free < AREA_WINDOWS {
+                PRIVATE_AREA + free * WINDOW
+            } else {
+                PRIVATE_PLANE + (free - AREA_WINDOWS) * WINDOW
+            },
+        }
     }
 
     /// The first byte of every kept half in UTF-8: each window shares one.
@@ -63,7 +74,9 @@ impl Halves {
     }
 
     pub fn from_units(self, units: impl Iterator<Item = u16>) -> String {
-        char::decode_utf16(units).map(|unit| unit.unwrap_or_else(|lone| self.kept(u32::from(lone.unpaired_surrogate())))).collect()
+        char::decode_utf16(units)
+            .map(|unit| unit.unwrap_or_else(|lone| self.kept(u32::from(lone.unpaired_surrogate()))))
+            .collect()
     }
 
     pub fn string(self, value: JSStr) -> String {
@@ -109,7 +122,17 @@ impl Halves {
         if !self.any(text) {
             return Cow::Borrowed(text);
         }
-        Cow::Owned(text.chars().map(|character| if self.half(character).is_some() { '\u{fffd}' } else { character }).collect())
+        Cow::Owned(
+            text.chars()
+                .map(|character| {
+                    if self.half(character).is_some() {
+                        '\u{fffd}'
+                    } else {
+                        character
+                    }
+                })
+                .collect(),
+        )
     }
 }
 
@@ -132,8 +155,16 @@ fn escaped_codes(text: &str) -> impl Iterator<Item = u32> + '_ {
             (b'&', b'#', _) => (&bytes[at + 2..], 10),
             _ => return None,
         };
-        let digits: Vec<u32> = digits.iter().map_while(|byte| char::from(*byte).to_digit(radix)).take(8).collect();
-        (!digits.is_empty()).then(|| digits.iter().fold(0u32, |value, digit| value.saturating_mul(radix).saturating_add(*digit)))
+        let digits: Vec<u32> = digits
+            .iter()
+            .map_while(|byte| char::from(*byte).to_digit(radix))
+            .take(8)
+            .collect();
+        (!digits.is_empty()).then(|| {
+            digits
+                .iter()
+                .fold(0u32, |value, digit| value.saturating_mul(radix).saturating_add(*digit))
+        })
     })
 }
 
@@ -149,12 +180,17 @@ const CARRIAGE_RETURN: u16 = 0x0d;
 const LINE_FEED: u16 = 0x0a;
 
 fn digit(unit: Option<u16>, radix: u32) -> Option<u32> {
-    unit.and_then(|unit| char::from_u32(u32::from(unit))).and_then(|character| character.to_digit(radix))
+    unit.and_then(|unit| char::from_u32(u32::from(unit)))
+        .and_then(|character| character.to_digit(radix))
 }
 
 impl TemplateText {
     fn of(raw: &str) -> TemplateText {
-        TemplateText { units: raw.encode_utf16().collect(), at: 0, out: Vec::new() }
+        TemplateText {
+            units: raw.encode_utf16().collect(),
+            at: 0,
+            out: Vec::new(),
+        }
     }
 
     fn peek(&self) -> Option<u16> {
@@ -206,7 +242,9 @@ impl TemplateText {
             }
             self.at += 1;
         }
-        let value = self.units[start + 2..self.at].iter().fold(0, |value, unit| value * 16 + digit(Some(*unit), 16).unwrap_or(0));
+        let value = self.units[start + 2..self.at]
+            .iter()
+            .fold(0, |value, unit| value * 16 + digit(Some(*unit), 16).unwrap_or(0));
         self.code(value);
     }
 
@@ -326,9 +364,24 @@ mod tests {
 
     #[test]
     fn writes_big_integers_as_the_compiler_does() {
-        let texts: Vec<String> = ["0xFFn", "0XAn", "0b11n", "0o17n", "0b0n", "0O1n", "1_0n", "0xDEAD_BEEFn"].iter().map(|text| big_integer(text)).collect();
+        let texts: Vec<String> = [
+            "0xFFn",
+            "0XAn",
+            "0b11n",
+            "0o17n",
+            "0b0n",
+            "0O1n",
+            "1_0n",
+            "0xDEAD_BEEFn",
+        ]
+        .iter()
+        .map(|text| big_integer(text))
+        .collect();
         assert_eq!(texts, ["0xffn", "0xan", "3n", "15n", "0n", "1n", "10n", "0xdeadbeefn"]);
-        assert_eq!(big_integer(&format!("0b1{}n", "0".repeat(83))), "9671406556917033397649408n");
+        assert_eq!(
+            big_integer(&format!("0b1{}n", "0".repeat(83))),
+            "9671406556917033397649408n"
+        );
     }
 
     #[test]

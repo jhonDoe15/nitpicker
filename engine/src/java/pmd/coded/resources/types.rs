@@ -21,7 +21,12 @@ impl Settings {
         }
         let types = ctx.property_list(
             "types",
-            &["java.lang.AutoCloseable", "java.sql.Connection", "java.sql.Statement", "java.sql.ResultSet"],
+            &[
+                "java.lang.AutoCloseable",
+                "java.sql.Connection",
+                "java.sql.Statement",
+                "java.sql.ResultSet",
+            ],
         );
         let simple_types = types.iter().map(|name| simple_name(name).to_string()).collect();
         let allowed = ctx.property_list(
@@ -63,9 +68,9 @@ pub fn symbol(ctx: &Ctx, id: u32) -> Option<Symbol> {
     }
     match &kind {
         Type::Null | Type::Wildcard | Type::Bounded(..) => None,
-        Type::Class(name, _) if ctx.machine.resolver.index.get(&kind.erased().name()).is_none() => {
-            Some(Symbol::Unresolved(name.rsplit(['.', '$']).next().unwrap_or(name).to_string()))
-        }
+        Type::Class(name, _) if ctx.machine.resolver.index.get(&kind.erased().name()).is_none() => Some(
+            Symbol::Unresolved(name.rsplit(['.', '$']).next().unwrap_or(name).to_string()),
+        ),
         _ => Some(Symbol::Resolved(kind)),
     }
 }
@@ -108,7 +113,11 @@ fn projected_var_type_depth(ctx: &Ctx, id: u32, depth: usize) -> Option<Type> {
 /// For a `? super` capture, which PMD types as a variable with the parameter's declared bound as its upper bound: that
 /// bound. The call/array-access/conditional itself, or a `var` declared with it.
 fn super_bound(ctx: &Ctx, id: u32) -> Option<Type> {
-    let expr = if ctx.is(id, "VariableId") && type_node(ctx, id).is_none() { initializer(ctx, id)? } else { id };
+    let expr = if ctx.is(id, "VariableId") && type_node(ctx, id).is_none() {
+        initializer(ctx, id)?
+    } else {
+        id
+    };
     if ctx.is(expr, "ConditionalExpression") {
         let (then, otherwise) = (ctx.nth(expr, 1)?, ctx.nth(expr, 2)?);
         if ctx.is(otherwise, "NullLiteral") {
@@ -161,14 +170,20 @@ pub fn allowed(ctx: &Ctx, settings: &Settings, id: Option<u32>) -> bool {
 
 /// The value a `VariableId` is declared with.
 pub fn initializer(ctx: &Ctx, variable: u32) -> Option<u32> {
-    let declarator = ctx.parent(variable).filter(|parent| ctx.is(*parent, "VariableDeclarator"))?;
+    let declarator = ctx
+        .parent(variable)
+        .filter(|parent| ctx.is(*parent, "VariableDeclarator"))?;
     ctx.nth(declarator, 1)
 }
 
 /// The declaration that holds the modifiers and the written type of a `VariableId`.
 pub fn declaration(ctx: &Ctx, variable: u32) -> Option<u32> {
     let parent = ctx.parent(variable)?;
-    if ctx.is(parent, "VariableDeclarator") { ctx.parent(parent) } else { Some(parent) }
+    if ctx.is(parent, "VariableDeclarator") {
+        ctx.parent(parent)
+    } else {
+        Some(parent)
+    }
 }
 
 /// PMD `VariableId.getTypeNode()`.
@@ -216,7 +231,12 @@ fn shown_name(kind: &Type) -> String {
         Type::Array(element) => format!("{}[]", shown_name(element)),
         Type::Class(name, _) => {
             let erased = name.split('&').next().unwrap_or(name);
-            erased.rsplit(['.', '$']).next().unwrap_or(erased).trim_start_matches(|c: char| c.is_ascii_digit()).to_string()
+            erased
+                .rsplit(['.', '$'])
+                .next()
+                .unwrap_or(erased)
+                .trim_start_matches(|c: char| c.is_ascii_digit())
+                .to_string()
         }
         other => other.name(),
     }

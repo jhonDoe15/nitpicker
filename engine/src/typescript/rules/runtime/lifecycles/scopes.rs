@@ -1,9 +1,15 @@
 //! Ported from `shared/scopes.mts`: the function, class and method around a node, loops, calls and React components.
-pub use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::runtime::walk::name_of;
+pub use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
 
-const LOOPS: &[&str] = &["ForStatement", "ForInStatement", "ForOfStatement", "WhileStatement", "DoWhileStatement"];
+const LOOPS: &[&str] = &[
+    "ForStatement",
+    "ForInStatement",
+    "ForOfStatement",
+    "WhileStatement",
+    "DoWhileStatement",
+];
 const ITERATORS: &[&str] = &["forEach", "map", "flatMap", "filter", "reduce", "some", "every"];
 
 /// `depthFirst(root, childrenOf)`: the children of a program are its statements.
@@ -34,12 +40,17 @@ fn is_method_function(function: Node) -> bool {
 }
 
 pub fn is_constructor_function(function: Node) -> bool {
-    function.parent().is_some_and(|parent| parent.is("MethodDefinition") && parent.text("kind").as_deref() == Some("constructor"))
+    function
+        .parent()
+        .is_some_and(|parent| parent.is("MethodDefinition") && parent.text("kind").as_deref() == Some("constructor"))
 }
 
 /// The outermost function around a node that is a method or a class field's function.
 pub fn enclosing_method(node: Node) -> Option<Node> {
-    node.ancestors().filter(|ancestor| is_function(*ancestor)).filter(|function| is_method_function(*function)).last()
+    node.ancestors()
+        .filter(|ancestor| is_function(*ancestor))
+        .filter(|function| is_method_function(*function))
+        .last()
 }
 
 pub fn inside_loop(node: Node, boundary: Node) -> bool {
@@ -51,8 +62,13 @@ pub fn inside_loop(node: Node, boundary: Node) -> bool {
             return true;
         }
         if is_function(ancestor) {
-            let iterated = ancestor.parent().filter(|parent| parent.is("CallExpression")).and_then(|parent| parent.node("callee"));
-            let method = iterated.filter(|callee| callee.is("MemberExpression")).and_then(|callee| name_of(callee.node("property")));
+            let iterated = ancestor
+                .parent()
+                .filter(|parent| parent.is("CallExpression"))
+                .and_then(|parent| parent.node("callee"));
+            let method = iterated
+                .filter(|callee| callee.is("MemberExpression"))
+                .and_then(|callee| name_of(callee.node("property")));
             if method.is_some_and(|name| ITERATORS.contains(&name.as_str())) {
                 return true;
             }
@@ -62,7 +78,10 @@ pub fn inside_loop(node: Node, boundary: Node) -> bool {
 }
 
 pub fn calls_in(root: Node) -> Vec<Node> {
-    all_nodes(root).into_iter().filter(|node| node.is("CallExpression")).collect()
+    all_nodes(root)
+        .into_iter()
+        .filter(|node| node.is("CallExpression"))
+        .collect()
 }
 
 pub fn callee_property(call: Node) -> Option<String> {
@@ -70,11 +89,19 @@ pub fn callee_property(call: Node) -> Option<String> {
     if callee.is("MemberExpression") && !callee.flag("computed") {
         return name_of(callee.node("property"));
     }
-    if callee.is("Identifier") { name_of(Some(callee)) } else { None }
+    if callee.is("Identifier") {
+        name_of(Some(callee))
+    } else {
+        None
+    }
 }
 
 pub fn is_hook_name(name: Option<&str>) -> bool {
-    name.is_some_and(|name| name.strip_prefix("use").and_then(|rest| rest.chars().next()).is_some_and(|c| c.is_ascii_uppercase()))
+    name.is_some_and(|name| {
+        name.strip_prefix("use")
+            .and_then(|rest| rest.chars().next())
+            .is_some_and(|c| c.is_ascii_uppercase())
+    })
 }
 
 fn is_component_or_hook(function: Node) -> bool {
@@ -88,19 +115,24 @@ fn is_component_or_hook(function: Node) -> bool {
     name.is_some_and(|name| name.chars().next().is_some_and(|c| c.is_ascii_uppercase()))
         && function.node("body").is_some_and(|body| {
             body.descendants().into_iter().any(|node| {
-                matches!(node.kind(), "JSXElement" | "JSXFragment") || (node.is("CallExpression") && is_hook_name(callee_property(node).as_deref()))
+                matches!(node.kind(), "JSXElement" | "JSXFragment")
+                    || (node.is("CallExpression") && is_hook_name(callee_property(node).as_deref()))
             })
         })
 }
 
 /// The name of the hook a function is the first argument of.
 pub fn hook_callback_of(function: Node) -> Option<String> {
-    let parent = function.parent().filter(|parent| parent.is("CallExpression") && parent.nodes("arguments").first() == Some(&function))?;
+    let parent = function
+        .parent()
+        .filter(|parent| parent.is("CallExpression") && parent.nodes("arguments").first() == Some(&function))?;
     callee_property(parent)
 }
 
 pub fn react_component(node: Node) -> Option<Node> {
-    node.ancestors().filter(|ancestor| is_function(*ancestor)).find(|function| is_component_or_hook(*function))
+    node.ancestors()
+        .filter(|ancestor| is_function(*ancestor))
+        .find(|function| is_component_or_hook(*function))
 }
 
 /// `sourceCode.getText(node)`.

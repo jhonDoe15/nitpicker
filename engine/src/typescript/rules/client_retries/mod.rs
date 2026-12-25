@@ -33,11 +33,17 @@ impl<'v> File<'_, '_, 'v> {
     }
 
     pub fn text(&self, node: Node) -> &str {
-        self.source.get(node.start() as usize..node.end() as usize).unwrap_or_default()
+        self.source
+            .get(node.start() as usize..node.end() as usize)
+            .unwrap_or_default()
     }
 
     pub fn binding(&self, callee: Node) -> Option<&ImportedBinding> {
-        callee.is("Identifier").then(|| callee.name()).flatten().and_then(|name| self.bindings.get(name.as_ref()))
+        callee
+            .is("Identifier")
+            .then(|| callee.name())
+            .flatten()
+            .and_then(|name| self.bindings.get(name.as_ref()))
     }
 }
 
@@ -85,12 +91,17 @@ pub fn check(context: &mut Context) {
         source: context.file.text,
         program: view.program(),
     };
-    if !file.bindings.values().any(|binding| built_clients::is_client_module(&binding.module)) {
+    if !file
+        .bindings
+        .values()
+        .any(|binding| built_clients::is_client_module(&binding.module))
+    {
         return;
     }
     let calls = view.nodes().filter(|node| node.is("CallExpression"));
-    let found: Vec<_> =
-        calls.filter_map(|call| finding(&file, call).map(|message| (call.start(), call.end(), message))).collect();
+    let found: Vec<_> = calls
+        .filter_map(|call| finding(&file, call).map(|message| (call.start(), call.end(), message)))
+        .collect();
     for (start, end, message) in found {
         context.report_range(RULE, start, Some(end), message);
     }

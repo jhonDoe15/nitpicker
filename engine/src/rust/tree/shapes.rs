@@ -19,9 +19,9 @@
 //! Tokens that do not fit the shape are left as the plain macro arguments are. The tree knows no
 //! crates, so a user macro named `select` gets the shape too when its tokens fit it; a rule that
 //! cares which macro it is asks `crates::Model::resolve` about the macro's path.
-use super::{Builder, Place};
 use super::format::{Format, family};
 use super::tokens::{Parsed, Tok, span, split};
+use super::{Builder, Place};
 use tree_sitter::Node as TsNode;
 
 const FIELD: &str = "macro_field";
@@ -35,7 +35,12 @@ pub(super) enum Shape {
     /// Macro text read as Rust, in the field given.
     Code(Option<&'static str>, Parsed),
     /// A node the grammar has no kind for, over bytes `span`, holding `parts`.
-    Group { kind: &'static str, span: (usize, usize), marks: String, parts: Vec<Shape> },
+    Group {
+        kind: &'static str,
+        span: (usize, usize),
+        marks: String,
+        parts: Vec<Shape>,
+    },
 }
 
 /// What a token tree reads as: marks for the tree, its parts, and which part is a format string
@@ -63,14 +68,14 @@ impl<'s> Builder<'s> {
         let name = path.rsplit("::").next().unwrap_or_default().trim();
         let found = || self.tokens(tree, shift);
         let plan = match (owner.kind(), name) {
-            ("attribute", "instrument") => {
-                self.options(&found()).map(|parts| Plan { marks: "", parts, format: None })
-            }
+            ("attribute", "instrument") => self.options(&found()).map(|parts| Plan {
+                marks: "",
+                parts,
+                format: None,
+            }),
             ("macro_invocation", "select") => self.select(&found()),
             ("macro_invocation", "join" | "try_join") => self.joined(&found()),
-            ("macro_invocation", _) => {
-                family(name).and_then(|format| self.listed(&found(), format))
-            }
+            ("macro_invocation", _) => family(name).and_then(|format| self.listed(&found(), format)),
             _ => None,
         };
         let Some(plan) = plan else { return false };
@@ -97,7 +102,12 @@ impl<'s> Builder<'s> {
                     self.visit(node, *field, parent, parsed.shift);
                 }
             }
-            Shape::Group { kind, span, marks, parts } => {
+            Shape::Group {
+                kind,
+                span,
+                marks,
+                parts,
+            } => {
                 let id = self.push(*kind, None, *span, parent);
                 for part in parts {
                     self.emit(part, id);
@@ -116,7 +126,11 @@ impl<'s> Builder<'s> {
         }
         let runs = split(&tokens[2..], ",")?.into_iter();
         let parts = runs.map(|run| Some(Shape::Code(None, self.parse(run, false)?)));
-        Some(Plan { marks: "biased", parts: parts.collect::<Option<_>>()?, format: None })
+        Some(Plan {
+            marks: "biased",
+            parts: parts.collect::<Option<_>>()?,
+            format: None,
+        })
     }
 
     /// The arguments of a format or `log`/`tracing` macro, with the place of its format string.
@@ -143,7 +157,11 @@ impl<'s> Builder<'s> {
             let after = named.iter().filter(|(index, _)| index > at);
             (*at, after.map(|(_, name)| name.clone()).collect())
         });
-        Some(Plan { marks: "", parts, format })
+        Some(Plan {
+            marks: "",
+            parts,
+            format,
+        })
     }
 
     /// One argument of a format or `log`/`tracing` macro, with its name when it is
@@ -166,23 +184,27 @@ impl<'s> Builder<'s> {
 
     /// A `macro_field` over `run`: its name, if any, and its value, which may open with a `?` or
     /// `%` sigil.
-    fn field(
-        &self,
-        run: &[Tok],
-        name: Option<&[Tok]>,
-        joint: &str,
-        value: &[Tok],
-    ) -> Option<Shape> {
-        let sigil = value.first().map(|token| token.text).filter(|text| SIGILS.contains(text));
+    fn field(&self, run: &[Tok], name: Option<&[Tok]>, joint: &str, value: &[Tok]) -> Option<Shape> {
+        let sigil = value
+            .first()
+            .map(|token| token.text)
+            .filter(|text| SIGILS.contains(text));
         let value = if sigil.is_some() { &value[1..] } else { value };
         let mut parts = Vec::new();
         if let Some(name) = name {
             parts.push(Shape::Name(span(name)?));
         }
         parts.push(Shape::Code(Some("value"), self.parse(value, false)?));
-        let marks = [joint, sigil.unwrap_or_default()].into_iter().filter(|mark| !mark.is_empty());
+        let marks = [joint, sigil.unwrap_or_default()]
+            .into_iter()
+            .filter(|mark| !mark.is_empty());
         let marks: Vec<&str> = marks.collect();
-        Some(Shape::Group { kind: FIELD, span: span(run)?, marks: marks.join(" "), parts })
+        Some(Shape::Group {
+            kind: FIELD,
+            span: span(run)?,
+            marks: marks.join(" "),
+            parts,
+        })
     }
 
     /// The options of `#[instrument(..)]`: `name`, `name = value` and `name(options)`.
@@ -202,6 +224,11 @@ impl<'s> Builder<'s> {
             }
             _ => return None,
         }
-        Some(Shape::Group { kind: FIELD, span: span(run)?, marks: String::new(), parts })
+        Some(Shape::Group {
+            kind: FIELD,
+            span: span(run)?,
+            marks: String::new(),
+            parts,
+        })
     }
 }

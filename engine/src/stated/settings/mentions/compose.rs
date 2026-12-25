@@ -36,12 +36,20 @@ fn service(text: &str, at: usize) -> Option<&str> {
 pub fn is_for_other_image(text: &str, at: usize, own: &HashSet<String>) -> bool {
     let Some(service) = service(text, at) else { return false };
     let depth = indent(service);
-    let block = || service.lines().skip(1).take_while(|line| is_blank(line) || indent(line) > depth).map(str::trim);
+    let block = || {
+        service
+            .lines()
+            .skip(1)
+            .take_while(|line| is_blank(line) || indent(line) > depth)
+            .map(str::trim)
+    };
     if block().any(|line| line.starts_with("build:")) {
         return false;
     }
     block().filter_map(|line| line.strip_prefix("image:")).any(|image| {
         let parts = image.trim().trim_matches(['"', '\'']).split(['/', ':', '$', '{', '}']);
-        !parts.into_iter().any(|part| own.contains(&part.to_ascii_lowercase().replace(['.', '-'], "")))
+        !parts
+            .into_iter()
+            .any(|part| own.contains(&part.to_ascii_lowercase().replace(['.', '-'], "")))
     })
 }

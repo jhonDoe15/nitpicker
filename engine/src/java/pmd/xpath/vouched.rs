@@ -33,8 +33,16 @@ impl Facts {
     }
 
     pub fn text(&self) -> String {
-        let lines = |kind: &str, set: &BTreeSet<String>| set.iter().map(|entry| format!("{kind} {entry}\n")).collect::<String>();
-        [lines("fn", &self.functions), lines("node", &self.nodes), lines("attr", &self.pairs), lines("image", &self.images)].concat()
+        let lines = |kind: &str, set: &BTreeSet<String>| {
+            set.iter().map(|entry| format!("{kind} {entry}\n")).collect::<String>()
+        };
+        [
+            lines("fn", &self.functions),
+            lines("node", &self.nodes),
+            lines("attr", &self.pairs),
+            lines("image", &self.images),
+        ]
+        .concat()
     }
 
     pub fn merge(&mut self, other: Facts) {
@@ -46,7 +54,8 @@ impl Facts {
 
     /// What a run-time recording adds: the attribute pairs a query asked for.
     pub fn take(&mut self, seen: &Seen) {
-        self.pairs.extend(seen.pairs.iter().map(|(node, attribute)| format!("{node}@{attribute}")));
+        self.pairs
+            .extend(seen.pairs.iter().map(|(node, attribute)| format!("{node}@{attribute}")));
     }
 }
 
@@ -114,7 +123,13 @@ pub fn used(expr: &Expr, facts: &mut Facts) {
         }
         Expr::Negate(inner) => used(inner, facts),
         Expr::Sequence(parts) | Expr::Array(parts) => parts.iter().for_each(|part| used(part, facts)),
-        Expr::Whole(_) | Expr::Real(_) | Expr::Text(_) | Expr::Fixed(_) | Expr::Variable(_) | Expr::Context | Expr::Root => {}
+        Expr::Whole(_)
+        | Expr::Real(_)
+        | Expr::Text(_)
+        | Expr::Fixed(_)
+        | Expr::Variable(_)
+        | Expr::Context
+        | Expr::Root => {}
     }
 }
 
@@ -132,7 +147,13 @@ pub fn outside(facts: &Facts) -> Option<String> {
         .iter()
         .find(|function| !vouched.functions.contains(*function))
         .map(|function| format!("function {function}"))
-        .or_else(|| facts.nodes.iter().find(|node| !vouched.nodes.contains(*node)).map(|node| format!("element {node}")))
+        .or_else(|| {
+            facts
+                .nodes
+                .iter()
+                .find(|node| !vouched.nodes.contains(*node))
+                .map(|node| format!("element {node}"))
+        })
 }
 
 /// The first run-time fact of one rule on one file that the vouched set lacks: an attribute pair, `@*`,
@@ -150,7 +171,12 @@ pub fn outside_seen(seen: &Seen, images: &BTreeSet<String>) -> Option<String> {
         .map(|(node, attribute)| format!("{node}@{attribute}"))
         .find(|pair| !vouched.pairs.contains(pair))
         .map(|pair| format!("attribute {pair}"))
-        .or_else(|| images.iter().find(|node| !vouched.images.contains(*node)).map(|node| format!("image of {node}")))
+        .or_else(|| {
+            images
+                .iter()
+                .find(|node| !vouched.images.contains(*node))
+                .map(|node| format!("image of {node}"))
+        })
 }
 
 /// Why a regular expression of a vouched rule is not the engine's to answer: it uses syntax only XPath has

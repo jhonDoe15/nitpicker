@@ -58,13 +58,40 @@ pub(super) fn builtin<'v>(kind: Builtin) -> Option<Ty<'v>> {
         Builtin::Constructor(statics) => Some(statics),
         _ => None,
     };
-    Some(Ty::Function(Rc::new(super::data::Function { returns: Return::Builtin(kind), statics })))
+    Some(Ty::Function(Rc::new(super::data::Function {
+        returns: Return::Builtin(kind),
+        statics,
+    })))
 }
 
 const GLOBAL_NAMES: [&str; 27] = [
-    "String", "Number", "Boolean", "RegExp", "BigInt", "Array", "Object", "Function", "Map", "Set", "isFinite", "isNaN", "parseFloat",
-    "parseInt", "decodeURI", "decodeURIComponent", "encodeURI", "encodeURIComponent", "escape", "unescape", "globalThis", "window",
-    "self", "global", "undefined", "Infinity", "NaN",
+    "String",
+    "Number",
+    "Boolean",
+    "RegExp",
+    "BigInt",
+    "Array",
+    "Object",
+    "Function",
+    "Map",
+    "Set",
+    "isFinite",
+    "isNaN",
+    "parseFloat",
+    "parseInt",
+    "decodeURI",
+    "decodeURIComponent",
+    "encodeURI",
+    "encodeURIComponent",
+    "escape",
+    "unescape",
+    "globalThis",
+    "window",
+    "self",
+    "global",
+    "undefined",
+    "Infinity",
+    "NaN",
 ];
 
 /// Whether the global object of the tracker holds a name.
@@ -87,7 +114,9 @@ fn global<'v>(name: &str) -> Option<Ty<'v>> {
         "Set" => constructor(Statics::Set),
         "isFinite" | "isNaN" => builtin(Builtin::Bool),
         "parseFloat" | "parseInt" => builtin(Builtin::Num),
-        "decodeURI" | "decodeURIComponent" | "encodeURI" | "encodeURIComponent" | "escape" | "unescape" => builtin(Builtin::Str),
+        "decodeURI" | "decodeURIComponent" | "encodeURI" | "encodeURIComponent" | "escape" | "unescape" => {
+            builtin(Builtin::Str)
+        }
         "globalThis" | "window" | "self" | "global" => Some(Ty::Global),
         "undefined" => Some(Ty::Name("undefined")),
         "Infinity" | "NaN" => Some(Ty::Num),
@@ -106,10 +135,42 @@ fn object_proto<'v>(name: &str) -> Option<Ty<'v>> {
 }
 
 const STRING_RETURNS_STRING: [&str; 36] = [
-    "toString", "charAt", "concat", "replace", "slice", "substring", "toLowerCase", "toLocaleLowerCase", "toUpperCase",
-    "toLocaleUpperCase", "trim", "substr", "valueOf", "normalize", "repeat", "anchor", "big", "blink", "bold", "fixed", "fontcolor",
-    "fontsize", "italics", "link", "small", "strike", "sub", "sup", "padStart", "padEnd", "trimLeft", "trimRight", "trimStart", "trimEnd",
-    "replaceAll", "at",
+    "toString",
+    "charAt",
+    "concat",
+    "replace",
+    "slice",
+    "substring",
+    "toLowerCase",
+    "toLocaleLowerCase",
+    "toUpperCase",
+    "toLocaleUpperCase",
+    "trim",
+    "substr",
+    "valueOf",
+    "normalize",
+    "repeat",
+    "anchor",
+    "big",
+    "blink",
+    "bold",
+    "fixed",
+    "fontcolor",
+    "fontsize",
+    "italics",
+    "link",
+    "small",
+    "strike",
+    "sub",
+    "sup",
+    "padStart",
+    "padEnd",
+    "trimLeft",
+    "trimRight",
+    "trimStart",
+    "trimEnd",
+    "replaceAll",
+    "at",
 ];
 
 fn string_proto<'v>(name: &str) -> Option<Ty<'v>> {
@@ -138,7 +199,9 @@ fn regexp_proto<'v>(name: &str) -> Option<Ty<'v>> {
         "exec" => builtin(Builtin::StringArray),
         "test" => builtin(Builtin::Bool),
         "source" | "flags" => Some(Ty::Str),
-        "global" | "ignoreCase" | "multiline" | "sticky" | "unicode" | "dotAll" | "hasIndices" | "unicodeSets" => Some(Ty::Bool),
+        "global" | "ignoreCase" | "multiline" | "sticky" | "unicode" | "dotAll" | "hasIndices" | "unicodeSets" => {
+            Some(Ty::Bool)
+        }
         "lastIndex" => Some(Ty::Num),
         "compile" => builtin(Builtin::RegExp),
         _ => object_proto(name),
@@ -163,7 +226,8 @@ fn array_proto<'v>(name: &str) -> Option<Ty<'v>> {
         "pop" | "shift" | "find" | "at" | "findLast" => Builtin::ArrayElement,
         "push" | "unshift" | "indexOf" | "lastIndexOf" | "findIndex" | "findLastIndex" => Builtin::Num,
         "concat" => Builtin::Concat,
-        "reverse" | "slice" | "sort" | "splice" | "filter" | "copyWithin" | "toReversed" | "toSorted" | "toSpliced" | "with" => Builtin::ArraySelf,
+        "reverse" | "slice" | "sort" | "splice" | "filter" | "copyWithin" | "toReversed" | "toSorted" | "toSpliced"
+        | "with" => Builtin::ArraySelf,
         "every" | "some" | "includes" => Builtin::Bool,
         "forEach" => Builtin::Void,
         "map" => Builtin::ArrayMap,
@@ -210,11 +274,17 @@ fn set_proto<'v>(name: &str) -> Option<Ty<'v>> {
 fn statics<'v>(statics: Statics, name: &str) -> Option<Ty<'v>> {
     let found = match (statics, name) {
         (Statics::String, "fromCharCode" | "fromCodePoint" | "raw") => builtin(Builtin::Str),
-        (Statics::Number, "MAX_VALUE" | "MIN_VALUE" | "NaN" | "NEGATIVE_INFINITY" | "POSITIVE_INFINITY" | "EPSILON") => Some(Ty::Num),
+        (
+            Statics::Number,
+            "MAX_VALUE" | "MIN_VALUE" | "NaN" | "NEGATIVE_INFINITY" | "POSITIVE_INFINITY" | "EPSILON",
+        ) => Some(Ty::Num),
         (Statics::Number, "MAX_SAFE_INTEGER" | "MIN_SAFE_INTEGER") => Some(Ty::Num),
         (Statics::Number, "isFinite" | "isInteger" | "isNaN" | "isSafeInteger") => builtin(Builtin::Bool),
         (Statics::Number, "parseFloat" | "parseInt") => builtin(Builtin::Num),
-        (Statics::RegExp, "$1" | "$2" | "$3" | "$4" | "$5" | "$6" | "$7" | "$8" | "$9" | "$_" | "$&" | "$+" | "$`" | "$'") => Some(Ty::Str),
+        (
+            Statics::RegExp,
+            "$1" | "$2" | "$3" | "$4" | "$5" | "$6" | "$7" | "$8" | "$9" | "$_" | "$&" | "$+" | "$`" | "$'",
+        ) => Some(Ty::Str),
         (Statics::RegExp, "input" | "lastParen" | "leftContext" | "rightContext") => Some(Ty::Str),
         (Statics::RegExp, "lastMatch") => Some(Ty::Num),
         (Statics::BigInt, "asIntN" | "asUintN") => builtin(Builtin::BigInt),
@@ -235,7 +305,13 @@ pub fn property<'v>(ty: &Ty<'v>, typer: &dyn Typer<'v>, name: &str) -> Option<Ty
     match ty {
         Ty::Str => string_proto(name),
         Ty::Num => number_proto(name),
-        Ty::Bool => if name == "valueOf" { builtin(Builtin::Bool) } else { object_proto(name) },
+        Ty::Bool => {
+            if name == "valueOf" {
+                builtin(Builtin::Bool)
+            } else {
+                object_proto(name)
+            }
+        }
         Ty::BigInt => match name {
             "toString" | "toLocaleString" => builtin(Builtin::Str),
             "valueOf" => builtin(Builtin::BigInt),
@@ -244,7 +320,10 @@ pub fn property<'v>(ty: &Ty<'v>, typer: &dyn Typer<'v>, name: &str) -> Option<Ty
         Ty::RegExp => regexp_proto(name),
         Ty::Global => global(name),
         Ty::Name(_) => None,
-        Ty::Object(props) => match all_properties(typer, props).into_iter().find(|(known, _)| known == name) {
+        Ty::Object(props) => match all_properties(typer, props)
+            .into_iter()
+            .find(|(known, _)| known == name)
+        {
             Some((_, value)) => value(typer),
             None => object_proto(name),
         },

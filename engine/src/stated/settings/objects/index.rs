@@ -12,15 +12,22 @@ fn is_named(annotation: Option<&TSTypeAnnotation>) -> bool {
 }
 
 fn is_spelled(source: &Expression) -> bool {
-    !matches!(source.get_inner_expression(), Expression::CallExpression(_) | Expression::Identifier(_))
+    !matches!(
+        source.get_inner_expression(),
+        Expression::CallExpression(_) | Expression::Identifier(_)
+    )
 }
 
 fn is_from_spelled_list(semantic: &Semantic, parameter: NodeId) -> bool {
     let nodes = semantic.nodes();
     let is_arrow = |id: &NodeId| matches!(nodes.kind(*id), AstKind::ArrowFunctionExpression(_));
     let function = nodes.ancestor_ids(parameter).find(is_arrow);
-    let Some(AstKind::CallExpression(call)) = function.map(|id| nodes.parent_kind(id)) else { return false };
-    let Expression::StaticMemberExpression(member) = &call.callee else { return false };
+    let Some(AstKind::CallExpression(call)) = function.map(|id| nodes.parent_kind(id)) else {
+        return false;
+    };
+    let Expression::StaticMemberExpression(member) = &call.callee else {
+        return false;
+    };
     match member.object.get_inner_expression() {
         Expression::ArrayExpression(_) => true,
         list @ Expression::Identifier(_) => is_written_out(semantic, list),
@@ -55,7 +62,10 @@ pub fn is_written_out(semantic: &Semantic, index: &Expression) -> bool {
         }
         Expression::Identifier(id) => {
             let scoping = semantic.scoping();
-            let symbol = id.reference_id.get().and_then(|id| scoping.get_reference(id).symbol_id());
+            let symbol = id
+                .reference_id
+                .get()
+                .and_then(|id| scoping.get_reference(id).symbol_id());
             symbol.is_some_and(|symbol| {
                 let node = scoping.symbol_declaration(symbol);
                 match semantic.nodes().kind(node) {

@@ -31,7 +31,9 @@ impl Flow {
     /// A member of `this` that is a method, or a field that holds no other field of the class.
     pub(super) fn is_kept_apart(&self, module: usize, object: Id, name: &str) -> bool {
         let code = self.world.module(module);
-        let Some(class) = self.world.class_at(module, object).map(|class| &code.classes[class]) else { return false };
+        let Some(class) = self.world.class_at(module, object).map(|class| &code.classes[class]) else {
+            return false;
+        };
         class.fields.iter().any(|field| field.name == name) || class.methods.iter().any(|(known, _)| known == name)
     }
 
@@ -44,6 +46,8 @@ impl Flow {
         let reads_nothing = |done: &Effects| done.is_known() && done.reads.is_empty();
         !class.extends
             && starts.all(|value| reads_nothing(&self.region(module, value)))
-            && class.constructor.is_none_or(|constructor| reads_nothing(&self.summary(module, constructor)))
+            && class
+                .constructor
+                .is_none_or(|constructor| reads_nothing(&self.summary(module, constructor)))
     }
 }

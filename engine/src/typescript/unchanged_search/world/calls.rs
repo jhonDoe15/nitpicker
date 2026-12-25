@@ -49,8 +49,18 @@ values valueOf with hasOwnProperty union intersection difference symmetricDiffer
 isDisjointFrom getTime getFullYear getMonth getDate getDay getHours getMinutes getSeconds getMilliseconds getTimezoneOffset \
 getUTCFullYear getUTCMonth getUTCDate getUTCDay getUTCHours getUTCMinutes getUTCSeconds ";
 /// Types whose methods are the ones above.
-const HOLDERS: [&str; 10] =
-    ["Map", "WeakMap", "ReadonlyMap", "WeakSet", "Date", "RegExp", "String", "Number", "Object", "Function"];
+const HOLDERS: [&str; 10] = [
+    "Map",
+    "WeakMap",
+    "ReadonlyMap",
+    "WeakSet",
+    "Date",
+    "RegExp",
+    "String",
+    "Number",
+    "Object",
+    "Function",
+];
 const SPACES: [&str; 15] = [
     "Object",
     "Math",
@@ -106,8 +116,17 @@ const MADE: [&str; 17] = [
 ];
 
 /// Functions of Node.js's `path` that only read the text they get.
-const PATHS: [&str; 9] =
-    ["join", "relative", "dirname", "basename", "extname", "normalize", "isAbsolute", "parse", "format"];
+const PATHS: [&str; 9] = [
+    "join",
+    "relative",
+    "dirname",
+    "basename",
+    "extname",
+    "normalize",
+    "isAbsolute",
+    "parse",
+    "format",
+];
 
 pub fn changes(name: &str) -> bool {
     CHANGES.contains(&name)
@@ -174,16 +193,29 @@ fn global(space: Option<&str>, name: &str, arguments: usize) -> Called {
         (Some("Reflect"), _) => return Called::Unread,
         _ => Does::Nothing,
     };
-    Called::Global { name: space.map_or_else(|| name.to_string(), |space| format!("{space}.{name}")), does }
+    Called::Global {
+        name: space.map_or_else(|| name.to_string(), |space| format!("{space}.{name}")),
+        does,
+    }
 }
 
 impl World {
     pub fn called(&self, module: usize, call: Id) -> Called {
         let code = self.module(module);
-        let Kind::Call { callee, given, makes } = code.kind(call) else { return Called::Unread };
+        let Kind::Call { callee, given, makes } = code.kind(call) else {
+            return Called::Unread;
+        };
         if let Kind::Global(name) = code.kind(*callee) {
-            let known = if *makes { MADE.contains(&name.as_str()) } else { PLAIN.contains(&name.as_str()) };
-            return if known { global(None, name, given.len()) } else { Called::Unread };
+            let known = if *makes {
+                MADE.contains(&name.as_str())
+            } else {
+                PLAIN.contains(&name.as_str())
+            };
+            return if known {
+                global(None, name, given.len())
+            } else {
+                Called::Unread
+            };
         }
         match self.meaning(module, *callee) {
             Meaning::Function(home, function) if !makes => {
@@ -191,14 +223,21 @@ impl World {
                     Kind::Member { object, .. } => Some(*object),
                     _ => None,
                 };
-                return Called::Project { module: home, function, receiver };
+                return Called::Project {
+                    module: home,
+                    function,
+                    receiver,
+                };
             }
             Meaning::Class(home, class) if *makes => return Called::Class { module: home, class },
             _ if *makes => return Called::Unread,
             _ => {}
         }
         if let Some(name) = self.path_function(module, *callee) {
-            return Called::Global { name: format!("path.{name}"), does: Does::Nothing };
+            return Called::Global {
+                name: format!("path.{name}"),
+                does: Does::Nothing,
+            };
         }
         match code.kind(*callee) {
             Kind::Member { object, name } => self.method_called(module, *object, name, given.len()),
@@ -248,12 +287,19 @@ impl World {
         let code = self.module(module);
         if let Kind::Global(space) = code.kind(object) {
             let known = SPACES.contains(&space.as_str());
-            return if known { global(Some(space), name, arguments) } else { Called::Unread };
+            return if known {
+                global(Some(space), name, arguments)
+            } else {
+                Called::Unread
+            };
         }
         if !changes(name) && !reads(name) || !self.is_plain_holder(module, object, name) {
             return Called::Unread;
         }
-        Called::Method { object, name: name.to_string() }
+        Called::Method {
+            object,
+            name: name.to_string(),
+        }
     }
 
     /// Whether the methods of a value are those of a list, a `Map` and the like, as far as the code shows.
@@ -274,7 +320,9 @@ impl World {
 
     /// The object is what a function of an installed package gives, so its methods may be the package's own.
     fn is_of_library(&self, module: usize, object: Id) -> bool {
-        let Meaning::Value(home, call) = self.meaning(module, object) else { return false };
+        let Meaning::Value(home, call) = self.meaning(module, object) else {
+            return false;
+        };
         match self.module(home).kind(call) {
             Kind::Call { callee, .. } => matches!(self.meaning(home, *callee), Meaning::Library),
             _ => false,

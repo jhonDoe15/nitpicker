@@ -58,7 +58,13 @@ fn candidates(files: &[Listed], index: &Index, modules: &Modules) -> Vec<Candida
             let owner = owners::name(&listed.file, item);
             let fields = owners::names(&listed.file, item);
             let matched = !index.ambiguous.contains(&owner);
-            found.push(Candidate { at, owner, fields, below: modules.below(at).0, matched });
+            found.push(Candidate {
+                at,
+                owner,
+                fields,
+                below: modules.below(at).0,
+                matched,
+            });
         }
     }
     found
@@ -96,9 +102,17 @@ impl Whole {
             let owner = owners::name(file, item);
             let matched = !self.index.ambiguous.contains(&owner);
             let kept = |field: &str| !matched || published || self.unread.contains(field);
-            let reach = Reach { kept: &kept, children_outside: !self.closed_below(at, matched) };
+            let reach = Reach {
+                kept: &kept,
+                children_outside: !self.closed_below(at, matched),
+            };
             let names = owners::names(file, item).into_iter().map(|(name, _)| name).collect();
-            let target = Target { owner: &owner, fields: names, types: &types, foreign: false };
+            let target = Target {
+                owner: &owner,
+                fields: names,
+                types: &types,
+                foreign: false,
+            };
             let mut found = owners::visit(file, target, &code);
             found.join(extra);
             declared.extend(owners::declared(file, item, &reach, found));
@@ -144,8 +158,11 @@ pub fn read(
     parse: impl Fn(&str) -> Result<SourceFile, Value> + Sync,
     pass: &'static str,
 ) -> Lowered {
-    let parsed: Vec<(String, Result<SourceFile, Value>)> =
-        request.files.par_iter().map(|name| (name.clone(), parse(name))).collect();
+    let parsed: Vec<(String, Result<SourceFile, Value>)> = request
+        .files
+        .par_iter()
+        .map(|name| (name.clone(), parse(name)))
+        .collect();
     let (mut files, mut broken, mut hand_backs) = (Vec::new(), Vec::new(), Vec::new());
     for (name, result) in parsed {
         match result {
@@ -166,7 +183,15 @@ pub fn read(
     let published = request.published.iter().cloned().collect();
     let modules = Modules::of(&files);
     let candidates = candidates(&files, &index, &modules);
-    let mut whole = Whole { files, index, candidates, unread, modules, lost: HashSet::new(), published };
+    let mut whole = Whole {
+        files,
+        index,
+        candidates,
+        unread,
+        modules,
+        lost: HashSet::new(),
+        published,
+    };
     let (outside, failed) = whole.outside(pass);
     hand_backs.extend(failed);
     let states: Vec<Result<(String, Vec<Declared>), Value>> = outside

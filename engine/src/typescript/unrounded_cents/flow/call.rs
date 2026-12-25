@@ -23,11 +23,15 @@ pub fn callee<'b>(expression: &'b Expression<'b>) -> Option<(Option<&'b str>, &'
 
 fn unwrapped<'b>(expression: &'b Expression<'b>) -> &'b Expression<'b> {
     let expression = expression.without_parentheses();
-    let Expression::CallExpression(call) = expression else { return expression };
+    let Expression::CallExpression(call) = expression else {
+        return expression;
+    };
     match callee(&call.callee) {
-        Some((None, "String" | "Number")) => {
-            call.arguments.first().and_then(Argument::as_expression).map_or(expression, unwrapped)
-        }
+        Some((None, "String" | "Number")) => call
+            .arguments
+            .first()
+            .and_then(Argument::as_expression)
+            .map_or(expression, unwrapped),
         Some((Some(_), "toString")) => match &call.callee {
             Expression::StaticMemberExpression(member) => unwrapped(&member.object),
             _ => expression,
@@ -45,7 +49,10 @@ impl<'b> Flow<'_, 'b> {
             self.up(walk, id);
             return;
         }
-        let mut after = Walk { probing: true, ..Walk::default() };
+        let mut after = Walk {
+            probing: true,
+            ..Walk::default()
+        };
         self.up(&mut after, id);
         walk.add(way, span);
         if let Some(sink) = walk.sinks.last_mut() {
@@ -59,11 +66,19 @@ impl<'b> Flow<'_, 'b> {
         if call.callee.span().start <= here.start && here.end <= call.callee.span().end {
             return;
         }
-        let Some(at) = call.arguments.iter().position(|argument| argument.span().contains_inclusive(here)) else {
+        let Some(at) = call
+            .arguments
+            .iter()
+            .position(|argument| argument.span().contains_inclusive(here))
+        else {
             return;
         };
-        let Some((object, name)) = callee(&call.callee) else { return };
-        let inner = call.arguments[at].as_expression().map(|argument| unwrapped(argument).span());
+        let Some((object, name)) = callee(&call.callee) else {
+            return;
+        };
+        let inner = call.arguments[at]
+            .as_expression()
+            .map(|argument| unwrapped(argument).span());
         let inner = inner.unwrap_or(here);
         match (object, name) {
             (Some("Math"), "round") => walk.rounded = true,
@@ -84,13 +99,19 @@ impl<'b> Flow<'_, 'b> {
     }
 
     fn is_lodash(&self, call: &CallExpression<'b>) -> bool {
-        let Expression::Identifier(identifier) = call.callee.without_parentheses() else { return false };
-        let Some(symbol) = self.nodes.symbol(identifier) else { return false };
+        let Expression::Identifier(identifier) = call.callee.without_parentheses() else {
+            return false;
+        };
+        let Some(symbol) = self.nodes.symbol(identifier) else {
+            return false;
+        };
         let declared = self.nodes.semantic.scoping().symbol_declaration(symbol);
-        std::iter::once(declared).chain(self.nodes.semantic.nodes().ancestor_ids(declared)).any(|id| {
-            matches!(self.nodes.semantic.nodes().kind(id), AstKind::ImportDeclaration(import)
+        std::iter::once(declared)
+            .chain(self.nodes.semantic.nodes().ancestor_ids(declared))
+            .any(|id| {
+                matches!(self.nodes.semantic.nodes().kind(id), AstKind::ImportDeclaration(import)
                 if import.source.value.as_str().is_some_and(|source| source.starts_with("lodash")))
-        })
+            })
     }
 
     fn local(&self, walk: &mut Walk, id: NodeId, call: &'b CallExpression<'b>, name: &str, at: usize) {
@@ -98,8 +119,12 @@ impl<'b> Flow<'_, 'b> {
             walk.rounded = true;
             return;
         }
-        let Expression::Identifier(identifier) = call.callee.without_parentheses() else { return };
-        let Some(symbol) = self.nodes.symbol(identifier) else { return };
+        let Expression::Identifier(identifier) = call.callee.without_parentheses() else {
+            return;
+        };
+        let Some(symbol) = self.nodes.symbol(identifier) else {
+            return;
+        };
         let parameters = match self.nodes.declaration(symbol) {
             AstKind::Function(function) => Some(&function.params),
             AstKind::VariableDeclarator(declarator) => match declarator.init.as_ref() {

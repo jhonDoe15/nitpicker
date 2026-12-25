@@ -33,15 +33,27 @@ class Cases {
 #[test]
 fn compatible_with_is_read_from_class_files_and_from_the_overridden_method() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let dir = std::env::temp_dir().join(format!("nitpicker-engine-compatible-with-classes-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "nitpicker-engine-compatible-with-classes-{}",
+        std::process::id()
+    ));
     let (library, classes, sources) = (dir.join("library"), dir.join("classes"), dir.join("sources"));
     for folder in [&library, &classes, &sources] {
         std::fs::create_dir_all(folder).expect("folder");
     }
     std::fs::write(library.join("Store.java"), LIBRARY).expect("library");
     std::fs::write(sources.join("Cases.java"), USES).expect("uses");
-    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME")).join("bin").join("javac");
-    let compiled = Command::new(javac).arg("-d").arg(&classes).arg(library.join("Store.java")).arg(root.join(ANNOTATION)).env_remove("JAVA_TOOL_OPTIONS").status().expect("javac runs");
+    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME"))
+        .join("bin")
+        .join("javac");
+    let compiled = Command::new(javac)
+        .arg("-d")
+        .arg(&classes)
+        .arg(library.join("Store.java"))
+        .arg(root.join(ANNOTATION))
+        .env_remove("JAVA_TOOL_OPTIONS")
+        .status()
+        .expect("javac runs");
     assert!(compiled.success());
     let out = dir.join("out.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
@@ -50,20 +62,33 @@ fn compatible_with_is_read_from_class_files_and_from_the_overridden_method() {
         .arg(&classes)
         .arg("--out")
         .arg(&out)
-        .arg("--errorprone-only").arg("IncompatibleArgumentType")
+        .arg("--errorprone-only")
+        .arg("IncompatibleArgumentType")
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let rows: Vec<(u64, String)> = report["findings"]
         .as_array()
         .expect("findings")
         .iter()
-        .map(|finding| (finding["line"].as_u64().expect("line"), finding["message"].as_str().expect("message").to_string()))
+        .map(|finding| {
+            (
+                finding["line"].as_u64().expect("line"),
+                finding["message"].as_str().expect("message").to_string(),
+            )
+        })
         .collect();
     let message = |argument: &str, kind: &str, required: &str| {
-        format!("[IncompatibleArgumentType] Argument '{argument}' should not be passed to this method. Its type {kind} is not compatible with the required type: {required}.")
+        format!(
+            "[IncompatibleArgumentType] Argument '{argument}' should not be passed to this method. Its type {kind} is not compatible with the required type: {required}."
+        )
     };
-    assert_eq!(rows, vec![(7, message("1", "int", "String")), (8, message("2", "int", "String"))], "the engine hands nothing back here: {report}");
+    assert_eq!(
+        rows,
+        vec![(7, message("1", "int", "String")), (8, message("2", "int", "String"))],
+        "the engine hands nothing back here: {report}"
+    );
 }

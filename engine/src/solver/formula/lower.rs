@@ -1,9 +1,9 @@
 //! From a formula to and/or over plain facts: yes/no unknowns and sums compared with zero.
-use super::polynomial::{cases, Polynomial, Product};
+use super::polynomial::{Polynomial, Product, cases};
 use super::{Arith, Bool, Compare, Refusal};
+use crate::solver::Work;
 use crate::solver::numbers::Rational;
 use crate::solver::theory::{Constraint, Linear, Relation};
-use crate::solver::Work;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -45,7 +45,10 @@ pub fn all(parts: Vec<Nnf>) -> Nnf {
     if parts.iter().any(|part| matches!(part, Nnf::Constant(false))) {
         return Nnf::Constant(false);
     }
-    let mut kept: Vec<Nnf> = parts.into_iter().filter(|part| !matches!(part, Nnf::Constant(true))).collect();
+    let mut kept: Vec<Nnf> = parts
+        .into_iter()
+        .filter(|part| !matches!(part, Nnf::Constant(true)))
+        .collect();
     match kept.len() {
         0 => Nnf::Constant(true),
         1 => kept.remove(0),
@@ -57,7 +60,10 @@ pub fn any(parts: Vec<Nnf>) -> Nnf {
     if parts.iter().any(|part| matches!(part, Nnf::Constant(true))) {
         return Nnf::Constant(true);
     }
-    let mut kept: Vec<Nnf> = parts.into_iter().filter(|part| !matches!(part, Nnf::Constant(false))).collect();
+    let mut kept: Vec<Nnf> = parts
+        .into_iter()
+        .filter(|part| !matches!(part, Nnf::Constant(false)))
+        .collect();
     match kept.len() {
         0 => Nnf::Constant(false),
         1 => kept.remove(0),
@@ -67,7 +73,14 @@ pub fn any(parts: Vec<Nnf>) -> Nnf {
 
 impl Lowering<'_> {
     pub fn new<'a>(whole: &[bool], work: &'a Work) -> Lowering<'a> {
-        Lowering { work, atoms: Vec::new(), index: HashMap::new(), products: HashMap::new(), definitions: Vec::new(), whole: whole.to_vec() }
+        Lowering {
+            work,
+            atoms: Vec::new(),
+            index: HashMap::new(),
+            products: HashMap::new(),
+            definitions: Vec::new(),
+            whole: whole.to_vec(),
+        }
     }
 
     pub fn flag_atom(&self, flag: usize) -> Option<usize> {
@@ -95,7 +108,11 @@ impl Lowering<'_> {
         self.whole.push(self.whole[left] && self.whole[*right]);
         let made = self.whole.len() - 1;
         self.products.insert(product.clone(), made);
-        self.definitions.push(Definition { product: made, left, right: *right });
+        self.definitions.push(Definition {
+            product: made,
+            left,
+            right: *right,
+        });
         made
     }
 
@@ -126,14 +143,38 @@ impl Lowering<'_> {
         let Some(leading) = form.terms.values().next().cloned() else {
             return Nnf::Constant(Constraint { form, relation }.holds_for_constant() == holds);
         };
-        let size = if leading.is_negative() { leading.neg() } else { leading.clone() };
+        let size = if leading.is_negative() {
+            leading.neg()
+        } else {
+            leading.clone()
+        };
         let scaled = form.scaled(&Rational::one().div(&size));
         if leading.is_positive() || relation == Relation::Equal {
-            let oriented = if leading.is_positive() { scaled } else { scaled.negated() };
-            return self.fact(Atom::Related(Constraint { form: oriented, relation }), holds);
+            let oriented = if leading.is_positive() {
+                scaled
+            } else {
+                scaled.negated()
+            };
+            return self.fact(
+                Atom::Related(Constraint {
+                    form: oriented,
+                    relation,
+                }),
+                holds,
+            );
         }
-        let flipped = if relation == Relation::Below { Relation::AtMost } else { Relation::Below };
-        self.fact(Atom::Related(Constraint { form: scaled.negated(), relation: flipped }), !holds)
+        let flipped = if relation == Relation::Below {
+            Relation::AtMost
+        } else {
+            Relation::Below
+        };
+        self.fact(
+            Atom::Related(Constraint {
+                form: scaled.negated(),
+                relation: flipped,
+            }),
+            !holds,
+        )
     }
 
     fn is_whole(&self, arith: &Arith) -> bool {
@@ -141,9 +182,10 @@ impl Lowering<'_> {
             Arith::Constant(value) => value.is_integer(),
             Arith::Unknown(unknown) => self.whole[*unknown],
             Arith::Negated(operand) => self.is_whole(operand),
-            Arith::Sum(left, right) | Arith::Difference(left, right) | Arith::Product(left, right) | Arith::Choice(_, left, right) => {
-                self.is_whole(left) && self.is_whole(right)
-            }
+            Arith::Sum(left, right)
+            | Arith::Difference(left, right)
+            | Arith::Product(left, right)
+            | Arith::Choice(_, left, right) => self.is_whole(left) && self.is_whole(right),
         }
     }
 
@@ -152,17 +194,36 @@ impl Lowering<'_> {
         Ok(match arith.as_ref() {
             Arith::Constant(_) | Arith::Unknown(_) => arith.clone(),
             Arith::Negated(operand) => Rc::new(Arith::Negated(self.named_choices(operand, named)?)),
-            Arith::Sum(left, right) => Rc::new(Arith::Sum(self.named_choices(left, named)?, self.named_choices(right, named)?)),
-            Arith::Difference(left, right) => Rc::new(Arith::Difference(self.named_choices(left, named)?, self.named_choices(right, named)?)),
-            Arith::Product(left, right) => Rc::new(Arith::Product(self.named_choices(left, named)?, self.named_choices(right, named)?)),
+            Arith::Sum(left, right) => Rc::new(Arith::Sum(
+                self.named_choices(left, named)?,
+                self.named_choices(right, named)?,
+            )),
+            Arith::Difference(left, right) => Rc::new(Arith::Difference(
+                self.named_choices(left, named)?,
+                self.named_choices(right, named)?,
+            )),
+            Arith::Product(left, right) => Rc::new(Arith::Product(
+                self.named_choices(left, named)?,
+                self.named_choices(right, named)?,
+            )),
             Arith::Choice(test, when_true, when_false) => {
                 self.whole.push(self.is_whole(when_true) && self.is_whole(when_false));
                 let unknown = Rc::new(Arith::Unknown(self.whole.len() - 1));
-                let first = all(vec![self.lowered(test, true)?, self.compared(Compare::Equal, &unknown, when_true, true)?]);
-                let second = all(vec![self.lowered(test, false)?, self.compared(Compare::Equal, &unknown, when_false, true)?]);
+                let first = all(vec![
+                    self.lowered(test, true)?,
+                    self.compared(Compare::Equal, &unknown, when_true, true)?,
+                ]);
+                let second = all(vec![
+                    self.lowered(test, false)?,
+                    self.compared(Compare::Equal, &unknown, when_false, true)?,
+                ]);
                 named.push(any(vec![first, second]));
                 if let (Arith::Constant(one), Arith::Constant(other)) = (when_true.as_ref(), when_false.as_ref()) {
-                    let (least, most) = if one.sub(other).is_negative() { (one, other) } else { (other, one) };
+                    let (least, most) = if one.sub(other).is_negative() {
+                        (one, other)
+                    } else {
+                        (other, one)
+                    };
                     let floor = Rc::new(Arith::Constant(least.clone()));
                     let ceiling = Rc::new(Arith::Constant(most.clone()));
                     named.push(self.compared(Compare::AtMost, &floor, &unknown, true)?);

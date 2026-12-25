@@ -4,7 +4,10 @@ type Call = (Case, &'static str, &'static str, &'static str);
 
 fn class(package: &str, name: &str, imports: &str, extends: &str, body: &str) -> (String, String) {
     let path = format!("src/main/java/{package}/{name}.java");
-    (path, format!("package {package};\n{imports}\npublic class {name} {extends} {{\n{body}\n}}\n"))
+    (
+        path,
+        format!("package {package};\n{imports}\npublic class {name} {extends} {{\n{body}\n}}\n"),
+    )
 }
 
 fn classes(name: &'static str, found: Vec<(String, String)>) -> Case {
@@ -20,8 +23,18 @@ fn copies() -> Vec<Case> {
     let plain = ["", ""];
     let inherited = ["extends S", "extends T"];
     vec![
-        pair("inherited method", plain, inherited, "public static int f(int a) { return base(a) + 1; }"),
-        pair("inherited field", plain, inherited, "public static int f(int a) { return a * K + 1; }"),
+        pair(
+            "inherited method",
+            plain,
+            inherited,
+            "public static int f(int a) { return base(a) + 1; }",
+        ),
+        pair(
+            "inherited field",
+            plain,
+            inherited,
+            "public static int f(int a) { return a * K + 1; }",
+        ),
         pair(
             "nested class",
             plain,
@@ -52,7 +65,12 @@ fn copies() -> Vec<Case> {
             plain,
             "public static <T extends Node> int f(T n) { return n.v * 3; } static class Node { int v; }",
         ),
-        pair("returns its parameter", plain, plain, "public static int f(int a) { return a; }"),
+        pair(
+            "returns its parameter",
+            plain,
+            plain,
+            "public static int f(int a) { return a; }",
+        ),
     ]
 }
 
@@ -61,7 +79,12 @@ fn called(name: &'static str, helper: (&str, &str), caller: &str, answer: &'stat
         (format!("src/main/java/{}.java", helper.0), helper.1.to_string()),
         ("src/main/java/q/R.java".to_string(), caller.to_string()),
     ];
-    (classes(name, files), "src/main/java/q/R.java", "src/main/java/p/H.java#H.h(int)", answer)
+    (
+        classes(name, files),
+        "src/main/java/q/R.java",
+        "src/main/java/p/H.java#H.h(int)",
+        answer,
+    )
 }
 
 fn calls() -> Vec<Call> {
@@ -82,8 +105,20 @@ fn calls() -> Vec<Call> {
 }
 
 pub fn java() -> Cases {
-    let helper = class("p", "H", "", "", "public static int h(String a) { return a.trim().length() * 31; }");
-    let user = class("p", "U", "", "", "static int u(String q) { log(); return q.trim().length() * 31; }");
+    let helper = class(
+        "p",
+        "H",
+        "",
+        "",
+        "public static int h(String a) { return a.trim().length() * 31; }",
+    );
+    let user = class(
+        "p",
+        "U",
+        "",
+        "",
+        "static int u(String q) { log(); return q.trim().length() * 31; }",
+    );
     let spelled = classes("plain", vec![helper, user]);
     let early = vec![
         class(

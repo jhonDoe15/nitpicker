@@ -21,7 +21,10 @@ const MAX_PARENTS: usize = 6;
 
 /// One name for every way Spring lets a key be written: `delay-ms`, `delayMs`, `DELAY_MS`.
 pub fn squashed(key: &str) -> String {
-    key.chars().filter(|letter| !matches!(letter, '-' | '_' | '.')).flat_map(char::to_lowercase).collect()
+    key.chars()
+        .filter(|letter| !matches!(letter, '-' | '_' | '.'))
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 /// The part of a source path up to its source set: `app/src/main` of `app/src/main/java/shop/App.java`.
@@ -30,13 +33,21 @@ pub fn source_set(path: &str) -> Option<&str> {
         let mut folders = path[..*end].rsplit('/');
         folders.next().is_some_and(|set| !set.is_empty()) && folders.next() == Some("src")
     };
-    path.match_indices("/java/").map(|(end, _)| end).filter(in_a_set).last().map(|end| &path[..end])
+    path.match_indices("/java/")
+        .map(|(end, _)| end)
+        .filter(in_a_set)
+        .last()
+        .map(|end| &path[..end])
 }
 
 /// The folder that holds `src/`.
 pub fn module(path: &str) -> Option<PathBuf> {
     let folder = Path::new(source_set(path)?).parent()?.parent()?;
-    Some(if folder.as_os_str().is_empty() { PathBuf::from(".") } else { folder.to_path_buf() })
+    Some(if folder.as_os_str().is_empty() {
+        PathBuf::from(".")
+    } else {
+        folder.to_path_buf()
+    })
 }
 
 #[derive(Default)]
@@ -71,9 +82,16 @@ impl Files {
 
     fn read_set(&mut self, resources: &Path, main: bool, names: &mut Vec<(String, bool)>) {
         for path in below(resources, &SETTINGS) {
-            let Ok(text) = std::fs::read_to_string(&path) else { continue };
-            let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-            let near = path.parent().is_some_and(|folder| folder == resources || folder == resources.join("config"));
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let name = path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let near = path
+                .parent()
+                .is_some_and(|folder| folder == resources || folder == resources.join("config"));
             if !near || !name.starts_with("application") {
                 let runs_code = text.contains("Initializer") || text.contains("EnvironmentPostProcessor");
                 self.unclear |= name.ends_with(".factories") && runs_code;
@@ -107,23 +125,32 @@ impl Files {
         let folders: Vec<&Path> = absolute.ancestors().take(MAX_PARENTS).collect();
         let root = folders.iter().rposition(is_project).map_or(0, |last| last + 1);
         for folder in &folders[..root] {
-            let texts = BUILD_FILES.iter().filter_map(|name| std::fs::read_to_string(folder.join(name)).ok());
+            let texts = BUILD_FILES
+                .iter()
+                .filter_map(|name| std::fs::read_to_string(folder.join(name)).ok());
             self.others.extend(texts.map(|text| squashed(&text)));
             for part in BUILD_FOLDERS {
                 self.add_texts(below(&folder.join(part), &BUILD_PARTS));
             }
         }
         let known = [module.join("src/main"), PathBuf::from(test_set)];
-        for set in listed(&module.join("src")).into_iter().filter(|set| !known.contains(set)) {
+        for set in listed(&module.join("src"))
+            .into_iter()
+            .filter(|set| !known.contains(set))
+        {
             self.add_texts(below(&set.join("resources"), &SETTINGS));
         }
-        let beside = listed(module).into_iter().filter(|path| path.is_file() && ends_with(path, &SETTINGS));
+        let beside = listed(module)
+            .into_iter()
+            .filter(|path| path.is_file() && ends_with(path, &SETTINGS));
         self.add_texts(beside.collect());
         self.add_texts(below(&module.join("config"), &SETTINGS));
     }
 
     fn add_texts(&mut self, paths: Vec<PathBuf>) {
-        let texts = paths.iter().filter_map(|path| Some(keys_of(path, &std::fs::read_to_string(path).ok()?)));
+        let texts = paths
+            .iter()
+            .filter_map(|path| Some(keys_of(path, &std::fs::read_to_string(path).ok()?)));
         self.others.extend(texts);
     }
 }
@@ -133,7 +160,10 @@ fn keys_of(path: &Path, text: &str) -> String {
     let mut keys = squashed(text);
     if ends_with(path, &["yml", "yaml"]) {
         let mut found = Vec::new();
-        read_yaml(text).iter().flatten().for_each(|document| flatten("", document, &mut found));
+        read_yaml(text)
+            .iter()
+            .flatten()
+            .for_each(|document| flatten("", document, &mut found));
         for (key, _) in found {
             keys.push('\n');
             keys.push_str(&key);
@@ -143,7 +173,9 @@ fn keys_of(path: &Path, text: &str) -> String {
 }
 
 fn ends_with(path: &Path, endings: &[&str]) -> bool {
-    path.extension().and_then(|end| end.to_str()).is_some_and(|end| endings.contains(&end))
+    path.extension()
+        .and_then(|end| end.to_str())
+        .is_some_and(|end| endings.contains(&end))
 }
 
 fn listed(folder: &Path) -> Vec<PathBuf> {
@@ -170,7 +202,10 @@ fn below(folder: &Path, endings: &[&str]) -> Vec<PathBuf> {
 }
 
 fn read_properties(text: &str) -> Vec<(String, String)> {
-    let lines = text.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with(['#', '!']));
+    let lines = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with(['#', '!']));
     let pair = |line: &str| {
         let end = line.find(['=', ':', ' ', '\t']).unwrap_or(line.len());
         let value = line[end..].trim_start().trim_start_matches(['=', ':']).trim();
@@ -181,15 +216,24 @@ fn read_properties(text: &str) -> Vec<(String, String)> {
 
 /// The documents of a YAML file; a build's own `@placeholder@` stands for some text.
 fn read_yaml(text: &str) -> Option<Vec<Yaml>> {
-    YamlLoader::load_from_str(text).or_else(|_| YamlLoader::load_from_str(&text.replace('@', "x"))).ok()
+    YamlLoader::load_from_str(text)
+        .or_else(|_| YamlLoader::load_from_str(&text.replace('@', "x")))
+        .ok()
 }
 
 fn flatten(path: &str, value: &Yaml, found: &mut Vec<(String, String)>) {
     let text = match value {
         Yaml::Hash(entries) => {
             for (key, inner) in entries {
-                let key = key.as_str().map(str::to_string).or_else(|| key.as_i64().map(|key| key.to_string()));
-                flatten(&format!("{path}{}", squashed(&key.unwrap_or_default().replace(['[', ']'], ""))), inner, found);
+                let key = key
+                    .as_str()
+                    .map(str::to_string)
+                    .or_else(|| key.as_i64().map(|key| key.to_string()));
+                flatten(
+                    &format!("{path}{}", squashed(&key.unwrap_or_default().replace(['[', ']'], ""))),
+                    inner,
+                    found,
+                );
             }
             return;
         }

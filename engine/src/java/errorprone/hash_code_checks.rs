@@ -1,12 +1,12 @@
 //! InconsistentHashCode: `hashCode` reads fields that `equals` does not.
-use crate::engine::nodes::java_kinds::Tag;
+use super::Context;
 use super::equals_methods::{equals_declaration, hash_code_declaration};
 use super::junit_init::members;
 use super::lookup::field_of;
 use super::time_with::names_variable;
-use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::children;
-use crate::java::types::model::{flag, Type};
+use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
 
 const MESSAGE: &str = "hashCode includes the fields {}, which equals does not. Two instances of this class could compare equal, but have different hashCodes, which violates the hashCode contract.";
@@ -55,7 +55,9 @@ impl Scan<'_, '_> {
             return;
         };
         let method = &resolved.method;
-        if let Some(known) = self.known.iter().find(|known| resolved.declaring == self.class && known.name == method.name && known.parameters == method.parameters) {
+        if let Some(known) = self.known.iter().find(|known| {
+            resolved.declaring == self.class && known.name == method.name && known.parameters == method.parameters
+        }) {
             for field in known.fields.clone() {
                 self.add(&field);
             }
@@ -64,7 +66,12 @@ impl Scan<'_, '_> {
         let accepted = match self.acceptable {
             Acceptable::Nothing => false,
             Acceptable::HashCode => method.name == "hashCode" && method.parameters.is_empty(),
-            Acceptable::EqualsOrGetClass => method.name == "getClass" || (method.name == "equals" && method.parameters == [Type::class(crate::java::types::model::OBJECT)] && method.returns == Type::Primitive("boolean")),
+            Acceptable::EqualsOrGetClass => {
+                method.name == "getClass"
+                    || (method.name == "equals"
+                        && method.parameters == [Type::class(crate::java::types::model::OBJECT)]
+                        && method.returns == Type::Primitive("boolean"))
+            }
         };
         if !method.is_static && !accepted {
             self.failed = true;
@@ -75,7 +82,13 @@ impl Scan<'_, '_> {
         match node.kind() {
             "method_invocation" => self.call(node),
             "explicit_constructor_invocation" => self.failed = true,
-            "field_access" if node.child_by_field_name("object").is_some_and(|object| object.kind() == "this") => self.handle_field(node),
+            "field_access"
+                if node
+                    .child_by_field_name("object")
+                    .is_some_and(|object| object.kind() == "this") =>
+            {
+                self.handle_field(node)
+            }
             "identifier" if names_variable(node) => self.handle_field(node),
             _ => {}
         }
@@ -86,16 +99,28 @@ impl Scan<'_, '_> {
 }
 
 fn scan(context: &Context, class: &str, method: Node, known: &[Known], acceptable: Acceptable) -> (bool, Vec<String>) {
-    let mut scan = Scan { context, class, known, acceptable, failed: false, fields: Vec::new() };
+    let mut scan = Scan {
+        context,
+        class,
+        known,
+        acceptable,
+        failed: false,
+        fields: Vec::new(),
+    };
     scan.visit(method);
     (scan.failed, scan.fields)
 }
 
 pub fn inconsistent_hash_code(context: &Context, class: Node) {
-    if !matches!(class.tag(), "class_declaration" | "enum_declaration" | "record_declaration") {
+    if !matches!(
+        class.tag(),
+        "class_declaration" | "enum_declaration" | "record_declaration"
+    ) {
         return;
     }
-    let Some(name) = context.resolver.scope.names.get(&class.id()).cloned() else { return };
+    let Some(name) = context.resolver.scope.names.get(&class.id()).cloned() else {
+        return;
+    };
     let members: Vec<Node> = members(class);
     let (mut equals, mut hash_code) = (None, None);
     for member in &members {
@@ -105,17 +130,33 @@ pub fn inconsistent_hash_code(context: &Context, class: Node) {
             equals = Some(*member);
         }
     }
-    let (Some(equals), Some(hash_code)) = (equals, hash_code) else { return };
+    let (Some(equals), Some(hash_code)) = (equals, hash_code) else {
+        return;
+    };
     let mut known: Vec<Known> = Vec::new();
     for member in &members {
-        if !matches!(member.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration") || member.id() == equals.id() || member.id() == hash_code.id() {
+        if !matches!(
+            member.kind(),
+            "method_declaration" | "constructor_declaration" | "compact_constructor_declaration"
+        ) || member.id() == equals.id()
+            || member.id() == hash_code.id()
+        {
             continue;
         }
         let (failed, fields) = scan(context, &name, *member, &[], Acceptable::Nothing);
-        let Some(called) = member.child_by_field_name("name").filter(|_| member.kind() == "method_declaration") else { continue };
+        let Some(called) = member
+            .child_by_field_name("name")
+            .filter(|_| member.kind() == "method_declaration")
+        else {
+            continue;
+        };
         if !failed {
             let (parameters, _, _) = context.resolver.parameters(member.child_by_field_name("parameters"));
-            known.push(Known { name: context.text(called).to_string(), parameters, fields });
+            known.push(Known {
+                name: context.text(called).to_string(),
+                parameters,
+                fields,
+            });
         }
     }
     let (equals_failed, in_equals) = scan(context, &name, equals, &known, Acceptable::HashCode);
@@ -123,11 +164,29 @@ pub fn inconsistent_hash_code(context: &Context, class: Node) {
     if equals_failed || hash_failed || in_equals.is_empty() {
         return;
     }
-    let difference: Vec<&String> = in_hash_code.iter().filter(|field| !in_equals.contains(field) && !field.to_ascii_lowercase().contains("hash")).collect();
+    let difference: Vec<&String> = in_hash_code
+        .iter()
+        .filter(|field| !in_equals.contains(field) && !field.to_ascii_lowercase().contains("hash"))
+        .collect();
     if difference.is_empty() {
         return;
     }
-    let listed = format!("[{}]", difference.iter().map(|field| field.as_str()).collect::<Vec<_>>().join(", "));
-    let at = hash_code.child_by_field_name("name").map_or(hash_code.start_byte(), |part| part.start_byte());
-    context.report_fixed("InconsistentHashCode", class, at, &MESSAGE.replacen("{}", &listed, 1), &[]);
+    let listed = format!(
+        "[{}]",
+        difference
+            .iter()
+            .map(|field| field.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    let at = hash_code
+        .child_by_field_name("name")
+        .map_or(hash_code.start_byte(), |part| part.start_byte());
+    context.report_fixed(
+        "InconsistentHashCode",
+        class,
+        at,
+        &MESSAGE.replacen("{}", &listed, 1),
+        &[],
+    );
 }

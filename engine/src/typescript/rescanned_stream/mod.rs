@@ -27,7 +27,9 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
             continue;
         }
         let looks = looks::Looks::of(&sources, &lengths, &add);
-        let Some(reason) = long::reason(&sources, &lengths, &add, &looks) else { continue };
+        let Some(reason) = long::reason(&sources, &lengths, &add, &looks) else {
+            continue;
+        };
         let collected = add.join != adds::Join::Text && once::is_only_collected(&sources, &add);
         let one_line = reason == long::Reason::Lines && once::takes_one_line(&sources, &add);
         if one_line || collected || once::waits_for_one(&sources, &add) || long::is_bounded(&sources, &lengths, &add) {
@@ -45,5 +47,13 @@ pub fn run(args: &[String]) {
     let concerned = |text: &str| {
         ['+'].iter().any(|sign| text.contains(*sign)) || ["concat", "${", "..."].iter().any(|sign| text.contains(sign))
     };
-    each_file(COMMAND, args, Check { considered, concerned, found: |parsed| Some(rows(parsed)) });
+    each_file(
+        COMMAND,
+        args,
+        Check {
+            considered,
+            concerned,
+            found: |parsed| Some(rows(parsed)),
+        },
+    );
 }

@@ -18,7 +18,9 @@ pub fn directory(directory: &Path, prefix: &str, filters: &Filters, files: &mut 
     for entry in entries {
         let entry = entry.map_err(|error| format!("{}: {error}", directory.display()))?;
         let name = entry.file_name();
-        let name = name.to_str().ok_or_else(|| format!("{}: a name that is not UTF-8", directory.display()))?;
+        let name = name
+            .to_str()
+            .ok_or_else(|| format!("{}: a name that is not UTF-8", directory.display()))?;
         let label = format!("{prefix}{name}");
         let units: Vec<u16> = label.encode_utf16().collect();
         if any_match(&filters.skip, &units)? {
@@ -40,7 +42,9 @@ pub fn directory(directory: &Path, prefix: &str, filters: &Filters, files: &mut 
 }
 
 fn tested(regex: &JsRegex, units: &[u16]) -> Result<bool, String> {
-    regex.test(units).ok_or_else(|| format!("matching {} ran too long", String::from_utf16_lossy(units)))
+    regex
+        .test(units)
+        .ok_or_else(|| format!("matching {} ran too long", String::from_utf16_lossy(units)))
 }
 
 fn any_match(patterns: &[JsRegex], units: &[u16]) -> Result<bool, String> {
@@ -53,7 +57,10 @@ fn any_match(patterns: &[JsRegex], units: &[u16]) -> Result<bool, String> {
 }
 
 fn included(filters: &Filters, units: &[u16]) -> Result<bool, String> {
-    filters.include_only.as_ref().map_or(Ok(true), |regex| tested(regex, units))
+    filters
+        .include_only
+        .as_ref()
+        .map_or(Ok(true), |regex| tested(regex, units))
 }
 
 /// dependency-cruiser's `getExtension`: the declaration and literate CoffeeScript endings, else Node's `extname`.

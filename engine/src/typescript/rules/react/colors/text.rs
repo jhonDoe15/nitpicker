@@ -5,11 +5,15 @@ pub type Text<'t> = &'t [u32];
 
 /// The code points of UTF-16 units, pairs joined.
 pub fn decode(units: &[u16]) -> Vec<u32> {
-    char::decode_utf16(units.iter().copied()).map(|decoded| decoded.map_or_else(|lone| u32::from(lone.unpaired_surrogate()), u32::from)).collect()
+    char::decode_utf16(units.iter().copied())
+        .map(|decoded| decoded.map_or_else(|lone| u32::from(lone.unpaired_surrogate()), u32::from))
+        .collect()
 }
 
 pub fn encode(text: Text) -> String {
-    text.iter().map(|code| char::from_u32(*code).unwrap_or('\u{fffd}')).collect()
+    text.iter()
+        .map(|code| char::from_u32(*code).unwrap_or('\u{fffd}'))
+        .collect()
 }
 
 /// `\s`, and the characters `trim` removes.
@@ -27,7 +31,11 @@ pub fn is_hex(code: u32) -> bool {
 
 /// `\w`, with the two extra characters `iu` adds when `folded`.
 pub fn is_word(code: u32, folded: bool) -> bool {
-    is_digit(code) || (0x41..=0x5a).contains(&code) || (0x61..=0x7a).contains(&code) || code == 0x5f || (folded && (code == 0x17f || code == 0x212a))
+    is_digit(code)
+        || (0x41..=0x5a).contains(&code)
+        || (0x61..=0x7a).contains(&code)
+        || code == 0x5f
+        || (folded && (code == 0x17f || code == 0x212a))
 }
 
 pub fn at(text: Text, index: usize) -> Option<u32> {
@@ -40,7 +48,10 @@ pub fn before(text: Text, index: usize) -> Option<u32> {
 
 pub fn trimmed(text: Text) -> Text {
     let start = text.iter().position(|code| !is_space(*code)).unwrap_or(text.len());
-    let end = text.iter().rposition(|code| !is_space(*code)).map_or(start, |last| last + 1);
+    let end = text
+        .iter()
+        .rposition(|code| !is_space(*code))
+        .map_or(start, |last| last + 1);
     &text[start..end]
 }
 
@@ -86,5 +97,8 @@ pub fn skip_spaces(text: Text, mut index: usize) -> usize {
 
 /// The first index from `index` where `stop` holds, or the end of the text.
 pub fn until(text: Text, index: usize, stop: impl Fn(u32) -> bool) -> usize {
-    text[index.min(text.len())..].iter().position(|code| stop(*code)).map_or(text.len(), |offset| index + offset)
+    text[index.min(text.len())..]
+        .iter()
+        .position(|code| stop(*code))
+        .map_or(text.len(), |offset| index + offset)
 }

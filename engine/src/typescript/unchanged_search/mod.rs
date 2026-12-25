@@ -34,22 +34,38 @@ fn told(parsed: &ParsedFile, code: &code::Module, found: &Repeated) -> Told {
     let call = short(text(found.call)).map_or_else(|| format!("{callee}(...)"), str::to_string);
     let list = found.list.and_then(|list| short(text(list)));
     let turning = list.map_or_else(|| "this loop".to_string(), |list| format!("the loop over `{list}`"));
-    let inner = found.inner.as_ref().map_or_else(String::new, |name| format!(", in `{name}`,"));
+    let inner = found
+        .inner
+        .as_ref()
+        .map_or_else(String::new, |name| format!(", in `{name}`,"));
     let message = format!(
         "`{call}` searches a graph or tree again{inner} on every turn of {turning}, although nothing it reads \
          changes in that loop, so it finds the same each time. Call it once before the loop and use that answer in it."
     );
-    Told { message, data: Map::from_iter([("subject".to_string(), json!(callee))]) }
+    Told {
+        message,
+        data: Map::from_iter([("subject".to_string(), json!(callee))]),
+    }
 }
 
 fn found(parsed: &ParsedFile) -> BTreeMap<u32, Told> {
     let flow = Flow::new(World::of(parsed));
     let code = flow.world.module(0);
     let rows = judge::repeated(&flow);
-    rows.iter().map(|found| (code.nodes[found.call].start, told(parsed, &code, found))).collect()
+    rows.iter()
+        .map(|found| (code.nodes[found.call].start, told(parsed, &code, found)))
+        .collect()
 }
 
 pub fn run(args: &[String]) {
     let concerned = |text: &str| LOOPS.iter().any(|sign| text.contains(sign));
-    each_file(COMMAND, args, Check { considered, concerned, found: |parsed| Some(found(parsed)) });
+    each_file(
+        COMMAND,
+        args,
+        Check {
+            considered,
+            concerned,
+            found: |parsed| Some(found(parsed)),
+        },
+    );
 }

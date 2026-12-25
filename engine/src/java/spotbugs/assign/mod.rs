@@ -18,28 +18,46 @@ pub(super) mod reach;
 mod same;
 mod suggest;
 
-use crate::java::helpers::{class_body, has_modifier};
 use super::idioms::{Compiled, compiled, initializes};
 use super::nulls::redundant::line_before;
 use super::{Context, names, place};
 use crate::engine::source::named_children;
+use crate::java::helpers::{class_body, has_modifier};
 use crate::java::types::scope::TYPE_DECLARATIONS;
+use flow::Walk;
+use flow::values::State;
 use std::collections::HashSet;
 use std::rc::Rc;
 use tree_sitter::Node;
-use flow::Walk;
-use flow::values::State;
 
 pub const SELF: &str = "SA_FIELD_SELF_ASSIGNMENT";
 pub use doubled::DOUBLE;
-pub const PATTERNS: &[&str] = &[SELF, DOUBLE, same::FIELD_COMPARISON, same::LOCAL_COMPARISON, same::FIELD_COMPUTATION, same::LOCAL_COMPUTATION, same::DOUBLE];
+pub const PATTERNS: &[&str] = &[
+    SELF,
+    DOUBLE,
+    same::FIELD_COMPARISON,
+    same::LOCAL_COMPARISON,
+    same::FIELD_COMPUTATION,
+    same::LOCAL_COMPUTATION,
+    same::DOUBLE,
+];
 
 pub fn assignments<'a>(context: &Context<'a>, class: Node<'a>) {
     if !context.wants(PATTERNS) {
         return;
     }
-    let declared = TYPE_DECLARATIONS.contains(&class.kind()) || matches!(class.kind(), "object_creation_expression" | "enum_constant");
-    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned().filter(|_| declared) else { return };
+    let declared = TYPE_DECLARATIONS.contains(&class.kind())
+        || matches!(class.kind(), "object_creation_expression" | "enum_constant");
+    let Some(own) = context
+        .resolver
+        .scope
+        .names
+        .get(&class.id())
+        .cloned()
+        .filter(|_| declared)
+    else {
+        return;
+    };
     for method in compiled(context, &own, class) {
         if context.wants(&[DOUBLE]) {
             doubled::check(context, &method);
@@ -57,8 +75,13 @@ pub fn comparisons<'a>(context: &Context<'a>, declared: &[Node<'a>], effects: &s
         return;
     }
     let mut waiting = Vec::new();
-    for class in declared.iter().copied().filter(|class| TYPE_DECLARATIONS.contains(&class.kind()) || matches!(class.kind(), "object_creation_expression" | "enum_constant")) {
-        let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { continue };
+    for class in declared.iter().copied().filter(|class| {
+        TYPE_DECLARATIONS.contains(&class.kind())
+            || matches!(class.kind(), "object_creation_expression" | "enum_constant")
+    }) {
+        let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else {
+            continue;
+        };
         for method in compiled(context, &own, class) {
             waiting.extend(same::check(context, &own, class, &method));
         }
@@ -91,8 +114,18 @@ fn initializers<'a>(context: &Context<'a>, class: Node<'a>, wanted_static: bool)
     }
     let found = match class_body(class) {
         Some(body) => {
-            let members = place::members(body).into_iter().filter(|member| initializes(*member, interface(class), wanted_static));
-            members.map(|member| if member.kind() == "static_initializer" { named_children(member).into_iter().next().unwrap_or(member) } else { member }).collect()
+            let members = place::members(body)
+                .into_iter()
+                .filter(|member| initializes(*member, interface(class), wanted_static));
+            members
+                .map(|member| {
+                    if member.kind() == "static_initializer" {
+                        named_children(member).into_iter().next().unwrap_or(member)
+                    } else {
+                        member
+                    }
+                })
+                .collect()
         }
         None => Vec::new(),
     };
@@ -105,17 +138,32 @@ pub(super) fn walk_method<'c, 'a>(walk: &mut Walk<'c, 'a>, class: Node<'a>, meth
     let member = method.member;
     let state = Some(State::default());
     if method.lambda {
-        let Some(body) = member.child_by_field_name("body") else { return };
+        let Some(body) = member.child_by_field_name("body") else {
+            return;
+        };
         let mut state = State::default();
-        if body.kind() == "block" { walk.statement(body, Some(state)); } else { walk.expression(body, &mut state); }
+        if body.kind() == "block" {
+            walk.statement(body, Some(state));
+        } else {
+            walk.expression(body, &mut state);
+        }
         return;
     }
     match member.kind() {
-        "method_declaration" => drop(member.child_by_field_name("body").map(|body| walk.statement(body, state))),
+        "method_declaration" => drop(
+            member
+                .child_by_field_name("body")
+                .map(|body| walk.statement(body, state)),
+        ),
         "constructor_declaration" | "compact_constructor_declaration" => {
-            let Some(body) = member.child_by_field_name("body") else { return };
+            let Some(body) = member.child_by_field_name("body") else {
+                return;
+            };
             let mut parts = named_children(body);
-            let first = parts.first().copied().filter(|part| part.kind() == "explicit_constructor_invocation");
+            let first = parts
+                .first()
+                .copied()
+                .filter(|part| part.kind() == "explicit_constructor_invocation");
             let mut state = State::default();
             match first {
                 Some(call) => {
@@ -125,7 +173,11 @@ pub(super) fn walk_method<'c, 'a>(walk: &mut Walk<'c, 'a>, class: Node<'a>, meth
                 None => walk.called(),
             }
             let delegates = first.is_some_and(|call| walk.context.text(call).trim_start().starts_with("this"));
-            let state = if delegates { Some(state) } else { walk.statements(&initializers(walk.context, class, false), Some(state)) };
+            let state = if delegates {
+                Some(state)
+            } else {
+                walk.statements(&initializers(walk.context, class, false), Some(state))
+            };
             walk.outer = outer_of(walk.context, class);
             walk.statements(&parts, state);
             walk.outer = None;
@@ -145,13 +197,30 @@ fn self_assignments<'a>(context: &Context<'a>, own: &str, class: Node<'a>, metho
     let fixed = fixed(context, method);
     let mut seen = HashSet::new();
     let found = std::mem::take(&mut walk.found);
-    let moved = |store: &flow::Store| store.outer || store.register.is_some_and(|local| !(fixed && first_parameter(context, method, local)));
+    let moved = |store: &flow::Store| {
+        store.outer
+            || store
+                .register
+                .is_some_and(|local| !(fixed && first_parameter(context, method, local)))
+    };
     let any_moved = found.iter().any(moved);
     for store in found {
         let (declaring, name) = &store.field;
-        let Some(kind) = context.resolver.index.get(declaring).and_then(|info| info.fields.iter().find(|field| &field.name == name)).map(|field| field.kind.clone()) else { continue };
+        let Some(kind) = context
+            .resolver
+            .index
+            .get(declaring)
+            .and_then(|info| info.fields.iter().find(|field| &field.name == name))
+            .map(|field| field.kind.clone())
+        else {
+            continue;
+        };
         let suggested = suggest::suggest(context, class, method, fixed, &kind, name);
-        let priority = if store.postfix || any_moved || suggested.as_ref().is_some_and(|suggested| suggested.unread) { 1 } else { 2 };
+        let priority = if store.postfix || any_moved || suggested.as_ref().is_some_and(|suggested| suggested.unread) {
+            1
+        } else {
+            2
+        };
         let line = line_before(context, store.at, store.at.end_byte());
         if !seen.insert((store.qualifying.clone(), name.clone(), line, priority)) {
             continue;
@@ -162,7 +231,15 @@ fn self_assignments<'a>(context: &Context<'a>, own: &str, class: Node<'a>, metho
             None => format!("{}@{shown}", place::member(context, own, name)),
         };
         let message = format!("Self assignment of field {shown} in {}", method.label);
-        context.report_listed(SELF, store.at, line, message, at, priority, vec![shown, method.label.clone()]);
+        context.report_listed(
+            SELF,
+            store.at,
+            line,
+            message,
+            at,
+            priority,
+            vec![shown, method.label.clone()],
+        );
     }
 }
 
@@ -173,7 +250,8 @@ pub fn outer_of(context: &Context, class: Node) -> Option<String> {
         return None;
     }
     let holder = crate::engine::source::parent(class)?;
-    let member = holder.kind() == "class_body" && crate::engine::source::parent(holder).is_some_and(|around| !interface(around));
+    let member =
+        holder.kind() == "class_body" && crate::engine::source::parent(holder).is_some_and(|around| !interface(around));
     let mut local = None;
     let mut at = Some(holder);
     while let Some(node) = at.filter(|_| holder.kind() != "class_body") {
@@ -190,11 +268,23 @@ pub fn outer_of(context: &Context, class: Node) -> Option<String> {
         }
         at = crate::engine::source::parent(node);
     }
-    (member || local == Some(true)).then(|| crate::java::types::scope::enclosing_types(context.resolver.scope, holder).into_iter().next()).flatten()
+    (member || local == Some(true))
+        .then(|| {
+            crate::java::types::scope::enclosing_types(context.resolver.scope, holder)
+                .into_iter()
+                .next()
+        })
+        .flatten()
 }
 
 /// Whether a local variable is the first parameter of the method, the one in slot 0 of a static method.
 fn first_parameter(context: &Context, method: &Compiled, local: Node) -> bool {
-    let first = method.member.child_by_field_name("parameters").and_then(|list| named_children(list).into_iter().find(|part| part.kind() == "formal_parameter"));
-    first.and_then(super::expose::parameter_name).is_some_and(|name| context.text(name) == context.text(local))
+    let first = method.member.child_by_field_name("parameters").and_then(|list| {
+        named_children(list)
+            .into_iter()
+            .find(|part| part.kind() == "formal_parameter")
+    });
+    first
+        .and_then(super::expose::parameter_name)
+        .is_some_and(|name| context.text(name) == context.text(local))
 }

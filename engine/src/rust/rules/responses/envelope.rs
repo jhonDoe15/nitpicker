@@ -16,9 +16,29 @@ const MAPS: &[&str] = &["HashMap", "BTreeMap", "IndexMap"];
 const FREE: &[&str] = &["String", "str", "Value", "Option"];
 
 const SAYS: &[&str] = &[
-    "ok", "auth", "authed", "authenticated", "success", "successful", "succeeded", "failed", "failure", "fault",
-    "status", "statuscode", "code", "retcode", "errcode", "errno", "errmsg", "reason", "detail", "details", "result",
-    "problem", "issues",
+    "ok",
+    "auth",
+    "authed",
+    "authenticated",
+    "success",
+    "successful",
+    "succeeded",
+    "failed",
+    "failure",
+    "fault",
+    "status",
+    "statuscode",
+    "code",
+    "retcode",
+    "errcode",
+    "errno",
+    "errmsg",
+    "reason",
+    "detail",
+    "details",
+    "result",
+    "problem",
+    "issues",
 ];
 
 const TEXTS: &[&str] = &["message", "msg", "title", "description", "info"];
@@ -33,12 +53,17 @@ pub fn success_only(view: &View, target: u32) -> bool {
         if LISTS.contains(&name) {
             return true;
         }
-        let list = view.field(target, "type_arguments").map(|list| view.children(list)).unwrap_or_default();
+        let list = view
+            .field(target, "type_arguments")
+            .map(|list| view.children(list))
+            .unwrap_or_default();
         if WRAPS.contains(&name) {
             return list.first().is_some_and(|inner| success_only(view, *inner));
         }
         if MAPS.contains(&name) {
-            return list.last().is_some_and(|held| !FREE.iter().any(|free| view.text(*held).contains(free)));
+            return list
+                .last()
+                .is_some_and(|held| !FREE.iter().any(|free| view.text(*held).contains(free)));
         }
     }
     holds_no_error(view, &model_of(view.file), target, DEPTH).unwrap_or(false)
@@ -50,7 +75,9 @@ fn holds_no_error<'f>(view: &View<'f>, model: &Model<'f>, target: u32, depth: us
     let defined = View::apart(&file);
     let serde = Serde::read(&defined);
     let container = serde.named(&name)?;
-    let Body::Struct(Shape::Named(fields)) = &container.body else { return Some(false) };
+    let Body::Struct(Shape::Named(fields)) = &container.body else {
+        return Some(false);
+    };
     if !container.reads_itself() || container.name.contains("Err") || fields.is_empty() {
         return Some(false);
     }
@@ -59,7 +86,12 @@ fn holds_no_error<'f>(view: &View<'f>, model: &Model<'f>, target: u32, depth: us
     }
     let model = Model::of(&file);
     let inner = fields.iter().filter_map(|field| held(&defined, field.ty));
-    Some(depth == 0 || !inner.into_iter().any(|ty| holds_no_error(&defined, &model, ty, depth - 1) == Some(false)))
+    Some(
+        depth == 0
+            || !inner
+                .into_iter()
+                .any(|ty| holds_no_error(&defined, &model, ty, depth - 1) == Some(false)),
+    )
 }
 
 fn held(view: &View, ty: u32) -> Option<u32> {
@@ -94,5 +126,8 @@ pub fn says_failure(read: &str) -> bool {
 }
 
 fn plain(read: &str) -> String {
-    read.chars().filter(|letter| letter.is_alphanumeric()).collect::<String>().to_lowercase()
+    read.chars()
+        .filter(|letter| letter.is_alphanumeric())
+        .collect::<String>()
+        .to_lowercase()
 }

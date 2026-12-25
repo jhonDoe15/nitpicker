@@ -81,7 +81,8 @@ impl Run<'_, '_, '_> {
     }
 
     pub fn report_offering(&mut self, rule: &str, node: Node, message: String, fixes: &Fixes) {
-        self.context.report_fixing(rule, (node.start(), Some(node.end())), message, fixes);
+        self.context
+            .report_fixing(rule, (node.start(), Some(node.end())), message, fixes);
     }
 }
 
@@ -90,7 +91,10 @@ pub fn check(context: &mut Context) {
     if !RULES.iter().any(|rule| context.selected.contains(rule)) {
         return;
     }
-    let mut run = Run { context, refused: Vec::new() };
+    let mut run = Run {
+        context,
+        refused: Vec::new(),
+    };
     for node in view.nodes() {
         match node.kind() {
             "JSXOpeningElement" => checks::opening(&mut run, node),
@@ -103,9 +107,21 @@ pub fn check(context: &mut Context) {
     if refused.is_empty() {
         return;
     }
-    context.findings.retain(|reported| !refused.contains(&reported.finding.rule.as_str()));
+    context
+        .findings
+        .retain(|reported| !refused.contains(&reported.finding.rule.as_str()));
     let mut names: Vec<&str> = refused;
     names.sort_unstable();
-    let finding = Finding { file: context.display().to_string(), line: 1, column: 1, rule: HAND_BACK.into(), message: names.join(","), symbol: None, priority: None, arguments: None, end: None };
+    let finding = Finding {
+        file: context.display().to_string(),
+        line: 1,
+        column: 1,
+        rule: HAND_BACK.into(),
+        message: names.join(","),
+        symbol: None,
+        priority: None,
+        arguments: None,
+        end: None,
+    };
     context.findings.push(finding.into());
 }

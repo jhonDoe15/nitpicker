@@ -15,8 +15,15 @@ fn lambda_parameters_of_generic_calls_over_wildcards_are_captured_where_javac_ca
     let dir = std::env::temp_dir().join(format!("nitpicker-engine-capture-inference-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("folder");
     let list = dir.join("sources.txt");
-    let mut sources: Vec<String> = ["Calls.java", "Inferred.java", "Arguments.java", "Undecided.java"].iter().map(|name| base.join("cap").join(name).display().to_string()).collect();
-    sources.extend(["CheckReturnValue.java", "CanIgnoreReturnValue.java"].iter().map(|name| annotations.join(name).display().to_string()));
+    let mut sources: Vec<String> = ["Calls.java", "Inferred.java", "Arguments.java", "Undecided.java"]
+        .iter()
+        .map(|name| base.join("cap").join(name).display().to_string())
+        .collect();
+    sources.extend(
+        ["CheckReturnValue.java", "CanIgnoreReturnValue.java"]
+            .iter()
+            .map(|name| annotations.join(name).display().to_string()),
+    );
     std::fs::write(&list, sources.join("\n") + "\n").expect("list");
     let out = dir.join("out.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
@@ -24,15 +31,22 @@ fn lambda_parameters_of_generic_calls_over_wildcards_are_captured_where_javac_ca
         .arg(&list)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
-        .arg("--errorprone-only").arg("CheckReturnValue")
+        .arg("--errorprone-only")
+        .arg("CheckReturnValue")
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let prefix = format!("{}/", base.display());
     let relative = |file: &str| file.strip_prefix(&prefix).unwrap_or(file).to_string();
-    let handed: Vec<String> = report["handBacks"].as_array().expect("hand-backs").iter().map(|entry| relative(entry["file"].as_str().expect("file"))).collect();
+    let handed: Vec<String> = report["handBacks"]
+        .as_array()
+        .expect("hand-backs")
+        .iter()
+        .map(|entry| relative(entry["file"].as_str().expect("file")))
+        .collect();
     assert_eq!(handed, ["cap/Undecided.java"]);
     let mut found: Vec<Row> = report["findings"]
         .as_array()
@@ -50,7 +64,12 @@ fn lambda_parameters_of_generic_calls_over_wildcards_are_captured_where_javac_ca
         })
         .collect();
     found.sort();
-    let listed = std::fs::read_to_string(root.join("tests").join("expected").join("errorprone-capture-inference.json")).expect("expected");
+    let listed = std::fs::read_to_string(
+        root.join("tests")
+            .join("expected")
+            .join("errorprone-capture-inference.json"),
+    )
+    .expect("expected");
     let mut expected: Vec<Row> = serde_json::from_str(&listed).expect("rows");
     expected.sort();
     assert_eq!(found, expected);

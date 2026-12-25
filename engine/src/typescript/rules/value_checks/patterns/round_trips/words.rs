@@ -89,17 +89,32 @@ fn direction_of(name: &str) -> Option<(String, usize, usize)> {
 }
 
 fn described<'m, T>(first: &'m Member<T>, second: &'m Member<T>, direction: usize) -> Pair<'m, T> {
-    let inner = if DIRECTIONS[direction][0] == "parse" { second } else { first };
+    let inner = if DIRECTIONS[direction][0] == "parse" {
+        second
+    } else {
+        first
+    };
     let outer = if std::ptr::eq(inner, first) { second } else { first };
-    let (earlier, later) = if second.line < first.line { (second, first) } else { (first, second) };
-    Pair { earlier, later, inner, outer }
+    let (earlier, later) = if second.line < first.line {
+        (second, first)
+    } else {
+        (first, second)
+    };
+    Pair {
+        earlier,
+        later,
+        inner,
+        outer,
+    }
 }
 
 /// The inverse pairs among the members, in the order their first side was met.
 pub fn round_trip_pairs<T>(members: &[Member<T>]) -> Vec<Pair<'_, T>> {
     let mut sides: Vec<(String, usize, [Option<&Member<T>>; 2])> = Vec::new();
     for member in members {
-        let Some((key, side, direction)) = direction_of(&member.name) else { continue };
+        let Some((key, side, direction)) = direction_of(&member.name) else {
+            continue;
+        };
         let position = match sides.iter().position(|(known, _, _)| *known == key) {
             Some(position) => position,
             None => {

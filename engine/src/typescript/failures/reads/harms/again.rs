@@ -66,11 +66,21 @@ const PLACEHOLDER: &[&str] = &[
     "placeholder",
 ];
 /// What goes out says anything, and not the thing that was looked for.
-const TEXTS: &[&str] = &["message", "mail", "email", "notification", "reply", "text", "sms", "alert"];
+const TEXTS: &[&str] = &[
+    "message",
+    "mail",
+    "email",
+    "notification",
+    "reply",
+    "text",
+    "sms",
+    "alert",
+];
 const SENDING: &[&str] = &["send", "post", "charge"];
 /// What the code says where it expects that the store refuses a duplicate, or does nothing about it.
-const EXPECTED: &[&str] =
-    &["P2002", "23505", "409", "11000", "onflict", "xists", "ALREADY", "ONFLICT", "XISTS", "uplicate"];
+const EXPECTED: &[&str] = &[
+    "P2002", "23505", "409", "11000", "onflict", "xists", "ALREADY", "ONFLICT", "XISTS", "uplicate",
+];
 /// Ways to say that a second one is left out, in small letters.
 const HARMLESS: &[&str] = &[
     "onconflict",
@@ -201,7 +211,11 @@ impl<'b> Judge<'_, 'b> {
         if own.contains("_rev:") || is_harmless(nodes.text(call.span)) || self.target_says(call, handles_duplicates) {
             return true;
         }
-        let above = nodes.semantic.nodes().ancestors(call.node_id.get()).map(|above| above.kind());
+        let above = nodes
+            .semantic
+            .nodes()
+            .ancestors(call.node_id.get())
+            .map(|above| above.kind());
         let mut inside = above.take_while(|kind| !matches!(kind, AstKind::Function(_)));
         inside.any(|kind| match kind {
             AstKind::TryStatement(tried) if tried.block.span.contains_inclusive(call.span) => tried

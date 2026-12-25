@@ -81,7 +81,12 @@ fn unreplaced(app: &App, subject: &Subject) -> String {
 
 /// The variable first, why it is undefined, the client module that leads there, and the fix.
 pub fn message(subject: &Subject, app: &App, through: &str) -> String {
-    let Subject { name, kind, source, others } = *subject;
+    let Subject {
+        name,
+        kind,
+        source,
+        others,
+    } = *subject;
     let fix = fix(app, name);
     let replaces = replaces(app);
     let text = written(app, name);

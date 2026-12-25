@@ -10,7 +10,10 @@ fn tree(name: &str, files: &[(&str, &str)]) -> String {
         std::fs::write(path, text).expect("write");
     }
     std::fs::create_dir_all(dir.join(".git")).expect("git");
-    std::fs::canonicalize(&dir).expect("real").to_string_lossy().into_owned()
+    std::fs::canonicalize(&dir)
+        .expect("real")
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn names(cwd: &str, paths: &[String]) -> Vec<String> {
@@ -46,7 +49,17 @@ fn project_glob_leaves_gitignored_folders_out() {
     let found = globber.glob(&cwd, &patterns, true).expect("glob");
     assert_eq!(names(&cwd, &found), ["keep.log", "src/a.ts", "sub/e.ts"]);
     let all = globber.glob(&cwd, &patterns, false).expect("glob");
-    assert_eq!(names(&cwd, &all), ["dist/b.js", "keep.log", "src/a.ts", "src/c.log", "sub/e.ts", "sub/gen/d.ts"]);
+    assert_eq!(
+        names(&cwd, &all),
+        [
+            "dist/b.js",
+            "keep.log",
+            "src/a.ts",
+            "src/c.log",
+            "sub/e.ts",
+            "sub/gen/d.ts"
+        ]
+    );
     assert_eq!(globber.is_ignored(&format!("{cwd}/sub/gen/d.ts")), Some(true));
     std::fs::remove_dir_all(&cwd).expect("clean");
 }

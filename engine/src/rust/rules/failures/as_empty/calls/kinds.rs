@@ -3,25 +3,125 @@ use crate::rust::rules::support::{View, arguments, callee};
 use crate::wording::verbs::Act;
 use crate::wording::{has_word, words};
 
-const COPIES: &[&str] = &["cache", "caches", "cached", "redis", "memo", "memcached", "kv", "reusable", "reuse"];
-const FILES: &[&str] =
-    &["fs", "file", "files", "dir", "directory", "path", "stdin", "stdout", "stderr", "env", "folder", "disk"];
-const BODIES: &[&str] = &["request", "req", "response", "resp", "res", "headers", "params", "multipart", "body"];
-const HELD: &[&str] = &["lock", "read", "write", "borrow", "try_lock", "next", "recv", "changed", "ready", "readable"];
-const CHANNELS: &[&str] =
-    &["tx", "sender", "channel", "chan", "socket", "ws", "sink", "stream", "writer", "events", "bus", "stdin"];
-const CLOSING: &[&str] = &["close", "stop", "terminate", "kill", "destroy", "complete", "finish", "cancel"];
+const COPIES: &[&str] = &[
+    "cache",
+    "caches",
+    "cached",
+    "redis",
+    "memo",
+    "memcached",
+    "kv",
+    "reusable",
+    "reuse",
+];
+const FILES: &[&str] = &[
+    "fs",
+    "file",
+    "files",
+    "dir",
+    "directory",
+    "path",
+    "stdin",
+    "stdout",
+    "stderr",
+    "env",
+    "folder",
+    "disk",
+];
+const BODIES: &[&str] = &[
+    "request",
+    "req",
+    "response",
+    "resp",
+    "res",
+    "headers",
+    "params",
+    "multipart",
+    "body",
+];
+const HELD: &[&str] = &[
+    "lock", "read", "write", "borrow", "try_lock", "next", "recv", "changed", "ready", "readable",
+];
+const CHANNELS: &[&str] = &[
+    "tx", "sender", "channel", "chan", "socket", "ws", "sink", "stream", "writer", "events", "bus", "stdin",
+];
+const CLOSING: &[&str] = &[
+    "close",
+    "stop",
+    "terminate",
+    "kill",
+    "destroy",
+    "complete",
+    "finish",
+    "cancel",
+];
 const HANDLES: &[&str] = &[
-    "agent", "browser", "child", "client", "conn", "connection", "consumer", "context", "cursor", "db", "driver",
-    "guard", "handle", "listener", "pool", "process", "producer", "progress", "proxy", "reader", "recorder",
-    "scheduler", "socket", "span", "spinner", "stream", "task", "timer", "token", "tunnel", "watcher", "worker",
-    "writer", "ws",
+    "agent",
+    "browser",
+    "child",
+    "client",
+    "conn",
+    "connection",
+    "consumer",
+    "context",
+    "cursor",
+    "db",
+    "driver",
+    "guard",
+    "handle",
+    "listener",
+    "pool",
+    "process",
+    "producer",
+    "progress",
+    "proxy",
+    "reader",
+    "recorder",
+    "scheduler",
+    "socket",
+    "span",
+    "spinner",
+    "stream",
+    "task",
+    "timer",
+    "token",
+    "tunnel",
+    "watcher",
+    "worker",
+    "writer",
+    "ws",
 ];
 const OUTDATED: &[&str] = &[
-    "expired", "stale", "orphan", "orphans", "orphaned", "unused", "outdated", "obsolete", "expires", "expiry", "old",
-    "older", "oldest", "sweep", "prune", "cleanup", "gc", "leftover", "leftovers", "dangling",
+    "expired",
+    "stale",
+    "orphan",
+    "orphans",
+    "orphaned",
+    "unused",
+    "outdated",
+    "obsolete",
+    "expires",
+    "expiry",
+    "old",
+    "older",
+    "oldest",
+    "sweep",
+    "prune",
+    "cleanup",
+    "gc",
+    "leftover",
+    "leftovers",
+    "dangling",
 ];
-const SCHEMA: &[&str] = &["schema", "version", "versions", "migration", "migrations", "pragma", "meta"];
+const SCHEMA: &[&str] = &[
+    "schema",
+    "version",
+    "versions",
+    "migration",
+    "migrations",
+    "pragma",
+    "meta",
+];
 
 pub fn is_outdated(text: &str) -> bool {
     has_word(text, OUTDATED) || text.to_ascii_lowercase().contains("clean_up")
@@ -38,7 +138,11 @@ fn is_one_of(word: &str, known: &[&str]) -> bool {
 impl Called {
     pub fn is_cache(&self) -> bool {
         let is_constant = self.on.chars().all(|letter| !letter.is_ascii_lowercase());
-        let on = if is_constant { self.on.to_ascii_lowercase() } else { self.on.clone() };
+        let on = if is_constant {
+            self.on.to_ascii_lowercase()
+        } else {
+            self.on.clone()
+        };
         let is_given = |given: &String| {
             let last = given.rsplit(['.', ':']).next().unwrap_or(given);
             !given.contains(['"', '(', '{']) && has_word(last, COPIES)

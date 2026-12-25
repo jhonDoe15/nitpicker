@@ -1,9 +1,9 @@
 //! SpotBugs' DumbMethods, DumbMethodInvocations and URLProblems detectors, one family of patterns per module.
 mod boxing;
 mod calls;
-mod order;
 pub(super) mod found;
 pub(super) mod numbers;
+mod order;
 pub(super) mod ranges;
 mod threads;
 mod urls;
@@ -22,9 +22,18 @@ pub fn dumb<'a>(context: &Context<'a>, class: Node<'a>) {
     if !context.wants(URLS) && !context.wants(boxing::PATTERNS) && !context.wants(threads::PATTERNS) && !values {
         return;
     }
-    let body = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
-    let Some(body) = body.filter(|_| TYPE_DECLARATIONS.contains(&class.kind()) || matches!(class.kind(), "object_creation_expression" | "enum_constant")) else { return };
-    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else { return };
+    let body = class
+        .child_by_field_name("body")
+        .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
+    let Some(body) = body.filter(|_| {
+        TYPE_DECLARATIONS.contains(&class.kind())
+            || matches!(class.kind(), "object_creation_expression" | "enum_constant")
+    }) else {
+        return;
+    };
+    let Some(own) = context.resolver.scope.names.get(&class.id()).cloned() else {
+        return;
+    };
     let members = place::members(body);
     let mut methods = compiled(context, &own, class);
     order::in_bytecode_order(&mut methods);

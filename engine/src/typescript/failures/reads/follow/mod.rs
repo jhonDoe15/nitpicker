@@ -68,7 +68,9 @@ pub struct Event<'b> {
 impl Event<'_> {
     /// Both can happen in one run of the function.
     pub fn meets(&self, other: &Event) -> bool {
-        self.ways.iter().all(|(at, way)| other.ways.iter().all(|(there, taken)| there != at || taken == way))
+        self.ways
+            .iter()
+            .all(|(at, way)| other.ways.iter().all(|(there, taken)| there != at || taken == way))
     }
 }
 
@@ -167,7 +169,14 @@ impl<'r, 'b> Run<'r, 'b> {
             return None;
         }
         let (because, is_past, repeats) = (self.because, self.is_past, self.loops > 0);
-        self.events.push(Event { what, start, because, is_past, repeats, ways: self.ways.clone() });
+        self.events.push(Event {
+            what,
+            start,
+            because,
+            is_past,
+            repeats,
+            ways: self.ways.clone(),
+        });
         Some(self.events.len() - 1)
     }
 
@@ -191,7 +200,9 @@ impl<'r, 'b> Run<'r, 'b> {
 
     fn join(&mut self, before: &HashMap<SymbolId, Value>) {
         for (symbol, value) in &mut self.known {
-            *value = before.get(symbol).map_or_else(Value::unknown, |other| value.joined(other));
+            *value = before
+                .get(symbol)
+                .map_or_else(Value::unknown, |other| value.joined(other));
         }
     }
 
@@ -207,6 +218,8 @@ impl<'b> Known<'b> for Run<'_, 'b> {
 
     fn tells_number(&mut self, region: Span) -> bool {
         let names: Vec<SymbolId> = self.nodes.names(region).collect();
-        names.iter().any(|name| self.counted.contains(name) || self.known.get(name).is_some_and(|value| value.own))
+        names
+            .iter()
+            .any(|name| self.counted.contains(name) || self.known.get(name).is_some_and(|value| value.own))
     }
 }

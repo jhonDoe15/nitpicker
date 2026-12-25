@@ -23,7 +23,11 @@ fn a_parameter_default_is_allowed_and_other_constructions_are_reported() {
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["typescript-lint", "--files"])
         .arg(&list)
-        .args(["--rules", "no-managed-resource-construction-outside-composition-roots", "--out"])
+        .args([
+            "--rules",
+            "no-managed-resource-construction-outside-composition-roots",
+            "--out",
+        ])
         .arg(&out)
         .status()
         .expect("engine runs");
