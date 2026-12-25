@@ -3,8 +3,7 @@ import type { Context } from '../../security/security-values.mts';
 import { hasArrayType } from '../../support/checked-types.mts';
 import { identifierName } from '../../typed/node-views.mts';
 import { calleeName, literalValue } from '../../typed/syntax-views.mts';
-import { namesIn } from '../paging-calls.mts';
-import { referencedNames } from '../repeats/loop-names.mts';
+import { namesIn, referencedNames } from '../repeats/loop-names.mts';
 import type { EnclosingLoop } from '../shapes/loop-shapes.mts';
 import { changingNames, ownNames, passNodes } from '../bounded/pass-changes.mts';
 
