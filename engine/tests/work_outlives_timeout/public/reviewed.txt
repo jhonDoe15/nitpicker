@@ -1,0 +1,463 @@
+=== a_closing_helper_under_another_name
+--- src/app.ts
+import { createClient } from 'redis';
+import { withTimeout } from './timeout';
+type Client = ReturnType<typeof createClient>;
+function giveUp(client: Client) {
+  try {
+    client.destroy();
+  } catch {}
+}
+export async function connect() {
+  const client = createClient({ url: 'redis://x' });
+  try {
+    await withTimeout(client.connect(), 2_000);
+    return client;
+  } catch {
+    giveUp(client);
+    return null;
+  }
+}
+=== a_client_that_nothing_closes
+--- src/app.ts
+import { createClient } from 'redis';
+import { withTimeout } from './timeout';
+export async function connect() {
+  const client = createClient({ url: 'redis://x' });
+  try {
+    await withTimeout(client.connect(), 2_000); //~ never-given-back client.connect
+    return client;
+  } catch {
+    return null;
+  }
+}
+=== an_inserted_row_whose_columns_are_unique_together
+--- src/schema.ts
+import { integer, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+export const versions = pgTable('versions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  template: uuid('template').notNull(),
+  version: integer('version').notNull(),
+  note: text('note'),
+}, (t) => [unique('u').on(t.template, t.version)]);
+--- src/app.ts
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { withTimeout } from './timeout';
+import { versions } from './schema';
+const db = drizzle('postgres://x');
+export async function add(template: string, version: number, note: string) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await withTimeout(db.insert(versions).values({ template, version, note }).returning(), 5_000);
+    } catch {}
+  }
+}
+=== an_inserted_row_that_brings_its_own_id
+--- src/schema.ts
+import { pgTable, text, uuid } from 'drizzle-orm/pg-core';
+export const templates = pgTable('templates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name'),
+});
+--- src/app.ts
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { withTimeout } from './timeout';
+import { templates } from './schema';
+const db = drizzle('postgres://x');
+export async function add(item: { id: string; name: string }) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await withTimeout(db.insert(templates).values({ id: item.id, name: item.name }).returning(), 5_000);
+    } catch {}
+  }
+}
+=== an_inserted_row_that_can_exist_twice
+--- src/schema.ts
+import { pgTable, text, uuid } from 'drizzle-orm/pg-core';
+export const notes = pgTable('notes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name'),
+});
+--- src/app.ts
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { withTimeout } from './timeout';
+import { notes } from './schema';
+const db = drizzle('postgres://x');
+export async function add(name: string) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await withTimeout(db.insert(notes).values({ name }), 5_000); //~ done-twice db.insert(notes).values
+    } catch {}
+  }
+}
+=== a_connection_that_is_asked_for_after_a_delay
+--- src/app.ts
+import { pool } from './db';
+async function use() {
+  const c = await pool.connect();
+  try { return await c.query('select 1'); } finally { c.release(); }
+}
+export function later(ms: number) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      pool.connect().then(resolve).catch(reject);
+    }, ms);
+  });
+}
+export const u = use;
+=== a_mail_that_is_sent_after_a_delay_and_tried_again
+--- src/app.ts
+import nodemailer from 'nodemailer';
+const mail = nodemailer.createTransport({ host: 'x' });
+function later(ms: number, to: string) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      mail.sendMail({ to, subject: 'a', text: 'b' }).then(resolve).catch(reject);
+    }, ms);
+  });
+}
+export async function send(to: string) {
+  for (let i = 0; i < 3; i++) {
+    try { return await later(1000 * i, to); } catch {}
+  }
+}
+=== a_model_that_is_asked_again_when_it_refused
+--- src/app.ts
+import OpenAI from 'openai';
+import { withTimeout } from './timeout';
+const ai = new OpenAI();
+async function again<T>(fn: () => Promise<T>, attempt = 0): Promise<T> {
+  try {
+    return await fn();
+  } catch (error: any) {
+    if ((error.status === 429 || error.status >= 500) && attempt < 3) {
+      return again(fn, attempt + 1);
+    }
+    throw error;
+  }
+}
+const chat = (text: string) =>
+  again(() => ai.chat.completions.create({ model: 'm', messages: [{ role: 'user', content: text }] }));
+export const go = (text: string) => withTimeout(chat(text), 30_000);
+=== a_delay_before_paid_work_with_an_await
+--- src/app.ts
+import { summarize } from './summaries';
+export const later = (parts: string[], ms: number) =>
+  new Promise((resolve, reject) => {
+    setTimeout(async () => {
+      try {
+        resolve(await summarize(parts));
+      } catch (error) {
+        reject(error);
+      }
+    }, ms);
+  });
+export const keptFirst = (parts: string[], ms: number) =>
+  new Promise((resolve) => {
+    setTimeout(async () => {
+      const text = await summarize(parts);
+      resolve(text);
+    }, ms);
+  });
+=== a_timer_that_cleans_up_before_it_gives_up
+--- src/app.ts
+import { summarize } from './summaries';
+declare function note(text: string): Promise<void>;
+export const recap = (parts: string[], ms: number) =>
+  new Promise((resolve, reject) => {
+    setTimeout(async () => {
+      await note('late');
+      reject(new Error('late'));
+    }, ms);
+    summarize(parts).then(resolve, reject); //~ goes-on-paying summarize
+  });
+export const chained = (parts: string[], ms: number) =>
+  new Promise((resolve, reject) => {
+    setTimeout(() => note('late').then(() => reject(new Error('late'))), ms);
+    summarize(parts).then(resolve, reject); //~ goes-on-paying summarize
+  });
+=== a_helper_that_hands_the_late_connection_back
+--- src/app.ts
+import { pool } from './db';
+import { withTimeout } from './timeout';
+import type { PoolClient } from 'pg';
+function giveBack(pending: Promise<PoolClient>) {
+  pending.then((client) => client.release(), () => undefined);
+}
+export async function open() {
+  const pending = pool.connect();
+  try {
+    return await withTimeout(pending, 2_000);
+  } catch (error) {
+    giveBack(pending);
+    throw error;
+  }
+}
+=== a_wait_that_hands_the_late_connection_back
+--- src/within.ts
+export async function within<T>(work: Promise<T>, ms: number, undo: (late: T) => void): Promise<T> {
+  let isLate = false;
+  const limit = new Promise<never>((_, reject) => {
+    setTimeout(() => {
+      isLate = true;
+      reject(new Error('late'));
+    }, ms);
+  });
+  work.then((value) => {
+    if (isLate) undo(value);
+  }, () => undefined);
+  return await Promise.race([work, limit]);
+}
+--- src/app.ts
+import { pool } from './db';
+import { within } from './within';
+export const open = () => within(pool.connect(), 2_000, (client) => client.release());
+=== a_closing_helper_of_a_helper_and_of_the_function_itself
+--- src/app.ts
+import { createClient } from 'redis';
+import { letGo } from './let-go';
+import { withTimeout } from './timeout';
+export async function connect() {
+  const client = createClient({ url: 'redis://x' });
+  try {
+    await withTimeout(client.connect(), 2_000);
+    return client;
+  } catch {
+    letGo('redis', { client });
+    return null;
+  }
+}
+export async function probe() {
+  const client = createClient({ url: 'redis://x' });
+  const tidy = () => client.destroy();
+  try {
+    await withTimeout(client.connect(), 2_000);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    tidy();
+  }
+}
+--- src/let-go.ts
+import type { RedisClientType } from 'redis';
+const drop = (it: RedisClientType) => it.destroy();
+export function letGo(name: string, { client }: { client: RedisClientType }) {
+  console.warn('no answer from', name);
+  drop(client);
+}
+=== a_helper_that_only_notes_the_client
+--- src/app.ts
+import { createClient } from 'redis';
+import { withTimeout } from './timeout';
+type Client = ReturnType<typeof createClient>;
+function giveUp(client: Client) {
+  console.warn('no answer', client.isOpen);
+}
+export async function connect() {
+  const client = createClient({ url: 'redis://x' });
+  try {
+    await withTimeout(client.connect(), 2_000); //~ never-given-back client.connect
+    return client;
+  } catch {
+    giveUp(client);
+    return null;
+  }
+}
+=== a_row_with_a_unique_column
+--- src/schema.ts
+import { pgTable, primaryKey, serial, text, uniqueIndex } from 'drizzle-orm/pg-core';
+export const rows = pgTable('rows', { id: serial('id').primaryKey(), code: text('code').notNull().unique() });
+--- src/app.ts
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { rows } from './schema';
+import { withTimeout } from './timeout';
+const db = drizzle('postgres://x');
+export async function add(shop: string, code: string) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await withTimeout(db.insert(rows).values({ code }), 5_000);
+    } catch {}
+  }
+}
+=== a_row_with_a_key_of_two_columns
+--- src/schema.ts
+import { pgTable, primaryKey, serial, text, uniqueIndex } from 'drizzle-orm/pg-core';
+export const rows = pgTable(
+  'rows',
+  { shop: text('shop'), code: text('code') },
+  (table) => ({ key: primaryKey({ columns: [table.shop, table.code] }) }),
+);
+--- src/app.ts
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { rows } from './schema';
+import { withTimeout } from './timeout';
+const db = drizzle('postgres://x');
+export async function add(shop: string, code: string) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await withTimeout(db.insert(rows).values({ shop, code }), 5_000);
+    } catch {}
+  }
+}
+=== a_row_that_leaves_a_unique_column_out
+--- src/schema.ts
+import { pgTable, primaryKey, serial, text, uniqueIndex } from 'drizzle-orm/pg-core';
+export const rows = pgTable(
+  'rows',
+  { id: serial('id').primaryKey(), shop: text('shop'), code: text('code') },
+  (table) => [uniqueIndex('one').on(table.shop, table.code)],
+);
+--- src/app.ts
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { rows } from './schema';
+import { withTimeout } from './timeout';
+const db = drizzle('postgres://x');
+export async function add(shop: string, code: string) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await withTimeout(db.insert(rows).values({ code }), 5_000); //~ done-twice db.insert(rows).values
+    } catch {}
+  }
+}
+=== a_row_whose_own_id_is_new_on_each_try
+--- src/schema.ts
+import { pgTable, primaryKey, serial, text, uniqueIndex } from 'drizzle-orm/pg-core';
+export const rows = pgTable('rows', { id: text('id').primaryKey(), code: text('code') });
+--- src/app.ts
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { rows } from './schema';
+import { withTimeout } from './timeout';
+const db = drizzle('postgres://x');
+export async function add(shop: string, code: string) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await withTimeout(db.insert(rows).values({ id: crypto.randomUUID(), code }), 5_000); //~ done-twice db.insert(rows).values
+    } catch {}
+  }
+}
+=== own_ids_of_other_packages
+--- src/app.ts
+import { createClient } from '@supabase/supabase-js';
+import { pool } from './db';
+import { withTimeout } from './timeout';
+const db = createClient('url', 'key');
+async function again<T>(run: () => Promise<T>) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withTimeout(run(), 5_000);
+    } catch {}
+  }
+}
+export const store = (id: string, text: string) => again(async () => db.from('notes').insert({ id, text }));
+export const keep = (id: string, text: string) =>
+  again(() => pool.query('insert into notes (id, text) values ($1, $2)', [id, text]));
+export const add = (text: string) =>
+  again(() => pool.query('insert into notes (text) values ($1)', [text])); //~ done-twice pool.query
+export const fresh = (text: string) =>
+  again(() =>
+    pool.query( //~ done-twice pool.query
+      'insert into notes (id, text) values (gen_random_uuid(), $1)', [text]),
+  );
+=== an_await_in_the_argument_ends_before_the_wait
+--- src/app.ts
+import { pool } from './db';
+import { summarize } from './summaries';
+import { withTimeout } from './timeout';
+declare function send(mail: { text: string }): Promise<void>;
+export async function mail(parts: string[]) {
+  await withTimeout(send({ text: await summarize(parts) }), 5_000);
+}
+export async function stored(parts: string[]) {
+  const client = await pool.connect();
+  try {
+    await withTimeout(keep(await client.query('insert into notes (text) values ($1)', parts)), 5_000);
+  } finally {
+    client.release();
+  }
+}
+declare function keep(rows: unknown): Promise<void>;
+=== names_that_only_sound_harmless
+--- src/app.ts
+import { summarize } from './summaries';
+import { withTimeout } from './timeout';
+export async function orderShutdownParts(parts: string[]) {
+  await withTimeout(summarize(parts), 5_000); //~ goes-on-paying summarize
+}
+export async function themed(parts: string[]) {
+  console.info('dark letters in the background');
+  await withTimeout(summarize(parts), 5_000); //~ goes-on-paying summarize
+}
+export class Recaps {
+  private active = true;
+  async all(parts: string[]) {
+    if (!this.active) return;
+    await summarize(parts);
+  }
+  go(parts: string[]) {
+    return withTimeout(this.all(parts), 5_000); //~ goes-on-paying this.all
+  }
+}
+=== hours_and_prices_that_are_booked_twice
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+async function again<T>(run: () => Promise<T>) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withTimeout(run(), 5_000);
+    } catch {}
+  }
+}
+export const book = (task: string, hours: number) =>
+  again(() => prisma.workLog.create({ data: { task, hours } })); //~ done-twice prisma.workLog.create
+export const order = (site: string, price: number) =>
+  again(() => prisma.auditOrder.create({ data: { site, price } })); //~ done-twice prisma.auditOrder.create
+=== a_row_that_is_made_when_the_lookup_gave_none
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+async function firstOrNew(name: string) {
+  const row = await prisma.tag.findFirst({ where: { name } });
+  return row ?? (await prisma.tag.create({ data: { name } }));
+}
+async function idOf(name: string) {
+  const row = await prisma.tag.findFirst({ where: { name } });
+  const tag = row ? row : await prisma.tag.create({ data: { name } });
+  return tag.id;
+}
+export async function add(name: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withTimeout(firstOrNew(name), 5_000);
+    } catch {
+      await pause(1_000);
+    }
+  }
+}
+export async function known(name: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withTimeout(idOf(name), 5_000);
+    } catch {
+      await pause(1_000);
+    }
+  }
+}
+=== a_model_that_only_goes_on_when_it_was_cut_off
+--- src/app.ts
+import Anthropic from '@anthropic-ai/sdk';
+import { withTimeout } from './timeout';
+const client = new Anthropic();
+async function ask(content: string) {
+  const messages: Anthropic.MessageParam[] = [{ role: 'user', content }];
+  let answer: Anthropic.Message | null = null;
+  for (let turn = 0; turn < 4; turn++) {
+    answer = await client.messages.create({ model: 'm', max_tokens: 900, messages });
+    if (answer.stop_reason !== 'pause_turn') return answer;
+    messages.push({ role: 'assistant', content: answer.content });
+  }
+  return answer;
+}
+export const answer = (content: string) => withTimeout(ask(content), 30_000);

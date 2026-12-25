@@ -126,7 +126,14 @@ impl<'w> Case<'_, 'w> {
     fn use_of(&self, name: Name<'w>) -> Option<At<'w>> {
         let work = self.work.site;
         let Some(body) = self.work.body else {
-            return self.lent_names(name).iter().any(|name| work.reads(*name)).then_some(work);
+            let ended = work
+                .all()
+                .filter(|at| matches!(at.kind(), AstKind::AwaitExpression(_)) && at.function() == work.function());
+            let ended: Vec<At<'w>> = ended.collect();
+            let is_used = |at: At<'w>| at.is_name() && !ended.iter().any(|ended| ended.holds(at));
+            let names = self.lent_names(name);
+            let uses_one = work.all().filter(|at| is_used(*at)).filter_map(At::name).any(|used| names.contains(&used));
+            return uses_one.then_some(work);
         };
         let names = self.lent_names(name);
         let calls = body.all().filter(|at| matches!(at.kind(), AstKind::CallExpression(_)));
@@ -139,7 +146,7 @@ impl<'w> Case<'_, 'w> {
     fn lent_names(&self, name: Name<'w>) -> Vec<Name<'w>> {
         let lent = self.after.lent.iter().filter_map(|lent| {
             let index = lent.call.arguments().iter().position(|argument| argument.name() == Some(name))?;
-            parameter_name(*lent.callback.parameters().get(index)?)
+            lent.callback.parameters().get(index)?.bound()
         });
         std::iter::once(name).chain(lent).collect()
     }
@@ -195,7 +202,7 @@ impl<'w> Case<'_, 'w> {
             if !is_open || names.last() != Some(&"transaction") {
                 return None;
             }
-            let given = lent.callback.parameters().into_iter().find_map(parameter_name)?;
+            let given = lent.callback.parameters().into_iter().find_map(At::bound)?;
             Some((self.use_of(given)?, String::new()))
         })
     }
@@ -223,12 +230,5 @@ impl<'w> Case<'_, 'w> {
             (Some(own), Some(limit)) => own <= limit,
             _ => true,
         })
-    }
-}
-
-fn parameter_name(parameter: At) -> Option<Name> {
-    match parameter.kind() {
-        AstKind::FormalParameter(it) => parameter.to(it.pattern.get_binding_identifier()?).name(),
-        _ => None,
     }
 }

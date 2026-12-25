@@ -59,6 +59,10 @@ fn root(at: At) -> (At, bool) {
     (found, is_followed)
 }
 
+pub fn names_package(text: &str) -> bool {
+    ["p-timeout", "promise-timeout"].iter().any(|name| text.contains(name))
+}
+
 impl<'w> World<'w> {
     /// The work that a promise stands for, when `at` starts it where the engine sees it.
     pub fn work(&self, at: At<'w>) -> Option<Work<'w>> {
@@ -122,8 +126,7 @@ impl<'w> World<'w> {
 
     /// `pTimeout(work, { milliseconds })`.
     fn package_wait(&self, at: At<'w>) -> Option<Wait<'w>> {
-        let is_named = ["p-timeout", "promise-timeout"].iter().any(|name| at.file.parsed.text.contains(name));
-        if !is_named || !at.callee()?.is_name() || at.arguments().len() < 2 {
+        if !at.file.names_package || !at.callee()?.is_name() || at.arguments().len() < 2 {
             return None;
         }
         let (package, path) = self.package(at.callee()?)?;

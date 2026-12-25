@@ -1,16 +1,17 @@
 //! What ends work when the time is over, so that it does no harm.
+use super::closers::{closes_by_helper, is_left_out};
 use crate::typescript::outlived_timeout::known::callee::Callee;
 use crate::typescript::outlived_timeout::known::things::Lib;
 use crate::typescript::outlived_timeout::wait::{Wait, Work};
 use crate::typescript::outlived_timeout::world::World;
-use crate::typescript::outlived_timeout::world::at::{At, Name};
+use crate::typescript::outlived_timeout::world::at::At;
 use crate::typescript::outlived_timeout::world::names::Value;
 use oxc_ast::AstKind;
 use oxc_ast::ast::ObjectPropertyKind;
 use regex::Regex;
 use std::sync::LazyLock;
 
-const CLOSING: [&str; 14] = [
+pub const CLOSING: [&str; 14] = [
     "abort",
     "kill",
     "destroy",
@@ -121,11 +122,8 @@ impl<'w> World<'w> {
     /// Whether the called function reads the parameter that takes an argument.
     fn uses_argument(&self, call: At<'w>, index: usize) -> bool {
         let Callee::Own(function) = self.callee(call) else { return true };
-        let Some(AstKind::FormalParameter(it)) = function.parameters().get(index).map(|one| one.kind()) else {
-            return true;
-        };
-        let name = it.pattern.get_binding_identifier().and_then(|name| function.to(name).name());
-        name.is_none_or(|name: Name<'w>| !name.uses().is_empty())
+        let name = function.parameters().get(index).and_then(|one| one.bound());
+        name.is_none_or(|name| !name.uses().is_empty())
     }
 
     /// The signals, and the time limits, that an argument carries.
@@ -208,46 +206,6 @@ fn asks_to_stop(name: &str) -> bool {
         Regex::new(&pattern).expect("pattern")
     });
     ASKS.is_match(name)
-}
-
-/// `closeQuietly(client)` or `closeAll()`: a function of the project that closes what the work uses.
-fn closes_by_helper<'w>(world: &World<'w>, region: At<'w>, work: &Work<'w>, wait: &Wait<'w>) -> bool {
-    static CLOSES: LazyLock<Regex> = LazyLock::new(|| {
-        let verbs = CLOSING.map(|verb| verb.trim_start_matches('$')).join("|");
-        let named = verbs.split('|').map(|verb| format!("{}{}", verb[..1].to_uppercase(), &verb[1..]));
-        let inner = named.collect::<Vec<String>>().join("|");
-        Regex::new(&format!(r"^(?:{verbs}|discard)(?:[^a-z]|$)|[a-z](?:{inner}|Discard)(?:[^a-z]|$)")).expect("pattern")
-    });
-    let used = work.body.unwrap_or(work.site).names();
-    region.all().filter(|at| matches!(at.kind(), AstKind::CallExpression(_))).any(|call| {
-        let is_given = |given: At<'w>| given.name().is_some_and(|given| used.contains(&given));
-        let is_read = || match world.callee(call) {
-            Callee::Own(function) => used.iter().any(|name| function.reads(*name)),
-            _ => false,
-        };
-        CLOSES.is_match(call.called())
-            && !is_left_out(call, wait)
-            && (call.arguments().into_iter().any(is_given) || is_read())
-    })
-}
-
-/// `if (connected) client.close()`, where only a success of the wait sets `connected`.
-fn is_left_out(call: At, wait: &Wait) -> bool {
-    call.ancestors().take_while(|above| !above.is_function()).any(|above| {
-        let AstKind::IfStatement(it) = above.kind() else { return false };
-        let Some(flag) = above.to(&it.test).name().filter(|_| above.to(&it.consequent).holds(call)) else {
-            return false;
-        };
-        let sets: Vec<At> = flag
-            .uses()
-            .into_iter()
-            .map(At::parent)
-            .filter(|set| matches!(set.kind(), AstKind::AssignmentExpression(_)))
-            .collect();
-        let starts_empty =
-            [" = false", " = null", " = undefined"].iter().any(|none| flag.declaration().text().ends_with(none));
-        starts_empty && !sets.is_empty() && sets.iter().all(|set| set.span().end > wait.at.span().end)
-    })
 }
 
 /// `const arms = [work, limit]` and `Promise.race(arms)`: the list is part of the wait.

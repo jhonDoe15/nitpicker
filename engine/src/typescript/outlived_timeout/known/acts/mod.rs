@@ -1,6 +1,7 @@
 //! What a call of a known package does to the world outside.
 mod databases;
 mod messages;
+mod rows;
 
 use super::callee::Callee;
 use super::things::Thing;

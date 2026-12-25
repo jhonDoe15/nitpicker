@@ -8,6 +8,8 @@ use std::sync::LazyLock;
 /// The loops of one function that wait on each turn.
 pub struct Order<'w> {
     loops: Vec<At<'w>>,
+    /// Where the first wait ends.
+    waited: Option<u32>,
 }
 
 impl<'w> Order<'w> {
@@ -15,7 +17,12 @@ impl<'w> Order<'w> {
         let own: Vec<At<'w>> = region.own().collect();
         let waits: Vec<At<'w>> = own.iter().copied().filter(|at| is_wait(*at)).collect();
         let loops = own.into_iter().filter(|at| at.is_loop() && waits.iter().any(|wait| at.holds(*wait))).collect();
-        Order { loops }
+        Order { loops, waited: waits.iter().map(|wait| wait.span().end).min() }
+    }
+
+    /// Whether this may run once the time is over: after a wait, or on a later turn.
+    pub fn is_later(&self, at: At<'w>) -> bool {
+        self.waited.is_some_and(|end| end <= at.span().start) || self.loops.iter().any(|around| around.holds(at))
     }
 
     /// A loop that only tries again after a failure is none: its first turn is the work.
@@ -43,6 +50,15 @@ fn is_tried(call: At, around: At) -> bool {
     })
 }
 
+/// `if (answer.stop_reason !== 'pause_turn') return answer;`: only an answer that was cut off leads to the next turn.
+fn goes_on_when_paused(exit: At) -> bool {
+    let test = exit.ancestors().find_map(|above| match above.kind() {
+        AstKind::IfStatement(it) => Some(above.to(&it.test).text()),
+        _ => None,
+    });
+    test.is_some_and(|test| test.contains("!=") && ["pause_turn", "max_tokens"].iter().any(|cut| test.contains(cut)))
+}
+
 /// `for (const model of models) { try { return await ask(model); } catch {} }`: only a failure leads to the next turn.
 fn takes_first(call: At, around: At) -> bool {
     static TRIES: LazyLock<Regex> = LazyLock::new(|| {
@@ -59,8 +75,11 @@ fn takes_first(call: At, around: At) -> bool {
                 )
         })
     };
-    let mut exits = around.own().filter(is_exit).filter(|at| at.span().end > call.span().start).peekable();
-    if exits.peek().is_none() {
+    let exits: Vec<At> = around.own().filter(is_exit).filter(|at| at.span().end > call.span().start).collect();
+    if exits.iter().any(|exit| goes_on_when_paused(*exit)) {
+        return true;
+    }
+    if exits.is_empty() {
         return false;
     }
     let is_next = |at: At| matches!(at.kind(), AstKind::ContinueStatement(_)) && at.span().start > call.span().end;
@@ -70,5 +89,5 @@ fn takes_first(call: At, around: At) -> bool {
         return false;
     }
     let head = around.text().split('{').next().unwrap_or_default();
-    TRIES.is_match(head) || exits.any(|exit| exit.holds(call) || is_plain(exit))
+    TRIES.is_match(head) || exits.into_iter().any(|exit| exit.holds(call) || is_plain(exit))
 }

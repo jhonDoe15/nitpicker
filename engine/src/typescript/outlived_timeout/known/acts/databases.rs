@@ -37,8 +37,18 @@ pub fn sql<'w>(world: &World<'w>, call: At<'w>) -> Option<String> {
     written(code)
 }
 
+/// `insert into notes (id, text) values ($1, $2)`: a second row with the same id is refused.
+fn names_id(text: &str) -> bool {
+    static NAMED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"^\s*insert\s+into\s+[\w."`]+\s*\((?:[^)]*,)?\s*["`]?id["`]?\s*[,)]"#).expect("pattern")
+    });
+    static MADE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"uuid|nextval|random|\bdefault\b|\bselect\b").expect("pattern"));
+    NAMED.is_match(text) && !MADE.is_match(text)
+}
+
 /// What a piece of SQL changes.
-fn changed(text: &str) -> Option<Act> {
+fn changed(text: &str, brings_fresh: bool) -> Option<Act> {
     static COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)/\*.*?\*/|--[^\n]*").expect("pattern"));
     static ADDS: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(
@@ -54,6 +64,7 @@ fn changed(text: &str) -> Option<Act> {
     let harmless = ["on conflict", "on duplicate key", "insert ignore", "insert or ", "where not exists"];
     match &verb[1] {
         "insert" if harmless.iter().any(|sign| text.contains(sign)) => row(Power::Same),
+        "insert" if names_id(&text) && !brings_fresh => row(Power::Same),
         "insert" => row(Power::Once),
         "update" if ADDS.captures_iter(&text).any(|found| found[1] == found[2]) => row(Power::Once),
         _ => row(Power::Same),
@@ -71,7 +82,7 @@ fn chain<'w>(call: At<'w>) -> &'w str {
 
 fn prisma<'w>(world: &World<'w>, names: &[&str], call: At<'w>) -> Option<Act> {
     if let [raw] = names {
-        return raw.starts_with("$executeRaw").then(|| changed(&sql(world, call)?)).flatten();
+        return raw.starts_with("$executeRaw").then(|| changed(&sql(world, call)?, world.brings_fresh(call))).flatten();
     }
     let [model, method] = names else { return None };
     let data = call.argument(0);
@@ -79,7 +90,7 @@ fn prisma<'w>(world: &World<'w>, names: &[&str], call: At<'w>) -> Option<Act> {
     match *method {
         "create"
             if shown("data").and_then(|data| world.object(data)).is_some_and(|data| {
-                has_own_id(world, data) || is_account(model) && world.property(data, "email").is_some()
+                world.has_own_id(data, call) || is_account(model) && world.property(data, "email").is_some()
             }) =>
         {
             row(Power::Same)
@@ -90,11 +101,6 @@ fn prisma<'w>(world: &World<'w>, names: &[&str], call: At<'w>) -> Option<Act> {
         "update" | "updateMany" | "upsert" | "delete" | "deleteMany" => row(Power::Same),
         _ => None,
     }
-}
-
-/// A new row that names its own id is refused the second time.
-fn has_own_id<'w>(world: &World<'w>, data: At<'w>) -> bool {
-    world.property(data, "id").is_some_and(|id| !world.is_fresh(id) && id.name().is_none_or(|name| !name.is_mutated()))
 }
 
 /// Tables where an address belongs to one row only.
@@ -112,9 +118,10 @@ fn typeorm<'w>(world: &World<'w>, lib: Lib, names: &[&str], call: At<'w>) -> Opt
     };
     match *method {
         "save" if subject.is_some_and(is_loaded) => row(Power::Same),
+        "save" | "insert" if subject.is_some_and(|row| world.has_own_id(row, call)) => row(Power::Same),
         "save" | "insert" | "increment" | "decrement" => row(Power::Once),
         "update" | "delete" | "softDelete" | "upsert" | "remove" | "softRemove" | "restore" => row(Power::Same),
-        "query" => changed(&sql(world, call)?),
+        "query" => changed(&sql(world, call)?, world.brings_fresh(call)),
         _ => None,
     }
 }
@@ -122,6 +129,7 @@ fn typeorm<'w>(world: &World<'w>, lib: Lib, names: &[&str], call: At<'w>) -> Opt
 fn mongo<'w>(world: &World<'w>, method: &str, call: At<'w>) -> Option<Act> {
     let adds = || call.arguments().iter().any(|argument| world.adds(*argument, &ADDING));
     match method {
+        "insertOne" | "create" if call.argument(0).is_some_and(|row| world.has_own_id(row, call)) => row(Power::Same),
         "insertOne" | "insertMany" | "create" => row(Power::Once),
         "updateOne" | "updateMany" | "findOneAndUpdate" | "findByIdAndUpdate" if adds() => row(Power::Once),
         "updateOne" | "updateMany" | "findOneAndUpdate" | "findByIdAndUpdate" | "replaceOne" | "deleteOne"
@@ -136,10 +144,13 @@ fn builder<'w>(world: &World<'w>, names: &[&str], call: At<'w>) -> Option<Act> {
         "insert" if ["onConflict", "onDuplicate", ".ignore("].iter().any(|sign| whole.contains(sign)) => {
             row(Power::Same)
         }
+        "insert" if world.is_refused_twice(call) => row(Power::Same),
         "insert" | "batchInsert" | "increment" | "decrement" => row(Power::Once),
         "update" if whole.contains("sql`") || whole.contains(".raw(") => row(Power::Once),
         "update" | "upsert" | "del" | "delete" | "truncate" => row(Power::Same),
-        "execute" | "raw" | "run" => changed(&sql(world, call).or_else(|| sql(world, call.argument(0)?))?),
+        "execute" | "raw" | "run" => {
+            changed(&sql(world, call).or_else(|| sql(world, call.argument(0)?))?, world.brings_fresh(call))
+        }
         _ => None,
     }
 }
@@ -149,7 +160,9 @@ pub fn act<'w>(world: &World<'w>, lib: Lib, names: &[&str], call: At<'w>) -> Opt
     match lib {
         Lib::Prisma | Lib::PrismaTx => prisma(world, names, call),
         Lib::PgPool | Lib::PgConnection | Lib::PgClient | Lib::MysqlPool | Lib::MysqlConnection | Lib::MysqlClient => {
-            matches!(names, ["query" | "execute"]).then(|| changed(&sql(world, call)?)).flatten()
+            matches!(names, ["query" | "execute"])
+                .then(|| changed(&sql(world, call)?, world.brings_fresh(call)))
+                .flatten()
         }
         Lib::TypeormManager | Lib::TypeormRepository | Lib::TypeormRunner | Lib::TypeormSource => {
             typeorm(world, lib, names, call)

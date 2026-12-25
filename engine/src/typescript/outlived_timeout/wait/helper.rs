@@ -3,7 +3,7 @@ use super::{State, Wait, Work};
 use crate::typescript::outlived_timeout::known::callee::Callee;
 use crate::typescript::outlived_timeout::known::things::Lib;
 use crate::typescript::outlived_timeout::world::World;
-use crate::typescript::outlived_timeout::world::at::At;
+use crate::typescript::outlived_timeout::world::at::{At, Name};
 use crate::typescript::outlived_timeout::world::names::Value;
 use oxc_ast::AstKind;
 use std::rc::Rc;
@@ -40,11 +40,15 @@ impl<'w> World<'w> {
                 |work| matches!(&work.given, Some(Value::Parameter { parameter, .. }) if given.contains(parameter)),
             )?;
             let Some(Value::Parameter { parameter, path }) = work.given.clone() else { return None };
+            if undoes_late(parameter, at) {
+                return None;
+            }
             let is_started = matches!(work.site.kind(), AstKind::CallExpression(_));
             let after = self.after_helper(&wait, function);
             let regions = wait.regions.iter().chain(&after.regions).copied().collect();
             let is_repeated = after.again.is_some() || wait.is_repeated;
-            Some(Helper { parameter, path, is_started, limit: wait.limit, state: after.state?, regions, is_repeated })
+            let state = after.state.or(after.again.map(|_| State::Gives(None)))?;
+            Some(Helper { parameter, path, is_started, limit: wait.limit, state, regions, is_repeated })
         })
     }
 
@@ -121,4 +125,18 @@ impl<'w> World<'w> {
             None => text.starts_with("AbortSignal."),
         }
     }
+}
+
+/// `work.then((value) => { if (isLate) undo(value); })` beside the wait: the helper takes care of what comes late.
+fn undoes_late<'w>(parameter: At<'w>, wait: At<'w>) -> bool {
+    parameter.bound().into_iter().flat_map(Name::uses).filter(|used| !wait.holds(*used)).any(|used| {
+        let chain = used.up().up();
+        let handler = chain.argument(0).filter(|run| chain.called() == "then" && run.is_function());
+        handler.is_some_and(|handler| {
+            let late = handler.parameters().first().and_then(|late| late.bound());
+            let hands =
+                |at: At<'w>| matches!(at.kind(), AstKind::CallExpression(_)) && late.is_some_and(|late| at.reads(late));
+            handler.all().any(hands)
+        })
+    })
 }

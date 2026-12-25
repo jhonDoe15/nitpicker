@@ -38,7 +38,7 @@ impl<'w> Case<'_, 'w> {
         let waits = around.all().filter(|at| matches!(at.kind(), AstKind::AwaitExpression(_)));
         let is_other =
             |at: &At<'w>| !at.holds(self.wait.at) && !at.text().contains("reject") && !at.text().contains("race(");
-        waits.filter(is_other).any(|at| PAUSE.is_match(at.text()))
+        waits.filter(is_other).any(|at| PAUSE.is_match(at.text()) || self.world.timer(at.awaited()).is_some())
     }
 
     /// The code after the timeout sends the same through another provider.

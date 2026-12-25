@@ -14,6 +14,8 @@ pub struct File<'w> {
     pub path: PathBuf,
     pub parsed: ParsedFile<'w>,
     pub nodes: Nodes<'w>,
+    /// Whether its text names a package that ends a wait.
+    pub names_package: bool,
 }
 
 /// A node of a file.
@@ -243,6 +245,14 @@ impl<'w> At<'w> {
             AstKind::Function(it) => it.params.items.iter().map(|item| self.to(item)).collect(),
             AstKind::ArrowFunctionExpression(it) => it.params.items.iter().map(|item| self.to(item)).collect(),
             _ => Vec::new(),
+        }
+    }
+
+    /// The variable of a parameter that is one name.
+    pub fn bound(self) -> Option<Name<'w>> {
+        match self.kind() {
+            AstKind::FormalParameter(it) => self.to(it.pattern.get_binding_identifier()?).name(),
+            _ => None,
         }
     }
 

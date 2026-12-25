@@ -118,7 +118,7 @@ impl<'w> World<'w> {
                     }
                     continue;
                 }
-                if work.holds(declared) {
+                if work.holds(declared) || code.holds(declared) {
                     continue;
                 }
                 if is_head(declared, around) {

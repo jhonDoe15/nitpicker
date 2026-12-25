@@ -1,4 +1,5 @@
 //! What a piece of code changes when it runs, in the order it does so, through the functions of the project.
+use super::stops::{is_flag, is_tested};
 use super::turns::Order;
 use crate::typescript::outlived_timeout::known::acts::{Act, Power};
 use crate::typescript::outlived_timeout::known::callee::Callee;
@@ -52,6 +53,8 @@ pub struct Deeds<'w> {
     pub list: Vec<Deed<'w>>,
     /// Some code on the way looks at a flag or a signal of its own.
     pub looks_up: bool,
+    /// It looks at a flag of its object before it waits for anything, which stops only what starts later.
+    looks_first: bool,
 }
 
 fn is_call(at: At) -> bool {
@@ -78,6 +81,26 @@ fn is_let_go(call: At, region: At) -> bool {
         last = above;
     }
     false
+}
+
+/// `send({ text: await render() })`: what an argument waits for has ended before the work starts.
+fn is_before(at: At, region: At) -> bool {
+    is_call(region)
+        && at != region
+        && at
+            .ancestors()
+            .take_while(|above| *above != region)
+            .any(|above| matches!(above.kind(), AstKind::AwaitExpression(_)) && above.function() == region.function())
+}
+
+/// The places where code tests `this.stopped`.
+fn own_flags<'w>(region: At<'w>) -> Vec<At<'w>> {
+    let is_flag = |at: &At<'w>| {
+        at.member().is_some_and(|(object, name)| {
+            matches!(object.kind(), AstKind::ThisExpression(_)) && is_flag(name) && is_tested(*at)
+        })
+    };
+    region.own().filter(is_flag).collect()
 }
 
 impl<'w> World<'w> {
@@ -107,8 +130,14 @@ impl<'w> World<'w> {
 
     fn walked(&self, region: At<'w>, depth: usize) -> Deeds<'w> {
         let order = Order::of(region);
-        let mut found = Deeds { list: Vec::new(), looks_up: self.looks_up(region) };
-        let is_part = |at: &At<'w>| is_call(*at) && !is_handler(*at, region) && !is_let_go(*at, region);
+        let mut found = {
+            let flags: Vec<At<'w>> = own_flags(region);
+            let looks_later = flags.iter().any(|flag| order.is_later(*flag));
+            Deeds { list: Vec::new(), looks_up: looks_later || self.looks_up(region), looks_first: !flags.is_empty() }
+        };
+        let is_part = |at: &At<'w>| {
+            is_call(*at) && !is_handler(*at, region) && !is_let_go(*at, region) && !is_before(*at, region)
+        };
         let calls: Vec<At<'w>> = region.own().filter(is_part).collect();
         for call in calls {
             if found.list.len() >= MAX_DEEDS || !self.step(1) {
@@ -121,7 +150,8 @@ impl<'w> World<'w> {
             }
             let own_limit = self.transaction_limit(call);
             for inner in self.run_by(call, depth) {
-                found.looks_up |= inner.looks_up;
+                found.looks_up |= inner.looks_up || inner.looks_first && order.is_later(call);
+                found.looks_first |= inner.looks_first;
                 let room = MAX_DEEDS.saturating_sub(found.list.len());
                 found.list.extend(inner.list.iter().take(room).map(|deed| Deed {
                     site: call,
@@ -179,16 +209,13 @@ impl<'w> World<'w> {
         found
     }
 
-    /// Code that reads a flag or a signal that neither its caller passes nor it makes: `this.stopped`.
+    /// Code that reads a signal that neither its caller passes nor it makes.
     fn looks_up(&self, region: At<'w>) -> bool {
         region.own().any(|at| match at.member() {
             Some((object, "aborted" | "throwIfAborted")) => {
                 let is_passed = matches!(self.value(object), Value::Parameter { path, .. } if path.is_empty());
                 let root = object.member().map_or(object, |(root, _)| root);
                 !is_passed && self.thing(root).is_none_or(|thing| thing.lib != Lib::Controller)
-            }
-            Some((object, name)) if matches!(object.kind(), AstKind::ThisExpression(_)) => {
-                super::stops::is_flag(name) && super::stops::is_tested(at)
             }
             _ => false,
         })

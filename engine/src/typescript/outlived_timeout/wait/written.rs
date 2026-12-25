@@ -16,7 +16,9 @@ impl<'w> World<'w> {
                 && call.callee().and_then(At::member).is_some_and(|(object, _)| root(object).0 == object)
                 && call.arguments().iter().any(|argument| settlers.settles(*argument).is_some())
         };
-        let chains: Vec<At<'w>> = settlers.executor.all().filter(is_waited).collect();
+        let is_delayed = |at: At<'w>| timers.iter().flat_map(|timer| &timer.regions).any(|region| region.holds(at));
+        let chains: Vec<At<'w>> =
+            settlers.executor.all().filter(is_waited).filter(|chain| !is_delayed(*chain)).collect();
         let sets: Vec<Name<'w>> =
             timers.iter().flat_map(|timer| &timer.regions).flat_map(|region| set_in(*region)).collect();
         if chains.iter().any(|chain| takes_late(*chain, &sets, settlers.resolve)) {
@@ -58,11 +60,7 @@ fn set_in(region: At) -> Vec<Name> {
 /// `(value) => { if (!late) return resolve(value); close(value); }`: what comes late is not lost.
 fn takes_late<'w>(chain: At<'w>, sets: &[Name<'w>], resolve: Option<Name<'w>>) -> bool {
     let Some(handler) = chain.argument(0).filter(|handler| handler.is_function()) else { return false };
-    let given = handler.parameters().first().and_then(|given| match given.kind() {
-        AstKind::FormalParameter(it) => given.to(it.pattern.get_binding_identifier()?).name(),
-        _ => None,
-    });
-    let Some(given) = given else { return false };
+    let Some(given) = handler.parameters().first().and_then(|given| given.bound()) else { return false };
     let asks = handler.all().any(|at| match at.kind() {
         AstKind::IfStatement(it) => {
             let only_leaves = at.to(&it.consequent).text().trim_matches(['{', '}', ';', ' ', '\n']) == "return";

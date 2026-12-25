@@ -66,6 +66,25 @@ export async function save(row: Row) {
 --- src/supabase.ts
 import { createClient } from '@supabase/supabase-js';
 export const supabase = createClient(process.env.URL!, process.env.KEY!);
+=== a_transaction_helper_that_only_its_type_explains
+--- src/app.ts
+import { inTransaction } from './transaction';
+import { withTimeout } from './timeout';
+export async function move(from: string, to: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const work = inTransaction(async (tx) => { //~ done-twice inTransaction
+        const found = await tx.stock.findUnique({ where: { id: from } });
+        await tx.move.create({ data: { from, to, count: found.count } });
+      });
+      return await withTimeout(work, 10_000);
+    } catch {}
+  }
+}
+--- src/transaction.ts
+import type { Prisma } from '@prisma/client';
+import { runner } from './runner';
+export const inTransaction = <T>(run: (tx: Prisma.TransactionClient) => Promise<T>) => runner.start(run);
 === a_loop_of_model_calls_that_answers_tools
 --- src/app.ts
 import OpenAI from 'openai';

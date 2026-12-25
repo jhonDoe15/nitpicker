@@ -25,10 +25,7 @@ pub struct Settlers<'w> {
 impl<'w> Settlers<'w> {
     pub fn of(made: At<'w>) -> Option<Settlers<'w>> {
         let executor = made.argument(0).filter(|executor| executor.is_function())?;
-        let mut names = executor.parameters().into_iter().map(|parameter| match parameter.kind() {
-            AstKind::FormalParameter(it) => parameter.to(it.pattern.get_binding_identifier()?).name(),
-            _ => None,
-        });
+        let mut names = executor.parameters().into_iter().map(At::bound);
         Some(Settlers { executor, resolve: names.next().flatten(), reject: names.next().flatten() })
     }
 
@@ -55,11 +52,34 @@ impl<'w> Settlers<'w> {
                 _ => continue,
             };
             let run = call.argument(usize::from(limit.is_none()));
-            if let Some(state) = state {
+            if let Some(state) = state.filter(|_| !run.is_some_and(|run| self.starts_work(run))) {
                 found.push(Timer { limit, state, regions: run.filter(|run| run.is_function()).into_iter().collect() });
             }
         }
         found
+    }
+
+    /// `setTimeout(() => work().then(resolve, reject), ms)`: a delay before the work, after which nobody gives up.
+    fn starts_work(&self, run: At<'w>) -> bool {
+        let Some(resolve) = self.resolve else { return false };
+        let is_awaited = |given: At<'w>| {
+            match given.kind() {
+            AstKind::AwaitExpression(_) => true,
+            _ => given.name().is_some_and(|name| {
+                let declared = name.declaration();
+                run.holds(declared)
+                    && matches!(declared.kind(), AstKind::VariableDeclarator(it)
+                        if matches!(&it.init, Some(init) if matches!(declared.to(init).bare().kind(), AstKind::AwaitExpression(_))))
+            }),
+        }
+        };
+        resolve.uses().into_iter().filter(|used| run.is_function() && run.holds(*used)).any(|used| {
+            let call = used.up();
+            match call.callee() == Some(used) {
+                true => call.argument(0).is_some_and(is_awaited),
+                false => call.called() == "then",
+            }
+        })
     }
 
     fn settled_by(&self, run: At<'w>) -> Option<State<'w>> {

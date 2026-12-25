@@ -92,7 +92,8 @@ impl<'w> World<'w> {
 /// `gracefulShutdown`: the process ends soon, and nobody waits for a lock or a connection any more.
 fn is_shutting_down(wait: At) -> bool {
     static ENDING: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?i)shut_?down|tear_?down|(?:before|pre)_?exit|^onModuleDestroy$|^dispose$").expect("pattern")
+        let ends = r"^(?:graceful_?)?(?:shut|tear)_?down|(?:shut|tear)_?down(?:Handler|Hook)?$";
+        Regex::new(&format!(r"(?i){ends}|(?:before|pre)_?exit|^onModuleDestroy$|^dispose$")).expect("pattern")
     });
     wait.ancestors().filter_map(name_of).any(|name| ENDING.is_match(&name))
 }
@@ -159,8 +160,9 @@ impl<'w> Case<'_, 'w> {
     /// `'We go on in the background'`: a text next to the wait says that the work goes on.
     fn is_said_to_go_on(&self) -> bool {
         static GOES_ON: LazyLock<Regex> = LazyLock::new(|| {
+            let goes = r"\b(?:continu|run|work|process|finish|complet|generat|go(?:es|ing)? on|doing|still)";
             let still = r"\bstill (?:running|working|being)|\b(?:continues|keeps) (?:to run|running|working)";
-            Regex::new(&format!("(?i)in the background|{still}")).expect("pattern")
+            Regex::new(&format!("(?i){goes}[^.]*in the background|{still}")).expect("pattern")
         });
         let around = self.wait.at.function().into_iter().flat_map(At::all);
         let mut said = self.after.regions.iter().flat_map(|region| region.all()).chain(around).filter(|at| {

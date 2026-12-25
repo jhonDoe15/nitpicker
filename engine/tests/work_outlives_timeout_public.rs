@@ -6,6 +6,7 @@ use work_outlives_timeout::{assert_all_tested, assert_case};
 const SILENT: &str = include_str!("work_outlives_timeout/public/silent.txt");
 const HARMLESS: &str = include_str!("work_outlives_timeout/public/harmless.txt");
 const STOPPED: &str = include_str!("work_outlives_timeout/public/stopped.txt");
+const REVIEWED: &str = include_str!("work_outlives_timeout/public/reviewed.txt");
 const REPORTED: &str = include_str!("work_outlives_timeout/public/reported.txt");
 
 macro_rules! cases {
@@ -81,11 +82,40 @@ cases! {
 }
 
 cases! {
+    reviewed, REVIEWED,
+    a_closing_helper_under_another_name
+    a_client_that_nothing_closes
+    an_inserted_row_whose_columns_are_unique_together
+    an_inserted_row_that_brings_its_own_id
+    an_inserted_row_that_can_exist_twice
+    a_connection_that_is_asked_for_after_a_delay
+    a_mail_that_is_sent_after_a_delay_and_tried_again
+    a_model_that_is_asked_again_when_it_refused
+    a_delay_before_paid_work_with_an_await
+    a_timer_that_cleans_up_before_it_gives_up
+    a_helper_that_hands_the_late_connection_back
+    a_wait_that_hands_the_late_connection_back
+    a_closing_helper_of_a_helper_and_of_the_function_itself
+    a_helper_that_only_notes_the_client
+    a_row_with_a_unique_column
+    a_row_with_a_key_of_two_columns
+    a_row_that_leaves_a_unique_column_out
+    a_row_whose_own_id_is_new_on_each_try
+    own_ids_of_other_packages
+    an_await_in_the_argument_ends_before_the_wait
+    names_that_only_sound_harmless
+    hours_and_prices_that_are_booked_twice
+    a_row_that_is_made_when_the_lookup_gave_none
+    a_model_that_only_goes_on_when_it_was_cut_off
+}
+
+cases! {
     reported, REPORTED,
     a_transport_that_nobody_closes
     a_function_that_calls_itself_with_the_same_mail
     a_transaction_that_may_run_longer_than_the_wait
     a_very_long_call_is_shortened
+    a_transaction_helper_that_only_its_type_explains
     a_loop_of_model_calls_that_answers_tools
     two_tries_at_once_after_a_lookup
     a_client_that_is_only_closed_once_it_was_connected

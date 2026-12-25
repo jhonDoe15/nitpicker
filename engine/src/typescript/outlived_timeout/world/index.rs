@@ -1,6 +1,6 @@
 //! Which files of the project mention a name.
 use super::workspace::Workspace;
-use crate::engine::source::read_text;
+use super::written;
 use rayon::prelude::*;
 use std::collections::HashSet;
 use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
@@ -25,7 +25,7 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
 impl Index {
     pub fn of(files: Vec<PathBuf>) -> Index {
         let read = |file: PathBuf| {
-            let text = read_text(&file)?;
+            let text = written(&file)?;
             let mut found: Vec<u32> = words(&text).map(hash).collect::<HashSet<u32>>().into_iter().collect();
             found.sort_unstable();
             Some((file, found))

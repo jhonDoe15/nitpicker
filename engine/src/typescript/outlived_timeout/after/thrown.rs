@@ -41,10 +41,7 @@ impl<'w> Follow<'_, 'w> {
             _ => return,
         };
         self.after.regions.push(function);
-        let error = function.parameters().first().and_then(|parameter| match parameter.kind() {
-            AstKind::FormalParameter(it) => parameter.to(it.pattern.get_binding_identifier()?).name(),
-            _ => None,
-        });
+        let error = function.parameters().first().and_then(|parameter| parameter.bound());
         let exits = match function.body() {
             Some(body) => self.world.exits(body, error, None),
             None => return,

@@ -2245,8 +2245,8 @@ remove it. The same rules run on every preset whose column in the
 - `rescanned-stream-text` (TypeScript and JavaScript): a message of a child process, socket or file that is
   searched, copied or parsed again from its start for every chunk, so one long message takes quadratic time.
 - `work-outlives-timeout` (TypeScript and JavaScript): work that a timeout only stops waiting for and that then does
-  harm, such as an order that is still placed after the caller got an error, a mail that a second try sends again, or
-  a query on a connection that is back in its pool.
+  harm, such as a mail that a second try sends again, a query on a connection that is back in its pool, or a client
+  that connects late and is never closed.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class or a type that
   is gone in the compiled code, or no pipe reaches the handler or the message in its application. JavaScript has no written types to start from.
