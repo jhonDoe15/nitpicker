@@ -9,7 +9,6 @@ PYTEST_MARKS = {"skip", "skipif", "xfail"}
 UNITTEST_REASON_POSITION = {"skip": 0, "skipIf": 1, "skipUnless": 1}
 REASON_KEYWORDS = {"reason", "msg"}
 PYTEST_CALLS = {"pytest.skip", "pytest.xfail"}
-EXPECTED_FAILURE = "unittest.expectedFailure"
 SKIP_EXCEPTIONS = {"SkipTest"}
 
 

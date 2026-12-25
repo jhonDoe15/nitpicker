@@ -85,8 +85,5 @@ class Scope:
         self.types[name] = result
         return result
 
-    def is_bound(self, name):
-        return name in self.sites
-
     def is_single(self, name):
         return len(self.sites.get(name, [])) == 1

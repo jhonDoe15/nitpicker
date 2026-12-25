@@ -51,7 +51,7 @@ def significant(segment):
     return [token for token in segment if token.type != tokenize.COMMENT]
 
 
-def removal_span(source, segments, close, opening_token, index):
+def removal_span(segments, close, opening_token, index):
     this = significant(segments[index])
     if index + 1 < len(segments):
         following = significant(segments[index + 1])
@@ -91,7 +91,7 @@ def remove_parameter(source, fn, parameter):
         for position, segment in enumerate(segments)
         if significant(segment)[0].start == begin
     )
-    first, last = removal_span(source, segments, close, tokens[opening], index)
+    first, last = removal_span(segments, close, tokens[opening], index)
     inside = [
         token
         for token in tokens
