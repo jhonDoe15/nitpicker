@@ -2277,6 +2277,18 @@
             }
           }
         },
+        "no-full-list-for-early-answer": {
+          "file": "rules/equal-forms/no-full-list-for-early-answer.mjs",
+          "meta": {
+            "type": "suggestion",
+            "docs": {
+              "description": "Report a list filtered, mapped or reversed to the end before a question that a few elements answer",
+              "requiresTypeChecking": true
+            },
+            "schema": [],
+            "messages": {}
+          }
+        },
         "no-generic-name": {
           "file": "rules/naming/no-generic-name.mjs",
           "meta": {
@@ -2557,6 +2569,18 @@
               "batchWrite": "Run the statement once per 500 keys instead of once per item. A chunk now succeeds or fails as a whole, and a column that the database sets on write (such as an update date) gets one value for the chunk. Entity listeners and subscribers run once per statement instead of once per item.",
               "batchInsert": "Insert the rows 100 at a time with one statement instead of one statement per item. A row that fails now fails its whole chunk, and the result of each insert is no longer available."
             }
+          }
+        },
+        "no-key-list-lookup": {
+          "file": "rules/equal-forms/no-key-list-lookup.mjs",
+          "meta": {
+            "type": "suggestion",
+            "docs": {
+              "description": "Report every key of an object, map or set listed on each pass to test for one",
+              "requiresTypeChecking": true
+            },
+            "schema": [],
+            "messages": {}
           }
         },
         "no-keyword-regex-over-source": {
