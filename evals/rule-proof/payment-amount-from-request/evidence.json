@@ -6,7 +6,7 @@
   "counts": {
     "true": 60,
     "false": 0,
-    "debatable": 3,
+    "debatable": 2,
     "same": 0,
     "unrelated": 10,
     "other": 0,
@@ -822,17 +822,8 @@
     {
       "name": "sample-hitikp2-spirits-iq",
       "kind": "sample",
-      "total": 1,
-      "findings": [
-        {
-          "key": "219289fa36c5",
-          "rule": "payment-amount-from-request",
-          "file": "src/app/api/pos/route.ts",
-          "line": 35,
-          "message": "`totalCents` comes from the request and is charged through Stripe without being compared with a price the server knows, so the buyer can change it and pay almost nothing. Take the price from what the server stores for the item, or compare the two before the payment is created.",
-          "verdict": "debatable"
-        }
-      ],
+      "total": 0,
+      "findings": [],
       "after": [],
       "today": [],
       "caught": "not-asked",
