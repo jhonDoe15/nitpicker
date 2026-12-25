@@ -53,6 +53,11 @@ static SELECTION_END: LazyLock<Regex> = LazyLock::new(|| pattern("{b}(?:from|lim
 static CONSTANT_ITEM: LazyLock<Regex> = LazyLock::new(|| {
     pattern(r"^(?:[0-9]+|true|false|null|''|(?:count|exists|max|min|sum|avg){s}*\(\)|\x00)(?:{s}+(?:as{s}+)?[0-9A-Za-z_$]+)?$")
 });
+static ONE_TABLE: LazyLock<Regex> = LazyLock::new(|| pattern(r"{b}from{s}+[0-9A-Za-z_.\x00]+(?:{s}+(?:as{s}+)?{w}+)?{s}+where{s}"));
+static ONE_ID: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(r"{b}(?:where|and){s}+(?:[0-9A-Za-z_\x00]+\.)?id{s}*={s}*(?:\x00|\?|:{w}+|\$[0-9]+|%s|%\(\)s|[0-9]+|'')(?:{s}|::)")
+});
+static ALTERNATIVE: LazyLock<Regex> = LazyLock::new(|| pattern("{b}(?:or|union|intersect|except|offset){b}"));
 static VALUE_BEFORE: LazyLock<Regex> =
     LazyLock::new(|| pattern(&format!(r"(?:[=<>!+\-*/%,(|]|{{b}}(?:{})){{s}}*$", VALUE_WORDS.join("|"))));
 static FUNCTION_NAME: LazyLock<Regex> = LazyLock::new(|| pattern(r"([0-9A-Za-z_$]+){s}*$"));
@@ -63,7 +68,11 @@ fn is_js_space(character: char) -> bool {
 }
 
 fn masked(text: &str) -> String {
-    MASKED.replace_all(text, |found: &regex::Captures| if found[0].starts_with('\'') { "''" } else { "q" }).to_lowercase()
+    MASKED.replace_all(text, |found: &regex::Captures| match &found[0] {
+        "\"id\"" | "`id`" => "id",
+        quoted if quoted.starts_with('\'') => "''",
+        _ => "q",
+    }).to_lowercase()
 }
 
 /// `PAGE_CLAUSE.exec`: `limit`/`offset` with a value, not after `[\w$:.]`, or `fetch first|next`, whichever is first.
@@ -117,9 +126,14 @@ fn is_unordered_select(scope: &Scope) -> bool {
     !scope.opaque && scope.name != EXISTS && SELECT.is_match(text) && FROM.is_match(text) && !ORDER_BY.is_match(text)
 }
 
+/// `isOneId`: the statement reads one table, and its filter compares the `id` with one value.
+fn is_one_id(text: &str) -> bool {
+    ONE_TABLE.is_match(text) && ONE_ID.is_match(text) && !ALTERNATIVE.is_match(text)
+}
+
 fn page_gap(scope: &Scope) -> Option<SqlGap> {
     let clause = page_clause(&scope.text)?;
-    if !is_unordered_select(scope) || (SINGLE_ROW.is_match(&scope.text) && is_constant_selection(&scope.text)) {
+    if !is_unordered_select(scope) || (SINGLE_ROW.is_match(&scope.text) && (is_constant_selection(&scope.text) || is_one_id(&scope.text))) {
         return None;
     }
     let form = SPACES.replace_all(&clause.replace(DYNAMIC, "?"), " ").to_uppercase();

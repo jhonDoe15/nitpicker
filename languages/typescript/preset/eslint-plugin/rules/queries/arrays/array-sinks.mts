@@ -4,6 +4,7 @@ import { memberName, unwrapped } from '../../security/security-values.mts';
 import { nameOf } from '../../typed/node-views.mts';
 import { KNEX, KYSELY, QUERY_BUILDER, type ChainScope } from '../chains/chain-libraries.mts';
 import { chainSteps, queryChain } from '../query-chains.mts';
+import { namedLists, placeholderList } from './sources/written-lists.mts';
 
 export const IN = 'in';
 const INSERT = 'insert';
@@ -130,13 +131,18 @@ function insertSink(scope: ChainScope, call: TSESTree.CallExpression): MaybeNode
   return name === 'insert' && steps.length > 0 ? repositoryInsert(scope, call) : undefined;
 }
 
-/** The runtime array a query call expands into one bound parameter per element, and how. */
-export function arraySink(scope: ChainScope, call: TSESTree.CallExpression): ArraySink | undefined {
+/** The runtime arrays a query call expands into one bound parameter per element, and how. */
+export function arraySinks(scope: ChainScope, call: TSESTree.CallExpression): ArraySink[] {
   const expanded =
-    operatorSink(scope, call) ?? builderSink(scope, call) ?? functionSink(scope, call);
+    operatorSink(scope, call) ??
+    builderSink(scope, call) ??
+    functionSink(scope, call) ??
+    placeholderList(scope.context, call);
   if (expanded !== undefined) {
-    return { kind: IN, array: expanded };
+    return [{ kind: IN, array: expanded }];
   }
   const rows = scope.libraries.size > 0 ? insertSink(scope, call) : undefined;
-  return rows === undefined ? undefined : { kind: INSERT, array: rows };
+  return rows === undefined
+    ? namedLists(call).map((array) => ({ kind: IN, array }))
+    : [{ kind: INSERT, array: rows }];
 }
