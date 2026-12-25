@@ -55,7 +55,7 @@ impl<'f> Model<'f> {
     }
 
     /// A path looked up in the given blocks first, then from the scope of the node.
-    fn looked_up(&self, node: Node<'f>, path: &[String], blocks: &[Scope]) -> Option<Lookup> {
+    pub(super) fn looked_up(&self, node: Node<'f>, path: &[String], blocks: &[Scope]) -> Option<Lookup> {
         let here = Position::Lexical(holder(node)?);
         let (first, rest) = path.split_first()?;
         if ![EXTERN, CRATE, SELF, SUPER].contains(&first.as_str()) {

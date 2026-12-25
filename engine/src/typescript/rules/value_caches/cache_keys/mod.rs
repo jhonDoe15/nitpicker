@@ -1,4 +1,5 @@
 //! `no-incomplete-cache-key`: a cache or query key that leaves out an input the cached value depends on.
+mod entries;
 mod memo_calls;
 mod memo_keys;
 mod query_keys;
@@ -26,6 +27,7 @@ pub fn no_incomplete_cache_key(context: &mut Context) {
     let text = context.file.text;
     let query_library = query_keys::imports_query_library(view.program());
     let mut found = Vec::new();
+    let mut stored = Vec::new();
     for node in view.nodes() {
         if node.is("ObjectExpression") && query_library {
             let Some(parts) = query_keys::query_parts(node) else { continue };
@@ -35,7 +37,8 @@ pub fn no_incomplete_cache_key(context: &mut Context) {
                 found.push((parts.key, query_message(&backticked(&names))));
             }
         } else if node.is("VariableDeclarator") && node.node("id").is_some_and(|id| id.is("Identifier")) {
-            for missing in memo_keys::missing_inputs(scopes, view, text, node) {
+            for missing in memo_keys::missing_inputs(scopes, view, text, node).into_iter().filter(|missing| !stored.contains(&missing.call)).collect::<Vec<_>>() {
+                stored.push(missing.call);
                 found.push((missing.call, cache_message(&backticked(&missing.names))));
             }
         }

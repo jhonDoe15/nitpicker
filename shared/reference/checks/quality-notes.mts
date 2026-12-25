@@ -7,7 +7,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     undefined,
   ],
   'undefined-client-env': [
-    'A read of an environment variable, in code that the browser runs, that the bundler leaves undefined: a name without the public prefix, or in Next.js a public name that is destructured, looked up by a computed name or taken from `process.env` as a whole.',
+    'A read of an environment variable, in code that the browser runs, that the bundler leaves undefined: a name without the public prefix, or in Next.js a public name that is not spelled out as `process.env.NEXT_PUBLIC_NAME`.',
     'The build passes and the server renders the right value; only the browser gets `undefined`, often through a shared module that a client component imports.',
     'Read a private value on the server and pass on what the browser needs. Spell a public one out as `process.env.NEXT_PUBLIC_NAME`, or give the name the public prefix when its value may be public.',
   ],
@@ -35,6 +35,16 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'A message that arrives in chunks and is searched, copied or parsed again from its start for every chunk.',
     'The work grows with the square of the length, so one long message blocks the event loop for seconds.',
     'Search only the new chunk for the end of the message, keep the parts in a list and join them once.',
+  ],
+  'overwritten-optional-spread': [
+    'Two optional spreads in one object that set the same key to two halves of one condition, such as `...(from && { at: { gte: from } })` before `...(to && { at: { lte: to } })`.',
+    'An object holds one value for each key, so when both are given the second replaces the first without an error, and the query answers with more than was asked for.',
+    'Put both halves into one value: `...((from || to) && { at: { ...(from && { gte: from }), ...(to && { lte: to }) } })`; two lists go into one `$and` or `AND` list, each as an item of its own.',
+  ],
+  'overwritten-merge': [
+    'A key whose value is made from `options.key`, such as merged headers, followed by `...options` in the same object or element.',
+    'The spread sets the key again with the value of the caller alone, so what was merged in, such as a token or a class name, is gone only for callers that pass the key.',
+    'Move the key after the spread, so that defaults before the spread can still be replaced.',
   ],
   'skipped-request-validation': [
     'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class or a type such as `Partial<Item>` that the compiled code does not keep, or no `ValidationPipe` reaches the handler or the message. A websocket handler is reported only below NestJS 12.',

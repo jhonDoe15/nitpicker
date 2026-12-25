@@ -3,7 +3,7 @@
 //! them over, so the test fails by timing.
 mod context;
 mod scene;
-mod settings;
+pub(crate) mod settings;
 mod stores;
 mod switches;
 mod timers;

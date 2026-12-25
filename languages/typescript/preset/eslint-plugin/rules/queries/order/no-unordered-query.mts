@@ -16,10 +16,12 @@ import {
 } from '../query-chains.mts';
 import { KYSELY, type ChainScope } from '../chains/chain-libraries.mts';
 import { sqlGaps } from '../query-texts.mts';
+import { unsortedModelPage } from '../chains/mongoose-models.mts';
 import { unorderedOptionPages } from './query-options.mts';
+import { onlyCountedText } from './uses/counted-rows.mts';
+import { isOrderFreeChain, isSingleRow, PAGE_STEPS } from './uses/order-free.mts';
 
 const AGGREGATE = 'aggregate';
-const PAGE_STEPS = new Set<string | undefined>(['limit', 'offset', 'take', 'skip']);
 const SELECTION_STEPS = new Set<string | undefined>([
   'select',
   'selectAll',
@@ -29,7 +31,6 @@ const SELECTION_STEPS = new Set<string | undefined>([
 const COUNT_STEPS = new Set<string | undefined>(['count', 'countAll', 'countDistinct']);
 const CONSTANT_SELECTION =
   /\b(?:count(?:All|Distinct)?|max|min|sum|avg)\s*\(|\.lit\s*\(|\bexists\s*\(|\bsql(?:<[^>]*>)?\s*`\s*1\s*`|^['"`]\s*1\s*(?:as\s+\w+)?['"`]$/u;
-const SINGLE_ROW_STEPS: readonly (string | undefined)[] = ['limit', 'take'];
 const AGGREGATE_NAMES = new Set<string | undefined>(['array_agg', 'json_agg', 'jsonb_agg']);
 const AGGREGATE_STEPS = new Set<string | undefined>(['jsonAgg']);
 const FORM_LENGTH = 40;
@@ -42,18 +43,6 @@ function stepForm(context: Context, step: Step): string {
   const name = String(step.name);
   const text = `${name}(${step.call.arguments.map((argument) => context.sourceCode.getText(argument)).join(', ')})`;
   return text.length > FORM_LENGTH || text.includes('\n') ? `${name}(...)` : text;
-}
-
-function isSingleRow(steps: Step[]): boolean {
-  const pages = steps.filter((step) => PAGE_STEPS.has(step.name));
-  const [first] = pages;
-  const value =
-    pages.length === 1 && first !== undefined ? unwrapped(first.call.arguments[0]) : undefined;
-  return (
-    SINGLE_ROW_STEPS.includes(first?.name) &&
-    value?.type === AST_NODE_TYPES.Literal &&
-    value.value === 1
-  );
 }
 
 function isConstantSelection(context: Context, steps: Step[]): boolean {
@@ -146,12 +135,21 @@ function reportStep(tracker: Tracker, step: Step, messageId: MessageId): void {
   report(tracker, step.property, { messageId, form: stepForm(tracker.context, step) });
 }
 
-function checkChain(tracker: Tracker, node: TSESTree.CallExpression): void {
+function checkPage(tracker: Tracker, node: TSESTree.CallExpression): void {
   const { context, scope } = tracker;
   const chain = insideExists(node) ? undefined : queryChain(scope, node);
   const page = chain === undefined ? undefined : unorderedPageStep(context, chain);
-  if (page !== undefined) {
+  if (page !== undefined && chain !== undefined && !isOrderFreeChain(context, chain, node)) {
     reportStep(tracker, page, 'page');
+  }
+}
+
+function checkChain(tracker: Tracker, node: TSESTree.CallExpression): void {
+  const { scope } = tracker;
+  checkPage(tracker, node);
+  const modelPage = unsortedModelPage(scope, node);
+  if (modelPage !== undefined) {
+    reportStep(tracker, modelPage, 'page');
   }
   const aggregate = scope.libraries.has(KYSELY)
     ? unorderedAggregateStep(chainSteps(node).steps)
@@ -163,8 +161,11 @@ function checkChain(tracker: Tracker, node: TSESTree.CallExpression): void {
 
 function checkText(tracker: Tracker, node: TSESTree.Node): void {
   for (const gap of sqlGaps(tracker.context, node)) {
-    const messageId = gap.kind === AGGREGATE_GAP ? AGGREGATE : 'page';
-    report(tracker, node, { messageId, form: gap.form });
+    if (gap.kind === AGGREGATE_GAP) {
+      report(tracker, node, { messageId: AGGREGATE, form: gap.form });
+    } else if (!onlyCountedText(tracker.context, node)) {
+      report(tracker, node, { messageId: 'page', form: gap.form });
+    }
   }
 }
 

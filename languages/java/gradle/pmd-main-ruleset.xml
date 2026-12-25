@@ -3183,7 +3183,9 @@ return ($rows | $rows/*[1]/descendant-or-self::MethodCall | $rows ! $queryCalls(
         and ArgumentList/MethodCall[@MethodName = ('subList', 'partition')]]
         [not(ArgumentList/MethodCall[@MethodName = 'subList']/ArgumentList/*[2][self::InfixExpression][@Operator = '+']
           [VariableAccess][NumericLiteral[@ValueAsInt = 1]])]
-      [ArgumentList//VariableAccess/@Name = ancestor::ForStatement/ForInit//VariableId/@Name],
+      [ArgumentList//VariableAccess[not((parent::ArrayAccess | parent::ArgumentList/parent::MethodCall[@MethodName = 'get'])
+        [parent::FieldAccess[@Name = 'length'] or ancestor::MethodCall[ArgumentList/* or @MethodName = ('length', 'size')]
+          [not(@MethodName = ('get', 'min', 'max', 'toIntExact'))][1][not(@MethodName = ('subList', 'partition'))]])]/@Name = ancestor::ForStatement/ForInit//VariableId/@Name],
     $bound := $elements/parent::ArgumentList/parent::MethodCall | $stepped | $taking,
     $chunks := $bound | $bound/*[1]/descendant-or-self::MethodCall
       | //MethodCall[exists(*[1]/descendant-or-self::MethodCall intersect $bound)],
@@ -4696,10 +4698,11 @@ let $searches := ('contains', 'remove', 'removeFirstOccurrence', 'removeLastOccu
                      or exists($side/self::VariableAccess[@Name = $sizes])))
                  and empty(*[1]/self::NumericLiteral[@Image = ('0', '1')])])
     },
+    $enums := //EnumDeclaration/@SimpleName,
     $few := function($id, $name) {
       exists(($declaredType($id) | $values($id, $name)/self::ConstructorCall/ClassType)/TypeArguments/ClassType
         [pmd-java:typeIsExactly('java.lang.Class') or pmd-java:typeIs('java.lang.Enum')
-         or @SimpleName = //EnumDeclaration/@SimpleName])
+         or @SimpleName = $enums])
     },
     $candidates := (//MethodCall[@MethodName = $searches][ArgumentList/@Size = 1]
                     | //MethodReference[@MethodName = 'contains'])

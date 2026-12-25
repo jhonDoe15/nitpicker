@@ -2223,15 +2223,19 @@ remove it. The same rules run on every preset whose column in the
   a job that most of the package does with another one, such as Day.js beside date-fns.
 - `list-item-fetch` (TypeScript and JavaScript): a list whose rows each ask TanStack Query or SWR for
   their own entry's data, often several components down, so 100 rows send 100 requests.
-- `undefined-client-env` (TypeScript and JavaScript): code that runs in the browser of a Next.js or Vite app
-  and reads an environment variable that the bundler leaves undefined there, often in a shared module that
-  a client component imports.
+- `undefined-client-env` (TypeScript and JavaScript): code that runs in the browser of a Next.js, Vite or Create
+  React App and reads an environment variable that the bundler leaves undefined there, often in a shared module
+  that a client component imports.
 - `server-action-without-auth` (TypeScript and JavaScript): a Next.js server action that updates or deletes the
   record whose id it is given without asking who is signed in, in an app where most writing actions ask. A change
   that the action leaves to a helper is not followed.
 - `stale-prop-copy` (TypeScript and JavaScript): a React component that copies a prop into its own state, where
   the parent can pick another value while the component stays on screen without a `key`, so an edit form goes on
   showing, and saving, the first record.
+- `overwritten-optional-spread` (TypeScript and JavaScript): two optional spreads in one object that set the same
+  key to two halves of one condition, such as the start and the end of a period, so only the last one is left.
+- `overwritten-merge` (TypeScript and JavaScript): a value made from `options.headers` or `props.className` that
+  `...options` or `{...props}` after it sets again, so what was merged in is thrown away.
 - `lossy-json-type` (TypeScript): a value read with `.json()` or `JSON.parse` whose declared type has a `Date`,
   `Map` or `Set` in it, which JSON cannot hold, so the first method called on it throws.
 - `rescanned-stream-text` (TypeScript and JavaScript): a message of a child process, socket or file that is

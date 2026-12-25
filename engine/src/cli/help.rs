@@ -186,6 +186,10 @@ nitpicker-engine no-imported-state-change --out <file> --project <folder> --file
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
     internal("rescanned-stream-text", "messages of a stream that are searched or copied again for every chunk", "\
 nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>"),
+    internal("overwritten-merge", "merged values that the options spread after them replace", "\
+nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>"),
+    internal("overwritten-optional-spread", "optional filters of which only the last one counts", "\
+nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\

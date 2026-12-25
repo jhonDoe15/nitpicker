@@ -69,7 +69,10 @@ function walk(search: Search, start: string): void {
   const agenda = [...trail];
   for (const visit of agenda) {
     step(search, trail, visit);
-    agenda.push(...trail.slice(-1));
+    const top = trail.at(-1);
+    if (top !== undefined) {
+      agenda.push(top);
+    }
   }
 }
 

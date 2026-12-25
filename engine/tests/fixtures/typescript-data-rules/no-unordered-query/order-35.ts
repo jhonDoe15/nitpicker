@@ -1,0 +1,7 @@
+import { Kysely } from 'kysely';
+export async function f1(db, kind, n) { const rows = await db.selectFrom("job").selectAll().where((eb) => eb("seen", "=", false)).limit(100).execute(); await db.updateTable("job").set((eb) => ({ seen: true })).where("id", "in", rows.map((row) => row.id)).execute(); }
+export async function f2(db, kind, n) { const rows = await db.selectFrom("job").selectAll().where((eb) => { log(eb); return eb("on", "=", n); }).limit(100).execute(); await db.updateTable("job").set("seen", true).where("id", "in", rows.map((row) => row.id)).execute(); }
+export async function f3(db, kind, n) { let query = db.selectFrom("job").selectAll(); if (n) { query = query.where("seen", "=", false); } const rows = await query.limit(100).execute(); await db.updateTable("job").set({ seen: true }).where("id", "in", rows.map((row) => row.id)).execute(); }
+export async function f4(db, kind, n) { await db.deleteFrom("job").where("id", "in", (eb) => eb.selectFrom("job").select("id").where("at", "<", n).limit(500)).execute(); }
+export async function f5(db, kind, n) { const rows = await db.selectFrom("job").selectAll().where("kind", "=", kind).limit(100).execute(); await db.updateTable("job").set({ seen: true }).where("id", "in", rows.map((row) => row.id)).execute(); }
+export async function f6(db, kind, n) { const row = await executeTakeFirst(db.selectFrom("job").selectAll().limit(1)); return !!row; }

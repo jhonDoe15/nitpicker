@@ -1,0 +1,200 @@
+{
+  "id": "overwritten-optional-spread",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 13,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "export-one-spread-for-each-date",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "0880f75faa9e",
+          "rule": "overwritten-optional-spread",
+          "file": "src/app/api/export/leads/route.ts",
+          "line": 44,
+          "message": "`createdAt` keeps only its last value, so `gte` is lost when both `startDate` and `endDate` are given and only `lte` counts. Put both into one value: `...((startDate || endDate) && { createdAt: { ...(startDate && { gte: startDate }), ...(endDate && { lte: endDate }) } })`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "audit-log",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "f8789c6cc7a8",
+          "rule": "overwritten-optional-spread",
+          "file": "src/lib/observability/audit.ts",
+          "line": 72,
+          "message": "`createdAt` keeps only its last value, so `gte` is lost when both `startDate` and `endDate` are given and only `lte` counts. Put both into one value: `...((startDate || endDate) && { createdAt: { ...(startDate && { gte: startDate }), ...(endDate && { lte: endDate }) } })`.",
+          "verdict": "true"
+        },
+        {
+          "key": "ab292b670104",
+          "rule": "overwritten-optional-spread",
+          "file": "src/lib/observability/audit.ts",
+          "line": 105,
+          "message": "`createdAt` keeps only its last value, so `gte` is lost when both `startDate` and `endDate` are given and only `lte` counts. Put both into one value: `...((startDate || endDate) && { createdAt: { ...(startDate && { gte: startDate }), ...(endDate && { lte: endDate }) } })`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "dashboard-sums",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "a4eda30173ab",
+          "rule": "overwritten-optional-spread",
+          "file": "actions/dashboard.ts",
+          "line": 80,
+          "message": "`saleDate` keeps only its last value, so `gte` is lost when both `dateFrom` and `dateTo` are given and only `lte` counts. Put both into one value: `...((dateFrom || dateTo) && { saleDate: { ...(dateFrom && { gte: dateFrom }), ...(dateTo && { lte: dateTo }) } })`.",
+          "verdict": "true"
+        },
+        {
+          "key": "45597d1b480e",
+          "rule": "overwritten-optional-spread",
+          "file": "actions/dashboard.ts",
+          "line": 112,
+          "message": "`purchaseDate` keeps only its last value, so `gte` is lost when both `dateFrom` and `dateTo` are given and only `lte` counts. Put both into one value: `...((dateFrom || dateTo) && { purchaseDate: { ...(dateFrom && { gte: dateFrom }), ...(dateTo && { lte: dateTo }) } })`.",
+          "verdict": "true"
+        },
+        {
+          "key": "21b3d40a0aac",
+          "rule": "overwritten-optional-spread",
+          "file": "actions/dashboard.ts",
+          "line": 190,
+          "message": "`date` keeps only its last value, so `gte` is lost when both `dateFrom` and `dateTo` are given and only `lte` counts. Put both into one value: `...((dateFrom || dateTo) && { date: { ...(dateFrom && { gte: dateFrom }), ...(dateTo && { lte: dateTo }) } })`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "fee-services",
+      "kind": "sample",
+      "total": 5,
+      "findings": [
+        {
+          "key": "de72672d6752",
+          "rule": "overwritten-optional-spread",
+          "file": "server/src/services/fee/analytics.service.ts",
+          "line": 69,
+          "message": "`issuedAt` keeps only its last value, so `gte` is lost when both `from` and `to` are given and only `lte` counts. Put both into one value: `...((from || to) && { issuedAt: { ...(from && { gte: from }), ...(to && { lte: to }) } })`.",
+          "verdict": "true"
+        },
+        {
+          "key": "7ff1f2f862b0",
+          "rule": "overwritten-optional-spread",
+          "file": "server/src/services/fee/analytics.service.ts",
+          "line": 118,
+          "message": "`paidAt` keeps only its last value, so `gte` is lost when both `from` and `to` are given and only `lte` counts. Put both into one value: `...((from || to) && { paidAt: { ...(from && { gte: from }), ...(to && { lte: to }) } })`.",
+          "verdict": "true"
+        },
+        {
+          "key": "5ed8120ae3ca",
+          "rule": "overwritten-optional-spread",
+          "file": "server/src/services/fee/analytics.service.ts",
+          "line": 180,
+          "message": "`paidAt` keeps only its last value, so `gte` is lost when both `from` and `to` are given and only `lte` counts. Put both into one value: `...((from || to) && { paidAt: { ...(from && { gte: from }), ...(to && { lte: to }) } })`.",
+          "verdict": "true"
+        },
+        {
+          "key": "94aff6ee8095",
+          "rule": "overwritten-optional-spread",
+          "file": "server/src/services/fee/analytics.service.ts",
+          "line": 345,
+          "message": "`paidAt` keeps only its last value, so `gte` is lost when both `from` and `to` are given and only `lte` counts. Put both into one value: `...((from || to) && { paidAt: { ...(from && { gte: from }), ...(to && { lte: to }) } })`.",
+          "verdict": "true"
+        },
+        {
+          "key": "89a78ef2b150",
+          "rule": "overwritten-optional-spread",
+          "file": "server/src/services/fee/refund.service.ts",
+          "line": 196,
+          "message": "`createdAt` keeps only its last value, so `gte` is lost when both `from` and `to` are given and only `lte` counts. Put both into one value: `...((from || to) && { createdAt: { ...(from && { gte: from }), ...(to && { lte: to }) } })`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "bank-transactions",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c9b09bd2d5d2",
+          "rule": "overwritten-optional-spread",
+          "file": "lib/actions/transactions.ts",
+          "line": 81,
+          "message": "`date` keeps only its last value, so `gte` is lost when both `dateFrom` and `dateTo` are given and only `lte` counts. Put both into one value: `...((dateFrom || dateTo) && { date: { ...(dateFrom && { gte: new Date(dateFrom) }), ...(dateTo && { lte: new Date(new Date(dateTo).setHours(23, 59, 59, 999)) }) } })`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "shipment-lists",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "8ac4334a5141",
+          "rule": "overwritten-optional-spread",
+          "file": "src/infra/mongoDB/repositories/shipment.repository.ts",
+          "line": 51,
+          "message": "`$or` keeps only its last value, so the first list is lost when both `searchHub` and `agency` are given and only the second counts. Put both into one `$and` list, so that both count.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

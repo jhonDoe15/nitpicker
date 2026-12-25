@@ -565,6 +565,10 @@
                         "structure/lossy-json-type",
                         "rescanned-stream-text",
                         "structure/rescanned-stream-text",
+                        "overwritten-optional-spread",
+                        "structure/overwritten-optional-spread",
+                        "overwritten-merge",
+                        "structure/overwritten-merge",
                         "no-imported-state-change",
                         "skipped-request-validation",
                         "structure/skipped-request-validation"
@@ -1830,6 +1834,8 @@
                     "stale-prop-copy",
                     "lossy-json-type",
                     "rescanned-stream-text",
+                    "overwritten-optional-spread",
+                    "overwritten-merge",
                     "no-imported-state-change",
                     "skipped-request-validation"
                   ]
@@ -2140,6 +2146,8 @@
                     "stale-prop-copy",
                     "lossy-json-type",
                     "rescanned-stream-text",
+                    "overwritten-optional-spread",
+                    "overwritten-merge",
                     "no-imported-state-change",
                     "skipped-request-validation"
                   ]
@@ -2301,6 +2309,10 @@
                           "structure/lossy-json-type",
                           "rescanned-stream-text",
                           "structure/rescanned-stream-text",
+                          "overwritten-optional-spread",
+                          "structure/overwritten-optional-spread",
+                          "overwritten-merge",
+                          "structure/overwritten-merge",
                           "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
@@ -2718,6 +2730,10 @@
                           "structure/lossy-json-type",
                           "rescanned-stream-text",
                           "structure/rescanned-stream-text",
+                          "overwritten-optional-spread",
+                          "structure/overwritten-optional-spread",
+                          "overwritten-merge",
+                          "structure/overwritten-merge",
                           "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
@@ -3029,6 +3045,7 @@
                             "effects/StaticIoAccess",
                             "effects/EntityReloadedAfterBulkUpdate",
                             "effects/AsyncReadBeforeCommit",
+                            "effects/LostUpdate",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
@@ -4282,6 +4299,10 @@
         "structure/lossy-json-type",
         "rescanned-stream-text",
         "structure/rescanned-stream-text",
+        "overwritten-optional-spread",
+        "structure/overwritten-optional-spread",
+        "overwritten-merge",
+        "structure/overwritten-merge",
         "no-imported-state-change",
         "skipped-request-validation",
         "structure/skipped-request-validation"

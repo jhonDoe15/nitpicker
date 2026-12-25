@@ -174,6 +174,16 @@ function searchesOneByte(
   return typeof separator === 'string' && separator.length === 1 && separator <= '\x7f';
 }
 
+function isOneByteSearch(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  call: TSESTree.Node | undefined,
+  rawChunk: boolean,
+): boolean {
+  return (
+    call?.type === AST_NODE_TYPES.CallExpression && searchesOneByte(sourceCode, call, rawChunk)
+  );
+}
+
 function matchedUse(
   sourceCode: Readonly<TSESLint.SourceCode>,
   text: TSESTree.Node,
@@ -184,8 +194,7 @@ function matchedUse(
   if (node === undefined || method === undefined) {
     return undefined;
   }
-  return PLAIN_SEARCHES.has(method) &&
-    searchesOneByte(sourceCode, node.parent as TSESTree.CallExpression, rawChunk)
+  return PLAIN_SEARCHES.has(method) && isOneByteSearch(sourceCode, node.parent, rawChunk)
     ? undefined
     : { kind: 'matched', node, method };
 }

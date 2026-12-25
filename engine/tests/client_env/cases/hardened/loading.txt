@@ -1,0 +1,275 @@
+=== a_loose_check_against_null_also_finds_undefined
+--- lib/a.ts
+if (process.env.API_URL != null && !process.env.API_URL.startsWith('https')) throw new Error('unsafe');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== an_undefined_argument_takes_the_default
+--- lib/a.ts
+function port(value = '3000') { if (!value) throw new Error('no port'); return Number(value); }
+export const p = port(process.env.PORT_NUMBER);
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_parameter_that_is_set_again_has_another_value
+--- lib/a.ts
+function port(value?: string) { value = value || '3000'; if (!value) throw new Error('no port'); return Number(value); }
+export const p = port(process.env.PORT_NUMBER);
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== an_async_function_rejects_instead_of_stopping_the_module
+--- lib/a.ts
+async function connect() { if (!process.env.QUEUE_URL) throw new Error('no queue'); return fetch(process.env.QUEUE_URL); }
+export const ready = connect().catch(() => null);
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_schema_that_was_changed_wants_other_names
+--- lib/a.ts
+import { z } from 'zod';
+const all = z.object({ DATABASE_URL: z.string(), NODE_ENV: z.string() });
+export const one = all.omit({ DATABASE_URL: true }).parse(process.env);
+export const two = all.pick({ NODE_ENV: true }).parse(process.env);
+export const three = all.extend({ DATABASE_URL: z.string().optional() }).parse(process.env);
+export const four = z.object({ MAIL_HOST: z.string().or(z.undefined()) }).parse(process.env);
+export const five = z.object({ SMS_HOST: z.string() }).catch({ SMS_HOST: '' }).parse(process.env);
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_flag_that_skips_the_check_is_not_what_is_missing
+--- lib/a.ts
+if (!process.env.SKIP_CHECKS) {
+  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set'); //~ DATABASE_URL
+}
+export const size = 20;
+--- lib/b.ts
+if (process.env.VERCEL_ENV !== 'preview' && !process.env.AUTH_SECRET) throw new Error('AUTH_SECRET'); //~ AUTH_SECRET
+export const color = 'red';
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+import { color } from '../lib/b';
+export const View = () => <p>{size}{color}</p>;
+=== a_loop_over_required_names_throws_for_the_first
+--- lib/a.ts
+const required = ['DATABASE_URL', 'AUTH_SECRET'];
+for (const name of required) {
+  if (!process.env[name]) throw new Error(name); //~ DATABASE_URL
+}
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== one_check_of_two_names_is_one_crash
+--- lib/a.ts
+const url = process.env.SUPABASE_URL; //~ SUPABASE_URL
+const key = process.env.SUPABASE_KEY;
+if (!url || !key) throw new Error('not set');
+export const client = [url, key];
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_variable_that_the_module_sets_itself_is_there
+--- lib/a.ts
+process.env.TZ_NAME = process.env.TZ_NAME || 'UTC';
+if (!process.env.TZ_NAME) throw new Error('no zone');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_public_name_that_a_helper_looks_up_stops_the_module
+--- lib/a.ts
+const need = (name: string) => { const value = process.env[name]; if (!value) throw new Error(name); return value; };
+export const url = need('NEXT_PUBLIC_API'); //~ NEXT_PUBLIC_API
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== what_functions_do_does_not_run_on_load
+--- lib/a.ts
+import { cache } from 'react';
+const handlers = { a: () => { if (!process.env.A_KEY) throw new Error('a'); } };
+export const lazy = new Proxy({}, { get: () => { if (!process.env.B_KEY) throw new Error('b'); return 1; } });
+export const once = cache(() => { if (!process.env.C_KEY) throw new Error('c'); return 1; });
+export const size = Object.keys(handlers).length;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== values_used_with_care_on_load_are_fine
+--- lib/a.ts
+export const a = (process.env.ADMINS || '').split(',');
+export const b = process.env.EDITORS?.split(',').map((each) => each.trim());
+export const c = process.env.SITE_URL ? new URL(process.env.SITE_URL) : null;
+export const d = process.env.X_URL && new URL(process.env.X_URL);
+export const e = new URL('/a', process.env.BASE_ADDRESS ?? 'https://example.com');
+export const f = Boolean(process.env.F_FLAG) && process.env.F_FLAG!.trim();
+export const g = String(process.env.G_FLAG).toLowerCase();
+export const h = `${process.env.H_FLAG}`.trim();
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== checks_that_only_a_server_makes_are_fine_in_any_wording
+--- lib/a.ts
+const canUseDOM = !!(typeof window !== 'undefined' && window.document);
+if (!canUseDOM && !process.env.A_KEY) throw new Error('a');
+if (!process.env.B_KEY && typeof window === 'undefined') throw new Error('b');
+if (!('window' in globalThis) && !process.env.C_KEY) throw new Error('c');
+if (typeof globalThis.window === 'undefined' && !process.env.D_KEY) throw new Error('d');
+if (process.env.NEXT_RUNTIME === 'nodejs' && !process.env.E_KEY) throw new Error('e');
+if (typeof document === 'undefined') { if (!process.env.F_KEY) throw new Error('f'); }
+if (!process.env.G_KEY && process.env.NODE_ENV === 'production') throw new Error('g');
+if (globalThis.window === undefined && !process.env.H_KEY) throw new Error('h');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_helper_that_leaves_in_the_browser_is_fine
+--- lib/a.ts
+function check(name: string) {
+  if (typeof window !== 'undefined') return '';
+  const value = process.env[name];
+  if (!value) throw new Error(name);
+  return value;
+}
+export const key = check('STRIPE_KEY');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== an_error_that_is_caught_is_fine
+--- lib/a.ts
+function safe<T>(run: () => T) { try { return run(); } catch { return null; } }
+export const url = safe(() => new URL(process.env.SITE_URL!));
+export let other: URL | null = null;
+try { other = new URL(process.env.OTHER_URL!); } catch (error) { console.error(error); }
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_schema_of_many_names_is_one_crash
+--- lib/env.ts
+import { z } from 'zod';
+export const env = z.object({ A_URL: z.string(), B_URL: z.string(), C_URL: z.string() }).parse(process.env); //~ A_URL
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/env';
+export const View = () => <p>{size}</p>;
+=== lists_of_required_names_are_walked
+--- lib/a.ts
+const missing = ['DATABASE_URL', 'AUTH_SECRET'].filter((name) => !process.env[name]); //~ DATABASE_URL
+if (missing.length > 0) throw new Error(`Missing: ${missing.join(', ')}`);
+--- lib/b.ts
+['MAIL_KEY'].forEach((name) => {
+  if (!process.env[name]) throw new Error(name); //~ MAIL_KEY
+});
+--- lib/c.ts
+const names = ['SMS_KEY'];
+if (!names.every((name) => process.env[name])) throw new Error('not set'); //~ SMS_KEY
+--- lib/d.ts
+export const need = (...names: string[]) => { for (const name of names) { if (!process.env[name]) throw new Error(name); } };
+need('PUSH_KEY'); //~ PUSH_KEY
+--- app/view.tsx
+'use client';
+import '../lib/a';
+import '../lib/b';
+import '../lib/c';
+import '../lib/d';
+export const View = () => <p>a</p>;
+=== lists_that_do_not_stop_the_module_are_fine
+--- lib/a.ts
+for (const name of ['CACHE_URL', 'QUEUE_URL']) {
+  if (name === 'CACHE_URL' || name === 'QUEUE_URL') continue;
+  if (!process.env[name]) throw new Error(name);
+}
+const missing = ['MAIL_KEY'].filter((name) => !process.env[name]);
+if (missing.length > 1) throw new Error('all are missing');
+if (missing.length) console.warn(missing);
+for (const name of ['TRACE_URL']) {
+  if (isOptional(name)) break;
+  if (!process.env[name]) throw new Error(name);
+}
+const any = ['A_KEY', 'NODE_ENV'].some((name) => process.env[name]);
+if (!any) throw new Error('none');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== an_optional_chain_ends_where_the_value_is_missing
+--- lib/a.ts
+export const first = process.env.A_URL?.trim().split(',').length;
+export const second = (process.env.B_URL as any)?.a.b.c;
+if (!process.env.C_URL?.trim()) throw new Error('C_URL'); //~ C_URL
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== an_awaited_rejection_stops_the_module
+--- lib/a.ts
+import { z } from 'zod';
+async function connect() { if (!process.env.QUEUE_URL) throw new Error('no queue'); } //~ QUEUE_URL
+await connect();
+export const settings = await z.object({ MAIL_KEY: z.string() }).parseAsync(process.env); //~ MAIL_KEY
+export const later = z.object({ SMS_KEY: z.string() }).parseAsync(process.env);
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== an_object_that_is_filled_later_is_not_judged_by_its_start
+--- lib/a.ts
+const settings = { url: process.env.API_URL, site: process.env.SITE_URL };
+settings.url ||= 'https://a.example.com';
+export const url = new URL(settings.url);
+const both = { site: process.env.SITE_URL, ...defaults };
+export const site = new URL(both.site);
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;
+=== a_crash_is_reported_once_with_everything_its_check_wants
+--- lib/env.ts
+import { z } from 'zod';
+const parsed = z.object({ A_URL: z.string(), B_URL: z.string().optional(), C_URL: z.string() }).safeParse(process.env); //~ A_URL
+if (!parsed.success) throw new Error('not set');
+export const env = parsed.data;
+--- app/view.tsx
+'use client';
+import { env } from '../lib/env';
+export const View = () => <p>{env.A_URL}{env.B_URL}{env.C_URL}</p>;
+=== the_browser_values_a_check_names_are_there
+--- lib/a.ts
+if (typeof navigator === 'undefined' && !process.env.A_KEY) throw new Error('a');
+if (typeof self === 'undefined' && !process.env.B_KEY) throw new Error('b');
+if (!globalThis.document && !process.env.C_KEY) throw new Error('c');
+if (typeof window === 'object' && !process.env.D_KEY) throw new Error('d'); //~ D_KEY
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;

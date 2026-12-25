@@ -791,6 +791,9 @@ Date.now()`). Not reported when anything else varies: a `randomUUID()`, `Math.ra
   the key never references (directly or through a local variable). Parameters named or typed as a logger, abort
   signal or context, tokens and credentials, parameters that are only called, and parameters only passed to
   logging are left out, and so is a module-level cache that the same file clears with `.clear()`.
+  With `cache.get(namespace, key)` and `cache.set(namespace, key, value)` both arguments are the key. A value that is
+  built from the entry that was read (`{ ...known, data }`) is an item that changes, not a cached result, and is not
+  reported, unless a newly computed value stands beside the old part; `known ?? compute(data)` still is.
   Allowed form: every input of the computation is part of the key
   (`` `${base}:${variant}:${table ?? ''}` ``, `['preview', environmentId, slug]`).
 - `nitpicker/no-listen-on-all-interfaces`: a local callback or companion server that calls `listen` without a host, which
