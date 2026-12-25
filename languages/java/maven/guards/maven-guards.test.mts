@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { argumentFileToken } from '../../builds/javac/javac-options.mts';
 import { processorTool } from '../errorprone/maven-errorprone.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { lintPlan, runGuards } from './maven-guards.mts';
 
@@ -276,7 +275,7 @@ describe('lintPlan processor path', () => {
   it('takes only the configured processors when the pom names some', () => {
     const compiler = { processorPaths: ['org.projectlombok:lombok:1.18.30'] };
     const tools: Record<string, string[]> = {};
-    const name = textOf(fieldOf(callUntyped(processorTool, compiler), 'name'));
+    const name = textOf(fieldOf(processorTool(compiler), 'name'));
     tools[name] = ['/m2/lombok-processor.jar'];
 
     expect(plan(compiler, tools)).toEqual(['/m2/lombok-processor.jar']);

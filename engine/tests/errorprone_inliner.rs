@@ -2,6 +2,8 @@
 //! information a class file names no parameters, so Error Prone (and the engine) leave uses of members that take
 //! some alone. The rows come from Error Prone 2.50.0 run on the same sources and classes
 //! (`tests/expected/errorprone-inliner-classpath.json`).
+mod handed;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -34,7 +36,7 @@ fn library(case: &str, options: &[&str]) -> PathBuf {
 /// The engine's findings for the check, and the files it hands back, on `dir` with the class folder.
 fn run(dir: &Path, classes: &Path, case: &str) -> (Vec<Row>, Vec<String>) {
     let out = unique(case).with_extension("json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(dir)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
@@ -54,9 +56,8 @@ fn run(dir: &Path, classes: &Path, case: &str) -> (Vec<Row>, Vec<String>) {
         .map(|finding| (file(finding), finding["line"].as_u64().expect("line"), finding["column"].as_u64().expect("column"), finding["message"].as_str().expect("message").to_string()))
         .collect();
     rows.sort();
-    let mut handed: Vec<String> = findings.iter().filter(|finding| finding["rule"] == "_HandBack").map(file).collect();
-    handed.sort();
-    (rows, handed)
+    let handed: BTreeSet<String> = handed::handed_back(&report, &prefix).into_iter().map(|(file, _)| file).collect();
+    (rows, handed.into_iter().collect())
 }
 
 fn expected(key: &str) -> Vec<Row> {

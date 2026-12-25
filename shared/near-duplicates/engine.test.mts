@@ -15,6 +15,7 @@ function summary(findings: readonly NearFinding[]) {
 }
 
 const LONE = '\uD83D';
+const LAST_CHARACTER = '\u{10FFFF}';
 const MARKED = [
   `function markLeft(text) {\n  const mark = '${LONE}';\n  let result = '';\n  for (const part of text.split(',')) {`,
   `    if (part.length > 0) {\n      result = result + mark + part.trim() + '${LONE}x';\n    }\n  }`,
@@ -123,8 +124,13 @@ describe('finding near-duplicate functions', () => {
     expect(finding?.rewritten).toBe(true);
   });
 
-  it('finds the same pairs whether or not the engine searches, even in text with lone surrogates', () => {
-    const source = `${FIXTURE}\n\n${MARKED}\n\n${MARKED.replace('markLeft', 'markRight')}`;
+  it.each([
+    ['a lone surrogate', LONE],
+    ['the last character of Unicode', LAST_CHARACTER],
+    ['the last character after a lone surrogate', `${LONE}${LAST_CHARACTER}`],
+  ])('finds the same pairs whether or not the engine searches, with %s', (_name, mark) => {
+    const marked = MARKED.replaceAll(LONE, mark);
+    const source = `${FIXTURE}\n\n${marked}\n\n${marked.replace('markLeft', 'markRight')}`;
     const units = javascriptUnits(source, { file: 'copies.js' });
     const found = findNearDuplicates(units);
     const inNode = withJavascriptOracle(() => findNearDuplicates(units));

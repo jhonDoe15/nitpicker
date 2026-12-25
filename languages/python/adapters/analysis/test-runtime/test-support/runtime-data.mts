@@ -1,5 +1,5 @@
 import { evaluateTestRuntime } from '../../../../../../shared/rules/test-runtime/evaluate.mts';
-import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { analyzePythonTestRuntime } from '../python-test-runtime.mts';
 import { JSON_NULL } from '../../typed/json-null.mts';
 import type {
@@ -22,20 +22,7 @@ export type AnalyzeRequest = {
   readonly runner?: string | undefined;
   readonly options?: RuntimeOptions | undefined;
 };
-type Row = Readonly<Record<string, unknown>>;
-type TestEntry = {
-  readonly test: string;
-  readonly category: string;
-  readonly directProductionModules: unknown;
-  readonly runtimeProductionModules: unknown;
-  readonly subprocessBridges: unknown;
-};
-type TestRuntimeReport = {
-  readonly findings: readonly Row[];
-  readonly tests: readonly TestEntry[];
-  readonly exclusions: unknown;
-  readonly summary: Row;
-};
+type TestRuntimeReport = ReturnType<typeof analyzePythonTestRuntime>;
 type FixtureEntry = { name: string; autouse: boolean; requests: readonly string[] };
 const NO_MODULE = JSON_NULL;
 
@@ -94,16 +81,6 @@ export function fixture(
   return { name, autouse, requests };
 }
 
-function testEntryOf(entry: unknown): TestEntry {
-  return {
-    test: textOf(fieldOf(entry, 'test')),
-    category: textOf(fieldOf(entry, 'category')),
-    directProductionModules: fieldOf(entry, 'directProductionModules'),
-    runtimeProductionModules: fieldOf(entry, 'runtimeProductionModules'),
-    subprocessBridges: fieldOf(entry, 'subprocessBridges'),
-  };
-}
-
 export function analyze({
   others,
   modules = [SERVICE, CLIENT],
@@ -112,20 +89,14 @@ export function analyze({
   runner = 'pytest',
   options,
 }: AnalyzeRequest): TestRuntimeReport {
-  return runtimeReport(
-    Reflect.apply(analyzePythonTestRuntime, undefined, [
-      { modules, others, imports, literals, options: options ?? OPTIONS, runner },
-    ]),
-  );
-}
-
-function runtimeReport(report: unknown): TestRuntimeReport {
-  return {
-    findings: listOf(fieldOf(report, 'findings')).map(fieldsOf),
-    tests: listOf(fieldOf(report, 'tests')).map(testEntryOf),
-    exclusions: fieldOf(report, 'exclusions'),
-    summary: fieldsOf(fieldOf(report, 'summary')),
-  };
+  return analyzePythonTestRuntime({
+    modules,
+    others,
+    imports,
+    literals,
+    options: options ?? OPTIONS,
+    runner,
+  });
 }
 
 export function categories(report: TestRuntimeReport): Record<string, string> {

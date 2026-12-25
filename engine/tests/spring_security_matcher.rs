@@ -6,7 +6,6 @@ fn lines() -> Vec<(String, u64)> {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/securitymatchers");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-matchers-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(fixtures)
         .args(["--rules", "SpringSecurityShadowedMatcher", "--out"])
         .arg(&out)

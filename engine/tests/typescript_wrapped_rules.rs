@@ -2,6 +2,7 @@
 //! compares the findings with what the ESLint-plugin rules reported for the same files with the same options. Each
 //! expected file comes from `parity/typescript-lint-expected.mts <list> <out> <rule> "$(cat options-<set>.json)"`
 //! run for each rule on its fixture, the rows of both rules together.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -33,10 +34,10 @@ fn engine_rows(set: &str) -> Vec<Row> {
     for (rule, file) in RULES {
         let list = std::env::temp_dir().join(format!("nitpicker-engine-wrapped-{set}-{rule}-{}.tsv", std::process::id()));
         std::fs::write(&list, format!("{}\t{file}\t{}", fixtures.join(file).display(), setting(rule, &options))).expect("list");
-        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", rule, "--files"]).arg(&list).output().expect("engine runs");
+        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", rule, "--files"]).arg(&list).output().expect("engine runs");
         let _ = std::fs::remove_file(&list);
         assert!(output.status.success());
-        rows.extend(serde_json::from_slice::<Vec<Row>>(&output.stdout).expect("json"));
+        rows.extend(lint_rows::rows(&output.stdout));
     }
     sorted(rows)
 }

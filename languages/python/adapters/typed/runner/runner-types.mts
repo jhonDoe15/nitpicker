@@ -1,3 +1,5 @@
+import type { SpawnFunction } from '../../execution/typed/process-types.mts';
+import type { ToolContextOptions } from '../context/tool-context-types.mts';
 import type { ExceptionEntry } from '../../configuration/python-exceptions.mts';
 import type { IngestedFinding, ReportPolicy } from '../report/report-types.mts';
 
@@ -10,11 +12,10 @@ export type RunnerPolicy = ReportPolicy & {
   readonly exclude?: readonly string[];
   readonly duplicateSkippedFolders?: unknown;
   readonly quick?: unknown;
-  readonly conventions?: unknown;
-  readonly policyRoot?: unknown;
-  readonly toolPrecedence?: unknown;
+  readonly conventions?: Readonly<Record<string, unknown>> | undefined;
+  readonly policyRoot?: string | undefined;
+  readonly toolPrecedence?: ToolContextOptions['toolPrecedence'];
   readonly mutationScope?: unknown;
-  readonly baselineMovesFile?: string | undefined;
 };
 
 export type RunnerOptions = {
@@ -22,11 +23,11 @@ export type RunnerOptions = {
   readonly liveRoot: string;
   readonly settings: RunnerSettings;
   readonly policy: RunnerPolicy;
-  readonly spawn?: unknown;
+  readonly spawn?: SpawnFunction | undefined;
 };
 
 export type RunnerReport = {
-  readonly findings: IngestedFinding[];
+  readonly findings: readonly IngestedFinding[];
   readonly [section: string]: unknown;
 };
 

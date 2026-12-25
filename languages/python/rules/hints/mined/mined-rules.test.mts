@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeRuleFinding } from '../../typed/rule-hint-views.mts';
+import { describeRuleFinding } from '../../rule-hints.mts';
 
 describe('mined rule messages', () => {
   it.each([

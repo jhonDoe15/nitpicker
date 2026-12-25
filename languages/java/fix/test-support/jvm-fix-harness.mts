@@ -8,9 +8,7 @@ import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files
 import { fixWorkingTree } from '../../../../core/fix/run-fix.mts';
 import type { FixOutcome } from '../../../../core/fix/typed/fix-types.mts';
 import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
-import { linkSentence as untypedLinkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
 import type { FakeJvmTools, RecordedLaunch } from './fake-jvm-tools.mts';
 import { javaFixOptions } from './fix-options.mts';
 
@@ -31,10 +29,6 @@ type FixPolicy = {
   readonly config?: object;
   readonly selectedRules?: readonly string[];
 };
-
-export function linkSentence(key: string): string {
-  return textOf(callUntyped(untypedLinkSentence, key));
-}
 
 export function fixCache(): string {
   return temporaryRoot('nitpicker-fix-cache-');

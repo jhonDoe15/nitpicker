@@ -121,13 +121,17 @@ describe('near-duplicate over near-duplicate units', () => {
     ].filter(({ name, file }) => name !== 'readUri' || file === FILE);
     const excepted = (rule: string, file?: string) => rule === RULE && file === 'src/url.js';
 
-    const pair = `${RULE}:${FILE}#readUri|src/url.js#readUrl`;
     const identities = findings(units).map(({ identity }) => identity);
 
-    expect(identities.filter((identity) => identity === pair)).toEqual([pair]);
-    expect(findings(units, excepted).map(({ identity }) => identity)).toEqual(
-      identities.filter((identity) => !identity.includes('src/url.js')),
-    );
+    expect(identities.filter((identity) => identity.includes('src/url.js#readUrl'))).toEqual([
+      `${RULE}:${FILE}#readUri|${FILE}#readUrl|src/url.js#readUrl`,
+    ]);
+    expect(findings(units, excepted).map(({ identity }) => identity)).toEqual([
+      `${RULE}:${FILE}#addWeights|${FILE}#sumWeights`,
+      `${RULE}:${FILE}#alignBottom|${FILE}#alignTop`,
+      `${RULE}:${FILE}#jwkMiddleware|${FILE}#jwtMiddleware`,
+      `${RULE}:${FILE}#readUri|${FILE}#readUrl`,
+    ]);
   });
 
   it('leaves large copies that differ in names and literals to the clone analyzer, not rewritten ones', () => {

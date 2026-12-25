@@ -101,6 +101,7 @@ const SAMPLES: readonly (readonly [string, Sample])[] = [
     },
   ],
   ['LostUpdate', { method: METHOD, value: '<Entity>.<number>', library: 'jpa', reason: 'none' }],
+  ['LastDayLeftOut', { method: METHOD, value: '<Entity>.<time>', reason: 'picked' }],
   ['StaticIoAccess', { method: METHOD, holder: HOLDER, kind: 'remote', path: PATH }],
 ];
 function effectsMessage(rule: string, sample: Sample): string {

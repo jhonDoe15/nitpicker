@@ -1,8 +1,11 @@
 //! `nitpicker:polling()`: whether a loop is a worker's polling loop, which runs for the life of the worker rather than
 //! once per item. The effects pass asks the same of bytecode (`effects::flow::loops::Loop::polling`).
+mod stops;
+
 use super::super::eval::Machine;
 use crate::java::context::lifecycle::{signal_owner, worker_body, ATOMIC_FLAG, STOP_SIGNALS, WORKER_STARTS};
 use crate::java::pmd::tree::{Value, ROOT};
+use std::sync::Arc;
 
 pub(super) const LOOPS: &[&str] = &["WhileStatement", "DoStatement", "ForStatement", "ForeachStatement"];
 pub(super) const UNITS: &[&str] = &["MethodDeclaration", "ConstructorDeclaration", "Initializer", "LambdaExpression"];
@@ -11,8 +14,9 @@ const BRANCHES: &[&str] = &["IfStatement", "SwitchStatement", "SwitchExpression"
 impl<'a, 't> Machine<'a, 't> {
     /// The loop runs in a worker body (`run()`, or a lambda handed to an executor or thread) and every way out of it
     /// tests a stop signal: `true`, a boolean field, an `AtomicBoolean` field's `get()`, or a call of
-    /// `context::lifecycle::STOP_SIGNALS`, joined by `!`, `&&` and `||`. A `break` or `return` under a branch in the
-    /// body is a way out the rule cannot read, so such a loop is not polling.
+    /// `context::lifecycle::STOP_SIGNALS`, joined by `!`, `&&` and `||`. A `break` or `return` under an `if` of the
+    /// body itself that has no `else` and tests such a signal is that test written in the body; one under any other
+    /// branch is a way out the rule cannot read, so such a loop is not polling.
     pub fn polling(&self, node: u32) -> bool {
         let kids = &self.tree.nodes[node as usize].children;
         let test = match self.name(node) {
@@ -22,7 +26,7 @@ impl<'a, 't> Machine<'a, 't> {
             _ => return false,
         };
         let Some(body) = kids.iter().copied().find(|kid| Some(*kid) != test) else { return false };
-        self.in_worker(node) && test.is_none_or(|test| self.signal(test, body)) && !self.branch_exit(body)
+        self.in_worker(node) && test.is_none_or(|test| self.signal(test, body)) && self.only_stops(body)
     }
 
     fn enclosing(&self, node: u32, names: &[&str]) -> Option<u32> {
@@ -58,6 +62,12 @@ impl<'a, 't> Machine<'a, 't> {
         }
     }
 
+    /// The name of the flag an `AtomicBoolean`'s `get()` reads.
+    fn read_flag(&self, call: u32) -> Option<Arc<str>> {
+        let receiver = self.tree.nodes[call as usize].children.first().copied()?;
+        self.text_of(receiver, "Name")
+    }
+
     fn signal(&self, node: u32, body: u32) -> bool {
         let kids = &self.tree.nodes[node as usize].children;
         let operator = self.text_of(node, "Operator");
@@ -66,7 +76,7 @@ impl<'a, 't> Machine<'a, 't> {
             ("InfixExpression", Some("&&" | "||")) => kids.iter().all(|kid| self.signal(*kid, body)),
             ("BooleanLiteral", _) => self.flag_of(node, "True"),
             ("VariableAccess" | "FieldAccess", _) => {
-                self.field_kind(node).is_some_and(|(primitive, _)| primitive) && !self.assigned_in(body, self.text_of(node, "Name"))
+                self.field_kind(node).is_some_and(|(primitive, _)| primitive) && !self.text_of(node, "Name").is_some_and(|name| self.writes(body, &name))
             }
             ("MethodCall", _) => {
                 let name = self.text_of(node, "MethodName");
@@ -74,7 +84,7 @@ impl<'a, 't> Machine<'a, 't> {
                 let receiver = kids.first().copied().filter(|first| self.name(*first) != "ArgumentList");
                 let atomic = || receiver.and_then(|receiver| self.field_kind(receiver)).is_some_and(|(_, atomic)| atomic);
                 let jdk = || receiver.and_then(|receiver| self.class_name(self.node_type(receiver))).is_none_or(|owner| signal_owner(&owner));
-                bare && name.is_some_and(|name| (STOP_SIGNALS.contains(&&*name) && jdk()) || (&*name == "get" && atomic()))
+                bare && name.is_some_and(|name| (STOP_SIGNALS.contains(&&*name) && jdk()) || (&*name == "get" && atomic() && !self.read_flag(node).is_some_and(|flag| self.writes(body, &flag))))
             }
             _ => false,
         }
@@ -109,28 +119,4 @@ impl<'a, 't> Machine<'a, 't> {
         None
     }
 
-    fn assigned_in(&self, body: u32, name: Option<std::sync::Arc<str>>) -> bool {
-        self.below(body).any(|node| {
-            matches!(self.name(node), "AssignmentExpression" | "UnaryExpression")
-                && self.tree.nodes[node as usize].children.first().is_some_and(|target| {
-                    matches!(self.name(*target), "VariableAccess" | "FieldAccess") && self.text_of(*target, "Name") == name
-                })
-        })
-    }
-
-    fn branch_exit(&self, body: u32) -> bool {
-        self.below(body).filter(|node| matches!(self.name(*node), "BreakStatement" | "ReturnStatement")).any(|exit| {
-            let mut at = self.parent(exit);
-            while at != body && at != ROOT {
-                if BRANCHES.contains(&self.name(at)) {
-                    return true;
-                }
-                if LOOPS.contains(&self.name(at)) || UNITS.contains(&self.name(at)) {
-                    return false;
-                }
-                at = self.parent(at);
-            }
-            false
-        })
-    }
 }

@@ -6,7 +6,6 @@ use super::constant::{Constant, infix};
 use super::expr::unwrap;
 use super::scope::Resolver;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use tree_sitter::Node;
 

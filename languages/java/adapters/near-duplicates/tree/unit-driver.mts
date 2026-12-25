@@ -10,7 +10,7 @@ import type {
   Unit,
   UnitRoot,
 } from '../jvm-types.mts';
-import { methodNode, nameNode } from './names.mts';
+import { methodNode, nameNode, qualifiedType } from './names.mts';
 import { at, codeChildren, isList, opaque, present } from './nodes.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
@@ -38,6 +38,7 @@ function convertedTree<Extra extends object>(
     },
     name: (text, source) => ({ ...at('name', source), ...nameNode(text, names) }),
     method: (text, source) => ({ ...at('name', source), ...methodNode(text, names) }),
+    qualified: (text) => qualifiedType(text, names),
     unstable: (text) => (names.scope.unstable.has(text) ? { unstable: true } : {}),
   };
   for (const source of [...depthFirst(root, codeChildren)].toReversed()) {

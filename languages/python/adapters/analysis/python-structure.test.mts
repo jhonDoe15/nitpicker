@@ -7,13 +7,7 @@ import {
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
 import { createScratch } from '../test-support/scratch.mts';
-import {
-  fieldOf,
-  fieldsOf,
-  listOf,
-  parseJson,
-  textOf,
-} from '../../../../shared/values/readers.mts';
+import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import {
   pythonFileLimitFindings,
   readPythonFunctions,
@@ -191,9 +185,9 @@ function write(files: readonly string[], text = 'VALUE = 1\n'): void {
 }
 
 function findingsWith(policy: Row): unknown[][] {
-  return listOf(Reflect.apply(pythonFileLimitFindings, undefined, [projectRoot, policy]))
-    .map(fieldsOf)
-    .map(({ rule, path: findingPath, identity }) => [rule, findingPath, identity]);
+  return pythonFileLimitFindings(projectRoot, policy).map(
+    ({ rule, path: findingPath, identity }) => [rule, findingPath, identity],
+  );
 }
 
 const limits = { folderFiles: 2 };

@@ -37,7 +37,6 @@ impl PartialEq for Term {
 
 /// What is known about the value a call or property read gives, whatever its operands are.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[cfg_attr(not(test), allow(dead_code))]
 pub enum ValueModel {
     Size,
     Index,

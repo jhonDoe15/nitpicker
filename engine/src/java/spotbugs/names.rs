@@ -74,7 +74,6 @@ pub fn lambda(context: &Context, lambda: Node) -> Option<String> {
 
 /// The method SpotBugs names for code at `node`: the lambda around it, else the method or constructor, else
 /// the constructor of the anonymous class whose initializers hold it. For patterns that report inside method bodies.
-#[allow(dead_code)]
 pub fn around(context: &Context, node: Node) -> Option<String> {
     const BODIES: &[&str] = &["lambda_expression", "method_declaration", "constructor_declaration", "compact_constructor_declaration", "class_body"];
     let body = crate::engine::source::ancestor(node, BODIES)?;

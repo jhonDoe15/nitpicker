@@ -23,7 +23,6 @@ fn findings_with(rule: &str, fixture: &str, rules: &Path) -> Vec<serde_json::Val
     let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{tag}-{}-{run}.json", std::process::id());
     let out = std::env::temp_dir().join(name);
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(root.join("fixtures").join("own-rule-fp").join(fixture))
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
@@ -498,6 +497,11 @@ fn a_test_catch_that_only_rethrows_is_not_reported() {
 #[test]
 fn lists_whose_sizes_were_compared_first_may_be_paired() {
     assert_eq!(lines_of("FilteredPositionalPairing", "measured-pairs"), [28, 38, 46, 55, 64, 74, 83, 92, 102]);
+}
+
+#[test]
+fn a_list_with_an_entry_for_each_of_the_other_may_be_paired_and_one_with_fewer_may_not() {
+    assert_eq!(lines_of("FilteredPositionalPairing", "filled-pairs"), [301, 316, 332, 348, 364, 380, 396, 411, 427, 442, 458, 491, 503]);
 }
 
 #[test]

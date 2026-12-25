@@ -218,8 +218,8 @@ file alone: a module variable that is not exported, a `private`or`#` field, or a
   with one more entry and is fed its own result in a loop (`entries = add(entries, user)`). A
   property is left alone when it belongs to the element of the loop, when its key changes from pass
   to pass, when the loop writes it some other way as well, or when the write leaves the loop. Loops
-  that all run over a list written out in the file, or to a literal bound of at most 100, are left
-  alone. So are a helper or a named reducer that does not always add one entry, a global of
+  that all run over a short list (as `nitpicker/no-costly-collection-form` tells one), or to a
+  literal bound of at most 100, are left alone. So are a helper or a named reducer that does not always add one entry, a global of
   `document` or `window`, a copy that runs once or only for one key (`if (name === 'x')`), and a
   variable the loop cuts back, empties or takes entries from, or whose earlier values something else
   keeps (a snapshot). Known limit: a helper or reducer in another file is not followed. A
@@ -254,7 +254,11 @@ file alone: a module variable that is not exported, a `private`or`#` field, or a
   loop in a loop whose body is only an `if` without `else` that matches a key, or starts with
   `if (a.key !== b) continue;`. None of these is reported for a list written out in the file (also
   inside a constant object, in a private or `readonly` field, as `Object.values` of a constant
-  object or an enum, mapped or filtered from such a list, or kept by `useMemo`), when every loop
+  object or an enum, mapped or filtered from such a list, or kept by `useMemo`), for a list that is
+  short wherever it comes from (a constant of another file that nothing grows, a parameter that
+  every caller in the file gives such a list or that is typed as a tuple, a member or a loop item of
+  a constant table, the `decorators`, `elementTypes`, `parameters`, `params` and `typeParameters` of
+  a syntax tree node, the ancestors a helper such as `chainOf(node, (each) => each.parent)` collects), when every loop
   around the search has a fixed number of turns (such a list, `slice(0, 3)`, `Array.from({ length: 3 })`,
   a literal loop bound), or when the search runs once because the code right after it returns,
   throws or breaks out of the loop that repeats it. A lookup, group or loop in a loop is also left
@@ -471,12 +475,20 @@ readFileSync(x))` or an empty array that the next statement fills in a `for...of
   declared inside the callback or loop or reached through its element, and a constant table (an
   `UPPER_CASE` name or an array literal). Allowed forms: pair first and filter the
   pairs, or keep a placeholder for the dropped entries. Also not reported: two lists paired after an
-  earlier `if (a.length !== b.length)` that returns, throws, breaks or continues, where every use of either list after it,
+  earlier `if (a.length !== b.length)` that returns, throws, breaks or continues, inside an
+  `if (a.length === b.length)` or a ternary or `&&` that asks the same, or after an `assert` or
+  `strictEqual` of the two lengths, where every use of either list after it,
   or in another function, only reads it, and at most one of the lists is filtered.
   Also not reported: items paired with a filtered constant pool after an earlier exit that proves
   the pool is at least as long, when neither list changes afterwards.
   Nor a list computed from `filtered.map(...)` paired with `filtered`, or two sequences compared
-  item by item after their lengths.
+  item by item after their lengths, or `[start, ...cuts]` paired with `cuts`.
+  Also reported: a list that starts as `[]` and is filled by the only `push` of a loop over the other list
+  (`for...of`, a counted loop from 0 or `forEach`), when a pass can end without adding an entry: a `continue` before the
+  `push`, or a `push` in one branch when the other neither leaves nor records. Not reported: such a list when every
+  pass adds an entry, ends the function, or records the entry it leaves out (in a list of errors or by turning a
+  flag), and the pairing only runs when nothing was recorded; or when a check says that the filled list is not
+  shorter than the other.
 - `nitpicker/no-replacing-collection-merge`: maps of collections merged by replacing the collection
   of a key that an earlier source already filled, in all production code (not in tests). It reports
   `all.set(key, values)` where `[key, values]` are the entries of the inner loop (`for (const [key,
@@ -1232,7 +1244,8 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   until it is full, or every few rounds of a counter (`if (i % 8 === 7)`); a tuple type without a rest element;
   an array or object literal, or an `enum`, exported by another file of the project; a list whose length
   is checked first (`if (parts.length > MAX) throw ...`, or `return`), unless `MAX` is a written number
-  above 100; the rows of a
+  above 100 or the list is reassigned, or grown with `push`, `unshift` or `splice`, in the check's `else` branch
+  or in a later statement before the call; the rows of a
   query with a written `take` or `limit` that is not itself a `count()` of the rows; `Object.keys`, `values` or `entries` of a parameter whose
   written type is an interface or object type without an index signature; and a value read from
   `config`, `configuration`, `configService` or `process.env`. A

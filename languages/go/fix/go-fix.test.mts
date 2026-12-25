@@ -4,12 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { fixWorkingTree } from '../../../core/fix/run-fix.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import { FAKE_GOFMT, fakeGoFormat } from './test-support/fake-go-format.mts';
-import {
-  fixtureGit,
-  useGitFixtures,
-  writeFiles,
-} from '../../../core/fix/test-support/git-fixtures.mts';
-import type { GitRepository } from '../../../core/fix/test-support/git-fixtures.mts';
+import { fixtureGit, useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mts';
+import type { GitRepository } from '../../../core/diff/git/test-support/git-repository.mts';
 import { loadLanguages } from '../../../core/languages/language-table.mts';
 
 await loadLanguages(['go']);

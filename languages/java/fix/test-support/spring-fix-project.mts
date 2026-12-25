@@ -4,7 +4,6 @@ import path from 'node:path';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { recipeSpecs, runRecipes } from '../../../../core/fix/test-support/engine-views.mts';
 import type { RunResult } from '../../../../core/fix/test-support/engine-views.mts';
-import { callUntyped, findingsOf } from '../../adapters/typed/java-values.mts';
 import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 import { readSpringConfigFindings } from '../../adapters/spring/java-spring.mts';
 import { JVM_RECIPES } from '../recipes/jvm-recipes.mts';
@@ -56,7 +55,7 @@ export function springFix({
     result,
     read: (name) => readFileSync(contained(root, name), 'utf8'),
     remaining: (ruleName) =>
-      findingsOf(callUntyped(readSpringConfigFindings, root, { sourceRoots: SOURCE_ROOTS })).filter(
+      readSpringConfigFindings(root, { sourceRoots: SOURCE_ROOTS }).filter(
         (finding) => finding.rule === ruleName,
       ),
   };
