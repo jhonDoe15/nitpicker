@@ -116,15 +116,17 @@ function insideRoot(folder: string): boolean {
   return folder !== '.' && !folder.startsWith('..') && !path.posix.isAbsolute(folder);
 }
 
+function buildsWrittenIn(root: string, folder: string): string[] {
+  return includedBuilds(path.resolve(root, folder))
+    .map((written) => path.posix.join(folder, written.replaceAll('\\', '/')).replace(/\/+$/u, ''))
+    .filter(insideRoot);
+}
+
 function writtenBuilds(root: string): string[] {
   const found = new Set(['.']);
   for (const folder of found) {
-    const full = path.resolve(root, folder);
-    for (const written of includedBuilds(full)) {
-      const relative = path.posix.join(folder, written.replaceAll('\\', '/')).replace(/\/+$/u, '');
-      if (insideRoot(relative)) {
-        found.add(relative);
-      }
+    for (const build of buildsWrittenIn(root, folder)) {
+      found.add(build);
     }
   }
   return [...found].slice(1);
