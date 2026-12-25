@@ -257,6 +257,30 @@ fn the_jobs_given_at_the_start_are_done() {
     assert_eq!(pending.len(), 0);
 }
 #[test]
+fn the_file_was_there() {
+    let daemon = Daemon::start(dir.path());
+    let pid = dir.path().join("pid");
+    assert!(pid.exists());
+    daemon.signal_stop();
+    sleep(STEP);
+    assert!(!pid.exists());
+}
+#[test]
+fn the_count_goes_back() {
+    let active = Arc::new(AtomicUsize::new(0));
+    active.fetch_add(1, Ordering::SeqCst);
+    start(active.clone());
+    sleep(STEP);
+    assert_eq!(active.load(Ordering::SeqCst), 0);
+}
+#[test]
+fn the_lock_is_swept() {
+    make_lock(&lock);
+    let sweeper = Sweeper::start();
+    sleep(STEP);
+    assert!(!lock.exists());
+}
+#[test]
 fn a_value_is_read_before_the_next_wait() {
     start();
     sleep(STEP);
@@ -270,5 +294,5 @@ fn a_value_is_read_before_the_next_wait() {
 fn a_wait_that_cannot_be_too_short_is_left_alone() {
     let found = lines(&SleepBeforeAssertion, "src/a.rs", NOT_TOO_SHORT);
     assert!(found.is_empty(), "{found:?}");
-    assert_eq!(lines(&SleepBeforeAssertion, "src/a.rs", TOO_SHORT), [9, 16, 22, 29, 35, 41, 51, 53, 55, 61, 63]);
+    assert_eq!(lines(&SleepBeforeAssertion, "src/a.rs", TOO_SHORT), [9, 16, 22, 29, 35, 41, 51, 53, 55, 64, 72, 79, 85, 87]);
 }

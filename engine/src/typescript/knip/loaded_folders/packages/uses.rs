@@ -65,6 +65,11 @@ fn below(path: &str) -> Option<&str> {
     rest.filter(|_| is_folder)
 }
 
+/// Whether a template reads like a path: a pattern has a star, and a text for people has spaces.
+fn is_path(template: &TemplateLiteral) -> bool {
+    template.quasis.iter().all(|quasi| !quasi.value.raw.as_str().contains(['*', ' ', '\n', '\t']))
+}
+
 /// What a template such as `${folder}/node_modules/${name}` names below `node_modules`.
 fn within<'b>(reader: &Reader<'_, 'b>, template: &'b TemplateLiteral<'b>) -> Texts {
     let quasis = template.quasis.iter().enumerate();
@@ -88,7 +93,7 @@ pub fn named(module: &Module, root: &Path) -> Texts {
     for node in module.semantic.nodes().iter() {
         match node.kind() {
             AstKind::ImportExpression(import) => found.extend(reader.texts(&import.source)),
-            AstKind::TemplateLiteral(template) => found.extend(within(&reader, template)),
+            AstKind::TemplateLiteral(template) if is_path(template) => found.extend(within(&reader, template)),
             AstKind::CallExpression(call) => {
                 found.extend(installed(&reader, module, call));
                 let Some(first) = first(call) else { continue };

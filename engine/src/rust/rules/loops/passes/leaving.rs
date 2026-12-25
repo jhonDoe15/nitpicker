@@ -1,6 +1,6 @@
 //! Whether a loop comes back to a place in it: a `return` or `break` that always follows ends the loop there, and a
 //! `break` hands the question to the loop around it.
-use crate::rust::rules::support::{LOOPS, View, callee};
+use crate::rust::rules::support::{LOOPS, View, callee, receiver};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Leave {
@@ -63,8 +63,11 @@ fn all(view: &View, branches: impl Iterator<Item = Option<u32>>) -> Option<Leave
 /// Whether a call never comes back: `exit(..)`, or a function of the file that returns `!`.
 fn never_returns(view: &View, call: u32) -> bool {
     let name = callee(view, call).unwrap_or_default();
+    if receiver(view, call).is_some_and(|on| view.text(on) != "self") {
+        return false;
+    }
     EXITS.contains(&name)
-        || view.all().filter(|node| view.kind(*node) == "function_item").any(|item| {
+        || view.file.text.contains("-> !") && view.all().filter(|node| view.kind(*node) == "function_item").any(|item| {
             view.field(item, "name").is_some_and(|other| view.text(other) == name)
                 && view.field(item, "return_type").is_some_and(|written| view.text(written) == "!")
         })

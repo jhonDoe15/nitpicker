@@ -29,6 +29,7 @@ PATH_ADDITIONS = {"sys.path.insert", "sys.path.append", "site.addsitedir"}
 PATH_JOINS = {"join", "joinpath"}
 SAME_PATH_CALLS = {"abspath", "realpath", "normpath", "Path", "PurePath", "str", "fspath"}
 SAME_PATH_METHODS = {"resolve", "absolute", "as_posix"}
+ROOT = {"", "."}
 IMPLICIT_PARAMETERS = {"self", "cls", "request"}
 
 
@@ -192,6 +193,8 @@ def path_of(node, known, relative):
     steps = parent_steps(node)
     path = path_of(steps[0], known, relative) if steps else None
     for _ in range(steps[1] if path is not None else 0):
+        if path in ROOT:
+            return None
         path = posixpath.dirname(path)
     return path
 
@@ -206,7 +209,8 @@ def added_paths(tree, relative):
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and dotted_callee(node.func) in PATH_ADDITIONS and node.args:
             paths.add(path_of(node.args[-1], known, relative))
-    return sorted(path for path in paths if path is not None and not path.startswith(".."))
+    inside = {posixpath.normpath(path) for path in paths if path is not None}
+    return sorted(path for path in inside if not path.startswith(".."))
 
 
 def literals_of(tree, relative):

@@ -26,7 +26,8 @@ fn pair_of(view: &View, pattern: u32) -> Option<u32> {
     }
 }
 
-fn element_of<'f>(view: &View<'f>, at: u32, name: &str, base: &str) -> Option<&'f str> {
+/// The character that is bound with the offset `name`, when both come from walking `base`.
+pub fn element_of<'f>(view: &View<'f>, at: u32, name: &str, base: &str) -> Option<&'f str> {
     let holder = declaration(view, at, name)?;
     let pattern = pair_of(view, view.field(holder, "pattern")?)?;
     let [offset, element] = names(view, pattern)[..] else { return None };
@@ -71,7 +72,11 @@ fn is_byte_before(view: &View, value: u32, base: &str, name: &str, step: usize) 
 }
 
 pub fn guarded(view: &View, slice: u32, offset: u32, base: &str) -> bool {
-    let Some((name, step)) = split(view, offset) else { return false };
+    split(view, offset).is_some_and(|(name, step)| guarded_step(view, slice, offset, (name, step), base))
+}
+
+/// Whether the code around `slice` only runs when `name + step` is a boundary, as `offset` reads `name`.
+pub fn guarded_step(view: &View, slice: u32, offset: u32, (name, step): (&str, usize), base: &str) -> bool {
     let element = element_of(view, offset, name, base).filter(|_| step <= 1);
     let mut at = slice;
     while let Some(outer) = view.parent(at) {

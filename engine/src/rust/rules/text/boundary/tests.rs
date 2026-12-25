@@ -86,6 +86,29 @@ fn paired(text: &str, first: char) {
         drop(&text[at..at + wide]);
     }
 }
+fn of_another(text: &str, mut start: usize) {
+    let start = text.find('a').unwrap_or(0);
+    let lower = text.to_lowercase();
+    for (at, letter) in lower.char_indices() {
+        let width = letter.len_utf8();
+        drop(&text[at + width..text.len()]);
+    }
+    let last = text[start..].chars().last().map_or(0, char::len_utf8);
+    drop(&text[start..start + last]);
+}
+fn moved(text: &str) {
+    let mut at = 0;
+    let width = text[at..].chars().next().map_or(1, char::len_utf8);
+    at += 1;
+    drop(&text[at..at + width]);
+}
+fn cut_twice(text: &str) {
+    if text.chars().last() == Some('x') {
+        let text = &text[..text.len() - 1];
+        let text = &text[..text.len() - 1 /* again */];
+        drop(text);
+    }
+}
 fn matched(text: &str, pattern: &Regex, at: usize) -> bool {
     let at = text.find('a').unwrap_or(at);
     let Some(found) = pattern.find(&text[at..]) else { return false };
@@ -99,6 +122,10 @@ fn matched(text: &str, pattern: &Regex, at: usize) -> bool {
             "out.push_str(&text[at..at + fixed]);",
             "out.push_str(&text[at..at + count]);",
             "drop(&text[at..at + wide]);",
+            "drop(&text[at + width..text.len()]);",
+            "drop(&text[start..start + last]);",
+            "drop(&text[at..at + width]);",
+            "let text = &text[..text.len() - 1 /* again */];",
             "text[at + found.end()..].is_empty() || text[at + other.end()..].is_empty()",
         ]
     );
@@ -122,6 +149,13 @@ fn accent(class: &str, package: &str) -> String {
 fn untested(class: &str, package: &str) -> String {
     class[package.len() + 1..].to_string() + "untested"
 }
+fn later(class: &str, package: &str) -> String {
+    if class.starts_with(&format!("{package}.")) && !class.is_empty() { return class[package.len() + 1..].to_string(); }
+    class[package.len() + 1..].to_string() + "later"
+}
+fn text_before(class: &str, package: &str) -> String {
+    if class.starts_with(&format!("--{package}.")) { class[package.len() + 1..].to_string() } else { String::new() }
+}
 "#;
     assert_eq!(
         reported(source),
@@ -129,6 +163,8 @@ fn untested(class: &str, package: &str) -> String {
             "class[package.len() + 2..].to_string()",
             "class[package.len() + 1..].to_string() + \"accent\"",
             "class[package.len() + 1..].to_string() + \"untested\"",
+            "class[package.len() + 1..].to_string() + \"later\"",
+            "if class.starts_with(&format!(\"--{package}.\")) { class[package.len() + 1..].to_string() } else { String::new() }",
         ]
     );
 }
@@ -208,6 +244,23 @@ fn a_function_that_others_can_call_is_judged_by_itself() {
 }
 
 #[test]
+fn an_offset_that_no_caller_proves_keeps_the_slice_reported() {
+    let cut = "fn cut(text: &str, max: usize) -> &str { &text[..max] }\n";
+    for given in ["80", "LIMIT", "text.len() / 2", "text.len().min(80)", "end", "step"] {
+        let source = format!(
+            "{cut}pub fn title(text: &str) -> &str {{\n    let at = text.find('b').unwrap_or(0);\n    let step = at * 2;\n    let end = other(at);\n    cut(text, {given})\n}}\n"
+        );
+        assert_eq!(reported(&source), [cut.trim()], "{given}");
+    }
+    for given in ["0", "text.len()", "at", "end", "next"] {
+        let source = format!(
+            "{cut}pub fn title(text: &str) -> &str {{\n    let at = text.find('b').unwrap_or(0);\n    let end = at + 1;\n    let mut next = 0;\n    while next < end {{\n        next += text[next..].chars().next().map_or(1, char::len_utf8);\n    }}\n    cut(text, {given})\n}}\n"
+        );
+        assert_eq!(reported(&source), [""; 0], "{given}");
+    }
+}
+
+#[test]
 fn functions_that_call_each_other_are_judged_in_a_moment() {
     let steps: String = (0..60)
         .map(|at| format!("fn f{}(text: &str, at: usize) {{ f{at}(text, at); f{at}(text, at); }}\n", at + 1))
@@ -217,6 +270,8 @@ fn functions_that_call_each_other_are_judged_in_a_moment() {
     );
     let started = std::time::Instant::now();
     assert_eq!(reported(&source), [""; 0]);
+    let counted = source.replace("f60(text, 0)", "f60(text, end + 1)");
+    assert_eq!(reported(&counted).len(), 1);
     assert!(started.elapsed().as_secs() < 2, "took {:?}", started.elapsed());
 }
 

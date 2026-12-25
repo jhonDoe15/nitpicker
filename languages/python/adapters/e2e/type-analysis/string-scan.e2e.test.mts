@@ -135,6 +135,8 @@ describe.skipIf(!pythonE2eEnabled)('string literal scan of test files', () => {
       'sys.path.append(str(ROOT / "tools"))',
       'sys.path.append(str(Path(__file__).parent.joinpath("helpers")))',
       'sys.path.insert(0, "lib/inner")',
+      'sys.path.insert(0, "./src/")',
+      'sys.path.insert(0, str(Path(__file__).parent.parent.parent / "beside"))',
       'sys.path.insert(0, "/opt/shared")',
       'sys.path.insert(0, os.environ["EXTRA"])',
       'sys.path.insert(0, os.path.join(os.path.dirname(HERE), "..", "outside"))',
@@ -145,7 +147,7 @@ describe.skipIf(!pythonE2eEnabled)('string literal scan of test files', () => {
     expect(scan(code)).toEqual({
       'tests/test_mod.py': {
         ...EMPTY,
-        paths: ['lib/inner', 'rules', 'tests/helpers', 'tools'],
+        paths: ['lib/inner', 'rules', 'src', 'tests/helpers', 'tools'],
       },
     });
   });

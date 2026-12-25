@@ -1,10 +1,11 @@
 //! A filter that writes down every element it leaves out, with a function that ends when anything was written down:
 //! past that point nothing was left out.
+use crate::rust::rules::loops::pairing::DROPS;
 use super::leaving::{Leave, enclosing_loop, leaves};
-use crate::rust::rules::support::{View, arguments, callee, calls, receiver};
+use crate::rust::rules::support::{View, arguments, callee, calls, declaration, receiver};
 
 const FILTERS: &[&str] = &["filter_map", "flat_map"];
-const GROWS: &[&str] = &["push", "extend", "insert", "append", "resize", "extend_from_slice"];
+const GROWS: &[&str] = &["push", "extend", "insert", "append", "resize", "resize_with", "extend_from_slice", "fill"];
 
 /// The list that a statement before `leaf` in its block pushes to.
 fn pushed_before<'f>(view: &View<'f>, leaf: u32) -> Option<&'f str> {
@@ -117,6 +118,17 @@ fn only_push(view: &View, function: u32, body: u32, list: &str) -> Option<u32> {
 pub fn filled(view: &View, function: u32, walk: u32, list: &str, pairing: u32) -> Option<Filled> {
     let body = view.field(walk, "body")?;
     let push = only_push(view, function, body, list)?;
+    let rearranges = |call: u32| {
+        callee(view, call).is_some_and(|name| DROPS.contains(&name) || name.starts_with("sort") || name == "reverse")
+            && receiver(view, call).is_some_and(|on| view.text(on) == list)
+    };
+    let starts_empty = declaration(view, push, list).and_then(|holder| view.field(holder, "value")).is_some_and(|made| {
+        let made = view.text(made);
+        made == "vec![]" || made.ends_with("new()") || made.ends_with("default()") || made.contains("with_capacity(")
+    });
+    if !starts_empty || calls(view, function).into_iter().any(rearranges) {
+        return None;
+    }
     let start = view.nodes[push as usize].start;
     let span = view.nodes[walk as usize].end..view.nodes[pairing as usize].start;
     let mut skips = view.below(body).filter(|node| {

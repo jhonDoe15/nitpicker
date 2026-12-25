@@ -223,10 +223,23 @@ impl Texts {
         let ids = wanted.iter().filter(|id| !self.words.contains_key(*id));
         self.words.extend(ids.map(|id| (id.clone(), read(id.trim()))));
     }
+    fn of_a_map(&mut self, more: HashMap<String, Vec<String>>) {
+        let new: Vec<_> = more.into_iter().filter(|(id, _)| !self.words.contains_key(id)).map(|(id, texts)| (id, texts)).collect();
+        self.words.extend(new);
+    }
+    fn of_pairs(&mut self, pairs: Vec<(String, Vec<String>)>) {
+        self.words.extend(pairs.into_iter().filter(|(id, _)| !self.words.contains_key(id)));
+    }
+    fn another_key(&mut self, nodes: HashMap<String, Node>) {
+        self.words.extend(nodes.into_values().filter(|node| !self.words.contains_key(&node.parent)).map(|node| (node.id, node.texts)));
+    }
+    fn made_key(&mut self, more: HashMap<String, Vec<String>>) {
+        self.words.extend(more.into_iter().filter(|(id, _)| !self.words.contains_key(id)).map(|(id, texts)| (normal(&id), texts)));
+    }
 }
 "#;
 
 #[test]
 fn entries_made_only_for_keys_the_map_does_not_hold_replace_nothing() {
-    assert_eq!(lines(&ReplacingCollectionMerge, "src/a.rs", FRESH), [15, 20, 24, 28, 32]);
+    assert_eq!(lines(&ReplacingCollectionMerge, "src/a.rs", FRESH), [15, 20, 24, 28, 32, 43, 46, 49]);
 }

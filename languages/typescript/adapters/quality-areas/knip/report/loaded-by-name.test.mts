@@ -40,4 +40,20 @@ describe('unused-dependency', () => {
 
     expect(await unusedIn({ 'src/main.ts': '', 'src/orphan.ts': orphan })).toEqual(UNUSED);
   });
+
+  it('keeps a package of a workspace when only another workspace loads it', async () => {
+    const workspace = (name: string) =>
+      JSON.stringify({ name, main: 'src/main.ts', devDependencies: { 'left-pad': '1' } });
+    const files = {
+      'package.json': JSON.stringify({ name: 'sample', workspaces: ['packages/*'] }),
+      'packages/a/package.json': workspace('a'),
+      'packages/a/src/main.ts': "const PADS = ['left-pad'];\nawait import(PADS[0] ?? '');\n",
+      'packages/b/package.json': workspace('b'),
+      'packages/b/src/main.ts': 'console.log(1);\n',
+    };
+
+    expect(await deadCodeIn(files, '.', ['unused-dependency'])).toEqual([
+      'unused-dependency packages/b/package.json left-pad',
+    ]);
+  });
 });

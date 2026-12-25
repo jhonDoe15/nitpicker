@@ -90,6 +90,24 @@ fn one_each(names: Vec<String>) {
     }
     for (name, size) in names.iter().zip(&sizes) {}
 }
+fn made_as_long_as_the_list(names: &[String]) {
+    let mut sizes = Vec::new();
+    for name in names {
+        if name.is_empty() { continue; }
+        sizes.push(name.len());
+    }
+    sizes.resize_with(names.len(), Default::default);
+    for (name, size) in names.iter().zip(&sizes) {}
+}
+fn in_another_order(names: &[String]) -> bool {
+    let mut sorted = Vec::new();
+    for name in names {
+        if sorted.contains(name) { continue; }
+        sorted.push(name.clone());
+    }
+    sorted.sort();
+    names.iter().zip(&sorted).all(|(name, other)| name == other)
+}
 "#;
 
 const LEFT_OUT: &str = r#"

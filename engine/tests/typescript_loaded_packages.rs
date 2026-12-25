@@ -41,6 +41,8 @@ fn a_name_that_goes_to_what_loads_a_package_is_loaded() {
         ("installed folder", "const N = 'left-pad'; path.join(root, 'node_modules', N, 'bin.js');"),
         ("fixed installed folder", "path.join(root, 'node_modules/left-pad/bin.js');"),
         ("template", "const N = 'left-pad'; const at = `${root}/node_modules/${N}/bin.js`;"),
+        ("place of a list", "const T = { a: ['left-pad', 'spare'], b: ['x'] }; load(T[k][0]);"),
+        ("place of a list that grows", "const L = []; L.push('left-pad'); load(L[0]);"),
         ("fixed template", "const at = `${root}/node_modules/left-pad/bin.js`;"),
     ];
     check(&cases, &["left-pad"]);
@@ -124,6 +126,10 @@ fn a_name_that_loads_nothing_is_not_loaded() {
         ("unknown name", "await import(name);"),
         ("command line", "await import(process.argv[2]);"),
         ("folder of a like name", "path.join(root, 'my_node_modules', 'spare');"),
+        ("text that names the folder", "for (const n of ['spare']) console.log(`Delete ./node_modules/${n} by hand`);"),
+        ("pattern", "export const ignored = ['spare'].map((n) => `**/node_modules/${n}/**`);"),
+        ("another place of a list", "const T = { a: ['x', 'spare'] }; load(T[k][0]);"),
+        ("another place of one list", "const L = ['x', 'spare']; load(L[0]);"),
         ("require of a parameter", "export function run(require) { require('spare'); }"),
     ];
     check(&cases, &[]);

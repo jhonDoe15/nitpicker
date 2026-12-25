@@ -9,7 +9,7 @@ use std::collections::HashSet;
 pub const ID: &str = "no-filtered-positional-pairing";
 const FILTERS: &[&str] = &["filter", "filter_map", "skip_while", "take_while", "dedup", "dedup_by_key"];
 const ITERATES: &[&str] = &["iter", "iter_mut", "into_iter", "drain", "chars", "lines", "keys", "values"];
-const DROPS: &[&str] = &["retain", "retain_mut", "dedup", "dedup_by_key", "dedup_by", "remove", "swap_remove", "truncate"];
+pub const DROPS: &[&str] = &["retain", "retain_mut", "dedup", "dedup_by_key", "dedup_by", "remove", "swap_remove", "truncate"];
 
 const RESIZES: &[&str] =
     &["pop", "pop_front", "pop_back", "drain", "split_off", "clear", "push", "extend", "append", "insert"];

@@ -1,5 +1,6 @@
 //! What the calls of a private function pass as an offset into a string that they pass too.
-use crate::rust::rules::support::{View, arguments, bound, callee, calls, declaration, in_test, outer_function};
+use crate::rust::rules::support::{View, arguments, bound, callee, declaration, in_test, outer_function};
+use std::collections::HashMap;
 
 /// An offset that a call passes, with the text of the string it is passed for.
 pub struct Passed<'f> {
@@ -27,21 +28,44 @@ fn slot(view: &View, function: u32, used: u32, name: &str) -> Option<Slot> {
     Some((at, Some(view.children(pattern).iter().position(|part| names(*part))?)))
 }
 
-/// Whether the file has a module in another file, whose code can call private functions here.
-fn has_child_files(view: &View) -> bool {
-    let mut modules = view.all().filter(|node| view.kind(*node) == "mod_item" && view.field(*node, "body").is_none());
-    modules.any(|module| !in_test(view, module))
+/// Whether a node is a module in another file, whose code can call private functions here.
+fn is_child_file(view: &View, node: u32) -> bool {
+    view.kind(node) == "mod_item" && view.field(node, "body").is_none() && !in_test(view, node)
 }
 
-/// Whether only the file itself can call the function: it has no `pub`, no trait declares it, and the file has no
-/// modules in other files.
+/// Where the file calls each function and how often it names it, read once.
+pub struct Sites<'f> {
+    calls: HashMap<&'f str, Vec<u32>>,
+    named: HashMap<&'f str, usize>,
+    has_child_files: bool,
+}
+
+impl<'f> Sites<'f> {
+    pub fn of(view: &View<'f>) -> Sites<'f> {
+        let mut sites = Sites { calls: HashMap::new(), named: HashMap::new(), has_child_files: false };
+        for node in view.all() {
+            match view.kind(node) {
+                "call_expression" => {
+                    if let Some(name) = callee(view, node) {
+                        sites.calls.entry(name).or_default().push(node);
+                    }
+                }
+                "identifier" | "field_identifier" => *sites.named.entry(view.text(node)).or_default() += 1,
+                _ => sites.has_child_files |= is_child_file(view, node),
+            }
+        }
+        sites
+    }
+}
+
+/// Whether only the file itself can call the function: it has no `pub`, and no trait declares it.
 fn is_private(view: &View, function: u32) -> bool {
     let shown = view.children(function).iter().any(|part| view.kind(*part) == "visibility_modifier");
     let holder = view.parent(function).and_then(|list| view.parent(list));
     let of_trait = holder.is_some_and(|holder| {
         view.kind(holder) == "trait_item" || (view.kind(holder) == "impl_item" && view.field(holder, "trait").is_some())
     });
-    !shown && !of_trait && !has_child_files(view)
+    !shown && !of_trait
 }
 
 fn argument(view: &View, call: u32, (at, part): Slot, count: usize) -> Option<u32> {
@@ -56,17 +80,16 @@ fn argument(view: &View, call: u32, (at, part): Slot, count: usize) -> Option<u3
 
 /// What every call passes for the parameter `name` that `used` reads, when `base` is a parameter too and no code
 /// outside the file can call the function. Nothing when the function is also handed on as a value or never called.
-pub fn passed<'f>(view: &View<'f>, used: u32, name: &str, base: &str) -> Option<Vec<Passed<'f>>> {
-    let function = outer_function(view, used).filter(|function| is_private(view, *function))?;
+pub fn passed<'f>(view: &View<'f>, sites: &Sites, used: u32, name: &str, base: &str) -> Option<Vec<Passed<'f>>> {
+    let function = outer_function(view, used).filter(|function| !sites.has_child_files && is_private(view, *function))?;
     let called = view.text(view.field(function, "name")?);
     let (offset, string) = (slot(view, function, used, name)?, slot(view, function, used, base)?);
-    let sites: Vec<u32> = calls(view, 0).into_iter().filter(|call| callee(view, *call) == Some(called)).collect();
-    let is_name = |node: &u32| matches!(view.kind(*node), "identifier" | "field_identifier") && view.text(*node) == called;
-    if view.all().filter(is_name).count() != sites.len() + 1 {
+    let calls = sites.calls.get(called)?;
+    if sites.named.get(called) != Some(&(calls.len() + 1)) {
         return None;
     }
     let count = parameters(view, function).len();
-    let outside: Vec<u32> = sites.into_iter().filter(|call| !in_test(view, *call)).collect();
+    let outside: Vec<u32> = calls.iter().copied().filter(|call| !in_test(view, *call)).collect();
     let found: Option<Vec<Passed>> = outside
         .into_iter()
         .map(|call| {

@@ -89,10 +89,16 @@ describe('the stem of a module that the project root does not hold', () => {
     ['nothing for a name no script folder holds', 'json', undefined],
     ['the module of the root first', 'app.one', 'app/one'],
   ])('is %s', (_, name, stem) => {
-    expect(beside.moduleStem(name)).toBe(stem);
+    expect(beside.moduleStem(name, 'rules/run.py')).toBe(stem);
+  });
+
+  it('is nothing for a file outside the folder of the script', () => {
+    expect(beside.moduleStem('walking.kept', 'app/one.py')).toBeUndefined();
   });
 
   it('is nothing without a script', () => {
-    expect(createResolver(modules, files).moduleStem('walking.kept')).toBeUndefined();
+    expect(
+      createResolver(modules, files).moduleStem('walking.kept', 'rules/run.py'),
+    ).toBeUndefined();
   });
 });

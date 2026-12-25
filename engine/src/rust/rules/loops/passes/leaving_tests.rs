@@ -93,6 +93,16 @@ fn from_itself(mut rows: Vec<Row>) {
         if late() { continue; }
         rows = other();
     }
+    while rows.len() > 1 {
+        let row = rows.remove(0);
+        row.abort();
+    }
+    while rows.len() > 1 {
+        rows.remove(0);
+        let same = rows;
+        let again = same;
+        rows = again;
+    }
 }
 "#;
 
@@ -103,5 +113,5 @@ fn a_shift_that_ends_its_loop_or_moves_on_to_another_list_is_left_alone() {
 
 #[test]
 fn a_shift_that_can_run_again_is_reported() {
-    assert_eq!(lines(&VecFrontShift, "src/a.rs", AGAIN), [4, 8, 14, 19, 25, 29, 33]);
+    assert_eq!(lines(&VecFrontShift, "src/a.rs", AGAIN), [4, 8, 14, 19, 25, 29, 33, 38, 42]);
 }

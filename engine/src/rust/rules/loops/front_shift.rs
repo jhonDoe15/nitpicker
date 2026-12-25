@@ -49,7 +49,7 @@ fn moves_on(view: &View, pass: u32, call: u32, on: u32, variable: u32) -> bool {
     };
     let is_other = |right: u32| {
         let taken = on != variable && view.below(right).contains(&call);
-        let source = if view.kind(right) == "identifier" { value_in(view, pass, right).unwrap_or(right) } else { right };
+        let source = made_from(view, pass, right);
         taken || !names_it(source) || (on != variable && source == call)
     };
     let body = view.field(pass, "body");
@@ -62,6 +62,15 @@ fn moves_on(view: &View, pass: u32, call: u32, on: u32, variable: u32) -> bool {
             && view.field(*set, "left").is_some_and(|left| view.text(left) == name)
             && view.field(*set, "right").is_some_and(is_other)
     })
+}
+
+/// The value behind a name, over the names that the pass binds to one another.
+fn made_from(view: &View, pass: u32, right: u32) -> u32 {
+    let mut source = right;
+    while let Some(value) = value_in(view, pass, source).filter(|value| view.kind(source) == "identifier" && *value < source) {
+        source = value;
+    }
+    source
 }
 
 /// The value that a name was bound to inside the pass.

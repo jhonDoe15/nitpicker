@@ -14,11 +14,14 @@ export function named(name: string, alias?: string | JsonNull): NameRef {
 
 const PACKAGE_WILDCARD = '.*';
 
-function exactTarget(dotted: string, resolver: Resolver): LinkTarget[] {
+function exactTarget(file: string, dotted: string, resolver: Resolver): LinkTarget[] {
   const parts = dotted.split('.');
   const owners = parts.map((_, index) => {
     const length = parts.length - index;
-    return { length, to: resolver.fileOf(resolver.moduleStem(parts.slice(0, length).join('.'))) };
+    return {
+      length,
+      to: resolver.fileOf(resolver.moduleStem(parts.slice(0, length).join('.'), file)),
+    };
   });
   const owner = owners.find(({ to }) => to !== undefined);
   if (owner === undefined) {
@@ -29,16 +32,17 @@ function exactTarget(dotted: string, resolver: Resolver): LinkTarget[] {
 }
 
 function loadedTargets(
+  file: string,
   { name }: Reference,
   fetched: readonly string[],
   resolver: Resolver,
 ): LinkTarget[] {
   const names = fetched.map((fetchedName) => named(fetchedName));
   if (name.endsWith(PACKAGE_WILDCARD)) {
-    const stem = resolver.moduleStem(name.slice(0, -PACKAGE_WILDCARD.length));
+    const stem = resolver.moduleStem(name.slice(0, -PACKAGE_WILDCARD.length), file);
     return stem === undefined ? [] : resolver.filesUnder(stem).map((to) => ({ to, names }));
   }
-  const to = resolver.fileOf(resolver.moduleStem(name));
+  const to = resolver.fileOf(resolver.moduleStem(name, file));
   return to === undefined ? [] : [{ to, names }];
 }
 
@@ -48,7 +52,7 @@ function attributeTargets(
   resolver: Resolver,
 ): LinkTarget[] {
   if (binding.kind === 'module') {
-    return exactTarget([binding.module, ...attributes].join('.'), resolver);
+    return exactTarget(file, [binding.module, ...attributes].join('.'), resolver);
   }
   const stem = resolver.baseStem(file, binding);
   const submodule = stem === undefined ? undefined : resolver.fileOf(`${stem}/${binding.name}`);
@@ -66,8 +70,8 @@ export function referenceTargets(
   const strings = (scanned[file]?.references ?? []).map((reference): [Reference, LinkTarget[]] => [
     reference,
     reference.dynamic
-      ? loadedTargets(reference, fetched, resolver)
-      : exactTarget(reference.name, resolver),
+      ? loadedTargets(file, reference, fetched, resolver)
+      : exactTarget(file, reference.name, resolver),
   ]);
   const attributes = context.referenceOnly.has(file)
     ? (scanned[file]?.attributeUses ?? []).map((use): [AttributeUse, LinkTarget[]] => [

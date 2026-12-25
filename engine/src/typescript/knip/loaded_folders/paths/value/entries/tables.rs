@@ -6,7 +6,7 @@ use super::super::many::{both, unknown};
 use super::super::state::Part;
 use super::super::{MAX_DEPTH, Reader, Texts};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{BindingPattern, CallExpression, ComputedMemberExpression, Expression, ObjectPropertyKind};
+use oxc_ast::ast::{ArrayExpression, BindingPattern, CallExpression, ComputedMemberExpression, Expression, ObjectPropertyKind};
 use oxc_semantic::SymbolId;
 
 /// What is asked of each entry.
@@ -28,12 +28,62 @@ impl Ask<'_> {
     }
 }
 
+/// The place in a list that a written number names.
+fn place(key: &Expression) -> Option<usize> {
+    match key.get_inner_expression() {
+        Expression::NumericLiteral(number) if number.value >= 0.0 && number.value.fract() == 0.0 => Some(number.value as usize),
+        _ => None,
+    }
+}
+
 impl<'b> Reader<'_, 'b> {
     /// `owner[key]`: the property that a fixed key names, or any entry.
     pub(in super::super) fn picked(&self, member: &'b ComputedMemberExpression<'b>, depth: usize) -> Texts {
         match literal(&member.expression) {
             Some(key) => self.field(&member.object, &key, depth),
-            None => self.entries_of(&member.object, Ask::Value, depth),
+            None => match place(&member.expression).zip(self.lists(&member.object)) {
+                Some((at, lists)) => {
+                    let found = lists.into_iter().filter_map(|list| list.elements.get(at)?.as_expression());
+                    found.map(|element| self.read(element, depth + 1)).reduce(both).unwrap_or_default()
+                }
+                None => self.entries_of(&member.object, Ask::Value, depth),
+            },
+        }
+    }
+
+    /// The lists that `LIST` or `TABLE[key]` can stand for, when each is written out in this module and never changed.
+    fn lists(&self, table: &'b Expression<'b>) -> Option<Vec<&'b ArrayExpression<'b>>> {
+        let list = |value: &'b Expression<'b>| match self.constant_value(value)? {
+            Expression::ArrayExpression(list) => list.elements.iter().all(|each| each.is_expression()).then_some(&**list),
+            _ => None,
+        };
+        let Expression::ComputedMemberExpression(member) = table.get_inner_expression() else {
+            return list(table).map(|list| vec![list]);
+        };
+        let Expression::ObjectExpression(fields) = self.constant_value(&member.object)? else { return None };
+        let key = literal(&member.expression);
+        let entries = fields.properties.iter().map(|property| match property {
+            ObjectPropertyKind::ObjectProperty(property) => Some(property),
+            ObjectPropertyKind::SpreadProperty(_) => None,
+        });
+        let entries: Vec<_> = entries.collect::<Option<_>>()?;
+        let picked = entries.into_iter().filter(|property| key.is_none() || key == key_name(&property.key));
+        picked.map(|property| list(&property.value)).collect()
+    }
+
+    /// What an expression holds: the value itself, or the value of a constant that nothing changes.
+    fn constant_value(&self, value: &'b Expression<'b>) -> Option<&'b Expression<'b>> {
+        match value.get_inner_expression() {
+            Expression::Identifier(name) => {
+                let symbol = self.module.symbol(name)?;
+                let made = self.module.constant(symbol)?;
+                let steady = self.module.changes(symbol).next().is_none() && self.module.added(symbol).is_empty();
+                steady.then(|| made.get_inner_expression())
+            }
+            Expression::CallExpression(call) if is_frozen(call) => {
+                call.arguments.first()?.as_expression().map(|table| table.get_inner_expression())
+            }
+            other => Some(other),
         }
     }
 

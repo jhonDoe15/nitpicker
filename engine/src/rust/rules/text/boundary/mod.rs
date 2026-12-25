@@ -5,9 +5,9 @@ mod lengths;
 #[cfg(test)]
 mod tests;
 
-pub use callers::passed;
+pub use callers::{Sites, passed};
 pub use guard::guarded;
-pub use lengths::{leads_back, leads_on};
+pub use lengths::{leads_back, leads_on, moves_on, starts_with};
 
 use crate::rust::rules::support::{Origin, View, arguments, callee, declaration, origin, outer_function, receiver};
 
@@ -49,7 +49,8 @@ fn keeps_offset(view: &View, call: u32) -> bool {
     })
 }
 
-fn is_length(view: &View, node: u32, base: &str) -> bool {
+/// Whether the node is the length of `base`, or a variable that holds it.
+pub fn is_length(view: &View, node: u32, base: &str) -> bool {
     let value = match view.kind(node) {
         "identifier" => bound_value(view, node, view.text(node)),
         _ => Some(node),
@@ -210,6 +211,14 @@ fn restores_skip(view: &View, map: u32, search: u32, base: &str) -> bool {
 fn visible(view: &View, holder: u32, used: u32) -> bool {
     view.kind(holder) != "let_declaration"
         || view.parent(holder).is_some_and(|block| view.below(block).contains(&used))
+}
+
+/// The assignments to a variable in the function around `used`.
+pub fn assignments(view: &View, used: u32, name: &str) -> Vec<u32> {
+    let Some(function) = outer_function(view, used) else { return Vec::new() };
+    let writes = |node: &u32| matches!(view.kind(*node), "assignment_expression" | "compound_assignment_expr");
+    let all = view.below(function).filter(writes);
+    all.filter(|node| view.field(*node, "left").is_some_and(|left| view.text(left) == name)).collect()
 }
 
 pub fn assigned(view: &View, scope: u32, name: &str, before: usize) -> bool {
