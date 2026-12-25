@@ -343,12 +343,16 @@ describe('sarifFindings and the PMD log', () => {
 
     expect(
       sarifFindingsOf(moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '', 'pmd-log.txt': log })),
-    ).toContainEqual(
-      expect.objectContaining({
+    ).toEqual([
+      {
         tool: 'pmd',
         rule: 'rule-not-run',
+        path: '.',
         identity: 'rule-not-run:Empty',
-      }),
-    );
+        classification: 'descriptive',
+        message:
+          'PMD did not run the rule Empty, so this report has no findings from it: Missing XPath expression',
+      },
+    ]);
   });
 });

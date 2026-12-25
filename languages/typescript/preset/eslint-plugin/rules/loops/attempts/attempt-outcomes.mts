@@ -5,7 +5,10 @@ import { isReference } from '../repeats/loop-names.mts';
 import { descendants, type VisitorKeys } from '../shapes/loop-shapes.mts';
 
 export type Attempt = { readonly call: TSESTree.Node; readonly names: ReadonlySet<string> };
-type Outcome = 'success' | 'failure' | 'absent';
+export const SUCCESS = 'success';
+export const FAILURE = 'failure';
+export const ABSENT = 'absent';
+type Outcome = typeof SUCCESS | typeof FAILURE | typeof ABSENT;
 
 const ERROR = /(?:^e|E)rr(?:ors?)?(?![a-z])|^ex?$|[Ff]ail/u;
 const EMPTY = new Set<unknown>([0, false, '']);
@@ -68,7 +71,7 @@ export function outcomeOf(
   }
   const errors = reads.filter(readsError);
   if (errors.length > 0) {
-    return errors.every((read) => isNegated(read, test)) ? 'success' : 'failure';
+    return errors.every((read) => isNegated(read, test)) ? SUCCESS : FAILURE;
   }
-  return reads.every((read) => isNegated(read, test)) ? 'absent' : 'success';
+  return reads.every((read) => isNegated(read, test)) ? ABSENT : SUCCESS;
 }

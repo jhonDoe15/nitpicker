@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  RUST_PRESET_RULE_IDS,
-  RUST_REPORT_ONLY_RULE_IDS,
-  rustRuleEntries,
-} from './rule-entries.mts';
+import { RUST_PRESET_RULE_IDS, RUST_REPORT_ONLY_RULE_IDS } from '../catalog/rules/rule-ids.mts';
+import { rustRuleEntries } from './rule-entries.mts';
 
 function openingOf(id: string): string | undefined {
   return rustRuleEntries()

@@ -4,7 +4,7 @@ import {
   sourceFile,
   springFindings,
   type Loose,
-} from '../../spring-test-facts.mts';
+} from '../../../test-support/spring-test-facts.mts';
 
 export function annotation(type: string, ...texts: string[]): Loose {
   return { name: type, type, arguments: texts.map((text) => ({ text })) };

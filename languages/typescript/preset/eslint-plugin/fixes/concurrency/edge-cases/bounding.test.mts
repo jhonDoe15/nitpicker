@@ -1,5 +1,5 @@
 import { rule } from '../../../rules/concurrency/unbounded-fan-out.mts';
-import { cleanupAfterAll, typedProject } from '../typed-project.mts';
+import { cleanupAfterAll, typedProject } from '../test-support/typed-project.mts';
 
 const ESM = { type: 'module', dependencies: { 'p-map': '^7.0.0' } };
 const project = typedProject('p-map-edges-', ESM);
