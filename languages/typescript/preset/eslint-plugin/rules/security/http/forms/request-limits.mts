@@ -4,7 +4,9 @@ import { ancestorsOf, chainOf, depthFirst, nodeChildren } from '../../../typed/n
 import { memberName, type Context } from '../../security-values.mts';
 import { endsWithoutAnswer } from './request-ends.mts';
 
-const fieldsByOwner = new WeakMap<TSESTree.Node, TSESTree.MemberExpression[]>();
+export type OwnFields = (owner: TSESTree.Node) => readonly TSESTree.MemberExpression[];
+type FieldScope = { readonly context: Context; readonly ownFields: OwnFields };
+
 const CHAINED_LISTENERS = new Set<string | undefined>([
   'on',
   'once',
@@ -43,17 +45,20 @@ function isOwnField(node: TSESTree.Node): node is TSESTree.MemberExpression {
   );
 }
 
-function ownFields(owner: TSESTree.Node): TSESTree.MemberExpression[] {
-  const known = fieldsByOwner.get(owner);
-  if (known !== undefined) {
-    return known;
-  }
-  const fields = [...depthFirst<TSESTree.Node>(owner, nodeChildren)].filter(isOwnField);
-  fieldsByOwner.set(owner, fields);
-  return fields;
+export function ownFieldsReader(): OwnFields {
+  const known = new Map<TSESTree.Node, TSESTree.MemberExpression[]>();
+  return (owner) => {
+    const fields =
+      known.get(owner) ?? [...depthFirst<TSESTree.Node>(owner, nodeChildren)].filter(isOwnField);
+    known.set(owner, fields);
+    return fields;
+  };
 }
 
-function fieldUses(context: Context, field: TSESTree.MemberExpression): TSESTree.Node[] {
+function fieldUses(
+  { context, ownFields }: FieldScope,
+  field: TSESTree.MemberExpression,
+): TSESTree.Node[] {
   const name = memberName(field);
   const owner =
     ancestorsOf(field).find(({ type }) => type === AST_NODE_TYPES.ClassBody) ??
@@ -61,16 +66,16 @@ function fieldUses(context: Context, field: TSESTree.MemberExpression): TSESTree
   return ownFields(owner).filter((node) => memberName(node) === name);
 }
 
-function heldUses(context: Context, holder: TSESTree.Node | undefined): TSESTree.Node[] {
+function heldUses(scope: FieldScope, holder: TSESTree.Node | undefined): TSESTree.Node[] {
   if (holder?.type === AST_NODE_TYPES.Identifier) {
-    return referencesOf(context, holder, holder.name).map(({ identifier }) => identifier);
+    return referencesOf(scope.context, holder, holder.name).map(({ identifier }) => identifier);
   }
-  return holder !== undefined && isOwnField(holder) ? fieldUses(context, holder) : [];
+  return holder !== undefined && isOwnField(holder) ? fieldUses(scope, holder) : [];
 }
 
-export function hasOtherLimit(context: Context, call: TSESTree.CallExpression): boolean {
+export function hasOtherLimit(scope: FieldScope, call: TSESTree.CallExpression): boolean {
   const chain = chainFrom(call);
   const holder = chain.map(holderOf).find((held) => held !== undefined);
-  const uses = heldUses(context, holder).flatMap(chainFrom);
-  return endsWithoutAnswer({ context, call, values: new Set([...chain, ...uses]) });
+  const uses = heldUses(scope, holder).flatMap(chainFrom);
+  return endsWithoutAnswer({ context: scope.context, call, values: new Set([...chain, ...uses]) });
 }

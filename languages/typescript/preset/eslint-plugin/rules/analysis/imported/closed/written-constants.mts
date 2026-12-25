@@ -44,10 +44,10 @@ export function writtenConstant(
   return { module: found.module, ...writtenValue(value) };
 }
 
-function isLiteral(value: TSESTree.Node | null): boolean {
-  return value?.type === AST_NODE_TYPES.UnaryExpression
+function isLiteral(value: TSESTree.Node): boolean {
+  return value.type === AST_NODE_TYPES.UnaryExpression
     ? value.argument.type === AST_NODE_TYPES.Literal
-    : value?.type === AST_NODE_TYPES.Literal;
+    : value.type === AST_NODE_TYPES.Literal;
 }
 
 function isLiteralField(property: TSESTree.ObjectLiteralElement): boolean {
@@ -58,7 +58,8 @@ export function listsLiterals(constant: WrittenConstant | undefined): boolean {
   const value = constant?.isConst === true ? constant.value : undefined;
   return value?.type === AST_NODE_TYPES.ObjectExpression
     ? value.properties.every(isLiteralField)
-    : value?.type === AST_NODE_TYPES.ArrayExpression && value.elements.every(isLiteral);
+    : value?.type === AST_NODE_TYPES.ArrayExpression &&
+        value.elements.every((element) => element !== null && isLiteral(element));
 }
 
 function listElement(list: TSESTree.TypeNode | undefined): TSESTree.TypeNode | undefined {

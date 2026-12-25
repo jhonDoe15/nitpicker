@@ -3,7 +3,7 @@ import { resolveConstant } from '../../analysis/constant-resolution.mts';
 import { nameOf } from '../../typed/node-views.mts';
 import { bindingsOf, importedFunction, type ModuleBindings } from '../imported-names.mts';
 import { memberName, unwrapped, type Context } from '../security-values.mts';
-import { hasOtherLimit } from './forms/request-limits.mts';
+import { hasOtherLimit, ownFieldsReader, type OwnFields } from './forms/request-limits.mts';
 import { unlimitedSuperagent } from './forms/superagent.mts';
 import {
   configNodes,
@@ -38,6 +38,7 @@ export type ClientBindings = {
   readonly got: ModuleBindings;
   readonly http: ModuleBindings;
   readonly superagent: ModuleBindings;
+  readonly ownFields: OwnFields;
 };
 export type ClientScope = ClientBindings & {
   readonly context: Context;
@@ -71,6 +72,7 @@ export function clientBindings(program: TSESTree.Program): ClientBindings {
     got: bindingsOf(program, new Set(GOT_MODULES)),
     http: bindingsOf(program, new Set(HTTP_MODULES)),
     superagent: bindingsOf(program, new Set(SUPERAGENT_MODULES)),
+    ownFields: ownFieldsReader(),
   };
 }
 
@@ -149,10 +151,8 @@ function checkGot({ context, got }: ClientScope, node: TSESTree.CallExpression):
     : undefined;
 }
 
-function checkHttp(
-  { context, http }: ClientScope,
-  node: TSESTree.CallExpression,
-): Found | undefined {
+function checkHttp(scope: ClientScope, node: TSESTree.CallExpression): Found | undefined {
+  const { context, http } = scope;
   const method = importedFunction(context, node.callee, http);
   if (method === undefined || !HTTP_METHODS.has(method)) {
     return undefined;
@@ -160,7 +160,7 @@ function checkHttp(
   const args = node.arguments;
   const options = args.slice(0, 2).filter((_, index) => !isCallback(context, args, index));
   const missing = lacksTimeout(context, options, TIMEOUT_KEYS);
-  return missing && !hasOtherLimit(context, node)
+  return missing && !hasOtherLimit(scope, node)
     ? { client: 'http', call: `http.${method}()` }
     : undefined;
 }
