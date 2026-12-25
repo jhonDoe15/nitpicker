@@ -9,7 +9,6 @@ import { placed, withWritten } from './answers/case-files.mts';
 import { engineCases } from './answers/engine-case.mts';
 import { engineRule } from './engine-rule.mts';
 import { namedMessage } from './message-ids.mts';
-import { testsWithoutOffers } from './offers.mts';
 import { runOnEngine } from './run-on-engine.mts';
 
 const config = { languageOptions: { parser: typescriptParser } };
@@ -46,7 +45,7 @@ describe('the files of a case', () => {
     const file = path.join(root, 'plain');
     writeFileSync(file, 'text');
     const cases = [placedAt(path.join(root, 'first/one.ts'), 'new'), placedAt(`${file}/a.ts`, 'b')];
-    expect(() => withWritten(cases, () => 1)).toThrow();
+    expect(() => withWritten(cases, () => 1)).toThrow('EEXIST');
     expect(existsSync(path.join(root, 'first'))).toBe(false);
   });
 
@@ -78,18 +77,6 @@ describe('the message of a finding', () => {
   });
 });
 
-describe('a run without offers', () => {
-  it('drops the outputs and the suggestions, and keeps the errors', () => {
-    const errors = [{ messageId: 'a', suggestions: [{ messageId: 'b', output: 'y' }] }, 'text'];
-    const tests = { valid: [], invalid: [{ code: 'x', output: 'z', errors }] };
-    expect(testsWithoutOffers(tests).invalid).toEqual([
-      { code: 'x', errors: [{ messageId: 'a' }, 'text'] },
-    ]);
-    const counted = { valid: [], invalid: [{ code: 'x', errors: 2 }] };
-    expect(testsWithoutOffers(counted)).toEqual(counted);
-  });
-});
-
 it('refuses a title that does not start with the name of a rule', () => {
   const run = { rule: { create: () => ({}) }, config, tests: { valid: [], invalid: [] } };
   expect(() => {
@@ -109,7 +96,9 @@ it.runIf(findEngine(process.env) !== undefined)('replays the findings of each ca
       rules: { [`engine/${name}`]: 'error' },
     });
   expect(linted('a = b;')).toEqual([]);
-  expect(linted(found)).toMatchObject([{ line: 1, ruleId: `engine/${name}` }]);
+  expect(linted(found).map(({ line, ruleId }) => ({ line, ruleId }))).toEqual([
+    { line: 1, ruleId: `engine/${name}` },
+  ]);
   expect(() => linted('other;')).toThrow('The engine has no answer for this code');
   expect(linted('\uFEFFa = b;')).toEqual([]);
 });

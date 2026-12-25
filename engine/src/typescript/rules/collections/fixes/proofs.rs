@@ -1,4 +1,5 @@
-//! The type proofs the `no-accumulator-concat` fixes ask before they rewrite (`fixes/collections/reduce/type-proofs.mts`):
+//! The type proofs the `no-accumulator-concat` fixes ask before they rewrite
+//! (`fixes/collections/reduce/type-proofs.mts`):
 //! an array with no holes, a `concat` argument that `concat` takes as written, a property the value has.
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -17,15 +18,9 @@ const NEVER_OBJECT: u32 = type_flags::STRING_LIKE
 const MAYBE_HOLE: u32 = type_flags::UNDEFINED | type_flags::VOID | type_flags::UNKNOWN;
 const NULLISH: u32 = type_flags::NULL | type_flags::UNDEFINED | type_flags::VOID;
 
-fn union_members(types: &mut Types, kind: &Type) -> Vec<Type> {
-    if kind.flags & type_flags::UNION == 0 {
-        return vec![kind.clone()];
-    }
-    types.parts(kind).to_vec()
-}
-
 fn may_be_hole(types: &mut Types, kind: &Type) -> bool {
-    union_members(types, kind)
+    types
+        .union_parts(kind)
         .iter()
         .any(|member| member.flags & MAYBE_HOLE != 0)
 }
@@ -78,7 +73,8 @@ pub fn has_dense_definite_array_type(types: &RefCell<Types>, node: Node) -> bool
         let Some(found) = type_of(&mut types, node) else {
             return false;
         };
-        union_members(&mut types, &found)
+        types
+            .union_parts(&found)
             .iter()
             .any(|member| member.flags & NULLISH != 0)
     };
@@ -123,7 +119,8 @@ fn is_plain_concat_value(types: &RefCell<Types>, node: Node, arrays: bool) -> bo
     let Some(found) = type_of(&mut types, node) else {
         return false;
     };
-    union_members(&mut types, &found)
+    types
+        .union_parts(&found)
         .iter()
         .all(|member| is_plain_concat_member(&mut types, member, arrays))
 }
@@ -136,4 +133,16 @@ pub fn is_plain_concat_argument(types: &RefCell<Types>, node: Node) -> bool {
 /// `isAppendedAsOne`: `concat` takes the value as one item.
 pub fn is_appended_as_one(types: &RefCell<Types>, node: Node) -> bool {
     is_plain_concat_value(types, node, false)
+}
+
+/// `isPrimitiveKey`: the value is never an object, so it can stand as a key.
+pub fn is_primitive_key(types: &RefCell<Types>, node: Node) -> bool {
+    let mut types = types.borrow_mut();
+    let Some(found) = type_of(&mut types, node) else {
+        return false;
+    };
+    types
+        .union_parts(&found)
+        .iter()
+        .all(|member| member.flags & NEVER_OBJECT != 0)
 }

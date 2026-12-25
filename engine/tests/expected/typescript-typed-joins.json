@@ -15,7 +15,20 @@
   23,
   "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
   7,
-  69
+  69,
+  null,
+  null,
+  [
+   [
+    "queryStrategy",
+    [
+     319,
+     319,
+     ", relationLoadStrategy: 'query'"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "j01/src/case-0021.ts",
@@ -96,7 +109,20 @@
   28,
   "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
   6,
-  61
+  61,
+  null,
+  null,
+  [
+   [
+    "selectIn",
+    [
+     288,
+     288,
+     ", strategy: 'select-in'"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "j01/src/case-0030.ts",
@@ -294,7 +320,20 @@
   31,
   "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
   6,
-  73
+  73,
+  null,
+  null,
+  [
+   [
+    "selectIn",
+    [
+     300,
+     300,
+     ", strategy: 'select-in'"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "j01/src/case-0056.ts",
@@ -303,7 +342,20 @@
   25,
   "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
   6,
-  60
+  60,
+  null,
+  null,
+  [
+   [
+    "selectIn",
+    [
+     287,
+     287,
+     ", strategy: 'select-in'"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "j01/src/case-0057.ts",
@@ -312,7 +364,20 @@
   28,
   "mentor.books and prizes are both to-many relations joined into one query, so the database returns every mentor.books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
   6,
-  68
+  68,
+  null,
+  null,
+  [
+   [
+    "selectIn",
+    [
+     295,
+     295,
+     ", strategy: 'select-in'"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "j01/src/case-0060.ts",
@@ -321,7 +386,20 @@
   28,
   "mentor.prizes and books are both to-many relations joined into one query, so the database returns every mentor.prizes row once for each books row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
   6,
-  78
+  78,
+  null,
+  null,
+  [
+   [
+    "selectIn",
+    [
+     305,
+     305,
+     ", strategy: 'select-in'"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "j01/src/case-0061.ts",
@@ -393,7 +471,20 @@
   22,
   "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
   6,
-  58
+  58,
+  null,
+  null,
+  [
+   [
+    "queryStrategy",
+    [
+     261,
+     261,
+     ", relationLoadStrategy: 'query'"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "j01/src/case-0073.ts",
@@ -438,7 +529,20 @@
   28,
   "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
   6,
-  61
+  61,
+  null,
+  null,
+  [
+   [
+    "selectIn",
+    [
+     288,
+     288,
+     ", strategy: 'select-in'"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "j05/src/case-0002.ts",

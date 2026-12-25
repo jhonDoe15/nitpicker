@@ -377,7 +377,6 @@ mod truth_types;
 mod type_use;
 mod types;
 mod typevars;
-mod tz_data;
 mod undefined_equality;
 mod unnecessary_async;
 mod unnecessary_copy;

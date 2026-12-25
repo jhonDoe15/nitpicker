@@ -1,5 +1,6 @@
 //! `loopPlan` (`fixes/collections/loops/`): a `let` array that a loop rebuilds on every pass becomes a `const` the
 //! loop pushes onto, when nothing reads the array during the loop but its length, its items and `push`.
+use super::proofs::has_property;
 use super::reduce::Facts;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::signatures::is_function;
@@ -7,7 +8,9 @@ use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::has_comment_in;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::typed::types::Types;
 use oxc_semantic::SymbolId;
+use std::cell::RefCell;
 
 const LOOPS: [&str; 5] = [
     "ForStatement",
@@ -232,9 +235,12 @@ pub fn loop_plan<'s>(
             }
         });
     if !safe
-        || !(rewrite.pushable)(id)
         || writes.iter().any(|write| variable_scope(write.statement) != home)
         || has_comment_in(context, declaration.start(), declaration.end())
+        || writes
+            .iter()
+            .any(|write| has_comment_in(context, write.statement.start(), write.statement.end()))
+        || !(rewrite.pushable)(id)
     {
         return None;
     }
@@ -242,33 +248,29 @@ pub fn loop_plan<'s>(
     let mut edits = vec![Edit::replace(declaration.start(), declaration.start() + 3, "const")];
     for write in &writes {
         let text = statement_of(write, &name)?;
-        if has_comment_in(context, write.statement.start(), write.statement.end()) {
-            return None;
-        }
         edits.push(Edit::replace(write.statement.start(), write.statement.end(), text));
     }
     Some(edits)
 }
 
+/// Whether the array has a `push` by its type, or no written type where no types are known.
+pub fn is_pushable(types: Option<&RefCell<Types>>, id: Node) -> bool {
+    match types.filter(|types| types.borrow_mut().asks_types()) {
+        Some(types) => has_property(types, id, "push"),
+        None => id.node("typeAnnotation").is_none(),
+    }
+}
+
 impl<'s> Facts<'_, '_, 's> {
-    /// `loopPlan` over `concat` writes, the array proven to have `push` by its type, or by having no
-    /// written type where no types are known.
+    /// `loopPlan` over `concat` writes.
     pub fn loop_plan(
         &self,
         symbol: SymbolId,
         statement_of: impl Fn(&Write<'s>, &str) -> Option<String>,
     ) -> Option<Vec<Edit>> {
-        let typed = self.types.borrow_mut().asks_types();
-        let pushable = |id: Node<'s>| {
-            if typed {
-                super::proofs::has_property(self.types, id, "push")
-            } else {
-                id.node("typeAnnotation").is_none()
-            }
-        };
         let rewrite = Rewrite {
             parse: &concat_write,
-            pushable: &pushable,
+            pushable: &|id| is_pushable(Some(self.types), id),
         };
         loop_plan((self.context, self.scopes), symbol, &rewrite, statement_of)
     }

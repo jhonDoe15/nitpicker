@@ -2,12 +2,14 @@
 //! starts with, when the project builds its schema without migrations and its database does not index foreign keys.
 mod drizzle;
 mod entities;
+mod fixes;
 mod migrations;
 mod schema;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::persistence::orm_bindings::Orm;
 use crate::typescript::rules::tree_sitter::unknown_field::directory_of;
+use fixes::index_fix;
 use schema::{Store, indexes_itself, schema_source};
 
 const RULE: &str = "no-unindexed-foreign-key";
@@ -62,11 +64,12 @@ pub fn check(context: &mut Context) {
     }
     for (node, store, property, columns) in found {
         if !indexes_itself(&source, store) {
-            context.report_range(
+            let fixes = index_fix(context, store, node);
+            context.report_fixing(
                 RULE,
-                node.start(),
-                Some(node.end()),
+                (node.start(), Some(node.end())),
                 message(store, &property, &columns),
+                &fixes,
             );
         }
     }

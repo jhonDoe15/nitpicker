@@ -1,18 +1,22 @@
-//! `reusable-object-per-call`: an `Intl` formatter, an Ajv instance, a schema or a template built again on every call. Ported
-//! from `reuse/reusable-object-per-call.mts`; the engine reports without the suggestion.
+//! `reusable-object-per-call`: an `Intl` formatter, an Ajv instance, a schema or a template built again on every
+//! call. Ported
+//! from `reuse/reusable-object-per-call.mts`.
 mod constants;
 mod fixed_values;
+mod hoist;
 mod kinds;
 mod per_call;
 mod repeats;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use constants::{constant_arguments, constant_list, uses_default_locale};
 use fixed_values::built_per_call::{built_per_call, libraries_of};
 use fixed_values::locale_per_item::locale_per_item;
+use hoist::hoist_formatter_fix;
 use kinds::{INTL_PREFIX, shared_type};
 use per_call::{member_of, per_call, variable_of};
 use repeats::schema_places::{built_repeatedly, handler_facts};
@@ -96,7 +100,7 @@ pub fn reusable_object_per_call(context: &mut Context) {
     {
         match built_per_call(env, &libraries, node) {
             Some("z.object") => schemas.push(node),
-            Some(built) => found.push((node, BUILT_PER_CALL.replace("{type}", built))),
+            Some(built) => found.push((node, BUILT_PER_CALL.replace("{type}", built), Fixes::default())),
             None => {}
         }
         let call = Some(node).filter(|node| node.is("CallExpression"));
@@ -107,6 +111,7 @@ pub fn reusable_object_per_call(context: &mut Context) {
                 LOCALE_PER_ITEM
                     .replace("{method}", &method)
                     .replace("{formatter}", formatter),
+                Fixes::default(),
             ));
         }
         let Some(shared) = shared_type(scopes, node) else {
@@ -121,7 +126,12 @@ pub fn reusable_object_per_call(context: &mut Context) {
         } else {
             CACHE_VALIDATOR
         };
-        found.push((node, template.replace("{type}", &shared)));
+        let fixes = if intl {
+            hoist_formatter_fix(context, node)
+        } else {
+            Fixes::default()
+        };
+        found.push((node, template.replace("{type}", &shared), fixes));
     }
     if !schemas.is_empty() {
         let facts = handler_facts(env, view.program(), &calls);
@@ -129,10 +139,10 @@ pub fn reusable_object_per_call(context: &mut Context) {
             .into_iter()
             .filter(|node| built_repeatedly(env, view.program(), *node, &facts))
         {
-            found.push((node, BUILT_PER_CALL.replace("{type}", "z.object")));
+            found.push((node, BUILT_PER_CALL.replace("{type}", "z.object"), Fixes::default()));
         }
     }
-    for (node, message) in found {
-        context.report_range(RULE, node.start(), Some(node.end()), message);
+    for (node, message, fixes) in found {
+        context.report_fixing(RULE, (node.start(), Some(node.end())), message, &fixes);
     }
 }

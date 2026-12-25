@@ -1,6 +1,5 @@
 //! `no-costly-collection-form`: collection forms that have a cheaper equivalent: an array used as a set, a keyed find,
-//! filter or membership scan in a loop, and a sort to take one end. Of the suggestions only `useSet` is offered without
-//! type information, so only it is ported.
+//! filter or membership scan in a loop, and a sort to take one end.
 mod array_membership;
 pub(crate) mod lookup;
 mod matches;
@@ -9,7 +8,7 @@ pub(crate) mod scans;
 mod sorted_extreme;
 mod tables;
 
-use super::fixes::{sets::set_fix, suggesting};
+use super::fixes::{extreme::extreme_fix, maps::map_fix, sets::set_fix};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::fixes::Fixes;
@@ -87,7 +86,7 @@ pub fn no_costly_collection_form(context: &mut Context) {
                 found.push((
                     identifier,
                     array_as_set(&name, &method),
-                    suggesting("useSet", set_fix(context, node)),
+                    Fixes::suggesting("useSet", set_fix(context, node)),
                 ));
             }
         } else if node.is("CallExpression") {
@@ -108,10 +107,11 @@ pub fn no_costly_collection_form(context: &mut Context) {
                 found.push((
                     node,
                     lookup_in_loop(&lookup.name, &lookup.method, &lookup.key),
-                    Fixes::default(),
+                    Fixes::suggesting("useMap", map_fix(context, node)),
                 ));
             } else if let Some(method) = sorted_extreme::sorted_extreme(scopes, node) {
-                found.push((node, sort_for_extreme(&method), Fixes::default()));
+                let fixes = Fixes::suggesting("useReduce", extreme_fix(context, node));
+                found.push((node, sort_for_extreme(&method), fixes));
             }
         }
     }

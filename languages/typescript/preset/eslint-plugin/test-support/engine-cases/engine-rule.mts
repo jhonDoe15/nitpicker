@@ -10,7 +10,7 @@ import { projectOf } from './answers/case-files.mts';
 import { engineAnswers, type Answer } from './answers/engine-answers.mts';
 import { engineCases, type EngineCase, type RuleTests } from './answers/engine-case.mts';
 import { namedMessage } from './message-ids.mts';
-import { offersOnEngine, outputsIn } from './offers.mts';
+import { outputsIn } from './offers.mts';
 
 type Announced = { readonly fixable?: unknown; readonly hasSuggestions?: unknown };
 
@@ -29,7 +29,7 @@ function keyOf(code: string, filename: string | undefined, options: readonly unk
 }
 
 function isFinding(row: EngineFinding, tested: EngineCase): boolean {
-  if (!row.rule.startsWith('!') && !row.rule.startsWith('_')) {
+  if (!(row.rule.startsWith('!') || row.rule.startsWith('_'))) {
     return true;
   }
   if (isWithoutTypes(row) && projectOf(tested) === undefined) {
@@ -58,7 +58,7 @@ function reportOf(row: EngineFinding, { name, rule }: EngineRun): Rule.ReportDes
       : { start, end: { line: row.end.line, column: row.end.column - 1 } };
   const named = namedMessage(rule.meta?.messages ?? {}, row.message);
   const [fix, suggest] = listOf(row.offered);
-  const offered = offersOnEngine(name) ? offeredOf(fix, suggest) : offeredOf(undefined, []);
+  const offered = offeredOf(fix, suggest);
   const kept = exceeds(offered, rule.meta ?? {}) ? NO_OFFERS : offered;
   if (kept === NO_OFFERS && exceeds(offered, metaInRegistry(name))) {
     throw new Error(`The engine offers a change that the rule ${name} does not announce.`);
@@ -71,7 +71,12 @@ function answersByCase({ name, config, tests, policy }: EngineRun): Map<string, 
   for (const answer of engineAnswers({ rule: name, policy }, engineCases(config, tests))) {
     const { code, filename, options } = answer.tested;
     const key = keyOf(code, filename, options);
-    byCase.set(key, [...(byCase.get(key) ?? []), answer]);
+    const same = byCase.get(key);
+    if (same === undefined) {
+      byCase.set(key, [answer]);
+    } else {
+      same.push(answer);
+    }
   }
   return byCase;
 }

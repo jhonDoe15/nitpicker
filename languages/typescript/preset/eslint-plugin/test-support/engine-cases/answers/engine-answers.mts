@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../../../../shared/engine/engine-binary.mts';
@@ -89,7 +89,10 @@ function callsOf(cases: readonly PlacedCase[]): PlacedCase[][] {
 
 function rowsOf({ rule }: AskedRule, { cases, lines }: Call, scratch: string): EngineFinding[] {
   const list = path.join(scratch, 'files');
-  writeFileSync(list, `${lines.join('\n')}\n`);
+  writeFileSync(list, '');
+  for (const line of lines) {
+    appendFileSync(list, `${line}\n`);
+  }
   const types = typeArguments(cases[0]?.project);
   const run = runEngineSync(['typescript-lint', '--files', list, '--rules', rule, ...types], {
     binary: findEngine(process.env),

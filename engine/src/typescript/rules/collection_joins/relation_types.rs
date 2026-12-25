@@ -77,7 +77,8 @@ fn type_arguments(types: &mut Types, kind: &Type) -> Vec<Type> {
     }
 }
 
-fn name_of(types: &mut Types, kind: &Type) -> Option<String> {
+/// The name of the type's alias, else of its symbol.
+pub fn name_of(types: &mut Types, kind: &Type) -> Option<String> {
     if kind.alias_symbol.is_some() {
         return types.alias_name(kind);
     }

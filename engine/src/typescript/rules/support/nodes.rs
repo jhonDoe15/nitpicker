@@ -181,3 +181,13 @@ pub fn function_binding(function: Node) -> Option<Node> {
     let declarator = function.parent().filter(|parent| parent.is("VariableDeclarator"))?;
     declarator.node("id").filter(|id| id.is("Identifier"))
 }
+
+/// The name an import or export specifier takes from its module.
+pub fn imported_name(specifier: Node) -> Option<String> {
+    let imported = specifier.node("imported")?;
+    if imported.is("Identifier") {
+        imported.name().map(Cow::into_owned)
+    } else {
+        imported.text("value").map(Cow::into_owned)
+    }
+}

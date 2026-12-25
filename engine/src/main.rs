@@ -18,6 +18,7 @@ mod repeated;
 mod rust;
 mod solver;
 mod stated;
+mod time_zones;
 mod typescript;
 mod wording;
 

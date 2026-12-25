@@ -4,7 +4,6 @@ import type { Fields } from '../../../../../../shared/values/readers.mts';
 import { ENGINE_PLUGIN_RULES } from '../../engine/engine-rules.mts';
 import type { RuleTests } from './answers/engine-case.mts';
 import { engineRule } from './engine-rule.mts';
-import { offersOnEngine, testsWithoutOffers } from './offers.mts';
 
 type TesterRun = {
   readonly tester: RuleTester;
@@ -22,7 +21,6 @@ export function runOnEngine({ tester, title, rule, config, tests, policy }: Test
   }
   if (findEngine(process.env) !== undefined) {
     const run = { name, rule, config, tests, policy };
-    const checked = offersOnEngine(name) ? tests : testsWithoutOffers(tests);
-    tester.run(`${title} (engine)`, engineRule(run), checked);
+    tester.run(`${title} (engine)`, engineRule(run), tests);
   }
 }

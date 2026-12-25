@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -11,7 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { EngineCase } from './engine-case.mts';
 
-export const REPOSITORY = path.resolve(import.meta.dirname, '../../../../../../..');
+const REPOSITORY = path.resolve(import.meta.dirname, '../../../../../../..');
 const PACKAGE_FILES = ['node_modules', 'package.json'];
 const DEFAULT_CONFIG = 'tsconfig.json';
 
@@ -41,7 +42,8 @@ export function projectOf(tested: EngineCase): string | undefined {
 }
 
 function contentOf(file: string): string | undefined {
-  return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+  const isFile = statSync(file, { throwIfNoEntry: false })?.isFile() === true;
+  return isFile ? readFileSync(file, 'utf8') : undefined;
 }
 
 function isTemporary(file: string): boolean {

@@ -3,6 +3,9 @@
 //! ESLint merges the fixes of one report, so the row the engine writes is the `fix` ESLint would print.
 
 pub mod edits;
+pub mod imports;
+pub mod names;
+pub mod placement;
 pub mod wrapping;
 
 use crate::typescript::lines::LineTable;
@@ -59,10 +62,15 @@ impl Fixes {
 
     /// One suggestion without `data`, as the plugin's `suggestible` helper offers it; nothing without an edit.
     pub fn suggestion(message_id: &str, edit: Option<Edit>) -> Fixes {
-        let suggest = edit.map(|edit| Suggestion {
+        Fixes::suggesting(message_id, edit.map(|edit| vec![edit]))
+    }
+
+    /// The same for a suggestion of several edits.
+    pub fn suggesting(message_id: &str, edits: Option<Vec<Edit>>) -> Fixes {
+        let suggest = edits.map(|edits| Suggestion {
             message_id: message_id.into(),
             data: None,
-            edits: vec![edit],
+            edits,
         });
         Fixes {
             fix: Vec::new(),

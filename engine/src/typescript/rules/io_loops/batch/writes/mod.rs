@@ -4,7 +4,6 @@
 mod inserts;
 mod keyed;
 
-use super::imports::ImportEdit;
 use super::loops::LoopCall;
 use super::loops::invariants::{Repeated, is_invariant};
 use super::orm::OrmCall;
@@ -12,6 +11,7 @@ use super::text::{CHUNK, indent_of};
 use super::{Ask, Batch};
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::has_comment_in;
+use crate::typescript::rules::support::fixes::imports::Importer;
 use crate::typescript::rules::support::view::Node;
 
 const NAME_BASES: [&str; 6] = ["rows", "index", "part", "row", "keys", "group"];
@@ -92,13 +92,12 @@ impl<'v> Ask<'_, '_, 'v> {
                 statement: &statement,
             },
         );
-        let imported = self.importing_name(&[site.orm.package.as_str()], "In", &[site.call]);
+        let imported = Importer::of(self.context)
+            .and_then(|importer| importer.name(&[site.orm.package.as_str()], "In", &[site.call]));
         let (block, imported) = (block?, imported?);
         let replace = Edit::replace(site.statement.start(), site.statement.end(), block);
-        let edits = match imported {
-            ImportEdit::Present => vec![replace],
-            ImportEdit::Added(import) => vec![import, replace],
-        };
+        let mut edits = imported.edits();
+        edits.push(replace);
         Some(Batch {
             message_id: "batchWrite",
             edits,
