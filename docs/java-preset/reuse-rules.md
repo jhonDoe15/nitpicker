@@ -150,7 +150,10 @@ object`. Instance methods are left to the duplicates check, as class methods are
   variants of one Kotlin Multiplatform declaration are left out too: two units in different
   `src/<platform>Main/` source sets with the same name or the same path below the source set
   (`jvmMain` and `nativeMain` copies of `FileSink.write`), which the platform APIs keep apart
-  (`platform-variants.mjs`).
+  (`platform-variants.mts`). So are two files with the same path apart from the version of a folder
+  (`spark/v3.5` and `spark/v4.1`, `http-ee9` and `http-ee10`): a module kept once per supported version
+  is meant to repeat itself (`version-folders.mts`). A number counts as a version after a `v`, with a dot
+  or underscore in it, or at the end of the name of a folder that holds a `src/` folder.
 - **`shared-used-by-one-feature`.** The same facts feed the feature rule: a source file under a
   folder that `layout.sharedRoots` matches (default `**/shared`, such as
   `src/main/java/com/acme/shared`) that only the files of one feature use, directly or through
