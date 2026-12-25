@@ -145,9 +145,10 @@ build its per-language objects). Other lists of presets and file extensions are 
 | `entry.mts`, loaded when its preset runs        | `entry: LanguageEntry`           | `LOADERS` in `core/languages/language-table.mts` |
 | `reference-source.mts`, loaded by the generator | `reference: ReferenceSource`     | `core/languages/reference-sources.mts`           |
 
-The descriptor holds static data and cheap functions. All fields are optional: `validate` (checks of the config),
+The descriptor holds static data and cheap functions. `spanCommands` (the engine command, or the reader, that lists the
+functions of the language's files) is required. The other fields are optional: `validate` (checks of the config),
 `conventions`, `labels` (of findings from the language's own tools), `isTouchedRule`, `isBroadRule`, `lintTools`,
-`fixers`, `spanCommands` (the engine command, or the reader, that lists the functions of the language's files) and `layoutRoots`. Existing descriptors also carry named data, such as `settings.exceptionRules`, that core
+`fixers` and `layoutRoots`. Existing descriptors also carry named data, such as `settings.exceptionRules`, that core
 reads as `DESCRIPTORS.<language>`; #4827 tracks replacing that with hooks, so don't add more of it.
 
 The entry holds the code. `analyzers`, `configureAnalyzer` and `fix` are required. `notices`, `conventions`,
