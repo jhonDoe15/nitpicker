@@ -31,18 +31,10 @@ fn locations(rule: &str, fixture: &str) -> Vec<String> {
     found
 }
 
-/// An entry that `compute` or `computeIfPresent` can drop, and a key that only code can add, don't grow. A static
-/// field lives as long as the process whatever its class is, and a cache built without a limit is a plain map.
+/// An entry that `compute` or `computeIfPresent` can drop, and a key that only code can add, don't grow. A
+/// cache built without a limit is a plain map. Static maps and lists are left out: too few of their findings are right.
 #[test]
 fn a_collection_grows_when_input_adds_keys_and_nothing_drops_them() {
-    let expected = [
-        "Caches.java:10",
-        "Caches.java:11",
-        "Rooms.java:15",
-        "Rooms.java:16",
-        "Shared.java:10",
-        "Shared.java:11",
-        "Shared.java:12",
-    ];
+    let expected = ["Caches.java:10", "Caches.java:11", "Rooms.java:15", "Rooms.java:16"];
     assert_eq!(locations("UnboundedCollectionField", "growing"), expected);
 }
