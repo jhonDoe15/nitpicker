@@ -933,6 +933,12 @@ share one tree per file, kept until the call ends.
   `memcpy` is replaced on x86-64 only, because musl has a fast one for arm64. The empty `asm!` in the copy loops keeps
   the compiler from turning a loop into a call of the function it is part of. `engine-binaries.yml`, which runs for a
   release or by hand, checks that the linked binary uses the replacements.
+- The shipped binaries are compiled twice (`engine-binaries.yml`): the first build records which code is busy while
+  `scripts/release/engine-recording/` runs it over files of this repository, and the second is arranged by that
+  recording. It saves about 10% of the CPU time in all languages. A new command or rule family belongs in the list of
+  calls there. A recording fits only the same target and Cargo profile: Cargo puts a hash of both into every function
+  name, and the compiler ignores names it does not know without a word. A local build has no recording, so compare two
+  local builds with each other, never one with a shipped binary.
 - `engine::memory::counted::allocations` counts the allocations of a piece of work in a unit test. Use it to guard a
   saving: the count is the same on every machine, unlike a time. It counts the calling thread only, and
   musl test builds do not have it.

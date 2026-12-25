@@ -3,6 +3,9 @@ name: engine-binaries
 # Builds the engine for every platform the npm package carries a binary for and uploads each one as
 # the artifact engine-<platform>-<arch>, named after Node's process.platform and process.arch. The
 # release workflow calls this and packs the binaries; a manual run checks that every platform builds.
+#
+# Each binary is built twice: the first one records which code a run over this repository's own files
+# keeps busy, and the compiler arranges the second one by that recording (#6825).
 on:
   workflow_call:
     inputs:
@@ -42,7 +45,7 @@ jobs:
             runner: windows-latest
             target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -50,18 +53,29 @@ jobs:
       - name: Install the musl toolchain
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
       - name: Build
         shell: bash
-        working-directory: engine
         env:
           TARGET: ${{ matrix.target }}
           NAME: ${{ matrix.name }}
+          BINARY: engine/target/${{ matrix.target }}/dist/nitpicker-engine${{ runner.os == 'Windows' && '.exe' || '' }}
+          RECORDINGS: engine/target/recordings
+          WORKSPACE: ${{ github.workspace }}
         run: |
           set -euo pipefail
-          rustup target add "$TARGET"
-          cargo build --profile dist --locked --target "$TARGET"
-          mkdir -p "bin/$NAME"
-          cp "target/$TARGET/dist/nitpicker-engine${{ runner.os == 'Windows' && '.exe' || '' }}" "bin/$NAME/"
+          build() { (cd engine && RUSTFLAGS="$1" cargo build --profile dist --locked --target "$TARGET"); }
+          (cd engine && rustup target add "$TARGET" && rustup component add llvm-tools)
+          build "-Cprofile-generate=$WORKSPACE/$RECORDINGS"
+          node scripts/release/engine-recording/cli.mts "$BINARY" "$RECORDINGS"
+          profdata="$(cd engine && rustc --print target-libdir)/../bin/llvm-profdata"
+          "$profdata" merge -o "$RECORDINGS/engine.profdata" "$RECORDINGS"/*.profraw
+          "$profdata" show --all-functions "$RECORDINGS/engine.profdata" > "$RECORDINGS/functions.txt"
+          build "-Cprofile-use=$WORKSPACE/$RECORDINGS/engine.profdata"
+          mkdir -p "engine/bin/$NAME"
+          cp "$BINARY" "engine/bin/$NAME/"
       - name: Check that the Linux binary allocates and compares with the engine's own functions
         if: runner.os == 'Linux'
         env:
@@ -76,6 +90,19 @@ jobs:
           { [ -n "$own" ] && [ "$(field malloc 1)" = "$own" ]; } || missing malloc
           [ "$((16#0$(field memcmp 2) + 16#0$(field bcmp 2)))" -gt 64 ] || missing memcmp
           if [ "$NAME" = linux-x64 ]; then [ -n "$(field memcpy 3)" ] || missing memcpy; fi
+      # The compiler ignores a recording whose function names differ, as after a change of target or profile, and does
+      # not say so. The names of the engine's functions carry a hash of both.
+      - name: Check that the recording is of the same functions
+        if: runner.os == 'Linux'
+        env:
+          BINARY: engine/bin/${{ matrix.name }}/nitpicker-engine
+          FUNCTIONS: engine/target/recordings/functions.txt
+        run: |
+          set -euo pipefail
+          crate() { grep -oE 'Cs[0-9A-Za-z]+_16nitpicker_engine' | sort -u; }
+          recorded=$(crate < "$FUNCTIONS")
+          built=$(nm "$BINARY" | crate)
+          [ "$recorded" = "$built" ] || { echo "::error::recorded $recorded, built $built"; exit 1; }
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: engine-${{ matrix.name }}
