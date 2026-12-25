@@ -52,10 +52,20 @@ function plannedProjects(reportBase: string, plan: unknown): readonly unknown[] 
   if (modules.length === 0 || modules.some(({ reportRoot }) => reportRoot === undefined)) {
     return undefined;
   }
-  const projects = listOf(callUntyped(reportModuleProjects, modules, 'root'));
+  return listOf(callUntyped(reportModuleProjects, modules, 'root'));
+}
+
+function withPublished(plan: unknown, projects: readonly unknown[]): readonly unknown[] {
+  const flags = new Map(
+    listOf(plan).map((entry) => [
+      textOf(fieldOf(entry, 'key')),
+      fieldOf(fieldOf(entry, 'manifest'), 'published'),
+    ]),
+  );
+  const ordered = [...flags.keys()].toSorted((left, right) => left.localeCompare(right));
   return projects.map((project, index) => ({
     ...fieldsOf(project),
-    published: modules[index]?.manifest['published'],
+    published: flags.get(ordered[index] ?? ''),
   }));
 }
 
@@ -81,6 +91,6 @@ export function plannedRunRequest(folder: string): string | undefined {
     policy: fieldsOf(fieldOf(planned, 'policy')),
   };
   return fieldOf(planned, 'part') === REUSE_PART
-    ? reuseRequest(projectRoot, inputs)
+    ? reuseRequest(projectRoot, { ...inputs, projects: withPublished(plan, projects) })
     : reviewRequest(projectRoot, inputs);
 }

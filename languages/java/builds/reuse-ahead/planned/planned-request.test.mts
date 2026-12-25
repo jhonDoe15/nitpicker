@@ -114,6 +114,17 @@ describe('plannedRunRequest', () => {
     );
   });
 
+  it('leaves the published flags out of a review request, as the report projects have none', () => {
+    const { root, folder, reportBase } = setup();
+    writePlan(folder, [{ ...MODULE, manifest: { ...ROOTS, published: true } }]);
+
+    const modules = [{ ...MODULE, path: ':', reportRoot: path.join(reportBase, 'root') }];
+    const projects = reportModuleProjects(modules, 'root');
+    expect(plannedRunRequest(folder)).toBe(
+      reviewRequest(root, { projects, kotlin: false, policy: {} }),
+    );
+  });
+
   it('computes nothing from a planned file that is not JSON', () => {
     const { folder } = setup();
     writeFileSync(path.join(folder, PLANNED_FILE), '{');
