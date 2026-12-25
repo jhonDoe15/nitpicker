@@ -2,7 +2,7 @@
 //! without marks is silent. The rule reads one project at a time, so every case is a project of its own.
 mod failed_read;
 
-use failed_read::{assert_cases, messages};
+use failed_read::{assert_cases, lines_accepting, messages};
 
 macro_rules! cases {
     ($name:ident, $file:literal) => {
@@ -130,4 +130,61 @@ export async function open(id: string) {
          there may be one already. {ADVICE}"
     );
     assert_eq!(messages("first-read", &[("src/orders.ts", text)]), [expected]);
+}
+
+const TOLD: &str = "import { db, logger, Sentry, revokeSession } from './lib';
+export async function silent(id: string) {
+  const sessions = await db.session.findMany({ where: { id } }).catch(() => []);
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+export async function logged(id: string) {
+  const sessions = await db.session.findMany({ where: { id } }).catch((error) => {
+    logger.error('sessions', error);
+    return [];
+  });
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+export async function reported(id: string) {
+  let sessions = [];
+  try {
+    sessions = await db.session.findMany({ where: { id } });
+  } catch (error) {
+    Sentry.captureException(error);
+  }
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+export async function loggedUnlessMissing(id: string) {
+  const user = await db.user.findFirst({ where: { email: id } }).catch((error) => {
+    if (error.status !== 404) console.error(error);
+    return null;
+  });
+  return user ?? db.user.create({ data: { email: id } });
+}
+async function sessionsOf(id: string) {
+  try {
+    return await db.session.findMany({ where: { id } });
+  } catch (error) {
+    logger.warn(error);
+    return [];
+  }
+}
+export async function throughAHelper(id: string) {
+  for (const session of await sessionsOf(id)) await revokeSession(session.id);
+  return { ok: true };
+}
+";
+
+#[test]
+fn a_log_line_is_enough_only_where_the_project_accepts_it() {
+    assert_eq!(messages("told", &[("src/a.ts", TOLD)]).len(), 5);
+    assert_eq!(lines_accepting("log", TOLD), [3]);
+    assert_eq!(lines_accepting("report,log", TOLD), [3]);
+}
+
+#[test]
+fn a_report_to_an_error_service_can_be_accepted_without_plain_log_lines() {
+    assert_eq!(lines_accepting("report", TOLD), [3, 10, 28, 37]);
 }

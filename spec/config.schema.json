@@ -229,6 +229,28 @@
         ]
       }
     },
+    "rules": {
+      "description": "Settings of single rules, by rule id.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "failed-read-as-empty": {
+          "description": "Settings of failed-read-as-empty.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["accept"],
+          "properties": {
+            "accept": {
+              "description": "What is enough for the rule to stay silent: \"log\" (a log line, or a report to an error service, about the failure), \"report\" (a report to an error service such as Sentry; a plain log line is still not enough).",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "enum": ["log", "report"] }
+            }
+          }
+        }
+      }
+    },
     "analyzerTimeoutMinutes": {
       "description": "Minutes each named analyzer may run before it is stopped. A deadline is not policy: it leaves the policy hash alone.",
       "type": "object",
@@ -2538,6 +2560,7 @@
               ]
             }
           },
+          "rules": { "properties": { "failed-read-as-empty": false } },
           "react": false,
           "i18n": false,
           "python": false,
@@ -3201,6 +3224,7 @@
               ]
             }
           },
+          "rules": { "properties": { "failed-read-as-empty": false } },
           "react": false,
           "i18n": false,
           "python": false,
@@ -3443,6 +3467,7 @@
               ]
             }
           },
+          "rules": { "properties": { "failed-read-as-empty": false } },
           "react": false,
           "i18n": false,
           "kotlin": false,
@@ -3694,6 +3719,7 @@
               ]
             }
           },
+          "rules": { "properties": { "failed-read-as-empty": false } },
           "react": false,
           "i18n": false,
           "python": false,
@@ -3893,6 +3919,7 @@
               ]
             }
           },
+          "rules": { "properties": { "failed-read-as-empty": false } },
           "react": false,
           "i18n": false,
           "python": false,
