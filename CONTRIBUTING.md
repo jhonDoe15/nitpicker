@@ -410,15 +410,17 @@ CI (the `typescript` workflow) runs:
 GitHub does not start a pull request run while the pull request has a merge conflict, so resolve it
 before adding the label.
 
-The Go programs (`languages/go/inspect`, `languages/go/lint`), the Python rules and fixers
-(`languages/python`) and the Java helpers (`languages/java`, the sources under `gradle/`) are
-projects of their own, each with its preset in a `nitpicker.config.json`. The `self-gate-helpers`
-jobs run nitpicker inside each folder that the change touches, held to the changed code, with
-mutation testing off, and the required `self-gate` check needs them. A folder is checked once the
-base of the run has its config. A changed line in a Python rule needs a `unittest` test under
-`languages/python/tests`, and one in a Java helper a JUnit test under
-`languages/java/helper-tests`: the end-to-end
-tests do not count as coverage. To run one locally:
+The Rust engine (`engine`), the Go programs (`languages/go/inspect`, `languages/go/lint`), the
+Python rules and fixers (`languages/python`) and the Java helpers (`languages/java`, the sources
+under `gradle/`) are projects of their own, each with its preset in a `nitpicker.config.json`. The
+`self-gate-helpers` jobs run nitpicker inside each folder that the change touches, held to the
+changed code, with mutation testing off, and the required `self-gate` check needs them. A folder is
+checked once the base of the run has its config. A changed line in a Python rule needs a `unittest`
+test under `languages/python/tests`, and one in a Java helper a JUnit test under
+`languages/java/helper-tests`: the end-to-end tests do not count as coverage. The engine's run
+leaves its tests out, because the `engine` workflow runs them; their coverage is not measured
+(#4561).
+To run one locally:
 `cd languages/python && node ../../core/cli.mts --base origin/integration`.
 `languages/java/build.gradle` compiles the helpers against the tool versions pinned in
 `gradle/nitpicker.init.gradle`.
