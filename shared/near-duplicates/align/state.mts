@@ -36,6 +36,7 @@ export function sharedNode(
     kind: node.kind,
     children: Array.from({ length: size }, () => NONE),
     ...(node.value === undefined ? {} : { value: node.value }),
+    ...(node.item === undefined ? {} : { item: node.item }),
     ...(node.binding === undefined ? {} : { binding: node.binding }),
     ...(node.literal === undefined ? {} : { literal: node.literal }),
     ...(node.commutes === undefined ? {} : { commutes: node.commutes }),

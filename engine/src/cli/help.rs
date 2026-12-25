@@ -180,8 +180,16 @@ nitpicker-engine new-members --root <folder> --files <list> --base <folder> --ba
 nitpicker-engine undefined-client-env --out <file> --project <folder> --files <list>"),
     internal("stale-prop-copy", "children that keep a prop their parent has replaced", "\
 nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>"),
+    internal("no-imported-state-change", "objects of another module that a module changes (not built yet)", "\
+nitpicker-engine no-imported-state-change --out <file> --project <folder> --files <list>"),
     internal("lossy-json-type", "types with a Date, Map or Set on a value read from JSON", "\
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
+    internal("rescanned-stream-text", "messages of a stream that are searched or copied again for every chunk", "\
+nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>"),
+    internal("overwritten-merge", "merged values that the options spread after them replace", "\
+nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>"),
+    internal("overwritten-optional-spread", "optional filters of which only the last one counts", "\
+nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
@@ -207,6 +215,8 @@ nitpicker-engine typescript-knip-unused-exports --dir <workspace> [--config <fil
 nitpicker-engine typescript-knip-dependencies --dir <workspace> [--config <file>]"),
     internal("typescript-knip-report", "knip's report of a workspace, one per knip config", "\
 nitpicker-engine typescript-knip-report --dir <workspace> --config <file>..."),
+    internal("typescript-loaded-folders", "the files that production code loads by a path it makes", "\
+nitpicker-engine typescript-loaded-folders --out <file> --project <folder> --files <list>"),
     internal("typescript-knip-script-inputs", "knip's inputs of manifest scripts, one request per stdin line", "\
 nitpicker-engine typescript-knip-script-inputs < requests"),
     internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\

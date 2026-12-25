@@ -52,7 +52,7 @@ const DEAD_CODE_ROWS: readonly DeadCodeRow[] = [
     'files',
     'Unused file.',
     'Nothing imports the file, and no entry point, test or configuration reaches it.',
-    'Delete the file, or import it where it is needed.',
+    'Delete the file, or import it where it is needed. Name a file that is loaded by its path at run time in `layout.entryPoints`.',
   ],
   [
     'exports',

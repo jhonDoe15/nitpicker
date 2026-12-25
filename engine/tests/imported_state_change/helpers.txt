@@ -1,0 +1,16 @@
+=== test-helpers
+export {};
+--- src/core/test-utils.ts
+import { settings } from '../../settings';
+export const quiet = () => { settings.verbose = false; };
+--- src/shared-test-utils/handlers.ts
+import { settings } from '../../settings';
+export const quiet = () => { settings.verbose = false; };
+--- src/sources/gateTestUtils.ts
+import { settings } from '../../settings';
+export const quiet = () => { settings.verbose = false; };
+--- spec/helpers/storage.ts
+import { settings } from '../../settings';
+export const quiet = () => { settings.verbose = false; };
+--- settings.ts
+export const settings = { verbose: false };

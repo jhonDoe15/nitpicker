@@ -63,9 +63,11 @@ impl Search<'_, '_> {
             }
             _ => {}
         }
-        for index in 0..node.child_count() {
-            let Some(child) = node.child(index) else { continue };
-            let field = node.field_name_for_child(index as u32);
+        let mut cursor = node.walk();
+        let mut more = cursor.goto_first_child();
+        while more {
+            let (child, field) = (cursor.node(), cursor.field_name());
+            more = cursor.goto_next_sibling();
             let inner = match (node.tag(), field) {
                 ("if_statement", Some("consequence" | "alternative")) => true,
                 ("while_statement" | "for_statement" | "enhanced_for_statement" | "switch_expression", Some("body")) => true,

@@ -1712,7 +1712,7 @@
             "messages": {
               "collected": "`{{target}}` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
               "decoded": "This `decode` call decodes one chunk on its own, so a multibyte character split across two chunks is corrupted. Pass `{ stream: true }` as the second argument for every chunk and call `decode()` once more at the end, or collect the chunks and decode them together.",
-              "matched": "`{{method}}` looks for text inside a single chunk, so a match split across two chunks is missed. Append the chunk to an accumulated string or buffer and search that, or call `setEncoding(\"utf8\")` and keep a rolling tail."
+              "matched": "`{{method}}` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once."
             }
           }
         },
@@ -4379,7 +4379,7 @@
             },
             "schema": [],
             "messages": {
-              "inList": "{{name}} goes into the in list as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+              "inList": "{{name}} goes into the query as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
               "insertRows": "{{name}} is inserted as one multi-row statement that spends a bound parameter on every column of every row: an empty array fails, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and insert in chunks with the project's chunking helper (for (const rows of chunk(items, 1000))). An exception fits only an array that its callers bound, such as a request field with a maximum length."
             }
           }
@@ -4440,8 +4440,7 @@
             "messages": {
               "sharedMock": "`{{name}}` is shared by {{tests}} tests and keeps its calls between them, so `{{form}}` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => { {{reset}}; })`, or `clearMocks: true` in the runner config), or create the mock inside the test."
             }
-          },
-          "fields": { "defaultOptions": [] }
+          }
         },
         "no-uncleared-timeout": {
           "file": "rules/lifecycles/timers/no-uncleared-timeout.mjs",
@@ -5666,7 +5665,7 @@
             },
             "schema": [],
             "messages": {
-              "unstableProps": "`{{component}}` is wrapped in `memo`, but it is given a new value on every render for {{props}}, so the comparison never succeeds and `memo` only adds cost. {{advice}} When the component should render every time its parent does, remove `memo` from it."
+              "unstableProps": "`{{component}}` is wrapped in `memo`, but it is given a new value for {{props}} on each render that makes it (a fallback is made whenever the value is missing), so the comparison then fails and `memo` only adds cost. {{advice}} When the component should render every time its parent does, remove `memo` from it."
             }
           }
         },
@@ -5679,8 +5678,9 @@
             },
             "schema": [],
             "messages": {
-              "reduxSelector": "This `useSelector` selector returns {{what}} on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
-              "zustandSelector": "This store selector returns {{what}} on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change."
+              "reduxSelector": "This `useSelector` selector returns {{what}}, made anew on each call that reaches it (a fallback is reached whenever the value is missing), so the component then renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+              "zustandSelector": "This store selector returns {{what}}, made anew on each call that reaches it (a fallback is reached whenever the value is missing): Zustand 5 then throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+              "connectSelector": "`{{prop}}` is {{what}}, made anew on each call of this function for `connect` that reaches it (a fallback is reached whenever the value is missing), so the component then renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component."
             }
           }
         },
@@ -6033,13 +6033,15 @@
             "type": "suggestion",
             "hasSuggestions": true,
             "docs": {
-              "description": "Disallow building an Intl formatter or an Ajv instance with fixed options on every call",
+              "description": "Disallow building an Intl formatter, a validator, a schema or a template again on every call",
               "requiresTypeChecking": false
             },
             "schema": [],
             "messages": {
               "perCall": "Build `{{ type }}` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
               "cacheValidator": "Do not share one `{{ type }}` here: the schema changes per call, so a shared instance would keep every schema it compiles forever and reject a repeated `$id`. Cache the compiled validator by the schema or its key, and build `{{ type }}` once next to that cache.",
+              "builtPerCall": "`{{ type }}` is built again on every call from parts that never change. Keep it in a constant of the module.",
+              "localePerItem": "`{{ method }}` with options builds a new `{{ formatter }}` for every element, which costs far more than formatting. Build one `{{ formatter }}` before the loop, or as a constant when the locale is fixed, and use it for every element.",
               "hoistFormatter": "Move the formatter to the module constant `{{ name }}`."
             }
           }

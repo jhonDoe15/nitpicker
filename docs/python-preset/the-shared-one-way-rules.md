@@ -999,8 +999,8 @@ self.items.append(item)`), also through a package `__init__` that re-exports it 
   queryset slice (`Order.objects.filter(...)[:20]`, also through a local) on a model the project
   declares whose `Meta` and bases set no `ordering`; `func.array_agg`/`json_agg`/`jsonb_agg` without
   `aggregate_order_by` or `within_group`, and Django `ArrayAgg`/`JSONBAgg` without `order_by` (or
-  `ordering`). `limit(1)` on a `select` of only counts or constants and `LIMIT 1` on a constant or a
-  count pass; `.first()` and an index (`[0]`) are not reported. It is the counterpart of
+  `ordering`). `limit(1)` on a `select` of only counts or constants and `LIMIT 1` on a constant, a
+  count or one `id` of a single table pass; `.first()` and an index (`[0]`) are not reported. It is the counterpart of
   `nitpicker/no-unordered-query` and reads SQL text with a port of
   `shared/rules/queries/sql-order.mts` that the e2e tests check against it.
 - `unbounded-query-array` reports, in main sources of a file that imports SQLAlchemy or SQLModel, a

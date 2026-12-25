@@ -17,6 +17,8 @@ import {
   type Variable,
 } from './scope-names.mts';
 import type { FunctionNode } from '../typed/syntax-views.mts';
+import { receiverText, storesUnder, type MethodCall, type StoreCall } from './memo/cache-calls.mts';
+import { isChangedEntry, isComputed } from './memo/changed-entry.mts';
 
 export type MissingInput = { readonly call: TSESTree.CallExpression; readonly names: string[] };
 
@@ -95,38 +97,13 @@ function ignoredParameter(variable: Variable, sourceCode: SourceCode): boolean {
   );
 }
 
-function keyDeclarator(
-  node: TSESTree.VariableDeclarator,
-): { readonly name: string; readonly init: TSESTree.Expression } | undefined {
-  const parent = node.parent;
-  if (parent.kind !== 'const' || node.id.type !== AST_NODE_TYPES.Identifier || node.init === null) {
-    return undefined;
-  }
-  return isKeyBuilder(node.init) ? { name: node.id.name, init: node.init } : undefined;
-}
-
-type MethodCall = TSESTree.CallExpression & { readonly callee: TSESTree.MemberExpression };
-
-function isMethodCall(
-  call: TSESTree.CallExpression,
-  methods: ReadonlySet<string>,
-): call is MethodCall {
-  const { callee } = call;
+function isKeyDeclarator(node: TSESTree.VariableDeclarator): boolean {
   return (
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    callee.property.type === AST_NODE_TYPES.Identifier &&
-    methods.has(callee.property.name)
+    node.parent.kind === 'const' &&
+    node.id.type === AST_NODE_TYPES.Identifier &&
+    node.init !== null &&
+    isKeyBuilder(node.init)
   );
-}
-
-function cacheCalls(variable: Variable, methods: ReadonlySet<string>): MethodCall[] {
-  return variable.references.flatMap((reference) => {
-    const argument = reference.identifier;
-    const call = argument.parent;
-    const keyed = call.type === AST_NODE_TYPES.CallExpression && call.arguments[0] === argument;
-    return keyed && isMethodCall(call, methods) ? [call] : [];
-  });
 }
 
 function outlivesCall(
@@ -207,16 +184,12 @@ function returnsCached(
   );
 }
 
-function receiverText(sourceCode: SourceCode, call: MethodCall): string {
-  return sourceCode.getText(call.callee.object);
-}
-
+type Stores = { readonly store: StoreCall; readonly others: readonly StoreCall[] };
 type CacheContext = {
   readonly sourceCode: SourceCode;
   readonly fn: FunctionNode;
   readonly scope: TSESLint.Scope.Scope;
   readonly parameters: ReadonlySet<Variable>;
-  readonly keyInputs: ReadonlyMap<Variable, unknown>;
 };
 
 function isClearedInFile(sourceCode: SourceCode, receiver: string): boolean {
@@ -230,50 +203,58 @@ function isClearedInFile(sourceCode: SourceCode, receiver: string): boolean {
   );
 }
 
-function missingFor(
+function isItemOfEntry(
   context: CacheContext,
-  setter: MethodCall,
-  readers: readonly MethodCall[],
-): MissingInput | undefined {
-  const { sourceCode, fn, scope, parameters, keyInputs } = context;
-  const receiver = receiverText(sourceCode, setter);
-  const value = setter.arguments[1];
-  const sameReceiver = readers.filter((read) => receiverText(sourceCode, read) === receiver);
-  const cached = sameReceiver.length > 0 && outlivesCall(sourceCode, setter, scope);
-  if (value === undefined || !cached || !returnsCached(sourceCode, fn, sameReceiver)) {
+  { store, others }: Stores,
+  inputs: Parameters<typeof isChangedEntry>[2],
+): boolean {
+  return (
+    isChangedEntry(context, store, inputs) ||
+    (!isComputed(context, inputs, store.value) &&
+      others.some((other) => isChangedEntry(context, other, inputs)))
+  );
+}
+
+function missingFor(context: CacheContext, stores: Stores): MissingInput | undefined {
+  const { store } = stores;
+  const { sourceCode, fn, scope, parameters } = context;
+  const { setter, readers } = store;
+  if (!(outlivesCall(sourceCode, setter, scope) && returnsCached(sourceCode, fn, readers))) {
     return undefined;
   }
-  const names = [...reachedVariables(sourceCode, value, scope)]
+  const keyInputs = new Set(
+    store.keys.flatMap((key) => [...reachedVariables(sourceCode, key, scope).keys()]),
+  );
+  const missing = [...reachedVariables(sourceCode, store.value, scope)]
     .filter(([input]) => parameters.has(input) && !keyInputs.has(input))
     .filter(([input]) => !ignoredParameter(input, sourceCode))
     .filter(([, uses]) => uses.some((use) => !(isCalleeUse(use) || isLogged(use))))
-    .map(([input]) => input.name);
-  return names.length > 0 && !isClearedInFile(sourceCode, receiver)
-    ? { call: setter, names }
-    : undefined;
+    .map(([input]) => input);
+  const isSilent =
+    missing.length === 0 ||
+    isClearedInFile(sourceCode, receiverText(sourceCode, setter)) ||
+    isItemOfEntry(context, stores, { missing: new Set(missing), inKey: keyInputs });
+  return isSilent ? undefined : { call: setter, names: missing.map(({ name }) => name) };
 }
 
 export function missingInputs(
   sourceCode: SourceCode,
   declarator: TSESTree.VariableDeclarator,
 ): MissingInput[] {
-  const key = keyDeclarator(declarator);
   const fn: FunctionNode | undefined = enclosingFunction(declarator);
   const [variable] = sourceCode.getDeclaredVariables(declarator);
-  if (key === undefined || fn === undefined || variable === undefined) {
+  if (!isKeyDeclarator(declarator) || fn === undefined || variable === undefined) {
     return [];
   }
   const scope = sourceCode.getScope(fn);
-  const context = {
-    sourceCode,
-    fn,
-    scope,
-    parameters: parameterVariables(scope),
-    keyInputs: reachedVariables(sourceCode, key.init, scope),
-  };
-  const readers = cacheCalls(variable, new Set(['get', 'has']));
-  return cacheCalls(variable, new Set(['set'])).flatMap((setter) => {
-    const found = missingFor(context, setter, readers);
+  const context = { sourceCode, fn, scope, parameters: parameterVariables(scope) };
+  const stores = storesUnder(sourceCode, variable);
+  return stores.flatMap((store) => {
+    const receiver = receiverText(sourceCode, store.setter);
+    const others = stores.filter(
+      (other) => other !== store && receiverText(sourceCode, other.setter) === receiver,
+    );
+    const found = missingFor(context, { store, others });
     return found === undefined ? [] : [found];
   });
 }

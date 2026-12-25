@@ -11,7 +11,7 @@ import {
   RUST_PRESET_RULE_IDS,
   RUST_REPORT_ONLY_RULE_IDS,
   RUST_TEST_RULE_IDS,
-} from '../../reference/rule-entries.mts';
+} from '../../catalog/rules/rule-ids.mts';
 import { isTestLine } from '../structure/rust-sources.mts';
 import { rustBoundaryFindings } from './boundary-rules.mts';
 import { rustDepthFindings } from './depth-rules.mts';

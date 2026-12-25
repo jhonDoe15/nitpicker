@@ -29,6 +29,8 @@ const DRIZZLE_OPERATORS = new Set<string | undefined>([
   'arrayContains',
   'arrayContained',
   'arrayOverlaps',
+  'getTableName',
+  'getTableColumns',
 ]);
 const SQL_FRAGMENTS = new Set(['raw', 'join', 'identifier', 'placeholder', 'empty']);
 const PRISMA_FRAGMENTS = new Set(['sql', 'raw', 'join', 'empty']);
