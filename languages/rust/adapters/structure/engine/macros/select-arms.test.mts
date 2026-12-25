@@ -61,14 +61,16 @@ describe.skipIf(engine === undefined)('the arms of select!', () => {
     const arms = `_ = left() => { ${NEST.replaceAll('value', 'limit')} } _ = right() => {}`;
 
     expect(sizeOf(select(`biased; ${arms}`))).toEqual(sizeOf(select(arms)));
-    expect(sizeOf(select(arms))).toEqual([expect.objectContaining({ nesting: 5 })]);
+    expect(sizeOf(select(arms))).toEqual([
+      { name: 'run', statements: 6, nesting: 5, complexity: 6 },
+    ]);
   });
 
   it('count when one select! is inside another', () => {
     const inner = select('_ = left() => { if limit > 1 { return 1; } } _ = right() => {}');
 
     expect(sizeOf(select(`_ = left() => { ${inner} } _ = right() => {}`))).toEqual([
-      expect.objectContaining({ nesting: 4, complexity: 5 }),
+      { name: 'run', statements: 5, nesting: 4, complexity: 5 },
     ]);
   });
 
@@ -82,7 +84,7 @@ describe.skipIf(engine === undefined)('the arms of select!', () => {
     const arms = 'value = left() => { if value > limit { return value; } } _ = right() => {}';
 
     expect(sizeOf(select(arms, name))).toEqual([
-      expect.objectContaining({ nesting: 3, complexity: 4 }),
+      { name: 'run', statements: 4, nesting: 3, complexity: 4 },
     ]);
   });
 
@@ -104,20 +106,20 @@ describe.skipIf(engine === undefined)('what does not change', () => {
       'Some(row) = rows.next() => save(row).await, Some(job) = jobs.recv() => start(job), _ = tick.tick() => flush().await, _ = stop.cancelled() => return 0,',
     );
 
-    expect(sizeOf(block)).toEqual([expect.objectContaining({ nesting: 2, complexity: 5 })]);
+    expect(sizeOf(block)).toEqual([{ name: 'run', statements: 2, nesting: 2, complexity: 5 }]);
     expect(limitFindings(inLoop(block))).toEqual([]);
   });
 
   it('measures other macros with arms as before, since their arms can mean anything', () => {
     const block = 'route! { left => { if limit > 1 { if limit > 2 { return 1; } } } right => {} }';
 
-    expect(sizeOf(block)).toEqual([expect.objectContaining({ nesting: 1, complexity: 2 })]);
+    expect(sizeOf(block)).toEqual([{ name: 'run', statements: 2, nesting: 1, complexity: 2 }]);
   });
 
   it('measures a select! it cannot read as before', () => {
     const block = select('left => if { return 1; } when right');
 
-    expect(sizeOf(block)).toEqual([expect.objectContaining({ nesting: 1, complexity: 2 })]);
+    expect(sizeOf(block)).toEqual([{ name: 'run', statements: 2, nesting: 1, complexity: 2 }]);
   });
 
   it('does not take an arrow in a text or a closure for an arm', () => {

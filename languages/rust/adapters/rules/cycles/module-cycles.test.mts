@@ -31,7 +31,7 @@ describe.skipIf(engine === undefined)('modules that use each other', () => {
     );
 
     expect(cycleFindings(files)).toEqual([
-      expect.objectContaining({
+      {
         tool: 'coupling',
         rule: 'package-cycle',
         path: 'src/customers.rs',
@@ -39,8 +39,16 @@ describe.skipIf(engine === undefined)('modules that use each other', () => {
         classification: 'descriptive',
         message:
           'Module customers is in a dependency cycle with orders. Move what both need down into one of them or into a third module, or invert one dependency behind a trait',
-      }),
-      expect.objectContaining({ path: 'src/orders.rs', identity: 'cycle:orders' }),
+      },
+      {
+        tool: 'coupling',
+        rule: 'package-cycle',
+        path: 'src/orders.rs',
+        identity: 'cycle:orders',
+        classification: 'descriptive',
+        message:
+          'Module orders is in a dependency cycle with customers. Move what both need down into one of them or into a third module, or invert one dependency behind a trait',
+      },
     ]);
   });
 

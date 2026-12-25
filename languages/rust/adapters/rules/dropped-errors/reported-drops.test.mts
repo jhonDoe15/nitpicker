@@ -10,16 +10,16 @@ const ASYNC_STORE =
 describe.skipIf(engine === undefined)('an error that nobody reads', () => {
   it('is reported where the statement starts, with what to do', () => {
     expect(droppedErrors(inSave('fs::write(path, text).ok();'))).toEqual([
-      expect.objectContaining({
+      {
         tool: 'rust-rules',
         rule: 'no-silent-error-drop',
         path: 'src/lib.rs',
+        identity: '1dcce94cb410f5c11bbd2214:occurrence:1',
         location: { line: 4, column: 5 },
         classification: 'descriptive',
-        message: expect.stringMatching(
-          /^`fs::write` can fail, and its error is dropped here, so nobody learns of it\. Return it with `\?`, or log it\./u,
-        ),
-      }),
+        message:
+          '`fs::write` can fail, and its error is dropped here, so nobody learns of it. Return it with `?`, or log it. If the code is right as it is, add an exception with a reason to nitpicker.config.json.',
+      },
     ]);
   });
 
