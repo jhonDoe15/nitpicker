@@ -62,15 +62,13 @@ fn is_response_origin(definition: &Def) -> bool {
     match definition.kind {
         DefKind::Variable if definition.node.is("VariableDeclarator") => {
             let init = definition.node.node("init");
-            let value = init
-                .map(|init| {
-                    if init.is("AwaitExpression") {
-                        init.node("argument")
-                    } else {
-                        Some(init)
-                    }
-                })
-                .flatten();
+            let value = init.and_then(|init| {
+                if init.is("AwaitExpression") {
+                    init.node("argument")
+                } else {
+                    Some(init)
+                }
+            });
             definition.node.node("id") == Some(definition.name) && is_fetch_call(value)
         }
         DefKind::Parameter => definition.name.is("Identifier") && is_then_callback_of_fetch(definition.name),

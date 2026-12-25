@@ -89,13 +89,14 @@ impl<'a> Paths<'a> {
                     || (named(&["isTrue", "state", "checkArgument", "checkState"]) && value == Value::Int(0));
                 let fine = (named(&["requireNonNull"]) && matches!(value, Value::Object | Value::Caught))
                     || (named(&["ifPresent"]) && value == Value::Empty);
-                let shown = || match effects.holds(at) {
-                    true => {
+                let shown = || {
+                    if effects.holds(at) {
                         self.calls.unknown_function(flow, at)
                             || effects.hands_over(self.program, flow, at)
                             || by_helper()
+                    } else {
+                        effects.show_at(self.program, flow, at) || by_helper()
                     }
-                    false => effects.show_at(self.program, flow, at) || by_helper(),
                 };
                 if sure || (!fine && shown()) {
                     Outcome::Throws
@@ -195,9 +196,10 @@ impl<'a> Paths<'a> {
                 },
                 _ => values::onward(flow, at),
             };
-            let value = match flow.calls_one_of(at, &["isRollbackOnly"]) {
-                true => Value::Int(1),
-                false => values::made(self.program, flow, at, &locals, &known, exc),
+            let value = if flow.calls_one_of(at, &["isRollbackOnly"]) {
+                Value::Int(1)
+            } else {
+                values::made(self.program, flow, at, &locals, &known, exc)
             };
             values::stored(flow, at, &mut locals, &known);
             made.retain(|(node, _)| *node != at as u32);

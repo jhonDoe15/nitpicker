@@ -137,8 +137,7 @@ fn concrete(context: &Context, receiver: Node) -> bool {
                 };
                 let text = holder
                     .child_by_field_name("type")
-                    .map(|kind| context.text(kind))
-                    .unwrap_or("var");
+                    .map_or("var", |kind| context.text(kind));
                 (
                     context.resolver.generic_declared_type(holder, declarator),
                     !text.contains('?') && text != "var",
@@ -549,7 +548,7 @@ pub fn type_name(context: &Context, node: Node) -> bool {
         }
         match parent(place) {
             Some(around) if around.kind() == "field_access" && around.child_by_field_name("object") == Some(place) => {
-                place = around
+                place = around;
             }
             _ => return false,
         }

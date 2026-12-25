@@ -8,6 +8,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::static_value::coerce::truthy;
 use crate::typescript::rules::support::static_value::static_value;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 pub const RULE: &str = "react-web-api/no-leaked-event-listener";
 const ADD: &str = "addEventListener";
@@ -60,10 +61,7 @@ pub fn check(context: &mut Context) {
         let (Some(kind), Some(listener)) = (arguments.first().copied(), arguments.get(1).copied()) else {
             continue;
         };
-        let options = arguments
-            .get(2)
-            .map(|options| options_of(scopes, *options))
-            .unwrap_or_default();
+        let options = arguments.get(2).map_or_default(|options| options_of(scopes, *options));
         if is_function(listener) && !options.signal {
             context.report_range(
                 RULE,
@@ -81,9 +79,9 @@ pub fn check(context: &mut Context) {
             phase,
         };
         if method == ADD {
-            added.push(entry)
+            added.push(entry);
         } else {
-            removed.push(entry)
+            removed.push(entry);
         }
     }
     for entry in added.iter().filter(|entry| !entry.options.signal) {
@@ -115,8 +113,7 @@ fn options_of(scopes: &Scopes, node: Node) -> Options {
     match node.kind() {
         "Identifier" => resolve(scopes, node)
             .filter(|init| init.is("ObjectExpression"))
-            .map(|init| options_of(scopes, init))
-            .unwrap_or_default(),
+            .map_or_default(|init| options_of(scopes, init)),
         "Literal" => Options {
             capture: literal_truthy(node),
             signal: false,
@@ -175,7 +172,7 @@ fn find_property<'s>(properties: &[Node<'s>], name: &str) -> Option<Node<'s>> {
 fn property_name_min(property: Node) -> Option<String> {
     let key = unwrap(property.node("key")?);
     (key.is("Identifier") && !property.flag("computed"))
-        .then(|| key.name().map(|name| name.into_owned()))
+        .then(|| key.name().map(Cow::into_owned))
         .flatten()
 }
 

@@ -337,7 +337,7 @@ impl<'a> Gate<'a> {
                     }
                 }
                 "try_with_resources_statement" => {
-                    let resources = at.child_by_field_name("resources").map(children).unwrap_or_default();
+                    let resources = at.child_by_field_name("resources").map_or_default(children);
                     let named = resources.into_iter().find(|part| {
                         part.kind() == "resource"
                             && part.child_by_field_name("name").is_some_and(|n| self.text(n) == name)
@@ -366,10 +366,10 @@ impl<'a> Gate<'a> {
                 if let Some(found) = self.pattern_binding(at, name) {
                     return Some(found);
                 }
-                if at.kind() == "compact_constructor_declaration" {
-                    if let Some(found) = self.compact_parameter(at, name) {
-                        return Some(found);
-                    }
+                if at.kind() == "compact_constructor_declaration"
+                    && let Some(found) = self.compact_parameter(at, name)
+                {
+                    return Some(found);
                 }
             }
             inner = at;
@@ -541,7 +541,7 @@ impl<'a> Gate<'a> {
 
     /// The members a type declaration writes directly.
     fn members(&self, class: Node<'a>) -> Vec<Node<'a>> {
-        let body = class.child_by_field_name("body").map(children).unwrap_or_default();
+        let body = class.child_by_field_name("body").map_or_default(children);
         body.into_iter()
             .flat_map(|part| {
                 if part.kind() == "enum_body_declarations" {
@@ -569,10 +569,7 @@ impl<'a> Gate<'a> {
 
     /// Whether a method declaration's parameters erase to the types of an index method.
     fn same_parameters(&self, member: Node, method: &Method) -> bool {
-        let list = member
-            .child_by_field_name("parameters")
-            .map(named_children)
-            .unwrap_or_default();
+        let list = member.child_by_field_name("parameters").map_or_default(named_children);
         let parameters = list
             .into_iter()
             .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));
@@ -761,10 +758,10 @@ impl<'a> Gate<'a> {
                 declared = same;
             }
         }
-        if declared.is_empty() {
-            if let Some(found) = self.record_accessor(method, declaration) {
-                return found;
-            }
+        if declared.is_empty()
+            && let Some(found) = self.record_accessor(method, declaration)
+        {
+            return found;
         }
         // Nothing written for it: a method Lombok or the compiler adds.
         let answers: Vec<bool> = declared.into_iter().map(|member| self.variable(member, None)).collect();

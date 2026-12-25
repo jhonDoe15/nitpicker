@@ -178,7 +178,7 @@ fn read_program(parsed: &ParsedFile, facts: &mut Facts) {
         match statement {
             Statement::TSGlobalDeclaration(_) | Statement::TSNamespaceExportDeclaration(_) => facts.global = true,
             Statement::TSExternalModuleDeclaration(module) => {
-                facts.augments.push(parsed.halves.string(module.id.value))
+                facts.augments.push(parsed.halves.string(module.id.value));
             }
             _ => {}
         }

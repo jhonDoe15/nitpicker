@@ -9,6 +9,7 @@ pub mod loop_copy;
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::nodes::{is_name_slot, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const WRAPPERS: &[&str] = &[
     "ChainExpression",
@@ -74,11 +75,11 @@ pub fn member_name(node: Node) -> Option<String> {
     if !node.flag("computed") {
         return property
             .is("Identifier")
-            .then(|| property.name().map(|name| name.into_owned()))
+            .then(|| property.name().map(Cow::into_owned))
             .flatten();
     }
     match property.get("value") {
-        Value::Text(..) if property.is("Literal") => property.text("value").map(|text| text.into_owned()),
+        Value::Text(..) if property.is("Literal") => property.text("value").map(Cow::into_owned),
         _ => None,
     }
 }

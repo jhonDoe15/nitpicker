@@ -15,7 +15,7 @@ fn anonymous(node: Node) -> bool {
     node.tag() == "object_creation_expression" && children(node).iter().any(|part| part.tag() == "class_body")
 }
 
-fn members_of<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+fn members_of(class: Node<'_>) -> Vec<Node<'_>> {
     match children(class)
         .into_iter()
         .find(|part| part.kind() == "class_body")

@@ -128,7 +128,7 @@ impl<'a> SoftDelete<'a> {
     fn lineage(&self, name: &str) -> Vec<String> {
         let ancestors = self.index.ancestors(name);
         std::iter::once(name.to_string())
-            .chain(ancestors.order.iter().map(|it| it.to_string()))
+            .chain(ancestors.order.iter().map(ToString::to_string))
             .collect()
     }
 

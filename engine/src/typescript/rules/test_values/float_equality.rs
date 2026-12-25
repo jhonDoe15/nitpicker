@@ -4,6 +4,7 @@ use crate::typescript::rules::support::nodes::{ASSERTIONS, is_identifier, unwrap
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, module_bindings};
 use crate::typescript::rules::test_quality::test_calls::chain_of;
+use std::borrow::Cow;
 
 const RULE: &str = "no-float-equality-in-tests";
 const MESSAGE: &str = "A float literal compared for exact equality fails on rounding error. Use `toBeCloseTo(0.1)`, `expect.closeTo(0.1)` inside the expected value, chai `closeTo`, or `assert.ok(Math.abs(actual - 0.1) < tolerance)`. An exception fits only when the value is exact by construction.";
@@ -149,7 +150,7 @@ fn member_property(node: Option<Node>) -> Option<String> {
     node.node("property")
         .filter(|property| property.is("Identifier"))
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn is_expect_call(node: Option<Node>) -> bool {
@@ -199,7 +200,7 @@ fn is_assert_owner(node: Node, bindings: &ModuleBindings) -> bool {
     });
     let base = chain.last().copied().unwrap_or(node);
     if base.is("Identifier") {
-        let name = base.name().map(|name| name.into_owned()).unwrap_or_default();
+        let name = base.name().map_or_default(Cow::into_owned);
         let alias = bindings
             .named
             .get(&name)

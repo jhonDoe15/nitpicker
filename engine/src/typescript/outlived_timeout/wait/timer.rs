@@ -93,9 +93,10 @@ impl<'w> Settlers<'w> {
             .filter(|used| run.is_function() && run.holds(*used))
             .any(|used| {
                 let call = used.up();
-                match call.callee() == Some(used) {
-                    true => call.argument(0).is_some_and(is_awaited),
-                    false => call.called() == "then",
+                if call.callee() == Some(used) {
+                    call.argument(0).is_some_and(is_awaited)
+                } else {
+                    call.called() == "then"
                 }
             })
     }

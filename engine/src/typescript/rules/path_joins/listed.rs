@@ -51,7 +51,7 @@ fn inner(node: Node) -> Node {
     unwrap_of(node, &WRAPPER_KINDS)
 }
 
-fn plain_member<'v>(node: Option<Node<'v>>) -> Option<Node<'v>> {
+fn plain_member(node: Option<Node<'_>>) -> Option<Node<'_>> {
     node.filter(|node| node.is("MemberExpression") && !node.flag("computed"))
 }
 

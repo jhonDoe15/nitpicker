@@ -30,7 +30,7 @@ fn case_end(case: Node) -> usize {
     children(case)
         .into_iter()
         .filter(|part| matches!(part.kind(), ":" | "switch_label"))
-        .last()
+        .next_back()
         .map_or(case.end_byte(), |part| part.end_byte())
 }
 
@@ -72,14 +72,14 @@ fn mentions_fall_through(text: &str) -> bool {
 
 fn fall_through_end(case: Node) -> usize {
     let statements = case_statements(case);
-    if let [only] = statements.as_slice() {
-        if only.kind() == "block" {
-            let inner: Vec<Node> = named_children(*only)
-                .into_iter()
-                .filter(|part| !matches!(part.kind(), "line_comment" | "block_comment"))
-                .collect();
-            return inner.last().map_or(only.start_byte(), |last| last.end_byte());
-        }
+    if let [only] = statements.as_slice()
+        && only.kind() == "block"
+    {
+        let inner: Vec<Node> = named_children(*only)
+            .into_iter()
+            .filter(|part| !matches!(part.kind(), "line_comment" | "block_comment"))
+            .collect();
+        return inner.last().map_or(only.start_byte(), Node::end_byte);
     }
     case_end(case)
 }
@@ -254,9 +254,7 @@ pub fn switch_default(context: &Context, node: Node) {
             let start = case_start(group[0]);
             let end = case_end(last_of_group);
             let mut replacement = if index != group.len() - 1 {
-                let body_start = case_statements(last_of_group)
-                    .first()
-                    .map_or(end, |first| first.start_byte());
+                let body_start = case_statements(last_of_group).first().map_or(end, Node::start_byte);
                 let (cut_start, cut_end) = (case_start(default), case_end(default));
                 format!(
                     "{}{}\n{}{}",

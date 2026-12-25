@@ -62,8 +62,7 @@ pub fn should_be_static(context: &Context, class: Node) {
         if let Some(written) = written {
             let name = declarator
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             return written.field(name).is_some_and(|field| {
                 let instance_final = field.access & (ACC_STATIC | ACC_FINAL) == ACC_FINAL;
                 instance_final

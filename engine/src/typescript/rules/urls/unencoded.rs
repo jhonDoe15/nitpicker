@@ -136,7 +136,7 @@ impl<'s> Check<'_, '_, 's> {
     fn appended_query(&self, template: Node<'s>, found: &mut Vec<(Node<'s>, &'static str)>) {
         let p = &*PATTERNS;
         let base = template.nodes("expressions").first().copied();
-        let names = base.map(leaf_names_of).unwrap_or_default();
+        let names = base.map_or_default(leaf_names_of);
         if quasi_text(template, 0).is_empty()
             && quasi_text(template, 1).starts_with('?')
             && names.iter().any(|name| p.link_name.is_match(name))

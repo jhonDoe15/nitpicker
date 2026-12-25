@@ -8,6 +8,7 @@ use crate::typescript::rules::security_values::{
 use crate::typescript::rules::support::declared::{Answers, Module, exported_constants, imported_from, value_at};
 use crate::typescript::rules::support::nodes::called_on;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
@@ -79,7 +80,7 @@ fn column_name(node: Node) -> Option<String> {
     let name = if column.is("MemberExpression") {
         member_name(column)
     } else {
-        column.name().map(|name| name.into_owned())
+        column.name().map(Cow::into_owned)
     };
     name.map(|name| column_key(&name))
 }
@@ -108,8 +109,7 @@ fn literal_nodes<'s>(node: Option<Node<'s>>, kind: &str, field: &str) -> Vec<Nod
     };
     value
         .filter(|value| value.is(kind))
-        .map(|value| value.nodes(field))
-        .unwrap_or_default()
+        .map_or_default(|value| value.nodes(field))
 }
 
 fn object_at(node: Option<Node>) -> Vec<Node> {
@@ -149,7 +149,7 @@ fn primary_key(call: Node) -> Option<UniqueKey> {
 fn unique_key(calls: &[(Option<String>, Node)]) -> Option<UniqueKey> {
     let arguments_of = |wanted: &str| {
         let found = calls.iter().find(|(name, _)| name.as_deref() == Some(wanted));
-        found.map(|(_, call)| call.nodes("arguments")).unwrap_or_default()
+        found.map_or_default(|(_, call)| call.nodes("arguments"))
     };
     let conditions = condition_facts(&DECLARED, arguments_of("where").first().copied());
     let on = arguments_of("on");
@@ -240,9 +240,7 @@ fn named_keys(module: Module, table: Node, follow_alias: bool) -> Vec<UniqueKey>
 
 /// `uniqueKeys`.
 pub fn unique_keys(module: Module, table: Option<Node>) -> Vec<UniqueKey> {
-    let mut keys = table
-        .map(|table| table_keys(module, unwrapped(table), true))
-        .unwrap_or_default();
+    let mut keys = table.map_or_default(|table| table_keys(module, unwrapped(table), true));
     if !keys.iter().any(|key| key.primary) {
         keys.push(id_key());
     }

@@ -9,6 +9,7 @@ use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const RULE: &str = "no-stat-per-listed-entry";
 const STATS: &[&str] = &["lstat", "lstatSync", "stat", "statSync"];
@@ -43,7 +44,7 @@ fn ends_with_entry(path: Node, entry: &str) -> bool {
             let last_quasi = path.nodes("quasis").last().copied();
             let cooked = last_quasi.and_then(|quasi| match quasi.get("value") {
                 crate::typescript::rules::support::view::Value::Node(index) => {
-                    quasi.view.at(index).text("cooked").map(|text| text.into_owned())
+                    quasi.view.at(index).text("cooked").map(Cow::into_owned)
                 }
                 _ => None,
             });

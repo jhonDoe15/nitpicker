@@ -45,42 +45,6 @@ fn by_hash<K, T>(items: Vec<(K, T)>, hash: impl Fn(&K) -> i32) -> Vec<(K, T)> {
         .collect()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hashes_and_orders_like_java() {
-        assert_eq!(string_hash("hello"), 99162322);
-        assert_eq!(string_hash("polygenelubricants"), i32::MIN);
-        let keys: Vec<usize> = by_number(vec![(17, ()), (1, ()), (0, ())])
-            .into_iter()
-            .map(|(key, _)| key)
-            .collect();
-        assert_eq!(keys, [0, 17, 1]);
-        let texts = by_text(vec![("b".to_string(), 1), ("a".to_string(), 2)]);
-        assert_eq!(texts.iter().map(|(key, _)| key.as_str()).collect::<String>(), "ab");
-    }
-
-    #[test]
-    fn maps_case_one_utf16_unit_at_a_time() {
-        assert_eq!(
-            (lower('\u{130}'), lower('A'), lower('\u{10400}')),
-            ('i', 'a', '\u{10400}')
-        );
-        assert_eq!(
-            (
-                upper('\u{1FB3}'),
-                upper('\u{1F80}'),
-                upper('\u{DF}'),
-                upper('\u{10428}')
-            ),
-            ('\u{1FBC}', '\u{1F88}', '\u{DF}', '\u{10428}')
-        );
-        assert_eq!(upper('a'), 'A');
-    }
-}
-
 /// Java's `Character.toLowerCase(char)`: the simple mapping of one UTF-16 unit, so a character outside the Basic
 /// Multilingual Plane (two units) stays as it is.
 pub fn lower(letter: char) -> char {
@@ -116,5 +80,41 @@ pub fn upper(letter: char) -> char {
     match (mapped.next(), mapped.next()) {
         (Some(single), None) => single,
         _ => letter,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hashes_and_orders_like_java() {
+        assert_eq!(string_hash("hello"), 99162322);
+        assert_eq!(string_hash("polygenelubricants"), i32::MIN);
+        let keys: Vec<usize> = by_number(vec![(17, ()), (1, ()), (0, ())])
+            .into_iter()
+            .map(|(key, ())| key)
+            .collect();
+        assert_eq!(keys, [0, 17, 1]);
+        let texts = by_text(vec![("b".to_string(), 1), ("a".to_string(), 2)]);
+        assert_eq!(texts.iter().map(|(key, _)| key.as_str()).collect::<String>(), "ab");
+    }
+
+    #[test]
+    fn maps_case_one_utf16_unit_at_a_time() {
+        assert_eq!(
+            (lower('\u{130}'), lower('A'), lower('\u{10400}')),
+            ('i', 'a', '\u{10400}')
+        );
+        assert_eq!(
+            (
+                upper('\u{1FB3}'),
+                upper('\u{1F80}'),
+                upper('\u{DF}'),
+                upper('\u{10428}')
+            ),
+            ('\u{1FBC}', '\u{1F88}', '\u{DF}', '\u{10428}')
+        );
+        assert_eq!(upper('a'), 'A');
     }
 }

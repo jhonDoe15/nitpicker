@@ -63,7 +63,7 @@ fn turns_over(link: Node) -> bool {
 }
 
 fn is_negated(read: Node, test: Node) -> bool {
-    let links = std::iter::successors(Some(read), |link| link.parent());
+    let links = std::iter::successors(Some(read), Node::parent);
     links
         .take_while(|link| *link != test)
         .filter(|link| turns_over(*link))

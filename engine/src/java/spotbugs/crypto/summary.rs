@@ -258,8 +258,7 @@ impl Waiting {
                 Held::Unknown => None,
             };
             for hit in text
-                .map(|text| hits(*used, &text))
-                .unwrap_or_default()
+                .map_or_default(|text| hits(*used, &text))
                 .into_iter()
                 .filter(|hit| hit.pattern != DES)
             {

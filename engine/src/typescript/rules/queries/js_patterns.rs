@@ -4,6 +4,7 @@
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{SPACE, string_value};
 use regex::Regex;
+use std::borrow::Cow;
 
 const WORD: &str = "0-9A-Za-z_";
 
@@ -85,6 +86,6 @@ pub fn member_name(member: Node) -> Option<String> {
     }
     property
         .is("Identifier")
-        .then(|| property.name().map(|name| name.into_owned()))
+        .then(|| property.name().map(Cow::into_owned))
         .flatten()
 }

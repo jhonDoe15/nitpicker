@@ -21,8 +21,7 @@ fn question(line: &str) -> Result<Value, serde_json::Error> {
 fn answer(row: &Value) -> String {
     let conditions: Vec<Term> = row["conditions"]
         .as_array()
-        .map(|all| all.iter().map(term_of).collect())
-        .unwrap_or_default();
+        .map_or_default(|all| all.iter().map(term_of).collect());
     let (query, options) = (term_of(&row["query"]), options_of(row));
     if row["explain"] != Value::Bool(true) {
         return decide(&conditions, &query, options).name().to_string();

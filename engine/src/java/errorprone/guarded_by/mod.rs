@@ -89,10 +89,7 @@ fn validate_components<'t>(context: &Context<'t>, shared: &Shared<'t>, record: N
     let Some(class) = context.resolver.scope.names.get(&record.id()).cloned() else {
         return;
     };
-    let listed = record
-        .child_by_field_name("parameters")
-        .map(children)
-        .unwrap_or_default();
+    let listed = record.child_by_field_name("parameters").map_or_default(children);
     for component in listed
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
@@ -132,10 +129,10 @@ pub fn guarded_by(context: &Context, root: Node) {
             validate_method(context, &shared, node);
         }
         "lambda_expression" => {
-            if !runs_immediately(context, node) {
-                if let Some(body) = node.child_by_field_name("body") {
-                    analyze(context, &shared, node, body);
-                }
+            if !runs_immediately(context, node)
+                && let Some(body) = node.child_by_field_name("body")
+            {
+                analyze(context, &shared, node, body);
             }
         }
         "method_reference" => {

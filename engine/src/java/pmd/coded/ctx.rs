@@ -32,7 +32,7 @@ pub const TYPE_DECLARATIONS: &[&str] = &[
     "ImplicitClassDeclaration",
 ];
 
-impl<'m, 'a, 't> Ctx<'m, 'a, 't> {
+impl Ctx<'_, '_, '_> {
     pub fn name(&self, id: u32) -> &'static str {
         self.tree.nodes[id as usize].name
     }
@@ -42,7 +42,7 @@ impl<'m, 'a, 't> Ctx<'m, 'a, 't> {
     }
 
     pub fn all(&self, name: &str) -> &[u32] {
-        self.tree.named.get(name).map(Vec::as_slice).unwrap_or_default()
+        self.tree.named.get(name).map_or_default(Vec::as_slice)
     }
 
     pub fn kids(&self, id: u32) -> &[u32] {
@@ -230,7 +230,7 @@ impl<'m, 'a, 't> Ctx<'m, 'a, 't> {
                 .filter(|entry| !entry.is_empty())
                 .map(str::to_string)
                 .collect(),
-            None => default.iter().map(|entry| entry.to_string()).collect(),
+            None => default.iter().map(ToString::to_string).collect(),
         }
     }
 
@@ -256,8 +256,7 @@ impl<'m, 'a, 't> Ctx<'m, 'a, 't> {
 
     pub fn arguments(&self, call: u32) -> Vec<u32> {
         self.kid(call, "ArgumentList")
-            .map(|list| self.kids(list).to_vec())
-            .unwrap_or_default()
+            .map_or_default(|list| self.kids(list).to_vec())
     }
 
     pub fn string_value(&self, literal: u32) -> Option<String> {
@@ -267,8 +266,7 @@ impl<'m, 'a, 't> Ctx<'m, 'a, 't> {
 
     pub fn modifiers(&self, owner: u32, key: &str) -> Vec<String> {
         self.kid(owner, "ModifierList")
-            .map(|list| self.list(list, key))
-            .unwrap_or_default()
+            .map_or_default(|list| self.list(list, key))
     }
 
     pub fn has_modifier(&self, owner: u32, modifier: &str) -> bool {
@@ -279,8 +277,7 @@ impl<'m, 'a, 't> Ctx<'m, 'a, 't> {
 
     pub fn annotations(&self, owner: u32) -> Vec<u32> {
         self.kid(owner, "ModifierList")
-            .map(|list| self.kids_named(list, "Annotation").collect())
-            .unwrap_or_default()
+            .map_or_default(|list| self.kids_named(list, "Annotation").collect())
     }
 
     /// The methods and other members a type declares directly.

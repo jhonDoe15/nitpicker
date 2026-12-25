@@ -142,17 +142,17 @@ pub fn check<'a>(
             vec![label.to_string()],
         );
     }
-    if signed_byte(context, value, 0) {
-        if let Some(priority) = byte_priority(op, constant) {
-            let text = int_text(constant);
-            add(
-                SIGNED_BYTE,
-                priority,
-                format!("Bad comparison of signed byte with {text} in {label}"),
-                vec![text, label.to_string()],
-            );
-            return;
-        }
+    if signed_byte(context, value, 0)
+        && let Some(priority) = byte_priority(op, constant)
+    {
+        let text = int_text(constant);
+        add(
+            SIGNED_BYTE,
+            priority,
+            format!("Bad comparison of signed byte with {text} in {label}"),
+            vec![text, label.to_string()],
+        );
+        return;
     }
     if nonnegative(context, value, 0) || narrowed.contains(&node.id()) {
         let zero = constant == 0 && second.id() == right.id() && matches!(op, "<" | ">=");

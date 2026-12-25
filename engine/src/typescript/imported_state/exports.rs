@@ -129,10 +129,8 @@ fn exported(module: Module, name: &str, hops: usize, then: &mut Then) -> Option<
                     return from(module, source, export_name(&found.local)?, hops + 1, then);
                 }
             }
-            Statement::ExportAllDeclaration(export) => {
-                if export.exported.as_ref().and_then(export_name) == Some(name) {
-                    return namespace(module, export.source.value.as_str()?, export.span.start, then);
-                }
+            Statement::ExportAllDeclaration(export) if export.exported.as_ref().and_then(export_name) == Some(name) => {
+                return namespace(module, export.source.value.as_str()?, export.span.start, then);
             }
             _ => {}
         }

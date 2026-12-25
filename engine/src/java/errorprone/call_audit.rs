@@ -149,10 +149,7 @@ impl FileRule for CallAudit {
             };
             // javac positions a call at its opening parenthesis.
             let line = arguments.start_position().row + 1;
-            let on_line: Vec<&Call> = by_line
-                .get(&line)
-                .map(|calls| calls.iter().collect())
-                .unwrap_or_default();
+            let on_line: Vec<&Call> = by_line.get(&line).map_or_default(|calls| calls.iter().collect());
             let resolved = resolver.resolve_call(node);
             let answer = verdict(
                 resolved.as_ref().map(|call| {

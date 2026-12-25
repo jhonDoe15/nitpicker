@@ -4,6 +4,7 @@ use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, View};
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const RULE: &str = "no-self-recursion";
@@ -76,7 +77,7 @@ fn is_iteration_callback(node: Node, call: Node) -> bool {
 
 fn callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     callee
         .is("MemberExpression")
@@ -84,7 +85,7 @@ fn callee_name(callee: Node) -> Option<String> {
             callee
                 .node("property")
                 .and_then(|property| property.name())
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         })
         .flatten()
 }
@@ -176,7 +177,7 @@ fn function_name(view: &View, function: u32) -> String {
     let id_name = |node: Option<Node>| {
         node.and_then(|node| node.node("id"))
             .and_then(|id| id.name())
-            .map(|name| name.into_owned())
+            .map(Cow::into_owned)
     };
     let function = view.at(function);
     id_name(Some(function))

@@ -8,6 +8,7 @@ use crate::typescript::rules::test_assertions::unowned_async::nodes::{
     ModuleBindings, imported_callee_name, property_name,
 };
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const SET_TIMEOUT: &str = "setTimeout";
@@ -160,7 +161,7 @@ pub fn is_ui_wait(scopes: &Scopes, call: Option<Node>) -> bool {
         return false;
     };
     let name = if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         property_name(Some(callee))
     };

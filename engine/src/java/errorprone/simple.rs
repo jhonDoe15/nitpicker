@@ -56,8 +56,7 @@ pub fn empty_catch(context: &Context, node: Node) {
 
 fn annotation_simple_names<'f>(context: &'f Context, declaration: Node) -> Vec<&'f str> {
     modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
         .filter_map(|annotation| annotation.child_by_field_name("name"))
@@ -168,7 +167,7 @@ fn final_fix(context: &Context, field: Node, declarator: Node) -> Fix {
     let last = children(field)
         .into_iter()
         .filter(|part| part.kind() == "variable_declarator")
-        .last()
+        .next_back()
         .is_some_and(|last| last.id() == declarator.id());
     let end = if last { field.end_byte() } else { declarator.end_byte() };
     let initial = match context.resolver.declared_type(field, Some(declarator)) {
@@ -244,8 +243,7 @@ pub fn system_out(context: &Context, node: Node) {
         "method_invocation" => {
             let name = node
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             let bad = match name {
                 "printStackTrace" => context
                     .resolver
@@ -362,8 +360,7 @@ pub fn string_case_locale_usage(context: &Context, node: Node) {
     }
     let name = node
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     if !matches!(name, "toLowerCase" | "toUpperCase")
         || !context
             .resolver

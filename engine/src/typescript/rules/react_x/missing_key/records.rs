@@ -4,6 +4,7 @@ use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::nodes::{type_reference_name, unparenthesized_type};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const LABEL_ITEMS: [&str; 5] = [
     "Literal",
@@ -201,19 +202,16 @@ fn members_of<'v>(program: Node<'v>, kind: Node<'v>) -> Vec<Node<'v>> {
     if !declaration.is("TSInterfaceDeclaration") {
         return Vec::new();
     }
-    declaration
-        .node("body")
-        .map(|body| body.nodes("body"))
-        .unwrap_or_default()
+    declaration.node("body").map_or_default(|body| body.nodes("body"))
 }
 
 fn key_name(key: Node, computed: bool) -> Option<String> {
     if key.is("Identifier") && !computed {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     let text = key.is("Literal") && matches!(key.get("value"), Value::Text(..));
     if text {
-        key.text("value").map(|value| value.into_owned())
+        key.text("value").map(Cow::into_owned)
     } else {
         None
     }

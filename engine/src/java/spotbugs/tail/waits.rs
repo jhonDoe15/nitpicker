@@ -108,7 +108,7 @@ fn label_name(statement: Node, text: &str) -> String {
 }
 
 /// The loop or switch an unlabelled `break` or `continue` leaves.
-fn target<'a>(statement: Node<'a>, breaks: bool) -> Option<Node<'a>> {
+fn target(statement: Node<'_>, breaks: bool) -> Option<Node<'_>> {
     let mut current = statement;
     while let Some(up) = parent(current) {
         let loops = matches!(

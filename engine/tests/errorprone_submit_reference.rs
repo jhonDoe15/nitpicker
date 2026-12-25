@@ -24,7 +24,7 @@ fn check_return_value_lines(source: &str) -> Vec<u64> {
         .filter(|finding| finding["rule"] == "CheckReturnValue")
         .map(|finding| finding["line"].as_u64().expect("line"))
         .collect();
-    lines.sort();
+    lines.sort_unstable();
     lines
 }
 

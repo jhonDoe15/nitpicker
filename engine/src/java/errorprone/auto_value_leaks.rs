@@ -102,7 +102,7 @@ fn last_dot(node: Node) -> Option<usize> {
         .map(|dot| dot.start_byte())
 }
 
-fn name_of<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn name_of(node: Node<'_>) -> Option<Node<'_>> {
     match node.tag() {
         "identifier" | "type_identifier" => Some(node),
         "field_access" => node.child_by_field_name("field"),

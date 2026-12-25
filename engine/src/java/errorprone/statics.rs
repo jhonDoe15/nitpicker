@@ -220,10 +220,10 @@ pub fn static_qualified_using_expression(context: &Context, node: Node) {
     if imports {
         fix = fix.with_imports();
     }
-    if matches!(object.kind(), "method_invocation" | "object_creation_expression") {
-        if let Some(statement) = statement_around(node) {
-            fix = fix.insert(statement.start_byte(), format!("{};", context.text(object)));
-        }
+    if matches!(object.kind(), "method_invocation" | "object_creation_expression")
+        && let Some(statement) = statement_around(node)
+    {
+        fix = fix.insert(statement.start_byte(), format!("{};", context.text(object)));
     }
     let dot = token(node, ".").map_or(node.start_byte(), |dot| dot.start_byte());
     let what = if is_method { "method" } else { "variable" };

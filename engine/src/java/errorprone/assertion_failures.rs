@@ -48,15 +48,14 @@ fn enclosing_try(call: Node) -> Option<Node> {
     None
 }
 
-fn catch_types<'t>(clause: Node<'t>) -> Vec<Node<'t>> {
+fn catch_types(clause: Node<'_>) -> Vec<Node<'_>> {
     let parameter = children(clause)
         .into_iter()
         .find(|part| part.kind() == "catch_formal_parameter");
     let types =
         parameter.and_then(|parameter| children(parameter).into_iter().find(|part| part.kind() == "catch_type"));
     types
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .collect()

@@ -75,7 +75,7 @@ fn has_tests(classes: &Classes, tests: &TestClasses, class: &CompiledClass) -> b
         let parents = class.superclass.iter().chain(&class.interfaces);
         pending.extend(
             parents
-                .filter(|next| seen.insert(next.to_string()))
+                .filter(|next| seen.insert((*next).clone()))
                 .filter_map(|next| lookup(classes, tests, next)),
         );
     }

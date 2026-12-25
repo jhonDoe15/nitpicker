@@ -27,7 +27,7 @@ fn digits(text: &str) -> Option<(i32, &str)> {
 }
 
 /// A number after `mark`, when the text starts with `mark`.
-fn after<'a>(text: &'a str, mark: char) -> Option<(Option<i32>, &'a str)> {
+fn after(text: &str, mark: char) -> Option<(Option<i32>, &str)> {
     match text.strip_prefix(mark) {
         Some(rest) => digits(rest).map(|(number, rest)| (Some(number), rest)),
         None => Some((None, text)),

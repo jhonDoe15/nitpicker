@@ -26,14 +26,14 @@ impl Clone for Env<'_, '_> {
 impl Copy for Env<'_, '_> {}
 
 /// The only definition of the variable an identifier names.
-pub fn single_def<'a, 's>(env: Env<'a, 's>, identifier: Node<'s>) -> Option<Def<'s>> {
+pub fn single_def<'s>(env: Env<'_, 's>, identifier: Node<'s>) -> Option<Def<'s>> {
     let symbol = env.scopes.variable_named(identifier)?;
     let mut defs = env.scopes.defs(symbol);
     if defs.len() == 1 { defs.pop() } else { None }
 }
 
 /// The initializer of a `const` with a plain identifier as its name.
-pub fn const_init<'a, 's>(env: Env<'a, 's>, identifier: Node<'s>) -> Option<Node<'s>> {
+pub fn const_init<'s>(env: Env<'_, 's>, identifier: Node<'s>) -> Option<Node<'s>> {
     let definition = single_def(env, identifier).filter(is_const)?;
     definition.node.node("id").filter(|id| id.is("Identifier"))?;
     definition.node.node("init")
@@ -64,7 +64,7 @@ pub fn resolve_constant<'a, 's>(env: Env<'a, 's>, node: Option<Node<'s>>, depth:
 }
 
 /// The function an identifier names: a function declaration, or a `const` holding a function.
-pub fn resolve_function<'a, 's>(env: Env<'a, 's>, node: Node<'s>) -> Option<Node<'s>> {
+pub fn resolve_function<'s>(env: Env<'_, 's>, node: Node<'s>) -> Option<Node<'s>> {
     if !node.is("Identifier") {
         return None;
     }

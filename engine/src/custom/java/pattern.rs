@@ -153,9 +153,7 @@ fn own(tree: &PmdTree, text: &str, id: u32) -> Pat {
 }
 
 fn stored_list(tree: &PmdTree, id: u32) -> Vec<(&'static str, Value)> {
-    stored(tree, id, "ExplicitModifiers")
-        .map(|value| vec![("ExplicitModifiers", value.clone())])
-        .unwrap_or_default()
+    stored(tree, id, "ExplicitModifiers").map_or_default(|value| vec![("ExplicitModifiers", value.clone())])
 }
 
 /// Reads a snippet into a pattern, or says why it cannot be one: it must be one whole node.

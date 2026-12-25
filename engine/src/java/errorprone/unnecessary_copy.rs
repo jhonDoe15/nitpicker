@@ -42,10 +42,10 @@ fn is_super_type(context: &Context, usage: Node, kind: &Type) -> bool {
 
 fn is_proto_getter(context: &Context, argument: Node) -> bool {
     if argument.kind() != "method_invocation"
-        || !context
+        || context
             .resolver
             .resolve_call(argument)
-            .is_some_and(|resolved| !resolved.method.is_static)
+            .is_none_or(|resolved| resolved.method.is_static)
     {
         return false;
     }

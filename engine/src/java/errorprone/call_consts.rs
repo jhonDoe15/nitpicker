@@ -22,7 +22,7 @@ pub(super) fn key_of(value: &Const) -> (String, String) {
         Const::Long(number) => (format!("L{number}"), number.to_string()),
         Const::Char(code) => (
             format!("C{code}"),
-            char::from_u32(u32::from(*code)).map(String::from).unwrap_or_default(),
+            char::from_u32(u32::from(*code)).map_or_default(String::from),
         ),
         Const::Float(number) => (
             format!("F{}", if number.is_nan() { 0x7fc0_0000 } else { number.to_bits() }),
@@ -131,7 +131,7 @@ pub fn insecure_crypto_usage(context: &Context, call: Node) {
     }
     match value {
         Some(Const::Str(algorithm)) if algorithm == "DH" => {
-            crypto_message(call, context, "using Diffie-Hellman on prime fields is insecure")
+            crypto_message(call, context, "using Diffie-Hellman on prime fields is insecure");
         }
         Some(Const::Str(algorithm)) if algorithm == "DSA" => crypto_message(call, context, "using DSA is insecure"),
         Some(_) => {}

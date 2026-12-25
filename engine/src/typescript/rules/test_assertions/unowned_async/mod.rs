@@ -172,8 +172,7 @@ fn is_owned_by_plan(test: Node, sync_assertions: usize) -> bool {
     let statements = test
         .node("body")
         .filter(|body| body.is("BlockStatement"))
-        .map(|body| body.nodes("body"))
-        .unwrap_or_default();
+        .map_or_default(|body| body.nodes("body"));
     statements
         .into_iter()
         .filter_map(|statement| plan_count(statement, test))

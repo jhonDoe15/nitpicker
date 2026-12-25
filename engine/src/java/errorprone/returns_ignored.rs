@@ -180,8 +180,7 @@ fn lazy_load(context: &Context, node: Node, name: &str) -> bool {
     let getter = |call: Node| {
         let named = call
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         let empty = call
             .child_by_field_name("arguments")
             .is_some_and(|list| list.named_child_count() == 0);

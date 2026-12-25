@@ -3,6 +3,7 @@ use crate::typescript::rules::query_rows::loaded::outer_of;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::unwrapped;
 use crate::wording::mirrored_comparison;
+use std::borrow::Cow;
 
 const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
 const TESTS: [&str; 4] = [
@@ -63,10 +64,7 @@ pub fn is_count_test(site: Node) -> bool {
     let Some(other) = other_side(parent, outer).map(unwrapped) else {
         return false;
     };
-    let written = parent
-        .text("operator")
-        .map(|operator| operator.into_owned())
-        .unwrap_or_default();
+    let written = parent.text("operator").map_or_default(Cow::into_owned);
     let operator = if parent.node("left") == Some(outer) {
         written.as_str()
     } else {

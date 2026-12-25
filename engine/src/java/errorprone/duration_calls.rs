@@ -266,7 +266,7 @@ pub fn joda_with_duration_added_long(context: &Context, call: Node) {
         .method
         .parameters
         .iter()
-        .map(|kind| kind.name())
+        .map(super::super::types::model::Type::name)
         .ne(["long".to_string(), "int".to_string()])
     {
         return;
@@ -295,12 +295,11 @@ pub fn joda_with_duration_added_long(context: &Context, call: Node) {
                     .index
                     .is_subtype(&owner, "org.joda.time.ReadableDuration")
             });
-        let replacement = match first.child_by_field_name("object").filter(|_| is_get_millis) {
-            Some(inner) => context.text(inner).to_string(),
-            None => {
-                let name = qualify_type(context, call, JODA_DURATION, &mut fix);
-                format!("{name}.millis({})", context.text(*first))
-            }
+        let replacement = if let Some(inner) = first.child_by_field_name("object").filter(|_| is_get_millis) {
+            context.text(inner).to_string()
+        } else {
+            let name = qualify_type(context, call, JODA_DURATION, &mut fix);
+            format!("{name}.millis({})", context.text(*first))
         };
         fix = match scalar {
             Some(1) => fix.and(

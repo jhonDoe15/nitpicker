@@ -23,7 +23,7 @@ pub fn typed(source: &Source, declaration: Node) -> Over {
 }
 
 /// The names that a variable or field declaration sets, with their values.
-pub fn declarators<'t>(declaration: Node<'t>) -> Vec<(Node<'t>, Option<Node<'t>>)> {
+pub fn declarators(declaration: Node<'_>) -> Vec<(Node<'_>, Option<Node<'_>>)> {
     let mut cursor = declaration.walk();
     let each = declaration.children_by_field_name("declarator", &mut cursor);
     each.filter_map(|one| Some((one.child_by_field_name("name")?, one.child_by_field_name("value"))))
@@ -131,8 +131,7 @@ pub fn over(source: &Source, value: Node, depth: usize) -> Over {
         "parenthesized_expression" => children(value)
             .into_iter()
             .next()
-            .map(|inner| over(source, inner, depth + 1))
-            .unwrap_or_default(),
+            .map_or_default(|inner| over(source, inner, depth + 1)),
         "cast_expression" => typed(source, value),
         "identifier" => named(source, value, source.of(value), depth).unwrap_or_default(),
         "method_invocation" | "field_access" => {

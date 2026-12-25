@@ -16,7 +16,7 @@ const SETTERS: &[&str] = &[
     "setRelease",
 ];
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     /// Whether no branch of the body leaves the loop, or every one that does is a stop check written in the body: an
     /// `if` without `else` among the body's statements whose flag somebody can set, and the loop does not. A `throw`
     /// under a branch is then another way out.

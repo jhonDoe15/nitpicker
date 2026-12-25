@@ -174,7 +174,7 @@ pub(crate) fn unicode_unescaped(written: &str) -> String {
             while units.get(digits) == Some(&u16::from(b'u')) {
                 digits += 1;
             }
-            let hex: Option<String> = units.get(digits..digits + 4).map(|hex| String::from_utf16_lossy(hex));
+            let hex: Option<String> = units.get(digits..digits + 4).map(String::from_utf16_lossy);
             if let Some(value) = hex.and_then(|hex| u16::from_str_radix(&hex, 16).ok()) {
                 out.push(value);
                 at = digits + 4;
@@ -433,7 +433,7 @@ impl<'a, 't> Builder<'a, 't> {
         });
         let mut implicit = None;
         self.compact = compact;
-        let start = all.first().map_or(0, |first| first.start_byte());
+        let start = all.first().map_or(0, Node::start_byte);
         let id = self.open(ROOT, "CompilationUnit", Some(root), start, self.file.text.len());
         self.set(id, "PackageName", text(""));
         let parts = children(root)
@@ -451,11 +451,7 @@ impl<'a, 't> Builder<'a, 't> {
                         .rev()
                         .find(|part| matches!(part.kind(), "identifier" | "scoped_identifier"));
                     self.nodes[declaration as usize].report = name.map(|name| (name.start_byte(), name.end_byte()));
-                    let package: String = name
-                        .map(|name| self.text(name))
-                        .unwrap_or_default()
-                        .split_whitespace()
-                        .collect();
+                    let package: String = name.map_or_default(|name| self.text(name)).split_whitespace().collect();
                     self.set(declaration, "Name", text(&package));
                     self.set(id, "PackageName", text(&package));
                     self.modifiers(declaration, kid, &[]);
@@ -466,8 +462,7 @@ impl<'a, 't> Builder<'a, 't> {
                     let name: String = code_children(kid)
                         .into_iter()
                         .find(|part| matches!(part.kind(), "identifier" | "scoped_identifier"))
-                        .map(|name| self.text(name).split_whitespace().collect())
-                        .unwrap_or_default();
+                        .map_or_default(|name| self.text(name).split_whitespace().collect());
                     let wide = parts.iter().any(|part| part.kind() == "asterisk");
                     self.set(
                         declaration,
@@ -571,15 +566,13 @@ impl<'a, 't> Builder<'a, 't> {
                 .into_iter()
                 .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
                 .collect();
-            let start = notes
-                .first()
-                .map_or(declaration.start_byte(), |first| first.start_byte());
+            let start = notes.first().map_or(declaration.start_byte(), Node::start_byte);
             let id = self.open(
                 parent,
                 "ModifierList",
                 None,
                 start,
-                notes.last().map_or(start, |last| last.end_byte()),
+                notes.last().map_or(start, Node::end_byte),
             );
             for note in notes {
                 self.annotation(id, note);
@@ -599,7 +592,7 @@ impl<'a, 't> Builder<'a, 't> {
         let (start, end) = written.map_or((bare, bare), |list| (list.start_byte(), list.end_byte()));
         let id = self.open(parent, "ModifierList", None, start, end);
         let mut explicit: Vec<&'static str> = Vec::new();
-        for part in written.map(children).unwrap_or_default() {
+        for part in written.map_or_default(children) {
             match part.kind() {
                 "marker_annotation" | "annotation" => {
                     self.annotation(id, part);
@@ -616,12 +609,12 @@ impl<'a, 't> Builder<'a, 't> {
         self.set(
             id,
             "ExplicitModifiers",
-            Value::List(explicit.iter().map(|modifier| modifier.to_string()).collect()),
+            Value::List(explicit.iter().map(ToString::to_string).collect()),
         );
         self.set(
             id,
             "EffectiveModifiers",
-            Value::List(effective.iter().map(|modifier| modifier.to_string()).collect()),
+            Value::List(effective.iter().map(ToString::to_string).collect()),
         );
         effective
     }
@@ -648,7 +641,7 @@ impl<'a, 't> Builder<'a, 't> {
             for kid in code_children(arguments) {
                 let pair = self.at(list, "MemberValuePair", kid);
                 if kid.kind() == "element_value_pair" {
-                    let key = kid.field("key").map(|key| self.text(key)).unwrap_or_default();
+                    let key = kid.field("key").map_or_default(|key| self.text(key));
                     self.set(pair, "Name", text(key));
                     self.set(pair, "Image", text(key));
                     self.set(pair, "Shorthand", flag(false));
@@ -682,8 +675,8 @@ impl<'a, 't> Builder<'a, 't> {
                 .into_iter()
                 .any(|kid| kid.kind().ends_with("type_identifier") && string(&written(kid)));
         }
-        let kind = parameter.field("type").map(written).unwrap_or_default();
-        let dimensions = parameter.field("dimensions").map(written).unwrap_or_default();
+        let kind = parameter.field("type").map_or_default(written);
+        let dimensions = parameter.field("dimensions").map_or_default(written);
         match kind.strip_suffix("[]") {
             Some(element) => string(element) && dimensions.is_empty(),
             None => string(&kind) && dimensions == "[]",
@@ -742,7 +735,7 @@ impl<'a, 't> Builder<'a, 't> {
                 self.set(
                     id,
                     "SimpleName",
-                    text(simple.map(|simple| self.text(simple)).unwrap_or_default()),
+                    text(simple.map_or_default(|simple| self.text(simple))),
                 );
                 if let Some(scope) = parts.first().copied().filter(|scope| Some(*scope) != simple) {
                     let written: String = self.text(scope).split_whitespace().collect();
@@ -824,7 +817,7 @@ impl<'a, 't> Builder<'a, 't> {
             match part.kind() {
                 "marker_annotation" | "annotation" => pending.push(part),
                 "[" => {
-                    let start = pending.first().map_or(part.start_byte(), |first| first.start_byte());
+                    let start = pending.first().map_or(part.start_byte(), Node::start_byte);
                     let dim = self.open(id, "ArrayTypeDim", None, start, part.end_byte());
                     self.set(dim, "Varargs", flag(false));
                     for annotation in pending.drain(..) {
@@ -1001,38 +994,37 @@ impl<'a, 't> Builder<'a, 't> {
         if let Some(parameters) = node.field("type_parameters") {
             self.type_parameters(id, parameters);
         }
-        if owner == Owner::Record {
-            if let Some(parameters) = node.field("parameters") {
-                let parts = code_children(parameters);
-                let list = match (parts.first(), parts.last()) {
-                    (Some(first), Some(last)) => self.open(
-                        id,
-                        "RecordComponentList",
-                        Some(parameters),
-                        first.start_byte(),
-                        last.end_byte(),
-                    ),
-                    _ => {
-                        let close = find(parameters, ")").map_or(parameters.end_byte(), |close| close.start_byte());
-                        self.open(id, "RecordComponentList", Some(parameters), close, close)
-                    }
-                };
-                for kid in code_children(parameters) {
-                    let component = self.at(list, "RecordComponent", kid);
-                    self.parameter_parts(component, kid, &["private", "final"], "private", false);
-                    self.set(component, "Varargs", flag(kid.kind() == "spread_parameter"));
-                }
-                self.sized(list);
-                self.set(
-                    list,
-                    "Varargs",
-                    flag(
-                        code_children(parameters)
-                            .last()
-                            .is_some_and(|last| last.kind() == "spread_parameter"),
-                    ),
-                );
+        if owner == Owner::Record
+            && let Some(parameters) = node.field("parameters")
+        {
+            let parts = code_children(parameters);
+            let list = if let (Some(first), Some(last)) = (parts.first(), parts.last()) {
+                self.open(
+                    id,
+                    "RecordComponentList",
+                    Some(parameters),
+                    first.start_byte(),
+                    last.end_byte(),
+                )
+            } else {
+                let close = find(parameters, ")").map_or(parameters.end_byte(), |close| close.start_byte());
+                self.open(id, "RecordComponentList", Some(parameters), close, close)
+            };
+            for kid in code_children(parameters) {
+                let component = self.at(list, "RecordComponent", kid);
+                self.parameter_parts(component, kid, &["private", "final"], "private", false);
+                self.set(component, "Varargs", flag(kid.kind() == "spread_parameter"));
             }
+            self.sized(list);
+            self.set(
+                list,
+                "Varargs",
+                flag(
+                    code_children(parameters)
+                        .last()
+                        .is_some_and(|last| last.kind() == "spread_parameter"),
+                ),
+            );
         }
         for part in children(node) {
             let list = match part.kind() {
@@ -1042,9 +1034,7 @@ impl<'a, 't> Builder<'a, 't> {
                 _ => continue,
             };
             let list = self.at(id, list, part);
-            let types = find(part, "type_list")
-                .map(code_children)
-                .unwrap_or_else(|| code_children(part));
+            let types = find(part, "type_list").map_or_else(|| code_children(part), code_children);
             for written in types {
                 self.ty(list, written);
             }
@@ -1389,10 +1379,9 @@ impl<'a, 't> Builder<'a, 't> {
             "method_declaration" | "annotation_type_element_declaration" => {
                 let id = self.at(parent, "MethodDeclaration", node);
                 let written: Vec<&str> = find(node, "modifiers")
-                    .map(children)
-                    .unwrap_or_default()
+                    .map_or_default(children)
                     .iter()
-                    .map(|part| part.kind())
+                    .map(Node::kind)
                     .collect();
                 let bodied = node.field("body").is_some();
                 let mut implicit: Vec<&'static str> = Vec::new();
@@ -1423,18 +1412,17 @@ impl<'a, 't> Builder<'a, 't> {
                         .collect();
                     self.annotate(written, &loose);
                 }
-                let (arity, varargs) = match node.field("parameters") {
-                    Some(parameters) => self.formal_parameters(id, parameters),
-                    None => {
-                        let at = node.field("name").map_or(node.end_byte(), |name| name.end_byte());
-                        let (from, to) = (
-                            find(node, "(").map_or(at, |open| open.start_byte()),
-                            find(node, ")").map_or(at, |close| close.end_byte()),
-                        );
-                        let list = self.open(id, "FormalParameters", None, from, to);
-                        self.set(list, "Size", Value::Whole(0));
-                        (0, false)
-                    }
+                let (arity, varargs) = if let Some(parameters) = node.field("parameters") {
+                    self.formal_parameters(id, parameters)
+                } else {
+                    let at = node.field("name").map_or(node.end_byte(), |name| name.end_byte());
+                    let (from, to) = (
+                        find(node, "(").map_or(at, |open| open.start_byte()),
+                        find(node, ")").map_or(at, |close| close.end_byte()),
+                    );
+                    let list = self.open(id, "FormalParameters", None, from, to);
+                    self.set(list, "Size", Value::Whole(0));
+                    (0, false)
                 };
                 if let Some(throws) = find(node, "throws") {
                     let list = self.at(id, "ThrowsList", throws);
@@ -1454,7 +1442,7 @@ impl<'a, 't> Builder<'a, 't> {
                     self.block(id, body);
                 }
                 let name = node.field("name");
-                let named = name.map(|name| self.text(name)).unwrap_or_default();
+                let named = name.map_or_default(|name| self.text(name));
                 self.nodes[id as usize].report = name.map(|name| (name.start_byte(), name.end_byte()));
                 let void = result.is_some_and(|result| result.kind() == "void_type");
                 let annotated = find(node, "modifiers").is_some_and(|list| {
@@ -1514,9 +1502,9 @@ impl<'a, 't> Builder<'a, 't> {
                 }
                 let name = node.field("name");
                 self.nodes[id as usize].report = name.map(|name| (name.start_byte(), name.end_byte()));
-                self.set(id, "Image", text(name.map(|name| self.text(name)).unwrap_or_default()));
+                self.set(id, "Image", text(name.map_or_default(|name| self.text(name))));
                 if !compact {
-                    self.set(id, "Name", text(name.map(|name| self.text(name)).unwrap_or_default()));
+                    self.set(id, "Name", text(name.map_or_default(|name| self.text(name))));
                     self.set(id, "Abstract", flag(false));
                     self.set(id, "Static", flag(false));
                 }
@@ -1549,8 +1537,7 @@ impl<'a, 't> Builder<'a, 't> {
     fn written_signature(&self, method: Node) -> super::overridden::Written {
         let formals: Vec<Node> = method
             .field("parameters")
-            .map(code_children)
-            .unwrap_or_default()
+            .map_or_default(code_children)
             .into_iter()
             .filter(|kid| matches!(kid.kind(), "formal_parameter" | "spread_parameter"))
             .collect();
@@ -1562,9 +1549,7 @@ impl<'a, 't> Builder<'a, 't> {
                         .into_iter()
                         .find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator"))
                 });
-                written
-                    .map(|written| super::overridden::shape(self.text(written)))
-                    .unwrap_or_default()
+                written.map_or_default(|written| super::overridden::shape(self.text(written)))
             })
             .collect();
         let parameters = formals
@@ -1592,8 +1577,7 @@ impl<'a, 't> Builder<'a, 't> {
             .collect();
         let declared: Vec<Node> = method
             .field("type_parameters")
-            .map(code_children)
-            .unwrap_or_default()
+            .map_or_default(code_children)
             .into_iter()
             .filter(|kid| kid.kind() == "type_parameter")
             .collect();
@@ -1625,23 +1609,19 @@ impl<'a, 't> Builder<'a, 't> {
         };
         let index = self.resolver.index;
         let info = index.get(&own);
-        let variables = info
-            .map(|info| {
-                info.type_parameters
-                    .iter()
-                    .map(|(name, _)| Type::Variable(name.clone()))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let class_bounds: HashMap<String, Type> = info
-            .map(|info| info.type_parameters.iter().cloned().collect())
-            .unwrap_or_default();
+        let variables = info.map_or_default(|info| {
+            info.type_parameters
+                .iter()
+                .map(|(name, _)| Type::Variable(name.clone()))
+                .collect()
+        });
+        let class_bounds: HashMap<String, Type> =
+            info.map_or_default(|info| info.type_parameters.iter().cloned().collect());
         let receiver = Type::Class(own.clone(), variables);
         let written = self.written_signature(method);
         let siblings: Vec<super::overridden::Written> = method
             .up()
-            .map(code_children)
-            .unwrap_or_default()
+            .map_or_default(code_children)
             .into_iter()
             .filter(|kid| kid.id() != method.id() && kid.kind() == "method_declaration")
             .filter(|kid| kid.field("name").is_some_and(|named| self.text(named) == name))
@@ -1649,7 +1629,7 @@ impl<'a, 't> Builder<'a, 't> {
             .filter(|sibling| sibling.parameters.len() == arity)
             .collect();
         let interface = info.is_some_and(|info| info.is_interface);
-        let package = info.map(|info| info.package.clone()).unwrap_or_default();
+        let package = info.map_or_default(|info| info.package.clone());
         index
             .lineage(&own)
             .iter()
@@ -1820,7 +1800,7 @@ impl<'a, 't> Builder<'a, 't> {
                     let end = if declares {
                         fields(*first, "declarator")
                             .last()
-                            .map_or(last.end_byte(), |last| last.end_byte())
+                            .map_or(last.end_byte(), Node::end_byte)
                     } else {
                         last.end_byte()
                     };
@@ -1950,7 +1930,7 @@ impl<'a, 't> Builder<'a, 't> {
                             if let Some(parameter) = find(kid, "catch_formal_parameter") {
                                 let caught = self.at(clause, "CatchParameter", parameter);
                                 let effective = self.modifiers(caught, parameter, &[]);
-                                let types = find(parameter, "catch_type").map(code_children).unwrap_or_default();
+                                let types = find(parameter, "catch_type").map_or_default(code_children);
                                 self.set(caught, "Multicatch", flag(types.len() > 1));
                                 if let [only] = types.as_slice() {
                                     self.ty(caught, *only);
@@ -2093,7 +2073,7 @@ impl<'a, 't> Builder<'a, 't> {
                     (part.is_named() && !part.kind().ends_with("comment") || part.kind() == ";")
                         && part.kind() != "switch_label"
                 });
-                for part in statements.collect::<Vec<_>>().iter() {
+                for part in &statements.collect::<Vec<_>>() {
                     if arrow && part.kind() == "expression_statement" {
                         code_children(*part).first().into_iter().for_each(|inner| {
                             self.expr(branch, *inner);
@@ -2360,7 +2340,7 @@ impl<'a, 't> Builder<'a, 't> {
             let close = (end..raw.len()).find(|at| !raw[*at].is_ascii_whitespace());
             match (open, close) {
                 (Some(open), Some(close)) if raw[open] == b'(' && raw[close] == b')' => {
-                    (start, end, depth) = (open, close + 1, depth + 1)
+                    (start, end, depth) = (open, close + 1, depth + 1);
                 }
                 _ => break,
             }
@@ -2423,7 +2403,7 @@ impl<'a, 't> Builder<'a, 't> {
         self.set(id, "LongLiteral", flag(long));
         self.set(id, "FloatLiteral", flag(parsed.float));
         self.set(id, "DoubleLiteral", flag(!whole && !parsed.float));
-        self.set(id, "ValueAsInt", Value::Whole(as_whole as i32 as i64));
+        self.set(id, "ValueAsInt", Value::Whole(i64::from(as_whole as i32)));
         self.set(id, "ValueAsLong", Value::Whole(as_whole));
         self.set(id, "ValueAsDouble", Value::Real(as_real));
         self.set(id, "CompileTimeConstant", flag(true));
@@ -2490,7 +2470,7 @@ impl<'a, 't> Builder<'a, 't> {
                     let end = parts
                         .iter()
                         .find(|part| part.kind() == "super")
-                        .map_or(object.end_byte(), |keyword| keyword.end_byte());
+                        .map_or(object.end_byte(), Node::end_byte);
                     let qualified = self.open(id, "SuperExpression", None, object.start_byte(), end);
                     self.set(qualified, "CompileTimeConstant", flag(false));
                     self.set(qualified, "Parenthesized", flag(false));
@@ -2505,7 +2485,7 @@ impl<'a, 't> Builder<'a, 't> {
             }
             "method_invocation" => {
                 let id = self.at(parent, "MethodCall", node);
-                let name = node.field("name").map(|name| self.text(name)).unwrap_or_default();
+                let name = node.field("name").map_or_default(|name| self.text(name));
                 let lifted = children(node).into_iter().find(|part| part.kind() == "super");
                 match (node.field("object"), lifted) {
                     (Some(object), Some(keyword)) if object != keyword => {
@@ -2564,7 +2544,7 @@ impl<'a, 't> Builder<'a, 't> {
                     .collect();
                 let mut depth = 0;
                 if let Some(element) = node.field("type") {
-                    let end = dims.last().map_or(element.end_byte(), |last| last.end_byte());
+                    let end = dims.last().map_or(element.end_byte(), Node::end_byte);
                     let array = self.open(id, "ArrayType", None, element.start_byte(), end);
                     let written = self.ty(array, element);
                     let notes: Vec<Node<'t>> = code_children(node)
@@ -2633,7 +2613,7 @@ impl<'a, 't> Builder<'a, 't> {
             }
             "binary_expression" => {
                 let id = self.at(parent, "InfixExpression", node);
-                let operator = node.field("operator").map(|sign| self.text(sign)).unwrap_or_default();
+                let operator = node.field("operator").map_or_default(|sign| self.text(sign));
                 self.set(id, "Operator", text(operator));
                 for field in ["left", "right"] {
                     if let Some(part) = node.field(field) {
@@ -2654,7 +2634,7 @@ impl<'a, 't> Builder<'a, 't> {
                         let start = children(node)
                             .iter()
                             .find(|part| part.kind() == "final")
-                            .map_or(written.start_byte(), |part| part.start_byte());
+                            .map_or(written.start_byte(), Node::start_byte);
                         let wrapper = self.open(id, "PatternExpression", None, start, name.end_byte());
                         self.set(wrapper, "CompileTimeConstant", flag(false));
                         self.set(wrapper, "Parenthesized", flag(false));
@@ -2687,8 +2667,7 @@ impl<'a, 't> Builder<'a, 't> {
                 let sign = children(node)
                     .into_iter()
                     .find(|part| !part.is_named())
-                    .map(|sign| self.text(sign))
-                    .unwrap_or_default();
+                    .map_or_default(|sign| self.text(sign));
                 let operand = code_children(node).first().copied();
                 self.set(id, "Operator", text(sign));
                 self.set(
@@ -2703,7 +2682,7 @@ impl<'a, 't> Builder<'a, 't> {
             }
             "assignment_expression" => {
                 let id = self.at(parent, "AssignmentExpression", node);
-                let operator = node.field("operator").map(|sign| self.text(sign)).unwrap_or_default();
+                let operator = node.field("operator").map_or_default(|sign| self.text(sign));
                 self.set(id, "Operator", text(operator));
                 self.set(id, "Compound", flag(operator != "="));
                 for field in ["left", "right"] {
@@ -2806,7 +2785,7 @@ impl<'a, 't> Builder<'a, 't> {
                 if let Some(arguments) = find(node, "type_arguments") {
                     self.type_arguments(id, arguments);
                 }
-                let name = parts.last().map(|name| self.text(*name)).unwrap_or_default();
+                let name = parts.last().map_or_default(|name| self.text(*name));
                 self.set(id, "MethodName", text(name));
                 self.set(id, "ConstructorReference", flag(name == "new"));
                 id

@@ -4,6 +4,7 @@ use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::{bindings, string_literal};
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const NAVIGATOR_PREFIX: &str = "navigator.";
@@ -74,13 +75,13 @@ pub fn is_named_page_function(scopes: &Scopes, node: Node) -> bool {
 pub fn enclosing_function_name(node: Node) -> Option<String> {
     let owner = node.ancestors().find(|ancestor| is_function(*ancestor))?;
     if owner.is("FunctionDeclaration") {
-        return owner.node("id")?.name().map(|name| name.into_owned());
+        return owner.node("id")?.name().map(Cow::into_owned);
     }
     let holder = owner.parent()?;
     let id = holder
         .node("id")
         .filter(|id| holder.is("VariableDeclarator") && id.is("Identifier"))?;
-    id.name().map(|name| name.into_owned())
+    id.name().map(Cow::into_owned)
 }
 
 pub fn in_each_hook(node: Node) -> bool {

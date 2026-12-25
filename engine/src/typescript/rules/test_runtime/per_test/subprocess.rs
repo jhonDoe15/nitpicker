@@ -6,6 +6,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, imported_callee_name};
 use crate::typescript::strings::is_space;
+use std::borrow::Cow;
 
 const FILE_FORM_FUNCTIONS: [&str; 7] = [
     "execFileSync",
@@ -35,7 +36,7 @@ fn static_text(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Literal") {
         return if matches!(node.get("value"), Value::Text(..)) {
-            node.text("value").map(|text| text.into_owned())
+            node.text("value").map(Cow::into_owned)
         } else {
             None
         };

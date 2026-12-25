@@ -2,7 +2,7 @@ use super::*;
 use crate::typescript::typed::serve::serve;
 
 fn args(text: &[&str]) -> Vec<String> {
-    text.iter().map(|arg| arg.to_string()).collect()
+    text.iter().map(ToString::to_string).collect()
 }
 
 #[test]

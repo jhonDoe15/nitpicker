@@ -68,8 +68,7 @@ fn is_open(view: &View, function: u32, parameter: u32) -> bool {
     let ty = view.field(parameter, "type").map_or("", |ty| view.text(ty));
     let generics = view
         .field(function, "type_parameters")
-        .map(|list| view.text(list))
-        .unwrap_or_default();
+        .map_or_default(|list| view.text(list));
     let generic = generics
         .split(|letter: char| !letter.is_alphanumeric())
         .any(|name| name == ty);
@@ -80,8 +79,7 @@ pub fn lent(view: &View, function: u32, node: u32) -> Option<usize> {
     let at = start(view, node);
     let list = view
         .field(function, "parameters")
-        .map(|list| view.children(list))
-        .unwrap_or_default();
+        .map_or_default(|list| view.children(list));
     list.iter()
         .filter(|parameter| view.kind(**parameter) != "attribute_item")
         .position(|parameter| {
@@ -90,8 +88,7 @@ pub fn lent(view: &View, function: u32, node: u32) -> Option<usize> {
             }
             let names = view
                 .field(*parameter, "pattern")
-                .map(|pattern| bound(view, pattern))
-                .unwrap_or_default();
+                .map_or_default(|pattern| bound(view, pattern));
             let named = view.kind(at) == "identifier" && names.iter().any(|name| name == view.text(at));
             named && is_open(view, function, *parameter)
         })

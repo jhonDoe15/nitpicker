@@ -10,6 +10,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const NUMBER_CALLS: [&str; 5] = ["Number", "parseInt", "parseFloat", "toFixed", "toPrecision"];
@@ -82,10 +83,7 @@ fn owner_name(call: Node) -> String {
     let object = member_callee(call)
         .and_then(|callee| callee.node("object"))
         .filter(|object| object.is("Identifier"));
-    object
-        .and_then(|object| object.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
+    object.and_then(|object| object.name()).map_or_default(Cow::into_owned)
 }
 
 fn is_safe_join(call: Node) -> bool {
@@ -152,11 +150,7 @@ fn chain_names(node: Node) -> Vec<String> {
         let property = member
             .node("property")
             .filter(|property| !member.flag("computed") && property.is("Identifier"));
-        names.extend(
-            property
-                .and_then(|property| property.name())
-                .map(|name| name.into_owned()),
-        );
+        names.extend(property.and_then(|property| property.name()).map(Cow::into_owned));
         current = member.node("object");
     }
     names

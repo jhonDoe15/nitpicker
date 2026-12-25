@@ -219,7 +219,7 @@ fn open_switch(file: &crate::engine::source::SourceFile, last: Option<&Node>) ->
     else {
         return false;
     };
-    let cases = switch.child_by_field_name("body").map(children).unwrap_or_default();
+    let cases = switch.child_by_field_name("body").map_or_default(children);
     let labels = |case: &Node| {
         children(*case)
             .into_iter()
@@ -517,13 +517,12 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                     }
                     // A field seen before is taken as read again right here, not at its next use.
                     copies::leave(store, paths, *path);
-                    store[*path] = match paths[*path].checked {
-                        true => {
-                            let origin = self.origin(step.id() ^ (*path << 40), Kind::Field, Some(&paths[*path].shown));
-                            self.origins[origin as usize].reread = true;
-                            State::of(NULLABLE, origin)
-                        }
-                        false => plain(UNKNOWN),
+                    store[*path] = if paths[*path].checked {
+                        let origin = self.origin(step.id() ^ (*path << 40), Kind::Field, Some(&paths[*path].shown));
+                        self.origins[origin as usize].reread = true;
+                        State::of(NULLABLE, origin)
+                    } else {
+                        plain(UNKNOWN)
                     };
                 }
             }
@@ -700,10 +699,10 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 let value = self.own(*step, store);
                 self.values.insert((step.id(), self.copy), value);
             }
-            if self.collecting {
-                if let Some(&(path, try_body)) = unit.resource_checks.get(&step.id()) {
-                    self.resource_checks.push((*step, path, try_body, store[path]));
-                }
+            if self.collecting
+                && let Some(&(path, try_body)) = unit.resource_checks.get(&step.id())
+            {
+                self.resource_checks.push((*step, path, try_body, store[path]));
             }
             for (slot, now) in thrown.iter_mut().zip(store.iter()) {
                 *slot = merge(*slot, *now);
@@ -955,7 +954,7 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                             absent if absent.tag == ABSENT && unit.finder.all[test.path].null_constant => plain(NULL),
                             known => known,
                         };
-                        self.checks.push((block, *node, tested))
+                        self.checks.push((block, *node, tested));
                     }
                     (Exit::Branch(node, ..), None) => self.call_checks.push((block, *node)),
                     _ => {}

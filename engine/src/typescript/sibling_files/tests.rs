@@ -60,7 +60,7 @@ fn resolves_and_relates_paths_like_node() {
 
 fn scan(imports: &[&str], reexports: bool) -> Scanned {
     Scanned {
-        imports: imports.iter().map(|name| name.to_string()).collect(),
+        imports: imports.iter().map(ToString::to_string).collect(),
         reexports,
     }
 }

@@ -23,7 +23,7 @@ static TSC_PATHS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|[/\\])tsc
 
 fn starts_go_server<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> bool {
     let child = child_call(env, call);
-    let texts = child.args.map(|args| argument_texts(env, args)).unwrap_or_default();
+    let texts = child.args.map_or_default(|args| argument_texts(env, args));
     if texts.iter().any(|text| SHORT_RUNS.contains(&text.as_str())) {
         return false;
     }

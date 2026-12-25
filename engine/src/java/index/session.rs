@@ -7,6 +7,7 @@ use crate::engine::session::{Estimate, Served, Units};
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -75,7 +76,7 @@ fn read(request: &Path) -> Result<(Request, Vec<SourceSet>), String> {
 
 impl IndexModules {
     fn state(&self) -> MutexGuard<'_, State> {
-        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

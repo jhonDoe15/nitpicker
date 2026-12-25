@@ -231,10 +231,7 @@ fn is_to_many(decorator: &At) -> bool {
 fn relation_shape(types: &mut Types, declaration: &At, decorator: &At) -> RelationShape {
     let mut siblings = HashMap::new();
     let mut eager_many = false;
-    let members = declaration
-        .parent()
-        .map(|owner| owner.listed("members"))
-        .unwrap_or_default();
+    let members = declaration.parent().map_or_default(|owner| owner.listed("members"));
     for member in members.into_iter().filter(|member| member.is(k::PROPERTY_DECLARATION)) {
         let Some(found) = relation_decorator(types, &member) else {
             continue;
@@ -297,10 +294,7 @@ pub fn ts_lazy_relation(types: &mut Types, schemas: &mut Schemas, member: &At) -
     let symbol = types.symbol_at_handle(&name.handle());
     let declarations = nodes(
         types,
-        symbol
-            .as_ref()
-            .map(|symbol| symbol.declarations.as_slice())
-            .unwrap_or_default(),
+        symbol.as_ref().map_or_default(|symbol| symbol.declarations.as_slice()),
     );
     decorated_relation(
         types,

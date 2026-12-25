@@ -5,6 +5,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::string_literal;
 use crate::typescript::rules::time_zones::bindings::{Binding, is_from_packages, library_binding};
 use crate::typescript::rules::writes::syntax::constant_initializer;
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Orm {
@@ -40,7 +41,7 @@ pub fn static_key_name(owner: Node) -> Option<String> {
         owner.node("property")
     }?;
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     string_literal(Some(key))
 }
@@ -66,7 +67,7 @@ fn binding_of<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>, orm: Orm) -> Op
 pub fn imported_name<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, orm: Orm) -> Option<String> {
     if node.is("Identifier") {
         let binding = binding_of(scopes, node, orm)?;
-        return binding.name.or_else(|| node.name().map(|name| name.into_owned()));
+        return binding.name.or_else(|| node.name().map(Cow::into_owned));
     }
     let object = node
         .node("object")
@@ -131,9 +132,7 @@ fn without_assertions(node: Node) -> Node {
 pub fn value_of<'s>(scopes: &Scopes<'_, 's>, expression: Node<'s>) -> Node<'s> {
     let node = without_assertions(expression);
     if node.is("Identifier") {
-        constant_initializer(scopes, node)
-            .map(without_assertions)
-            .unwrap_or(node)
+        constant_initializer(scopes, node).map_or(node, without_assertions)
     } else {
         node
     }
@@ -187,21 +186,19 @@ impl<'s> Properties<'s> {
 
 fn spread_properties<'s>(scopes: &Scopes<'_, 's>, spread: Node<'s>) -> Vec<Node<'s>> {
     let object = object_of(scopes, spread.node("argument"));
-    object
-        .map(|object| {
-            object
-                .nodes("properties")
-                .into_iter()
-                .filter(|inner| inner.is("Property"))
-                .collect()
-        })
-        .unwrap_or_default()
+    object.map_or_default(|object| {
+        object
+            .nodes("properties")
+            .into_iter()
+            .filter(|inner| inner.is("Property"))
+            .collect()
+    })
 }
 
 /// `propertiesOf`: the properties of an object literal by key, those of spread `const` objects included.
 pub fn properties_of<'s>(scopes: &Scopes<'_, 's>, object: Option<Node<'s>>) -> Properties<'s> {
     let mut found = Properties::default();
-    let listed = object.map(|object| object.nodes("properties")).unwrap_or_default();
+    let listed = object.map_or_default(|object| object.nodes("properties"));
     for property in listed {
         let expanded = if property.is("SpreadElement") {
             spread_properties(scopes, property)

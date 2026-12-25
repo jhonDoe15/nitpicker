@@ -57,8 +57,7 @@ fn manual_serialization(ctx: &Ctx, declaration: u32) -> bool {
         let name = ctx.text(method, "Name");
         let formals: Vec<u32> = ctx
             .kid(method, "FormalParameters")
-            .map(|list| ctx.kids_named(list, "FormalParameter").collect())
-            .unwrap_or_default();
+            .map_or_default(|list| ctx.kids_named(list, "FormalParameter").collect());
         let first = formals.first().copied();
         let void = ctx.kid(method, "VoidType").is_some();
         let result = ctx.kids(method).iter().copied().find(|kid| {

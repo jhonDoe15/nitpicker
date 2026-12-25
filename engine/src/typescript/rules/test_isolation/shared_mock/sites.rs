@@ -3,6 +3,7 @@ use crate::typescript::rules::support::nodes::called_on;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::chain_of;
 use crate::typescript::rules::test_runtime::runner_apis::{Apis, member_name};
+use std::borrow::Cow;
 
 const CLEARING_METHODS: [&str; 4] = ["mockClear", "mockReset", "mockRestore", "resetCalls"];
 const COUNT_MATCHERS: [&str; 5] = [
@@ -121,7 +122,7 @@ fn unwrap_mocked<'v>(apis: &Apis, wrapped: Node<'v>) -> Node<'v> {
 fn identifier_name(apis: &Apis, node: Option<Node>) -> Option<String> {
     let target = unwrap_mocked(apis, node?);
     if target.is("Identifier") {
-        target.name().map(|name| name.into_owned())
+        target.name().map(Cow::into_owned)
     } else {
         None
     }

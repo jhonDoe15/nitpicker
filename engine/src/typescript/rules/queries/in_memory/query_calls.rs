@@ -6,6 +6,7 @@ use crate::typescript::rules::security_values::{is_function_node, static_key, un
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const LIST_QUERIES: [&str; 6] = ["find", "findBy", "findByIds", "findMany", "findAll", "getMany"];
@@ -113,7 +114,7 @@ pub fn receiver_names(receiver: Node) -> Vec<String> {
     let mut current = Some(unwrapped(receiver));
     while let Some(step) = current {
         if step.is("Identifier") {
-            names.extend(step.name().map(|name| name.into_owned()));
+            names.extend(step.name().map(Cow::into_owned));
         } else if step.is("MemberExpression") {
             names.extend(member_name(step));
         }
@@ -156,7 +157,7 @@ pub fn is_orm_call(scope: &QueryScope, call: Node) -> bool {
     let Some(callee) = call.node("callee") else {
         return false;
     };
-    let names = callee.node("object").map(receiver_names).unwrap_or_default();
+    let names = callee.node("object").map_or_default(receiver_names);
     let prisma = names.iter().any(|name| PRISMA_NAME.is_match(name));
     let textual = string_value(call.nodes("arguments").first().copied().map(unwrapped)).is_some();
     let listed = member_name(callee).is_some_and(|method| LIST_QUERIES.contains(&method.as_str()));

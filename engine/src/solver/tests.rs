@@ -291,14 +291,11 @@ fn a_search_ends_without_an_answer_when_its_work_is_spent() {
         .reduce(|left, right| logical(Some("||"), vec![left, right]))
         .expect("operands");
     let outcome = |limit: u64| {
-        let (encoding, facts, asked) = question(&known, &any, Options::default(), &Work::new(WORK_LIMIT))
-            .ok()
-            .expect("encodes");
-        by_sums(&encoding, &facts, &asked, true, &Work::new(limit))
-            .map(|(outcome, _)| outcome)
-            .unwrap_or(Outcome::Unknown)
+        let (encoding, facts, asked) =
+            question(&known, &any, Options::default(), &Work::new(WORK_LIMIT)).expect("encodes");
+        by_sums(&encoding, &facts, &asked, true, &Work::new(limit)).map_or(Outcome::Unknown, |(outcome, _)| outcome)
     };
-    assert!(outcome(WORK_LIMIT) == Outcome::Unsatisfiable);
+    assert_eq!(outcome(WORK_LIMIT), Outcome::Unsatisfiable);
     let spent: Vec<u64> = (1..=60)
         .map(|step| step * 50_000)
         .filter(|limit| outcome(*limit) != Outcome::Unsatisfiable)

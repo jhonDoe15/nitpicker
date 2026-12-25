@@ -112,7 +112,7 @@ pub fn runs_plainly(file: &SourceFile, call: Node) -> bool {
     if ancestor(call, &REPEATS).is_some() {
         return false;
     }
-    let around = std::iter::successors(call.up(), |inner| inner.up());
+    let around = std::iter::successors(call.up(), crate::engine::source::Up::up);
     let mut lambdas = around.filter(|outer| outer.kind() == "lambda_expression");
     lambdas.all(|lambda| {
         let given = lambda.up().and_then(|list| list.up());
@@ -185,7 +185,7 @@ fn untaken<'f>(file: &'f SourceFile, assertion: Node) -> Option<(String, &'f str
     let state = match check.claim {
         Claim::State(state) => Some(state),
         Claim::Some => {
-            let given = read.call.field("arguments").map(named_children).unwrap_or_default();
+            let given = read.call.field("arguments").map_or_default(named_children);
             given.into_iter().find_map(|value| checks::state(file, value))
         }
     };
@@ -202,7 +202,8 @@ fn only_reads_between(file: &SourceFile, assertion: Node, call: Node) -> bool {
     let mut reads = true;
     walk(method, |node| {
         let between = node.start_byte() >= assertion.end_byte() && node.end_byte() <= call.start_byte();
-        let checks = || std::iter::successors(node.up(), |inner| inner.up()).any(|outer| asserts(file, outer));
+        let checks =
+            || std::iter::successors(node.up(), crate::engine::source::Up::up).any(|outer| asserts(file, outer));
         if between && node.kind() == "method_invocation" {
             reads &= is_verb_of_assertion(file, node) || ONLY_READS.is_match(call_name(file, node)) || checks();
         }

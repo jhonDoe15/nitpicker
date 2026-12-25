@@ -167,9 +167,8 @@ impl Modules {
     }
 
     fn project(file: Option<&Path>) -> Arc<Project> {
-        let options = file
-            .map(|file| config::configured(&compiler::paths::slashes(&file.to_string_lossy())))
-            .unwrap_or_default();
+        let options =
+            file.map_or_default(|file| config::configured(&compiler::paths::slashes(&file.to_string_lossy())));
         Arc::new(Project {
             options,
             answers: Mutex::default(),

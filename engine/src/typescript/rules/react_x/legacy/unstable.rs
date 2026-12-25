@@ -96,12 +96,7 @@ fn destructured<'v>(view_declarators: &[Node<'v>], component: Node<'v>) -> Vec<N
         .iter()
         .filter(|declarator| enclosing_function(**declarator) == Some(component))
         .filter(|declarator| declarator.node("init").and_then(|init| init.name()).as_deref() == Some(name.as_ref()))
-        .flat_map(|declarator| {
-            declarator
-                .node("id")
-                .map(|id| id.nodes("properties"))
-                .unwrap_or_default()
-        })
+        .flat_map(|declarator| declarator.node("id").map_or_default(|id| id.nodes("properties")))
         .collect()
 }
 

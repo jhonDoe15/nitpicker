@@ -1,6 +1,7 @@
 //! no-assigning-return-values, no-async-tests and no-pause of eslint-plugin-cypress.
 use super::Found;
 use crate::typescript::rules::support::view::{Node, View};
+use std::borrow::Cow;
 
 const ASSIGNED: &str = "cypress/no-assigning-return-values";
 const ASYNC: &str = "cypress/no-async-tests";
@@ -73,7 +74,7 @@ fn property_name(member: Option<Node>) -> Option<String> {
     member
         .and_then(|member| member.node("property"))
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 /// `isCypressCommandExpression`: a call or `new` whose callee chain starts at `cy`, unless the command, or the first

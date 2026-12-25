@@ -145,7 +145,7 @@ impl Builder<'_> {
                             match self.pattern.node(*element).kind {
                                 Kind::Character | Kind::CharacterClassRange => items.push(self.item(*element)),
                                 Kind::CharacterSet(_) if !self.pattern.node(*element).strings => {
-                                    items.push(Item::Set(*element))
+                                    items.push(Item::Set(*element));
                                 }
                                 _ => others.push(self.unicode_set(*element)?),
                             }

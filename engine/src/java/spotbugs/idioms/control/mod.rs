@@ -146,7 +146,7 @@ fn ending_switch<'a>(context: &Context, statement: Node<'a>) -> Option<Node<'a>>
     let last_group = code_children(block)
         .into_iter()
         .filter(|part| part.kind() == "switch_block_statement_group")
-        .last()?;
+        .next_back()?;
     let after = code_children(group)
         .into_iter()
         .skip_while(|part| part.id() != statement.id())
@@ -249,7 +249,7 @@ fn away(context: &Context, statement: Node) -> bool {
                 code_children(rules)
                     .into_iter()
                     .filter(|part| part.kind() == "switch_rule")
-                    .last()
+                    .next_back()
             });
             match last {
                 Some(last) if last.id() == holder.id() => parent(holder)

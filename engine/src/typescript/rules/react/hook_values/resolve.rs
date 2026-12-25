@@ -150,10 +150,10 @@ fn exported(module: Module, name: &str, want: &Want, depth: usize, seen: &mut Se
     if depth > MAX_DEPTH {
         return None;
     }
-    if name == "default" {
-        if let Some(found) = default_export(module, want, depth, seen) {
-            return Some(found);
-        }
+    if name == "default"
+        && let Some(found) = default_export(module, want, depth, seen)
+    {
+        return Some(found);
     }
     for statement in &module.program.body {
         match statement {

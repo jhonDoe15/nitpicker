@@ -55,16 +55,12 @@ fn well_known_argument(context: &Context, creation: Node) -> bool {
 }
 
 fn is_singleton(context: &Context, class: Node) -> bool {
-    modifiers(class)
-        .map(children)
-        .unwrap_or_default()
-        .into_iter()
-        .any(|part| {
-            matches!(part.kind(), "marker_annotation" | "annotation")
-                && part
-                    .child_by_field_name("name")
-                    .is_some_and(|name| context.text(name).rsplit('.').next() == Some("Singleton"))
-        })
+    modifiers(class).map_or_default(children).into_iter().any(|part| {
+        matches!(part.kind(), "marker_annotation" | "annotation")
+            && part
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name).rsplit('.').next() == Some("Singleton"))
+    })
 }
 
 pub fn thread_local_usage(context: &Context, node: Node) {
@@ -160,7 +156,11 @@ const CONDITION: &str = "java.util.concurrent.locks.Condition";
 const UNINTERRUPTIBLES: &str = "com.google.common.util.concurrent.Uninterruptibles";
 
 fn parameter_names(call: &Call) -> Vec<String> {
-    call.method.parameters.iter().map(|kind| kind.name()).collect()
+    call.method
+        .parameters
+        .iter()
+        .map(super::super::types::model::Type::name)
+        .collect()
 }
 
 fn uninterruptible_await(call: &Call, owner: &str) -> bool {
@@ -231,17 +231,16 @@ pub fn wait_not_in_loop(context: &Context, node: Node) {
         call.method.name, call.method.shown
     );
     let mut fixes = Vec::new();
-    if !waits_with_timeout(context, &call, &owner) {
-        if let Some(conditional) =
+    if !waits_with_timeout(context, &call, &owner)
+        && let Some(conditional) =
             ancestor(node, &["if_statement"]).filter(|found| found.child_by_field_name("alternative").is_none())
-        {
-            let source = context.text(conditional);
-            fixes.push(Fix::replace(
-                conditional.start_byte(),
-                conditional.end_byte(),
-                source.replacen("if", "while", 1),
-            ));
-        }
+    {
+        let source = context.text(conditional);
+        fixes.push(Fix::replace(
+            conditional.start_byte(),
+            conditional.end_byte(),
+            source.replacen("if", "while", 1),
+        ));
     }
     context.report_fixed("WaitNotInLoop", node, position(node), &message, &fixes);
 }
@@ -315,7 +314,7 @@ pub fn input_stream_slow_multibyte_read(context: &Context, node: Node) {
     } else {
         token(node, "class_body")
     };
-    let single = body.map(children).unwrap_or_default().into_iter().find(|member| {
+    let single = body.map_or_default(children).into_iter().find(|member| {
         member.kind() == "method_declaration"
             && member
                 .child_by_field_name("name")

@@ -48,12 +48,7 @@ fn optional_property(scope: &Scope, spread: Node, key: &str) -> Option<String> {
     let mut types = scope.types.borrow_mut();
     let names: Vec<String> = members
         .iter()
-        .map(|member| {
-            types
-                .symbol(member)
-                .map(|symbol| symbol.name.clone())
-                .unwrap_or_default()
-        })
+        .map(|member| types.symbol(member).map_or_default(|symbol| symbol.name.clone()))
         .collect();
     let named: Vec<&String> = names.iter().filter(|name| !is_options_type(name)).collect();
     let pool: Vec<&String> = if named.is_empty() {
@@ -85,9 +80,10 @@ fn check_pair<'v>(
         return None;
     }
     let found = optional_property(scope, argument, key)?;
-    match before {
-        true => Some(explicit_first(key)),
-        false => is_options_type(&found).then(|| default_after(key)),
+    if before {
+        Some(explicit_first(key))
+    } else {
+        is_options_type(&found).then(|| default_after(key))
     }
 }
 
@@ -109,7 +105,7 @@ fn object_findings<'v>(scope: &Scope<'_, '_, 'v>, object: Node<'v>) -> Vec<(Node
     found
 }
 
-fn explicit_attribute<'v>(attribute: Node<'v>) -> Option<(Node<'v>, String, Node<'v>)> {
+fn explicit_attribute(attribute: Node<'_>) -> Option<(Node<'_>, String, Node<'_>)> {
     let name = attribute.node("name").filter(|name| name.is("JSXIdentifier"))?;
     let container = attribute
         .node("value")

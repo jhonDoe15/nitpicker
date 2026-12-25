@@ -3,6 +3,7 @@ pub use crate::typescript::rules::support::nodes::cooked;
 use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, unwrap};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -52,7 +53,7 @@ pub fn words_of(name: &str) -> Vec<String> {
         }
         if index > 0 && !current.is_empty() {
             let previous = chars[index - 1];
-            let next_lower = chars.get(index + 1).is_some_and(|next| next.is_ascii_lowercase());
+            let next_lower = chars.get(index + 1).is_some_and(char::is_ascii_lowercase);
             let split = (is_lower_digit(previous) && c.is_ascii_uppercase())
                 || (previous.is_ascii_uppercase() && c.is_ascii_uppercase() && next_lower);
             if split {
@@ -74,11 +75,11 @@ pub fn name_text(node: Node) -> Option<String> {
     let mut current = node;
     loop {
         match current.kind() {
-            "Identifier" => return current.name().map(|name| name.into_owned()),
+            "Identifier" => return current.name().map(Cow::into_owned),
             "MemberExpression" => {
                 let property = current.node("property").filter(|property| property.is("Identifier"));
                 return match property {
-                    Some(property) if !current.flag("computed") => property.name().map(|name| name.into_owned()),
+                    Some(property) if !current.flag("computed") => property.name().map(Cow::into_owned),
                     _ => None,
                 };
             }
@@ -92,7 +93,7 @@ pub fn name_text(node: Node) -> Option<String> {
 fn name_has(node: Node, words: &dyn Fn(&str) -> bool) -> bool {
     let Some(name) = name_text(node) else { return false };
     let parts = words_of(&name);
-    let last = parts.last().map(String::as_str).unwrap_or("");
+    let last = parts.last().map_or("", String::as_str);
     words(last) || (last == "name" && parts.len() >= 2 && parts[parts.len() - 2] == "package")
 }
 

@@ -50,8 +50,7 @@ fn declares_variable(context: &Context, written: Node) -> bool {
     while let Some(node) = scope {
         let declared = node
             .child_by_field_name("type_parameters")
-            .map(named_children)
-            .unwrap_or_default();
+            .map_or_default(named_children);
         let named = |parameter: &Node| {
             children(*parameter)
                 .into_iter()
@@ -355,10 +354,7 @@ fn blocking(context: &Context, node: Node, name: &str) -> Option<String> {
 
 fn relative(context: &Context, node: Node, called: &str) -> String {
     let class = enclosing_types(context.resolver.scope, node).into_iter().next();
-    let shown = class
-        .as_deref()
-        .map(|class| names::binary(context, class))
-        .unwrap_or_default();
+    let shown = class.as_deref().map_or_default(|class| names::binary(context, class));
     format!("function:{called}|{}@{shown}", names::package_of(&shown))
 }
 

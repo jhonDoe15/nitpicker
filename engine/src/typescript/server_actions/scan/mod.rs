@@ -212,7 +212,7 @@ fn mention(code: &Code, id: NodeId, identifier: &IdentifierReference) -> Option<
         member = Some(found.property.name.to_string());
         outer = found.span;
     }
-    let mut around = nodes.ancestors(id).map(|above| above.kind());
+    let mut around = nodes.ancestors(id).map(oxc_semantic::AstNode::kind);
     let above = around.find(|above| above.span() != outer && above.span().contains_inclusive(outer));
     let is_called =
         matches!(above, Some(AstKind::CallExpression(call)) if call.callee.span().contains_inclusive(outer));

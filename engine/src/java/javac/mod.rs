@@ -151,10 +151,7 @@ impl<'t> Names<'t> {
         match resolver.call_formals(creation) {
             Some((_, formals)) => found.extend(formals.into_iter().map(Some)),
             None => {
-                let passed = creation
-                    .child_by_field_name("arguments")
-                    .map(children)
-                    .unwrap_or_default();
+                let passed = creation.child_by_field_name("arguments").map_or_default(children);
                 found.extend(
                     passed
                         .into_iter()
@@ -211,15 +208,14 @@ pub fn outer_instance(resolver: &Resolver, node: Node) -> Option<String> {
 
 /// `pkg.Outer$Inner` for the type index's `pkg.Outer.Inner`.
 pub fn binary(index: &crate::java::types::index::TypeIndex, class: &str) -> String {
-    let package = match index.get(class) {
-        Some(info) => info.package.clone(),
-        None => {
-            let parts: Vec<&str> = class.split('.').collect();
-            let first_class = parts
-                .iter()
-                .position(|part| part.starts_with(|c: char| c.is_uppercase() || c.is_ascii_digit()));
-            parts[..first_class.unwrap_or(parts.len().saturating_sub(1))].join(".")
-        }
+    let package = if let Some(info) = index.get(class) {
+        info.package.clone()
+    } else {
+        let parts: Vec<&str> = class.split('.').collect();
+        let first_class = parts
+            .iter()
+            .position(|part| part.starts_with(|c: char| c.is_uppercase() || c.is_ascii_digit()));
+        parts[..first_class.unwrap_or(parts.len().saturating_sub(1))].join(".")
     };
     if package.is_empty() || !class.starts_with(&format!("{package}.")) {
         return class.replace('.', "$");

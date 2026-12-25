@@ -4,8 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
-static SCRIPT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"(?s)<script\b([^>]*)>(.*?)</script>"#).expect("pattern"));
+static SCRIPT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<script\b([^>]*)>(.*?)</script>").expect("pattern"));
 static SOURCE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\bsrc\s*=\s*["']([^"']+)["']"#).expect("pattern"));
 static COMMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<!--.*?-->").expect("pattern"));
 static BUN: LazyLock<Regex> = LazyLock::new(|| {

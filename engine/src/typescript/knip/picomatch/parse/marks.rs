@@ -60,10 +60,10 @@ impl Parser {
 
     pub fn open_bracket(&mut self) {
         let mut value = "[".to_string();
-        if !self.remaining().contains(']') {
-            value = "\\[".to_string();
-        } else {
+        if self.remaining().contains(']') {
             self.increment("brackets");
+        } else {
+            value = "\\[".to_string();
         }
         self.push(Token::new("bracket", &value, None));
     }

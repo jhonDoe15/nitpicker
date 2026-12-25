@@ -80,10 +80,10 @@ fn missing_width(spec: &Spec, flags: Flags) -> Result<(), Failure> {
 }
 
 fn no_precision(spec: &Spec) -> Result<(), Failure> {
-    if spec.precision != -1 {
-        Err(Failure::Precision(spec.precision))
-    } else {
+    if spec.precision == -1 {
         Ok(())
+    } else {
+        Err(Failure::Precision(spec.precision))
     }
 }
 

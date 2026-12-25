@@ -29,7 +29,7 @@ fn pattern_step(current: Node) -> Option<(Node, Option<Node>)> {
     }
 }
 
-fn root_write<'v>(root: Node<'v>) -> Option<Node<'v>> {
+fn root_write(root: Node<'_>) -> Option<Node<'_>> {
     let parent = root.parent()?;
     match parent.kind() {
         "VariableDeclarator" if parent.node("id") == Some(root) => {
@@ -51,7 +51,7 @@ fn root_write<'v>(root: Node<'v>) -> Option<Node<'v>> {
 
 /// The expressions written to a binding name: the defaults on the way up its pattern, outermost first, then the value
 /// the whole pattern is assigned from.
-pub fn pattern_writes<'v>(leaf: Node<'v>) -> Vec<Node<'v>> {
+pub fn pattern_writes(leaf: Node<'_>) -> Vec<Node<'_>> {
     let mut defaults = Vec::new();
     let mut root = leaf;
     while let Some((next, default)) = pattern_step(root) {

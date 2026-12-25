@@ -1,6 +1,7 @@
 //! The accumulator copies of `no-accumulator-concat` other than `concat`: `Object.assign({}, acc, ...)`,
 //! `Array.from(acc)` and the copying array methods, on the accumulator or a `const` alias of it.
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const COPYING_METHODS: [&str; 5] = ["slice", "toSpliced", "toSorted", "toReversed", "with"];
 
@@ -13,7 +14,7 @@ pub struct Copy<'v> {
 fn aliases_of(reducer: Node, accumulator: &str) -> Vec<String> {
     let mut names = vec![accumulator.to_string()];
     let body = reducer.node("body").filter(|body| body.is("BlockStatement"));
-    let statements = body.map(|body| body.nodes("body")).unwrap_or_default();
+    let statements = body.map_or_default(|body| body.nodes("body"));
     let declarations = statements.into_iter().filter(|statement| {
         statement.is("VariableDeclaration") && statement.text("kind").is_some_and(|kind| kind == "const")
     });
@@ -23,7 +24,7 @@ fn aliases_of(reducer: Node, accumulator: &str) -> Vec<String> {
         };
         let held = init.is("Identifier") && init.name().is_some_and(|name| names.iter().any(|known| *known == name));
         if id.is("Identifier") && held {
-            names.extend(id.name().map(|name| name.into_owned()));
+            names.extend(id.name().map(Cow::into_owned));
         }
     }
     names

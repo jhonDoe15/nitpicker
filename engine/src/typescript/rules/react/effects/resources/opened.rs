@@ -6,6 +6,7 @@ use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const CLOSING_METHODS: [&str; 3] = ["close", "terminate", "disconnect"];
@@ -53,8 +54,7 @@ fn member_names_above(node: Node) -> Option<Vec<String>> {
         names.push(
             property
                 .and_then(|property| property.name())
-                .map(|name| name.into_owned())
-                .unwrap_or_default(),
+                .map_or_default(Cow::into_owned),
         );
         current = member;
     }

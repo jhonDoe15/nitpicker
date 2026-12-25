@@ -184,14 +184,14 @@ impl AsyncBlocking<'_> {
     fn blocking(&self, flow: &Rc<MethodFlow>, origins: &Origins<'_>, wrapper: usize) -> Option<Call> {
         let mut found = None;
         origins.depends_on(flow.argument(wrapper, 0), |at| {
-            if found.is_none() {
-                if let Some(call) = flow.call(at).filter(|call| self.blocking_kind(flow, at, call)) {
-                    found = Some(Call {
-                        flow: flow.clone(),
-                        index: at,
-                        target: call.clone(),
-                    });
-                }
+            if found.is_none()
+                && let Some(call) = flow.call(at).filter(|call| self.blocking_kind(flow, at, call))
+            {
+                found = Some(Call {
+                    flow: flow.clone(),
+                    index: at,
+                    target: call.clone(),
+                });
             }
             false
         });
@@ -218,7 +218,7 @@ impl AsyncBlocking<'_> {
     fn path(&self, call: &Call) -> Vec<String> {
         let kinds = self.summaries.at(self.program, call);
         let path = kinds.get(DATABASE).or_else(|| kinds.get(REMOTE));
-        path.map(|path| (**path).clone()).unwrap_or_default()
+        path.map_or_default(|path| (**path).clone())
     }
 
     fn twin(&mut self, flow: &MethodFlow) {

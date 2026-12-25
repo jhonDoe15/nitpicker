@@ -33,8 +33,7 @@ const LITERALS: &[&str] = &[
 
 fn parameters(ctx: &Ctx, lambda: u32) -> Vec<u32> {
     ctx.kid(lambda, "LambdaParameterList")
-        .map(|list| ctx.kids_named(list, "LambdaParameter").collect())
-        .unwrap_or_default()
+        .map_or_default(|list| ctx.kids_named(list, "LambdaParameter").collect())
 }
 
 fn variable(ctx: &Ctx, parameter: u32) -> Option<u32> {

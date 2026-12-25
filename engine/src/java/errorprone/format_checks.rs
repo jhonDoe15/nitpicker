@@ -128,7 +128,7 @@ pub(super) fn annotated_arguments<'t>(
                     .any(|name| name == "com.google.errorprone.annotations.FormatString")
             })
         {
-            return list.get(at..).map(<[Node]>::to_vec).unwrap_or_default();
+            return list.get(at..).map_or_default(<[Node]>::to_vec);
         }
         if first_string.is_none() && *parameter == Type::class("java.lang.String") {
             first_string = Some(at);
@@ -136,8 +136,7 @@ pub(super) fn annotated_arguments<'t>(
     }
     first_string
         .and_then(|at| list.get(at..))
-        .map(<[Node]>::to_vec)
-        .unwrap_or_default()
+        .map_or_default(<[Node]>::to_vec)
 }
 
 struct Resolved<'m> {
@@ -172,12 +171,11 @@ fn concatenations<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>) {
         && node
             .child_by_field_name("operator")
             .is_some_and(|operator| operator.kind() == "+")
+        && let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
     {
-        if let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) {
-            concatenations(left, found);
-            concatenations(right, found);
-            return;
-        }
+        concatenations(left, found);
+        concatenations(right, found);
+        return;
     }
     found.push(node);
 }

@@ -4,6 +4,7 @@ use super::super::walk::{any_inside, chain_of, first_def, is_function, named_mem
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const STATUS: &str = "status";
 const RESPONSE_NAMES: [&str; 3] = ["res", "response", "reply"];
@@ -129,10 +130,10 @@ fn key_name(property: Node) -> Option<String> {
     if key.is("Identifier") {
         return name_of(Some(key));
     }
-    Some(key.text("value").map_or_else(
-        || key.text("raw").unwrap_or_default().into_owned(),
-        |text| text.into_owned(),
-    ))
+    Some(
+        key.text("value")
+            .map_or_else(|| key.text("raw").unwrap_or_default().into_owned(), Cow::into_owned),
+    )
 }
 
 fn is_absent(value: Node) -> bool {

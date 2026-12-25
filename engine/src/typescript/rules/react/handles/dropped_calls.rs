@@ -30,7 +30,7 @@ fn call_of(node: Option<Node>) -> Option<Node> {
     inner.filter(|inner| inner.is("CallExpression"))
 }
 
-fn dropped_call<'s>(node: Node<'s>) -> Option<HandleCall<'s>> {
+fn dropped_call(node: Node<'_>) -> Option<HandleCall<'_>> {
     if !node.is("ExpressionStatement") {
         return None;
     }

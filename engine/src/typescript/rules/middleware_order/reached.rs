@@ -5,6 +5,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::writes::imports::{ImportedBinding, imported_bindings};
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -135,9 +136,7 @@ impl<'v, 'f> Sources<'v, 'f> {
             return Vec::new();
         };
         let named = function.list("params").into_iter().flatten();
-        named
-            .map(|at| at.name().map(|name| name.into_owned()).unwrap_or_default())
-            .collect()
+        named.map(|at| at.name().map_or_default(Cow::into_owned)).collect()
     }
 
     /// Everything the argument runs, or `None` when it cannot be seen.

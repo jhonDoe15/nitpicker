@@ -275,7 +275,7 @@ pub fn run(context: &mut Context) {
         typed: file.0,
     };
     for node in view.nodes() {
-        let indexed = active.by_kind.get(node.kind()).map(Vec::as_slice).unwrap_or_default();
+        let indexed = active.by_kind.get(node.kind()).map_or_default(Vec::as_slice);
         for &index in indexed.iter().chain(&active.anywhere).filter(|index| on[**index]) {
             let rule = &active.rules[index];
             let started = active.stats.as_ref().map(|_| std::time::Instant::now());
@@ -312,6 +312,6 @@ pub fn run(context: &mut Context) {
 /// Writes time and findings per rule to the file `--debug custom-stats` names, one tab-separated line per rule.
 pub fn write_stats() {
     if let Some((active, stats)) = ACTIVE.get().and_then(|active| Some((active, active.stats.as_ref()?))) {
-        super::language::write_stats(active.rules.iter().map(|rule| rule.id.to_string()).zip(stats));
+        super::language::write_stats(active.rules.iter().map(|rule| rule.id.clone()).zip(stats));
     }
 }

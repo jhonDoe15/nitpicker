@@ -53,8 +53,7 @@ fn written(context: &Context, node: Node) -> Option<(String, String)> {
             let given = parts
                 .iter()
                 .find(|part| part.kind() == "type_arguments")
-                .map(|list| named_children(*list))
-                .unwrap_or_default();
+                .map_or_default(|list| named_children(*list));
             let shown: Vec<String> = given
                 .into_iter()
                 .filter(|part| !part.kind().ends_with("comment"))
@@ -189,8 +188,7 @@ pub fn variable_name_same_as_type(context: &Context, node: Node) {
             let types: Vec<Node> = children(node)
                 .into_iter()
                 .find(|part| part.kind() == "catch_type")
-                .map(named_children)
-                .unwrap_or_default();
+                .map_or_default(named_children);
             let [only] = types.as_slice() else { return };
             typed(context, node, name, Some(*only), 0);
         }
@@ -324,7 +322,7 @@ pub(super) fn parameters_of<'t>(context: &Context, declaration: Node<'t>) -> Vec
     let list = declaration
         .child_by_field_name("type_parameters")
         .or_else(|| token(declaration, "type_parameters"));
-    let all = list.map(children).unwrap_or_default();
+    let all = list.map_or_default(children);
     all.into_iter()
         .filter(|part| part.kind() == "type_parameter")
         .filter_map(|part| {
@@ -352,14 +350,12 @@ fn owner_name(context: &Context, owner: Node) -> String {
         } else {
             owner
                 .child_by_field_name("name")
-                .map(|name| context.text(name).to_string())
-                .unwrap_or_default()
+                .map_or_default(|name| context.text(name).to_string())
         };
     }
     owner
         .child_by_field_name("name")
-        .map(|name| context.text(name).to_string())
-        .unwrap_or_default()
+        .map_or_default(|name| context.text(name).to_string())
 }
 
 /// The type variables of the owners around a declaration that its code can still use, innermost owner first, with the owner's name.

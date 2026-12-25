@@ -221,8 +221,7 @@ fn upper_camel(constant: &str) -> String {
             let mut letters = word.chars();
             letters
                 .next()
-                .map(|first| first.to_ascii_uppercase().to_string() + &letters.as_str().to_ascii_lowercase())
-                .unwrap_or_default()
+                .map_or_default(|first| first.to_ascii_uppercase().to_string() + &letters.as_str().to_ascii_lowercase())
         })
         .collect()
 }
@@ -310,16 +309,18 @@ pub fn redundant_setter_call(context: &Context, node: Node) {
         if (name.starts_with("set") || auto) && args.len() == 1 {
             matches.push((Field::Single(name.clone()), args[0]));
         }
-        if name.starts_with("set") && args.len() == 2 {
-            if let Some(Const::Int(position)) = constant(context, args[0]) {
-                matches.push((Field::Repeated(name.clone(), position), args[1]));
-            }
+        if name.starts_with("set")
+            && args.len() == 2
+            && let Some(Const::Int(position)) = constant(context, args[0])
+        {
+            matches.push((Field::Repeated(name.clone(), position), args[1]));
         }
-        if name.starts_with("put") && args.len() == 2 {
-            if let Some(key) = constant(context, args[0]) {
-                let Some((kind, text)) = key_text(&key) else { return };
-                matches.push((Field::Map(name.clone(), kind, text), args[1]));
-            }
+        if name.starts_with("put")
+            && args.len() == 2
+            && let Some(key) = constant(context, args[0])
+        {
+            let Some((kind, text)) = key_text(&key) else { return };
+            matches.push((Field::Map(name.clone(), kind, text), args[1]));
         }
         for (field, argument) in matches {
             let one_of = one_ofs

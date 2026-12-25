@@ -179,7 +179,7 @@ class Repo {
 fn removing_another_variable_does_not_handle_gits() {
     for removed in [
         r#"b.environment().remove("LANG");"#,
-        r#"b.environment().forEach((name, value) -> print(name));"#,
+        r"b.environment().forEach((name, value) -> print(name));",
         r#"for (String key : List.of("GIT_AUTHOR_NAME", "GIT_EDITOR")) b.environment().remove(key);"#,
     ] {
         let text = format!("{HELPERS}class Other {{ void x(ProcessBuilder b) {{ {removed} }} }}\n");

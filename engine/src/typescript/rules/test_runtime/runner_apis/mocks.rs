@@ -2,6 +2,7 @@
 use super::{Apis, member_name};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::string_literal;
+use std::borrow::Cow;
 
 pub fn module_mocks_of(kind: &str) -> &'static [&'static str] {
     match kind {
@@ -37,7 +38,7 @@ fn key_name(property: Node) -> Option<String> {
     }
     let key = property.node("key")?;
     if key.is("Identifier") && !property.flag("computed") {
-        key.name().map(|name| name.into_owned())
+        key.name().map(Cow::into_owned)
     } else {
         mocked_name(Some(key))
     }

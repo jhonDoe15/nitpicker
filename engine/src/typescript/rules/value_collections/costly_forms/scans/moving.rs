@@ -8,6 +8,7 @@ use crate::typescript::rules::repeated_work::reads_name;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const TAKING: &[&str] = &["next", "pop", "shift"];
 const POSITIONS: &[&str] = &["findIndex", "findLastIndex", "indexOf"];
@@ -77,7 +78,7 @@ fn held_in(node: Node) -> Option<String> {
         .node("id")
         .filter(|id| id.is("Identifier"))
         .and_then(|id| id.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn root_name(list: Node) -> Option<String> {
@@ -88,7 +89,7 @@ fn root_name(list: Node) -> Option<String> {
     root.is("Identifier")
         .then(|| root.name())
         .flatten()
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn position_waited_on(nearest: Node, search: &Search) -> bool {

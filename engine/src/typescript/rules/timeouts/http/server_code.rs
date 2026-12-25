@@ -6,6 +6,7 @@ use crate::typescript::rules::support::nodes::is_assignment_left;
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const SERVER_MODULES: [&str; 14] = [
@@ -47,7 +48,7 @@ fn is_global_this(node: Option<Node>) -> bool {
 fn asked_global(node: Node) -> Option<String> {
     let operator = |wanted: &str| node.text("operator").as_deref() == Some(wanted);
     match node.kind() {
-        "UnaryExpression" if operator("typeof") => node.node("argument")?.name().map(|name| name.into_owned()),
+        "UnaryExpression" if operator("typeof") => node.node("argument")?.name().map(Cow::into_owned),
         "BinaryExpression" if operator("in") && is_global_this(node.node("right")) => string_value(node.node("left")),
         "MemberExpression" if is_global_this(node.node("object")) && !is_assignment_left(node) => member_name(node),
         _ => None,

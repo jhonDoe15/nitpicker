@@ -94,12 +94,12 @@ fn read(project: &JavaProject, is_test: &dyn Fn(&str) -> bool) -> Read {
 }
 
 fn ancestor<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
-    std::iter::successors(node.up(), |outer| outer.up()).find(|outer| outer.kind() == kind)
+    std::iter::successors(node.up(), super::super::engine::source::Up::up).find(|outer| outer.kind() == kind)
 }
 
 /// Whether the node sits in a class that starts the whole application context.
 fn in_context_test(file: &SourceFile, node: Node) -> bool {
-    std::iter::successors(node.up(), |outer| outer.up())
+    std::iter::successors(node.up(), super::super::engine::source::Up::up)
         .filter(|outer| outer.kind() == "class_declaration" && annotated(file, *outer, &["SpringBootTest"]))
         .any(|class| {
             !class
@@ -185,7 +185,7 @@ fn verifies(file: &SourceFile, call: Node) -> bool {
 }
 
 /// The methods the file declares, by name.
-fn declared<'t>(file: &'t SourceFile) -> HashMap<&'t str, Vec<Node<'t>>> {
+fn declared(file: &SourceFile) -> HashMap<&str, Vec<Node<'_>>> {
     let mut found: HashMap<&str, Vec<Node>> = HashMap::new();
     walk(file.tree.root_node(), |node| {
         if node.kind() == "method_declaration"

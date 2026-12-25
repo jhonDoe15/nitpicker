@@ -113,7 +113,7 @@ impl Table {
         if !escaped {
             return Some(self.text[start as usize..end as usize].to_string());
         }
-        serde_json::from_str(&self.text[start as usize - 1..end as usize + 1])
+        serde_json::from_str(&self.text[(start as usize - 1)..=(end as usize)])
             .ok()
             .or_else(|| kept_unescape(&self.text[start as usize..end as usize], halves))
     }
@@ -235,15 +235,12 @@ pub(super) fn decode_references(text: &str, halves: Halves) -> String {
         } else {
             None
         };
-        match decoded {
-            Some(code) => {
-                push_code(&mut units, code);
-                rest = &rest[end + 1..];
-            }
-            None => {
-                units.push(u16::from(b'&'));
-                rest = &rest[1..];
-            }
+        if let Some(code) = decoded {
+            push_code(&mut units, code);
+            rest = &rest[end + 1..];
+        } else {
+            units.push(u16::from(b'&'));
+            rest = &rest[1..];
         }
     }
     units.extend(rest.encode_utf16());

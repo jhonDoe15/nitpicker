@@ -162,8 +162,7 @@ fn unboxed_at_once(context: &Context, node: Node, kind: &str) -> bool {
         "binary_expression" => {
             let operator = above
                 .child_by_field_name("operator")
-                .map(|operator| context.text(operator))
-                .unwrap_or_default();
+                .map_or_default(|operator| context.text(operator));
             let text = context
                 .resolver
                 .type_of(above)
@@ -385,10 +384,7 @@ pub fn check(context: &Context, methods: &[Compiled]) {
             let place = match &found.called {
                 Some(called) => {
                     let class = enclosing_types(context.resolver.scope, node).into_iter().next();
-                    let shown = class
-                        .as_deref()
-                        .map(|class| names::binary(context, class))
-                        .unwrap_or_default();
+                    let shown = class.as_deref().map_or_default(|class| names::binary(context, class));
                     format!("function:{called}|{}@{shown}", names::package_of(&shown))
                 }
                 None => place::function(&method.label),

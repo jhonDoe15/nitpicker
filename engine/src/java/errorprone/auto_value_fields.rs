@@ -26,7 +26,7 @@ fn auto_value_class(context: &Context, class: Node) -> bool {
         .any(|name| name == AUTO_VALUE)
 }
 
-pub fn methods<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+pub fn methods(class: Node<'_>) -> Vec<Node<'_>> {
     let Some(body) = class.child_by_field_name("body") else {
         return Vec::new();
     };

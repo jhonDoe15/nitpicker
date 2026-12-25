@@ -47,10 +47,9 @@ pub fn held<'a>(context: &Context<'a>, own: &str, method: Node<'a>, call: Node<'
             && node
                 .child_by_field_name("body")
                 .is_some_and(|body| body.id() == inside.id())
+            && let Some(lock) = node.named_child(0)
         {
-            if let Some(lock) = node.named_child(0) {
-                monitors.insert(name(context, method, lock));
-            }
+            monitors.insert(name(context, method, lock));
         }
         inside = node;
         current = parent(node);
@@ -160,12 +159,12 @@ fn assigned_once<'a>(context: &Context<'a>, method: Node<'a>, local: Node<'a>) -
         "assignment_expression" => {
             changed |= node
                 .child_by_field_name("left")
-                .is_some_and(|left| left.kind() == "identifier" && context.text(left) == wanted)
+                .is_some_and(|left| left.kind() == "identifier" && context.text(left) == wanted);
         }
         "update_expression" => {
             changed |= crate::engine::source::named_children(node)
                 .iter()
-                .any(|operand| operand.kind() == "identifier" && context.text(*operand) == wanted)
+                .any(|operand| operand.kind() == "identifier" && context.text(*operand) == wanted);
         }
         _ => {}
     });

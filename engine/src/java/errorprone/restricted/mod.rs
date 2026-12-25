@@ -132,8 +132,7 @@ fn of_reference(context: &Context, node: Node) -> Use {
     let receiver = context
         .resolver
         .reference_owner(node)
-        .map(|(owner, _)| owner.name())
-        .unwrap_or_default();
+        .map_or_default(|(owner, _)| owner.name());
     if candidates
         .iter()
         .any(|(class, method)| ambiguous(context, &receiver, &class.name, method, &found[0]))
@@ -152,8 +151,7 @@ fn created(context: &Context, node: Node) -> Option<String> {
         "object_creation_expression" => {
             let written = node
                 .child_by_field_name("type")
-                .map(|kind| context.text(kind))
-                .unwrap_or_default();
+                .map_or_default(|kind| context.text(kind));
             let bare = written.split('<').next().unwrap_or_default();
             return bare
                 .rsplit('.')
@@ -161,10 +159,7 @@ fn created(context: &Context, node: Node) -> Option<String> {
                 .map(|last| last.split_whitespace().last().unwrap_or_default().to_string());
         }
         "method_reference" => {
-            let written = children(node)
-                .first()
-                .map(|first| context.text(*first))
-                .unwrap_or_default();
+            let written = children(node).first().map_or_default(|first| context.text(*first));
             let bare = written.split('<').next().unwrap_or_default();
             return bare.rsplit('.').next().map(|last| last.trim().to_string());
         }
@@ -331,8 +326,7 @@ fn check(context: &Context, node: Node, at: usize, found: &Restriction) {
             .kept
             .get(first)
             .or_else(|| found.kept.get(legacy))
-            .map(|element| element.classes())
-            .unwrap_or_default()
+            .map_or_default(super::super::types::annotation_values::Element::classes)
     };
     let start = path_start(node);
     let warn = enclosing::enclosing_has(

@@ -33,7 +33,7 @@ pub fn has_input_shape(text: &str) -> bool {
     SHAPES.iter().any(|shape| shape.is_match(&plain))
 }
 
-fn enclosing<'v>(node: Node<'v>) -> Node<'v> {
+fn enclosing(node: Node<'_>) -> Node<'_> {
     node.ancestors()
         .find(|ancestor| is_function(*ancestor))
         .unwrap_or_else(|| node.view.program())
@@ -130,7 +130,7 @@ fn excludes_zero(identifier: Node) -> bool {
         (false, ">=") => "<=",
         _ => return false,
     };
-    matches!((operator, bound), (">", 0.0) | (">=", 1.0) | ("<", 1.0) | ("<=", 0.0))
+    matches!((operator, bound), (">" | "<=", 0.0) | (">=" | "<", 1.0))
 }
 
 fn bindings<'v>(pattern: Node<'v>, found: &mut Vec<Node<'v>>) {
@@ -148,7 +148,7 @@ fn bindings<'v>(pattern: Node<'v>, found: &mut Vec<Node<'v>>) {
                     property
                 },
                 found,
-            )
+            );
         }),
         "AssignmentPattern" => pattern.node("left").into_iter().for_each(|left| bindings(left, found)),
         "RestElement" => pattern

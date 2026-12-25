@@ -83,13 +83,10 @@ pub fn is_answered_flag<'s>(file: &File<'_, '_, 's>, node: Node<'s>, answer: &An
 }
 
 /// The parts of a condition that all have to hold, each with the value it needs: `!ready && first`.
-pub fn needed<'s>(test: Node<'s>, value: bool) -> Vec<(Node<'s>, bool)> {
+pub fn needed(test: Node<'_>, value: bool) -> Vec<(Node<'_>, bool)> {
     let test = bare(test);
     match test.text("operator").as_deref() {
-        Some("!") if test.is("UnaryExpression") => test
-            .node("argument")
-            .map(|inner| needed(inner, !value))
-            .unwrap_or_default(),
+        Some("!") if test.is("UnaryExpression") => test.node("argument").map_or_default(|inner| needed(inner, !value)),
         Some("&&") if value && test.is("LogicalExpression") => {
             let sides = [test.node("left"), test.node("right")];
             sides
@@ -198,7 +195,7 @@ pub fn stays_in_failure<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, answer:
     };
     let test = branch.node.node("test").map(bare);
     let is_option = test.is_some_and(|test| test.is("Identifier") || test.is("MemberExpression"));
-    let shown = test.map(|test| plain_text(file.text, test)).unwrap_or_default();
+    let shown = test.map_or_default(|test| plain_text(file.text, test));
     let is_worked_out = file.function_around(branch.node).is_some_and(|function| {
         function.subtree().any(|write| {
             let (target, value) = match write.kind() {
@@ -237,8 +234,7 @@ pub fn is_settling<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, answer: &Ans
     let test = branch.node.node("test").filter(|_| branch.kind == Kind::If);
     let value = expression
         .node("right")
-        .map(|right| plain_text(file.text, right))
-        .unwrap_or_default();
+        .map_or_default(|right| plain_text(file.text, right));
     target.zip(test).is_some_and(|(target, test)| {
         let shown = plain_text(file.text, target);
         needed(test, true)

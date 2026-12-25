@@ -58,8 +58,7 @@ fn translation_name(call: Node) -> String {
     };
     named
         .filter(|named| named.is("Identifier"))
-        .map(|named| name_or_empty(Some(named)))
-        .unwrap_or_default()
+        .map_or_default(|named| name_or_empty(Some(named)))
 }
 
 fn is_key_of(node: Node, parent: Node) -> bool {
@@ -226,7 +225,7 @@ pub fn check(context: &mut Context) {
         .nodes()
         .filter(|node| node.is("Literal") || node.is("TemplateLiteral"))
         .collect();
-    nodes.sort_by_key(|node| node.start());
+    nodes.sort_by_key(Node::start);
     for node in nodes {
         let Some(text) = counted_text(node).filter(|text| is_countable(node, text)) else {
             continue;

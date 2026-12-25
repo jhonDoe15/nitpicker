@@ -164,10 +164,10 @@ fn local<'t>(
     declarator: Option<Node<'t>>,
     scope: Node<'t>,
 ) {
-    if wanted(context.resolver.declared_type(declaration, declarator)) {
-        if let Some(name) = declarator.unwrap_or(declaration).child_by_field_name("name") {
-            found.push((context.text(name).to_string(), Some((declaration, scope)), None));
-        }
+    if wanted(context.resolver.declared_type(declaration, declarator))
+        && let Some(name) = declarator.unwrap_or(declaration).child_by_field_name("name")
+    {
+        found.push((context.text(name).to_string(), Some((declaration, scope)), None));
     }
 }
 
@@ -198,10 +198,7 @@ fn visitor_state(context: &Context, node: Node) -> Option<String> {
                 }
             }
             "lambda_expression" => {
-                let parameters = at
-                    .child_by_field_name("parameters")
-                    .map(named_children)
-                    .unwrap_or_default();
+                let parameters = at.child_by_field_name("parameters").map_or_default(named_children);
                 for parameter in parameters
                     .into_iter()
                     .filter(|parameter| parameter.kind() == "formal_parameter")
@@ -438,12 +435,13 @@ fn method_call(context: &Context, node: Node) {
             }
         }
     }
-    if !method.is_static && name == "toString" && method.parameters.is_empty() {
-        if let Some(receiver) = node.child_by_field_name("object") {
-            if let Some(kind) = context.resolver.type_of(receiver) {
-                handle(context, node, &kind, node, receiver, Kind::Explicit);
-            }
-        }
+    if !method.is_static
+        && name == "toString"
+        && method.parameters.is_empty()
+        && let Some(receiver) = node.child_by_field_name("object")
+        && let Some(kind) = context.resolver.type_of(receiver)
+    {
+        handle(context, node, &kind, node, receiver, Kind::Explicit);
     }
     let formal = &method.parameters;
     if method
@@ -483,7 +481,7 @@ fn joiner(context: &Context, node: Node, args: &[Node], formal: &[Type], varargs
             let last_array = args.len() == formal.len() && args.last().is_some_and(|last| last.id() == argument.id());
             match kind {
                 Some(Type::Array(component)) if last_array => {
-                    handle(context, node, &component, *argument, *argument, Kind::Implicit)
+                    handle(context, node, &component, *argument, *argument, Kind::Implicit);
                 }
                 Some(kind) => handle(context, node, &kind, *argument, *argument, Kind::Implicit),
                 None => {}
@@ -550,10 +548,11 @@ fn check(context: &Context, node: Node) {
             let variable = node
                 .child_by_field_name("left")
                 .and_then(|variable| context.resolver.type_of(variable));
-            if plus && matches!(variable, Some(Type::Class(name, _)) if name == "java.lang.String") {
-                if let Some(value) = node.child_by_field_name("right") {
-                    handle_expression(context, node, value, Kind::Implicit);
-                }
+            if plus
+                && matches!(variable, Some(Type::Class(name, _)) if name == "java.lang.String")
+                && let Some(value) = node.child_by_field_name("right")
+            {
+                handle_expression(context, node, value, Kind::Implicit);
             }
         }
         _ => {}

@@ -110,8 +110,7 @@ fn launcher(context: &Context, method: &Compiled) -> bool {
         .is_some_and(|kind| context.text(kind) == "void");
     let given: Vec<Node> = member
         .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| part.kind().ends_with("parameter"))
         .collect();
@@ -160,8 +159,7 @@ fn finalizes(context: &Context, node: Node) -> bool {
         .is_some_and(|name| context.text(name) == "runFinalizersOnExit");
     let object = node
         .child_by_field_name("object")
-        .map(|object| context.text(object))
-        .unwrap_or_default();
+        .map_or_default(|object| context.text(object));
     named && matches!(object, "System" | "Runtime" | "java.lang.System" | "java.lang.Runtime")
 }
 
@@ -276,10 +274,7 @@ fn thread_passed(context: &Context, node: Node) -> Option<(String, String)> {
         "<init>".to_string()
     };
     let nest = enclosing_types(context.resolver.scope, node).into_iter().next();
-    let own = nest
-        .as_deref()
-        .map(|own| names::binary(context, own))
-        .unwrap_or_default();
+    let own = nest.as_deref().map_or_default(|own| names::binary(context, own));
     let anonymous = (node.kind() == "object_creation_expression"
         && crate::engine::source::children(node)
             .iter()
@@ -360,8 +355,7 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
                 let owner = enclosing_types(context.resolver.scope, node)
                     .into_iter()
                     .next()
-                    .map(|own| names::binary(context, &own))
-                    .unwrap_or_default();
+                    .map_or_default(|own| names::binary(context, &own));
                 let place = format!("function:{called}|{}@{shown}", names::package_of(&owner));
                 context.report_listed(THREAD_PASSED, node, line, message, place, 2, vec![label.clone()]);
             }

@@ -65,9 +65,8 @@ impl Sym {
 
 /// javac's full name of a class: a local class by its simple name, an anonymous class by none.
 pub fn javac_name(name: &str) -> String {
-    let mut parts = name.split('.').peekable();
     let mut kept: Vec<&str> = Vec::new();
-    while let Some(part) = parts.next() {
+    for part in name.split('.') {
         if part.starts_with(|c: char| c.is_ascii_digit()) {
             kept = vec![part.trim_start_matches(|c: char| c.is_ascii_digit())];
             continue;
@@ -168,7 +167,7 @@ fn field(context: &Context, declaring: &ClassInfo, field: &crate::java::types::m
 }
 
 /// The call a method name belongs to when the name is written without an object.
-fn called_by_name<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn called_by_name(node: Node<'_>) -> Option<Node<'_>> {
     let call = parent(node).filter(|call| call.kind() == "method_invocation")?;
     (call.child_by_field_name("name") == Some(node) && call.child_by_field_name("object").is_none()).then_some(call)
 }
@@ -324,8 +323,7 @@ pub fn select(context: &Context, node: Node) -> Option<Sym> {
         "field_access" => {
             let name = node
                 .child_by_field_name("field")
-                .map(|part| context.text(part))
-                .unwrap_or_default();
+                .map_or_default(|part| context.text(part));
             if matches!(name, "this" | "super") {
                 return Some(Sym::new(Kind::Special, name));
             }

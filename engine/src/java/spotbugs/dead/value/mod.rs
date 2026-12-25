@@ -131,17 +131,17 @@ fn last_arm(value: Node) -> Option<Node> {
         named_children(body)
             .into_iter()
             .filter(|part| !part.kind().ends_with("comment"))
-            .last()
+            .next_back()
     })?;
     let tail = named_children(last)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment") && part.kind() != "switch_label")
-        .last()?;
+        .next_back()?;
     let tail = if tail.kind() == "block" {
         named_children(tail)
             .into_iter()
             .filter(|part| !part.kind().ends_with("comment"))
-            .last()?
+            .next_back()?
     } else {
         tail
     };
@@ -232,8 +232,7 @@ fn field(context: &Context, layout: &Layout, node: Node) -> Value {
             }
             let name = node
                 .child_by_field_name("field")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             let receiver = object.and_then(|object| context.resolver.type_of(object));
             let class = receiver.map(|kind| kind.erased().name());
             let found = class.and_then(|class| context.resolver.index.field(&class, name));
@@ -314,24 +313,20 @@ pub fn increment(context: &Context, layout: &Layout, node: Node) -> bool {
     if layout.vars[*var].ty != Some(Type::Primitive("int")) {
         return false;
     }
-    match node.kind() {
-        "update_expression" => true,
-        _ => {
-            let operator = node
-                .child_by_field_name("operator")
-                .map(|operator| context.text(operator));
-            let Some(right) = node.child_by_field_name("right") else {
-                return false;
-            };
-            let integral = matches!(
-                context.resolver.type_of(right),
-                Some(Type::Primitive("int" | "short" | "char" | "byte"))
-            );
-            matches!(operator, Some("+=" | "-="))
-                && integral
-                && constant(context, layout, right)
-                && fits(context, right)
-        }
+    if node.kind() == "update_expression" {
+        true
+    } else {
+        let operator = node
+            .child_by_field_name("operator")
+            .map(|operator| context.text(operator));
+        let Some(right) = node.child_by_field_name("right") else {
+            return false;
+        };
+        let integral = matches!(
+            context.resolver.type_of(right),
+            Some(Type::Primitive("int" | "short" | "char" | "byte"))
+        );
+        matches!(operator, Some("+=" | "-=")) && integral && constant(context, layout, right) && fits(context, right)
     }
 }
 

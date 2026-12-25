@@ -52,7 +52,7 @@ pub fn only_reads(node: Node) -> bool {
 }
 
 fn function_around(node: Node) -> Option<Node> {
-    std::iter::successors(node.parent(), |at| at.parent()).find(|at| is_function(*at))
+    std::iter::successors(node.parent(), Node::parent).find(|at| is_function(*at))
 }
 
 /// `mayChange`: whether a use of either list, after the check or in another function, does more than read it.

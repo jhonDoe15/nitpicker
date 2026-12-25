@@ -2,6 +2,7 @@
 pub use crate::typescript::rules::support::nodes::literal_text as string_literal;
 use crate::typescript::rules::support::nodes::{is_function, only_quasi};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const VALID_LEFT_HAND_SIDES: [&str; 23] = [
     "CallExpression",
@@ -30,7 +31,7 @@ const VALID_LEFT_HAND_SIDES: [&str; 23] = [
 ];
 
 pub fn name(node: Node) -> String {
-    node.name().map(|name| name.into_owned()).unwrap_or_default()
+    node.name().map_or_default(Cow::into_owned)
 }
 
 pub fn identifier(node: Option<Node>) -> Option<Node> {
@@ -66,7 +67,7 @@ pub fn accessor(node: Option<Node>) -> Option<String> {
 
 fn constant_text(node: Node) -> Option<String> {
     match node.kind() {
-        "Literal" => string_literal(Some(node)).or_else(|| node.text("raw").map(|raw| raw.into_owned())),
+        "Literal" => string_literal(Some(node)).or_else(|| node.text("raw").map(Cow::into_owned)),
         "TemplateLiteral" => only_quasi(node, "cooked"),
         _ => None,
     }
@@ -81,7 +82,7 @@ pub fn property_name(node: Node) -> Option<String> {
     match key.kind() {
         "Literal" => constant_text(key),
         "PrivateIdentifier" => None,
-        _ => key.name().map(|name| name.into_owned()),
+        _ => key.name().map(Cow::into_owned),
     }
 }
 
@@ -99,7 +100,7 @@ pub fn closest_call(node: Node, restricted: bool) -> Option<Node> {
     }
 }
 
-pub fn closest_of<'v>(node: Node<'v>, wanted: fn(Node) -> bool) -> Option<Node<'v>> {
+pub fn closest_of(node: Node<'_>, wanted: fn(Node) -> bool) -> Option<Node<'_>> {
     std::iter::once(node)
         .chain(node.ancestors())
         .find(|candidate| wanted(*candidate))

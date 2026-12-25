@@ -47,7 +47,7 @@ pub fn lexical_error(file: &str, text: &[u16], stop: &Stop, translation: &mut Tr
     };
     let current = if end_of_file { text[text.len() - 1] } else { text[fail] };
     let (line, column) = lines.position(translation.to_input(read, true), true);
-    let (mut line, mut column) = (line as i64, column as i64 - 1);
+    let (mut line, mut column) = (i64::from(line), i64::from(column) - 1);
     if end_of_file {
         if current == 0x0a || current == 0x0d {
             line += 1;

@@ -186,7 +186,13 @@ impl<'b> Reader<'b> {
     }
 
     fn read(mut self) -> Settings {
-        let kinds: Vec<AstKind<'b>> = self.nodes.semantic.nodes().iter().map(|node| node.kind()).collect();
+        let kinds: Vec<AstKind<'b>> = self
+            .nodes
+            .semantic
+            .nodes()
+            .iter()
+            .map(oxc_semantic::AstNode::kind)
+            .collect();
         for kind in kinds {
             match kind {
                 AstKind::ObjectProperty(property) => {

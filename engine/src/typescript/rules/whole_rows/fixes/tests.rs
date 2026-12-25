@@ -2,6 +2,7 @@
 //! existence, and `placed`, which wraps a rewritten expression in parentheses where its place needs them.
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::unwrapped;
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Polarity {
@@ -30,10 +31,7 @@ fn side_of<'v>(binary: Node<'v>, operand: Node<'v>) -> Option<Node<'v>> {
 }
 
 fn operator(binary: Node) -> String {
-    binary
-        .text("operator")
-        .map(|operator| operator.into_owned())
-        .unwrap_or_default()
+    binary.text("operator").map_or_default(Cow::into_owned)
 }
 
 /// `nullPolarity`.

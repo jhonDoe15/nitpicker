@@ -9,6 +9,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value, View};
 use crate::typescript::rules::urls::values::{quasi_text, string_value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const HOST_PORT_RULE: &str = "no-host-port-colon-split";
@@ -48,12 +49,12 @@ struct TypeScript<'c, 'a, 'r, 's, 'v> {
 fn callee_name(call: Node) -> Option<String> {
     let callee = call.node("callee")?;
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     let property = callee
         .node("property")
         .filter(|property| callee.is("MemberExpression") && property.is("Identifier"))?;
-    property.name().map(|name| name.into_owned())
+    property.name().map(Cow::into_owned)
 }
 
 fn is_bun_file_text(call: Node) -> bool {

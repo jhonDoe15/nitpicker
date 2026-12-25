@@ -28,7 +28,7 @@ fn is_setup(element: &ClassElement) -> bool {
     }
 }
 
-impl<'m, 'b> Live<'m, 'b> {
+impl<'b> Live<'_, 'b> {
     pub(super) fn class(&mut self, class: &'b Class<'b>, want: &Want) {
         let Some(wanted) = want.members.first() else {
             return self.regions.push((class.span, false));
@@ -39,7 +39,7 @@ impl<'m, 'b> Live<'m, 'b> {
         let mut taken: Vec<Span> = elements
             .iter()
             .filter(|element| is_setup(element))
-            .map(|element| element.span())
+            .map(oxc_span::GetSpan::span)
             .collect();
         let setup = taken.clone();
         for span in setup {

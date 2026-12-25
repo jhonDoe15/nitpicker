@@ -4,6 +4,7 @@ use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind as K;
 use regex::Regex;
 use serde::Serialize;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static OPTIONS_NAME: LazyLock<Regex> = LazyLock::new(|| {
@@ -46,7 +47,7 @@ pub enum Key {
 }
 
 pub fn text(table: &NodeTable, node: u32) -> String {
-    table.text(node).map(|text| text.into_owned()).unwrap_or_default()
+    table.text(node).map_or_default(Cow::into_owned)
 }
 
 pub fn is_function_expression(table: &NodeTable, node: u32) -> bool {
@@ -123,7 +124,7 @@ pub fn candidates_of(table: &NodeTable, root: u32) -> Vec<Candidate> {
             }
             K::VARIABLE_STATEMENT => {
                 let list = table.child(statement, "declarationList");
-                for declaration in list.map(|list| table.listed(list, "declarations")).unwrap_or_default() {
+                for declaration in list.map_or_default(|list| table.listed(list, "declarations")) {
                     let function = table
                         .child(declaration, "initializer")
                         .map(|initializer| unwrap_component(table, initializer));
@@ -279,8 +280,7 @@ pub fn jsx_passes(table: &NodeTable, opening: u32) -> Passes {
     let mut passes = Passes::default();
     let attributes = table
         .child(opening, "attributes")
-        .map(|attributes| table.listed(attributes, "properties"))
-        .unwrap_or_default();
+        .map_or_default(|attributes| table.listed(attributes, "properties"));
     for attribute in attributes {
         if table.kind(attribute) == K::JSX_SPREAD_ATTRIBUTE {
             match table.child(attribute, "expression") {

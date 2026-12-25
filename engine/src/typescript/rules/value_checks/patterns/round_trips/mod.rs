@@ -6,6 +6,7 @@ mod words;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use words::{Member, Pair, round_trip_pairs};
 
 const RULE: &str = "untested-round-trip";
@@ -63,7 +64,7 @@ fn is_public_method(node: Node) -> bool {
 }
 
 fn methods_of<'v>(context: &Context, class: Node<'v>) -> Vec<Member<Found<'v>>> {
-    let members = class.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+    let members = class.node("body").map_or_default(|body| body.nodes("body"));
     members
         .into_iter()
         .filter(|method| is_public_method(*method))
@@ -81,12 +82,12 @@ fn listed_names(program: Node) -> Vec<String> {
             specifier
                 .node("local")
                 .and_then(|local| local.name())
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         })
         .collect()
 }
 
-fn exported_declarations<'v>(program: Node<'v>) -> Vec<(Node<'v>, bool)> {
+fn exported_declarations(program: Node<'_>) -> Vec<(Node<'_>, bool)> {
     program
         .nodes("body")
         .into_iter()

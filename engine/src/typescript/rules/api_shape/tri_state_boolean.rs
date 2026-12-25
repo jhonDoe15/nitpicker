@@ -7,6 +7,7 @@ use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::SPACE;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-tri-state-boolean";
@@ -80,8 +81,7 @@ fn resolved_type(node: Node) -> Node {
         node.is("TSTypeReference") && node.node("typeName").and_then(|name| name.name()).as_deref() == Some("Promise");
     let arguments = node
         .node("typeArguments")
-        .map(|arguments| arguments.nodes("params"))
-        .unwrap_or_default();
+        .map_or_default(|arguments| arguments.nodes("params"));
     if is_promise && arguments.len() == 1 {
         unparenthesized_type(arguments[0])
     } else {
@@ -170,7 +170,7 @@ fn member_reports(node: Node, found: &mut Vec<(u32, u32, String)>) {
         let name = node
             .node("key")
             .and_then(|key| key.name())
-            .map_or_else(|| "this member".to_string(), |name| name.into_owned());
+            .map_or_else(|| "this member".to_string(), Cow::into_owned);
         found.push((node.start(), node.end(), message(&format!("`{name}`"))));
     }
 }

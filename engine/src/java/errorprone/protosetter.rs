@@ -57,8 +57,7 @@ pub fn avoid_value_setter(context: &Context, node: Node) {
     }
     let arguments: Vec<Node> = node
         .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .collect();
@@ -91,7 +90,7 @@ pub fn avoid_value_setter(context: &Context, node: Node) {
     let constant = enumeration
         .fields
         .iter()
-        .find(|field| field.name.ends_with("_VALUE") && field.number.map(i64::from) == Some(value));
+        .find(|field| field.name.ends_with("_VALUE") && field.number == Some(value));
     let Some(constant) = constant else { return };
     let mut imports = false;
     let qualified = qualify_class(context, node, &enum_type, &mut imports);

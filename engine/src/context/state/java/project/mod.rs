@@ -252,7 +252,7 @@ pub fn read(request: &Request) -> (Vec<(String, Vec<Declared>)>, Vec<Value>) {
                 Some(Open::UnknownReceiver)
             } else if mentions.unread(&field.name) || (exposed && shown) {
                 Some(Open::Visible)
-            } else if data && !flags.is_some_and(|known| known.flags & named::STATIC != 0) {
+            } else if data && flags.is_none_or(|known| known.flags & named::STATIC == 0) {
                 Some(Open::Serialized)
             } else {
                 let outside = reflected || (!private && mentions.quoted(&field.name));

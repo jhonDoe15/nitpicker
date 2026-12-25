@@ -24,8 +24,7 @@ fn strip_null_check<'t>(context: &Context, expression: Node<'t>) -> Node<'t> {
     if expression.kind() == "method_invocation" {
         let name = expression
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         if NULL_CHECKS.iter().any(|signature| {
             signature.contains(&format!("#{name}(")) && context.resolver.matches_sig(expression, signature)
         }) {

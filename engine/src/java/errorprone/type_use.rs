@@ -44,8 +44,7 @@ pub fn argument_pairs<'t>(context: &Context, annotation: Node<'t>) -> Vec<(Strin
 pub fn tree_annotation(context: &Context, annotation: Node) -> String {
     let name = annotation
         .child_by_field_name("name")
-        .map(|name| squeezed(context, name))
-        .unwrap_or_default();
+        .map_or_default(|name| squeezed(context, name));
     let given = argument_pairs(context, annotation);
     if given.is_empty() {
         return format!("@{name}");
@@ -71,33 +70,28 @@ fn tree_value(context: &Context, value: Node) -> String {
         "unary_expression" => {
             let operator = value
                 .child_by_field_name("operator")
-                .map(|operator| context.text(operator))
-                .unwrap_or_default();
+                .map_or_default(|operator| context.text(operator));
             let operand = value
                 .child_by_field_name("operand")
-                .map(|operand| tree_value(context, operand))
-                .unwrap_or_default();
+                .map_or_default(|operand| tree_value(context, operand));
             format!("{operator}{operand}")
         }
         "binary_expression" => {
             let side = |field: &str| {
                 value
                     .child_by_field_name(field)
-                    .map(|part| tree_value(context, part))
-                    .unwrap_or_default()
+                    .map_or_default(|part| tree_value(context, part))
             };
             let operator = value
                 .child_by_field_name("operator")
-                .map(|operator| context.text(operator))
-                .unwrap_or_default();
+                .map_or_default(|operator| context.text(operator));
             format!("{} {operator} {}", side("left"), side("right"))
         }
         "parenthesized_expression" => format!(
             "({})",
             named_children(value)
                 .first()
-                .map(|inner| tree_value(context, *inner))
-                .unwrap_or_default()
+                .map_or_default(|inner| tree_value(context, *inner))
         ),
         kind if kind.ends_with("integer_literal") => {
             integer(context.text(value)).unwrap_or_else(|| squeezed(context, value))

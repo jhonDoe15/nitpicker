@@ -249,8 +249,7 @@ pub fn check<'a>(context: &Context<'a>, own: &str, node: Node<'a>, label: &str, 
     let line = call_line(context, node);
     let name = node
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     match (name, &listed[..]) {
         ("get" | "of", [first, ..])
             if matches!(
@@ -284,7 +283,7 @@ pub fn check<'a>(context: &Context<'a>, own: &str, node: Node<'a>, label: &str, 
                 value = unwrap(arm);
             }
             if value.kind() == "cast_expression" {
-                value = value.child_by_field_name("value").map(unwrap).unwrap_or(value);
+                value = value.child_by_field_name("value").map_or(value, unwrap);
             }
             let widened = primitive(context, value).is_some_and(|kind| !matches!(kind, "long" | "float" | "double"));
             if widened && folded(context, value).is_none() {

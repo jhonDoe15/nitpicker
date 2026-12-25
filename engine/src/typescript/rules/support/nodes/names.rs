@@ -1,11 +1,10 @@
 //! What nodes are called.
 use super::super::view::Node;
 use super::name_of;
+use std::borrow::Cow;
 
 pub fn name_or_empty(node: Option<Node>) -> String {
-    node.and_then(|node| node.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
+    node.and_then(|node| node.name()).map_or_default(Cow::into_owned)
 }
 
 /// `calleeNameOf` of the part itself: its name, or the property of a plain member access, private names included.
@@ -21,7 +20,7 @@ pub fn callee_name(part: Node) -> Option<String> {
 pub fn identifier_text(node: Option<Node>) -> Option<String> {
     node.filter(|node| node.is("Identifier"))
         .and_then(|node| node.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 pub fn called_method(call: Node) -> Option<String> {
@@ -38,7 +37,7 @@ pub fn type_reference_name(kind: Node) -> Option<String> {
     let name = kind
         .node("typeName")
         .filter(|name| kind.is("TSTypeReference") && name.is("Identifier"))?;
-    name.name().map(|name| name.into_owned())
+    name.name().map(Cow::into_owned)
 }
 
 /// Whether the name is `use`, or `use` followed by a capital letter or a digit.
@@ -56,7 +55,7 @@ pub fn element_name(opening: Node) -> Option<String> {
         .node("name")
         .filter(|name| name.is("JSXIdentifier"))
         .and_then(|name| name.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 /// `calleeName` of `call-text.mts`: an identifier, or the plain property of a member, private names left out.

@@ -5,6 +5,7 @@ use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::support::numbers::js_number;
+use std::borrow::Cow;
 
 const TYPE_WRAPPERS: &[&str] = &[
     "TSAsExpression",
@@ -24,14 +25,14 @@ pub fn string_value(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Literal") {
         return match node.get("value") {
-            Value::Text(..) => node.text("value").map(|text| text.into_owned()),
+            Value::Text(..) => node.text("value").map(Cow::into_owned),
             _ => None,
         };
     }
     if node.is("TemplateLiteral") && node.nodes("expressions").is_empty() {
         let quasi = node.nodes("quasis").into_iter().next()?;
         return match quasi.get("value") {
-            Value::Node(index) => node.view.at(index).text("cooked").map(|text| text.into_owned()),
+            Value::Node(index) => node.view.at(index).text("cooked").map(Cow::into_owned),
             _ => None,
         };
     }
@@ -65,8 +66,8 @@ pub fn static_key(property: Node) -> Option<String> {
     match key.get("value") {
         Value::Number(number) => Some(js_number(number)),
         Value::Bool(flag) => Some(flag.to_string()),
-        _ if key.get("bigint") != Value::Null => key.text("bigint").map(|text| text.into_owned()),
-        _ if key.get("regex") != Value::Null => key.text("raw").map(|raw| raw.into_owned()),
+        _ if key.get("bigint") != Value::Null => key.text("bigint").map(Cow::into_owned),
+        _ if key.get("regex") != Value::Null => key.text("raw").map(Cow::into_owned),
         _ => Some("null".to_string()),
     }
 }

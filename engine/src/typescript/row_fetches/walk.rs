@@ -183,15 +183,16 @@ impl Walk {
     fn declarator(&mut self, frame: &mut Frame, declarator: &VariableDeclarator) {
         let Some(init) = &declarator.init else { return };
         let bound = match init.get_inner_expression() {
-            Expression::CallExpression(call) => match self.hook(frame, call) {
-                Some(fetches) => Bound::One(if fetches { Value::data() } else { Value::other() }),
-                None => {
+            Expression::CallExpression(call) => {
+                if let Some(fetches) = self.hook(frame, call) {
+                    Bound::One(if fetches { Value::data() } else { Value::other() })
+                } else {
                     self.expression(frame, init);
                     let mut value = memoized(&frame.env, call).unwrap_or_else(|| eval(&frame.env, init));
                     value.short = few(frame.module, init);
                     Bound::One(value)
                 }
-            },
+            }
             Expression::ArrayExpression(array) if written(array) => {
                 self.expression(frame, init);
                 Bound::One(Value::default())

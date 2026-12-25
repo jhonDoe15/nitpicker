@@ -11,6 +11,7 @@ use crate::typescript::rules::security_values::{property_named, resolve_constant
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
+use std::borrow::Cow;
 
 const RULE: &str = "no-unsafe-deserialization";
 const CODE_REBUILDING_PACKAGES: [&str; 3] = ["node-serialize", "funcster", "cryo"];
@@ -38,7 +39,7 @@ fn imported_source(node: Node) -> Option<String> {
         "ImportDeclaration" => node
             .node("source")
             .and_then(|source| source.text("value"))
-            .map(|value| value.into_owned()),
+            .map(Cow::into_owned),
         "TSImportEqualsDeclaration" => {
             let reference = node
                 .node("moduleReference")
@@ -172,7 +173,7 @@ pub fn check(context: &mut Context) {
     for node in view.nodes() {
         match node.kind() {
             "ImportDeclaration" | "TSImportEqualsDeclaration" | "ImportExpression" => {
-                found.extend(source_finding(node).map(|message| (node, message)))
+                found.extend(source_finding(node).map(|message| (node, message)));
             }
             "CallExpression" => {
                 found.extend(source_finding(node).map(|message| (node, message)));

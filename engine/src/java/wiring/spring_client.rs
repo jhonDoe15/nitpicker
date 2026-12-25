@@ -137,10 +137,7 @@ fn sets_transport(file: &SourceFile, node: Node) -> bool {
                 .child_by_field_name("object")
                 .is_some_and(|object| object.id() == at.id())
     }) {
-        let name = up
-            .child_by_field_name("name")
-            .map(|name| file.text_of(name))
-            .unwrap_or_default();
+        let name = up.child_by_field_name("name").map_or_default(|name| file.text_of(name));
         if matches!(name, "requestFactory" | "clientConnector") {
             return true;
         }

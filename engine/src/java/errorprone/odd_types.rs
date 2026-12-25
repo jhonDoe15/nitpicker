@@ -67,7 +67,7 @@ pub fn is_instance_incompatible_type(context: &Context, node: Node) {
             if parts.last().is_none_or(|name| context.text(*name) != "isInstance") {
                 return;
             }
-            let Some(qualifier) = parts.first().copied().filter(|first| first.is_named()) else {
+            let Some(qualifier) = parts.first().copied().filter(Node::is_named) else {
                 return;
             };
             let Some(receiver) = class_argument(context.resolver.type_of(qualifier)) else {

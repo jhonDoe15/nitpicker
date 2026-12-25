@@ -113,10 +113,7 @@ fn comparators(operator: &str, text: &str, found: &mut Vec<Comparator>) -> bool 
     }
     let loose = wild(&minor) || wild(&patch);
     match operator {
-        "~" => found.extend([
-            (">=", version),
-            ("<", bumped(version, if wild(&minor) { 0 } else { 1 })),
-        ]),
+        "~" => found.extend([(">=", version), ("<", bumped(version, u8::from(!wild(&minor))))]),
         "^" => {
             let field = if version.0 > 0 || wild(&minor) {
                 0
@@ -143,7 +140,7 @@ fn comparators(operator: &str, text: &str, found: &mut Vec<Comparator>) -> bool 
         }
         "=" | "" if loose => found.extend([
             (">=", pre(version)),
-            ("<", pre(bumped(version, if wild(&minor) { 0 } else { 1 }))),
+            ("<", pre(bumped(version, u8::from(!wild(&minor))))),
         ]),
         "=" | "" => found.push(("=", version)),
         _ => return false,

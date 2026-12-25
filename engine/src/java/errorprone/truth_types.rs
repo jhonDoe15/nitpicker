@@ -83,7 +83,7 @@ struct Pieces<'t> {
     call: Node<'t>,
 }
 
-impl<'t> Pieces<'t> {
+impl Pieces<'_> {
     fn type_of(&self, node: Node) -> Option<Type> {
         self.printing.type_of(node)
     }
@@ -308,8 +308,7 @@ impl<'t> Pieces<'t> {
             .context
             .resolver
             .resolve_call(self.call)
-            .map(|resolved| resolved.method.parameters)
-            .unwrap_or_default();
+            .map_or_default(|resolved| resolved.method.parameters);
         let iterable = matches!(parameters.as_slice(), [Type::Class(name, _)] if name == ITERABLE);
         let target = self.asserted(start).and_then(|kind| self.extract(&kind, &class, 0));
         if iterable {

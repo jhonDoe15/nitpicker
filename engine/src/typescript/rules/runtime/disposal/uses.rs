@@ -111,8 +111,7 @@ pub fn unguarded_uses<'v>(method: Node<'v>, flags: &[String]) -> Vec<Use<'v>> {
             let last = awaits
                 .iter()
                 .filter(|awaited| awaited.end() <= used.node.start())
-                .filter(|awaited| block_of(**awaited).is_some_and(|block| block.contains(used.node)))
-                .next_back();
+                .rfind(|awaited| block_of(**awaited).is_some_and(|block| block.contains(used.node)));
             let Some(last) = last else { return false };
             !nodes
                 .iter()

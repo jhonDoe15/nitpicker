@@ -12,6 +12,7 @@ use crate::typescript::rules::test_runtime::runner_apis::{Apis, fake_timer_chang
 use crate::typescript::rules::testing_library::nodes::string_literal;
 use direct_writes::WriteTracker;
 use restore_hook::restore_hook_fix;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use timers::restored_clock;
 
@@ -114,7 +115,7 @@ pub fn is_restored_by_hook_or_finally(call: Node) -> bool {
     })
 }
 
-fn vitest_member<'a>(apis: &Apis, node: Option<Node<'a>>) -> Option<String> {
+fn vitest_member(apis: &Apis, node: Option<Node<'_>>) -> Option<String> {
     let node = node.filter(|node| node.is("MemberExpression"))?;
     let vitest = node.node("object").and_then(|object| apis.kind_of_object(object)) == Some("vitest");
     vitest.then(|| member_name(node)).flatten()
@@ -168,18 +169,18 @@ fn tracked_call<'v>(
     checked_stubs: &HashSet<&str>,
     test_modules: &HashSet<String>,
 ) -> Option<Tracked<'v>> {
-    if let Some(change) = fake_timer_change(apis, node).filter(|change| change.fake) {
-        if !is_test_context_clock(node, test_modules) {
-            if FILE_ISOLATED_CLOCKS.contains(&change.kind) && is_module_level(node) {
-                return None;
-            }
-            return Some(Tracked {
-                node,
-                kind: Some(change.kind),
-                restored_by: format!("clock:{}", change.kind),
-                stub: None,
-            });
+    if let Some(change) = fake_timer_change(apis, node).filter(|change| change.fake)
+        && !is_test_context_clock(node, test_modules)
+    {
+        if FILE_ISOLATED_CLOCKS.contains(&change.kind) && is_module_level(node) {
+            return None;
         }
+        return Some(Tracked {
+            node,
+            kind: Some(change.kind),
+            restored_by: format!("clock:{}", change.kind),
+            stub: None,
+        });
     }
     let stub = vitest_member(apis, node.node("callee")).filter(|stub| checked_stubs.contains(stub.as_str()))?;
     let restored_by = stub_restore(&stub)?.to_string();
@@ -260,7 +261,7 @@ pub fn check(context: &mut Context) {
                             specifier
                                 .node("local")
                                 .and_then(|local| local.name())
-                                .map(|name| name.into_owned()),
+                                .map(Cow::into_owned),
                         );
                     }
                 }

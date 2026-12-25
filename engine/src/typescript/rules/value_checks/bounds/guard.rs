@@ -5,6 +5,7 @@ use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, is_function};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_runtime::production_runtime::first_token;
+use std::borrow::Cow;
 
 const LEAVES: [&str; 4] = [
     "ReturnStatement",
@@ -42,7 +43,7 @@ pub fn math_method_of(node: Node) -> Option<String> {
         .node("object")
         .filter(|object| object.is("Identifier") && object.name().as_deref() == Some("Math"))?;
     let property = callee.node("property").filter(|property| property.is("Identifier"))?;
-    property.name().map(|name| name.into_owned())
+    property.name().map(Cow::into_owned)
 }
 
 /// `escapeText`: the characters `$.*+?()[]{}|\^` get a backslash.
@@ -211,7 +212,7 @@ pub fn sole_initializer<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Op
     }
 }
 
-fn scope_hit<'v>(ancestor: Node<'v>) -> Option<Node<'v>> {
+fn scope_hit(ancestor: Node<'_>) -> Option<Node<'_>> {
     match ancestor.kind() {
         "FunctionDeclaration"
         | "FunctionExpression"

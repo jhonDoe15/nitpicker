@@ -60,8 +60,7 @@ fn tested(context: &Context, node: Node) -> bool {
     };
     let operator = above
         .child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default();
+        .map_or_default(|operator| context.text(operator));
     match above.kind() {
         kind if CONDITIONS.contains(&kind) => above.child_by_field_name("condition").is_none_or(|test| test == child),
         "ternary_expression" if above.child_by_field_name("condition") == Some(child) => true,
@@ -95,8 +94,7 @@ fn judged(context: &Context, op: Node) -> bool {
     };
     let operator = above
         .child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default();
+        .map_or_default(|operator| context.text(operator));
     match above.kind() {
         "return_statement" | "lambda_expression" => {
             matches!(context.resolver.returned_type(op), Some(Type::Primitive("boolean")))
@@ -145,8 +143,7 @@ fn silent(context: &Context, right: Node) -> bool {
 fn strong(context: &Context, right: Node) -> bool {
     let operator = right
         .child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default();
+        .map_or_default(|operator| context.text(operator));
     match right.kind() {
         "binary_expression" => !logical(context, right),
         "unary_expression" => operator == "!",
@@ -204,8 +201,7 @@ fn code<'t>(class: Node<'t>, member: Node<'t>, statics: bool) -> Vec<Node<'t>> {
         let body = class
             .child_by_field_name("body")
             .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
-        body.map(super::place::members)
-            .unwrap_or_default()
+        body.map_or_default(super::place::members)
             .into_iter()
             .filter(|part| initializes(*part, interface, statics))
             .collect::<Vec<_>>()
@@ -257,7 +253,7 @@ pub fn circuits<'a>(context: &Context<'a>, class: Node<'a>) {
                 node.child_by_field_name("operator")
                     .map(|operator| context.text(operator)),
                 Some("&" | "|" | "&=")
-            )
+            );
     });
     if !any {
         return;

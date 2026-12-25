@@ -171,12 +171,11 @@ impl<'r> Eval<'r> {
                 .filter(|(name, _)| wanted && is_constant_path(name) && !at.contains_key(name))
                 .collect();
             for (name, value) in fresh {
-                match at.get(&name) {
-                    Some(place) => found[*place].1 = value,
-                    None => {
-                        at.insert(name.clone(), found.len());
-                        found.push((name, value));
-                    }
+                if let Some(place) = at.get(&name) {
+                    found[*place].1 = value
+                } else {
+                    at.insert(name.clone(), found.len());
+                    found.push((name, value));
                 }
             }
             if depth < MAX_REEXPORT_DEPTH {

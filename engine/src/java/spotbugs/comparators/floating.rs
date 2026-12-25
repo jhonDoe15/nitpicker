@@ -34,8 +34,7 @@ pub fn check<'t>(context: &Context, own: &str, label: &str, body: Node<'t>) {
         }
         let sides = ["left", "right"].map(|side| {
             node.child_by_field_name(side)
-                .map(|side| operands::identity(context, side, kind))
-                .unwrap_or_default()
+                .map_or_default(|side| operands::identity(context, side, kind))
         });
         let [left, right] = sides;
         let key = (left, right, kind);

@@ -3,6 +3,7 @@
 use super::file_calls::{FileFunction, file_calls, is_module_level, is_recursive, method_call};
 use crate::typescript::rules::support::nodes::member_root;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 const GUARD_TYPES: [&str; 4] = ["Set", "Map", "WeakSet", "WeakMap"];
@@ -48,7 +49,7 @@ fn field_name(node: Node) -> Option<String> {
     } else {
         None
     };
-    name.map(|name| name.into_owned())
+    name.map(Cow::into_owned)
 }
 
 /// Names of module-level, class-field and `this.x = new ...` Set/Map guards.
@@ -98,7 +99,7 @@ pub fn touched(function: &FileFunction) -> HashSet<String> {
             } else {
                 Some(object)
             };
-            named.and_then(|named| named.name()).map(|name| name.into_owned())
+            named.and_then(|named| named.name()).map(Cow::into_owned)
         })
         .collect()
 }
@@ -197,7 +198,7 @@ pub mod unguarded_recursion_entry {
     use super::super::file_calls::reachable;
 
     /// The identifier a function declared at the top of the file is called by.
-    fn declared_name<'v>(node: Node<'v>) -> Option<Node<'v>> {
+    fn declared_name(node: Node<'_>) -> Option<Node<'_>> {
         let top = |node: Option<Node>| node.is_some_and(|node| node.is("Program"));
         if node.is("FunctionDeclaration") {
             return node.node("id").filter(|_| top(node.parent()));

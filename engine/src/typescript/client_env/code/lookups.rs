@@ -35,7 +35,7 @@ pub fn uses(module: &Module, symbol: SymbolId) -> Vec<NodeId> {
         .semantic
         .scoping()
         .get_resolved_references(symbol)
-        .map(|each| each.node_id())
+        .map(oxc_semantic::Reference::node_id)
         .collect()
 }
 
@@ -116,7 +116,7 @@ impl<'b> Live<'_, 'b> {
     fn has_another_way(&self, read: NodeId, name: &str) -> bool {
         let nodes = self.module.semantic.nodes();
         let span = nodes.kind(read).span();
-        let mut around = nodes.ancestors(read).map(|above| above.kind());
+        let mut around = nodes.ancestors(read).map(oxc_semantic::AstNode::kind);
         let second = around.clone().any(|above| {
             matches!(above, AstKind::LogicalExpression(logical)
                 if logical.operator != LogicalOperator::And && logical.right.span().contains_inclusive(span))
@@ -128,7 +128,9 @@ impl<'b> Live<'_, 'b> {
         });
         let itself = function.is_some_and(|function| {
             let named = self.module.within(function).filter_map(|(_, kind)| match kind {
-                AstKind::IdentifierReference(identifier) => self.module.initializer(identifier).map(|init| init.span()),
+                AstKind::IdentifierReference(identifier) => {
+                    self.module.initializer(identifier).map(oxc_span::GetSpan::span)
+                }
                 _ => None,
             });
             std::iter::once(function)

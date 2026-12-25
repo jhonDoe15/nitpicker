@@ -184,10 +184,7 @@ fn can_be_overridden(method: Node) -> bool {
         "class_declaration" => !has_modifier(class, "final"),
         "interface_declaration" => true,
         "enum_declaration" => {
-            let constants = class
-                .child_by_field_name("body")
-                .map(named_children)
-                .unwrap_or_default();
+            let constants = class.child_by_field_name("body").map_or_default(named_children);
             constants
                 .iter()
                 .any(|constant| constant.kind() == "enum_constant" && constant.child_by_field_name("body").is_some())
@@ -196,7 +193,7 @@ fn can_be_overridden(method: Node) -> bool {
     }
 }
 
-fn body_expression<'t>(statement: Node<'t>) -> Result<Node<'t>, Failure> {
+fn body_expression(statement: Node<'_>) -> Result<Node<'_>, Failure> {
     match statement.kind() {
         "expression_statement" => statement.named_child(0).ok_or(Failure {
             reason: Reason::ComplexStatement,
@@ -229,10 +226,7 @@ fn varargs_used_poorly(context: &Context, scopes: &Scopes, method: Node, body: N
             poorly = true;
             return true;
         };
-        let arguments = call
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let arguments = call.child_by_field_name("arguments").map_or_default(named_children);
         let arguments: Vec<Node> = arguments
             .into_iter()
             .filter(|part| !part.kind().ends_with("comment"))
@@ -253,13 +247,13 @@ fn reused_argument<'t>(context: &'t Context, scopes: &Scopes, method: Node, body
         .map(|parameter| parameter_name(context, *parameter))
         .collect();
     scan(body, true, &mut |event| {
-        if let Event::Ident(node) = event {
-            if let Some(position) = parameter_of(context, scopes, method, node) {
-                if used.contains(&position) {
-                    twice = Some(names[position]);
-                } else {
-                    used.push(position);
-                }
+        if let Event::Ident(node) = event
+            && let Some(position) = parameter_of(context, scopes, method, node)
+        {
+            if used.contains(&position) {
+                twice = Some(names[position]);
+            } else {
+                used.push(position);
             }
         }
         true
@@ -325,10 +319,11 @@ fn hidden_or_deprecated(context: &Context, scopes: &Scopes, body: Node, least: V
 fn evaluated_later(context: &Context, scopes: &Scopes, method: Node, body: Node) -> bool {
     let mut later = false;
     scan(body, false, &mut |event| {
-        if let Event::Ident(node) = event {
-            if parameter_of(context, scopes, method, node).is_some() && deferred(node, body) {
-                later = true;
-            }
+        if let Event::Ident(node) = event
+            && parameter_of(context, scopes, method, node).is_some()
+            && deferred(node, body)
+        {
+            later = true;
         }
         true
     });

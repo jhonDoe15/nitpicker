@@ -57,7 +57,7 @@ fn ends(rows: &mut Vec<Row>) {
 fn leave_with(text: &str) -> ! { panic!("{text}") }
 "#;
 
-const AGAIN: &str = r#"
+const AGAIN: &str = r"
 fn some_paths(rows: &mut Vec<Row>) {
     loop {
         rows.remove(0);
@@ -104,7 +104,7 @@ fn from_itself(mut rows: Vec<Row>) {
         rows = again;
     }
 }
-"#;
+";
 
 #[test]
 fn a_shift_that_ends_its_loop_or_moves_on_to_another_list_is_left_alone() {

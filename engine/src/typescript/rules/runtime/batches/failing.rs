@@ -3,6 +3,7 @@
 use super::inputs::callee_name;
 use crate::typescript::rules::runtime::walk::{name_of, walk};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const READS: &[&str] = &["readFile", "readFileSync"];
 const PARSER_MODULES: &[&str] = &[
@@ -26,7 +27,7 @@ pub fn imported_name(specifier: Node) -> Option<String> {
     if imported.is("Identifier") {
         name_of(Some(imported))
     } else {
-        imported.text("value").map(|text| text.into_owned())
+        imported.text("value").map(Cow::into_owned)
     }
 }
 
@@ -94,7 +95,7 @@ fn handles_promise(outer: Node, call: Node) -> bool {
 }
 
 /// `unhandledFailingCall`: the first failing call of the callback's own code that nothing around it handles.
-pub fn unhandled_failing_call<'v>(callback: Node<'v>) -> Option<Node<'v>> {
+pub fn unhandled_failing_call(callback: Node<'_>) -> Option<Node<'_>> {
     let body = callback.node("body")?;
     walk(body, |node| FUNCTIONS.contains(&node.kind()))
         .into_iter()

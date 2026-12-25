@@ -14,6 +14,7 @@ use crate::typescript::rules::runtime::globals::is_built_in_value;
 use coerce::{int32, loosely_equal, number_of, primitive, strictly_equal, truthy};
 pub(crate) use coerce::{less_than, string_of, type_of};
 use size::{Room, bounded};
+use std::borrow::Cow;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Js {
@@ -150,14 +151,14 @@ fn template(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
         _ => None,
     };
     let mut text = cooked(0)
-        .map(|text| text.into_owned())
+        .map(Cow::into_owned)
         .unwrap_or_else(|| "undefined".to_string());
     for (index, expression) in expressions.iter().enumerate() {
         text = calls::joined(text, &string_of(&primitive(expression)?)?)?;
         text = calls::joined(
             text,
             &cooked(index + 1)
-                .map(|text| text.into_owned())
+                .map(Cow::into_owned)
                 .unwrap_or_else(|| "undefined".to_string()),
         )?;
     }
@@ -190,10 +191,10 @@ fn property_key(scopes: &Scopes, owner: Node, key: Node, depth: usize) -> Option
         return string_of(&primitive(&evaluate(scopes, key, depth + 1)?.0)?);
     }
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     if key.has("bigint") {
-        return key.text("bigint").map(|digits| digits.into_owned());
+        return key.text("bigint").map(Cow::into_owned);
     }
     key.is("Literal")
         .then(|| literal(key).and_then(|value| string_of(&value)))

@@ -9,6 +9,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -27,7 +28,7 @@ fn is_jsx_value(expression: Option<Node>) -> bool {
         match node.kind() {
             "JSXElement" | "JSXFragment" => return true,
             "ConditionalExpression" => {
-                pending.extend(node.node("consequent").into_iter().chain(node.node("alternate")))
+                pending.extend(node.node("consequent").into_iter().chain(node.node("alternate")));
             }
             "LogicalExpression" => pending.extend(node.node("left").into_iter().chain(node.node("right"))),
             _ => {}
@@ -38,13 +39,13 @@ fn is_jsx_value(expression: Option<Node>) -> bool {
 
 fn wrapper_callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     callee
         .node("property")
         .filter(|_| callee.has("property"))
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn declarator_of(function: Node) -> Option<Node> {
@@ -61,7 +62,7 @@ fn declarator_of(function: Node) -> Option<Node> {
 fn function_name(function: Node) -> Option<String> {
     let own = function.node("id").and_then(|id| id.name());
     own.or_else(|| declarator_of(function)?.node("id")?.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn annotation_of(node: Node) -> Option<Node> {

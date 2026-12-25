@@ -100,8 +100,7 @@ fn in_catch_body(identifier: Node, clause: Node) -> bool {
 fn enum_member<'v>(declaration: Node<'v>, name: &str) -> Option<Node<'v>> {
     let members = declaration
         .node("body")
-        .map(|body| body.nodes("members"))
-        .unwrap_or_else(|| declaration.nodes("members"));
+        .map_or_else(|| declaration.nodes("members"), |body| body.nodes("members"));
     let member = members.into_iter().rev().find(|member| {
         member
             .node("id")
@@ -115,7 +114,7 @@ fn is_identifier(node: Node, name: &str) -> bool {
 }
 
 /// A call constructs something unknown, unless it converts to a primitive.
-fn call<'v>(node: Node<'v>) -> Option<Construction<'v>> {
+fn call(node: Node<'_>) -> Option<Construction<'_>> {
     let callee = unwrap(node.node("callee")?);
     if ["Boolean", "String", "Number"]
         .iter()
@@ -172,9 +171,8 @@ pub fn readable_kind(node: Node) -> String {
     let mut words = String::new();
     for (at, unit) in kind.iter().enumerate() {
         let lower_before = at > 0 && kind[at - 1].is_ascii_lowercase();
-        let upper_run = at > 0
-            && kind[at - 1].is_ascii_uppercase()
-            && kind.get(at + 1).is_some_and(|next| next.is_ascii_lowercase());
+        let upper_run =
+            at > 0 && kind[at - 1].is_ascii_uppercase() && kind.get(at + 1).is_some_and(char::is_ascii_lowercase);
         if unit.is_ascii_uppercase() && (lower_before || upper_run) {
             words.push(' ');
         }

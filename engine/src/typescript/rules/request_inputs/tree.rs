@@ -7,6 +7,7 @@ use crate::typescript::rules::urls::values::string_value;
 use crate::typescript::support::numbers::js_number;
 use oxc_ast::AstKind;
 use oxc_span::GetSpan;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 pub struct Tree<'v> {
@@ -210,7 +211,7 @@ pub fn is_boolean(node: Node) -> bool {
 pub fn name_of(t: Option<T>) -> Option<String> {
     let node = t?.bare()?;
     match node.kind() {
-        "Identifier" => node.name().map(|name| name.into_owned()),
+        "Identifier" => node.name().map(Cow::into_owned),
         "PrivateIdentifier" => node.name().map(|name| format!("#{name}")),
         "Literal" if is_number(node) => match node.get("value") {
             Value::Number(number) => Some(js_number(number)),

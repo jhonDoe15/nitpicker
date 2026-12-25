@@ -20,9 +20,7 @@ fn changed_names(nodes: &[Node]) -> HashSet<String> {
             if node.is("VariableDeclarator") {
                 return pattern_names(node.node("id"));
             }
-            written_target(*node)
-                .map(|target| target_names(Some(target)))
-                .unwrap_or_default()
+            written_target(*node).map_or_default(|target| target_names(Some(target)))
         })
         .collect()
 }

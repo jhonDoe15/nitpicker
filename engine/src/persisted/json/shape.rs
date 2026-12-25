@@ -46,7 +46,7 @@ impl<'a> Source<'a> {
     }
 
     fn annotations(&self, declaration: Node) -> Annotations<'a> {
-        let parts = child(declaration, "modifiers").map(children).unwrap_or_default();
+        let parts = child(declaration, "modifiers").map_or_default(children);
         Annotations(
             parts
                 .into_iter()
@@ -78,14 +78,8 @@ impl<'a> Source<'a> {
     }
 
     fn members(&self, declaration: Node<'a>) -> Vec<Node<'a>> {
-        let body = declaration
-            .child_by_field_name("body")
-            .map(children)
-            .unwrap_or_default();
-        let components = declaration
-            .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default();
+        let body = declaration.child_by_field_name("body").map_or_default(children);
+        let components = declaration.child_by_field_name("parameters").map_or_default(children);
         components
             .into_iter()
             .chain(body.into_iter().filter(|one| one.kind() == "field_declaration"))
@@ -134,7 +128,7 @@ impl<'a> Source<'a> {
                 found.push(Property {
                     name: renamed.flatten().unwrap_or(implicit),
                     written: self.of(kind).to_string(),
-                    aliases: marks.get("JsonAlias").map(quoted).unwrap_or_default(),
+                    aliases: marks.get("JsonAlias").map_or_default(quoted),
                 });
             }
         }

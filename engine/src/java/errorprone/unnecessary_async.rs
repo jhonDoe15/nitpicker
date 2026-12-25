@@ -146,8 +146,7 @@ fn fix_for(
         let list = arguments(select);
         let method = select
             .child_by_field_name("name")
-            .map(|part| context.text(part))
-            .unwrap_or_default();
+            .map_or_default(|part| context.text(part));
         let (receiver_end, end) = (node.end_byte(), select.end_byte());
         let current = std::mem::take(&mut fix);
         fix = match (method, list.as_slice()) {
@@ -198,8 +197,7 @@ pub fn unnecessary_async(context: &Context, declaration: Node) {
         }
         let written = value
             .child_by_field_name("type")
-            .map(|written| context.text(written))
-            .unwrap_or_default();
+            .map_or_default(|written| context.text(written));
         if !["Atomic", "ConcurrentHashMap"]
             .iter()
             .any(|word| written.contains(word))

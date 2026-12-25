@@ -15,8 +15,7 @@ static KINDS: LazyLock<Vec<(String, Vec<String>)>> = LazyLock::new(|| {
         }
         let fields = entry["fields"]
             .as_object()
-            .map(|fields| fields.keys().cloned().collect())
-            .unwrap_or_default();
+            .map_or_default(|fields| fields.keys().cloned().collect());
         found.push((kind.to_string(), fields));
     }
     found

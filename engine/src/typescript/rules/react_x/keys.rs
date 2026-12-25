@@ -80,7 +80,7 @@ pub fn check(context: &mut Context) {
         let Some(parent) = element.parent() else { continue };
         if matches!(parent.kind(), "ArrayExpression" | "JSXElement" | "JSXFragment") {
             record(&mut entries, parent, |previous| {
-                let keys: Vec<Node> = previous.map(|keyed| keyed.keys.clone()).unwrap_or_default();
+                let keys: Vec<Node> = previous.map_or_default(|keyed| keyed.keys.clone());
                 let value = attribute.node("value");
                 let duplicate = keys
                     .iter()

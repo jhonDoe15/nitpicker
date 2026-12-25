@@ -26,7 +26,7 @@ static MARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"@(?:[\w.]+\.)?([A-Z
 static VALUE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"@Value\(\s*"([^"]+)"\s*\)"#).expect("pattern"));
 
 pub fn annotations<'t>(file: &SourceFile, declaration: Node<'t>) -> Vec<(String, Node<'t>)> {
-    let written = modifiers(declaration).map(children).unwrap_or_default();
+    let written = modifiers(declaration).map_or_default(children);
     let named = |node: Node<'t>| {
         let name = file.text_of(node.field("name")?);
         Some((name.rsplit('.').next().unwrap_or(name).to_string(), node))
@@ -96,7 +96,7 @@ fn is_loaded(project: &JavaProject, file: &SourceFile, declaration: Node, settin
 
 /// Whether every profile and every setting of the test loads the class, and the classes around it.
 pub fn always_loaded(project: &JavaProject, file: &SourceFile, class: Node, settings: &Settings) -> bool {
-    let around = std::iter::successors(Some(class), |inner| inner.up());
+    let around = std::iter::successors(Some(class), Up::up);
     around
         .filter(|outer| outer.kind().ends_with("_declaration"))
         .all(|outer| is_loaded(project, file, outer, settings))

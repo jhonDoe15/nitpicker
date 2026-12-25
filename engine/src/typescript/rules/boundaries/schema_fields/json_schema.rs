@@ -7,6 +7,7 @@ use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::time_zones::bindings::{is_from_packages, of_definition};
 use crate::typescript::rules::writes::syntax::constant_initializer;
+use std::borrow::Cow;
 
 const SCHEMA_METHODS: [&str; 5] = ["compile", "compileAsync", "validate", "addSchema", "compileParser"];
 const SCHEMA_LISTS: [&str; 4] = ["allOf", "anyOf", "oneOf", "prefixItems"];
@@ -107,8 +108,7 @@ fn entries(object: Node) -> Vec<Entry> {
             } else {
                 key.text("value")
             }
-            .map(|name| name.into_owned())
-            .unwrap_or_default();
+            .map_or_default(Cow::into_owned);
             Some(Entry {
                 key,
                 value: unwrapped(property.node("value")?),

@@ -107,9 +107,9 @@ impl Scan<'_, '_> {
                     .is_some_and(|object| object.kind() == "super");
             let key = key_of(&call);
             if direct {
-                self.summary.direct_calls.push(key)
+                self.summary.direct_calls.push(key);
             } else {
-                self.summary.virtual_calls.push(key)
+                self.summary.virtual_calls.push(key);
             }
             return;
         }
@@ -171,7 +171,7 @@ impl Scan<'_, '_> {
                     });
                 let mut typed = false;
                 walk(node, |part| {
-                    typed |= matches!(part.kind(), "type_pattern" | "record_pattern" | "pattern")
+                    typed |= matches!(part.kind(), "type_pattern" | "record_pattern" | "pattern");
                 });
                 self.summary.clean &= plain && !typed;
             }
@@ -251,8 +251,7 @@ fn summaries_with(context: &Context, lenient: bool, selfish: bool) -> Vec<Summar
                 "method_declaration" => (
                     member
                         .child_by_field_name("name")
-                        .map(|name| context.text(name).to_string())
-                        .unwrap_or_default(),
+                        .map_or_default(|name| context.text(name).to_string()),
                     false,
                 ),
                 "constructor_declaration" | "compact_constructor_declaration" => ("<init>".to_string(), true),

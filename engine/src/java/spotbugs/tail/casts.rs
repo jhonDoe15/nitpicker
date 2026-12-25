@@ -167,8 +167,7 @@ fn widened(context: &Context, current: Node, up: Node) -> bool {
         "binary_expression" => {
             let operator = up
                 .child_by_field_name("operator")
-                .map(|operator| context.text(operator))
-                .unwrap_or_default();
+                .map_or_default(|operator| context.text(operator));
             let arithmetic = matches!(
                 operator,
                 "+" | "-" | "*" | "/" | "%" | "<" | "<=" | ">" | ">=" | "==" | "!="
@@ -181,8 +180,7 @@ fn widened(context: &Context, current: Node, up: Node) -> bool {
         "assignment_expression" => {
             let operator = up
                 .child_by_field_name("operator")
-                .map(|operator| context.text(operator))
-                .unwrap_or_default();
+                .map_or_default(|operator| context.text(operator));
             up.child_by_field_name("right") == Some(current)
                 && matches!(operator, "=" | "+=" | "-=" | "*=" | "/=" | "%=")
                 && floating(

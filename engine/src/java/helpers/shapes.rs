@@ -19,7 +19,7 @@ pub fn uncast(mut node: Node) -> Node {
 }
 
 /// The named members a class body declares, those of an enum after its constants; none for an anonymous class.
-pub fn class_members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+pub fn class_members(class: Node<'_>) -> Vec<Node<'_>> {
     let Some(body) = class.child_by_field_name("body") else {
         return Vec::new();
     };
@@ -42,7 +42,7 @@ pub fn is_plus(node: Node) -> bool {
 }
 
 /// What `ASTHelpers.streamReceivers` walks: each receiver of a call chain, through field accesses.
-pub fn receivers<'t>(call: Node<'t>) -> Vec<Node<'t>> {
+pub fn receivers(call: Node<'_>) -> Vec<Node<'_>> {
     let mut found = Vec::new();
     let mut current = call;
     while matches!(current.kind(), "method_invocation" | "field_access") {

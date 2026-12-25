@@ -76,7 +76,7 @@ pub fn alive(context: &super::super::super::Context, node: Node) -> bool {
         "block" => named_children(node)
             .into_iter()
             .filter(|part| !part.kind().ends_with("comment"))
-            .last()
+            .next_back()
             .is_none_or(|last| alive(context, last)),
         "if_statement" => match (
             node.child_by_field_name("consequence"),

@@ -184,22 +184,19 @@ impl<'a, 'f> Walk<'a, 'f> {
     }
 
     fn before(&mut self, node: u32) -> Value {
-        match self.view.kind(node) {
-            "let_declaration" => {
-                let value = self
-                    .view
-                    .field(node, "value")
-                    .map_or(OTHER, |value| self.literal(value));
-                self.binds(node, value);
-                OTHER
+        if self.view.kind(node) == "let_declaration" {
+            let value = self
+                .view
+                .field(node, "value")
+                .map_or(OTHER, |value| self.literal(value));
+            self.binds(node, value);
+            OTHER
+        } else {
+            let value = self.literal(node);
+            if value.what == What::Other {
+                self.forgets(node);
             }
-            _ => {
-                let value = self.literal(node);
-                if value.what == What::Other {
-                    self.forgets(node);
-                }
-                value
-            }
+            value
         }
     }
 

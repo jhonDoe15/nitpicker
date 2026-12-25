@@ -109,8 +109,7 @@ pub fn suppress_warnings_without_explanation(context: &Context, node: Node) {
     }
     let name = node
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     if !matches!(name, "SuppressWarnings" | "java.lang.SuppressWarnings") {
         return;
     }
@@ -160,11 +159,11 @@ fn mentions(context: &Context, kind: Node, wanted: &str, own: &[(String, Node)],
         if part.kind() == "type_identifier" {
             let name = context.text(part);
             found |= name == wanted;
-            if let Some((_, parameter)) = own.iter().find(|(other, _)| other == name) {
-                if !seen.iter().any(|done| done == name) {
-                    seen.push(name.to_string());
-                    next.push(*parameter);
-                }
+            if let Some((_, parameter)) = own.iter().find(|(other, _)| other == name)
+                && !seen.iter().any(|done| done == name)
+            {
+                seen.push(name.to_string());
+                next.push(*parameter);
             }
         }
     });
@@ -190,7 +189,7 @@ pub fn type_parameter_unused_in_formals(context: &Context, node: Node) {
     };
     let returned = match returns.kind() {
         "type_identifier" => returns,
-        "annotated_type" => match children(returns).into_iter().rfind(|part| part.is_named()) {
+        "annotated_type" => match children(returns).into_iter().rfind(Node::is_named) {
             Some(inner) if inner.kind() == "type_identifier" => inner,
             _ => return,
         },
@@ -441,8 +440,7 @@ pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
         for _ in 0..visits(at) {
             let dot = children(at)
                 .into_iter()
-                .filter(|part| part.kind() == ".")
-                .next_back()
+                .rfind(|part| part.kind() == ".")
                 .map_or(at.start_byte(), |dot| dot.start_byte());
             found.entry(simple.clone()).or_default().push((
                 class.clone(),
@@ -623,12 +621,12 @@ fn read_named_class(context: &Context, node: Node) -> Option<(String, String)> {
     let first = written.split('.').next().unwrap_or_default();
     let index = context.resolver.index;
     let parts: Vec<&str> = written.split('.').collect();
-    let (mut class, rest) = match context.resolver.class_name(node, first).filter(|name| index.has(name)) {
-        Some(class) => (class, &parts[1..]),
-        None => {
-            let top = (1..=parts.len()).find(|count| index.has(&parts[..*count].join(".")))?;
-            (parts[..top].join("."), &parts[top..])
-        }
+    let (mut class, rest) = if let Some(class) = context.resolver.class_name(node, first).filter(|name| index.has(name))
+    {
+        (class, &parts[1..])
+    } else {
+        let top = (1..=parts.len()).find(|count| index.has(&parts[..*count].join(".")))?;
+        (parts[..top].join("."), &parts[top..])
     };
     let mut leftmost = node;
     while let Some(inner) = leftmost.named_child(0).filter(|_| CHAINS.contains(&leftmost.kind())) {
@@ -783,12 +781,11 @@ pub fn same_name_but_different(context: &Context, node: Node) {
             order.push(written.clone());
         }
         let row = table.entry(written).or_default();
-        let cell = match row.iter().position(|(other, _)| *other == class) {
-            Some(at) => at,
-            None => {
-                row.push((class, Vec::new()));
-                row.len() - 1
-            }
+        let cell = if let Some(at) = row.iter().position(|(other, _)| *other == class) {
+            at
+        } else {
+            row.push((class, Vec::new()));
+            row.len() - 1
         };
         let anonymous = crate::engine::source::ancestor(part, &["object_creation_expression", "block", "class_body"])
             .is_some_and(|holder| {
@@ -833,8 +830,7 @@ pub fn same_name_but_different(context: &Context, node: Node) {
                 let offset = if CHAINS.contains(&at.kind()) {
                     children(*at)
                         .into_iter()
-                        .filter(|part| part.kind() == ".")
-                        .next_back()
+                        .rfind(|part| part.kind() == ".")
                         .map_or(at.start_byte(), |dot| dot.start_byte())
                 } else {
                     at.start_byte()
@@ -915,12 +911,11 @@ pub fn different_name_but_same(context: &Context, node: Node) {
             order.push(class.clone());
         }
         let row = table.entry(class).or_default();
-        let cell = match row.iter().position(|(other, _)| *other == written) {
-            Some(at) => at,
-            None => {
-                row.push((written, Vec::new()));
-                row.len() - 1
-            }
+        let cell = if let Some(at) = row.iter().position(|(other, _)| *other == written) {
+            at
+        } else {
+            row.push((written, Vec::new()));
+            row.len() - 1
         };
         for _ in 0..visits(part) * if anonymous_type(part) { 2 } else { 1 } {
             row[cell].1.push(part);
@@ -984,8 +979,7 @@ pub fn different_name_but_same(context: &Context, node: Node) {
                 let offset = if CHAINS.contains(&at.kind()) {
                     children(at)
                         .into_iter()
-                        .filter(|part| part.kind() == ".")
-                        .next_back()
+                        .rfind(|part| part.kind() == ".")
                         .map_or(at.start_byte(), |dot| dot.start_byte())
                 } else {
                     at.start_byte()

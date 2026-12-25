@@ -127,7 +127,7 @@ fn after(from: Places, path: &[u8], fits: impl Fn(u8) -> bool) -> Places {
 fn kept(from: Places, keeps: impl Fn(Places) -> bool) -> Places {
     let (mut rest, mut found) = (from, 0);
     while rest != 0 {
-        let place = rest & rest.wrapping_neg();
+        let place = rest.isolate_lowest_one();
         rest ^= place;
         if keeps(place) {
             found |= place;

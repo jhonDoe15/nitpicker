@@ -188,10 +188,8 @@ impl<'a, 't> Flow<'a, 't> {
         if fixed && constants.contains(&class.name.as_str()) {
             return NONNULL;
         }
-        if fixed {
-            if let Some(value) = super::run::initializer_value(self.context, class, field) {
-                return value;
-            }
+        if fixed && let Some(value) = super::run::initializer_value(self.context, class, field) {
+            return value;
         }
         let found = match paths::trackable(self.context, node) {
             Ok(Some(name)) => {
@@ -225,8 +223,7 @@ impl<'a, 't> Flow<'a, 't> {
         };
         let name = node
             .child_by_field_name("field")
-            .map(|field| self.context.text(field))
-            .unwrap_or_default();
+            .map_or_default(|field| self.context.text(field));
         if name == "length" && matches!(self.context.resolver.type_of(object), Some(Type::Array(_))) {
             self.non_null(store, object, false);
             return NONNULL;
@@ -304,13 +301,13 @@ impl<'a, 't> Flow<'a, 't> {
                     .named_child(0)
                     .and_then(|target| self.before.filter(|(id, _)| *id == target.id()))
                     .map(|(_, value)| value);
-                if let Some(target) = node.named_child(0) {
-                    if !primitive(context, target) {
-                        match paths::trackable(context, target) {
-                            Ok(Some(name)) => self.set(store, name, NONNULL),
-                            Ok(None) => {}
-                            Err(()) => self.lose("transfer:5"),
-                        }
+                if let Some(target) = node.named_child(0)
+                    && !primitive(context, target)
+                {
+                    match paths::trackable(context, target) {
+                        Ok(Some(name)) => self.set(store, name, NONNULL),
+                        Ok(None) => {}
+                        Err(()) => self.lose("transfer:5"),
                     }
                 }
                 match held {

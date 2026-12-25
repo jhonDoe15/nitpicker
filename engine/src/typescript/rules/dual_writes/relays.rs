@@ -50,17 +50,16 @@ fn pattern_names<'v>(pattern: Node<'v>, found: &mut Vec<Node<'v>>) {
 }
 
 fn awaited(node: Option<Node>) -> Option<Node> {
-    node.map(|node| {
+    node.and_then(|node| {
         if node.is("AwaitExpression") {
             node.node("argument")
         } else {
             Some(node)
         }
     })
-    .unwrap_or(None)
 }
 
-impl<'a, 'v> Check<'a, 'v> {
+impl<'v> Check<'_, 'v> {
     fn variables_of(&self, patterns: impl Iterator<Item = Node<'v>>) -> Vec<SymbolId> {
         let mut identifiers = Vec::new();
         patterns.for_each(|pattern| pattern_names(pattern, &mut identifiers));
@@ -76,8 +75,7 @@ impl<'a, 'v> Check<'a, 'v> {
                 let declarators = lp
                     .node("left")
                     .filter(|left| left.is("VariableDeclaration"))
-                    .map(|left| left.nodes("declarations"))
-                    .unwrap_or_default();
+                    .map_or_default(|left| left.nodes("declarations"));
                 let variables =
                     self.variables_of(declarators.into_iter().filter_map(|declarator| declarator.node("id")));
                 Some(Element {
@@ -172,10 +170,11 @@ impl<'a, 'v> Check<'a, 'v> {
     pub fn is_relay_publish(&mut self, publish: &Site<'v>, writes: &[Site<'v>]) -> Option<bool> {
         let found = enclosing_loop(publish.call, self.types)?;
         let element = self.loop_element(found);
-        if let Some(element) = element {
-            if self.references(&element.variables, publish.call) && self.is_database_read(Some(element.iterable))? {
-                return Some(self.is_marked_after(&element.variables, element.scope, publish.call, writes));
-            }
+        if let Some(element) = element
+            && self.references(&element.variables, publish.call)
+            && self.is_database_read(Some(element.iterable))?
+        {
+            return Some(self.is_marked_after(&element.variables, element.scope, publish.call, writes));
         }
         let rows = self.read_rows(publish.call)?;
         Some(!rows.is_empty() && self.is_marked_after(&rows, self.program, publish.call, writes))

@@ -301,10 +301,9 @@ fn declared_with_wildcard<'t>(context: &Context<'t>, object: Node<'t>) -> Option
     while let Some(up) = scope.up() {
         scope = up;
         let declarations = named_children(scope).into_iter().chain(match scope.kind() {
-            "method_declaration" | "constructor_declaration" | "lambda_expression" => scope
-                .child_by_field_name("parameters")
-                .map(named_children)
-                .unwrap_or_default(),
+            "method_declaration" | "constructor_declaration" | "lambda_expression" => {
+                scope.child_by_field_name("parameters").map_or_default(named_children)
+            }
             _ => Vec::new(),
         });
         for declaration in declarations {
@@ -413,12 +412,11 @@ fn pretty(context: &Context, node: Node) -> String {
         "scoped_type_identifier" => context.text(node).rsplit('.').next().unwrap_or_default().to_string(),
         "generic_type" => {
             let parts = named_children(node);
-            let base = parts.first().map(|base| pretty(context, *base)).unwrap_or_default();
+            let base = parts.first().map_or_default(|base| pretty(context, *base));
             let given = parts
                 .iter()
                 .find(|part| part.kind() == "type_arguments")
-                .map(|list| named_children(*list))
-                .unwrap_or_default();
+                .map_or_default(|list| named_children(*list));
             let given: Vec<String> = given
                 .into_iter()
                 .filter(|part| !part.kind().ends_with("comment"))
@@ -433,8 +431,7 @@ fn pretty(context: &Context, node: Node) -> String {
         "array_type" => {
             let element = node
                 .child_by_field_name("element")
-                .map(|element| pretty(context, element))
-                .unwrap_or_default();
+                .map_or_default(|element| pretty(context, element));
             let count = node
                 .child_by_field_name("dimensions")
                 .map_or(1, |dimensions| context.text(dimensions).matches('[').count());
@@ -444,7 +441,7 @@ fn pretty(context: &Context, node: Node) -> String {
             let bound = named_children(node)
                 .into_iter()
                 .filter(|part| !part.kind().ends_with("comment") && !part.kind().ends_with("annotation"))
-                .last();
+                .next_back();
             match bound {
                 Some(bound) => {
                     let word = if children(node).iter().any(|part| part.kind() == "super") {
@@ -485,7 +482,7 @@ fn declared<'t>(context: &Context, member: Node<'t>, owner: &str) -> Option<Decl
         key.push(';');
     }
     let mut shown = Vec::new();
-    for parameter in list.map(children).unwrap_or_default() {
+    for parameter in list.map_or_default(children) {
         match parameter.kind() {
             "formal_parameter" => shown.push(pretty(context, parameter.child_by_field_name("type")?)),
             "spread_parameter" => {

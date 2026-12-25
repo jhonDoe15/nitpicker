@@ -296,7 +296,7 @@ fn pattern_variable(context: &Context, unit: Node, name: &str) -> bool {
             "type_pattern" | "record_pattern_component" => children(node)
                 .into_iter()
                 .filter(|part| part.kind() == "identifier")
-                .last(),
+                .next_back(),
             _ => None,
         };
         if declared.is_some_and(|declared| context.text(declared) == name) {
@@ -391,9 +391,9 @@ fn number(context: &Context, node: Node) -> Option<i64> {
             let value = number(context, node.child_by_field_name("value")?)?;
             match to? {
                 "int" => Some(value),
-                "short" => Some(value as i16 as i64),
-                "char" => Some(value as u16 as i64),
-                "byte" => Some(value as i8 as i64),
+                "short" => Some(i64::from(value as i16)),
+                "char" => Some(i64::from(value as u16)),
+                "byte" => Some(i64::from(value as i8)),
                 _ => None,
             }
         }
@@ -419,7 +419,7 @@ fn unreached(node: Node) -> bool {
             named_children(body)
                 .into_iter()
                 .filter(|part| !part.kind().ends_with("comment"))
-                .last()
+                .next_back()
         } else {
             Some(body)
         }
@@ -484,7 +484,7 @@ fn listed(context: &Context, class: Node, member: Node) -> Vec<String> {
         "compact_constructor_declaration" => class.child_by_field_name("parameters"),
         _ => member.child_by_field_name("parameters"),
     };
-    let declared = list.map(named_children).unwrap_or_default();
+    let declared = list.map_or_default(named_children);
     let names = declared
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));

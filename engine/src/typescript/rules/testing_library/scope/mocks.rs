@@ -4,6 +4,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_runtime::runner_apis::mocks::{loader_mocks_of, module_mocks_of};
 use crate::typescript::rules::test_runtime::runner_apis::produced;
 pub use crate::typescript::rules::test_runtime::runner_apis::required;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 const DEFAULT: &str = "default";
@@ -133,7 +134,7 @@ impl Apis {
                 _ => specifier.node("imported").and_then(|imported| {
                     imported
                         .name()
-                        .map(|name| name.into_owned())
+                        .map(Cow::into_owned)
                         .or_else(|| string_literal(Some(imported)))
                 }),
             };

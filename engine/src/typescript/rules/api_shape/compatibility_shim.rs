@@ -5,6 +5,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -17,12 +18,7 @@ fn declared_names(declaration: Option<Node>) -> Vec<String> {
     let Some(declaration) = declaration else {
         return Vec::new();
     };
-    let id_name = || {
-        declaration
-            .node("id")
-            .and_then(|id| id.name())
-            .map(|name| name.into_owned())
-    };
+    let id_name = || declaration.node("id").and_then(|id| id.name()).map(Cow::into_owned);
     match declaration.kind() {
         "FunctionDeclaration" | "ClassDeclaration" | "TSTypeAliasDeclaration" | "TSEnumDeclaration" => {
             id_name().into_iter().collect()
@@ -31,7 +27,7 @@ fn declared_names(declaration: Option<Node>) -> Vec<String> {
             .nodes("declarations")
             .into_iter()
             .filter_map(|declarator| declarator.node("id").filter(|id| id.is("Identifier")))
-            .filter_map(|id| id.name().map(|name| name.into_owned()))
+            .filter_map(|id| id.name().map(Cow::into_owned))
             .collect(),
         _ => Vec::new(),
     }
@@ -46,14 +42,14 @@ fn exported_name(specifier: Node) -> String {
     } else {
         exported.text("value")
     };
-    text.map(|name| name.into_owned()).unwrap_or_default()
+    text.map_or_default(Cow::into_owned)
 }
 
 fn local_name(specifier: Node) -> Option<String> {
     specifier
         .node("local")
         .and_then(|local| local.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn is_own_name(specifier: Node) -> bool {
@@ -84,10 +80,7 @@ fn exported_names(exports: &[Node]) -> HashSet<String> {
 
 fn alias_of(declaration: Option<Node>) -> Option<(String, Option<String>)> {
     let declaration = declaration?;
-    let id_name = declaration
-        .node("id")
-        .and_then(|id| id.name())
-        .map(|name| name.into_owned());
+    let id_name = declaration.node("id").and_then(|id| id.name()).map(Cow::into_owned);
     if declaration.is("TSTypeAliasDeclaration") {
         let annotation = unparenthesized_type(declaration.node("typeAnnotation")?);
         let type_name = annotation.node("typeName").filter(|name| name.is("Identifier"));
@@ -96,7 +89,7 @@ fn alias_of(declaration: Option<Node>) -> Option<(String, Option<String>)> {
             && declaration.node("typeParameters").is_none();
         return type_name
             .filter(|_| plain)
-            .map(|name| (id_name.unwrap_or_default(), name.name().map(|name| name.into_owned())));
+            .map(|name| (id_name.unwrap_or_default(), name.name().map(Cow::into_owned)));
     }
     if !declaration.is("VariableDeclaration") {
         return None;
@@ -105,7 +98,7 @@ fn alias_of(declaration: Option<Node>) -> Option<(String, Option<String>)> {
     let [only] = declarators.as_slice() else { return None };
     let id = only.node("id").filter(|id| id.is("Identifier"))?;
     let init = only.node("init").filter(|init| init.is("Identifier"))?;
-    Some((id.name()?.into_owned(), init.name().map(|name| name.into_owned())))
+    Some((id.name()?.into_owned(), init.name().map(Cow::into_owned)))
 }
 
 fn deprecated_blocks(context: &Context) -> Vec<(u32, u32)> {

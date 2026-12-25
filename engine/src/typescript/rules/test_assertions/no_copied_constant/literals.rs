@@ -5,6 +5,7 @@ use super::report::{is_trivial, js_number};
 use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value as Field, View};
+use std::borrow::Cow;
 
 const PATH_CALLS: [&str; 5] = ["mock", "doMock", "unmock", "importActual", "requireActual"];
 const TEST_FUNCTIONS: [&str; 4] = ["it", "test", "describe", "suite"];
@@ -44,7 +45,7 @@ fn bind(names: &mut Vec<(String, Vec<String>)>, imported: String, local: String)
 fn literal_text(node: Option<Node>) -> Option<String> {
     let node = node?;
     match node.kind() {
-        "Literal" => node.text("value").map(|text| text.into_owned()),
+        "Literal" => node.text("value").map(Cow::into_owned),
         "TemplateLiteral" if node.nodes("expressions").is_empty() => cooked(node),
         _ => None,
     }
@@ -61,13 +62,13 @@ fn chain_root(node: Node) -> Option<String> {
         current = match current.kind() {
             "MemberExpression" => current.node("object")?,
             "CallExpression" => current.node("callee")?,
-            "Identifier" => return current.name().map(|name| name.into_owned()),
+            "Identifier" => return current.name().map(Cow::into_owned),
             _ => return None,
         };
     }
 }
 
-fn first_argument_of<'v>(node: Node<'v>) -> Option<Node<'v>> {
+fn first_argument_of(node: Node<'_>) -> Option<Node<'_>> {
     let call = node.parent().filter(|call| call.is("CallExpression"))?;
     (call.list("arguments").first() == Some(&Some(node))).then_some(call)
 }
@@ -147,7 +148,7 @@ fn candidate_of(node: Node) -> Option<Candidate> {
 
 fn key_name(key: Node) -> String {
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned()).unwrap_or_default();
+        return key.name().map_or_default(Cow::into_owned);
     }
     match key.get("value") {
         Field::Number(number) => js_number(number),
@@ -155,7 +156,7 @@ fn key_name(key: Node) -> String {
         Field::Null => "null".to_string(),
         _ => key
             .text("value")
-            .map(|text| text.into_owned())
+            .map(Cow::into_owned)
             .unwrap_or_else(|| "undefined".to_string()),
     }
 }
@@ -184,11 +185,7 @@ fn bound_names(load: Node) -> Vec<(String, Vec<String>)> {
             other => other,
         };
         if let (Some(bound), Some(key)) = (bound.filter(|bound| bound.is("Identifier")), property.node("key")) {
-            bind(
-                &mut names,
-                key_name(key),
-                bound.name().map(|name| name.into_owned()).unwrap_or_default(),
-            );
+            bind(&mut names, key_name(key), bound.name().map_or_default(Cow::into_owned));
         }
     }
     names
@@ -257,7 +254,7 @@ fn imported(statement: Node) -> Option<Loaded> {
     for specifier in specifiers {
         let local = || {
             let name = specifier.node("local").and_then(|local| local.name());
-            name.map(|name| name.into_owned()).unwrap_or_default()
+            name.map_or_default(Cow::into_owned)
         };
         match specifier.kind() {
             "ImportNamespaceSpecifier" => whole = true,
@@ -266,7 +263,7 @@ fn imported(statement: Node) -> Option<Loaded> {
                 None => names.push(("default".to_string(), vec![local()])),
             },
             _ if specifier.text("importKind").as_deref() != Some("type") => {
-                let imported = specifier.node("imported").map(key_name).unwrap_or_default();
+                let imported = specifier.node("imported").map_or_default(key_name);
                 bind(&mut names, imported, local());
             }
             _ => {}

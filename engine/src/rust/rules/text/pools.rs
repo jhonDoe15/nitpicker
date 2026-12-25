@@ -53,8 +53,7 @@ fn is_parallel(view: &View, call: u32) -> bool {
     }
     let function = view
         .field(call, "function")
-        .map(|function| view.text(function))
-        .unwrap_or_default();
+        .map_or_default(|function| view.text(function));
     function.starts_with("rayon::") && PARALLEL_FUNCTIONS.contains(&name)
 }
 

@@ -59,12 +59,11 @@ fn call(context: &Context, node: Node) {
     let Some(receiver) = node.child_by_field_name("object") else {
         return;
     };
-    let simple = match matches!(receiver.kind(), "identifier" | "field_access") {
-        true => {
-            let statement = parent(node).filter(|up| up.kind() != "for_statement").unwrap_or(node);
-            Fix::replace(statement.start_byte(), statement.end_byte(), "")
-        }
-        false => Fix::replace(receiver.end_byte(), node.end_byte(), ""),
+    let simple = if matches!(receiver.kind(), "identifier" | "field_access") {
+        let statement = parent(node).filter(|up| up.kind() != "for_statement").unwrap_or(node);
+        Fix::replace(statement.start_byte(), statement.end_byte(), "")
+    } else {
+        Fix::replace(receiver.end_byte(), node.end_byte(), "")
     };
     let checked = Fix::new()
         .insert(node.start_byte(), "checkState(")

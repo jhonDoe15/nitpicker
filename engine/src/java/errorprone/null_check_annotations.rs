@@ -67,7 +67,7 @@ pub(super) fn element_bit(declaration: Node) -> u16 {
     }
 }
 
-impl<'a> Gate<'a> {
+impl Gate<'_> {
     /// Whether a declaration's annotations make it non-null (`Some(true)`) or nullable (`Some(false)`) for Error Prone.
     pub(super) fn annotated(&self, declaration: Node, declarator: Option<Node>) -> Option<bool> {
         self.annotated_as(declaration, declarator, element_bit(declaration), false)
@@ -84,8 +84,7 @@ impl<'a> Gate<'a> {
         copied: bool,
     ) -> Option<bool> {
         let mut leading: Vec<Node> = modifiers(declaration)
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(children)
             .into_iter()
             .filter(|part| is_annotation(*part))
             .collect();
@@ -199,8 +198,7 @@ impl<'a> Gate<'a> {
         } else if written.kind() == "array_type" {
             let outer = written.child_by_field_name("dimensions");
             for part in outer
-                .map(children)
-                .unwrap_or_default()
+                .map_or_default(children)
                 .into_iter()
                 .take_while(|part| part.kind() != "[")
             {
@@ -237,8 +235,7 @@ fn top_annotations(written: Node) -> Vec<Node> {
         "generic_type" => named_children(written)
             .into_iter()
             .next()
-            .map(top_annotations)
-            .unwrap_or_default(),
+            .map_or_default(top_annotations),
         "scoped_type_identifier" | "annotated_type" => children(written)
             .into_iter()
             .filter(|part| is_annotation(*part))

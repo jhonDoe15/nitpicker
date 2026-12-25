@@ -82,7 +82,7 @@ impl Budget {
             return;
         }
         let ratio = peak.saturating_sub(start).max(BASE / 4) as f64 / raw(&unit.estimate).max(1) as f64;
-        self.scales[unit.kind] = ((self.scales[unit.kind] + ratio) / 2.0).clamp(0.1, 10.0);
+        self.scales[unit.kind] = f64::midpoint(self.scales[unit.kind], ratio).clamp(0.1, 10.0);
     }
 }
 

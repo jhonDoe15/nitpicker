@@ -73,11 +73,11 @@ impl<'v, 'f> Names<'v, 'f> {
         let lets = view
             .below(function)
             .filter(|node| view.kind(*node) == "let_declaration" && view.nodes[*node as usize].end <= before);
-        let named = lets.filter(|node| {
+        let mut named = lets.filter(|node| {
             view.field(*node, "pattern")
                 .is_some_and(|pattern| view.text(pattern) == name)
         });
-        let last = named.last().filter(|node| {
+        let last = named.next_back().filter(|node| {
             !view
                 .children(*node)
                 .iter()
@@ -205,10 +205,10 @@ impl<'v, 'f> Names<'v, 'f> {
             }
             let value = match bound.get(name) {
                 Some(value) => value.clone(),
-                None => match self.value_of(function, name, view.nodes[node as usize].start) {
-                    Some(value) => self.read(function, value, bound, depth + 1)?,
-                    None => return None,
-                },
+                None => {
+                    let value = self.value_of(function, name, view.nodes[node as usize].start)?;
+                    self.read(function, value, bound, depth + 1)?
+                }
             };
             read.push_str(&format!("|{name}={value}"));
         }

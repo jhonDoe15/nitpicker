@@ -10,6 +10,7 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
 use crate::typescript::support::numbers::js_number;
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 /// A piece of the text: its known text, or the runtime value it comes from. A piece can have neither, where an
@@ -55,7 +56,7 @@ pub fn literal_text(leaf: Node) -> Option<String> {
         return None;
     }
     if leaf.get("bigint") != Value::Null {
-        return leaf.text("bigint").map(|text| text.into_owned());
+        return leaf.text("bigint").map(Cow::into_owned);
     }
     match leaf.get("value") {
         Value::Number(number) => Some(js_number(number)),

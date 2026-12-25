@@ -30,8 +30,7 @@ fn static_named(
 ) -> bool {
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     names.contains(&name)
         && parameters.is_none_or(|wanted| wanted == found)
         && receiver_name(context, call, true).is_some_and(|owner| classes.contains(&owner.as_str()))
@@ -183,10 +182,10 @@ fn from_target(
         return;
     }
     for (own, target) in shown.iter().zip(&given) {
-        if let (Type::Variable(name), Type::Class(..) | Type::Array(_)) = (own, target) {
-            if resolved.method.type_parameters.contains(name) {
-                map.insert(name.clone(), target.clone());
-            }
+        if let (Type::Variable(name), Type::Class(..) | Type::Array(_)) = (own, target)
+            && resolved.method.type_parameters.contains(name)
+        {
+            map.insert(name.clone(), target.clone());
         }
     }
 }

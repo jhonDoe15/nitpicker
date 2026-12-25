@@ -32,7 +32,7 @@ pub fn optional_map_unused_value(context: &Context, node: Node) {
     if node.tag() != "method_invocation" || !instance_on_exact_class(context, node, JAVA_OPTIONAL, &["map"]) {
         return;
     }
-    if !parent(node).is_some_and(|up| up.kind() == "expression_statement")
+    if parent(node).is_none_or(|up| up.kind() != "expression_statement")
         || !arguments(node).first().is_some_and(|first| void_compatible(*first))
     {
         return;
@@ -71,13 +71,12 @@ pub fn optional_of_redundant_method(context: &Context, node: Node) {
     }
     let name = node
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let mut fixes = vec![rename_invocation(
         inner,
         if guava { "fromNullable" } else { "ofNullable" },
     )];
-    if !parent(node).is_some_and(|up| up.kind() == "expression_statement") {
+    if parent(node).is_none_or(|up| up.kind() != "expression_statement") {
         match name {
             "orElse" | "orElseGet" | "orElseThrow" | "or" | "orNull" => {
                 if let Some(value) = arguments(inner).first() {

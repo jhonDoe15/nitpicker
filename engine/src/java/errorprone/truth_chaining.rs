@@ -131,10 +131,10 @@ fn find_factory(context: &Context, call: Node) -> Option<(String, String)> {
     }
     let index = context.resolver.index;
     let mut owners = vec![resolved.declaring.clone()];
-    if let Type::Class(subject, _) = &resolved.method.returns {
-        if *subject != resolved.declaring {
-            owners.push(subject.clone());
-        }
+    if let Type::Class(subject, _) = &resolved.method.returns
+        && *subject != resolved.declaring
+    {
+        owners.push(subject.clone());
     }
     let mut found: Vec<(String, String, bool)> = Vec::new();
     for owner in owners {

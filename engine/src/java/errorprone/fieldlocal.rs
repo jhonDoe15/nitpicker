@@ -44,8 +44,7 @@ struct State<'a, 't> {
 
 fn usable_on_local(context: &Context, declaration: Node) -> bool {
     modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
         .all(|annotation| {
@@ -93,7 +92,7 @@ fn collect<'t>(context: &Context, node: Node<'t>, found: &mut Vec<Candidate<'t>>
     }
 }
 
-impl<'a, 't> State<'a, 't> {
+impl<'t> State<'_, 't> {
     fn symbol_of(&self, node: Node<'t>) -> Option<VarSym> {
         let name = match node.kind() {
             "identifier" => self.context.text(node),
@@ -133,13 +132,13 @@ impl<'a, 't> State<'a, 't> {
                     return;
                 };
                 self.inner(right, false, assigned_now);
-                if let Some(symbol) = self.symbol_of(left).filter(|symbol| self.alive.contains(symbol)) {
-                    if depth_ok {
-                        assigned_now.insert(symbol.clone());
-                        let list = self.assigned.entry(symbol).or_default();
-                        if !list.iter().any(|known| known.id() == node.id()) {
-                            list.push(node);
-                        }
+                if let Some(symbol) = self.symbol_of(left).filter(|symbol| self.alive.contains(symbol))
+                    && depth_ok
+                {
+                    assigned_now.insert(symbol.clone());
+                    let list = self.assigned.entry(symbol).or_default();
+                    if !list.iter().any(|known| known.id() == node.id()) {
+                        list.push(node);
                     }
                 }
                 self.inner(left, false, assigned_now);
@@ -175,14 +174,13 @@ impl<'a, 't> State<'a, 't> {
         if matches!(body.kind(), "block" | "constructor_body") {
             for statement in children(body) {
                 let top = statement.kind() == "expression_statement";
-                if top {
-                    if let Some(assign) = named_children(statement)
+                if top
+                    && let Some(assign) = named_children(statement)
                         .into_iter()
                         .find(|part| !part.kind().ends_with("comment"))
-                    {
-                        self.inner(assign, true, &mut assigned_now);
-                        continue;
-                    }
+                {
+                    self.inner(assign, true, &mut assigned_now);
+                    continue;
                 }
                 self.inner(statement, false, &mut assigned_now);
             }
@@ -229,16 +227,17 @@ impl<'a, 't> State<'a, 't> {
             }
             self.in_method = false;
         } else if kind == "identifier" {
-            if !self.in_method && is_variable_use(node) {
-                if let Some(symbol) = self.symbol_of(node) {
-                    self.alive.remove(&symbol);
-                }
+            if !self.in_method
+                && is_variable_use(node)
+                && let Some(symbol) = self.symbol_of(node)
+            {
+                self.alive.remove(&symbol);
             }
         } else if kind == "field_access" {
-            if !self.in_method {
-                if let Some(symbol) = self.symbol_of(node) {
-                    self.alive.remove(&symbol);
-                }
+            if !self.in_method
+                && let Some(symbol) = self.symbol_of(node)
+            {
+                self.alive.remove(&symbol);
             }
             for part in children(node) {
                 self.outer(part);
@@ -253,8 +252,7 @@ impl<'a, 't> State<'a, 't> {
 
 fn annotations_source(context: &Context, declaration: Node) -> String {
     let all: Vec<Node> = modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
         .collect();
@@ -303,7 +301,7 @@ pub fn field_can_be_local(context: &Context, root: Node) {
         let Some(assignments) = state.assigned.get(&candidate.symbol).filter(|list| !list.is_empty()) else {
             continue;
         };
-        let uses = state.uses.get(&candidate.symbol).map(Vec::as_slice).unwrap_or_default();
+        let uses = state.uses.get(&candidate.symbol).map_or_default(Vec::as_slice);
         if uses.iter().all(|usage| is_assignment_target(*usage)) {
             continue;
         }
@@ -322,8 +320,7 @@ fn build_fix(context: &Context, candidate: &Candidate, assignments: &[Node], use
     let declaration = candidate.declaration;
     let kind = declaration
         .child_by_field_name("type")
-        .map(|written| context.text(written))
-        .unwrap_or_default();
+        .map_or_default(|written| context.text(written));
     let annotations = annotations_source(context, declaration);
     let mut fix = Fix::replace(declaration.start_byte(), declaration.end_byte(), "");
     let mut deleted: HashSet<usize> = HashSet::new();

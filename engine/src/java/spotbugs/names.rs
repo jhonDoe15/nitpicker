@@ -62,8 +62,7 @@ pub fn method(context: &Context, class: &str, declaration: Node, outer: Option<&
         let local = holder.filter(|holder| crate::java::javac::declared_locally(*holder));
         shown.extend(
             local
-                .map(|local| context.compiled().local_class_extras(context.resolver, local))
-                .unwrap_or_default()
+                .map_or_default(|local| context.compiled().local_class_extras(context.resolver, local))
                 .iter()
                 .map(|kind| shown_type(context, kind)),
         );
@@ -71,8 +70,7 @@ pub fn method(context: &Context, class: &str, declaration: Node, outer: Option<&
     }
     let name = declaration
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     format!("{owner}.{name}({})", shown.join(", "))
 }
 

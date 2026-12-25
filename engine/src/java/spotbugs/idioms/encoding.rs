@@ -95,7 +95,7 @@ fn null_final(context: &Context, key: &(String, String), flags: u32) -> bool {
         return false;
     }
     let stores = field_stores(context);
-    let values = stores.get(key).map(Vec::as_slice).unwrap_or_default();
+    let values = stores.get(key).map_or_default(Vec::as_slice);
     !values.is_empty() && values.iter().all(|value| unwrap(*value).kind() == "null_literal")
 }
 
@@ -370,12 +370,8 @@ pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
                 .next();
             let package = class
                 .as_deref()
-                .map(|class| names::package_of(&names::binary(context, class)).to_string())
-                .unwrap_or_default();
-            let shown = class
-                .as_deref()
-                .map(|class| names::binary(context, class))
-                .unwrap_or_default();
+                .map_or_default(|class| names::package_of(&names::binary(context, class)).to_string());
+            let shown = class.as_deref().map_or_default(|class| names::binary(context, class));
             let message = format!("Found reliance on default encoding in {}: {called}", method.label);
             let place = format!("function:{called}|{package}@{shown}");
             context.report_listed(

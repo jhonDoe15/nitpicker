@@ -46,8 +46,7 @@ pub fn redundant_override(context: &Context, node: Node) {
     let parameters = formals(node);
     let arguments: Vec<Node> = call
         .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .collect();
@@ -157,7 +156,7 @@ fn declaration_annotations(context: &Context, names: &[String], element: &str) -
 fn body_has_comment(body: Node) -> bool {
     let mut found = false;
     crate::engine::source::walk(body, |part| {
-        found |= matches!(part.kind(), "block_comment" | "line_comment")
+        found |= matches!(part.kind(), "block_comment" | "line_comment");
     });
     found
 }

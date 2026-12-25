@@ -75,7 +75,7 @@ fn identifier_uses<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>, held: Held
     )
 }
 
-fn joined<'s>(parts: Vec<Uses<'s>>) -> Uses<'s> {
+fn joined(parts: Vec<Uses<'_>>) -> Uses<'_> {
     if parts.is_empty() {
         return None;
     }

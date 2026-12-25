@@ -94,7 +94,7 @@ fn matches_call(context: &Context, node: Node, class: &str, names: &[&str]) -> b
     !resolved.method.is_static && context.resolver.index.is_subtype(&owner, class)
 }
 
-fn ultimate_receiver<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn ultimate_receiver(node: Node<'_>) -> Option<Node<'_>> {
     let mut last = None;
     let mut current = node;
     loop {

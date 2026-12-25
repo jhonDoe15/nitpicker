@@ -90,8 +90,7 @@ fn producer<'s>(context: &'s Context, call: Node) -> Option<(String, &'s str)> {
     }
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let imported = || {
         context
             .resolver
@@ -152,8 +151,7 @@ fn immutable_call(context: &Context, call: Node) -> bool {
 
 fn call_name<'s>(context: &'s Context, call: Node) -> &'s str {
     call.child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default()
+        .map_or_default(|name| context.text(name))
 }
 
 /// `c ? first : second` stored in a field. What SpotBugs concludes follows the compiled form more than the meaning,

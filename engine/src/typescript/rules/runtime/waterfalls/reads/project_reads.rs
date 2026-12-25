@@ -7,6 +7,7 @@ use crate::typescript::resolve::{Modules, note_unread, with_side_parsed};
 use crate::typescript::rules::security_values::{defs, is_function_node};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, View};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{LazyLock, Mutex};
@@ -107,7 +108,7 @@ fn imported_name(node: Node) -> Option<String> {
             .node("imported")
             .filter(|imported| imported.is("Identifier"))
             .and_then(|imported| imported.name())
-            .map(|name| name.into_owned()),
+            .map(Cow::into_owned),
         _ => None,
     }
 }

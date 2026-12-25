@@ -18,8 +18,7 @@ pub(super) fn is_public(method: Node) -> bool {
 pub(super) fn formals(method: Node) -> Vec<Node> {
     method
         .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
         .collect()
@@ -85,7 +84,7 @@ fn single_return_of_equals(context: &Context, method: Node) -> bool {
 }
 
 /// The value of a method whose body is one `return`.
-pub fn only_returned<'t>(method: Node<'t>) -> Option<Node<'t>> {
+pub fn only_returned(method: Node<'_>) -> Option<Node<'_>> {
     let all = code_children(method.child_by_field_name("body")?);
     let [only] = all.as_slice() else { return None };
     (only.kind() == "return_statement")
@@ -93,13 +92,13 @@ pub fn only_returned<'t>(method: Node<'t>) -> Option<Node<'t>> {
         .flatten()
 }
 
-fn members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+fn members(class: Node<'_>) -> Vec<Node<'_>> {
     let body = if class.kind() == "class_declaration" {
         class.child_by_field_name("body")
     } else {
         token(class, "class_body")
     };
-    body.map(children).unwrap_or_default()
+    body.map_or_default(children)
 }
 
 pub fn equals_hash_code(context: &Context, node: Node) {
@@ -170,10 +169,10 @@ pub fn equals_using_hash_code(context: &Context, node: Node) {
         return;
     };
     if !equals_declaration(context, method)
-        || !context
+        || context
             .resolver
             .resolve_call(node)
-            .is_some_and(|call| !call.method.is_static)
+            .is_none_or(|call| call.method.is_static)
     {
         return;
     }
@@ -228,19 +227,15 @@ fn is_identifier_use(node: Node, name: &str, context: &Context) -> bool {
 }
 
 fn has_override(context: &Context, method: Node) -> bool {
-    modifiers(method)
-        .map(children)
-        .unwrap_or_default()
-        .into_iter()
-        .any(|part| {
-            matches!(part.kind(), "marker_annotation" | "annotation")
-                && part.child_by_field_name("name").is_some_and(|name| {
-                    context
-                        .resolver
-                        .class_name(part, context.text(name))
-                        .is_some_and(|full| full == "java.lang.Override")
-                })
-        })
+    modifiers(method).map_or_default(children).into_iter().any(|part| {
+        matches!(part.kind(), "marker_annotation" | "annotation")
+            && part.child_by_field_name("name").is_some_and(|name| {
+                context
+                    .resolver
+                    .class_name(part, context.text(name))
+                    .is_some_and(|full| full == "java.lang.Override")
+            })
+    })
 }
 
 fn covariant_fix(context: &Context, method: Node, parameter: Node) -> Fix {

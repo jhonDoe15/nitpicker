@@ -100,7 +100,7 @@ fn is_foreign_owner(owner: Node) -> bool {
         && !(owner.is("Identifier") && NATIVE_OWNERS.contains(&name_or_empty(Some(owner)).as_str()))
 }
 
-fn by_property<'s>(node: Node<'s>) -> Option<Operand<'s>> {
+fn by_property(node: Node<'_>) -> Option<Operand<'_>> {
     let property = if node.flag("computed") {
         String::new()
     } else {
@@ -116,7 +116,7 @@ fn by_property<'s>(node: Node<'s>) -> Option<Operand<'s>> {
     }
 }
 
-fn by_member<'s>(node: Node<'s>) -> Option<Operand<'s>> {
+fn by_member(node: Node<'_>) -> Option<Operand<'_>> {
     let found = by_property(node)?;
     let object = node.node("object")?;
     Some(Operand {
@@ -139,7 +139,7 @@ fn template_step(value: Node) -> Step {
     }
 }
 
-fn call_step<'s>(value: Node<'s>) -> Step<'s> {
+fn call_step(value: Node<'_>) -> Step<'_> {
     let Some(callee) = value.node("callee") else {
         return Step::Found(None);
     };
@@ -152,7 +152,7 @@ fn call_step<'s>(value: Node<'s>) -> Step<'s> {
     Step::Found(path_call(callee).then(|| operand(Kind::Path, true, "")))
 }
 
-fn operand_step<'s>(value: Node<'s>) -> Step<'s> {
+fn operand_step(value: Node<'_>) -> Step<'_> {
     match value.kind() {
         "ChainExpression" => value.node("expression").map_or(Step::Found(None), Step::Next),
         "Identifier" => Step::Found(by_name(&name_or_empty(Some(value)))),

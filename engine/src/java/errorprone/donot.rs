@@ -46,7 +46,7 @@ fn has_constant_body(_context: &Context, method: Node) -> bool {
             let mut found = false;
             walk(above, |part| {
                 found |=
-                    part.kind() == "enum_constant" && children(part).iter().any(|inner| inner.kind() == "class_body")
+                    part.kind() == "enum_constant" && children(part).iter().any(|inner| inner.kind() == "class_body");
             });
             return found;
         }
@@ -181,7 +181,11 @@ const EXACT_GET_CLASS: &[(&str, &str)] = &[
 ];
 
 fn names(call: &Call) -> Vec<String> {
-    call.method.parameters.iter().map(|kind| kind.name()).collect()
+    call.method
+        .parameters
+        .iter()
+        .map(super::super::types::model::Type::name)
+        .collect()
 }
 
 /// The explanation Error Prone lists for a method it cannot annotate, in the order of its table.
@@ -230,8 +234,7 @@ fn third_party(context: &Context, node: Node, call: &Call) -> Option<String> {
     {
         let argument = node
             .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
             .into_iter()
             .find(|part| !part.kind().ends_with("comment"));
         if argument.is_some_and(|argument| argument.kind() != "null_literal") {
@@ -320,7 +323,7 @@ fn value_of(context: &Context, call: &Call) -> String {
         {
             return;
         }
-        for annotation in crate::java::helpers::modifiers(node).map(children).unwrap_or_default() {
+        for annotation in crate::java::helpers::modifiers(node).map_or_default(children) {
             if annotation.kind() != "annotation"
                 || annotation
                     .child_by_field_name("name")
@@ -501,6 +504,5 @@ pub fn do_not_call_use(context: &Context, node: Node) {
     }
     if call.method.detail.annotations.iter().any(|name| name == DO_NOT_CALL) {
         describe(context, node, &call, at);
-        return;
     }
 }

@@ -32,7 +32,7 @@ struct Candidate<'t> {
     usage: Usage,
 }
 
-fn members<'t>(body: Node<'t>) -> Vec<Node<'t>> {
+fn members(body: Node<'_>) -> Vec<Node<'_>> {
     children(body)
         .into_iter()
         .flat_map(|part| {
@@ -70,10 +70,10 @@ fn reference_key(context: &Context, node: Node) -> Option<(String, String)> {
 
 fn mark(candidates: &mut [Candidate], key: &Option<(String, String)>, usage: Usage) {
     let Some(key) = key else { return };
-    if let Some(found) = candidates.iter_mut().find(|candidate| candidate.key == *key) {
-        if found.usage != Usage::Disallowed {
-            found.usage = usage;
-        }
+    if let Some(found) = candidates.iter_mut().find(|candidate| candidate.key == *key)
+        && found.usage != Usage::Disallowed
+    {
+        found.usage = usage;
     }
 }
 
@@ -123,7 +123,7 @@ fn scan(context: &Context, node: Node, candidates: &mut Vec<Candidate>) {
     }
 }
 
-fn type_name_node<'t>(kind: Node<'t>) -> Option<Node<'t>> {
+fn type_name_node(kind: Node<'_>) -> Option<Node<'_>> {
     if kind.kind() == "generic_type" {
         named_children(kind)
             .into_iter()

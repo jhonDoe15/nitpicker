@@ -131,7 +131,12 @@ pub fn pattern_argument<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t
             let class =
                 super::parts::class_of(context, node).filter(|class| class == JAVA_FORMAT || class == ICU_FORMAT)?;
             let call = context.resolver.resolve_constructor(node)?;
-            let listed: Vec<String> = call.method.parameters.iter().map(|kind| kind.name()).collect();
+            let listed: Vec<String> = call
+                .method
+                .parameters
+                .iter()
+                .map(super::super::types::model::Type::name)
+                .collect();
             CONSTRUCTORS
                 .iter()
                 .any(|(owner, parameters)| {
@@ -187,7 +192,7 @@ pub fn duplicate_date_format_field(context: &Context, node: Node) {
     if duplicates.is_empty() {
         return;
     }
-    duplicates.sort();
+    duplicates.sort_unstable();
     let listed: Vec<String> = duplicates.iter().map(|found| format!("'{found}'")).collect();
     let description = if listed.len() > 1 {
         format!("the fields [{}]", listed.join(", "))

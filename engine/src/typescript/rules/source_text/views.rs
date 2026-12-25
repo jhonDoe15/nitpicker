@@ -8,6 +8,7 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::temp_staging::{find_variable, resolve_from};
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -62,11 +63,7 @@ pub fn regex_pattern(scopes: &Scopes, node: Node) -> Option<String> {
     if target.is("Literal")
         && let Value::Node(regex) = target.get("regex")
     {
-        return target
-            .view
-            .at(regex)
-            .text("pattern")
-            .map(|pattern| pattern.into_owned());
+        return target.view.at(regex).text("pattern").map(Cow::into_owned);
     }
     reg_exp_argument(target)
 }
@@ -112,7 +109,7 @@ fn path_text(node: Option<Node>) -> Option<String> {
     if let Some(template) = last.filter(|last| last.is("TemplateLiteral")) {
         let quasi = template.nodes("quasis").last().copied()?;
         return match quasi.get("value") {
-            Value::Node(index) => quasi.view.at(index).text("cooked").map(|cooked| cooked.into_owned()),
+            Value::Node(index) => quasi.view.at(index).text("cooked").map(Cow::into_owned),
             _ => None,
         };
     }

@@ -7,6 +7,7 @@ use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value, View};
 pub use crate::typescript::rules::writes::syntax::{member_name, static_key, string_value, unwrapped};
+use std::borrow::Cow;
 
 const MAX_RESOLVE_DEPTH: usize = 8;
 const SPREAD_ROUNDS: usize = 8;
@@ -98,9 +99,7 @@ pub fn variable_of(scopes: &Scopes, identifier: Node) -> Option<oxc_semantic::Sy
 /// `findVariable(...)?.defs`: the definitions of the variable a name has where the node is, in ESLint's order: a
 /// function's parameters before its type parameters, the rest as declared.
 pub fn defs<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Vec<Def<'s>> {
-    let mut found = variable_of(scopes, identifier)
-        .map(|variable| scopes.defs(variable))
-        .unwrap_or_default();
+    let mut found = variable_of(scopes, identifier).map_or_default(|variable| scopes.defs(variable));
     found.sort_by_key(|definition| (definition.kind != DefKind::Parameter, definition.name.start()));
     found
 }
@@ -226,7 +225,7 @@ pub fn property_named<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>, name:
 pub fn last_name(callee: Node) -> Option<String> {
     let target = unwrapped(callee);
     if target.is("Identifier") {
-        return target.name().map(|name| name.into_owned());
+        return target.name().map(Cow::into_owned);
     }
     if target.is("MemberExpression") {
         member_name(target)

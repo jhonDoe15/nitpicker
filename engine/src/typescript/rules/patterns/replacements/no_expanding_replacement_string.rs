@@ -16,7 +16,7 @@ fn message(method: &str, value: &str) -> String {
     )
 }
 
-fn replacement_of<'v>(call: Node<'v>) -> Option<(Node<'v>, Node<'v>, String)> {
+fn replacement_of(call: Node<'_>) -> Option<(Node<'_>, Node<'_>, String)> {
     let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
     let method = callee_name(callee).filter(|method| method == "replace" || method == "replaceAll")?;
     let arguments = call.nodes("arguments");

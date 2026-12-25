@@ -7,6 +7,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_checks::fixed_sleep::numbers::constant_number;
 use crate::typescript::rules::whole_lists::references_of;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const GROWING: [&str; 4] = ["add", "push", "splice", "unshift"];
@@ -27,7 +28,7 @@ pub fn is_named_constant(node: Node) -> bool {
     let name = if node.is("MemberExpression") {
         member_name(node)
     } else {
-        node.name().map(|name| name.into_owned())
+        node.name().map(Cow::into_owned)
     };
     name.is_some_and(|name| CONSTANT.is_match(&name))
 }
@@ -72,8 +73,7 @@ fn is_counted_loop<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
     let counters = node
         .node("init")
         .filter(|init| init.is("VariableDeclaration"))
-        .map(|init| init.nodes("declarations"))
-        .unwrap_or_default();
+        .map_or_default(|init| init.nodes("declarations"));
     let conditions = conditions_of(node.node("test"));
     counters.iter().any(|counter| {
         conditions
@@ -99,9 +99,7 @@ fn growth_of<'s>(scopes: &Scopes<'_, 's>, declared: Option<Node<'s>>, identifier
     if name == "splice" && arguments.len() <= REMOVED_ONLY {
         return None;
     }
-    let outside: Vec<Node> = declared
-        .map(|declared| declared.ancestors().collect())
-        .unwrap_or_default();
+    let outside: Vec<Node> = declared.map_or_default(|declared| declared.ancestors().collect());
     let around: Vec<Node> = call
         .ancestors()
         .filter(|ancestor| !outside.contains(ancestor))

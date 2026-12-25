@@ -229,5 +229,5 @@ pub fn begun_on(file: &File, call: u32) -> Option<u32> {
 
 pub fn function_name(view: &View, node: u32) -> String {
     let name = outer_function(view, node).and_then(|function| view.field(function, "name"));
-    name.map(|name| view.text(name).to_string()).unwrap_or_default()
+    name.map_or_default(|name| view.text(name).to_string())
 }

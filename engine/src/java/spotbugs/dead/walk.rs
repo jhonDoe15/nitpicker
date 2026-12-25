@@ -51,23 +51,20 @@ impl<'a> Walker<'_, 'a> {
                 let ty = resource
                     .child_by_field_name("type")
                     .and_then(|written| self.context.resolver.type_node(written));
-                match resource.child_by_field_name("name") {
-                    Some(name) => {
-                        let index = self.declare(resource, name, ty, Kind::Resource);
-                        self.scope.pop();
-                        value.into_iter().for_each(|value| self.expression(value));
-                        self.scope.push((self.layout.vars[index].name.clone(), Some(index)));
-                        let slot = self.layout.vars[index].slot;
-                        self.count(slot, false);
-                    }
-                    None => {
-                        let parts = named_children(resource);
-                        parts.iter().for_each(|part| self.expression(*part));
-                        let copy = self.hide(1);
-                        self.count(copy[0], false);
-                        if let Some(last) = parts.last() {
-                            self.layout.hidden.insert(last.id(), copy);
-                        }
+                if let Some(name) = resource.child_by_field_name("name") {
+                    let index = self.declare(resource, name, ty, Kind::Resource);
+                    self.scope.pop();
+                    value.into_iter().for_each(|value| self.expression(value));
+                    self.scope.push((self.layout.vars[index].name.clone(), Some(index)));
+                    let slot = self.layout.vars[index].slot;
+                    self.count(slot, false);
+                } else {
+                    let parts = named_children(resource);
+                    parts.iter().for_each(|part| self.expression(*part));
+                    let copy = self.hide(1);
+                    self.count(copy[0], false);
+                    if let Some(last) = parts.last() {
+                        self.layout.hidden.insert(last.id(), copy);
                     }
                 }
             }
@@ -107,7 +104,9 @@ impl<'a> Walker<'_, 'a> {
             let ends = body
                 .into_iter()
                 .chain(clauses.iter().filter_map(|clause| clause.child_by_field_name("body")));
-            let copies: u32 = ends.map(|end| super::slots::completes(end) as u32 + exits(end)).sum();
+            let copies: u32 = ends
+                .map(|end| u32::from(super::slots::completes(end)) + exits(end))
+                .sum();
             self.times *= 1 + copies;
             // A `return` with a value, when nothing else enters the `finally` body, is stored in a temporary first:
             // the only copy of the body javac then lays out (besides the handler's) starts one slot later.
@@ -135,7 +134,7 @@ impl<'a> Walker<'_, 'a> {
         condition.into_iter().for_each(|condition| self.expression(condition));
         let selector = condition.and_then(|condition| self.context.resolver.type_of(condition));
         let body = node.child_by_field_name("body");
-        let cases: Vec<Node> = body.map(named_children).unwrap_or_default();
+        let cases: Vec<Node> = body.map_or_default(named_children);
         let patterns = cases.iter().any(|case| {
             children(*case)
                 .into_iter()
@@ -161,9 +160,9 @@ impl<'a> Walker<'_, 'a> {
                 "switch_block_statement_group" => {
                     for part in named_children(case) {
                         if part.kind() == "switch_label" {
-                            self.hoist(part)
+                            self.hoist(part);
                         } else {
-                            self.statement(part)
+                            self.statement(part);
                         }
                     }
                 }
@@ -251,7 +250,7 @@ impl<'a> Walker<'_, 'a> {
                         children(part)
                             .into_iter()
                             .filter(|inner| inner.kind() == "identifier")
-                            .last()
+                            .next_back()
                     };
                     let name = if pattern {
                         last()
@@ -305,10 +304,10 @@ impl<'a> Walker<'_, 'a> {
             "lambda_expression" | "class_body" => return self.foreign(node),
             "switch_expression" => return self.switch(node),
             "identifier" => {
-                if crate::java::javac::locals::is_use(node) {
-                    if let Some(var) = self.lookup(node) {
-                        self.layout.uses.insert(node.id(), var);
-                    }
+                if crate::java::javac::locals::is_use(node)
+                    && let Some(var) = self.lookup(node)
+                {
+                    self.layout.uses.insert(node.id(), var);
                 }
                 return;
             }

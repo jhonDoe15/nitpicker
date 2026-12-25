@@ -53,14 +53,11 @@ pub fn check(doc: &Doc, report: &mut Report) {
                     Some(inner) => (&mut types, inner),
                     None => (&mut parameters, tag.arg.as_str()),
                 };
-                match names.0.iter().position(|name| name == names.1) {
-                    Some(at) => {
-                        names.0.remove(at);
-                    }
-                    None => {
-                        let message = format!("Unused @param tag for '{}'.", tag.arg);
-                        report.at(tag.line, Some(tag.col), &rule, message);
-                    }
+                if let Some(at) = names.0.iter().position(|name| name == names.1) {
+                    names.0.remove(at);
+                } else {
+                    let message = format!("Unused @param tag for '{}'.", tag.arg);
+                    report.at(tag.line, Some(tag.col), &rule, message);
                 }
             }
             "return" if void => report.at(tag.line, None, &rule, "Unused Javadoc tag.".to_string()),

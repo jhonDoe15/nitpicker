@@ -273,7 +273,7 @@ fn in_loop(node: Node) -> bool {
 }
 
 fn in_finally(node: Node) -> bool {
-    std::iter::successors(Some(node), |current| current.parent()).any(|current| {
+    std::iter::successors(Some(node), Node::parent).any(|current| {
         current
             .parent()
             .is_some_and(|parent| parent.is("TryStatement") && parent.node("finalizer") == Some(current))

@@ -197,7 +197,7 @@ fn made_of_run(context: &Context, value: Node) -> bool {
 /// useless when it was only changed before. A store in a branch or loop of its own does not count.
 fn replaced(context: &Context, name: &str, value: Node) -> usize {
     let block = parent(value).and_then(parent).and_then(parent);
-    let statements = block.map(named_children).unwrap_or_default();
+    let statements = block.map_or_default(named_children);
     let store = statements
         .into_iter()
         .filter(|statement| statement.start_byte() > value.start_byte() && statement.kind() == "expression_statement")
@@ -209,7 +209,7 @@ fn replaced(context: &Context, name: &str, value: Node) -> usize {
             let right = assignment.child_by_field_name("right")?;
             let mut reads = false;
             walk(right, |part| {
-                reads |= part.kind() == "identifier" && context.text(part) == name
+                reads |= part.kind() == "identifier" && context.text(part) == name;
             });
             let plain = assignment
                 .child_by_field_name("operator")
@@ -331,17 +331,17 @@ fn collect<'a>(
             declared.extend(name.map(|name| context.text(name).to_string()));
             let local = parent(node).filter(|holder| holder.kind() == "local_variable_declaration");
             let direct = local.and_then(parent).is_some_and(|holder| holder.kind() == "block");
-            if let (Some(name), Some(value), true) = (name, node.child_by_field_name("value"), direct) {
-                if tracked_value(context, local.unwrap_or(node), value) || made_of_run(context, value) {
-                    declarations.push((context.text(name).to_string(), value));
-                }
+            if let (Some(name), Some(value), true) = (name, node.child_by_field_name("value"), direct)
+                && (tracked_value(context, local.unwrap_or(node), value) || made_of_run(context, value))
+            {
+                declarations.push((context.text(name).to_string(), value));
             }
         }
         "assignment_expression" => {
-            if let Some((name, value)) = first_store(context, member, node) {
-                if tracked_value(context, node, value) || made_of_run(context, value) {
-                    declarations.push((name, value));
-                }
+            if let Some((name, value)) = first_store(context, member, node)
+                && (tracked_value(context, node, value) || made_of_run(context, value))
+            {
+                declarations.push((name, value));
             }
         }
         "enhanced_for_statement" => {

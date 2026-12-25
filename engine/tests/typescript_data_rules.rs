@@ -120,7 +120,7 @@ fn data_rule_options_report_what_the_eslint_rules_report() {
                 let path = fixtures.join(variant).join(&name);
                 lines.push(
                     std::iter::once(format!("{}\t{variant}/{name}", path.display()))
-                        .chain(settings.iter().map(|setting| setting.to_string()))
+                        .chain(settings.iter().map(ToString::to_string))
                         .collect::<Vec<_>>()
                         .join("\t"),
                 );

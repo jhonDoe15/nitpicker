@@ -85,14 +85,12 @@ pub(in super::super) fn assignment(text: &str, at: usize) -> Option<Assignment> 
         .iter()
         .position(|&c| c == '[')
         .filter(|&bracket| bracket > 0 && bracket < name_end)
-    {
-        if chars[..=at]
+        && chars[..=at]
             .iter()
             .rposition(|&c| c == ']')
             .is_some_and(|close| close > bracket)
-        {
-            name_end = bracket;
-        }
+    {
+        name_end = bracket;
     }
     let name: String = chars[..name_end].iter().collect();
     let rest = &chars[at + 1..];

@@ -202,15 +202,14 @@ pub fn is_option(view: &View, ty: u32) -> bool {
 
 fn name_of(view: &View, node: u32) -> String {
     view.field(node, "name")
-        .map(|name| view.text(name))
-        .unwrap_or_default()
+        .map_or_default(|name| view.text(name))
         .to_string()
 }
 
 fn container(view: &View, node: u32) -> Container {
     let body = view.field(node, "body");
     let body = if view.kind(node) == "enum_item" {
-        Body::Enum(body.map(|list| variants(view, list)).unwrap_or_default())
+        Body::Enum(body.map_or_default(|list| variants(view, list)))
     } else {
         Body::Struct(shape(view, body))
     };

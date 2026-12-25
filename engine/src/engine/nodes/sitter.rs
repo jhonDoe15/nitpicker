@@ -12,7 +12,7 @@ pub fn code_children(node: Node) -> Vec<Node> {
 }
 
 /// The parent, its parent and so on up to the root.
-pub fn ancestors<'t>(node: Node<'t>) -> impl Iterator<Item = Node<'t>> {
+pub fn ancestors(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
     std::iter::successors(parent(node), |above| parent(*above))
 }
 

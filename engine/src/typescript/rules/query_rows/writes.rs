@@ -8,6 +8,7 @@ use crate::typescript::rules::stale_retries::receivers::{is_repository_like, rec
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::syntax::{member_name, static_key, unwrapped};
+use std::borrow::Cow;
 
 pub const UPDATE: &str = "update";
 pub const DELETE: &str = "delete";
@@ -45,7 +46,7 @@ fn callee_name(call: Node) -> Option<String> {
         return member_name(callee);
     }
     if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         None
     }
@@ -59,9 +60,7 @@ fn receiver_of(call: Node) -> Option<Node> {
 }
 
 fn receiver_path(call: Node) -> String {
-    receiver_of(call)
-        .map(|receiver| receiver_names(receiver).join("."))
-        .unwrap_or_default()
+    receiver_of(call).map_or_default(|receiver| receiver_names(receiver).join("."))
 }
 
 fn sink_of(read: Node) -> Option<Node> {

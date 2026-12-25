@@ -8,6 +8,7 @@ use crate::typescript::rules::support::view::{Node, Value};
 use bindings::{Lookup, api_name, is_module_load};
 use oxc_semantic::SymbolId;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "require-compiler-file-name";
@@ -68,14 +69,14 @@ fn has_file_name_in_scope(scopes: &Scopes, call: Node) -> bool {
 fn property_key(property: Node) -> Option<String> {
     let key = property.node("key")?;
     if key.is("Identifier") && !property.flag("computed") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     if !key.is("Literal") {
         return None;
     }
     let text = matches!(key.get("value"), Value::Text(..));
     Some(if text {
-        key.text("value").map_or_else(String::new, |text| text.into_owned())
+        key.text("value").map_or_else(String::new, Cow::into_owned)
     } else {
         String::new()
     })

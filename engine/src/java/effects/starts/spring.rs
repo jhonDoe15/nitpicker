@@ -102,9 +102,10 @@ pub(crate) fn proxied(program: &Program, call: &Call) -> bool {
         return false;
     }
     let reference = flow.call(call.index).is_none();
-    let value = match reference {
-        true => flow.operands(call.index).first().copied(),
-        false => flow.receiver(call.index),
+    let value = if reference {
+        flow.operands(call.index).first().copied()
+    } else {
+        flow.receiver(call.index)
     };
     let receiver = Origins::new(flow).identity(value);
     let own = flow.def().access & ACC_STATIC == 0 && receiver.parameters.contains(0);
@@ -136,9 +137,9 @@ pub fn detached(program: &Program, pools: &Pools, call: &Call) -> Option<Vec<Sta
     let start = |(executor, task): (String, String)| {
         let pool = pools.asynchronous(&executor);
         Start {
+            pool,
             returned,
             waited,
-            pool,
             ..Start::new("async", executor, task)
         }
     };
@@ -181,24 +182,21 @@ pub(super) fn published(program: &Program, summaries: &Summaries, known: &Known,
         let apart = asynchronous(program, &listener.owner, method)
             .map(|executor| (known.pools.asynchronous(&executor), executor))
             .filter(|(pool, _)| pool.size != Size::Inline);
-        let inner = match apart {
-            Some((pool, executor)) => {
-                let task = program::key(owner, &method.name, &method.desc);
-                started(
-                    vec![Start {
-                        pool,
-                        ..Start::new("listener", executor, task)
-                    }],
-                    &handler,
-                )
+        let inner = if let Some((pool, executor)) = apart {
+            let task = program::key(owner, &method.name, &method.desc);
+            started(
+                vec![Start {
+                    pool,
+                    ..Start::new("listener", executor, task)
+                }],
+                &handler,
+            )
+        } else {
+            let mut inner = summaries.of(program, owner, &method.name, &method.desc);
+            for (_, path) in &mut inner.0 {
+                *path = Rc::new(std::iter::once(handler.clone()).chain(path.iter().cloned()).collect());
             }
-            None => {
-                let mut inner = summaries.of(program, owner, &method.name, &method.desc);
-                for (_, path) in &mut inner.0 {
-                    *path = Rc::new(std::iter::once(handler.clone()).chain(path.iter().cloned()).collect());
-                }
-                inner
-            }
+            inner
         };
         for (kind, path) in inner.0 {
             let Some(mut start) = Start::decode(&kind) else {

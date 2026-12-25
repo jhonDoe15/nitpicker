@@ -72,9 +72,7 @@ fn manifest_at(directory: &str) -> Option<Manifest> {
     if std::fs::metadata(&file).is_err() {
         return None;
     }
-    let text = std::fs::read(&file)
-        .map(|bytes| crate::engine::encoding::typescript_lossy(&bytes))
-        .unwrap_or_default();
+    let text = std::fs::read(&file).map_or_default(|bytes| crate::engine::encoding::typescript_lossy(&bytes));
     let Some(value @ Json::Object(..)) = parse(&text) else {
         return Some(Manifest { file, names: None });
     };
@@ -119,8 +117,7 @@ fn manifests_above(directory: &str) -> Vec<Manifest> {
 fn is_migration_entry(root: &str, directory: &str, name: &str) -> bool {
     let relative = directory
         .strip_prefix(root)
-        .map(|rest| rest.trim_start_matches('/'))
-        .unwrap_or(directory);
+        .map_or(directory, |rest| rest.trim_start_matches('/'));
     let relative = if relative.is_empty() {
         name.to_string()
     } else {

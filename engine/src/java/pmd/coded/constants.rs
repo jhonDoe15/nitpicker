@@ -179,15 +179,14 @@ fn outside(ctx: &Ctx, access: u32) -> Option<(Const, bool)> {
     let source = ctx.tree.nodes[access as usize].source?;
     let resolver = ctx.machine.resolver;
     let name = ctx.text(access, "Name");
-    let field = match ctx.name(access) {
-        "VariableAccess" => match resolver.binding(source, &name)? {
+    let field = if ctx.name(access) == "VariableAccess" {
+        match resolver.binding(source, &name)? {
             Binding::Field(_, _, field) => field,
             Binding::Local(_) => return None,
-        },
-        _ => {
-            let owner = ctx.type_of(ctx.nth(access, 0)?)?;
-            resolver.index.field(&owner.erased().name(), &name)?.1
         }
+    } else {
+        let owner = ctx.type_of(ctx.nth(access, 0)?)?;
+        resolver.index.field(&owner.erased().name(), &name)?.1
     };
     use crate::java::types::model::Type;
     let found = match (&field.constant, field.number, &field.kind) {

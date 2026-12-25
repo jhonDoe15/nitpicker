@@ -55,7 +55,7 @@ pub fn is_relational(compare: &BinaryExpression) -> bool {
 }
 
 /// Whether the size of a place is taken anywhere in an expression.
-pub fn measures<'b>(sources: &Sources<'b>, expression: &Expression, place: &Place) -> bool {
+pub fn measures(sources: &Sources<'_>, expression: &Expression, place: &Place) -> bool {
     sources.nodes.within(expression.span()).any(|(_, kind)| match kind {
         AstKind::StaticMemberExpression(member) => {
             is_measure(&member.property.name) && sources.place(&member.object).as_ref() == Some(place)
@@ -164,20 +164,17 @@ impl Lengths {
 
     /// Whether what has arrived of a place is compared with a length from the data.
     pub fn awaits<'b>(&self, sources: &Sources<'b>, place: &Place) -> bool {
-        sources
-            .index
-            .comparisons
-            .iter()
-            .any(|compare| match is_relational(compare) {
-                true => {
-                    let met = |arrived: &'b Expression<'b>, needed: &'b Expression<'b>| {
-                        measures(sources, arrived, place)
-                            && !measures(sources, needed, place)
-                            && self.is_length(sources, needed)
-                    };
-                    met(&compare.left, &compare.right) || met(&compare.right, &compare.left)
-                }
-                _ => false,
-            })
+        sources.index.comparisons.iter().any(|compare| {
+            if is_relational(compare) {
+                let met = |arrived: &'b Expression<'b>, needed: &'b Expression<'b>| {
+                    measures(sources, arrived, place)
+                        && !measures(sources, needed, place)
+                        && self.is_length(sources, needed)
+                };
+                met(&compare.left, &compare.right) || met(&compare.right, &compare.left)
+            } else {
+                false
+            }
+        })
     }
 }

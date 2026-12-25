@@ -6,6 +6,7 @@ use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-truncating-pair-split";
@@ -47,8 +48,7 @@ fn pattern_name(element: Option<Node>) -> String {
     target
         .filter(|target| target.is("Identifier"))
         .and_then(|target| target.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
+        .map_or_default(Cow::into_owned)
 }
 
 fn is_truncating_pattern(pattern: Node) -> bool {

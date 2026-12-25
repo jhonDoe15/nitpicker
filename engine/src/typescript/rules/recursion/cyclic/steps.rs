@@ -56,7 +56,7 @@ fn chain_step(types: &mut Types, expression: &At, scope: &Scope) -> Option<Strin
     let mut current = unwrap(expression);
     loop {
         if current.is(kind::PROPERTY_ACCESS_EXPRESSION) {
-            names.push(current.child("name").map(|name| name.text()).unwrap_or_default());
+            names.push(current.child("name").map_or_default(|name| name.text()));
         }
         let access = current.is(kind::PROPERTY_ACCESS_EXPRESSION) || current.is(kind::ELEMENT_ACCESS_EXPRESSION);
         match current.child("expression").filter(|_| access) {

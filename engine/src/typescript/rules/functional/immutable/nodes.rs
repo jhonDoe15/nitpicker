@@ -156,8 +156,7 @@ impl Walker<'_> {
             None => self.types.override_text(kind),
             Some(node) => self
                 .table(node)
-                .map(|table| table.node_text(node.index).to_string())
-                .unwrap_or_default(),
+                .map_or_default(|table| table.node_text(node.index).to_string()),
         };
         names.extend(type_name_of(&text).map(str::to_string));
         names.push(text);
@@ -177,8 +176,7 @@ impl Walker<'_> {
         let declarations = self
             .types
             .symbol(kind)
-            .map(|symbol| symbol.declarations.clone())
-            .unwrap_or_default();
+            .map_or_default(|symbol| symbol.declarations.clone());
         declarations.is_empty()
             || declarations
                 .iter()

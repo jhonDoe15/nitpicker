@@ -311,7 +311,7 @@ fn written(file: &SourceFile, declaration: Node, binary: &str, class: &CompiledC
                     .iter()
                     .any(|method| method.name == "<init>" && method.generated) =>
         {
-            members.constructors = 1
+            members.constructors = 1;
         }
         "enum_declaration" => {}
         "record_declaration" => {

@@ -9,7 +9,7 @@ use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
 
-fn class_body<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn class_body(node: Node<'_>) -> Option<Node<'_>> {
     match node.tag() {
         "class_declaration" | "record_declaration" | "enum_declaration" | "enum_constant" => {
             node.child_by_field_name("body")
@@ -19,7 +19,7 @@ fn class_body<'t>(node: Node<'t>) -> Option<Node<'t>> {
     }
 }
 
-fn fields_of<'t>(body: Node<'t>) -> Vec<Node<'t>> {
+fn fields_of(body: Node<'_>) -> Vec<Node<'_>> {
     let mut found = Vec::new();
     for member in children(body) {
         match member.kind() {
@@ -75,8 +75,7 @@ pub fn hiding_field(context: &Context, node: Node) {
         for (declaration, declarator) in own {
             let name = declarator
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             let hidden = parent_info
                 .fields
                 .iter()
@@ -303,14 +302,12 @@ fn container_of_urls(context: &Context, node: Node) -> bool {
         ("java.util.Map", 0),
         ("com.google.common.collect.BiMap", 1),
     ] {
-        if let Type::Class(name, _) = &kind {
-            if index.is_subtype(name, container) {
-                if let Some(arguments) = index.arguments_as(&kind, container) {
-                    if is_url(arguments.get(at)) {
-                        return true;
-                    }
-                }
-            }
+        if let Type::Class(name, _) = &kind
+            && index.is_subtype(name, container)
+            && let Some(arguments) = index.arguments_as(&kind, container)
+            && is_url(arguments.get(at))
+        {
+            return true;
         }
     }
     false
@@ -324,8 +321,7 @@ pub fn url_equals_hash_code(context: &Context, node: Node) {
         "method_invocation" => {
             let name = node
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             let builder = name == "build"
                 && (context
                     .resolver
@@ -450,7 +446,7 @@ pub fn unused_type_parameter(context: &Context, node: Node) {
         "class_declaration"
             if crate::java::helpers::has_modifier(node, "final") && !skipped_by_outer(context, node) =>
         {
-            handle_parameters(context, node, node)
+            handle_parameters(context, node, node);
         }
         "record_declaration" if !skipped_by_outer(context, node) => handle_parameters(context, node, node),
         "method_declaration" | "constructor_declaration" => {

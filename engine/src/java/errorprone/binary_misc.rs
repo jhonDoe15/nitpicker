@@ -64,7 +64,7 @@ pub fn bad_shift_amount(context: &Context, node: Node) {
         return;
     };
     let amount = value as i32;
-    if !(amount < 0 || amount > 31)
+    if (0..=31).contains(&amount)
         || !matches!(
             context.resolver.type_of(left),
             Some(Type::Primitive("int" | "byte" | "short" | "char"))

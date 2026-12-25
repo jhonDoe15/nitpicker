@@ -95,7 +95,7 @@ fn parameters(sites: &[(Option<Key>, Site, bool)], guard: u8, answering: bool) -
     }
 }
 
-fn find<'a>(root: Node<'a>, (start, end, kind): (usize, usize, u16)) -> Option<Node<'a>> {
+fn find(root: Node<'_>, (start, end, kind): (usize, usize, u16)) -> Option<Node<'_>> {
     let mut node = root.descendant_for_byte_range(start, end)?;
     while node.kind_id() != kind || node.start_byte() != start || node.end_byte() != end {
         node = node.up()?;

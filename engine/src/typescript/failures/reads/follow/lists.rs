@@ -187,7 +187,7 @@ impl<'b> Run<'_, 'b> {
     /// The list says which items are meant, and not which ones are to stay.
     fn picks(&self, id: oxc_semantic::NodeId, call: Span) -> bool {
         let nodes = self.nodes.semantic.nodes();
-        let above = nodes.ancestors(id).map(|above| above.kind());
+        let above = nodes.ancestors(id).map(oxc_semantic::AstNode::kind);
         let mut inside = above.take_while(|kind| oxc_span::GetSpan::span(kind) != call);
         !inside.any(|kind| match kind {
             AstKind::ObjectProperty(property) => KEEPS.iter().any(|name| property.key.is_specific_static_name(name)),

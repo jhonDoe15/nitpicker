@@ -228,10 +228,8 @@ pub fn redundant_control_flow(context: &Context, node: Node) {
                 return;
             }
             "switch_block_statement_group" | "switch_rule" => return,
-            "block" => {
-                if code_children(holder).last().is_none_or(|end| end.id() != last.id()) {
-                    return;
-                }
+            "block" if code_children(holder).last().is_none_or(|end| end.id() != last.id()) => {
+                return;
             }
             _ => {}
         }
@@ -302,8 +300,7 @@ pub fn loop_over_char_array(context: &Context, node: Node) {
         let source = context.text(receiver);
         let variable = node
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         let text = format!("for (int i = 0; i < {source}.length(); i++) {{ char {variable} = {source}.charAt(i);");
         fixes.push(Fix::replace(node.start_byte(), first.start_byte(), text));
     }

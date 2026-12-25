@@ -47,16 +47,15 @@ impl Product<'_> {
                     continue;
                 }
                 let key = (*left_to, *right_to);
-                let target = match self.ids.get(&key) {
-                    Some(known) => *known,
-                    None => {
-                        if self.pairs.len() > limit {
-                            return Err(fail);
-                        }
-                        self.ids.insert(key, self.pairs.len());
-                        self.pairs.push(key);
-                        self.pairs.len() - 1
+                let target = if let Some(known) = self.ids.get(&key) {
+                    *known
+                } else {
+                    if self.pairs.len() > limit {
+                        return Err(fail);
                     }
+                    self.ids.insert(key, self.pairs.len());
+                    self.pairs.push(key);
+                    self.pairs.len() - 1
                 };
                 match out.iter_mut().find(|(at, _)| *at == target) {
                     Some((_, ranges)) => *ranges = merge(ranges, &shared.ranges),

@@ -43,7 +43,7 @@ fn ends(node: Node) -> bool {
         "block" => children(node)
             .into_iter()
             .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
-            .last()
+            .next_back()
             .is_some_and(ends),
         "if_statement" => {
             named(node, "consequence")

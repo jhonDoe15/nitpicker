@@ -198,7 +198,7 @@ fn apply(context: &Context, state: &mut State, step: Node) {
             );
         }
         "update_expression" => {
-            if let Some(operand) = children(step).into_iter().find(|part| part.is_named()) {
+            if let Some(operand) = children(step).into_iter().find(Node::is_named) {
                 target(context, state, unwrap(operand), None);
             }
         }
@@ -274,17 +274,16 @@ pub fn verdicts<'t>(context: &Context, graph: &Cfg<'t>) -> (Vec<Verdict<'t>>, Ha
             match &graph.blocks[block].exit {
                 Exit::End => {}
                 Exit::Jump(to) => next.push((*to, Some(state.clone()))),
-                Exit::Branch(node, holds, fails) => match test(context, *node) {
-                    Some(parsed) => {
+                Exit::Branch(node, holds, fails) => {
+                    if let Some(parsed) = test(context, *node) {
                         let (yes, no, _) = judge(context, &state, &parsed, *node, Some(block));
                         next.push((*holds, yes));
                         next.push((*fails, no));
-                    }
-                    None => {
+                    } else {
                         next.push((*holds, Some(state.clone())));
                         next.push((*fails, Some(state.clone())));
                     }
-                },
+                }
                 Exit::Any(all) => next.extend(all.iter().map(|to| (*to, Some(state.clone())))),
             }
             for catch in graph.blocks[block].catches.iter().flatten() {

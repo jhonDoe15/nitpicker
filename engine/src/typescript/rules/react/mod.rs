@@ -26,6 +26,7 @@ use super::Rule;
 use crate::typescript::rules::io_loops::batch::loops::descendants_within;
 pub use crate::typescript::rules::support::nodes::name_of;
 pub use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
+use std::borrow::Cow;
 
 use crate::typescript::rules::loop_repeats::names::pattern_names;
 use crate::typescript::rules::security_values::{defs, variable_of};
@@ -74,7 +75,7 @@ pub fn string_of(node: Node) -> Option<String> {
     if !node.is("Literal") || !matches!(value, Value::Text(..)) {
         return None;
     }
-    node.view.text(value).map(|text| text.into_owned())
+    node.view.text(value).map(Cow::into_owned)
 }
 
 /// `memberName` of test-code-analysis: a plain property name, or the string a computed literal key holds.

@@ -11,6 +11,7 @@ use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::strings::is_space;
 use oxc_ast::Comment;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -128,14 +129,14 @@ fn uses_stage(scopes: &Scopes, call: Node) -> bool {
 
 fn scope_name(scope: Node) -> Option<String> {
     if scope.is("FunctionDeclaration") {
-        return scope.node("id").and_then(|id| id.name()).map(|name| name.into_owned());
+        return scope.node("id").and_then(|id| id.name()).map(Cow::into_owned);
     }
     let declarator = scope.parent().filter(|parent| parent.is("VariableDeclarator"))?;
     declarator
         .node("id")
         .filter(|id| id.is("Identifier"))
         .and_then(|id| id.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 /// Where the first token starts: ESLint's Program range leaves out the hashbang and the comments before it.

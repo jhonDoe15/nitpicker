@@ -81,15 +81,13 @@ fn imported_modules(root: &At) -> Vec<String> {
 
 fn modules_of(types: &mut Types, path: &str) -> Vec<String> {
     let table = types.table_of(path);
-    table
-        .map(|table| {
-            imported_modules(&At {
-                table,
-                path: Rc::from(path),
-                index: ROOT,
-            })
+    table.map_or_default(|table| {
+        imported_modules(&At {
+            table,
+            path: Rc::from(path),
+            index: ROOT,
         })
-        .unwrap_or_default()
+    })
 }
 
 /// `containerPackages`: the container packages the program's own files import, in the order they come up.

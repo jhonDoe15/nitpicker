@@ -152,8 +152,8 @@ fn consuming_sink<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Sink> {
 }
 
 /// `variableSink`: the sink a read of the variable gives its value to, a sink other than a plain query first.
-pub fn variable_sink<'s>(scopes: &Scopes<'_, 's>, variable: Option<SymbolId>) -> Option<Sink> {
-    let references = variable.map(|variable| scopes.references(variable)).unwrap_or_default();
+pub fn variable_sink(scopes: &Scopes<'_, '_>, variable: Option<SymbolId>) -> Option<Sink> {
+    let references = variable.map_or_default(|variable| scopes.references(variable));
     let sinks: Vec<Sink> = references
         .into_iter()
         .filter(|reference| reference.read)

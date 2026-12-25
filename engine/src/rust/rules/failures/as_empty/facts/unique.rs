@@ -97,7 +97,7 @@ pub fn learn(source: &str, known: &mut Keys) {
             let body = body.rsplit_once(')').map_or(body, |(body, _)| body);
             (name_of(rest), parts(body).into_iter().filter_map(key_in).collect())
         } else if let Some(rest) = after(statement, "create unique index ").filter(|rest| !rest.contains(" where ")) {
-            let Some((_, on)) = format!(" {rest}")
+            let Some(((), on)) = format!(" {rest}")
                 .split_once(" on ")
                 .map(|(_, on)| ((), on.to_string()))
             else {
@@ -198,7 +198,7 @@ mod tests {
              ALTER TABLE \"teams\" ADD CONSTRAINT uk UNIQUE(slug);",
             &mut known,
         );
-        let key = |names: &[&str]| names.iter().map(|name| name.to_string()).collect::<Vec<_>>();
+        let key = |names: &[&str]| names.iter().map(ToString::to_string).collect::<Vec<_>>();
         assert_eq!(known["user"], [key(&["email"]), key(&["team_id", "name"])]);
         assert_eq!(known["label"], [key(&["name"])]);
         assert_eq!(known["team"], [key(&["slug"])]);

@@ -20,7 +20,7 @@ fn orphans(context: &Context, body: Node, outer: (usize, usize), printed: (usize
     let mut found = Vec::new();
     walk(body, |node| {
         let (start, end) = (node.start_byte(), node.end_byte());
-        if is_comment(node) && outer.0 <= start && end <= outer.1 && !(start.max(printed.0) <= end.min(printed.1)) {
+        if is_comment(node) && outer.0 <= start && end <= outer.1 && start.max(printed.0) > end.min(printed.1) {
             found.push(context.text(node).to_string());
         }
     });

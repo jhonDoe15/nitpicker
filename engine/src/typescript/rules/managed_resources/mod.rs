@@ -5,6 +5,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::composition_root::is_composition_root;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-managed-resource-construction-outside-composition-roots";
@@ -31,11 +32,11 @@ fn message(name: &str) -> String {
 /// `calleeName` of `call-text.mts`: an identifier, or the identifier property of a member that is not computed.
 fn callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     if callee.is("MemberExpression") && !callee.flag("computed") {
         let property = callee.node("property").filter(|property| property.is("Identifier"))?;
-        return property.name().map(|name| name.into_owned());
+        return property.name().map(Cow::into_owned);
     }
     None
 }

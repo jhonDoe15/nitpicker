@@ -96,8 +96,7 @@ impl<'s> Joins<'_, '_, 's> {
         let alias = argument_text(call, 1);
         let segments: Vec<&str> = property
             .as_deref()
-            .map(|property| property.split('.').collect())
-            .unwrap_or_default();
+            .map_or_default(|property| property.split('.').collect());
         let (owner, name) = (segments.first().copied(), segments.get(1).copied());
         let parent = owner.and_then(|owner| aliases.get(owner));
         let relation = match (parent, name) {
@@ -124,10 +123,10 @@ impl<'s> Joins<'_, '_, 's> {
 
     fn visit(&self, aliases: &mut HashMap<String, Alias>, call: Node<'s>) -> Option<(String, bool)> {
         let name = callee_name(call);
-        if name.as_deref() == Some(FROM) {
-            if let Some((alias, entry)) = self.from_alias(call) {
-                aliases.insert(alias, entry);
-            }
+        if name.as_deref() == Some(FROM)
+            && let Some((alias, entry)) = self.from_alias(call)
+        {
+            aliases.insert(alias, entry);
         }
         if name.as_deref().is_some_and(|name| JOIN_SELECTS.contains(&name)) {
             self.joined_relation(aliases, call)

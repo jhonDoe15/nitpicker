@@ -31,9 +31,7 @@ pub fn field_key(context: &Context, usage: Node) -> Option<(String, String)> {
                 .and_then(|object| match object.kind() {
                     "this" => enclosing_types(context.resolver.scope, object).into_iter().next(),
                     _ => match context.resolver.receiver(object) {
-                        Some(Receiver::Value(Type::Class(class, _)) | Receiver::Static(class)) => {
-                            Some(class.to_string())
-                        }
+                        Some(Receiver::Value(Type::Class(class, _)) | Receiver::Static(class)) => Some(class.clone()),
                         _ => None,
                     },
                 });

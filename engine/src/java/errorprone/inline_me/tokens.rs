@@ -281,15 +281,12 @@ fn tokens(source: &str) -> Vec<Token> {
             at = end;
         } else {
             let rest: String = text[at..text.len().min(at + 4)].iter().collect();
-            match OPERATORS.iter().find(|operator| rest.starts_with(**operator)) {
-                Some(operator) => {
-                    found.push(Token::plain(operator));
-                    at += operator.len();
-                }
-                None => {
-                    found.push(Token::plain("ERROR"));
-                    at += 1;
-                }
+            if let Some(operator) = OPERATORS.iter().find(|operator| rest.starts_with(**operator)) {
+                found.push(Token::plain(operator));
+                at += operator.len();
+            } else {
+                found.push(Token::plain("ERROR"));
+                at += 1;
             }
         }
     }

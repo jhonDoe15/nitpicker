@@ -49,18 +49,15 @@ fn on_this(call: Node) -> bool {
 }
 
 fn parameters(member: Node) -> Vec<Node> {
-    member
-        .child_by_field_name("parameters")
-        .map(|list| {
-            named_children(list)
-                .into_iter()
-                .filter(|part| part.kind() == "formal_parameter" || part.kind() == "spread_parameter")
-                .collect()
-        })
-        .unwrap_or_default()
+    member.child_by_field_name("parameters").map_or_default(|list| {
+        named_children(list)
+            .into_iter()
+            .filter(|part| part.kind() == "formal_parameter" || part.kind() == "spread_parameter")
+            .collect()
+    })
 }
 
-fn named<'a>(context: &Context, member: Node<'a>, name: &str) -> bool {
+fn named(context: &Context, member: Node<'_>, name: &str) -> bool {
     member.kind() == "method_declaration"
         && member
             .child_by_field_name("name")

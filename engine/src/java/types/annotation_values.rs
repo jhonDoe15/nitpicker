@@ -111,8 +111,7 @@ impl Resolver<'_> {
     pub fn kept_annotations(&self, declaration: Node) -> Vec<Kept> {
         let holder = super::super::helpers::modifiers(declaration);
         let written = holder
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(children)
             .into_iter()
             .filter(|part| part.kind() == "annotation");
         let mut found = Vec::new();
@@ -132,10 +131,7 @@ impl Resolver<'_> {
 
     fn kept(&self, declaration: Node, annotation: Node, name: String) -> Kept {
         let mut elements = Vec::new();
-        let listed = annotation
-            .child_by_field_name("arguments")
-            .map(children)
-            .unwrap_or_default();
+        let listed = annotation.child_by_field_name("arguments").map_or_default(children);
         for part in listed
             .into_iter()
             .filter(|part| part.is_named() && !part.kind().ends_with("comment"))

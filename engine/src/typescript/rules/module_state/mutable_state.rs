@@ -118,7 +118,7 @@ fn is_mutated_by(identifier: Node, own_methods_mutate: bool) -> bool {
         || (parent.is("UnaryExpression") && parent.text("operator").as_deref() == Some("delete"))
 }
 
-fn module_level_constants<'v>(program: Node<'v>) -> Vec<(Node<'v>, Node<'v>, Node<'v>)> {
+fn module_level_constants(program: Node<'_>) -> Vec<(Node<'_>, Node<'_>, Node<'_>)> {
     let mut found = Vec::new();
     for statement in program.nodes("body") {
         let statement = if statement.is("ExportNamedDeclaration") {

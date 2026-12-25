@@ -82,7 +82,7 @@ pub fn check(context: &mut Context, found: &[Found], parsed: &[Option<Pattern>],
         TRACKED_BUILT_INS
             .iter()
             .filter(|name| !off.contains(name))
-            .map(|name| name.to_string()),
+            .map(ToString::to_string),
     );
     let tracker = Tracker::new(scopes, &comments, &known);
     let mut reports = Vec::new();

@@ -5,6 +5,7 @@ use crate::typescript::rules::effects::views::{Argument, CallView, Literal, SPRE
 pub use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::nodes::raw_text;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const TEXT_KEYS: [&str; 2] = ["text", "sql"];
@@ -29,14 +30,14 @@ fn step<'v>(node: &Node<'v>) -> Step<Node<'v>, Node<'v>> {
         } else {
             node.node("property")
                 .and_then(|property| property.name())
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         };
         step.next = node.node("object");
     } else if node.is("CallExpression") {
         step.next = node.node("callee");
         step.called = true;
     } else if node.is("Identifier") {
-        step.name = node.name().map(|name| name.into_owned());
+        step.name = node.name().map(Cow::into_owned);
         step.root = Some(*node);
     } else if node.is("ThisExpression") {
         step.name = Some("this".to_string());
@@ -51,7 +52,7 @@ fn text_of(node: Node) -> Option<String> {
             crate::typescript::rules::support::view::Value::Text(..)
         )
     {
-        return node.text("value").map(|text| text.into_owned());
+        return node.text("value").map(Cow::into_owned);
     }
     if node.is("TemplateLiteral") {
         let parts: Vec<String> = node
@@ -64,7 +65,7 @@ fn text_of(node: Node) -> Option<String> {
     None
 }
 
-fn children<'v>(node: Node<'v>) -> Vec<(Option<String>, Option<Node<'v>>)> {
+fn children(node: Node<'_>) -> Vec<(Option<String>, Option<Node<'_>>)> {
     if node.is("ArrayExpression") {
         return node
             .list("elements")
@@ -80,10 +81,7 @@ fn children<'v>(node: Node<'v>) -> Vec<(Option<String>, Option<Node<'v>>)> {
         .map(|property| {
             let plain = property.is("Property");
             let key = if plain && !property.flag("computed") {
-                property
-                    .node("key")
-                    .and_then(|key| key.name())
-                    .map(|name| name.into_owned())
+                property.node("key").and_then(|key| key.name()).map(Cow::into_owned)
             } else {
                 Some(SPREAD.to_string())
             };
@@ -142,30 +140,28 @@ fn literal(node: Node) -> Literal {
 }
 
 fn argument(node: Node) -> Argument {
-    if node.is("NewExpression") {
-        if let Some(name) = node
+    if node.is("NewExpression")
+        && let Some(name) = node
             .node("callee")
             .filter(|callee| callee.is("Identifier"))
             .and_then(|callee| callee.name())
-        {
-            return Argument::New {
-                name: name.into_owned(),
-                input: node.nodes("arguments").first().map(|input| literal(*input)),
-            };
-        }
+    {
+        return Argument::New {
+            name: name.into_owned(),
+            input: node.nodes("arguments").first().map(|input| literal(*input)),
+        };
     }
     Argument::Literal(literal(node))
 }
 
 /// `estreeCallView(call, undefined)`: no constants resolved. `textual` is left false: only the untyped
 /// guess by names reads it, and these rules always have types.
-pub fn call_view<'v>(call: Node<'v>) -> Option<CallView<Node<'v>>> {
+pub fn call_view(call: Node<'_>) -> Option<CallView<Node<'_>>> {
     let tagged = call.is("TaggedTemplateExpression");
     let callee = if tagged { call.node("tag") } else { call.node("callee") }?;
     let args = if tagged {
         call.node("quasi")
-            .map(|quasi| vec![Argument::Literal(literal(quasi))])
-            .unwrap_or_default()
+            .map_or_default(|quasi| vec![Argument::Literal(literal(quasi))])
     } else {
         call.nodes("arguments").into_iter().map(argument).collect()
     };
@@ -175,14 +171,14 @@ pub fn call_view<'v>(call: Node<'v>) -> Option<CallView<Node<'v>>> {
 /// `calleeNameOf`.
 pub fn callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     let plain = callee.is("MemberExpression") && !callee.flag("computed");
     callee
         .node("property")
         .filter(|_| plain)
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 /// `estreeRunsWithCaller`.
@@ -218,6 +214,6 @@ pub fn calls_within(root: Node) -> Vec<Node> {
                 .filter(|child| !is_function(*child) || runs_with_caller(*child)),
         );
     }
-    calls.sort_by_key(|call| call.start());
+    calls.sort_by_key(Node::start);
     calls
 }

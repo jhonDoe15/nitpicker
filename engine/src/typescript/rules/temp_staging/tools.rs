@@ -59,7 +59,7 @@ pub fn runs_resolving_tool(scopes: &Scopes, call: Node) -> bool {
     }
     let next = words
         .get(1)
-        .map(|word| word.to_string())
+        .map(ToString::to_string)
         .or_else(|| first_argument(scopes, arguments.get(1).copied().flatten()));
     next.is_some_and(|next| RESOLVING_TOOLS.contains(&program_name(&next).as_str()))
 }

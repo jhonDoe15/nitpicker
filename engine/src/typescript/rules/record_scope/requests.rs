@@ -100,12 +100,11 @@ fn declaration_of(types: &mut Types, expression: &At) -> Option<At> {
     let shorthand = root
         .parent()
         .filter(|parent| parent.is(k::SHORTHAND_PROPERTY_ASSIGNMENT));
-    let symbol = match shorthand {
-        Some(parent) => types.shorthand_value_symbol(&parent.handle()),
-        None => {
-            let found = types.session.symbol_at(&root.handle());
-            types.answered(found.map(Some)).flatten()
-        }
+    let symbol = if let Some(parent) = shorthand {
+        types.shorthand_value_symbol(&parent.handle())
+    } else {
+        let found = types.session.symbol_at(&root.handle());
+        types.answered(found.map(Some)).flatten()
     };
     let declaration = symbol?.value_declaration.clone()?;
     At::of(types, &declaration)

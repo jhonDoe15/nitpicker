@@ -21,7 +21,7 @@ fn in_package(relative: &str, text: &str) -> SourceFile {
     }
 }
 
-const IMPORTS: &str = r#"
+const IMPORTS: &str = r"
 use tokio::sync::Mutex;
 use std::sync::Mutex as M;
 struct Shared { state: Mutex<u8>, other: M<u8> }
@@ -31,7 +31,7 @@ impl Shared {
         let aliased = self.other.lock().unwrap();
     }
 }
-"#;
+";
 
 #[test]
 fn types_carry_the_paths_their_imports_name() {

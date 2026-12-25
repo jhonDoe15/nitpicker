@@ -76,9 +76,8 @@ fn root() -> PathBuf {
 
 fn library(case: &str) -> Vec<PathBuf> {
     let folder = root().join(case).join("lib");
-    let mut found: Vec<PathBuf> = std::fs::read_dir(folder)
-        .map(|listed| listed.flatten().map(|entry| entry.path()).collect())
-        .unwrap_or_default();
+    let mut found: Vec<PathBuf> =
+        std::fs::read_dir(folder).map_or_default(|listed| listed.flatten().map(|entry| entry.path()).collect());
     found.retain(|file| file.extension().is_some_and(|extension| extension == "java"));
     found.sort();
     found

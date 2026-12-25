@@ -259,7 +259,7 @@ impl<'r, 'c, 'a, 'v> Reading<'r, 'c, 'a, 'v> {
         }
         let chosen = verdicts.iter().position(|verdict| *verdict == Some(true));
         let start = chosen.or_else(|| cases.iter().position(|case| case.node("test").is_none()));
-        let run = start.map(|start| &cases[start..]).unwrap_or_default();
+        let run = start.map_or_default(|start| &cases[start..]);
         let statements: Vec<_> = run.iter().flat_map(|case| case.nodes("consequent")).collect();
         let paths = self.paths_of(&statements);
         let (breaks, exits): (Vec<_>, Vec<_>) = paths.exits.into_iter().partition(|exit| exit.is("BreakStatement"));

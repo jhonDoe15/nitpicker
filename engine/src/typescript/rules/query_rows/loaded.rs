@@ -91,8 +91,7 @@ pub fn loaded_rows<'v>(scopes: &Scopes<'_, 'v>, awaited: Node<'v>) -> Option<Loa
     let id = declarator.node("id").filter(|id| id.is("Identifier"))?;
     let references = scopes
         .variable_named(id)
-        .map(|variable| scopes.references_with_types(variable))
-        .unwrap_or_default();
+        .map_or_default(|variable| scopes.references_with_types(variable));
     let writes = references.iter().filter(|reference| reference.write).count();
     let reads = references
         .iter()
@@ -113,8 +112,7 @@ pub fn single_read<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Option<Node<'
     }
     let references = binding
         .variable
-        .map(|variable| scopes.references_with_types(variable))
-        .unwrap_or_default();
+        .map_or_default(|variable| scopes.references_with_types(variable));
     let reads: Vec<Node> = references
         .iter()
         .filter(|reference| reference.read || reference.as_type)

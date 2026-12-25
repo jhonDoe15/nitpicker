@@ -135,7 +135,7 @@ fn findings_inside_macro_arguments_point_at_their_place_in_the_file() {
     assert_eq!(places(&IgnoredGlobalInit, IN_MACROS), [(11, 27)]);
 }
 
-const BOUNDARIES: &str = r#"
+const BOUNDARIES: &str = r"
 fn filtered(text: &str) {
     for (at, _) in text.char_indices().filter(|(_, c)| matches!(c, '<' | ',')) {
         let _ = &text[at + 1..];
@@ -230,7 +230,7 @@ fn relative(path: &str, index: usize) -> &str {
     let end = path.bytes().skip(index).position(|byte| byte == b'/').unwrap_or(0);
     &path[end + 1..]
 }
-"#;
+";
 
 #[test]
 fn offsets_anchored_on_an_ascii_match_are_boundaries() {
@@ -251,7 +251,7 @@ fn offsets_anchored_on_an_ascii_match_are_boundaries() {
     );
 }
 
-const UNSOUND: &str = r#"
+const UNSOUND: &str = r"
 fn skipped(text: &str) {
     for (at, b) in text.bytes().skip(3).enumerate() {
         if b == b':' { drop(&text[at + 1..]); }
@@ -288,7 +288,7 @@ fn shadowed(text: &str, n: usize) {
     { let text = text.as_bytes(); drop(text); }
     drop(&text[..n + 1]);
 }
-"#;
+";
 
 #[test]
 fn offsets_that_can_fall_inside_a_character_stay_reported() {

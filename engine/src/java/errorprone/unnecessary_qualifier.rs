@@ -70,8 +70,7 @@ fn simple_name(context: &Context, annotation: Node) -> String {
     let full = annotation_class(context, annotation).unwrap_or_else(|| {
         annotation
             .child_by_field_name("name")
-            .map(|name| context.text(name).to_string())
-            .unwrap_or_default()
+            .map_or_default(|name| context.text(name).to_string())
     });
     full.rsplit('.').next().unwrap_or_default().to_string()
 }
@@ -160,8 +159,7 @@ fn delete_annotations(context: &Context, matched: Node, found: Vec<Node>) {
             annotation_class(context, *annotation).unwrap_or_else(|| {
                 annotation
                     .child_by_field_name("name")
-                    .map(|name| context.text(name).to_string())
-                    .unwrap_or_default()
+                    .map_or_default(|name| context.text(name).to_string())
             })
         })
         .collect();
@@ -203,15 +201,12 @@ fn injected_canonical_constructor(context: &Context, record: Node) -> bool {
     let Some(body) = record.child_by_field_name("body") else {
         return false;
     };
-    let components: Vec<Option<Type>> = record
-        .child_by_field_name("parameters")
-        .map(|list| {
-            formal_nodes(list)
-                .into_iter()
-                .map(|part| declared(context, part))
-                .collect()
-        })
-        .unwrap_or_default();
+    let components: Vec<Option<Type>> = record.child_by_field_name("parameters").map_or_default(|list| {
+        formal_nodes(list)
+            .into_iter()
+            .map(|part| declared(context, part))
+            .collect()
+    });
     named_children(body).into_iter().any(|member| {
         let canonical = match member.kind() {
             "compact_constructor_declaration" => true,
@@ -328,7 +323,7 @@ fn variable(context: &Context, node: Node) {
             }
         }
         "enum_constant" | "catch_formal_parameter" | "resource" => {
-            delete_annotations(context, node, qualifier_annotations(context, node))
+            delete_annotations(context, node, qualifier_annotations(context, node));
         }
         "enhanced_for_statement" => delete_annotations(context, node, qualifier_annotations(context, node)),
         "formal_parameter" | "spread_parameter" => match parent(node).and_then(parent) {
@@ -342,7 +337,7 @@ fn variable(context: &Context, node: Node) {
 pub fn unnecessary_qualifier(context: &Context, node: Node) {
     match node.tag() {
         "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => {
-            method_declaration(context, node)
+            method_declaration(context, node);
         }
         _ => variable(context, node),
     }

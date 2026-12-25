@@ -51,7 +51,7 @@ fn chosen(argument: Option<&Expression>) -> Option<Vec<String>> {
     names.collect()
 }
 
-impl<'m, 'b> Eval<'m, 'b> {
+impl<'b> Eval<'_, 'b> {
     fn keys(&self, shape: &'b ObjectExpression<'b>) -> Keys {
         let mut keys = Keys::new();
         for property in &shape.properties {

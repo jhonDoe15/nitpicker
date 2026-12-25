@@ -12,7 +12,7 @@ use tree_sitter::Node;
 /// A type variable in scope: its name and the first bound, if any.
 pub type Variables<'t> = HashMap<String, Option<Node<'t>>>;
 
-pub fn named_parts<'t>(node: Node<'t>) -> Vec<Node<'t>> {
+pub fn named_parts(node: Node<'_>) -> Vec<Node<'_>> {
     named_children(node)
         .into_iter()
         .filter(|child| !is_comment(*child))
@@ -90,7 +90,7 @@ fn dimension(annotations: &str) -> String {
 }
 
 fn dimensions(file: &SourceFile, node: Option<Node>) -> String {
-    let parts = node.map(children).unwrap_or_default();
+    let parts = node.map_or_default(children);
     parts
         .split_inclusive(|part| part.kind() == "]")
         .filter(|one| one.iter().any(|part| part.kind() == "["))
@@ -157,7 +157,7 @@ pub fn print_type(file: &SourceFile, node: Node) -> String {
             let parts = children(node);
             let kind = parts
                 .iter()
-                .map(|part| part.kind())
+                .map(Node::kind)
                 .find(|kind| matches!(*kind, "extends" | "super"));
             let bound = parts.iter().rfind(|part| {
                 part.is_named() && !is_comment(**part) && !is_annotation(**part) && part.kind() != "super"

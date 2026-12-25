@@ -2,6 +2,7 @@
 use super::host::Tree;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value, View};
+use std::borrow::Cow;
 
 pub struct Estree<'f> {
     pub view: &'f View,
@@ -15,7 +16,7 @@ fn scalar(view: &View, value: Value) -> Option<String> {
     match value {
         Value::Bool(flag) => Some(flag.to_string()),
         Value::Number(number) => Some(number.to_string()),
-        Value::Text(..) => view.text(value).map(|text| text.into_owned()),
+        Value::Text(..) => view.text(value).map(Cow::into_owned),
         _ => None,
     }
 }

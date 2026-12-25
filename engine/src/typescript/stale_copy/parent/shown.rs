@@ -60,7 +60,7 @@ impl Condition {
 }
 
 /// A condition on the way to the node, and whether it has to hold.
-fn condition<'a>(above: AstKind<'a>, span: Span) -> Option<(&'a Expression<'a>, bool)> {
+fn condition(above: AstKind<'_>, span: Span) -> Option<(&Expression<'_>, bool)> {
     match above {
         AstKind::LogicalExpression(logical) if logical.right.span().contains_inclusive(span) => {
             Some((&logical.left, logical.operator == LogicalOperator::And))

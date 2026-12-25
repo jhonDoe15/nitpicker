@@ -217,12 +217,11 @@ impl<'t> Size<'_, '_, 't> {
         if self.context.resolver.constant_field(node) {
             return 2 + usize::from(self.wide(node));
         }
-        match self.local(node) {
-            Some(slot) => Self::slot_bytes(slot),
-            None => {
-                let is_static = matches!(self.context.resolver.binding(node, self.context.text(node)), Some(crate::java::types::expr::Binding::Field(_, _, field)) if field.flags & crate::java::types::model::flag::STATIC != 0);
-                if is_static { 3 } else { 4 }
-            }
+        if let Some(slot) = self.local(node) {
+            Self::slot_bytes(slot)
+        } else {
+            let is_static = matches!(self.context.resolver.binding(node, self.context.text(node)), Some(crate::java::types::expr::Binding::Field(_, _, field)) if field.flags & crate::java::types::model::flag::STATIC != 0);
+            if is_static { 3 } else { 4 }
         }
     }
 

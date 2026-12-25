@@ -148,8 +148,7 @@ fn selection_of(text: &str) -> Option<&str> {
 
 fn is_constant_selection(text: &str) -> bool {
     let items: Vec<&str> = selection_of(text)
-        .map(|selection| selection.split(',').map(|item| item.trim_matches(is_space)).collect())
-        .unwrap_or_default();
+        .map_or_default(|selection| selection.split(',').map(|item| item.trim_matches(is_space)).collect());
     !items.is_empty() && items.iter().all(|item| CONSTANT_ITEM.is_match(item))
 }
 
@@ -216,8 +215,7 @@ pub fn sql_order_gaps(text: &str) -> Vec<SqlGap> {
         if character == '(' {
             let name = FUNCTION_NAME
                 .captures(&top(&mut stack).text)
-                .map(|found| found[1].to_string())
-                .unwrap_or_default();
+                .map_or_default(|found| found[1].to_string());
             stack.push(new_scope(index, name));
         } else if character == ')' && stack.len() > 1 {
             let scope = stack.pop().expect("a nested scope");

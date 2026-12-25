@@ -5,6 +5,7 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::string_value;
 use crate::typescript::support::numbers::js_number;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const MAX_DEPTH: usize = 8;
@@ -54,7 +55,7 @@ pub fn lookup_values<'s>(scopes: &Scopes<'_, 's>, object: Option<Node<'s>>) -> O
 fn key_name(key: Option<Node>, computed: bool) -> Option<String> {
     let key = key?;
     if !computed && key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     if !key.is("Literal") {
         return None;
@@ -63,8 +64,8 @@ fn key_name(key: Option<Node>, computed: bool) -> Option<String> {
         Value::Text(..) => string_value(Some(key)),
         Value::Number(number) => Some(js_number(number)),
         Value::Bool(flag) => Some(flag.to_string()),
-        _ if key.get("bigint") != Value::Null => key.text("bigint").map(|text| text.into_owned()),
-        _ if key.get("regex") != Value::Null => key.text("raw").map(|raw| raw.into_owned()),
+        _ if key.get("bigint") != Value::Null => key.text("bigint").map(Cow::into_owned),
+        _ if key.get("regex") != Value::Null => key.text("raw").map(Cow::into_owned),
         _ => Some("null".to_string()),
     }
 }
@@ -77,8 +78,7 @@ struct MemberValue<'s> {
 fn enum_value<'s>(declaration: Node<'s>, name: &str) -> Option<MemberValue<'s>> {
     let members = declaration
         .node("body")
-        .map(|body| body.nodes("members"))
-        .unwrap_or_else(|| declaration.nodes("members"));
+        .map_or_else(|| declaration.nodes("members"), |body| body.nodes("members"));
     let member = members
         .into_iter()
         .find(|entry| key_name(entry.node("id"), false).as_deref() == Some(name))?;
@@ -88,7 +88,7 @@ fn enum_value<'s>(declaration: Node<'s>, name: &str) -> Option<MemberValue<'s>> 
 }
 
 fn class_elements(class: Node) -> Vec<Node> {
-    class.node("body").map(|body| body.nodes("body")).unwrap_or_default()
+    class.node("body").map_or_default(|body| body.nodes("body"))
 }
 
 fn field_value<'s>(class: Node<'s>, name: &str, is_static: bool) -> Option<MemberValue<'s>> {
@@ -108,10 +108,7 @@ fn parameter_default<'s>(class: Node<'s>, name: &str) -> Option<MemberValue<'s>>
     let constructor = class_elements(class)
         .into_iter()
         .find(|element| element.is("MethodDefinition") && element.text("kind").as_deref() == Some("constructor"))?;
-    let parameters = constructor
-        .node("value")
-        .map(|value| value.nodes("params"))
-        .unwrap_or_default();
+    let parameters = constructor.node("value").map_or_default(|value| value.nodes("params"));
     let property = parameters
         .into_iter()
         .filter(|parameter| parameter.is("TSParameterProperty"))
@@ -286,7 +283,7 @@ pub fn clause_declaring<'v>(name: Node<'v>, scopes: &[&str]) -> Option<Node<'v>>
 
 /// The `var` declarations of a catch parameter's name in the clause's body, outside nested functions.
 fn caught_names<'s>(clause: Node<'s>, name: &str) -> Vec<Node<'s>> {
-    let body = clause.node("body").map(|body| body.descendants()).unwrap_or_default();
+    let body = clause.node("body").map_or_default(|body| body.descendants());
     body.into_iter()
         .filter(|node| node.is("Identifier") && node.name().as_deref() == Some(name))
         .filter(|node| catching_clause(*node) == Some(clause))

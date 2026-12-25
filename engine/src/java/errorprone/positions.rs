@@ -40,7 +40,7 @@ pub fn preferred(context: &Context, node: Node) -> usize {
 }
 
 /// The receiver written before the method name of a call.
-pub fn receiver<'t>(call: Node<'t>) -> Option<Node<'t>> {
+pub fn receiver(call: Node<'_>) -> Option<Node<'_>> {
     call.child_by_field_name("object")
 }
 

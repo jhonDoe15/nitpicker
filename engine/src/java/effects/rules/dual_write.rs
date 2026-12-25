@@ -34,7 +34,7 @@ impl Effect {
     }
 
     fn path(&self, kind: &str) -> Vec<String> {
-        self.kinds.get(kind).map(|path| (**path).clone()).unwrap_or_default()
+        self.kinds.get(kind).map_or_default(|path| (**path).clone())
     }
 }
 

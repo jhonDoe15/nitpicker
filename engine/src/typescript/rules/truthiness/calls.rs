@@ -10,6 +10,7 @@ use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::kind;
 use serde::Deserialize;
 use serde_json::json;
+use std::borrow::Cow;
 
 const PREDICATE_METHODS: &[&str] = &[
     "every",
@@ -72,7 +73,7 @@ pub fn asserted_argument<'v>(types: &mut Types, call: Node<'v>) -> Option<Node<'
 fn member_name(scopes: &Scopes, member: Node) -> Option<String> {
     let property = member.node("property")?;
     if !member.flag("computed") && (property.is("Identifier") || property.is("PrivateIdentifier")) {
-        return property.name().map(|name| name.into_owned());
+        return property.name().map(Cow::into_owned);
     }
     static_string(scopes, property)
 }

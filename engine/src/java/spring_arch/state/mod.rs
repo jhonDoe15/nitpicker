@@ -172,11 +172,7 @@ fn supertypes(classes: &Classes, name: &str) -> Vec<String> {
     let mut pending: Vec<String> = std::iter::once(name.to_string()).chain(chain.iter().cloned()).collect();
     pending.reverse();
     while let Some(current) = pending.pop() {
-        for interface in classes
-            .class(&current)
-            .map(|class| class.interfaces.clone())
-            .unwrap_or_default()
-        {
+        for interface in classes.class(&current).map_or_default(|class| class.interfaces.clone()) {
             if !interfaces.contains(&interface) {
                 interfaces.push(interface.clone());
                 pending.push(interface);
@@ -238,9 +234,7 @@ fn sources(
     library: &Library,
 ) -> BTreeMap<String, String> {
     let mut sources = BTreeMap::new();
-    let declarations = method
-        .map(|method| declarations(classes, &dotted(&flow.owner), method))
-        .unwrap_or_default();
+    let declarations = method.map_or_default(|method| declarations(classes, &dotted(&flow.owner), method));
     let handler = declarations.iter().any(|(_, found)| {
         REQUEST_ANNOTATIONS
             .iter()

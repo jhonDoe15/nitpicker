@@ -60,7 +60,7 @@ impl<'s, 'a> Flow<'s, 'a> {
             .semantic
             .scoping()
             .get_resolved_references(symbol)
-            .map(|reference| reference.node_id())
+            .map(oxc_semantic::Reference::node_id)
             .collect();
         for reference in references {
             self.value(reference);

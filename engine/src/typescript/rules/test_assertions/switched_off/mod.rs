@@ -36,7 +36,7 @@ fn is_fixed_switch_off(value: Node) -> bool {
     if value.get("bigint") != Value::Null {
         return value
             .text("bigint")
-            .is_some_and(|digits| digits.trim_start_matches('0') != "");
+            .is_some_and(|digits| !digits.trim_start_matches('0').is_empty());
     }
     match value.get("value") {
         Value::Bool(flag) => flag,
@@ -103,8 +103,7 @@ fn context_names(callback: Node) -> Names {
     }
     let properties = first
         .filter(|first| first.is("ObjectPattern"))
-        .map(|pattern| pattern.nodes("properties"))
-        .unwrap_or_default();
+        .map_or_default(|pattern| pattern.nodes("properties"));
     let destructured = properties
         .into_iter()
         .filter(|property| property.is("Property") && is_switch_off_key(*property))
@@ -168,13 +167,11 @@ pub fn check(context: &mut Context) {
         if node.is("MemberExpression")
             && !node.flag("computed")
             && node.node("object").is_some_and(is_test_function_chain)
-        {
-            if let Some(property) = node
+            && let Some(property) = node
                 .node("property")
                 .filter(|property| name_of(Some(*property)).as_deref() == Some("todo"))
-            {
-                found.push((property, TODO));
-            }
+        {
+            found.push((property, TODO));
         }
         if !node.is("CallExpression") {
             continue;

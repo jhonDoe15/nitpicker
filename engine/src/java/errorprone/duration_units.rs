@@ -37,7 +37,7 @@ pub fn duration_from(context: &Context, call: Node) {
     let message = "Duration.from(Duration) returns itself; from(Period) throws a runtime exception.";
     match context.resolver.type_of(first) {
         Some(Type::Class(name, _)) if name == "java.time.Period" => {
-            context.report_fixed("DurationFrom", call, preferred(context, call), message, &[])
+            context.report_fixed("DurationFrom", call, preferred(context, call), message, &[]);
         }
         Some(Type::Class(name, _)) if name == DURATION => {
             let fix = Fix::replace(call.start_byte(), call.end_byte(), context.text(first));
@@ -246,10 +246,10 @@ fn describe(context: &Context, call: Node, unit_node: Node, unit: &str) {
 
 /// The unit the decomposing call on the first argument stands for, when it differs from the unit written beside it.
 fn mismatch(context: &Context, first: Node, unit: &str) -> Option<String> {
-    if let Some(expected) = expected_unit(context, first) {
-        if expected != unit {
-            return Some(expected.to_string());
-        }
+    if let Some(expected) = expected_unit(context, first)
+        && expected != unit
+    {
+        return Some(expected.to_string());
     }
     if instance_on_exact_class(context, first, TIME_UNIT, &["convert"])
         && parameters_are(context, first, &[Type::class(DURATION)])

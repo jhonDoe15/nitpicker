@@ -77,8 +77,7 @@ fn callback_reads<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Reads {
         Some(id) => env
             .scopes
             .variable_named(id)
-            .map(|symbol| symbol_references(env, id, symbol))
-            .unwrap_or_default(),
+            .map_or_default(|symbol| symbol_references(env, id, symbol)),
         None => references_of(env, output, &name),
     };
     let uses: Vec<Node> = references

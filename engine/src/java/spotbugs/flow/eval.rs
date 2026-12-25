@@ -57,10 +57,7 @@ const SKIPPED: &[&str] = &[
 
 impl<'t> Walker<'_, '_, 't> {
     fn passes_argument(&self, call: Node) -> bool {
-        let name = call
-            .child_by_field_name("name")
-            .map(|name| self.text(name))
-            .unwrap_or_default();
+        let name = call.child_by_field_name("name").map_or_default(|name| self.text(name));
         let owner = call
             .child_by_field_name("object")
             .map(|object| self.text(object).rsplit('.').next().unwrap_or_default());
@@ -121,10 +118,7 @@ impl<'t> Walker<'_, '_, 't> {
                 if let Some(object) = node.child_by_field_name("object") {
                     self.eval(object, state);
                 }
-                let arguments = node
-                    .child_by_field_name("arguments")
-                    .map(named_children)
-                    .unwrap_or_default();
+                let arguments = node.child_by_field_name("arguments").map_or_default(named_children);
                 let items: Vec<Item> = arguments
                     .into_iter()
                     .map(|argument| self.eval(argument, state))
@@ -145,10 +139,10 @@ impl<'t> Walker<'_, '_, 't> {
             }
             "update_expression" => {
                 for operand in named_children(node) {
-                    if operand.kind() == "identifier" {
-                        if let Some(item) = state.get_mut(self.text(operand)) {
-                            *item = Item::Other;
-                        }
+                    if operand.kind() == "identifier"
+                        && let Some(item) = state.get_mut(self.text(operand))
+                    {
+                        *item = Item::Other;
                     }
                 }
                 Item::Other

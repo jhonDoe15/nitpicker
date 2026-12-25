@@ -49,8 +49,7 @@ pub fn locked_versions(folder: &Path, asked: &Asked) -> Vec<String> {
 fn plain_release(version: &str) -> String {
     PLAIN_RELEASE
         .captures(version)
-        .map(|found| found[1].to_string())
-        .unwrap_or_default()
+        .map_or_default(|found| found[1].to_string())
 }
 
 fn npm_entry(entry: &Value, library: &str) -> String {
@@ -142,9 +141,7 @@ fn pnpm_lock(text: &str, asked: &Asked) -> Vec<String> {
     let Some(project) = &asked.project else {
         let key = Regex::new(&format!(r"^  ['\x22]?/?{}[@/](.*)$", regex::escape(asked.library)))
             .expect("the library name is escaped");
-        let packages = yaml_child(&lines, "packages")
-            .map(|(_, packages)| packages)
-            .unwrap_or_default();
+        let packages = yaml_child(&lines, "packages").map_or_default(|(_, packages)| packages);
         return packages
             .into_iter()
             .filter_map(|line| Some(plain_release(&key.captures(line)?[1])))
@@ -235,8 +232,7 @@ fn bun_lock(text: &str, asked: &Asked) -> Vec<String> {
         let name = entry.get(0).and_then(Value::as_str).unwrap_or_default();
         name.strip_prefix(asked.library)
             .and_then(|rest| rest.strip_prefix('@'))
-            .map(plain_release)
-            .unwrap_or_default()
+            .map_or_default(plain_release)
     };
     let Some(project) = &asked.project else {
         return packages

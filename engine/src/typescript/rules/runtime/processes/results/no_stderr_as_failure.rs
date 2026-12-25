@@ -125,7 +125,7 @@ pub fn check(context: &mut Context) {
                 return;
             }
             let sources = Sources { env, bindings };
-            for alternative in node.node("test").map(or_operands).unwrap_or_default() {
+            for alternative in node.node("test").map_or_default(or_operands) {
                 if tested_text(alternative).is_some_and(|text| is_stderr_text(sources, text)) {
                     found.push((alternative.start(), alternative.end()));
                 }

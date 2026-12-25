@@ -5,6 +5,7 @@ use super::flags::{flags_set_by_teardown, method_name, nodes_of};
 use super::uses::{Kind, unguarded_uses};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const RULE: &str = "no-use-after-await-when-disposed";
 
@@ -36,7 +37,7 @@ fn called_from_constructor(body: &[Node]) -> Vec<String> {
             node.node("property")
                 .filter(|property| property.is("Identifier"))?
                 .name()
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         })
         .collect()
 }

@@ -36,7 +36,7 @@ pub struct LoopCall<'v> {
 }
 
 /// `descendants` with a boundary: the boundary nodes are listed but not walked into.
-pub fn descendants_within<'v>(root: Node<'v>, boundary: impl Fn(Node) -> bool) -> Vec<Node<'v>> {
+pub fn descendants_within(root: Node<'_>, boundary: impl Fn(Node) -> bool) -> Vec<Node<'_>> {
     walk_through(root, |node| node == root || !boundary(node))
 }
 

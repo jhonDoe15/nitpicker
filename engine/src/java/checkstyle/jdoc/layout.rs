@@ -19,7 +19,7 @@ pub fn content_location(doc: &Doc, report: &mut Report) {
     };
     // Checkstyle ends the first line at `\n`, so a lone `\r` after the opening joins the next line to it.
     let written = doc.file.as_written(doc.comment.start + 3..doc.comment.end - 2);
-    let first = written.split('\n').position(|line| content(line));
+    let first = written.split('\n').position(content);
     if first.is_none_or(|index| index == 1) {
         return;
     }

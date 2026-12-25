@@ -35,7 +35,7 @@ fn run_spotbugs(name: &str, java: &str, rules: &[&str]) -> Vec<(String, u64, Str
 
 #[test]
 fn issue_2828_ignored_collection_reads_and_copies_report_no_side_effect() {
-    let java = r#"package p;
+    let java = r"package p;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,7 +45,7 @@ public class G {
     void ignoresSize() { listSize(); }
     void ignoresCopy() { new ArrayList<>(list); }
 }
-"#;
+";
     let found = run_spotbugs("issue_2828", java, &["RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"]);
     let rule = "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT".to_string();
     assert_eq!(
@@ -70,7 +70,7 @@ public class G {
 /// in the methods javac writes after it, but still before it (#2758).
 #[test]
 fn issue_2758_dropped_array_clone_ends_the_ignored_call_reports_of_its_class() {
-    let java = r#"package p;
+    let java = r"package p;
 public class G {
     Object o2;
     Object[] arr = {};
@@ -84,7 +84,7 @@ public class G {
         boolean own() { value(); return true; }
     }
 }
-"#;
+";
     let found = run_spotbugs("issue_2758", java, &["RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"]);
     let lines: Vec<u64> = found.iter().map(|(_, line, _)| *line).collect();
     assert_eq!(lines, vec![6, 7, 12], "{found:?}");

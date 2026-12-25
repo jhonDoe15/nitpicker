@@ -9,6 +9,7 @@ pub mod types;
 
 pub use answers::Answers;
 use exports::{NamedExport, default_export, exporter, named_export, passes_on, star_source};
+use std::borrow::Cow;
 
 use super::scope::{Def, DefKind, Scopes};
 use super::view::{Node, View};
@@ -71,7 +72,7 @@ enum Hop {
 fn module_name(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Literal") {
-        node.text("value").map(|text| text.into_owned())
+        node.text("value").map(Cow::into_owned)
     } else {
         name_of(Some(node))
     }
@@ -192,10 +193,7 @@ fn local(module: Module, (name, side): (&str, Side), read: Reader) -> Option<Hop
     let symbol = module.scopes.variable_by_name(name, u32::MAX);
     settled(
         module,
-        (
-            &symbol.map(|symbol| module.scopes.defs(symbol)).unwrap_or_default(),
-            side,
-        ),
+        (&symbol.map_or_default(|symbol| module.scopes.defs(symbol)), side),
         read,
     )
 }

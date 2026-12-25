@@ -77,9 +77,7 @@ fn type_annotations<'t>(context: &Context, holder: Node<'t>) -> Vec<Node<'t>> {
         | "formal_parameter"
         | "spread_parameter"
         | "method_declaration"
-        | "constant_declaration" => crate::java::helpers::modifiers(holder)
-            .map(children)
-            .unwrap_or_default(),
+        | "constant_declaration" => crate::java::helpers::modifiers(holder).map_or_default(children),
         _ => return Vec::new(),
     };
     listed
@@ -105,10 +103,7 @@ pub fn rename_site(context: &Context, fix: Fix, site: Node, preferred: &str) -> 
     let last = components.pop().unwrap_or_default();
     let mut text: String = components.iter().map(|part| format!("{part}.")).collect();
     let mut fix = fix;
-    for annotation in parent(site)
-        .map(|holder| type_annotations(context, holder))
-        .unwrap_or_default()
-    {
+    for annotation in parent(site).map_or_default(|holder| type_annotations(context, holder)) {
         if annotation.end_byte() < site.start_byte() {
             fix = fix.delete(annotation.start_byte(), annotation.end_byte());
         }

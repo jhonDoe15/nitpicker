@@ -31,7 +31,7 @@ impl Judge<'_> {
                 match self.code.kind(id) {
                     Kind::Name(symbol) if seen.insert(*symbol) => {
                         let sources = self.code.symbols[*symbol].sources.iter();
-                        left.extend(sources.filter_map(|source| source.value()));
+                        left.extend(sources.filter_map(super::super::code::Source::value));
                     }
                     Kind::Call { .. } if self.gives_elements_later(id) => {
                         let mut done = self.flow.effects(0, id);

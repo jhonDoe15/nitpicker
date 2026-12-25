@@ -7,6 +7,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Symbol;
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
@@ -18,9 +19,9 @@ const TRANSPORT: &str = "Take plain values and return a domain type or a plain r
 
 fn name_of(node: Node) -> Option<String> {
     if node.is("Identifier") {
-        node.name().map(|name| name.into_owned())
+        node.name().map(Cow::into_owned)
     } else {
-        node.text("value").map(|value| value.into_owned())
+        node.text("value").map(Cow::into_owned)
     }
 }
 
@@ -33,7 +34,7 @@ fn declared_names(declaration: Node) -> Vec<String> {
         | "TSDeclareFunction" => declaration
             .node("id")
             .and_then(|id| id.name())
-            .map(|name| name.into_owned())
+            .map(Cow::into_owned)
             .into_iter()
             .collect(),
         "VariableDeclaration" => declaration
@@ -44,7 +45,7 @@ fn declared_names(declaration: Node) -> Vec<String> {
                     .node("id")
                     .filter(|id| id.is("Identifier"))
                     .and_then(|id| id.name())
-                    .map(|name| name.into_owned())
+                    .map(Cow::into_owned)
             })
             .collect(),
         _ => Vec::new(),
@@ -59,7 +60,7 @@ fn named_exports(statement: Node) -> Vec<String> {
                 .into_iter()
                 .filter_map(|specifier| specifier.node("exported").and_then(name_of))
                 .collect();
-            names.extend(statement.node("declaration").map(declared_names).unwrap_or_default());
+            names.extend(statement.node("declaration").map_or_default(declared_names));
             names
         }
         "ExportAllDeclaration" => statement.node("exported").and_then(name_of).into_iter().collect(),
@@ -89,14 +90,14 @@ impl<'v> Anchors<'v> {
             {
                 let mut types = types.borrow_mut();
                 let target = types.module_of_specifier(source.start(), source.end());
-                let names = target.map(|target| types.module_exports(&target)).unwrap_or_default();
+                let names = target.map_or_default(|target| types.module_exports(&target));
                 stars.push((statement, names.iter().map(|symbol| symbol.name.clone()).collect()));
             }
         }
         let program_start = program
             .nodes("body")
             .iter()
-            .map(|statement| statement.start())
+            .map(Node::start)
             .min()
             .unwrap_or(program.start());
         Anchors {

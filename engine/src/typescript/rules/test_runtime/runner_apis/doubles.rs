@@ -1,6 +1,7 @@
 //! The fake-timer and spy vocabulary of the runners (`runner-doubles`), on top of the tracked APIs.
 use super::{Apis, Called, member_name};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 pub struct TimerChange {
     pub kind: &'static str,
@@ -125,11 +126,11 @@ fn clock_setters(kind: &str) -> &'static [&'static str] {
 fn key_name(property: Node) -> Option<String> {
     let key = property.node("key").filter(|_| property.is("Property"))?;
     if key.is("Identifier") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     let text = key.is("Literal") && matches!(key.get("value"), Value::Text(..));
     if text {
-        key.text("value").map(|value| value.into_owned())
+        key.text("value").map(Cow::into_owned)
     } else {
         None
     }

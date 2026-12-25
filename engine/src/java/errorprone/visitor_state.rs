@@ -34,15 +34,14 @@ fn find_lookups<'t>(context: &Context, node: Node<'t>, found: &mut Vec<CallSite<
                 argument,
                 node.child_by_field_name("object"),
                 node.child_by_field_name("name"),
-            ) {
-                if let (Some(Const::Str(value)), true) = (constant(context, argument), object.id() == object.id()) {
-                    found.push(CallSite {
-                        method: context.text(name).to_string(),
-                        value,
-                        argument,
-                        call: node,
-                    });
-                }
+            ) && let (Some(Const::Str(value)), true) = (constant(context, argument), object.id() == object.id())
+            {
+                found.push(CallSite {
+                    method: context.text(name).to_string(),
+                    value,
+                    argument,
+                    call: node,
+                });
             }
         } else if static_on_class(context, node, VISITOR_STATE, &["memoize"]) {
             return;
@@ -61,7 +60,7 @@ fn matches_string_parameter(context: &Context, call: Node) -> bool {
             .method
             .parameters
             .iter()
-            .map(|kind| kind.name())
+            .map(super::super::types::model::Type::name)
             .eq(["java.lang.String".to_string()])
     })
 }
@@ -84,7 +83,7 @@ fn utf16_prefix(value: &str) -> String {
     for unit in value.encode_utf16() {
         match char::from_u32(u32::from(unit)) {
             Some(character) if character.is_ascii_alphanumeric() || character == '_' => {
-                result.push(character.to_ascii_uppercase())
+                result.push(character.to_ascii_uppercase());
             }
             _ => result.push('_'),
         }
@@ -102,12 +101,11 @@ fn return_type_name(context: &Context, call: Node) -> Option<(String, String)> {
 fn fix_class(context: &Context, class: Node, lookups: &[CallSite]) {
     let mut groups: Vec<(&str, Vec<(&str, Vec<&CallSite>)>)> = Vec::new();
     for site in lookups {
-        let group = match groups.iter().position(|(value, _)| *value == site.value) {
-            Some(at) => at,
-            None => {
-                groups.push((&site.value, Vec::new()));
-                groups.len() - 1
-            }
+        let group = if let Some(at) = groups.iter().position(|(value, _)| *value == site.value) {
+            at
+        } else {
+            groups.push((&site.value, Vec::new()));
+            groups.len() - 1
         };
         let methods = &mut groups[group].1;
         match methods.iter().position(|(method, _)| *method == site.method) {
