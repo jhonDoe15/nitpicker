@@ -11,7 +11,7 @@ import {
 import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { fakeAnalyzer, useCliFixtures } from '../test-support/cli-harness.mts';
-import { linkSentence } from '../test-support/report-readers.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import type { FixtureInvocationContext } from '../test-support/fixture-types.mts';
 import type { Analyzer } from '../../../shared/values/analyzers.mts';
 

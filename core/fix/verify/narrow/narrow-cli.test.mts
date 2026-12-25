@@ -8,7 +8,8 @@ import { writeFiles } from '../../../diff/git/test-support/fixture-files.mts';
 import { captureOutput } from '../../../diff/reporting/test-support/output-capture.mts';
 import { defineRecipes } from '../../test-support/engine-views.mts';
 import type { PlanContext, RecipeSpec } from '../../test-support/engine-views.mts';
-import { GOOGLE_JAVA_CONFIG, fakeJvmTools } from '../../test-support/tool-views.mts';
+import { GOOGLE_JAVA_CONFIG } from '../../test-support/tool-views.mts';
+import { fakeJvmTools } from '../../../../languages/java/fix/test-support/fake-jvm-tools.mts';
 import type { FixCliInput } from '../../test-support/tool-views.mts';
 import { loadLanguages } from '../../../languages/language-table.mts';
 

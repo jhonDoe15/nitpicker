@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkoutModulePath } from '../../paths/checkout-module.mts';
-import { LANGUAGES, RULES } from '../../policy.mts';
+import { RULES } from '../../policy.mts';
+import { PRESET_IDS } from '../../languages/presets.mts';
 import { FACT_RULE_LANGUAGES, enforcementOf } from '../../project-rules/fact-rules.mts';
 import { catalogFileOf, isKotlinPath, mentionsRule, ruleEmitters } from './rule-emitters.mts';
 
@@ -177,7 +178,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
 };
 
 const emitters = new Map(
-  LANGUAGES.map((language): [string, Map<string, string[]>] => [language, ruleEmitters(language)]),
+  PRESET_IDS.map((language): [string, Map<string, string[]>] => [language, ruleEmitters(language)]),
 );
 
 function emittedBy(language: string, ruleId: string): string[] {
@@ -221,7 +222,7 @@ function disagreement(language: string, { id, enforcedBy }: Rule): string | unde
 }
 
 function disagreements(): (string | undefined)[] {
-  return LANGUAGES.flatMap((language) =>
+  return PRESET_IDS.flatMap((language) =>
     RULES.map((rule) => disagreement(language, rule)).filter((message) => message !== undefined),
   );
 }
@@ -232,7 +233,7 @@ describe('the enforcedBy column of every catalogued rule', () => {
   });
   it('is emitted by at least one preset, whatever its column says', () => {
     const unused = RULES.filter(({ id }) =>
-      LANGUAGES.every((language) => emittedBy(language, id).length === 0),
+      PRESET_IDS.every((language) => emittedBy(language, id).length === 0),
     ).map(({ id }) => id);
 
     expect(unused).toEqual([]);

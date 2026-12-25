@@ -6,8 +6,6 @@ import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 
 type Issue = { readonly fingerprint: string; readonly [field: string]: unknown };
 
-const projectPathOf: (projectPath: string) => string = repositoryPath;
-
 export const CODE_QUALITY_REPORT_FILE_NAME = 'codequality.json';
 
 function toIssue(finding: ReportEntry, projectPath: string): Issue {
@@ -15,7 +13,7 @@ function toIssue(finding: ReportEntry, projectPath: string): Issue {
     description: finding.message,
     check_name: `${textOf(finding.tool)}/${textOf(finding.rule)}`,
     fingerprint: createHash('sha256')
-      .update(`${projectPathOf(projectPath)}\n${entryKey(finding)}`)
+      .update(`${repositoryPath(projectPath)}\n${entryKey(finding)}`)
       .digest('hex'),
     severity: finding.classification === 'enforceable' ? 'major' : 'info',
     location: {

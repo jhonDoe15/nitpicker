@@ -12,13 +12,8 @@ import {
 import { fieldOf, numberOr } from '../../../../../shared/values/readers.mts';
 import { parseFinding } from '../../../comparison/finding-schema.mts';
 
-const evaluateFunctions: (
-  report: { readonly functions: readonly object[] },
-  analyzerName: string,
-) => readonly Readonly<Record<string, unknown>>[] = evaluateStructure;
-
 function limitFindings(functions: readonly object[]) {
-  return evaluateFunctions({ functions }, 'structure')
+  return evaluateStructure({ functions }, 'structure')
     .filter((finding) => finding['classification'] === 'enforceable')
     .map((finding) => parseFinding(finding));
 }

@@ -78,10 +78,8 @@ function removeWorktree(
   return unregistered.ok ? undefined : unregistered.error;
 }
 
-const firstLine: (error: unknown) => string = firstErrorLine;
-
 function leftoverWarning(temporaryRoot: string, error: unknown): string {
-  return `could not remove the temporary worktree ${temporaryRoot} (${firstLine(error)}); delete it and run git worktree prune once the build has stopped`;
+  return `could not remove the temporary worktree ${temporaryRoot} (${firstErrorLine(error)}); delete it and run git worktree prune once the build has stopped`;
 }
 
 type BaseWorktreeRequest = {

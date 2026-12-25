@@ -1,13 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf, parseJson, textOf } from '../../../shared/values/readers.mts';
-import { parseAnalyzerReport, parseFinding } from './test-support/parsed-findings.mts';
 import { sampleFindings } from './test-support/sample-findings.mts';
 import { LABELS } from '../../labels/taxonomy.mts';
-import { compactMetricFindings as untypedCompactMetricFindings } from '../../../shared/report-output/metric-groups.mts';
-
-const compactMetricFindings: (findings: readonly unknown[]) => readonly unknown[] =
-  untypedCompactMetricFindings;
+import { compactMetricFindings } from '../../../shared/report-output/metric-groups.mts';
+import { parseAnalyzerReport, parseFinding } from './finding-schema.mts';
 
 const schema: unknown = parseJson(
   readFileSync(new URL('../../../spec/findings.schema.json', import.meta.url), 'utf8'),

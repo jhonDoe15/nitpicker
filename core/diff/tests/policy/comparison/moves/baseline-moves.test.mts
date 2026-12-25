@@ -13,8 +13,6 @@ import { renameFile, writeFiles } from '../../../../git/test-support/fixture-fil
 
 const { createRepository } = useQualityDiffRepositories();
 
-const movesOf: (movesFile: unknown) => Map<string, string> = readMovesFile;
-
 function recordingAnalyzer(seen: unknown[]) {
   const analyzer = fakeAnalyzer();
   return {
@@ -22,7 +20,7 @@ function recordingAnalyzer(seen: unknown[]) {
     createInvocation(context: unknown) {
       seen.push([
         fieldOf(context, 'snapshot'),
-        [...movesOf(fieldOf(context, 'baselineMovesFile'))],
+        [...readMovesFile(fieldOf(context, 'baselineMovesFile'))],
       ]);
       return analyzer.createInvocation(context);
     },

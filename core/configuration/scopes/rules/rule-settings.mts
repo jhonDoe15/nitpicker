@@ -4,8 +4,7 @@ import {
   type RuleChoice,
   ruleChoicesOf,
 } from '../../../../shared/project-rules/families/rule-choices.mts';
-import { textOf } from '../../../../shared/values/readers.mts';
-import { isPlainObject } from '../../views/config-views.mts';
+import { textOf, isPlainObject } from '../../../../shared/values/readers.mts';
 
 const ACCEPT = 'accept';
 

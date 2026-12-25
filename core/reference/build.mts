@@ -17,15 +17,6 @@ export type ReferenceEntry = Readonly<Record<string, unknown>>;
 
 export type FixSources = typeof DEFAULT_FIX_SOURCES;
 
-type Entries = () => readonly ReferenceEntry[];
-
-const sharedChecks: Entries = sharedCheckEntries;
-const typescriptChecks: Entries = typescriptCheckEntries;
-const manifestChecks: Entries = manifestCheckEntries;
-const languageRules: Entries = languageRuleEntries;
-const pageIds: readonly unknown[] = PAGE_IDS;
-const anchorsOf: (text: string) => readonly unknown[] = headingAnchors;
-
 function withStatus(entry: ReferenceEntry, sources: FixSources): ReferenceEntry {
   return withFixStatus({ fixableIn: undefined, suggestedIn: undefined, ...entry }, sources);
 }
@@ -65,7 +56,8 @@ function docsProblems(
     if (!existsSync(file)) {
       return [`${id}: ${docsPath} does not exist`];
     }
-    return anchor === undefined || anchorsOf(readFileSync(file, 'utf8')).includes(anchor)
+    return anchor === undefined ||
+      headingAnchors(readFileSync(file, 'utf8')).some((heading) => heading === anchor)
       ? []
       : [`${id}: ${docsPath} has no heading #${textOf(anchor)}`];
   });
@@ -74,7 +66,7 @@ function docsProblems(
 function ruleTargets(entries: readonly ReferenceEntry[]): Set<string> {
   return new Set([
     `${RULE_PAGES}README.md`,
-    ...pageIds.map((page) => `${RULE_PAGES}${textOf(page)}.md`),
+    ...PAGE_IDS.map((page) => `${RULE_PAGES}${page}.md`),
     ...entries.map(({ page, anchor }) => `${RULE_PAGES}${textOf(page)}.md#${textOf(anchor)}`),
   ]);
 }
@@ -90,7 +82,7 @@ export function entryProblems(
       (anchor) => `duplicate anchor ${textOf(anchor)}`,
     ),
     ...entries
-      .filter(({ page }) => !pageIds.includes(page))
+      .filter(({ page }) => !PAGE_IDS.some((id) => id === page))
       .map(({ id, page }) => `${textOf(id)}: unknown page ${String(page)}`),
     ...entries.flatMap((entry) => docsProblems(entry, repositoryRoot, targets)),
   ];
@@ -118,10 +110,10 @@ export function buildReference(
   fixSources: FixSources = DEFAULT_FIX_SOURCES,
 ): ReferenceEntry[] {
   const entries = [
-    ...sharedChecks(),
-    ...typescriptChecks(),
-    ...manifestChecks(),
-    ...languageRules(),
+    ...sharedCheckEntries(),
+    ...typescriptCheckEntries(),
+    ...manifestCheckEntries(),
+    ...languageRuleEntries(),
   ]
     .map(withGuidePages)
     .map(entryLabeler())

@@ -5,13 +5,7 @@ import { textOf } from '../../../shared/values/readers.mts';
 import { SNAPSHOT_REPORT_FILE_NAMES } from '../../snapshot/reporters.mts';
 import { FIXES_FILE } from '../../command/fix/dry-run-report.mts';
 import { REPORT_FILE_NAMES } from './reporters.mts';
-import {
-  guidePages as untypedGuidePages,
-  guideText as untypedGuideText,
-} from '../../../shared/reference/build/guide-pages.mts';
-
-const guidePages: (guide: string) => string[] = untypedGuidePages;
-const guideText: (page: string) => string = untypedGuideText;
+import { guidePages, guideText } from '../../../shared/reference/build/guide-pages.mts';
 
 const REPOSITORY = path.join(import.meta.dirname, '../../..');
 const DOCS = path.join(REPOSITORY, 'docs');

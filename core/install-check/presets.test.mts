@@ -4,9 +4,8 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PRESET_IDS } from '../../shared/languages/presets.mts';
 import { consumerCommands } from '../test-support/installed-consumer.mts';
-import { PACKAGE_ROOT as untypedPackageRoot } from '../tooling/tool-resolution.mts';
+import { PACKAGE_ROOT } from '../tooling/tool-resolution.mts';
 
-const packageRoot: string = untypedPackageRoot;
 const enabled = process.env['NITPICKER_INSTALLED_TEST'] === '1';
 const { checked, command } = consumerCommands({ ...process.env, NO_COLOR: '1' });
 const suite = enabled ? describe : describe.skip;
@@ -15,7 +14,7 @@ suite('packed nitpicker alone in an empty folder', () => {
   let root: string;
   beforeAll(() => {
     root = mkdtempSync(path.join(tmpdir(), 'nitpicker consumer-empty-'));
-    checked(packageRoot, 'npm', ['pack', '--pack-destination', root]);
+    checked(PACKAGE_ROOT, 'npm', ['pack', '--pack-destination', root]);
     const tarball = readdirSync(root).find((file) => file.endsWith('.tgz'));
     if (tarball === undefined) {
       throw new Error(`npm pack left no tarball in ${root}`);

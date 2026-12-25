@@ -13,7 +13,8 @@ import type { FixFile, FixSettings } from '../../../../core/fix/typed/fix-types.
 import type { LinkedPolicyFile } from '../../adapters/typed/tooling.mts';
 import type { Reported } from '../selection/write-planned.mts';
 import { reportedFilesOf, type ReportedFile } from '../typed/eslint-report.mts';
-import { containedPath, runFixCommand } from '../../../../core/fix/typed/views/fix-views.mts';
+import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
+import { runFixCommand } from '../../../../core/fix/tool-steps/commands/fix-command.mts';
 import type { Layout } from '../typed/fix-views.mts';
 import { selectedEslintRules } from '../selection/selected-fixes.mts';
 import { SELECTED_RULES_VARIABLE, selectedRulesValue } from '../lint-worker/fix-selection.mts';

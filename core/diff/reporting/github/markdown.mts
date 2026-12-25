@@ -17,9 +17,6 @@ type ExceptionRoute = {
   readonly example: string | undefined;
 };
 
-const oneLine: (value: unknown) => string = singleLine;
-const routeSentence: RegExp = ROUTE_SENTENCE;
-
 export const LISTED_FINDINGS = 25;
 
 export const LISTED_TOOL_ERRORS = 10;
@@ -33,13 +30,13 @@ const LAST_SINGLE_UNIT_CODE_POINT = 0xffff;
 
 function withoutExceptionRoute(message: unknown): string {
   const text = String(message).trimEnd();
-  const route = routeSentence.exec(text);
+  const route = ROUTE_SENTENCE.exec(text);
   return route === null ? text : text.slice(0, route.index).trimEnd();
 }
 
 export function exceptionExample(findings: readonly ReportEntry[]): string | undefined {
   for (const finding of findings) {
-    const route = routeSentence.exec(String(finding.message).trimEnd());
+    const route = ROUTE_SENTENCE.exec(String(finding.message).trimEnd());
     if (route !== null) {
       return route.groups?.['entry'];
     }
@@ -60,7 +57,7 @@ function cellCode(value: unknown): string {
 }
 
 export function inlineText(value: unknown, limit = TEXT_LIMIT): string {
-  const text = oneLine(value);
+  const text = singleLine(value);
   return escapeMarkdown(truncated(text, limit));
 }
 
