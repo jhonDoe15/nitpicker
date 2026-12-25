@@ -1,0 +1,153 @@
+=== the day is set to the first before the month moves
+--- src/months.ts
+export const lastMonths = (count: number) =>
+  Array.from({ length: count }, (_, i) => {
+    const date = new Date();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - i);
+    return date.toISOString().slice(0, 7);
+  });
+export function nextReset() {
+  const reset = new Date();
+  reset.setDate(1);
+  reset.setHours(0, 0, 0, 0);
+  reset.setMonth(reset.getMonth() + 1);
+  return reset;
+}
+=== the month and the day are set together
+--- src/together.ts
+export function firstOfNextMonth() {
+  const next = new Date();
+  next.setMonth(next.getMonth() + 1, 1);
+  return next;
+}
+export function endOfMonth(date: Date) {
+  const end = new Date(date);
+  end.setMonth(end.getMonth() + 1, 0);
+  return end;
+}
+export function nextDue(from: Date) {
+  const due = new Date(from);
+  due.setMonth(due.getMonth() + 1, Math.min(from.getDate(), 28));
+  return due;
+}
+=== a date made with a day that every month has
+--- src/made.ts
+export const nextMonth = (now: Date) => new Date(now.getFullYear(), now.getMonth() + 1, 1);
+export const monthEnd = (now: Date) => new Date(now.getFullYear(), now.getMonth() + 1, 0);
+export const middle = (now: Date) => new Date(now.getFullYear(), now.getMonth() - 1, 15);
+export const short = (now: Date) => new Date(now.getFullYear(), now.getMonth() + 1);
+export function nextLabel() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  start.setMonth(start.getMonth() + 1);
+  return start.toLocaleDateString('en-US', { month: 'long' });
+}
+export function nextPeriodEnd(month: string) {
+  const periodEnd = new Date(`${month}-01T00:00:00Z`);
+  periodEnd.setUTCMonth(periodEnd.getUTCMonth() + 1);
+  return periodEnd;
+}
+export function nextDueDate() {
+  const dueDate = new Date('2025-01-15');
+  dueDate.setMonth(dueDate.getMonth() + 1);
+  return dueDate;
+}
+=== the start of a month comes from a function or says so in its name
+--- src/starts.ts
+import { startOfMonth } from 'date-fns';
+export function nextPeriod() {
+  const nextStart = startOfMonth(new Date());
+  nextStart.setMonth(nextStart.getMonth() + 1);
+  return nextStart;
+}
+export function getNextMonth(month_start: Date) {
+  const next = new Date(month_start);
+  next.setMonth(next.getMonth() + 1);
+  return next;
+}
+export function nextPeriodEnd(firstDayOfMonth: Date) {
+  const periodEnd = new Date(firstDayOfMonth);
+  periodEnd.setMonth(periodEnd.getMonth() + 1);
+  return periodEnd;
+}
+export function nextMonthReset(now: number) {
+  const reset = new Date(startOfMonth(now));
+  reset.setMonth(reset.getMonth() + 1);
+  return reset.getTime();
+}
+=== a calendar whose state holds the first of a month
+--- src/Calendar.tsx
+import { useState } from 'react';
+const now = new Date();
+export function Calendar() {
+  const [month, setMonth] = useState(new Date(now.getFullYear(), now.getMonth(), 1));
+  const next = () => {
+    const date = new Date(month);
+    date.setMonth(date.getMonth() + 1);
+    setMonth(date);
+  };
+  return <button onClick={next}>{month.toLocaleDateString('en-US', { month: 'long' })}</button>;
+}
+=== a payment day that is capped
+--- src/capped.ts
+export function nextPayment(from: Date, day: number) {
+  const nextDate = new Date(from);
+  const safeDay = Math.min(Math.max(day, 1), 28);
+  nextDate.setDate(safeDay);
+  if (nextDate <= from) {
+    nextDate.setMonth(nextDate.getMonth() + 1);
+    nextDate.setDate(safeDay);
+  }
+  return nextDate;
+}
+=== the start is set to the first day somewhere else
+--- src/page.js
+let current = new Date();
+current.setDate(1);
+document.querySelector('#next').addEventListener('click', () => {
+  current.setMonth(current.getMonth() + 1);
+  document.querySelector('h1').textContent = current.toLocaleString('en-US', { month: 'long' });
+});
+--- src/agenda.ts
+export class Agenda {
+  private shown = new Date();
+  constructor() {
+    this.shown.setDate(1);
+  }
+  next() {
+    this.shown.setMonth(this.shown.getMonth() + 1);
+    return this.shown.toLocaleDateString('en-US', { month: 'long' });
+  }
+}
+--- src/Budget.tsx
+import { useState } from 'react';
+export function Budget() {
+  const [month, setMonth] = useState(() => {
+    const date = new Date();
+    date.setDate(1);
+    return date;
+  });
+  const next = () => {
+    const date = new Date(month);
+    date.setMonth(date.getMonth() + 1);
+    setMonth(date);
+  };
+  return <button onClick={next}>{month.toLocaleDateString('en-US', { month: 'long' })}</button>;
+}
+=== other ways to write the first of a month
+--- src/ways.ts
+import dayjs from 'dayjs';
+export function nextPeriodEnds(year: number, month: number, now: Date) {
+  const first = new Date(year, month);
+  first.setMonth(first.getMonth() + 1);
+  const second = new Date('2025-03');
+  second.setUTCMonth(second.getUTCMonth() + 1);
+  const third = dayjs(now).startOf('month').toDate();
+  third.setMonth(third.getMonth() + 1);
+  const fourth = new Date(Date.UTC(year, month, 1));
+  fourth.setUTCMonth(fourth.getUTCMonth() + 1);
+  const fifth = new Date(year, 0, 1);
+  fifth.setMonth(now.getMonth() + 1);
+  return [first, second, third, fourth, fifth].map((nextDueDate) => ({ nextDueDate }));
+}

@@ -1,0 +1,78 @@
+=== nothing shows which day a calendar holds
+--- src/Header.tsx
+type Props = { shown: Date; onChange: (date: Date) => void };
+export function Header({ shown, onChange }: Props) {
+  const next = () => {
+    const date = new Date(shown);
+    date.setMonth(date.getMonth() + 1);
+    onChange(date);
+  };
+  return <button onClick={next}>{shown.toLocaleDateString('en-US', { month: 'long' })}</button>;
+}
+=== a list of months starts on a day that is not shown
+--- src/between.ts
+export function monthsBetween(from: string, to: string) {
+  const months = [];
+  for (const date = new Date(from); date <= new Date(to); date.setMonth(date.getMonth() + 1)) {
+    months.push(date.toISOString().slice(0, 7));
+  }
+  return months;
+}
+=== a period starts on a day that is not shown
+--- src/budget.ts
+export function daysLeft(periodStart: Date, now: Date) {
+  const periodEnd = new Date(periodStart);
+  periodEnd.setMonth(periodEnd.getMonth() + 1);
+  return Math.ceil((periodEnd.getTime() - now.getTime()) / 86_400_000);
+}
+=== the day was chosen and may be limited elsewhere
+--- src/chosen.ts
+export function nextRun(job: { dayOfMonth: number }, now: Date) {
+  const next = new Date(now);
+  next.setDate(job.dayOfMonth);
+  if (next <= now) next.setMonth(next.getMonth() + 1);
+  return next;
+}
+export function nextDue(today: Date, dueDay: number) {
+  const dueDate = new Date(today.getFullYear(), today.getMonth(), dueDay);
+  if (dueDate < today) dueDate.setMonth(dueDate.getMonth() + 1);
+  return dueDate;
+}
+=== the day is only set in the other branch
+--- src/branch.ts
+export function move(shown: Date, view: 'month' | 'first') {
+  const date = new Date(shown);
+  switch (view) {
+    case 'month':
+      date.setMonth(date.getMonth() + 1);
+      break;
+    case 'first':
+      date.setDate(1);
+      break;
+  }
+  return date;
+}
+=== the last day is read from a date that may be a first
+--- src/end.ts
+export function bookings(startDate: Date) {
+  const until = new Date(startDate);
+  until.setMonth(until.getMonth() + 1);
+  until.setDate(0);
+  return { from: startDate, until };
+}
+=== a function that is not shown makes the start
+--- src/start.ts
+import { cycleStart } from './cycles';
+export function nextPeriodEnd(id: string) {
+  const periodEnd = cycleStart(id);
+  periodEnd.setMonth(periodEnd.getMonth() + 1);
+  return periodEnd;
+}
+=== the next month of a day that is not shown
+--- src/Pager.tsx
+type Props = { shown: Date; onChange: (date: Date) => void };
+export function Pager({ shown, onChange }: Props) {
+  const nextMonth = new Date(shown);
+  nextMonth.setMonth(nextMonth.getMonth() + 1);
+  return <button onClick={() => onChange(nextMonth)}>Next</button>;
+}

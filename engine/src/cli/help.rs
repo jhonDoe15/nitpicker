@@ -196,6 +196,8 @@ nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --f
 nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>"),
     internal("unrounded-cents", "prices turned into cents without rounding (not built yet)", "\
 nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"),
+    internal("skipped-month", "months added to a day that the next month does not have (not built yet)", "\
+nitpicker-engine skipped-month --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\

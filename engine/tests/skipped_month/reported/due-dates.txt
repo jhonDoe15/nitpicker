@@ -1,0 +1,106 @@
+=== the next payment is named
+--- src/billing.ts
+export function getNextBillingDate(last: Date, yearly: boolean) {
+  const date = new Date(last);
+  if (yearly) date.setFullYear(date.getFullYear() + 1);
+  else «date.setMonth(date.getMonth() + 1)»;
+  return date;
+}
+export const renewal = (paidAt: string) => {
+  const renewsAt = new Date(paidAt);
+  «renewsAt.setMonth(renewsAt.getMonth() + 3)»;
+  return renewsAt;
+};
+=== every branch of a switch
+--- src/recurring.ts
+export function nextDueDate(from: string, frequency: string) {
+  const d = new Date(`${from}T00:00:00`);
+  switch (frequency) {
+    case 'weekly':
+      d.setDate(d.getDate() + 7);
+      break;
+    case 'monthly':
+      «d.setMonth(d.getMonth() + 1)»;
+      break;
+    case 'quarterly':
+      «d.setMonth(d.getMonth() + 3)»;
+      break;
+    case 'yearly':
+      d.setFullYear(d.getFullYear() + 1);
+      break;
+  }
+  return d.toISOString().slice(0, 10);
+}
+=== instalments are counted from the first one
+--- src/loan.ts
+export const schedule = (firstPayment: Date, term: number, amount: number) =>
+  Array.from({ length: term }, (_, i) => {
+    const dueDate = new Date(firstPayment);
+    «dueDate.setMonth(dueDate.getMonth() + i)»;
+    return { number: i + 1, amount, dueDate };
+  });
+=== the date is saved under a name that says it is due
+--- src/subscribe.ts
+import { prisma } from './db';
+export async function subscribe(userId: string) {
+  const start = new Date();
+  const later = new Date(start);
+  «later.setMonth(later.getMonth() + 1)»;
+  await prisma.subscription.create({ data: { userId, startedAt: start, currentPeriodEnd: later } });
+}
+export async function extend(id: string) {
+  const subscription = await prisma.subscription.findUniqueOrThrow({ where: { id } });
+  const end = new Date(subscription.currentPeriodEnd);
+  «end.setMonth(end.getMonth() + 1)»;
+  await prisma.subscription.update({ where: { id }, data: { currentPeriodEnd: end } });
+}
+=== the end of a paid plan
+--- src/plan.ts
+import { db } from './db';
+export async function activatePlan(userId: string, plan: string) {
+  const endDate = new Date();
+  «endDate.setMonth(endDate.getMonth() + 1)»;
+  await db.subscriptions.insert({ userId, plan, endDate });
+}
+export async function activatePremium(userId: string) {
+  const expiresAt = new Date();
+  «expiresAt.setMonth(expiresAt.getMonth() + 1)»;
+  await db.users.update({ id: userId, premium: true, expiresAt });
+}
+=== the date is written as an object field in one expression
+--- src/invoice.ts
+export const invoice = (sentAt: Date, total: number) => ({
+  total,
+  dueDate: «new Date(sentAt.getFullYear(), sentAt.getMonth() + 1, sentAt.getDate())»,
+});
+=== a reminder moves on until it is in the future
+--- src/reminder.js
+export function advance(reminder, now) {
+  const nextRun = new Date(reminder.nextRun);
+  while (nextRun <= now) {
+    «nextRun.setMonth(nextRun.getMonth() + 1)»;
+  }
+  return { ...reminder, nextRun };
+}
+=== a start that is any day
+--- src/start.ts
+export function nextBillingDate(startDate: Date) {
+  const date = new Date(startDate);
+  «date.setMonth(date.getMonth() + 1)»;
+  return date.toLocaleDateString('en-US');
+}
+=== only one of two counts is a whole year
+--- src/count.ts
+export function getPeriodEnd(startedAt: Date, plan: string) {
+  const end = new Date(startedAt);
+  «end.setMonth(end.getMonth() + (plan === 'yearly' ? 12 : 1))»;
+  return end;
+}
+=== the parts of the date are read first
+--- src/parts.ts
+export function nextPaymentDate(now: Date) {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const day = now.getDate();
+  return «new Date(year, month + 1, day, 9, 0)»;
+}
