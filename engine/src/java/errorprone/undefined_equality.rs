@@ -127,8 +127,7 @@ pub fn collection_undefined_equality(context: &Context, call: Node) {
     }
     let named = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let listed = DIRECT.iter().any(|(_, _, name, _)| *name == named)
         || OF_ARGUMENT.contains(&named)
         || matches!(named, "disjoint" | "difference");

@@ -10,6 +10,7 @@ use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::static_value::calls::take_unsure;
 use crate::typescript::rules::support::static_value::{Js, static_value};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const THIS_BLOCKS: [&str; 4] = ["FunctionDeclaration", "FunctionExpression", "ClassBody", "Program"];
 const NATIVE_NAMES: [&str; 3] = ["react_native", "reactnative", "rn"];
@@ -118,13 +119,13 @@ fn import_source(scopes: &Scopes, name: &str, node: Node, seen: &mut Vec<String>
         return first
             .text("value")
             .filter(|_| first.is("Literal") && matches!(first.get("value"), Value::Text(..)))
-            .map(|text| text.into_owned());
+            .map(Cow::into_owned);
     }
     let declaration = definition
         .node
         .parent()
         .filter(|parent| parent.is("ImportDeclaration"))?;
-    declaration.node("source")?.text("value").map(|text| text.into_owned())
+    declaration.node("source")?.text("value").map(Cow::into_owned)
 }
 
 /// `getRequireExpressionArguments`.
@@ -175,7 +176,7 @@ pub fn big_number(text: &str) -> Option<u128> {
     u128::from_str_radix(body, radix).ok()
 }
 
-fn template_text<'v>(element: Node<'v>, key: &str) -> Option<Vec<u16>> {
+fn template_text(element: Node<'_>, key: &str) -> Option<Vec<u16>> {
     let Value::Node(at) = element.get("value") else {
         return None;
     };

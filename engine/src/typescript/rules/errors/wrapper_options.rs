@@ -86,7 +86,7 @@ fn classified(argument: Option<Node>) -> Classified {
     }
 }
 
-pub fn argument<'v>(node: Node<'v>, index: usize) -> Option<Node<'v>> {
+pub fn argument(node: Node<'_>, index: usize) -> Option<Node<'_>> {
     node.list("arguments").get(index).copied().flatten()
 }
 

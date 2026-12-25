@@ -2,11 +2,10 @@
 use super::Context;
 use super::consts::{Const, constant};
 use super::hierarchy::formals;
-use super::junit_init::members;
 use super::nodes::{class_position, name_position};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent, walk};
-use crate::java::helpers::has_modifier;
+use crate::java::helpers::{class_members, has_modifier};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -16,14 +15,14 @@ fn anonymous(node: Node) -> bool {
     node.tag() == "object_creation_expression" && children(node).iter().any(|part| part.tag() == "class_body")
 }
 
-fn class_members<'t>(class: Node<'t>) -> Vec<Node<'t>> {
+fn members_of(class: Node<'_>) -> Vec<Node<'_>> {
     match children(class)
         .into_iter()
         .find(|part| part.kind() == "class_body")
         .filter(|_| anonymous(class))
     {
         Some(body) => crate::engine::source::named_children(body),
-        None => members(class),
+        None => class_members(class),
     }
 }
 
@@ -92,7 +91,7 @@ pub fn fragment_not_instantiable(context: &Context, class: Node) {
     if member_class_is_static(class) == Some(false) {
         return not_instantiable(context, class, at, "a fragment inner class must be static");
     }
-    let constructors: Vec<Node> = members(class)
+    let constructors: Vec<Node> = members_of(class)
         .into_iter()
         .filter(|member| member.kind() == "constructor_declaration")
         .collect();
@@ -161,7 +160,7 @@ pub fn fragment_injection(context: &Context, class: Node) {
         let message = "Class extending PreferenceActivity does not implement isValidFragment.";
         return context.report_fixed("FragmentInjection", class, position(class), message, &[]);
     }
-    let valid = class_members(class).into_iter().find(|member| {
+    let valid = members_of(class).into_iter().find(|member| {
         member.kind() == "method_declaration"
             && member
                 .child_by_field_name("name")

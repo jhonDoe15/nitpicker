@@ -2,6 +2,7 @@
 //! error named `cause` or `error`.
 use crate::engine::nodes::highest;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const CAUGHT_ERROR_NAMES: [&str; 2] = ["cause", "error"];
 const PARAMETER_WRAPPERS: [&str; 3] = ["AssignmentPattern", "RestElement", "TSParameterProperty"];
@@ -43,7 +44,7 @@ fn member_name(owner: Node) -> Option<String> {
     } else {
         owner
     };
-    named.name().map(|name| name.into_owned())
+    named.name().map(Cow::into_owned)
 }
 
 fn through_parens(node: Node) -> Node {

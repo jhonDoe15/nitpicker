@@ -26,7 +26,7 @@ impl Code<'_, '_> {
             return false;
         };
         let body = class.child_by_field_name("body");
-        let members = body.map(super::super::super::place::members).unwrap_or_default();
+        let members = body.map_or_default(super::super::super::place::members);
         members
             .into_iter()
             .filter(|member| member.kind() == "field_declaration")
@@ -94,9 +94,10 @@ impl Code<'_, '_> {
                 operand("operand")
             }
             "ternary_expression" => {
-                match super::super::super::folds::fixed(self.context, node.child_by_field_name("condition"))? {
-                    true => operand("consequence"),
-                    false => operand("alternative"),
+                if super::super::super::folds::fixed(self.context, node.child_by_field_name("condition"))? {
+                    operand("consequence")
+                } else {
+                    operand("alternative")
                 }
             }
             "binary_expression" => {

@@ -191,7 +191,7 @@ impl<'b> Judge<'_, 'b> {
             return Some(Harm::Replaced { shown, start });
         }
         let is_again = event.because && self.is_made_again(&events[..at], call, called, *takes_place);
-        is_again.then(|| match called.act {
+        is_again.then_some(match called.act {
             Some(Act::Make) => Harm::Again { shown, start },
             _ => Harm::Replaced { shown, start },
         })

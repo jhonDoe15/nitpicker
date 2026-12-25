@@ -319,16 +319,15 @@ pub struct Outcome {
 pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result<Outcome, Vec<String>> {
     let load = || {
         let loaded = super::load(paths);
-        match loaded.problems.is_empty() {
-            true => {
-                loaded
-                    .rules
-                    .iter()
-                    .filter_map(|(_, rule)| rule.loaded.as_deref())
-                    .for_each(super::plugin::Plugin::keep_starting);
-                Ok(loaded.rules)
-            }
-            false => Err(loaded.problems.iter().map(ToString::to_string).collect::<Vec<_>>()),
+        if loaded.problems.is_empty() {
+            loaded
+                .rules
+                .iter()
+                .filter_map(|(_, rule)| rule.loaded.as_deref())
+                .for_each(super::plugin::Plugin::keep_starting);
+            Ok(loaded.rules)
+        } else {
+            Err(loaded.problems.iter().map(ToString::to_string).collect::<Vec<_>>())
         }
     };
     let rules = load()?;
@@ -442,8 +441,7 @@ pub fn test_rules(args: &[String]) {
     });
     let started = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|since| since.as_nanos())
-        .unwrap_or(0);
+        .map_or(0, |since| since.as_nanos());
     let scratch = std::env::temp_dir().join(format!("nitpicker-rule-examples-{}-{started}", std::process::id()));
     let paths: Vec<PathBuf> = args.iter().map(PathBuf::from).collect();
     let outcome = run(&paths, &scratch, compiler.as_deref());

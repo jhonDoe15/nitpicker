@@ -53,7 +53,7 @@ fn caught_types(context: &Context, catch: Node) -> Vec<Option<Type>> {
         .find(|part| part.kind() == "catch_formal_parameter");
     let union =
         parameter.and_then(|parameter| children(parameter).into_iter().find(|part| part.kind() == "catch_type"));
-    let kinds = union.map(named_children).unwrap_or_default();
+    let kinds = union.map_or_default(named_children);
     kinds
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))

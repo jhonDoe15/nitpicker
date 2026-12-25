@@ -38,7 +38,7 @@ pub fn local_name(found: Node) -> String {
     if found.is("Identifier") {
         name(found)
     } else {
-        found.node("local").map(name).unwrap_or_default()
+        found.node("local").map_or_default(name)
     }
 }
 

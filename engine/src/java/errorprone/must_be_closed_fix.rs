@@ -310,8 +310,7 @@ fn stream_to_stream(context: &Context, outer: Node) -> bool {
 fn decorator(context: &Context, creation: Node, resource: Node) -> Option<bool> {
     let arguments: Vec<Node> = creation
         .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .collect();

@@ -11,6 +11,7 @@ use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::unwrapped;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-unchecked-url-sink";
@@ -67,7 +68,7 @@ fn root_of(node: Node) -> Option<Node> {
 }
 
 fn root_name(node: Node) -> Option<String> {
-    root_of(node).and_then(|root| root.name()).map(|name| name.into_owned())
+    root_of(node).and_then(|root| root.name()).map(Cow::into_owned)
 }
 
 fn is_wrapper(name: &str) -> bool {

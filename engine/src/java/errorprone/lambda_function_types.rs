@@ -196,7 +196,7 @@ fn calls_meet_conditions(context: &Context, method: Node) -> bool {
                     .child_by_field_name("name")
                     .is_some_and(|name| context.text(name) == declared.name) =>
         {
-            calls.push(node)
+            calls.push(node);
         }
         "explicit_constructor_invocation" if constructor => calls.push(node),
         _ => {}

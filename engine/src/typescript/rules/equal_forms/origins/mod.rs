@@ -275,7 +275,7 @@ impl<'a> Search<'a> {
             declared_function(self.facts, callback)
         };
         let entered = function.filter(|function| self.enters(question, format!("{use_as} {}", function.start())));
-        entered.map(returns_of).unwrap_or_default()
+        entered.map_or_default(returns_of)
     }
 
     /// Whether the callback of `map` gives an element that makes the answer yes.

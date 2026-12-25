@@ -145,7 +145,7 @@ impl<'a> Entities<'a> {
     fn lineage(&self, owner: &str) -> Vec<String> {
         let ancestors = self.index.ancestors(owner);
         std::iter::once(owner.to_string())
-            .chain(ancestors.order.iter().map(|name| name.to_string()))
+            .chain(ancestors.order.iter().map(ToString::to_string))
             .collect()
     }
 

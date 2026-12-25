@@ -38,7 +38,7 @@ fn past_element(mut steps: Vec<Step>) -> Option<Vec<Step>> {
 }
 
 /// `patternRoute`: from a declared name or pattern to its type, the pattern around it or the value it takes apart.
-pub fn pattern_route<'s>(node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<Step>)> {
+pub fn pattern_route(node: Node<'_>, steps: Vec<Step>) -> Option<(Node<'_>, Vec<Step>)> {
     let stated = node.node("typeAnnotation").filter(|_| !node.is("AssignmentPattern"));
     if let Some(stated) = stated.and_then(|stated| stated.node("typeAnnotation")) {
         return Some((stated, steps));
@@ -62,7 +62,7 @@ pub fn pattern_route<'s>(node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, 
 }
 
 /// The next node in the same file, for the kinds that do not name a declaration.
-fn local_route<'s>(node: Node<'s>, steps: Vec<Step>) -> Option<(Node<'s>, Vec<Step>)> {
+fn local_route(node: Node<'_>, steps: Vec<Step>) -> Option<(Node<'_>, Vec<Step>)> {
     match node.kind() {
         "TSArrayType" => Some((node.node("elementType")?, past_element(steps)?)),
         "TSTypeOperator" => {
@@ -216,7 +216,7 @@ fn members(module: Module, node: Node, left: &mut usize, found: &mut dyn FnMut(M
     }
     let mut known = false;
     next(module, node, Vec::new(), &mut |module, node, _| {
-        known = members(module, node, left, found)
+        known = members(module, node, left, found);
     });
     known
 }
@@ -253,13 +253,13 @@ fn object_type(module: Module, node: Node, steps: Vec<Step>, left: usize) -> Opt
     let Some((step, rest)) = steps.split_first() else {
         let mut listed = Vec::new();
         let known = members(module, node, &mut MAX_PARTS.clone(), &mut |_, member| {
-            listed.extend(named_member(member))
+            listed.extend(named_member(member));
         });
         return known.then_some(DeclaredType::Members(listed));
     };
     let mut answer = None;
     let known = member_type(module, node, step, &mut |module, stated| {
-        answer = reached(module, stated, rest.to_vec(), left)
+        answer = reached(module, stated, rest.to_vec(), left);
     });
     answer.filter(|_| known)
 }
@@ -272,7 +272,7 @@ fn reached(module: Module, node: Node, steps: Vec<Step>, left: usize) -> Option<
     }
     let mut answer = None;
     let library = next(module, node, steps, &mut |module, node, steps| {
-        answer = reached(module, node, steps, left)
+        answer = reached(module, node, steps, left);
     });
     library.map(DeclaredType::Library).or(answer)
 }
@@ -335,12 +335,12 @@ fn reaches_choice(module: Module, node: Node, steps: Vec<Step>, left: usize) -> 
             return false;
         };
         let known = member_type(module, node, step, &mut |module, stated| {
-            answer = reaches_choice(module, stated, rest.to_vec(), left)
+            answer = reaches_choice(module, stated, rest.to_vec(), left);
         });
         return known && answer;
     }
     next(module, node, steps, &mut |module, node, steps| {
-        answer = reaches_choice(module, node, steps, left)
+        answer = reaches_choice(module, node, steps, left);
     });
     answer
 }

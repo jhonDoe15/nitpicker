@@ -41,9 +41,9 @@ impl Lower<'_> {
         let mut steps = Vec::new();
         if let Some(node) = node {
             if tail {
-                self.tail(node, &mut steps)
+                self.tail(node, &mut steps);
             } else {
-                self.expression(node, &mut steps)
+                self.expression(node, &mut steps);
             }
         }
         steps
@@ -52,7 +52,7 @@ impl Lower<'_> {
     pub(super) fn matched(&mut self, node: Node, tail: bool, out: &mut Vec<Step>) {
         let subject = node.child_by_field_name("value");
         subject.into_iter().for_each(|it| self.expression(it, out));
-        let arms = node.child_by_field_name("body").map(children).unwrap_or_default();
+        let arms = node.child_by_field_name("body").map_or_default(children);
         let mut chain: Option<Vec<Step>> = None;
         for arm in arms.into_iter().rev().filter(|arm| arm.kind() == "match_arm") {
             self.scopes.push(HashMap::new());
@@ -90,9 +90,9 @@ impl Lower<'_> {
                 for (index, child) in listed.iter().enumerate() {
                     let last = index + 1 == listed.len();
                     if last {
-                        self.tail(*child, out)
+                        self.tail(*child, out);
                     } else {
-                        self.expression(*child, out)
+                        self.expression(*child, out);
                     }
                 }
                 self.scopes.pop();

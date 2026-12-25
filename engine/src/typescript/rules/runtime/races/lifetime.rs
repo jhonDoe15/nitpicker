@@ -6,6 +6,7 @@ use crate::typescript::rules::security_values::{is_function_node, member_name, u
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::timeouts::config::{Config, config_state, constant_of, resolve_function};
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -51,7 +52,7 @@ pub fn passes_lifetime_owner<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> bool {
         .any(|argument| owns_lifetime(env, argument))
 }
 
-fn parameter_identifiers<'v>(function: Node<'v>) -> Vec<Node<'v>> {
+fn parameter_identifiers(function: Node<'_>) -> Vec<Node<'_>> {
     let mut found = Vec::new();
     for param in function.nodes("params") {
         let inner = if param.is("AssignmentPattern") {
@@ -86,7 +87,7 @@ pub fn signal_parameter_of<'v>(env: Env<'_, '_, 'v>, callee: Node<'v>) -> Option
         identifier.is("Identifier")
             && (identifier.name().is_some_and(|name| SIGNAL_NAME.is_match(&name)) || typed_as_signal(env, *identifier))
     })?;
-    named.name().map(|name| name.into_owned())
+    named.name().map(Cow::into_owned)
 }
 
 /// `closesOverSignal`: the function the callee names reads a signal it does not take as a parameter.
@@ -96,7 +97,7 @@ pub fn closes_over_signal<'v>(env: Env<'_, '_, 'v>, callee: Node<'v>) -> bool {
     };
     let own: HashSet<String> = parameter_identifiers(function)
         .into_iter()
-        .filter_map(|identifier| identifier.name().map(|name| name.into_owned()))
+        .filter_map(|identifier| identifier.name().map(Cow::into_owned))
         .collect();
     nodes_in(function.node("body")).into_iter().any(|node| {
         node.is("Identifier")

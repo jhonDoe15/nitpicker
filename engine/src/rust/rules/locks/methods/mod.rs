@@ -167,7 +167,7 @@ fn shares_self(view: &View, method: u32) -> bool {
     let first = view
         .field(method, "parameters")
         .and_then(|list| view.children(list).first().copied());
-    let text = first.map(|receiver| view.text(receiver)).unwrap_or_default();
+    let text = first.map_or_default(|receiver| view.text(receiver));
     let text = text.strip_prefix("mut ").unwrap_or(text);
     let shared = text.contains('&') || text.contains("Arc<");
     shared

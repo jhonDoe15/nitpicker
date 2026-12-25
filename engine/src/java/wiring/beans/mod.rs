@@ -100,8 +100,7 @@ fn filled(file: &SourceFile, node: Node, member: &str) -> bool {
     let mut chars = member.chars();
     let setter = chars
         .next()
-        .map(|first| format!("set{}{}", first.to_ascii_uppercase(), chars.as_str()))
-        .unwrap_or_default();
+        .map_or_default(|first| format!("set{}{}", first.to_ascii_uppercase(), chars.as_str()));
     [format!("{holder}.{member}"), format!("{holder}.{setter}(")]
         .iter()
         .any(|used| file.text.contains(used.as_str()))
@@ -159,10 +158,7 @@ fn builds_beans(file: &SourceFile, node: Node) -> bool {
             {
                 return true;
             }
-            let name = at
-                .child_by_field_name("name")
-                .map(|name| file.text_of(name))
-                .unwrap_or_default();
+            let name = at.child_by_field_name("name").map_or_default(|name| file.text_of(name));
             let factory_bean = ["interfaces", "superclass"]
                 .iter()
                 .filter_map(|part| at.child_by_field_name(part))

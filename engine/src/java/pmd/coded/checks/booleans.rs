@@ -1,7 +1,7 @@
 //! An `if` whose branches return boolean values the condition already gives.
 use crate::java::errorprone::tokens::{Tok, tokens};
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
-use crate::java::pmd::coded::hit_with;
+use crate::java::pmd::coded::{hit_with, next_sibling};
 use crate::java::types::model::Type;
 
 const NEGATABLE: &[&str] = &["==", "!=", ">", "<", ">=", "<="];
@@ -139,12 +139,6 @@ fn return_value(ctx: &Ctx, node: Option<u32>) -> Option<u32> {
         "Block" if ctx.kids(node).len() == 1 => return_value(ctx, ctx.nth(node, 0)),
         _ => None,
     }
-}
-
-fn next_sibling(ctx: &Ctx, node: u32) -> Option<u32> {
-    let siblings = ctx.kids(ctx.parent(node)?);
-    let at = siblings.iter().position(|sibling| *sibling == node)?;
-    siblings.get(at + 1).copied()
 }
 
 fn fix(ctx: &Ctx, condition: u32, then: u32, otherwise: u32) -> Option<&'static str> {

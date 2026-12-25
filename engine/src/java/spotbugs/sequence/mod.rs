@@ -233,10 +233,7 @@ fn random_once(context: &Context, methods: &[Compiled]) {
                 .child_by_field_name("arguments")
                 .map_or_else(|| context.line(*node), |arguments| context.line(arguments));
             let class = enclosing_types(context.resolver.scope, *node).into_iter().next();
-            let shown = class
-                .as_deref()
-                .map(|class| names::binary(context, class))
-                .unwrap_or_default();
+            let shown = class.as_deref().map_or_default(|class| names::binary(context, class));
             let package = names::package_of(&shown).to_string();
             let message = format!("Random object created and used only once in {}", method.label);
             let place = format!("function:{target}|{package}@{shown}");

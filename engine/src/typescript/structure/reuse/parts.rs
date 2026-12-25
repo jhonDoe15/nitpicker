@@ -27,10 +27,8 @@ impl Parts {
         }
     }
     fn type_parameters(&mut self, list: Option<&TSTypeParameterDeclaration>) {
-        self.typed.extend(
-            list.into_iter()
-                .flat_map(|list| list.params.iter().map(|parameter| span_of(parameter))),
-        );
+        self.typed
+            .extend(list.into_iter().flat_map(|list| list.params.iter().map(span_of)));
     }
     pub fn annotation(&mut self, annotation: Option<&TSTypeAnnotation>) {
         self.typed

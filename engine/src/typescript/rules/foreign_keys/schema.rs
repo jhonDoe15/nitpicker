@@ -3,6 +3,7 @@
 use super::migrations::is_migration_file;
 use crate::typescript::rules::tree_sitter::grammar::ancestor_directories;
 use crate::typescript::rules::tree_sitter::json::{Json, parse};
+use crate::typescript::sibling_files::text::dirname;
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 
@@ -53,15 +54,6 @@ const MIKRO_ORM_UNINDEXED: [&str; 2] = ["@mikro-orm/postgresql", "@mikro-orm/mss
 
 static WALKED: LazyLock<Mutex<HashMap<String, bool>>> = LazyLock::new(Default::default);
 
-/// `path.dirname` of an absolute path.
-fn dirname(path: &str) -> String {
-    match path.rfind('/') {
-        Some(0) => "/".to_string(),
-        Some(slash) => path[..slash].to_string(),
-        None => ".".to_string(),
-    }
-}
-
 fn join(directory: &str, name: &str) -> String {
     if directory.ends_with('/') {
         format!("{directory}{name}")
@@ -80,9 +72,7 @@ fn manifest_at(directory: &str) -> Option<Manifest> {
     if std::fs::metadata(&file).is_err() {
         return None;
     }
-    let text = std::fs::read(&file)
-        .map(|bytes| crate::engine::encoding::typescript_lossy(&bytes))
-        .unwrap_or_default();
+    let text = std::fs::read(&file).map_or_default(|bytes| crate::engine::encoding::typescript_lossy(&bytes));
     let Some(value @ Json::Object(..)) = parse(&text) else {
         return Some(Manifest { file, names: None });
     };
@@ -113,11 +103,11 @@ fn manifests_above(directory: &str) -> Vec<Manifest> {
     let mut next = nearest_manifest(directory);
     while let Some(manifest) = next {
         let folder = dirname(&manifest.file);
-        let parent = dirname(&folder);
+        let parent = dirname(folder);
         next = if parent == folder {
             None
         } else {
-            nearest_manifest(&parent)
+            nearest_manifest(parent)
         };
         manifests.push(manifest);
     }
@@ -127,8 +117,7 @@ fn manifests_above(directory: &str) -> Vec<Manifest> {
 fn is_migration_entry(root: &str, directory: &str, name: &str) -> bool {
     let relative = directory
         .strip_prefix(root)
-        .map(|rest| rest.trim_start_matches('/'))
-        .unwrap_or(directory);
+        .map_or(directory, |rest| rest.trim_start_matches('/'));
     let relative = if relative.is_empty() {
         name.to_string()
     } else {
@@ -185,7 +174,7 @@ pub fn schema_source(directory: &str) -> SchemaSource {
         .iter()
         .flat_map(|manifest| manifest.names.iter().flatten().cloned())
         .collect();
-    let from_migrations = manifests.last().is_some_and(|top| has_migrations(&dirname(&top.file)));
+    let from_migrations = manifests.last().is_some_and(|top| has_migrations(dirname(&top.file)));
     SchemaSource {
         dependencies,
         from_migrations,

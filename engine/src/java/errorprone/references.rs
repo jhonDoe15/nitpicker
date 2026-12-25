@@ -2,12 +2,10 @@
 use super::Context;
 use super::fixes::Fix;
 use crate::engine::nodes::java_kinds::Tag;
-use crate::engine::source::Up;
-use crate::engine::source::{children, named_children};
+use crate::engine::source::{Up, children, named_children};
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::Receiver;
-use crate::java::types::model::Type;
-use crate::java::types::model::mentions;
+use crate::java::types::model::{Type, mentions};
 use tree_sitter::Node;
 
 const UNNECESSARY: &str = "This method reference is unnecessary, and can be replaced with the variable itself.";
@@ -188,7 +186,7 @@ fn written_arguments(context: &Context, node: Node) -> Option<Vec<Written>> {
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .position(|part| part.id() == at.id())?;
-    let parameters = split_top(&method.shown, 0);
+    let parameters = split_top(&method.shown);
     let parameter = parameters.get(position.min(parameters.len().checked_sub(1)?))?.trim();
     let mut parameter = parameter.strip_suffix("...").unwrap_or(parameter).trim();
     while parameter.starts_with('@') {
@@ -196,7 +194,7 @@ fn written_arguments(context: &Context, node: Node) -> Option<Vec<Written>> {
     }
     let inner = &parameter[parameter.find('<')? + 1..parameter.rfind('>')?];
     Some(
-        split_top(inner, 0)
+        split_top(inner)
             .into_iter()
             .map(|argument| {
                 let argument = argument.trim();
@@ -303,10 +301,9 @@ fn declared_with_wildcard<'t>(context: &Context<'t>, object: Node<'t>) -> Option
     while let Some(up) = scope.up() {
         scope = up;
         let declarations = named_children(scope).into_iter().chain(match scope.kind() {
-            "method_declaration" | "constructor_declaration" | "lambda_expression" => scope
-                .child_by_field_name("parameters")
-                .map(named_children)
-                .unwrap_or_default(),
+            "method_declaration" | "constructor_declaration" | "lambda_expression" => {
+                scope.child_by_field_name("parameters").map_or_default(named_children)
+            }
             _ => Vec::new(),
         });
         for declaration in declarations {
@@ -368,13 +365,13 @@ fn wildcards_where_written(context: &Context, receiver: Node, written: &[Written
 }
 
 /// Splits at commas outside any `<...>`.
-fn split_top(text: &str, base: i32) -> Vec<&str> {
-    let (mut depth, mut start, mut parts) = (base, 0, Vec::new());
+pub fn split_top(text: &str) -> Vec<&str> {
+    let (mut depth, mut start, mut parts) = (0, 0, Vec::new());
     for (at, byte) in text.bytes().enumerate() {
         match byte {
             b'<' => depth += 1,
             b'>' => depth -= 1,
-            b',' if depth == base => {
+            b',' if depth == 0 => {
                 parts.push(&text[start..at]);
                 start = at + 1;
             }
@@ -415,12 +412,11 @@ fn pretty(context: &Context, node: Node) -> String {
         "scoped_type_identifier" => context.text(node).rsplit('.').next().unwrap_or_default().to_string(),
         "generic_type" => {
             let parts = named_children(node);
-            let base = parts.first().map(|base| pretty(context, *base)).unwrap_or_default();
+            let base = parts.first().map_or_default(|base| pretty(context, *base));
             let given = parts
                 .iter()
                 .find(|part| part.kind() == "type_arguments")
-                .map(|list| named_children(*list))
-                .unwrap_or_default();
+                .map_or_default(|list| named_children(*list));
             let given: Vec<String> = given
                 .into_iter()
                 .filter(|part| !part.kind().ends_with("comment"))
@@ -435,8 +431,7 @@ fn pretty(context: &Context, node: Node) -> String {
         "array_type" => {
             let element = node
                 .child_by_field_name("element")
-                .map(|element| pretty(context, element))
-                .unwrap_or_default();
+                .map_or_default(|element| pretty(context, element));
             let count = node
                 .child_by_field_name("dimensions")
                 .map_or(1, |dimensions| context.text(dimensions).matches('[').count());
@@ -446,7 +441,7 @@ fn pretty(context: &Context, node: Node) -> String {
             let bound = named_children(node)
                 .into_iter()
                 .filter(|part| !part.kind().ends_with("comment") && !part.kind().ends_with("annotation"))
-                .last();
+                .next_back();
             match bound {
                 Some(bound) => {
                     let word = if children(node).iter().any(|part| part.kind() == "super") {
@@ -487,7 +482,7 @@ fn declared<'t>(context: &Context, member: Node<'t>, owner: &str) -> Option<Decl
         key.push(';');
     }
     let mut shown = Vec::new();
-    for parameter in list.map(children).unwrap_or_default() {
+    for parameter in list.map_or_default(children) {
         match parameter.kind() {
             "formal_parameter" => shown.push(pretty(context, parameter.child_by_field_name("type")?)),
             "spread_parameter" => {

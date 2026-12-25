@@ -182,7 +182,7 @@ fn guards_alone(index: &TypeIndex) -> HashSet<String> {
             Known::Later(stored)
                 if !jdk_class(name) && read_bytes(&stored.origin).is_some_and(|bytes| mentions_guard(&bytes)) =>
             {
-                add(index.get(name).expect("parsed"), &mut found)
+                add(index.get(name).expect("parsed"), &mut found);
             }
             Known::Later(..) => {}
         }

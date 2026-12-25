@@ -70,16 +70,14 @@ fn is_component_file(path: &str) -> bool {
 fn module_name(file: &Path) -> String {
     let base = file
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     let base = base
         .rsplit_once('.')
         .map_or(base.clone(), |(before, _)| before.to_string());
     if base == "index" {
         file.parent()
             .and_then(Path::file_name)
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default()
+            .map_or_default(|name| name.to_string_lossy().into_owned())
     } else {
         base
     }

@@ -68,13 +68,12 @@ pub fn not_in_reverse(context: &Context, node: Node) -> bool {
             | "annotation_type_declaration" => current.child_by_field_name("name"),
             _ => None,
         };
-        if let Some(name) = named {
-            if split_to_lowercase_terms(context.text(name))
+        if let Some(name) = named
+            && split_to_lowercase_terms(context.text(name))
                 .iter()
                 .any(|term| REVERSE_WORDS.contains(&term.as_str()))
-            {
-                return false;
-            }
+        {
+            return false;
         }
         at = parent(current);
     }
@@ -226,14 +225,14 @@ enum Match {
 }
 
 fn match_comment(commented: &Commented, formal: &str) -> Match {
-    if let Some(last) = commented.before.iter().rfind(|comment| is_block(comment)) {
-        if let Some(found) = PARAMETER_COMMENT.captures(&text_of_comment(last)) {
-            return if &found[1] == formal {
-                Match::Exact
-            } else {
-                Match::Other
-            };
-        }
+    if let Some(last) = commented.before.iter().rfind(|comment| is_block(comment))
+        && let Some(found) = PARAMETER_COMMENT.captures(&text_of_comment(last))
+    {
+        return if &found[1] == formal {
+            Match::Exact
+        } else {
+            Match::Other
+        };
     }
     let found = commented
         .before

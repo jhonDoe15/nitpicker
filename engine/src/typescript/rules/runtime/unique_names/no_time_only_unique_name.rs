@@ -139,7 +139,7 @@ impl<'v> Check<'_, '_, 'v> {
             "CallExpression" => self.call(node),
             "TemplateLiteral" => self.text(node, node.parent().is_some_and(is_join)),
             "BinaryExpression" if !node.parent().is_some_and(|parent| parent.is("BinaryExpression")) => {
-                self.text(node, false)
+                self.text(node, false);
             }
             "LogicalExpression" => {
                 let fallback = matches!(node.text("operator").as_deref(), Some("||" | "??"));

@@ -4,6 +4,7 @@ use crate::typescript::rules::persistence::orm_bindings::static_key_name;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static SCHEMA_MODULE: LazyLock<Regex> =
@@ -26,13 +27,13 @@ fn is_one(name: Option<&str>, names: &[&str]) -> bool {
 
 fn callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     let property = callee.node("property").filter(|property| property.is("Identifier"));
     property
         .filter(|_| callee.is("MemberExpression") && !callee.flag("computed"))
         .and_then(|property| property.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 impl<'v> Schemas<'_, 'v, '_> {
@@ -118,10 +119,10 @@ impl<'v> Schemas<'_, 'v, '_> {
             return None;
         }
         let arguments = node.list("arguments");
-        if let [Some(first)] = arguments.as_slice() {
-            if is_one(self.library_call_name(node).as_deref(), &ARRAY_FACTORIES) {
-                return Some(self.unwrapped(*first));
-            }
+        if let [Some(first)] = arguments.as_slice()
+            && is_one(self.library_call_name(node).as_deref(), &ARRAY_FACTORIES)
+        {
+            return Some(self.unwrapped(*first));
         }
         let callee = node.node("callee").filter(|callee| callee.is("MemberExpression"))?;
         let is_array_method = self.method_call_name(node).as_deref() == Some("array") && arguments.is_empty();

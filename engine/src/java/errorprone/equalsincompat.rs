@@ -77,8 +77,7 @@ fn in_assert_false(call: Node, context: &Context) -> bool {
 fn message(call: Node, context: &Context, receiver: &Type, argument: &Type, lhs: &Type, rhs: &Type) -> String {
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or("equals");
+        .map_or("equals", |name| context.text(name));
     let strings = |first: &Type, second: &Type| {
         let (a, b) = (pretty(first), pretty(second));
         if a == b {

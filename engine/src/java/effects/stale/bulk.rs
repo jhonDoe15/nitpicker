@@ -139,9 +139,7 @@ impl Bulks<'_> {
     pub fn update(&self, call: &Member, entity: Option<&str>) -> Option<Update> {
         let (owner, method) = self.program.declaration(&call.owner, &call.name, &call.desc)?;
         let method = owner.method(method);
-        if method.annotation(MODIFYING).is_none() {
-            return None;
-        }
+        method.annotation(MODIFYING)?;
         let native = method.annotation(NATIVE_QUERY);
         let query = native.or_else(|| method.annotation(QUERY));
         let native = native.is_some() || annotations::value(query, "nativeQuery") == Some(&Element::Boolean(true));

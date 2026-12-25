@@ -81,12 +81,11 @@ pub fn filters_by_table(entries: &[String]) -> Vec<(String, TableFilter)> {
         if name.is_empty() {
             continue;
         }
-        let index = match tables.iter().position(|(known, _)| *known == table) {
-            Some(index) => index,
-            None => {
-                tables.push((table, TableFilter::default()));
-                tables.len() - 1
-            }
+        let index = if let Some(index) = tables.iter().position(|(known, _)| *known == table) {
+            index
+        } else {
+            tables.push((table, TableFilter::default()));
+            tables.len() - 1
         };
         let found = &mut tables[index].1;
         if !helper {

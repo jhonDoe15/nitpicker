@@ -24,7 +24,7 @@ impl Fact {
             _ => None,
         };
         let mut constants = self.constants.clone();
-        constants.extend(other.map(|other| other.constants.clone()).unwrap_or_default());
+        constants.extend(other.map_or_default(|other| other.constants.clone()));
         Fact {
             key: self.key.clone(),
             set,
@@ -55,8 +55,7 @@ impl State {
         let held = self
             .facts
             .get(&owner)
-            .map(|fact| fact.key.clone())
-            .unwrap_or_else(|| key.clone());
+            .map_or_else(|| key.clone(), |fact| fact.key.clone());
         let fact = self.facts.entry(owner).or_insert(Fact {
             key: held,
             set: None,
@@ -73,8 +72,7 @@ impl State {
         let held = self
             .facts
             .get(&owner)
-            .map(|fact| fact.key.clone())
-            .unwrap_or_else(|| key.clone());
+            .map_or_else(|| key.clone(), |fact| fact.key.clone());
         self.facts
             .entry(owner)
             .or_insert(Fact {

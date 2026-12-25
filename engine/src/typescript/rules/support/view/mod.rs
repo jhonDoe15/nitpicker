@@ -118,7 +118,7 @@ impl View {
             Value::Text(start, end, false) => Some(Cow::Borrowed(self.slice(start, end))),
             Value::Text(start, end, true) => {
                 let raw = self.slice(start, end);
-                serde_json::from_str::<String>(&self.table.text[start as usize - 1..end as usize + 1])
+                serde_json::from_str::<String>(&self.table.text[(start as usize - 1)..=(end as usize)])
                     .ok()
                     .or_else(|| kept_unescape(raw, self.halves))
                     .map(Cow::Owned)

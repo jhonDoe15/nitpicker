@@ -75,14 +75,8 @@ impl<'a> Source<'a> {
                 file,
             });
         };
-        let components = declaration
-            .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default();
-        let body = declaration
-            .child_by_field_name("body")
-            .map(children)
-            .unwrap_or_default();
+        let components = declaration.child_by_field_name("parameters").map_or_default(children);
+        let body = declaration.child_by_field_name("body").map_or_default(children);
         let inner = body
             .iter()
             .filter(|part| part.kind() == "enum_body_declarations")
@@ -182,8 +176,7 @@ impl<'a> Source<'a> {
             .unwrap_or(node);
         found.after = statement
             .next_named_sibling()
-            .map(|next| self.of(next).to_string())
-            .unwrap_or_default();
+            .map_or_default(|next| self.of(next).to_string());
         has_default.then_some(found)
     }
 }

@@ -143,7 +143,7 @@ impl<'b> Run<'_, 'b> {
         }
         let nodes = self.nodes;
         let called = Called::of(call, nodes.text(call.span));
-        let is_list = |value: &Value| value.own && value.is_list();
+        let is_list = |value: &Value| value.is_own_list();
         let takes_all = nodes
             .names(call.span)
             .any(|name| self.known.get(&name).is_some_and(is_list));
@@ -187,7 +187,7 @@ impl<'b> Run<'_, 'b> {
     /// The list says which items are meant, and not which ones are to stay.
     fn picks(&self, id: oxc_semantic::NodeId, call: Span) -> bool {
         let nodes = self.nodes.semantic.nodes();
-        let above = nodes.ancestors(id).map(|above| above.kind());
+        let above = nodes.ancestors(id).map(oxc_semantic::AstNode::kind);
         let mut inside = above.take_while(|kind| oxc_span::GetSpan::span(kind) != call);
         !inside.any(|kind| match kind {
             AstKind::ObjectProperty(property) => KEEPS.iter().any(|name| property.key.is_specific_static_name(name)),

@@ -8,6 +8,7 @@ use crate::typescript::rules::fan_out::io::worker_of;
 use crate::typescript::rules::fan_out::resolve::{Env, member_name, skipped};
 use crate::typescript::rules::lookups::rxjs::Rxjs;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const RULE: &str = "unbounded-reactive-fan-out";
 const OPERATOR: &str = "`{{operator}}` without a concurrency argument subscribes to {{operation}}{{via}} for every element of `{{collection}}` at once, so a large collection exhausts the {{target}}'s connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.";
@@ -34,7 +35,7 @@ impl<'v> Check<'_, '_, '_, 'v> {
             return matches!(target.get("value"), Value::Number(_));
         }
         let name = if target.is("Identifier") {
-            target.name().map(|name| name.into_owned())
+            target.name().map(Cow::into_owned)
         } else if target.is("MemberExpression") {
             member_name(target)
         } else {

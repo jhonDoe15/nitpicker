@@ -3,6 +3,7 @@ use super::names::{cooked, is_directory_name, name_text, unwrapped};
 use super::writes::resolve_constant;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::patterns::syntax::string_value;
+use crate::typescript::rules::support::nodes::callback_receiver;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
@@ -76,15 +77,6 @@ fn guard_root(node: Node) -> Node {
     } else {
         enclosing_if(current).unwrap_or(current)
     }
-}
-
-fn callback_receiver(function: Node) -> Option<Node> {
-    let call = function.parent().filter(|call| call.is("CallExpression"))?;
-    let callee = call.node("callee").filter(|callee| callee.is("MemberExpression"))?;
-    call.nodes("arguments")
-        .contains(&function)
-        .then(|| callee.node("object"))
-        .flatten()
 }
 
 fn guard_roots(call: Node) -> Vec<Node> {

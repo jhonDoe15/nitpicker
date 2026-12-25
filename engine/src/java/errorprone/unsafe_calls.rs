@@ -308,10 +308,9 @@ pub fn identity_hash_map_usage(context: &Context, node: Node) {
                 diamond,
                 matches!(&kind, Type::Class(own, _) if own == IDENTITY_HASH_MAP),
                 context.resolver.symbolic().declared_type(declaration, Some(node)),
-            ) {
-                if arguments.len() == 2 {
-                    kind = Type::Class(IDENTITY_HASH_MAP.to_string(), arguments);
-                }
+            ) && arguments.len() == 2
+            {
+                kind = Type::Class(IDENTITY_HASH_MAP.to_string(), arguments);
             }
             if matches!(&kind, Type::Class(own, _) if own == IDENTITY_HASH_MAP) {
                 let fix = Fix::replace(

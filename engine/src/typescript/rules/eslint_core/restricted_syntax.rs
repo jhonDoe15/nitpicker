@@ -75,9 +75,9 @@ pub fn check(context: &mut Context) {
 fn span(node: Node, text: &str) -> (u32, u32) {
     let end = text.len() as u32;
     if node.is("Program") {
-        return (node.nodes("body").first().map_or(end, |first| first.start()), end);
+        return (node.nodes("body").first().map_or(end, Node::start), end);
     }
-    let last_decorator = node.nodes("decorators").last().map(|decorator| decorator.end());
+    let last_decorator = node.nodes("decorators").last().map(Node::end);
     match last_decorator {
         Some(after) if node.is("Identifier") && node.flag("optional") && after > node.start() => {
             (after + skipped(&text[after as usize..]) as u32, node.end())

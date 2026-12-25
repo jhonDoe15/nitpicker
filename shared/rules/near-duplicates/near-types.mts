@@ -25,8 +25,11 @@ export type NearPair = readonly [NearSide, NearSide];
 
 export type NearMatch = { readonly finding: NearFinding; readonly pair: NearPair };
 
+export type RunPlace = { readonly unit: NearSide; readonly run: NearRun };
+
 export type CopyGroup = {
   readonly units: readonly string[];
   readonly matches: readonly NearMatch[];
   readonly parameters: readonly NearHole[];
+  readonly runs?: readonly RunPlace[];
 };

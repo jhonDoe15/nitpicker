@@ -66,10 +66,10 @@ impl<'c, 'a> Code<'c, 'a> {
     }
 
     pub(super) fn place(&mut self, label: usize) {
-        if let Some(last) = self.ops.iter().rposition(|op| !matches!(op, Op::Label(_))) {
-            if self.ops[last] == Op::Goto(label) {
-                self.ops.remove(last);
-            }
+        if let Some(last) = self.ops.iter().rposition(|op| !matches!(op, Op::Label(_)))
+            && self.ops[last] == Op::Goto(label)
+        {
+            self.ops.remove(last);
         }
         self.ops.push(Op::Label(label));
     }
@@ -107,12 +107,11 @@ impl<'c, 'a> Code<'c, 'a> {
                 self.statement_of(field("body"));
                 self.frames.pop();
                 self.place(next);
-                match folds::fixed(self.context, field("condition")) {
-                    Some(true) => self.push(Op::Goto(AWAY)),
-                    _ => {
-                        self.value_of(field("condition"));
-                        self.push(Op::Other);
-                    }
+                if let Some(true) = folds::fixed(self.context, field("condition")) {
+                    self.push(Op::Goto(AWAY))
+                } else {
+                    self.value_of(field("condition"));
+                    self.push(Op::Other);
                 }
                 self.place(end);
             }
@@ -145,17 +144,16 @@ impl<'c, 'a> Code<'c, 'a> {
                 self.statement_of(field("body"));
                 self.push(Op::Kill);
             }
-            "return_statement" => match node.named_child(0) {
-                Some(value) => {
+            "return_statement" => {
+                if let Some(value) = node.named_child(0) {
                     self.value(value);
                     self.unwind(0);
                     self.push(Op::Other);
-                }
-                None => {
+                } else {
                     self.unwind(0);
                     self.push(Op::Return);
                 }
-            },
+            }
             "break_statement" | "continue_statement" => self.jump(node),
             "throw_statement" => {
                 self.value_of(node.named_child(0));
@@ -227,9 +225,9 @@ impl<'c, 'a> Code<'c, 'a> {
     fn looped(&mut self, node: Node<'a>, condition: Option<Node<'a>>, init: &[Node<'a>], update: &[Node<'a>]) {
         for part in init {
             if part.kind() == "local_variable_declaration" {
-                self.statement(*part)
+                self.statement(*part);
             } else {
-                self.effect(*part)
+                self.effect(*part);
             }
         }
         let (end, next) = (self.label(), self.label());
@@ -316,7 +314,7 @@ impl<'c, 'a> Code<'c, 'a> {
         });
         let end = self.label();
         self.frames.push(Frame::Jumps(None, end, None));
-        for part in node.child_by_field_name("body").map(named_children).unwrap_or_default() {
+        for part in node.child_by_field_name("body").map_or_default(named_children) {
             let rule = part.kind() == "switch_rule";
             for statement in named_children(part)
                 .into_iter()

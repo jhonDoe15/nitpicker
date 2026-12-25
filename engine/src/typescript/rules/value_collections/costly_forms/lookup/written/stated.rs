@@ -75,7 +75,7 @@ fn declared_type(search: Search, name: Node, path: &[String]) -> bool {
                 path: path.to_vec(),
             }),
             "TSInterfaceDeclaration" => {
-                let members = node.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+                let members = node.node("body").map_or_default(|body| body.nodes("body"));
                 member_types(
                     &At {
                         node,
@@ -99,8 +99,7 @@ fn referred_type<'v>(search: Search<'_, '_, 'v, '_>, at: &At<'v>) -> Next<'v> {
     let arguments = at
         .node
         .node("typeArguments")
-        .map(|given| given.nodes("params"))
-        .unwrap_or_default();
+        .map_or_default(|given| given.nodes("params"));
     let Some(argument) = arguments.first().copied() else {
         return declared_type(search, name, &at.path).then(Vec::new);
     };

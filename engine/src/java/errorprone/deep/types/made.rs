@@ -47,7 +47,7 @@ pub fn spanned(kind: Option<&Type>) -> (usize, usize) {
     kind.map_or(UNKNOWN, |kind| (1, span_of(kind).1))
 }
 
-impl<'c, 't> Build<'c, 't> {
+impl<'t> Build<'_, 't> {
     pub fn local_type(&self, declarator: Node<'t>) -> Typed<'t> {
         let value = declarator.child_by_field_name("value");
         if value.is_some_and(|value| {
@@ -87,8 +87,7 @@ impl<'c, 't> Build<'c, 't> {
             .and_then(crate::engine::source::parent)
             .filter(|found| found.kind() == "lambda_expression");
         let position = list
-            .map(code_children)
-            .unwrap_or_default()
+            .map_or_default(code_children)
             .iter()
             .position(|part| *part == parameter);
         match (lambda, position) {
@@ -108,10 +107,7 @@ impl<'c, 't> Build<'c, 't> {
     /// constructor it calls. javac writes a thrown type as a simple or a qualified name, at the start of the file.
     pub fn anonymous_parameters(&self, creation: Node<'t>) -> Option<Spans> {
         let resolver = self.context.resolver;
-        let arguments = creation
-            .child_by_field_name("arguments")
-            .map(code_children)
-            .unwrap_or_default();
+        let arguments = creation.child_by_field_name("arguments").map_or_default(code_children);
         let found = match creation.kind() {
             "enum_constant" => resolver.call_formals(creation).map(|(call, _)| call),
             _ => resolver.resolve_constructor(creation),

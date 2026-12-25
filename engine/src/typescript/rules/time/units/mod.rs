@@ -71,7 +71,7 @@ fn narrowed(value: &str, operator: &str) -> String {
     )
 }
 
-fn key_name<'v>(property: Node<'v>) -> Option<std::borrow::Cow<'v, str>> {
+fn key_name(property: Node<'_>) -> Option<std::borrow::Cow<'_, str>> {
     if property.flag("computed") {
         return None;
     }
@@ -83,7 +83,7 @@ fn key_name<'v>(property: Node<'v>) -> Option<std::borrow::Cow<'v, str>> {
     }
 }
 
-impl<'a, 's> Checker<'a, 's> {
+impl<'s> Checker<'_, 's> {
     fn text(&self, node: Node<'s>) -> String {
         shown(self.env.source, node)
     }
@@ -185,10 +185,12 @@ impl<'a, 's> Checker<'a, 's> {
             return;
         };
         let tilde = |node: Node| node.text("operator").as_deref() == Some("~");
-        if tilde(node) && inner.is("UnaryExpression") && tilde(inner) {
-            if let Some(value) = inner.node("argument") {
-                self.narrowing(node, value, "~~");
-            }
+        if tilde(node)
+            && inner.is("UnaryExpression")
+            && tilde(inner)
+            && let Some(value) = inner.node("argument")
+        {
+            self.narrowing(node, value, "~~");
         }
     }
 

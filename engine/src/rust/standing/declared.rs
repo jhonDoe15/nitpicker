@@ -58,7 +58,7 @@ fn members<'t>(file: &SourceFile, block: Node<'t>, owner: &str, name: &str) -> V
     let body = block
         .child_by_field_name("body")
         .filter(|_| inherent && implemented(file, block) == Some(owner));
-    let items = body.map(named_children).unwrap_or_default().into_iter();
+    let items = body.map_or_default(named_children).into_iter();
     items
         .filter(|item| MEMBERS.contains(&item.kind()) && named(file, *item, name))
         .collect()

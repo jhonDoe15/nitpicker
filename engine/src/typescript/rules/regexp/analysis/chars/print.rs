@@ -170,7 +170,7 @@ impl Printer {
 /// `toCharSetSource(set, flags)`.
 pub fn source(set: &CharSet, flags: Flags) -> String {
     Printer {
-        env: env::of(flags.unicode || flags.unicode_sets, flags.ignore_case),
+        env: env::of(flags.reads_code_points(), flags.ignore_case),
     }
     .print(set, flags.dot_all)
 }

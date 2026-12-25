@@ -165,11 +165,7 @@ fn accessed(context: &Context, node: Node) -> bool {
     }
     let nest = enclosing_types(resolver.scope, node);
     let Some(first) = nest.first() else { return false };
-    let package = resolver
-        .index
-        .get(first)
-        .map(|own| own.package.clone())
-        .unwrap_or_default();
+    let package = resolver.index.get(first).map_or_default(|own| own.package.clone());
     let declaring = info.name.clone();
     package != info.package
         && !resolver.index.is_subtype(first, &declaring)
@@ -195,10 +191,10 @@ pub fn jump_line(context: &Context, statement: Node, condition: Node) -> usize {
             _ if accessed(context, node) => Some(context.line(node.child_by_field_name("field").unwrap_or(node))),
             _ => None,
         };
-        if let Some(line) = marked {
-            if node.end_byte() >= last.0 {
-                last = (node.end_byte(), line);
-            }
+        if let Some(line) = marked
+            && node.end_byte() >= last.0
+        {
+            last = (node.end_byte(), line);
         }
         stack.extend(named_children(node));
     }

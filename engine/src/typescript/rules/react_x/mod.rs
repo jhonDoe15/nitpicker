@@ -12,6 +12,8 @@ use super::support::static_value::calls::take_unsure;
 use super::support::view::Node;
 use super::{Context, Reported};
 use crate::engine::finding::Finding;
+use crate::typescript::rules::support::nodes::plain_callee_name;
+use std::borrow::Cow;
 
 pub const RULES: &[&str] = &[
     dom::INNER_HTML,
@@ -101,14 +103,7 @@ pub fn unwrap(node: Node) -> Node {
 
 /// `Extract.getCalleeName`.
 pub fn callee_name(call: Node) -> Option<String> {
-    let callee = unwrap(call.node("callee")?);
-    if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
-    }
-    let property = callee
-        .node("property")
-        .filter(|property| callee.is("MemberExpression") && !callee.flag("computed") && property.is("Identifier"))?;
-    property.name().map(|name| name.into_owned())
+    plain_callee_name(unwrap(call.node("callee")?))
 }
 
 /// `Extract.getFullyQualifiedName`.
@@ -116,16 +111,13 @@ pub(crate) fn qualified_name(context: &Context, node: Node) -> String {
     let expression = unwrap(node);
     let text = || context.file.slice(expression.start(), expression.end()).to_string();
     match expression.kind() {
-        "Identifier" | "JSXIdentifier" | "PrivateIdentifier" => {
-            expression.name().map(|name| name.into_owned()).unwrap_or_default()
-        }
+        "Identifier" | "JSXIdentifier" | "PrivateIdentifier" => expression.name().map_or_default(Cow::into_owned),
         "MemberExpression" if expression.flag("computed") => text(),
         "MemberExpression" | "JSXMemberExpression" => {
             let part = |key: &str| {
                 expression
                     .node(key)
-                    .map(|part| qualified_name(context, part))
-                    .unwrap_or_default()
+                    .map_or_default(|part| qualified_name(context, part))
             };
             format!("{}.{}", part("object"), part("property"))
         }
@@ -133,11 +125,8 @@ pub(crate) fn qualified_name(context: &Context, node: Node) -> String {
             let part = |key: &str| expression.node(key).and_then(|part| part.name()).unwrap_or_default();
             format!("{}:{}", part("namespace"), part("name"))
         }
-        "JSXText" => expression
-            .text("value")
-            .map(|value| value.into_owned())
-            .unwrap_or_default(),
-        "Literal" => expression.text("raw").map(|raw| raw.into_owned()).unwrap_or_else(text),
+        "JSXText" => expression.text("value").map_or_default(Cow::into_owned),
+        "Literal" => expression.text("raw").map(Cow::into_owned).unwrap_or_else(text),
         _ => text(),
     }
 }

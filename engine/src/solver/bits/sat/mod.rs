@@ -292,7 +292,7 @@ impl Sat {
             if steps.0 == 0 {
                 return None;
             }
-            if conflicts >= RESTART_UNIT * (run & run.wrapping_neg()) {
+            if conflicts >= RESTART_UNIT * run.isolate_lowest_one() {
                 (conflicts, run) = (0, run + 1);
                 self.back_to(0);
                 if self.learned > self.kept_learned {

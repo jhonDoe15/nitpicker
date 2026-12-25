@@ -6,7 +6,7 @@ use oxc_ast::ast::{Argument, Expression};
 const REQUIRED: [&str; 8] = ["string", "url", "email", "uuid", "number", "boolean", "enum", "literal"];
 const LENIENT: [&str; 6] = ["optional", "default", "nullish", "catch", "prefault", "exactOptional"];
 
-impl<'m, 'b> Eval<'m, 'b> {
+impl<'b> Eval<'_, 'b> {
     pub fn is_zod(&self, expression: &Expression) -> bool {
         let Expression::Identifier(identifier) = expression.get_inner_expression() else {
             return false;

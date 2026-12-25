@@ -1,5 +1,6 @@
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
+pub use crate::java::helpers::grouped;
 
 pub const JAVADOC: &str = "com.puppycrawl.tools.checkstyle.checks.javadoc.";
 
@@ -73,17 +74,4 @@ pub fn expanded(line: &str, col: usize) -> usize {
         units += c.len_utf16();
     }
     width + col.saturating_sub(units)
-}
-
-/// A number as Checkstyle's messages print it, with a comma between groups of three digits.
-pub fn grouped(number: usize) -> String {
-    let digits = number.to_string();
-    let mut out = String::new();
-    for (at, digit) in digits.chars().enumerate() {
-        if at > 0 && (digits.len() - at) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
 }

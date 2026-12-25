@@ -55,7 +55,7 @@ fn return_null_findings(rows: &BTreeSet<Row>) -> BTreeSet<Row> {
 
 #[test]
 fn nullable_annotations_on_overridden_methods_and_maybe_nonnull_silence_return_null() {
-    let src = r#"package p;
+    let src = r"package p;
 import java.util.Optional;
 interface Api {
     @javax.annotation.Nullable Boolean jsr();
@@ -75,7 +75,7 @@ public class Impl extends Base implements Api {
     @javax.annotation.Nonnull(when = javax.annotation.meta.When.NEVER) Boolean never() { return null; }
     @edu.umd.cs.findbugs.annotations.UnknownNullness Boolean own() { return null; }
 }
-"#;
+";
     assert_eq!(
         return_null_findings(&run_spotbugs("silent", &[("p/Impl.java", src)])),
         BTreeSet::new()
@@ -84,7 +84,7 @@ public class Impl extends Base implements Api {
 
 #[test]
 fn plain_and_always_nonnull_methods_still_report_return_null() {
-    let src = r#"package p;
+    let src = r"package p;
 interface Api {
     Boolean plain();
     @javax.annotation.Nonnull(when = javax.annotation.meta.When.ALWAYS) Boolean always();
@@ -93,7 +93,7 @@ public class Impl implements Api {
     public Boolean plain() { return null; }
     public Boolean always() { return null; }
 }
-"#;
+";
     let found = return_null_findings(&run_spotbugs("loud", &[("p/Impl.java", src)]));
     let lines: BTreeSet<u64> = found.iter().map(|row| row.2).collect();
     assert_eq!(lines, BTreeSet::from([7, 8]));

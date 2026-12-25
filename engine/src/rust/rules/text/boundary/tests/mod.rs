@@ -1,3 +1,6 @@
+mod followed;
+mod steady;
+
 use super::super::byte_slice::UncheckedByteSlice;
 use crate::rust::rules::{lines, messages};
 
@@ -11,7 +14,7 @@ fn reported(source: &str) -> Vec<&str> {
 
 #[test]
 fn a_name_bound_anew_to_a_list_is_no_text() {
-    let source = r#"
+    let source = r"
 fn folders(from: &str) {
     let last = &from[..from.len() - 1];
     let from: Vec<&str> = from.split('/').collect();
@@ -19,13 +22,13 @@ fn folders(from: &str) {
     let from = from.iter().collect::<Vec<_>>();
     drop(&from[..from.len() - 2]);
 }
-"#;
+";
     assert_eq!(reported(source), ["let last = &from[..from.len() - 1];"]);
 }
 
 #[test]
 fn a_last_character_that_was_read_can_be_cut_off() {
-    let source = r#"
+    let source = r"
 fn number(digits: &str) -> Option<&str> {
     match digits.chars().last()? {
         'f' | 'F' => Some(&digits[..digits.len() - 1]),
@@ -52,7 +55,7 @@ fn trimmed(text: &str, other: &str) {
     let digits = other.len() - other.trim_end_matches('0').len();
     drop(&text[..text.len() - digits /* other */]);
 }
-"#;
+";
     assert_eq!(
         reported(source),
         [
@@ -68,7 +71,7 @@ fn trimmed(text: &str, other: &str) {
 
 #[test]
 fn an_offset_moves_by_the_width_of_the_character_at_it() {
-    let source = r#"
+    let source = r"
 fn copied(text: &str, out: &mut String) {
     let mut at = 0;
     while at < text.len() {
@@ -118,7 +121,7 @@ fn matched(text: &str, pattern: &Regex, at: usize) -> bool {
     let other = pattern.find(text);
     text[at + found.end()..].is_empty() || text[at + other.end()..].is_empty()
 }
-"#;
+";
     assert_eq!(
         reported(source),
         [
@@ -155,6 +158,12 @@ fn untested(class: &str, package: &str) -> String {
 fn later(class: &str, package: &str) -> String {
     if class.starts_with(&format!("{package}.")) && !class.is_empty() { return class[package.len() + 1..].to_string(); }
     class[package.len() + 1..].to_string() + "later"
+}
+fn passed_over(classes: &[&str], package: &str) {
+    for class in classes {
+        if !class.starts_with(&format!("{package}.")) { continue; }
+        drop(&class[package.len() + 1..]);
+    }
 }
 fn text_before(class: &str, package: &str) -> String {
     if class.starts_with(&format!("--{package}.")) { class[package.len() + 1..].to_string() } else { String::new() }
@@ -209,7 +218,7 @@ fn bytes(text: &str) {
     );
 }
 
-const HELPERS: &str = r#"
+const HELPERS: &str = r"
 fn word_after(text: &str, at: usize) -> bool {
     text[at..].starts_with('a')
 }
@@ -222,7 +231,7 @@ fn alone(text: &str, (start, end): (usize, usize)) -> bool {
 fn ranged(text: &str, node: Node) -> bool {
     alone(text, (node.start_byte(), node.end_byte()))
 }
-"#;
+";
 
 #[test]
 fn a_private_function_is_judged_by_what_its_callers_pass() {

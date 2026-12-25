@@ -81,7 +81,7 @@ struct Walk {
     helpers: HashSet<u32>,
 }
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     /// The section only touches the class's own state in memory, guarded by `monitor` everywhere in the class.
     pub(super) fn guards_memory(&self, section: u32, block: u32, monitor: Monitor) -> bool {
         let Some((_, body)) = self.nearest_unit_or_self(section).and_then(|unit| self.body_of(unit)) else {

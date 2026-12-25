@@ -62,10 +62,7 @@ fn shadowed(view: &View, method: &str, of: &Struct) -> bool {
         .all()
         .filter(|node| view.kind(*node) == "impl_item" && view.field(*node, "trait").is_none());
     let mut owners = inherent.filter(|item| {
-        let items = view
-            .field(*item, "body")
-            .map(|list| view.children(list))
-            .unwrap_or_default();
+        let items = view.field(*item, "body").map_or_default(|list| view.children(list));
         items
             .iter()
             .any(|one| view.field(*one, "name").is_some_and(|name| view.text(name) == method))

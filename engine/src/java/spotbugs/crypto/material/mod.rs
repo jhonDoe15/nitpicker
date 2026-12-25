@@ -54,7 +54,7 @@ fn called(context: &Context, node: Node, class: &str, name: &str) -> Option<Vec<
         call.method
             .parameters
             .iter()
-            .map(|parameter| parameter.name().to_string())
+            .map(|parameter| parameter.name().clone())
             .collect(),
     )
 }

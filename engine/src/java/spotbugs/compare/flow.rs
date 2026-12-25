@@ -11,7 +11,7 @@ const CLASSES: &[&str] = &[
     "local_class_declaration",
 ];
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl<'a> Walk<'_, 'a> {
     fn branch(&mut self, node: Option<Node<'a>>) -> (bool, super::values::Env) {
         let before = self.env.clone();
         let completes = node.is_none_or(|node| self.statement(node));

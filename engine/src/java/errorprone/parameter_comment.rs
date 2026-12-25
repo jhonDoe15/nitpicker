@@ -77,11 +77,11 @@ pub fn parameter_comment(context: &Context, node: Node) {
         }
     }
     if any {
-        let position = if node.kind() != "object_creation_expression" {
+        let position = if node.kind() == "object_creation_expression" {
+            node.start_byte()
+        } else {
             node.child_by_field_name("arguments")
                 .map_or(node.start_byte(), |list| list.start_byte())
-        } else {
-            node.start_byte()
         };
         context.report_fixed("ParameterComment", node, position, MESSAGE, &[fix]);
     }

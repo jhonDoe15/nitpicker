@@ -2,6 +2,7 @@
 //! status goes, and the digits of `toFixed` and `toPrecision`.
 use super::numbers::Number;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 const STATUS_PROPERTIES: [&str; 2] = ["status", "statusCode"];
@@ -44,14 +45,14 @@ fn member_name(callee: Node) -> Option<String> {
             callee
                 .node("property")
                 .and_then(|property| property.name())
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         })
         .flatten()
 }
 
 fn callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         member_name(callee)
     }

@@ -36,15 +36,13 @@ pub fn qualify_type(context: &Context, at: Node, class: &str, imports: &mut bool
     let Some(packages) = class_depth(context, &parts) else {
         return class.to_string();
     };
-    let mut names: Vec<&str> = Vec::new();
     for end in (packages + 1..=parts.len()).rev() {
-        names.insert(0, parts[end - 1]);
         let own = parts[..end].join(".");
         match find_ident(context, at, parts[end - 1]) {
-            Ident::Class(found) if found == own => return names.join("."),
+            Ident::Class(found) if found == own => return parts[end - 1..].join("."),
             Ident::Nothing => {
                 *imports = true;
-                return names.join(".");
+                return parts[end - 1..].join(".");
             }
             _ => {}
         }
@@ -79,9 +77,7 @@ fn type_annotations<'t>(context: &Context, holder: Node<'t>) -> Vec<Node<'t>> {
         | "formal_parameter"
         | "spread_parameter"
         | "method_declaration"
-        | "constant_declaration" => crate::java::helpers::modifiers(holder)
-            .map(children)
-            .unwrap_or_default(),
+        | "constant_declaration" => crate::java::helpers::modifiers(holder).map_or_default(children),
         _ => return Vec::new(),
     };
     listed
@@ -107,10 +103,7 @@ pub fn rename_site(context: &Context, fix: Fix, site: Node, preferred: &str) -> 
     let last = components.pop().unwrap_or_default();
     let mut text: String = components.iter().map(|part| format!("{part}.")).collect();
     let mut fix = fix;
-    for annotation in parent(site)
-        .map(|holder| type_annotations(context, holder))
-        .unwrap_or_default()
-    {
+    for annotation in parent(site).map_or_default(|holder| type_annotations(context, holder)) {
         if annotation.end_byte() < site.start_byte() {
             fix = fix.delete(annotation.start_byte(), annotation.end_byte());
         }

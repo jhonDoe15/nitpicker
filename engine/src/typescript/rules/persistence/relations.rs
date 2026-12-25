@@ -6,6 +6,7 @@ use super::orm_bindings::{
 };
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum RelationKind {
@@ -90,8 +91,7 @@ fn from_properties<'s>(
         node: cascade,
         values: cascade
             .node("value")
-            .map(|value| cascade_values(scopes, value))
-            .unwrap_or_default(),
+            .map_or_default(|value| cascade_values(scopes, value)),
     });
     Relation {
         orm,
@@ -115,14 +115,14 @@ fn decorator_relation<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Rel
 fn template_text(value: Node) -> Option<String> {
     let quasi = value.nodes("quasis").into_iter().next()?;
     match quasi.get("value") {
-        Value::Node(index) => value.view.at(index).text("cooked").map(|text| text.into_owned()),
+        Value::Node(index) => value.view.at(index).text("cooked").map(Cow::into_owned),
         _ => None,
     }
 }
 
 fn schema_kind(value: Node) -> Option<RelationKind> {
     let name = if value.is("Literal") {
-        value.text("value").map(|text| text.into_owned())
+        value.text("value").map(Cow::into_owned)
     } else if value.is("TemplateLiteral") && value.nodes("expressions").is_empty() {
         template_text(value)
     } else if value.is("MemberExpression") {
@@ -230,11 +230,9 @@ fn literal_string(value: Node) -> String {
         Value::Bool(flag) => flag.to_string(),
         Value::Number(number) if number.fract() == 0.0 && number.abs() < 1e21 => format!("{}", number as i64),
         Value::Number(number) => number.to_string(),
-        Value::Text(..) => value.text("value").map(|text| text.into_owned()).unwrap_or_default(),
-        _ if value.get("bigint") != Value::Null => {
-            value.text("bigint").map(|text| text.into_owned()).unwrap_or_default()
-        }
-        _ if value.get("regex") != Value::Null => value.text("raw").map(|text| text.into_owned()).unwrap_or_default(),
+        Value::Text(..) => value.text("value").map_or_default(Cow::into_owned),
+        _ if value.get("bigint") != Value::Null => value.text("bigint").map_or_default(Cow::into_owned),
+        _ if value.get("regex") != Value::Null => value.text("raw").map_or_default(Cow::into_owned),
         _ => "null".to_string(),
     }
 }

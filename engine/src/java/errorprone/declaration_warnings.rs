@@ -252,7 +252,7 @@ pub fn system_console_null(context: &Context, node: Node) {
     walk(context.file.tree.root_node(), |usage| {
         if usage.kind() != "identifier"
             || context.text(usage) != variable
-            || !parent(usage).is_some_and(|up| is_null_check(context, up).is_some())
+            || parent(usage).is_none_or(|up| is_null_check(context, up).is_none())
         {
             return;
         }

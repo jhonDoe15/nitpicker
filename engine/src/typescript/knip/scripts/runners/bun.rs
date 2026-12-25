@@ -87,10 +87,10 @@ fn resolve_sync(specifier: &str, base: &str) -> Option<String> {
             ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts", ".json", ".jsonc",
         ];
         Resolver::new(ResolveOptions {
-            extensions: extensions.iter().map(|extension| extension.to_string()).collect(),
+            extensions: extensions.iter().map(ToString::to_string).collect(),
             condition_names: ["require", "import", "node", "default"]
                 .iter()
-                .map(|name| name.to_string())
+                .map(ToString::to_string)
                 .collect(),
             node_path: false,
             ..ResolveOptions::default()

@@ -2,6 +2,7 @@
 use super::member_name;
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::testing_library::nodes::string_literal;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const FACTORIES: &[(&str, &[&str])] = &[
@@ -20,7 +21,7 @@ fn local(specifier: Node) -> Option<String> {
     specifier
         .node("local")
         .and_then(|local| local.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 impl Wrappers {

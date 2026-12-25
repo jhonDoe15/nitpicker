@@ -141,10 +141,7 @@ pub(super) fn given(view: &View, call: u32) -> Vec<Given> {
     let (name, through) = match view.kind(function) {
         "identifier" => (Some(view.text(function)), None),
         "scoped_identifier" => {
-            let last = view
-                .field(function, "path")
-                .map(|path| module(view, path))
-                .unwrap_or_default();
+            let last = view.field(function, "path").map_or_default(|path| module(view, path));
             let of_type = last.starts_with(|first: char| first.is_uppercase() || first == '<');
             let name = view.field(function, "name").filter(|_| !of_type);
             (name.map(|name| view.text(name)), Some(last))

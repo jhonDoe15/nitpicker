@@ -6,6 +6,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::{callback_owner, chain_of, is_suite_call};
 use crate::typescript::rules::test_runtime::runner_apis::Apis;
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 pub const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 
@@ -64,7 +65,7 @@ fn hoisted_mocks(apis: &Apis, declarator: Node) -> Vec<String> {
                 .node("key")
                 .filter(|key| key.is("Identifier"))
                 .and_then(|key| key.name())
-                .map(|name| name.into_owned())
+                .map(Cow::into_owned)
         })
         .collect()
 }
@@ -114,8 +115,7 @@ pub fn declared_mocks<'v>(scopes: &Scopes<'_, 'v>, apis: &Apis, declarator: Node
             let node = scopes
                 .defs(symbol)
                 .first()
-                .map(|definition| definition.name)
-                .unwrap_or(identifier);
+                .map_or(identifier, |definition| definition.name);
             Shared {
                 symbol,
                 node,

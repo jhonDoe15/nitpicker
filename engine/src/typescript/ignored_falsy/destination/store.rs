@@ -84,11 +84,7 @@ fn is_model(nodes: &Nodes, name: &IdentifierReference) -> bool {
             .as_str()
             .is_some_and(|source| names_a_model(source) || is_of_the_project(source) && is_queried(nodes, symbol)),
         AstKind::VariableDeclarator(declarator) => {
-            let text = declarator
-                .init
-                .as_ref()
-                .map(|init| nodes.text(init.span()))
-                .unwrap_or_default();
+            let text = declarator.init.as_ref().map_or_default(|init| nodes.text(init.span()));
             let required = text.split_once("require(").is_some_and(|(_, source)| {
                 let source = source.trim_start_matches(['\'', '"']);
                 let path = source.split(['\'', '"']).next().unwrap_or_default();

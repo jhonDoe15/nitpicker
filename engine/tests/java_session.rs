@@ -450,7 +450,7 @@ fn a_request_the_session_cannot_serve_is_served_by_its_caller() {
     let (inbox, request) = (root.join("inbox"), root.join("request-bad.json"));
     std::fs::write(&request, "{bad").expect("request");
     let session = start(&inbox, &[], &[]);
-    let caller = submit(&inbox, &[request.clone()], &[0], &[]);
+    let caller = submit(&inbox, std::slice::from_ref(&request), &[0], &[]);
     let quiet = String::from_utf8_lossy(&finish(&inbox, session).stderr).into_owned();
     let alone = engine().arg("java-module").arg(&request).output().expect("engine runs");
     let _ = std::fs::remove_dir_all(&root);

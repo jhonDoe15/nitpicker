@@ -14,19 +14,6 @@ struct Header {
     lists: Vec<Vec<Vec<usize>>>,
 }
 
-fn arguments(args: &[String]) -> (String, String) {
-    let mut arguments = crate::cli::Args::new("near-duplicate-search", args);
-    let (mut input, mut out) = (None, None);
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--in" => input = Some(arguments.value("--in")),
-            "--out" => out = Some(arguments.value("--out")),
-            other => arguments.unknown(other),
-        }
-    }
-    (arguments.required(input, "--in"), arguments.required(out, "--out"))
-}
-
 fn input_problem(problem: impl std::fmt::Display) -> ! {
     crate::cli::fail(&format!("near-duplicate input: {problem}"))
 }
@@ -44,7 +31,7 @@ fn write_prepared(sink: &mut impl Write, prepared: &search::Prepared) -> std::io
 }
 
 pub fn near_duplicate_search(args: &[String]) {
-    let (input, out) = arguments(args);
+    let (input, out) = crate::cli::in_and_out("near-duplicate-search", args);
     let text = crate::cli::args::read(&input);
     let mut lines = text.lines();
     let header: Header = serde_json::from_str(lines.next().unwrap_or_else(|| input_problem("no header line")))

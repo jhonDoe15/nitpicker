@@ -4,6 +4,7 @@ use crate::typescript::rules::patterns::syntax::operands_of;
 use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const EXIT_STATEMENTS: [&str; 4] = [
     "ReturnStatement",
@@ -22,13 +23,13 @@ pub fn literal_text(node: Option<Node>) -> Option<String> {
         }
         let quasi = node.nodes("quasis").into_iter().next()?;
         return match quasi.get("value") {
-            Value::Node(index) => quasi.view.at(index).text("cooked").map(|cooked| cooked.into_owned()),
+            Value::Node(index) => quasi.view.at(index).text("cooked").map(Cow::into_owned),
             _ => None,
         };
     }
     let text = node.is("Literal") && matches!(node.get("value"), Value::Text(..));
     if text {
-        node.text("value").map(|value| value.into_owned())
+        node.text("value").map(Cow::into_owned)
     } else {
         None
     }

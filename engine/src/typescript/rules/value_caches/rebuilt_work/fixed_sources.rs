@@ -1,6 +1,6 @@
 //! `fixed-sources.mts`: whether a scanned collection is set up once and never changed afterwards.
 use crate::typescript::rules::security_values::variable_of;
-use crate::typescript::rules::support::nodes::name_of;
+use crate::typescript::rules::support::nodes::{is_assignment_left, name_of};
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -85,12 +85,6 @@ fn element_written(access: Node) -> bool {
         && parent.parent().is_some_and(|outer| writes_target(outer, parent))
 }
 
-fn assigned_to(access: Node) -> bool {
-    access
-        .parent()
-        .is_some_and(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(access))
-}
-
 fn mutating_call(access: Node) -> bool {
     let Some(parent) = access.parent() else { return false };
     parent.is("MemberExpression")
@@ -105,7 +99,7 @@ fn mutating_call(access: Node) -> bool {
 
 /// `changes`: the node is assigned, handed on, has an element written or is changed by a method.
 pub fn changes(access: Node) -> bool {
-    assigned_to(access) || handed_on(access) || element_written(access) || mutating_call(access)
+    is_assignment_left(access) || handed_on(access) || element_written(access) || mutating_call(access)
 }
 
 fn in_constructor(node: Node) -> bool {

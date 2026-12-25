@@ -57,10 +57,11 @@ fn null_argument(context: &Context, call: Node, constructor: bool) {
     for (at, argument) in arguments(call).into_iter().enumerate() {
         let position = at.min(formals.len() - 1);
         let mut kind = formals[position].clone();
-        if resolved.method.varargs && position + 1 == formals.len() {
-            if let Type::Array(element) = kind {
-                kind = *element;
-            }
+        if resolved.method.varargs
+            && position + 1 == formals.len()
+            && let Type::Array(element) = kind
+        {
+            kind = *element;
         }
         let Type::Class(name, _) = &kind else { continue };
         if argument.kind() != "null_literal" || !is_optional_descendant(context, name) {
@@ -147,13 +148,12 @@ pub fn nullable_optional(context: &Context, node: Node) {
                 );
             }
         }
-        "formal_parameter" | "spread_parameter" => {
+        "formal_parameter" | "spread_parameter"
             if has_nullable(context, node)
                 && node.kind() == "formal_parameter"
-                && is_exact_optional(context.resolver.declared_type(node, None))
-            {
-                context.report_fixed("NullableOptional", node, name_position(node), message, &[]);
-            }
+                && is_exact_optional(context.resolver.declared_type(node, None)) =>
+        {
+            context.report_fixed("NullableOptional", node, name_position(node), message, &[]);
         }
         _ => {}
     }

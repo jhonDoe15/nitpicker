@@ -113,10 +113,7 @@ pub fn is_private_field(class_body: Node, field: &str) -> bool {
         if !element.is("MethodDefinition") || element.text("kind").as_deref() != Some("constructor") {
             return false;
         }
-        let params = element
-            .node("value")
-            .map(|value| value.nodes("params"))
-            .unwrap_or_default();
+        let params = element.node("value").map_or_default(|value| value.nodes("params"));
         params.into_iter().any(|parameter| {
             parameter.is("TSParameterProperty")
                 && parameter.text("accessibility").as_deref() == Some("private")

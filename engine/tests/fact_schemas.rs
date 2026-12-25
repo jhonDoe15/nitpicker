@@ -193,7 +193,7 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
         "--out",
         path(&java_calls),
         "--project",
-        path(&folder),
+        path(folder),
         "--files",
         path(&java_calls_files),
     ];
@@ -207,7 +207,7 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
         "--out",
         path(&rust_calls),
         "--project",
-        path(&folder),
+        path(folder),
         "--files",
         path(&rust_calls_files),
     ];
@@ -334,7 +334,7 @@ fn compiler() -> Option<PathBuf> {
     installed.is_file().then_some(installed)
 }
 
-const VALIDATE: &str = r#"
+const VALIDATE: &str = r"
 const Ajv = require('ajv');
 const fs = require('node:fs');
 const [schemaFile, definition, lines, file] = process.argv.slice(1);
@@ -349,7 +349,7 @@ for (const value of failed.slice(0, 3)) {
   console.log(definition, JSON.stringify(value).slice(0, 200), JSON.stringify(validate.errors.slice(0, 5)));
 }
 process.exit(failed.length === 0 ? 0 : 1);
-"#;
+";
 
 #[test]
 fn each_fact_output_holds_to_its_schema() {

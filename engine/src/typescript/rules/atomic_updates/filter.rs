@@ -5,8 +5,9 @@ use super::references::{References, variable_scope_of};
 use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::writes::syntax::js_number;
+use crate::typescript::support::numbers::js_number;
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 pub(super) const ANY_KEY: &str = "*";
@@ -38,11 +39,9 @@ fn literal_text(literal: Node) -> String {
     match literal.get("value") {
         Value::Number(number) => js_number(number),
         Value::Bool(flag) => flag.to_string(),
-        Value::Text(..) => literal.text("value").map(|text| text.into_owned()).unwrap_or_default(),
-        _ if literal.has("bigint") => literal.text("bigint").map(|text| text.into_owned()).unwrap_or_default(),
-        _ if literal.has("regex") && !literal.is_null_value() => {
-            literal.text("raw").map(|raw| raw.into_owned()).unwrap_or_default()
-        }
+        Value::Text(..) => literal.text("value").map_or_default(Cow::into_owned),
+        _ if literal.has("bigint") => literal.text("bigint").map_or_default(Cow::into_owned),
+        _ if literal.has("regex") && !literal.is_null_value() => literal.text("raw").map_or_default(Cow::into_owned),
         _ => "null".to_string(),
     }
 }
@@ -53,7 +52,7 @@ fn member_key(member: Node) -> String {
         return ANY_KEY.to_string();
     };
     if !member.flag("computed") && property.is("Identifier") {
-        return property.name().map(|name| name.into_owned()).unwrap_or_default();
+        return property.name().map_or_default(Cow::into_owned);
     }
     if property.is("Literal") {
         literal_text(property)
@@ -114,16 +113,17 @@ fn pattern_keys(identifier: Node) -> Vec<String> {
                 let key = if parent.flag("computed") {
                     ANY_KEY.to_string()
                 } else {
-                    parent.node("key").map(property_name).unwrap_or_default()
+                    parent.node("key").map_or_default(property_name)
                 };
-                keys.insert(0, key);
+                keys.push(key);
             }
-            "ArrayPattern" => keys.insert(0, ANY_KEY.to_string()),
+            "ArrayPattern" => keys.push(ANY_KEY.to_string()),
             "AssignmentPattern" | "ObjectPattern" => {}
             _ => return Vec::new(),
         }
         child = parent;
     }
+    keys.reverse();
     keys
 }
 

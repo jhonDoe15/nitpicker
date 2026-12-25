@@ -4,6 +4,7 @@ use crate::typescript::rules::repeated_runs::{is_function, member_name, some_nod
 use crate::typescript::rules::repeated_work::{first_def, plain, reads_name, reads_only_fixed};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const EXITS: &[&str] = &[
     "BreakStatement",
@@ -86,7 +87,7 @@ fn receiver_name(callee: Node) -> String {
     let name = if owner.is("MemberExpression") {
         member_name(owner)
     } else {
-        owner.name().map(|name| name.into_owned())
+        owner.name().map(Cow::into_owned)
     };
     name.unwrap_or_default()
 }
@@ -113,7 +114,7 @@ fn is_guard_call(node: Node) -> bool {
         return false;
     };
     let name = if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned())
+        callee.name().map(Cow::into_owned)
     } else {
         member_name(callee)
     };

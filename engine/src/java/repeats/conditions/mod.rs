@@ -32,8 +32,7 @@ fn conditions(run: &Run, unit: &Unit) -> Vec<(Key, Site)> {
         let area = unit
             .relative
             .rsplit_once('/')
-            .map(|(folder, _)| folder.to_string())
-            .unwrap_or_default();
+            .map_or_default(|(folder, _)| folder.to_string());
         let site = Site {
             file: unit.relative.clone(),
             line,

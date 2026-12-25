@@ -17,7 +17,7 @@ const NAME: &str = "CatchFail";
 const MESSAGE: &str = "Ignoring exceptions and calling fail() is unnecessary, and makes test output less useful";
 const FAIL_CLASSES: [&str; 3] = ["org.junit.Assert", "junit.framework.Assert", "junit.framework.TestCase"];
 
-fn statements<'t>(block: Node<'t>) -> Vec<Node<'t>> {
+fn statements(block: Node<'_>) -> Vec<Node<'_>> {
     named_children(block)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
@@ -39,7 +39,7 @@ fn fail_statement(context: &Context, statement: Node) -> bool {
         .any(|owner| static_on_class(context, call, owner, &["fail"]))
 }
 
-fn parameter_of<'t>(catch: Node<'t>) -> Option<Node<'t>> {
+fn parameter_of(catch: Node<'_>) -> Option<Node<'_>> {
     children(catch)
         .into_iter()
         .find(|part| part.kind() == "catch_formal_parameter")
@@ -106,7 +106,7 @@ const OUTSIDE_METHOD: &[&str] = &[
     "annotation_type_declaration",
 ];
 
-fn enclosing_method<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn enclosing_method(node: Node<'_>) -> Option<Node<'_>> {
     ancestor_until(node, METHODS, OUTSIDE_METHOD)
 }
 fn expected_exception_test(context: &Context, method: Node) -> bool {
@@ -165,14 +165,12 @@ fn delete_fix(context: &Context, tree: Node, blocks: &[Node], catches: usize, ha
         return None;
     }
     let throws = children(method).into_iter().find(|part| part.kind() == "throws");
-    let thrown: Vec<Type> = throws
-        .map(|list| {
-            named_children(list)
-                .into_iter()
-                .filter_map(|kind| context.resolver.type_node(kind))
-                .collect()
-        })
-        .unwrap_or_default();
+    let thrown: Vec<Type> = throws.map_or_default(|list| {
+        named_children(list)
+            .into_iter()
+            .filter_map(|kind| context.resolver.type_node(kind))
+            .collect()
+    });
     let to_throw: Vec<Type> = blocks
         .iter()
         .flat_map(|catch| caught_types(context, *catch))
@@ -194,12 +192,11 @@ fn delete_fix(context: &Context, tree: Node, blocks: &[Node], catches: usize, ha
             }
         }
         let list = names.join(", ");
-        match throws.and_then(|list| named_children(list).into_iter().last()) {
-            Some(last) => fix = fix.insert(last.end_byte(), format!(", {list}")),
-            None => {
-                let body = method.child_by_field_name("body")?;
-                fix = fix.insert(body.start_byte(), format!("throws {list}"));
-            }
+        if let Some(last) = throws.and_then(|list| named_children(list).into_iter().last()) {
+            fix = fix.insert(last.end_byte(), format!(", {list}"))
+        } else {
+            let body = method.child_by_field_name("body")?;
+            fix = fix.insert(body.start_byte(), format!("throws {list}"));
         }
     }
     Some(fix)

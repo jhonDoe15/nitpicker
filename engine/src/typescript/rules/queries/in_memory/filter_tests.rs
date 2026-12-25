@@ -5,12 +5,13 @@ use crate::typescript::rules::queries::js_patterns::member_name;
 use crate::typescript::rules::security_values::unwrapped;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 fn bound_names(params: &[Node]) -> Vec<String> {
     let mut names = Vec::new();
     for param in params {
         if param.is("Identifier") {
-            names.extend(param.name().map(|name| name.into_owned()));
+            names.extend(param.name().map(Cow::into_owned));
         } else if param.is("ObjectPattern") {
             for property in param
                 .nodes("properties")
@@ -22,7 +23,7 @@ fn bound_names(params: &[Node]) -> Vec<String> {
                         .node("value")
                         .filter(|value| value.is("Identifier"))
                         .and_then(|value| value.name())
-                        .map(|name| name.into_owned()),
+                        .map(Cow::into_owned),
                 );
             }
         }

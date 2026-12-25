@@ -66,10 +66,10 @@ impl Resolver {
         for folder in dir.ancestors() {
             for modules in MODULE_FOLDERS {
                 let address = folder.join(modules);
-                if address.is_dir() {
-                    if let Some(found) = self.in_module_folder(&address, name)? {
-                        return Ok(Some(found));
-                    }
+                if address.is_dir()
+                    && let Some(found) = self.in_module_folder(&address, name)?
+                {
+                    return Ok(Some(found));
                 }
             }
         }
@@ -79,10 +79,10 @@ impl Resolver {
     fn in_module_folder(&self, address: &Path, name: &str) -> Step {
         let (module, rest) = split(name);
         let package = normalized(&address.join(module));
-        if rest.is_none() {
-            if let Some(found) = self.as_file(&package)? {
-                return Ok(Some(found));
-            }
+        if rest.is_none()
+            && let Some(found) = self.as_file(&package)?
+        {
+            return Ok(Some(found));
         }
         if !package.is_dir() {
             return Ok(None);

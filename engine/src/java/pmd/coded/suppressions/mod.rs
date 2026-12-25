@@ -1,6 +1,6 @@
 //! PMD's UnnecessaryWarningSuppression (pmd-core `UnnecessaryPmdSuppressionRule`): the `@SuppressWarnings` values
 //! and `// NOPMD` comments that silenced no finding of any rule of the run. It runs after every other rule of a file.
-mod unused;
+pub(crate) mod unused;
 
 use crate::java::pmd::coded::ctx::Ctx;
 use crate::java::pmd::suppress::{Suppressions, pmd_name, warning};

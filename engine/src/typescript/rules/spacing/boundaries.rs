@@ -2,6 +2,7 @@
 //! meet at, if any.
 use crate::typescript::lines::LineTable;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Boundary {
@@ -47,7 +48,7 @@ pub struct Kinds<'l> {
     pub lines: &'l LineTable,
 }
 
-fn inner<'v>(statement: Node<'v>) -> Node<'v> {
+fn inner(statement: Node<'_>) -> Node<'_> {
     let exported = statement.is("ExportNamedDeclaration") || statement.is("ExportDefaultDeclaration");
     statement.node("declaration").filter(|_| exported).unwrap_or(statement)
 }
@@ -62,10 +63,7 @@ fn function_name(statement: Node) -> Option<String> {
     if !is_function {
         return None;
     }
-    declared
-        .node("id")
-        .and_then(|id| id.name())
-        .map(|name| name.into_owned())
+    declared.node("id").and_then(|id| id.name()).map(Cow::into_owned)
 }
 
 fn is_overload_pair(previous: Node, next: Node) -> bool {

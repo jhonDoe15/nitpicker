@@ -2,18 +2,8 @@
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::{NodeTable, parse_handle};
 use crate::typescript::types::server::Type;
-use crate::typescript::types::tables::{kind, type_flags};
-use serde::Deserialize;
-use serde_json::json;
+use crate::typescript::types::tables::kind;
 use std::rc::Rc;
-
-#[derive(Deserialize)]
-struct IndexEntry {
-    #[serde(rename = "keyType")]
-    key_type: Type,
-    #[serde(rename = "valueType")]
-    value_type: Type,
-}
 
 impl Types {
     pub(crate) fn entity_tree(&mut self, handle: &str) -> Option<(Rc<NodeTable>, u32, String)> {
@@ -21,16 +11,6 @@ impl Types {
         let table = self.session.table(path);
         let table = self.answered(table.map(Some))?;
         Some((table, index, path.to_string()))
-    }
-
-    /// `getIndexTypeOfType(type, IndexKind.Number)`: the key type must be `number` itself.
-    pub(crate) fn entity_number_index(&mut self, kind: &Type) -> Option<Type> {
-        let found: Option<Vec<IndexEntry>> = self.about("getIndexInfosOfType", kind.id, json!({ "type": kind.id }));
-        found
-            .unwrap_or_default()
-            .into_iter()
-            .find(|entry| entry.key_type.flags == type_flags::NUMBER)
-            .map(|entry| entry.value_type)
     }
 
     pub(crate) fn entity_class_of(&mut self, kind: &Type) -> Option<String> {
@@ -49,7 +29,7 @@ impl Types {
             return None;
         };
         let plain = self.non_nullable(&found).unwrap_or(found);
-        let element = self.entity_number_index(&plain).unwrap_or(plain);
+        let element = self.number_index_type(&plain).unwrap_or(plain);
         self.entity_class_of(&element)
     }
 

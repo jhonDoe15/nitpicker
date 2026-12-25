@@ -117,8 +117,7 @@ pub fn marked_nullable<'a>(context: &Context<'a>, own: &str, declaration: Node<'
     };
     let parameters = declaration
         .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+        .map_or_default(named_children);
     let listed: Vec<Node> = parameters
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))

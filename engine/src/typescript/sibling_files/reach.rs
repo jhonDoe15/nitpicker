@@ -153,7 +153,7 @@ pub fn relevant_files(resolution: &Resolution, files: &[String], scans: &HashMap
     let imported: Vec<HashSet<String>> = files
         .iter()
         .map(|file| {
-            let names = scans.get(file).map(|scan| scan.imports.as_slice()).unwrap_or_default();
+            let names = scans.get(file).map_or_default(|scan| scan.imports.as_slice());
             names.iter().flat_map(|specifier| targets.of(file, specifier)).collect()
         })
         .collect();

@@ -1,13 +1,7 @@
+pub use crate::wording::capitalized;
+pub use crate::wording::decapitalized;
 pub fn quoted(text: &str) -> Vec<String> {
     text.split('"').skip(1).step_by(2).map(str::to_string).collect()
-}
-
-pub fn decapitalized(name: &str) -> String {
-    let mut letters = name.chars();
-    letters
-        .next()
-        .map(|first| first.to_lowercase().chain(letters).collect())
-        .unwrap_or_default()
 }
 
 pub fn explicit(arguments: &str) -> Option<Option<String>> {
@@ -31,12 +25,4 @@ pub fn class_named(arguments: &str) -> Option<String> {
         .rsplit(|letter: char| !(letter.is_alphanumeric() || letter == '_'))
         .next()?;
     Some(name.to_string())
-}
-
-pub fn capitalized(name: &str) -> String {
-    let mut letters = name.chars();
-    letters
-        .next()
-        .map(|first| first.to_uppercase().chain(letters).collect())
-        .unwrap_or_default()
 }

@@ -40,7 +40,7 @@ fn stored(context: &super::super::Context, node: Node, names: &mut HashSet<Strin
     }
 }
 
-impl<'c, 'a> Walk<'c, 'a> {
+impl Walk<'_, '_> {
     /// At the head of a loop everything the loop stores holds a value merged from each pass. Returns the locals
     /// that came in with a string kind: their name, value before the loop and value at the head.
     pub fn loop_head(&mut self, node: Node) -> Vec<(std::rc::Rc<str>, u32, u32)> {

@@ -95,10 +95,7 @@ fn flagged(
         let named = node
             .child_by_field_name("name")
             .is_some_and(|written| context.text(written) == name);
-        let arguments = node
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let arguments = node.child_by_field_name("arguments").map_or_default(named_children);
         let on = matches!(&arguments[..], [value] if super::super::tls::values::constant_true(context, *value));
         let receiver = node
             .child_by_field_name("object")
@@ -119,8 +116,7 @@ fn bodies<'a>(class: Node<'a>, method: &Compiled<'a>) -> (Vec<Node<'a>>, Vec<Nod
     let parameters = |holder: Node<'a>| -> Vec<Node<'a>> {
         holder
             .child_by_field_name("parameters")
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
             .into_iter()
             .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
             .collect()
@@ -128,8 +124,7 @@ fn bodies<'a>(class: Node<'a>, method: &Compiled<'a>) -> (Vec<Node<'a>>, Vec<Nod
     let members = class
         .child_by_field_name("body")
         .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"))
-        .map(place::members)
-        .unwrap_or_default();
+        .map_or_default(place::members);
     let blocks = |kind: &str| -> Vec<Node<'a>> {
         members
             .iter()

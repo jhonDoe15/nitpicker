@@ -66,8 +66,7 @@ fn fixed_access(context: &Context, node: Node) -> bool {
         .and_then(|object| context.resolver.type_of(object));
     let name = node
         .child_by_field_name("field")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let found = receiver.and_then(|kind| context.resolver.index.field(&kind.erased().name(), name));
     found.is_some_and(|(info, field)| fixed(context, info, field))
 }
@@ -88,10 +87,7 @@ fn initializer<'a>(context: &Context<'a>, info: &ClassInfo, field: &Field) -> Op
         return None;
     }
     let class = context.classes.get(&info.name)?;
-    let members = class
-        .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default();
+    let members = class.child_by_field_name("body").map_or_default(named_children);
     let declared = members
         .into_iter()
         .filter(|member| member.kind() == "field_declaration")

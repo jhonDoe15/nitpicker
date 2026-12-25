@@ -4,6 +4,7 @@ use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const WRAPPERS: &[&str] = &[
@@ -58,7 +59,7 @@ fn member_name(node: Node) -> Option<String> {
     }
     let is_text = property.is("Literal") && matches!(property.get("value"), Value::Text(..));
     if is_text {
-        property.text("value").map(|text| text.into_owned())
+        property.text("value").map(Cow::into_owned)
     } else {
         None
     }

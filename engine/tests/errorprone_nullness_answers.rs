@@ -57,13 +57,13 @@ fn nullness_answers_are_error_prones() {
         if engine == "UNSURE" || engine == "null" {
             continue;
         }
-        if engine != answer {
+        if engine == answer {
+            sure += 1;
+        } else {
             wrong.push(format!(
                 "{} {}..{} ({}): Error Prone {answer}, engine {engine}",
                 key.0, key.1, key.2, fields[4]
             ));
-        } else {
-            sure += 1;
         }
     }
     assert!(

@@ -106,7 +106,7 @@ static FORMS: LazyLock<Vec<Forms>> =
 fn forms(word: &'static str, unit: Unit) -> Forms {
     let lower = word.to_ascii_lowercase();
     let mut letters = word.chars();
-    let first = letters.next().map(|c| c.to_ascii_lowercase()).unwrap_or_default();
+    let first = letters.next().map_or_default(|c| c.to_ascii_lowercase());
     let lower_first = format!("{first}{}", letters.as_str());
     let snake = match lower.strip_prefix("epoch") {
         Some(rest) if !rest.is_empty() => format!("epoch_{rest}"),

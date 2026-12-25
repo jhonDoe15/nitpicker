@@ -236,8 +236,7 @@ fn obsolete_api(context: &Context, call: Node) -> Option<String> {
         matches!(name, "keys" | "elements" | "hitEnd" | "requireEnd") || BY_NAME.iter().any(|row| row.2 == name);
     let created = call
         .child_by_field_name("type")
-        .map(|kind| context.text(kind))
-        .unwrap_or_default();
+        .map_or_default(|kind| context.text(kind));
     let created = created
         .split('<')
         .next()
@@ -280,7 +279,11 @@ fn obsolete_api(context: &Context, call: Node) -> Option<String> {
     } else {
         I
     };
-    let actual: Vec<String> = method.parameters.iter().map(|parameter| parameter.name()).collect();
+    let actual: Vec<String> = method
+        .parameters
+        .iter()
+        .map(super::super::types::model::Type::name)
+        .collect();
     BY_NAME
         .iter()
         .find(|(wanted, class, called, parameters)| {
@@ -315,10 +318,11 @@ fn excused(context: &Context, node: Node, class: &str) -> bool {
     let Some(method) = method_around(node) else {
         return false;
     };
-    if let Some((origin, declared)) = declared_method(context, method) {
-        if declared.returns.erased().name() == class && super_method(context, origin, declared).is_some() {
-            return true;
-        }
+    if let Some((origin, declared)) = declared_method(context, method)
+        && declared.returns.erased().name() == class
+        && super_method(context, origin, declared).is_some()
+    {
+        return true;
     }
     let mut stubbed = false;
     walk(method, |part| {
@@ -366,7 +370,11 @@ fn feeds_matcher(context: &Context) -> bool {
         let Some(call) = context.resolver.resolve_call(part) else {
             return;
         };
-        let first = call.method.parameters.first().map(|parameter| parameter.name());
+        let first = call
+            .method
+            .parameters
+            .first()
+            .map(super::super::types::model::Type::name);
         found = matches!(call.receiver.name().as_str(), MATCHER | "com.google.re2j.Matcher")
             && first.as_deref() == Some("java.lang.StringBuffer");
     });

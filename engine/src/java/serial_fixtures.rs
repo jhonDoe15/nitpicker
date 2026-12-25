@@ -52,10 +52,10 @@ pub fn type_ranges(file: &SourceFile) -> Vec<(usize, usize, bool)> {
             }
         }
         "method_invocation" => {
-            if let (Some(name), Some(args)) = (node.field("name"), node.field("arguments")) {
-                if SERIALIZER_CALLS.contains(&file.text_of(name)) {
-                    arguments.push(args);
-                }
+            if let (Some(name), Some(args)) = (node.field("name"), node.field("arguments"))
+                && SERIALIZER_CALLS.contains(&file.text_of(name))
+            {
+                arguments.push(args);
             }
         }
         _ => {}

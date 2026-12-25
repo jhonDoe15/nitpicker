@@ -5,6 +5,7 @@ use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static PENDING: LazyLock<Regex> = LazyLock::new(|| {
@@ -37,7 +38,7 @@ pub fn leaves(node: Node) -> bool {
 pub fn is_pending(test: Node) -> bool {
     test.descendants().into_iter().any(|node| {
         let name = if node.is("Identifier") {
-            node.name().map(|name| name.into_owned())
+            node.name().map(Cow::into_owned)
         } else {
             string_of(node)
         };

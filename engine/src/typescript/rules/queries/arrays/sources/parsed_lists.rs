@@ -41,7 +41,7 @@ fn keeps_size(step: &Step) -> bool {
         .copied()
         .filter(|callback| named(step, &["transform"]) && is_function_node(*callback));
     let Some(callback) = callback else { return false };
-    let given = callback.nodes("params").first().and_then(|given| given.name());
+    let given = callback.nodes("params").first().and_then(Node::name);
     let Some(mut value) = returned_expression(callback).map(unwrapped) else {
         return false;
     };

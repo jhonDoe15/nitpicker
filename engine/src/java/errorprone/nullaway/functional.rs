@@ -228,9 +228,7 @@ fn shown(context: &Context, node: Node, declaring: &ClassInfo, method: &Method) 
     let target = resolver
         .lambda_target(node)
         .filter(|target| target.name() == declaring.name || resolver.index.is_subtype(&target.name(), &declaring.name));
-    let map = target
-        .map(|target| resolver.index.member_map(&target, &declaring.name))
-        .unwrap_or_default();
+    let map = target.map_or_default(|target| resolver.index.member_map(&target, &declaring.name));
     let taken = method.generic_parameters.iter().enumerate().map(|(at, kind)| {
         let marks: Vec<&[(u8, u8)]> = method
             .detail

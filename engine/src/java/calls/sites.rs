@@ -1,6 +1,7 @@
 use super::declared::Table;
 use super::{Request, Unit, uses, values};
 use crate::context::calls::{Call, LibraryCall};
+use crate::engine::nodes::sitter::code_children;
 use crate::engine::source::{ParentTable, walk};
 use crate::java::fields::Fields;
 use crate::java::types::expr::{self, Receiver};
@@ -166,7 +167,7 @@ fn invocation(site: &Site, node: Node, found: &mut Found) {
     };
     let name = site.unit.file.text_of(name);
     let Some(resolved) = site.resolver.resolve_call(node) else {
-        let count = values::listed(arguments).len();
+        let count = code_children(arguments).len();
         let owners = owners(site, node.field("object"), node);
         refuse(site, found, name, Some(count), owners, "a call to it does not resolve");
         return;

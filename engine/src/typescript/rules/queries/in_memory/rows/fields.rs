@@ -54,7 +54,7 @@ pub fn root_of(member: Node) -> Rooted {
     let computed = chain.iter().any(|current| {
         current.flag("computed") && !current.node("property").is_some_and(|property| property.is("Literal"))
     });
-    let root = first.node("object").map(unwrapped).unwrap_or(first);
+    let root = first.node("object").map_or(first, unwrapped);
     Rooted {
         root,
         first,

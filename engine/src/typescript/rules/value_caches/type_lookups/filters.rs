@@ -213,8 +213,7 @@ fn only_filters_by_collection(scope: &TestScope, lookup: Node) -> bool {
     let Some(id) = declarator.node("id") else { return false };
     let symbol = scope.scopes.declared_named(id);
     let uses: Vec<Reference> = symbol
-        .map(|symbol| scope.scopes.references(symbol))
-        .unwrap_or_default()
+        .map_or_default(|symbol| scope.scopes.references(symbol))
         .into_iter()
         .filter(|reference| reference.read || reference.as_type)
         .collect();
@@ -263,7 +262,7 @@ fn only_kind_tests_before(scope: &TestScope, lookup: Node) -> bool {
     let Some(end) = path.iter().position(|node| *node == scope.walk.body) else {
         return false;
     };
-    path[1..end + 1]
+    path[1..=end]
         .iter()
         .enumerate()
         .all(|(index, parent)| step_is_kind_only(scope, *parent, path[index]))

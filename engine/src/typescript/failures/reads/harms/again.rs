@@ -215,7 +215,7 @@ impl<'b> Judge<'_, 'b> {
             .semantic
             .nodes()
             .ancestors(call.node_id.get())
-            .map(|above| above.kind());
+            .map(oxc_semantic::AstNode::kind);
         let mut inside = above.take_while(|kind| !matches!(kind, AstKind::Function(_)));
         inside.any(|kind| match kind {
             AstKind::TryStatement(tried) if tried.block.span.contains_inclusive(call.span) => tried
@@ -226,7 +226,7 @@ impl<'b> Judge<'_, 'b> {
                 if method(around).is_some_and(|(_, name)| name == "catch" || name == "then") =>
             {
                 let given = around.arguments.iter().any(|given| {
-                    let is_handler = given.as_expression().is_some_and(|given| given.is_function());
+                    let is_handler = given.as_expression().is_some_and(oxc_ast::ast::Expression::is_function);
                     handles_duplicates(nodes.text(given.span()))
                         || (name_of(around) == "catch" && is_handler && self.looks_again(given.span()))
                 });

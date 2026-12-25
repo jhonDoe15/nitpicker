@@ -4,7 +4,7 @@ use super::answered;
 use super::sat::{Lit, Sat};
 use crate::solver::theory::Outcome;
 use crate::solver::{Options, Verdict, WORK_LIMIT, Work, decide, question};
-use crate::typescript::rules::logic_terms::{Term, not};
+use crate::typescript::rules::logic_terms::{Term, logical, not};
 
 const STEPS: u64 = 3_000_000;
 const OPERATORS: [&str; 11] = ["+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>", ">>>"];
@@ -159,9 +159,8 @@ fn random_questions_are_answered_as_trying_every_value_answers_them() {
     for _ in 0..1_500 {
         let (known, asked_term) = (relation(&mut dice, 2), relation(&mut dice, 2));
         let known_terms = std::slice::from_ref(&known);
-        let (encoding, facts, asked) = question(known_terms, &asked_term, Options::default(), &Work::new(WORK_LIMIT))
-            .ok()
-            .expect("encodes");
+        let (encoding, facts, asked) =
+            question(known_terms, &asked_term, Options::default(), &Work::new(WORK_LIMIT)).expect("encodes");
         for holds in [true, false] {
             let pairs = || (-8..8).flat_map(|a| (0..16).map(move |b| (a, b)));
             let can = pairs().any(|pair| truth(&known, pair) && truth(&asked_term, pair) == holds);
@@ -215,11 +214,46 @@ fn a_number_without_limits_is_found_but_never_ruled_out() {
     };
     let known = [binary(">", plain(), name("x", 8, true))];
     for (claim, outcome) in [(far(">"), Outcome::Unknown), (far("<"), Outcome::Satisfiable)] {
-        let (encoding, facts, asked) = question(&known, &claim, Options::default(), &Work::new(WORK_LIMIT))
-            .ok()
-            .expect("encodes");
+        let (encoding, facts, asked) =
+            question(&known, &claim, Options::default(), &Work::new(WORK_LIMIT)).expect("encodes");
         assert_eq!(answered(&encoding, &facts, &asked, true, STEPS).0, outcome);
     }
+}
+
+#[test]
+fn a_decimal_beside_whole_numbers_leaves_them_to_the_bits() {
+    let decimal = |value: &str| Term::new("literal", Some(value), Vec::new());
+    let ratio = || Term::new("name", Some("ratio"), Vec::new());
+    let either = |left: Term, right: Term| logical(Some("||"), vec![left, right]);
+    let decided = |known: &[Term], claim: &Term| decide(known, claim, Options::default());
+    for bits in [32, 64] {
+        let whole = |value: i64| literal(value, bits, true);
+        let made = |operator: &str, left: &str, right: &str| {
+            let sides = [left, right].map(|side| name(side, bits, true));
+            sized(Term::new("binary", Some(operator), sides.into()), bits, true)
+        };
+        let equal = |left: Term, right: Term| binary("===", left, right);
+        let common = || made("&", "n", "m");
+        let filled = ["n", "m"].map(|side| binary(">", name(side, bits, true), whole(0)));
+        let known: Vec<Term> = [binary("<", ratio(), decimal("1"))].into_iter().chain(filled).collect();
+        assert_eq!(decided(&known, &binary(">=", common(), whole(0))), Verdict::True);
+        assert_eq!(decided(&known, &equal(common(), whole(3))), Verdict::Open);
+        let below_two = binary("<", ratio(), decimal("2"));
+        let either_way = either(below_two, equal(common(), whole(3)));
+        assert_eq!(decided(&known, &either_way), Verdict::True);
+        let same = [
+            binary("<", ratio(), name("n", bits, true)),
+            equal(name("n", bits, true), name("k", bits, true)),
+        ];
+        assert_eq!(
+            decided(&same, &equal(made("%", "n", "m"), made("%", "k", "m"))),
+            Verdict::True
+        );
+    }
+    let square = sized(binary("*", name("n", 32, true), name("n", 32, true)), 32, true);
+    let never = not(binary("===", square, literal(5, 32, true)));
+    let claim = either(never, binary("<", ratio(), decimal("0.5")));
+    assert_eq!(decided(&[], &claim), Verdict::True);
 }
 
 /// Every one of `birds` sits in one of `holes`, no two in the same one.

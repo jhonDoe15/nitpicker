@@ -96,12 +96,12 @@ class X {
 
 #[test]
 fn issue_2756_null_field_dereferenced_in_field_initializer() {
-    let source = r#"package p;
+    let source = r"package p;
 class A {
     Object o = null;
     boolean f2 = o != null & o.hashCode() > 1;
 }
-"#;
+";
     let found = null_findings(&[("p/A.java", source)]);
     assert_eq!(
         found,
@@ -116,7 +116,7 @@ class A {
 
 #[test]
 fn issue_2756_field_initializer_variants_and_negatives() {
-    let source = r#"package p;
+    let source = r"package p;
 class B {
     Object a = null;
     int h = a.hashCode();
@@ -136,7 +136,7 @@ class B {
     volatile Object v = null;
     boolean afterVolatile = v != null & v.hashCode() > 1;
 }
-"#;
+";
     let found = null_findings(&[("p/B.java", source)]);
     assert_eq!(
         found,

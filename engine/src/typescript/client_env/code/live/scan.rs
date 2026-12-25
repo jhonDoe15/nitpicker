@@ -10,7 +10,7 @@ use oxc_ast::ast::{ArrowFunctionBody, CallExpression, Expression};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 
-impl<'m, 'b> Live<'m, 'b> {
+impl Live<'_, '_> {
     /// Reads the code of a region. `evaluated` marks the value of a constant, which may list settings that the browser
     /// never asks for.
     pub(super) fn scan(&mut self, region: Span, evaluated: bool) {
@@ -86,9 +86,10 @@ impl<'m, 'b> Live<'m, 'b> {
                     let reader = (!has_browser_choice(module, id))
                         .then(|| (module.parsed.path.to_string(), module.place(module.span(id))));
                     for members in taken.paths.into_iter().filter(|_| !listed) {
-                        let members = match members.is_empty() && builds_itself(module, id, symbol) {
-                            true => vec!["constructor".to_string()],
-                            false => members,
+                        let members = if members.is_empty() && builds_itself(module, id, symbol) {
+                            vec!["constructor".to_string()]
+                        } else {
+                            members
                         };
                         let reader = reader.clone().filter(|_| !members.is_empty());
                         let want = Want {
@@ -118,7 +119,12 @@ impl<'m, 'b> Live<'m, 'b> {
     }
 
     fn is_listed(&self, id: NodeId, region: Span) -> bool {
-        let above = self.module.semantic.nodes().ancestors(id).map(|above| above.kind());
+        let above = self
+            .module
+            .semantic
+            .nodes()
+            .ancestors(id)
+            .map(oxc_semantic::AstNode::kind);
         above
             .take_while(|kind| kind.span().start >= region.start && kind.span().end <= region.end)
             .any(|kind| matches!(kind, AstKind::ObjectExpression(_)))
@@ -146,7 +152,7 @@ fn is_environment(module: &Module, id: NodeId) -> bool {
 /// An entry of the settings object that a function returns: the caller may ask for the other entries only.
 fn is_returned(module: &Module, id: NodeId, region: Span) -> bool {
     let mut listed = false;
-    let above = module.semantic.nodes().ancestors(id).map(|above| above.kind());
+    let above = module.semantic.nodes().ancestors(id).map(oxc_semantic::AstNode::kind);
     for above in above.take_while(|kind| kind.span().start >= region.start && kind.span().end <= region.end) {
         match above {
             AstKind::ObjectExpression(_) => listed = true,
@@ -164,7 +170,7 @@ fn is_returned(module: &Module, id: NodeId, region: Span) -> bool {
 
 /// The value a parameter has when the caller gives none. The caller of a shared function can hand in the browser's own.
 fn is_default(module: &Module, id: NodeId, region: Span) -> bool {
-    let above = module.semantic.nodes().ancestors(id).map(|above| above.kind());
+    let above = module.semantic.nodes().ancestors(id).map(oxc_semantic::AstNode::kind);
     above
         .take_while(|kind| kind.span().start >= region.start)
         .any(|kind| matches!(kind, AstKind::FormalParameter(_)))

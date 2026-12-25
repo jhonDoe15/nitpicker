@@ -36,8 +36,7 @@ pub fn check(context: &mut Context) {
         let collected = child
             .text
             .as_deref()
-            .map(|text| collected_output(env, scope, text))
-            .unwrap_or_default();
+            .map_or_default(|text| collected_output(env, scope, text));
         if !closes
             && !awaits_inside(heard.handler)
             && !tests_signal(heard.handler)

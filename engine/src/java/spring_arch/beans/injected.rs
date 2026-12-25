@@ -113,8 +113,7 @@ fn is_lazy(scopes: &Scopes, annotations: &[Annotation]) -> bool {
             let carried = scopes
                 .classes
                 .class(&annotation.name)
-                .map(|class| class.annotation_values.as_slice())
-                .unwrap_or_default();
+                .map_or_default(|class| class.annotation_values.as_slice());
             carried.iter().filter(|meta| meta.name == LAZY).cloned().collect()
         };
         lazies
@@ -146,7 +145,7 @@ fn captured(classes: &Classes, found: &Injected, kind: &JType, depth: usize) -> 
     }
     match kind {
         JType::Class(_, arguments) if !arguments.is_empty() => {
-            let last = arguments.last().map(unwildcard).unwrap_or_else(|| kind.clone());
+            let last = arguments.last().map_or_else(|| kind.clone(), unwildcard);
             captured(classes, found, &last, depth + 1)
         }
         _ => Vec::new(),

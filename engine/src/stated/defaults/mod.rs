@@ -15,7 +15,7 @@ use values::meaning;
 
 type Setting<'s> = (&'s str, Namespace, &'s str);
 
-fn module<'s>(stated: &'s Stated) -> &'s str {
+fn module(stated: &Stated) -> &str {
     let sources = stated
         .file
         .find("src/main/")

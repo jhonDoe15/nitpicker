@@ -129,7 +129,7 @@ impl Reach<'_, '_, '_, '_> {
                     _ => true,
                 },
                 "SwitchFallthroughBranch" => {
-                    self.sequence(&ctx.kids(branch)[1.min(ctx.kids(branch).len())..].to_vec())
+                    self.sequence(&ctx.kids(branch)[1.min(ctx.kids(branch).len())..])
                         || self.breaks.contains(&statement)
                 }
                 _ => continue,

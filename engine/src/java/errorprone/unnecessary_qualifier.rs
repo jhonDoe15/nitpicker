@@ -8,6 +8,7 @@ use super::inject_checks::annotation_class;
 use super::junit_tests::is_test_case;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent};
+use crate::java::errorprone::mock_unused::any_annotation_of;
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
@@ -69,8 +70,7 @@ fn simple_name(context: &Context, annotation: Node) -> String {
     let full = annotation_class(context, annotation).unwrap_or_else(|| {
         annotation
             .child_by_field_name("name")
-            .map(|name| context.text(name).to_string())
-            .unwrap_or_default()
+            .map_or_default(|name| context.text(name).to_string())
     });
     full.rsplit('.').next().unwrap_or_default().to_string()
 }
@@ -94,9 +94,7 @@ fn qualifier_annotations<'t>(context: &Context, declaration: Node<'t>) -> Vec<No
 }
 
 fn has_any(context: &Context, declaration: Node, names: &[&str]) -> bool {
-    modifiers_of(declaration)
-        .into_iter()
-        .any(|annotation| annotation_class(context, annotation).is_some_and(|class| names.contains(&class.as_str())))
+    any_annotation_of(context, modifiers_of(declaration), names)
 }
 
 fn starts_with_provides(context: &Context, declaration: Node) -> bool {
@@ -161,8 +159,7 @@ fn delete_annotations(context: &Context, matched: Node, found: Vec<Node>) {
             annotation_class(context, *annotation).unwrap_or_else(|| {
                 annotation
                     .child_by_field_name("name")
-                    .map(|name| context.text(name).to_string())
-                    .unwrap_or_default()
+                    .map_or_default(|name| context.text(name).to_string())
             })
         })
         .collect();
@@ -204,15 +201,12 @@ fn injected_canonical_constructor(context: &Context, record: Node) -> bool {
     let Some(body) = record.child_by_field_name("body") else {
         return false;
     };
-    let components: Vec<Option<Type>> = record
-        .child_by_field_name("parameters")
-        .map(|list| {
-            formal_nodes(list)
-                .into_iter()
-                .map(|part| declared(context, part))
-                .collect()
-        })
-        .unwrap_or_default();
+    let components: Vec<Option<Type>> = record.child_by_field_name("parameters").map_or_default(|list| {
+        formal_nodes(list)
+            .into_iter()
+            .map(|part| declared(context, part))
+            .collect()
+    });
     named_children(body).into_iter().any(|member| {
         let canonical = match member.kind() {
             "compact_constructor_declaration" => true,
@@ -329,7 +323,7 @@ fn variable(context: &Context, node: Node) {
             }
         }
         "enum_constant" | "catch_formal_parameter" | "resource" => {
-            delete_annotations(context, node, qualifier_annotations(context, node))
+            delete_annotations(context, node, qualifier_annotations(context, node));
         }
         "enhanced_for_statement" => delete_annotations(context, node, qualifier_annotations(context, node)),
         "formal_parameter" | "spread_parameter" => match parent(node).and_then(parent) {
@@ -343,7 +337,7 @@ fn variable(context: &Context, node: Node) {
 pub fn unnecessary_qualifier(context: &Context, node: Node) {
     match node.tag() {
         "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => {
-            method_declaration(context, node)
+            method_declaration(context, node);
         }
         _ => variable(context, node),
     }

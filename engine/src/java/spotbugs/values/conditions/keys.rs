@@ -84,8 +84,7 @@ pub fn key(context: &Context, node: Node) -> Option<Key> {
                 .is_some_and(|arguments| arguments.named_child_count() == 0);
             let name = node
                 .child_by_field_name("name")
-                .map(|name| context.text(name))
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name));
             if empty && UNBOXING.contains(&name) {
                 return key(context, object).filter(|_| {
                     context

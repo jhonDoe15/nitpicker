@@ -69,7 +69,7 @@ pub fn stores<'a>(project: &'a JavaProject, elsewhere: &nulls::Elsewhere) -> &'a
     ASKED.lock().unwrap().extend(
         paths(project)
             .first()
-            .map(|path| (path.to_string(), project.stores.get().is_some())),
+            .map(|path| ((*path).clone(), project.stores.get().is_some())),
     );
     project.stores.get_or_init(|| {
         merged(

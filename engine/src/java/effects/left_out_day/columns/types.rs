@@ -73,7 +73,7 @@ fn annotations_of<'c>(class: &'c Loaded, field: &'c Field) -> Vec<&'c Annotation
     });
     field
         .annotations()
-        .chain(getters.flat_map(|method| method.annotations()))
+        .chain(getters.flat_map(crate::java::effects::classes::annotations::Annotated::annotations))
         .collect()
 }
 

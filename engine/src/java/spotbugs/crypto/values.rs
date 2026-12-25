@@ -131,9 +131,7 @@ fn held_at(context: &Context, node: Node, depth: usize) -> Held {
             }
         }
         "binary_expression" if width(context, node).is_some() => {
-            let operator = field("operator")
-                .map(|operator| context.text(operator))
-                .unwrap_or_default();
+            let operator = field("operator").map_or_default(|operator| context.text(operator));
             let left = field("left").map_or(Held::Unknown, |left| held_at(context, left, depth + 1));
             let right = field("right").map_or(Held::Unknown, |right| held_at(context, right, depth + 1));
             computed(context, node, operator, left, right)
@@ -142,7 +140,7 @@ fn held_at(context: &Context, node: Node, depth: usize) -> Held {
             let left = field("left").and_then(|left| part(context, left, depth + 1));
             let right = field("right").and_then(|right| part(context, right, depth + 1));
             match (left, right) {
-                (Some(left), Some(right)) if !context.resolver.constant_number(node).is_some() => {
+                (Some(left), Some(right)) if context.resolver.constant_number(node).is_none() => {
                     Held::Text(left + &right)
                 }
                 _ => Held::Unknown,
@@ -155,7 +153,7 @@ fn held_at(context: &Context, node: Node, depth: usize) -> Held {
             .and_then(|arguments| arguments.named_child(0))
             .map_or(Held::Unknown, |value| held_at(context, value, depth + 1)),
         "method_invocation" => {
-            let name = field("name").map(|name| context.text(name)).unwrap_or_default();
+            let name = field("name").map_or_default(|name| context.text(name));
             let plain = field("arguments").is_some_and(|arguments| arguments.named_child_count() == 0);
             let Some(object) =
                 field("object").filter(|_| plain && matches!(name, "toString" | "intern" | "trim" | "length"))
@@ -237,8 +235,7 @@ fn loaded_into(context: &Context, node: Node, depth: usize, found: &mut Vec<Stri
         "method_invocation" | "object_creation_expression" => {
             let given = node.child_by_field_name("object").into_iter().chain(
                 node.child_by_field_name("arguments")
-                    .map(|arguments| crate::engine::source::named_children(arguments))
-                    .unwrap_or_default(),
+                    .map_or_default(|arguments| crate::engine::source::named_children(arguments)),
             );
             for part in given {
                 loaded_into(context, part, depth + 1, found);
@@ -305,9 +302,7 @@ fn compounded(context: &Context, store: Node, operator: &str, depth: usize) -> O
             .and_then(|right| part(context, right, depth + 1))?;
         return (operator == "+").then_some(before + &added);
     }
-    if width(context, target).is_none() {
-        return None;
-    }
+    width(context, target)?;
     let before = local(context, target, depth + 1);
     let value = store
         .child_by_field_name("right")

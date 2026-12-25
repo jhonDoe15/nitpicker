@@ -1,6 +1,7 @@
 //! `type-members`: the optional members of a type, each branch of its unions and named types taken apart.
 use super::{Input, InputSet, set_input};
-use crate::typescript::rules::api_shape::bare_type;
+use crate::typescript::rules::support::nodes::unparenthesized_type;
+
 use crate::typescript::rules::persistence::orm_bindings::static_key_name;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
@@ -17,9 +18,9 @@ fn element_type(declared: Node) -> Option<Node> {
     let operand = declared
         .node("typeAnnotation")
         .filter(|_| declared.is("TSTypeOperator") && declared.text("operator").as_deref() == Some("readonly"));
-    let kind = operand.map_or(declared, bare_type);
+    let kind = operand.map_or(declared, unparenthesized_type);
     if kind.is("TSArrayType") {
-        return kind.node("elementType").map(bare_type);
+        return kind.node("elementType").map(unparenthesized_type);
     }
     let name = kind
         .node("typeName")
@@ -29,7 +30,7 @@ fn element_type(declared: Node) -> Option<Node> {
         return kind
             .node("typeArguments")
             .and_then(|arguments| arguments.nodes("params").first().copied())
-            .map(bare_type);
+            .map(unparenthesized_type);
     }
     None
 }
@@ -41,7 +42,7 @@ fn without_empty(annotation: Node) -> Node {
     let kept: Vec<Node> = annotation
         .nodes("types")
         .into_iter()
-        .map(bare_type)
+        .map(unparenthesized_type)
         .filter(|kind| !kind.is("TSUndefinedKeyword") && !kind.is("TSNullKeyword"))
         .collect();
     if kept.len() == 1 { kept[0] } else { annotation }
@@ -49,7 +50,7 @@ fn without_empty(annotation: Node) -> Node {
 
 /// `typedInput`: the declared type with `undefined` and `null` taken out, and its element when it is a list.
 pub fn typed_input<'v>(declared: Node<'v>, node: Node<'v>, text: &str) -> Input<'v> {
-    let annotation = without_empty(bare_type(declared));
+    let annotation = without_empty(unparenthesized_type(declared));
     let slice = |item: Node| text[item.start() as usize..item.end() as usize].to_string();
     Input {
         node,
@@ -72,9 +73,9 @@ fn expansions_of<'v>(node: Node<'v>, declarations: &Declarations<'v>) -> Vec<Vec
         "TSUnionType" => node
             .nodes("types")
             .into_iter()
-            .map(|kind| vec![bare_type(kind)])
+            .map(|kind| vec![unparenthesized_type(kind)])
             .collect(),
-        "TSIntersectionType" => vec![node.nodes("types").into_iter().map(bare_type).collect()],
+        "TSIntersectionType" => vec![node.nodes("types").into_iter().map(unparenthesized_type).collect()],
         _ => {
             let name = node
                 .node("typeName")
@@ -91,7 +92,7 @@ fn expansions_of<'v>(node: Node<'v>, declarations: &Declarations<'v>) -> Vec<Vec
 
 fn branches_of<'v>(root: Node<'v>, declarations: &Declarations<'v>) -> Vec<Vec<Node<'v>>> {
     let mut branches = Vec::new();
-    let mut pending: Vec<Vec<Node<'v>>> = vec![vec![bare_type(root)]];
+    let mut pending: Vec<Vec<Node<'v>>> = vec![vec![unparenthesized_type(root)]];
     let mut index = 0;
     while index < pending.len() {
         if pending.len() > MAX_EXPANSIONS {

@@ -8,6 +8,7 @@ use super::super::request_inputs::order::is_assignment_pattern;
 use super::super::request_inputs::tree::{T, Tree, is_pa, member_text, name_of, string_like};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;
+use std::borrow::Cow;
 
 const REQUEST_TEXT_SOURCES: [&str; 2] = ["query string", "multipart form"];
 
@@ -159,7 +160,7 @@ pub fn declared_bindings<'v>(tree: &Tree<'v>, node: Node<'v>) -> Vec<Binding<'v>
             return Vec::new();
         };
         if id.is("Identifier") && is_raw_request_text(tree, init) {
-            let name = id.name().map(|name| name.into_owned()).unwrap_or_default();
+            let name = id.name().map_or_default(Cow::into_owned);
             return vec![Binding {
                 field: name.clone(),
                 name,

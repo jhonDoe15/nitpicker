@@ -150,7 +150,7 @@ impl Parser<'_> {
     pub fn reference(&self, at: usize) -> Result<(JNode, usize)> {
         let mut nodes = Vec::new();
         let mut index = at;
-        let (name, next) = self.java_name(index);
+        let (name, next) = self.run_of(index, java_part);
         if !name.is_empty() {
             nodes.push(JNode::leaf("IDENTIFIER", &self.toks[index], name));
             index = next;
@@ -163,7 +163,7 @@ impl Parser<'_> {
         if self.ch(index) == Some('#') {
             nodes.push(JNode::leaf("HASH", &self.toks[index], "#".into()));
             index += 1;
-            let (member, next) = self.java_name(index);
+            let (member, next) = self.run_of(index, java_part);
             if member.is_empty() {
                 return Err(Error::Other);
             }
@@ -208,20 +208,11 @@ impl Parser<'_> {
         Ok((JNode::branch("REFERENCE", nodes), index))
     }
 
-    fn java_name(&self, mut at: usize) -> (String, usize) {
-        let mut name = String::new();
-        while let Some(c) = self.ch(at).filter(|c| java_part(*c)) {
-            name.push(c);
-            at += 1;
-        }
-        (name, at)
-    }
-
     fn type_arguments(&self, at: usize) -> Result<(JNode, usize)> {
         let mut nodes = vec![JNode::leaf("LT", &self.toks[at], "<".into())];
         let mut index = at + 1;
         loop {
-            let (name, next) = self.java_name(index);
+            let (name, next) = self.run_of(index, java_part);
             if name.is_empty() {
                 return Err(Error::Other);
             }

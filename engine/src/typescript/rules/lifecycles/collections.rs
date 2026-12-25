@@ -240,7 +240,5 @@ pub fn added_value<'v>(call: Node<'v>, method: &str) -> Option<Node<'v>> {
     if call.is("AssignmentExpression") {
         return call.node("right");
     }
-    call.nodes("arguments")
-        .get(if method == "set" { 1 } else { 0 })
-        .copied()
+    call.nodes("arguments").get(usize::from(method == "set")).copied()
 }

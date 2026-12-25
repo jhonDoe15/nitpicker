@@ -228,7 +228,7 @@ fn filled_from<'l>(view: &View, function: u32, pairing: u32, lists: [&'l str; 2]
     let start = view.nodes[pairing as usize].start;
     let walks = view.below(function).filter(|node| view.kind(*node) == "for_expression");
     let before = walks.filter(|walk| view.nodes[*walk as usize].end <= start);
-    let found = before.filter_map(|walk| {
+    let mut found = before.filter_map(|walk| {
         let walked = view.field(walk, "value").map(|value| collection(view, value))?;
         let other = if walked == lists[0] { lists[1] } else { lists[0] };
         let steady = !changed_between(view, function, view.nodes[walk as usize].end..start, lists);
@@ -237,7 +237,7 @@ fn filled_from<'l>(view: &View, function: u32, pairing: u32, lists: [&'l str; 2]
             .flatten()
             .map(|filled| (other, filled))
     });
-    found.last()
+    found.next_back()
 }
 
 /// Whether one of the lists comes from a filter that writes down all it leaves out, in a list that ends the function
@@ -250,8 +250,7 @@ fn nothing_left_out(view: &View, function: u32, pairing: u32, lists: [&str; 2]) 
     lets.into_iter().any(|holder| {
         let names = view
             .field(holder, "pattern")
-            .map(|pattern| bound(view, pattern))
-            .unwrap_or_default();
+            .map_or_default(|pattern| bound(view, pattern));
         let list = lists.into_iter().find(|list| names.iter().any(|name| name == list));
         let end = view.nodes[holder as usize].end;
         end <= start

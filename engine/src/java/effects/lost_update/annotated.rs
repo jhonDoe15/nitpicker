@@ -20,7 +20,7 @@ pub fn above(index: &ClassIndex, name: &str) -> Vec<Annotation> {
     };
     class
         .into_iter()
-        .flat_map(|class| class.annotations())
+        .flat_map(Annotated::annotations)
         .filter(|one| !of_the_language(one))
         .cloned()
         .collect()

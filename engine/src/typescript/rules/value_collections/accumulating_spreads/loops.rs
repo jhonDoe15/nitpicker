@@ -6,7 +6,8 @@ use crate::typescript::rules::repeated_runs::{Role, callback_role, is_function};
 use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::value_collections::growing_copies::is_called_at_once;
+use crate::typescript::rules::value_collections::costly_forms::lookup::receivers::is_callee;
+
 use crate::typescript::strings::is_space;
 use oxc_semantic::SymbolId;
 
@@ -77,7 +78,7 @@ fn site_of<'v>(identifier: Node<'v>, declaration: Node, spreads: &[Node<'v>]) ->
         |node: Node| LOOPS.contains(&node.kind()) || (is_function(node) && callback_role(node) == Some(Role::Callback));
     let around = assignment
         .ancestors()
-        .find(|node| LOOPS.contains(&node.kind()) || (is_function(*node) && !is_called_at_once(*node)));
+        .find(|node| LOOPS.contains(&node.kind()) || (is_function(*node) && !is_callee(*node)));
     let in_loop = around.is_some_and(|node| repeats(node) && !contains(node, declaration));
     in_loop.then_some((spread, kind))
 }

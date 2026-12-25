@@ -9,6 +9,7 @@ use crate::typescript::rules::repeated_work::{first_def, text_of};
 use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 struct Inner<'v, 't> {
     list: Node<'v>,
@@ -17,7 +18,7 @@ struct Inner<'v, 't> {
     skip: &'static str,
 }
 
-fn for_of_inner<'v, 't>(node: Node<'v>) -> Option<Inner<'v, 't>> {
+fn for_of_inner<'t>(node: Node<'_>) -> Option<Inner<'_, 't>> {
     let left = node.node("left").filter(|left| left.is("VariableDeclaration"))?;
     let item = item_of(
         left.nodes("declarations")
@@ -40,7 +41,7 @@ fn counter_of(node: Node) -> Option<String> {
     if number_value(Some(start)) != Some(0.0) {
         return None;
     }
-    id.name().map(|name| name.into_owned())
+    id.name().map(Cow::into_owned)
 }
 
 fn bounded_list<'v>(test: Node<'v>, counter: &str) -> Option<Node<'v>> {
@@ -69,7 +70,7 @@ fn counted_inner<'v, 't>(text: &'t str, node: Node<'v>) -> Option<Inner<'v, 't>>
     })
 }
 
-fn each_inner<'v, 't>(call: Node<'v>) -> Option<Inner<'v, 't>> {
+fn each_inner<'t>(call: Node<'_>) -> Option<Inner<'_, 't>> {
     let callee = unwrapped(call.node("callee")?);
     if !callee.is("MemberExpression") || member_name(callee).as_deref() != Some("forEach") {
         return None;

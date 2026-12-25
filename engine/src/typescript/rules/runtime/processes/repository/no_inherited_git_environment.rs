@@ -10,6 +10,7 @@ use crate::typescript::rules::runtime::processes::bindings::{subprocess_bindings
 use crate::typescript::rules::runtime::processes::callees::callee_method;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-inherited-git-environment";
@@ -66,12 +67,9 @@ fn line_of<'v>(env: Env<'_, '_, 'v>, command: Option<Node<'v>>) -> Option<String
     }
     let quasis = value.nodes("quasis");
     let cooked = quasis.into_iter().map(|quasi| match quasi.get("value") {
-        crate::typescript::rules::support::view::Value::Node(index) => value
-            .view
-            .at(index)
-            .text("cooked")
-            .map(|text| text.into_owned())
-            .unwrap_or_default(),
+        crate::typescript::rules::support::view::Value::Node(index) => {
+            value.view.at(index).text("cooked").map_or_default(Cow::into_owned)
+        }
         _ => String::new(),
     });
     Some(cooked.collect::<Vec<_>>().join(" ? "))

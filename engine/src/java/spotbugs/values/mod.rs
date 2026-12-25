@@ -8,7 +8,7 @@ mod puts;
 mod reads;
 mod secrets;
 mod streams;
-mod uninit;
+pub(crate) mod uninit;
 
 use super::Context;
 use tree_sitter::Node;

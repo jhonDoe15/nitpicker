@@ -4,6 +4,7 @@ use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::is_declared;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 fn restore_of(method: &str) -> Option<&'static str> {
     match method {
@@ -24,7 +25,7 @@ fn root_name(callee: Node) -> Option<String> {
         root = root.node("object")?;
     }
     root.is("Identifier")
-        .then(|| root.name().map(|name| name.into_owned()))
+        .then(|| root.name().map(Cow::into_owned))
         .flatten()
 }
 

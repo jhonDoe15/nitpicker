@@ -1,8 +1,6 @@
 //! `counted-pages.mts`: a loop that raises a page number up to a count it knows first, and reads the page at the
 //! number times the page size.
-use super::page_numbers::{
-    counters_of, declared_value, has_operator, identifier_name, is_page_number, is_same_amount, number,
-};
+use super::page_numbers::{counters_of, declared_value, has_operator, identifier_name, is_page_number, is_same_amount};
 use crate::typescript::rules::loop_repeats::bounded::page_reads::{page_offsets, page_sizes};
 use crate::typescript::rules::loop_repeats::bounded::pass_changes::{target_names, written_target};
 use crate::typescript::rules::loop_repeats::chains::chain_arguments;
@@ -11,6 +9,7 @@ use crate::typescript::rules::loop_repeats::names::{
     descendants, is_consuming_call, is_function, name_of, never, pattern_names, referenced_names,
 };
 use crate::typescript::rules::loop_repeats::paging::is_reference;
+use crate::typescript::rules::support::nodes::number_value;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
@@ -21,9 +20,7 @@ fn changed_names(nodes: &[Node]) -> HashSet<String> {
             if node.is("VariableDeclarator") {
                 return pattern_names(node.node("id"));
             }
-            written_target(*node)
-                .map(|target| target_names(Some(target)))
-                .unwrap_or_default()
+            written_target(*node).map_or_default(|target| target_names(Some(target)))
         })
         .collect()
 }
@@ -79,7 +76,7 @@ pub fn is_counted_page<'v>(call: Node<'v>, lp: Node<'v>, nodes: &[Node<'v>]) -> 
         .into_iter()
         .filter(|offset| is_product_of_page(declared_value(*offset, nodes), &counters, &sizes))
         .collect();
-    if offsets.is_empty() || sizes.iter().any(|size| number(Some(*size)) == Some(1.0)) {
+    if offsets.is_empty() || sizes.iter().any(|size| number_value(Some(*size)) == Some(1.0)) {
         return false;
     }
     let values: Vec<Node> = offsets

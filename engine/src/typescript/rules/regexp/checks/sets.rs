@@ -20,10 +20,10 @@ pub fn check(run: &mut Run) {
                     "Unexpected string disjunction of single character.".to_string(),
                 );
             }
-            Kind::ClassIntersection | Kind::ClassSubtraction if run.flags.unicode_sets && run.wants(SET_OPERAND) => {
-                if operation(run, id).is_none() {
-                    run.refused = true;
-                }
+            Kind::ClassIntersection | Kind::ClassSubtraction
+                if run.flags.unicode_sets && run.wants(SET_OPERAND) && operation(run, id).is_none() =>
+            {
+                run.refused = true;
             }
             _ => {}
         }

@@ -47,7 +47,7 @@ impl Var {
     }
 }
 
-pub(super) fn names_of<'t>(declaration: Node<'t>) -> Vec<Node<'t>> {
+pub(super) fn names_of(declaration: Node<'_>) -> Vec<Node<'_>> {
     match declaration.kind() {
         "local_variable_declaration" | "field_declaration" | "constant_declaration" => declarators(declaration)
             .into_iter()

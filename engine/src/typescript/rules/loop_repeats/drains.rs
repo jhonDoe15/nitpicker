@@ -43,7 +43,7 @@ fn leaves(node: Node, tested: &HashSet<String>) -> bool {
 
 fn ends_on_empty(lp: Node, name: &str) -> bool {
     let test = lp.node("test");
-    let tested = test.map(referenced_names).unwrap_or_default();
+    let tested = test.map_or_default(referenced_names);
     if test.is_some_and(|test| measures_emptiness(test, name)) {
         return true;
     }
@@ -104,10 +104,7 @@ fn pages_read_by<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>, lp: Node<'v>) -> P
 
 fn pages_of<'v>(values: Values<'_, '_, 'v>, lp: Node<'v>) -> Option<Pages> {
     let mut pages = Pages::default();
-    let nodes = lp
-        .node("body")
-        .map(|body| descendants(body, is_function))
-        .unwrap_or_default();
+    let nodes = lp.node("body").map_or_default(|body| descendants(body, is_function));
     for call in nodes.into_iter().filter(|node| is_call(*node)) {
         let read = pages_read_by(values.scopes, call, lp);
         pages.walked.extend(read.drained.iter().chain(&read.walked));

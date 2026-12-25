@@ -262,6 +262,6 @@ mod tests {
             )],
             &ErrorProne,
         );
-        assert_eq!(SEARCHED.with(|searched| searched.get()), 1);
+        assert_eq!(SEARCHED.with(std::cell::Cell::get), 1);
     }
 }

@@ -7,6 +7,7 @@ use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const MAX_PEELS: usize = 8;
@@ -24,7 +25,7 @@ static PROJECT_FILES: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 fn name_of(node: Node) -> String {
-    node.name().map(|name| name.into_owned()).unwrap_or_default()
+    node.name().map_or_default(Cow::into_owned)
 }
 
 fn callee_name(call: Node) -> String {
@@ -32,7 +33,7 @@ fn callee_name(call: Node) -> String {
         return String::new();
     };
     if callee.is("MemberExpression") {
-        callee.node("property").map(name_of).unwrap_or_default()
+        callee.node("property").map_or_default(name_of)
     } else {
         name_of(callee)
     }

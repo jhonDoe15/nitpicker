@@ -1,7 +1,8 @@
 //! What holds a length from the data: variables by their symbol, members of `this` by their class, members of other
 //! objects by the name of the object and their own, and the functions that return one.
 use super::super::sources::{Place, Sources};
-use super::length::{Lengths, is_measure, last_name};
+use super::length::{Lengths, is_measure};
+use crate::typescript::server_actions::scan::called as last_name;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
     AssignmentTarget, BindingPattern, Expression, ObjectExpression, ObjectPropertyKind, PropertyKey, VariableDeclarator,
@@ -54,7 +55,7 @@ impl Lengths {
     }
 
     /// What one node shows to hold a length.
-    fn found<'b>(&self, sources: &Sources<'b>, id: NodeId) -> Vec<Found> {
+    fn found(&self, sources: &Sources<'_>, id: NodeId) -> Vec<Found> {
         match sources.kind(id) {
             AstKind::VariableDeclarator(declarator) => self.declared(sources, declarator),
             AstKind::AssignmentExpression(set) if set.operator == AssignmentOperator::Assign => {
@@ -148,9 +149,12 @@ impl Lengths {
     /// The members with a length of what a name is set to: an object, or what a function of the file returns.
     fn members<'b>(&self, sources: &Sources<'b>, owner: &str, place: &Place, value: &'b Expression<'b>) -> Vec<Found> {
         let names = self.names_in(sources, value).into_iter();
-        let found = names.map(|name| match is_measure(&name) {
-            true => Found::Held(place.with(&name)),
-            false => Found::Field(owner.to_string(), name),
+        let found = names.map(|name| {
+            if is_measure(&name) {
+                Found::Held(place.with(&name))
+            } else {
+                Found::Field(owner.to_string(), name)
+            }
         });
         found.collect()
     }

@@ -127,8 +127,7 @@ pub fn check<'a>(context: &Context<'a>, own: &str, class: Node<'a>, members: &[N
                 "method_invocation" => {
                     let name = node
                         .child_by_field_name("name")
-                        .map(|name| context.text(name))
-                        .unwrap_or_default();
+                        .map_or_default(|name| context.text(name));
                     if matches!(name, "encrypt" | "decrypt")
                         && node.child_by_field_name("object").is_some()
                         && written_owner(context, own, node).as_deref() == Some(ENCRYPTOR)

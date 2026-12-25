@@ -210,10 +210,7 @@ fn configured(context: &Context, own: &str, nodes: &[Node], loads: &[(usize, Nod
         let Some(name) = call.child_by_field_name("name").map(|written| context.text(written)) else {
             continue;
         };
-        let given = call
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let given = call.child_by_field_name("arguments").map_or_default(named_children);
         match name {
             "setFeature" => found.parsers |= after(loads, index, call, FEATURES),
             "setEntityResolver" => {
@@ -222,7 +219,7 @@ fn configured(context: &Context, own: &str, nodes: &[Node], loads: &[(usize, Nod
                     owner.is_some_and(|owner| context.resolver.index.get(&owner).is_some_and(|info| info.is_interface));
             }
             "setProperty" => {
-                found.streams |= given.len() == 2 && off(context, given[1]) && after(loads, index, call, PROPERTIES)
+                found.streams |= given.len() == 2 && off(context, given[1]) && after(loads, index, call, PROPERTIES);
             }
             _ => {}
         }
@@ -238,13 +235,13 @@ fn parse(context: &Context, own: &str, call: Node) -> Option<(&'static str, Stri
         .iter()
         .find(|(_, class, methods, _)| *class == owner && methods.contains(&name))?;
     if *pattern == XPATH
-        && !context
+        && context
             .resolver
             .resolve_call(call)?
             .method
             .parameters
             .first()
-            .is_some_and(|first| first.name() == "org.xml.sax.InputSource")
+            .is_none_or(|first| first.name() != "org.xml.sax.InputSource")
     {
         return None;
     }

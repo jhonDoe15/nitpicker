@@ -22,13 +22,12 @@ fn changing(source: &str) -> Vec<String> {
     std::fs::remove_dir_all(&project).expect("clean up");
     report["nearDuplicateUnits"][0]["changing"]
         .as_array()
-        .map(|names| {
+        .map_or_default(|names| {
             names
                 .iter()
                 .filter_map(|name| name.as_str().map(str::to_string))
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 #[test]

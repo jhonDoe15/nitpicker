@@ -53,7 +53,7 @@ fn words(declaration: Node) -> Vec<String> {
 }
 
 fn members(class: Node) -> Vec<Node> {
-    let mut found = class.child_by_field_name("body").map(children).unwrap_or_default();
+    let mut found = class.child_by_field_name("body").map_or_default(children);
     if let Some(rest) = found
         .iter()
         .copied()
@@ -78,15 +78,13 @@ fn parameter_name<'t>(context: &'t Context, parameter: Node) -> Option<&'t str> 
 fn simple(context: &Context, method: Node) -> bool {
     let parameters: Vec<Node> = method
         .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
         .collect();
     let all = method
         .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .count();
@@ -132,8 +130,7 @@ fn dagger_2_module(context: &Context, class: Node) -> bool {
             "dagger.Module" => {
                 let pairs = annotation
                     .child_by_field_name("arguments")
-                    .map(named_children)
-                    .unwrap_or_default();
+                    .map_or_default(named_children);
                 !pairs.iter().any(|pair| {
                     pair.kind() == "element_value_pair"
                         && pair
@@ -155,8 +152,7 @@ fn binds_method(context: &Context, method: Node, interface: bool) -> Option<Fix>
         }
         let Some(pair) = annotation
             .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
             .into_iter()
             .find(|part| part.kind() == "element_value_pair")
         else {

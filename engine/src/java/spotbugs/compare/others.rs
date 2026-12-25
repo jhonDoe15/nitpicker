@@ -112,16 +112,13 @@ pub fn null_arguments(context: &Context) {
     let mut calls = Vec::new();
     crate::engine::source::walk(context.file.tree.root_node(), |node| {
         if node.kind() != "method_invocation"
-            || !node
+            || node
                 .child_by_field_name("name")
-                .is_some_and(|name| context.text(name) == "equals")
+                .is_none_or(|name| context.text(name) != "equals")
         {
             return;
         }
-        let arguments = node
-            .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+        let arguments = node.child_by_field_name("arguments").map_or_default(named_children);
         if !matches!(arguments.as_slice(), [only] if unwrap(*only).kind() == "null_literal") {
             return;
         }
@@ -159,7 +156,7 @@ pub fn null_arguments(context: &Context) {
     }
 }
 
-impl<'c, 'a> super::values::Walk<'c, 'a> {
+impl<'a> super::values::Walk<'_, 'a> {
     /// Keeps a call of `equals(Object)` or `Objects.equals(Object, Object)` with the types of what it compares.
     pub fn note_equals(
         &mut self,

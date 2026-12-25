@@ -4,6 +4,7 @@ use crate::typescript::rules::security_values::{resolve_constant, string_value, 
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 pub struct Held<'v> {
     pub creation: Node<'v>,
@@ -15,13 +16,7 @@ fn literal_flags(node: Node) -> Option<String> {
         return None;
     }
     match node.get("regex") {
-        Value::Node(index) => Some(
-            node.view
-                .at(index)
-                .text("flags")
-                .map(|flags| flags.into_owned())
-                .unwrap_or_default(),
-        ),
+        Value::Node(index) => Some(node.view.at(index).text("flags").map_or_default(Cow::into_owned)),
         _ => None,
     }
 }
@@ -59,13 +54,13 @@ fn property_name(member: Node) -> Option<String> {
     if member.flag("computed") {
         return string_value(Some(property));
     }
-    property.name().map(|name| name.into_owned())
+    property.name().map(Cow::into_owned)
 }
 
 fn key_name(key: Option<Node>) -> Option<String> {
     key.filter(|key| key.is("Identifier") || key.is("PrivateIdentifier"))
         .and_then(|key| key.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn enclosing_class(node: Node) -> Option<Node> {
@@ -80,8 +75,7 @@ fn constructor_assignment<'s>(class: Node<'s>, name: &str) -> Option<Node<'s>> {
     let statements = constructor
         .node("value")
         .and_then(|value| value.node("body"))
-        .map(|body| body.nodes("body"))
-        .unwrap_or_default();
+        .map_or_default(|body| body.nodes("body"));
     statements
         .into_iter()
         .filter(|statement| statement.is("ExpressionStatement"))
@@ -100,7 +94,7 @@ fn constructor_assignment<'s>(class: Node<'s>, name: &str) -> Option<Node<'s>> {
 }
 
 fn class_member_value<'s>(class: Node<'s>, name: &str, is_static: bool) -> Option<Node<'s>> {
-    let members = class.node("body").map(|body| body.nodes("body")).unwrap_or_default();
+    let members = class.node("body").map_or_default(|body| body.nodes("body"));
     let member = members.into_iter().find(|member| {
         member.is("PropertyDefinition")
             && !member.flag("computed")

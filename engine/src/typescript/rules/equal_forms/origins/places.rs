@@ -1,6 +1,7 @@
 //! Where the file gives a value to a name, a field, a list or a call.
 use super::*;
 use oxc_semantic::SymbolId;
+use std::borrow::Cow;
 
 /// The right side of an assignment that hands it on, which `+=` and the like do not.
 pub fn assigned_value(assignment: Node) -> Option<Node> {
@@ -11,7 +12,7 @@ pub fn assigned_value(assignment: Node) -> Option<Node> {
 }
 
 /// The values given to a name by `name = value`.
-pub fn written_values<'a>(facts: Facts<'a>, symbol: SymbolId) -> Vec<Node<'a>> {
+pub fn written_values(facts: Facts<'_>, symbol: SymbolId) -> Vec<Node<'_>> {
     let references = facts.scopes.references(symbol);
     let assigned = references.iter().filter_map(|reference| {
         let assignment = reference
@@ -69,11 +70,11 @@ pub fn field_taken(name: Node) -> Option<String> {
         .parent()
         .filter(|parent| parent.is("Property") && !parent.flag("computed"))?;
     property.parent().filter(|pattern| pattern.is("ObjectPattern"))?;
-    property.node("key")?.name().map(|key| key.into_owned())
+    property.node("key")?.name().map(Cow::into_owned)
 }
 
 /// The functions `this.name(...)` can call: those the file declares under this name in a class or an object.
-pub fn method_functions<'a>(callee: Node<'a>) -> Vec<Node<'a>> {
+pub fn method_functions(callee: Node<'_>) -> Vec<Node<'_>> {
     let own = callee.is("MemberExpression") && callee.node("object").is_some_and(|object| object.is("ThisExpression"));
     let Some(name) = member_name(callee).filter(|_| own) else {
         return Vec::new();
@@ -152,7 +153,5 @@ pub fn added(list: Node) -> Vec<Node> {
         return user.node("right").into_iter().collect();
     }
     let method = member_name(member).filter(|_| called_member(user) == Some(member));
-    method
-        .map(|method| put_by(&method, user.nodes("arguments")))
-        .unwrap_or_default()
+    method.map_or_default(|method| put_by(&method, user.nodes("arguments")))
 }

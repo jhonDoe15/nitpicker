@@ -3,6 +3,7 @@
 use super::segments::{Graph, SegmentId};
 use super::state::{ChoiceKind, Ends, LoopKind, State};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 /// An event of the walk, kept until the walk ends: ESLint runs the analysis over the whole file before any rule
 /// handler, so a handler sees each segment as the finished graph has it.
@@ -56,7 +57,7 @@ fn logical_kind(operator: &str) -> Option<ChoiceKind> {
 }
 
 fn operator(node: Node) -> String {
-    node.text("operator").map(|text| text.into_owned()).unwrap_or_default()
+    node.text("operator").map_or_default(Cow::into_owned)
 }
 
 fn handled_logical(node: Node) -> Option<ChoiceKind> {
@@ -104,10 +105,7 @@ fn constant_truth(node: Node) -> Option<bool> {
 
 fn label_of(node: Node) -> Option<String> {
     let parent = node.parent().filter(|parent| parent.is("LabeledStatement"))?;
-    parent
-        .node("label")
-        .and_then(|label| label.name())
-        .map(|name| name.into_owned())
+    parent.node("label").and_then(|label| label.name()).map(Cow::into_owned)
 }
 
 fn breakable(kind: &str) -> bool {
@@ -212,24 +210,24 @@ impl<'v> Analyzer<'v> {
         let (state, graph) = self.state();
         match parent.kind() {
             "CallExpression" if parent.flag("optional") && first_of(parent, "arguments", node) => {
-                state.make_optional_right(graph)
+                state.make_optional_right(graph);
             }
             "MemberExpression" if parent.flag("optional") && is_field(parent, "property", node) => {
-                state.make_optional_right(graph)
+                state.make_optional_right(graph);
             }
             "LogicalExpression" | "AssignmentExpression"
                 if is_field(parent, "right", node) && handled_logical(parent).is_some() =>
             {
-                state.make_logical_right(graph)
+                state.make_logical_right(graph);
             }
             "ConditionalExpression" | "IfStatement" if is_field(parent, "consequent", node) => {
-                state.make_if_consequent(graph)
+                state.make_if_consequent(graph);
             }
             "ConditionalExpression" | "IfStatement" if is_field(parent, "alternate", node) => {
-                state.make_if_alternate(graph)
+                state.make_if_alternate(graph);
             }
             "SwitchCase" if first_of(parent, "consequent", node) => {
-                state.make_switch_case_body(graph, false, parent.node("test").is_none())
+                state.make_switch_case_body(graph, false, parent.node("test").is_none());
             }
             "TryStatement" if is_field(parent, "handler", node) => state.make_catch_block(graph),
             "TryStatement" if is_field(parent, "finalizer", node) => state.make_finally_block(graph),
@@ -287,10 +285,7 @@ impl<'v> Analyzer<'v> {
             }
             _ if LOOPS.contains(&kind) => state.push_loop(graph, loop_kind(kind), label_of(node)),
             "LabeledStatement" if !node.node("body").is_some_and(|body| breakable(body.kind())) => {
-                let label = node
-                    .node("label")
-                    .and_then(|label| label.name())
-                    .map(|name| name.into_owned());
+                let label = node.node("label").and_then(|label| label.name()).map(Cow::into_owned);
                 state.push_break(graph, false, label);
             }
             _ => {}
@@ -305,10 +300,7 @@ impl<'v> Analyzer<'v> {
             kind,
             "BreakStatement" | "ContinueStatement" | "ReturnStatement" | "ThrowStatement"
         ) {
-            let label = node
-                .node("label")
-                .and_then(|label| label.name())
-                .map(|name| name.into_owned());
+            let label = node.node("label").and_then(|label| label.name()).map(Cow::into_owned);
             self.forward();
             let (state, graph) = self.state();
             match kind {
@@ -345,7 +337,7 @@ impl<'v> Analyzer<'v> {
                 forward = false;
             }
             "CallExpression" | "ImportExpression" | "MemberExpression" | "NewExpression" => {
-                state.make_first_throwable_path_in_try_or_catch(graph)
+                state.make_first_throwable_path_in_try_or_catch(graph);
             }
             "YieldExpression" if state.bundled => state.make_first_throwable_path_in_try_or_catch(graph),
             "YieldExpression" => state.make_yield(graph),

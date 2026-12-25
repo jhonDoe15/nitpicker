@@ -186,7 +186,7 @@ fn deprecated(lint: &Lint, kind: &Type) -> bool {
             lint.index
                 .get(class)
                 .is_some_and(|info| status(info.flags, &info.class_annotations).is_some())
-        })
+        });
     });
     found
 }

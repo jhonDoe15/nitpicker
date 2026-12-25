@@ -56,8 +56,7 @@ pub fn marked(file: &SourceFile, scope: &FileScope, node: Node, wanted: &[&str])
 /// Whether `@Valid` is written on the declaration or anywhere in its type, as in `List<@Valid Line>`.
 fn cascades(file: &SourceFile, scope: &FileScope, member: Node) -> bool {
     let on_getter = modifiers(member)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .any(|annotation| {
             let text = file.text_of(annotation);
@@ -129,7 +128,7 @@ fn left_out(file: &SourceFile, member: Node) -> bool {
     if has_modifier(member, "transient") {
         return true;
     }
-    holder.map(children).unwrap_or_default().into_iter().any(|annotation| {
+    holder.map_or_default(children).into_iter().any(|annotation| {
         let Some(written) = annotation.child_by_field_name("name").map(|name| file.text_of(name)) else {
             return false;
         };
@@ -177,11 +176,8 @@ fn member_name<'f>(file: &'f SourceFile, member: Node) -> Option<&'f str> {
 }
 
 pub fn class_of(file: &SourceFile, scope: &FileScope, resolver: &Resolver, node: Node) -> Class {
-    let components = node
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
-    let body = node.child_by_field_name("body").map(named_children).unwrap_or_default();
+    let components = node.child_by_field_name("parameters").map_or_default(named_children);
+    let body = node.child_by_field_name("body").map_or_default(named_children);
     let mut class = Class {
         entity: annotation_names(file, node)
             .iter()

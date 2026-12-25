@@ -199,7 +199,7 @@ fn select(base: &Lock, sym: &Sym) -> Option<Lock> {
 }
 
 /// The receiver of a select expression: type names for static members, `this`, or a path to an enclosing instance.
-fn normalize<'t>(env: &dyn Env<'t>, sym: &Sym, base: Option<Lock>) -> Option<Lock> {
+fn normalize(env: &dyn Env<'_>, sym: &Sym, base: Option<Lock>) -> Option<Lock> {
     if sym.is_static() {
         return Some(Lock::Type(sym.owner().to_string()));
     }
@@ -222,7 +222,7 @@ fn normalize<'t>(env: &dyn Env<'t>, sym: &Sym, base: Option<Lock>) -> Option<Loc
 }
 
 /// `this.outer$.outer$`: from an instance of the current class out to the lexically enclosing class `enclosing`.
-fn qualified_this<'t>(env: &dyn Env<'t>, enclosing: &str) -> Option<Lock> {
+fn qualified_this(env: &dyn Env<'_>, enclosing: &str) -> Option<Lock> {
     let index = env.context().resolver.index;
     let mut lock = Lock::This;
     let mut current = env.this_class().to_string();

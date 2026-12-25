@@ -82,7 +82,7 @@ impl Lower<'_> {
         let Some(function) = node.child_by_field_name("function") else {
             return Value::Opaque;
         };
-        let arguments = node.child_by_field_name("arguments").map(children).unwrap_or_default();
+        let arguments = node.child_by_field_name("arguments").map_or_default(children);
         let written = self.text(function);
         if written == "Some" {
             return Value::Present;

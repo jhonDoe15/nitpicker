@@ -13,10 +13,10 @@ const ASSERT: &str = "org.junit.Assert";
 
 /// javac's position of a type written as a name: a qualified name is reported at its last dot.
 pub fn type_position(node: Node) -> usize {
-    if matches!(node.kind(), "scoped_type_identifier" | "scoped_identifier") {
-        if let Some(dot) = children(node).into_iter().rev().find(|part| part.kind() == ".") {
-            return dot.start_byte();
-        }
+    if matches!(node.kind(), "scoped_type_identifier" | "scoped_identifier")
+        && let Some(dot) = children(node).into_iter().rev().find(|part| part.kind() == ".")
+    {
+        return dot.start_byte();
     }
     node.start_byte()
 }
@@ -42,7 +42,7 @@ pub fn extending_junit_assert(context: &Context, node: Node) {
     let mut imported = false;
     if let Some(body) = node.child_by_field_name("body") {
         walk(body, |call| {
-            imported |= call.kind() == "method_invocation" && is_static_assert(context, call)
+            imported |= call.kind() == "method_invocation" && is_static_assert(context, call);
         });
     }
     if imported {
@@ -74,7 +74,7 @@ const JUNIT_METHODS: [&str; 4] = [
 fn contains_comments(node: Node) -> bool {
     let mut found = false;
     walk(node, |part| {
-        found |= matches!(part.kind(), "line_comment" | "block_comment")
+        found |= matches!(part.kind(), "line_comment" | "block_comment");
     });
     found
 }

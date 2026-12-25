@@ -6,6 +6,7 @@ use super::rows::store_read;
 use crate::engine::source::{SourceFile, Up, ancestor, named_children, walk};
 use crate::java::fields::Fields;
 use crate::java::helpers::{call_name, enclosing_method};
+use crate::java::live_jobs::switches::is_named;
 use crate::java::types::project::JavaProject;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -66,7 +67,11 @@ fn with_helpers<'f>(file: &'f SourceFile, method: Node) -> Option<Vec<&'f str>> 
         });
         next += 1;
         for name in called {
-            let own: Vec<Node> = methods.iter().copied().filter(|own| named(file, *own, name)).collect();
+            let own: Vec<Node> = methods
+                .iter()
+                .copied()
+                .filter(|own| is_named(file, *own, name))
+                .collect();
             if own.is_empty() && inherits && !IMPORTED.is_match(name) && !file.text.contains(&format!(".{name};")) {
                 return None;
             }
@@ -78,10 +83,6 @@ fn with_helpers<'f>(file: &'f SourceFile, method: Node) -> Option<Vec<&'f str>> 
         }
     }
     Some(read.into_iter().map(|method| file.text_of(method)).collect())
-}
-
-fn named(file: &SourceFile, declaration: Node, name: &str) -> bool {
-    declaration.field("name").is_some_and(|own| file.text_of(own) == name)
 }
 
 /// Whether the method runs apart from the timer's thread or waits for a result that either run may bring.
@@ -111,7 +112,7 @@ pub fn runs_plainly(file: &SourceFile, call: Node) -> bool {
     if ancestor(call, &REPEATS).is_some() {
         return false;
     }
-    let around = std::iter::successors(call.up(), |inner| inner.up());
+    let around = std::iter::successors(call.up(), crate::engine::source::Up::up);
     let mut lambdas = around.filter(|outer| outer.kind() == "lambda_expression");
     lambdas.all(|lambda| {
         let given = lambda.up().and_then(|list| list.up());
@@ -184,7 +185,7 @@ fn untaken<'f>(file: &'f SourceFile, assertion: Node) -> Option<(String, &'f str
     let state = match check.claim {
         Claim::State(state) => Some(state),
         Claim::Some => {
-            let given = read.call.field("arguments").map(named_children).unwrap_or_default();
+            let given = read.call.field("arguments").map_or_default(named_children);
             given.into_iter().find_map(|value| checks::state(file, value))
         }
     };
@@ -201,7 +202,8 @@ fn only_reads_between(file: &SourceFile, assertion: Node, call: Node) -> bool {
     let mut reads = true;
     walk(method, |node| {
         let between = node.start_byte() >= assertion.end_byte() && node.end_byte() <= call.start_byte();
-        let checks = || std::iter::successors(node.up(), |inner| inner.up()).any(|outer| asserts(file, outer));
+        let checks =
+            || std::iter::successors(node.up(), crate::engine::source::Up::up).any(|outer| asserts(file, outer));
         if between && node.kind() == "method_invocation" {
             reads &= is_verb_of_assertion(file, node) || ONLY_READS.is_match(call_name(file, node)) || checks();
         }

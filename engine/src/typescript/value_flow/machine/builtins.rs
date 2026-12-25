@@ -144,7 +144,9 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         arguments: &[Value<'a>],
         handed: &[Value<'a>],
     ) -> Value<'a> {
-        let owner = callee.as_member_expression().map(|member| member.object());
+        let owner = callee
+            .as_member_expression()
+            .map(oxc_ast::ast::MemberExpression::object);
         if let Some(Expression::Identifier(id)) = owner
             && self.symbol(id).is_none()
             && let Some(found) = self.namespace(&id.name, name, arguments)

@@ -163,12 +163,11 @@ impl<I: Interpreter> Analyzer<'_, I> {
             .frames
             .get_mut(index)
             .ok_or(Unanalyzable("Execution can fall off the end of the code"))?;
-        let mut changed = match slot {
-            Some(old) => old.merge(frame, self.interpreter)?,
-            None => {
-                *slot = Some(frame.clone());
-                true
-            }
+        let mut changed = if let Some(old) = slot {
+            old.merge(frame, self.interpreter)?
+        } else {
+            *slot = Some(frame.clone());
+            true
         };
         if let Some(subroutine) = subroutine {
             match &mut self.subroutines[index] {
@@ -194,12 +193,11 @@ impl<I: Interpreter> Analyzer<'_, I> {
             .frames
             .get_mut(index)
             .ok_or(Unanalyzable("Execution can fall off the end of the code"))?;
-        let mut changed = match slot {
-            Some(old) => old.merge(after, self.interpreter)?,
-            None => {
-                *slot = Some(after.clone());
-                true
-            }
+        let mut changed = if let Some(old) = slot {
+            old.merge(after, self.interpreter)?
+        } else {
+            *slot = Some(after.clone());
+            true
         };
         if let (Some(old), Some(caller)) = (&self.subroutines[index], &self.subroutines[jsr]) {
             let mut merged = old.clone();
@@ -259,7 +257,7 @@ impl<I: Interpreter> Analyzer<'_, I> {
                                     subroutine.uses(usize::from(var), wide)?;
                                 }
                                 Operand::Iinc { var, .. } if insn.opcode == IINC => {
-                                    subroutine.uses(usize::from(var), false)?
+                                    subroutine.uses(usize::from(var), false)?;
                                 }
                                 _ => {}
                             }

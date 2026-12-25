@@ -7,6 +7,7 @@ use crate::typescript::rules::handlers::walk::{enclosing_function, named_member}
 use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const STEPS: [&str; 2] = ["next", "done"];
 const CALLBACKS: [&str; 2] = ["callback", "cb"];
@@ -105,7 +106,7 @@ fn is_error<'s>(file: &File<'_, '_, 's>, value: Node<'s>) -> bool {
         "ObjectExpression" => describes_error(value),
         "CallExpression" => value
             .node("callee")
-            .and_then(|callee| named_member(callee).or(callee.name().map(|name| name.into_owned())))
+            .and_then(|callee| named_member(callee).or(callee.name().map(Cow::into_owned)))
             .is_some_and(|name| is_error_name(&name)),
         _ => names_error(file, value),
     }

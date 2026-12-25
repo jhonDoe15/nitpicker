@@ -48,8 +48,7 @@ fn is_safe_rel(value: Option<&Js>) -> bool {
 fn elements<'v>(context: &Context<'_, 'v>) -> Vec<Node<'v>> {
     context
         .estree
-        .map(|(view, _)| view.nodes().filter(|node| node.is("JSXElement")).collect())
-        .unwrap_or_default()
+        .map_or_default(|(view, _)| view.nodes().filter(|node| node.is("JSXElement")).collect())
 }
 
 pub fn inner_html(context: &mut Context) {

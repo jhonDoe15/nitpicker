@@ -173,13 +173,13 @@ fn opens_parenthesis(text: &str, from: usize, to: usize) -> bool {
                 at += bytes[at..]
                     .iter()
                     .position(|byte| matches!(byte, b'\n' | b'\r'))
-                    .unwrap_or(bytes.len() - at)
+                    .unwrap_or(bytes.len() - at);
             }
             (b'/', Some(b'*')) => {
                 at += 2 + bytes[at + 2..]
                     .windows(2)
                     .position(|pair| pair == b"*/")
-                    .map_or(bytes.len(), |end| end + 2)
+                    .map_or(bytes.len(), |end| end + 2);
             }
             (b'(', _) => return true,
             _ => at += 1,

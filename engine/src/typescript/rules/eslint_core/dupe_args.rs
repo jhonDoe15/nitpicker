@@ -42,7 +42,7 @@ pub fn check(context: &mut Context) {
         let Some(open) = opening_paren(text, from) else {
             continue;
         };
-        let last = node.nodes("params").last().map_or(open + 1, |param| param.end());
+        let last = node.nodes("params").last().map_or(open + 1, Node::end);
         let close = match node.node("returnType") {
             Some(returns) => Some(returns.end()),
             None => token_end_before(text, last, body.start()),
@@ -112,8 +112,7 @@ fn past_trivia(text: &str, mut at: usize) -> usize {
             at += character.len_utf8();
         } else if rest.starts_with("//") || rest.starts_with("<!--") || (line_start && rest.starts_with("-->")) {
             at += rest.find(is_line_break).unwrap_or(rest.len());
-        } else if rest.starts_with("/*") {
-            let body = &rest[2..];
+        } else if let Some(body) = rest.strip_prefix("/*") {
             let end = body.find("*/").map_or(body.len(), |end| end + 2);
             line_start |= body[..end.min(body.len())].contains(is_line_break);
             at += 2 + end;

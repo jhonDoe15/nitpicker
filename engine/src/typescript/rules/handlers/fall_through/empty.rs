@@ -28,7 +28,7 @@ fn is_empty<'s>(file: &File<'_, '_, 's>, list: Node<'s>, state: &State) -> bool 
 }
 
 /// The list a loop goes through: `for (const row of rows)`, `for (let i = 0; i < rows.length; i++)`.
-fn looped<'s>(statement: Node<'s>) -> Option<Node<'s>> {
+fn looped(statement: Node<'_>) -> Option<Node<'_>> {
     if !statement.is("ForStatement") {
         return statement
             .node("right")

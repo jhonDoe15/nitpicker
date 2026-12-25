@@ -82,7 +82,7 @@ pub fn is_polling_call(types: &RefCell<Types>, call: Node, lp: Option<Node>) -> 
 }
 
 fn owner_of(call: Node) -> String {
-    let names = call_view(call).map(|view| view.names).unwrap_or_default();
+    let names = call_view(call).map_or_default(|view| view.names);
     names[..names.len().saturating_sub(1)].join(".")
 }
 

@@ -47,7 +47,7 @@ pub fn visitor_children<'v>(node: Node<'v>) -> Vec<Node<'v>> {
 
 /// `nodesInside`: the root and everything under it, breadth first, leaving out what is inside a nested
 /// `new Promise` unless `nested`.
-pub fn nodes_inside<'v>(root: Node<'v>, nested: bool) -> Vec<Node<'v>> {
+pub fn nodes_inside(root: Node<'_>, nested: bool) -> Vec<Node<'_>> {
     let mut found = vec![root];
     let mut index = 0;
     while index < found.len() {

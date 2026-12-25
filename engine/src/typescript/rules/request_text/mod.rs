@@ -29,9 +29,9 @@ fn function_of(node: Node) -> Node {
     }
 }
 
-fn scope_of<'v>(node: Node<'v>) -> Node<'v> {
+fn scope_of(node: Node<'_>) -> Node<'_> {
     if is_parameter(node) {
-        return node.parent().map(function_of).unwrap_or(node);
+        return node.parent().map_or(node, function_of);
     }
     node.ancestors()
         .find(|ancestor| is_function_like(*ancestor) || ancestor.is("Program"))

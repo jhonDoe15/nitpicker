@@ -85,7 +85,7 @@ fn matched(selector: Node) -> bool {
     };
     let mut found = false;
     walk(switch, |node| {
-        found |= matches!(node.kind(), "pattern" | "type_pattern" | "record_pattern")
+        found |= matches!(node.kind(), "pattern" | "type_pattern" | "record_pattern");
     });
     found
 }
@@ -228,13 +228,13 @@ impl Lower<'_> {
             "lambda_expression" => self.lambda(node),
             "method_reference" => {
                 let parts = named_children(node);
-                if let [object, name] = parts.as_slice() {
-                    if object.kind() == "this" {
-                        let own = Some(self.text(*name).to_string());
-                        self.later(node, Vec::new(), |_, steps| {
-                            steps.push(Step::Call { own, may_throw: true })
-                        });
-                    }
+                if let [object, name] = parts.as_slice()
+                    && object.kind() == "this"
+                {
+                    let own = Some(self.text(*name).to_string());
+                    self.later(node, Vec::new(), |_, steps| {
+                        steps.push(Step::Call { own, may_throw: true });
+                    });
                 }
             }
             "ternary_expression" => {

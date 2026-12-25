@@ -77,7 +77,7 @@ describe('near-duplicate over near-duplicate units', () => {
     ).toEqual([
       [RULE, FILE, `${RULE}:${FILE}#addWeights|${FILE}#sumWeights`, 'sumWeights', 34],
       [RULE, FILE, `${RULE}:${FILE}#alignBottom|${FILE}#alignTop`, 'alignTop', 22],
-      [RULE, FILE, `${RULE}:${FILE}#jwkMiddleware|${FILE}#jwtMiddleware`, 'jwtMiddleware', 54],
+      [RULE, FILE, `${RULE}-run:${FILE}#jwkMiddleware|${FILE}#jwtMiddleware`, 'jwtMiddleware', 54],
       [RULE, FILE, `${RULE}:${FILE}#readUri|${FILE}#readUrl`, 'readUrl', 1],
     ]);
   });
@@ -129,7 +129,7 @@ describe('near-duplicate over near-duplicate units', () => {
     expect(findings(units, excepted).map(({ identity }) => identity)).toEqual([
       `${RULE}:${FILE}#addWeights|${FILE}#sumWeights`,
       `${RULE}:${FILE}#alignBottom|${FILE}#alignTop`,
-      `${RULE}:${FILE}#jwkMiddleware|${FILE}#jwtMiddleware`,
+      `${RULE}-run:${FILE}#jwkMiddleware|${FILE}#jwtMiddleware`,
       `${RULE}:${FILE}#readUri|${FILE}#readUrl`,
     ]);
   });

@@ -28,9 +28,7 @@ fn final_initializer<'t>(context: &Context<'t>, name: Node<'t>) -> Option<Node<'
         }
         found = parent(part)
             .filter(|holder| has_modifier(*holder, "final"))
-            .and(part.child_by_field_name("value"))
-            .map(Some)
-            .unwrap_or(None);
+            .and(part.child_by_field_name("value"));
     });
     found
 }

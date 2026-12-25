@@ -253,9 +253,7 @@ fn member_held<'s>(scopes: &Scopes<'_, 's>, member: Node<'s>, held: Held<'s>) ->
             mode: element_of(held.mode),
         }];
     }
-    next_step(held.node)
-        .map(|call| callback_held(scopes, call, held.mode))
-        .unwrap_or_default()
+    next_step(held.node).map_or_default(|call| callback_held(scopes, call, held.mode))
 }
 
 fn next_held<'s>(scopes: &Scopes<'_, 's>, held: Held<'s>) -> Vec<Held<'s>> {

@@ -131,10 +131,10 @@ impl SourceFile {
             .collect()
     }
     pub fn text_of(&self, node: Node) -> &str {
-        if !self.names.0.is_empty() {
-            if let Some(name) = self.names.get(node.start_byte(), node.end_byte()) {
-                return name;
-            }
+        if !self.names.0.is_empty()
+            && let Some(name) = self.names.get(node.start_byte(), node.end_byte())
+        {
+            return name;
         }
         &self.text[node.byte_range()]
     }
@@ -151,7 +151,8 @@ impl SourceFile {
         if !inside.is_empty() {
             let mut owned = text.into_owned();
             for at in inside {
-                owned.replace_range(at - range.start..at - range.start + 1, "\r");
+                let at = at - range.start;
+                owned.replace_range(at..=at, "\r");
             }
             text = std::borrow::Cow::Owned(owned);
         }
@@ -194,12 +195,12 @@ pub fn walk<'t>(root: Node<'t>, mut visit: impl FnMut(Node<'t>)) {
     }
 }
 
-pub fn children<'t>(node: Node<'t>) -> Vec<Node<'t>> {
+pub fn children(node: Node<'_>) -> Vec<Node<'_>> {
     let mut cursor = node.walk();
     node.children(&mut cursor).collect()
 }
 
-pub fn named_children<'t>(node: Node<'t>) -> Vec<Node<'t>> {
+pub fn named_children(node: Node<'_>) -> Vec<Node<'_>> {
     let mut cursor = node.walk();
     node.named_children(&mut cursor).collect()
 }
@@ -311,7 +312,7 @@ pub fn climb<K: Copy + Eq + std::hash::Hash, T: Copy>(
     answer
 }
 
-pub fn parent<'t>(node: Node<'t>) -> Option<Node<'t>> {
+pub fn parent(node: Node<'_>) -> Option<Node<'_>> {
     node.parent()
 }
 

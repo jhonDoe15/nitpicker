@@ -43,6 +43,7 @@ export const TROUBLESHOOTING_ANCHORS = {
   gradleFails: 'the-gradle-build-fails',
   mavenFails: 'the-maven-build-fails',
   pitFails: 'pit-fails-or-times-out',
+  ruleCrashes: 'a-rule-crashes',
 };
 
 const LINK_SENTENCE = new RegExp(

@@ -136,7 +136,7 @@ impl<'a> Known<'a> {
     }
 }
 
-fn shown(file: &str) -> String {
+pub fn shown(file: &str) -> String {
     let path = Path::new(file);
     let root = path
         .ancestors()
@@ -147,9 +147,7 @@ fn shown(file: &str) -> String {
 }
 
 fn message(drop: &Drop, wrong: &Wrong, elsewhere: Option<&str>) -> String {
-    let place = elsewhere
-        .map(|file| format!(" of `{}`", shown(file)))
-        .unwrap_or_default();
+    let place = elsewhere.map_or_default(|file| format!(" of `{}`", shown(file)));
     let (what, line) = (&wrong.shown, wrong.line);
     let harm = match wrong.harm {
         Harm::Skipped { relied } => {

@@ -151,7 +151,7 @@ pub fn model_table(view: &View, call: u32) -> Option<String> {
     match store_of(view, call)? {
         Store::Diesel => {
             let text = behind_locals(view, call).into_iter().map(|link| view.text(link));
-            let text = text.filter(|text| text.contains("::table")).last()?;
+            let text = text.filter(|text| text.contains("::table")).next_back()?;
             let path = text.split("::table").next()?;
             let name = path
                 .rsplit(|letter: char| !letter.is_alphanumeric() && letter != '_')

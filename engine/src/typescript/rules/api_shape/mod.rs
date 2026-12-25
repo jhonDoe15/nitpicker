@@ -7,17 +7,6 @@ pub mod tri_state_boolean;
 
 use crate::typescript::rules::support::view::Node;
 
-/// typescript-estree has no node for parentheses around a type.
-pub fn bare_type(mut node: Node) -> Node {
-    while node.is("TSParenthesizedType") {
-        match node.node("typeAnnotation") {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
 /// Where typescript-estree starts an identifier: after its decorators, at the name, where oxc starts it at the first
 /// decorator.
 pub fn identifier_start(node: Node, text: &str) -> u32 {

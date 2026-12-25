@@ -297,7 +297,7 @@ pub fn unnecessary_set_default(context: &Context, node: Node) {
     let mut fixes = Vec::new();
     match parent(node) {
         Some(statement) if statement.kind() == "expression_statement" => {
-            fixes.push(Fix::new().delete(statement.start_byte(), statement.end_byte()))
+            fixes.push(Fix::new().delete(statement.start_byte(), statement.end_byte()));
         }
         _ => {
             if let Some(receiver) = node.child_by_field_name("object") {

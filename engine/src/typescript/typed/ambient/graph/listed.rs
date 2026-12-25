@@ -87,8 +87,7 @@ fn listed_graph(
     listed.retain(|file| !is_library(file, compiler));
     let mapped: Vec<String> = project.options["paths"]
         .as_object()
-        .map(|paths| paths.keys().cloned().collect())
-        .unwrap_or_default();
+        .map_or_default(|paths| paths.keys().cloned().collect());
     Ok(Some(Listed {
         graph: Graph::of(listed, &mapped),
         options: shared_options(&project),

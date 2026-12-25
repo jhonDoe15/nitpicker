@@ -17,12 +17,11 @@ struct Ordered {
 impl Ordered {
     /// A `Map`: a later value for a name replaces the earlier, which keeps its place.
     fn put(&mut self, name: String, value: Value) {
-        match self.index.get(&name) {
-            Some(at) => self.items[*at].1 = value,
-            None => {
-                self.index.insert(name.clone(), self.items.len());
-                self.items.push((name, value));
-            }
+        if let Some(at) = self.index.get(&name) {
+            self.items[*at].1 = value
+        } else {
+            self.index.insert(name.clone(), self.items.len());
+            self.items.push((name, value));
         }
     }
 }
@@ -51,7 +50,7 @@ fn literal_value(initializer: Option<&Expression>) -> Option<Value> {
     match unwrapped(initializer?) {
         Expression::StringLiteral(text) => text.value.as_str().map(|value| Value::Text(value.to_string())),
         Expression::TemplateLiteral(template) if template.expressions.is_empty() && template.quasis.len() == 1 => {
-            let cooked = template.quasis[0].value.cooked.and_then(|cooked| cooked.as_str());
+            let cooked = template.quasis[0].value.cooked.and_then(oxc_str::JSStr::as_str);
             cooked.map(|value| Value::Text(value.to_string()))
         }
         Expression::UnaryExpression(unary) if unary.operator == UnaryOperator::UnaryNegation => {
@@ -84,10 +83,12 @@ fn class_constants(class: &Class, javascript: bool, found: &mut Vec<(String, Val
             Some(TSAccessibility::Private | TSAccessibility::Protected)
         );
         let allowed = javascript || readonly;
-        if allowed && !hidden && is_constant_name(name.name.as_str()) {
-            if let Some(value) = literal_value(value.as_ref()) {
-                found.push((format!("{}.{}", owner.name, name.name), value));
-            }
+        if allowed
+            && !hidden
+            && is_constant_name(name.name.as_str())
+            && let Some(value) = literal_value(value.as_ref())
+        {
+            found.push((format!("{}.{}", owner.name, name.name), value));
         }
     }
 }

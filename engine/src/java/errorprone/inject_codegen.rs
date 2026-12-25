@@ -83,8 +83,7 @@ pub(super) fn generated_by(context: &Context, class: Node) -> Vec<String> {
         }
         let pairs: Vec<Node> = annotation
             .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default();
+            .map_or_default(named_children);
         let value = pairs.iter().find_map(|pair| match pair.kind() {
             "element_value_pair" => pair
                 .child_by_field_name("key")

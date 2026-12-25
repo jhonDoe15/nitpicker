@@ -190,7 +190,7 @@ pub fn lint(rest: &[String]) {
             "--server" => server = Some(arguments.value("--server")),
             "--typed-sessions" => {
                 sessions = typescript::rules::typed::sessions::count(&arguments.value("--typed-sessions"))
-                    .unwrap_or_else(|problem| args::fail(&format!("typescript-lint: {problem}")))
+                    .unwrap_or_else(|problem| args::fail(&format!("typescript-lint: {problem}")));
             }
             "--out" => out = Some(arguments.value("--out")),
             "--rules" => only.get_or_insert_with(Vec::new).extend(
@@ -206,7 +206,7 @@ pub fn lint(rest: &[String]) {
             }
             "--testing-library-scope" => typescript::rules::testing_library::set_scope_from_imports(),
             "--end-to-end-root" => {
-                typescript::rules::testing_library::scope::set_end_to_end_root(arguments.value("--end-to-end-root"))
+                typescript::rules::testing_library::scope::set_end_to_end_root(arguments.value("--end-to-end-root"));
             }
             "--testing-library-upstream" => typescript::rules::testing_library::set_upstream_only(),
             "--custom-rules" => custom_paths.push(PathBuf::from(arguments.value("--custom-rules"))),
@@ -230,7 +230,7 @@ pub fn lint(rest: &[String]) {
     if only.as_ref().is_some_and(Vec::is_empty) {
         args::fail("typescript-lint: --rules names no rule");
     }
-    let unknown = only.as_deref().map(typescript::rules::unknown).unwrap_or_default();
+    let unknown = only.as_deref().map_or_default(typescript::rules::unknown);
     if !unknown.is_empty() {
         args::fail(&format!("unknown rules: {}", unknown.join(", ")));
     }
@@ -262,7 +262,7 @@ pub fn lint(rest: &[String]) {
         .names()
         .iter()
         .filter(|name| typescript::rules::typed::is_typed(name))
-        .map(|name| name.to_string())
+        .map(ToString::to_string)
         .collect();
     let written = typescript::rules::written(&findings, |findings| {
         serde_json::to_string(&lint_report(findings, &typed, format)).expect("json")

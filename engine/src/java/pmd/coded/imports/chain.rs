@@ -37,8 +37,7 @@ impl Imports {
             package: ctx
                 .all("CompilationUnit")
                 .first()
-                .map(|unit| ctx.text(*unit, "PackageName"))
-                .unwrap_or_default(),
+                .map_or_default(|unit| ctx.text(*unit, "PackageName")),
             single: Vec::new(),
             single_static: Vec::new(),
             on_demand: Vec::new(),
@@ -163,7 +162,7 @@ pub fn types(ctx: &Ctx, imports: &Imports, at: u32, name: &str) -> Vec<Group> {
     for holder in ctx.ancestors(at) {
         match ctx.name(holder) {
             "Block" | "SwitchFallthroughBranch" => {
-                push(&mut groups, Tag::Local, local_classes(ctx, holder, inner, name))
+                push(&mut groups, Tag::Local, local_classes(ctx, holder, inner, name));
             }
             "MethodDeclaration" | "ConstructorDeclaration" if !ctx.is(inner, "ModifierList") => {
                 push(&mut groups, Tag::TypeParam, type_parameters(ctx, holder, name));
@@ -190,16 +189,14 @@ pub fn types(ctx: &Ctx, imports: &Imports, at: u32, name: &str) -> Vec<Group> {
 pub fn file_types(ctx: &Ctx, imports: &Imports, name: &str, groups: &mut Vec<Group>) {
     let index = ctx.machine.resolver.index;
     let unit = ctx.all("CompilationUnit").first().copied();
-    let in_file: Vec<String> = unit
-        .map(|unit| {
-            ctx.kids(unit)
-                .iter()
-                .copied()
-                .filter(|kid| TYPE_DECLARATIONS.contains(&ctx.name(*kid)) && declared_name(ctx, *kid) == name)
-                .filter_map(|kid| ctx.class_name(kid))
-                .collect()
-        })
-        .unwrap_or_default();
+    let in_file: Vec<String> = unit.map_or_default(|unit| {
+        ctx.kids(unit)
+            .iter()
+            .copied()
+            .filter(|kid| TYPE_DECLARATIONS.contains(&ctx.name(*kid)) && declared_name(ctx, *kid) == name)
+            .filter_map(|kid| ctx.class_name(kid))
+            .collect()
+    });
     push(groups, Tag::SameFile, in_file);
     let statics = imports
         .single_static

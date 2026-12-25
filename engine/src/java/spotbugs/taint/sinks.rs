@@ -115,8 +115,7 @@ fn sinks<'a>(context: &Context<'a>, own: &str, body: Node<'a>) -> Vec<(Node<'a>,
 fn handed(flow: &Flow, node: Node, call: Option<Call>) -> Vec<Value> {
     let given: Vec<Node> = node
         .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .collect();

@@ -49,7 +49,7 @@ pub fn scope_on_module(context: &Context, node: Node) {
 }
 
 /// The members of a class body as javac lists them: a field declaration with several names is several members.
-fn members<'t>(body: Node<'t>) -> Vec<Node<'t>> {
+fn members(body: Node<'_>) -> Vec<Node<'_>> {
     children(body)
         .into_iter()
         .filter(|member| member.is_named() && !member.kind().ends_with("comment") && member.kind() != ";")

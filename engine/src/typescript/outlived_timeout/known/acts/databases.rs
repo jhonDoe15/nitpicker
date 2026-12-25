@@ -96,7 +96,7 @@ fn changed(text: &str, brings_fresh: bool) -> Option<Act> {
 }
 
 /// The whole expression that a call of a query builder belongs to.
-fn chain<'w>(call: At<'w>) -> &'w str {
+fn chain(call: At<'_>) -> &str {
     let mut whole = call;
     while whole.up().member().is_some() || whole.up().callee() == Some(whole) {
         whole = whole.up();

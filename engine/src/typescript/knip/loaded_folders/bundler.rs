@@ -28,9 +28,12 @@ pub fn loaded<'b>(reader: &Reader<'_, 'b>, module: &Module, root: &Path, call: &
                 .texts(first)
                 .into_iter()
                 .filter(|pattern| !pattern.fixed.starts_with('!'));
-            let whole = |pattern: Text| match pattern.fixed.starts_with('/') {
-                true => Text::fixed(root.to_string_lossy()).then(pattern),
-                false => pattern,
+            let whole = |pattern: Text| {
+                if pattern.fixed.starts_with('/') {
+                    Text::fixed(root.to_string_lossy()).then(pattern)
+                } else {
+                    pattern
+                }
             };
             patterns.map(whole).flat_map(Text::matches).collect()
         }

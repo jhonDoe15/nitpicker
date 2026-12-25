@@ -159,7 +159,7 @@ fn target_line(node: Node) -> usize {
 }
 
 fn trailing_comment(file: &SourceFile, comments: &[Node], line: usize) -> bool {
-    let after = comments.partition_point(|comment| comment.start_position().row + 1 <= line);
+    let after = comments.partition_point(|comment| comment.start_position().row < line);
     let Some(comment) = after.checked_sub(1).map(|at| comments[at]) else {
         return false;
     };

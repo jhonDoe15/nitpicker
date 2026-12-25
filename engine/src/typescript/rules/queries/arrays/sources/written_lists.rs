@@ -67,7 +67,7 @@ fn stands_in_list(node: Node) -> bool {
         return false;
     };
     let quasis = parent.nodes("quasis");
-    let text = |at: usize| quasis.get(at).copied().map(cooked).unwrap_or_default();
+    let text = |at: usize| quasis.get(at).copied().map_or_default(cooked);
     OPENS_IN.is_match(&text(index)) && text(index + 1).trim_start().starts_with(')')
 }
 

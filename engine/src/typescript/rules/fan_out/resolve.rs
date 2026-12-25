@@ -93,7 +93,7 @@ pub fn static_key(property: Node) -> Option<String> {
     }
 }
 
-impl<'s, 'a, 'v> Env<'s, 'a, 'v> {
+impl<'s, 'v> Env<'s, '_, 'v> {
     /// `findVariable(context, node, name)?.defs`; `None` when no variable has the name.
     pub fn defs(&self, node: Node<'v>, name: &str) -> Option<Vec<Def<'v>>> {
         let symbol = self.scopes.variable_by_name(name, node.start())?;
@@ -186,7 +186,7 @@ impl<'s, 'a, 'v> Env<'s, 'a, 'v> {
     }
 }
 
-fn is_const(definition: &Def) -> bool {
+pub fn is_const(definition: &Def) -> bool {
     definition.kind == DefKind::Variable
         && definition
             .node
@@ -196,7 +196,7 @@ fn is_const(definition: &Def) -> bool {
             == Some("const")
 }
 
-fn operand_nodes(node: Option<Node>) -> Vec<Node> {
+pub fn operand_nodes(node: Option<Node>) -> Vec<Node> {
     let Some(node) = node else { return Vec::new() };
     let operator = node.text("operator");
     if node.is("UnaryExpression") && matches!(operator.as_deref(), Some("-" | "+")) {

@@ -59,9 +59,10 @@ describe('the `equals` call that compares values', () => {
   ])('reads %s', (_name, callee, count, kind) => {
     const word = node('literal', { literal: 'string', value: 'on', text: '"on"' });
 
-    expect(withValueEquality(call(callee, ...Array(count).fill(word)), flowScope()).kind).toBe(
-      kind,
-    );
+    expect(
+      withValueEquality(call(callee, ...Array.from({ length: count }, () => word)), flowScope())
+        .kind,
+    ).toBe(kind);
   });
 
   it('keeps a call that compares a number with a value of unknown type', () => {

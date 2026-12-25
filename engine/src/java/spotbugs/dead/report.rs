@@ -95,20 +95,21 @@ fn priority(method: &Method, fate: &Fate, var: &Var, value: Value, iinc: bool, s
     let copy = matches!(value, Value::Copy(copied) if small(&value_type(method, &layout.vars[copied])));
     match value {
         Value::Copy(copied) if copied == fate.var => {
-            priority += if parameter || shadows {
+            let lower = if parameter || shadows {
                 copy && !(shadows && parameter)
             } else {
                 fate.killed || shared(layout, fate.var)
-            } as i32
+            };
+            priority += i32::from(lower);
         }
         Value::New => priority -= 1,
         Value::Field => priority += 1,
-        Value::Copy(_) => priority += copy as i32,
+        Value::Copy(_) => priority += i32::from(copy),
         _ => {}
     }
-    priority += (fate.killed && value != Value::Copy(fate.var)) as i32;
-    priority += (layout.stores.get(&var.slot).copied().unwrap_or(0) >= 4) as i32;
-    priority += (iinc && layout.increments.get(&var.slot).copied().unwrap_or(0) >= 2) as i32;
+    priority += i32::from(fate.killed && value != Value::Copy(fate.var));
+    priority += i32::from(layout.stores.get(&var.slot).copied().unwrap_or(0) >= 4);
+    priority += i32::from(iinc && layout.increments.get(&var.slot).copied().unwrap_or(0) >= 2);
     priority.clamp(1, 5) as u8
 }
 
@@ -240,7 +241,7 @@ fn component_reported(method: &Method, var: &Var) -> bool {
     walk(block, |part| {
         shared |= part.kind() == "record_pattern"
             && ancestor(part, &["switch_label"]) != Some(label)
-            && record_type(part) == record_type(record)
+            && record_type(part) == record_type(record);
     });
     // A binding that takes the component's own type is copied from a temporary, which SpotBugs does not report
     // for a `String` or a primitive; one that narrows the component is a checked cast and always is.
@@ -393,9 +394,7 @@ fn literal(method: &Method, node: Node) -> String {
     let kind = value
         .and_then(|value| value.named_child(0))
         .and_then(|written| method.context.resolver.type_node(written));
-    let name = kind
-        .map(|kind| super::super::names::binary(method.context, &kind.erased().name()))
-        .unwrap_or_default();
+    let name = kind.map_or_default(|kind| super::super::names::binary(method.context, &kind.erased().name()));
     name.strip_prefix("java.lang.")
         .filter(|rest| !rest.contains('.'))
         .map(String::from)
@@ -419,7 +418,7 @@ fn covered(method: &Method, fate: &Fate, var: &Var) -> bool {
         Kind::Pattern => pattern_covered(method.context, node, var.decl),
         Kind::Each => node.child_by_field_name("body").is_some_and(emits),
         Kind::Local if node.kind() == "variable_declarator" => {
-            let later = std::iter::successors(node.next_named_sibling(), |next| next.next_named_sibling());
+            let later = std::iter::successors(node.next_named_sibling(), Node::next_named_sibling);
             if later
                 .filter(|next| next.kind() == "variable_declarator")
                 .any(|next| next.child_by_field_name("value").is_some())
@@ -451,7 +450,7 @@ fn covered(method: &Method, fate: &Fate, var: &Var) -> bool {
 fn pattern_covered(context: &Context, node: Node, decl: Node) -> bool {
     let mut part = decl;
     while part.id() != node.id() {
-        let later = std::iter::successors(part.next_named_sibling(), |next| next.next_named_sibling());
+        let later = std::iter::successors(part.next_named_sibling(), Node::next_named_sibling);
         if later.into_iter().any(|next| !next.kind().ends_with("comment")) {
             return true;
         }
@@ -468,7 +467,7 @@ fn pattern_covered(context: &Context, node: Node, decl: Node) -> bool {
                     .child_by_field_name("operator")
                     .is_some_and(|op| context.text(op) == "!") =>
             {
-                current = holder
+                current = holder;
             }
             "binary_expression"
                 if holder
@@ -506,7 +505,7 @@ fn closes(method: &Method, var: usize, mut statement: Node, scope: Option<Node>,
         };
         match holder.kind() {
             "block" | "switch_block_statement_group" | "constructor_body" => {
-                let after = std::iter::successors(statement.next_named_sibling(), |next| next.next_named_sibling());
+                let after = std::iter::successors(statement.next_named_sibling(), Node::next_named_sibling);
                 if after.into_iter().any(emits) || holder.id() == method.body.id() {
                     return false;
                 }

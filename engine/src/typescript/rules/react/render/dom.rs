@@ -310,10 +310,8 @@ pub fn check(context: &mut Context) {
                     changes.push(node);
                 }
             }
-            "AssignmentExpression" => {
-                if node.node("left").is_some_and(|left| is_dom_assignment(scopes, left)) {
-                    changes.push(node);
-                }
+            "AssignmentExpression" if node.node("left").is_some_and(|left| is_dom_assignment(scopes, left)) => {
+                changes.push(node);
             }
             _ => {}
         }

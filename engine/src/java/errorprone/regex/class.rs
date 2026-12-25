@@ -52,9 +52,7 @@ impl Parser {
                 }
                 '&' => {
                     c = self.next();
-                    if !is(c, '&') {
-                        self.at -= 1;
-                    } else {
+                    if is(c, '&') {
                         c = self.next();
                         let mut right = false;
                         while !is(c, ']') && !is(c, '&') {
@@ -77,6 +75,8 @@ impl Parser {
                             last_bits: false,
                         };
                         continue;
+                    } else {
+                        self.at -= 1;
                     }
                 }
                 '\0' if self.at >= self.length => return self.unclosed(),
@@ -101,7 +101,7 @@ impl Parser {
             self.at += 1;
             if is(self.raw(), 'p') || is(self.raw(), 'P') {
                 self.at += 1;
-                return self.family().map(|_| false);
+                return self.family().map(|()| false);
             }
             match self.escape(Place::Class)? {
                 Escaped::Char(value) => value,

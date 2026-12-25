@@ -1,6 +1,7 @@
 mod tests;
 
 use super::expression::Expr;
+use crate::engine::nodes::sitter::code_children;
 use std::collections::HashMap;
 pub use tests::{Tests, tests};
 use tree_sitter::{Node, Parser, Tree};
@@ -12,13 +13,6 @@ pub struct Method {
     pub name: String,
     pub parameters: Vec<String>,
     pub returned: Expr,
-}
-
-fn children(node: Node) -> Vec<Node> {
-    let mut cursor = node.walk();
-    node.named_children(&mut cursor)
-        .filter(|child| !child.kind().ends_with("comment"))
-        .collect()
 }
 
 pub fn parse(text: &str) -> Option<Tree> {
@@ -55,16 +49,15 @@ impl<'a> Source<'a> {
         }
         let next = |one: Node| self.expression(one, depth + 1);
         match node.kind() {
-            "parenthesized_expression" => children(node).first().map_or(Expr::Unknown, |inner| next(*inner)),
+            "parenthesized_expression" => code_children(node).first().map_or(Expr::Unknown, |inner| next(*inner)),
             "binary_expression" | "unary_expression" | "ternary_expression" => Expr::Node(
                 format!("{}{}", node.kind(), self.field(node, "operator")),
-                children(node).into_iter().map(next).collect(),
+                code_children(node).into_iter().map(next).collect(),
             ),
             "cast_expression" => Expr::Node(
                 format!("cast {}", self.field(node, "type")),
                 node.child_by_field_name("value")
-                    .map(|value| vec![next(value)])
-                    .unwrap_or_default(),
+                    .map_or_default(|value| vec![next(value)]),
             ),
             "method_invocation" => {
                 let mut found = vec![self.receiver(node, depth + 1)];
@@ -87,7 +80,7 @@ impl<'a> Source<'a> {
         if statement.kind() != "local_variable_declaration" {
             return false;
         }
-        for declarator in children(statement)
+        for declarator in code_children(statement)
             .into_iter()
             .filter(|part| part.kind() == "variable_declarator")
         {
@@ -101,7 +94,7 @@ impl<'a> Source<'a> {
     }
 
     fn method(&self, node: Node) -> Option<Method> {
-        let body = children(node.child_by_field_name("body")?);
+        let body = code_children(node.child_by_field_name("body")?);
         let (last, before) = body.split_last()?;
         if last.kind() != "return_statement" {
             return None;
@@ -110,14 +103,13 @@ impl<'a> Source<'a> {
         if !before.iter().all(|statement| self.declared(*statement, &mut names)) {
             return None;
         }
-        let returned = self.expression(*children(*last).first()?, 0).substituted(&names);
+        let returned = self.expression(*code_children(*last).first()?, 0).substituted(&names);
         if returned.size() > LIMIT {
             return None;
         }
         let parameters = node
             .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default()
+            .map_or_default(code_children)
             .into_iter()
             .map(|parameter| self.field(parameter, "name").to_string())
             .collect();
@@ -129,12 +121,12 @@ impl<'a> Source<'a> {
     }
 
     fn arguments(&self, call: Node<'a>) -> Vec<Node<'a>> {
-        call.child_by_field_name("arguments").map(children).unwrap_or_default()
+        call.child_by_field_name("arguments").map_or_default(code_children)
     }
 }
 
 fn methods<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>, depth: usize) {
-    for child in children(node) {
+    for child in code_children(node) {
         if child.kind() == "method_declaration" {
             found.push(child);
         } else if depth < DEPTH {
@@ -153,11 +145,11 @@ pub fn production(owner: &str, text: &str) -> Vec<(String, usize, Option<Method>
         junit4: false,
     };
     let mut declared = Vec::new();
-    children(tree.root_node())
+    code_children(tree.root_node())
         .into_iter()
         .filter(|one| source.field(*one, "name") == owner)
         .filter_map(|one| one.child_by_field_name("body"))
-        .flat_map(children)
+        .flat_map(code_children)
         .filter(|member| member.kind() == "method_declaration")
         .for_each(|member| declared.push(member));
     declared
@@ -165,7 +157,7 @@ pub fn production(owner: &str, text: &str) -> Vec<(String, usize, Option<Method>
         .map(|node| {
             let arity = node
                 .child_by_field_name("parameters")
-                .map_or(0, |list| children(list).len());
+                .map_or(0, |list| code_children(list).len());
             (source.field(node, "name").to_string(), arity, source.method(node))
         })
         .collect()

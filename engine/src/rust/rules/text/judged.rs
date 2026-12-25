@@ -105,6 +105,7 @@ fn sum_reason(view: &View, end: u32, base: &str) -> Option<&'static str> {
         {
             None
         }
+        "-" if boundary::is_line_start(view, left, right) => None,
         "-" => Some("an offset minus a count"),
         "+" if right_is_length
             || boundary::offset_within(view, left, right, base)

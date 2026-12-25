@@ -8,7 +8,7 @@ use crate::java::types::scope::enclosing_type;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
-fn supers(index: &TypeIndex, name: &str) -> Vec<String> {
+pub fn supers(index: &TypeIndex, name: &str) -> Vec<String> {
     let Some(info) = index.get(name) else { return Vec::new() };
     let mut list: Vec<String> = info.superclass.iter().cloned().collect();
     if info.superclass.is_none() && name != OBJECT {
@@ -64,7 +64,7 @@ pub fn own_type(index: &TypeIndex, name: &str) -> Type {
 }
 
 /// The parameters of a method or constructor; a compact constructor has the components of its record.
-pub fn formals<'t>(method: Node<'t>) -> Vec<Node<'t>> {
+pub fn formals(method: Node<'_>) -> Vec<Node<'_>> {
     let header = if method.tag() == "compact_constructor_declaration" {
         crate::engine::source::parent(method)
             .and_then(crate::engine::source::parent)
@@ -74,8 +74,7 @@ pub fn formals<'t>(method: Node<'t>) -> Vec<Node<'t>> {
     };
     header
         .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
+        .map_or_default(named_children)
         .into_iter()
         .filter(|part| matches!(part.tag(), "formal_parameter" | "spread_parameter"))
         .collect()
@@ -194,7 +193,7 @@ pub fn super_methods<'c>(
     origin: &ClassInfo,
     method: &Method,
 ) -> Vec<(&'c ClassInfo, &'c Method)> {
-    if method.is_static || method.name == "<init>" {
+    if !method.is_instance_method() {
         return Vec::new();
     }
     let mut found = Vec::new();
@@ -272,8 +271,7 @@ pub fn simple_name(class: &str) -> &str {
 
 pub fn annotation_names<'f>(context: &'f Context, declaration: Node) -> Vec<&'f str> {
     crate::java::helpers::modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
         .filter_map(|annotation| annotation.child_by_field_name("name"))

@@ -55,8 +55,7 @@ pub fn success_only(view: &View, target: u32) -> bool {
         }
         let list = view
             .field(target, "type_arguments")
-            .map(|list| view.children(list))
-            .unwrap_or_default();
+            .map_or_default(|list| view.children(list));
         if WRAPS.contains(&name) {
             return list.first().is_some_and(|inner| success_only(view, *inner));
         }
