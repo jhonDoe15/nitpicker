@@ -1,7 +1,7 @@
 //! Where targets are called, rendered or handed on, file by file.
 use super::imports::{ImportedNames, imported_names, symbols_ahead};
+use super::outside::{note_element_reads, note_typed_targets};
 use super::paths;
-use super::reads::{note_element_reads, note_typed_targets};
 use super::resolve::{name_of_declaration, referenced_symbol, target_of, target_of_symbol};
 use super::syntax::{
     Passes, callee_name, is_string_literal_like, is_wrapper_call, jsx_passes, object_passes, text, unwrap_expression,
@@ -246,7 +246,9 @@ fn handle_element_call(analysis: &mut Analysis, state: &mut State, call: u32, na
     };
     consume(state, kind.expect("referenced"));
     record(analysis, target, state, "call", Some(factory_passes(table, call)));
-    analysis.registry.outside.elements.place_made(target);
+    if state.role == "production" {
+        analysis.registry.outside.elements.place_made(target);
+    }
     Ok(())
 }
 
@@ -395,10 +397,24 @@ fn visit(analysis: &mut Analysis, state: &mut State, node: u32) -> Result<(), St
     match state.table.kind(node) {
         K::JSX_OPENING_ELEMENT | K::JSX_SELF_CLOSING_ELEMENT => {
             let tag = state.table.child(node, "tagName");
+            if analysis.registry.outside.sample.is_none() {
+                let whole = if state.table.kind(node) == K::JSX_OPENING_ELEMENT {
+                    state.table.parent(node).unwrap_or(node)
+                } else {
+                    node
+                };
+                analysis.registry.outside.sample = Some(state.table.handle(whole, state.path));
+            }
             if let Some(target) = referenced_component(analysis, state, tag)? {
                 consume(state, tag.expect("referenced"));
                 record(analysis, target, state, "call", Some(jsx_passes(state.table, node)));
-                analysis.registry.outside.elements.place(target, &state.uses, node);
+                if state.role == "production" {
+                    analysis
+                        .registry
+                        .outside
+                        .elements
+                        .place(target, state.path, &state.uses, node);
+                }
             }
             Ok(())
         }
@@ -428,7 +444,7 @@ fn may_name_target(state: &State, identifier: u32) -> bool {
         })
 }
 
-fn walked(table: &NodeTable) -> Vec<u32> {
+pub fn walked(table: &NodeTable) -> Vec<u32> {
     let mut nodes = Vec::new();
     let mut pending = vec![ROOT];
     while let Some(node) = pending.pop() {
@@ -480,7 +496,7 @@ pub fn collect(analysis: &mut Analysis) -> Result<(), String> {
             visit(analysis, &mut state, node)?;
         }
         if state.role == "production" {
-            note_element_reads(analysis, &table, &nodes);
+            note_element_reads(analysis, &path, &table, &nodes);
             note_typed_targets(analysis, &path, &table, |name| may_be_typed_target(&state, name))?;
         }
     }

@@ -10,14 +10,19 @@ fn character(text: &str) -> bool {
     literal.is_some_and(|inner| escaped(inner) || (inner.len() == 1 && inner.is_ascii()))
 }
 
-fn split(text: &str, separator: char) -> Vec<&str> {
-    let (mut parts, mut start, mut quoted, mut escaped) = (Vec::new(), 0, false, false);
+/// The parts between the separators that stand in no quotes and no brackets.
+pub fn split(text: &str, separator: char) -> Vec<&str> {
+    let (mut parts, mut start, mut depth) = (Vec::new(), 0, 0);
+    let (mut quoted, mut escaped) = (false, false);
     for (at, letter) in text.char_indices() {
         match letter {
             _ if escaped => escaped = false,
             '\\' => escaped = true,
             '\'' => quoted = !quoted,
-            _ if letter == separator && !quoted => {
+            _ if quoted => {}
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ if letter == separator && depth == 0 => {
                 parts.push(text[start..at].trim());
                 start = at + 1;
             }
@@ -28,13 +33,33 @@ fn split(text: &str, separator: char) -> Vec<&str> {
     parts
 }
 
+/// How many ASCII bytes a literal or a pattern of characters stands for, inside `Some(..)` too.
+pub fn matched_width(written: &str) -> Option<usize> {
+    let inner = written.strip_prefix("Some(").and_then(|rest| rest.strip_suffix(')'));
+    let plain = inner.unwrap_or(written).trim();
+    if alternatives(plain) { Some(1) } else { width(plain) }
+}
+
+/// How many ASCII characters the inside of a string literal stands for.
+fn letters(inner: &str) -> Option<usize> {
+    let (mut count, mut rest) = (0, inner.chars());
+    while let Some(letter) = rest.next() {
+        let known = letter != '\\' || matches!(rest.next(), Some('n' | 'r' | 't' | '0' | '\\' | '\'' | '"'));
+        if !known || !letter.is_ascii() {
+            return None;
+        }
+        count += 1;
+    }
+    (count > 0).then_some(count)
+}
+
 pub fn width(text: &str) -> Option<usize> {
     let text = text.trim().trim_start_matches('&');
     if character(text) {
         return Some(1);
     }
-    if let Some(inner) = quoted(text, '"') {
-        return (inner.is_ascii() && !inner.contains('\\') && !inner.is_empty()).then_some(inner.len());
+    if let Some(inner) = quoted(text.strip_prefix('b').unwrap_or(text), '"') {
+        return letters(inner);
     }
     let listed = text.strip_prefix('[')?.strip_suffix(']')?;
     let items: Vec<&str> = split(listed, ',').into_iter().filter(|item| !item.is_empty()).collect();
