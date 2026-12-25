@@ -1,0 +1,36 @@
+{
+  "issue": 6125,
+  "language": "java",
+  "rules": ["TextCopiedPerStep"],
+  "expect": "Reports texts that are copied again on every step: array entries grown while a file is read and a stream reduced with plus. No other engine rule reports them.",
+  "cases": [
+    {
+      "name": "xchart-csv-importer",
+      "kind": "sample",
+      "repo": "https://github.com/knowm/XChart",
+      "commit": "52dc7126259c6ee0fa91a1923a3ae1112ac64342",
+      "files": ["xchart/src/main/java/org/knowm/xchart/CSVImporter.java"]
+    },
+    {
+      "name": "jersey-template-variable",
+      "kind": "sample",
+      "repo": "https://github.com/eclipse-ee4j/jersey",
+      "commit": "25a75f98b95e369d209554e9164ff2ac34e7eb52",
+      "files": ["core-common/src/main/java/org/glassfish/jersey/uri/internal/TemplateVariable.java"]
+    },
+    {
+      "name": "xchart-joined-names",
+      "kind": "seeded",
+      "repo": "https://github.com/knowm/XChart",
+      "commit": "52dc7126259c6ee0fa91a1923a3ae1112ac64342",
+      "files": ["xchart/src/main/java/org/knowm/xchart/CSVImporter.java"],
+      "patch": "joined-names.patch",
+      "at": [
+        {
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "lines": [281, 281]
+        }
+      ]
+    }
+  ]
+}

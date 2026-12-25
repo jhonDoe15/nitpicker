@@ -5,6 +5,7 @@ import tokenize
 from near_expressions import ExpressionConverter
 from near_statements import StatementConverter
 from near_tree_parts import FUNCTIONS, bound_names, located
+from source_lines import SourceLines
 
 SKIPPED_TOKENS = {
     tokenize.COMMENT,
@@ -21,8 +22,8 @@ class Converter(StatementConverter, ExpressionConverter):
     pass
 
 
-def tree_of(function, scope, text):
-    converter = Converter({**scope, "bound": bound_names(function)}, text)
+def tree_of(function, scope, source_lines):
+    converter = Converter({**scope, "bound": bound_names(function)}, source_lines)
     order = [function]
     for node in order:
         if node is function or not isinstance(node, ast.ClassDef):
@@ -56,9 +57,9 @@ def module_scope(tree, bindings, module):
     return {"module": names}
 
 
-def token_count(text, function):
+def token_count(source_lines, function):
     first = min([function.lineno] + [decorator.lineno for decorator in function.decorator_list])
-    lines = text.splitlines(keepends=True)[first - 1 : function.end_lineno]
+    lines = source_lines.all_boundaries[first - 1 : function.end_lineno]
     try:
         tokens = tokenize.generate_tokens(io.StringIO("".join(lines)).readline)
         return sum(1 for token in tokens if token.type not in SKIPPED_TOKENS)
@@ -84,17 +85,18 @@ def module_of(relative):
 
 def near_duplicate_units(tree, text, bindings, relative):
     scope = module_scope(tree, bindings, module_of(relative))
+    source_lines = SourceLines(text)
     seen = {}
     units = []
     for function, label in unit_roots(tree):
         count = seen.get(label, 0) + 1
         seen[label] = count
-        unit_tree = tree_of(function, scope, text)
+        unit_tree = tree_of(function, scope, source_lines)
         units.append({
             "name": label if count == 1 else f"{label}#{count}",
             "start": unit_tree["start"],
             "end": unit_tree["end"],
-            "tokens": token_count(text, function),
+            "tokens": token_count(source_lines, function),
             "final": "." not in label,
             "tree": unit_tree,
         })

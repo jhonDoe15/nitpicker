@@ -31,6 +31,13 @@ rules of a module to the engine and leaves PMD the rules it implements in Java (
 - `parity/`: scripts that ask PMD for its findings and compare.
 - `../scripts/errorprone-skip/skip-compare.mts` (`npm run errorprone:skip-compare -- --java <JDK 21+ java> --work <empty dir> [--json <results.jsonl>] [--tools <class path>] <project> <arguments file or folder of .args files>...`) runs each source set of a built project with whole Error Prone and with the plan from the same arguments files and prints outcome, findings same / missed / extra, and time and memory of both, then the project's summary; `--json` (default `<work>/results.jsonl`) gets one JSON line per source set. The arguments files are the ones a build's Error Prone step writes (`<report dir>/errorprone/*.args`), kept next to the build output whose class folders they name. A Gradle build leaves Error Prone's own jars out of them and passes them when it runs, so give that class path (Error Prone and NullAway jars, `:`-separated) with `--tools`; Maven's files carry them. `NITPICKER_ENGINE` names the engine binary; CPU time and memory come from `/usr/bin/time`.
 
+### Error Prone checks and node kinds
+
+Each entry of `CHECKS` (`src/java/errorprone/mod.rs`) names the node kinds its check reads, and a node is handed only
+to the checks of its kind. A check that starts with a guard on the kind of its node lists the kinds the guard lets
+through; `ANY` is for the rest. A test (`errorprone/dispatch/tests.rs`) reads the source of each check and fails when
+the guard lets through a kind the entry does not list.
+
 ## Run
 
 ```
