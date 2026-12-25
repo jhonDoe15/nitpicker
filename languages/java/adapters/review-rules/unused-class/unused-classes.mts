@@ -1,12 +1,7 @@
-import {
-  TEST_ONLY_TOOL as COUPLING,
-  UNUSED_CLASS_RULE,
-} from '../../../catalog/rules/review-rule-names.mts';
+import { UNUSED_CLASS_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { reachableFrom } from '../../../../../shared/lists/lists.mts';
-import { EXCEPTION_HINT, allowedForm, messageFields } from '../../../../../shared/policy.mts';
-import { exceptionText } from '../../../../../shared/rules/exceptions.mts';
+import { EXCEPTION_HINT, allowedForm } from '../../../../../shared/policy.mts';
 import { outerClass } from '../../../ingest/class-names.mts';
-import type { JavaFinding } from '../../typed/java-values.mts';
 import { libraryShaped } from '../needless-public/framework-shapes.mts';
 import { scannedSubtypes } from '../test-only/scanned-subtypes.mts';
 import {
@@ -17,6 +12,7 @@ import {
   type ReadProject,
 } from '../test-only/test-only-classes.mts';
 import { classKey, type Resolve, type Usages } from '../test-only/test-only-usage.mts';
+import { classFinding, type ClassFinding } from '../whole-build/class-finding.mts';
 import {
   wholeBuildFindings,
   type Checked,
@@ -30,16 +26,17 @@ import { unnamedGroups } from './named-anywhere.mts';
 import { nestedCandidates, unnamedNested, type Nested } from './nested/nested-types.mts';
 
 type Reason = { readonly why: string; readonly todo: string };
-type Judgement = { readonly reason: Reason; readonly classification: string };
+type Judgement = {
+  readonly reason: Reason;
+  readonly classification: 'enforceable' | 'descriptive';
+};
 type Users = Usages['users'];
 type Judged = {
   readonly groups: readonly (readonly string[])[];
   readonly users: Users;
   readonly judged: ReadonlySet<string>;
 };
-type Finding = JavaFinding & { readonly location: { readonly line: number } };
 
-const RULE = `${COUPLING}/${UNUSED_CLASS_RULE}`;
 const LISTED = 4;
 const UNNAMED: Reason = {
   why: 'no code, test or project file names it',
@@ -76,17 +73,11 @@ function usedOnlyBy(member: Declaration, group: readonly Declaration[], users: U
 function finding(
   { className, source: { file }, type: { line } }: Declaration,
   { reason, classification }: Judgement,
-): Finding {
-  return {
-    tool: COUPLING,
-    rule: UNUSED_CLASS_RULE,
-    path: file,
-    identity: `class:${className}`,
-    symbol: className,
-    location: { line },
-    ...messageFields(MESSAGE, { name: className, ...reason, exception: exceptionText(RULE, file) }),
-    classification,
-  };
+): ClassFinding {
+  return classFinding(
+    { className, file, line },
+    { rule: UNUSED_CLASS_RULE, message: MESSAGE, values: reason, classification },
+  );
 }
 
 function modulesRunByApplications(
@@ -184,7 +175,7 @@ function unusedNested(
   );
 }
 
-function judged(build: WholeBuild): Finding[] {
+function judged(build: WholeBuild): ClassFinding[] {
   const candidates = removable(build);
   const { groups, users, judged: keys } = judgedKeys(build, candidates);
   const byKey = new Map(candidates.map((candidate) => [keyOf(candidate), candidate]));
@@ -222,6 +213,6 @@ function judged(build: WholeBuild): Finding[] {
   ];
 }
 
-export function readUnusedClassFindings(build: WholeBuild, options: Checked): Finding[] {
+export function readUnusedClassFindings(build: WholeBuild, options: Checked): ClassFinding[] {
   return wholeBuildFindings(build, options, judged);
 }

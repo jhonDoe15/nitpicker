@@ -67,7 +67,8 @@ const Plain = ({ children }: { children: ReactElement<Record<string, unknown>> }
 
   it('is reported when the parent only gives the element its own props again', () => {
     const cloning = `const Tabs = ({ children }: { children: ReactElement<{ id: string }> }) => (
-  <p>{Children.map(children, (child) => isValidElement(child) ? cloneElement(child, { ...child.props, id: 'x' }) : child)}</p>
+  <p>{Children.map(children, (child) =>
+    isValidElement(child) ? cloneElement(child, { ...child.props, id: 'x' }) : child)}</p>
 );`;
 
     expect(unread(app(`return <Tabs><Part ${VALUE} /></Tabs>;`, cloning))).toHaveLength(1);

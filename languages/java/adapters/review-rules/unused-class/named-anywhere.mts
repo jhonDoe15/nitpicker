@@ -4,6 +4,7 @@ import { lastOf } from '../../../../../shared/lists/lists.mts';
 import { firstGroups } from '../../../../../shared/lists/match-pairs.mts';
 import { LITERAL } from '../needless-public/outside-names.mts';
 import { wordsIn } from '../whole-build/public-declarations.mts';
+import { textUntilClosed } from '../bracketed-text.mts';
 import { blankLiterals } from '../java-sources.mts';
 import { isNamedElsewhere, type ProjectText } from '../project-texts.mts';
 import { DOCUMENT, isOwnFile, textFilesUnder } from '../whole-build/text-files.mts';
@@ -12,7 +13,6 @@ import type { Declaration, WholeBuild } from '../whole-build/whole-build.mts';
 const JAVA = '.java';
 const CODE = /\.(?:java|kt|groovy|scala)$/u;
 const PUT_TOGETHER = /"([\w$.]+\.)(?:"\s*\+|%|\{|\$)/gu;
-const BRACE = /[{}]/gu;
 const SEPARATOR = /[./$]/u;
 
 export type Named = { readonly names: readonly string[] };
@@ -82,14 +82,7 @@ function withoutOtherFiles<Candidate extends Named>(
 }
 
 export function ownText(code: string, start: number): string {
-  let depth = 0;
-  for (const { 0: brace, index } of code.slice(start).matchAll(BRACE)) {
-    depth += brace === '{' ? 1 : -1;
-    if (depth === 0) {
-      return code.slice(start, start + index);
-    }
-  }
-  return code.slice(start);
+  return textUntilClosed(code, start, { brackets: '{}', open: 0 }) ?? code.slice(start);
 }
 
 function lineStart(code: string, line: number): number {
