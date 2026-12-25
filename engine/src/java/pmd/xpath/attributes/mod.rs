@@ -65,7 +65,7 @@ fn walk(expr: &Expr, focus: &Nodes) -> Result<Nodes, String> {
             if let Test::Named(name) = test {
                 known(name, focus)?;
             }
-            each(predicates, &None)
+            each(predicates.iter(), &None)
         }
         Expr::Step(axis, test, predicates) => {
             let reached = match test {
@@ -73,7 +73,7 @@ fn walk(expr: &Expr, focus: &Nodes) -> Result<Nodes, String> {
                 _ if *axis == Axis::Own => focus.clone(),
                 _ => None,
             };
-            each(predicates, &reached)?;
+            each(predicates.iter(), &reached)?;
             Ok(reached)
         }
         Expr::Path(base, step) | Expr::Each(base, step) => walk(step, &walk(base, focus)?),
