@@ -44,14 +44,14 @@ export function isNamedConstant(node: TSESTree.Node): boolean {
   return CONSTANT.test(name ?? '');
 }
 
-function isFixedNumber(context: Context, node: TSESTree.Node | null | undefined): boolean {
+function isFixedNumber(context: Context, node: unknown): boolean {
   return (
     isNode(node) &&
     (constantNumber(context, node) !== undefined || isNamedConstant(unwrapped(node)))
   );
 }
 
-function conditionsOf(test: TSESTree.Node | null): readonly TSESTree.Node[] {
+function conditionsOf(test: unknown): readonly TSESTree.Node[] {
   const conditions = [test].filter(isNode);
   for (const condition of conditions) {
     if (condition.type === AST_NODE_TYPES.LogicalExpression && condition.operator === '&&') {
