@@ -125,6 +125,7 @@ typescriptRuleTester().run('no-misplaced-middleware: which error handlers are ea
   ],
   invalid: [
     early('a list of paths after the handler', `${CAUGHT}app.use(['/x', ['/y']], log);`),
+    early('a list of paths with a gap', `${CAUGHT}app.use(['/x', , '/y'], log);`),
     early('a setup after the handler', `${EXPRESS}const setup = () => 1;\n${CATCHER}setup(app);`),
     early(
       'an imported handler before it',
