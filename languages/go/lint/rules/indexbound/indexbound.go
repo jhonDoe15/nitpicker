@@ -13,7 +13,7 @@ var Analyzer = &analysis.Analyzer{
 	Name:     "index_bound_off_by_one",
 	Doc:      "reports a bounds check that lets the index equal to the length through before an index read",
 	Requires: support.Requires,
-	Run:      run,
+	Run:      support.RunOnBodies(check),
 }
 
 const reject = "`%s` lets `%s == len(%s)` through, and `%s[%s]` is then out of range and panics: reject with `>=` " +
@@ -26,24 +26,6 @@ type bound struct {
 	expression *ast.BinaryExpr
 	index      *ast.Ident
 	owner      string
-}
-
-func run(pass *analysis.Pass) (any, error) {
-	for cursor := range support.Root(pass).Preorder((*ast.FuncDecl)(nil), (*ast.FuncLit)(nil)) {
-		if support.InTestFile(pass, cursor.Node()) {
-			continue
-		}
-		var body *ast.BlockStmt
-		if declaration, ok := cursor.Node().(*ast.FuncDecl); ok {
-			body = declaration.Body
-		} else {
-			body = cursor.Node().(*ast.FuncLit).Body
-		}
-		if body != nil {
-			check(pass, body)
-		}
-	}
-	return nil, nil
 }
 
 func boundOf(pass *analysis.Pass, expression ast.Expr, rejecting bool) *bound {
@@ -102,22 +84,6 @@ func reads(pass *analysis.Pass, roots []ast.Node, found *bound) bool {
 	return read
 }
 
-func leaves(body *ast.BlockStmt) bool {
-	found := false
-	ast.Inspect(body, func(node ast.Node) bool {
-		switch statement := node.(type) {
-		case *ast.ReturnStmt, *ast.BranchStmt:
-			found = true
-		case *ast.CallExpr:
-			if ident, ok := statement.Fun.(*ast.Ident); ok && ident.Name == "panic" {
-				found = true
-			}
-		}
-		return !found
-	})
-	return found
-}
-
 func settled(pass *analysis.Pass, body *ast.BlockStmt, found *bound) bool {
 	object := pass.TypesInfo.Uses[found.index]
 	text := types.ExprString(found.index)
@@ -174,7 +140,7 @@ func checkIf(pass *analysis.Pass, body *ast.BlockStmt, statement *ast.IfStmt, af
 			continue
 		}
 		roots := nodesOf(rejecting[at+1:])
-		if statement.Else == nil && leaves(statement.Body) {
+		if statement.Else == nil && support.LeavesEarly(statement.Body) {
 			roots = append(roots, after...)
 		}
 		if reads(pass, roots, found) {

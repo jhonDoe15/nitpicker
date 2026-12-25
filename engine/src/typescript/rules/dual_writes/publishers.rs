@@ -104,7 +104,7 @@ fn program_mentions_broker(types: &mut Types) -> Option<bool> {
         return Some(true);
     }
     for file in sources.iter().filter(|file| CODE.iter().any(|extension| file.ends_with(extension))) {
-        let Ok(text) = std::fs::read_to_string(file) else { continue };
+        let Ok(text) = crate::engine::encoding::read_typescript(file) else { continue };
         if !names.iter().any(|name| text.contains(name)) {
             continue;
         }

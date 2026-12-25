@@ -183,7 +183,7 @@ fn exported(module: Module, view: &View, (name, side): (&str, Side), read: Reade
 
 /// Reads an imported file, or notes that it cannot be read.
 fn read_module<T>(file: &Path, read: impl FnOnce(Module, &View) -> T) -> Option<T> {
-    let text = std::fs::read(file).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).ok()?;
+    let text = std::fs::read(file).map(|bytes| crate::engine::encoding::typescript_lossy(&bytes)).ok()?;
     let answer = with_side_parsed(&file.to_string_lossy(), &text, |parsed| {
         let semantic = SemanticBuilder::new().with_build_nodes(true).build(parsed.program).semantic;
         let view = View::of(parsed.program, parsed.halves);

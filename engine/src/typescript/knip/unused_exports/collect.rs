@@ -286,7 +286,7 @@ enum How {
 /// The facts of `file`, or why the workspace goes back to knip.
 pub(in crate::typescript::knip) fn facts(file: &Path, options: Reading, modules: &Resolver) -> Result<Facts, String> {
     let path = file.to_string_lossy();
-    let text = std::fs::read_to_string(file).map_err(|_| format!("unread {path}"))?;
+    let text = crate::engine::encoding::read_typescript(file).map_err(|_| format!("unread {path}"))?;
     if text.contains("customElement") || text.contains("CustomElementRegistry") {
         return Err(format!("custom elements in {path}"));
     }
