@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fetchedBuild } from './static-build.mts';
 import { firstUsableBinary, type ProbeFailure } from './probe.mts';
-import { type Libc, runningLibc } from './libc.mts';
+import { type Libc, libcOfProcess } from './libc.mts';
 import { noteReplacedTool } from './replaced-tool-notice.mts';
 import { resolveTool } from '../tool-resolution.mts';
 import { isFile } from '../../../shared/filesystem.mts';
@@ -71,7 +71,7 @@ export function jscpdBinary(
   environment: Readonly<Record<string, string | undefined>> = {},
 ): string {
   const { root, version } = resolveTool(TOOL);
-  const packages = jscpdPackages(process.platform, process.arch, runningLibc());
+  const packages = jscpdPackages(process.platform, process.arch, libcOfProcess());
   const { file, failures } = usableJscpdBinary(
     packages,
     locatedJscpd({ root, version }, fetchedBuild, environment),

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { normalizeReportPath } from '../../../../shared/ingest/report-records.mts';
-import { run } from '../execution/processes/python-process.mts';
+import { begin, run } from '../execution/processes/python-process.mts';
 import { detectTargetVersion } from '../../catalog/python-project.mts';
 import { readPackageFacts } from '../../rules/libraries/package-facts.mts';
 import { ruffConfigFor } from '../configuration/python-ruff-config.mts';
@@ -32,7 +32,7 @@ const REGEXES_REPORT = 'rules-regexes.json';
 const RULES_FAILED_RULE = 'rules-failed';
 const GENERATED_EXEMPT_RULES = ['forwarding-method-alias'];
 const PYTHON_MAJOR = 3;
-const FILE_LIST = 'python-files.txt';
+const FILE_LIST = 'rule-files.txt';
 const OPTIONS_FILE = 'rule-options.json';
 const RULES_SCRIPT = path.resolve(
   fileURLToPath(new URL('../', import.meta.url)),
@@ -130,7 +130,7 @@ function rulesOptions(
   };
 }
 
-export function checkRules(context: ToolContext): void {
+export function beginRules(context: ToolContext): () => void {
   const list = path.join(context.reportRoot, FILE_LIST);
   const options = path.join(context.reportRoot, OPTIONS_FILE);
   const sources = pythonSources(context);
@@ -145,12 +145,14 @@ export function checkRules(context: ToolContext): void {
       distributions: designDistributions(context.projectRoot, design),
     }),
   );
-  run(
-    context,
-    ['python', '-I', RULES_SCRIPT, list, path.join(context.reportRoot, RULES_REPORT), options],
-    { rule: RULES_FAILED_RULE },
-  );
-  withoutGeneratedFindings(path.join(context.reportRoot, RULES_REPORT), context.projectRoot);
+  const report = path.join(context.reportRoot, RULES_REPORT);
+  const finish = begin(context, ['python', '-I', RULES_SCRIPT, list, report, options], {
+    rule: RULES_FAILED_RULE,
+  });
+  return () => {
+    finish();
+    withoutGeneratedFindings(report, context.projectRoot);
+  };
 }
 
 function withoutGeneratedFindings(report: string, projectRoot: string): void {

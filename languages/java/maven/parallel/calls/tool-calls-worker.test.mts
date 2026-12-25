@@ -67,7 +67,7 @@ async function waitForReply(port: MessageChannel['port1']): Promise<unknown> {
     if (received === undefined) {
       throw new Error('no reply yet');
     }
-    return fieldOf(received, 'message');
+    return fieldOf(fieldOf(received, 'message'), 'reply');
   });
 }
 

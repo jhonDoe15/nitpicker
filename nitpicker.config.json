@@ -27,6 +27,7 @@
       "scripts/release/fixed-on-integration/cli.mts",
       "languages/typescript/fix/prettier-base/prettier-base-runner.mts",
       "languages/python/adapters/python-runner.mts",
+      "languages/python/adapters/execution/processes/side-lane/side-lane-worker.mts",
       "languages/typescript/adapters/entry-points-runner.mts",
       "languages/typescript/adapters/eslint-wrapper.config.mts",
       "languages/typescript/adapters/dependency-graph/cruiser-hooks/register.mts",
@@ -757,7 +758,7 @@
     {
       "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
       "paths": ["shared/processes/workers/signalled-worker.mts"],
-      "reason": "Lint rules and Maven's in-build tool calls have no composition root: their worker is started once, lazily, when a rule asks a question or a build makes its first tool call, and unref'd so it never keeps the process alive."
+      "reason": "Lint rules and Maven's in-build tool calls have no composition root: their worker is started once, lazily, when a rule asks a question or a build makes its first tool call. The Python runner opens its side lane per run and stops it when the steps are done. Every worker is unref'd so it never keeps the process alive."
     },
     {
       "rule": "nitpicker/no-unhandled-void-promise",
