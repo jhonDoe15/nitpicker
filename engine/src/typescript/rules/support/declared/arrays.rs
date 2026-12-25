@@ -1,16 +1,15 @@
 //! `analysis/imported/declared-arrays.mts`: whether an expression is a list by the types, constants and functions it
 //! names, in this file or in the ones it imports from.
 use super::members::{literal_of, member_step, property_value};
-use super::{Declared, Import, Module, declaration_of, namespace_import, wanted_import};
-use crate::typescript::resolve::{note_unread, take_unread};
+use super::{Answers, Declared, Import, Module, declaration_of, namespace_import, wanted_import};
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_checks::builds_array;
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex};
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::LazyLock;
 
 const MAX_CANDIDATES: usize = 200;
 
@@ -28,7 +27,7 @@ type Question = (PathBuf, Import, Role, bool);
 /// `None` for anything that may not be a list, else whether a list was found; a cycle alone finds none.
 type Shape = Option<bool>;
 
-static ANSWERS: LazyLock<Mutex<HashMap<Question, (Shape, Option<String>)>>> = LazyLock::new(Default::default);
+static ANSWERS: LazyLock<Answers<Question, Shape>> = LazyLock::new(Answers::default);
 
 #[derive(Default)]
 struct Search {
@@ -123,21 +122,7 @@ impl Search {
         let Some(question) = question(module, identifier, role, awaited) else {
             return self.asked(module, identifier, role, awaited);
         };
-        let known = ANSWERS.lock().expect("lock").get(&question).cloned();
-        let (shape, unread) = known.unwrap_or_else(|| {
-            let earlier = take_unread();
-            let shape = Search::default().asked(module, identifier, role, awaited);
-            let answer = (shape, take_unread());
-            if let Some(file) = earlier {
-                note_unread(Path::new(&file));
-            }
-            ANSWERS.lock().expect("lock").insert(question, answer.clone());
-            answer
-        });
-        if let Some(file) = unread {
-            note_unread(Path::new(&file));
-        }
-        shape
+        ANSWERS.answer(question, || Search::default().asked(module, identifier, role, awaited))
     }
 
     /// `memberShape`: a property of a constant object literal.

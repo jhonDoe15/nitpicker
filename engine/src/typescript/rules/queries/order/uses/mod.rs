@@ -1,8 +1,9 @@
 //! Which unordered pages need no order: the rows are only counted, there is one row, or the batch is used up.
 mod counted;
 mod filters;
+mod keys;
 mod named_options;
-mod one_id;
+mod one_row;
 mod tables;
 mod used_up;
 
@@ -15,6 +16,7 @@ use crate::typescript::rules::security_values::{static_key, string_value, unwrap
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use filters::Filtered;
+use std::path::Path;
 use used_up::Page;
 
 const PAGE_STEPS: [&str; 4] = ["limit", "offset", "take", "skip"];
@@ -52,7 +54,7 @@ pub fn is_single_row(steps: &[Step]) -> bool {
 }
 
 /// `isOrderFreeChain`.
-pub fn is_order_free_chain<'s>(scope: &QueryScope<'_, '_, 's>, chain: &QueryChain<'s>, query: Node<'s>) -> bool {
+pub fn is_order_free_chain<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, chain: &QueryChain<'s>, query: Node<'s>) -> bool {
     if chain.names.iter().any(|name| name.as_deref().is_some_and(|name| POSITIONS.contains(&name))) {
         return false;
     }
@@ -62,7 +64,7 @@ pub fn is_order_free_chain<'s>(scope: &QueryScope<'_, '_, 's>, chain: &QueryChai
         table: tables::queried_table(&chain.steps, chain.root),
         single: is_single_row(&chain.steps),
     };
-    (page.single && one_id::chain_fixes_id(&scope.module, chain))
+    (page.single && one_row::chain_fixes_row(scope, path, chain))
         || counted::only_counted(scope.module.scopes, query)
         || used_up::is_used_up_batch(&scope.module, page)
 }
@@ -81,7 +83,7 @@ pub fn is_order_free_find<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>, op
     let steps: Vec<Step> = chain_steps(call).steps.pop().into_iter().collect();
     let table = steps.first().and_then(|step| tables::table_name(Some(step.object)));
     let filtered = Filtered { names: steps.iter().map(|step| step.name.clone()).collect(), steps };
-    (single && one_id::options_fix_id(&scope.module, option_named(options, &["where"])))
+    (single && one_row::options_fix_id(scope, option_named(options, &["where"])))
         || counted::only_counted(scope.module.scopes, call)
         || used_up::is_used_up_batch(&scope.module, Page { query: call, filtered, table, single })
 }
