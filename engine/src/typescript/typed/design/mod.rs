@@ -7,6 +7,7 @@ mod collaborators;
 mod decisions;
 mod documented;
 mod names;
+mod refusal;
 mod script_fields;
 mod sites;
 mod syntax;

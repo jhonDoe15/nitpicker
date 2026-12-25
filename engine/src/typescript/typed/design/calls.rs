@@ -2,6 +2,7 @@
 use super::decisions::decision_facts;
 use super::documented::is_script;
 use super::names::may_name_constant;
+use super::refusal::refuses;
 use super::syntax::*;
 use super::targets::{symbol_of, target_site, value_site};
 use super::uses::{own_field_names, param_facts, param_use_facts, read_facts, returned_field, declared_return_type};
@@ -591,6 +592,9 @@ pub fn callable_fact(cx: &mut Cx, index: usize) -> Found<Value> {
     }
     if bodyless {
         return Ok(fact);
+    }
+    if refuses(&table, root) {
+        fact["refuses"] = json!(true);
     }
     if let Some(forward) = forward_fact(cx, &scope)? {
         fact["forward"] = forward;

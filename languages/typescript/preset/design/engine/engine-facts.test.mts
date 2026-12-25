@@ -2,6 +2,7 @@ import { withJavascriptOracle } from '../../../../../shared/engine/notices/javas
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { nativeCompilerPath } from '../../../adapters/typed-engine/compiler-binary.mts';
+import type { DesignFacts } from '../design-types.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import {
   createProject,
@@ -204,5 +205,16 @@ describe.runIf(hasEngine)('scripts that declare types in documentation comments'
         .split('/')
         .at(-1),
     ).toBe(`case.js ${COMMENTS} that the two compilers read differently`);
+  });
+
+  it('gives the refusals of a TypeScript class on the engine', () => {
+    const source = 'export class Port { send(): void { throw new Error("not supported"); } }';
+    const root = createProject({ files: { 'src/port.ts': source } });
+    roots.push(root);
+    const refusing = (facts: DesignFacts) =>
+      facts.callables.filter((callable) => callable.refuses).map(({ id }) => id);
+
+    vi.stubEnv(SWITCH, 'required');
+    expect(refusing(factsViaEngine(root))).toEqual(['src/port.ts#Port.send']);
   });
 });
