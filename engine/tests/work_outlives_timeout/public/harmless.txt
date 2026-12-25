@@ -451,3 +451,49 @@ export async function flagged(name: string) {
     }
   }
 }
+=== a_client_that_its_module_keeps
+--- src/redis.ts
+import { createClient, type RedisClientType } from 'redis';
+import { withTimeout } from './timeout';
+let client: RedisClientType | null = null;
+const others = new Map<string, RedisClientType>();
+function shared() {
+  if (client) return client;
+  client = createClient();
+  client.on('error', console.warn);
+  return client;
+}
+function named(name: string) {
+  const made = createClient();
+  others.set(name, made);
+  return made;
+}
+export async function connect() {
+  const own = shared();
+  try {
+    await withTimeout(own.connect(), 2_500);
+  } catch (error) {
+    console.warn(error);
+  }
+  return own;
+}
+export async function connectTo(name: string) {
+  const own = named(name);
+  await withTimeout(own.connect(), 2_500);
+  return own;
+}
+export const disconnect = () => client?.quit();
+=== a_client_that_a_helper_only_makes
+--- src/redis.ts
+import { createClient } from 'redis';
+import { withTimeout } from './timeout';
+function made() {
+  const client = createClient();
+  client.on('error', console.warn);
+  return client;
+}
+export async function connect() {
+  const own = made();
+  await withTimeout(own.connect(), 2_500); //~ never-given-back own.connect
+  return own;
+}

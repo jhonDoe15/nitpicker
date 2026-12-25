@@ -88,6 +88,32 @@ impl<'w> Case<'_, 'w> {
         )
     }
 
+    /// `client = createClient(); return client;` in a helper: the module still has the client, and can close it.
+    fn is_kept_by_its_maker(&self, made: At<'w>) -> bool {
+        let Some(maker) = made.function() else { return true };
+        if self.work.site.function() == Some(maker) {
+            return false;
+        }
+        let is_outside = |place: At<'w>| place.name().is_none_or(|name| !maker.holds(name.declaration()));
+        let around = made.up();
+        let name = match around.kind() {
+            AstKind::AssignmentExpression(it) if is_outside(around.to(&it.left)) => return true,
+            AstKind::AssignmentExpression(it) => around.to(&it.left).name(),
+            AstKind::VariableDeclarator(it) => it.id.get_binding_identifier().and_then(|bound| around.to(bound).name()),
+            _ => None,
+        };
+        name.is_some_and(|name| {
+            name.uses().into_iter().any(|used| match used.up().kind() {
+                AstKind::AssignmentExpression(it) => {
+                    let set = used.up();
+                    set.to(&it.right).holds(used) && is_outside(set.to(&it.left))
+                }
+                AstKind::CallExpression(_) => matches!(used.up().called(), "set" | "push" | "add"),
+                _ => false,
+            })
+        })
+    }
+
     /// `try { await limited(client.connect()); } catch (error) { failure = error; } client.destroy();`
     fn is_closed_later(&self, made: Name<'w>) -> bool {
         let at = self.wait.at;
@@ -118,6 +144,7 @@ impl<'w> Case<'_, 'w> {
             .is_some_and(|options| self.world.property(options, "connectionTimeoutMillis").is_some());
         is_local
             && !self.is_kept(name)
+            && !self.is_kept_by_its_maker(thing.made)
             && !self.is_closed_later(name)
             && !limited
             && self.makes_transport()

@@ -69,6 +69,8 @@ cases! {
     a_log_line_that_is_written_again
     a_batch_that_each_turn_fills_anew
     a_list_that_each_try_fills_with_the_same
+    a_client_that_its_module_keeps
+    a_client_that_a_helper_only_makes
 }
 
 cases! {
