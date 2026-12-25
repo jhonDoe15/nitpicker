@@ -6,7 +6,7 @@ use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::resolve::forget_references;
 use crate::typescript::rules::runtime::processes::timeouts::deadline::{lacks_deadline, options_argument};
 use crate::typescript::rules::runtime::processes::timeouts::keys::member_name;
-use crate::typescript::rules::support::fixes::{Datum, Fixes, Suggestion};
+use crate::typescript::rules::support::fixes::{Fixes, Suggestion};
 use crate::typescript::rules::support::scope::{Def, DefKind};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, imported_callee_name, module_bindings};
@@ -63,7 +63,7 @@ fn report_missing(context: &mut Context) {
             continue;
         }
         let edits: Vec<_> = process_timeout_fix(context, call, &method, timeout, options).into_iter().collect();
-        let data = vec![("ms".to_string(), Datum::Text(timeout.to_string()))];
+        let data = vec![("ms".to_string(), timeout.to_string())];
         let suggest = if edits.is_empty() { Vec::new() } else { vec![Suggestion { message_id: "addTimeout".into(), data: Some(data), edits }] };
         found.push((call, method, Fixes { fix: Vec::new(), suggest }));
     }

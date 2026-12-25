@@ -1,6 +1,7 @@
 //! ParametersButNotParameterized, TestParametersNotInitialized and TestExceptionChecker: JUnit 4 runners and `@Test(expected = ...)`.
 use crate::engine::nodes::java_kinds::Tag;
-use super::annotation_args::{annotation_arguments, annotation_value};
+use crate::java::helpers::arguments;
+use super::annotation_args::annotation_value;
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
 use super::inject_checks::{annotation_class, annotations_of};
@@ -103,7 +104,7 @@ fn delete_expected<'t>(context: &Context, method: Node<'t>, fix: &mut Fix) -> Op
         if annotation_class(context, annotation).as_deref() != Some("org.junit.Test") {
             continue;
         }
-        let arguments = annotation_arguments(annotation);
+        let arguments = arguments(annotation);
         for (at, argument) in arguments.iter().enumerate() {
             let key = argument.child_by_field_name("key").filter(|_| argument.kind() == "element_value_pair");
             if key.is_none_or(|key| context.text(key) != "expected") {

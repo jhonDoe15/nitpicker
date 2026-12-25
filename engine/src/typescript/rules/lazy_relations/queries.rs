@@ -1,8 +1,9 @@
 //! `originQuery` and `isFetched`: the TypeORM query a loop's items come from (`find`, `findBy`, a query
 //! builder's `getMany`), and whether that query already loads a relation (`relations`, a join).
+use crate::typescript::rules::support::nodes::{enclosing_function, name_of};
 use super::schema::typeorm_declaration;
 use crate::typescript::rules::effects::views::At;
-use crate::typescript::rules::held_scopes::estree_calls::{call_view, is_function};
+use crate::typescript::rules::held_scopes::estree_calls::call_view;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::typed::types::Types;
@@ -19,14 +20,6 @@ pub struct QueryOrigin<'v> {
     pub options: usize,
 }
 
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
-
-fn nearest_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| is_function(*ancestor))
-}
-
 /// `awaited`: the argument of an `await`, or the node.
 pub fn awaited(node: Node) -> Option<Node> {
     if node.is("AwaitExpression") { node.node("argument") } else { Some(node) }
@@ -38,7 +31,7 @@ fn constant_query<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>, lp: Node<'v
     let definitions = scopes.defs(variable);
     let [definition] = definitions.as_slice() else { return None };
     let rewritten = scopes.references(variable).iter().any(|reference| reference.write && reference.identifier != definition.name);
-    if definition.kind != DefKind::Variable || rewritten || nearest_function(definition.node) != nearest_function(lp) {
+    if definition.kind != DefKind::Variable || rewritten || enclosing_function(definition.node) != enclosing_function(lp) {
         return None;
     }
     awaited(definition.node.node("init")?)

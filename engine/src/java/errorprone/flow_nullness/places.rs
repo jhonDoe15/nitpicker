@@ -1,5 +1,6 @@
 //! What the Checker Framework's flow graph adds around a node, shared by the nullness analyses that run on it:
 //! the unboxing a place forces, and the exceptions a step can throw with the handlers they reach.
+pub(crate) use crate::java::helpers::arguments;
 use super::super::Context;
 use crate::engine::source::{named_children, parent};
 use crate::java::flow::cfg::{self, unwrap};
@@ -24,11 +25,6 @@ pub fn boxed(context: &Context, node: Node) -> bool {
 
 fn primitive_name(kind: Option<Node>) -> bool {
     kind.is_some_and(|kind| matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type"))
-}
-
-pub(crate) fn arguments(call: Node) -> Vec<Node> {
-    let list: Vec<Node> = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    list.into_iter().filter(|argument| !argument.kind().ends_with("comment")).collect()
 }
 
 /// Whether an expression has type `String`: `+` then joins text.

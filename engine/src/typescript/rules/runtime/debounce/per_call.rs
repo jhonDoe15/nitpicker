@@ -1,5 +1,6 @@
 //! `no-per-call-debounce`: a debounced or throttled function created per call or per render, so nothing is
 //! debounced. Ported from `no-per-call-debounce.mts`.
+use crate::typescript::rules::support::nodes::is_called;
 use super::calls::debounce_name;
 use crate::typescript::rules::runtime::lifecycles::close::function_name;
 use crate::typescript::rules::runtime::lifecycles::per_item::is_one_time_name;
@@ -89,10 +90,6 @@ fn invoked_locally<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> bool {
         })
 }
 
-fn immediately_invoked(call: Node) -> bool {
-    call.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(call))
-}
-
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
@@ -101,7 +98,7 @@ pub fn check(context: &mut Context) {
         if nearest_function(call).is_none() || returned(call) {
             continue;
         }
-        let per_call = immediately_invoked(call)
+        let per_call = is_called(call)
             || match react_component(call) {
                 None => per_call_in_class(call) || invoked_locally(scopes, call),
                 Some(component) => !kept_by_hook(call, component),

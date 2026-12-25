@@ -7,6 +7,8 @@ mod skeleton;
 #[cfg(test)]
 mod tests;
 
+use crate::typescript::strings::is_space;
+
 /// One element of a parsed message, with the fields the rules read.
 #[derive(Debug, PartialEq)]
 pub enum Element {
@@ -60,12 +62,6 @@ fn in_key_order(options: &[Choice]) -> Vec<&Choice> {
 fn array_index(key: &str) -> Option<u64> {
     let canonical = key == "0" || (!key.starts_with('0') && !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_digit()));
     canonical.then(|| key.parse::<u64>().ok()).flatten().filter(|index| *index < u64::from(u32::MAX))
-}
-
-/// `\s` of a JavaScript regular expression, the characters `trim` removes.
-pub fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}')
-        || matches!(character, '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
 }
 
 /// Unicode `Pattern_White_Space`, which the parser skips between tokens and splits number skeletons on.
@@ -371,7 +367,7 @@ impl Parser {
         if self.bump_if(",") {
             self.bump_space();
             let written = self.simple_style()?;
-            let trimmed = written.trim_end_matches(is_js_space);
+            let trimmed = written.trim_end_matches(is_space);
             if trimmed.is_empty() {
                 return failure("EXPECT_ARGUMENT_STYLE");
             }
@@ -379,7 +375,7 @@ impl Parser {
         }
         self.argument_close()?;
         if let Some(skeleton) = style.as_deref().and_then(|written| written.strip_prefix("::")) {
-            let skeleton = skeleton.trim_start_matches(is_js_space);
+            let skeleton = skeleton.trim_start_matches(is_space);
             if kind == Format::Number {
                 skeleton::number(skeleton)?;
             } else if skeleton.is_empty() {

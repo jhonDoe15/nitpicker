@@ -23,11 +23,6 @@ pub struct Scopes {
 }
 
 impl Scopes {
-    /// The hint of the binding an identifier reads, `Unknown` if it reads none.
-    pub fn hint_read_by(&self, node: u32) -> Hint {
-        self.reads.get(&node).map_or(Hint::Unknown, |at| self.list[*at].hint.clone())
-    }
-
     /// The binding a name read at a byte refers to: the last declared whose scope holds the byte.
     fn visible(&self, name: &str, byte: usize) -> Option<usize> {
         let mut declared = self.by_name.get(name)?.iter().rev().copied();

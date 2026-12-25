@@ -4,7 +4,7 @@ use super::queries::QueryOrigin;
 use super::schema::Relation;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::edits::{adding_property, appending_argument, has_comment_in, is_plain_object, key_name, text_of};
-use crate::typescript::rules::support::fixes::{Datum, Edit, Fixes, Suggestion};
+use crate::typescript::rules::support::fixes::{Edit, Fixes, Suggestion};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -99,6 +99,6 @@ fn relation_edit(context: &Context, query: &QueryOrigin, relation: &Relation) ->
 /// The `addRelation` suggestion, with the report's `data` the plugin passes along (its text values only).
 pub fn add_relation(context: &Context, query: &QueryOrigin, relation: &Relation, data: &[(&str, &str)]) -> Fixes {
     let Some(edit) = relation_edit(context, query, relation) else { return Fixes::default() };
-    let data = data.iter().map(|(key, value)| (key.to_string(), Datum::Text(value.to_string()))).collect();
+    let data = data.iter().map(|(key, value)| (key.to_string(), value.to_string())).collect();
     Fixes { fix: Vec::new(), suggest: vec![Suggestion { message_id: "addRelation".into(), data: Some(data), edits: vec![edit] }] }
 }

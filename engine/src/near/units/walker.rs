@@ -1,7 +1,7 @@
 //! The one tree-sitter walker of the near-duplicate units: it reads a language's `Grammar` table, and a language's
 //! `Hooks` answer the few node kinds a table cannot describe.
-use super::grammar::{Fold, Grammar, Part, Shape, Value};
-use super::tree::{TreeNode, none, short_text};
+use super::grammar::{Grammar, Part, Shape, Value};
+use super::tree::{TreeNode, none};
 use super::{Unit, UnitNames, token_count};
 use crate::engine::source::{SourceFile, children, named_children, walk};
 use std::collections::HashSet;
@@ -76,13 +76,9 @@ impl Walker<'_> {
         super::tree::valued(kind, value, node, children)
     }
 
-    /// The source text of `node`, folded as the grammar folds it.
+    /// The source text of `node` with every run of white space folded to one space.
     pub fn text(&self, node: Node) -> String {
-        let text = self.file.text_of(node);
-        match self.grammar.fold {
-            Fold::Words => text.split_whitespace().collect::<Vec<_>>().join(" "),
-            Fold::Runs => super::tree::flat(text),
-        }
+        self.file.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
     pub fn opaque(&self, kind: &'static str, node: Node) -> TreeNode {
@@ -94,10 +90,7 @@ impl Walker<'_> {
     /// `tree` with the start of the source text of `node`.
     pub fn snippet(&self, mut tree: TreeNode, node: Node) -> TreeNode {
         let length = self.grammar.snippet;
-        tree.text = Some(match self.grammar.fold {
-            Fold::Words => self.text(node).chars().take(length).collect(),
-            Fold::Runs => short_text(self.file.text_of(node), length),
-        });
+        tree.text = Some(self.text(node).chars().take(length).collect());
         tree
     }
 
@@ -134,11 +127,8 @@ impl Walker<'_> {
         let nth = |list: Vec<Node>, at: usize| list.get(at).map_or_else(none, |child| self.expression(*child));
         vec![match part {
             Part::Field(field) => self.field(node, field),
-            Part::Body(field) => self.body(node, field),
-            Part::Type(field) => self.type_of(node, field),
             Part::Child(at) => nth(self.kids(node), *at),
             Part::This => self.at("this", node, Vec::new()),
-            Part::Absent => none(),
             Part::Each(field) => return node.child_by_field_name(field).map(|list| self.kids(list).into_iter().map(|kid| self.expression(kid)).collect()).unwrap_or_default(),
         }]
     }

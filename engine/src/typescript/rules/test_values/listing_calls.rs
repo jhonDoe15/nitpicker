@@ -1,5 +1,6 @@
 //! `listing-calls.mts` of `no-listing-order-in-assertions`: the directory listing and glob calls of `fs`, `glob`,
 //! `fast-glob` and `globby` a file imports or requires, and the mocks that replace them.
+use crate::typescript::rules::support::nodes::{literal_text, name_of};
 use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_quality::test_calls::chain_of;
@@ -49,10 +50,6 @@ fn lists(kind: Kind, name: Option<&str>) -> bool {
     name.is_some_and(|name| listing_names(kind).contains(&name))
 }
 
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
-
 fn add_import(bindings: &mut ListingBindings, statement: Node) {
     let source = statement.node("source").and_then(|source| source.text("value")).unwrap_or_default();
     let Some(kind) = module_kind(&source).filter(|_| statement.text("importKind").as_deref() != Some("type")) else { return };
@@ -99,11 +96,6 @@ fn add_require(bindings: &mut ListingBindings, declarator: Node) {
     }
 }
 
-fn string_argument(node: Option<Node>) -> Option<String> {
-    let node = node.filter(|node| node.is("Literal") && matches!(node.get("value"), Value::Text(..)))?;
-    node.text("value").map(|value| value.into_owned())
-}
-
 /// `mocksListing`.
 pub fn mocks_listing(call: Node) -> bool {
     let callee = call.node("callee");
@@ -111,11 +103,11 @@ pub fn mocks_listing(call: Node) -> bool {
     let arguments = call.list("arguments");
     let (first, second) = (arguments.first().copied().flatten(), arguments.get(1).copied().flatten());
     if MOCK_METHODS.contains(&method.as_str()) {
-        let mocked = string_argument(first).unwrap_or_default();
+        let mocked = literal_text(first).unwrap_or_default();
         return module_kind(&mocked).is_some() || MOCKING_MODULES.contains(&mocked.as_str());
     }
     let listed = [Kind::Fs, Kind::FsPromises, Kind::Glob, Kind::FastGlob, Kind::Globby];
-    SPIES.contains(&method.as_str()) && string_argument(second).is_some_and(|name| listed.iter().any(|kind| lists(*kind, Some(&name))))
+    SPIES.contains(&method.as_str()) && literal_text(second).is_some_and(|name| listed.iter().any(|kind| lists(*kind, Some(&name))))
 }
 
 /// `listingBindings`.

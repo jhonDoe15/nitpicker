@@ -2,7 +2,7 @@
 use super::clients::{AXIOS, Found, axios_position};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::edits::{adding_property, appending_argument, is_plain_object, key_name};
-use crate::typescript::rules::support::fixes::{Datum, Edit, Fixes, Suggestion};
+use crate::typescript::rules::support::fixes::{Edit, Fixes, Suggestion};
 use crate::typescript::rules::support::view::Node;
 
 const TIMEOUT_MS: &str = "10000";
@@ -42,6 +42,6 @@ fn http_timeout_fix(context: &Context, call: Node, found: &Found) -> Option<Edit
 /// The `addTimeout` suggestion, when the call takes one.
 pub fn timeout_suggestion(context: &Context, call: Node, found: &Found) -> Fixes {
     let edit = http_timeout_fix(context, call, found);
-    let suggest = edit.map(|edit| Suggestion { message_id: "addTimeout".into(), data: Some(vec![("ms".into(), Datum::Text(TIMEOUT_MS.into()))]), edits: vec![edit] });
+    let suggest = edit.map(|edit| Suggestion { message_id: "addTimeout".into(), data: Some(vec![("ms".into(), TIMEOUT_MS.into())]), edits: vec![edit] });
     Fixes { fix: Vec::new(), suggest: suggest.into_iter().collect() }
 }

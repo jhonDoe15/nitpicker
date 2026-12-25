@@ -30,7 +30,7 @@ fn rows(version: &str) -> BTreeMap<Row, String> {
         .arg(&out)
         .arg("--classes")
         .arg(fixtures.join("errorprone-lombok-shared-classes"))
-        .env("NP_NULLAWAY_PACKAGES", "old")
+        .args(["--nullaway-packages", "old"])
         .status()
         .expect("engine runs");
     assert!(status.success());

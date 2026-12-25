@@ -1,7 +1,7 @@
 //! The class path entries a process has listed. A process that answers one Java request lists each entry for it and
-//! drops the listing with the request's index. A process that answers several (`java-requests`) keeps each listing,
-//! keyed by the entry's canonical path, size and modification time, and so lists, reads, parses and scans each class
-//! file of an entry once for all its requests. Each request still builds its own index over the listings, in the order
+//! drops the listing with the request's index. A process that answers several (a visit of Java lenses, a build
+//! session) keeps each listing, keyed by the entry's canonical path, size and modification time, and so lists, reads,
+//! parses and scans each class file of an entry once for all its requests. Each request still builds its own index over the listings, in the order
 //! of its own class path, so two requests whose class paths hold a class in a different order each find their own.
 //! A build session (`engine::session`) keeps the listings between its units and drops the ones used longest ago,
 //! outside the JDK and not named by a unit running or waiting, when its memory budget runs short (`evict`).
@@ -163,15 +163,6 @@ pub(super) fn listed(path: &Path, kind: Kind, jdk: bool, list: impl FnOnce() -> 
     kept.clock += 1;
     let used = kept.clock;
     kept.kept.entry(key).or_insert(Kept { listed, jdk, used }).listed.clone()
-}
-
-/// Drops the kept entries outside the JDK whose canonical path is not among `named`.
-pub fn retain(named: &HashSet<PathBuf>) {
-    let Some(store) = STORE.get() else { return };
-    let mut store = store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let before = store.kept.len();
-    store.kept.retain(|key, kept| kept.jdk || named.contains(&key.path));
-    store.dropped += before - store.kept.len();
 }
 
 /// The store's totals: entries listed, listings reused, entries dropped, entries kept now.

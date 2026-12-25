@@ -1,6 +1,6 @@
 //! `comparator-outcomes.mts`: the values a sort comparator returns and the branches it chooses between.
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, is_function, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 
 pub struct Comparator<'v> {
     pub function: Node<'v>,
@@ -13,12 +13,6 @@ pub struct Branch<'v> {
     pub outcome: Option<Node<'v>>,
     pub otherwise: Option<Node<'v>>,
     pub node: Node<'v>,
-}
-
-const FUNCTIONS: &[&str] = &["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
-
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
 }
 
 pub fn comparator_of(function: Node<'_>) -> Option<Comparator<'_>> {

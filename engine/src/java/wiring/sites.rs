@@ -1,4 +1,5 @@
 //! The places in instance methods that build or read the ambient form of a handed-in collaborator.
+use crate::java::helpers::arguments;
 use super::handed::{Handed, Kind};
 use super::{ID, absent, time};
 use crate::engine::finding::Finding;
@@ -108,11 +109,6 @@ fn made_by_factory(file: &SourceFile, node: Node) -> bool {
         current = parent(up);
     }
     false
-}
-
-fn arguments(call: Node) -> Vec<Node> {
-    let list = call.child_by_field_name("arguments");
-    list.map(|list| children(list).into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")).collect()).unwrap_or_default()
 }
 
 fn site(file: &SourceFile, resolver: &Resolver, node: Node) -> Option<Site> {

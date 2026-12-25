@@ -31,6 +31,7 @@
 //!   its statements. One finding per method and type, `may fail to close <type>`.
 //!
 //! Not followed: initializer blocks and field initializers (a method of its own for SpotBugs).
+use crate::java::helpers::arguments;
 use super::super::{Context, names, place};
 use super::flow::{Event, Keys, Resource, leaks};
 use crate::engine::source::{ancestor, named_children, parent, walk};
@@ -133,10 +134,6 @@ fn holder(node: Node) -> Node {
         top = up;
     }
     top
-}
-
-fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 impl Streams {

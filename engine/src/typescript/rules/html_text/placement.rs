@@ -1,6 +1,7 @@
 //! `isPlacedInMarkup` for every value of a fragment in one pass each way, so a long `+` chain costs its length once
 //! instead of once per value.
-use super::parts::{Fragment, Part, is_js_space};
+use crate::typescript::strings::is_space;
+use super::parts::{Fragment, Part};
 use crate::typescript::rules::support::view::Node;
 
 /// Whether a run of text, trimmed, holds a newline, `=`, `;`, `{` or `}`, fed one character at a time in either
@@ -18,7 +19,7 @@ impl Run {
         if matches!(character, '=' | ';' | '{' | '}') {
             self.marked = true;
         }
-        if !is_js_space(character) {
+        if !is_space(character) {
             self.seen_text = true;
             self.inner_newline |= self.newline_after_text;
         } else if character == '\n' && self.seen_text {

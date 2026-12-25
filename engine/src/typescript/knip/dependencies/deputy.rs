@@ -42,7 +42,7 @@ pub(super) struct Deputy<'m> {
 
 impl<'m> Deputy<'m> {
     pub(super) fn new(dir: &Path, manifest: &'m Manifest) -> Result<Deputy<'m>, Hand> {
-        let names = installed::package_names(&manifest.json, false).map_err(|reason| vec![reason])?;
+        let names = installed::package_names(&manifest.json).map_err(|reason| vec![reason])?;
         let installed = installed::read(dir, &names).map_err(|reason| vec![reason])?;
         Ok(Deputy { manifest, installed, referenced: BTreeSet::new() })
     }

@@ -1,5 +1,6 @@
 //! Triple-slash directives as the TypeScript parser reads them from the comments before the first token:
 //! `/// <reference path>` files, then `/// <reference types>` packages, then `/// <amd-dependency path>` modules.
+use crate::typescript::types::text::is_line_break;
 use regex::Regex;
 use std::sync::OnceLock;
 
@@ -67,10 +68,6 @@ fn directive(comment: &str) -> Result<Option<Directive>, String> {
 fn is_space(character: char) -> bool {
     matches!(character, '\t' | '\u{b}' | '\u{c}' | ' ' | '\u{a0}' | '\u{feff}' | '\u{85}' | '\u{1680}' | '\u{2000}'..='\u{200b}')
         || matches!(character, '\u{202f}' | '\u{205f}' | '\u{3000}')
-}
-
-fn is_line_break(character: char) -> bool {
-    matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
 /// The single-line comments among the comments that come before the first token, after a `#!` line.

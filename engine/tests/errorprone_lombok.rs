@@ -61,14 +61,14 @@ fn rows_of(fixture: &str, with_classes: bool) -> BTreeMap<Row, usize> {
     rows_with(fixture, with_classes, &[])
 }
 
-fn rows_with(fixture: &str, with_classes: bool, variables: &[(&str, &str)]) -> BTreeMap<Row, usize> {
+fn rows_with(fixture: &str, with_classes: bool, settings: &[&str]) -> BTreeMap<Row, usize> {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures");
     let source = fixtures.join(fixture);
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-{}-{run}.json", std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(&source).args(["--format", "legacy", "--rules", "_ErrorProne", "--lombok", "--out"]).arg(&out).envs(variables.iter().copied());
+    command.arg(&source).args(["--format", "legacy", "--rules", "_ErrorProne", "--lombok", "--out"]).arg(&out).args(settings);
     if with_classes {
         command.arg("--classes").arg(fixtures.join(format!("{fixture}-classes")));
     }
@@ -107,7 +107,7 @@ fn nothing_is_reported_where_only_lombok_generated_code_sits() {
 
 #[test]
 fn error_prone_checks_see_the_members_lombok_wrote_into_the_class_files() {
-    let found = rows_with("errorprone-lombok-members", true, &[("NP_NULLAWAY_PACKAGES", "crew")]);
+    let found = rows_with("errorprone-lombok-members", true, &["--nullaway-packages", "crew"]);
     assert_eq!(found, expected("errorprone-lombok-members"));
 }
 
@@ -204,14 +204,14 @@ fn without_the_class_files_a_documented_field_with_accessors_is_listed() {
 
 #[test]
 fn null_away_reads_the_accessors_and_constructors_lombok_wrote() {
-    let found = rows_with("errorprone-lombok-nullaway", true, &[("NP_NULLAWAY_PACKAGES", "shop")]);
+    let found = rows_with("errorprone-lombok-nullaway", true, &["--nullaway-packages", "shop"]);
     let compared: BTreeMap<Row, usize> = found.into_iter().filter(|(row, _)| row.1 != "StringConcatToTextBlock").collect();
     assert_eq!(compared, expected("errorprone-lombok-nullaway"));
 }
 
 #[test]
 fn written_builder_classes_lombok_fills_in_resolve_or_go_back_to_error_prone() {
-    let found = rows_with("errorprone-lombok-builders", true, &[("NP_NULLAWAY_PACKAGES", "kit")]);
+    let found = rows_with("errorprone-lombok-builders", true, &["--nullaway-packages", "kit"]);
     let handed: Vec<(&str, u64)> = found.keys().filter(|row| row.1 == "_HandBack").map(|row| (row.0.as_str(), row.2)).collect();
     assert_eq!(handed, [("kit/Existing.java", 1), ("kit/Tagged.java", 1)]);
     let compared: BTreeMap<Row, usize> = found.into_iter().filter(|(row, _)| row.1 != "_HandBack").collect();

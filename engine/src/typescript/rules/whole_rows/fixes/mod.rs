@@ -5,7 +5,7 @@ mod tests;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::edits::{adding_property, appending_argument, has_comment_in, is_plain_object, key_name};
-use crate::typescript::rules::support::fixes::{Datum, Edit, Fixes, Suggestion};
+use crate::typescript::rules::support::fixes::{Edit, Fixes, Suggestion};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::rows::PRISMA;
 use crate::typescript::rules::typed::types::Types;
@@ -60,7 +60,7 @@ pub fn existence_fix(context: &Context, types: &RefCell<Types>, existence: Exist
         return Fixes::default();
     }
     let suggestion = match prisma_select(context, types, call, existence.awaited) {
-        Some((field, edit)) => Some(Suggestion { message_id: "selectOneField".into(), data: Some(vec![("field".into(), Datum::Text(field))]), edits: vec![edit] }),
+        Some((field, edit)) => Some(Suggestion { message_id: "selectOneField".into(), data: Some(vec![("field".into(), field)]), edits: vec![edit] }),
         None => exists::typeorm_exists(context, types, existence, call).map(|edits| Suggestion { message_id: "useExists".into(), data: Some(Vec::new()), edits }),
     };
     Fixes { fix: Vec::new(), suggest: suggestion.into_iter().collect() }

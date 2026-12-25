@@ -1,8 +1,7 @@
 //! The calls between two attempts that change nothing the retry depends on: logging, waiting and counting.
 use crate::typescript::rules::client_retries::File;
-use crate::typescript::rules::client_retries::built_clients::{
-    called_name, is_empty_value, is_function, method_of, resolve_function,
-};
+use crate::typescript::rules::client_retries::built_clients::{called_name, is_empty_value, method_of, resolve_function};
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::retry_loops::descendants;
 use crate::typescript::rules::writes::syntax::unwrapped;

@@ -3,6 +3,7 @@
 //! serializable. Code of lambdas and of classes declared inside counts, as they reach the outer instance through it.
 use super::super::Context;
 use crate::engine::source::{ancestor, children, named_children, parent};
+use crate::java::helpers::class_body;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::flag;
 use crate::java::types::scope::{TYPE_DECLARATIONS, enclosing_types};
@@ -30,7 +31,7 @@ pub fn keeps_outer(context: &Context, own: &str, class: Node) -> bool {
     if context.resolver.index.is_subtype(own, "java.io.Serializable") {
         return true;
     }
-    let Some(body) = super::body_of(class) else { return false };
+    let Some(body) = class_body(class) else { return false };
     let mut stack: Vec<Node> = Vec::new();
     for member in children(body) {
         if member.kind().ends_with("constructor_declaration") {
@@ -52,7 +53,7 @@ pub fn keeps_outer(context: &Context, own: &str, class: Node) -> bool {
 
 /// Whether any code of the class, its constructors' own code included, uses the outer instance.
 pub fn uses_outer_anywhere(context: &Context, own: &str, class: Node) -> bool {
-    let Some(body) = super::body_of(class) else { return false };
+    let Some(body) = class_body(class) else { return false };
     let nest = outers(context, own, class);
     let outside = |name: &str| nest.iter().any(|outer| outer == name);
     let mut stack = named_children(body);

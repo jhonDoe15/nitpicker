@@ -1,14 +1,11 @@
 //! `fixed-sources.mts`: whether a scanned collection is set up once and never changed afterwards.
 use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 const MUTATORS: &[&str] = &["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "set", "add", "delete", "clear"];
 const VIEWS: &[&str] = &["values", "keys", "entries"];
-
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
 
 fn written_out(value: Option<Node>) -> bool {
     let Some(value) = value else { return false };

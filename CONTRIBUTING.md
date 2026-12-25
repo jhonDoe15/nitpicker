@@ -437,11 +437,13 @@ branches that CI knows are run. The required `self-gate` check also fails
 when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
 
 Before a pull request merges into `integration`, `npm run check:coverage` checks its branch coverage
-and CRAP locally. It runs the tests in the folders of the changed source files, plus the changed
-tests, then judges what the change adds or edits, which takes a minute or two on four cores. As in
+and CRAP locally. It first fails when a file that `npm run gen:rules` or `npm run gen:checks` writes
+is out of date, so merge `integration` before you run it, and run it for a rule or workflow change in
+any file type. It then runs the tests in the folders of the changed source files, plus the changed tests, and
+judges what the change adds or edits, which takes a minute or two on four cores. As in
 CI, an unrun line that adds no branch is not a finding. A branch that only other tests reach reads as
 uncovered: test it beside the code, in the cheapest layer that works, or name those test files after
-the base: `npm run check:coverage -- origin/integration <test files>`. It covers TypeScript and
+the base: `npm run check:coverage -- origin/integration <test files>`. Coverage is for TypeScript and
 JavaScript only, and does not see what deleting tests leaves uncovered. Build the engine first, as
 for `npm run check`.
 
