@@ -6,7 +6,7 @@ import {
   sourceFile,
   springFindings,
   type Loose,
-} from '../../spring-test-facts.mts';
+} from '../../test-support/spring-test-facts.mts';
 import { FOREIGN_KEY_RULES } from './foreign-keys.mts';
 
 const JPA = { path: 'jakarta.persistence', all: true };
