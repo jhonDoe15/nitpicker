@@ -17,7 +17,7 @@ type HandBack = {
 
 const REPORT_ONLY = new Set(['schemaVersion', 'engine', 'command', 'handBacks']);
 
-/** Whether the engine wrote its findings report (`spec/engine-report.schema.json`), not `--format legacy` output. */
+/** Whether the engine wrote its findings report (`spec/engine-report.schema.json`). */
 export function isEngineReport(value: unknown): boolean {
   const version = fieldOf(value, 'schemaVersion');
   if (version === undefined) {
@@ -29,6 +29,12 @@ export function isEngineReport(value: unknown): boolean {
     );
   }
   return true;
+}
+
+function requireReport(value: unknown): void {
+  if (!isEngineReport(value)) {
+    throw new TypeError('nitpicker-engine wrote no findings report');
+  }
 }
 
 function handBacksOf(report: unknown): HandBack[] {
@@ -70,10 +76,8 @@ function lintRow(finding: unknown): unknown[] {
 }
 
 /** The rows of a `typescript-lint` report: one per finding, then a marker row per file handed back. */
-export function lintRows(report: unknown): unknown {
-  if (!isEngineReport(report)) {
-    return report;
-  }
+export function lintRows(report: unknown): unknown[][] {
+  requireReport(report);
   return [
     ...listOf(fieldOf(report, 'findings')).map(lintRow),
     ...handBacksOf(report).map(handBackRow),
@@ -92,9 +96,7 @@ function javaFinding(finding: unknown): Fields {
  * `syntaxErrorFiles`.
  */
 export function javaReport(report: unknown): unknown {
-  if (!isEngineReport(report)) {
-    return report;
-  }
+  requireReport(report);
   const handBacks = handBacksOf(report);
   const unread = handBacks.filter(({ reason }) => reason === UNPARSED).map(({ file }) => file);
   const notAnswered = handBacks
@@ -104,7 +106,6 @@ export function javaReport(report: unknown): unknown {
   const rest = Object.entries(fieldsOf(report)).filter(([key]) => !REPORT_ONLY.has(key));
   return {
     ...Object.fromEntries(rest),
-    filesWithSyntaxErrors: unread.length,
     syntaxErrorFiles: unread,
     findings: [...listOf(fieldOf(report, 'findings')).map(javaFinding), ...notAnswered],
   };

@@ -101,9 +101,6 @@ pub fn run(rest: &[String]) {
     let result = engine::runner::run_read(&paths, &Rust, only, min_tokens, &options, |at| files[at].file());
     let shown = |path: &str| given.files.iter().find(|(read, _)| read == path).map_or(path.to_string(), |(_, shown)| shown.clone());
     let format = report::Format::given();
-    if format == report::Format::Legacy {
-        args::fail("rust: --format is json or sarif");
-    }
     let mut hand_backs = report::HandBacks::default();
     for file in &result.broken_files {
         hand_backs.add(&shown(file), [report::EVERY_RULE.to_string()], Reason::Unparsed, None);

@@ -130,6 +130,8 @@ public final class Reports {
 type Module = {
   readonly sources: Readonly<Record<string, string>>;
   readonly libraries: boolean;
+  readonly plugin?: string;
+  readonly dependencies?: string;
 };
 
 const GUARDED = `package demo;
@@ -154,12 +156,51 @@ const GUARDED_MODULE: Module = {
   sources: { 'src/main/java/demo/Guarded.java': GUARDED },
   libraries: false,
 };
+const SAVED = `package demo;
+
+import java.io.Serializable;
+
+public final class Saved implements Serializable {
+  private static final long serialVersionUID = 1L;
+  private final Tags tags;
+
+  public Saved() {
+    this.tags = new Tags(new String[] {"a"});
+  }
+
+  public int count() {
+    return tags.getNames().length;
+  }
+}
+`;
+const JAVA_COMPILED_BY_GROOVY: Module = {
+  sources: {
+    'src/main/java/demo/Guarded.java': GUARDED,
+    'src/main/groovy/demo/Joint.java': GUARDED.replaceAll('Guarded', 'Joint'),
+    'src/main/groovy/demo/Names.groovy': 'package demo\n\nclass Names {}\n',
+  },
+  libraries: false,
+  plugin: "id 'groovy'",
+  dependencies: 'dependencies { implementation localGroovy() }\n',
+};
+const KOTLIN_NEXT_TO_JAVA: Module = {
+  sources: {
+    'src/main/java/demo/Guarded.java': GUARDED,
+    'src/main/java/demo/Saved.java': SAVED,
+    'src/main/kotlin/demo/Tags.kt': 'package demo\n\nclass Tags(val names: Array<String>)\n',
+  },
+  libraries: false,
+  plugin: "id 'org.jetbrains.kotlin.jvm' version '2.2.21'",
+};
 const SQL_MODULE: Module = {
   sources: { 'src/main/java/demo/Lookup.java': LOOKUP, 'src/main/java/demo/Reports.java': REPORTS },
   libraries: true,
 };
 
-function projectOf(build: Build, { sources, libraries }: Module): string {
+function projectOf(
+  build: Build,
+  { sources, libraries, plugin = '', dependencies = '' }: Module,
+): string {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-spotbugs-skip-'));
   temporary.push(root);
   if (build === 'maven') {
@@ -171,7 +212,7 @@ function projectOf(build: Build, { sources, libraries }: Module): string {
     writeFileSync(path.join(root, 'settings.gradle'), "rootProject.name = 'skip'\n");
     writeFileSync(
       path.join(root, 'build.gradle'),
-      `plugins { id 'java' }\nrepositories { mavenCentral() }\n${libraries ? GRADLE_LIBRARIES : ''}`,
+      `plugins { id 'java'\n${plugin} }\nrepositories { mavenCentral() }\n${libraries ? GRADLE_LIBRARIES : dependencies}`,
     );
   }
   for (const [name, text] of Object.entries(sources)) {
@@ -203,6 +244,10 @@ function run(
     )
     .sort();
   return { rows, reports: build === 'maven' ? project : reports };
+}
+
+function places(rows: readonly string[]): string[] {
+  return rows.map((row) => row.split(' ', 2).join(' '));
 }
 
 const NOTICE = 'engine-notice-spotbugs.json';
@@ -273,6 +318,50 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
 
       expect(engine.rows).toEqual(SQL_ROWS);
       expect(without.rows).toEqual([]);
+    }, 180_000);
+  },
+);
+
+describe.skipIf(!(enabled && engineAvailable))(
+  'a Gradle module with another language next to Java',
+  () => {
+    afterAll(() => {
+      for (const directory of temporary) {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    });
+
+    it('gets its Java rows from the engine and starts no SpotBugs', () => {
+      const { rows, reports } = run('gradle', {}, KOTLIN_NEXT_TO_JAVA);
+
+      expect(places(rows)).toEqual([
+        'CT_CONSTRUCTOR_THROW Guarded.java:8',
+        'SE_BAD_FIELD Saved.java:undefined',
+      ]);
+      expect(reportFiles(reports, 'spotbugs-aux-classpath.txt')).toEqual([]);
+      expect(reportFiles(reports, NOTICE)).toEqual([]);
+    }, 180_000);
+
+    it('gets SpotBugs for all its classes when it is asked for', () => {
+      const { rows, reports } = run('gradle', { NITPICKER_SPOTBUGS_JVM: '1' }, KOTLIN_NEXT_TO_JAVA);
+
+      expect(places(rows)).toEqual([
+        'CT_CONSTRUCTOR_THROW Guarded.java:8',
+        'EI_EXPOSE_REP Tags.kt:3',
+        'EI_EXPOSE_REP2 Tags.kt:3',
+        'SE_BAD_FIELD Saved.java:undefined',
+      ]);
+      expect(reportFiles(reports, NOTICE)).toHaveLength(1);
+    }, 180_000);
+
+    it('keeps SpotBugs when the Groovy compiler compiles some of the Java files', () => {
+      const { rows, reports } = run('gradle', {}, JAVA_COMPILED_BY_GROOVY);
+
+      expect(places(rows).filter((place) => place.startsWith('CT_'))).toEqual([
+        'CT_CONSTRUCTOR_THROW Guarded.java:8',
+        'CT_CONSTRUCTOR_THROW Joint.java:8',
+      ]);
+      expect(reportFiles(reports, NOTICE)).toHaveLength(1);
     }, 180_000);
   },
 );

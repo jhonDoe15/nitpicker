@@ -97,7 +97,7 @@ fn each_findings_report_holds_to_the_schema() {
 }
 
 #[test]
-fn sarif_and_legacy_formats_write_the_same_findings() {
+fn the_sarif_format_writes_the_same_findings() {
     let folder = std::env::temp_dir().join(format!("nitpicker-engine-report-formats-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("folder");
     let source = folder.join("A.java");
@@ -105,7 +105,6 @@ fn sarif_and_legacy_formats_write_the_same_findings() {
     let source = source.to_str().expect("path");
     let report: serde_json::Value = serde_json::from_str(&engine(&[source, "--rules", "NeedBraces,SystemOut"])).expect("report");
     let sarif: serde_json::Value = serde_json::from_str(&engine(&[source, "--rules", "NeedBraces,SystemOut", "--format", "sarif"])).expect("sarif");
-    let legacy: serde_json::Value = serde_json::from_str(&engine(&["--format", "legacy", source, "--rules", "NeedBraces,SystemOut"])).expect("legacy");
     let rules = |findings: &serde_json::Value, key: &str| -> Vec<String> {
         let mut rules: Vec<String> = findings.as_array().expect("list").iter().map(|finding| finding[key].as_str().expect("rule").to_string()).collect();
         rules.sort();
@@ -114,8 +113,6 @@ fn sarif_and_legacy_formats_write_the_same_findings() {
     assert_eq!(rules(&report["findings"], "rule"), ["NeedBraces", "SystemOut"]);
     assert_eq!(sarif["version"], "2.1.0");
     assert_eq!(rules(&sarif["runs"][0]["results"], "ruleId"), ["NeedBraces", "SystemOut"]);
-    assert_eq!(rules(&legacy["findings"], "rule"), ["NeedBraces", "SystemOut"]);
-    assert!(legacy.get("schemaVersion").is_none() && legacy["syntaxErrorFiles"].is_array());
     let location = &sarif["runs"][0]["results"][0]["locations"][0]["physicalLocation"];
     assert!(location["artifactLocation"]["uri"].as_str().is_some_and(|uri| uri.starts_with("file:///")), "{location}");
     assert!(location["region"]["startLine"].as_u64().is_some_and(|line| line >= 1));

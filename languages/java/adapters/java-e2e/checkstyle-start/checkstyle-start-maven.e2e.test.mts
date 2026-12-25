@@ -52,6 +52,13 @@ describe.skipIf(!enabled)('Checkstyle in a default Maven run of the legacy parse
     removeCheckstyleFolders(runs);
   });
 
+  it('fails when Checkstyle cannot load a project module', () => {
+    const fixture = withProjectConfig(UNTIDY, 'MemberName', ['NoSuchCheck']);
+    expect(() => {
+      runs.push(checkstyleRun({ maven }, fixture, { ...process.env, NITPICKER_ENGINE: 'off' }));
+    }).toThrow(/NoSuchCheck/u);
+  }, 180_000);
+
   it('never starts: the engine reports the rows, and with the engine off a notice stands in for them', (context) => {
     context.skip(
       findEngine(process.env) === undefined,

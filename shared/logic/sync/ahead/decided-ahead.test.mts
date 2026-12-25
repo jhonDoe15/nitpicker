@@ -96,7 +96,7 @@ describe('decidedAhead', () => {
       ),
     ]).toEqual([
       [['quiet'], ['false']],
-      ['quiet', 'asking', 'asking'],
+      ['quiet', 'asking', 'asking', 'asking'],
       ['run again after the answers are forgotten'],
     ]);
   });
@@ -134,6 +134,46 @@ describe('decidedAhead', () => {
     expect([decidedAhead(run, { decisionWorkers: 2, answerFirst }), handed]).toEqual([
       ['unreachable', ...expected.slice(1)],
       [asked.length],
+    ]);
+  });
+
+  it('hands answerFirst the questions its own answers lead to, and repeats only what they change', () => {
+    const [followUp, opening, stuck] = countQuestions('rounds').map(
+      ([conditions, query]) =>
+        () =>
+          decideSync(conditions, query),
+    );
+    const parts = { settled: {}, stuck: {} };
+    const runs: string[] = [];
+    function run(): Finding[] {
+      const settled = settledAhead(parts.settled, () => {
+        runs.push('settled');
+        return opening?.() === 'true' ? [found(String(followUp?.()))] : [];
+      });
+      const open = settledAhead(parts.stuck, () => {
+        runs.push('stuck');
+        return [found(String(stuck?.()))];
+      });
+      return [...settled, ...open];
+    }
+    const handed: number[] = [];
+    const answers = [['true'], ['unreachable']];
+
+    const findings = decidedAhead(run, {
+      answerFirst(questions) {
+        const round = required(answers[handed.length], 'round');
+        handed.push(questions.length);
+        return round.map((answer, index): [string, unknown] => [
+          required(questions[index], 'question')[0],
+          answer,
+        ]);
+      },
+    });
+
+    expect([identitiesOf(findings), handed, runs]).toEqual([
+      ['unreachable', 'open'],
+      [2, 1],
+      ['settled', 'stuck', 'settled', 'settled', 'settled', 'stuck'],
     ]);
   });
 

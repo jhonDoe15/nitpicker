@@ -68,7 +68,7 @@ fn message(ctx: &Ctx, entry: &Entry, reason: Option<&str>, field: bool, unary: b
 
 fn ignorable_prefix(ctx: &Ctx, unary: u32, check: bool) -> bool {
     !check
-        && ctx.flag(unary, "Prefix")
+        && ctx.flag(unary, "prefix")
         && !ctx.parent(unary).is_some_and(|parent| ctx.is(parent, "ExpressionStatement"))
 }
 

@@ -227,14 +227,15 @@ impl Encoding {
         Ok(self.encoded(root)?.truth)
     }
 
+    /// Every two literals that no arithmetic tells apart: two numbers are kept as two literals only when they differ.
+    pub fn pairs_of_literals(&self) -> impl Iterator<Item = (&Rc<Arith>, &Rc<Arith>)> {
+        let after = |index: usize| self.literals[index + 1..].iter();
+        let every = self.literals.iter().enumerate().flat_map(move |(index, (_, first))| after(index).map(move |(_, second)| (first, second)));
+        every.filter(|(first, second)| !matches!((first.as_ref(), second.as_ref()), (Arith::Constant(_), Arith::Constant(_))))
+    }
+
     /// `Distinct` over every literal: two literals with different text never have the same value.
     pub fn distinct_literals(&self) -> Vec<Rc<Bool>> {
-        let mut facts = Vec::new();
-        for (index, (_, first)) in self.literals.iter().enumerate() {
-            for (_, second) in &self.literals[index + 1..] {
-                facts.push(not(&compared(Compare::Equal, first, second)));
-            }
-        }
-        facts
+        self.pairs_of_literals().map(|(first, second)| not(&compared(Compare::Equal, first, second))).collect()
     }
 }

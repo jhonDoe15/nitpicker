@@ -23,6 +23,7 @@ import {
   type EngineLaunch,
   type EngineStart,
 } from './engine-run.mts';
+import { lintReport } from '../../shared/engine/report/test-support/written-report.mts';
 
 const ENGINE_WAIT_MS = 60_000;
 const HUNG_ENGINE_MS = 3000;
@@ -303,10 +304,12 @@ describe('running the engine', () => {
 
 describe('reading what the engine wrote', () => {
   it('turns rows into findings and rejects anything else', () => {
-    expect(engineFindings([['a.ts', 'nitpicker/x', 3, 5, 'why']])).toEqual([
+    expect(engineFindings(lintReport([['a.ts', 'nitpicker/x', 3, 5, 'why']]))).toEqual([
       { file: 'a.ts', rule: 'nitpicker/x', line: 3, column: 5, message: 'why' },
     ]);
-    expect(() => engineFindings([['a.ts', 'nitpicker/x', '3', 5, 'why']])).toThrow(TypeError);
+    expect(() => engineFindings(lintReport([['a.ts', 'nitpicker/x', '3', 5, 'why']]))).toThrow(
+      TypeError,
+    );
     expect(() => engineFindings({})).toThrow(TypeError);
   });
 
@@ -315,9 +318,8 @@ describe('reading what the engine wrote', () => {
     [['a.ts', 2, 3, 5, 'why']],
     [['a.ts', 'nitpicker/x', 3, '5', 'why']],
     [['a.ts', 'nitpicker/x', 3, 5, 6]],
-    ['a.ts'],
   ])('rejects the row %j, which is not a finding', (row) => {
-    expect(() => engineFindings([row])).toThrow(
+    expect(() => engineFindings(lintReport([row]))).toThrow(
       `nitpicker-engine wrote a row that is not a finding: ${JSON.stringify(row)}`,
     );
   });
@@ -362,9 +364,9 @@ describe('reading what the engine wrote', () => {
 
   it('reads the end and the conditions of a row', () => {
     expect(
-      engineFindings([
-        ['a.ts', 'nitpicker/x', 3, 5, 'why', 4, 1, [['kind', 'value'], ['bare'], []]],
-      ]),
+      engineFindings(
+        lintReport([['a.ts', 'nitpicker/x', 3, 5, 'why', 4, 1, [['kind', 'value'], ['bare'], []]]]),
+      ),
     ).toEqual([
       {
         file: 'a.ts',
@@ -383,10 +385,12 @@ describe('reading what the engine wrote', () => {
   });
 
   it('keeps only the files the engine could parse', () => {
-    const findings = engineFindings([
-      ['a.ts', '!parse', 1, 1, ''],
-      ['b.ts', 'nitpicker/x', 1, 1, 'why'],
-    ]);
+    const findings = engineFindings(
+      lintReport([
+        ['a.ts', '!parse', 1, 1, ''],
+        ['b.ts', 'nitpicker/x', 1, 1, 'why'],
+      ]),
+    );
     expect(parsedFiles(['a.ts', 'b.ts'], findings)).toEqual(['b.ts']);
   });
 

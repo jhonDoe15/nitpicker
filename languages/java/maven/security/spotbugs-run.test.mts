@@ -62,7 +62,8 @@ function engineScript(file: string, marker: string): void {
       "const fs = require('node:fs');",
       "if (process.env.FAKE_ENGINE_FAILS === 'yes') { process.stderr.write('broken'); process.exit(2); }",
       "const unparsed = process.env.FAKE_ENGINE_HANDS_BACK === 'yes' ? ['/src/A.java'] : [];",
-      'fs.writeFileSync(process.argv.at(-1), JSON.stringify({ findings: [], syntaxErrorFiles: unparsed }));',
+      "const handBacks = unparsed.map((file) => ({ file, rules: ['*'], reason: 'unparsed' }));",
+      'fs.writeFileSync(process.argv.at(-1), JSON.stringify({ schemaVersion: 1, findings: [], handBacks }));',
       `fs.writeFileSync(${JSON.stringify(marker)}, 'done');`,
     ].join('\n'),
   );
