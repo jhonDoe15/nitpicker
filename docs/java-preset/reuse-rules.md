@@ -55,7 +55,11 @@ object`. Instance methods are left to the duplicates check, as class methods are
   functions of one name on different receivers are idiomatic Kotlin.
 - **`near-duplicate` on `Object` methods.** Two `equals`, `hashCode` or `toString` methods of different classes that
   differ only in their class names, their own fields and those names inside string literals are not reported: a shared
-  function could not express them.
+  function could not express them. The same fields read through the cast argument (`that.id` next to `id`), the name
+  of that local and a library type written with or without its package (`Objects`, `java.util.Objects`) are no
+  difference either. Some equal lines inside such a method of two classes are not
+  reported, unless they hold a loop, or in `toString` an `if`: that is logic to share. An `equals` that
+  compares a field with another field of the argument is.
 - **`sibling-copy-edit`.** On the head run of a change the runner reads each changed file of the
   base checkout (`--baseline-root`) again, following renames from `--baseline-moves-file`, and
   compares the edited definition with its base copy and its same-named siblings in the module.
