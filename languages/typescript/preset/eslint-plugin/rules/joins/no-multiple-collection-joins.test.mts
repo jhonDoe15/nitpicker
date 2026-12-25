@@ -15,7 +15,8 @@ const MANIFEST = JSON.stringify({ dependencies: { '@mikro-orm/core': '^6.0.0' } 
 const root = ormProject();
 const selectInConfig = ormProject({
   'package.json': MANIFEST,
-  'mikro-orm.config.ts': "export default { loadStrategy: 'select-in' };",
+  'mikro-orm.config.ts':
+    "/* loadStrategy: 'joined' */ export default { loadStrategy: 'select-in' };",
 });
 const CORE = 'node_modules/@mikro-orm/core/package.json';
 const version5 = ormProject({
