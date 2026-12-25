@@ -150,6 +150,24 @@ describe('inspectRepository', () => {
       ['test', { sourceRoots: ['.'], testRoots: ['.'] }],
       ['tests/js', { sourceRoots: ['.'], testRoots: ['.'] }],
     ]);
+    expect(found.projects.map(({ configError }) => configError)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('keeps the test roots a test package sets in its own config', () => {
+    const found = planned({
+      'package.json': '{"workspaces":["test"]}',
+      'test/package.json': '{"name":"test","private":true}',
+      'test/nitpicker.config.json': '{"layout":{"testRoots":["spec"]}}',
+      'test/spec/a.test.ts': 'export {};\n',
+    });
+
+    expect(fieldOf(found.projects[0]?.overlay?.settings, 'layout')).toEqual({
+      sourceRoots: ['.'],
+    });
   });
 
   it('keeps the layout settings a project entry declares next to the derived source roots', () => {
