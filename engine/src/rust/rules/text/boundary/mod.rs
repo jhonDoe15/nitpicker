@@ -12,7 +12,7 @@ pub use lengths::{is_line_start, leads_back, leads_on, moves_on, starts_with};
 
 use crate::rust::rules::support::{View, arguments, callee, declaration, outer_function, receiver};
 use anchors::ascii;
-use anchors::steady::{is_changed, is_same};
+use anchors::steady::{is_changed, is_same, paths};
 
 fn names(view: &View, pattern: u32) -> Vec<u32> {
     view.below(pattern)
@@ -63,7 +63,11 @@ fn starts_base(view: &View, value: u32, base: &str) -> bool {
             Some("map_or") => {
                 let either = arguments(view, value).first().copied();
                 either.is_some_and(|other| starts_base(view, other, base))
-                    && closure_of(view, value).is_some_and(|(_, cut)| starts_base(view, cut, base))
+                    && closure_of(view, value).is_some_and(|(parameters, cut)| {
+                        let mut bound = names(view, parameters).into_iter();
+                        starts_base(view, cut, base)
+                            && !bound.any(|name| paths(base).any(|path| path == view.text(name)))
+                    })
             }
             _ => false,
         },

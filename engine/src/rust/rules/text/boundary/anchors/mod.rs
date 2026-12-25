@@ -8,7 +8,7 @@ pub mod steady;
 
 use super::{closure_of, is_base, is_length, names};
 use crate::rust::rules::support::{View, arguments, callee, declaration, holder_value, receiver};
-use bytes::{Skipped, asks_each_place, byte_iterator, restores_skip, searches_memory};
+use bytes::{Skipped, asks_each_place, byte_iterator, rebased, restores_skip, searches_memory};
 use compared::is_sum;
 use std::cell::Cell;
 use steady::{is_changed, is_same};
@@ -221,6 +221,13 @@ impl Search<'_, '_> {
         }
     }
 
+    /// What a closure gives, when it has no other way out than its last expression.
+    fn given(&self, body: u32) -> Option<usize> {
+        let mut parts = self.view.below(body);
+        let returns = parts.any(|node| matches!(self.view.kind(node), "return_expression"));
+        if returns { None } else { self.anchor(body) }
+    }
+
     fn called(&self, call: u32) -> Option<usize> {
         let view = self.view;
         if let Some(width) = self.searched(call) {
@@ -237,9 +244,9 @@ impl Search<'_, '_> {
         match name {
             "map" => self.mapped(call, on),
             "map_or" | "map_or_else" => self.fallback(first()?, self.mapped(call, on)?),
-            "and_then" => self.anchor(closure_of(view, call)?.1),
+            "and_then" => self.given(closure_of(view, call)?.1),
             "or" => Some(self.anchor(on)?.min(self.anchor(first()?)?)),
-            "or_else" => Some(self.anchor(on)?.min(self.anchor(view.field(first()?, "body")?)?)),
+            "or_else" => Some(self.anchor(on)?.min(self.given(view.field(first()?, "body")?)?)),
             "unwrap_or" | "unwrap_or_else" => self.fallback(first()?, self.anchor(on)?),
             "unwrap_or_default" => self.anchor(on),
             _ if HANDS_ON.contains(&name) => self.anchor(on),
@@ -281,18 +288,4 @@ pub fn of_name(view: &View, name: u32, base: &str) -> Option<usize> {
         steps,
     }
     .named(name)
-}
-
-fn rebased(view: &View, map: u32, search: u32, base: &str) -> Option<usize> {
-    let searches = view.kind(search) == "call_expression" && SEARCHES.contains(&callee(view, search)?);
-    let searched = view
-        .text(receiver(view, search).filter(|_| searches)?)
-        .trim_start_matches('&');
-    let from = searched.strip_prefix(base)?.strip_prefix('[')?.strip_suffix("..]")?;
-    let (parameters, body) = closure_of(view, map)?;
-    let found = view.text(*names(view, parameters).first()?);
-    let body = view.text(body);
-    let restored = body == format!("{from} + {found}") || body == format!("{found} + {from}");
-    let pattern = *arguments(view, search).first()?;
-    restored.then(|| ascii::width(view.text(pattern)).unwrap_or(0))
 }

@@ -1,7 +1,6 @@
 use super::anchors::compared::Offset;
-use super::anchors::steady::{is_same, last_of, paths};
+use super::anchors::steady::{ends_here, is_changed, is_same, paths};
 use super::{ascii, bound_value, is_base, is_bytes_of, names};
-use crate::rust::rules::loops::passes::leaving::leaves;
 use crate::rust::rules::support::{View, callee, declaration, receiver};
 
 pub fn split<'f>(view: &View<'f>, offset: u32) -> Option<(&'f str, usize)> {
@@ -45,6 +44,12 @@ pub fn element_of<'f>(view: &View<'f>, at: u32, name: &str, base: &str) -> Optio
     let [offset, element] = names(view, pattern)[..] else {
         return None;
     };
+    if [offset, element]
+        .into_iter()
+        .any(|part| is_changed(view, at, view.text(part)))
+    {
+        return None;
+    }
     let mut chain = view.field(holder, "value")?;
     let mut enumerated = false;
     loop {
@@ -101,12 +106,6 @@ fn is_matched(view: &View, value: u32, pattern: u32, offset: &Offset) -> bool {
             .any(|(value, part)| offset.is_read_by(view, *value, part))
 }
 
-/// Whether the code after a block never runs when the block does: it ends the function, the loop or the pass.
-pub fn ends_here(view: &View, block: u32) -> bool {
-    let last = last_of(view, block);
-    last.is_some_and(|last| view.kind(last) == "continue_expression") || leaves(view, block).is_some()
-}
-
 /// The condition of the last `if` before `at` that leaves unless the bytes around the offset are ASCII ones.
 fn left_before(view: &View, block: u32, at: u32, offset: &Offset) -> Option<u32> {
     let parts = view.children(block);
@@ -123,10 +122,13 @@ fn left_before(view: &View, block: u32, at: u32, offset: &Offset) -> Option<u32>
 /// Whether all that a guard was about holds the same value where the offset is read: the offset, the string, and the
 /// character that was bound with the offset.
 fn is_current(view: &View, guard: u32, offset: &Offset) -> bool {
+    let bindings = view.below(guard).filter(|node| view.kind(*node) == "let_condition");
+    let bindings: Vec<u32> = bindings.filter_map(|binding| view.field(binding, "pattern")).collect();
     let read = |path: &str| {
         let root = path.split('.').next();
+        let is_read = |node: &u32| !bindings.iter().any(|pattern| view.below(*pattern).contains(node));
         let mut names = view.below(guard).filter(|node| Some(view.text(*node)) == root);
-        names.next_back().unwrap_or(guard)
+        names.find(is_read).unwrap_or(guard)
     };
     let kept = |text: &str| paths(text).all(|path| is_same(view, path, read(path), offset.node));
     let is_own = offset.element.zip(offset.named).is_none_or(|(element, (name, _))| {

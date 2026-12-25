@@ -1,6 +1,6 @@
-//! Offsets found by walking the bytes of a string, or by asking for a byte at each place of a range.
+//! Offsets found by walking the bytes of a string or a part of it, or by asking for a byte at each place of a range.
 use super::super::{closure_of, is_base, is_bytes_of, names};
-use super::{ascii, ascii_closure};
+use super::{SEARCHES, ascii, ascii_closure};
 use crate::rust::rules::support::{View, arguments, callee, receiver};
 
 #[derive(PartialEq)]
@@ -78,4 +78,19 @@ pub fn searches_memory(view: &View, call: u32, base: &str) -> Option<usize> {
     let written = view.text(byte);
     let known = searches && written.starts_with("b'") && is_bytes_of(view, bytes, base);
     ascii::width(written).filter(|_| known)
+}
+
+/// The width of `base[from..].find(..).map(|at| from + at)`.
+pub fn rebased(view: &View, map: u32, search: u32, base: &str) -> Option<usize> {
+    let searches = view.kind(search) == "call_expression" && SEARCHES.contains(&callee(view, search)?);
+    let searched = view
+        .text(receiver(view, search).filter(|_| searches)?)
+        .trim_start_matches('&');
+    let from = searched.strip_prefix(base)?.strip_prefix('[')?.strip_suffix("..]")?;
+    let (parameters, body) = closure_of(view, map)?;
+    let found = view.text(*names(view, parameters).first()?);
+    let body = view.text(body);
+    let restored = body == format!("{from} + {found}") || body == format!("{found} + {from}");
+    let pattern = *arguments(view, search).first()?;
+    restored.then(|| ascii::width(view.text(pattern)).unwrap_or(0))
 }

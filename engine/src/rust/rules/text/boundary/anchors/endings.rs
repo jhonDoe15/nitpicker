@@ -125,7 +125,12 @@ pub fn after_last(view: &View, slice: u32, base: &str) -> bool {
             _ => None,
         };
         if let Some(test) = held {
-            return is_same(view, base, test, slice);
+            let grows = |node: u32| {
+                view.kind(node) == "call_expression"
+                    && matches!(callee(view, node), Some("push" | "push_str" | "extend"))
+                    && receiver(view, node).is_some_and(|on| view.text(on) == base)
+            };
+            return is_same(view, base, test, slice) && !view.below(at).any(grows);
         }
         at = outer;
     }

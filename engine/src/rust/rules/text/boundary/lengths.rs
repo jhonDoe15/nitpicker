@@ -1,8 +1,8 @@
 //! Counts that lead from one char boundary of a string to another: the width of the character there, the length of a
 //! prefix that the string was tested for, or what was trimmed off its end.
 use super::anchors::endings::{LAST, after_last};
-use super::anchors::steady::{is_changed, is_same};
-use super::guard::{element_of, ends_here, guarded_step};
+use super::anchors::steady::{ends_here, is_changed, is_same};
+use super::guard::{element_of, guarded_step};
 use super::{assignments, bound_value};
 use crate::rust::rules::support::{
     Origin, View, arguments, callee, calls, declaration, origin, outer_function, receiver,

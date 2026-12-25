@@ -78,3 +78,49 @@ fn shadow_bytes(text: &str, other: &[u8], at: usize) { let at = at * 2; let byte
 fn a_proof_ends_where_the_value_changes() {
     assert_eq!(silent(CHANGED), [""; 0]);
 }
+
+const LEFT: &str = r#"
+struct P { text: String }
+fn by_closure(s: &str, k: usize) { let b = s.as_bytes(); let mut at = k; if b[at] != b'/' { return; } let mut f = |z: bool| { if z { at += 1; return; } }; f(true); drop(&s[at + 1..]); }
+fn inner_break(s: &str, k: usize, z: bool) { let b = s.as_bytes(); let mut at = k; if b[at] != b'/' { return; } loop { at += 1; if z { break; } return; } drop(&s[at + 1..]); }
+fn outer_label(s: &str, k: usize, z: bool) { let b = s.as_bytes(); let mut at = k; 'a: loop { if b[at] != b'/' { return; } loop { at += 1; if z { break; } continue 'a; } drop(&s[at + 1..]); } }
+fn labelled(s: &str, k: usize, z: bool) { let b = s.as_bytes(); if b[k] != b'/' { 'x: { if z { break 'x; } return; } } drop(&s[k + 1..]); }
+fn arm_guard(s: &str, k: usize, z: u8) { let b = s.as_bytes(); let mut at = k; if b[at] != b'/' { return; } match z { 0 if { at += 1; false } => {} _ => drop(&s[at + 1..]) } }
+fn in_test(s: &str, k: usize) { let b = s.as_bytes(); let mut at = k; if b.get(at) == Some(&b'/') && skip(&mut at) && at < s.len() { drop(&s[at + 1..]); } }
+fn letter(s: &str) { for (i, mut c) in s.char_indices() { if c == 'é' { c = '/'; } if c != '/' { continue; } drop(&s[i + 1..]); } }
+fn place(s: &str) { for (mut i, c) in s.char_indices() { i += 1; if c != '/' { continue; } drop(&s[i + 1..]); } }
+fn other_text(s: &str) { let r = s.split_once(':').map_or(s, |(_, s)| s); let Some(at) = r.find('/') else { return }; drop(&s[at + 1..]); }
+fn early_else(s: &str, z: bool) { let a = s.find('/').or_else(|| { if z { return Some(3); } s.find('a') }); let Some(at) = a else { return }; drop(&s[at + 1..]); }
+fn early_then(s: &str, z: bool) { let a = s.find('/').and_then(|a| { if z { return Some(a + 2); } s.find('a') }); let Some(at) = a else { return }; drop(&s[at + 1..]); }
+fn aborts(s: &str, k: usize) { if s.as_bytes()[k] != b'/' { tx::abort(); } drop(&s[k + 1..]); }
+fn given_exit(s: &str, k: usize, exit: impl Fn(i32)) { if s.as_bytes()[k] != b'/' { exit(1); } drop(&s[k + 1..]); }
+fn chopped(s: &mut String, k: usize) { if s.as_bytes()[k] != b'/' { return; } chop(s); drop(&s[k + 1..]); }
+fn split(mut s: String, k: usize) { if s.as_bytes()[k] != b'/' { return; } s = s.split_off(1); drop(&s[k + 1..]); }
+fn of_owner(p: &mut P, k: usize) { if p.text.as_bytes()[k] != b'/' { return; } p.cut(); drop(&p.text[k + 1..]); }
+fn replaced(s: &str) { let mut a = s.find('/'); a.replace(3); let Some(at) = a else { return }; drop(&s[at + 1..]); }
+fn by_ref(s: &str) { let mut a = s.find('/'); if let Some(ref mut x) = a { *x += 1; } let Some(at) = a else { return }; drop(&s[at + 1..]); }
+fn has_dot(s: &str) -> bool { s.ends_with('.') }
+fn grown(mut s: String) { if has_dot(&s) { s.push('é'); drop(&s[..s.len() - 1]); } }
+impl P { fn aborted(&mut self, k: usize) { if self.text.as_bytes()[k] != b'/' { self.abort(); } drop(&self.text[k + 1..]); } }
+"#;
+
+#[test]
+fn a_change_counts_unless_the_code_surely_leaves_after_it() {
+    assert_eq!(silent(LEFT), [""; 0]);
+}
+
+#[test]
+fn reading_or_growing_the_text_moves_nothing() {
+    let source = r#"
+struct P { text: String }
+impl P {
+    fn log(&self) {}
+    fn after(&mut self) { let Some(at) = self.text.find('/') else { return }; self.log(); drop(&self.text[at + 1..]); }
+    fn tested(&mut self, k: usize) { if self.text.as_bytes()[k] == b'/' { self.log(); drop(&self.text[k + 1..]); } }
+}
+fn grown(mut s: String) { let i = s.find('/').unwrap(); s.push('x'); drop(&s[i + 1..]); }
+fn exits(s: &str, k: usize) { if s.as_bytes()[k] != b'/' { std::process::exit(1); } drop(&s[k + 1..]); }
+fn chained(s: &str, b: Option<usize>) { let bytes = s.as_bytes(); if let Some(at) = b && bytes[at] == b'/' { drop(&s[at + 1..]); } }
+"#;
+    assert_eq!(reported(source), [""; 0]);
+}
