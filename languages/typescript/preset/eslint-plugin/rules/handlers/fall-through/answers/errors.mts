@@ -21,7 +21,7 @@ function isFilled(value: TSESTree.Node): boolean {
     return value.elements.length > 0;
   }
   const isFalse = value.type === AST_NODE_TYPES.Literal && value.value === false;
-  return !isFalse && !isNullish(value);
+  return !(isFalse || isNullish(value));
 }
 
 function describesError(property: TSESTree.ObjectLiteralElement): boolean {
