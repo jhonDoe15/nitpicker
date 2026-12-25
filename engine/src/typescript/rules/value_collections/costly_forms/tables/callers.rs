@@ -4,10 +4,12 @@ use super::super::scans::repetition::runs_once;
 use super::super::runs::eslint_references;
 use super::changes::changes_within;
 use super::inputs::{Inputs, inputs_of};
+use super::reads::{is_member_read, is_polling};
 use crate::typescript::rules::repeated_runs::invariance::{Repeat, innermost_repeat, invariant_in, is_plain_path};
-use crate::typescript::rules::repeated_runs::{Role, callback_role, called_member, is_function, member_chain, outer_of};
+use crate::typescript::rules::repeated_runs::{Role, callback_role, called_member, is_function, member_chain, outer_of, runs_on_one_value};
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::declared::Module;
+use crate::typescript::rules::support::nodes::function_binding;
 use crate::typescript::rules::support::view::Node;
 
 const MAX_CALLERS: usize = 20;
@@ -17,7 +19,7 @@ fn holder_of(node: Node) -> Node {
     let mut holder = node;
     for ancestor in node.ancestors() {
         holder = ancestor;
-        if is_function(ancestor) && callback_role(ancestor) != Some(Role::Callback) {
+        if is_function(ancestor) && callback_role(ancestor) != Some(Role::Callback) && !runs_on_one_value(ancestor) {
             break;
         }
     }
@@ -32,7 +34,7 @@ fn open_repeats<'v>(module: &Module<'_, '_, 'v>, node: Node<'v>) -> Vec<Repeat<'
 
 fn stays_in<'v>(module: &Module<'_, '_, 'v>, value: Node<'v>, repeat: Node<'v>) -> bool {
     let root = *member_chain(value).last().expect("chain");
-    is_plain_path(value) && root.is("Identifier") && invariant_in(module, value, repeat) && !changes_within(module, root, Some(repeat))
+    is_plain_path(value) && root.is("Identifier") && !(is_polling(repeat) && is_member_read(root)) && invariant_in(module, value, repeat) && !changes_within(module, root, Some(repeat))
 }
 
 /// `repeatsInPlace`: the table is built in the loop itself.
@@ -51,17 +53,8 @@ fn is_same_per_item<'v>(module: &Module<'_, '_, 'v>, call: Node<'v>, (given, inp
     })
 }
 
-/// The name a function is called by in its file.
-fn binding_of(function: Node) -> Option<Node> {
-    if function.is("FunctionDeclaration") {
-        return function.node("id");
-    }
-    let declarator = outer_of(function).parent().filter(|parent| parent.is("VariableDeclarator"))?;
-    declarator.node("id").filter(|id| id.is("Identifier"))
-}
-
 fn uses_of<'v>(module: &Module<'_, '_, 'v>, function: Node<'v>) -> Vec<Node<'v>> {
-    let Some((name, symbol)) = binding_of(function).and_then(|name| Some((name, variable_of(module, name)?))) else { return Vec::new() };
+    let Some((name, symbol)) = function_binding(outer_of(function)).and_then(|name| Some((name, variable_of(module, name)?))) else { return Vec::new() };
     let references = eslint_references(module, symbol).into_iter().map(|reference| reference.identifier);
     references.filter(|used| *used != name && !function.contains(*used)).collect()
 }

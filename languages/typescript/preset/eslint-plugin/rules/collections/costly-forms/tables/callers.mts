@@ -1,7 +1,11 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { chainOf } from '../../../../../../../../shared/traversal.mts';
 import { ancestorsOf, contains, variableNamed } from '../../../analysis/ancestry/ancestry.mts';
-import { innermostRepeat, invariantIn } from '../../../repeated-work/support/loop-invariance.mts';
+import {
+  innermostRepeat,
+  invariantIn,
+  runsOnOneValue,
+} from '../../../repeated-work/support/loop-invariance.mts';
 import { isPlainPath, pathRoot } from '../../../repeated-work/support/plain-paths.mts';
 import { functionBinding, type FileContext } from '../../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../../typed/syntax-views.mts';
@@ -11,6 +15,7 @@ import { iteratesFixedList } from '../scans/fixed-repeats.mts';
 import { runsOnce } from '../scans/repetition.mts';
 import { changesWithin } from './changes.mts';
 import { inputsOf, type Inputs } from './inputs.mts';
+import { isMemberRead, isPolling } from './reads.mts';
 
 type Caller = { readonly fn: FunctionNode; readonly inputs: Inputs };
 type Passed = {
@@ -23,7 +28,8 @@ const MAX_CALLERS = 20;
 function holderOf(node: TSESTree.Node): TSESTree.Node {
   const ancestors = ancestorsOf(node);
   const holder = ancestors.find(
-    (ancestor) => isFunction(ancestor) && callbackRole(ancestor) !== 'callback',
+    (ancestor) =>
+      isFunction(ancestor) && callbackRole(ancestor) !== 'callback' && !runsOnOneValue(ancestor),
   );
   return holder ?? ancestors.at(-1) ?? node;
 }
@@ -39,6 +45,7 @@ function staysIn(module: FileContext, value: TSESTree.Node, repeat: TSESTree.Nod
   return (
     isPlainPath(value) &&
     root.type === AST_NODE_TYPES.Identifier &&
+    !(isPolling(repeat) && isMemberRead(root)) &&
     invariantIn(module.sourceCode, value, repeat) &&
     !changesWithin(module, root, repeat)
   );
@@ -95,10 +102,14 @@ function callersOf(module: FileContext, { fn, inputs }: Caller): Caller[] {
   return usesOf(module, fn).flatMap((used) => {
     const passed = passedAt(used, inputs);
     const caller = passed && ancestorsOf(passed.call).find((ancestor) => isFunction(ancestor));
-    if (caller === undefined || inputs.around.some((name) => contains(caller, name))) {
+    if (
+      passed === undefined ||
+      caller === undefined ||
+      inputs.around.some((name) => contains(caller, name))
+    ) {
       return [];
     }
-    const outer = inputsOf(module, caller, passed?.given ?? []);
+    const outer = inputsOf(module, caller, passed.given);
     return outer === undefined
       ? []
       : [{ fn: caller, inputs: { ...outer, around: [...outer.around, ...inputs.around] } }];
@@ -115,6 +126,12 @@ function isRepeatedByCaller(module: FileContext, { fn, inputs }: Caller): boolea
   });
 }
 
+function remember(callers: Map<FunctionNode, Caller>, caller: Caller): void {
+  if (callers.size < MAX_CALLERS && !callers.has(caller.fn)) {
+    callers.set(caller.fn, caller);
+  }
+}
+
 function isCalledPerItem(module: FileContext, fn: FunctionNode, given: TSESTree.Node): boolean {
   const inputs = inputsOf(module, fn, [given]);
   const callers = new Map(inputs && [[fn, { fn, inputs }]]);
@@ -123,9 +140,7 @@ function isCalledPerItem(module: FileContext, fn: FunctionNode, given: TSESTree.
       return true;
     }
     for (const outer of callersOf(module, caller)) {
-      if (callers.size < MAX_CALLERS && !callers.has(outer.fn)) {
-        callers.set(outer.fn, outer);
-      }
+      remember(callers, outer);
     }
   }
   return false;

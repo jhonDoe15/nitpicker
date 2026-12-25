@@ -1,10 +1,12 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { appendAll } from '../../../../../../../../shared/lists/lists.mts';
 import { contains, variableNamed } from '../../../analysis/ancestry/ancestry.mts';
 import { isPlainPath } from '../../../repeated-work/support/plain-paths.mts';
 import type { FileContext } from '../../../typed/node-views.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
-import { allNodes } from '../repeated-runs.mts';
+import { allNodes, memberName } from '../repeated-runs.mts';
 import { changesWithin } from './changes.mts';
+import { functionMade, isMemberRead, isMethodOwner, isPolling } from './reads.mts';
 
 type Definition = TSESLint.Scope.Definition;
 type Input =
@@ -18,6 +20,12 @@ export type Inputs = {
 
 const { DefinitionType } = TSESLint.Scope;
 const VARYING = new Set<string>(['AwaitExpression', 'ThisExpression', 'YieldExpression']);
+const VARYING_CALLS: ReadonlySet<string> = new Set([
+  'Date.now',
+  'Math.random',
+  'crypto.randomUUID',
+  'performance.now',
+]);
 
 function parameterInput(code: TSESTree.Node, { name }: Definition): Input[] | undefined {
   const params = isFunction(code) ? code.params : [];
@@ -40,7 +48,7 @@ function heldInput(
   { code, name }: { readonly code: TSESTree.Node; readonly name: TSESTree.Identifier },
   definition: Definition,
 ): Input[] | undefined {
-  if (changesWithin(module, name)) {
+  if (changesWithin(module, name) || (isPolling(code) && isMemberRead(name))) {
     return undefined;
   }
   if (!contains(code, definition.name)) {
@@ -51,6 +59,21 @@ function heldInput(
     : constantInput(definition);
 }
 
+function globalInput(name: TSESTree.Identifier): Input[] | undefined {
+  return name.name === 'arguments' || isMemberRead(name) || isVaryingCall(name) ? undefined : [];
+}
+
+function isVaryingCall({ name, parent }: TSESTree.Identifier): boolean {
+  return (
+    parent.type === AST_NODE_TYPES.MemberExpression &&
+    VARYING_CALLS.has(`${name}.${memberName(parent) ?? ''}`)
+  );
+}
+
+function sharedInput(module: FileContext, name: TSESTree.Identifier): Input[] | undefined {
+  return !isMethodOwner(name) && changesWithin(module, name) ? undefined : [];
+}
+
 function nameInput(
   module: FileContext,
   { code, expression }: { readonly code: TSESTree.Node; readonly expression: TSESTree.Node },
@@ -58,17 +81,19 @@ function nameInput(
 ): Input[] | undefined {
   const definition = variableNamed(module.sourceCode, name)?.defs[0];
   if (definition === undefined) {
-    return name.name === 'arguments' ? undefined : [];
+    return globalInput(name);
   }
-  if (contains(expression, definition.name)) {
+  if (contains(expression, definition.name) || definition.type === DefinitionType.Type) {
     return [];
+  }
+  const made = functionMade(definition);
+  if (made !== undefined) {
+    return [{ value: made }];
   }
   if (definition.type === DefinitionType.Parameter || definition.type === DefinitionType.Variable) {
     return heldInput(module, { code, name }, definition);
   }
-  return definition.type === DefinitionType.Type || !contains(code, definition.name)
-    ? []
-    : undefined;
+  return contains(code, definition.name) ? undefined : sharedInput(module, name);
 }
 
 function inputsIn(
@@ -92,23 +117,20 @@ export function inputsOf(
   code: TSESTree.Node,
   expressions: readonly TSESTree.Node[],
 ): Inputs | undefined {
-  const parameters = new Set<number>();
-  const around: TSESTree.Node[] = [];
+  const read: Input[] = [];
   const pending = new Set(expressions);
   for (const expression of pending) {
     const inputs = inputsIn(module, code, expression);
     if (inputs === undefined) {
       return undefined;
     }
-    for (const input of inputs) {
-      if ('parameter' in input) {
-        parameters.add(input.parameter);
-      } else if ('around' in input) {
-        around.push(input.around);
-      } else {
-        pending.add(input.value);
-      }
+    appendAll(read, inputs);
+    for (const value of inputs.flatMap((input) => ('value' in input ? [input.value] : []))) {
+      pending.add(value);
     }
   }
-  return { parameters, around };
+  return {
+    parameters: new Set(read.flatMap((input) => ('parameter' in input ? [input.parameter] : []))),
+    around: read.flatMap((input) => ('around' in input ? [input.around] : [])),
+  };
 }

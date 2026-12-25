@@ -1,48 +1,53 @@
-//! `tables/changes.mts`: whether anything adds to a list, takes from it or orders it anew, under any of its names.
+//! `tables/changes.mts`: whether anything may add to a list, take from it or order it anew, under any of its names.
 use super::super::lookup::read_only::is_assignment_target;
-use super::super::lookup::written::growth::handed_on::{names_given, part_above};
-use super::super::runs::{eslint_references, method_call_on};
-use crate::typescript::rules::repeated_runs::outer_of;
+use super::super::lookup::written::growth::handed_on::names_given;
+use super::super::lookup::written::growth::is_changed_through_names;
+use super::super::runs::method_call_on;
+use crate::typescript::rules::repeated_runs::{member_name, outer_of};
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
-use oxc_semantic::SymbolId;
 
-const MAX_NAMES: usize = 50;
-const CHANGING: &[&str] =
-    &["add", "clear", "copyWithin", "delete", "fill", "pop", "push", "reverse", "set", "shift", "sort", "splice", "unshift"];
+/// The methods that are known to leave a list, a map or a text as it is.
+const READING: &[&str] = &[
+    "at", "charAt", "concat", "endsWith", "entries", "every", "filter", "find", "findIndex", "findLast",
+    "findLastIndex", "flat", "flatMap", "forEach", "format", "get", "getTime", "has", "includes", "indexOf", "join",
+    "keys", "lastIndexOf", "localeCompare", "map", "match", "matchAll", "padEnd", "padStart", "reduce",
+    "reduceRight", "replace", "replaceAll", "slice", "some", "split", "startsWith", "substring", "test",
+    "toLowerCase", "toReversed", "toSorted", "toSpliced", "toString", "toUpperCase", "trim", "trimEnd", "trimStart",
+    "valueOf", "values", "with",
+];
+const WRITING: &[&str] = &["assign", "defineProperty"];
 
-fn changes(node: Node) -> bool {
-    let Some(used) = method_call_on(node) else { return is_assignment_target(node) };
-    match used.member {
-        Some(member) => is_assignment_target(member) || is_assignment_target(node),
-        None => used.name.is_some_and(|name| CHANGING.contains(&name.as_str())),
-    }
+fn is_statement(call: Node) -> bool {
+    outer_of(call).parent().is_some_and(|parent| parent.is("ExpressionStatement") || (parent.is("AwaitExpression") && is_statement(parent)))
 }
 
-fn uses_of<'v>(scopes: &Scopes<'_, 'v>, symbol: SymbolId) -> Vec<Node<'v>> {
-    let declared: Vec<Node> = scopes.defs(symbol).iter().map(|definition| definition.name).collect();
-    eslint_references(scopes, symbol).into_iter().map(|reference| reference.identifier).filter(|used| !declared.contains(used)).collect()
+fn writes_first(callee: Node) -> bool {
+    let object = callee.node("object").filter(|object| object.is("Identifier")).and_then(|object| object.name());
+    object.as_deref() == Some("Object") && !callee.flag("computed") && member_name(callee).is_some_and(|name| WRITING.contains(&name.as_str()))
+}
+
+/// Whether the part is given to code that may write to it: a function of another file that is called for its effect.
+fn is_handed_over<'v>(scopes: &Scopes<'_, 'v>, part: Node<'v>) -> bool {
+    let outer = outer_of(part);
+    let Some(call) = outer.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let Some(callee) = call.node("callee").filter(|callee| *callee != outer) else { return false };
+    if writes_first(callee) {
+        return call.nodes("arguments").first() == Some(&outer);
+    }
+    callee.is("Identifier") && is_statement(call) && names_given(scopes, outer).is_empty()
+}
+
+fn changes<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
+    match method_call_on(node) {
+        Some(used) if used.call.is_some() => !used.name.is_some_and(|name| READING.contains(&name.as_str())),
+        Some(used) => is_assignment_target(node) || used.member.is_some_and(is_assignment_target),
+        None => is_assignment_target(node) || is_handed_over(scopes, node),
+    }
 }
 
 /// `changesWithin`: looks at the uses of the name in the given code, and at every use of the names it is handed on to.
 pub fn changes_within<'v>(scopes: &Scopes<'_, 'v>, name: Node<'v>, code: Option<Node<'v>>) -> bool {
-    let Some(start) = variable_of(scopes, name) else { return false };
-    let mut names = vec![start];
-    let mut next = 0;
-    while let Some(symbol) = names.get(next).copied() {
-        let inside = |used: &Node<'v>| next > 0 || code.is_none_or(|code| code.contains(*used));
-        let used: Vec<Node> = uses_of(scopes, symbol).into_iter().filter(inside).collect();
-        let parts: Vec<Node> = used.into_iter().flat_map(|used| std::iter::successors(Some(used), |node| part_above(*node))).collect();
-        if names.len() > MAX_NAMES || parts.iter().copied().any(changes) {
-            return true;
-        }
-        for given in parts.into_iter().flat_map(|part| names_given(scopes, outer_of(part))) {
-            if let Some(symbol) = variable_of(scopes, given).filter(|symbol| !names.contains(symbol)) {
-                names.push(symbol);
-            }
-        }
-        next += 1;
-    }
-    false
+    variable_of(scopes, name).is_some_and(|start| is_changed_through_names(scopes, start, code, |part| changes(scopes, part)))
 }

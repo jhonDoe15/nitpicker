@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { variableNamed } from '../../../analysis/ancestry/ancestry.mts';
 import { isPlainPath } from '../../../repeated-work/support/plain-paths.mts';
 import { nameOf, type FileContext } from '../../../typed/node-views.mts';
@@ -105,7 +105,10 @@ function isOnlySearched({ sourceCode }: FileContext, node: TSESTree.Node): boole
   return reads.length > 0 && reads.every(({ identifier }) => isSearch(identifier));
 }
 
-export function rebuiltTable(module: FileContext, node: Build) {
+export function rebuiltTable(
+  module: FileContext,
+  node: Build,
+): TSESLint.ReportDescriptor<'rebuiltTable'> | undefined {
   const table = builtTable(module, node);
   const [given] = node.arguments;
   const list = table === undefined || given === undefined ? undefined : walkedList(given);
@@ -115,10 +118,10 @@ export function rebuiltTable(module: FileContext, node: Build) {
   return isOnlySearched(module, node) &&
     !isShortList(module, list) &&
     isBuiltPerItem(module, node, given)
-    ? ({
+    ? {
         node,
         messageId: 'rebuiltTable',
         data: { table, list: module.sourceCode.getText(list) },
-      } as const)
+      }
     : undefined;
 }

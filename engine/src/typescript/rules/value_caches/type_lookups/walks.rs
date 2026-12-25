@@ -1,6 +1,6 @@
 //! The tree walks a lookup can sit in: lint listeners on broad selectors, visitor callbacks and `for...of` loops.
 //! Ported from `type-lookups/walk-contexts.mts`.
-use crate::typescript::rules::support::nodes::is_function;
+use crate::typescript::rules::support::nodes::{function_binding, is_function};
 use crate::typescript::rules::support::view::Node;
 
 pub struct Walk<'v> {
@@ -56,14 +56,6 @@ fn callee_name(call: Node) -> Option<String> {
 
 fn is_child_walk(call: Node) -> bool {
     call.is("CallExpression") && callee_name(call).is_some_and(|name| CHILD_WALKERS.contains(&name.as_str()))
-}
-
-fn function_binding(function: Node) -> Option<Node> {
-    if function.is("FunctionDeclaration") {
-        return function.node("id");
-    }
-    let parent = function.parent()?;
-    parent.is("VariableDeclarator").then(|| parent.node("id")).flatten().filter(|id| id.is("Identifier"))
 }
 
 fn walks_itself(function: Node, name: &str) -> bool {

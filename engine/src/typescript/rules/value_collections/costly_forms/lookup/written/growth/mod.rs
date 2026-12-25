@@ -26,13 +26,15 @@ fn uses_of<'v>(scopes: &Scopes<'_, 'v>, symbol: SymbolId) -> Vec<Node<'v>> {
     eslint_references(scopes, symbol).into_iter().map(|reference| reference.identifier).filter(|used| !declared.contains(used)).collect()
 }
 
-fn is_grown_through_names(scopes: &Scopes, start: SymbolId) -> bool {
+/// `isChangedThroughNames`: looks at the uses of the name in the given code, and at every use of the names it is handed on to.
+pub fn is_changed_through_names<'v>(scopes: &Scopes<'_, 'v>, start: SymbolId, code: Option<Node<'v>>, is_change: impl Fn(Node<'v>) -> bool) -> bool {
     let mut names = vec![start];
     let mut next = 0;
     while let Some(name) = names.get(next).copied() {
-        next += 1;
-        let parts: Vec<Node> = uses_of(scopes, name).into_iter().flat_map(|used| std::iter::successors(Some(used), |node| part_above(*node))).collect();
-        if names.len() > MAX_NAMES || parts.iter().copied().any(grows) {
+        let inside = |used: &Node<'v>| next > 0 || code.is_none_or(|code| code.contains(*used));
+        let used: Vec<Node> = uses_of(scopes, name).into_iter().filter(inside).collect();
+        let parts: Vec<Node> = used.into_iter().flat_map(|used| std::iter::successors(Some(used), |node| part_above(*node))).collect();
+        if names.len() > MAX_NAMES || parts.iter().copied().any(&is_change) {
             return true;
         }
         for given in parts.into_iter().flat_map(|part| names_given(scopes, outer_of(part))) {
@@ -40,6 +42,7 @@ fn is_grown_through_names(scopes: &Scopes, start: SymbolId) -> bool {
                 names.push(symbol);
             }
         }
+        next += 1;
     }
     false
 }
@@ -47,5 +50,5 @@ fn is_grown_through_names(scopes: &Scopes, start: SymbolId) -> bool {
 /// `isGrownAnywhere`: through the name itself, a member of it, or another name for either.
 pub fn is_grown_anywhere<'v>(scopes: &Scopes<'_, 'v>, name: Node<'v>) -> bool {
     let Some(symbol) = variable_of(scopes, name) else { return true };
-    uses_of(scopes, symbol).into_iter().any(is_assignment_target) || is_grown_through_names(scopes, symbol)
+    uses_of(scopes, symbol).into_iter().any(is_assignment_target) || is_changed_through_names(scopes, symbol, None, grows)
 }

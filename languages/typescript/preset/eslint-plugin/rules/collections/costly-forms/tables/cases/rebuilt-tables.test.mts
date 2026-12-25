@@ -18,19 +18,6 @@ const PLAIN = SEARCHED.replace('«', '');
 const EACH =
   'export const all = (users: User[], ids: string[]) => ids.map((id) => nameOf(users, id));';
 
-function handedAlong(steps: number): string {
-  const hops = Array.from({ length: steps }, (_, index) => {
-    const next = `f${String(index + 1)}(list)`;
-    return `function f${String(index)}(list: number[]) { ${next}; ${next}; }`;
-  });
-  return [
-    'function last(list: number[]) { return new Set(list).has(1); }',
-    ...hops,
-    `function f${String(steps)}(list: number[]) { return last(list) || last(list); }`,
-    'f0(read());',
-  ].join('\n');
-}
-
 typescriptRuleTester().run('no-costly-collection-form: tables built again per item', rule, {
   valid: [
     silent(

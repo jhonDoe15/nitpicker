@@ -65,7 +65,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
     hasSuggestions: true,
     docs: {
       description:
-        'Disallow collection forms that have a cheaper equivalent: an array used as a set, a keyed find, filter or membership scan in a loop, and a sort to take one end',
+        'Disallow collection forms that have a cheaper equivalent: an array used as a set, a keyed find, filter or membership scan in a loop, a table built again for every item, and a sort to take one end',
     },
     schema: [],
     messages: costlyCollectionMessages,

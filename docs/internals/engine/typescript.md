@@ -639,17 +639,20 @@ that stays the same. The ESLint half is `eslint-plugin/rules/collections/costly-
   that grows or is handed on is state of its own.
 - When it repeats: in a loop or an iterating callback, or in a function of the file that is called there, also through
   up to 20 functions in between. The callers are remembered, so a function is judged once however many ways lead to it.
-- What must stay the same: every parameter and every name of the code around that the table is made from. A list that
-  any of its names adds to, sorts, replaces or hands to a function that does, is a new list for the next item. A member
-  of `this` is never known to stay the same.
+- What must stay the same: every parameter and every name of the code around that the table is made from, and what the
+  functions of the file read that filter or map its items. A list that any of its names replaces, hands to a function
+  that changes it, or calls a method of that is not known to only read (`READING`), is a new list for the next item.
+  So is one whose owner has such a method called (`store.load()`), is written by `Object.assign`, or is given to a
+  function of another file for its effect alone. A member of `this` or of a global object, `Math.random()` and a
+  member that a `while` loop waits for are never known to stay the same.
 - Lists that are short for certain are left alone, and so are loops with a fixed number of turns.
 
 `Effect.map`, `Option.flatMap` and the like (`SINGLE_VALUES`) run their function once, so they are no loop for any rule
-that asks for the role of a callback.
+that asks for the role of a callback. A loop around such a step still repeats what is in it.
 
 It does not follow a function that another file calls in a loop.
 
-## Lists that a name, a member or a result holds (`engine/src/typescript/rules/support/declared/arrays.rs`)
+## Lists that a name, a member or a result holds (`engine/src/typescript/rules/support/declared/arrays/`)
 
 `no-partial-output-assertion` accepts `toContain` on a list. Without type information it follows the subject to the
 place that says so: a stated type, a literal, or a function's stated or returned value, in this file or in one it
@@ -658,5 +661,11 @@ up in the type of `report`. It reads interfaces with what they extend, joined ty
 built-in types whose members stay the same (`Partial`, `Pick`, `Readonly` and so on). A type assertion counts for what
 it states, else for the value under it. Both sides of `??` and `||` must be lists.
 
-Lines of a text are not a list here: a function that splits text for the member that is asked for is still reported,
-whatever its stated type is. An `export * as name` is not followed.
+`Omit` and `Pick` hide the members that their written keys leave out. When there are several places to look (the types
+an interface extends, an assertion and its value), one that fails leaves no trace for the next (`tried`).
+
+A `let` keeps the type of its first value in TypeScript, so it counts as the list it starts as. In a JavaScript file a
+variable that is set again may hold anything and is reported.
+
+Lines of a text are not a list here: a function that splits text for the member that is asked for, also through other
+names, is still reported, whatever its stated type is. An `export * as name` is not followed.
