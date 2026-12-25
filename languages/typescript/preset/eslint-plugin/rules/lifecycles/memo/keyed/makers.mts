@@ -16,6 +16,8 @@ import {
 } from '../../scope/close-scopes.mts';
 
 const HOOK_NAME = /^use[A-Z]/u;
+const ONE_OPERATION =
+  /^(?:abortSignal|context|ctx|deadline|req|request|signal|transaction|trx|tx)$/u;
 const NESTED = new Set<string>([
   AST_NODE_TYPES.FunctionDeclaration,
   AST_NODE_TYPES.FunctionExpression,
@@ -49,17 +51,49 @@ function handsOut(value: TSESTree.Node, fn: FunctionNode): boolean {
   return value === fn;
 }
 
-function isMadeInCalls(sourceCode: SourceCode, maker: FunctionNode): boolean {
+type Maker = FunctionNode | TSESTree.ClassDeclaration | TSESTree.ClassExpression;
+
+function namesOf(sourceCode: SourceCode, maker: Maker): TSESTree.Node[] {
+  if (maker.type === AST_NODE_TYPES.ClassDeclaration) {
+    return sourceCode
+      .getDeclaredVariables(maker)
+      .flatMap(({ references }) => references.map(({ identifier }) => identifier));
+  }
   const name = functionBinding(maker);
   const variable = name && variableNamed(sourceCode, name);
-  return (variable?.references ?? []).some(({ identifier }) => {
+  return (variable?.references ?? []).map(({ identifier }) => identifier);
+}
+
+function isMadeInCalls(sourceCode: SourceCode, maker: Maker): boolean {
+  return namesOf(sourceCode, maker).some((identifier) => {
     const { parent } = identifier;
     return (
-      parent.type === AST_NODE_TYPES.CallExpression &&
+      (parent?.type === AST_NODE_TYPES.CallExpression ||
+        parent?.type === AST_NODE_TYPES.NewExpression) &&
       parent.callee === identifier &&
       ancestorsOf(parent).some(isFunctionNode)
     );
   });
+}
+
+function servesOneOperation(maker: FunctionNode | undefined): boolean {
+  return (maker?.params ?? []).some((parameter) => {
+    const named =
+      parameter.type === AST_NODE_TYPES.TSParameterProperty ? parameter.parameter : parameter;
+    return ONE_OPERATION.test(nameOf(named) ?? '');
+  });
+}
+
+function constructorOf(body: TSESTree.ClassBody): FunctionNode | undefined {
+  const made = body.body.find(
+    (member) =>
+      member.type === AST_NODE_TYPES.MethodDefinition &&
+      member.kind === 'constructor' &&
+      isFunctionNode(member.value),
+  );
+  return made?.type === AST_NODE_TYPES.MethodDefinition && isFunctionNode(made.value)
+    ? made.value
+    : undefined;
 }
 
 export function outlivesItsMaker(
@@ -67,8 +101,13 @@ export function outlivesItsMaker(
   at: TSESTree.Node,
   container: TSESTree.Node,
 ): boolean {
+  if (container.type === AST_NODE_TYPES.ClassBody) {
+    return (
+      !servesOneOperation(constructorOf(container)) && !isMadeInCalls(sourceCode, container.parent)
+    );
+  }
   if (!isFunctionNode(container)) {
-    return container.type === AST_NODE_TYPES.Program || container.type === AST_NODE_TYPES.ClassBody;
+    return container.type === AST_NODE_TYPES.Program;
   }
   const around = ancestorsOf(at).filter(isFunctionNode);
   const handed = around[around.indexOf(container) - 1];
@@ -77,6 +116,7 @@ export function outlivesItsMaker(
     around.at(-1) === container &&
     !HOOK_NAME.test(nameOf(functionBinding(container)) ?? '') &&
     returnedFrom(container).some((value) => handsOut(value, handed)) &&
+    !servesOneOperation(container) &&
     !isMadeInCalls(sourceCode, container)
   );
 }

@@ -220,6 +220,8 @@ function canReject(asked: Asked, written: TSESTree.Node, unknown: boolean): bool
   switch (value.type) {
     case AST_NODE_TYPES.CallExpression:
       return callCanReject(asked, value, unknown);
+    case AST_NODE_TYPES.ImportExpression:
+      return false;
     case AST_NODE_TYPES.NewExpression:
       return executorCanReject(value);
     case AST_NODE_TYPES.Identifier:

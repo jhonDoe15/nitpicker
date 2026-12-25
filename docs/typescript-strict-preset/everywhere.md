@@ -135,10 +135,11 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
     (`resetUsersForTests`), or passes the map on;
   - the stored promise handles its own failure (`.catch(() => undefined)`, a second `then` callback, a function whose
     `await`s are all inside `try` with a `catch` that does not throw), or a `.catch(...)` statement handles it apart;
-  - the failure would be the same again (`crypto.subtle` calls, a bare `import()`), or the name of the map says that
-    it keeps failures (`failures`, `errors`);
-  - the hit has another condition (`if (cached && !isStale(id))`), or the map lives for one call: a local map, a
-    factory called inside a function of the same file, or a React hook.
+  - the failure would be the same again (`crypto.subtle` calls, `import()`, which the runtime remembers
+    itself), or the name of the map says that it keeps failures (`failures`, `errors`);
+  - the hit has another condition (`if (cached && !isStale(id))`), or the map lives for one operation: a local map, a
+    React hook, a factory or class that a function of the same file calls or constructs, or one whose parameters name
+    an operation (`context`, `request`, `signal`, `deadline`, `transaction`).
   A public field, a `static` field, a `WeakMap` and a plain object are not read. Allowed:
   `users.set(id, attempt); try { return await attempt; } catch (error) { users.delete(id); throw error; }`
 - `nitpicker/no-add-only-collection`: a long-lived collection must not only grow. For a `Map`, `Set` or array held

@@ -116,6 +116,7 @@ const MEANT_TO_BE_REMEMBERED = [
   ),
   `${PRELUDE}const failures = new Map<string, Promise<User>>();\nexport function load(id: string) { const cached = failures.get(id); if (cached) { return cached; } const user = fetchUser(id); failures.set(id, user); return user; }`,
   `const modules = new Map<string, Promise<unknown>>();\nexport function load(name: string) { let loaded = modules.get(name); if (!loaded) { loaded = import(name); modules.set(name, loaded); } return loaded; }`,
+  `const modules = new Map<string, Promise<unknown>>();\nasync function open(name: string) { const loaded = await import(name); return loaded.start; }\nexport function load(name: string) { let loaded = modules.get(name); if (!loaded) { loaded = open(name); modules.set(name, loaded); } return loaded; }`,
   `type Icon = { default: string };\nconst loaders: Record<string, () => Promise<Icon>> = {};\nconst icons = new Map<string, Promise<string>>();\nexport function load(name: string) { let icon = icons.get(name); if (!icon) { icon = loaders[name]!().then((module) => module.default); icons.set(name, icon); } return icon; }`,
 ];
 
@@ -124,6 +125,17 @@ const LIVES_FOR_ONE_CALL = [
   `${PRELUDE}export async function loadAll(ids: string[]) { const users = new Map<string, Promise<User>>(); const found: User[] = []; for (const id of ids) { let user = users.get(id); if (!user) { user = fetchUser(id); users.set(id, user); } found.push(await user); } return found; }`,
   `${PRELUDE}function createLoader() { const users = new Map<string, Promise<User>>(); return (id: string) => { ${HIT} ${STORE} }; }\nexport function handle(id: string) { return createLoader()(id); }`,
   `${PRELUDE}export function useLoader() { const users = new Map<string, Promise<User>>(); return (id: string) => { ${HIT} ${STORE} }; }`,
+  inFactory(
+    `return (id: string) => { ${HIT} ${STORE} };`,
+    'context: { signal: AbortSignal }, names: string[]',
+  ),
+  inFactory(
+    `return { load(id: string) { ${HIT} ${STORE} } };`,
+    'names: string[], deadline: number',
+  ),
+  inClass('readonly #users', '#users', 'constructor(private readonly request: Request) {}'),
+  `${inClass('private readonly users', 'users')}\nexport async function describe(id: string) { const users = new Users(); return [await users.load(id), await users.load(id)]; }`,
+  `${inClass('private readonly users', 'users').replace('export class Users', 'const Users = class')};\nexport function describe(id: string) { return new Users().load(id); }`,
 ];
 
 const SEEN_BY_OTHER_CODE = [
@@ -226,6 +238,10 @@ tester.run('no-cached-rejection with one promise per key', rule, {
         'users',
         'constructor() { this.users = new Map(); }',
       ).replace('names = new Map<string, Promise<User>>()', 'names = 1'),
+      'this.users',
+    ),
+    typed(
+      `${inClass('private readonly users', 'users')}\nexport const shared = new Users();`,
       'this.users',
     ),
     typed(inClass('private users', 'users', 'close() { this.users.clear(); }'), 'this.users'),

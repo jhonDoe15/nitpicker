@@ -176,6 +176,7 @@ impl<'c, 'a, 'v> Failures<'c, 'a, 'v> {
             "LogicalExpression" => either("left", "right"),
             "ConditionalExpression" => either("consequent", "alternate"),
             "CallExpression" => self.call_can_reject(value, unknown),
+            "ImportExpression" => false,
             "NewExpression" => executor_can_reject(value),
             "Identifier" => self.name_can_reject(value, unknown),
             "AssignmentExpression" => value.node("right").is_some_and(|right| self.can_reject(right, unknown)),
