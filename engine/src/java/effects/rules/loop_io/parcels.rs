@@ -3,7 +3,7 @@
 use super::slices::{COPIES, Repeat};
 use super::{COLLECTIONS, LoopIo};
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::{AASTORE, ANEWARRAY, CHECKCAST, INVOKESTATIC, NEW, SWAP};
+use crate::java::bytecode::code::opcodes::{AASTORE, ANEWARRAY, CHECKCAST, INVOKEDYNAMIC, INVOKESTATIC, NEW, SWAP};
 use crate::java::bytecode::descriptor;
 use crate::java::effects::flow::loops::Loop;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
@@ -33,6 +33,8 @@ struct Parcels<'p> {
     pass: Range<usize>,
     /// The loops of the pass, such as the one an inlined `part.map { ... }` runs.
     inner: Vec<Loop>,
+    /// Whether a type descriptor is an array or a collection.
+    collection: &'p dyn Fn(&str) -> bool,
     part: &'p dyn Fn(Option<Sources<'_>>) -> bool,
 }
 
@@ -82,7 +84,9 @@ impl LoopIo<'_> {
         }
         let slot = flow.parameter_slot(kinds.len() - 1);
         let part = |value: Option<Sources<'_>>| origins.identity(value).parameters.contains(slot);
-        Parcels { flow, origins, inner: self.inside(flow, 0..flow.len()), pass: 0..flow.len(), part: &part }.taken_by(index)
+        let (inner, pass) = (self.inside(flow, 0..flow.len()), 0..flow.len());
+        let collection = |kind: &str| self.collection(kind);
+        Parcels { flow, origins, inner, pass, part: &part, collection: &collection }.taken_by(index)
     }
 
     /// A part is a slice the loop strides to, or the loop's own element when the code casts it to a collection.
@@ -99,7 +103,8 @@ impl LoopIo<'_> {
         let collection = |at: u32| pass.clone().any(|cast| casts(cast, at));
         let is_part = |at: &u32| repeat.strided(*at as usize) || (repeat.own(*at as usize) && collection(*at));
         let part = |value: Option<Sources<'_>>| origins.identity(value).terminals.items().iter().any(is_part);
-        Parcels { flow, origins, inner: self.inside(flow, pass.clone()), pass: pass.clone(), part: &part }.taken_by(index)
+        let (inner, returned) = (self.inside(flow, pass.clone()), |kind: &str| self.collection(kind));
+        Parcels { flow, origins, inner, pass: pass.clone(), part: &part, collection: &returned }.taken_by(index)
     }
 }
 
@@ -146,7 +151,13 @@ impl Parcels<'_> {
         if flow.calls_one_of(at, COPIES) {
             return self.holds(flow.operands(at).first().copied(), depth + 1);
         }
-        flow.calls_one_of(at, WRAPS) && (self.given(at, depth) || self.chained(at, depth))
+        (flow.calls_one_of(at, WRAPS) && (self.given(at, depth) || self.chained(at, depth))) || self.found_by(at, depth)
+    }
+
+    /// Whether the call gave a collection back for a part, such as the rows the query of the part found.
+    fn found_by(&self, at: usize, depth: usize) -> bool {
+        let returned = self.flow.call(at).map(|call| descriptor::returns(&call.desc));
+        returned.is_some_and(|kind| (self.collection)(kind)) && self.given(at, depth)
     }
 
     /// Whether an earlier step of the chain that ends at the call is given a part, or starts at an object that is.
@@ -176,9 +187,24 @@ impl Parcels<'_> {
             };
             flow.calls_one_of(test, &["hasNext"]) && iterators.items().iter().any(over)
         };
-        self.inner.iter().any(|found| {
+        self.visited(made, depth) || self.inner.iter().any(|found| {
             let mut body = found.start..=found.end;
             body.clone().any(adds) && body.any(iterates)
+        })
+    }
+
+    /// Whether a lambda run over a part gets the new object: `part.forEach(row -> ids.add(row.id()))`.
+    fn visited(&self, made: usize, depth: usize) -> bool {
+        let flow = self.flow;
+        let captures = |lambda: &u32| {
+            let lambda = *lambda as usize;
+            flow.is(lambda, INVOKEDYNAMIC)
+                && flow.operands(lambda).iter().any(|one| self.same(Some(one), made))
+        };
+        self.pass.clone().any(|at| {
+            flow.calls_one_of(at, &["forEach"])
+                && self.holds(flow.receiver(at), depth + 1)
+                && self.origins.identity(flow.argument(at, 0)).terminals.items().iter().any(captures)
         })
     }
 

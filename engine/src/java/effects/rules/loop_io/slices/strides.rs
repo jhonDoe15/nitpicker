@@ -14,6 +14,9 @@ impl Repeat<'_> {
             return false;
         }
         let width = flow.argument(at, 1);
+        if self.paged(flow.argument(at, 0), width) {
+            return true;
+        }
         let reads = |load: usize, slot: u32| flow.is(load, ILOAD) && flow.var(load) == Some(slot);
         let wide = |slot: u32| self.origins.depends_on(width, |load| reads(load, slot));
         self.origins.depends_on(flow.argument(at, 0), |load| {
@@ -101,7 +104,7 @@ impl Repeat<'_> {
     }
 
     /// Any node in the loop that stores into the local.
-    fn step_any(&self, slot: u32) -> Option<usize> {
+    pub(super) fn step_any(&self, slot: u32) -> Option<usize> {
         let flow = self.flow;
         (self.found.start..=self.found.end).find(|at| match flow.insn(*at).map(|insn| &insn.operand) {
             Some(Operand::Iinc { var, .. }) => u32::from(*var) == slot,

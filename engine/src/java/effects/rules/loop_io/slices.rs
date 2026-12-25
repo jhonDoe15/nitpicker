@@ -10,6 +10,7 @@ use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
 
+mod pages;
 mod strides;
 
 /// The calls that cut a list into slices, for an inner loop that takes the slice's elements.
