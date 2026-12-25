@@ -1,6 +1,7 @@
 //! Runs the rules on the table of equal forms over a fixture project with the TypeScript compiler. A case is an
 //! exported name of a fixture file or a method of its class: one that starts with `reports` must have exactly one
 //! finding, one that starts with `silent` none.
+mod lint_rows;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -47,7 +48,7 @@ fn findings_by_case(project: &str, file: &str, compiler: &Path) -> BTreeMap<Stri
     let (list, out) = (scratch.join("list.tsv"), scratch.join("out.json"));
     std::fs::write(&list, format!("{}\t{file}", source.display())).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"])
+        .args(["typescript-lint", "--rules", RULES, "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -59,7 +60,7 @@ fn findings_by_case(project: &str, file: &str, compiler: &Path) -> BTreeMap<Stri
         .expect("engine runs");
     assert!(status.success());
     let rows: Vec<Vec<serde_json::Value>> =
-        serde_json::from_str(&std::fs::read_to_string(&out).expect("rows")).expect("json");
+        lint_rows::rows(std::fs::read_to_string(&out).expect("rows"));
     let _ = std::fs::remove_dir_all(&scratch);
     let text = std::fs::read_to_string(&source).expect("source");
     let starts: Vec<(u64, &str)> =

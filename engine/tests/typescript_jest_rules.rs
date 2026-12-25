@@ -2,6 +2,7 @@
 //! gives them: the five parity rules on `typescript-jest`, the four option-less test rules on `typescript-jest-tests`,
 //! and the four test-structure rules on `typescript-jest-blocks`. The expected rows come from
 //! `parity/typescript-jest-expected.mts tests/fixtures/<fixtures> <out> [parity|tests|blocks]`.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -36,13 +37,13 @@ fn engine_rows(fixtures: &Path, rules: &[&str], settings: &[String]) -> Vec<Row>
     let list = std::env::temp_dir().join(format!("nitpicker-engine-jest-{}-{}.tsv", std::process::id(), LISTS.fetch_add(1, Ordering::Relaxed)));
     std::fs::write(&list, lines.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"])
+        .args(["typescript-lint", "--rules", &rules.join(","), "--files"])
         .arg(&list)
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    serde_json::from_slice(&output.stdout).expect("json")
+    lint_rows::rows(&output.stdout)
 }
 
 #[test]
