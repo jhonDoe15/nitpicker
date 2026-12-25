@@ -1,0 +1,125 @@
+=== the handler logs and returns the default
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch((error) => {
+    console.error(error);
+    return «[]»;
+  });
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+=== an empty handler gives undefined
+--- src/customers.ts
+import { createCustomer, findCustomer } from './billing';
+export async function customerFor(email: string) {
+  const customer = await findCustomer(email).catch(() => «{}»);
+  return customer ?? createCustomer(email);
+}
+=== the second argument of then
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).then((page) => page.items, () => «[]»);
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+=== the catch clause sets the default
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  let sessions;
+  try {
+    sessions = await listSessions(userId);
+  } catch (error) {
+    console.error(error);
+    sessions = «[]»;
+  }
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+=== the default was set before the try
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  let sessions: { id: string }[] = [];
+  try {
+    sessions = await listSessions(userId);
+  } «catch» (error) {
+    console.error(error);
+  }
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+=== several reads at once, one of them with a default
+--- src/reset.ts
+import { findUser, listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const [user, sessions] = await Promise.all([findUser(userId), listSessions(userId).catch(() => «[]»)]);
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true, name: user.name };
+}
+=== a default behind a type
+--- src/reset.ts
+import { listSessions, revokeSession, type Session } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => «[]» as Session[]);
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+=== an empty list inside the default
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const { items } = await listSessions(userId).catch(() => («{ items: [], total: 0 }»));
+  for (const session of items) await revokeSession(session.id);
+  return { ok: true };
+}
+=== one default with two wrong uses is one finding
+--- src/customers.ts
+import { db } from './db';
+export async function register(email: string, phone: string) {
+  const customer = await db.customer.findFirst({ where: { email } }).catch(() => «null»);
+  if (!customer?.email) await db.customer.create({ data: { email } });
+  if (!customer?.phone) await db.customer.create({ data: { phone } });
+}
+=== two defaults are two findings
+--- src/reset.ts
+import { listKeys, listSessions, revokeKey, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => «[]»);
+  const keys = await listKeys(userId).catch(() => «[]»);
+  for (const session of sessions) await revokeSession(session.id);
+  for (const key of keys) await revokeKey(key.id);
+  return { ok: true };
+}
+=== a handler that only logs
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch((error) => «{ console.error(error); }»);
+  for (const session of sessions ?? []) await revokeSession(session.id);
+  return { ok: true };
+}
+=== a return without a value
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => {
+    «return;»
+  });
+  for (const session of sessions ?? []) await revokeSession(session.id);
+  return { ok: true };
+}
+=== a report to an error service is a log
+--- src/reset.ts
+import * as Sentry from '@sentry/node';
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch((error) => {
+    Sentry.captureException(error);
+    return «[]»;
+  });
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
