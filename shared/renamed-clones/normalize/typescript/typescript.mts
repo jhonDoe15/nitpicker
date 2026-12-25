@@ -124,6 +124,16 @@ function rowChildren(context: Context, node: TypeScript.Node): TypeScript.Node[]
     : undefined;
 }
 
+function assignedValues(
+  ts: typeof TypeScript,
+  { properties }: TypeScript.ObjectLiteralExpression,
+): TypeScript.Node[] | undefined {
+  const assignments = properties.filter(ts.isPropertyAssignment);
+  return assignments.length === properties.length
+    ? assignments.map(({ initializer }) => initializer)
+    : undefined;
+}
+
 function dataChildren(context: Context, node: TypeScript.Node): TypeScript.Node[] | undefined {
   const { ts } = context;
   if (isSimple(context, node)) {
@@ -136,12 +146,7 @@ function dataChildren(context: Context, node: TypeScript.Node): TypeScript.Node[
   if (ts.isArrayLiteralExpression(node)) {
     return [...node.elements];
   }
-  const assignments = ts.isObjectLiteralExpression(node) ? node.properties : undefined;
-  const found = assignments?.filter(ts.isPropertyAssignment);
-  if (assignments !== undefined && found?.length === assignments.length) {
-    return found.map((property) => property.initializer);
-  }
-  return undefined;
+  return ts.isObjectLiteralExpression(node) ? assignedValues(ts, node) : undefined;
 }
 
 function isDataValue(context: Context, node: TypeScript.Node): boolean {

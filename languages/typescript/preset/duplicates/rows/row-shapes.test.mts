@@ -66,4 +66,10 @@ describe('sharesOnlyRowShape', () => {
       ),
     ).toBe(false);
   });
+
+  it('leaves out files that are gone', () => {
+    const gone = { file: 'gone.ts', line: 1 };
+
+    expect(sharesOnlyRowShape(tmpdir())({ first: gone, second: gone, lines: 1 })).toBe(false);
+  });
 });

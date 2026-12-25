@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { resolveLayout } from '../../../../preset/layout.mts';
+import { loadedByName } from './loaded-by-name.mts';
 import { deadCodeIn } from '../entries/test-support/dead-code-project.mts';
 
 const MANIFEST = JSON.stringify({
@@ -55,5 +57,14 @@ describe('unused-dependency', () => {
     expect(await deadCodeIn(files, '.', ['unused-dependency'])).toEqual([
       'unused-dependency packages/b/package.json left-pad',
     ]);
+  });
+
+  it('is kept when the search for loaded packages did not run', () => {
+    const project = { projectRoot: '.', environment: { NITPICKER_ENGINE: 'off' } };
+    const isLoaded = loadedByName(project, resolveLayout(), new Set());
+
+    expect(isLoaded({ rule: 'unused-dependency', symbol: 'knip', path: 'package.json' })).toBe(
+      false,
+    );
   });
 });
