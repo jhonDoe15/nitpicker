@@ -232,6 +232,9 @@ function isPolling(call: TSESTree.Node, loop: TestedLoop): boolean {
 }
 
 function isStepped(call: PagedCall, loop: TestedLoop, visitorKeys: VisitorKeys): boolean {
+  if (isPolling(call, loop)) {
+    return true;
+  }
   const stepped = steppedNames(loop, visitorKeys);
   const offsets = pageOffsets(call, visitorKeys).flatMap((offset) => [
     ...namesIn(offset, visitorKeys),
@@ -247,7 +250,7 @@ export function isPagingCall(
   if (isCountingLoop(loop)) {
     return false;
   }
-  if (isPolling(call, loop) || isStepped(call, loop, visitorKeys)) {
+  if (isStepped(call, loop, visitorKeys)) {
     return true;
   }
   const nodes = nodesPerPass(call, loop, visitorKeys);
