@@ -3,7 +3,8 @@ use super::pattern::{Compare, Env};
 use super::{Compiled, M, Stop};
 use crate::custom::matcher::Relation;
 use crate::java::pmd::tree::ROOT;
-use crate::java::pmd::xpath::eval::{Focus, Machine};
+use crate::java::pmd::xpath::attributes;
+use crate::java::pmd::xpath::eval::{Focus, Machine, Seen};
 use crate::java::pmd::xpath::parse::Expr;
 use crate::java::pmd::xpath::value::Item;
 use std::cell::{OnceCell, RefCell};
@@ -35,9 +36,16 @@ impl<'r> Eval<'r, '_, '_, '_> {
         let found = self.selected[index].get_or_init(|| {
             let machine = self.machine;
             let mut env = crate::java::pmd::xpath::value::Env::default();
-            let result = machine.eval(&self.queries[index], &Focus { item: Some(&Item::Node(0)), position: 1, size: 1 }, &mut env);
+            let query = &self.queries[index];
+            let watched = attributes::may_reach_unrecorded(query).then(Seen::default);
+            let before = machine.seen.replace(watched);
+            let result = machine.eval(query, &Focus { item: Some(&Item::Node(0)), position: 1, size: 1 }, &mut env);
+            let read = machine.seen.replace(before);
             if let Some(trouble) = machine.trouble.borrow_mut().take() {
                 return Err(trouble);
+            }
+            if let Some((node, name)) = read.iter().flat_map(|read| &read.pairs).find(|(node, name)| attributes::listed_as_unrecorded(node, name)) {
+                return Err(format!("the engine does not record @{name} on {node}, and a custom rule has no PMD to fall back on"));
             }
             let mut nodes: Vec<u32> = result.items().iter().filter_map(|item| match item {
                 Item::Node(id) => Some(*id),

@@ -78,7 +78,11 @@ fn stored<'v>(tree: &'v PmdTree, id: u32, key: &str) -> Option<&'v Value> {
 fn written<'v>(tree: &'v PmdTree<'_>, id: u32) -> impl Iterator<Item = (&'static str, &'v Value)> + 'v {
     let node = &tree.nodes[id as usize];
     let import = node.name == "ImportDeclaration";
-    node.attributes.iter().filter(move |(key, _)| WRITTEN.contains(key) || (import && *key == "Static")).map(|(key, value)| (*key, value))
+    node.attributes
+        .iter()
+        .filter(move |(key, _)| WRITTEN.contains(key) || (import && *key == "Static"))
+        .filter(|(key, value)| !(*key == "Label" && matches!(value, Value::Text(label) if label.is_empty())))
+        .map(|(key, value)| (*key, value))
 }
 
 fn source<'f>(text: &'f str, tree: &PmdTree, id: u32) -> &'f str {

@@ -199,6 +199,7 @@ impl<'t> PmdTree<'t> {
         }
         let mut lines = vec![0];
         lines.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
+        super::xpath::attributes::defaults::fill(&mut builder.nodes);
         let (nodes, last) = ordered(builder.nodes);
         let (named, numbers) = Named::of(nodes.iter().map(|node| node.name));
         (PmdTree { nodes, last, named, numbers, lines }, builder.tentative)

@@ -1,3 +1,5 @@
+pub mod defaults;
+
 use super::parse::{Axis, Expr, Key, Sets, Test};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::OnceLock;
@@ -54,6 +56,17 @@ pub fn check(query: &Expr) -> Result<(), String> {
 
 pub fn unrecorded(query: &Expr) -> Option<String> {
     walk(query, &None, &recorded).err()
+}
+
+pub fn may_reach_unrecorded(query: &Expr) -> bool {
+    walk(query, &None, &anywhere).is_err()
+}
+
+fn anywhere(attribute: &str, _: &Nodes) -> Result<(), String> {
+    match table().nodes.keys().any(|node| listed_as_unrecorded(node, attribute)) {
+        true => Err(String::new()),
+        false => Ok(()),
+    }
 }
 
 fn known(attribute: &str, focus: &Nodes) -> Result<(), String> {

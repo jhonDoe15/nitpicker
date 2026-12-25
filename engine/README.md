@@ -69,6 +69,9 @@ to PMD. The attribute axis never gives what the engine alone records on its tree
 The engine records only some of those attributes. `attributes/unrecorded.txt` lists the ones it does not, and a
 custom rule that asks a named node for one of them is refused, since it has no PMD to fall back on. A project's
 rule that asks for one is handed back to PMD at run time, and none of nitpicker's rules may ask for one.
+A custom rule that reaches such an attribute through a wildcard, a union or a variable does not run on that
+file, and the report says why. Where PMD gives an attribute to every node of a kind, `attributes/defaults.rs`
+fills the nodes the builder left without it.
 
 Other switches: `--xpath-only <rule,rule>` (or the rule names in `--rules`) runs some rules, `--debug xpath-stats=<file>` writes time
 and findings per rule, `--debug slow-xpath=<ms>` prints the files slower than that, `--debug resolver` prints each

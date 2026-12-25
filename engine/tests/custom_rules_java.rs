@@ -103,3 +103,45 @@ fn a_declaration_row_ends_where_the_declaration_ends_not_at_its_name() {
     assert_eq!((found["line"].as_u64(), found["column"].as_u64()), (Some(22), Some(18)));
     assert_eq!((found["endLine"].as_u64(), found["endColumn"].as_u64()), (Some(22), Some(28)));
 }
+
+#[test]
+fn an_xpath_rule_says_when_it_reads_what_the_engine_does_not_record() {
+    let ways = [
+        "(//Block|//StringLiteral)[@Empty = true()]",
+        "//*[self::Block][@Empty = true()]",
+        "//*[@Empty = true()]",
+        "//ReturnStatement/..[@Empty = true()]",
+        "for $block in //Block return $block[@Empty = true()]",
+        "let $blocks := //Block return $blocks[@Empty = true()]",
+        "//*[some $block in self::Block satisfies $block/@Empty]",
+    ];
+    let folder = std::env::temp_dir().join(format!("custom-java-unrecorded-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("folder");
+    for (index, query) in ways.iter().enumerate() {
+        let rule = folder.join(format!("way-{index}.yaml"));
+        std::fs::write(&rule, format!("id: way-{index}\nlanguage: java\nmessage: found\nmatch:\n  xpath: \"{query}\"\n")).expect("rule");
+        let found = rows(&engine(&["src/app/Orders.java", "--custom-rules", rule.to_str().expect("path"), "--rules", &format!("custom/way-{index}")], None));
+        let told = |row: &String| row.contains(&format!(" !custom/way-{index} the engine does not record @Empty on "));
+        assert!(found.len() == 1 && told(&found[0]), "{query}: {found:?}");
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn an_xpath_rule_reads_what_pmd_gives_every_node() {
+    let file = std::env::temp_dir().join(format!("Defaults-{}.java", std::process::id()));
+    std::fs::write(&file, "class Defaults {\n    java.lang.String s;\n    void m() {\n        outer: for (;;) { break outer; }\n        for (;;) { break; }\n    }\n}\n").expect("source");
+    let lines = |query: &str| {
+        let rule = file.with_extension("yaml");
+        std::fs::write(&rule, format!("id: q\nlanguage: java\nmessage: found\nmatch:\n  xpath: \"{query}\"\n")).expect("rule");
+        let found = rows(&engine(&[file.to_str().expect("path"), "--custom-rules", rule.to_str().expect("path"), "--rules", "custom/q"], None));
+        let _ = std::fs::remove_file(rule);
+        found.iter().map(|row| row.split(':').nth(1).unwrap_or_default().to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(lines("//BreakStatement[@Label]"), ["4", "5"]);
+    assert_eq!(lines("//BreakStatement[@Label = '']"), ["5"]);
+    assert_eq!(lines("//ClassType[@PackageQualifier = '']"), [] as [&str; 0]);
+    assert_eq!(lines("//ClassType[@FullyQualified = true()]"), ["2"]);
+    assert_eq!(lines("//VariableId[@EnumConstant = false()]"), ["2"]);
+    let _ = std::fs::remove_file(&file);
+}
