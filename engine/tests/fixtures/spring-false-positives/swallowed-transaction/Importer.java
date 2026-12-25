@@ -9,6 +9,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.NoResultException;
 import jakarta.persistence.TypedQuery;
 import org.slf4j.Logger;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
@@ -43,6 +44,15 @@ class Importer {
       items.save();
     } catch (RuntimeException e) {
       TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+    }
+  }
+
+  public void rollsBackTheStatusItWasGiven(TransactionStatus status) {
+    try {
+      items.save();
+    } catch (RuntimeException e) {
+      log.warn("rolled back", e);
+      status.setRollbackOnly();
     }
   }
 
@@ -171,6 +181,87 @@ class Importer {
       items.save();
     } catch (RuntimeException e) { // reported: the helper is not in sight
       items.fail(e);
+    }
+  }
+
+  public void leavesBeforeRollingBack(boolean known, TransactionStatus status) {
+    try {
+      items.save();
+    } catch (RuntimeException e) { // reported: returns before it marks
+      if (known) {
+        return;
+      }
+      status.setRollbackOnly();
+    }
+    try {
+      items.save();
+    } catch (RuntimeException e) { // reported: returns before the helper
+      if (known) {
+        return;
+      }
+      fail(e);
+    }
+  }
+
+  public void skipsTheHelper(java.util.List<String> names) {
+    for (String name : names) {
+      try {
+        items.remove(name);
+      } catch (RuntimeException e) { // reported: continues before the helper
+        if (name.isEmpty()) {
+          continue;
+        }
+        fail(e);
+      }
+    }
+  }
+
+  public void dropsTheRethrow() {
+    try {
+      items.save();
+    } catch (RuntimeException e) { // reported: the finally drops what the helper throws
+      fail(e);
+    } finally {
+      return;
+    }
+  }
+
+  public void marksSomethingElse(Order order) {
+    try {
+      items.save();
+    } catch (RuntimeException e) { // reported: not a transaction
+      order.setRollbackOnly();
+    }
+  }
+
+  public void closesAResource(UnitOfWork work, String text) {
+    try (work) {
+      mapper.readTree(text);
+    } catch (Exception e) { // reported: close of a project type
+      clear();
+    }
+    try (UnitOfWork copy = work) {
+      mapper.readTree(text);
+    } catch (Exception e) { // reported: close of a project variable
+      clear();
+    }
+  }
+
+  public void iteratesAProjectType(UnitOfWork rows) {
+    try {
+      for (String row : rows) {
+        mapper.readTree(row);
+      }
+    } catch (Exception e) { // reported: a project iterator
+      clear();
+    }
+  }
+
+  public void closesAReader(Path path) {
+    try (var reader = Files.newBufferedReader(path)) {
+      mapper.readTree(reader);
+    } catch (Exception e) {
+      clear();
     }
   }
 
