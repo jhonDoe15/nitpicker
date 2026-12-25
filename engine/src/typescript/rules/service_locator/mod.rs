@@ -44,7 +44,7 @@ pub struct Locator {
 
 /// The program's own files (no declaration files, nothing from an external library) whose text passes the hint.
 pub fn project_sources(types: &mut Types, hint: fn(&str) -> bool) -> Vec<String> {
-    let hinted = |path: &String| !is_declaration_file(path) && std::fs::read(path).is_ok_and(|bytes| hint(&String::from_utf8_lossy(&bytes)));
+    let hinted = |path: &String| !is_declaration_file(path) && std::fs::read(path).is_ok_and(|bytes| hint(&crate::engine::encoding::typescript_lossy(&bytes)));
     let candidates: Vec<String> = types.program_files().into_iter().filter(hinted).collect();
     types.file_origins_ahead(&candidates);
     candidates.into_iter().filter(|path| !types.file_origin(path).external_library).collect()

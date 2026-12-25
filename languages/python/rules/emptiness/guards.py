@@ -1,6 +1,8 @@
 import ast
 
+from emptiness.twins import is_twin_step, settles_twin, twin_names
 from signatures.annotations import FUNCTION_TYPES
+from smells.leaving import always_leaves
 
 HANDLED = {
     "ValueError",
@@ -9,7 +11,6 @@ HANDLED = {
     "Exception",
     "BaseException",
 }
-EXITS = (ast.Return, ast.Raise, ast.Continue, ast.Break)
 BRANCHES = (ast.If, ast.IfExp, ast.While)
 COMPREHENSIONS = (ast.ListComp, ast.GeneratorExp, ast.SetComp)
 COMPREHENSION_PARENTS = (ast.ListComp, ast.GeneratorExp, ast.SetComp, ast.DictComp)
@@ -78,17 +79,12 @@ def binds_name(statements, name):
     )
 
 
-def settles(statement, name):
+def settles(statement, name, context):
     if isinstance(statement, ast.Assert):
         return mentions(statement.test, name)
     if isinstance(statement, ast.If) and mentions(statement.test, name):
-        ends = bool(statement.body) and isinstance(statement.body[-1], EXITS)
-        return ends or binds_name(statement.body, name)
+        return always_leaves(statement.body, context) or binds_name(statement.body, name)
     return False
-
-
-def settles_exit(statement):
-    return bool(statement.body) and isinstance(statement.body[-1], EXITS)
 
 
 def boolean_guard(parent, child, name):
@@ -129,13 +125,18 @@ def function_of(node, context):
 
 def is_guarded(node, name, context):
     function = function_of(node, context)
+    twins = set()
     if function is not None:
+        twins = twin_names(function, {name})
         name = length_names(function, name)
     child, parent = node, context.parents.get(id(node))
     while parent is not None:
-        if is_guard_step(parent, child, name):
+        if is_guard_step(parent, child, name) or is_twin_step(parent, child, twins):
             return True
-        if any(settles(item, name) for item in preceding(child, parent)):
+        if any(
+            settles(item, name, context) or settles_twin(item, twins, context)
+            for item in preceding(child, parent)
+        ):
             return True
         if isinstance(parent, FUNCTION_TYPES):
             return False
@@ -163,7 +164,7 @@ def is_caught(node, context, value=None):
         if isinstance(parent, ast.Try) and catches(parent, child):
             return True
         if value is not None and any(
-            tests_same_source(value, item) and settles_exit(item)
+            tests_same_source(value, item) and always_leaves(item.body, context)
             for item in preceding(child, parent)
         ):
             return True

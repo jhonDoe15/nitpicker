@@ -138,19 +138,9 @@ func reportsOnly(info *types.Info, call *ast.CallExpr) bool {
 	case "Print", "Printf", "Println":
 		return true
 	case "Fprint", "Fprintf", "Fprintln":
-		return len(call.Args) > 0 && standardStream(info, call.Args[0])
+		return len(call.Args) > 0 && support.IsStandardStream(info, call.Args[0])
 	}
 	return false
-}
-
-func standardStream(info *types.Info, writer ast.Expr) bool {
-	selector, ok := ast.Unparen(writer).(*ast.SelectorExpr)
-	if !ok {
-		return false
-	}
-	variable, isVar := info.Uses[selector.Sel].(*types.Var)
-	return isVar && variable.Pkg() != nil && variable.Pkg().Path() == "os" &&
-		(variable.Name() == "Stdout" || variable.Name() == "Stderr")
 }
 
 func allConstant(info *types.Info, values []ast.Expr) bool {

@@ -6,7 +6,7 @@ import { pythonUsable } from '../../metrics/test-support/metrics-project.mts';
 import { designRulesOf } from '../../../../shared/project-rules/design/design-rules.mts';
 import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { designFacts, designFactsIn } from './test-support/design-harness.mts';
-import type { DesignFacts } from './typed/design-fact-types.mts';
+import type { DesignFacts } from './test-support/design-fact-types.mts';
 
 type FindingRow = {
   readonly rule: string;

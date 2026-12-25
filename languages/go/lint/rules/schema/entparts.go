@@ -55,7 +55,7 @@ func (read *entSchema) edge(pass *analysis.Pass, owner *types.TypeName, element 
 	if !ok || !call.from(edgePath, "To", "From") || len(call.args) != 2 {
 		return false
 	}
-	name, named := stringValue(pass.TypesInfo, call.args[0])
+	name, named := support.ConstString(pass.TypesInfo, call.args[0])
 	target, typed := edgeTarget(pass.TypesInfo, call.args[1])
 	if !named || !typed {
 		return false
@@ -65,7 +65,7 @@ func (read *entSchema) edge(pass *analysis.Pass, owner *types.TypeName, element 
 	if split < 0 || base.inverse {
 		return read.add(describe(pass.TypesInfo, base, chain{root: call.root, methods: call.methods}))
 	}
-	inverseName, literal := stringValue(pass.TypesInfo, firstArg(call.methods[split]))
+	inverseName, literal := support.ConstString(pass.TypesInfo, firstArg(call.methods[split]))
 	if !literal {
 		return false
 	}
@@ -175,7 +175,7 @@ func (read *entSchema) fieldOf(pass *analysis.Pass, _ *types.TypeName, element a
 	if !ok || !call.from(fieldPath) || len(call.args) == 0 {
 		return false
 	}
-	name, named := stringValue(pass.TypesInfo, call.args[0])
+	name, named := support.ConstString(pass.TypesInfo, call.args[0])
 	if named && call.has("Unique") {
 		read.unique[name] = true
 	}
@@ -184,7 +184,7 @@ func (read *entSchema) fieldOf(pass *analysis.Pass, _ *types.TypeName, element a
 
 func (read *entSchema) annotation(pass *analysis.Pass, _ *types.TypeName, element ast.Expr) bool {
 	if call, ok := readChain(pass.TypesInfo, element); ok && call.from(fieldPath, "ID") && len(call.args) > 0 {
-		first, named := stringValue(pass.TypesInfo, call.args[0])
+		first, named := support.ConstString(pass.TypesInfo, call.args[0])
 		read.leads["field:"+first], read.keyed = named, true
 	}
 	ast.Inspect(element, func(node ast.Node) bool {

@@ -212,7 +212,7 @@ fn generates_in(expression: Node, bindings: &HashMap<String, Binding>, text: &st
 
 /// The names, `Some(None)` when the file does not parse cleanly, `None` when it cannot be read.
 fn generating_exports(file: &Path) -> Option<Option<HashSet<String>>> {
-    let text = String::from_utf8_lossy(&std::fs::read(file).ok()?).into_owned();
+    let text = crate::engine::encoding::typescript_lossy(&std::fs::read(file).ok()?);
     let found = with_side_parsed(&file.to_string_lossy(), &text, |parsed| {
         let view = View::of(parsed.program, parsed.halves);
         let statements = view.program().nodes("body");

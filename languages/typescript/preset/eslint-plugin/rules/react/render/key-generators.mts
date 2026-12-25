@@ -7,6 +7,7 @@ import {
   scriptKindOf,
   type StampedCache,
 } from '../support/typed-sources.mts';
+import { decodedText } from '../../../../../../../shared/source-text/encoding/marked-text.mts';
 
 export type Binding = { readonly bound: boolean; readonly source?: string };
 type NameChain = readonly [string, ...string[]];
@@ -176,7 +177,7 @@ function generatesIn(expression: TypeScript.Node, bindings: Map<string, Binding>
 function generatingExports(file: string): Set<string> {
   const sourceFile = ts.createSourceFile(
     file,
-    readFileSync(file, 'utf8'),
+    decodedText(readFileSync(file)),
     ts.ScriptTarget.Latest,
     true,
     scriptKindOf(file),

@@ -60,7 +60,7 @@ impl Resolver {
         let mut mappings = Vec::new();
         let mut sources = None;
         if tsconfig.exists() {
-            let text = std::fs::read_to_string(&tsconfig).unwrap_or_default();
+            let text = crate::engine::encoding::read_typescript(&tsconfig).unwrap_or_default();
             let elsewhere = ["outDir", "rootDir", "extends", "references", "${"];
             if text.is_empty() || elsewhere.iter().any(|setting| text.contains(setting)) {
                 return hand("tsconfig that may map output folders to sources");
