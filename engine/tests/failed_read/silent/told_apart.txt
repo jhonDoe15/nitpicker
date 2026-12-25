@@ -1,0 +1,107 @@
+=== only a missing row becomes null
+--- src/customers.ts
+import { db } from './db';
+export async function customerFor(email: string) {
+  const customer = await db.customer.findFirstOrThrow({ where: { email } }).catch((error) => {
+    if (error.code === 'P2025') return null;
+    throw error;
+  });
+  return customer ?? db.customer.create({ data: { email } });
+}
+=== only a missing row becomes null, in one expression
+--- src/customers.ts
+import { createCustomer, findCustomer } from './billing';
+export async function customerFor(email: string) {
+  const customer = await findCustomer(email).catch((error) => (error.status === 404 ? null : Promise.reject(error)));
+  return customer ?? createCustomer(email);
+}
+=== a helper that knows what a missing row looks like
+--- src/customers.ts
+import { createCustomer, findCustomer } from './billing';
+import { nullWhenMissing } from './errors';
+export async function customerFor(email: string) {
+  const customer = await findCustomer(email).catch(nullWhenMissing);
+  return customer ?? createCustomer(email);
+}
+=== the failure is thrown again
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  let sessions = [];
+  try {
+    sessions = await listSessions(userId);
+  } catch (error) {
+    throw new Error('Could not load the sessions', { cause: error });
+  }
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+=== a typed result tells none from could not load
+--- src/sessions.ts
+import { db } from './db';
+export async function sessionsOf(userId: string) {
+  try {
+    return { loaded: true as const, sessions: await db.session.findMany({ where: { userId } }) };
+  } catch (error) {
+    return { loaded: false as const, sessions: [], error };
+  }
+}
+--- src/reset.ts
+import { sessionsOf } from './sessions';
+import { revokeSession } from './revoke';
+export async function signOut(userId: string) {
+  const result = await sessionsOf(userId);
+  if (!result.loaded) throw result.error;
+  for (const session of result.sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+=== a flag remembers the failure
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  let couldLoad = true;
+  const sessions = await listSessions(userId).catch(() => {
+    couldLoad = false;
+    return [];
+  });
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: couldLoad };
+}
+=== another source is asked
+--- src/reset.ts
+import { listSessions, listSessionsFromReplica, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => listSessionsFromReplica(userId));
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+=== the result says that it failed
+--- src/sessions.ts
+import { db } from './db';
+export async function sessionsOf(userId: string) {
+  try {
+    return { ok: true, items: await db.session.findMany({ where: { userId } }) };
+  } catch {
+    return { ok: false, items: [] };
+  }
+}
+--- src/reset.ts
+import { sessionsOf } from './sessions';
+import { revokeSession } from './revoke';
+export async function signOut(userId: string) {
+  const { ok, items } = await sessionsOf(userId);
+  for (const session of items) await revokeSession(session.id);
+  return { success: ok };
+}
+=== the user is told that the read failed
+--- src/reset.ts
+import { toast } from './toast';
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => {
+    toast.error('Could not load your sessions');
+    return [];
+  });
+  for (const session of sessions) await revokeSession(session.id);
+  return true;
+}

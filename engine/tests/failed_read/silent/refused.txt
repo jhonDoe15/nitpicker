@@ -1,0 +1,63 @@
+=== nothing found is refused
+--- src/orders.ts
+import { db } from './db';
+export async function cancelOrder(id: string) {
+  const order = await db.order.findUnique({ where: { id } }).catch(() => null);
+  if (!order) throw new Error('Order not found');
+  await db.order.update({ where: { id }, data: { status: 'cancelled' } });
+  return { success: true };
+}
+=== nothing found leaves without a claim
+--- src/orders.ts
+import { findOrder, updateOrder } from './orders-store';
+export async function cancelOrder(id: string) {
+  const order = await findOrder(id).catch(() => null);
+  if (!order) return;
+  await updateOrder(id, { ...order, status: 'cancelled' });
+}
+=== the empty list is an error
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => []);
+  if (sessions.length === 0) return { success: false, error: 'No sessions' };
+  for (const session of sessions) await revokeSession(session.id);
+  return { success: true };
+}
+=== null means that the read failed
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => null);
+  if (sessions === null) return { success: false };
+  for (const session of sessions) await revokeSession(session.id);
+  return { success: true };
+}
+=== the helper answers null and its caller stops
+--- src/sessions.ts
+import { db } from './db';
+export async function sessionsOf(userId: string) {
+  try {
+    return await db.session.findMany({ where: { userId } });
+  } catch {
+    return null;
+  }
+}
+--- src/reset.ts
+import { sessionsOf } from './sessions';
+import { revokeSession } from './revoke';
+export async function signOut(userId: string) {
+  const sessions = await sessionsOf(userId);
+  if (!sessions) throw new Error('Could not load the sessions');
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+=== a message alone is no claim of success
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => []);
+  if (sessions.length === 0) return { message: 'No sessions found' };
+  for (const session of sessions) await revokeSession(session.id);
+  return { revoked: sessions.length };
+}
