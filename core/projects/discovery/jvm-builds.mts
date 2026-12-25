@@ -14,6 +14,7 @@ const {
   buildLogicFolders: BUILD_LOGIC_FOLDERS,
   hasGradleSettings,
   hasJvmSources,
+  holdsBuildSources,
   includedSourceBuilds,
   includesSubprojects,
 } = DESCRIPTORS.java.discovery;
@@ -108,7 +109,7 @@ export function gradleComposite(root: string): WorkspaceDeclaration {
   if (builds.length === 0) {
     return { declared: false, members: [] };
   }
-  const own = includesSubprojects(root) || hasJvmSources(path.join(root, 'src'));
+  const own = includesSubprojects(root) || holdsBuildSources(root);
   return {
     declared: true,
     presets: ['java', 'kotlin'],

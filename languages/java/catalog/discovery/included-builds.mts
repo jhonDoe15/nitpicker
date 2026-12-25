@@ -21,6 +21,13 @@ export const GRADLE_SETTINGS = ['settings.gradle', 'settings.gradle.kts'];
 const INCLUDE_BUILD = /includeBuild(?:\s*\(\s*(?:file\s*\(\s*)?|\s+)["']([^"']+)["']/gu;
 const SUBPROJECT_INCLUDE = /(?:^|[\s;])include\s*(?:\(\s*)?["']/mu;
 const JVM_SOURCE = /\.(?:java|kt)$/u;
+const SOURCE_FOLDER = /(?:^|\/)src\//u;
+const BUILD_FILES = ['build.gradle', 'build.gradle.kts'];
+
+type SourceSearch = {
+  readonly counts?: (file: string) => boolean;
+  readonly isLeftOut?: (folder: string) => boolean;
+};
 const SKIPPED_FOLDERS = new Set(['build', 'node_modules', 'out', 'target', ...BUILD_LOGIC_FOLDERS]);
 
 function settingsFiles(directory: string): string[] {
@@ -49,20 +56,44 @@ export function includesSubprojects(directory: string): boolean {
   return SUBPROJECT_INCLUDE.test(settingsText(directory));
 }
 
-export function hasJvmSources(directory: string): boolean {
+function hasSource(
+  directory: string,
+  { counts = () => true, isLeftOut = () => false }: SourceSearch = {},
+): boolean {
   if (!existsSync(directory)) {
     return false;
   }
   const files = filesUnder(directory, {
-    skipDirectory: (_absolute, entry) =>
-      entry.name.startsWith('.') || SKIPPED_FOLDERS.has(entry.name),
+    skipDirectory: (absolute, entry) =>
+      entry.name.startsWith('.') || SKIPPED_FOLDERS.has(entry.name) || isLeftOut(absolute),
   });
   for (const file of files) {
-    if (JVM_SOURCE.test(file)) {
+    if (JVM_SOURCE.test(file) && counts(file)) {
       return true;
     }
   }
   return false;
+}
+
+export function hasJvmSources(directory: string): boolean {
+  return hasSource(directory);
+}
+
+function liesInModule(directory: string, folder: string): boolean {
+  return (
+    folder !== directory &&
+    (BUILD_FILES.some((name) => existsSync(path.join(folder, name))) ||
+      liesInModule(directory, path.dirname(folder)))
+  );
+}
+
+export function holdsBuildSources(directory: string): boolean {
+  return hasSource(directory, {
+    counts: (file) =>
+      SOURCE_FOLDER.test(path.relative(directory, file).replaceAll(path.sep, '/')) ||
+      liesInModule(directory, path.dirname(file)),
+    isLeftOut: hasGradleSettings,
+  });
 }
 
 export function includedSourceBuilds(directory: string): string[] {
