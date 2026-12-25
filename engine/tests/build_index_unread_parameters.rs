@@ -10,7 +10,8 @@ const LIBRARY: [(&str, &str); 2] = [
     ("lib/Pricing.java", "package lib; public interface Pricing { int quote(int weight, String channel); }"),
 ];
 const RATE: &str = "interface Rate {\nint quote(int weight,\nString country,\nString channel);\n}";
-const AIR: &str = "class AirRate implements Rate { public int quote(int weight, String country, String channel) { return weight; } }";
+const AIR: &str =
+    "class AirRate implements Rate { public int quote(int weight, String country, String channel) { return weight; } }";
 const SEA: &str = "class SeaRate implements Rate { public int quote(int weight, String country, String channel) { return country.length(); } }";
 const USER: &str = "class Prices { int go(Rate rate) { return rate.quote(1, \"DE\", \"web\"); } }";
 
@@ -61,7 +62,11 @@ fn an_abstract_method_and_a_deeper_override_count_too() {
 
 #[test]
 fn a_parameter_that_one_body_reads_is_left_alone() {
-    let reads = |body: &str| format!("class SeaRate implements Rate {{ public int quote(int weight, String country, String channel) {{ {body} }} }}");
+    let reads = |body: &str| {
+        format!(
+            "class SeaRate implements Rate {{ public int quote(int weight, String country, String channel) {{ {body} }} }}"
+        )
+    };
     for body in [
         "return country.length() + channel.length();",
         "Runnable late = () -> System.out.println(channel); late.run(); return country.length();",
@@ -70,7 +75,8 @@ fn a_parameter_that_one_body_reads_is_left_alone() {
     ] {
         assert_eq!(found(&[RATE, AIR, &reads(body), USER]), Vec::<String>::new(), "{body}");
     }
-    let default = "interface Rate { default int quote(int weight, String country, String channel) { return channel.length(); } }";
+    let default =
+        "interface Rate { default int quote(int weight, String country, String channel) { return channel.length(); } }";
     assert_eq!(found(&[default, AIR, SEA, USER]), Vec::<String>::new(), "default method");
 }
 
@@ -80,7 +86,8 @@ fn a_signature_something_else_fixes_is_left_alone() {
     let parameter = "interface Rate { int quote(int weight, String country, @Handled String channel); }";
     let named = "interface Rate { int quote(int weight, String country, String unusedChannel); }";
     let ours = "class Air implements Pricing { public int quote(int weight, String channel) { return weight; } }";
-    let caller = "class Prices { int go(Pricing pricing) { return pricing.quote(1, \"web\") + new Air().quote(1, \"web\"); } }";
+    let caller =
+        "class Prices { int go(Pricing pricing) { return pricing.quote(1, \"web\") + new Air().quote(1, \"web\"); } }";
     quiet(&[
         ("an annotated method", &[marked, AIR, SEA, USER]),
         ("an annotated parameter", &[parameter, AIR, SEA, USER]),
@@ -96,7 +103,8 @@ fn a_signature_something_else_fixes_is_left_alone() {
 #[test]
 fn an_interface_with_a_body_that_cannot_be_judged_is_left_alone() {
     let lambda = "class Setup { Rate rate = (weight, country, channel) -> channel.length(); }";
-    let reference = "class Setup { static int of(int a, String b, String c) { return c.length(); } Rate rate = Setup::of; }";
+    let reference =
+        "class Setup { static int of(int a, String b, String c) { return c.length(); } Rate rate = Setup::of; }";
     let own = "interface Rate { int quote(int weight, String country, String channel); static Rate of() { return (w, c, h) -> h.length(); } }";
     let hook = "abstract class Hook { void renamed(String before, String after) {} }";
     let user = "class Prices { void go(Hook hook) { hook.renamed(\"a\", \"b\"); } }";
@@ -116,4 +124,36 @@ fn an_interface_with_a_body_that_cannot_be_judged_is_left_alone() {
 fn an_implementation_that_only_throws_does_not_count_as_reading() {
     let stub = "class Stub implements Rate { public int quote(int w, String c, String h) { throw new UnsupportedOperationException(); } }";
     assert_eq!(found(&[RATE, AIR, SEA, stub, USER]), ["4 app.Rate#quote(int, String, String):channel"]);
+}
+
+#[test]
+fn a_parameter_another_interface_needs_is_left_alone() {
+    let other = "interface Other { int quote(int weight, String country, String channel); }";
+    let both = "class AirRate implements Rate, Other { public int quote(int weight, String country, String channel) { return country.length(); } }";
+    let reads = "class Web implements Other { public int quote(int weight, String country, String channel) { return channel.length(); } }";
+    let user = "class Desk { int go(Other other) { return other.quote(1, \"DE\", \"web\"); } }";
+    quiet(&[
+        ("two interfaces", &[RATE, other, both, reads, USER, user]),
+        ("no reader", &[RATE, other, both, USER, user]),
+    ]);
+}
+
+#[test]
+fn a_parameter_that_only_the_source_reads_is_left_alone() {
+    let sea = |members: &str, body: &str, channel: &str| {
+        format!(
+            "class SeaRate implements Rate {{ {members} public int quote(int weight, String country, {channel} channel) \
+             {{ {body} return country.length(); }} }}"
+        )
+    };
+    let removed = sea("static final boolean DEBUG = false;", "if (DEBUG) System.out.println(channel);", "String");
+    let marked = sea("", "", "@SuppressWarnings(\"unused\") String");
+    let method = sea("@SuppressWarnings(\"unused\")", "", "String");
+    quiet(&[
+        ("a removed read", &[RATE, AIR, &removed, USER]),
+        ("a marked parameter", &[RATE, AIR, &marked, USER]),
+        ("a marked method", &[RATE, AIR, &method, USER]),
+    ]);
+    let commented = sea("", "/* channel */", "String");
+    assert_eq!(found(&[RATE, AIR, &commented, USER]), ["4 app.Rate#quote(int, String, String):channel"]);
 }

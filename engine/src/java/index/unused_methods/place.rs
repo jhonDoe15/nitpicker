@@ -15,6 +15,7 @@ pub struct Input {
     pub name: String,
     pub line: usize,
     pub is_annotated: bool,
+    pub is_named: bool,
 }
 
 struct Declared {
@@ -49,7 +50,9 @@ impl Places {
                 let name = node.child_by_field_name("name").map(|name| file.text_of(name));
                 looks_up |= name.is_some_and(|name| LOOKUPS.contains(&name));
             }
-            "method_reference" => looks_up |= last_name(&file, node).is_some_and(|name| LOOKUPS.contains(&name.as_str())),
+            "method_reference" => {
+                looks_up |= last_name(&file, node).is_some_and(|name| LOOKUPS.contains(&name.as_str()))
+            }
             _ => {}
         });
         (!looks_up).then_some(found)
@@ -65,11 +68,16 @@ impl Places {
         (!found.is_suppressed && !found.is_annotated).then_some(&found.inputs)
     }
 
+    /// Whether the source of a method names or marks an input, so that the compiler may have dropped its only read.
+    pub fn may_read(&self, owner: &str, signature: &Signature, input: usize) -> bool {
+        self.declared(owner, signature).is_some_and(|found| {
+            found.is_suppressed || found.inputs.get(input).is_some_and(|input| input.is_annotated || input.is_named)
+        })
+    }
+
     fn declared(&self, owner: &str, signature: &Signature) -> Option<&Declared> {
         let same = |found: &&Declared| {
-            found.owner == owner
-                && found.name == signature.name
-                && found.parameters.len() == signature.parameters.len()
+            found.owner == owner && found.name == signature.name && found.parameters.len() == signature.parameters.len()
         };
         let alike = |found: &&Declared| {
             found.parameters.iter().zip(&signature.parameters).filter(|(written, read)| written == read).count()
@@ -99,7 +107,7 @@ fn declared(file: &SourceFile, method: Node) -> Option<Declared> {
         _ => None,
     });
     let mut cursor = list.walk();
-    let inputs = list.named_children(&mut cursor).filter_map(|parameter| input(file, parameter)).collect();
+    let inputs = list.named_children(&mut cursor).filter_map(|parameter| input(file, method, parameter)).collect();
     Some(Declared {
         inputs,
         is_annotated: annotations(method).any(|found| !HARMLESS.contains(&annotation_name(file, found).as_str())),
@@ -112,7 +120,7 @@ fn declared(file: &SourceFile, method: Node) -> Option<Declared> {
     })
 }
 
-fn input(file: &SourceFile, parameter: Node) -> Option<Input> {
+fn input(file: &SourceFile, method: Node, parameter: Node) -> Option<Input> {
     let name = match parameter.kind() {
         "formal_parameter" => parameter.child_by_field_name("name")?,
         "spread_parameter" => {
@@ -123,7 +131,12 @@ fn input(file: &SourceFile, parameter: Node) -> Option<Input> {
         _ => return None,
     };
     let is_annotated = annotations(parameter).next().is_some();
-    Some(Input { name: file.text_of(name).to_string(), line: file.line(name), is_annotated })
+    let text = file.text_of(name);
+    let mut is_named = false;
+    if let Some(body) = method.child_by_field_name("body") {
+        walk(body, |node| is_named |= node.kind() == "identifier" && file.text_of(node) == text);
+    }
+    Some(Input { name: text.to_string(), line: file.line(name), is_annotated, is_named })
 }
 
 fn last_name(file: &SourceFile, reference: Node) -> Option<String> {
