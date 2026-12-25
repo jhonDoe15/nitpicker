@@ -8,10 +8,8 @@ import {
   messageOf,
   optionalText,
   textOf,
-  textsOf,
 } from '../../../shared/values/readers.mts';
 import { appendAll } from '../../../shared/lists/items.mjs';
-import { callUntyped } from '../adapters/typed/java-values.mts';
 import { PROJECT_TOOL_CONFIGS } from '../../../core/tooling/runner-language/precedence-tools.mts';
 import { checkstyleLineLength } from './build-style/checkstyle-width.mts';
 import { declaredJavaFormatter } from './build-style/java-formatter-detection.mts';
@@ -285,7 +283,7 @@ export function javaProjectStyle({ config, source }: StyleSource): {
 
 function toolNotices(config: NitpickerConfig, source: ConventionSource): string[] {
   try {
-    return textsOf(callUntyped(declaredToolNotices, config, source));
+    return declaredToolNotices(config, source);
   } catch (error) {
     return [`Could not read the tool settings in the build files: ${messageOf(error)}`];
   }

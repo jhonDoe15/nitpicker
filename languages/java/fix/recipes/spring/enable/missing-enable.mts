@@ -1,9 +1,8 @@
 import path from 'node:path';
 import { blankLiterals } from '../../../../adapters/review-rules/java-sources.mts';
 import { springWiringProblems as untypedSpringWiringProblems } from '../../../../adapters/spring/wiring/spring-wiring.mts';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
-import { callUntyped } from '../../../../adapters/typed/java-values.mts';
-import { fieldOf, listOf, textsOf } from '../../../../../../shared/values/readers.mts';
+import { projectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
+import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
 import type { FixRecipe, RecipeFix } from '../../../../../../core/fix/typed/fix-types.mts';
 import { enableInsertions, featureOf } from './enable-edits.mts';
 import type { Feature } from './enable-edits.mts';
@@ -31,7 +30,7 @@ function springWiringProblems(
   sourceRoots: readonly string[],
   resourceRoots: readonly string[],
 ): Problem[] {
-  const found = callUntyped(untypedSpringWiringProblems, projectRoot, sourceRoots, resourceRoots);
+  const found = untypedSpringWiringProblems(projectRoot, sourceRoots, resourceRoots);
   return listOf(found).filter(isProblem);
 }
 
@@ -40,10 +39,6 @@ const MAIN_SOURCE = /^(.*?)src\/main\/(?:java|kotlin)\//;
 const BOOT_APPLICATION = /@\s*(?:\w+\s*\.\s*)*SpringBootApplication\b/g;
 const SECURED = 'org.springframework.security.access.annotation.Secured';
 const RESILIENCE = 'org.springframework.resilience.';
-
-function projectFilesUnder(root: string): string[] {
-  return textsOf(callUntyped(untypedProjectFilesUnder, root));
-}
 
 function applicationClasses(projectRoot: string, prefix: string, read: Reader): Application[] {
   return ['java', 'kotlin']

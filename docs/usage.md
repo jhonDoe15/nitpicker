@@ -2480,8 +2480,14 @@ A run fans out to several projects only when the repository says it holds severa
   `project.json` in each project folder) or an Angular CLI workspace (`angular.json` whose
   `projects` give a folder of their own in `root`), or a Gradle composite build whose top
   `settings.gradle(.kts)` has `includeBuild` folders with Java or Kotlin code (each such build is a
-  project; `buildSrc`, `build-logic` and builds with no code are not, and the top build joins only
-  when its settings `include` projects of its own or it has a `src` folder). Lerna, Turborepo, Rush and package-based Nx
+  project; `buildSrc`, `build-logic` and builds with no code are not. The top build joins when its
+  settings `include` projects with quoted names, or when Java or Kotlin files in the Git file list,
+  outside every folder that is included as a build or has a settings file of its own, lie under a
+  `src` folder or a folder with a `build.gradle(.kts)`, so an `include` through helper code is
+  covered too. Folders such as `docs`, `fixtures` and `testdata` do not count. A top build that
+  joins this way and has no Java or Kotlin project gets a note, not an error. Code that no project
+  builds is named on stderr: an included build without a settings file, a build that only an
+  included build includes, and, when the top build does not join, other folders with code). Lerna, Turborepo, Rush and package-based Nx
   repositories use npm, pnpm or Yarn workspaces underneath, so they are found the same way. An Nx
   or Angular project needs no `package.json` of its own; its dependencies come from the top.
 

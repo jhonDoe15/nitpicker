@@ -50,6 +50,7 @@ export type PlanContext = {
 export type Inspection = {
   readonly files: readonly string[];
   readonly undeclared?: readonly WorkspaceMember[];
+  readonly unchecked?: readonly string[];
   readonly plan?: MonorepoPlan;
 };
 
@@ -76,6 +77,7 @@ export type MonorepoPlan = {
   readonly source: 'declared' | 'detected';
   readonly projects: readonly PlanProject[];
   readonly undeclared: readonly WorkspaceMember[];
+  readonly unchecked?: readonly string[];
   readonly submodules?: readonly string[];
 };
 

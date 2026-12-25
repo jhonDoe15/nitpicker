@@ -40,8 +40,8 @@ describe('the keys an .editorconfig sets for Kotlin files', () => {
 
 describe('the WildcardImport setting of a detekt config', () => {
   it.each([
-    ['style:\n  WildcardImport:\n    active: false\n', false],
-    ['style:\n  WildcardImport:\n    active: true\n    excludeImports: []\n', true],
+    ['style:\n  WildcardImport:\n    active: false\n', 'false'],
+    ['style:\n  WildcardImport:\n    active: true\n    excludeImports: []\n', 'true'],
     [
       'style:\n  WildcardImport: # off\n    excludeImports: []\n  MagicNumber:\n    active: false\n',
       undefined,

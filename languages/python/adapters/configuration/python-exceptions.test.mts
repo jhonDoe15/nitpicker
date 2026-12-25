@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateDuplicates } from '../../../../shared/rules/duplicates.mts';
-import { listOf } from '../../../../shared/values/readers.mts';
-import { applyPythonExceptions, type Routable } from './python-exceptions.mts';
-
-function isRouted(value: unknown): value is Routable {
-  return typeof value === 'object' && value !== null && 'rule' in value;
-}
+import { applyPythonExceptions } from './python-exceptions.mts';
 
 const finding = (rule: string, path: string) => ({ tool: 'ruff', rule, path, identity: rule });
 const exception = (rule: string, paths: string[]) => ({ rule, paths, reason: 'because' });
@@ -63,6 +58,7 @@ describe('python exceptions', () => {
       tool: 'import-linter',
       rule: 'contract-broken',
       path: file,
+      identity: file,
     });
     const broken = [contract('src/app/web/views.py'), contract('src/app/domain/model.py')];
 
@@ -72,7 +68,7 @@ describe('python exceptions', () => {
   });
 
   it('lifts a clone when the exception matches either file of the pair', () => {
-    const evaluated: unknown = evaluateDuplicates(
+    const clones = evaluateDuplicates(
       [
         {
           first: { file: 'src/a/left.py', line: 1 },
@@ -84,7 +80,6 @@ describe('python exceptions', () => {
       ],
       'duplicates',
     );
-    const clones = listOf(evaluated).filter(isRouted);
     const lifted = (glob: string) =>
       applyPythonExceptions(clones, [exception('duplicate-clone', [glob])]).map(({ rule }) => rule);
 

@@ -2,8 +2,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { createScratch } from '../adapters/test-support/scratch.mts';
-import { pythonStyle as untypedStyle } from './python-style.mts';
-import { pythonStyle } from './typed/convention-views.mts';
+import { pythonStyle } from './python-style.mts';
 
 const scratch = createScratch();
 
@@ -87,7 +86,7 @@ function styleOf(
     readMany: (names: readonly string[]) =>
       new Map(names.map((name) => [name, source[name] ?? ''])),
   };
-  return untypedStyle({ config, projectRoot, source: texts });
+  return pythonStyle({ config, projectRoot, source: texts });
 }
 
 describe('the Python style the project config sets', () => {

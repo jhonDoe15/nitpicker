@@ -57,11 +57,12 @@ const SHORTEST_FINDINGS = 3000;
 
 export function renderSnapshotConsole(
   report: Pick<ReportData, 'summary' | 'toolErrors'> & {
+    readonly notes?: readonly ReportEntry[] | undefined;
     readonly findings: readonly ReportEntry[];
   },
   options: ConsoleOptions,
 ): string {
-  const { findings, summary, toolErrors } = report;
+  const { findings, summary, toolErrors, notes = [] } = report;
   return renderGateSummary(
     {
       summary,
@@ -70,7 +71,7 @@ export function renderSnapshotConsole(
       unchangedFindings: [],
       resolvedFindings: [],
       changedMetrics: [],
-      notes: [],
+      notes,
     },
     { ...options, snapshot: true },
   );

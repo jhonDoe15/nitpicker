@@ -7,7 +7,7 @@ import { javaCommand, runJava } from '../../../maven/maven-command.mts';
 import { cacheDirectory, publishDirectory } from '../../../maven/maven-tools.mts';
 import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
-import { type JavaEnvironment, type JavaSpawn, callUntyped } from '../../typed/java-values.mts';
+import { type JavaEnvironment, type JavaSpawn } from '../../typed/java-values.mts';
 import { PATTERN_SWITCH_JDK, javacBeside } from './design-jdk.mts';
 
 type CompileRequest = {
@@ -94,7 +94,7 @@ export function compileDesignProgram({
   const staging = `${classes}.${randomUUID()}`;
   mkdirSync(staging, { recursive: true });
   try {
-    callUntyped(runJava, {
+    runJava({
       tool: TOOL,
       java: javac,
       jvmArgs: ['--release', String(PATTERN_SWITCH_JDK), '-proc:none', '-nowarn', '-d', staging],
@@ -119,7 +119,7 @@ export function runDesignProgram({
   java,
   spawn = spawnSync,
 }: ProgramRun): void {
-  callUntyped(runJava, {
+  runJava({
     ...(java === undefined ? {} : { java }),
     tool: TOOL,
     classpath: [classes],

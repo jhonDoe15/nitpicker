@@ -32,7 +32,7 @@ export function runModuleChecks(options: TaskOptions): void {
 }
 
 export function runModuleCoverage(options: TaskOptions): void {
-  callUntyped(runCoverageTools, {
+  runCoverageTools({
     ...options,
     isArchunit: callUntyped(archunitMatcher, options['archunitIncludes']),
   });

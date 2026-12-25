@@ -68,10 +68,6 @@ export function call(name: string, overrides: Loose = {}): CallFact {
   return { ...typedCall(name), ...overrides };
 }
 
-export function segment(name: string): SegmentFact {
-  return typedSegment(name);
-}
-
 export function callSegment(name: string, args: Loose[] = []): SegmentFact {
   return typedSegment(name, { call: true, args });
 }
