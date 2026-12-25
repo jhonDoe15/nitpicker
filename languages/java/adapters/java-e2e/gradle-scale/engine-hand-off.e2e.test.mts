@@ -148,7 +148,8 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
     (context) => {
       context.skip(findEngine(process.env) === undefined, 'the engine takes the plain module');
       const root = project({
-        'settings.gradle': "rootProject.name = 'shops'\ninclude 'plain', 'processed', 'extended'\n",
+        'settings.gradle':
+          "rootProject.name = 'shops'\ninclude 'plain', 'processed', 'extended', 'joint'\n",
         'build.gradle':
           "subprojects {\n  apply plugin: 'java'\n  repositories { mavenCentral() }\n}\n",
         'processed/build.gradle':
@@ -157,6 +158,10 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
         ...under('plain', SHOP),
         ...under('processed', SHOP),
         ...under('extended', SHOP),
+        'joint/build.gradle':
+          "apply plugin: 'groovy'\ndependencies { implementation localGroovy() }\n",
+        'joint/src/main/groovy/demo/Till.java': 'package demo;\n\npublic final class Till {}\n',
+        ...under('joint', SHOP),
       });
       mkdirSync(path.join(root, 'extended', 'extra'));
 
@@ -168,10 +173,9 @@ describe.skipIf(!enabled)('a Gradle module the engine leaves to SpotBugs', () =>
           'in module processed, the compiler arguments name annotation processors (--processor-module-path)',
         ),
       );
-      expect(noticeIn(root, 'extended')).toEqual(
-        ranInstead(
-          'in module extended, SpotBugs reads class folders that compileJava does not write',
-        ),
+      expect(noticeIn(root, 'extended')).toBeUndefined();
+      expect(noticeIn(root, 'joint')).toEqual(
+        ranInstead('in module joint, SpotBugs reads class folders that compileJava does not write'),
       );
     },
     TEST_TIMEOUT_MS,
