@@ -127,7 +127,7 @@ class LoudShapes {
 
     void rowsThatAreNoPart(List<Path> files, Tree root) {
         for (Path file : files) {
-            List<String> found = repository.findByPath(file); // loud
+            List<String> found = repository.findByPath(file);
             repository.deleteByIdIn(found); // loud
         }
         for (Tree node : root) {

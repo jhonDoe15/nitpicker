@@ -6,13 +6,6 @@ use crate::java::bytecode::code::opcodes::{IADD, ILOAD, IMUL};
 use crate::java::effects::flow::fixed::int_constant;
 use crate::java::effects::flow::method::Sources;
 
-/// What a page size is: a constant above one, or a local the loop does not change.
-#[derive(Clone, Copy, PartialEq)]
-enum Size {
-    Constant(i32),
-    Local(u32),
-}
-
 impl Repeat<'_> {
     /// Whether the slice runs from `page * size` to `(page + 1) * size` or `page * size + size`, also when the end
     /// is cut to the length of the list with `Math.min`.
@@ -73,7 +66,7 @@ impl Repeat<'_> {
     }
 
     /// `page * size`: the counter's slot and the page size.
-    fn product(&self, at: usize) -> Option<(u32, Size)> {
+    fn product(&self, at: usize) -> Option<(u32, i32)> {
         self.pairs(at, IMUL).into_iter().find_map(|(page, size)| Some((self.counter(page)?, self.size(size)?)))
     }
 
@@ -95,12 +88,8 @@ impl Repeat<'_> {
         matches!(flow.insn(step).map(|insn| &insn.operand), Some(Operand::Iinc { by: 1, .. })).then_some(slot)
     }
 
-    fn size(&self, at: usize) -> Option<Size> {
-        let flow = self.flow;
-        if let Some(constant) = int_constant(flow, at) {
-            return (constant > 1).then_some(Size::Constant(constant));
-        }
-        let slot = flow.var(at).filter(|_| flow.is(at, ILOAD))?;
-        self.step_any(slot).is_none().then_some(Size::Local(slot))
+    /// A page size the code shows: a constant above one.
+    fn size(&self, at: usize) -> Option<i32> {
+        int_constant(self.flow, at).filter(|size| *size > 1)
     }
 }

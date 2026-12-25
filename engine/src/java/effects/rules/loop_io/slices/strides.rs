@@ -104,7 +104,7 @@ impl Repeat<'_> {
     }
 
     /// Any node in the loop that stores into the local.
-    pub(super) fn step_any(&self, slot: u32) -> Option<usize> {
+    fn step_any(&self, slot: u32) -> Option<usize> {
         let flow = self.flow;
         (self.found.start..=self.found.end).find(|at| match flow.insn(*at).map(|insn| &insn.operand) {
             Some(Operand::Iinc { var, .. }) => u32::from(*var) == slot,
