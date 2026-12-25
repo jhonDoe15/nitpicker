@@ -144,6 +144,8 @@ pub struct Resolver<'a> {
     pub(super) steps: Cell<u64>,
     /// Calls whose method is being picked right now: asking again from inside would repeat all of that work.
     pub(super) resolving: RefCell<HashMap<usize, u8>>,
+    /// Type parameters whose bound is being read, so bounds that go round in a circle end.
+    bounding: RefCell<std::collections::HashSet<usize>>,
     /// Type variables in scope stay themselves instead of standing for their bounds.
     pub(super) symbolic: bool,
     /// An answer worked out while a guard refused part of the work is never cached, so a cached type does not depend on
@@ -236,7 +238,7 @@ impl<'a> Resolver<'a> {
     }
 
     pub fn new(index: &'a TypeIndex, file: &'a SourceFile, scope: &'a FileScope) -> Resolver<'a> {
-        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), #[cfg(test)] steps: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, in_guards: false, as_declared: false, loose: RefCell::new(HashMap::new()), refused: RefCell::new(Vec::new()), guarded: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), bound: RefCell::default(), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()), strings: RefCell::new(HashMap::new()), numbers: RefCell::new(HashMap::new()), booleans: RefCell::new(HashMap::new()), spines: RefCell::new(HashMap::new()) }
+        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), #[cfg(test)] steps: Cell::new(0), resolving: RefCell::new(HashMap::new()), bounding: RefCell::default(), symbolic: false, exact: false, bounded: false, in_guards: false, as_declared: false, loose: RefCell::new(HashMap::new()), refused: RefCell::new(Vec::new()), guarded: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), bound: RefCell::default(), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()), strings: RefCell::new(HashMap::new()), numbers: RefCell::new(HashMap::new()), booleans: RefCell::new(HashMap::new()), spines: RefCell::new(HashMap::new()) }
     }
 
     /// Where the lookup of a simple name starts to matter: every node below the same place sees the same classes.
@@ -421,6 +423,15 @@ impl<'a> Resolver<'a> {
 
     /// The bound of a type parameter. Several bounds become one class type named `A&B`.
     pub fn bound(&self, parameter: Node) -> Type {
+        if !self.bounding.borrow_mut().insert(parameter.id()) {
+            return Type::class(OBJECT);
+        }
+        let found = self.read_bound(parameter);
+        self.bounding.borrow_mut().remove(&parameter.id());
+        found
+    }
+
+    fn read_bound(&self, parameter: Node) -> Type {
         let list = children(parameter).into_iter().find(|child| child.kind() == "type_bound");
         let written: Vec<Node> = list.map(crate::engine::source::named_children).unwrap_or_default().into_iter().map(unannotated).collect();
         // A lone bound with type arguments keeps one wildcard each, so that it does not read as a raw type.

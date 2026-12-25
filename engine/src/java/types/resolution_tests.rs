@@ -299,3 +299,18 @@ fn a_bound_that_names_its_own_variable_through_an_inner_class_or_an_annotation_e
         assert_eq!(picked(SELF_BOUNDED, symbolic).len(), 2, "symbolic: {symbolic}");
     }
 }
+
+const CIRCULAR: &str = "class One<T extends T> { T value; void read() { value.hashCode(); } }
+class Two<A extends B, B extends A> { A value; void read() { value.hashCode(); } }
+class Three<A extends B, B extends C, C extends A> { A value; void read() { value.hashCode(); } }
+class Marked<T extends @Named T> { T value; void read() { value.hashCode(); } }
+class Several<A extends B & Runnable, B extends A & Runnable> { A value; void read() { value.hashCode(); } }
+@interface Named {}
+";
+
+#[test]
+fn bounds_that_go_round_in_a_circle_end() {
+    for symbolic in [false, true] {
+        assert_eq!(picked(CIRCULAR, symbolic).len(), 5, "symbolic: {symbolic}");
+    }
+}
