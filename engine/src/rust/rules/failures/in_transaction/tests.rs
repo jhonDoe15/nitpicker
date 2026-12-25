@@ -137,6 +137,11 @@ fn what_the_transaction_kept_or_told_later_is_silent() {
 }
 
 #[test]
+fn a_result_with_a_name_and_a_transaction_that_is_cancelled_already_are_silent() {
+    check_silent(rule, "tx-names-silent", include_str!("cases/silent/names.txt"));
+}
+
+#[test]
 fn what_looks_kept_or_told_but_is_not_is_reported() {
     check(rule, "tx-review", include_str!("cases/reported/review.txt"));
 }

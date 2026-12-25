@@ -1,3 +1,4 @@
+use super::arms::arms;
 use super::choices::{of_condition, of_let, of_match};
 use super::climb::Step;
 use super::{Follower, Value};
@@ -77,6 +78,9 @@ impl Follower<'_, '_> {
         if matches!(value, Value::Default | Value::Flag | Value::Handed) {
             self.found.asked.push(matched);
             return Step::End;
+        }
+        for name in arms(self.file, matched, value).into_iter().filter_map(|arm| arm.name) {
+            self.read_again(name, value);
         }
         let found = of_match(self.file, matched, value);
         if found.failed.is_empty() {

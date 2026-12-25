@@ -1,0 +1,72 @@
+== an arm with a name holds the whole result
+pub async fn a(pool: &PgPool, id: i64) -> Result<i64, Error> {
+    for attempt in 0..2 {
+        let mut tx = pool.begin().await?;
+        sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+        match add(&mut tx, id).await { Err(Error::Conflict { .. }) if attempt == 0 => continue, other => other?, }
+        tx.commit().await?;
+        return Ok(1);
+    }
+    Err(Error::internal("x"))
+}
+async fn add(tx: &mut PgConnection, id: i64) -> Result<(), Error> { sqlx::query("INSERT INTO r VALUES ($1)").bind(id).execute(&mut *tx).await?; Ok(()) }
+== statement
+pub async fn a(pool: &PgPool, id: i64) -> Result<i64, Error> {
+    for attempt in 0..2 {
+        let mut tx = pool.begin().await?;
+        sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+        match sqlx::query("INSERT INTO q VALUES (1)").execute(&mut *tx).await { Err(e) if is_unique(&e) => continue, other => { other?; } }
+        tx.commit().await?;
+        return Ok(1);
+    }
+    Err(Error::internal("x"))
+}
+async fn add(tx: &mut PgConnection, id: i64) -> Result<(), Error> { sqlx::query("INSERT INTO r VALUES ($1)").bind(id).execute(&mut *tx).await?; Ok(()) }
+== unwrap
+pub async fn a(pool: &PgPool, id: i64) -> Result<i64, Error> {
+    for attempt in 0..2 {
+        let mut tx = pool.begin().await?;
+        sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+        match add(&mut tx, id).await { Err(Error::Conflict { .. }) => continue, r => r.unwrap(), }
+        tx.commit().await?;
+        return Ok(1);
+    }
+    Err(Error::internal("x"))
+}
+async fn add(tx: &mut PgConnection, id: i64) -> Result<(), Error> { sqlx::query("INSERT INTO r VALUES ($1)").bind(id).execute(&mut *tx).await?; Ok(()) }
+== a read in the failure arm of a statement, in a helper with a strict way
+pub async fn a(pool: &PgPool, rows: &[i64]) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    load(&mut tx, rows, true).await?;
+    tx.commit().await
+}
+async fn load(conn: &mut PgConnection, rows: &[i64], strict: bool) -> sqlx::Result<Vec<String>> {
+    let mut failed = Vec::new();
+    for row in rows {
+        let insert = sqlx::query("INSERT INTO r VALUES ($1)").bind(row);
+        if strict {
+            insert.execute(&mut *conn).await?;
+            continue;
+        }
+        match insert.execute(&mut *conn).await {
+            Ok(_) => {}
+            Err(e) => {
+                let key = keys(&mut *conn).await;
+                failed.push(format!("{key:?} {e}"));
+            }
+        }
+    }
+    Ok(failed)
+}
+async fn keys(conn: &mut PgConnection) -> Vec<String> { sqlx::query_scalar("SELECT name FROM k").fetch_all(conn).await.unwrap_or_default() }
+== an arm that gives a name to the failed result
+pub async fn load(pool: &PgPool) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    match sqlx::query("INSERT INTO q VALUES (1)").execute(&mut *tx).await {
+        Ok(done) => note(done),
+        failed @ Err(_) => { failed?; }
+    }
+    tx.commit().await
+}

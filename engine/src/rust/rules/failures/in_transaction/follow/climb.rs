@@ -105,6 +105,7 @@ impl<'a, 'f> Follower<'a, 'f> {
             "let_declaration" => self.held(outer, value),
             "assignment_expression" | "compound_assignment_expr" => self.assigned(at, outer, value),
             "arguments" => self.given(at, outer, value),
+            "string_content" | "string_literal" | "raw_string_literal" => Step::On(outer, value),
             "token_tree" => self.in_macro(outer, value),
             "expression_statement" if self.file.is_tail(outer) => Step::On(outer, value),
             "expression_statement" => Step::End,

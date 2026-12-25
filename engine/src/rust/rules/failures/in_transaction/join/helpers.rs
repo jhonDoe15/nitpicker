@@ -145,11 +145,12 @@ impl<'a> Helpers<'a> {
         found
     }
 
-    pub fn saved(&self, statements: &[Statement], depth: usize) -> Vec<bool> {
+    pub fn left_out(&self, statements: &[Statement], depth: usize) -> Vec<bool> {
         let mut open = 0usize;
         let mut found = Vec::with_capacity(statements.len());
         for one in statements {
-            found.push(open > 0 || one.is_saved);
+            let is_cancelled = one.after_failure_of.iter().any(|other| self.writes(&statements[*other], depth));
+            found.push(open > 0 || one.is_saved || is_cancelled);
             if let Act::Lent(lent) = &one.act {
                 let (opened, closed) = self.opens(lent, depth);
                 open = (open + opened).saturating_sub(closed);
@@ -179,8 +180,8 @@ impl<'a> Helpers<'a> {
                 None => found.push(inner),
             }
         };
-        let saved = self.saved(&helper.statements, depth);
-        for (one, _) in helper.statements.iter().zip(saved).filter(|(_, is_saved)| !is_saved) {
+        let left_out = self.left_out(&helper.statements, depth);
+        for (one, _) in helper.statements.iter().zip(left_out).filter(|(_, is_out)| !is_out) {
             let own = || {
                 let writes = |other: &&usize| self.writes(&helper.statements[**other], depth);
                 let before = one.others.iter().find(writes).map(|other| helper.statements[*other].place.clone());

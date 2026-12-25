@@ -160,7 +160,7 @@ pub async fn load(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
     sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
     for id in ids {
         if sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await.is_err() { //~
-            refuse(&mut tx, *id).await.ok(); //~
+            refuse(&mut tx, *id).await.ok();
             continue;
         }
         refuse(&mut tx, *id).await?;
@@ -170,4 +170,74 @@ pub async fn load(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
 async fn refuse(tx: &mut PgConnection, id: i64) -> sqlx::Result<()> {
     sqlx::query("INSERT INTO refused VALUES ($1)").bind(id).execute(&mut *tx).await?;
     Ok(())
+}
+== the caught failure becomes an empty list after the commit
+pub async fn a(pool: &PgPool, ids: &[i64], c: bool) -> sqlx::Result<Vec<i64>> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    let rows = sqlx::query_scalar::<_, i64>("SELECT id FROM n").fetch_all(&mut *tx).await; //~
+    tx.commit().await?;
+    let rows = match rows { Ok(rows) => rows, Err(e) => { tracing::warn!("{e}"); Vec::new() } };
+    Ok(rows)
+}
+== the same with Default::default()
+pub async fn a(pool: &PgPool, ids: &[i64], c: bool) -> sqlx::Result<Vec<i64>> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    let rows = sqlx::query_scalar::<_, i64>("SELECT id FROM n").fetch_all(&mut *tx).await; //~
+    tx.commit().await?;
+    let rows = match rows { Ok(rows) => rows, Err(_) => Default::default() };
+    Ok(rows)
+}
+== the same with if let and HashMap::new
+pub async fn a(pool: &PgPool, ids: &[i64], c: bool) -> sqlx::Result<HashSet<i64>> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    let rows = sqlx::query_scalar::<_, i64>("SELECT id FROM n").fetch_all(&mut *tx).await; //~
+    tx.commit().await?;
+    let rows = if let Ok(rows) = rows { rows } else { HashSet::new() };
+    Ok(rows)
+}
+== the function ends early with an empty answer
+pub async fn load(pool: &PgPool) -> sqlx::Result<Vec<i64>> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    let rows = sqlx::query_scalar::<_, i64>("SELECT id FROM n").fetch_all(&mut *tx).await; //~
+    tx.commit().await?;
+    if let Err(error) = &rows {
+        tracing::warn!("{error}");
+        return Ok(Vec::new());
+    }
+    Ok(rows.unwrap_or_default())
+}
+== the arm with a name drops the failure
+pub async fn a(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    match sqlx::query("INSERT INTO q VALUES (1)").execute(&mut *tx).await { //~
+        Ok(done) => note(done),
+        other => { tracing::warn!("{other:?}"); }
+    }
+    tx.commit().await
+}
+== the arm with a name asks and goes on
+pub async fn a(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    match sqlx::query("INSERT INTO q VALUES (1)").execute(&mut *tx).await { //~
+        Ok(done) => note(done),
+        other => { let _ = other.ok(); }
+    }
+    tx.commit().await
+}
+== a row that is not there leaves the transaction whole
+pub async fn a(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO runs VALUES (1)").execute(&mut *tx).await?;
+    match sqlx::query("SELECT id FROM q").fetch_one(&mut *tx).await {
+        Ok(_) => {}
+        Err(sqlx::Error::RowNotFound) => { let _ = sqlx::query("INSERT INTO q VALUES (1)").execute(&mut *tx).await; } //~
+        Err(e) => return Err(e),
+    }
+    tx.commit().await
 }
