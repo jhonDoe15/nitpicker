@@ -1,0 +1,26 @@
+{
+  "f79a83db8b3b": {
+    "verdict": "true",
+    "reason": "The list of a property takes two days from the request and compares createdAt up to the start of the last one, so a booking made during the last day is missing."
+  },
+  "55aca880ad62": {
+    "verdict": "true",
+    "reason": "The revenue of the same two days: createdAt <= the start of the last day, so what was paid later that day is not in the sum."
+  },
+  "fbf15c26eb8c": {
+    "verdict": "true",
+    "reason": "The number of transactions of the same two days, counted up to the start of the last one."
+  },
+  "4362e5cf907c": {
+    "verdict": "true",
+    "reason": "Each month ends at the start of its last day, so that day is in no month; the fix ends it at 23:59:59."
+  },
+  "5b3b333f8e8f": {
+    "verdict": "true",
+    "reason": "The monthly report keeps sales before the start of the last day of the month, so that whole day is missing."
+  },
+  "758621e1f5c3": {
+    "verdict": "true",
+    "reason": "Two days from the request; an event created after midnight of the last day is not found, and one day alone finds nothing."
+  }
+}

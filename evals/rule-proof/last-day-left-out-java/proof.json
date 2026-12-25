@@ -1,0 +1,313 @@
+{
+  "issue": 6191,
+  "language": "java",
+  "runner": "effects",
+  "rules": [
+    "LastDayLeftOut"
+  ],
+  "expect": "Reports a range of days whose last day is compared at midnight: a real fix that ends each month at the end of its last day, reported before and silent after. Also reports a month that is filtered in the code and a period whose two days are picked, and stays silent on two conditions that hold for different rows of one query.",
+  "cases": [
+    {
+      "name": "last-day-of-each-month",
+      "kind": "fix",
+      "repo": "https://github.com/KurniawanMuhammadRizki/rooms-backend",
+      "commit": "2d4c9e66d779156a438b07deb20f220e487c8f71",
+      "fixed": "c2d84edfcb6cb45dd0486c2d835dfe8aaed36d2e",
+      "at": [
+        {
+          "file": "src/main/java/com/rooms/rooms/transaction/service/impl/TransactionServiceImpl.java",
+          "lines": [
+            300,
+            300
+          ]
+        }
+      ],
+      "files": [
+        "src/main/java/com/rooms/rooms/transaction/service/impl/TransactionServiceImpl.java",
+        "src/main/java/com/rooms/rooms/Booking/Entity/Booking.java",
+        "src/main/java/com/rooms/rooms/auth/entity/RoleName.java",
+        "src/main/java/com/rooms/rooms/bedTypes/entity/BedTypes.java",
+        "src/main/java/com/rooms/rooms/city/entity/City.java",
+        "src/main/java/com/rooms/rooms/email/EmailService.java",
+        "src/main/java/com/rooms/rooms/exceptions/AlreadyExistException.java",
+        "src/main/java/com/rooms/rooms/exceptions/DataNotFoundException.java",
+        "src/main/java/com/rooms/rooms/facilities/entity/Facilities.java",
+        "src/main/java/com/rooms/rooms/helper/StringGenerator.java",
+        "src/main/java/com/rooms/rooms/paymentProof/entity/PaymentProof.java",
+        "src/main/java/com/rooms/rooms/peakSeason/entity/PeakSeason.java",
+        "src/main/java/com/rooms/rooms/properties/dto/CreatePropertyRequestDto.java",
+        "src/main/java/com/rooms/rooms/properties/dto/PagedPropertyResult.java",
+        "src/main/java/com/rooms/rooms/properties/dto/PropertyOwnerDto.java",
+        "src/main/java/com/rooms/rooms/properties/dto/PropertyProjection.java",
+        "src/main/java/com/rooms/rooms/properties/dto/UpdatePropertyRequestDto.java",
+        "src/main/java/com/rooms/rooms/properties/entity/Properties.java",
+        "src/main/java/com/rooms/rooms/properties/service/PropertiesService.java",
+        "src/main/java/com/rooms/rooms/propertyCategories/entity/PropertyCategories.java",
+        "src/main/java/com/rooms/rooms/propertyFacility/entity/PropertyFacility.java",
+        "src/main/java/com/rooms/rooms/propertyPicture/entity/PropertyPicture.java",
+        "src/main/java/com/rooms/rooms/review/entity/Review.java",
+        "src/main/java/com/rooms/rooms/roomPicture/entity/RoomPicture.java",
+        "src/main/java/com/rooms/rooms/rooms/dto/AddRoomsRequestDto.java",
+        "src/main/java/com/rooms/rooms/rooms/dto/UpdateRoomRequestDto.java",
+        "src/main/java/com/rooms/rooms/rooms/entity/Rooms.java",
+        "src/main/java/com/rooms/rooms/rooms/service/RoomsService.java",
+        "src/main/java/com/rooms/rooms/status/entity/Status.java",
+        "src/main/java/com/rooms/rooms/status/service/StatusService.java",
+        "src/main/java/com/rooms/rooms/transaction/dto/MonthlyTransactionsDto.java",
+        "src/main/java/com/rooms/rooms/transaction/dto/TransactionRequest.java",
+        "src/main/java/com/rooms/rooms/transaction/dto/TransactionResponse.java",
+        "src/main/java/com/rooms/rooms/transaction/entity/Transaction.java",
+        "src/main/java/com/rooms/rooms/transaction/entity/TransactionPaymentMethod.java",
+        "src/main/java/com/rooms/rooms/transaction/entity/TransactionStatus.java",
+        "src/main/java/com/rooms/rooms/transaction/repository/TransactionRepository.java",
+        "src/main/java/com/rooms/rooms/transaction/service/TransactionService.java",
+        "src/main/java/com/rooms/rooms/transactionDetail/dto/TransactionDetailRequest.java",
+        "src/main/java/com/rooms/rooms/transactionDetail/entity/TransactionDetail.java",
+        "src/main/java/com/rooms/rooms/transactionDetail/service/TransactionDetailService.java",
+        "src/main/java/com/rooms/rooms/userFavorite/entity/UsersFavorite.java",
+        "src/main/java/com/rooms/rooms/users/dto/RegisterRequestDto.java",
+        "src/main/java/com/rooms/rooms/users/dto/RegisterResponseDto.java",
+        "src/main/java/com/rooms/rooms/users/dto/ResetPasswordDto.java",
+        "src/main/java/com/rooms/rooms/users/dto/UpdateUserDto.java",
+        "src/main/java/com/rooms/rooms/users/entity/Gender.java",
+        "src/main/java/com/rooms/rooms/users/entity/Users.java",
+        "src/main/java/com/rooms/rooms/users/service/UsersService.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/orm/hibernate-core/6.6.4.Final/hibernate-core-6.6.4.Final.jar",
+          "sha256": "a943d2e1983bfd43e93db4461ee7fff4334093893f228b2f4cdbc4b555f3a649"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/annotation/jakarta.annotation-api/2.1.1/jakarta.annotation-api-2.1.1.jar",
+          "sha256": "5f65fdaf424eee2b55e1d882ba9bb376be93fb09b37b808be6e22e8851c909fe"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.36/lombok-1.18.36.jar",
+          "sha256": "73b6b05b6a2d365b700bab08d30f94de9d336490bc0acce5b6181fef48cbf18e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.1/spring-context-6.2.1.jar",
+          "sha256": "226617237451b420f5742517d1aaa27fb20bb3dbe23db6fb5ea1570bf97ce162"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.1/spring-core-6.2.1.jar",
+          "sha256": "67f0e17811dc8d5d6c3aed5540afaee02c83e3a8b3f9abbc510d4d95db5cc226"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.4.1/spring-data-commons-3.4.1.jar",
+          "sha256": "8497fdf6952394836e714f00898f429a3a5159fcc9d319636eff987b5c22c662"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.4.1/spring-data-jpa-3.4.1.jar",
+          "sha256": "3e83dd3982269446dff646b5f9b84691e361cdd144151a9e1451c50db75268bc"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.1/spring-tx-6.2.1.jar",
+          "sha256": "388ca8b88a8a8e252973a1491e5de5b85b909cc16e5ac6aa426174f161c23b93"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "month-filter-in-code",
+      "kind": "sample",
+      "repo": "https://github.com/NatanNeves/ecommerce-api",
+      "commit": "4ebf0cf0f42a1fc1b8f587ec7da3f48821c278e3",
+      "files": [
+        "src/main/java/com/compass/ecommerce/services/SaleService.java",
+        "src/main/java/com/compass/ecommerce/domain/Item.java",
+        "src/main/java/com/compass/ecommerce/domain/ItemPK.java",
+        "src/main/java/com/compass/ecommerce/domain/Product.java",
+        "src/main/java/com/compass/ecommerce/domain/Sale.java",
+        "src/main/java/com/compass/ecommerce/domain/Stock.java",
+        "src/main/java/com/compass/ecommerce/domain/User.java",
+        "src/main/java/com/compass/ecommerce/domain/enums/UserType.java",
+        "src/main/java/com/compass/ecommerce/dtos/ProductDTO.java",
+        "src/main/java/com/compass/ecommerce/dtos/SaleDTO.java",
+        "src/main/java/com/compass/ecommerce/repositories/ItemRepository.java",
+        "src/main/java/com/compass/ecommerce/repositories/ProductRepository.java",
+        "src/main/java/com/compass/ecommerce/repositories/SaleRepository.java",
+        "src/main/java/com/compass/ecommerce/repositories/StockRepository.java",
+        "src/main/java/com/compass/ecommerce/repositories/UserRepository.java",
+        "src/main/java/com/compass/ecommerce/services/exceptions/InsufficientStockException.java",
+        "src/main/java/com/compass/ecommerce/services/exceptions/NotFoundException.java",
+        "src/main/java/com/compass/ecommerce/services/exceptions/PositiveValueException.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.18.2/jackson-annotations-2.18.2.jar",
+          "sha256": "581bd61000ef7648943f781ca05689e56d03f6052748365a8e2b3a9b5d3fa32f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/validation/jakarta.validation-api/3.0.2/jakarta.validation-api-3.0.2.jar",
+          "sha256": "291c25e6910cc6a7ebd96d4c6baebf6d7c37676c5482c2d96146e901b62c1fc9"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.36/lombok-1.18.36.jar",
+          "sha256": "73b6b05b6a2d365b700bab08d30f94de9d336490bc0acce5b6181fef48cbf18e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.1/spring-beans-6.2.1.jar",
+          "sha256": "3afc928c036bc557b650df75ae33ccdd440bc48f9184d19b463df0d2ea74c509"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.1/spring-context-6.2.1.jar",
+          "sha256": "226617237451b420f5742517d1aaa27fb20bb3dbe23db6fb5ea1570bf97ce162"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.1/spring-core-6.2.1.jar",
+          "sha256": "67f0e17811dc8d5d6c3aed5540afaee02c83e3a8b3f9abbc510d4d95db5cc226"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.4.1/spring-data-commons-3.4.1.jar",
+          "sha256": "8497fdf6952394836e714f00898f429a3a5159fcc9d319636eff987b5c22c662"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.4.1/spring-data-jpa-3.4.1.jar",
+          "sha256": "3e83dd3982269446dff646b5f9b84691e361cdd144151a9e1451c50db75268bc"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-core/6.4.2/spring-security-core-6.4.2.jar",
+          "sha256": "6b8f4d017c6926d351710604f71f91e9b810b3c2b759ede76f606b4e1942cdcc"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-tx/6.2.1/spring-tx-6.2.1.jar",
+          "sha256": "388ca8b88a8a8e252973a1491e5de5b85b909cc16e5ac6aa426174f161c23b93"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-web/6.2.1/spring-web-6.2.1.jar",
+          "sha256": "6bf5a036390de810a4e78a07a17051e7f222e802b2249bde18c05740504a7888"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "picked-days",
+      "kind": "sample",
+      "repo": "https://github.com/ParkWonYeop/dblab_spring",
+      "commit": "d73cc530b6de00d97d116973efbd3eba35f60b29",
+      "files": [
+        "src/main/java/com/example/spring_dblab/service/EventService.java",
+        "src/main/java/com/example/spring_dblab/dto/AlarmDto.java",
+        "src/main/java/com/example/spring_dblab/dto/EventDto.java",
+        "src/main/java/com/example/spring_dblab/dto/ReviewDto.java",
+        "src/main/java/com/example/spring_dblab/entitiy/Event.java",
+        "src/main/java/com/example/spring_dblab/entitiy/EventReview.java",
+        "src/main/java/com/example/spring_dblab/entitiy/User.java",
+        "src/main/java/com/example/spring_dblab/entitiy/UserAlarm.java",
+        "src/main/java/com/example/spring_dblab/enums/RoleEnum.java",
+        "src/main/java/com/example/spring_dblab/repository/EventRepository.java",
+        "src/main/java/com/example/spring_dblab/repository/EventReviewRepository.java",
+        "src/main/java/com/example/spring_dblab/repository/UserAlarmRepository.java",
+        "src/main/java/com/example/spring_dblab/repository/UserRepository.java",
+        "src/main/java/com/example/spring_dblab/utils/SecurityUtil.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/orm/hibernate-core/6.6.4.Final/hibernate-core-6.6.4.Final.jar",
+          "sha256": "a943d2e1983bfd43e93db4461ee7fff4334093893f228b2f4cdbc4b555f3a649"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.36/lombok-1.18.36.jar",
+          "sha256": "73b6b05b6a2d365b700bab08d30f94de9d336490bc0acce5b6181fef48cbf18e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.1/spring-context-6.2.1.jar",
+          "sha256": "226617237451b420f5742517d1aaa27fb20bb3dbe23db6fb5ea1570bf97ce162"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.1/spring-core-6.2.1.jar",
+          "sha256": "67f0e17811dc8d5d6c3aed5540afaee02c83e3a8b3f9abbc510d4d95db5cc226"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.4.1/spring-data-commons-3.4.1.jar",
+          "sha256": "8497fdf6952394836e714f00898f429a3a5159fcc9d319636eff987b5c22c662"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.4.1/spring-data-jpa-3.4.1.jar",
+          "sha256": "3e83dd3982269446dff646b5f9b84691e361cdd144151a9e1451c50db75268bc"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/security/spring-security-core/6.4.2/spring-security-core-6.4.2.jar",
+          "sha256": "6b8f4d017c6926d351710604f71f91e9b810b3c2b759ede76f606b4e1942cdcc"
+        }
+      ],
+      "processors": true
+    },
+    {
+      "name": "conditions-on-two-rows",
+      "kind": "sample",
+      "repo": "https://github.com/isakenglund/stadlogg-backend",
+      "commit": "ff5dcdda38604166032883b091e420e7b5ba24e5",
+      "files": [
+        "Domain/src/main/java/se/hig/cleaningmanager/domain/Cleaning.java",
+        "Domain/src/main/java/se/hig/cleaningmanager/domain/Fee.java",
+        "Domain/src/main/java/se/hig/cleaningmanager/domain/Person.java",
+        "Domain/src/main/java/se/hig/cleaningmanager/domain/Role.java",
+        "Domain/src/main/java/se/hig/cleaningmanager/domain/Room.java",
+        "Repository/src/main/java/se/hig/cleaningmanager/repository/CleaningRepository.java",
+        "Repository/src/main/java/se/hig/cleaningmanager/repository/FeeRepository.java",
+        "Repository/src/main/java/se/hig/cleaningmanager/repository/PersonRepository.java",
+        "Service/src/main/java/se/hig/cleaningmanager/service/PersonService.java",
+        "Service/src/main/java/se/hig/cleaningmanager/service/FeeService.java",
+        "Service/src/main/java/se/hig/cleaningmanager/service/exception/AccessDeniedException.java",
+        "Service/src/main/java/se/hig/cleaningmanager/service/exception/InvalidInputException.java",
+        "Service/src/main/java/se/hig/cleaningmanager/service/exception/UserNotFoundException.java",
+        "Service/src/main/java/se/hig/cleaningmanager/service/logger/JavaApiLogger.java",
+        "Service/src/main/java/se/hig/cleaningmanager/service/logger/Logger.java"
+      ],
+      "classpath": [
+        {
+          "url": "https://repo1.maven.org/maven2/org/hibernate/orm/hibernate-core/6.6.4.Final/hibernate-core-6.6.4.Final.jar",
+          "sha256": "a943d2e1983bfd43e93db4461ee7fff4334093893f228b2f4cdbc4b555f3a649"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.18.2/jackson-annotations-2.18.2.jar",
+          "sha256": "581bd61000ef7648943f781ca05689e56d03f6052748365a8e2b3a9b5d3fa32f"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar",
+          "sha256": "475389446d35c6f46c565728b756dc508c284644ea2690644e0d8e7e339d42fd"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/projectlombok/lombok/1.18.36/lombok-1.18.36.jar",
+          "sha256": "73b6b05b6a2d365b700bab08d30f94de9d336490bc0acce5b6181fef48cbf18e"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-beans/6.2.1/spring-beans-6.2.1.jar",
+          "sha256": "3afc928c036bc557b650df75ae33ccdd440bc48f9184d19b463df0d2ea74c509"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-context/6.2.1/spring-context-6.2.1.jar",
+          "sha256": "226617237451b420f5742517d1aaa27fb20bb3dbe23db6fb5ea1570bf97ce162"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/spring-core/6.2.1/spring-core-6.2.1.jar",
+          "sha256": "67f0e17811dc8d5d6c3aed5540afaee02c83e3a8b3f9abbc510d4d95db5cc226"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-commons/3.4.1/spring-data-commons-3.4.1.jar",
+          "sha256": "8497fdf6952394836e714f00898f429a3a5159fcc9d319636eff987b5c22c662"
+        },
+        {
+          "url": "https://repo1.maven.org/maven2/org/springframework/data/spring-data-jpa/3.4.1/spring-data-jpa-3.4.1.jar",
+          "sha256": "3e83dd3982269446dff646b5f9b84691e361cdd144151a9e1451c50db75268bc"
+        }
+      ],
+      "processors": true
+    }
+  ]
+}
