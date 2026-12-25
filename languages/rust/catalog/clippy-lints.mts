@@ -20,7 +20,7 @@ export const PEDANTIC_OFF: Readonly<Record<string, string>> = {
 
 export const RESTRICTION_ON: Readonly<Record<string, string>> = {
   let_underscore_must_use:
-    '`let _ = value_that_must_be_used();` drops a result silently; handle it or say why with `.ok()`',
+    '`let _ = value_that_must_be_used();` drops a result silently; handle it, or keep it with an exception that gives the reason',
   unwrap_used:
     '`unwrap()` panics without saying why; return the error, or use `expect` only where a test may panic',
   expect_used:

@@ -56,7 +56,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   `promisify(pbkdf2)`), never `readFileSync`, `execSync`, `pbkdf2Sync` and the other `*Sync` calls of
   `fs`, `child_process`, `crypto` and `zlib`: they block the event loop for every other request
   (`nitpicker/no-sync-node-api-in-async`, entry points included). Module top level, a worker thread
-  and a CLI `main` that is only called from startup code stay synchronous.
+  and a CLI `main` that is only called from startup code stay synchronous. This also holds for an exported handler typed
+  with `express`, `fastify` or `next` types, for `bcrypt.hashSync` and `compareSync`, and for a function of the file
+  that a handler reaches, also through other functions of the file.
 - Split `key:value` text at the first separator (`indexOf` and `slice`, or `[key, ...rest]` with `rest.join(':')`),
   not with `const [key, value] = text.split(':')` or `text.split('=')[1]`, which drop what follows the second
   separator (`nitpicker/no-truncating-pair-split`).
@@ -74,6 +76,11 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   wrap them in a `try` with a `catch` that keeps the raw text or answers 400 (`nitpicker/no-unhandled-url-parse`).
 - Build an `Intl` formatter or an `Ajv` instance with fixed options once, at module scope or in a
   class field, not per call (`nitpicker/reusable-object-per-call`).
+- The same holds for a `zod` object schema made of fixed parts in a handler, loop, component or
+  hook, and for `Handlebars.compile`, `ejs.compile`, `_.template` and `MarkdownIt` with fixed
+  arguments. In a loop, a callback or a
+  comparator, use one `Intl` formatter or collator instead of `toLocaleString` or `localeCompare`
+  with options.
 - Test an environment variable for a value, not only for `undefined`: `if (!process.env.API_URL)`,
   `process.env.PORT || '3000'`, or a schema with `z.string().min(1)`. `API_URL=` gives `''`, which passes
   `!== undefined`, `in` and `??` (`nitpicker/no-undefined-only-env-check`).
@@ -104,9 +111,17 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - `text.split(separator, limit)` drops everything past `limit` parts: split once at `indexOf(separator)` and `slice`
   both sides, or take `[head, ...rest]` and `rest.join(separator)` when the last field may hold the separator
   (`nitpicker/no-truncating-split-limit`).
+- Two optional spreads never set the two halves of one condition under the same key, because only the last is left:
+  write `...((from || to) && { at: { ...(from && { gte: from }), ...(to && { lte: to }) } })`
+  (`structure/overwritten-optional-spread`, report-only).
+- A value made from `options.headers` or `props.className` goes after `...options` or `{...props}`, or the spread
+  replaces it with the value of the caller alone (`structure/overwritten-merge`, report-only).
 - A value from `.json()` or `JSON.parse` never gets a type with a `Date`, `Map` or `Set` in it: declare the string or
   list that JSON holds and convert it where it is read, `{ ...raw, at: new Date(raw.at) }`
   (`structure/lossy-json-type`, report-only).
+- A message that arrives in chunks is searched only in the new chunk: keep the parts in a list and join them once when
+  it is complete, and keep arriving bytes in a list until there are enough (`structure/rescanned-stream-text`,
+  report-only).
 - A function never changes what another module exports (`settings.verbose = true`, `languages.sort()` on an
   imported list): export a function from the owning module that makes the change, or work on a copy
   (`structure/no-imported-state-change`, report-only).
@@ -233,9 +248,12 @@ Date(), 'yyyy-MM-dd')`, not cut out of `new Date().toISOString()`, which is the 
 - A page of rows has an order: `limit`/`offset`/`take`/`skip`, a Prisma `cursor` or SQL `LIMIT` comes with
   `orderBy` on a unique key (or a tie-breaker after a non-unique one), and `json_agg`/`array_agg` or
   Kysely `jsonArrayFrom` lists sort inside (`json_agg(t ORDER BY t.name)`) (`nitpicker/no-unordered-query`).
+  One row by its `id`, rows that are only counted, and a batch that the same function deletes (or updates so
+  that the query no longer finds it) need no order.
 - A runtime array in an SQL `in` list or a multi-row insert gets an empty check and a size bound: return early when
   it is empty, then send it as one parameter (`= any($1::uuid[])`) or split it with the project's chunking
-  helper (`nitpicker/no-unbounded-query-array`).
+  helper (`nitpicker/no-unbounded-query-array`). This holds for
+  `ids.map(() => '?')` and TypeORM's `:...ids` too.
 - Time values carry their unit in the name (`timeoutMs`, `ttlSeconds`) and meet only the same unit: convert
   once where a value enters (`ttlSeconds * 1000`, `Math.floor(Date.now() / 1000)`), compare JWT `exp` with
   `Date.now() / 1000`, pass milliseconds to `setTimeout` and `new Date(...)`, and never cut an epoch time
@@ -513,7 +531,7 @@ a.startsWith(`${base}/`)`, `host === domain || host.endsWith(`.${domain}`)`, `ne
 - A worklist that can add several items per turn keeps a `Set` of the items already expanded; a depth limit alone
   does not bound how many paths reach an item (`nitpicker/no-depth-only-worklist`).
 - A stream is decoded and searched as a whole, not chunk by chunk: collect the chunks and decode once, pass
-  `{ stream: true }` to a `TextDecoder`, or search an accumulated buffer (`nitpicker/no-chunkwise-stream-text`).
+  `{ stream: true }` to a `TextDecoder`, or search each new chunk with the end of the one before (`nitpicker/no-chunkwise-stream-text`).
 - A pino, bunyan or winston call keeps every value it is given: the values go in the fields object first
   (`log.info({ config }, 'loaded config')`) or one per placeholder, and a winston logger fills placeholders only
   with `format.splat()` (`nitpicker/no-dropped-log-arguments`).

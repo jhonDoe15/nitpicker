@@ -1,0 +1,152 @@
+=== variables_loaded_for_the_dev_server_stay_out_of_the_browser
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+import { defineConfig, loadEnv } from 'vite';
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  return { server: { proxy: { '/api': { target: env.API_URL } } } };
+});
+--- src/api.ts
+export const api = import.meta.env.API_URL; //~ API_URL
+=== a_variable_that_define_names_is_there
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+import { defineConfig, loadEnv } from 'vite';
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  return { define: { 'import.meta.env.API_URL': JSON.stringify(env.API_URL), 'process.env': env } };
+});
+--- src/api.ts
+export const api = import.meta.env.API_URL;
+export const key = import.meta.env.API_KEY; //~ API_KEY
+=== a_define_with_worked_out_names_may_set_any
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+const names = ['API_URL', 'API_KEY'];
+const define = Object.fromEntries(names.map((name) => [`import.meta.env.${name}`, JSON.stringify(process.env[name])]));
+export default { define };
+--- src/api.ts
+export const api = import.meta.env.API_URL;
+=== a_prefix_of_its_own_replaces_the_usual_one
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+export default { envPrefix: ['APP_', 'SHOP_'] };
+--- src/api.ts
+export const known = [import.meta.env.APP_URL, import.meta.env.SHOP_NAME, import.meta.env.MODE];
+export const key = import.meta.env.API_KEY; //~ API_KEY
+export const old = import.meta.env.VITE_URL; //~ VITE_URL
+=== a_prefix_that_is_worked_out_may_allow_any
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+import { prefixes } from './prefixes';
+export default { envPrefix: prefixes };
+--- src/api.ts
+export const key = import.meta.env.API_KEY;
+=== public_variables_can_be_read_in_any_way
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+export default {};
+--- src/api.ts
+const { VITE_URL, API_KEY } = import.meta.env; //~ API_KEY
+const read = (name: string) => import.meta.env[name];
+export const all = [VITE_URL, API_KEY, read('VITE_NAME'), Object.keys(import.meta.env), import.meta.env.appUrl]; //~ appUrl
+=== a_fallback_does_not_help_a_setting_that_never_arrives
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+export default {};
+--- src/api.ts
+export const api = import.meta.env.API_URL || '/api'; //~ API_URL
+=== browser_code_has_no_process
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+export default {};
+--- index.html
+<div id="root"></div><script type="module" src="/src/main.tsx"></script>
+--- src/main.tsx
+import { createRoot } from 'react-dom/client';
+import { App } from './app';
+createRoot(document.getElementById('root')!).render(<App />);
+--- src/app.tsx
+import { api } from './api';
+export const App = () => <a href={api}>{process.env.NODE_ENV}</a>;
+--- src/api.ts
+export const api = process.env.API_URL; //~ API_URL
+--- server/index.ts
+export const port = process.env.SERVER_PORT;
+=== a_public_name_read_from_process_is_missing_too
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+export default {};
+--- index.html
+<script type="module" src="./src/main.ts"></script>
+--- src/main.ts
+fetch(`${process.env.VITE_API_URL}/items`); //~ VITE_API_URL
+fetch(`${process.env.REACT_APP_API_URL}/items`); //~ REACT_APP_API_URL
+=== a_process_that_the_project_provides_is_there
+--- one/package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- one/vite.config.ts
+export default { define: { 'process.env': {} } };
+--- one/index.html
+<script type="module" src="/src/main.ts"></script>
+--- one/src/main.ts
+export const api = process.env.API_URL;
+--- two/package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- two/vite.config.ts
+import { nodePolyfills } from 'vite-plugin-node-polyfills';
+export default { plugins: [nodePolyfills()] };
+--- two/index.html
+<script type="module" src="/src/main.ts"></script>
+--- two/src/main.ts
+export const api = process.env.API_URL;
+--- three/package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- three/vite.config.ts
+export default {};
+--- three/index.html
+<script>window.process = { env: { API_URL: '/api' } };</script><script type="module" src="/src/main.ts"></script>
+--- three/src/main.ts
+export const api = process.env.API_URL;
+--- four/package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- four/vite.config.ts
+export default {};
+--- four/index.html
+<script type="module" src="/src/main.ts"></script>
+--- four/src/main.ts
+export const api = typeof process === 'undefined' ? '/api' : process.env.API_URL;
+=== a_server_that_bun_runs_reads_every_variable
+--- package.json
+{ "scripts": { "dev": "vite", "start": "bun run server/index.ts" }, "devDependencies": { "vite": "8.0.0", "@types/bun": "1.4.0" } }
+--- vite.config.ts
+export default {};
+--- index.html
+<script type="module" src="/src/main.ts"></script>
+--- src/main.ts
+export const api = import.meta.env.API_URL; //~ API_URL
+--- server/index.ts
+Bun.serve({ port: import.meta.env.SERVER_PORT, fetch: () => new Response('ok') });
+=== code_that_only_a_vite_server_build_keeps_is_fine
+--- package.json
+{ "devDependencies": { "vite": "8.0.0" } }
+--- vite.config.ts
+export default {};
+--- index.html
+<script type="module" src="/src/main.ts"></script>
+--- src/main.ts
+import { base, key, host } from './settings';
+fetch(`${base}/items`, { headers: { key: key() ?? '', host: host() } });
+--- src/settings.ts
+export const base = import.meta.env.SSR ? process.env.API_URL : '/api';
+export const key = () => { if (import.meta.env.SSR) return process.env.API_KEY; };
+export const host = () => (typeof window === 'undefined' ? process.env.API_HOST : window.location.host);

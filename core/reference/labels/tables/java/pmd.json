@@ -138,6 +138,7 @@
   "pmd/JvmHeapWithoutGoal": ["reliability", "performance"],
   "pmd/LegacyCalendarApi": ["bug"],
   "pmd/LinearLookupInLoop": ["performance"],
+  "pmd/QueueSearchedInLoop": ["performance"],
   "pmd/ListUsedAsSet": ["performance"],
   "pmd/LiteralsFirstInComparisons": ["bug"],
   "pmd/LocalExecutorNeverShutDown": ["bug", "reliability", "async"],

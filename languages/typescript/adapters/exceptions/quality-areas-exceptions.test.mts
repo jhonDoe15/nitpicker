@@ -238,7 +238,7 @@ describe('exceptions for duplicate and dead-code findings in the TypeScript anal
       [
         'files',
         'src/main/orphan.ts',
-        'Unused file: src/main/orphan.ts. Nothing imports it. Delete it, or import it where it is needed. If this is intended, add {"rule":"files","paths":["src/main/orphan.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
+        'Unused file: src/main/orphan.ts. Nothing imports it. Delete it, or import it where it is needed. A file loaded by its path at run time needs an entry in `layout.entryPoints`. If this is intended, add {"rule":"files","paths":["src/main/orphan.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
       ],
     ]);
     expect(after).toEqual([]);

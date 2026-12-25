@@ -1,0 +1,134 @@
+=== a_component_loaded_later_still_runs_in_the_browser
+--- components/chart.tsx
+export default function Chart() { return <img src={process.env.CHART_URL} />; } //~ CHART_URL
+export const unused = () => process.env.CHART_KEY;
+--- components/map.tsx
+export function Map() { return <p>{process.env.MAP_KEY}</p>; } //~ MAP_KEY
+--- app/view.tsx
+'use client';
+import dynamic from 'next/dynamic';
+import { lazy } from 'react';
+const Chart = lazy(() => import('../components/chart'));
+const Map = dynamic(() => import('../components/map').then((module) => module.Map), { ssr: false });
+export const View = () => <><Chart /><Map /></>;
+=== a_module_loaded_later_on_the_server_only_is_fine
+--- lib/report.ts
+export const report = () => fetch(process.env.REPORT_URL);
+--- app/view.tsx
+'use client';
+export async function send() {
+  if (typeof window !== 'undefined') return;
+  const { report } = await import('../lib/report');
+  await report();
+}
+=== initial_props_also_run_in_the_browser_on_the_next_navigation
+--- pages/about.tsx
+export default function About({ text }) { return <p>{text}</p>; }
+About.getInitialProps = async () => {
+  const answer = await fetch(`${process.env.API_URL}/about`); //~ API_URL
+  return { text: await answer.text() };
+};
+--- pages/users.tsx
+import { Component } from 'react';
+export default class Users extends Component {
+  static async getInitialProps() {
+    return { users: await fetch(`${process.env.USERS_URL}/users`) }; //~ USERS_URL
+  }
+  render() { return <p>{this.props.users}</p>; }
+}
+=== initial_props_that_leave_the_browser_first_are_fine
+--- pages/posts.tsx
+export default function Posts({ posts }) { return <p>{posts}</p>; }
+Posts.getInitialProps = async ({ req }) => {
+  if (!req) return { posts: null };
+  return { posts: await fetch(`${process.env.API_URL}/posts`) };
+};
+=== other_functions_of_a_page_run_on_the_server
+--- pages/items/[id].tsx
+const load = (id) => fetch(`${process.env.API_URL}/items/${id}`);
+export const getStaticPaths = async () => ({ paths: [], fallback: process.env.FALLBACK_MODE });
+export const getStaticProps = async ({ params }) => ({ props: { item: await load(params.id) } });
+export default function Item({ item }) { return <p>{item}</p>; }
+=== the_client_instrumentation_file_runs_in_the_browser
+--- instrumentation-client.ts
+import * as Sentry from '@sentry/nextjs';
+Sentry.init({ dsn: process.env.SENTRY_DSN }); //~ SENTRY_DSN
+--- instrumentation.ts
+export const register = () => fetch(process.env.TRACE_URL);
+=== files_that_only_the_server_runs_are_fine
+--- app/api/items/route.ts
+export const GET = () => fetch(process.env.API_URL);
+--- middleware.ts
+export const middleware = () => fetch(process.env.AUTH_URL);
+--- app/page.tsx
+import { View } from './view';
+export default function Page() { return <View api={process.env.API_URL} />; }
+--- app/view.tsx
+'use client';
+export const View = ({ api }) => <a href={api}>api</a>;
+=== a_function_of_a_client_module_that_only_server_code_calls_is_fine
+--- app/view.tsx
+'use client';
+const serverBase = () => process.env.INTERNAL_URL;
+const base = () => (typeof window === 'undefined' ? serverBase() : '');
+export const View = () => <button onClick={() => fetch(`${base()}/api/items`)}>load</button>;
+=== a_function_of_a_client_module_that_both_sides_call_is_reported
+--- app/view.tsx
+'use client';
+const serverBase = () => process.env.INTERNAL_URL; //~ INTERNAL_URL
+const base = () => (typeof window === 'undefined' ? serverBase() : '');
+export const View = () => <a href={serverBase()} onClick={() => fetch(`${base()}/api/items`)}>load</a>;
+=== an_assertion_that_the_code_runs_on_the_server_is_a_guard
+--- lib/db.ts
+import invariant from 'tiny-invariant';
+export function first() {
+  if (typeof window !== 'undefined') throw new Error('server only');
+  return process.env.DATABASE_URL;
+}
+export function second() {
+  invariant(typeof window === 'undefined', 'server only');
+  return process.env.DATABASE_KEY;
+}
+--- app/view.tsx
+'use client';
+import { first, second } from '../lib/db';
+export const View = () => <button onClick={() => [first(), second()]}>load</button>;
+=== html_that_only_the_server_inserts_is_fine
+--- app/registry.tsx
+'use client';
+import { useServerInsertedHTML } from 'next/navigation';
+export function Registry({ children }) {
+  useServerInsertedHTML(() => <style nonce={process.env.STYLE_NONCE} />);
+  return children;
+}
+=== a_component_without_the_directive_runs_where_its_importer_runs
+--- components/price.tsx
+export const Price = () => <b>{process.env.CURRENCY}</b>; //~ CURRENCY
+--- components/total.tsx
+export const Total = () => <b>{process.env.TAX_RATE}</b>;
+--- app/view.tsx
+'use client';
+import { Price } from '../components/price';
+export const View = ({ children }) => <div><Price />{children}</div>;
+--- app/page.tsx
+import { Total } from '../components/total';
+import { View } from './view';
+export default function Page() { return <View><Total /></View>; }
+=== an_import_that_only_the_server_functions_of_a_page_use_never_loads_in_the_browser
+--- lib/db.ts
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
+export const rows = () => fetch(process.env.DATABASE_URL);
+--- pages/index.tsx
+import { rows } from '../lib/db';
+const cache = connect(process.env.CACHE_URL);
+export const getServerSideProps = async () => ({ props: { rows: await rows(), hits: await cache.hits() } });
+export default function Page({ rows, hits }) { return <p>{rows}{hits}</p>; }
+=== an_import_that_the_page_itself_uses_loads_in_the_browser
+--- lib/db.ts
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set'); //~ DATABASE_URL
+export const rows = () => fetch(process.env.DATABASE_KEY);
+export const pageSize = 20;
+--- pages/index.tsx
+import { pageSize, rows } from '../lib/db';
+export const getServerSideProps = async () => ({ props: { rows: await rows() } });
+export default function Page({ rows }) { return <p>{rows.slice(0, pageSize)}</p>; }

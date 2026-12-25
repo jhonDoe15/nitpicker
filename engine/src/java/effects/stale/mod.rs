@@ -8,7 +8,7 @@ pub(super) mod bulk;
 mod events;
 mod keys;
 mod paths;
-mod value;
+pub(super) mod value;
 
 use super::flow::method::MethodFlow;
 use super::flow::program::Program;

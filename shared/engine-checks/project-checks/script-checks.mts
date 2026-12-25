@@ -33,6 +33,24 @@ const CHECKS = [
     reads: TYPESCRIPT_FILE,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.rescannedStreamText,
+    label: 'the check for messages that are read again for every chunk',
+    unchecked: 'Streamed messages that are searched or copied again for every chunk',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.overwrittenOptionalSpread,
+    label: 'the check for optional values that replace each other',
+    unchecked: 'Optional values that replace each other',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.overwrittenMerge,
+    label: 'the check for merged values that a spread replaces',
+    unchecked: 'Merged values that a spread replaces',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.mixedCondition,
     label: 'the check for conditions that mix too many checks',
     unchecked: 'Conditions that mix && and || over many checks',

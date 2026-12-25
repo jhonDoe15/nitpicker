@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  RUST_PRESET_RULE_IDS,
-  RUST_REPORT_ONLY_RULE_IDS,
-  rustRuleEntries,
-} from './rule-entries.mts';
+import { RUST_PRESET_RULE_IDS, RUST_REPORT_ONLY_RULE_IDS } from '../catalog/rules/rule-ids.mts';
+import { rustRuleEntries } from './rule-entries.mts';
 
 function openingOf(id: string): string | undefined {
   return rustRuleEntries()
@@ -22,7 +19,7 @@ describe('the entries of the Rust rules', () => {
   });
 
   it('runs every report-only rule', () => {
-    expect(RUST_REPORT_ONLY_RULE_IDS).toEqual(['no-unused-public-item']);
+    expect(RUST_REPORT_ONLY_RULE_IDS).toEqual(['no-unused-public-item', 'no-silent-error-drop']);
     expect(RUST_REPORT_ONLY_RULE_IDS.filter((id) => !RUST_PRESET_RULE_IDS.includes(id))).toEqual(
       [],
     );

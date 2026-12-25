@@ -1,0 +1,75 @@
+=== a_name_that_is_read_only_where_the_options_have_it
+--- src/meta.ts
+export const normalized = (meta: { dirName?: string; slug: string }) => {
+  const dirName = 'dirName' in meta ? meta.dirName : meta.slug;
+  return { dirName, ...meta };
+};
+=== a_source_that_is_read_only_where_the_props_have_it
+--- src/player.tsx
+export const Player = (props: { src?: string; data?: string }) => (
+  <audio src={Object.hasOwn(props, 'src') ? props.src : `data:${props.data}`} {...props} />
+);
+=== a_list_of_the_options_that_is_filled_in_place
+--- src/search.ts
+export function search(options: { fields?: string[] }) {
+  const fields = options.fields ? options.fields : ['title'];
+  fields.push('id');
+  return { fields, ...options };
+}
+=== a_later_spread_sets_the_preferred_value_again
+--- src/filter.ts
+export class Handler {
+  constructor(private readonly info: { knex: object }) {}
+  apply(options: { knex?: object }) {
+    const knex = options.knex ?? this.info.knex;
+    return { knex, ...this.info, ...options };
+  }
+}
+=== a_label_that_is_read_in_brackets
+--- src/field.tsx
+export const Field = (props: { 'aria-label'?: string; 'aria-labelledby'?: string; id: string }) => (
+  <div aria-labelledby={props['aria-label'] || props['aria-labelledby'] ? props['aria-labelledby'] : props.id} {...props} />
+);
+=== a_flag_that_is_converted
+--- src/button.tsx
+export const Button = (props: { disabled?: boolean }) => <button disabled={Boolean(props.disabled)} {...props} />;
+=== a_list_that_is_only_copied
+--- src/items.ts
+export const listed = (options: { items: string[]; more?: string[] }) => ({
+  items: options.items.slice(),
+  more: options.more?.concat(),
+  ...options,
+});
+=== a_fallback_that_is_converted
+--- src/issuer.ts
+export const metadata = (options: { issuer?: string }) => {
+  const issuer = String(options.issuer ?? 'local');
+  return { issuer, ...options };
+};
+=== a_source_that_is_assigned_to_in_between
+--- src/request.ts
+export function request(options: { headers?: object }) {
+  const headers = { accept: 'json', ...options.headers };
+  Object.assign(options, { headers });
+  return { headers, ...options };
+}
+=== a_source_that_is_changed_by_reflection_in_between
+--- src/request.ts
+export function removed(options: { headers?: object }) {
+  const headers = { accept: 'json', ...options.headers };
+  Reflect.deleteProperty(options, 'headers');
+  return { headers, ...options };
+}
+export function set(options: { headers?: object }) {
+  const headers = { accept: 'json', ...options.headers };
+  Reflect.set(options, 'headers', headers);
+  return { headers, ...options };
+}
+=== a_function_that_only_passes_the_call_on
+--- src/button.tsx
+export const Button = (props: { onClick?: () => void }) => {
+  function save() {
+    props.onClick?.();
+  }
+  return <button onClick={save} {...props} />;
+};

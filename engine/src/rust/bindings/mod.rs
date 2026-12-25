@@ -11,7 +11,7 @@ mod temporaries;
 #[cfg(test)]
 mod tests;
 
-pub use context::{Body, BodyKind, LoopContext};
+pub use context::{Body, BodyKind, LoopContext, is_async};
 pub use hints::{Guard, Hint, Typer};
 pub use paths::{base, head};
 pub use temporaries::Temporary;

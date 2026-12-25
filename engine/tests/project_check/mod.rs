@@ -2,7 +2,8 @@ use serde_json::Value;
 use std::path::PathBuf;
 use std::process::Command;
 
-fn answered(command: &str, case: &str, files: &[(String, String)]) -> Value {
+/// What the engine answers for a project of these files.
+pub fn answered(command: &str, case: &str, files: &[(String, String)]) -> Value {
     let root: PathBuf = std::env::temp_dir().join(format!("np-{command}-{}-{case}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     for (file, text) in files {

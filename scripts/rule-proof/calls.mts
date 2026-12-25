@@ -37,6 +37,7 @@ const UNCOMPARED_GROUPS: readonly string[] = ['custom', 'development', 'group', 
 const RULES_FLAG = '--rules';
 const XPATH_FLAG = '--xpath-rules';
 const PROVEN: Selection = 'proven';
+const CASE_FILE = 'case file';
 
 function listedRules({ engine, proof }: Target): string[] {
   const xpath = proof.language === 'java' ? [XPATH_FLAG, engine.xpathRules] : [];
@@ -80,7 +81,7 @@ function ownCall({ engine, proof, found }: Target, scratch: string): Call {
   const [script = '', ...rest] = words;
   return {
     binary: process.execPath,
-    args: [insideFolder(engine.root, script, 'case file'), ...rest],
+    args: [insideFolder(engine.root, script, CASE_FILE), ...rest],
     out,
   };
 }
@@ -127,7 +128,7 @@ function languageCall(target: Target, scratch: string, selection: Selection): Ca
   const out = path.join(scratch, 'report.json');
   const typescript = proof.language === 'typescript';
   const lines = found.files.map((file) =>
-    typescript ? `${insideFolder(found.dir, file, 'case file')}\t${file}` : file,
+    typescript ? `${insideFolder(found.dir, file, CASE_FILE)}\t${file}` : file,
   );
   const list = writeList(path.join(scratch, 'files.txt'), lines);
   const command = typescript ? 'typescript-lint' : proof.language;
@@ -172,12 +173,23 @@ function compile({ engine, found }: Target, classes: string, processors: boolean
   );
 }
 
+function resourceFolders({ found }: Target): string[] {
+  const others = found.every.filter((file) => !found.files.includes(file));
+  return [...new Set(others.map((file) => path.dirname(insideFolder(found.dir, file, CASE_FILE))))];
+}
+
 function effectsCall(target: Target, scratch: string): Call {
   const classes = path.join(scratch, 'classes');
   compile(target, classes, target.processors);
   const out = path.join(scratch, 'effects.json');
   const request = path.join(scratch, 'request.json');
-  const module = { id: 'case', main: [classes], classpath: target.found.jars, output: out };
+  const module = {
+    id: 'case',
+    main: [classes],
+    classpath: target.found.jars,
+    resources: resourceFolders(target),
+    output: out,
+  };
   writeFileSync(request, JSON.stringify({ modules: [module] }));
   return { args: [...target.proof.engineArgs, 'effects', request], out };
 }

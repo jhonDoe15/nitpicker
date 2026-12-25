@@ -1,0 +1,105 @@
+=== u1_a_limit_beside_many_other_reasons
+--- src/a.ts
+import { spawn } from 'node:child_process';
+export function run(receive: (m: unknown) => void, stop: boolean) {
+  let kept = '';
+  const child = spawn('t');
+  let done = false;
+  const take = (chunk: Buffer) => {
+    if (done) return;
+    kept += chunk.toString();
+    if (kept.length > 65536 || stop || child.killed || child.exitCode === 1 || child.pid === 0 || child.exitCode === 2) { child.kill(); return; }
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  };
+  child.stdout.on('data', take);
+}
+=== u2_taken_off_and_killed_in_a_branch
+--- src/a.ts
+import { spawn } from 'node:child_process';
+export function run(receive: (m: unknown) => void, stop: boolean) {
+  let kept = '';
+  const child = spawn('t');
+  let done = false;
+  const take = (chunk: Buffer) => {
+    if (done) return;
+    kept += chunk.toString();
+    const end = kept.indexOf('\n');
+    if (end >= 0) {
+      const line = kept.slice(0, end);
+      kept = kept.slice(end + 1);
+      child.stdout.off('data', take);
+      child.kill();
+      receive(JSON.parse(line));
+    }
+  };
+  child.stdout.on('data', take);
+}
+=== u3_done_and_killed_after_the_answer
+--- src/a.ts
+import { spawn } from 'node:child_process';
+export function run(receive: (m: unknown) => void, stop: boolean) {
+  let kept = '';
+  const child = spawn('t');
+  let done = false;
+  const take = (chunk: Buffer) => {
+    if (done) return;
+    kept += chunk.toString();
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) {
+      const message = JSON.parse(line);
+      if (message.id === 1) {
+        done = true;
+        child.kill();
+        receive(message);
+      }
+    }
+  };
+  child.stdout.on('data', take);
+}
+=== u5_a_limit_for_the_log_only_in_a_helper
+--- src/a.ts
+import { spawn } from 'node:child_process';
+export function run(receive: (m: unknown) => void, stop: boolean) {
+  let kept = '';
+  const child = spawn('t');
+  let done = false;
+  const note = (text: string) => { if (text.length > 65536) console.warn('long'); };
+  const take = (chunk: Buffer) => {
+    if (done) return;
+    kept += chunk.toString(); //~ kept
+    note(kept);
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  };
+  child.stdout.on('data', take);
+}
+=== u6_still_found
+--- src/a.ts
+import { spawn } from 'node:child_process';
+export function run(receive: (m: unknown) => void, stop: boolean) {
+  let kept = '';
+  const child = spawn('t');
+  let done = false;
+  const take = (chunk: Buffer) => {
+    if (done) return;
+    kept += chunk.toString(); //~ kept
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  };
+  child.stdout.on('data', take);
+}
+=== u4_a_property_bound_to_its_own_name
+--- src/a.ts
+export class A {
+  run = this.run.bind(this);
+  go() { this.run('x' + 1); }
+}
+=== u7_a_function_that_answers_with_itself
+--- src/a.ts
+const long = (t: string): boolean => long(t) || !long(t);
+export function f(k: string, chunk: string) { k += chunk; if (long(k)) return; }

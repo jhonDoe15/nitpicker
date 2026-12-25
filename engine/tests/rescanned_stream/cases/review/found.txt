@@ -1,0 +1,220 @@
+=== m13_drained_by_another_method
+--- src/a.ts
+import { spawn } from 'node:child_process';
+export class Client {
+  private kept = '';
+  start() {
+    spawn('t').stdout.on('data', (chunk: Buffer) => {
+      this.kept += chunk.toString(); //~ this.kept
+      this.drain();
+    });
+  }
+  private drain() {
+    let end = this.kept.indexOf('\n');
+    while (end >= 0) {
+      const line = this.kept.slice(0, end);
+      this.kept = this.kept.slice(end + 1);
+      this.receive(JSON.parse(line));
+      end = this.kept.indexOf('\n');
+    }
+  }
+  private receive(m: unknown) { console.log(m); }
+}
+=== m22_a_tree_of_doubled_names_must_end_in_time
+--- src/a.ts
+import { spawn } from 'node:child_process';
+export function run(receive: (m: unknown) => void) {
+  let kept = '';
+  spawn('t').stdout.on('data', (chunk: Buffer) => {
+    const a0 = chunk.length;
+    const a1 = a0 + a0;
+    const a2 = a1 + a1;
+    const a3 = a2 + a2;
+    const a4 = a3 + a3;
+    const a5 = a4 + a4;
+    const a6 = a5 + a5;
+    const a7 = a6 + a6;
+    const a8 = a7 + a7;
+    const a9 = a8 + a8;
+    const a10 = a9 + a9;
+    const a11 = a10 + a10;
+    const a12 = a11 + a11;
+    const a13 = a12 + a12;
+    const a14 = a13 + a13;
+    const a15 = a14 + a14;
+    const a16 = a15 + a15;
+    const a17 = a16 + a16;
+    const a18 = a17 + a17;
+    const a19 = a18 + a18;
+    const a20 = a19 + a19;
+    const a21 = a20 + a20;
+    const a22 = a21 + a21;
+    const a23 = a22 + a22;
+    const a24 = a23 + a23;
+    const a25 = a24 + a24;
+    const a26 = a25 + a25;
+    const a27 = a26 + a26;
+    const a28 = a27 + a27;
+    const a29 = a28 + a28;
+    const a30 = a29 + a29;
+    const a31 = a30 + a30;
+    const a32 = a31 + a31;
+    const a33 = a32 + a32;
+    const a34 = a33 + a33;
+    const a35 = a34 + a34;
+    const a36 = a35 + a35;
+    const a37 = a36 + a36;
+    const a38 = a37 + a37;
+    const a39 = a38 + a38;
+    const a40 = a39 + a39;
+    if (a40 < 3) return;
+    kept += chunk.toString(); //~ kept
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== m23_readline_like_on_data_of_a_named_pipe_in_class_with_socket_field
+--- src/a.ts
+import * as net from 'node:net';
+export class Client {
+  private socket?: net.Socket;
+  private kept = '';
+  open(path: string) {
+    this.socket = net.connect(path);
+    this.socket.on('data', (data) => {
+      this.kept += data.toString(); //~ this.kept
+      const lines = this.kept.split('\n');
+      this.kept = lines.pop() ?? '';
+      lines.filter(Boolean).forEach((line) => { console.log(JSON.parse(line)); });
+    });
+  }
+}
+=== n1_qualified_socket_type
+--- src/a.ts
+import { spawn } from 'node:child_process';
+import * as net from 'node:net';
+import { StringDecoder } from 'node:string_decoder';
+export function run(receive: (m: unknown) => void, socket: net.Socket) {
+  let kept = '';
+  socket.on('data', (chunk: Buffer) => {
+    kept += chunk.toString(); //~ kept
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== n3_string_decoder
+--- src/a.ts
+import { spawn } from 'node:child_process';
+import * as net from 'node:net';
+import { StringDecoder } from 'node:string_decoder';
+export function run(receive: (m: unknown) => void) {
+  let kept = '';
+  const decoder = new StringDecoder('utf8');
+  spawn('t').stdout.on('data', (chunk: Buffer) => {
+    kept += decoder.write(chunk); //~ kept
+    const lines = kept.split('\n');
+    kept = lines.pop() ?? '';
+    for (const line of lines) receive(JSON.parse(line));
+  });
+}
+=== n2_socket_in_a_typed_field
+--- src/a.ts
+import { Socket } from 'node:net';
+export class C {
+  private kept = '';
+  constructor(private readonly socket: Socket) {
+    this.socket.on('data', (chunk: Buffer) => {
+      this.kept += chunk.toString(); //~ this.kept
+      const lines = this.kept.split('\n');
+      this.kept = lines.pop() ?? '';
+      for (const line of lines) JSON.parse(line);
+    });
+  }
+}
+=== n4_unary_plus
+--- src/a.ts
+export class T {
+  private raw = Buffer.alloc(0);
+  private wanted = -1;
+  take(data: Buffer) {
+    this.raw = Buffer.concat([this.raw, data]); //~ this.raw
+    for (;;) {
+      if (this.wanted >= 0) {
+        if (this.raw.length < this.wanted) return;
+        this.raw = this.raw.subarray(this.wanted);
+        this.wanted = -1;
+      } else {
+        const at = this.raw.indexOf('\r\n\r\n');
+        if (at < 0) return;
+        for (const h of this.raw.toString('utf8', 0, at).split('\r\n')) {
+          const pair = h.split(': ');
+          if (pair[0] === 'Content-Length') this.wanted = +pair[1];
+        }
+        this.raw = this.raw.subarray(at + 4);
+      }
+    }
+  }
+}
+=== q1_kept_in_a_private_field
+--- src/a.ts
+import { spawn } from 'node:child_process';
+export class C {
+  #kept = '';
+  start(receive: (m: unknown) => void) {
+    spawn('t').stdout.on('data', (chunk: Buffer) => {
+      this.#kept += chunk.toString(); //~ this.#kept
+      const lines = this.#kept.split('\n');
+      this.#kept = lines.pop() ?? '';
+      for (const line of lines) receive(JSON.parse(line));
+    });
+  }
+}
+=== q2_a_length_that_a_function_of_the_file_returns
+--- src/a.ts
+import type { Socket } from 'node:net';
+const bodyLength = (head: string) => Number(/content-length: (\d+)/i.exec(head)?.[1] ?? 0);
+export function read(socket: Socket, handle: (body: Buffer) => void) {
+  let kept = Buffer.alloc(0);
+  socket.on('data', (chunk: Buffer) => {
+    kept = Buffer.concat([kept, chunk]); //~ kept
+    const at = kept.indexOf('\r\n\r\n');
+    if (at < 0) return;
+    const end = at + 4 + bodyLength(kept.toString('latin1', 0, at));
+    if (kept.length < end) return;
+    handle(kept.subarray(at + 4, end));
+    kept = kept.subarray(end);
+  });
+}
+=== q3_a_socket_the_class_opens_itself
+--- src/a.ts
+import { connect, type Socket } from 'node:net';
+export class C {
+  private socket?: Socket;
+  private kept = '';
+  open(path: string, receive: (m: unknown) => void) {
+    this.socket = connect(path);
+    this.socket.on('data', (chunk: Buffer) => {
+      this.kept += chunk.toString(); //~ this.kept
+      const lines = this.kept.split('\n');
+      this.kept = lines.pop() ?? '';
+      for (const line of lines) receive(JSON.parse(line));
+    });
+  }
+}
+=== q5_a_shift_that_leaves_32_bits
+--- src/a.ts
+import type { Socket } from 'node:net';
+export function frames(socket: Socket, handle: (f: Buffer) => void) {
+  let kept = Buffer.alloc(0);
+  socket.on('data', (chunk: Buffer) => {
+    kept = Buffer.concat([kept, chunk]); //~ kept
+    while (kept.length >= 4) {
+      const size = kept.readUInt32BE(0) >>> 0;
+      if (kept.length < 4 + size) break;
+      handle(kept.subarray(4, 4 + size));
+      kept = kept.subarray(4 + size);
+    }
+  });
+}
