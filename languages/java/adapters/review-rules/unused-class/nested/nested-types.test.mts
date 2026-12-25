@@ -3,7 +3,7 @@ import { useTempProjects } from '../../../../../../shared/test-support/temp-proj
 import { module, type Pair } from '../../test-support/test-only-modules.mts';
 import { readCompleteProjects } from '../../test-only/test-only-classes.mts';
 import { wholeBuild } from '../../whole-build/whole-build.mts';
-import { unnamedGroups } from '../named-anywhere.mts';
+import { ownText, unnamedGroups } from '../named-anywhere.mts';
 import { readUnusedClassFindings } from '../unused-classes.mts';
 import { nestedCandidates, unnamedNested } from './nested-types.mts';
 
@@ -215,4 +215,8 @@ it('judges a class whose file is not among the project texts', () => {
 
   expect(unnamedGroups([declarations], build)).toEqual([declarations]);
   expect(unnamedNested(nestedCandidates(build, declarations), build)).toHaveLength(1);
+});
+
+it('takes a type that never closes up to the end of the file', () => {
+  expect(ownText('class App {}\nclass Page { void run() {', 13)).toBe('class Page { void run() {');
 });
