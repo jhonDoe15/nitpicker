@@ -1,7 +1,7 @@
 use super::Rows;
 use crate::typescript::ignored_falsy::field::{Empty, Use, empty};
 use crate::typescript::ignored_falsy::origin::path;
-use crate::typescript::ignored_falsy::target;
+use crate::typescript::ignored_falsy::destination;
 use crate::typescript::ignored_falsy::{Context, message};
 use oxc_ast::ast::{Argument, BindingPattern, CallExpression, Expression};
 use oxc_semantic::NodeId;
@@ -48,7 +48,7 @@ pub fn call<'b>(context: &Context<'_, 'b>, rows: &mut Rows, id: NodeId, call: &'
     }
     let Some(origin) = context.origins.of_value(&context.fields, object) else { return };
     let Some(shape) = &origin.shape else { return };
-    let Some(target) = target::of_object(context.nodes, &context.fields, id, 0) else { return };
+    let Some(target) = destination::of_object(context.nodes, &context.fields, id, 0) else { return };
     if target.new || target.usage != Use::Change {
         return;
     }

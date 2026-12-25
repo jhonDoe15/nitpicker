@@ -1,7 +1,7 @@
 use super::{Rows, Value};
 use crate::typescript::ignored_falsy::field::shapes::key_name;
 use crate::typescript::ignored_falsy::field::{Empty, Use};
-use crate::typescript::ignored_falsy::target::{self, Target};
+use crate::typescript::ignored_falsy::destination::{self, Target};
 use crate::typescript::ignored_falsy::{Context, message};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
@@ -102,7 +102,7 @@ fn assigned<'b, 'f>(context: &'f Context<'_, 'b>, statement: &'b Statement<'b>) 
     }
     let AssignmentTarget::StaticMemberExpression(member) = &assignment.left else { return None };
     let Expression::Identifier(record) = member.object.without_parentheses() else { return None };
-    let target = target::of_record(context.nodes, &context.fields, record)?;
+    let target = destination::of_record(context.nodes, &context.fields, record)?;
     Some(Saved { field: member.property.name.to_string(), target, value: &assignment.right })
 }
 
@@ -190,7 +190,7 @@ pub fn spread<'b>(context: &Context<'_, 'b>, rows: &mut Rows, id: NodeId, spread
             _ => None,
         });
         let Some(field) = field else { continue };
-        let Some(target) = target::of_object(context.nodes, &context.fields, id, 0) else { continue };
+        let Some(target) = destination::of_object(context.nodes, &context.fields, id, 0) else { continue };
         let Some(empty) = context.empty(&value, &field, target.shape, target.usage) else { continue };
         if target.new {
             continue;

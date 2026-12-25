@@ -2,7 +2,7 @@ mod field;
 mod forms;
 mod message;
 mod origin;
-mod target;
+mod destination;
 
 use crate::typescript::support::each_file::{Check, each_file, has_extension};
 use crate::typescript::support::nodes::Nodes;
@@ -35,7 +35,7 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
         nodes: &nodes,
         origins: Origins::of(&nodes, parsed),
         fields: LazyCell::new(Box::new(|| Fields::of(&nodes, parsed))),
-        stores: LazyCell::new(Box::new(|| target::store::users(&nodes))),
+        stores: LazyCell::new(Box::new(|| destination::store::users(&nodes))),
         emptied: LazyCell::new(Box::new(|| forms::emptied(&nodes))),
     };
     forms::all(&context)

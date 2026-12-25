@@ -2,7 +2,7 @@ use super::{Rows, Value};
 use crate::typescript::ignored_falsy::field::shapes::key_name;
 use crate::typescript::ignored_falsy::field::{Empty, Use, names};
 use crate::typescript::ignored_falsy::origin::Sent;
-use crate::typescript::ignored_falsy::target::{self, Target};
+use crate::typescript::ignored_falsy::destination::{self, Target};
 use crate::typescript::ignored_falsy::{Context, message};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, AssignmentTarget, Expression};
@@ -57,13 +57,13 @@ fn place<'f>(context: &'f Context, id: NodeId) -> Place<'f> {
     let (above_id, above) = context.nodes.above(id);
     match above {
         AstKind::ObjectProperty(property) => {
-            let target = target::of_object(context.nodes, &context.fields, above_id, 0);
+            let target = destination::of_object(context.nodes, &context.fields, above_id, 0);
             Place { field: key_name(&property.key), target }
         }
         AstKind::AssignmentExpression(assignment) => match &assignment.left {
             AssignmentTarget::StaticMemberExpression(member) => {
                 let target = match member.object.without_parentheses() {
-                    Expression::Identifier(record) => target::of_record(context.nodes, &context.fields, record),
+                    Expression::Identifier(record) => destination::of_record(context.nodes, &context.fields, record),
                     _ => None,
                 };
                 Place { field: Some(member.property.name.to_string()), target }
@@ -73,7 +73,7 @@ fn place<'f>(context: &'f Context, id: NodeId) -> Place<'f> {
         AstKind::VariableDeclarator(declarator) => {
             let name = declarator.id.get_binding_identifier();
             let symbol = name.and_then(|name| name.symbol_id.get());
-            let target = symbol.and_then(|symbol| target::of_symbol(context.nodes, &context.fields, symbol, 0));
+            let target = symbol.and_then(|symbol| destination::of_symbol(context.nodes, &context.fields, symbol, 0));
             Place { field: name.map(|name| name.name.to_string()), target }
         }
         _ => Place { field: None, target: None },
@@ -135,7 +135,7 @@ fn old_value<'b>(context: &Context<'_, 'b>, expression: &'b Expression<'b>, fiel
     let Expression::StaticMemberExpression(member) = expression.without_parentheses() else { return false };
     let Expression::Identifier(record) = member.object.without_parentheses() else { return false };
     member.property.name.as_str() == field
-        && target::of_record(context.nodes, &context.fields, record).is_some_and(|target| !target.new)
+        && destination::of_record(context.nodes, &context.fields, record).is_some_and(|target| !target.new)
 }
 
 fn report<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &Found<'_, 'b, '_>) {
