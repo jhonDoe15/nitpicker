@@ -19,6 +19,7 @@ import {
 } from './structure/engine/engine-findings.mts';
 import { rustRuleFindings } from './rules/engine-rules.mts';
 import { withoutDeadCode } from './rules/unused-items/reported-once.mts';
+import { droppedErrorsOnce } from './rules/dropped-errors/reported-once.mts';
 import { buildSkipped } from './source-only/build-skipped.mts';
 import { textOf, fieldOf } from '../../../shared/values/readers.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
@@ -148,7 +149,7 @@ function snapshotFindings(
   steps: Steps,
 ): FindingRow[] {
   const built = workspace === undefined ? [] : cargoFindings(context, workspace, steps);
-  return [...built, ...withoutDeadCode(sourceFindings(context, steps), built)];
+  return droppedErrorsOnce(built, withoutDeadCode(sourceFindings(context, steps), built));
 }
 
 function sourceOnly(context: RustContext, policy: RustPolicy, part: string): Outcome {
@@ -158,7 +159,8 @@ function sourceOnly(context: RustContext, policy: RustPolicy, part: string): Out
     policy,
     failures,
   };
-  const findings = part === RUST_ANALYZER_NAME ? sourceFindings(context, steps) : [];
+  const findings =
+    part === RUST_ANALYZER_NAME ? droppedErrorsOnce([], sourceFindings(context, steps)) : [];
   return { findings: [buildSkipped(part), ...findings], failures };
 }
 
