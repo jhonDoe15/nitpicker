@@ -97,3 +97,15 @@ fn test_modules_are_read_from_the_tree_past_other_attributes_comments_and_macros
         assert!(!modules.holds(&root.join(path)), "{path}");
     }
 }
+
+#[test]
+fn the_attributes_above_a_long_run_of_comments_are_read_in_one_pass() {
+    let text = format!("#[test]\n{}fn f() {{}}\n", "// a line of text\n".repeat(8_000));
+    let tree = crate::engine::runner::parse_text(&text, &crate::rust::Rust).expect("tree");
+    let file = crate::engine::source::SourceFile { path: "lib.rs".to_string(), text, tree, names: Default::default(), lone_returns: Vec::new() };
+    let root = file.tree.root_node();
+    let item = root.named_child(root.named_child_count() as u32 - 1).expect("item");
+    let started = std::time::Instant::now();
+    assert_eq!(super::attributes(&file, item), vec!["#[test]"]);
+    assert!(started.elapsed().as_secs() < 5, "took {:?}", started.elapsed());
+}
