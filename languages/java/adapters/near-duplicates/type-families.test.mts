@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { nearDuplicateFindings } from './test-support/engine-views.mts';
 import { javaParser, type JvmParser } from './test-support/parse-jvm.mts';
+import type { Unit } from './jvm-types.mts';
 import { present } from './tree/nodes.mts';
 
 let parse: JvmParser | undefined;
@@ -32,9 +33,15 @@ function javaClass(name: string, body: string): string {
   return `package demo;\n\npublic final class ${name} {\n${body}}\n`;
 }
 
+function unitsOf(files: Readonly<Record<string, string>>): Unit[] {
+  return Object.entries(files).flatMap(([file, text]) => present(parse)(text, file));
+}
+
 function findings(files: Readonly<Record<string, string>>) {
-  const units = Object.entries(files).flatMap(([file, text]) => present(parse)(text, file));
-  return nearDuplicateFindings(units, { analyzerName: 'structure', isExcepted: () => false });
+  return nearDuplicateFindings(unitsOf(files), {
+    analyzerName: 'structure',
+    isExcepted: () => false,
+  });
 }
 
 function reported(files: Readonly<Record<string, string>>): (string | undefined)[] {
@@ -152,14 +159,19 @@ describe('copies that differ in a method reference', () => {
   });
 });
 
-function mergeClass(name: string, objects: string, extra = ''): string {
+type Merge = { readonly objects?: string; readonly extra?: string; readonly factor?: string };
+
+function mergeClass(
+  name: string,
+  { objects = 'Objects', extra = '', factor = 'limit' }: Merge = {},
+): string {
   return `import java.util.Objects;\n${javaClass(
     name,
     `  int merge(Order left, Order right, int limit${extra}) {
     int first = ${objects}.hash(left.id(), right.id());
     int second = ${objects}.hash(left.owner(), right.owner());
     if (!${objects}.equals(left.shop(), right.shop())) {
-      return first * limit;
+      return first * ${factor};
     }
     left.add(${objects}.requireNonNull(right.lines()));
     return ${objects}.hash(first, second, limit);
@@ -168,20 +180,19 @@ function mergeClass(name: string, objects: string, extra = ''): string {
   )}`;
 }
 
-describe('copies that spell a class name differently', () => {
+describe('copies that read differently to the clone analyzer', () => {
   it.each([
-    ['the same class', 'java.util.Objects', '', ['B.merge(Order,Order,int)']],
-    ['another class of that name', 'com.shop.util.Objects', '', ['B.merge(Order,Order,int)']],
-    ['the same short name', 'Objects', '', []],
-    ['the same short name and one more parameter', 'Objects', ', int unused', []],
-  ])('are reported unless the clone analyzer sees them: %s', (_, written, extra, symbols) => {
+    ['the same class', { objects: 'java.util.Objects' }, ['B.merge(Order,Order,int)']],
+    ['another class of that name', { objects: 'com.shop.Objects' }, ['B.merge(Order,Order,int)']],
+    ['a number in place of a name', { factor: '31' }, ['B.merge(Order,Order,int)']],
+    ['the same names', {}, []],
+    ['the same names and one more parameter', { extra: ', int unused' }, []],
+  ])('are reported unless the clone analyzer sees them: %s', (_, other, symbols) => {
     const files = {
-      'src/demo/A.java': mergeClass('A', 'Objects'),
-      'src/demo/B.java': mergeClass('B', written, extra),
+      'src/demo/A.java': mergeClass('A'),
+      'src/demo/B.java': mergeClass('B', other),
     };
-    const units = Object.entries(files)
-      .flatMap(([file, text]) => present(parse)(text, file))
-      .map((unit) => ({ ...unit, tokens: 100 }));
+    const units = unitsOf(files).map((unit) => ({ ...unit, tokens: 100 }));
     const found = nearDuplicateFindings(units, {
       analyzerName: 'structure',
       isExcepted: () => false,
