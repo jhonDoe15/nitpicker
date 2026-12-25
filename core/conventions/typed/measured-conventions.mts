@@ -1,10 +1,6 @@
-import {
-  detectConventions,
-  globMatcher,
-  isJavascriptPolicy,
-  prettierPatterns,
-  resolveLayout,
-} from './convention-views.mts';
+import { detectConventions } from '../../../shared/conventions/detect.mts';
+import { isJavascriptPolicy, prettierPatterns, resolveLayout } from './convention-views.mts';
+import { globMatcher } from '../../../shared/paths/glob.mts';
 import { objectOf, textsOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import type {

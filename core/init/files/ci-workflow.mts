@@ -11,12 +11,6 @@ import type { PlacedFile } from '../init-report.mts';
 
 type WorkflowDocument = { readonly content: string; readonly notes: readonly string[] };
 
-const placeFileOf: (request: {
-  readonly root: string;
-  readonly relative: string;
-  readonly content: string;
-}) => PlacedFile = placeFile;
-
 const TEMPLATE = fileURLToPath(new URL('../templates/github-workflow.yml', import.meta.url));
 const WORKFLOWS = '.github/workflows';
 const TOKEN = /'\{\{(\w+)\}\}'/u;
@@ -100,7 +94,7 @@ export function workflowDocument(projectRoot: string, context: WorkflowContext):
 
 export function placeWorkflow(projectRoot: string, context: WorkflowContext): PlacedFile {
   const { content, notes } = workflowDocument(projectRoot, context);
-  const placed = placeFileOf({
+  const placed = placeFile({
     root: context.repository,
     relative: workflowPath(projectRoot, context.repository),
     content,

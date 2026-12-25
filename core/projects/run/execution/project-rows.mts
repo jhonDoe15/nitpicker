@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { clearDiffReports } from '../../../diff/reporting/reporters.mts';
 import { clearSnapshotReports } from '../../../snapshot/reporters.mts';
-import { reportFolder as untypedReportFolder } from '../../plan/project-entry.mts';
+import { reportFolder } from '../../plan/project-entry.mts';
 import { projectHeading } from '../../report/console.mts';
 import { outcomeOf, writeFailureReport } from '../../report/outcome.mts';
 import type { SharedWorktree } from '../../../diff/comparison/snapshots/run-types.mts';
@@ -14,8 +14,6 @@ import type {
   ProjectRow,
   RunProject,
 } from '../../project-types.mts';
-
-const reportFolder: (projectPath: string) => string = untypedReportFolder;
 
 export type SharedBase = {
   readonly worktree: SharedWorktree;

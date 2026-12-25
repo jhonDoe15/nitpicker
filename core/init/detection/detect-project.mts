@@ -18,10 +18,6 @@ type DetectionConfig = {
   readonly layout: { readonly sourceRoots: readonly string[]; readonly testRoots?: string[] };
   readonly exclude?: string[];
 };
-
-const presetMarker: (projectRoot: string) => Detected | undefined = detectedPreset;
-const scriptPresetOf: (config: DetectionConfig, projectRoot: string) => string | undefined =
-  scriptProjectPreset;
 export const OWN_DESCRIBERS: ReadonlySet<string> = new Set(['python', 'go', 'rust']);
 
 function defaultRoots(): string[] {
@@ -100,7 +96,7 @@ function rootLevelProject(
     return undefined;
   }
   const settings = { layout: { sourceRoots: [PROJECT_ROOT] } };
-  const preset = scriptPresetOf(settings, projectRoot) ?? DEFAULT_PRESET;
+  const preset = scriptProjectPreset(settings, projectRoot) ?? DEFAULT_PRESET;
   const project = describeNodeProject(projectRoot, preset);
   const note =
     `Its code is at the project root, so init sets "layout.sourceRoots" to ${JSON.stringify(settings.layout.sourceRoots)}. ` +
@@ -117,7 +113,10 @@ function withFoundRoots(projectRoot: string, config: DetectionConfig): InitProje
   const { folders } = found;
   const roots = config.layout.sourceRoots.join(', ');
   if (folders.length > 0) {
-    const preset = scriptPresetOf({ ...config, layout: { sourceRoots: folders } }, projectRoot);
+    const preset = scriptProjectPreset(
+      { ...config, layout: { sourceRoots: folders } },
+      projectRoot,
+    );
     const project = describeNodeProject(projectRoot, preset ?? DEFAULT_PRESET);
     const notes = [...project.notes, rootsNote(folders, found, roots)];
     return { ...project, notes, settings: { layout: { sourceRoots: folders } } };
@@ -138,7 +137,7 @@ function markerFitsPreset(marker: Detected | undefined, preset: string): marker 
 }
 
 export function detectProjectAs(projectRoot: string, preset: string): InitProject {
-  const marker = presetMarker(projectRoot);
+  const marker = detectedPreset(projectRoot);
   if (SCRIPT_PRESETS.has(preset)) {
     return describeNodeProject(projectRoot, preset);
   }
@@ -152,18 +151,18 @@ export function detectProjectAs(projectRoot: string, preset: string): InitProjec
 
 /** The lazily loaded languages that describing this project needs. */
 export function initLanguages(projectRoot: string): string[] {
-  const preset = presetMarker(projectRoot)?.preset;
+  const preset = detectedPreset(projectRoot)?.preset;
   return preset !== undefined && OWN_DESCRIBERS.has(preset) ? [preset] : [];
 }
 
 export function detectProject(projectRoot: string): InitProject {
   const existing = existingConfig(projectRoot);
   const config = detectionConfig(existing);
-  const scriptPreset = scriptPresetOf(config, projectRoot);
+  const scriptPreset = scriptProjectPreset(config, projectRoot);
   if (scriptPreset !== undefined) {
     return describeNodeProject(projectRoot, scriptPreset);
   }
-  const marker = presetMarker(projectRoot);
+  const marker = detectedPreset(projectRoot);
   if (marker !== undefined) {
     return JVM_PRESETS.has(marker.preset)
       ? describeJvmProject(projectRoot, marker)

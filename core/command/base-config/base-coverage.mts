@@ -1,14 +1,14 @@
 import {
   builtInExcludedGlobs,
-  canonicalRule,
   exceptionEntries,
   executedTestRoots,
-  sameJson,
   sourceRoots,
   testRoots,
   thresholdDefaults,
   thresholdsOf,
 } from './base-config-views.mts';
+import { canonicalRule } from '../../../shared/exceptions/rule-names.mts';
+import { sameJson } from '../../../shared/config.mts';
 import { fieldOf, objectOf, textsOf } from '../../../shared/values/readers.mts';
 import { rulesAcceptedByBoth } from '../../../shared/project-rules/families/rule-choices.mts';
 import type {

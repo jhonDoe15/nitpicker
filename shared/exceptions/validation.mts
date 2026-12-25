@@ -74,7 +74,7 @@ export function validateExceptions(
   {
     preset,
     matchesOwnGlobs = () => true,
-  }: { readonly preset?: string | undefined; readonly matchesOwnGlobs?: OwnGlobs } = {},
+  }: { readonly preset?: string | undefined; readonly matchesOwnGlobs?: OwnGlobs | undefined } = {},
 ): void {
   if (!Array.isArray(exceptions)) {
     throw configError(`"${name}" must be an array`);

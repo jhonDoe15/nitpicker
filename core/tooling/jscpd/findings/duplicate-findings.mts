@@ -1,19 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { evaluateDuplicates as untypedEvaluateDuplicates } from '../../../../shared/rules/duplicates.mts';
+import { evaluateDuplicates } from '../../../../shared/rules/duplicates.mts';
 import {
-  renamedClones as untypedRenamedClones,
-  renamedFindings as untypedRenamedFindings,
-  withoutRenamedCopies as untypedWithoutRenamedCopies,
+  renamedClones,
+  renamedFindings,
+  withoutRenamedCopies,
 } from '../../../../shared/renamed-clones/findings.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import type { DuplicateClone } from '../duplicate-scan.mts';
-import { jscpdClones as untypedJscpdClones } from '../jscpd-clones.mts';
-import {
-  DUPLICATES_TOOL,
-  insideReportRoot as untypedInsideReportRoot,
-  renamedReportFile as untypedRenamedReportFile,
-} from '../run-jscpd.mts';
+import { jscpdClones } from '../jscpd-clones.mts';
+import { DUPLICATES_TOOL, insideReportRoot, renamedReportFile } from '../run-jscpd.mts';
 
 type Clone = DuplicateClone;
 
@@ -24,20 +20,6 @@ export type DuplicateRead = {
   readonly syntax: string;
   readonly skip?: ((clone: Clone) => boolean) | undefined;
 };
-
-const evaluateDuplicates: (clones: Clone[], analyzerName: string) => Finding[] =
-  untypedEvaluateDuplicates;
-const renamedClones: (
-  clones: Clone[],
-  options: { projectRoot: string; syntax: string },
-) => Clone[] = untypedRenamedClones;
-const renamedFindings: (clones: Clone[], analyzerName: string) => Finding[] =
-  untypedRenamedFindings;
-const withoutRenamedCopies: (plain: Clone[], renamed: Clone[]) => Clone[] =
-  untypedWithoutRenamedCopies;
-const jscpdClones: (report: unknown, configuredPaths: string[]) => Clone[] = untypedJscpdClones;
-const insideReportRoot: (reportRoot: string, file: string) => string = untypedInsideReportRoot;
-const renamedReportFile: (reportFile: string) => string = untypedRenamedReportFile;
 
 export function readRuns(reportRoot: string, reportFile: string): Clone[] {
   const runs = listOf(

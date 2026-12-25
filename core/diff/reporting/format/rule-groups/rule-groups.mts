@@ -23,11 +23,6 @@ type Row = {
   readonly positions: Map<string, number>;
   unplaced: number;
 };
-
-const routeSentence: RegExp = ROUTE_SENTENCE;
-const escapedGlob: (path: string) => string = escapeGlob;
-const sentenceFor: (entryText: string, key?: string) => string = exceptionSentence;
-const oneLine: (value: unknown) => string = singleLine;
 const parseJson: (text: string) => unknown = JSON.parse;
 
 const SENTENCE_END = /[.!?](?=\s|$)/gu;
@@ -64,7 +59,7 @@ function parsedMessages(members: readonly ReportEntry[]): ParsedMessage[] {
     if (found !== undefined) {
       return found;
     }
-    const part = splitRoute(oneLine(message));
+    const part = splitRoute(singleLine(message));
     const parsed = { part, sentences: sentences(part.body) };
     known.set(message, parsed);
     return parsed;
@@ -169,7 +164,7 @@ function entryTags(entry: Entry | undefined, differing: ReadonlySet<string>): st
 }
 
 function splitRoute(text: string): RoutePart {
-  const route = routeSentence.exec(text);
+  const route = ROUTE_SENTENCE.exec(text);
   if (route === null) {
     return { body: text };
   }
@@ -223,7 +218,7 @@ function groupRoute(
       differing.has(key) ? placeholder(key, routed) : firstRouted.entry[key],
     ]),
   );
-  return sentenceFor(JSON.stringify(merged), firstRouted.list);
+  return exceptionSentence(JSON.stringify(merged), firstRouted.list);
 }
 
 function placeholder(key: string, routed: readonly Routed[]): unknown {
@@ -241,7 +236,7 @@ function globSuffix(paths: unknown, path: unknown): string | undefined {
   if (list.length !== 1 || typeof only !== 'string') {
     return undefined;
   }
-  const base = escapedGlob(textOf(path));
+  const base = escapeGlob(textOf(path));
   return only === base || only.startsWith(`${base}/`) ? only.slice(base.length) : undefined;
 }
 
@@ -260,5 +255,5 @@ function sentences(text: string): string[] {
 }
 
 export function withoutRoute(finding: ReportEntry): ReportEntry {
-  return { ...finding, message: splitRoute(oneLine(finding.message)).body };
+  return { ...finding, message: splitRoute(singleLine(finding.message)).body };
 }

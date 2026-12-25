@@ -1,24 +1,17 @@
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
-import { resolveProjectRoot as untypedResolveProjectRoot } from '../../configuration/project-checks/project-root.mts';
+import { resolveProjectRoot } from '../../configuration/project-checks/project-root.mts';
 import {
   renderConsoleSummary as diffConsole,
   renderSnapshotConsole as snapshotConsole,
 } from '../../diff/reporting/summary.mts';
-import { workingTreeDigest as untypedDigest } from '../../diff/reporting/run-stamp/run-stamp.mts';
-import {
-  colorEnabled as untypedColorEnabled,
-  displayPath as untypedDisplayPath,
-} from '../../../shared/messages/terminal/terminal-text.mts';
+import { workingTreeDigest } from '../../diff/reporting/run-stamp/run-stamp.mts';
+import { colorEnabled, displayPath } from '../../../shared/messages/terminal/terminal-text.mts';
 import type { TextOutput } from '../../cli-context.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
 import { type ShowOptions, SHOW_USAGE, parseShowArguments } from './show-arguments.mts';
 import { type LoadedReport, loadReport, locateReport, runFailed } from './show-reports.mts';
 import { filterReport, filtersLine, matchesAny } from './show-filters.mts';
-
-const displayPath: (absolutePath: string) => string = untypedDisplayPath;
-const colorEnabled: (stream: unknown, environment: NodeJS.ProcessEnv) => boolean =
-  untypedColorEnabled;
 
 type ShowCli = {
   readonly arguments_: readonly string[];
@@ -31,11 +24,6 @@ type ShowCli = {
 
 const SHORT_SHA_LENGTH = 12;
 const NO_REPORT_EXIT = 2;
-const resolveProjectRoot: () => string = untypedResolveProjectRoot;
-const digestOf: (
-  projectRoot: string,
-  outputRoot: string,
-) => { readonly kind: string; readonly value?: string } = untypedDigest;
 
 const SHOW_HELP_TEXT =
   `${SHOW_USAGE}\n\n` +
@@ -68,7 +56,7 @@ function staleWarning(report: LoadedReport, projectRoot: string): string {
   if (typeof recorded !== 'string') {
     return '';
   }
-  const current = digestOf(projectRoot, report.outputRoot);
+  const current = workingTreeDigest(projectRoot, report.outputRoot);
   return current.kind !== 'digest' || current.value === recorded
     ? ''
     : 'Warning: the working tree changed since this run, so these results may be out of date. Run nitpicker again.\n';

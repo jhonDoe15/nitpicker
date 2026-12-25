@@ -23,9 +23,9 @@ import {
 } from '../diff/reporting/format/codequality.mts';
 
 import {
-  cleanLine as untypedCleanLine,
-  isActiveSnapshotTool as untypedIsActive,
-  splitTools as untypedSplitTools,
+  cleanLine,
+  isActiveSnapshotTool,
+  splitTools,
 } from '../diff/reporting/console/tool-table.mts';
 import { renderSnapshotConsole } from '../diff/reporting/summary.mts';
 
@@ -44,13 +44,6 @@ type ConsoleOptions = {
   readonly details: boolean;
   readonly projectRoot: string;
 };
-
-const cleanLineOf: (clean: number) => string = untypedCleanLine;
-const isActiveTool: (tool: ToolCount) => boolean = untypedIsActive;
-const splitTools: (
-  tools: readonly ToolCount[],
-  isActive: (tool: ToolCount) => boolean,
-) => { readonly active: readonly ToolCount[]; readonly clean: number } = untypedSplitTools;
 
 type ReportFinding = {
   readonly tool?: unknown;
@@ -83,23 +76,6 @@ export type SnapshotReport = {
 };
 
 type SnapshotFile = ReportFile<SnapshotReport>;
-
-type JunitProfile = {
-  readonly skippedCases: readonly string[];
-  readonly skippedAttribute: string;
-  readonly propertyLines: readonly string[];
-};
-
-const linesOf: (summary: unknown) => readonly string[] = stagedLines;
-const quickLinesOf: (summary: unknown) => readonly string[] = quickLines;
-const scopeLinesOf: (summary: unknown) => readonly string[] = scopeLine;
-const projectLinesOf: (summary: unknown) => readonly string[] = projectLine;
-const helpLineOf: (messages: readonly unknown[]) => string | undefined = toolErrorHelpLine;
-const profileOf: (
-  summary: unknown,
-  suite: string,
-  escape: (value: unknown) => string,
-) => JunitProfile = junitRunProfile;
 
 const SNAPSHOT_REPORTS: readonly SnapshotFile[] = [
   { name: 'summary.json', render: (report) => json(report.summary) },
@@ -150,15 +126,15 @@ function textReportLines(report: SnapshotReport, reference: ReferenceLinks): str
   const descriptive = report.findings.filter((finding) => finding.classification === 'descriptive');
   const lines = [
     'Nitpicker quality snapshot',
-    ...projectLinesOf(report.summary),
-    ...linesOf(report.summary),
+    ...projectLine(report.summary),
+    ...stagedLines(report.summary),
     `Status: ${textOf(report.summary.overallStatus)}`,
-    ...scopeLinesOf(report.summary),
+    ...scopeLine(report.summary),
     `Enforceable findings: ${String(enforceable.length)}`,
     `Descriptive findings: ${String(descriptive.length)}`,
     `Tool errors: ${String(report.toolErrors.length)}`,
     ...partialLinesOf(report.summary),
-    ...quickLinesOf(report.summary),
+    ...quickLines(report.summary),
   ];
 
   appendToolCountSection(lines, report.summary.tools);
@@ -166,7 +142,7 @@ function textReportLines(report: SnapshotReport, reference: ReferenceLinks): str
   appendAll(lines, findingSectionLines('Descriptive findings', descriptive));
   appendAll(lines, referenceLinesOf(report.findings, reference));
   appendAll(lines, toolErrorSectionLines(report.toolErrors));
-  const help = helpLineOf(report.toolErrors.map(({ message }) => message));
+  const help = toolErrorHelpLine(report.toolErrors.map(({ message }) => message));
   if (help !== undefined) {
     lines.push(help);
   }
@@ -194,7 +170,7 @@ function renderJunitReport(report: SnapshotReport): string {
       `  <testcase classname="quality.snapshot" name="${escapeXml(`${textOf(error.tool)}:${textOf(error.snapshot)}`)}" time="0"><failure message="${escapeXml(error.message)}">${escapeXml(error.message)}</failure></testcase>`,
     );
   }
-  const profile = profileOf(report.summary, 'quality.snapshot', escapeXml);
+  const profile = junitRunProfile(report.summary, 'quality.snapshot', escapeXml);
   appendAll(testCases, profile.skippedCases);
   if (testCases.length === 0) {
     testCases.push(
@@ -217,7 +193,7 @@ function appendToolCountSection(lines: string[], tools: readonly ToolCount[]): v
     lines.push('Analyzers: none configured');
     return;
   }
-  const { active, clean } = splitTools(tools, isActiveTool);
+  const { active, clean } = splitTools(tools, isActiveSnapshotTool);
   lines.push('', 'Per-tool counts:');
   for (const tool of active) {
     lines.push(
@@ -226,7 +202,7 @@ function appendToolCountSection(lines: string[], tools: readonly ToolCount[]): v
     );
   }
   if (clean > 0) {
-    lines.push(cleanLineOf(clean));
+    lines.push(cleanLine(clean));
   }
 }
 

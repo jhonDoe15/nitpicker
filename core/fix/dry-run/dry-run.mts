@@ -2,13 +2,8 @@ import { realpathSync, writeSync } from 'node:fs';
 import { dropJournal, journalPath, recoverInterruptedRun, saveJournal } from './journal-file.mts';
 import { unifiedPatch } from './patch.mts';
 import { currentOf, restoreJournal, savedOf } from './restore.mts';
-import {
-  trackCleanup,
-  type Change,
-  type DryRunResult,
-  type FileState,
-  type Journal,
-} from './journal-types.mts';
+import type { Change, DryRunResult, FileState, Journal } from './journal-types.mts';
+import { trackCleanup } from '../../tooling/temporary-files.mts';
 import type { DryRunPlan } from '../typed/fix-types.mts';
 import { posixRelative } from '../../../shared/project-files/tree-walk.mts';
 
