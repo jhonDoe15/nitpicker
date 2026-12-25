@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { pause } from '../../../../../shared/engine/module/session/session-launch.mts';
+import { fieldOf, optionalText } from '../../../../../shared/values/readers.mts';
 import { launchReuseProcess } from '../reuse-ahead.mts';
 import {
   GRADLE_PLAN_FILE,
@@ -67,11 +68,18 @@ export function startPlannedReuse(
   started.add(reuseKey(key), run);
 }
 
+function planFileOf(folder: string): string | undefined {
+  try {
+    const planned: unknown = JSON.parse(readFileSync(path.join(folder, PLANNED_FILE), 'utf8'));
+    return optionalText(fieldOf(planned, 'planFile'));
+  } catch {
+    return undefined;
+  }
+}
+
 function plannedRequest(run: Started): string | undefined {
-  const { planFile } = JSON.parse(readFileSync(path.join(run.folder, PLANNED_FILE), 'utf8')) as {
-    planFile: string;
-  };
-  if (!existsSync(planFile)) {
+  const planFile = planFileOf(run.folder);
+  if (planFile === undefined || !existsSync(planFile)) {
     return undefined;
   }
   const request = path.join(run.folder, REQUEST_FILE);
@@ -85,7 +93,6 @@ function plannedRequest(run: Started): string | undefined {
   return existsSync(request) ? readFileSync(request, 'utf8') : undefined;
 }
 
-/** Whether sources changed since the run read them, as when the build generates some. */
 function isOutdated({ folder }: Started, request: string): boolean {
   const stamps = path.join(folder, STAMPS_FILE);
   return (

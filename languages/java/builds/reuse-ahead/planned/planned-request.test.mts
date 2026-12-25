@@ -8,7 +8,7 @@ import {
 } from '../../../adapters/reuse/test-support/reuse-projects.mts';
 import { reportModuleProjects } from '../../project-wide.mts';
 import { GRADLE_PLAN_FILE, PLANNED_FILE } from '../reuse-files.mts';
-import { reuseRequest, reviewRequest } from '../reuse-request.mts';
+import { REUSE_PART, reuseRequest, reviewRequest } from '../reuse-request.mts';
 import { plannedRunRequest } from './planned-request.mts';
 
 const { project } = createReuseProjects();
@@ -100,7 +100,7 @@ describe('plannedRunRequest', () => {
     const { root, folder, reportBase } = setup();
     const file = path.join(folder, PLANNED_FILE);
     const planned: unknown = JSON.parse(readFileSync(file, 'utf8'));
-    writeFileSync(file, JSON.stringify({ ...fieldsOf(planned), part: 'reuse' }));
+    writeFileSync(file, JSON.stringify({ ...fieldsOf(planned), part: REUSE_PART }));
     writePlan(folder, [{ ...MODULE, manifest: { ...ROOTS, published: true } }]);
 
     const modules = [{ ...MODULE, path: ':', reportRoot: path.join(reportBase, 'root') }];

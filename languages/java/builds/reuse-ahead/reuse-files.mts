@@ -53,7 +53,7 @@ export type Started = {
   readonly part: string;
 };
 
-export function startedRuns() {
+function startedRuns() {
   const runs = new Map<string, Started>();
   return {
     has: (request: string): boolean => runs.has(request),

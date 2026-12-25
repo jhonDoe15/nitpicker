@@ -19,7 +19,7 @@ import {
   takeReuseAhead,
 } from '../reuse-ahead.mts';
 import { pollsWhile, STAMPS_FILE, started, type Started } from '../reuse-files.mts';
-import { reuseRequest, reviewRequest, sourceStamps } from '../reuse-request.mts';
+import { REUSE_PART, reuseRequest, reviewRequest, sourceStamps } from '../reuse-request.mts';
 import { pause } from '../../../../../shared/engine/module/session/session-launch.mts';
 import { planGradleReview, startGradleReuse, startMavenReuse } from '../reuse-start.mts';
 
@@ -61,7 +61,7 @@ function largeProject(): string {
 }
 
 function reuseRunsFrom(added: { mock: { calls: readonly (readonly [string, Started])[] } }) {
-  return added.mock.calls.map(([, run]) => run).filter((run) => run.part === 'reuse');
+  return added.mock.calls.map(([, run]) => run).filter((run) => run.part === REUSE_PART);
 }
 
 function inProcess(calls: Inputs[]) {
