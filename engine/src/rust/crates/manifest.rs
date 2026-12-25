@@ -13,6 +13,8 @@ use toml::{Table, Value};
 pub(super) const MANIFEST: &str = "Cargo.toml";
 const WORKSPACE: &str = "workspace";
 pub(super) const PACKAGE: &str = "package";
+const SOURCE: &str = "src";
+const ASSUMED_EDITION: &str = "2021";
 const PATH: &str = "path";
 const ELSEWHERE: &[&str] = &[PATH, "git", "registry"];
 /// The edition Cargo uses when a manifest names none.
@@ -71,6 +73,7 @@ impl Package {
 }
 
 static TOML: LazyLock<Mutex<HashMap<PathBuf, Option<Arc<Table>>>>> = LazyLock::new(Default::default);
+static ASSUMED: LazyLock<Mutex<HashMap<PathBuf, Arc<Package>>>> = LazyLock::new(Default::default);
 static PACKAGES: LazyLock<Mutex<HashMap<PathBuf, Option<Arc<Package>>>>> = LazyLock::new(Default::default);
 
 /// A TOML file, parsed once per run; `None` when it is missing or does not parse.
@@ -94,6 +97,26 @@ pub fn of(file: &Path) -> Option<Arc<Package>> {
 pub fn at(directory: &Path) -> Option<Arc<Package>> {
     let directory = normal(directory);
     nearest(Some(&directory))
+}
+
+pub fn assumed(file: &Path) -> Option<Arc<Package>> {
+    let source = file.ancestors().skip(1).find(|folder| folder.file_name().is_some_and(|name| name == SOURCE))?;
+    let directory = source.parent()?;
+    let mut known = ASSUMED.lock().expect("package cache");
+    let package = known.entry(directory.to_path_buf()).or_insert_with(|| {
+        let (roots, library) = roots(directory, &Table::new());
+        Arc::new(Package {
+            directory: directory.to_path_buf(),
+            name: String::new(),
+            edition: ASSUMED_EDITION.to_string(),
+            workspace: None,
+            dependencies: HashMap::new(),
+            crates: roots.into_iter().map(Crate::new).collect(),
+            library,
+            private: false,
+        })
+    });
+    Some(package.clone())
 }
 
 /// Climbs from a folder to the first `Cargo.toml`; a manifest without `[package]` (a virtual workspace) ends the

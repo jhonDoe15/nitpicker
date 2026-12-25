@@ -35,7 +35,7 @@ pub fn imports(
 ) -> std::collections::HashMap<String, Vec<String>> {
     scope::of(file, holder).imports
 }
-pub(in crate::rust) use resolve::Cache;
+pub(in crate::rust) use resolve::{Cache, Site, bindings, folded, segments};
 pub(in crate::rust) use scope::{Scope, of_items};
 
 use std::path::{Component, Path, PathBuf};
