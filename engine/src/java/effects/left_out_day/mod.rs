@@ -11,6 +11,7 @@ use columns::holds::Holds;
 use eval::Eval;
 use judge::Judge;
 use queries::Queries;
+use std::collections::BTreeMap;
 
 pub const RULE: &str = "LastDayLeftOut";
 const DAY: &str = "java/time/LocalDate";
@@ -37,16 +38,18 @@ pub fn run(program: &Program, report: &mut Report, shared: bool) {
     let queries = Queries::new(&eval);
     let holds = Holds::default();
     let mut judge = Judge::new(&eval, shared);
-    let mut found = Vec::new();
+    let mut found = BTreeMap::new();
     for flow in eval.flows.iter().filter(|flow| flow.analyzed()) {
         for range in queries.ranges(flow) {
             let places = judge.judge(&range);
             if !places.is_empty() && holds.is_a_moment(&eval, &range.column) {
-                found.extend(places.into_iter().map(|place| (place, range.column.shown.clone())));
+                for one in places {
+                    found.entry(one.place).or_insert((one, range.column.shown.clone()));
+                }
             }
         }
     }
-    for (one, value) in found.iter().filter(|(one, _)| !judge.is_read_elsewhere(one)) {
+    for (one, value) in found.values().filter(|(one, _)| !judge.is_read_elsewhere(one)) {
         let Some(flow) = eval.flows.iter().find(|flow| flow.id == one.place.flow) else { continue };
         let detail = format!("{}|{value}", flow.name);
         let facts = vec![("value", value.clone().into()), ("reason", one.reason.text().into())];

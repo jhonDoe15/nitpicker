@@ -10,4 +10,6 @@ public interface CriteriaBuilder {
     <Y extends Comparable<? super Y>> Predicate lessThan(Expression<? extends Y> value, Y high);
 
     Predicate and(Predicate... parts);
+
+    Predicate or(Predicate first, Predicate second);
 }

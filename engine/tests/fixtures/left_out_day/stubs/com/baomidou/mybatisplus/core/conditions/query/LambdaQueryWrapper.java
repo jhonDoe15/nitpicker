@@ -16,6 +16,10 @@ public class LambdaQueryWrapper<T> extends Wrapper<T> {
         return this;
     }
 
+    public LambdaQueryWrapper<T> or() {
+        return this;
+    }
+
     public LambdaQueryWrapper<T> lt(SFunction<T, ?> column, Object high) {
         return this;
     }

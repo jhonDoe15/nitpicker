@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 const DEEPEST: usize = 60;
 const MOST_STEPS: usize = 20_000;
-const SMALL_STEPS: &[&str] = &["withNano", "withSecond"];
+const SMALL_STEPS: &[&str] = &["withNano", "withSecond", "withMinute"];
 
 #[derive(Default)]
 pub struct Holds {

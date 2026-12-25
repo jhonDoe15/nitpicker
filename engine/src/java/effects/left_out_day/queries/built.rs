@@ -1,5 +1,6 @@
 use super::super::columns::Column;
 use super::super::exprs::{Expr, Id};
+use super::apart::Built;
 use super::{Bound, Limit, Queries};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::{Const, Member};
@@ -9,8 +10,8 @@ use regex::Regex;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
-const DSL: &str = "com/querydsl/core/types/dsl/";
-const WRAPPERS: &str = "com/baomidou/mybatisplus/";
+pub(super) const DSL: &str = "com/querydsl/core/types/dsl/";
+pub(super) const WRAPPERS: &str = "com/baomidou/mybatisplus/";
 static ARGUMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<L([^;<>]+);>").expect("pattern"));
 
 fn bounds(name: &str) -> &'static [Bound] {
@@ -42,32 +43,35 @@ impl Queries<'_> {
             if bounds.is_empty() {
                 continue;
             }
-            let Some((column, given)) = self.built_column(flow, index, member) else { continue };
+            let Some((column, given, of)) = self.built_column(flow, index, member) else { continue };
             for (bound, value) in bounds.iter().zip(given) {
-                found.push(Limit { column: column.clone(), bound: *bound, value, index, group: 0 });
+                let limit = Limit { column: column.clone(), bound: *bound, value, index, group: 0 };
+                found.push(Built { limit, of });
             }
         }
-        found
+        self.grouped(flow, found)
     }
 
-    fn built_column(&self, flow: &Rc<MethodFlow>, index: usize, member: &Member) -> Option<(Column, Vec<Id>)> {
+    fn built_column(&self, flow: &Rc<MethodFlow>, index: usize, member: &Member) -> Option<(Column, Vec<Id>, usize)> {
         if member.owner.ends_with("CriteriaBuilder") {
             let of = self.eval.operands(flow, index);
-            return Some((self.criteria_path(flow, *of.get(1)?)?, of[2..].to_vec()));
+            let (column, root) = self.criteria_path(flow, *of.get(1)?)?;
+            return Some((column, of[2..].to_vec(), root.0 as usize));
         }
         if member.owner.starts_with(DSL) {
             let of = self.eval.operands(flow, index);
-            return Some((self.dsl_path(*of.first()?)?, of[1..].to_vec()));
+            return Some((self.dsl_path(*of.first()?)?, of[1..].to_vec(), 0));
         }
         if !member.owner.starts_with(WRAPPERS) {
             return None;
         }
         let optional = usize::from(descriptor::arguments(&member.desc).first() == Some(&"Z"));
         let of = self.eval.operands(flow, index);
-        Some((self.wrapped_column(flow, index, optional, *of.get(1 + optional)?)?, of[2 + optional..].to_vec()))
+        let column = self.wrapped_column(flow, index, optional, *of.get(1 + optional)?)?;
+        Some((column, of[2 + optional..].to_vec(), self.wrapper_of(flow, index)))
     }
 
-    fn criteria_path(&self, flow: &Rc<MethodFlow>, path: Id) -> Option<Column> {
+    fn criteria_path(&self, flow: &Rc<MethodFlow>, path: Id) -> Option<(Column, Id)> {
         let exprs = &self.eval.exprs;
         let mut names = Vec::new();
         let mut at = path;
@@ -92,7 +96,7 @@ impl Queries<'_> {
         };
         names.reverse();
         let path: Vec<&str> = names.iter().flat_map(|name| name.split('.')).collect();
-        self.names.path(self.eval, &class, &path)
+        Some((self.names.path(self.eval, &class, &path)?, at))
     }
 
     fn root_class(&self, flow: &Rc<MethodFlow>, slot: u32) -> Option<Arc<str>> {

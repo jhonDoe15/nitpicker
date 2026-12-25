@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 const MAKERS: &[&str] = &["createQuery", "createNativeQuery"];
 const LONGEST_CHAIN: usize = 60;
+const MOST_GROUPS: usize = 1000;
 
 impl Queries<'_> {
     pub fn elements(&self, flow: &Rc<MethodFlow>, call: usize) -> Vec<Id> {
@@ -74,7 +75,13 @@ impl Queries<'_> {
             let sql = flow.calls_one_of(query, &["createNativeQuery"]);
             for Asked { column, bound, name, group } in self.of_a_text(&Text { text: &text, sql, class: None }) {
                 if let Some((_, value, index)) = given.iter().find(|(known, ..)| *known == name) {
-                    found.push(Limit { column, bound, value: self.open(&name, *value), index: *index, group });
+                    found.push(Limit {
+                        column,
+                        bound,
+                        value: self.open(&name, *value),
+                        index: *index,
+                        group: query * MOST_GROUPS + group,
+                    });
                 }
             }
         }

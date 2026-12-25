@@ -3,9 +3,10 @@ package yard;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 
-public interface Cleanings extends JpaRepository<Cleaning, Long> {
+public interface Cleanings extends JpaRepository<Cleaning, Long>, JpaSpecificationExecutor<Cleaning> {
     @Query("select distinct c.cleanerId from Cleaning c where c.doneAt < ?1 and c.cleanerId not in "
             + "(select d.cleanerId from Cleaning d where d.doneAt > ?1)")
     List<Long> cleanersNotSeenSince(LocalDateTime day);

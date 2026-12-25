@@ -1,3 +1,4 @@
+mod apart;
 mod built;
 pub mod compared;
 mod parameters;
