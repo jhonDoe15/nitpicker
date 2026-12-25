@@ -56,7 +56,8 @@ alone.
 
 The `duplicates` check also runs jscpd over a copy of the sources where every name, string, number and
 comment is the same token, with at least 100 tokens and 5 lines, so a copy-pasted function whose
-locals and literals were renamed fails too (`duplicate-clone`, identity starting `renamed:`).
+locals and literals were renamed fails too (`duplicate-clone`, identity starting `renamed:`), except when it is a
+table of rows with the same columns and other contents.
 Imports and re-exports, `interface`, `type` and `enum` declarations, literal-only objects and
 arrays, field declarations and JSX markup (tags, attributes, text and plain `{name}` holders) are
 left out of that copy, and so are generated files, so test tables, import lists and components that

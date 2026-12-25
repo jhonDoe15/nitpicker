@@ -1,7 +1,7 @@
 {
   "name": "nitpicker",
   "version": "0.1.0-rc.5",
-  "description": "One way to write each thing, checked on every change. A quality gate for TypeScript, React, Java, Spring, Rust and more that fails only for the problems a change adds, and says what to write instead.",
+  "description": "One clear way to write each thing, checked on every change. Catches the mistakes that look right when you read them, in TypeScript, Java, Rust and more.",
   "keywords": [
     "quality-gate",
     "code-quality",

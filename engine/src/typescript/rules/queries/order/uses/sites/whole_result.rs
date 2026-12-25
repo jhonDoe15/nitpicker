@@ -6,8 +6,16 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_checks::fixed_sleep::numbers::constant_number;
 use crate::typescript::rules::transactions::branches::ends_in_exit;
+use regex::Regex;
+use std::sync::LazyLock;
 
 const COUNTS: [&str; 2] = ["length", "rowCount"];
+
+static LIMIT: LazyLock<Regex> = LazyLock::new(|| {
+    let s = r"\t\n\x0B\x0C\r\p{Z}\x{FEFF}";
+    Regex::new(&format!("(?i)(?-u:\\b)limit[{s}]+([0-9]+)[{s};]*[`'\"]$")).expect("pattern")
+});
+static DISTINCT_ON: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?-u:\b)distinct[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]+on(?-u:\b)").expect("pattern"));
 
 /// A number, or a number more than a value that is not known.
 #[derive(PartialEq)]
@@ -42,10 +50,17 @@ fn resolved<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Node<'s> {
     unwrapped(resolve_constant(scopes, Some(node)).unwrap_or(node))
 }
 
+/// `lastChange`: where a variable was given another value last before this use.
+fn last_change<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> u32 {
+    let references = if node.is("Identifier") { later_references(scopes, node) } else { Vec::new() };
+    let changes = references.iter().filter(|reference| reference.write).map(|reference| reference.identifier.start());
+    changes.filter(|position| *position < node.start()).max().unwrap_or(0)
+}
+
 fn base_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> String {
     let target = resolved(scopes, node);
-    let reassigned = || target.is("Identifier") && later_references(scopes, target).iter().any(|reference| reference.write);
-    if (target.is("Identifier") || target.is("MemberExpression")) && !reassigned() { scopes.source(target).to_string() } else { target.start().to_string() }
+    let named = target.is("Identifier") || target.is("MemberExpression");
+    if named { format!("{}@{}", scopes.source(target), last_change(scopes, target)) } else { target.start().to_string() }
 }
 
 fn amount_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Amount {
@@ -72,9 +87,10 @@ impl Cap {
         Cap { limit: amount_of(scopes, limit), end: limit.end() }
     }
 
-    /// The number in an SQL text.
-    pub fn written(size: f64, text: Node) -> Cap {
-        Cap { limit: Amount { base: String::new(), offset: size }, end: text.end() }
+    /// `capOfText`: the number in an SQL text that ends with its limit.
+    pub fn of_text(source: &str, text: Node) -> Option<Cap> {
+        let size = LIMIT.captures(source).filter(|_| !DISTINCT_ON.is_match(source))?[1].parse::<f64>().ok()?;
+        Some(Cap { limit: Amount { base: String::new(), offset: size }, end: text.end() })
     }
 }
 

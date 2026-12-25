@@ -202,6 +202,8 @@ nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"
 nitpicker-engine payment-amount-from-request --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
+    internal("work-outlives-timeout", "work that goes on after its timeout and does harm", "\
+nitpicker-engine work-outlives-timeout --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
 nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,repeated-block,conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
@@ -227,6 +229,8 @@ nitpicker-engine typescript-knip-dependencies --dir <workspace> [--config <file>
 nitpicker-engine typescript-knip-report --dir <workspace> --config <file>..."),
     internal("typescript-loaded-folders", "the files that production code loads by a path it makes", "\
 nitpicker-engine typescript-loaded-folders --out <file> --project <folder> --files <list>"),
+    internal("typescript-loaded-packages", "the packages that code loads by a name it makes", "\
+nitpicker-engine typescript-loaded-packages --out <file> --project <folder> --files <list>"),
     internal("typescript-knip-script-inputs", "knip's inputs of manifest scripts, one request per stdin line", "\
 nitpicker-engine typescript-knip-script-inputs < requests"),
     internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\

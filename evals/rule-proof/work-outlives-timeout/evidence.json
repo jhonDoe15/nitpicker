@@ -1,0 +1,151 @@
+{
+  "id": "work-outlives-timeout",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 7,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "tool-client",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "72305d517215",
+          "rule": "work-outlives-timeout",
+          "file": "packages/mcp/src/mcp-client.ts",
+          "line": 309,
+          "message": "`client.connect` goes on connecting after the timeout, and nobody can close the client any more. Close the client when the time is over.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "transaction-service",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "8f2c0b78cbfe",
+          "rule": "work-outlives-timeout",
+          "file": "src/common/monitoring/connection-pool.service.ts",
+          "line": 212,
+          "message": "`queryRunner.connect` goes on after the timeout, while its connection goes back to the pool or its transaction ends. Its next statements then run inside the work of another request, or outside of any transaction. Wait until the work has ended before you roll back or give the connection back, or end the work with a signal.",
+          "verdict": "true"
+        },
+        {
+          "key": "8523619e933d",
+          "rule": "work-outlives-timeout",
+          "file": "src/common/services/transaction.service.ts",
+          "line": 41,
+          "message": "`callback` goes on after the timeout, while its connection goes back to the pool or its transaction ends. Its next statements then run inside the work of another request, or outside of any transaction. Wait until the work has ended before you roll back or give the connection back, or end the work with a signal.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "register",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "mailer",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "125a9d0299e8",
+          "rule": "work-outlives-timeout",
+          "file": "backend/src/modules/notifications/mailer.service.js",
+          "line": 580,
+          "message": "`transporterInstance.sendMail` is not stopped by the timeout, and the code then does the same again while the first try may still succeed. It can take effect twice. Give each try the same idempotency key, or look for the result of the first try before the next one.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "database-listener",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "322da3d95298",
+          "rule": "work-outlives-timeout",
+          "file": "lib/db-listener.ts",
+          "line": 38,
+          "message": "`client.connect` goes on connecting after the timeout, and nobody can close the client any more. Close the client when the time is over.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "tool-connections",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "325d54acee62",
+          "rule": "work-outlives-timeout",
+          "file": "packages/api/src/services/mcp.ts",
+          "line": 1659,
+          "message": "`client.connect` goes on connecting after the timeout, and nobody can close the client any more. Close the client when the time is over.",
+          "verdict": "true"
+        },
+        {
+          "key": "5b2092a8846f",
+          "rule": "work-outlives-timeout",
+          "file": "packages/api/src/services/workspace-tool-router.ts",
+          "line": 520,
+          "message": "`client.connect` goes on connecting after the timeout, and nobody can close the client any more. Close the client when the time is over.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

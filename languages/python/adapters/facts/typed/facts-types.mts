@@ -93,7 +93,7 @@ export type LinkTarget = {
 
 export type Resolver = {
   readonly fileOf: (stem: string | undefined) => string | undefined;
-  readonly moduleStem: (name: string) => string | undefined;
+  readonly moduleStem: (name: string, importer: string) => string | undefined;
   readonly baseStem: (
     file: string,
     reference: { readonly level: number; readonly module: string | JsonNull },

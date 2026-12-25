@@ -1,11 +1,12 @@
 //! What a property of an object, a class or the entry of a folder holds.
 use super::super::changes::Fields;
-use super::super::module::key_name;
-use super::super::shape::{is_deep, property};
+use super::super::module::{key_name, literal};
+use super::super::shape::{is_deep, is_frozen, property};
 use super::super::text::{Slot, Text};
 use super::calls::{READ_FOLDER, SAME_ENTRIES};
 use super::many::{both, each, unknown};
 use super::state::Part;
+use super::entries::tables::Ask;
 use super::{Reader, Texts};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, ArrayExpressionElement, BindingPattern, CallExpression, Class, Expression};
@@ -25,6 +26,15 @@ impl<'b> Reader<'_, 'b> {
             Expression::ObjectExpression(fields) => {
                 property(fields, name).map_or_else(unknown, |value| self.read(value, depth + 1))
             }
+            Expression::ComputedMemberExpression(member) if literal(&member.expression).is_none() => {
+                self.entries_of(&member.object, Ask::Field(name), depth + 1)
+            }
+            Expression::CallExpression(call) if is_frozen(call) => match call.arguments.first() {
+                Some(Argument::ObjectExpression(fields)) => {
+                    property(fields, name).map_or_else(unknown, |value| self.read(value, depth + 1))
+                }
+                _ => unknown(),
+            },
             Expression::Identifier(owner) => match self.module.symbol(owner) {
                 Some(symbol) => self.field_of(symbol, name, depth),
                 None => unknown(),
@@ -43,6 +53,9 @@ impl<'b> Reader<'_, 'b> {
     fn made_with(&self, symbol: SymbolId, name: &str, depth: usize) -> Texts {
         if depth > super::MAX_DEPTH || self.module.semantic.scoping().symbol_is_mutated(symbol) {
             return unknown();
+        }
+        if let Some(found) = self.of_import(symbol, |reader, value| reader.field(value, name, depth + 1)) {
+            return found;
         }
         let id = self.module.semantic.scoping().symbol_declaration(symbol);
         match self.module.kind(id) {
