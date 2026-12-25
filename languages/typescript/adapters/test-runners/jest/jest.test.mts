@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { modeArguments, mustCoverSources } from './jest.mts';
-import { testOptions } from '../typed/test-options.mts';
+import { testOptions } from '../test-support/test-options.mts';
 import type { RunnerCommand, TestOptions, TestReport, TestRun } from '../typed/runner-types.mts';
 
 const COMMAND: RunnerCommand = {

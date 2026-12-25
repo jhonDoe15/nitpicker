@@ -19,14 +19,14 @@ import { withModelDepth } from './model/model-facts.mts';
 
 type Request = { projectRoot: string; configPath: string; environment: NodeJS.ProcessEnv };
 
-function modelInputs(request: Request) {
+export function modelInputs(request: Request) {
   const layout = readLayout(request.environment);
   const packagesInfo = loadPackages(request.projectRoot, layout);
   const { frameworks } = readHeadPolicy(request.environment);
   return { ...request, layout, packagesInfo, frameworks };
 }
 
-function designFactsPlan(inputs: ReturnType<typeof modelInputs>): TypedPlan<DesignFacts> {
+export function designFactsPlan(inputs: ReturnType<typeof modelInputs>): TypedPlan<DesignFacts> {
   const { projectRoot, configPath, packagesInfo, layout, frameworks } = inputs;
   const request = { projectRoot, configPath, packagesInfo, layout };
   const engine = engineDesignPart(inputs);
@@ -47,10 +47,6 @@ function designFactsPlan(inputs: ReturnType<typeof modelInputs>): TypedPlan<Desi
   };
 }
 
-export function projectDesignFacts(request: Request): DesignFacts {
-  return runTypedPlan(designFactsPlan(modelInputs(request)), request.environment);
-}
-
 export function designPlan(request: Request & { analyzerName: string }): TypedPlan<Finding[]> {
   const inputs = modelInputs(request);
   const { layout } = inputs;
@@ -66,8 +62,4 @@ export function designPlan(request: Request & { analyzerName: string }): TypedPl
         rules: MODELLED_DESIGN_RULES,
       }),
   };
-}
-
-export function analyzeDesignSignals(request: Request & { analyzerName: string }): Finding[] {
-  return runTypedPlan(designPlan(request), request.environment);
 }

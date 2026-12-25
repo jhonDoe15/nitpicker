@@ -98,7 +98,3 @@ export function unusedApiPlan({
     },
   };
 }
-
-export function analyzeUnusedApi(request: Request): Finding[] {
-  return runTypedPlan(unusedApiPlan(request), request.environment);
-}

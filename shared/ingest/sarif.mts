@@ -38,10 +38,6 @@ export function ingestSarif(log: unknown, options: SarifOptions = {}): SarifInge
   return { findings, skipped };
 }
 
-export function ingestSarifText(text: string, options: SarifOptions = {}): SarifIngest {
-  return ingestSarif(parseJson(text), options);
-}
-
 function ingestRun({ run, context, options, findings, skipped }: RunInput): void {
   if (!isPlainObject(run)) {
     throw new TypeError(`${context} must be an object`);

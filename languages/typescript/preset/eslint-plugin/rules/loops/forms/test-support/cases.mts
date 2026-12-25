@@ -1,5 +1,5 @@
-import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
-import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
+import { IO_PACKAGES } from '../../../../test-support/projects/io-packages.mts';
+import { typedIoProject } from '../../../../test-support/projects/typed-io-project.mts';
 
 const KNEX = [
   'export interface QueryBuilder extends Promise<any[]> {',
@@ -33,7 +33,7 @@ const STORE = [
 const HEADER = [
   "import type { Knex } from 'knex';",
   "import type { PrismaClient } from '@prisma/client';",
-  "import { chunk, claimNext, fetchRemote } from './store';",
+  "import { chunk, claimNext, fetchRemote } from '../store';",
   'declare const db: Knex;',
   'declare const prisma: PrismaClient;',
   'declare const _: any;',

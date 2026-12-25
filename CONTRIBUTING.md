@@ -156,7 +156,7 @@ preset in `core/languages/language-commands.mts`. `nitpicker init` does not find
 `core/init/detection/detect-project.mts` names the languages it describes.
 
 Keep the descriptor light: what it imports loads on every run. Add the language to `LAZY_LANGUAGE` in
-`core/languages/closure/language-closure.mts`, so that a test fails when core starts to import the rest of it
+`core/languages/test-support/language-closure.mts`, so that a test fails when core starts to import the rest of it
 eagerly. `LOADERS` is a partial table and that pattern is a list, so neither the type check nor a test notices when
 you leave the language out.
 
@@ -197,7 +197,7 @@ is a tool error of its own part, so the other parts still report. Static checks 
     `config-schema.mts`. It reads `settings.exceptionRules` and `settings.lintTools` of the descriptor, so follow
     that until #4827.
   - Precedence: a precedence or an exemption reason for every tool, in
-    `core/configuration/precedence/precedence-exempt-tools.mts`. List the preset's outside tools in `EXTERNAL_TOOLS`
+    `core/configuration/precedence/test-support/precedence-exempt-tools.mts`. List the preset's outside tools in `EXTERNAL_TOOLS`
     of `precedence-coverage.test.mts`, and name every exempt tool in `docs/usage.md`.
   - Then run `npm run gen:schema`.
 - **Reports.** New formatter, type and lint tool names go into

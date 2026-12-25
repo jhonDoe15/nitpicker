@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
 import { afterAll, describe, expect, it } from 'vitest';
-import { strictConfig as untypedStrictConfig } from '../../../eslint-config/strict.mts';
+import { strictPresetConfig } from '../../../eslint-config/strict.mts';
+import { defaultResolvedLayout } from '../../../layout.mts';
 import { locatorListeners, rule, type LocatorScope } from './no-service-locator.mts';
 import { rootFileMatcher } from './root-files.mts';
 import {
@@ -245,18 +246,6 @@ function pythonEntryStems() {
   return [...block.matchAll(/"([^"]+)"/gu)].map(([, stem]) => stem ?? '');
 }
 
-function isConfigs(value: unknown): value is Linter.Config[] {
-  return Array.isArray(value);
-}
-
-function strictConfig(): Linter.Config[] {
-  const configs: unknown = untypedStrictConfig({});
-  if (!isConfigs(configs)) {
-    throw new TypeError('strictConfig did not return a flat config array.');
-  }
-  return configs;
-}
-
 describe('no-service-locator options and scope', () => {
   it('names the option when the composition root pattern is not a regular expression', () => {
     const message =
@@ -292,7 +281,10 @@ describe('no-service-locator options and scope', () => {
   });
 
   it('runs on production sources only, not on tests', async () => {
-    const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: strictConfig() });
+    const eslint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: strictPresetConfig(defaultResolvedLayout, {}),
+    });
     const severity = async (file: string) => severityOf(await eslint.calculateConfigForFile(file));
 
     expect([await severity('src/orders.ts'), await severity('src/orders.test.ts')]).toEqual([

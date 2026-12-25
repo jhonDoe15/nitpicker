@@ -57,10 +57,6 @@ export async function runQualityAreaReport(options: QualityAreaOptions): Promise
     : { ...result, findings: applyAreaExceptions(result.findings) };
 }
 
-export async function runQualityArea(options: QualityAreaOptions): Promise<readonly Finding[]> {
-  return (await runQualityAreaReport(options)).findings;
-}
-
 export function hostedRun(
   args: readonly string[],
   output: AdapterOutput,

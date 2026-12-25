@@ -13,7 +13,7 @@ import path from 'node:path';
 import type TypeScript from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
-import { loadTypeScript, preEmitDiagnostics } from '../typescript-program.mts';
+import { loadTypeScript, preEmitResult } from '../typescript-program.mts';
 import { isRunFile } from '../../../../../shared/project-files/folders/entry-digests.mts';
 import {
   typescript7Overrides,
@@ -186,7 +186,7 @@ describe('options TypeScript 7 removed', () => {
     const configPath = writeConfig('tsconfig.native.json', LEGACY);
     const ts = loadTypeScript(PACKAGE_ROOT);
 
-    const diagnostics = await preEmitDiagnostics({
+    const { diagnostics } = await preEmitResult({
       ts: withoutFallback(ts),
       engine: 'native',
       configPath,

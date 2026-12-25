@@ -224,23 +224,6 @@ function remapIdentityPaths(identity: string, moves: BaseMoves): string {
   return remappedIdentity;
 }
 
-export function canonicalCycleIdentity(edges: unknown): string {
-  if (!Array.isArray(edges) || edges.length === 0) {
-    throw new TypeError('A cycle identity requires at least one directed edge');
-  }
-
-  const canonicalEdges = edges.map((edge: unknown, index: number) => {
-    const source = fieldOf(edge, 'source');
-    const target = fieldOf(edge, 'target');
-    if (typeof source !== 'string' || typeof target !== 'string') {
-      throw new TypeError(`Cycle edge ${String(index)} must contain source and target paths`);
-    }
-    return `${normalizeGitPath(source)}\0${normalizeGitPath(target)}`;
-  });
-  canonicalEdges.sort();
-  return createHash('sha256').update(canonicalEdges.join('\n')).digest('hex');
-}
-
 export function entryKey(entry: ReportEntry): string {
   const symbol = fieldOf(entry, 'symbol');
   const metricName = fieldOf(fieldOf(entry, 'metric'), 'name');

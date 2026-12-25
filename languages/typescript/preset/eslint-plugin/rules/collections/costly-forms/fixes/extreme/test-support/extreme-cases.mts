@@ -1,5 +1,5 @@
 export const HEAD = [
-  "import { compareImported } from './compare.ts';",
+  "import { compareImported } from '../compare.ts';",
   'export {};',
   'interface Row { t: number; at: string; id: string; d: Date; tag?: string }',
   'declare let calls: number;',

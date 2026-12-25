@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isRecord, oneOf, shapeProblem } from './shape/checks.mts';
-import { readFactsFile, validateFacts } from './schema.mts';
+import { validateFacts } from './schema.mts';
 import { factFixture } from './test-support/fact-fixtures.mts';
 
 const definition = {
@@ -117,19 +117,6 @@ describe('facts schema', () => {
     };
 
     expect(validateFacts(facts)).toBe(facts);
-  });
-
-  it('reads and checks a facts file', () => {
-    const directory = mkdtempSync(path.join(tmpdir(), 'facts-'));
-    try {
-      const file = path.join(directory, 'facts.json');
-      writeFileSync(file, JSON.stringify({ definitions: [definition] }));
-      expect(readFactsFile(file)).toEqual({ definitions: [definition] });
-      writeFileSync(file, JSON.stringify({ definitions: [{ ...definition, name: '' }] }));
-      expect(() => readFactsFile(file)).toThrow('facts.definitions[0].name is ""');
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
   });
 });
 

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
-import { testOptions } from '../../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../../test-runners/test-support/test-options.mts';
 import { writeFileTree } from '../../../test-support/file-tree.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 

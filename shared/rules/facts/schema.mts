@@ -251,16 +251,3 @@ export function validateFacts(facts: unknown): Facts {
   assertFacts(facts);
   return facts;
 }
-
-function parsedFacts(file: string): unknown {
-  const text = readFileSync(file, 'utf8');
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    throw new SyntaxError(messageOf(error), { cause: error });
-  }
-}
-
-export function readFactsFile(file: string): Facts {
-  return validateFacts(parsedFacts(file));
-}

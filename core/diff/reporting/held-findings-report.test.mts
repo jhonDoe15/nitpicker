@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderConsoleSummary } from './summary.mts';
-import { renderTextReport } from './text.mts';
+import { textReport } from './test-support/report-reading.mts';
 import { renderDiffSummary } from './github/diff-summary.mts';
 import { finding, report } from './test-support/report-builders.mts';
 
@@ -27,7 +27,7 @@ describe('touched, still over limit', () => {
     ratchet: { key: 'count:any', value: 2, existingCodeOnly: true },
   });
   it('lists a held finding as a note in the text report', () => {
-    const text = renderTextReport(report({ unchangedFindings: [held, untouched] }));
+    const text = textReport(report({ unchangedFindings: [held, untouched] }));
 
     expect(text).toBe(
       [
@@ -71,7 +71,7 @@ describe('touched, still over limit', () => {
     );
   });
   it('words a held lint finding by what it is, not as a function over a limit', () => {
-    const text = renderTextReport(report({ unchangedFindings: [held, heldLint] }));
+    const text = textReport(report({ unchangedFindings: [held, heldLint] }));
     const summary = renderConsoleSummary(report({ unchangedFindings: [held, heldLint] }), {
       color: false,
       details: false,
@@ -201,7 +201,7 @@ describe('touched, still over limit', () => {
     );
   });
   it('adds nothing when no finding was held', () => {
-    const text = renderTextReport(report({ unchangedFindings: [untouched] }));
+    const text = textReport(report({ unchangedFindings: [untouched] }));
     const summary = renderConsoleSummary(report({ unchangedFindings: [untouched] }), {
       color: false,
       details: false,

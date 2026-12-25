@@ -1,4 +1,4 @@
-import { DESCRIPTORS } from '../../languages/descriptors.mts';
+import { DESCRIPTORS } from '../../../languages/descriptors.mts';
 
 const GO_LINT_TOOLS = DESCRIPTORS.go.settings.lintTools;
 

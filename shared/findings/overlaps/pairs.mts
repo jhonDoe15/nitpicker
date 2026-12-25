@@ -34,11 +34,3 @@ export const CROSS_TOOL_OVERLAPS: readonly Overlap[] = [
     secondary: { tool: 'eslint-logging', rule: 'nitpicker/structured-catch-logging' },
   },
 ];
-
-export function overlapTools(): string[] {
-  return [
-    ...new Set(
-      CROSS_TOOL_OVERLAPS.flatMap(({ primary, secondary }) => [primary.tool, secondary.tool]),
-    ),
-  ];
-}

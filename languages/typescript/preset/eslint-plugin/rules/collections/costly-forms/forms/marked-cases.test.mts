@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reported } from './marked-cases.mts';
+import { reported } from './test-support/marked-cases.mts';
 
 describe('marked cases', () => {
   it('places each mark', () => {

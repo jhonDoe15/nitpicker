@@ -3,10 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
-import {
-  loadTypeScript,
-  preEmitDiagnostics,
-} from '../../../adapters/typecheck/typescript-program.mts';
+import { loadTypeScript, preEmitResult } from '../../../adapters/typecheck/typescript-program.mts';
 import {
   layoutTransformFor,
   resolveHeadPolicy,
@@ -88,7 +85,7 @@ function compilerOptionsIn(file: string): Readonly<Record<string, unknown>> {
 
 async function errorCodes(engine: string, configPath: string, root: string) {
   const ts = loadTypeScript(PACKAGE_ROOT);
-  const diagnostics = await preEmitDiagnostics({
+  const { diagnostics } = await preEmitResult({
     ts,
     engine,
     configPath,
