@@ -174,8 +174,8 @@ function earlierStatus(call: TSESTree.Node, name: string): TSESTree.Node | undef
     .at(-1);
 }
 
-export function responseWeight(file: File, call: TSESTree.Node, name: string): Weight {
-  const [sent] = call.type === AST_NODE_TYPES.CallExpression ? call.arguments : [];
+export function responseWeight(file: File, call: TSESTree.CallExpression, name: string): Weight {
+  const [sent] = call.arguments;
   if (sent !== undefined && namesError(file, bare(sent))) {
     return 'refusal';
   }

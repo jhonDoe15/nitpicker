@@ -28,8 +28,8 @@ function describesError(property: TSESTree.ObjectLiteralElement): boolean {
     return false;
   }
   const { key, value } = property;
-  const name = key.type === AST_NODE_TYPES.Literal ? String(key.value) : nameOf(key);
-  return (name === 'err' || /error/iu.test(name ?? '')) && isFilled(value);
+  const name = String(key.type === AST_NODE_TYPES.Literal ? key.value : nameOf(key));
+  return (name === 'err' || /error/iu.test(name)) && isFilled(value);
 }
 
 export function isError(file: File, value: TSESTree.Node): boolean {

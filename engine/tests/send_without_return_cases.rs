@@ -416,4 +416,7 @@ handler_cases! {
     an_option_that_is_no_part_of_the_failure,
     a_number_put_together,
     the_client_may_have_left,
+    an_error_object_made_from_another,
+    a_kind_of_failure_that_is_set_later,
+    a_list_that_is_read_again,
 }

@@ -111,6 +111,14 @@ function letsGo(
   return DROPPED.test(nearest) || (isWhole && CONNECTIONS.test(nearest));
 }
 
+function cleansUp(
+  call: TSESTree.CallExpression,
+  method: string,
+  objects: readonly string[],
+): boolean {
+  return CLEAN_UPS.has(method) || isCleanUp(method) || letsGo(call, method, objects);
+}
+
 function showsStatus({ callee, arguments: [label] }: TSESTree.CallExpression): boolean {
   const object = objectOf(bare(callee));
   const node = object && bare(object);
@@ -138,10 +146,8 @@ function isQuietMethod(
 ): boolean {
   return (
     RECORDERS.has(method) ||
-    CLEAN_UPS.has(method) ||
-    isCleanUp(method) ||
     objects.some((name) => METRIC_OBJECTS.has(name)) ||
-    letsGo(call, method, objects) ||
+    cleansUp(call, method, objects) ||
     (method === 'status' && showsStatus(call)) ||
     (REMOVERS.has(method) && isUpload(file, call.arguments[0]))
   );

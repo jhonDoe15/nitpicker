@@ -161,3 +161,37 @@ export async function pass(req, res) {
     usage.save(gone ? 499 : 502);
   }
 }
+
+=== an_error_object_made_from_another
+export function readAll(length, base, callback) {
+  if (length === 0) {
+    callback({ ...base, 'error-code': 2 }); //~ if callback()
+  }
+  saveRead(length);
+}
+
+=== a_kind_of_failure_that_is_set_later
+export async function handler(req, res, next) {
+  let isClient;
+  let attempts;
+  try {
+    await run(req);
+    res.end('ok');
+  } catch (error) {
+    attempts = 1;
+    isClient = isClientError(error);
+    if (isClient) {
+      next(error); //~ if next()
+    }
+    await queue.retry(req.body, attempts);
+  }
+}
+
+=== a_list_that_is_read_again
+export async function touchAll(req, res) {
+  const rows = await db.find(req.body.id);
+  if (rows.length === 0) {
+    res.status(404).end(); //~ if res response
+  }
+  load(req.body.id).forEach((row) => db.touch(row));
+}

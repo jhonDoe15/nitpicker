@@ -128,7 +128,10 @@ function isGivenBy(file: File, write: TSESTree.Node, given: Given): boolean {
 
 function isWorkedOut(file: File, test: TSESTree.Node, error: string): boolean {
   const given = { shown: shownText(file, bare(test)), error };
-  return subtree(enclosingFunction(test) ?? test).some((write) => isGivenBy(file, write, given));
+  return ancestorsOf(test)
+    .filter((parent) => isFunction(parent))
+    .slice(0, 1)
+    .some((fn) => subtree(fn).some((write) => isGivenBy(file, write, given)));
 }
 
 function staysInFailure(
