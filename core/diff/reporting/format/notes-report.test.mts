@@ -10,7 +10,7 @@ import { fieldAt, listOf } from '../../../../scripts/json/fields.mts';
 import type { ReportData, ReportEntry } from '../../../../shared/values/findings.mts';
 import { parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { finding } from '../test-support/report-builders.mts';
-import { renderConsoleSummary } from '../summary.mts';
+import { renderConsoleSummary, renderSnapshotConsole } from '../summary.mts';
 import { textReport } from '../test-support/report-reading.mts';
 
 const temporaryRoots: string[] = [];
@@ -246,5 +246,18 @@ describe('a note that code was not checked', () => {
     const notes = [note, { ...note, snapshot: 'base' }, { ...note, message: 'A quiet note.' }];
 
     expect(noteSummaryLines(notes)).toEqual(['Not checked: the top build.']);
+  });
+
+  it('is shown in the console summary of a snapshot', () => {
+    const { summary, toolErrors } = report([]);
+    const options = { color: false, details: false };
+    const rendered = renderSnapshotConsole(
+      { summary, toolErrors, findings: [], notes: [note] },
+      options,
+    );
+
+    expect(rendered.split('\n').filter((line) => line.startsWith('Not checked'))).toEqual([
+      'Not checked: the top build.',
+    ]);
   });
 });
