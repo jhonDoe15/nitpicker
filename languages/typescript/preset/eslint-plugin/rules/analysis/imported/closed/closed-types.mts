@@ -3,7 +3,7 @@ import { stringValue } from '../../constant-resolution.mts';
 import { everyStep, type Step } from '../../steps/every-step.mts';
 import { nameOf, type FileContext } from '../../../typed/node-views.mts';
 import { declarationAt, type Declaration, type Place } from '../source-modules.mts';
-import { elementType, writtenConstant } from './written-constants.mts';
+import { elementType, listsLiterals, writtenConstant } from './written-constants.mts';
 
 const FIELDS = 'fields';
 const VALUES = 'values';
@@ -51,7 +51,7 @@ function declaredStep(goal: Goal, { module, definition }: Declaration): Step<Goa
 }
 
 function namedStep(goal: Goal, name: TSESTree.Node): Step<Goal> {
-  const declaration = declarationAt(goal.module, name);
+  const declaration = declarationAt(goal.module, name, 'type');
   return declaration !== undefined && declaredStep(goal, declaration);
 }
 
@@ -111,21 +111,18 @@ function keysStep(goal: Goal, node: TSESTree.TSTypeOperator): Step<Goal> {
 
 function elementStep(goal: Goal, owner: TSESTree.TypeNode): Step<Goal> {
   const constant = writtenConstant(goal, owner);
-  if (constant?.isConst === true) {
-    return (
-      constant.value?.type === AST_NODE_TYPES.ArrayExpression &&
-      constant.value.elements.every((element) => element?.type === AST_NODE_TYPES.Literal)
-    );
-  }
   const element = elementType(constant?.stated);
   return (
-    constant !== undefined &&
+    constant?.isConst === false &&
     element !== undefined && [{ module: constant.module, node: element, wanted: VALUES }]
   );
 }
 
 function accessStep(goal: Goal, node: TSESTree.TSIndexedAccessType): Step<Goal> {
   const { indexType, objectType } = node;
+  if (listsLiterals(writtenConstant(goal, objectType))) {
+    return true;
+  }
   if (indexType.type === AST_NODE_TYPES.TSNumberKeyword) {
     return elementStep(goal, objectType);
   }

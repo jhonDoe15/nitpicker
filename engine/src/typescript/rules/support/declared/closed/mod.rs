@@ -2,7 +2,7 @@
 //! followed through names and imports.
 mod constants;
 
-use self::constants::{element_type, written_constant};
+use self::constants::{element_type, lists_literals, written_constant};
 use super::{Declared, Module, annotation_of, declaration_of};
 use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::nodes::unparenthesized_type;
@@ -86,25 +86,23 @@ fn keys(module: Module, node: Node, left: usize) -> bool {
     closed.unwrap_or_else(|| closed_type(module, of, (Wanted::Fields, left)))
 }
 
-fn lists_literals(value: Node) -> bool {
-    value.is("ArrayExpression") && value.list("elements").iter().all(|element| element.is_some_and(|element| element.is("Literal")))
-}
-
 fn element(module: Module, owner: Node, left: usize) -> bool {
     let mut closed = false;
     written_constant(module, owner, &mut |module, written| {
-        closed = if written.is_const {
-            written.value.is_some_and(lists_literals)
-        } else {
-            written.stated.and_then(element_type).is_some_and(|element| closed_type(module, element, (Wanted::Values, left)))
-        };
+        let stated = written.stated.filter(|_| !written.is_const).and_then(element_type);
+        closed = stated.is_some_and(|element| closed_type(module, element, (Wanted::Values, left)));
     });
     closed
 }
 
-/// `accessStep`: `(typeof LIST)[number]` or `Event['kind']`.
+/// `accessStep`: `(typeof LIST)[number]`, `(typeof PLAN)[keyof typeof PLAN]` or `Event['kind']`.
 fn accessed(module: Module, node: Node, left: usize) -> bool {
     let (Some(owner), Some(index)) = (node.node("objectType"), node.node("indexType").map(unparenthesized_type)) else { return false };
+    let mut literals = false;
+    written_constant(module, owner, &mut |_, written| literals = lists_literals(written));
+    if literals {
+        return true;
+    }
     if index.is("TSNumberKeyword") {
         return element(module, owner, left);
     }

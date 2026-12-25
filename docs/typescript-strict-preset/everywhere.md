@@ -136,7 +136,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `init*`, `register*`, `define*`, `setup*`, `configure*`, `install*` or `on*Init` functions, or with a literal key,
   and a `WeakMap` or `WeakSet`. So are collections whose written key type (`Map<Key, ...>`, `Set<Key>`,
   `Record<Key, ...>`) allows only a few keys: a union of literals, an enum, `boolean`, `keyof` an object type without
-  an index signature, the elements of an `as const` list, a field of a type (`Event['kind']`) or a template
+  an index signature, the elements of an `as const` list, the values of an `as const` object that holds only
+  literals (`(typeof Plan)[keyof typeof Plan]`), a field of a type (`Event['kind']`) or a template
   (`` `${Size}-${Color}` ``) made of these, or a name for one of these, also imported from another file of the
   project (not from a package). A constant with a written type has the keys and elements of that type. So are those
   with a class or function as key: `Function`, a constructor type, `typeof X` where `X` is a class or a function, or

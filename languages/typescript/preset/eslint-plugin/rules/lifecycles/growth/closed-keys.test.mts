@@ -39,6 +39,9 @@ const SILENT = [
   'closed-type-of-a-constant',
   'closed-values-of-a-checked-list',
   'closed-values-of-a-stated-list',
+  'closed-values-of-an-object',
+  'closed-imported-values-of-an-object',
+  'closed-values-of-numbers',
   'startup-methods',
 ];
 
@@ -64,6 +67,10 @@ const REPORTED = {
   'open-values-of-a-checked-list': ['this.known', 'size'],
   'open-values-of-a-plain-list': ['this.known', 'size'],
   'open-values-of-a-stated-list': ['this.known', 'size'],
+  'open-values-of-a-made-object': ['this.known', 'size'],
+  'open-values-of-a-plain-object': ['this.known', 'size'],
+  'open-values-of-a-spread-object': ['this.known', 'size'],
+  'open-class-beside-an-interface': ['this.known', 'size'],
   'open-settings-method': ['this.known', 'size'],
 } as const;
 

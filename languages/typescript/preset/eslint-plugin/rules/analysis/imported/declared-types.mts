@@ -110,7 +110,7 @@ function listRoute(route: Route, { elements }: TSESTree.ArrayExpression): Route 
 }
 
 function declaredRoute(route: Route, name: TSESTree.EntityName): Route | undefined {
-  const declaration = declarationAt(route.module, name);
+  const declaration = declarationAt(route.module, name, 'type');
   if (declaration === undefined) {
     return undefined;
   }
@@ -256,7 +256,7 @@ function packageOf({ module, node, steps }: Route): string | undefined {
   if (steps.length > 0 || node.type !== AST_NODE_TYPES.TSTypeReference) {
     return undefined;
   }
-  const declared = declarationOf(module, node.typeName);
+  const declared = declarationOf(module, node.typeName, 'type');
   return declared !== undefined && 'package' in declared ? declared.package : undefined;
 }
 

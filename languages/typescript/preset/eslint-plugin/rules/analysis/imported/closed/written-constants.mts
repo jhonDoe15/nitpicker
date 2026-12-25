@@ -44,6 +44,23 @@ export function writtenConstant(
   return { module: found.module, ...writtenValue(value) };
 }
 
+function isLiteral(value: TSESTree.Node | null): boolean {
+  return value?.type === AST_NODE_TYPES.UnaryExpression
+    ? value.argument.type === AST_NODE_TYPES.Literal
+    : value?.type === AST_NODE_TYPES.Literal;
+}
+
+function isLiteralField(property: TSESTree.ObjectLiteralElement): boolean {
+  return property.type === AST_NODE_TYPES.Property && isLiteral(property.value);
+}
+
+export function listsLiterals(constant: WrittenConstant | undefined): boolean {
+  const value = constant?.isConst === true ? constant.value : undefined;
+  return value?.type === AST_NODE_TYPES.ObjectExpression
+    ? value.properties.every(isLiteralField)
+    : value?.type === AST_NODE_TYPES.ArrayExpression && value.elements.every(isLiteral);
+}
+
 function listElement(list: TSESTree.TypeNode | undefined): TSESTree.TypeNode | undefined {
   if (list?.type === AST_NODE_TYPES.TSArrayType) {
     return list.elementType;

@@ -39,16 +39,24 @@ pub enum Declared<'d, 'c, 'a, 's> {
 /// What is done with a declaration while the file that holds it is parsed.
 pub type Reader<'r> = &'r mut dyn FnMut(Declared);
 
+/// Which meaning of a name is asked for: `const Plan` and `type Plan` can stand side by side.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Side {
+    Type,
+    Value,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct Import {
     specifier: String,
     name: String,
+    side: Side,
 }
 
 /// What is read next: an import of this file, or a name that a file has from one of its `export *`.
 enum Hop {
     Import(Import),
-    PassedOn(String),
+    PassedOn(String, Side),
 }
 
 fn module_name(node: Option<Node>) -> Option<String> {
@@ -61,13 +69,27 @@ fn import_source(definition: &Def) -> Option<String> {
     module_name(declaration.node("source"))
 }
 
-fn import_of(definition: &Def) -> Option<Import> {
+fn side_of(name: Node) -> Side {
+    let typed = name.parent().is_some_and(|parent| parent.is("TSTypeReference") || parent.is("TSInterfaceHeritage"));
+    if typed { Side::Type } else { Side::Value }
+}
+
+/// `definitionOn`: the only definition, or the only one with the wanted meaning.
+fn definition_on<'d, 's>(found: &'d [Def<'s>], side: Side) -> Option<&'d Def<'s>> {
+    if let [definition] = found {
+        return Some(definition);
+    }
+    let mut wanted = found.iter().filter(|definition| (definition.kind == DefKind::Type) == (side == Side::Type));
+    wanted.next().filter(|_| wanted.next().is_none())
+}
+
+fn import_of(definition: &Def, side: Side) -> Option<Import> {
     let name = match definition.node.kind() {
         "ImportDefaultSpecifier" => DEFAULT.to_string(),
         "ImportSpecifier" => module_name(definition.node.node("imported"))?,
         _ => return None,
     };
-    Some(Import { specifier: import_source(definition)?, name })
+    Some(Import { specifier: import_source(definition)?, name, side })
 }
 
 /// `namespaceImport`: the import that `all.name` stands for after `import * as all`.
@@ -80,7 +102,7 @@ fn namespace_import(module: Module, node: Node) -> Option<Import> {
     let found = defs(module.scopes, Some(owner).filter(|owner| owner.is("Identifier"))?);
     let [definition] = found.as_slice() else { return None };
     let all = Some(definition).filter(|definition| definition.node.is("ImportNamespaceSpecifier"))?;
-    Some(Import { specifier: import_source(all)?, name: name_of(Some(name).filter(|name| name.is("Identifier")))? })
+    Some(Import { specifier: import_source(all)?, name: name_of(Some(name).filter(|name| name.is("Identifier")))?, side: side_of(node) })
 }
 
 /// The import a name or a member of a namespace stands for in this file.
@@ -88,13 +110,13 @@ fn wanted_import(module: Module, node: Node) -> Option<Import> {
     namespace_import(module, node).or_else(|| {
         let found = defs(module.scopes, Some(node).filter(|node| node.is("Identifier"))?);
         let [definition] = found.as_slice() else { return None };
-        import_of(definition).filter(|_| definition.kind == DefKind::ImportBinding)
+        import_of(definition, side_of(node)).filter(|_| definition.kind == DefKind::ImportBinding)
     })
 }
 
 /// The definition, or the import to follow from this file.
-fn settled(module: Module, found: &[Def], read: Reader) -> Option<Hop> {
-    let [definition] = found else {
+fn settled(module: Module, (found, side): (&[Def], Side), read: Reader) -> Option<Hop> {
+    let Some(definition) = definition_on(found, side) else {
         read(Declared::Unknown);
         return None;
     };
@@ -102,35 +124,35 @@ fn settled(module: Module, found: &[Def], read: Reader) -> Option<Hop> {
         read(Declared::Here(module, definition));
         return None;
     }
-    let import = import_of(definition);
+    let import = import_of(definition, side);
     if import.is_none() {
         read(Declared::Unknown);
     }
     import.map(Hop::Import)
 }
 
-fn local(module: Module, name: &str, read: Reader) -> Option<Hop> {
+fn local(module: Module, (name, side): (&str, Side), read: Reader) -> Option<Hop> {
     let symbol = module.scopes.variable_by_name(name, u32::MAX);
-    settled(module, &symbol.map(|symbol| module.scopes.defs(symbol)).unwrap_or_default(), read)
+    settled(module, (&symbol.map(|symbol| module.scopes.defs(symbol)).unwrap_or_default(), side), read)
 }
 
-fn exported(module: Module, view: &View, name: &str, read: Reader) -> Option<Hop> {
+fn exported(module: Module, view: &View, (name, side): (&str, Side), read: Reader) -> Option<Hop> {
     if passes_on(view, name) {
-        return Some(Hop::PassedOn(name.to_string()));
+        return Some(Hop::PassedOn(name.to_string(), side));
     }
     if let Some(NamedExport { local: name, source }) = named_export(view, name) {
         return match source {
-            Some(specifier) => Some(Hop::Import(Import { specifier, name })),
-            None => local(module, &name, read),
+            Some(specifier) => Some(Hop::Import(Import { specifier, name, side })),
+            None => local(module, (&name, side), read),
         };
     }
     if name != DEFAULT {
-        return local(module, name, read);
+        return local(module, (name, side), read);
     }
     let value = default_export(view);
     let named = value.and_then(|value| if value.is("Identifier") { name_of(Some(value)) } else { name_of(value.node("id")) });
     if let Some(name) = named {
-        return local(module, &name, read);
+        return local(module, (&name, side), read);
     }
     read(value.map_or(Declared::Unknown, |value| Declared::Default(module, value)));
     None
@@ -154,20 +176,20 @@ fn read_module<T>(file: &Path, read: impl FnOnce(Module, &View) -> T) -> Option<
 /// `followed`: one hop, read in the file it leads to, which gives the next one when the name comes from elsewhere.
 fn followed(hop: Hop, from: &mut PathBuf, read: Reader) -> Option<Hop> {
     let modules = Modules::shared();
-    let (file, name) = match hop {
-        Hop::Import(Import { specifier, name }) => {
+    let (file, name, side) = match hop {
+        Hop::Import(Import { specifier, name, side }) => {
             let file = modules.followed(&specifier, from);
             if file.is_none() {
                 let library = modules.names_library(&specifier, from);
                 read(if library { Declared::Library(&specifier) } else { Declared::Unknown });
                 return None;
             }
-            (file, name)
+            (file, name, side)
         }
-        Hop::PassedOn(name) => (star_source(from, &name), name),
+        Hop::PassedOn(name, side) => (star_source(from, &name), name, side),
     };
     let next = file.and_then(|file| {
-        let next = read_module(&file, |module, view| exported(module, view, &name, read));
+        let next = read_module(&file, |module, view| exported(module, view, (&name, side), read));
         *from = file;
         next
     });
@@ -181,7 +203,7 @@ fn followed(hop: Hop, from: &mut PathBuf, read: Reader) -> Option<Hop> {
 pub fn declaration_of(module: Module, node: Node, read: Reader) {
     let mut wanted = match namespace_import(module, node) {
         Some(import) => Some(Hop::Import(import)),
-        None if node.is("Identifier") => settled(module, &defs(module.scopes, node), read),
+        None if node.is("Identifier") => settled(module, (&defs(module.scopes, node), side_of(node)), read),
         None => return read(Declared::Unknown),
     };
     let mut from = module.path.to_path_buf();

@@ -53,7 +53,7 @@ function referenceStep({ module, node }: Place, name: TSESTree.EntityName): Step
   if (hasFixedValues(module, node)) {
     return true;
   }
-  const declaration = declarationAt(module, name);
+  const declaration = declarationAt(module, name, 'type');
   if (declaration === undefined) {
     return CLASS_TYPE_NAMES.has(lastName(name));
   }

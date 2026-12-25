@@ -39,6 +39,22 @@ pub fn written_constant(module: Module, of: Node, read: &mut dyn FnMut(Module, W
     });
 }
 
+fn is_literal(value: Node) -> bool {
+    let value = if value.is("UnaryExpression") { value.node("argument") } else { Some(value) };
+    value.is_some_and(|value| value.is("Literal"))
+}
+
+/// `listsLiterals`: an `as const` list or object that holds only literals.
+pub fn lists_literals(written: Written) -> bool {
+    let Some(value) = written.value.filter(|_| written.is_const) else { return false };
+    let is_field = |property: &Node| property.is("Property") && property.node("value").is_some_and(is_literal);
+    match value.kind() {
+        "ObjectExpression" => value.nodes("properties").iter().all(is_field),
+        "ArrayExpression" => value.list("elements").into_iter().all(|element| element.is_some_and(is_literal)),
+        _ => false,
+    }
+}
+
 /// `elementType`: the type of the elements of a list type.
 pub fn element_type(stated: Node) -> Option<Node> {
     let stated = unparenthesized_type(stated);
