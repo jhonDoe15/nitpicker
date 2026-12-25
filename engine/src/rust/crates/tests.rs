@@ -15,7 +15,7 @@ fn parse(path: &Path) -> SourceFile {
 
 fn source(path: &Path, text: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
-    SourceFile { path: path.to_string_lossy().into_owned(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() }
+    SourceFile { path: path.to_string_lossy().into_owned(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() }
 }
 
 /// The smallest named node that spans `written`, found at its first place inside the first `context`.
@@ -174,4 +174,38 @@ fn the_engine_source_resolves_through_one_cached_package() {
     let module = parse(&root.join("src/rust/mod.rs"));
     let call = node(&module, "crate::custom::rust::run(file, out)", "crate::custom::rust::run(file, out)");
     assert_eq!(Model::of(&module).resolve(call).as_deref(), Some("nitpicker_engine::custom::rust::run"));
+}
+
+#[test]
+fn modules_that_all_glob_import_each_other_are_searched_once() {
+    const MODULES: usize = 14;
+    let folder = std::env::temp_dir().join(format!("nitpicker-glob-web-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("src")).expect("folder");
+    std::fs::write(folder.join("Cargo.toml"), "[package]\nname = \"web\"\nversion = \"0.1.0\"\nedition = \"2021\"\n").expect("manifest");
+    let globs: String = (0..MODULES).map(|other| format!("pub use crate::m{other}::*;\n")).collect();
+    let declared: String = (0..MODULES).map(|each| format!("mod m{each};\n")).collect();
+    std::fs::write(folder.join("src/lib.rs"), format!("{declared}use m0::*;\nfn f() {{ Found; missing(); }}\n")).expect("lib");
+    for each in 0..MODULES {
+        let own = if each + 1 == MODULES { "pub struct Found;\n" } else { "" };
+        std::fs::write(folder.join(format!("src/m{each}.rs")), format!("{globs}{own}")).expect("module");
+    }
+    let file = parse(&folder.join("src/lib.rs"));
+    let model = Model::of(&file);
+    let started = std::time::Instant::now();
+    let found = model.resolve(node(&file, "Found;", "Found"));
+    let missing = model.resolve(node(&file, "missing()", "missing"));
+    let took = started.elapsed();
+    std::fs::remove_dir_all(&folder).expect("removed");
+    assert_eq!((found, missing), (Some(format!("web::m{}::Found", MODULES - 1)), None));
+    assert!(took.as_secs() < 20, "searching {MODULES} modules that import each other took {took:?}");
+}
+
+#[test]
+fn a_long_list_is_walked_without_reading_its_siblings_for_each_entry() {
+    let entries = "    1,\n".repeat(10_000);
+    let items = "pub fn g() {}\n".repeat(10_000);
+    let file = source(Path::new("/nowhere/lib.rs"), &format!("pub const TABLE: &[u32] = &[\n{entries}];\n{items}"));
+    let started = std::time::Instant::now();
+    assert!(Model::of(&file).imports().is_empty());
+    assert!(started.elapsed().as_secs() < 20, "took {:?}", started.elapsed());
 }

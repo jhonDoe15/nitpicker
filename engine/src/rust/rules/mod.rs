@@ -91,6 +91,7 @@ fn found(rule: &dyn FileRule, path: &str, text: &str) -> Vec<crate::engine::find
         tree,
         names: Default::default(),
         lone_returns: Vec::new(),
+        above: Default::default(), patterns: Default::default(),
     };
     let mut out = Vec::new();
     rule.check(&file, &mut out);

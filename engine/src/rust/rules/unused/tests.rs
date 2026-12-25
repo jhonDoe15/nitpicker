@@ -34,6 +34,7 @@ impl Repository {
                 text,
                 names: Default::default(),
                 lone_returns: Vec::new(),
+                above: Default::default(), patterns: Default::default(),
             };
             rule.check(&file, &mut out);
         }

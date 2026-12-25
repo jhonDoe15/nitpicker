@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { JavaFinding, JavaPolicy } from '../../../adapters/typed/java-values.mts';
 import { readOptions } from '../../../adapters/options/java-read-options.mts';
 import { moduleReviewRoots } from '../../../maven/manifest/maven-manifest.mts';
@@ -12,8 +12,16 @@ import {
 } from '../../../adapters/reuse/test-support/reuse-projects.mts';
 import { mavenReportProjects } from '../../java-modules.mts';
 import { reportModuleProjects, reviewRuleFindings } from '../../project-wide.mts';
-import { reviewRulesAhead, stopReuseAhead } from '../reuse-ahead.mts';
-import { reviewRequest, sourceStamps } from '../reuse-request.mts';
+import {
+  computeReusePart,
+  reviewRulesAhead,
+  stopReuseAhead,
+  takeReuseAhead,
+} from '../reuse-ahead.mts';
+import { claimPlannedReview } from './planned-runs.mts';
+import { pollsWhile, STAMPS_FILE, started, type Started } from '../reuse-files.mts';
+import { REUSE_PART, reuseRequest, reviewRequest, sourceStamps } from '../reuse-request.mts';
+import { pause } from '../../../../../shared/engine/module/session/session-launch.mts';
 import { planGradleReview, startGradleReuse, startMavenReuse } from '../reuse-start.mts';
 
 const { project } = createReuseProjects();
@@ -53,6 +61,10 @@ function largeProject(): string {
   return root;
 }
 
+function reuseRunsFrom(added: { mock: { calls: readonly (readonly [string, Started])[] } }) {
+  return added.mock.calls.map(([, run]) => run).filter((run) => run.part === REUSE_PART);
+}
+
 function inProcess(calls: Inputs[]) {
   return (root: string, options: Inputs): JavaFinding[] => {
     calls.push(options);
@@ -83,6 +95,7 @@ function writePlan(planFile: string, roots: Readonly<Record<string, unknown>> = 
 
 afterEach(() => {
   stopReuseAhead();
+  vi.restoreAllMocks();
 });
 
 describe('the review rules started before Gradle from its module plan', () => {
@@ -141,6 +154,48 @@ describe('the review rules started before Gradle from its module plan', () => {
     expect(existsSync(path.dirname(planned?.planFile ?? ''))).toBe(false);
     expect(reviewRulesAhead(root, reviewInputs(report), inProcess(calls))).toHaveLength(49);
     expect(calls).toEqual([]);
+  });
+
+  it('keeps the reuse search planned before Gradle when the plan reads as the report', () => {
+    const root = largeProject();
+    const reportBase = mkdtempSync(path.join(tmpdir(), 'nitpicker-report-'));
+    const added = vi.spyOn(started, 'add');
+    const planned = planGradleReview(root, reportBase, POLICY);
+    writePlan(planned?.planFile ?? '', { ...ROOTS, published: false });
+    const report = gradleReport(reportBase);
+
+    startGradleReuse(root, report, { policy: POLICY, planned: planned?.key });
+
+    expect(new Set(reuseRunsFrom(added).map(({ folder }) => folder)).size).toBe(1);
+    const request = reuseRequest(root, reviewInputs(report));
+    expect(takeReuseAhead(request)).toEqual(computeReusePart(request));
+  });
+
+  it('searches again when the build added sources after the planned search read them', () => {
+    const root = largeProject();
+    const reportBase = mkdtempSync(path.join(tmpdir(), 'nitpicker-report-'));
+    const added = vi.spyOn(started, 'add');
+    const planned = planGradleReview(root, reportBase, POLICY);
+    const ahead = reuseRunsFrom(added)[0]?.folder ?? '';
+    writePlan(planned?.planFile ?? '', { ...ROOTS, published: false });
+    const stamps = path.join(ahead, STAMPS_FILE);
+    for (const milliseconds of pollsWhile(() => !existsSync(stamps), 50)) {
+      pause(milliseconds);
+    }
+    writeFileSync(path.join(root, JAVA_ROOT, 'shop/Added.java'), 'package shop;\nclass Added {}\n');
+
+    startGradleReuse(root, gradleReport(reportBase), { policy: POLICY, planned: planned?.key });
+
+    expect(existsSync(ahead)).toBe(false);
+    expect(new Set(reuseRunsFrom(added).map(({ folder }) => folder)).size).toBe(2);
+  });
+
+  it('claims nothing under a key no run was started with', () => {
+    const added = vi.spyOn(started, 'add');
+    claimPlannedReview('planned:never-started', 'request');
+
+    expect(added).not.toHaveBeenCalled();
+    added.mockRestore();
   });
 
   it('is not planned for a project with too few sources', () => {

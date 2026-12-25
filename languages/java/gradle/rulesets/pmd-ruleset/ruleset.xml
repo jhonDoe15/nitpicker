@@ -761,7 +761,7 @@ ancestor-or-self::FieldDeclaration[1]/ModifierList/Annotation
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $name := string(@Name)
-return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement
+return .[nitpicker:leavesLoops() or empty(ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement
                            or self::DoStatement or self::LambdaExpression]
                  [empty(.//(LocalVariableDeclaration/VariableDeclarator | LambdaParameter | FormalParameter)
                           /VariableId[@Name = $name])])]

@@ -33,7 +33,7 @@ function loggerCall(callee: TSESTree.MemberExpression): boolean {
   if (receiver === 'stderr') {
     return writesStderr(callee);
   }
-  const level = callee.computed || LOG_METHODS.has(memberName(callee) ?? '');
+  const level = callee.computed || LOG_METHODS.has(callee.property.name);
   return level && receiver !== undefined && (receiver === DEBUG || namesLog(receiver));
 }
 
