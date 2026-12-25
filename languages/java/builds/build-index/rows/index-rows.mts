@@ -81,8 +81,9 @@ function withoutNamedMethods(
   });
   const unnamed = new Set(unnamedMethods(projectRoot, unused, judged).map(({ row }) => row));
   const entered = new Set(methods.filter((row) => !unnamed.has(row)).flatMap(circlesOf));
-  const isLeft = (row: unknown) =>
-    unnamed.has(row) && !circlesOf(row).some((circle) => entered.has(circle));
+  function isLeft(row: unknown): boolean {
+    return unnamed.has(row) && !circlesOf(row).some((circle) => entered.has(circle));
+  }
   return [...others, ...methods.filter(isLeft)];
 }
 
