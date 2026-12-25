@@ -304,3 +304,110 @@ pub async fn probe(urls: &[String]) {
         reqwest::Client::new().get(url).send().await; //~
     }
 }
+== a function that only a sign in method calls
+pub struct App { url: String }
+impl App {
+    pub async fn sign_in(&self) {
+        fetch_token(&self.url).await;
+    }
+}
+async fn fetch_token(url: &str) {
+    reqwest::Client::new().post(url).send().await;
+}
+== a function that only a download method calls
+pub struct App;
+pub struct Tool;
+impl App {
+    pub async fn download_tools(&self) {
+        Tool::fetch().await;
+    }
+}
+impl Tool {
+    async fn fetch() {
+        reqwest::Client::new().get(URL).send().await;
+    }
+}
+== a loop that waits for as long as the check says
+use std::time::Duration;
+async fn check_for_update() -> Duration {
+    match reqwest::Client::new().get(URL).send().await {
+        Ok(_) => Duration::from_secs(24 * 60 * 60),
+        Err(_) => Duration::from_secs(7 * 24 * 60 * 60),
+    }
+}
+pub async fn watch() {
+    loop {
+        let wait = check_for_update().await;
+        tokio::time::sleep(wait).await;
+    }
+}
+== a loop that waits for a short time the check says
+use std::time::Duration;
+async fn poll() -> Duration {
+    reqwest::Client::new().get(URL).send().await; //~
+    Duration::from_secs(2)
+}
+pub async fn watch() {
+    loop {
+        let wait = poll().await;
+        tokio::time::sleep(wait).await;
+    }
+}
+== a shutdown handler
+pub struct Agent { url: String }
+impl Agent {
+    pub async fn on_shutdown(&self) {
+        reqwest::Client::new().post(&self.url).send().await;
+    }
+}
+== a loop around select with an hourly tick
+use std::time::Duration;
+pub async fn report(url: String, mut stop: Receiver<()>) {
+    let mut hourly = tokio::time::interval(Duration::from_secs(3600));
+    loop {
+        tokio::select! {
+            _ = hourly.tick() => {}
+            _ = stop.recv() => break,
+        }
+        reqwest::Client::new().post(&url).send().await;
+    }
+}
+== a loop around select with a branch that brings work
+use std::time::Duration;
+pub async fn report(url: String, mut events: Receiver<()>) {
+    let mut hourly = tokio::time::interval(Duration::from_secs(3600));
+    loop {
+        tokio::select! {
+            _ = hourly.tick() => {}
+            _ = events.recv() => {}
+        }
+        reqwest::Client::new().post(&url).send().await; //~
+    }
+}
+== a valid token checked in a block of its own
+use std::time::Instant;
+pub struct Auth { state: Mutex<Option<Token>> }
+impl Auth {
+    pub async fn token(&self) -> reqwest::Result<String> {
+        {
+            let held = self.state.lock().await;
+            if let Some(token) = held.as_ref() {
+                if token.expires_at > Instant::now() {
+                    return Ok(token.value.clone());
+                }
+            }
+        }
+        reqwest::Client::new().post(URL).send().await?.text().await
+    }
+}
+== an input checked before the request
+pub struct Api;
+impl Api {
+    pub async fn show(&self, id: &str) -> anyhow::Result<()> {
+        if !is_valid(id) {
+            return Ok(());
+        }
+        reqwest::Client::new().get(id).send().await?; //~
+        Ok(())
+    }
+}

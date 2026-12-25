@@ -193,3 +193,53 @@ async fn place(pool: &PgPool, orders: &[Order]) -> sqlx::Result<()> {{
         assert!(io(&format!("{name}-own"), &place(&then.replace("KEY", "order.buyer"))).contains(&4), "{name} control");
     }
 }
+
+#[test]
+fn a_new_id_taken_from_the_returned_row_is_followed() {
+    let place = |take: &str| {
+        format!(
+            "
+async fn place(pool: &PgPool, orders: &[Order]) -> sqlx::Result<()> {{
+    for order in orders {{
+        let row = sqlx::query(\"insert into orders (buyer) values ($1) returning id\")
+            .bind(order.buyer).fetch_one(pool).await?;
+        {take}
+        sqlx::query(\"insert into lines (order_id) values ($1)\").bind(id).execute(pool).await?;
+    }}
+    Ok(())
+}}
+"
+        )
+    };
+    for (name, take) in [
+        ("row-get", "let id: i64 = row.get(\"id\");"),
+        ("row-try-get", "let id = row.try_get::<i64, _>(\"id\")?;"),
+        ("row-field", "let id = row.id;"),
+    ] {
+        assert!(!io(name, &place(take)).contains(&4), "{name}");
+    }
+    assert!(io("row-unused", &place("let id = order.buyer;")).contains(&4));
+}
+
+#[test]
+fn a_loop_that_queries_for_the_one_row_it_looks_for_is_left() {
+    let search = |body: &str| {
+        format!(
+            "
+async fn open(pool: &PgPool, folders: &[Folder], wanted: &str, owner: i64) -> sqlx::Result<()> {{
+    for folder in folders {{
+        {body}
+    }}
+    Ok(())
+}}
+"
+        )
+    };
+    let touch = "sqlx::query(\"update folders set seen = now() where id = $1\").bind(folder.id).execute(pool).await?;";
+    let skipped = format!("if folder.name != wanted {{\n            continue;\n        }}\n        {touch}");
+    assert_eq!(io("one-by-name", &search(&skipped)), Vec::<usize>::new());
+    let guarded = format!("if folder.id == owner {{\n            {touch}\n        }}");
+    assert_eq!(io("one-by-id", &search(&guarded)), Vec::<usize>::new());
+    let many = format!("if folder.owner_id != owner {{\n            continue;\n        }}\n        {touch}");
+    assert_eq!(io("many-by-owner", &search(&many)).len(), 1);
+}
