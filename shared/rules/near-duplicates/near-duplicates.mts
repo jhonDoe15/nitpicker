@@ -9,8 +9,7 @@ import { isLeftToCloneAnalyzer } from './clones/clone-analyzer.mts';
 import { oncePerCopy, type CopyCheck } from './groups/copy-groups.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
 import { localValueAdvice } from './local-values.mts';
-import { isPlatformVariant } from './apart/platform-variants.mts';
-import { isOtherVersion } from './apart/version-folders.mts';
+import { isKeptApart } from './apart/kept-apart.mts';
 import { isSeparateRustPair } from './rust/separate-items.mts';
 import { isTypeSpecialized } from './type-families.mts';
 import { shortText } from '../../near-duplicates/unit-parts.mts';
@@ -219,8 +218,7 @@ function isReported(match: NearMatch, { isExcepted, exactCopies }: MatchOptions)
     (exactCopies !== 'reported' && isLeftToCloneAnalyzer(finding, pair)) ||
     isTypeSpecialized(finding, pair) ||
     isObjectContractBoilerplate(finding, pair) ||
-    isPlatformVariant(pair) ||
-    isOtherVersion(pair) ||
+    isKeptApart(match) ||
     pair.some(({ file }) => isExcepted(RULE_IDS.nearDuplicate, file)) ||
     isSeparateRustPair(match)
   );

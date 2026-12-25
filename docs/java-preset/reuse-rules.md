@@ -154,6 +154,13 @@ object`. Instance methods are left to the duplicates check, as class methods are
   (`spark/v3.5` and `spark/v4.1`, `http-ee9` and `http-ee10`): a module kept once per supported version
   is meant to repeat itself (`version-folders.mts`). A number counts as a version after a `v`, with a dot
   or underscore in it, or at the end of the name of a folder that holds a `src/` folder.
+  Two example programs are not compared with each other (`example-programs.mts`): a folder such as
+  `demo` or `shop-quickstart` is one program, each folder or file in a folder such as `examples` or
+  `samples` is one, and so is each file below a `benchmarks` folder. Below `src/main/java` only the
+  packages `examples` and `samples` count, so an app in the package `com.example.demo` is still
+  compared. Copies inside one program are reported, and so is a copy of library code. Translations are left out (`translations.mts`): functions that differ only in string literals, in
+  two files below a `locales`, `i18n`, `lang` or `translations` folder whose paths differ only in the
+  language (`en.ts` and `pt-BR.ts`).
 - **`shared-used-by-one-feature`.** The same facts feed the feature rule: a source file under a
   folder that `layout.sharedRoots` matches (default `**/shared`, such as
   `src/main/java/com/acme/shared`) that only the files of one feature use, directly or through

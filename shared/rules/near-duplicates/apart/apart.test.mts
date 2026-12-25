@@ -21,7 +21,7 @@ function unitsIn(file: string, text: string): FactUnit[] {
     name,
     start,
     end,
-    tokens: 60,
+    tokens: 10,
     final: false,
     tree,
   }));
@@ -61,5 +61,67 @@ describe('one module kept once per supported version', () => {
     ['folders of another depth', 'data-26/src/Reader.js', 'data-30/src/main/Reader.js'],
   ])('is still compared in %s', (_name, left, right) => {
     expect(reportedBetween(left, right)).toBe(1);
+  });
+});
+
+describe('example programs', () => {
+  it.each([
+    ['examples/producer/Client.js', 'examples/consumer/Client.js'],
+    ['examples/Producer.js', 'examples/Consumer.js'],
+    ['src/main/java/shop/examples/Producer.js', 'src/main/java/shop/examples/Consumer.js'],
+    ['shop-examples/producer/Client.js', 'mail-samples/reader/Client.js'],
+    ['benchmarks/src/shop/Loops.js', 'benchmarks/src/shop/Trees.js'],
+    ['shop-demo/pay/Client.js', 'quickstart/Client.js'],
+  ])('are not compared with each other: %s and %s', (left, right) => {
+    expect(reportedBetween(left, right)).toBe(0);
+  });
+
+  it.each([
+    ['one example', 'examples/shop/src/Cart.js', 'examples/shop/src/Order.js'],
+    ['one demo with several folders', 'shop-demo/pay/Client.js', 'shop-demo/mail/Client.js'],
+    ['an example and the library', 'examples/shop/Cart.js', 'src/cart/Cart.js'],
+    ['an app whose package is demo', 'src/main/java/demo/Cart.js', 'src/main/java/demo/Order.js'],
+    [
+      'an app about benchmarks',
+      'src/main/java/shop/benchmark/Cart.js',
+      'src/main/java/shop/benchmark/Order.js',
+    ],
+    [
+      'one example with a package for examples',
+      'examples/shop/src/main/java/examples/Cart.js',
+      'examples/shop/src/main/java/examples/Order.js',
+    ],
+    ['a package about samples', 'src/stats/sample/Mean.js', 'src/stats/sample/Median.js'],
+    ['files named after an example', 'src/ExampleReader.js', 'src/ExampleWriter.js'],
+  ])('are still compared in %s', (_name, left, right) => {
+    expect(reportedBetween(left, right)).toBe(1);
+  });
+
+  it('are still compared within one file', () => {
+    const text = `${copy()}${copy({ name: 'loadMore', limit: 20 })}`;
+
+    expect(reported(['examples/Producer.js', text])).toBe(1);
+  });
+});
+
+describe('translations', () => {
+  const words = [copy(), copy({ table: 'pedidos' })] as const;
+
+  it.each([
+    ['src/locales/en.js', 'src/locales/es.js'],
+    ['src/i18n/en/labels.js', 'src/i18n/es/labels.js'],
+    ['lang/pt-BR/labels.js', 'lang/pt_PT/labels.js'],
+  ])('that differ only in text are left out: %s and %s', (left, right) => {
+    expect(reported([left, words[0]], [right, words[1]])).toBe(0);
+  });
+
+  it.each([
+    ['differ in a number', 'src/locales/en.js', 'src/locales/es.js', copy({ limit: 20 })],
+    ['are equal', 'src/locales/en.js', 'src/locales/es.js', copy()],
+    ['are in one language', 'src/locales/en/a.js', 'src/locales/en/b.js', words[1]],
+    ['lie outside a locale folder', 'src/labels/en.js', 'src/labels/es.js', words[1]],
+    ['are helpers of the i18n code', 'src/i18n/reader.js', 'src/i18n/writer.js', words[1]],
+  ])('are still reported when they %s', (_name, left, right, other) => {
+    expect(reported([left, words[0]], [right, other])).toBe(1);
   });
 });
