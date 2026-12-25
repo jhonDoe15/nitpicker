@@ -1,0 +1,122 @@
+{
+  "id": "costly-object-per-step",
+  "comparedWith": "every other engine rule",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 3,
+    "false": 0,
+    "debatable": 1,
+    "same": 0,
+    "unrelated": 4,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "jfreechart-percent-labels",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "4aa443ade8ff",
+          "rule": "CostlyObjectPerStep",
+          "file": "src/main/java/org/jfree/chart/ChartFactory.java",
+          "line": 351,
+          "message": "Build this once before the loop: building it costs several times more than using it. Do not keep it in a static field, because it is not safe to share between threads.",
+          "verdict": "true"
+        },
+        {
+          "key": "e79355a96c40",
+          "rule": "CostlyObjectPerStep",
+          "file": "src/main/java/org/jfree/chart/ChartFactory.java",
+          "line": 472,
+          "message": "Build this once before the loop: building it costs several times more than using it. Do not keep it in a static field, because it is not safe to share between threads.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "logback-rolling-calendar",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "f2c4fae699f8",
+          "rule": "CostlyObjectPerStep",
+          "file": "logback-core/src/main/java/ch/qos/logback/core/rolling/helper/RollingCalendar.java",
+          "line": 84,
+          "message": "Build this once before the loop: building it costs several times more than using it. Do not keep it in a static field, because it is not safe to share between threads.",
+          "verdict": "debatable"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "xchart-day-labels",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "979462f213fd",
+          "rule": "CostlyObjectPerStep",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 281,
+          "message": "Build this once before the loop: building it costs several times more than using it. Do not keep it in a static field, because it is not safe to share between threads.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "32d8f3efdfb9",
+          "rule": "DefaultLocale",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 281,
+          "message": "[DefaultLocale] Implicit use of the JVM default locale, which can result in differing behaviour between JVM executions.\n  Did you mean 'labels.add(new java.text.SimpleDateFormat(\"yyyy-MM-dd\", Locale.ROOT).format(day));' or 'labels.add(new java.text.SimpleDateFormat(\"yyyy-MM-dd\", Locale.getDefault()).format(day));' or 'labels.add(new java.text.SimpleDateFormat(\"yyyy-MM-dd\", Locale.getDefault(FORMAT)).format(day));'?",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "462650b53cd8",
+          "rule": "LegacyCalendarApi",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 281,
+          "message": "Calendar.getInstance() and new GregorianCalendar() without a time zone, and new SimpleDateFormat(...) without setTimeZone, read the default time zone and are not thread-safe. Use java.time with an explicit zone: Instant, or ZonedDateTime.now(clock), and a DateTimeFormatter with withZone(zone).",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "09a28179800e",
+          "rule": "SimpleDateFormatNeedsLocale",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 281,
+          "message": "When instantiating a SimpleDateFormat object, specify a Locale",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "b1d523e46f03",
+          "rule": "UnnecessarilyFullyQualified",
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "line": 281,
+          "message": "[UnnecessarilyFullyQualified] The fully qualified name 'java.text.SimpleDateFormat' is unambiguous to the compiler if imported, prefer using the name 'SimpleDateFormat'.\n  Did you mean 'labels.add(new SimpleDateFormat(\"yyyy-MM-dd\").format(day));'?",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

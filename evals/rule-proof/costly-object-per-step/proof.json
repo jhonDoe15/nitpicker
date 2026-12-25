@@ -1,0 +1,38 @@
+{
+  "issue": 6122,
+  "language": "java",
+  "rules": ["CostlyObjectPerStep"],
+  "expect": "Reports number and date formats built again on every turn of a loop with arguments that do not change with the element. No other engine rule reports them.",
+  "cases": [
+    {
+      "name": "jfreechart-percent-labels",
+      "kind": "sample",
+      "repo": "https://github.com/jfree/jfreechart",
+      "commit": "703427c2acf05f59a3660e03d1207b7ddc057412",
+      "files": ["src/main/java/org/jfree/chart/ChartFactory.java"]
+    },
+    {
+      "name": "logback-rolling-calendar",
+      "kind": "sample",
+      "repo": "https://github.com/qos-ch/logback",
+      "commit": "0ef8eed60c1db1cd4ff4389ced4f940177c8d10d",
+      "files": [
+        "logback-core/src/main/java/ch/qos/logback/core/rolling/helper/RollingCalendar.java"
+      ]
+    },
+    {
+      "name": "xchart-day-labels",
+      "kind": "seeded",
+      "repo": "https://github.com/knowm/XChart",
+      "commit": "52dc7126259c6ee0fa91a1923a3ae1112ac64342",
+      "files": ["xchart/src/main/java/org/knowm/xchart/CSVImporter.java"],
+      "patch": "day-labels.patch",
+      "at": [
+        {
+          "file": "xchart/src/main/java/org/knowm/xchart/CSVImporter.java",
+          "lines": [281, 281]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+diff --git a/xchart/src/main/java/org/knowm/xchart/CSVImporter.java b/xchart/src/main/java/org/knowm/xchart/CSVImporter.java
+index bc734259..365df1db 100644
+--- a/xchart/src/main/java/org/knowm/xchart/CSVImporter.java
++++ b/xchart/src/main/java/org/knowm/xchart/CSVImporter.java
+@@ -274,4 +274,12 @@ public class CSVImporter {
+       return seriesName;
+     }
+   }
++
++  static java.util.List<String> dayLabels(java.util.List<java.util.Date> days) {
++    java.util.List<String> labels = new java.util.ArrayList<>();
++    for (java.util.Date day : days) {
++      labels.add(new java.text.SimpleDateFormat("yyyy-MM-dd").format(day));
++    }
++    return labels;
++  }
+ }
