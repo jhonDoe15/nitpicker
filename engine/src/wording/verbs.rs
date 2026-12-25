@@ -59,6 +59,17 @@ impl Act {
         }
     }
 
+    pub fn of_method(method: &str) -> Option<Act> {
+        match method.to_ascii_uppercase().as_str() {
+            "GET" | "HEAD" => Some(Act::Read),
+            "POST" => Some(Act::Make),
+            "PUT" => Some(Act::Store),
+            "PATCH" => Some(Act::Patch),
+            "DELETE" => Some(Act::Remove),
+            _ => None,
+        }
+    }
+
     pub fn of_sql(text: &str) -> Option<Act> {
         match text.split_whitespace().next()?.to_ascii_uppercase().as_str() {
             "SELECT" => Some(Act::Read),

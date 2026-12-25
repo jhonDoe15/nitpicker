@@ -29,6 +29,12 @@ pub fn things(name: &str) -> Vec<String> {
         .collect()
 }
 
+pub fn names_transaction(name: &str) -> bool {
+    let words = words(name);
+    let at = words.iter().position(|word| ["transaction", "tx"].contains(&word.as_str()));
+    at.is_some_and(|at| at > 0 && !LINKING.contains(&words[at - 1].as_str()))
+}
+
 pub fn table(sql: &str) -> Option<String> {
     let mut words =
         sql.split(|found: char| found.is_whitespace() || "`\"'()".contains(found)).filter(|word| !word.is_empty());
@@ -38,4 +44,9 @@ pub fn table(sql: &str) -> Option<String> {
         }
     }
     None
+}
+
+pub fn of_path(path: &str) -> Option<String> {
+    let path = path.split('?').next().unwrap_or_default();
+    path.split(['/', ':', ' ']).filter_map(|part| things(part).pop()).next_back()
 }
