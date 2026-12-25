@@ -1,0 +1,1 @@
+export function tasks(orders: Order[], users: User[]) { const jobs = []; for (const o of orders) { jobs.push(limit(async () => { const x = await load(o); return users.find((u) => u.id === x.userId); })); } return Promise.all(jobs); }

@@ -1,6 +1,7 @@
 import { addToGroup } from '../../lists/lists.mts';
 import path from 'node:path';
 import { guidePages, guideText } from './guide-pages.mts';
+import { memoized } from '../../values/caching/memoized.mts';
 import { textOf } from '../../values/readers.mts';
 
 const TABLE_ROW = /^\|(.*)\|\s*$/u;
@@ -60,8 +61,10 @@ function readGuideTables(guide: string): Map<string, Record<string, string>[]> {
   return byId;
 }
 
+const guideTables = memoized(readGuideTables);
+
 export function optionalGuideCell(guide: string, id: string, header: string): string | undefined {
-  return (readGuideTables(guide).get(id) ?? [])
+  return (guideTables(guide).get(id) ?? [])
     .map((row) => row[header])
     .find((text) => text !== undefined);
 }

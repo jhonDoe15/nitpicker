@@ -1,6 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { chainEnd } from '../../lifecycles/scope/close-scopes.mts';
-import { TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
+import { lastName, namesLog } from '../silent-catch/support/names.mts';
 
 const LOG_METHODS = new Set(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'log']);
 
@@ -10,21 +9,9 @@ export function propertyName(callee: TSESTree.MemberExpression): string | undefi
     : undefined;
 }
 
-export function lastName(node: TSESTree.Node): string | undefined {
-  const value = chainEnd(unwrapOf(node, TYPE_WRAPPERS), (current) =>
-    current.type === AST_NODE_TYPES.CallExpression
-      ? unwrapOf(current.callee, TYPE_WRAPPERS)
-      : undefined,
-  );
-  if (value.type === AST_NODE_TYPES.Identifier) {
-    return value.name;
-  }
-  return value.type === AST_NODE_TYPES.MemberExpression ? propertyName(value) : undefined;
-}
-
 function isLogger(receiver: TSESTree.Node): boolean {
-  const name = lastName(receiver)?.toLowerCase();
-  return name !== undefined && (name === 'console' || name.includes('log'));
+  const name = lastName(receiver);
+  return name !== undefined && (name === 'debug' || namesLog(name));
 }
 
 export function logLevel(call: TSESTree.CallExpression): string | undefined {
