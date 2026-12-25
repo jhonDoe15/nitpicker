@@ -1,3 +1,4 @@
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { blankLiterals } from '../../java-sources.mts';
 import type { ProjectText } from '../../project-texts.mts';
 import {
@@ -86,7 +87,7 @@ function usedNames(edges: readonly Edge[]): Set<string> {
 }
 
 function isNamedInCode({ files }: Texts, { simpleName, outer, source }: Nested): boolean {
-  const names = new RegExp(String.raw`(?<![\w$])${outer.simpleName}(?!\w)`, 'u');
+  const names = new RegExp(String.raw`(?<![\w$])${escapeRegExp(outer.simpleName)}(?!\w)`, 'u');
   return (files.get(simpleName) ?? []).some(
     ({ file, named }) => file !== source.file && names.test(named),
   );
@@ -110,9 +111,11 @@ export function nestedCandidates(build: WholeBuild, outers: readonly Declaration
     .flatMap(nestedIn)
     .filter(
       (nested) =>
-        !used.has(nested.binaryName) &&
-        !GENERATED_FOR_OUTER.test(nested.simpleName) &&
-        !isNamedInOwnFile(nested),
+        !(
+          used.has(nested.binaryName) ||
+          GENERATED_FOR_OUTER.test(nested.simpleName) ||
+          isNamedInOwnFile(nested)
+        ),
     );
 }
 

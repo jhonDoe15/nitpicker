@@ -1,16 +1,16 @@
+const BRACKETS = { '()': /[()]/gu, '{}': /[{}]/gu };
+
 export function textUntilClosed(
   text: string,
   from: number,
-  { brackets, open }: { readonly brackets: '()' | '{}'; readonly open: number },
+  { brackets, open }: { readonly brackets: keyof typeof BRACKETS; readonly open: number },
 ): string | undefined {
   let depth = open;
-  for (let index = from; index < text.length; index += 1) {
-    const at = brackets.indexOf(text.charAt(index));
-    if (at !== -1) {
-      depth += at === 0 ? 1 : -1;
-      if (depth === 0) {
-        return text.slice(from, index);
-      }
+  const rest = text.slice(from);
+  for (const { 0: bracket, index } of rest.matchAll(BRACKETS[brackets])) {
+    depth += brackets.startsWith(bracket) ? 1 : -1;
+    if (depth === 0) {
+      return rest.slice(0, index);
     }
   }
   return undefined;

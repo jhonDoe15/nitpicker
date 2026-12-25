@@ -56,18 +56,25 @@ describe('buildIndexFindings', () => {
   it('says how many implementations do not read a parameter', () => {
     const values = { method: 'quote', parameter: 'channel', implementations: '2' };
     const symbol = 'app.Rate#quote(int, String):channel';
-    const [found] = findingsFor([{ rule: 'coupling/unread-parameter', line: 3, symbol, values }]);
+    const allowedForm = 'Remove it from the interface, the implementations and the callers.';
 
-    expect(found).toMatchObject({
-      tool: 'coupling',
-      rule: 'unread-parameter',
-      identity: `symbol:${symbol}`,
-      classification: 'descriptive',
-      allowedForm: 'Remove it from the interface, the implementations and the callers.',
-    });
-    expect(found?.message).toContain(
-      'No implementation of `quote` reads `channel` (2 checked). Remove it from the interface',
-    );
+    expect(findingsFor([{ rule: 'coupling/unread-parameter', line: 3, symbol, values }])).toEqual([
+      {
+        tool: 'coupling',
+        rule: 'unread-parameter',
+        path: SOURCE,
+        identity: `symbol:${symbol}`,
+        symbol,
+        location: { line: 3 },
+        classification: 'descriptive',
+        message:
+          `No implementation of \`quote\` reads \`channel\` (2 checked). ${allowedForm} ` +
+          'If this is intended, add ' +
+          `{"rule":"coupling/unread-parameter","paths":["${SOURCE}"],"reason":"..."} ` +
+          'to "exceptions" in nitpicker.config.json.',
+        allowedForm,
+      },
+    ]);
   });
 
   it.each([

@@ -12,7 +12,7 @@ const MAIN = 'src/main/java/shop';
 const APP = 'class App {\n  public static void main(String[] args) {}\n}\n';
 
 function findingsOf(files: Readonly<Record<string, string>>, main: readonly Pair[]) {
-  const sources = Object.entries({ App: APP, ...files }).map(([name, body]) => [
+  const sources = Object.entries({ App: APP, ...files }).map(([name, body]): [string, string] => [
     `${MAIN}/${name}.java`,
     `package shop;\n${body}`,
   ]);
@@ -116,6 +116,15 @@ it('only reports groups and nested types, and fails the run for a single class',
   });
 });
 
+function unusedMessage(name: string, users: string, others: string) {
+  return (
+    `Class shop.${name} is not used: ${users}, and ${others}. ⟦Delete these classes together.⟧ ` +
+    'Code outside this build is not seen. If this is intended, add ' +
+    `{"rule":"coupling/unused-class","paths":["${MAIN}/${name}.java"],"reason":"..."} ` +
+    'to "exceptions" in nitpicker.config.json.'
+  );
+}
+
 describe('the text of a group of classes', () => {
   function ring(names: readonly string[]) {
     const next = (index: number) => names[(index + 1) % names.length] ?? '';
@@ -130,10 +139,13 @@ describe('the text of a group of classes', () => {
     const [first] = ring(['One', 'Two', 'Six']);
 
     expect(first?.['symbol']).toBe('shop.One');
-    expect(first?.message).toContain(
-      'only shop.Six uses it, and nothing outside this group uses shop.Six and shop.Two',
+    expect(first?.message).toBe(
+      unusedMessage(
+        'One',
+        'only shop.Six uses it',
+        'nothing outside this group uses shop.Six and shop.Two',
+      ),
     );
-    expect(first?.message).toContain('Delete these classes together.');
   });
 
   it('names every class that uses one of them', () => {
@@ -149,15 +161,25 @@ describe('the text of a group of classes', () => {
       ['shop.Six', 'shop.One'],
     ]);
 
-    expect(found.map(({ message }) => message).join('\n')).toContain(
-      'only shop.One and shop.Two use it, and nothing outside this group uses shop.One and shop.Two',
+    expect(found.find(({ symbol }) => symbol === 'shop.Six')?.message).toBe(
+      unusedMessage(
+        'Six',
+        'only shop.One and shop.Two use it',
+        'nothing outside this group uses shop.One and shop.Two',
+      ),
     );
   });
 
   it('shortens a long list', () => {
     const [first] = ring(['A1', 'A2', 'A3', 'A4', 'A5', 'A6']);
 
-    expect(first?.message).toContain('uses shop.A2, shop.A3, shop.A4 and 2 more');
+    expect(first?.message).toBe(
+      unusedMessage(
+        'A1',
+        'only shop.A6 uses it',
+        'nothing outside this group uses shop.A2, shop.A3, shop.A4 and 2 more',
+      ),
+    );
   });
 });
 
