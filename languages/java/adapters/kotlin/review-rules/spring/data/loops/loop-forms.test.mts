@@ -8,7 +8,7 @@ import {
   parameter,
   springFindings,
   type Loose,
-} from '../../spring-test-facts.mts';
+} from '../../test-support/spring-test-facts.mts';
 import { chainOf } from './loop-scopes.mts';
 import type { InvocationFact } from '../../typed/spring-facts.mts';
 

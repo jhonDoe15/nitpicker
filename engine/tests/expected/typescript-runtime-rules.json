@@ -7594,5 +7594,194 @@
   "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
   3,
   44
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  10,
+  89,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  10,
+  106
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  11,
+  73,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  11,
+  90
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  12,
+  97,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  12,
+  115
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  13,
+  110,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  13,
+  128
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  14,
+  78,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  14,
+  95
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  15,
+  95,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  15,
+  112
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  16,
+  56,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  16,
+  73
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  17,
+  163,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  17,
+  180
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  17,
+  82,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  17,
+  99
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  22,
+  70,
+  "`compareSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await compare()` from \"bcrypt\".",
+  22,
+  104
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  23,
+  67,
+  "`hashSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await hash()` from \"bcryptjs\".",
+  23,
+  102
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  23,
+  86,
+  "`genSaltSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await genSalt()` from \"bcryptjs\".",
+  23,
+  101
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  26,
+  38,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  26,
+  63
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  36,
+  61,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use a loop in place of the synchronous callback (or `Promise.all` over `map` with an async callback), because `await` cannot go inside it, and then `await readFile()` from \"node:fs/promises\".",
+  36,
+  79
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  47,
+  3,
+  "`writeFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await writeFile()` from \"node:fs/promises\".",
+  47,
+  28
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  9,
+  90,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  9,
+  107
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  39,
+  27,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  39,
+  44
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  51,
+  26,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  51,
+  44
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  54,
+  29,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  54,
+  47
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  55,
+  31,
+  "`readFileSync` blocks the event loop inside a request handler, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  55,
+  49
+ ],
+ [
+  "no-sync-node-api-in-async/typed.ts",
+  "nitpicker/no-sync-node-api-in-async",
+  69,
+  46,
+  "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
+  69,
+  72
  ]
 ]
