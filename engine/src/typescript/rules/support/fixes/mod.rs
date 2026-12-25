@@ -34,15 +34,8 @@ impl Edit {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Suggestion {
     pub message_id: String,
-    pub data: Option<Vec<(String, Datum)>>,
+    pub data: Option<Vec<(String, String)>>,
     pub edits: Vec<Edit>,
-}
-
-/// A value of a suggestion's `data`, kept as the JavaScript rule passes it.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Datum {
-    Text(String),
-    Integer(i64),
 }
 
 /// What a report offers to change: the fix `--fix` applies, and the suggestions an editor offers.
@@ -111,13 +104,6 @@ pub struct Offered {
     pub suggest: Vec<(String, String, Resolved)>,
 }
 
-fn datum(value: &Datum) -> serde_json::Value {
-    match value {
-        Datum::Text(text) => serde_json::Value::from(text.clone()),
-        Datum::Integer(number) => serde_json::Value::from(*number),
-    }
-}
-
 /// `fixes` resolved against `text`; a suggestion whose edits ESLint would refuse is dropped, as ESLint drops one
 /// without a fix.
 pub fn offer(text: &str, lines: &LineTable, fixes: &Fixes) -> Offered {
@@ -126,7 +112,7 @@ pub fn offer(text: &str, lines: &LineTable, fixes: &Fixes) -> Offered {
         .iter()
         .filter_map(|suggestion| {
             let data = suggestion.data.as_ref().map_or_else(String::new, |data| {
-                let data: serde_json::Map<String, serde_json::Value> = data.iter().map(|(key, value)| (key.clone(), datum(value))).collect();
+                let data: serde_json::Map<String, serde_json::Value> = data.iter().map(|(key, value)| (key.clone(), value.as_str().into())).collect();
                 serde_json::Value::Object(data).to_string()
             });
             let edit = resolve(text, lines, &suggestion.edits)?;
@@ -197,7 +183,7 @@ mod tests {
         let fixes = Fixes {
             fix: Vec::new(),
             suggest: vec![
-                Suggestion { message_id: "rename".into(), data: Some(vec![("name".into(), Datum::Text("b".into())), ("count".into(), Datum::Integer(2))]), edits: vec![Edit::replace(0, 1, "b")] },
+                Suggestion { message_id: "rename".into(), data: Some(vec![("name".into(), "b".into()), ("count".into(), "2".into())]), edits: vec![Edit::replace(0, 1, "b")] },
                 Suggestion { message_id: "drop".into(), data: None, edits: vec![Edit::remove(0, 1)] },
                 Suggestion { message_id: "plain".into(), data: Some(Vec::new()), edits: vec![Edit::remove(0, 1)] },
                 Suggestion { message_id: "refused".into(), data: None, edits: vec![Edit::remove(0, 1), Edit::remove(0, 1)] },
@@ -205,6 +191,6 @@ mod tests {
         };
         let [fix, suggest] = cells(&offer("a", &LineTable::of("a"), &fixes));
         assert_eq!(fix, serde_json::Value::Null);
-        assert_eq!(suggest, serde_json::json!([["rename", [0, 1, "b"], {"count": 2, "name": "b"}], ["drop", [0, 1, ""], null], ["plain", [0, 1, ""], {}]]));
+        assert_eq!(suggest, serde_json::json!([["rename", [0, 1, "b"], {"count": "2", "name": "b"}], ["drop", [0, 1, ""], null], ["plain", [0, 1, ""], {}]]));
     }
 }

@@ -4,7 +4,7 @@ pub mod sites;
 
 use super::held;
 use super::takes::{Take, awaited};
-use crate::rust::bindings::{Bindings, BodyKind, Hint, Typer};
+use crate::rust::bindings::{Bindings, Hint, Typer};
 use crate::rust::rules::crates::{model_of, resolved_type_name};
 use crate::rust::rules::per_item::graph;
 use crate::rust::rules::per_item::shape::deferred::in_package;
@@ -61,7 +61,7 @@ impl Method {
         let named = view.children(node).iter().any(|part| view.kind(*part) == "visibility_modifier");
         let marks = [Some(node), block].into_iter().flatten().flat_map(|item| attributes(view, item));
         Method {
-            asynchronous: bindings.body(node + 1).is_some_and(|body| body.kind == BodyKind::AsyncFn),
+            asynchronous: bindings.body(node + 1).is_some_and(|body| body.is_async_function),
             shared: shares_self(view, node),
             private: of_a_trait.is_none() && !named,
             cfg: marks.filter(|mark| mark.contains("cfg(")).collect(),

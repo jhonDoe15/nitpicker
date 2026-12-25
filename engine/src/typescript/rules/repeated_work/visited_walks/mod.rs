@@ -4,10 +4,13 @@ pub mod sites;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_work::per_item::searches::climbing_name;
+use crate::typescript::rules::support::nodes::{is_function, is_identifier};
 use crate::typescript::rules::support::view::{Node, Value};
-use sites::{callee_name, called_name, function_name, is_function, is_recursive, nodes_under, param_names, shown_name, stripped, visited_functions, Visited};
+use sites::{
+    callee_name, called_name, function_name, is_recursive, nodes_under, param_names, shown_name, stripped,
+    visited_functions, Visited,
+};
 use std::collections::BTreeMap;
-use crate::typescript::rules::support::nodes::is_identifier;
 
 const RULE: &str = "no-recursive-walk-per-visited-node";
 const PARENT_LINKS: &[&str] = &["parent", "parentElement", "parentNode", "parentPath"];

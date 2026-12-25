@@ -1,7 +1,7 @@
 import ast
-from collections import namedtuple
 
-from checks.common import walk_statements
+from checks.common import last_name, walk_statements
+from collections import namedtuple
 from kinds.index import functions_of
 from kinds.names import chain_names
 from kinds.receivers import callee_of
@@ -48,14 +48,6 @@ def reference_name(node):
     return node.id if isinstance(node, ast.Name) else None
 
 
-def class_name(node):
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return None
-
-
 def is_shortcut(node):
     return (
         isinstance(node, ast.Call)
@@ -67,11 +59,11 @@ def is_shortcut(node):
 def model_roots(function, models):
     for node in walk_statements(function.body):
         if isinstance(node, ast.Attribute) and node.attr == "objects":
-            model = models.get(class_name(node.value))
+            model = models.get(last_name(node.value))
             if model is not None and model.kind == "django":
                 yield node, model
         elif is_shortcut(node):
-            model = models.get(class_name(node.args[0]))
+            model = models.get(last_name(node.args[0]))
             if model is not None and model.kind == "django":
                 yield node, model
         elif (

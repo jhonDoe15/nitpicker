@@ -30,7 +30,6 @@ fn rules_that_are_off_and_ignored_files_report_nothing() {
 fn a_config_this_port_does_not_read_goes_back() {
     let text = workspace("");
     let of = |name: &str, config: Value| hand_back(name, &config, &[("package.json", &text), INDEX]);
-    assert_eq!(of("include", json!({ "include": ["dependencies"] })), "config include");
     let reason = "config ignoreDependencies that is no list of texts";
     assert_eq!(of("text", json!({ "ignoreDependencies": "left" })), reason);
 }

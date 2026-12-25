@@ -1,5 +1,6 @@
 import ast
 
+from nodes.values import is_none, is_true
 from persistence.relationships import (
     BACKREF,
     RELATIONSHIP,
@@ -17,10 +18,6 @@ DELETING_CASCADES = {"all", "delete", "delete-orphan"}
 LINK_OPTIONS = {RELATIONSHIP: ("secondary",), SQLMODEL: ("link_model", "secondary")}
 
 
-def is_true(value):
-    return isinstance(value, ast.Constant) and value.value is True
-
-
 def deleting_cascade(options):
     value = options.get("cascade")
     if isinstance(value, ast.Constant) and isinstance(value.value, str):
@@ -29,10 +26,6 @@ def deleting_cascade(options):
             return value
     flag = options.get("cascade_delete")
     return flag if is_true(flag) else None
-
-
-def is_none(value):
-    return isinstance(value, ast.Constant) and value.value is None
 
 
 def is_many_to_many(relation):

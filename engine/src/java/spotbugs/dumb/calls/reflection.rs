@@ -3,12 +3,13 @@
 //! `@Retention(RUNTIME)`; the class literal may sit in a local or both arms of `?:`. Not `getAnnotation` and its
 //! relatives. Priority 1, once per method and annotation; placed on the called method, its full name without
 //! `java.lang.`, its shown name without `java.lang.` for a class of that package itself or else the current package.
+use crate::java::helpers::arguments;
 use super::super::super::Context;
 use super::super::super::idioms::encoding::written_owner;
 use super::super::super::names;
 use super::super::found::{Found, Findings};
 use super::super::numbers::values::local_value;
-use super::randoms::{arguments, call_line};
+use super::randoms::call_line;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;

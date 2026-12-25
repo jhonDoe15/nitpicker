@@ -3,7 +3,7 @@ import ast
 from checks.common import finding
 from django_declarations.classes import meta_model
 from django_declarations.known import is_many
-from orm.models import keyword
+from nodes.values import keyword_value
 from serializer_nulls.chain import may_be_none, resolved_chain
 from serializer_nulls.fields import (
     flag,
@@ -20,9 +20,9 @@ METHOD = "method"
 
 
 def null_problem(call, chain):
-    if keyword(call, "default") is not None:
+    if keyword_value(call, "default") is not None:
         chain = chain[-1:]
-    explicit = keyword(call, "allow_null")
+    explicit = keyword_value(call, "allow_null")
     if explicit is not None and not isinstance(explicit, ast.Constant):
         return None
     if flag(call, "allow_null") is True or flag(call, "many") is True:

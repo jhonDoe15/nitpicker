@@ -1,6 +1,7 @@
 //! BareDotMetacharacter, InvalidPatternSyntax, CharacterGetNumericValue and GetClassOnEnum: calls recognised by owner, name
 //! and arguments.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::consts::{Const, constant};
@@ -11,10 +12,6 @@ use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
 
-fn name_of<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map_or("", |name| context.text(name))
-}
-
 const STRING: &str = "java.lang.String";
 const PATTERN: &str = "java.util.regex.Pattern";
 
@@ -24,7 +21,7 @@ fn strings(count: usize) -> Vec<Type> {
 
 /// Whether the call is one of `AbstractPatternSyntaxChecker`'s regex-accepting methods, and whether the second argument is the flags.
 fn regex_usage(context: &Context, call: Node) -> Option<bool> {
-    let name = name_of(context, call);
+    let name = name_text(context, call);
     let parameters = || context.resolver.resolve_call(call).map(|resolved| resolved.method.parameters);
     if matches!(name, "matches" | "split" | "replaceFirst" | "replaceAll") && instance_on_exact_class(context, call, STRING, &[name]) {
         let wanted: Vec<Vec<Type>> = match name {
@@ -100,7 +97,7 @@ pub fn invalid_pattern_syntax(context: &Context, call: Node) {
 }
 
 pub fn character_get_numeric_value(context: &Context, call: Node) {
-    if call.tag() != "method_invocation" || name_of(context, call) != "getNumericValue" {
+    if call.tag() != "method_invocation" || name_text(context, call) != "getNumericValue" {
         return;
     }
     if static_on_class(context, call, "com.ibm.icu.lang.UCharacter", &["getNumericValue"]) || static_on_class(context, call, "java.lang.Character", &["getNumericValue"]) {
@@ -110,7 +107,7 @@ pub fn character_get_numeric_value(context: &Context, call: Node) {
 }
 
 pub fn get_class_on_enum(context: &Context, call: Node) {
-    if call.tag() != "method_invocation" || name_of(context, call) != "getClass" || !arguments(call).is_empty() {
+    if call.tag() != "method_invocation" || name_text(context, call) != "getClass" || !arguments(call).is_empty() {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else { return };
@@ -137,13 +134,13 @@ fn is_big_decimal(context: &Context, node: Option<Node>) -> bool {
 }
 
 pub fn big_decimal_equals(context: &Context, call: Node) {
-    if call.tag() != "method_invocation" || !matches!(name_of(context, call), "equals" | "equal") {
+    if call.tag() != "method_invocation" || !matches!(name_text(context, call), "equals" | "equal") {
         return;
     }
     let list = arguments(call);
     let (receiver, argument) = if list.len() == 2 && super::array_calls::static_equals(context, call) {
         (Some(list[0]), list[1])
-    } else if list.len() == 1 && name_of(context, call) == "equals" && super::equals_methods::instance_equals_call(context, call) {
+    } else if list.len() == 1 && name_text(context, call) == "equals" && super::equals_methods::instance_equals_call(context, call) {
         (call.child_by_field_name("object"), list[0])
     } else {
         return;
@@ -214,10 +211,10 @@ pub fn binding_to_unqualified_common_type(context: &Context, node: Node) {
             }
         }
         "method_invocation" => {
-            if !matches!(name_of(context, node), "to" | "toInstance" | "toProvider" | "toConstructor") {
+            if !matches!(name_text(context, node), "to" | "toInstance" | "toProvider" | "toConstructor") {
                 return;
             }
-            let Some(bind) = node.child_by_field_name("object").filter(|part| part.kind() == "method_invocation" && name_of(context, *part) == "bind") else { return };
+            let Some(bind) = node.child_by_field_name("object").filter(|part| part.kind() == "method_invocation" && name_text(context, *part) == "bind") else { return };
             let Some(resolved) = context.resolver.resolve_call(node) else { return };
             if resolved.method.is_static || !receiver_class(context, node).is_some_and(|class| context.resolver.index.is_subtype(&class, "com.google.inject.binder.LinkedBindingBuilder")) {
                 return;

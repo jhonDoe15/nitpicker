@@ -1,7 +1,6 @@
 //! Whether a promise is handled, function names and the scope questions of the plugin's node helpers.
-use super::nodes::{
-    bindings, closest_call, deepest_identifier, identifier, is_function, is_kind, is_named, name, property_name,
-};
+use crate::typescript::rules::support::nodes::is_function;
+use super::nodes::{bindings, closest_call, deepest_identifier, identifier, is_kind, is_named, name, property_name};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 

@@ -2,6 +2,7 @@ import ast
 
 from checks.common import finding
 from kinds.names import call_text
+from nodes.names import called_name, names_in
 from orm.accesses import helper_accesses, lazy_accesses, mapped_accesses
 from orm.origins import origin_of
 
@@ -37,15 +38,6 @@ def loop_parts(node):
     return None
 
 
-def call_leaf(call):
-    function = call.func
-    return function.attr if isinstance(function, ast.Attribute) else getattr(function, "id", "")
-
-
-def names_in(node):
-    return {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
-
-
 def enclosing_scope(node, parents):
     while id(node) in parents:
         node = parents[id(node)]
@@ -61,7 +53,7 @@ def loads_explicitly(loop, target, iterable, context):
     scope = enclosing_scope(loop, context.parents) or context.tree
     return any(
         isinstance(node, ast.Call)
-        and call_leaf(node) in LOADERS
+        and called_name(node) in LOADERS
         and any(names & names_in(part) for part in [node.func, *node.args])
         for node in ast.walk(scope)
     )

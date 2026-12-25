@@ -16,6 +16,7 @@ import {
   RUST_TESTS_ANALYZER_NAME,
 } from './catalog/rust-config.mts';
 import { rustDoctor } from './doctor/rust-doctor.mts';
+import { describeRustProject } from './init/describe-project.mts';
 
 const STYLE_FILES = [
   'rustfmt.toml',
@@ -49,5 +50,6 @@ export const entry: LanguageEntry = {
       language: { buildArguments: nestedProjectArguments },
     }),
   fix: fixRust,
+  describeProject: describeRustProject,
   commands: { [RUST_ANALYZER_COMMAND]: runRustCli },
 };

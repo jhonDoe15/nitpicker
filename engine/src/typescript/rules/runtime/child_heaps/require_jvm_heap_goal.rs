@@ -1,5 +1,6 @@
 //! `require-jvm-heap-goal`: JVMs started in a loop or pool with a heap ceiling and no heap goal. Ported from
 //! `require-jvm-heap-goal.mts`.
+use crate::typescript::strings::is_space;
 use super::child_calls::{child_call, child_start_calls, is_command, static_arguments, static_text, Patterns};
 use super::env::{env_keys, EnvKeys};
 use super::repeated_starts::starts_repeatedly;
@@ -18,10 +19,6 @@ const OPTION_VARIABLES: [&str; 3] = ["JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_
 static JAVA_COMMAND: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|[/\\])java(?:\.exe)?$").expect("pattern"));
 static JAVA_NAMES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i-u)^java(?:Path|Bin|Binary|Exe|Executable|Command|Cmd)?$").expect("pattern"));
 
-fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
 fn has_prefix(flags: &[String], prefixes: &[&str]) -> bool {
     flags.iter().any(|flag| prefixes.iter().any(|prefix| flag.starts_with(prefix)))
 }
@@ -29,7 +26,7 @@ fn has_prefix(flags: &[String], prefixes: &[&str]) -> bool {
 fn option_flags<'v>(env: Env<'_, '_, 'v>, options: Option<Node<'v>>) -> Vec<String> {
     let EnvKeys::Keys(keys) = env_keys(env, options) else { return Vec::new() };
     let texts = OPTION_VARIABLES.iter().map(|name| static_text(env, keys.get(*name).copied()).unwrap_or_default());
-    texts.flat_map(|text| text.split(is_js_space).map(str::to_string).collect::<Vec<_>>()).collect()
+    texts.flat_map(|text| text.split(is_space).map(str::to_string).collect::<Vec<_>>()).collect()
 }
 
 fn misses_goal<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> bool {

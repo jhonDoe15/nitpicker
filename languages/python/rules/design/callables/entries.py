@@ -7,8 +7,8 @@ from design.resolve.evaluate import evaluate
 from design.resolve.lookup import external_bases, linear
 from design.resolve.symbols import Function, Klass, is_main_guard
 from design.support.astutil import body_nodes, own_nodes
-from design.support.attributes import is_dunder
 from design.support.decorators import is_neutral
+from nodes.names import is_dunder
 
 BUILTIN_NAMES = set(dir(builtins))
 

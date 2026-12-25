@@ -1,7 +1,12 @@
 import ast
 import re
 
-from affixes.boundary import ends_with_boundary, leading_text, starts_with_boundary, text_of
+from affixes.boundary import (
+    ends_with_boundary,
+    leading_text,
+    starts_with_boundary,
+    text_of,
+)
 from affixes.names import (
     is_directory_name,
     is_host_name,
@@ -9,6 +14,7 @@ from affixes.names import (
     module_constants,
 )
 from checks.common import finding
+from nodes.enclosing import enclosing_function_in
 
 RULE = "prefix-without-boundary"
 ORIGIN_ONLY = re.compile(r"^https?://[^/]+$", re.IGNORECASE)
@@ -70,15 +76,8 @@ def indexed_boundary(node, receiver):
     return bool(indexed) and bool(other) and isinstance(other[0], (ast.Constant, ast.Attribute))
 
 
-def enclosing_function(node, parents):
-    current = parents.get(id(node))
-    while current is not None and not isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef)):
-        current = parents.get(id(current))
-    return current
-
-
 def guarded(call, receiver, arg, parents, constants):
-    function = enclosing_function(call, parents)
+    function = enclosing_function_in(call, parents)
     for node in ast.walk(function) if function is not None else []:
         if isinstance(node, ast.Call) and node is not call and node.args and leading_check(node, arg, constants):
             return True
@@ -121,7 +120,7 @@ def assigned_values(function, name):
 def normalized(call, arg, parents, constants):
     if not isinstance(arg, ast.Name):
         return False
-    values = assigned_values(enclosing_function(call, parents), arg.id)
+    values = assigned_values(enclosing_function_in(call, parents), arg.id)
     return any(ends_with_boundary(value, constants) for value in values)
 
 

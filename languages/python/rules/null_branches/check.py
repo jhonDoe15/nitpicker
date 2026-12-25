@@ -1,22 +1,13 @@
 import ast
 
 from checks.common import finding
+from nodes.enclosing import following
 from null_branches.branch import branch_facts
 from null_branches.later_use import first_use, use_text
 from null_branches.targets import is_shared, null_target
 
 GUARDED = True
 RULE = "null-branch-fall-through"
-BODY_FIELDS = ("body", "orelse", "finalbody")
-
-
-def following_statements(node, context):
-    parent = context.parents.get(id(node))
-    for field in BODY_FIELDS:
-        statements = getattr(parent, field, None)
-        if isinstance(statements, list) and node in statements:
-            return statements[statements.index(node) + 1 :]
-    return []
 
 
 def branch_use(node, context):
@@ -28,7 +19,7 @@ def branch_use(node, context):
     if not facts["acts"] or facts["leaves"] or quiet:
         return None, None
     scan = {"key": key, "callees": facts["callees"], "parents": context.parents}
-    return key, first_use(following_statements(node, context), scan)
+    return key, first_use(following(node, context.parents), scan)
 
 
 def check(context):

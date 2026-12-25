@@ -1,4 +1,4 @@
-//! Per-check cost of a run, for `NP_EP_PROFILE=1`: the time each check spends over all files, largest first.
+//! Per-check cost of a run, for `--debug errorprone-profile`: the time each check spends over all files, largest first.
 use std::collections::HashMap;
 use std::sync::Mutex;
 

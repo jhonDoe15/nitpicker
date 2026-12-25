@@ -1,7 +1,7 @@
 import ast
 import re
 
-from checks.common import dotted_name, own_nodes
+from checks.common import dotted_name, last_name, own_nodes
 from security.resolve.calls import bound_callee
 from security.resolve.classes import function_of
 from security.resolve.scopes import FUNCTIONS, where_of
@@ -39,12 +39,6 @@ def query_arguments(call, index=0, name=None, keywords=QUERY_KEYWORDS):
         found.append(call.args[index])
     names = keywords | ({name} if name else set())
     return found + [k.value for k in call.keywords if k.arg in names]
-
-
-def last_name(function):
-    if isinstance(function, ast.Attribute):
-        return function.attr
-    return function.id if isinstance(function, ast.Name) else None
 
 
 def named_sink(name):

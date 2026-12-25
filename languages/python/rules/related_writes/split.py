@@ -3,6 +3,8 @@ import ast
 from checks.common import finding, words_of
 from dual_write.branches import in_exclusive_arms
 from kinds.names import call_text, chain_names
+from nodes.positions import position
+from nodes.values import is_true
 from related_writes.units import (
     base_text,
     direct_writes,
@@ -33,10 +35,6 @@ def sets_atomic_requests(node):
             for key, value in zip(node.keys, node.values)
         )
     return isinstance(node, ast.keyword) and node.arg == SETTING and is_true(node.value)
-
-
-def is_true(node):
-    return isinstance(node, ast.Constant) and node.value is True
 
 
 def atomic_requests(project):
@@ -106,10 +104,6 @@ def commit_calls(function, bases):
         for node in ast.walk(function)
         if isinstance(node, ast.Call) and is_commit(node, bases)
     ]
-
-
-def position(node):
-    return node.lineno, node.col_offset
 
 
 def unit_of(call, blocks, commits):

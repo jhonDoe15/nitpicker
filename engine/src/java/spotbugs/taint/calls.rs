@@ -1,8 +1,9 @@
 //! What a call gives back and does to what it is handed: a row of the measured table for JDK and servlet
 //! methods, the body of a method of the run, or nothing known.
+use crate::java::helpers::arguments;
 use super::flow::{Flow, Mode, Shared, State};
 use super::{CRLF, Value, jdk};
-use crate::engine::source::{ancestor, children, named_children};
+use crate::engine::source::{ancestor, children};
 use crate::java::spotbugs::Context;
 use crate::java::types::expr::Call;
 use std::cell::{Cell, RefCell};
@@ -53,11 +54,6 @@ thread_local! {
 pub fn key(call: &Call) -> Key {
     let parameters: Vec<String> = call.method.parameters.iter().map(|kind| kind.erased().name()).collect();
     (call.declaring.clone(), call.method.name.clone(), parameters.join(","))
-}
-
-fn arguments<'a>(call: Node<'a>) -> Vec<Node<'a>> {
-    let listed = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    listed.into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 /// The values handed over, a variable number of trailing arguments merged into the array they become.

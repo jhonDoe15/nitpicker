@@ -8,6 +8,7 @@ mod returns;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::react::{defs_of, hook_name, is_function, name_of};
+use crate::typescript::rules::support::nodes::is_hook_name;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use freshness::{Kind, Want};
@@ -15,11 +16,6 @@ use freshness::{Kind, Want};
 const RULE: &str = "react-no-unstable-hook-dependency";
 const WITHOUT_COMPILER: &str = "without-react-compiler";
 const EFFECT_HOOKS: [&str; 2] = ["useEffect", "useLayoutEffect"];
-
-/// `use` followed by a capital.
-pub fn is_hook_name(name: &str) -> bool {
-    name.strip_prefix("use").and_then(|rest| rest.chars().next()).is_some_and(|first| first.is_ascii_uppercase())
-}
 
 /// The part of the value `pattern` binds to `identifier`: the whole value, one property or one element.
 fn wanted(pattern: Node, identifier: Node) -> Option<Want> {

@@ -1,5 +1,6 @@
 //! NullOptional, NullableOptional, NullableConstructor and OptionalMapToOptional.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::helpers::simple_name;
 use super::call_match::instance_on_exact_class;
 use super::fixes::Fix;
 use super::hierarchy::annotation_names;
@@ -36,10 +37,6 @@ fn in_throwing_declaration(context: &Context, node: Node) -> bool {
         current = parent(at);
     }
     false
-}
-
-fn simple_name(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
 }
 
 fn null_argument(context: &Context, call: Node, constructor: bool) {

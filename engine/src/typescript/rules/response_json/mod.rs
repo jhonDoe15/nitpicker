@@ -1,6 +1,6 @@
 //! `no-unchecked-response-json`: `response.json()` on a `fetch` response before its status is checked.
-use super::handlers::walk::name_of;
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 

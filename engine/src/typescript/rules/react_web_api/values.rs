@@ -1,6 +1,7 @@
 //! The `@eslint-react/var` and `@eslint-react/ast` helpers the leak rules read values through: `resolve`,
 //! `resolveOrigin`, `resolveEnclosingAssignmentTarget`, `isInitializedFromReactNative`, `Compare.isEqual`,
 //! `isValueEqual` and `isAssignmentTargetEqual`.
+use crate::typescript::rules::support::nodes::is_function;
 use super::give_up;
 use crate::typescript::rules::react_x::{TYPE_EXPRESSIONS, unwrap};
 use crate::typescript::rules::runtime::globals::is_built_in_value;
@@ -10,15 +11,9 @@ use crate::typescript::rules::support::static_value::calls::take_unsure;
 use crate::typescript::rules::support::static_value::{Js, static_value};
 use crate::typescript::rules::support::view::{Node, Value};
 
-const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionDeclaration", "FunctionExpression"];
 const THIS_BLOCKS: [&str; 4] = ["FunctionDeclaration", "FunctionExpression", "ClassBody", "Program"];
 const NATIVE_NAMES: [&str; 3] = ["react_native", "reactnative", "rn"];
 const MAX_NAMES: usize = 256;
-
-/// `Check.isFunction`.
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
 
 fn past_types(node: Node) -> Node {
     if TYPE_EXPRESSIONS.contains(&node.kind()) { unwrap(node) } else { node }

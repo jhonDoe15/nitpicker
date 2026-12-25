@@ -1,7 +1,9 @@
 import ast
 import re
 
-from checks.common import finding
+from checks.common import finding, string_value
+from nodes.enclosing import enclosing_function_in
+from nodes.values import is_none
 
 RULE = "precondition-message-names-other-value"
 SUBJECT = re.compile(
@@ -32,10 +34,6 @@ def operand_names(node):
     return []
 
 
-def is_none(node):
-    return isinstance(node, ast.Constant) and node.value is None
-
-
 def checked_operand(test):
     if isinstance(test, ast.Compare) and len(test.ops) == 1 and is_none(test.comparators[0]):
         return test.left if isinstance(test.ops[0], (ast.Is, ast.Eq)) else None
@@ -50,22 +48,11 @@ def asserted_operand(test):
     return test if operand_names(test) else None
 
 
-def message_text(node):
-    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
-
-
 def raised_message(body):
     if len(body) != 1 or not isinstance(body[0], ast.Raise) or not isinstance(body[0].exc, ast.Call):
         return None
     arguments = body[0].exc.args
-    return message_text(arguments[0]) if arguments else None
-
-
-def enclosing_function(node, parents):
-    current = parents.get(id(node))
-    while current is not None and not isinstance(current, FUNCTIONS):
-        current = parents.get(id(current))
-    return current
+    return string_value(arguments[0]) if arguments else None
 
 
 def names_in_scope(function):
@@ -98,7 +85,7 @@ def derived_from(function, checked, named):
 
 def mismatch(node, operand, message, parents):
     names = [name for name in operand_names(operand) if name not in RECEIVERS] if operand else []
-    function = enclosing_function(node, parents)
+    function = enclosing_function_in(node, parents)
     named = named_in_scope(function, message) if names and message and function else None
     if named is None:
         return None
@@ -121,7 +108,7 @@ def check(context):
         if isinstance(node, ast.If) and not node.orelse:
             args = (checked_operand(node.test), raised_message(node.body))
         elif isinstance(node, ast.Assert) and node.msg is not None:
-            args = (asserted_operand(node.test), message_text(node.msg))
+            args = (asserted_operand(node.test), string_value(node.msg))
         else:
             continue
         result = mismatch(node, args[0], args[1], context.parents)

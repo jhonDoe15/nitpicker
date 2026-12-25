@@ -1,5 +1,6 @@
 //! `later-reads.mts`: whether a sorted array is read again, which makes the sort needed.
 use crate::typescript::rules::repeated_work::first_def;
+use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use super::super::runs::eslint_references;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in, is_built_in_value};
 use crate::typescript::rules::security_values::variable_of;
@@ -7,14 +8,6 @@ use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 const LOOPS: &[&str] = &["ForStatement", "ForInStatement", "ForOfStatement", "WhileStatement", "DoWhileStatement"];
-
-fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
-}
-
-fn enclosing_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| is_function(*ancestor))
-}
 
 fn loops_around(node: Node) -> Vec<Node> {
     let mut loops = Vec::new();

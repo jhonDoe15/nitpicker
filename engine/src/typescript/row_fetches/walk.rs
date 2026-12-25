@@ -1,8 +1,9 @@
 //! A component or hook read statement by statement: what its names hold, and what makes it fetch for a row.
+use crate::typescript::rules::support::nodes::is_hook_name;
 use super::fetch::{is_query_hook, requested, sent_by_project};
 use super::find::{Body, Callable, Module, resolve};
 use super::render::{few, written};
-use super::value::{Bound, Env, Value, bound, eval, is_hook_name, key_name};
+use super::value::{Bound, Env, Value, bound, eval, key_name};
 use oxc_ast::ast::{Argument, BindingPattern, CallExpression, Expression, Statement, VariableDeclarator};
 use std::collections::HashMap;
 

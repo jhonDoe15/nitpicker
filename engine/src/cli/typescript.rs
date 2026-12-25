@@ -76,13 +76,6 @@ pub fn shown(file: &Path, project: &Path) -> String {
     file.strip_prefix(project).unwrap_or(file).to_string_lossy().replace('\\', "/")
 }
 
-/// `typescript-estree <file>`: the ESTree JSON of one file.
-pub fn estree(rest: &[String]) {
-    let [path] = rest else { args::fail("typescript-estree: needs one file") };
-    let text = args::read(path);
-    typescript::with_parsed(path, &text, |file| println!("{}", file.program.to_estree_json(true, true)));
-}
-
 /// `typescript-reuse --files <list> [--out <file>]`: the header line, then one JSON line per file with its
 /// definitions, imports and exports, or with `handBack` when the engine cannot read it.
 pub fn reuse(rest: &[String]) {
@@ -269,27 +262,6 @@ pub fn typed_serve(rest: &[String]) {
         Args::new("typescript-typed-serve", rest).unknown(argument);
     }
     typescript::typed::serve::serve(std::io::stdin().lock(), std::io::stdout()).expect("typed server pipe");
-}
-
-/// `typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json> [--out <jsonl>]`:
-/// asks the compiler the recorded questions and counts the answers that match the recorded ones.
-pub fn type_replay(rest: &[String]) {
-    let mut arguments = Args::new("typescript-type-replay", rest);
-    let mut named = std::collections::HashMap::new();
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--compiler" | "--project" | "--questions" | "--kinds" | "--out" => {
-                let value = arguments.value(&argument);
-                named.insert(argument, value);
-            }
-            other => arguments.unknown(other),
-        }
-    }
-    let mut take = |flag: &str| arguments.required(named.remove(flag), flag);
-    let (compiler, project, questions, kinds) = (take("--compiler"), take("--project"), take("--questions"), take("--kinds"));
-    let out = named.remove("--out");
-    let tallies = typescript::typed::replay::run(std::path::Path::new(&compiler), &project, &questions, &kinds, out.as_deref()).unwrap_or_else(|error| args::fail(&error.to_string()));
-    println!("{}", serde_json::to_string_pretty(&tallies).expect("json"));
 }
 
 fn legacy_row(reported: &typescript::rules::Reported) -> serde_json::Value {

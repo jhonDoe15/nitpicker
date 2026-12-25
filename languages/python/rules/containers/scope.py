@@ -1,7 +1,7 @@
 import ast
 
-from checks.common import own_nodes
-from checks.loop_scope import COMPREHENSIONS, FUNCTIONS, ancestors
+from checks.common import own_nodes, parameter_names
+from checks.loop_scope import COMPREHENSIONS, FUNCTIONS, chain_from
 
 LOOPS = (ast.For, ast.AsyncFor, ast.While)
 ITERATING_CALLS = {"map", "filter", "sorted", "min", "max", "any", "all", "sum"}
@@ -30,7 +30,7 @@ def is_iterating_lambda(function, parents):
 
 
 def repeating_scopes(node, parents):
-    chain = ancestors(node, parents)
+    chain = chain_from(node, parents)
     for child, parent in zip(chain, chain[1:]):
         if is_iterating_lambda(parent, parents):
             yield parent
@@ -86,22 +86,10 @@ def is_self_field(field):
 
 
 def enclosing_function(node, parents):
-    for parent in ancestors(node, parents)[1:]:
+    for parent in chain_from(node, parents)[1:]:
         if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)):
             return parent
     return None
-
-
-def parameter_names(function):
-    arguments = function.args
-    every = [
-        *arguments.posonlyargs,
-        *arguments.args,
-        *arguments.kwonlyargs,
-        arguments.vararg,
-        arguments.kwarg,
-    ]
-    return {argument.arg for argument in every if argument is not None}
 
 
 def binds_locally(function, name):

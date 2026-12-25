@@ -139,23 +139,6 @@ fn any(matchers: &[Matcher], path: &str) -> Option<bool> {
     Some(false)
 }
 
-/// `typescript-knip-picomatch`: one JSON request per stdin line, `{"glob", "dot", "posix", "paths"}`, answered with
-/// `{"source", "matches"}` (`null` where this port cannot answer).
-pub fn run_lines() {
-    use std::io::BufRead;
-    for line in std::io::stdin().lock().lines() {
-        let line = line.unwrap_or_else(|problem| crate::cli::fail(&format!("typescript-knip-picomatch: {problem}")));
-        let request: serde_json::Value = serde_json::from_str(&line).unwrap_or_default();
-        let glob = request["glob"].as_str().unwrap_or("");
-        let opts = Options::new(request["dot"].as_bool().unwrap_or(false), request["posix"].as_bool().unwrap_or(false));
-        let matcher = Matcher::new(glob, opts);
-        let paths = request["paths"].as_array().cloned().unwrap_or_default();
-        let matches: Vec<Option<bool>> =
-            paths.iter().map(|path| matcher.as_ref().and_then(|m| m.is_match(path.as_str().unwrap_or("")))).collect();
-        println!("{}", serde_json::json!({ "source": make_re(glob, opts), "matches": matches }));
-    }
-}
-
 /// picomatch's string helpers.
 pub(super) mod chars {
     const SPECIAL: &str = "-*+?.^${}(|)[]";

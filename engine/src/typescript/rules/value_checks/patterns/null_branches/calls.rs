@@ -1,5 +1,6 @@
 //! `branch-calls/`: calls that leave the branch and calls that only report.
-use super::targets::{is_function_node, target_key, mentions};
+use crate::typescript::rules::support::nodes::is_function;
+use super::targets::{target_key, mentions};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
@@ -24,7 +25,7 @@ pub fn callee_name(call: Node) -> Option<String> {
 }
 
 fn only_throws(node: Option<Node>) -> bool {
-    let Some(node) = node.filter(|node| is_function_node(*node)) else { return false };
+    let Some(node) = node.filter(|node| is_function(*node)) else { return false };
     let Some(body) = node.node("body").filter(|body| body.is("BlockStatement")) else { return false };
     let statements = body.nodes("body");
     statements.len() == 1 && statements[0].is("ThrowStatement")

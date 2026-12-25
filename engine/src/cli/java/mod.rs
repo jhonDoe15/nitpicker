@@ -6,8 +6,6 @@ use crate::{custom, java};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-pub mod requests;
-
 /// What one Java call reads and where it writes its report.
 #[derive(Default)]
 pub struct Call {
