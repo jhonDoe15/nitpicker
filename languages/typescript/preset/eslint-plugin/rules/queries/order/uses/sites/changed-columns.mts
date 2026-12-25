@@ -12,8 +12,7 @@ import {
   unwrapped,
   type Context,
 } from '../../../../security/security-values.mts';
-import { nameOf } from '../../../../typed/node-views.mts';
-import { soleReturnedValue } from '../../../../typed/syntax-views.mts';
+import { isNothing, soleReturnedValue } from '../../../../typed/syntax-views.mts';
 import type { QueryChain, Step } from '../../../query-chains.mts';
 
 type Columns = readonly string[] | undefined;
@@ -88,12 +87,6 @@ function resolved(context: Context, node: TSESTree.Node): TSESTree.Node {
 function returnedPart(fn: Parameters<typeof soleReturnedValue>[0]): Part {
   const returned = soleReturnedValue(fn);
   return returned === undefined ? UNREADABLE : { columns: [], next: [returned] };
-}
-
-function isNothing(node: TSESTree.Node): boolean {
-  return (
-    nameOf(node) === 'undefined' || (node.type === AST_NODE_TYPES.Literal && node.value === null)
-  );
 }
 
 function choicePart(node: TSESTree.Node): Part | undefined {

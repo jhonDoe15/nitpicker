@@ -65,7 +65,11 @@ function readsEntry(entry: Entry, node: TSESTree.Node): boolean {
 }
 
 /** Whether `value` is computed from the inputs of the key and a missing one, so it is not just a new item. */
-export function isComputed(names: Names, { missing, inKey }: Inputs, value: TSESTree.Node) {
+export function isComputed(
+  names: Names,
+  { missing, inKey }: Inputs,
+  value: TSESTree.Node,
+): boolean {
   return reads(names, value, missing) && reads(names, value, inKey);
 }
 

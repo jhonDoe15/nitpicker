@@ -55,7 +55,7 @@ function compiledName(call: TSESTree.CallExpression): string | undefined {
   return name === 'default' ? nameOf(last.object) : name;
 }
 
-export function isChunkCall(node: MaybeNode): boolean {
+function isChunkCall(node: MaybeNode): boolean {
   const target = unwrapped(node);
   return (
     target?.type === AST_NODE_TYPES.CallExpression &&

@@ -24,22 +24,22 @@ function isKeyOfValue({ node }: Route): boolean {
   );
 }
 
-function valueOfType(
+function variableOfType(
   module: Route['module'],
   type: TSESTree.TypeNode,
-): TSESTree.Node | null | undefined {
+): TSESTree.VariableDeclarator | undefined {
   const declared =
     type.type === AST_NODE_TYPES.TSTypeQuery
       ? declarationAt(module, type.exprName)?.definition.node
       : undefined;
-  return declared?.type === AST_NODE_TYPES.VariableDeclarator ? declared.init : undefined;
+  return declared?.type === AST_NODE_TYPES.VariableDeclarator ? declared : undefined;
 }
 
 function isItemOfConstant({ module, node }: Route): boolean {
   if (node.type !== AST_NODE_TYPES.TSIndexedAccessType) {
     return false;
   }
-  const init = valueOfType(module, node.objectType);
+  const init = variableOfType(module, node.objectType)?.init;
   return init?.type === AST_NODE_TYPES.TSAsExpression && isConstAssertion(init);
 }
 

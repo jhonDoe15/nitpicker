@@ -1,9 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  isFunctionNode,
-  resolveConstant,
-  soleDefinition,
-} from '../../../analysis/constant-resolution.mts';
+import { resolveConstant, soleDefinition } from '../../../analysis/constant-resolution.mts';
 import { appendAll } from '../../../../../../../../shared/lists/lists.mts';
 import { matches } from '../../../lifecycles/shared/scopes.mts';
 import {
@@ -188,12 +184,9 @@ export function limitedParts(scope: ChainScope, array: TSESTree.Node): Parts {
       return undefined;
     }
     appendAll(parts, grown);
-    if (isLimitedOrigin(scope, origin)) {
-      return parts;
-    }
-    const spread = spreadParts(origin);
-    if (spread !== undefined) {
-      return [...parts, ...spread];
+    const own = isLimitedOrigin(scope, origin) ? [] : spreadParts(origin);
+    if (own !== undefined) {
+      return [...parts, ...own];
     }
     const next = originOf(scope, origin);
     if (next !== undefined && origins.length < MAX_ORIGINS) {

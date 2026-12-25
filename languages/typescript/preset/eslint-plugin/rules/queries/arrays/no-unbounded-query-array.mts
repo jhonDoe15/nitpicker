@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { unwrapped, type Context } from '../../security/security-values.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
-import { nameOf } from '../../typed/node-views.mts';
+import { isNothing } from '../../typed/syntax-views.mts';
 import type { ChainScope } from '../chains/chain-libraries.mts';
 import { constInit } from './sources/chunks.mts';
 import { queryScope } from '../query-chains.mts';
@@ -20,12 +20,6 @@ const EXCEPTION =
 function arrayName(context: Context, node: TSESTree.Node): string {
   const text = context.sourceCode.getText(unwrapped(node));
   return text.length > NAME_LENGTH || text.includes('\n') ? 'this array' : text;
-}
-
-function isNothing(node: TSESTree.Node): boolean {
-  return (
-    nameOf(node) === 'undefined' || (node.type === AST_NODE_TYPES.Literal && node.value === null)
-  );
 }
 
 function choicesOf(node: TSESTree.Node | undefined): readonly TSESTree.Node[] | undefined {
