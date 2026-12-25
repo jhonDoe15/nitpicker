@@ -59,6 +59,7 @@ const SILENT = [
   batched('options.size'),
   batched('this.settings.size'),
   collected([PUSH, 'if (pending.length < 8) continue;', WAIT, EMPTY]),
+  collected([PUSH, 'if (pending.length % 8 !== 0) continue;', WAIT, EMPTY]),
   collected([PUSH, 'if (8 > pending.length) { continue; }', WAIT, EMPTY]),
   collected([PUSH_AT, `if (i % 8 === 7) { ${FLUSH} }`], INDEXED),
   collected([PUSH_AT, `if ((i + 1) % 8 === 0) { ${FLUSH} }`], INDEXED),
@@ -82,6 +83,7 @@ const REPORTED_ONCE = [
 ];
 
 const REPORTED_TWICE = [
+  collected([PUSH, `if (urls.length % 8 === 7) { ${FLUSH} }`]),
   collected([PUSH, 'if (done) continue;', WAIT, EMPTY]),
   collected([PUSH_AT, `if ((i - 1) % 8 === 0) { ${FLUSH} }`], INDEXED),
   collected([PUSH, 'if (pending.length < 8) log(url);', WAIT.slice(6), EMPTY]),
