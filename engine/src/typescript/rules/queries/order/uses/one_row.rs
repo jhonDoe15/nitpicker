@@ -1,6 +1,6 @@
 //! `one-row.mts`: the filter of a query compares every column of one unique key of its table with a value, and each
 //! joined table gives one row for it.
-use super::keys::{Fact, Kind, Tables, UniqueKey, comparison_facts, condition_facts, unique_keys};
+use super::keys::{Fact, Kind, Tables, UniqueKey, comparison_facts, condition_facts, id_key, unique_keys};
 use super::{first_argument, named, tables};
 use crate::typescript::rules::queries::chains::{QueryChain, Step};
 use crate::typescript::rules::queries::libraries::QueryScope;
@@ -33,10 +33,6 @@ fn is_fixed(facts: &[Fact], key: &UniqueKey) -> bool {
         && key.only.iter().all(|condition| facts.iter().any(|fact| is_certain(condition, fact)))
 }
 
-fn fixes_id(facts: &[Fact]) -> bool {
-    is_fixed(facts, &UniqueKey { columns: vec!["id".to_string()], only: Vec::new() })
-}
-
 fn where_facts<'s>(tables: &Tables<'_, '_, '_, 's>, step: &Step<'s>) -> Vec<Fact> {
     let arguments = step.call.nodes("arguments");
     if let [column, value] = arguments.as_slice()
@@ -56,8 +52,18 @@ fn column_fact(tables: &Tables, condition: Node) -> Option<Fact> {
     Some(Fact { column: tables.own_column(Some(condition))?, kind: Kind::Value, texts: Vec::new() })
 }
 
+fn is_filter(step: &Step) -> bool {
+    named(step, &["where", "andWhere"])
+}
+
+/// `OUTER_JOIN`: a join that brings back rows which the conditions of the joins before it left out.
+fn is_outer_join(step: &Step) -> bool {
+    let name = step.name.as_deref().unwrap_or_default().to_ascii_lowercase();
+    name.starts_with("right") || name.starts_with("full")
+}
+
 fn step_facts<'s>(tables: &Tables<'_, '_, '_, 's>, step: &Step<'s>, source: &Source<'_, 's>) -> Vec<Fact> {
-    if named(step, &["where", "andWhere"]) {
+    if is_filter(step) {
         return where_facts(tables, step);
     }
     let own = source.join.is_some_and(|join| std::ptr::eq(join, step));
@@ -75,12 +81,13 @@ fn step_facts<'s>(tables: &Tables<'_, '_, '_, 's>, step: &Step<'s>, source: &Sou
 /// `isOneRow`: takes away each table that has one row for the values and for the rows of the tables taken before it.
 fn is_one_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, steps: &[Step<'s>], mut open: Vec<Source<'_, 's>>) -> bool {
     let module = Module { scopes: scope.module.scopes, path, imported: false };
+    let outer = steps.iter().any(is_outer_join);
     while !open.is_empty() {
         let known: Vec<Option<String>> = open.iter().map(|source| source.label.clone()).collect();
         let fixed = open.iter().position(|source| {
             let tables = Tables { module: Some(&scope.module), wanted: source.label.clone(), known: known.clone() };
-            let facts: Vec<Fact> = steps.iter().flat_map(|step| step_facts(&tables, step, source)).collect();
-            fixes_id(&facts) || (!facts.is_empty() && unique_keys(module, source.node).iter().any(|key| is_fixed(&facts, key)))
+            let facts: Vec<Fact> = steps.iter().filter(|step| !outer || is_filter(step)).flat_map(|step| step_facts(&tables, step, source)).collect();
+            !facts.is_empty() && unique_keys(module, source.node).iter().any(|key| is_fixed(&facts, key))
         });
         let Some(fixed) = fixed else { return false };
         open.remove(fixed);
@@ -109,5 +116,5 @@ pub fn chain_fixes_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, chain: &
 /// `optionsFixId`.
 pub fn options_fix_id<'s>(scope: &QueryScope<'_, '_, 's>, filter: Option<Node<'s>>) -> bool {
     let tables = Tables { module: Some(&scope.module), wanted: None, known: Vec::new() };
-    fixes_id(&condition_facts(&tables, filter).facts)
+    is_fixed(&condition_facts(&tables, filter).facts, &id_key())
 }

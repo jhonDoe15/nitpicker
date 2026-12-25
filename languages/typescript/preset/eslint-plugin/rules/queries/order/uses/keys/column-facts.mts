@@ -1,15 +1,16 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { appendAll } from '../../../../../../../../../shared/lists/lists.mts';
 import { stringValue } from '../../../../analysis/constant-resolution.mts';
 import { callName, memberName, unwrapped } from '../../../../security/security-values.mts';
 
-export type MaybeNode = TSESTree.Node | undefined;
+type MaybeNode = TSESTree.Node | undefined;
 export const VALUE = 'value';
-export const LISTED = 'listed';
+export const ONE_OF = 'one-of';
 export const NULL = 'null';
-export const SET = 'set';
+export const NOT_NULL = 'not-null';
 export type Fact = {
   readonly column: string;
-  readonly kind: typeof VALUE | typeof LISTED | typeof NULL | typeof SET;
+  readonly kind: typeof VALUE | typeof ONE_OF | typeof NULL | typeof NOT_NULL;
   readonly texts: readonly string[];
 };
 export type Tables = {
@@ -20,23 +21,28 @@ export type Tables = {
 };
 export type Column = { readonly owner: string | undefined; readonly name: string | undefined };
 
-const COLUMN_CALLS = new Set<string | undefined>(['ref', 'col', 'column', 'raw']);
-const LIST_OPERATORS = new Set<string | undefined>([
-  'Any',
-  'ArrayOverlap',
-  'Between',
-  'ILike',
-  'In',
-  'IsNull',
-  'LessThan',
-  'LessThanOrEqual',
-  'Like',
-  'MoreThan',
-  'MoreThanOrEqual',
-  'Not',
-  'Or',
-  'Raw',
+const NO_VALUE_CALLS = new Set<string | undefined>([
+  'all',
+  'any',
+  'arrayoverlap',
+  'between',
+  'col',
+  'column',
+  'ilike',
+  'in',
+  'isnull',
+  'lessthan',
+  'lessthanorequal',
+  'like',
+  'morethan',
+  'morethanorequal',
+  'not',
+  'or',
+  'raw',
+  'ref',
+  'some',
 ]);
+const SEVERAL_TEXT = /\b(?:all|any|some)\b/iu;
 const COLUMN_TEXT = /^(?:(?<owner>[\w.]+)\.)?(?<name>\w+)$/u;
 const WORD_START = /_+(?<first>[a-z\d])/giu;
 
@@ -67,19 +73,41 @@ export function ownColumn(tables: Tables, node: MaybeNode): string | undefined {
     : undefined;
 }
 
-export function isValue({ textOf, known }: Tables, node: MaybeNode): boolean {
-  const target = unwrapped(node);
+function isOpenColumn({ textOf, known }: Tables, node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.MemberExpression && known.includes(textOf(unwrapped(node.object)))
+  );
+}
+
+function valueParts(node: TSESTree.Node): readonly TSESTree.Node[] | undefined {
+  if (node.type === AST_NODE_TYPES.CallExpression) {
+    return NO_VALUE_CALLS.has(callName(node)?.toLowerCase()) ? undefined : node.arguments;
+  }
+  if (node.type !== AST_NODE_TYPES.TaggedTemplateExpression) {
+    return [];
+  }
+  const { quasis, expressions } = node.quasi;
+  return quasis.some(({ value }) => SEVERAL_TEXT.test(value.raw)) ? undefined : expressions;
+}
+
+export function isValue(tables: Tables, node: MaybeNode): boolean {
+  const target = node && unwrapped(tables.resolve(node));
   if (target === undefined || target.type === AST_NODE_TYPES.ArrayExpression) {
     return false;
   }
-  if (target.type === AST_NODE_TYPES.CallExpression) {
-    const name = callName(target);
-    return !(COLUMN_CALLS.has(name) || LIST_OPERATORS.has(name));
+  const pending: TSESTree.Node[] = [target];
+  for (const current of pending) {
+    const parts = isOpenColumn(tables, current) ? undefined : valueParts(current);
+    if (parts === undefined) {
+      return false;
+    }
+    const resolved = parts.map((part) => unwrapped(tables.resolve(part)));
+    appendAll(
+      pending,
+      resolved.filter((part) => !pending.includes(part)),
+    );
   }
-  return !(
-    target.type === AST_NODE_TYPES.MemberExpression &&
-    known.includes(textOf(unwrapped(target.object)))
-  );
+  return true;
 }
 
 export function valueTexts({ resolve }: Tables, node: MaybeNode): string[] {

@@ -11,16 +11,38 @@ fn pattern(source: &str) -> Regex {
 }
 
 static NAMED_TEXT: LazyLock<Regex> = LazyLock::new(|| pattern(r"^{s}*(?:({w}+)\.)?({w}+){s}*={s}*(?::{w}+|\?|\$[0-9]+|'[^']*'|[0-9]+){s}*$"));
-static OR_TEXT: LazyLock<Regex> = LazyLock::new(|| pattern("(?i){b}or{b}"));
-static AND_TEXT: LazyLock<Regex> = LazyLock::new(|| pattern("(?i){b}and{b}"));
+static UNCLEAR_TEXT: LazyLock<Regex> = LazyLock::new(|| pattern("(?i){b}(?:case|or){b}"));
+static WORD_OR_BRACKET: LazyLock<Regex> = LazyLock::new(|| pattern("(?i)'[^']*'|[()]|{b}(?:and|between){b}"));
 static IN_BRACKETS: LazyLock<Regex> = LazyLock::new(|| pattern(r"^{s}*\(([^()]*)\){s}*$"));
-static SQL_PART: LazyLock<Regex> = LazyLock::new(|| {
-    let column = r#"(?<column>\{[0-9]+\}|"?{w}+"?)"#;
-    let test = r"(?:{s}*=(?<value>[^=].*)|{s}+(?:is{s}+(?<negated>not{s}+)?(?<empty>null)|in{s}*\((?<list>[^()]*)\)))?";
-    pattern(&format!("(?i)^{column}{test}$"))
+static SQL_PART: LazyLock<Regex> = LazyLock::new(|| pattern(r#"^(\{[0-9]+\}|"?{w}+"?)([^0-9A-Za-z_].*)?$"#));
+static SQL_TEST: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(r"(?i)^(?:=(?<value>[^=].*)|is{s}+(?<negated>not{s}+)?(?<empty>null)|in{s}*\((?<list>[^()]*)\))$")
 });
 static SQL_VALUE: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"(?i)^{s}*(?:'(?<text>[^']*)'|(?<plain>true|false|[0-9]+)|\{(?<index>[0-9]+)\})(?:::{w}+)?{s}*$"));
+
+/// `conditionTexts`: the text between the ANDs that stand in no brackets and belong to no BETWEEN.
+fn condition_texts(text: &str) -> Vec<&str> {
+    let (mut depth, mut start, mut range) = (0, 0, false);
+    let mut parts = Vec::new();
+    for found in WORD_OR_BRACKET.find_iter(text) {
+        match found.as_str() {
+            "(" => depth += 1,
+            ")" => depth -= 1,
+            word if depth != 0 || word.starts_with('\'') => {}
+            word => {
+                let between = word.eq_ignore_ascii_case("between");
+                if !between && !range {
+                    parts.push(&text[start..found.start()]);
+                    start = found.end();
+                }
+                range = between;
+            }
+        }
+    }
+    parts.push(&text[start..]);
+    parts
+}
 
 pub struct Parts {
     pub facts: Vec<Fact>,
@@ -61,8 +83,9 @@ impl<'s> Sql<'_, '_, '_, '_, 's> {
     }
 
     fn fact(&self, part: &str) -> Option<Fact> {
-        let found = SQL_PART.captures(part.trim())?;
-        let column = self.column(&found["column"])?;
+        let part = SQL_PART.captures(part.trim())?;
+        let column = self.column(&part[1])?;
+        let found = SQL_TEST.captures(part.get(2).map_or("= true", |test| test.as_str().trim()))?;
         if found.name("empty").is_some() {
             let kind = if found.name("negated").is_some() { Kind::Set } else { Kind::Null };
             return Some(Fact { column, kind, texts: Vec::new() });
@@ -70,7 +93,7 @@ impl<'s> Sql<'_, '_, '_, '_, 's> {
         if let Some(list) = found.name("list") {
             return Some(Fact { column, kind: Kind::Listed, texts: self.list_texts(list.as_str())? });
         }
-        Some(Fact { column, kind: Kind::Value, texts: self.texts(found.name("value").map_or("true", |value| value.as_str()))? })
+        Some(Fact { column, kind: Kind::Value, texts: self.texts(found.name("value")?.as_str())? })
     }
 }
 
@@ -83,21 +106,21 @@ pub fn sql_facts<'s>(tables: &Tables<'_, '_, '_, 's>, template: Node<'s>) -> Par
         .map(|(index, quasi)| if index == 0 { cooked(quasi) } else { format!("{{{}}}{}", index - 1, cooked(quasi)) })
         .collect();
     let text = IN_BRACKETS.captures(&written).map_or(written.as_str(), |found| found.get(1).map_or("", |inner| inner.as_str()));
-    if OR_TEXT.is_match(text) {
+    if UNCLEAR_TEXT.is_match(text) {
         return Parts { facts: Vec::new(), whole: false };
     }
     let sql = Sql { tables, expressions: template.nodes("expressions") };
-    let read: Vec<Option<Fact>> = AND_TEXT.split(text).map(|part| sql.fact(part)).collect();
+    let read: Vec<Option<Fact>> = condition_texts(text).into_iter().map(|part| sql.fact(part)).collect();
     let whole = read.iter().all(Option::is_some);
     Parts { facts: read.into_iter().flatten().collect(), whole }
 }
 
 /// `textFacts`: `u.code = :code AND ...`.
 pub fn text_facts(tables: &Tables, text: &str) -> Vec<Fact> {
-    if OR_TEXT.is_match(text) {
+    if UNCLEAR_TEXT.is_match(text) {
         return Vec::new();
     }
-    let parts = AND_TEXT.split(text).filter_map(|part| NAMED_TEXT.captures(part));
+    let parts = condition_texts(text).into_iter().filter_map(|part| NAMED_TEXT.captures(part));
     let own = parts.filter(|found| is_owned_by(found.get(1).map(|owner| owner.as_str()), tables.wanted.as_deref()));
     own.map(|found| Fact { column: column_key(&found[2]), kind: Kind::Value, texts: Vec::new() }).collect()
 }

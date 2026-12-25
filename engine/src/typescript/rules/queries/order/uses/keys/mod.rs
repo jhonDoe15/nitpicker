@@ -3,20 +3,22 @@ mod drizzle;
 mod filter;
 mod sql;
 
-pub use drizzle::{UniqueKey, unique_keys};
+pub use drizzle::{UniqueKey, id_key, unique_keys};
 pub use filter::{comparison_facts, condition_facts};
 
 use crate::typescript::rules::database::modules::ModuleScope;
+use crate::typescript::rules::queries::order::texts::cooked;
 use crate::typescript::rules::security_values::{call_name, member_name, resolve_constant, string_value, unwrapped};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::{Captures, Regex};
 use std::sync::LazyLock;
 
-const COLUMN_CALLS: [&str; 4] = ["ref", "col", "column", "raw"];
-const LIST_OPERATORS: [&str; 14] = [
-    "Any", "ArrayOverlap", "Between", "ILike", "In", "IsNull", "LessThan", "LessThanOrEqual", "Like", "MoreThan", "MoreThanOrEqual", "Not", "Or", "Raw",
+const NO_VALUE_CALLS: [&str; 19] = [
+    "all", "any", "arrayoverlap", "between", "col", "column", "ilike", "in", "isnull", "lessthan", "lessthanorequal", "like", "morethan", "morethanorequal", "not",
+    "or", "raw", "ref", "some",
 ];
 
+static SEVERAL_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?-u:\b)(?:all|any|some)(?-u:\b)").expect("pattern"));
 static COLUMN_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:([0-9A-Za-z_.]+)\.)?([0-9A-Za-z_]+)$").expect("pattern"));
 static WORD_START: LazyLock<Regex> = LazyLock::new(|| Regex::new("_+([A-Za-z0-9])").expect("pattern"));
 
@@ -58,6 +60,17 @@ fn is_owned_by(owner: Option<&str>, wanted: Option<&str>) -> bool {
     owner.is_none() || wanted.is_none() || owner == wanted
 }
 
+/// `valueParts`: what a value is made of, or nothing for a call or SQL text that stands for a column or several values.
+fn value_parts(node: Node) -> Option<Vec<Node>> {
+    if node.is("CallExpression") {
+        let several = call_name(node).is_some_and(|name| NO_VALUE_CALLS.contains(&name.to_ascii_lowercase().as_str()));
+        return if several { None } else { Some(node.nodes("arguments")) };
+    }
+    let Some(template) = node.node("quasi").filter(|_| node.is("TaggedTemplateExpression")) else { return Some(Vec::new()) };
+    let several = template.nodes("quasis").into_iter().any(|quasi| SEVERAL_TEXT.is_match(&cooked(quasi)));
+    if several { None } else { Some(template.nodes("expressions")) }
+}
+
 impl<'s> Tables<'_, '_, '_, 's> {
     fn resolved(&self, node: Node<'s>) -> Node<'s> {
         unwrapped(self.module.and_then(|module| resolve_constant(module.scopes, Some(node))).unwrap_or(node))
@@ -82,13 +95,26 @@ impl<'s> Tables<'_, '_, '_, 's> {
         column.name.filter(|_| is_owned_by(column.owner.as_deref(), self.wanted.as_deref())).map(|name| column_key(&name))
     }
 
-    fn is_value(&self, node: Option<Node>) -> bool {
-        let Some(target) = node.map(unwrapped).filter(|target| !target.is("ArrayExpression")) else { return false };
-        if target.is("CallExpression") {
-            return call_name(target).is_none_or(|name| !COLUMN_CALLS.contains(&name.as_str()) && !LIST_OPERATORS.contains(&name.as_str()));
+    fn is_open_column(&self, node: Node) -> bool {
+        let owner = node.node("object").filter(|_| node.is("MemberExpression")).and_then(|object| self.source(object));
+        owner.is_some() && self.known.contains(&owner)
+    }
+
+    /// `isValue`: one value, which reads no column of a table that can still give several rows.
+    fn is_value(&self, node: Option<Node<'s>>) -> bool {
+        let Some(target) = node.map(|node| self.resolved(node)).filter(|target| !target.is("ArrayExpression")) else { return false };
+        let mut pending = vec![target];
+        let mut next = 0;
+        while let Some(current) = pending.get(next).copied() {
+            next += 1;
+            let Some(parts) = value_parts(current).filter(|_| !self.is_open_column(current)) else { return false };
+            for part in parts.into_iter().map(|part| self.resolved(part)) {
+                if !pending.contains(&part) {
+                    pending.push(part);
+                }
+            }
         }
-        let owner = target.node("object").filter(|_| target.is("MemberExpression")).and_then(|object| self.source(object));
-        owner.is_none() || !self.known.contains(&owner)
+        true
     }
 
     fn value_texts(&self, node: Option<Node<'s>>) -> Vec<String> {

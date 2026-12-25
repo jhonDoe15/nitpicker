@@ -31,6 +31,11 @@ typescriptRuleTester().run('no-unordered-query: one row by a unique key', rule, 
     invite('and(eq(invites.code, id), n ? eq(invites.email, n) : undefined)'),
     invite('inArray(invites.code, [id])'),
     invite('sql`${invites.code} = ${id}`'),
+    invite('eq(invites.code, sql`lower(${id})`)'),
+    invite('eq(invites.code, String(other.code))'),
+    invite('sql`${invites.slot} between 1 and 3 and ${invites.code} = ${id}`'),
+    invite("sql`${invites.email} = '(' and ${invites.code} = ${id}`"),
+    invite('sql`${invites.code} = ${id} and (${invites.slot} > 1 and ${invites.slot} < 4)`'),
     invite('and(sql`${invites.teamId} = ${id} AND ${invites.slot} = 4`)'),
     query(TABLES, 'db.select().from(teams).where(eq(teams.slug, id)).limit(1).for("update")'),
   ],
@@ -48,6 +53,25 @@ typescriptRuleTester().run('no-unordered-query: one row by a unique key', rule, 
     many('inArray(invites.code, [...id])'),
     many('inArray(invites.code, id)'),
     many('inArray(other, [id])'),
+    many('eq(invites.code, sql`any(${id})`)'),
+    many('eq(invites.code, sql<string>`SOME(${id})`)'),
+    many('sql`${invites.code} = ${sql`any(${id})`}`'),
+    many('eq(invites.code, any(id))'),
+    many('eq(invites.code, sql`${invites.email}`)'),
+    many('eq(invites.code, lower(invites.email))'),
+    many("sql`not (${invites.slot} = 1 and ${invites.code} = ${id} and ${invites.email} = 'x')`"),
+    many('sql`exists (select 1 from m where m.a = 1 and ${invites.code} = ${id} and m.b = 2)`'),
+    many(
+      "sql`(${invites.email} = 'x' and ${invites.code} = ${id} and ${invites.slot} = 1) is not true`",
+    ),
+    many('sql`case when ${n} and ${invites.code} = ${id} and ${n} then true end`'),
+    {
+      code: query(
+        `${TABLES}\nconst codes = sql\`any(\${other})\`;`,
+        on('invites', 'eq(invites.code, codes)'),
+      ),
+      errors: page('limit(1)'),
+    },
     many('inArray(invites.code, [id, , n])'),
     many('isNull(other)'),
     many('sql`${invites.code} = ${invites.email}`'),
@@ -62,6 +86,27 @@ typescriptRuleTester().run('no-unordered-query: one row by a unique key', rule, 
       errors: page('limit(2)'),
     },
   ],
+});
+
+const KEPT = `${IMPORTS}
+const versions = pgTable('versions', { id: text('id'), version: integer('version') },
+  (t) => [primaryKey({ columns: [t.id, t.version] })]);
+const imports = pgTable('imports', { id: text('id'), source: text('source').primaryKey() }, (t) => [index().on(t.id)]);
+const notes = pgTable('notes', { id: idColumn(), slug: text('slug').unique() });
+const files = pgTable('files', { id: text('id').unique(), path: text('path').primaryKey() });`;
+
+typescriptRuleTester().run('no-unordered-query: an id that is or is not the key', rule, {
+  valid: [
+    query(KEPT, on('versions', 'and(eq(versions.id, id), eq(versions.version, n))')),
+    query(KEPT, on('notes', 'eq(notes.id, id)')),
+    query(KEPT, on('files', 'eq(files.id, id)')),
+    query(KEPT, on('unknown', 'eq(unknown.id, id)')),
+  ],
+  invalid: [
+    on('versions', 'eq(versions.id, id)'),
+    on('imports', 'eq(imports.id, id)'),
+    'db.select().from(notes).innerJoin(imports, eq(imports.id, notes.slug)).where(eq(notes.id, id)).limit(1)',
+  ].map((body) => ({ code: query(KEPT, body), errors: page('limit(1)') })),
 });
 
 const columns = `{ key: integer('key'), team: text('team'), slot: integer('slot'), status: text('status'), deletedAt: text('deleted_at'), on: text('on') }`;
@@ -217,6 +262,12 @@ typescriptRuleTester().run('no-unordered-query: one row through joins', rule, {
       'db.select().from(teams).innerJoin(invites, eq(invites.teamId, teams.id)).where(eq(teams.slug, id)).limit(1)',
     ),
     query(TABLES, 'db.select().from(teams).crossJoin(invites).where(eq(teams.slug, id)).limit(1)'),
+    ...['rightJoin', 'fullJoin'].map((join) =>
+      query(
+        TABLES,
+        `db.select().from(teams).innerJoin(invites, and(eq(teams.id, id), eq(invites.code, n))).${join}(other, eq(other.id, id)).limit(1)`,
+      ),
+    ),
     query(
       "import { Kysely } from 'kysely';",
       'db.selectFrom("a").selectAll().innerJoin("b", "id", "a.b_id").where("a.id", "=", id).limit(1)',

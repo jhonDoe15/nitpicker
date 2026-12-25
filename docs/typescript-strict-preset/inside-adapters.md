@@ -164,6 +164,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   over several. The filter has to compare every column of one key with a value. An index with
   `.where(...)` counts only when the filter repeats that condition (`isNull`, `isNotNull`, `eq` or
   `inArray` with constants, or the same as SQL text), and each joined table has to give one row too.
+  `id` counts as a key unless the declaration states another primary key.
   The unique columns of a Prisma schema or a TypeORM entity are not read. A chain
   that goes through `$call`, `$if`, `modify` or `$dynamic`, or a builder passed to another
   function, is not checked. Order on a unique key, or add a tie-breaker after a non-unique

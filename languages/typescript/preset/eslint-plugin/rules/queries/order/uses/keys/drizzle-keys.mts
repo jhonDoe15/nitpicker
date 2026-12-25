@@ -10,15 +10,18 @@ import {
 } from '../../../../security/security-values.mts';
 import { chainOf, nameOf } from '../../../../typed/node-views.mts';
 import { soleReturnedValue } from '../../../../typed/syntax-views.mts';
-import { columnKey, type Fact, type MaybeNode, type Tables } from './column-facts.mts';
+import { columnKey, type Fact, type Tables } from './column-facts.mts';
 import { conditionFacts } from './filter-facts.mts';
 
+type MaybeNode = TSESTree.Node | undefined;
 export type UniqueKey = {
   readonly columns: readonly string[];
   readonly only: readonly Fact[];
+  readonly isPrimary: boolean;
 };
 type Named = { readonly name: string | undefined; readonly call: TSESTree.CallExpression };
 
+export const ID_KEY: UniqueKey = { columns: ['id'], only: [], isPrimary: false };
 const PRIMARY_KEY = 'primaryKey';
 const UNIQUE_COLUMN = new Set<string | undefined>([PRIMARY_KEY, 'unique']);
 const UNIQUE_BUILDERS = new Set<string | undefined>(['uniqueIndex', 'unique']);
@@ -56,7 +59,9 @@ function columnName(node: TSESTree.Node): string | undefined {
 
 function keyOf(nodes: readonly TSESTree.Node[], only: readonly Fact[] = []): UniqueKey[] {
   const columns = nodes.map(columnName).filter((name) => name !== undefined);
-  return columns.length === nodes.length && columns.length > 0 ? [{ columns, only }] : [];
+  return columns.length === nodes.length && columns.length > 0
+    ? [{ columns, only, isPrimary: false }]
+    : [];
 }
 
 function objectAt(node: MaybeNode): TSESTree.Property[] {
@@ -78,16 +83,17 @@ function listAt(node: MaybeNode): TSESTree.Node[] {
 function columnKeys(columns: MaybeNode): UniqueKey[] {
   return objectAt(columns).flatMap((property) => {
     const name = staticKey(property);
-    return name !== undefined &&
-      callsOf(property.value).some((call) => UNIQUE_COLUMN.has(call.name))
-      ? [{ columns: [columnKey(name)], only: [] }]
+    const calls = callsOf(property.value).map((call) => call.name);
+    return name !== undefined && calls.some((call) => UNIQUE_COLUMN.has(call))
+      ? [{ columns: [columnKey(name)], only: [], isPrimary: calls.includes(PRIMARY_KEY) }]
       : [];
   });
 }
 
 function primaryKey({ arguments: args }: TSESTree.CallExpression): UniqueKey[] {
   const listed = objectAt(args[0]).find((property) => staticKey(property) === 'columns');
-  return keyOf(listed === undefined ? args : listAt(listed.value));
+  const [key] = keyOf(listed === undefined ? args : listAt(listed.value));
+  return key === undefined ? [] : [{ ...key, isPrimary: true }];
 }
 
 function argumentsOf(calls: readonly Named[], wanted: string): TSESTree.Node[] {
@@ -137,5 +143,6 @@ export function uniqueKeys(context: Context, table: MaybeNode): UniqueKey[] {
   const place = target && valueAt(context, target);
   const aliased = place && aliasedTable(context, place);
   const declared = calledAt(aliased === undefined ? place : valueAt(context, aliased));
-  return declared === undefined ? [] : declaredKeys(declared);
+  const keys = declared === undefined ? [] : declaredKeys(declared);
+  return keys.some(({ isPrimary }) => isPrimary) ? keys : [ID_KEY, ...keys];
 }

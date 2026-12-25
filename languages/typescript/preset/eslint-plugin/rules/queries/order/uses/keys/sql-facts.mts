@@ -3,10 +3,10 @@ import {
   columnKey,
   isOwnedBy,
   isValue,
-  LISTED,
+  ONE_OF,
   NULL,
   ownColumn,
-  SET,
+  NOT_NULL,
   VALUE,
   valueTexts,
   type Fact,
@@ -18,20 +18,49 @@ type Sql = { readonly tables: Tables; readonly expressions: readonly TSESTree.No
 type Compared = { readonly list: string | undefined; readonly value: string | undefined };
 
 const NAMED_TEXT = /^\s*(?:(?<owner>\w+)\.)?(?<name>\w+)\s*=\s*(?::\w+|\?|\$\d+|'[^']*'|\d+)\s*$/u;
-const OR_TEXT = /\bor\b/iu;
-const AND_TEXT = /\band\b/iu;
+const UNCLEAR_TEXT = /\b(?:case|or)\b/iu;
+const WORD_OR_BRACKET = /'[^']*'|[()]|\b(?:and|between)\b/giu;
+const AND_LENGTH = 3;
 const IN_BRACKETS = /^\s*\((?<inner>[^()]*)\)\s*$/u;
-const SQL_PART =
-  /^(?<column>\{\d+\}|"?\w+"?)(?:\s*=(?<value>[^=].*)|\s+(?:is\s+(?<negated>not\s+)?(?<empty>null)|in\s*\((?<list>[^()]*)\)))?$/isu;
+const SQL_PART = /^(?<column>\{\d+\}|"?\w+"?)(?<test>\W.*)?$/su;
+const SQL_TEST =
+  /^(?:=(?<value>[^=].*)|is\s+(?<negated>not\s+)?(?<empty>null)|in\s*\((?<list>[^()]*)\))$/isu;
 const SQL_VALUE =
   /^\s*(?:'(?<text>[^']*)'|(?<plain>true|false|\d+)|\{(?<index>\d+)\})(?:::\w+)?\s*$/iu;
 const EXPRESSION = /^\{(?<index>\d+)\}$/u;
 
+type Split = {
+  readonly depth: number;
+  readonly isRange: boolean;
+  readonly ends: readonly number[];
+};
+
+function afterToken(split: Split, token: string, index: number): Split {
+  const { depth, isRange, ends } = split;
+  if (token === '(' || token === ')') {
+    return { ...split, depth: depth + (token === '(' ? 1 : -1) };
+  }
+  if (depth !== 0 || token.startsWith("'")) {
+    return split;
+  }
+  const isBetween = token.toLowerCase() === 'between';
+  return { depth, isRange: isBetween, ends: isBetween || isRange ? ends : [...ends, index] };
+}
+
+function conditionTexts(text: string): string[] {
+  let split: Split = { depth: 0, isRange: false, ends: [] };
+  for (const found of text.matchAll(WORD_OR_BRACKET)) {
+    split = afterToken(split, found[0], found.index);
+  }
+  const starts = [0, ...split.ends.map((end) => end + AND_LENGTH)];
+  return starts.map((start, index) => text.slice(start, split.ends[index]));
+}
+
 export function textFacts({ wanted }: Tables, text: string): Fact[] {
-  if (OR_TEXT.test(text)) {
+  if (UNCLEAR_TEXT.test(text)) {
     return [];
   }
-  return text.split(AND_TEXT).flatMap((part): Fact[] => {
+  return conditionTexts(text).flatMap((part): Fact[] => {
     const found = NAMED_TEXT.exec(part)?.groups;
     return found?.['name'] !== undefined && isOwnedBy(found['owner'], wanted)
       ? [{ column: columnKey(found['name']), kind: VALUE, texts: [] }]
@@ -65,19 +94,25 @@ function listTexts(sql: Sql, list: string): readonly string[] | undefined {
 }
 
 function comparedFact(sql: Sql, column: string, { list, value }: Compared): Fact | undefined {
-  const texts = list === undefined ? textsOf(sql, value ?? 'true') : listTexts(sql, list);
-  return texts && { column, kind: list === undefined ? VALUE : LISTED, texts };
+  const isList = list !== undefined;
+  const texts = isList ? listTexts(sql, list) : textsOf(sql, value ?? '');
+  return texts && { column, kind: isList ? ONE_OF : VALUE, texts };
+}
+
+function testedFact(sql: Sql, column: string, test: string): Fact | undefined {
+  const { empty, negated, list, value } = SQL_TEST.exec(test)?.groups ?? {};
+  return empty === undefined
+    ? comparedFact(sql, column, { list, value })
+    : { column, kind: negated === undefined ? NULL : NOT_NULL, texts: [] };
 }
 
 function partFact(sql: Sql, part: string): Fact | undefined {
-  const { column: written, empty, negated, list, value } = SQL_PART.exec(part.trim())?.groups ?? {};
+  const found = SQL_PART.exec(part.trim())?.groups;
+  const written = found?.['column'];
   const column = written === undefined ? undefined : columnIn(sql, written);
-  if (column === undefined) {
-    return undefined;
-  }
-  return empty === undefined
-    ? comparedFact(sql, column, { list, value })
-    : { column, kind: negated === undefined ? NULL : SET, texts: [] };
+  return column === undefined
+    ? undefined
+    : testedFact(sql, column, (found?.['test'] ?? '= true').trim());
 }
 
 export function sqlFacts(tables: Tables, { quasis, expressions }: TSESTree.TemplateLiteral): Parts {
@@ -85,10 +120,10 @@ export function sqlFacts(tables: Tables, { quasis, expressions }: TSESTree.Templ
     .map(({ value }) => String(value.cooked))
     .reduce((text, next, index) => `${text}{${String(index - 1)}}${next}`);
   const text = IN_BRACKETS.exec(written)?.groups?.['inner'] ?? written;
-  if (OR_TEXT.test(text)) {
+  if (UNCLEAR_TEXT.test(text)) {
     return { facts: [], isWhole: false };
   }
-  const read = text.split(AND_TEXT).map((part) => partFact({ tables, expressions }, part));
+  const read = conditionTexts(text).map((part) => partFact({ tables, expressions }, part));
   const facts = read.filter((fact) => fact !== undefined);
   return { facts, isWhole: facts.length === read.length };
 }

@@ -8,19 +8,19 @@ import { soleReturnedValue } from '../../../../typed/syntax-views.mts';
 import {
   columnKey,
   isValue,
-  LISTED,
+  ONE_OF,
   NULL,
   ownColumn,
-  SET,
+  NOT_NULL,
   VALUE,
   valueFact,
   valueTexts,
   type Fact,
-  type MaybeNode,
   type Tables,
 } from './column-facts.mts';
 import { sqlFacts, textFacts } from './sql-facts.mts';
 
+type MaybeNode = TSESTree.Node | undefined;
 type Reading = {
   readonly facts: readonly Fact[];
   readonly parts: readonly TSESTree.Node[];
@@ -29,9 +29,9 @@ type Reading = {
 export type Conditions = { readonly facts: readonly Fact[]; readonly isWhole: boolean };
 
 const EQUAL_KEYS = new Set<string | undefined>(['equals', '$eq', 'eq']);
-const NULL_CALLS = new Map<string | undefined, typeof NULL | typeof SET>([
+const NULL_CALLS = new Map<string | undefined, typeof NULL | typeof NOT_NULL>([
   ['isNull', NULL],
-  ['isNotNull', SET],
+  ['isNotNull', NOT_NULL],
 ]);
 const COMPARISON_SIZE = 3;
 const EQUAL_SIGN = /^={1,2}$/u;
@@ -76,7 +76,7 @@ function listFacts(tables: Tables, [column, list]: readonly TSESTree.Node[]): Fa
   if (only && only.type !== AST_NODE_TYPES.SpreadElement) {
     return valueFact(tables, column, only);
   }
-  return [{ column: name, kind: LISTED, texts: allTexts(tables, target) }];
+  return [{ column: name, kind: ONE_OF, texts: allTexts(tables, target) }];
 }
 
 function namedFacts(tables: Tables, call: TSESTree.CallExpression): Fact[] {

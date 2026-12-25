@@ -19,6 +19,12 @@ const DECLARED: Tables = Tables { module: None, wanted: None, known: Vec::new() 
 pub struct UniqueKey {
     pub columns: Vec<String>,
     pub only: Vec<Fact>,
+    pub primary: bool,
+}
+
+/// `ID_KEY`: the key that a table has unless its declaration states another primary key.
+pub fn id_key() -> UniqueKey {
+    UniqueKey { columns: vec!["id".to_string()], only: Vec::new(), primary: false }
 }
 
 type FileKeys = Arc<HashMap<String, Vec<UniqueKey>>>;
@@ -55,7 +61,7 @@ fn column_name(node: Node) -> Option<String> {
 
 fn key_of(nodes: &[Node], only: Vec<Fact>) -> Option<UniqueKey> {
     let columns: Vec<String> = nodes.iter().map(|node| column_name(*node)).collect::<Option<_>>()?;
-    if columns.is_empty() { None } else { Some(UniqueKey { columns, only }) }
+    if columns.is_empty() { None } else { Some(UniqueKey { columns, only, primary: false }) }
 }
 
 /// The nodes in a literal, or in the literal that a callback returns.
@@ -73,17 +79,19 @@ fn list_at(node: Option<Node>) -> Vec<Node> {
     literal_nodes(node, "ArrayExpression", "elements")
 }
 
-fn column_keys(columns: Option<Node>) -> Vec<UniqueKey> {
-    let is_unique = |property: &Node| property.node("value").is_some_and(|value| calls_of(value).iter().any(|(name, _)| is_named(name.as_deref(), &UNIQUE_COLUMN)));
-    let named = object_at(columns).into_iter().filter(is_unique).filter_map(static_key);
-    named.map(|name| UniqueKey { columns: vec![column_key(&name)], only: Vec::new() }).collect()
+fn column_key_of(property: Node) -> Option<UniqueKey> {
+    let calls = calls_of(property.node("value")?);
+    let has = |names: &[&str]| calls.iter().any(|(name, _)| is_named(name.as_deref(), names));
+    let name = static_key(property).filter(|_| has(&UNIQUE_COLUMN))?;
+    Some(UniqueKey { columns: vec![column_key(&name)], only: Vec::new(), primary: has(&[PRIMARY_KEY]) })
 }
 
 fn primary_key(call: Node) -> Option<UniqueKey> {
     let arguments = call.nodes("arguments");
     let mut options = object_at(arguments.first().copied()).into_iter();
     let listed = options.find(|property| static_key(*property).as_deref() == Some("columns"));
-    key_of(&listed.map_or(arguments, |listed| list_at(listed.node("value"))), Vec::new())
+    let key = key_of(&listed.map_or(arguments, |listed| list_at(listed.node("value"))), Vec::new())?;
+    Some(UniqueKey { primary: true, ..key })
 }
 
 fn unique_key(calls: &[(Option<String>, Node)]) -> Option<UniqueKey> {
@@ -114,7 +122,7 @@ fn declared_keys(table: Node) -> Vec<UniqueKey> {
     }
     let named = object_at(argument(2)).into_iter().filter_map(|property| property.node("value"));
     let entries = list_at(argument(2)).into_iter().chain(named).filter_map(entry_key);
-    column_keys(argument(1)).into_iter().chain(entries).collect()
+    object_at(argument(1)).into_iter().filter_map(column_key_of).chain(entries).collect()
 }
 
 fn read_keys(module: Module, table: Node, follow_alias: bool) -> Vec<UniqueKey> {
@@ -148,5 +156,9 @@ fn table_keys(module: Module, table: Node, follow_alias: bool) -> Vec<UniqueKey>
 
 /// `uniqueKeys`.
 pub fn unique_keys(module: Module, table: Option<Node>) -> Vec<UniqueKey> {
-    table.map(|table| table_keys(module, unwrapped(table), true)).unwrap_or_default()
+    let mut keys = table.map(|table| table_keys(module, unwrapped(table), true)).unwrap_or_default();
+    if !keys.iter().any(|key| key.primary) {
+        keys.push(id_key());
+    }
+    keys
 }

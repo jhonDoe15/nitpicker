@@ -7,17 +7,17 @@ import {
   columnOf,
   NULL,
   ownColumn,
-  SET,
+  NOT_NULL,
   VALUE,
   valueFact,
   type Fact,
-  type MaybeNode,
   type Tables,
 } from './keys/column-facts.mts';
-import { uniqueKeys, type UniqueKey } from './keys/drizzle-keys.mts';
+import { ID_KEY, uniqueKeys, type UniqueKey } from './keys/drizzle-keys.mts';
 import { comparisonFacts, conditionFacts } from './keys/filter-facts.mts';
 import { queriedNode, tableLabel } from './table-names.mts';
 
+type MaybeNode = TSESTree.Node | undefined;
 type Source = {
   readonly label: string | undefined;
   readonly node: MaybeNode;
@@ -28,8 +28,8 @@ type Chain = { readonly steps: readonly Step[]; readonly root: TSESTree.Node | u
 const WHERE_STEPS = new Set<string | undefined>(['where', 'andWhere']);
 const INNER_JOINS = new Set<string | undefined>(['join', 'innerJoin']);
 const JOIN_STEP = /join/iu;
+const OUTER_JOIN = /^(?:right|full)/iu;
 const ALTERNATIVE_STEP = /^(?:or(?!der)|union|intersect|except)/u;
-const ID_KEY: UniqueKey = { columns: ['id'], only: [] };
 
 function tablesOf(
   context: Context,
@@ -52,7 +52,7 @@ function isCertain(condition: Fact, { column, kind, texts }: Fact): boolean {
     return condition.kind === kind;
   }
   return (
-    condition.kind === SET ||
+    condition.kind === NOT_NULL ||
     (texts.length > 0 && texts.every((text) => condition.texts.includes(text)))
   );
 }
@@ -65,8 +65,7 @@ function isFixedBy(facts: readonly Fact[]): (key: UniqueKey) => boolean {
 }
 
 function fixesRow(context: Context, table: MaybeNode, facts: readonly Fact[]): boolean {
-  const isFixed = isFixedBy(facts);
-  return isFixed(ID_KEY) || (facts.length > 0 && uniqueKeys(context, table).some(isFixed));
+  return facts.length > 0 && uniqueKeys(context, table).some(isFixedBy(facts));
 }
 
 function whereFacts(tables: Tables, { call }: Step): readonly Fact[] {
@@ -95,6 +94,11 @@ function stepFacts(tables: Tables, step: Step, { join }: Source): readonly Fact[
       ? columnFacts(tables, condition)
       : conditionFacts(tables, condition).facts,
   );
+}
+
+function certainSteps(steps: readonly Step[]): readonly Step[] {
+  const isOuter = steps.some(({ name }) => matches(OUTER_JOIN, name));
+  return isOuter ? steps.filter(({ name }) => WHERE_STEPS.has(name)) : steps;
 }
 
 type Query = { readonly context: Context; readonly steps: readonly Step[] };
@@ -134,7 +138,7 @@ export function chainFixesRow(context: Context, { steps, root }: Chain): boolean
   return (
     !steps.some(({ name }) => matches(ALTERNATIVE_STEP, name)) &&
     joins.every(({ label }) => label !== undefined) &&
-    isOneRow({ context, steps }, [queried, ...joins])
+    isOneRow({ context, steps: certainSteps(steps) }, [queried, ...joins])
   );
 }
 
