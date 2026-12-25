@@ -211,14 +211,19 @@ function matchesDoNotFollow(resolution: Record<string, unknown>, request: FileRe
   return patternMatches(doNotFollow, resolution['resolved'], request) || byType;
 }
 
+type NamedImport = { readonly module: string; readonly dynamic: boolean };
+
+function importKey({ module, dynamic }: NamedImport): string {
+  return `${String(dynamic)}\0${module}`;
+}
+
 function preCompilationMarked(
   dependencies: readonly ExtractedDependency[],
-  kept: readonly { readonly module: string; readonly dynamic: boolean }[],
+  kept: readonly NamedImport[],
 ): Dependency[] {
+  const keptKeys = new Set(kept.map(importKey));
   return dependencies.map((dependency) =>
-    kept.some(
-      ({ module, dynamic }) => module === dependency.module && dynamic === dependency.dynamic,
-    )
+    keptKeys.has(importKey(dependency))
       ? { ...dependency, preCompilationOnly: false }
       : {
           ...dependency,

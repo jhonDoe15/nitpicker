@@ -55,10 +55,13 @@ function chainBounds(chain: string): Bounds[] {
 
 export function schemaObjectFacts(file: string, source: string): Fact[] {
   const text = blankComments(source);
-  return [...text.matchAll(OBJECT)].flatMap((object) => {
-    const open = object.index + object[0].length - 1;
-    const body = text.slice(open + 1, closingIndex(text, open));
-    return splitTopLevel(body).flatMap(({ text: property, offset }) => {
+  return [...text.matchAll(OBJECT)]
+    .flatMap((object) => {
+      const open = object.index + object[0].length - 1;
+      const body = text.slice(open + 1, closingIndex(text, open));
+      return splitTopLevel(body).map((part) => ({ ...part, object, start: open + 1 }));
+    })
+    .flatMap(({ text: property, offset, object, start }) => {
       const field = PROPERTY.exec(property);
       if (field === null) {
         return [];
@@ -72,12 +75,11 @@ export function schemaObjectFacts(file: string, source: string): Fact[] {
               fieldNames: [field[1]],
               label: `${textOf(object[1])}.${textOf(field[1])}`,
               file,
-              line: lineAt(text, open + 1 + offset + property.search(/\S/u)),
+              line: lineAt(text, start + offset + property.search(/\S/u)),
               style: 'schema',
               bounds,
             }),
           ]
         : [];
     });
-  });
 }

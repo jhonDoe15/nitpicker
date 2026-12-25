@@ -75,10 +75,12 @@ export function lockOrderFindings(
   { finding, declaredIn = files }: RuleOptions,
 ): ReviewFinding[] {
   const view = classView(declaredIn);
-  return files.flatMap((file) => {
-    const sites = sitesOf(file, view);
-    return sites.flatMap((entry) => {
-      const found = inversion(entry, sites);
+  return files
+    .flatMap((file) => {
+      const sites = sitesOf(file, view);
+      return sites.map((entry) => ({ file, entry, found: inversion(entry, sites) }));
+    })
+    .flatMap(({ file, entry, found }) => {
       if (found === undefined) {
         return [];
       }
@@ -93,5 +95,4 @@ export function lockOrderFindings(
         }),
       ];
     });
-  });
 }

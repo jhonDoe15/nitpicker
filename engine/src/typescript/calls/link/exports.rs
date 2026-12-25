@@ -1,11 +1,12 @@
+use super::installed::Installed;
 use crate::typescript::calls::Request;
 use crate::typescript::calls::scan::Scanned;
 use crate::typescript::context::module::Export;
-use crate::typescript::resolve::{Modules, is_builtin};
+use crate::typescript::resolve::Modules;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 #[derive(Clone)]
 pub enum Target {
@@ -19,6 +20,7 @@ pub struct Project<'p> {
     pub files: &'p [Scanned],
     pub at: HashMap<&'p str, usize>,
     targets: RefCell<HashMap<(usize, String), Target>>,
+    pub(super) installed: Installed,
     exports: Vec<BTreeMap<String, (usize, String)>>,
     spaces: Vec<BTreeMap<String, Vec<usize>>>,
     /// The names the project's own manifests give, with their folders. A registry package of the same name is another one.
@@ -28,29 +30,6 @@ pub struct Project<'p> {
 pub fn package_of(source: &str) -> String {
     let parts = if source.starts_with('@') { 2 } else { 1 };
     source.split('/').take(parts).collect::<Vec<_>>().join("/")
-}
-
-fn declares(manifest: &Path, name: &str) -> bool {
-    let Ok(text) = std::fs::read_to_string(manifest) else { return false };
-    let Ok(manifest) = serde_json::from_str::<Value>(&text) else { return false };
-    ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
-        .iter()
-        .any(|kind| manifest[kind].get(name).is_some_and(|version| !local_version(version)))
-}
-
-/// Whether a dependency is another folder of the project, whose calls are not those of a library.
-fn local_version(version: &Value) -> bool {
-    let version = version.as_str().unwrap_or_default();
-    ["workspace:", "file:", "link:", "portal:"].iter().any(|scheme| version.starts_with(scheme))
-}
-
-pub(super) fn installed(source: &str, containing: &Path) -> bool {
-    let name = package_of(source);
-    let outside = |found: PathBuf| found.components().any(|part| part.as_os_str() == "node_modules");
-    is_builtin(source)
-        || containing.ancestors().skip(1).any(|folder| {
-            folder.join("node_modules").join(&name).canonicalize().is_ok_and(outside) || declares(&folder.join("package.json"), &name)
-        })
 }
 
 fn own_names(project: &Path, files: &[Scanned]) -> HashMap<String, String> {
@@ -75,6 +54,7 @@ impl<'p> Project<'p> {
             files,
             at: files.iter().enumerate().map(|(at, file)| (file.file.as_str(), at)).collect(),
             targets: RefCell::new(HashMap::new()),
+            installed: Installed::default(),
             exports: vec![BTreeMap::new(); files.len()],
             spaces: vec![BTreeMap::new(); files.len()],
             own: own_names(request.project, files),
@@ -104,7 +84,7 @@ impl<'p> Project<'p> {
             return if source == name && !entries.is_empty() { Target::Project(entries) } else { Target::Unknown };
         }
         let local = source.starts_with('.') || source.starts_with('/');
-        if !local && !self.own.contains_key(&name) && installed(source, &containing) { Target::Library } else { Target::Unknown }
+        if !local && !self.own.contains_key(&name) && self.installed.holds(source, &containing) { Target::Library } else { Target::Unknown }
     }
 
     pub fn target(&self, from: usize, source: &str) -> Target {
