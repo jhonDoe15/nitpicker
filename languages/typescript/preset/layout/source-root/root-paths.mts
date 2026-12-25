@@ -116,3 +116,19 @@ export function pathBelowRoot(roots: readonly string[], file: string): string {
   const root = rootOf(roots, file);
   return root === undefined ? file : relativeToRoot(file, root);
 }
+
+export function isInRootFolder(
+  file: string,
+  {
+    roots,
+    folder,
+    cwd = process.cwd(),
+  }: { roots: readonly string[]; folder: string; cwd?: string },
+): boolean {
+  const normalized = file.replaceAll('\\', '/');
+  return roots.some((root) =>
+    isProjectRoot(root)
+      ? path.resolve(cwd, file).startsWith(`${path.resolve(cwd, folder)}${path.sep}`)
+      : normalized.includes(`/${root}/${folder}/`),
+  );
+}

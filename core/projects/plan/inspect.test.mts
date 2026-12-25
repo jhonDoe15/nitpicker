@@ -150,6 +150,11 @@ describe('inspectRepository', () => {
       ['test', { sourceRoots: ['.'], testRoots: ['.'] }],
       ['tests/js', { sourceRoots: ['.'], testRoots: ['.'] }],
     ]);
+    expect(found.projects.map(({ configError }) => configError)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 
   it('keeps the layout settings a project entry declares next to the derived source roots', () => {

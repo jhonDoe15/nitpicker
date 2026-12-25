@@ -1,3 +1,4 @@
+import { isInRootFolder } from '../../../layout/source-root/root-paths.mts';
 import { readFileSync, statSync } from 'node:fs';
 import { vocabularyOf } from '../../rules/runner-apis/runner-option.mts';
 import { readLayout } from '../../rules/typed/policy-views.mts';
@@ -32,8 +33,7 @@ function optionJson(options: readonly unknown[], name: string): string {
 }
 
 function isIntegrationTest(filename: string): boolean {
-  const normalized = filename.replaceAll('\\', '/');
-  return readLayout().testRoots.some((root) => normalized.includes(`/${root}/integration/`));
+  return isInRootFolder(filename, { roots: readLayout().testRoots, folder: 'integration' });
 }
 
 function containerFixtureFact(filename: string): Record<string, string> {

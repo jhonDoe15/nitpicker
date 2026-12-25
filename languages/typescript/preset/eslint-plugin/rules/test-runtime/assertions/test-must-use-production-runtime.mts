@@ -11,6 +11,7 @@ import {
 import { isBrowserEndToEndTest } from '../../analysis/test-code-analysis.mts';
 import { perLayout, readLayout } from '../../typed/policy-views.mts';
 import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
+import { isInRootFolder, isProjectRoot } from '../../../../layout/source-root/root-paths.mts';
 import { RUNNER_OPTION_PROPERTY, vocabularyOf } from '../../runner-apis/runner-option.mts';
 import { resolvesToPackageProduction } from './production-targets/package-production.mts';
 
@@ -39,10 +40,11 @@ const statementSources: (statement: TSESTree.Node) => string[] = untypedStatemen
 
 function testRootPatternsFor({ testRoots }: { readonly testRoots: readonly string[] }) {
   const roots = testRoots.map(escapeRegExp).join('|');
+  const under = testRoots.some(isProjectRoot) ? '' : `(?:${roots})(?:/|$)`;
   return {
     exempt: String.raw`/(?:${roots})/contract/|\.policy\.test\.[cm]?[jt]s$`,
     testSupport: new RegExp(
-      `(?:^|/)(?:__tests__|fixtures)(?:/|$)|^(?:${roots})(?:/|$)|\\.(?:test|spec)\\.[cm]?[jt]sx?$`,
+      `(?:^|/)(?:__tests__|fixtures)(?:/|$)|^${under}|\\.(?:test|spec)\\.[cm]?[jt]sx?$`,
     ),
   };
 }
@@ -149,6 +151,17 @@ function exemptPatternOf(options: readonly unknown[]): string {
   return typeof pattern === 'string' ? pattern : testRootPatterns().exempt;
 }
 
+function isContractTestOfTestPackage(
+  context: { readonly cwd: string; readonly options: readonly unknown[] },
+  filename: string,
+): boolean {
+  const roots = readLayout().testRoots.filter(isProjectRoot);
+  return (
+    Reflect.get(Object(context.options[0]), 'exemptPattern') === undefined &&
+    isInRootFolder(filename, { roots, folder: 'contract', cwd: context.cwd })
+  );
+}
+
 export function isExemptPath(
   context: { readonly cwd: string; readonly options: readonly unknown[] },
   filename: string,
@@ -158,6 +171,7 @@ export function isExemptPath(
   return (
     !(readLayout().isRunnerTestFile(projectFile) || readLayout().isRunnerTestFile(filename)) ||
     exemptTest.test(filename) ||
+    isContractTestOfTestPackage(context, filename) ||
     readLayout().isEndToEndTest(projectFile)
   );
 }

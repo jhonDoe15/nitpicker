@@ -55,11 +55,22 @@ export function validateLayout(
         `"layout.${key}" is not supported with "preset": "${String(preset)}": it describes TypeScript source folders. Layout keys with ${String(preset)}: ${allowed.join(', ')}`,
       );
     }
-    validateLayoutEntry(key, value, allowed);
+    validateLayoutEntry(key, value, { allowed, wholeProject: coversProject(layout) });
   }
 }
 
-function validateLayoutEntry(key: string, value: unknown, allowed: readonly string[]): void {
+function coversProject(layout: Record<string, unknown>): boolean {
+  return textsOf(layout['sourceRoots']).some((root) => isProjectRootSpelling(root));
+}
+
+function validateLayoutEntry(
+  key: string,
+  value: unknown,
+  {
+    allowed,
+    wholeProject,
+  }: { readonly allowed: readonly string[]; readonly wholeProject: boolean },
+): void {
   if (!allowed.includes(key)) {
     const suggestion = didYouMean(key, allowed);
     throw configError(
@@ -79,19 +90,22 @@ function validateLayoutEntry(key: string, value: unknown, allowed: readonly stri
     throw configError(`"layout.${key}" must not be empty`);
   }
   for (const root of roots) {
-    if (!isProjectRelativeDirectory(root, key)) {
+    if (!isProjectRelativeDirectory(root, key === 'sourceRoots' || wholeProject)) {
       throw configError(`"layout.${key}" entries must be directories inside the project: ${root}`);
     }
   }
 }
 
-function isProjectRootSpelling(normalized: string): boolean {
-  return normalized.split('/').every((segment) => segment === '' || segment === '.');
+function isProjectRootSpelling(root: string): boolean {
+  return root
+    .replaceAll('\\', '/')
+    .split('/')
+    .every((segment) => segment === '' || segment === '.');
 }
 
-function isProjectRelativeDirectory(root: string, key: string): boolean {
+function isProjectRelativeDirectory(root: string, mayBeProject: boolean): boolean {
   const normalized = root.replaceAll('\\', '/');
-  if (key !== 'sourceRoots' && isProjectRootSpelling(normalized)) {
+  if (!mayBeProject && isProjectRootSpelling(normalized)) {
     return false;
   }
   return (
