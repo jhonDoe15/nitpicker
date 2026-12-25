@@ -1,5 +1,6 @@
 //! `no-repeated-keyed-scan` (#2210): inside a loop over one collection, a scan of another collection that looks for
 //! the entry whose key equals a key of the element: one map lookup after an index is built once.
+use super::passes::optional::holds_one;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
 use crate::rust::rules::support::{LOOPS, PER_ELEMENT, View, arguments, bound, bound_within, callee, calls, collection, in_test, reads, receiver, report};
@@ -61,7 +62,7 @@ fn pass(view: &View, node: u32) -> Option<Pass> {
     let call = view.parent(node).filter(|list| view.kind(*list) == "arguments").and_then(|list| view.parent(list))?;
     callee(view, call).filter(|name| PER_ELEMENT.contains(name))?;
     let element = bound(view, view.field(node, "parameters")?);
-    let on = receiver(view, call)?;
+    let on = receiver(view, call).filter(|on| !holds_one(view, *on))?;
     let walked = collection(view, on).to_string();
     Some(Pass { body: view.field(node, "body")?, element, walked, fixed: fixed(view, walked_source(view, on)) })
 }

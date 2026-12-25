@@ -41,7 +41,7 @@ pub fn is_arithmetic_self_update(node: Node) -> bool {
     ARITHMETIC_OPERATORS.contains(&operator(right).as_str()) && [right.node("left"), right.node("right")].into_iter().any(|side| is_named(side, &name))
 }
 
-fn is_open_loop(lp: Node) -> bool {
+pub fn is_open_loop(lp: Node) -> bool {
     match lp.node("test") {
         None => true,
         Some(test) => test.is("Literal") && test.get("value") == Value::Bool(true),
