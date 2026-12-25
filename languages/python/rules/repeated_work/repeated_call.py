@@ -1,14 +1,15 @@
 import ast
 
-from checks.common import finding, functions_of, last_name, own_nodes
-from checks.loop_scope import ancestors
-from containers.scope import contains, parameter_names, store_targets
+from checks.common import finding, functions_of, last_name, own_nodes, parameter_names
+from checks.loop_scope import chain_from
+from containers.scope import contains, store_targets
+from nodes.names import names_in
+from nodes.values import is_none
 from repeated_work.scope_helpers import (
     has_caching_decorator,
     is_fs_call,
     is_settled,
     is_verb,
-    names_in,
     reads_memo,
     same_ast,
     short_text,
@@ -211,16 +212,12 @@ def settled_around(node, inner):
     return False
 
 
-def is_none_literal(node):
-    return isinstance(node, ast.Constant) and node.value is None
-
-
 def compares_itself(node, call):
     if isinstance(node, ast.Compare) and node.left is call:
         return not (
             len(node.ops) == 1
             and isinstance(node.ops[0], EQUALITY_OPS)
-            and is_none_literal(node.comparators[0])
+            and is_none(node.comparators[0])
         )
     if isinstance(node, ast.UnaryOp) and node.operand is call:
         return not isinstance(node.op, ast.Not)
@@ -361,7 +358,7 @@ def branch_tag(ancestor, child):
 
 
 def branch_path(call, function, parents):
-    chain = ancestors(call, parents)
+    chain = chain_from(call, parents)
     stop = chain.index(function) if function in chain else len(chain)
     tags = []
     for index in range(1, stop):

@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { waysOf } from '../analysis/logic/value-ways.mts';
-import { isComponentName as untypedIsComponentName } from '../../../syntax/component-names.mts';
+import { isComponentName } from '../../../syntax/component-names.mts';
 import { nameOf } from '../typed/node-views.mts';
 import type { FunctionNode } from '../react/react-effects.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
@@ -11,8 +11,6 @@ export type ComponentFrame = {
   readonly ifs: TSESTree.IfStatement[];
 };
 type NamedDeclarator = TSESTree.VariableDeclarator & { readonly id: TSESTree.Identifier };
-
-const isComponentName: (name: string | undefined) => boolean = untypedIsComponentName;
 
 const COMPONENT_WRAPPERS = new Set<string | undefined>(['memo', 'forwardRef']);
 

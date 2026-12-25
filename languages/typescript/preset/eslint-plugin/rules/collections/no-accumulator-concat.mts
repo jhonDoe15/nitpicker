@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { enclosingLoop } from '../loops/shapes/loop-shapes.mts';
 import { hasArrayType } from '../support/checked-types.mts';
-import { contains, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { contains } from '../analysis/ancestry/ancestry.mts';
 import { concatReduceFix } from '../../fixes/collections/reduce/concat-reduce-fix.mts';
 import { loopConcatFix } from '../../fixes/collections/loops/loop-concat-fix.mts';
 import { fixable, suggestible } from '../../fixes/support/descriptors.mts';
@@ -94,7 +95,7 @@ function loopCopyVariable(
   if (!(left && definition)) {
     return undefined;
   }
-  return !onlyFixedRepeats(context.sourceCode, node, definition.name) &&
+  return !onlyFixedRepeats(context, node, definition.name) &&
     isArrayValue(context, left, declaredStart(definition))
     ? findVariable(context, left, left.name)
     : undefined;
@@ -152,7 +153,7 @@ function reportCall(
   reducers: readonly Reducer[],
 ): void {
   const reducer = enclosingReducer(node, reducers);
-  if (reducer !== undefined && iteratesFixedList(context.sourceCode, reducer.node)) {
+  if (reducer !== undefined && iteratesFixedList(context, reducer.node)) {
     return;
   }
   const found = reduceConcatReducer(context, node, reducers);
@@ -165,7 +166,7 @@ function reportCall(
     context.report({ node, messageId: 'copy', data: { copy } });
     return;
   }
-  const bytes = joinedBytes(context.sourceCode, node);
+  const bytes = joinedBytes(context, node);
   if (bytes !== undefined) {
     context.report({ node, messageId: 'joinBytes', data: { name: bytes } });
   }
@@ -182,9 +183,7 @@ function reportAssignment(context: Context, node: TSESTree.AssignmentExpression)
     );
     return;
   }
-  const name = propertyConcat(context.sourceCode, node, (value, start) =>
-    isArrayValue(context, value, start),
-  );
+  const name = propertyConcat(context, node, (value, start) => isArrayValue(context, value, start));
   if (name !== undefined) {
     context.report({ node, messageId: 'loopConcat', data: { name } });
   }
@@ -229,7 +228,7 @@ export const rule: TSESLint.RuleModule<MessageId, [], Docs> = {
         reportAssignment(context, node);
       },
       NewExpression(node) {
-        const found = collectionCopy(context.sourceCode, node);
+        const found = collectionCopy(context, node);
         if (found !== undefined) {
           context.report({ node, messageId: 'loopCopy', data: found });
         }

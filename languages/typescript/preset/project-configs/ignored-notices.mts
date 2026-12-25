@@ -1,5 +1,8 @@
 import { fieldOf, messageOf } from '../../../../shared/values/readers.mts';
-import { ignoredConfigNotice, precedenceLayers } from '../project-tools/typed/shared-views.mts';
+import {
+  ignoredConfigNotice,
+  precedenceLayers,
+} from '../../../../shared/conventions/tool-precedence.mts';
 import type { ToolPolicy } from '../project-tools/typed/tool-types.mts';
 import { resolveLayoutFor } from '../layout.mts';
 import { filesLeftOutsideRootDir } from '../tool-configs.mts';

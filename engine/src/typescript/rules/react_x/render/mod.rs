@@ -7,6 +7,7 @@ mod per_render;
 mod purity;
 mod refs;
 
+pub use crate::typescript::rules::support::nodes::is_function;
 use super::unwrap;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
@@ -28,13 +29,7 @@ pub const CHECKS: [(&str, fn(&mut Context)); 5] = [
     (STATIC_COMPONENTS, per_render::static_components),
 ];
 
-const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionDeclaration", "FunctionExpression"];
 const TYPE_EXPRESSIONS: [&str; 5] = ["TSAsExpression", "TSTypeAssertion", "TSNonNullExpression", "TSSatisfiesExpression", "TSInstantiationExpression"];
-
-/// `Check.isFunction`.
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
 
 /// `Check.isTypeExpression`.
 pub fn is_type_expression(node: Node) -> bool {

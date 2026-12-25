@@ -5,7 +5,7 @@ import {
   PLAIN_TEXT_REGEX,
 } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingOrEnd } from '../../../../source/frames/bracket-depths.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import {
   braceDepths,
   enclosingOpen,

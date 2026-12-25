@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { globMatcher as untypedGlobMatcher } from '../../../../shared/paths/glob.mts';
+import { globMatcher } from '../../../../shared/paths/glob.mts';
 
 const DEFAULT_SOURCE = 'default';
 
@@ -22,8 +22,6 @@ export type SourceExclusionAudit = {
   readonly excludedFiles: number;
   readonly reasons: readonly ReasonCount[];
 };
-
-const globMatcher: (glob: string) => GlobRule['pattern'] = untypedGlobMatcher;
 
 const GENERATED_FILE_GLOBS: GlobRule[] = [
   '**/*.generated.ts',

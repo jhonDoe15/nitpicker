@@ -9,6 +9,7 @@ mod kinds;
 mod template;
 mod uses;
 
+use crate::java::helpers::arguments;
 use super::Context;
 use super::fixes::Fix;
 use super::namefixes::{Ident, find_ident};
@@ -17,17 +18,13 @@ use super::nodes::token;
 use api::{Inline, Unknown};
 use escapes::unsafe_escapes;
 use kinds::{Parent, has_side_effect, inlining_requires_parentheses, kind_of, parent_of};
-use crate::engine::source::{children, named_children, walk};
+use crate::engine::source::{children, walk};
 use crate::java::types::model::Method;
 use template::{Site, Template};
 use tree_sitter::Node;
 use uses::{Target, spelled, target};
 
 const CHECK: &str = "InlineMeInliner";
-
-fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
 
 /// Error Prone skips a use whose source, from `start` to `end`, holds a comment.
 fn commented(node: Node, start: usize, end: usize) -> bool {

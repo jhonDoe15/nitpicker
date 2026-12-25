@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { analyzeFixedSources } from '../test-support/analyze-fixed-sources.mts';
 import { useFixtureProjects } from '../test-support/fixture-project.mts';
 import type { FixedProject } from '../test-support/fixture-project.mts';
-import { analyzeEntryPoints, projectGraph } from '../typed/reuse-views.mts';
+import { analyzeEntryPoints } from '../typed/reuse-views.mts';
+import { projectGraph } from '../model/project-graph.mts';
 import {
   featureInternalsOnlyThroughIndexRecipe,
   publicAlternativeBypassRecipe,

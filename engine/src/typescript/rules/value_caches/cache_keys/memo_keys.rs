@@ -1,8 +1,9 @@
 //! `memo-key-inputs.mts`: the parameters a cached value depends on that its cache key leaves out.
+use crate::typescript::rules::support::nodes::enclosing_function;
 use super::entries::changed::{Inputs, is_changed_entry, is_computed};
 use super::entries::stores::{receiver_text, stores_under, Store};
 use super::memo_calls::{is_cleared_in_file, member_root, outlives_call, returns_cached};
-use super::scope_names::{enclosing_function, is_auth_name, is_callee_use, reached_variables};
+use super::scope_names::{is_auth_name, is_callee_use, reached_variables};
 use crate::typescript::rules::security_values::unwrapped;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, View};

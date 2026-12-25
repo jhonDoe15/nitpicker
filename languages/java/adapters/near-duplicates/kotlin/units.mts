@@ -1,5 +1,5 @@
 import type { Node } from 'web-tree-sitter';
-import { chainOf } from '../jvm-views.mts';
+import { chainOf } from '../../../../../shared/traversal.mts';
 import type {
   KotlinContext,
   KotlinExtra,

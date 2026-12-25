@@ -1,7 +1,10 @@
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { copyFixtureRepository, runInitThenAll } from '../test-support/views/kotlin-e2e-views.mts';
+import {
+  copyFixtureRepository,
+  runInitThenAll,
+} from '../../../../../core/init/test-support/init-then-all.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
 

@@ -1,8 +1,9 @@
 import ast
-from collections import namedtuple
 
 from checks.common import dotted_name
-from orm.models import class_assignments, constant, keyword
+from collections import namedtuple
+from nodes.values import constant_value, keyword_value
+from orm.models import class_assignments
 
 UniqueSet = namedtuple("UniqueSet", "fields conditional")
 
@@ -16,7 +17,7 @@ def meta_class(cls):
 
 def strings_of(node):
     if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
-        names = [constant(item) for item in node.elts]
+        names = [constant_value(item) for item in node.elts]
         if all(isinstance(name, str) for name in names):
             return tuple(names)
     return None
@@ -42,10 +43,10 @@ def is_unique_constraint(item, context):
 
 
 def constraint_set(call):
-    fields = strings_of(keyword(call, "fields") or ast.Constant(value=None))
+    fields = strings_of(keyword_value(call, "fields") or ast.Constant(value=None))
     if call.args or not fields:
         return None
-    return UniqueSet(frozenset(fields), keyword(call, "condition") is not None)
+    return UniqueSet(frozenset(fields), keyword_value(call, "condition") is not None)
 
 
 def constraint_sets(value, context):
@@ -70,7 +71,7 @@ def meta_facts(cls, context):
     abstract, uniques, opaque = False, [], False
     for name, value in class_assignments(meta):
         if name == "abstract":
-            abstract = constant(value) is True
+            abstract = constant_value(value) is True
         elif name in ("unique_together", "constraints"):
             reader = unique_together if name == "unique_together" else None
             found = reader(value) if reader else constraint_sets(value, context)

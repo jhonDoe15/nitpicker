@@ -1,7 +1,8 @@
 //! `no-child-exit-event`: waiting for a child process on `exit` when its output or exit code is used. Ported from
 //! `no-child-exit-event.mts`.
+use crate::typescript::rules::support::nodes::enclosing_function;
 use super::child_events::{
-    awaits_inside, child_of, collected_output, defaults_exit_code, discards_output, enclosing_function, listener, listens_for,
+    awaits_inside, child_of, collected_output, defaults_exit_code, discards_output, listener, listens_for,
     tests_signal, uses_any,
 };
 use crate::typescript::rules::fan_out::resolve::Env;

@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { readLayout } from '../../typed/policy-views.mts';
-import { ancestorsOf } from '../../typed/node-views.mts';
+import { readLayout } from '../../../../head-policy.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { pauseFix } from '../../../fixes/processes/container-pause-fix.mts';
 import { fixable } from '../../../fixes/support/descriptors.mts';
 

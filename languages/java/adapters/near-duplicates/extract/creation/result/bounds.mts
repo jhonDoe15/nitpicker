@@ -1,6 +1,6 @@
 import type { Node } from 'web-tree-sitter';
 import type { Attempt, FactoryGroup, NamedTypeHole } from '../../../extract-types.mts';
-import { chainOf } from '../../../jvm-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { descendants, field, parentOf, present, required, squashed } from '../../syntax.mts';
 
 type Target =

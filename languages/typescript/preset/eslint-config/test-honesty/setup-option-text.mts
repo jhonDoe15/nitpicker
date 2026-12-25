@@ -1,6 +1,5 @@
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 const QUOTED = /(['"`])([^'"`]+)\1/gu;
 const SCRIPT_PRELOAD =
   /(?:^|[\s"'=])(--import|--require|-r|--file|--test-global-setup)(?:=|\s+)(?:(['"])([^'"]+)\2|([^\s'"]+))/gu;

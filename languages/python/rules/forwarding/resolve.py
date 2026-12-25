@@ -65,13 +65,6 @@ def find_method(cls, context, name, depth=0):
     return None
 
 
-def enclosing_class(node, context):
-    parent = context.parents.get(id(node))
-    while parent is not None and not isinstance(parent, ast.ClassDef):
-        parent = context.parents.get(id(parent))
-    return parent
-
-
 def parameter_names(function):
     arguments = function.args
     star = {item.arg for item in (arguments.vararg, arguments.kwarg) if item}

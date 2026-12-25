@@ -7,16 +7,11 @@ from concurrency.locks import (
     named_like_a_lock,
 )
 from concurrency.shared import declared_names, receivers_of, stored_names
+from nodes.names import attribute_root
 
 INIT = "__init__"
 CAPACITY = "total_tokens"
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
-
-
-def attribute_root(node):
-    while isinstance(node, ast.Attribute):
-        node = node.value
-    return node.id if isinstance(node, ast.Name) else None
 
 
 def paired(target, value):

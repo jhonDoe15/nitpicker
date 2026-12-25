@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../../rules/analysis/constant-resolution.mts';
 import { unwrapped, type Context } from '../../../rules/security/security-values.mts';
-import { contains } from '../../../rules/typed/node-views.mts';
+import { contains } from '../../../rules/analysis/ancestry/ancestry.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 

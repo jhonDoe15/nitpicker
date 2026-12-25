@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { resolveFunction } from '../../../analysis/constant-resolution.mts';
 import { unwrapped, type Context } from '../../../security/security-values.mts';
-import { constantInitializer } from '../../../typed/node-views.mts';
+import { constantInitializer } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunction, type FunctionNode } from '../../../typed/syntax-views.mts';
 import { hasPlainSteps } from './plain-steps.mts';
 import { isDefinedIn, readsAny, within } from './read-names.mts';

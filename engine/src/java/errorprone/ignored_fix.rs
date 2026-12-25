@@ -6,9 +6,9 @@ use super::fix_helpers::qualify_type;
 use super::unused::dropped;
 use super::vars::{Named, named};
 use crate::engine::source::{children, named_children, parent};
-use crate::java::helpers::{declarators, has_modifier};
+use crate::java::helpers::declarators;
 use crate::java::types::expr::Receiver;
-use crate::java::types::model::{Type, flag};
+use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 /// The range of the statement a call is the whole of: an expression statement, or a slot of a `for` header.

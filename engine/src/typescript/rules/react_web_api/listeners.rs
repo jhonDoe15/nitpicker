@@ -1,6 +1,7 @@
 //! `react-web-api/no-leaked-event-listener`: an `addEventListener` in an effect's setup with no matching
 //! `removeEventListener` in its cleanup, and inline listener functions.
-use super::values::{big_number, from_react_native, is_function, resolve, resolve_origin, same, value_equal};
+use crate::typescript::rules::support::nodes::is_function;
+use super::values::{big_number, from_react_native, resolve, resolve_origin, same, value_equal};
 use super::{Phase, callee_name, give_up, names_an_effect, phase_of, unwrap};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;

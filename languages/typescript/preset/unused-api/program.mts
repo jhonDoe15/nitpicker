@@ -3,7 +3,7 @@ import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import {
-  projectFilesUnder as untypedProjectFilesUnder,
+  projectFilesUnder,
   projectFilesUnderEach,
 } from '../../../../shared/project-files/project-files.mts';
 import { parsedByOlderApi } from '../../typescript-api/older-config/older-config.mts';
@@ -27,14 +27,6 @@ import { matchesPathGlob } from '../../../../shared/paths/path-glob/path-glob.mt
 const ts = typescriptApi();
 
 type WalkedLayout = Pick<ProgramLayout, 'excludedGlobs'>;
-
-const projectFilesUnder: (
-  root: string,
-  options: {
-    readonly includeIgnored: true;
-    readonly skipDirectory?: (absolute: string, entry: { readonly name: string }) => boolean;
-  },
-) => string[] = untypedProjectFilesUnder;
 
 const NO_INPUTS = 18_003;
 const SCRIPT_DIRECTORIES = ['scripts'];

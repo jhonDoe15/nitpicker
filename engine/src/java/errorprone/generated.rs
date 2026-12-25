@@ -7,7 +7,7 @@ use super::{CLASS_KINDS, Context, DECLARATIONS};
 use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
 
-/// The checks at error level when the option is on (`NP_EP_QUIET_GENERATED`, comma separated); `None` when it is off.
+/// The checks at error level when the option is on (`--errorprone-quiet-generated`, comma separated); `None` when it is off.
 pub fn quiet_checks(request: &crate::engine::request::Request) -> Option<Vec<String>> {
     let listed = request.text("--errorprone-quiet-generated")?;
     Some(listed.split(',').filter(|name| !name.is_empty()).map(String::from).collect())

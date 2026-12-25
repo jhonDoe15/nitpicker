@@ -3,8 +3,8 @@ import path from 'node:path';
 import type { Finding } from '../../../static-checks/shared.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
-import { testConsoleFindings } from '../../typed/policy.mts';
-import { readHeadPolicy } from '../../../typed/head-policy.mts';
+import { testConsoleFindings } from '../../../../../../shared/rules/console/console-findings.mts';
+import { readHeadPolicy } from '../../../../preset/head-policy.mts';
 import { TEST_CONSOLE_REPORT_PATH, toolErrorFinding } from '../../reporting/test-report.mts';
 import { parseReportJson, relativeProjectPath } from '../../typed/tooling.mts';
 

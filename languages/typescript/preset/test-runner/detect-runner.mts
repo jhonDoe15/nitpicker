@@ -1,7 +1,4 @@
-import {
-  readManifest as untypedReadManifest,
-  testsCleanUpAutomatically as untypedTestsCleanUpAutomatically,
-} from '../eslint-config/scope-support.mts';
+import { readManifest, testsCleanUpAutomatically } from '../eslint-config/scope-support.mts';
 import { defaultResolvedLayout } from '../layout.mts';
 import { fieldOf, fieldsOf, optionalText } from '../../../../shared/values/readers.mts';
 import type {
@@ -21,11 +18,6 @@ import {
   scriptCommand,
   scriptEvidence,
 } from './detection/test-scripts.mts';
-
-const readManifest: (projectRoot: string) => unknown = untypedReadManifest;
-
-const testsCleanUpAutomatically: (projectRoot: string, runner?: string) => boolean =
-  untypedTestsCleanUpAutomatically;
 
 type RunnerFacts = { detectedRunner?: string; runnerAmbiguity?: string };
 

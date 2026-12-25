@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { isJsdocBlock, jsdocOptionSchema, type JsdocOptions } from '../typed/jsdoc-views.mts';
+import { jsdocOptionSchema, type JsdocOptions } from '../typed/jsdoc-views.mts';
+import { isJsdocBlock } from '../../../../../javascript/preset/documentation/jsdoc.mts';
 import { nameOf } from '../typed/node-views.mts';
 
 type MessageIds = 'deprecatedTag' | 'aliasExport';

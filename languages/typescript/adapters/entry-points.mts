@@ -1,8 +1,6 @@
 import path from 'node:path';
 import { RULE_IDS } from '../../../shared/policy.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../shared/paths/checkout-module.mts';
-
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
+import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import { sourceRoots as defaultSourceRoots } from '../preset/layout.mts';
 import type { Finding } from './static-checks/shared.mts';
 

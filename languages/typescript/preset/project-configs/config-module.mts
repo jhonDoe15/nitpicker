@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs
 import path from 'node:path';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { fieldOf, isPlainObject, messageOf } from '../../../../shared/values/readers.mts';
-import { isRealPathInside, resolveInside } from '../project-tools/typed/shared-views.mts';
+import { isRealPathInside, resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import type { ChildLoad } from './project-config-types.mts';
 import { HOST_CI_OUTPUT_VARIABLES } from '../../../../core/tooling/host-environment.mts';
 import {

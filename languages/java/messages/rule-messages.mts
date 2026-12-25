@@ -27,16 +27,10 @@ type RuleMessageOptions = {
 } & Readonly<Record<string, unknown>>;
 type Catalog = Record<string, CatalogEntry>;
 type FormRule = (sentence: string) => string | undefined;
-
-const untypedLazy: <T>(read: () => T) => () => T = lazy;
 const parseCatalog: (text: string) => Catalog = JSON.parse;
-const untypedExceptionHint: (rule: string, path: string) => string = exceptionHint;
-const untypedHasExceptionRoute: (message: string) => boolean = hasExceptionRoute;
-const untypedDefinedField: (name: string, value: string | undefined) => Record<string, string> =
-  definedField;
 
 export const CATALOG_TOOLS = ['pmd', 'checkstyle', 'spotbugs'];
-const catalogs = untypedLazy(
+const catalogs = lazy(
   () => new Map(CATALOG_TOOLS.map((tool): [string, Catalog] => [tool, readCatalog(tool)])),
 );
 const DETEKT = 'detekt';
@@ -54,7 +48,7 @@ const ROUTED = new Set([
 const SENTENCE_END = /[.!?;:]$/u;
 const EXCLUDE_ROUTE = /to "exclude" in nitpicker\.config\.json\.$/u;
 const FIRST_SENTENCE = /^.*?[.!?](?= |$)/u;
-const leadingFormRules = untypedLazy(
+const leadingFormRules = lazy(
   () =>
     new Map<string, FormRule>([
       ...rulesetNames('spring-ruleset.xml').map((name): [string, FormRule] => [
@@ -155,7 +149,7 @@ function ruleMessage(
   { javaStyle, lifting }: Route,
 ): Routed {
   const message = finding.message.trim();
-  if (untypedHasExceptionRoute(message) || EXCLUDE_ROUTE.test(message)) {
+  if (hasExceptionRoute(message) || EXCLUDE_ROUTE.test(message)) {
     return { message };
   }
   if (!(catalogs().has(finding.tool) || lifting !== undefined)) {
@@ -174,12 +168,9 @@ function composed(
     message: [
       sentence,
       ...(typeof fix === 'string' ? [fix] : []),
-      ...(lifting === undefined ? [] : [untypedExceptionHint(lifting, finding.path)]),
+      ...(lifting === undefined ? [] : [exceptionHint(lifting, finding.path)]),
     ].join(' '),
-    ...untypedDefinedField(
-      'allowedForm',
-      typeof fix === 'string' ? fix : leadingForm(finding, sentence),
-    ),
+    ...definedField('allowedForm', typeof fix === 'string' ? fix : leadingForm(finding, sentence)),
   };
 }
 

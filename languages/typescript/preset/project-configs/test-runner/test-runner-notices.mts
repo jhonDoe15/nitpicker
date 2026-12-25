@@ -1,5 +1,8 @@
 import { fieldOf, messageOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
-import { ignoredConfigNotice, precedenceLayers } from '../../project-tools/typed/shared-views.mts';
+import {
+  ignoredConfigNotice,
+  precedenceLayers,
+} from '../../../../../shared/conventions/tool-precedence.mts';
 import type { ToolPolicy } from '../../project-tools/typed/tool-types.mts';
 import type { RetryRead } from '../project-config-types.mts';
 import { TESTS_TOOL, readRunnerRetry } from './test-runner-config.mts';

@@ -5,18 +5,10 @@ import type { RunnerName } from '../../../preset/test-runner/typed/command-types
 import { withoutOptions as untypedWithoutOptions } from '../../../preset/test-runner/script-command.mts';
 import { projectTestRunner as untypedProjectTestRunner } from '../../../preset/test-runner/project-runner.mts';
 import { projectTestRetry as untypedProjectTestRetry } from '../../../preset/project-configs/test-runner/test-runner-config.mts';
-import { vitestRetryArguments as untypedVitestRetryArguments } from '../../../preset/project-configs/test-runner/test-retry.mts';
-import {
-  mochaMutationOptions as untypedMochaMutationOptions,
-  projectMocha as untypedProjectMocha,
-} from '../../../preset/test-runner/test-files/mocha-options.mts';
 import { readHeadPolicyFile as toolPolicy } from '../../../preset/project-tools/typed/shared-views.mts';
 import { readHeadPolicyFile as untypedReadHeadPolicyFile } from '../../../../../shared/head-policy.mts';
 import { readTestReport as readTestReportJson } from '../../quality-areas/reporting/test-report.mts';
-import {
-  consoleEntry as untypedConsoleEntry,
-  writeReportFile as untypedWriteReportFile,
-} from '../../../preset/test-console/console-report.mts';
+import { consoleEntry as untypedConsoleEntry } from '../../../preset/test-console/console-report.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { KEEP_PROJECT_TYPESCRIPT } from '../../../typescript-api/api-redirect.mts';
 
@@ -75,23 +67,6 @@ export function projectTestRetry(
   return untypedProjectTestRetry(runner, toolPolicy(environment).tools?.['tests']);
 }
 
-export const vitestRetryArguments: (retry: unknown) => string[] = untypedVitestRetryArguments;
-
-export const projectMocha: (projectRoot: string) => { readonly major: number } | undefined =
-  untypedProjectMocha;
-
-export const mochaMutationOptions: (request: {
-  readonly projectRoot: string;
-  readonly tokens: readonly string[];
-  readonly testFiles: readonly string[];
-}) => {
-  readonly mochaOptions: {
-    readonly require?: readonly string[];
-    readonly [option: string]: unknown;
-  };
-  readonly nodeArguments: readonly string[];
-} = untypedMochaMutationOptions;
-
 export const readHeadPolicyFile: (
   environment: Readonly<Record<string, string | undefined>>,
 ) => TimeoutPolicy = untypedReadHeadPolicyFile;
@@ -115,6 +90,3 @@ export function readTestReport(
 export function consoleEntry(call: ConsoleCall): unknown {
   return called(untypedConsoleEntry, [call]);
 }
-
-export const writeReportFile: (reportPath: string, entries: readonly unknown[]) => void =
-  untypedWriteReportFile;

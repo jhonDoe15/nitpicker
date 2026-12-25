@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Mutant } from '../typed/mutation.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { hash } from '../typed/repository.mts';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
 import { normalizeCoverage, normalizeMutation, withUnreachedMutantsUncovered } from './tests.mts';
 
 describe('coverage with parts left out', () => {

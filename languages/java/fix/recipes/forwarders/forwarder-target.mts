@@ -1,4 +1,4 @@
-import { escapeRegExp } from '../../../adapters/typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { declaresType, headOf, type Source } from '../source/java-source.mts';
 import { compact, type Method, type TypeBlock } from '../source/java-text.mts';
 import { signatureOf, type Forwarder } from './forwarder-parse.mts';

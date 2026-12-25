@@ -1,4 +1,5 @@
-use super::close_scopes::{closers_of, function_name, is_function, name_of, root_name};
+use crate::typescript::rules::support::nodes::{is_function, name_of};
+use super::close_scopes::{closers_of, function_name, root_name};
 use super::collections::{Use, added_value, collections_of, use_kind, uses_of};
 use super::pending_values::holds_settlers;
 use crate::typescript::rules::Context;

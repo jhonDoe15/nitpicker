@@ -3,12 +3,9 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../catalog/java-build.mts';
+import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { machineMemory } from '../../../../../shared/processes/machine-capacity.mts';
 
-// Gradle starts its Checkstyle workers with a 512 MB heap, which overrides the tool-slot share the
-// other tool JVMs get through JDK_JAVA_OPTIONS: the Checkstyle tasks take that share as maxHeapSize.
-const INIT_SCRIPT: string = INIT_SCRIPT_UNTYPED;
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const fixture = path.resolve(import.meta.dirname, '../../fixtures/guards-project');

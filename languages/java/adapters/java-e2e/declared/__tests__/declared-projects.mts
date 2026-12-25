@@ -6,10 +6,9 @@ import { afterAll } from 'vitest';
 import { textsOf } from '../../../../../../shared/values/readers.mts';
 import { writeFiles } from '../../../../../../core/diff/git/test-support/fixture-files.mts';
 import type { JavaFinding } from '../../../typed/java-values.mts';
-import { declaredToolChoices as declaredToolChoicesUntyped } from '../../../tool-config/declared/declared-choices.mts';
-import { readPinnedTools as readPinnedToolsUntyped } from '../../../../catalog/java-build.mts';
-import { javaCommand as javaCommandUntyped } from '../../../../maven/maven-command.mts';
-import { resolveTools as resolveToolsUntyped } from '../../../../maven/maven-tools.mts';
+import { readPinnedTools } from '../../../../catalog/java-build.mts';
+import { javaCommand } from '../../../../maven/maven-command.mts';
+import { resolveTools } from '../../../../maven/maven-tools.mts';
 
 export type Tools = Readonly<Record<string, readonly string[]>>;
 export type BuildCommand = { readonly gradle: string } | { readonly maven: string | undefined };
@@ -23,23 +22,6 @@ export function choiceArguments(
   const chosen = choices[tool]?.arguments;
   return chosen === undefined ? fallback : textsOf(chosen);
 }
-
-export const declaredToolChoices: (
-  projectRoot: string,
-  options?: { toolPrecedence: Readonly<Record<string, readonly string[]>> },
-) => ToolChoices = declaredToolChoicesUntyped;
-
-const readPinnedTools: () => unknown = readPinnedToolsUntyped;
-const javaCommand: (name: string) => string = javaCommandUntyped;
-const resolveTools: (options: {
-  projectRoot: string;
-  maven: string | undefined;
-  pinned: unknown;
-  launcherVersions: undefined;
-  extraTools: readonly unknown[];
-  spawn: undefined;
-  timeoutMs: undefined;
-}) => Tools = resolveToolsUntyped;
 
 export const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 export const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';

@@ -1,11 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, isFunctionNode } from '../../analysis/constant-resolution.mts';
-import {
-  ancestorsOf,
-  nodesWithoutNested,
-  nodeChildren,
-  memberRoot,
-} from '../../typed/node-views.mts';
+import { nodesWithoutNested, nodeChildren, memberRoot } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import type { Context } from '../../security/security-values.mts';
 import {
   boundVariable,

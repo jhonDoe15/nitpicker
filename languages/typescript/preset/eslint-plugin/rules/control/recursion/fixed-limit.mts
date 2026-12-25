@@ -5,7 +5,7 @@ import {
   resolveConstant,
   type SourceContext,
 } from '../../analysis/constant-resolution.mts';
-import { ancestorsOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { endsIn } from '../../transactions/exclusive-branches.mts';
 
 export type Counter = TSESLint.Scope.Variable;

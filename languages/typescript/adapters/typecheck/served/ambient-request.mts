@@ -8,7 +8,10 @@ import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { fieldOf, parseJson, textsOf } from '../../../../../shared/values/readers.mts';
 import { ambientFilesOf } from '../../../preset/project-configs/typescript/ambient/ambient-files.mts';
 import { ambientAncestor } from '../../../preset/project-configs/typescript/ancestor-options.mts';
-import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../../core/tooling/temporary-files.mts';
 
 /** What the engine needs to leave out the ambient files that change nothing in a package. */
 export type AmbientRequest = {

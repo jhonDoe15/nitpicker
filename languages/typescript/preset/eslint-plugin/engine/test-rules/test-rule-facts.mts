@@ -1,11 +1,11 @@
 import { isInRootFolder } from '../../../layout/source-root/root-paths.mts';
 import { readFileSync, statSync } from 'node:fs';
 import { vocabularyOf } from '../../rules/runner-apis/runner-option.mts';
-import { readLayout } from '../../rules/typed/policy-views.mts';
+import { readLayout } from '../../../head-policy.mts';
 import { isProductionModule } from '../../rules/test-runtime/assertions/no-mocking-subject-under-test.mts';
 import { isCollected } from '../../test-isolation/no-uncollected-tests.mts';
 import { productionModulePath } from '../../test-isolation/production-source.mts';
-import type { RunnerVocabulary } from '../../../test-runner/vocabulary/typed-vocabulary.mts';
+import type { RunnerVocabulary } from '../../../test-runner/typed/vocabulary-types.mts';
 import { kebab } from '../fact-builders.mts';
 import { TIMEOUT_ENGINE_RULES } from './timeout-facts.mts';
 import { isOutsideTests } from '../../test-assertions/dropped-callback/declaration-paths.mts';

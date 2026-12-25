@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { MESSAGES } from '../../../shared/policy.mts';
-import { repeatsInSource as untypedRepeatsInSource } from '../../../shared/rules/finding-parts.mts';
+import { repeatsInSource } from '../../../shared/rules/finding-parts.mts';
 import {
   descriptorTypes,
   sameConstructor,
@@ -43,8 +43,6 @@ export type CrapOptions = {
   readonly sourceText?: ((entry: SourceEntry) => string | undefined) | undefined;
 };
 type CrapResult = { findings: JavaFinding[] };
-
-const repeatsInSource: (name: string) => boolean = untypedRepeatsInSource;
 const unknownMessage: string = MESSAGES.crapCoverageUnknownJava;
 
 const LAMBDA_METHOD_PREFIX = 'lambda$';

@@ -1,5 +1,6 @@
 //! `timeout-abandons-operation`: an operation raced against a timeout that is never told to stop. Ported from
 //! `timeout-abandons-operation.mts`. The `fetch` and `node-fetch-timeout` settings carry the rule's options.
+use crate::typescript::strings::is_space;
 use super::entries::{combined_entries, operations_in};
 use super::lifetime::{cleans_up, closes_over_signal, passes_lifetime_owner, signal_parameter_of, Race};
 use super::syntax::{global_member_call, is_global_timer_call};
@@ -10,7 +11,9 @@ use crate::typescript::rules::module_values::{imported_function, Bindings};
 use crate::typescript::rules::security_values::{member_name, unwrapped};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::timeouts::config::constant_of;
-use crate::typescript::rules::timeouts::http::clients::{axios_position, is_namespace, Checks, ClientScope, AXIOS, GOT_METHODS, HTTP_METHODS};
+use crate::typescript::rules::timeouts::http::clients::{
+    axios_position, is_namespace, Checks, ClientScope, AXIOS, GOT_METHODS, HTTP_METHODS,
+};
 use crate::typescript::rules::Context;
 
 const RULE: &str = "timeout-abandons-operation";
@@ -18,16 +21,12 @@ const MAX_TEXT: usize = 40;
 const ADVICE: &str = "Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race.";
 const EXCEPTION: &str = "An exception fits only for background work that is meant to finish after the caller gave up.";
 
-fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
 /// `calleeText`: the callee's text with runs of white space as one space, cut at 40 UTF-16 units.
 fn callee_text(source: &str, callee: Node) -> String {
     let mut text = String::new();
     let mut spaced = false;
     for character in source[callee.start() as usize..callee.end() as usize].chars() {
-        if is_js_space(character) {
+        if is_space(character) {
             if !spaced {
                 text.push(' ');
             }

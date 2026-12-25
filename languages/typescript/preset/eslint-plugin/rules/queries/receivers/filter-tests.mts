@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../analysis/constant-resolution.mts';
 import { memberName, unwrapped, type Context } from '../../security/security-values.mts';
 import { rootName } from '../../database/orm/orm-modules.mts';
-import { depthFirst, nodeChildren } from '../../typed/node-views.mts';
+import { nodeChildren } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 
 const MEMBERSHIP_OWNED = 'has';
 const MEMBERSHIP_ANY = 'includes';

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathInside as untypedPathInside } from '../../../../../shared/filesystem.mts';
+import { pathInside } from '../../../../../shared/filesystem.mts';
 import {
-  hash as untypedHash,
+  hash,
   type OccurrenceCounter,
   occurrenceCounter,
 } from '../../../../../shared/rules/finding-parts.mts';
@@ -10,7 +10,7 @@ import { byText } from '../../../../../shared/text-order/by-text.mts';
 import { lineOf, lineText, scanKotlinSource } from './kotlin-source.mts';
 import { kotlinDeclarations } from './security/sql-values.mts';
 import { generatedFile } from './rules/markers.mts';
-import { projectFilePaths as untypedProjectFilePaths } from '../../../../../shared/project-files/project-files.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import { directoryRules as generatedRules } from './rules/source-rules.generated.mts';
 import type { Reported, RuleSet, SourceRule } from './typed/rule-shapes.mts';
 import type { Scanned } from './typed/scan-shapes.mts';
@@ -30,10 +30,6 @@ export type SourceFinding = {
   classification: string;
   location: { line: number };
 };
-
-const pathInside: (root: string, relative: string) => string | undefined = untypedPathInside;
-const hash: (value: string) => string = untypedHash;
-const projectFilePaths: (root: string) => string[] = untypedProjectFilePaths;
 const directoryRules: readonly RuleSet[] = generatedRules;
 
 const KOTLIN_SOURCE_TOOL = 'kotlin-source';

@@ -8,13 +8,10 @@ import {
   KOTLIN_EFFECTS,
   KOTLIN_EFFECTS_FIXTURE,
 } from '../../effects/test-support/effects-projects.mts';
-import {
-  effectsSummary,
-  loadConfig,
-  readEffectsFindings,
-  sourceFileOf,
-  sourceLocator,
-} from './test-support/kotlin-effects-views.mts';
+import { effectsSummary } from './test-support/kotlin-effects-views.mts';
+import { loadConfig } from '../../../../../core/configuration/config.mts';
+import { readEffectsFindings } from '../../effects/test-support/located-findings.mts';
+import { sourceFileOf, sourceLocator } from '../../source-locator/source-locator.mts';
 import { collectJavaFindings } from '../test-support/views/kotlin-e2e-views.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';

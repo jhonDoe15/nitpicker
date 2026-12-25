@@ -1,7 +1,6 @@
 export type FormatCheckOptions = {
   readonly tool?: string | undefined;
   readonly message?: string | undefined;
-  readonly root?: string | undefined;
 };
 
 export type UnitName = 'ascii-only' | 'code-points' | 'tab-stops' | 'checkstyle-tab-stops';

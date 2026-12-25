@@ -1,5 +1,7 @@
 //! `bindingsOf` and `importedFunction` of `imported-names.mts`: which local names stand for a module or its members.
-use super::resolve::{member_name, name_of, resolve_constant, static_key, string_value, unwrapped};
+use crate::typescript::rules::patterns::syntax::string_value;
+use crate::typescript::rules::support::nodes::name_of;
+use super::resolve::{member_name, resolve_constant, static_key, unwrapped};
 use super::Env;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;

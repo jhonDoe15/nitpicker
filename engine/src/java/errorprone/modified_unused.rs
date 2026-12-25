@@ -1,5 +1,6 @@
 //! ModifiedButNotUsed: a collection or builder that is filled but never read.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::fixes::Fix;
 use super::positions::{arguments, enclosing_statement, preferred};
@@ -39,20 +40,16 @@ fn type_descends(context: &Context, kind: &Option<Type>, owners: &[String]) -> b
     matches!(kind, Some(Type::Class(name, _)) if descends(context, name, owners))
 }
 
-fn name_of<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
-}
-
 /// Whether the call is an instance call on a descendant of one of the classes, with a name the test accepts.
 fn instance_on(context: &Context, call: Node, owners: &[String], named: &dyn Fn(&str) -> bool) -> bool {
-    if call.kind() != "method_invocation" || !named(name_of(context, call)) {
+    if call.kind() != "method_invocation" || !named(name_text(context, call)) {
         return false;
     }
     context.resolver.resolve_call(call).is_some_and(|resolved| !resolved.method.is_static && descends(context, &resolved.receiver.erased().name(), owners))
 }
 
 fn static_on(context: &Context, call: Node, owners: &[String], named: &dyn Fn(&str) -> bool) -> bool {
-    if call.kind() != "method_invocation" || !named(name_of(context, call)) {
+    if call.kind() != "method_invocation" || !named(name_text(context, call)) {
         return false;
     }
     context.resolver.resolve_call(call).is_some_and(|resolved| resolved.method.is_static && descends(context, &resolved.receiver.erased().name(), owners))
@@ -85,7 +82,7 @@ fn fluent_constructor(context: &Context, node: Node) -> bool {
 fn new_collection(context: &Context, node: Node) -> bool {
     let helpers: Vec<String> = ["Lists", "Maps", "Sets"].iter().map(|name| format!("com.google.common.collect.{name}")).collect();
     creates(context, node, &collections())
-        || (node.kind() == "method_invocation" && name_of(context, node).starts_with("new") && name_of(context, node).len() > 3 && context.resolver.resolve_call(node).is_some_and(|resolved| resolved.method.is_static && helpers.contains(&resolved.declaring)))
+        || (node.kind() == "method_invocation" && name_text(context, node).starts_with("new") && name_text(context, node).len() > 3 && context.resolver.resolve_call(node).is_some_and(|resolved| resolved.method.is_static && helpers.contains(&resolved.declaring)))
 }
 
 /// The chain `a.b().c()` as javac's `streamReceivers` walks it: the expression, then each receiver.

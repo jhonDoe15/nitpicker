@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { JSON_NULL } from '../analysis/typed/json-null.mts';
-import type { ImportsReport, PythonModule } from '../analysis/typed/python-graph-types.mts';
+import type { PythonModule } from '../analysis/typed/python-graph-types.mts';
 import {
-  detectFrameworks as untypedDetect,
+  detectFrameworks,
   impliedDistributions,
   withoutFrameworkForms,
 } from './python-frameworks.mts';
@@ -10,9 +10,6 @@ import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repos
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 
 const { temporaryRoot } = useGitFixtures();
-
-const detectFrameworks: (projectRoot: string, imports: ImportsReport) => Set<string> =
-  untypedDetect;
 
 function project(files: Readonly<Record<string, string>> = {}) {
   const root = temporaryRoot('nitpicker-python-frameworks-');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
 import { unhandledRootCoroutines } from './root-scope-launches.mts';
 
 function lines(source: string, context?: { runners: string[] }) {

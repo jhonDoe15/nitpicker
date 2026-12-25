@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ShapeNode, Unit } from '../jvm-types.mts';
-import { findNearDuplicates } from '../test-support/engine-views.mts';
+import { findNearDuplicates } from '../../../../../shared/near-duplicates/engine.mts';
 import { javaTree, type JavaTree } from '../extraction/java/test-support/java-tree.mts';
 import { descendants } from '../extract/syntax.mts';
 import { javaParser, type JvmParser } from '../test-support/parse-jvm.mts';

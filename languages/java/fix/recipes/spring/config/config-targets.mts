@@ -1,14 +1,11 @@
+import { ENTRY_RULES } from '../../../../adapters/spring/config-rules/entry-rules.mts';
 import {
-  ENTRY_RULES as untypedEntryRules,
   flaggedEntries as untypedFlaggedEntries,
   openInViewSites as untypedOpenInViewSites,
 } from '../../../../adapters/spring/java-spring.mts';
+import { readSpringDocuments, usesJpa } from '../../../../adapters/spring/spring-config-files.mts';
 import {
-  readSpringDocuments as untypedReadSpringDocuments,
-  usesJpa as untypedUsesJpa,
-} from '../../../../adapters/spring/spring-config-files.mts';
-import {
-  readTestProfiles as untypedReadTestProfiles,
+  readTestProfiles,
   withProfileKinds as untypedWithProfileKinds,
 } from '../../../../adapters/spring/spring-profiles.mts';
 import { callUntyped } from '../../../../adapters/typed/java-values.mts';
@@ -18,8 +15,6 @@ import type { ConfigTarget, SpringDocument, SpringEntry } from './config-types.m
 
 type EntryRule = { readonly rule: string };
 type Flagged = { readonly document: SpringDocument; readonly entry: SpringEntry };
-
-const ENTRY_RULES: readonly EntryRule[] = untypedEntryRules;
 
 function isFlagged(value: unknown): value is Flagged {
   return fieldOf(value, 'document') !== undefined && fieldOf(value, 'entry') !== undefined;
@@ -44,13 +39,6 @@ function openInViewSites(documents: readonly SpringDocument[]): {
     missingIn: isSpringDocument(missingIn) ? missingIn : undefined,
   };
 }
-const readSpringDocuments: (
-  projectRoot: string,
-  resourceRoots: readonly string[],
-) => readonly SpringDocument[] = untypedReadSpringDocuments;
-const usesJpa: (projectRoot: string, sourceRoots: readonly string[]) => boolean = untypedUsesJpa;
-const readTestProfiles: (projectRoot: string, testSourceRoots: readonly string[]) => unknown =
-  untypedReadTestProfiles;
 function withProfileKinds(
   documents: readonly SpringDocument[],
   detected: unknown,

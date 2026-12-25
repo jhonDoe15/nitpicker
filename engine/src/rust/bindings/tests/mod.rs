@@ -1,5 +1,4 @@
-//! Direct tests of the binding facts on fixtures: no rule reads them yet, so each fact and each
-//! shape that must not count is pinned here.
+//! Direct tests of the binding facts on fixtures: each fact and each shape that must not count is pinned here.
 mod context;
 mod hints;
 mod liveness;

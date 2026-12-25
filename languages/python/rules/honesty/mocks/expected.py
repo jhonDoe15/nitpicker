@@ -1,6 +1,6 @@
 import ast
 
-from checks.common import call_name, dotted_name
+from checks.common import call_name, dotted_name, last_name
 from honesty.mocks.targets import resolve
 from honesty.subjects.targets import FUNCTIONS
 
@@ -66,23 +66,17 @@ def annotation_names(node):
             return []
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
         return annotation_names(node.left) + annotation_names(node.right)
-    if isinstance(node, ast.Subscript) and last(node.value) in UNWRAPPED:
+    if isinstance(node, ast.Subscript) and last_name(node.value) in UNWRAPPED:
         inner = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
-        inner = inner[:1] if last(node.value) in FIRST_ONLY else inner
+        inner = inner[:1] if last_name(node.value) in FIRST_ONLY else inner
         return [name for item in inner for name in annotation_names(item)]
     return [node] if isinstance(node, (ast.Name, ast.Attribute)) else []
-
-
-def last(node):
-    if isinstance(node, ast.Name):
-        return node.id
-    return node.attr if isinstance(node, ast.Attribute) else None
 
 
 def annotated_class(project, found, annotation):
     context = project.contexts[found.path]
     for node in annotation_names(annotation):
-        if last(node) == SELF_TYPE:
+        if last_name(node) == SELF_TYPE:
             continue
         dotted = dotted_name(node, context.aliases)
         if dotted and "." not in dotted:

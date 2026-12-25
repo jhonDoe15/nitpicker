@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, scanKotlinSource } from '../../typed/typed-scan.mts';
+import { scanKotlinSource } from '../../kotlin-source.mts';
 import { foundRuleLines as found } from '../../typed/test-support/scan-found.mts';
-import {
-  credentialLiterals as untypedCredentialLiterals,
-  hardcodedSecrets as untypedHardcodedSecrets,
-} from './hardcoded-secrets.mts';
+import { credentialLiterals, hardcodedSecrets } from './hardcoded-secrets.mts';
 import { SECRET_VALUE_CASES } from '../../../../../../../shared/naming/test-support/secret-value-cases.mts';
 
-const credentialLiterals: Check<Ruled> = untypedCredentialLiterals;
-const hardcodedSecrets: Check<Ruled> = untypedHardcodedSecrets;
 const PRIVATE_KEY_HEADER = ['-----BEGIN', 'RSA', 'PRIVATE KEY-----'].join(' ');
 
 describe('hardcodedSecrets', () => {

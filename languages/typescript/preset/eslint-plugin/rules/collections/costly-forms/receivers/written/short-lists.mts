@@ -1,33 +1,27 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, variableNamed, type SourceCode } from '../../../../typed/node-views.mts';
+import { appendAll } from '../../../../../../../../../shared/lists/lists.mts';
+import type { FileContext, SourceCode } from '../../../../typed/node-views.mts';
+import { ancestorsOf, variableNamed } from '../../../../analysis/ancestry/ancestry.mts';
 import {
   allNodes,
   calledMember,
   constDeclarator,
   memberName,
-  methodCallOn,
   numberValue,
   returnedExpression,
   unwrapped,
 } from '../../repeated-runs.mts';
 import { fieldNameOf, isAssignmentTarget } from '../read-only-uses.mts';
+import { grows } from './growth/growth.mts';
+import { isPassedShort } from './passed-values.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 
-const GROWING = new Set(['push', 'splice', 'unshift']);
 const FEW_ITEMS = 100;
 const KEEPING_LENGTH = new Set(['entries', 'filter', 'map', 'reverse', 'toReversed', 'toSorted']);
 const OBJECT_LISTS = new Set(['entries', 'keys', 'values']);
 
 type Parts = readonly TSESTree.Node[] | undefined;
-
-function grows(node: TSESTree.Node): boolean {
-  const method = methodCallOn(node);
-  if (method?.call !== undefined) {
-    return method.name !== undefined && GROWING.has(method.name);
-  }
-  return method !== undefined && isAssignmentTarget(method.member);
-}
 
 function isGrown(sourceCode: SourceCode, identifier: TSESTree.Identifier): boolean {
   const references = variableNamed(sourceCode, identifier)?.references ?? [];
@@ -216,19 +210,17 @@ function partsOf(sourceCode: SourceCode, node: TSESTree.Node): Parts {
     : branchParts(sourceCode, node);
 }
 
-export function isShortList(sourceCode: SourceCode, node: TSESTree.Node): boolean {
+export function isShortList(context: FileContext, node: TSESTree.Node): boolean {
   const queue = [node];
   const seen = new Set<TSESTree.Node>();
   for (const current of queue) {
     const value = unwrapped(current);
-    const parts = seen.has(value) ? [] : partsOf(sourceCode, value);
-    if (parts === undefined) {
+    const parts = seen.has(value) ? [] : partsOf(context.sourceCode, value);
+    if (parts === undefined && !isPassedShort(context, value)) {
       return false;
     }
     seen.add(value);
-    for (const part of parts) {
-      queue.push(part);
-    }
+    appendAll(queue, parts ?? []);
   }
   return true;
 }

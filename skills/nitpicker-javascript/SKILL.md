@@ -70,8 +70,10 @@ without `--label`.
      [troubleshooting](https://github.com/jhonDoe15/nitpicker/blob/main/docs/troubleshooting.md),
      the fix is there.
 
-   If the console output is cut off, read `reports/quality/diff/report.txt`, then
-   `new-findings.json` and `tool-errors.json` in the same folder.
+   The summary lists findings by file and function. If it leaves some out, print the rest of a file
+   with `npx nitpicker show --path <file>`. If the console output is cut off, read
+   `reports/quality/diff/report.txt`, then `new-findings.json` and `tool-errors.json` in the same
+   folder.
 
    A note such as `Note: 1 existing lint finding in edited code (not failing, no more than before)`
    or a "Touched, still over limit" list names held findings in code you edited. It never fails the
@@ -81,11 +83,12 @@ without `--label`.
    comments (`istanbul`/`c8`/`v8 ignore`, `Stryker disable`), config
    `exclude`/`disable`/`exceptions`, legacy entries, generator markers (`@generated`, `DO NOT EDIT`)
    in files you wrote, or weakened tests. If a finding seems wrong, stop and ask.
-5. Code that is right despite a rule: a finding message may end with the `exceptions` entry that
-   would accept it (`If this is intended, add {...} to "exceptions" in nitpicker.config.json.`).
-   That entry is for a human reviewer. Never add one, and never fill in its `reason`, to get past
-   the gate: stop and ask a human, and quote the finding with its entry. A TypeScript compiler error
-   has no entry; fix the type.
+5. Code that is right despite a rule: in the full report, a finding message may end with the
+   `exceptions` entry that would accept it
+   (`If this is intended, add {...} to "exceptions" in nitpicker.config.json.`). That entry is for a
+   human reviewer. Never add one, and never fill in its `reason`, to get past the gate: stop and ask
+   a human, and quote the finding with its entry. A TypeScript compiler error has no entry; fix the
+   type.
 
 To learn why a rule is on and what form it allows before you write or change code, run
 `npx nitpicker explain <tool/rule>` with the name a finding prints, or read the

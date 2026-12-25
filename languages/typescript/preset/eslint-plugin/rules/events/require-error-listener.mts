@@ -7,7 +7,9 @@ import {
   stringValue,
 } from '../analysis/constant-resolution.mts';
 import { memberName, unwrapped, type Context } from '../security/security-values.mts';
-import { ancestorsOf, depthFirst, nodeChildren } from '../typed/node-views.mts';
+import { nodeChildren } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { isExported } from '../typed/syntax-views.mts';
 import {
   createBindings,

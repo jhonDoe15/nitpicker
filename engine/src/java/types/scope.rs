@@ -5,7 +5,7 @@ use super::index::TypeIndex;
 use super::model::{BoundedMember, ClassInfo, Field, Method, OBJECT, Type};
 use std::cell::{Cell, RefCell};
 use crate::engine::source::{SourceFile, children, named_children};
-use std::collections::HashMap;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use tree_sitter::Node;
 
 const INCOMPATIBLE: &str = "com.google.errorprone.annotations.IncompatibleModifiers";
@@ -76,8 +76,8 @@ pub fn declared_name(_file: &SourceFile, scope: &FileScope, declaration: Node) -
 
 /// The class a node belongs to when the walk up from `inner` reaches `node`: anonymous classes only count from inside their body.
 pub fn class_at(scope: &FileScope, node: Node, inner: Node) -> Option<String> {
-    let name = scope.names.get(&node.id())?;
-    (TYPE_DECLARATIONS.contains(&node.kind()) || inner.kind() == "class_body").then(|| name.clone())
+    let counts = inner.kind() == "class_body" || TYPE_DECLARATIONS.contains(&node.kind());
+    counts.then(|| scope.names.get(&node.id()).cloned()).flatten()
 }
 
 /// Enclosing classes, innermost first.
@@ -134,7 +134,7 @@ pub struct Resolver<'a> {
     pub(super) cache: RefCell<HashMap<usize, Option<Type>>>,
     pub(super) depth: Cell<u32>,
     /// Expressions whose context is being worked out, so that work does not ask for them again.
-    pub(super) busy: RefCell<std::collections::HashSet<usize>>,
+    pub(super) busy: RefCell<HashSet<usize>>,
     /// Counts answers given without a part that was still being worked out; such answers are not kept.
     pub(super) skipped: Cell<u64>,
     /// Types worked out since the outermost question began; past a limit the question is given up.
@@ -145,7 +145,7 @@ pub struct Resolver<'a> {
     /// Calls whose method is being picked right now: asking again from inside would repeat all of that work.
     pub(super) resolving: RefCell<HashMap<usize, u8>>,
     /// Type parameters whose bound is being read, so bounds that go round in a circle end.
-    bounding: RefCell<std::collections::HashSet<usize>>,
+    bounding: RefCell<HashSet<usize>>,
     /// Type variables in scope stay themselves instead of standing for their bounds.
     pub(super) symbolic: bool,
     /// An answer worked out while a guard refused part of the work is never cached, so a cached type does not depend on
@@ -238,7 +238,7 @@ impl<'a> Resolver<'a> {
     }
 
     pub fn new(index: &'a TypeIndex, file: &'a SourceFile, scope: &'a FileScope) -> Resolver<'a> {
-        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), #[cfg(test)] steps: Cell::new(0), resolving: RefCell::new(HashMap::new()), bounding: RefCell::default(), symbolic: false, exact: false, bounded: false, in_guards: false, as_declared: false, loose: RefCell::new(HashMap::new()), refused: RefCell::new(Vec::new()), guarded: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), bound: RefCell::default(), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()), strings: RefCell::new(HashMap::new()), numbers: RefCell::new(HashMap::new()), booleans: RefCell::new(HashMap::new()), spines: RefCell::new(HashMap::new()) }
+        Resolver { index, file, scope, cache: RefCell::new(HashMap::default()), depth: Cell::new(0), busy: RefCell::new(HashSet::default()), skipped: Cell::new(0), work: Cell::new(0), #[cfg(test)] steps: Cell::new(0), resolving: RefCell::new(HashMap::default()), bounding: RefCell::default(), symbolic: false, exact: false, bounded: false, in_guards: false, as_declared: false, loose: RefCell::new(HashMap::default()), refused: RefCell::new(Vec::new()), guarded: RefCell::new(HashMap::default()), written: RefCell::new(HashMap::default()), locals: RefCell::new(HashMap::default()), mapping: RefCell::new(HashMap::default()), patterns: RefCell::new(HashMap::default()), bound: RefCell::default(), calls: RefCell::new(HashMap::default()), simples: RefCell::new(HashMap::default()), strings: RefCell::new(HashMap::default()), numbers: RefCell::new(HashMap::default()), booleans: RefCell::new(HashMap::default()), spines: RefCell::new(HashMap::default()) }
     }
 
     /// Where the lookup of a simple name starts to matter: every node below the same place sees the same classes.
@@ -651,6 +651,12 @@ impl<'a> Resolver<'a> {
         listed.map(one).collect::<Vec<_>>().join(",")
     }
 
+    /// Whether a parameter is written with an annotation inside its type, not before it.
+    fn annotated_type(&self, parameter: Node) -> bool {
+        let outside = |part: &Node| part.kind() != "modifiers";
+        children(parameter).iter().filter(|part| outside(part)).any(|part| self.file.text_of(*part).contains('@'))
+    }
+
     /// Whether a method carries an annotation that makes it an initializer.
     fn starts(&self, member: Node) -> bool {
         crate::java::helpers::annotation_names(self.file, member).into_iter().any(|written| {
@@ -757,6 +763,7 @@ impl<'a> Resolver<'a> {
             result_marks: Vec::new(),
             immutable_type_parameters: Self::marks_type_parameter(member, |name| self.file.text_of(name), "ImmutableTypeParameter"),
             nullness_marks: false,
+            parameter_marks: formal.iter().any(|parameter| self.annotated_type(*parameter)),
             generated: false,
             halts: false,
         }

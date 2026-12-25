@@ -1,5 +1,6 @@
 //! FloggerArgumentToString: arguments converted to strings before they reach a formatting method.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::call_consts::lenient_position;
 use super::call_match::static_on_class;
@@ -64,10 +65,6 @@ struct Parameter {
     placeholder: char,
 }
 
-fn name_of<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
-}
-
 fn only_parameter(context: &Context, call: Node) -> Option<Type> {
     let resolved = context.resolver.resolve_call(call)?;
     match resolved.method.parameters.as_slice() {
@@ -90,7 +87,7 @@ fn matches_unwrapper(context: &Context, call: Node, unwrapper: Unwrapper) -> boo
     if call.kind() != "method_invocation" {
         return false;
     }
-    let name = name_of(context, call);
+    let name = name_text(context, call);
     match unwrapper {
         Unwrapper::ToString => {
             name == "toString" && arguments(call).is_empty() && context.resolver.resolve_call(call).is_some_and(|resolved| !resolved.method.is_static && resolved.method.parameters.is_empty())
@@ -244,7 +241,7 @@ pub fn flogger_argument_to_string(context: &Context, call: Node) {
         return;
     }
     let list = arguments(call);
-    let logging = name_of(context, call) == "log"
+    let logging = name_text(context, call) == "log"
         && context.resolver.resolve_call(call).is_some_and(|resolved| !resolved.method.is_static)
         && receiver_class(context, call).is_some_and(|class| class == LOGGING_API || context.resolver.index.is_subtype(&class, LOGGING_API));
     if logging {

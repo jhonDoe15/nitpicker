@@ -1,14 +1,7 @@
 import { textOf } from '../../../../../shared/values/readers.mts';
-import { foldTree as untypedFoldTree } from '../../../../../shared/traversal.mts';
+import { foldTree } from '../../../../../shared/traversal.mts';
 import type { ShapeNode } from '../../../../../shared/near-duplicates/tree-sitter/shape-types.mts';
 import type { GoUnit } from '../types/go-types.mts';
-
-type FoldSteps = {
-  readonly expand: (node: ShapeNode) => readonly (readonly [ShapeNode, undefined])[];
-  readonly combine: (node: ShapeNode, context: undefined, parts: readonly string[]) => string;
-};
-
-const foldTree: (root: ShapeNode, context: undefined, steps: FoldSteps) => string = untypedFoldTree;
 
 function label(node: ShapeNode): string {
   const value = node.value === undefined ? '' : `:${node.value}`;

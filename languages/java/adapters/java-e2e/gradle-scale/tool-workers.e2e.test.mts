@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../catalog/java-build.mts';
+import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import {
   analyzedRun,
   type ParityRun,
@@ -19,10 +19,6 @@ import {
 import { GRADLE_STEP_TIMEOUT_MS } from '../../test-support/gradle-e2e.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 
-// The tool tasks of one project hand their work to Gradle workers, so they run at once. One Gradle worker
-// runs them one after another, as before: the reports and findings of concurrent runs must match that
-// serial run, also when repeated (a race shows as a difference between repeats).
-const INIT_SCRIPT: string = INIT_SCRIPT_UNTYPED;
 const RUNS_TIMEOUT_MS = 300_000;
 const PROBE_TIMEOUT_MS = 180_000;
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';

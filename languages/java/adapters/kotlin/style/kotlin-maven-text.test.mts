@@ -4,14 +4,10 @@ import {
   detectFormatter as untypedDetectFormatter,
   kotlinFilesFromSource as untypedKotlinFilesFromSource,
   kotlinFilesOf as untypedKotlinFilesOf,
-  ktfmtStyle as untypedKtfmtStyle,
+  ktfmtStyle,
   mavenBuildFacts as untypedMavenBuildFacts,
 } from './kotlin-build-text.mts';
-import { mavenFormatters as untypedMavenFormatters } from './kotlin-maven-text.mts';
-
-const mavenFormatters: (pom: string | undefined) => unknown[] = untypedMavenFormatters;
-const ktfmtStyle: (input: { declared: string; conventions: Record<string, string> }) => string =
-  untypedKtfmtStyle;
+import { mavenFormatters } from './kotlin-maven-text.mts';
 
 function detectFormatter(files: unknown): unknown {
   return Reflect.apply(untypedDetectFormatter, undefined, [files]);

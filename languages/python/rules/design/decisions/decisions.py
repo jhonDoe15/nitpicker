@@ -5,11 +5,7 @@ from design.resolve.lookup import find_member
 from design.resolve.symbols import Klass, LiteralAlias
 from design.support.astutil import body_nodes, chain, chain_text, constant_text
 from design.types.classes import enum_cases
-
-
-def is_none(node):
-    return isinstance(node, ast.Constant) and node.value is None
-
+from nodes.values import is_none
 
 MATCH = getattr(ast, "Match", None)
 VALUE_PATTERN = getattr(ast, "MatchValue", None)

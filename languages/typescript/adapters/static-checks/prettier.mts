@@ -1,11 +1,13 @@
 import { readFileSync, existsSync, symlinkSync, unlinkSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { prettierPrecedence, usesLayeredPrettier, readLayout } from '../typed/head-policy.mts';
 import type * as Prettier from 'prettier';
 import type { StaticCheckOptions } from './arguments.mts';
 import { type Finding, runNodeTool, projectFile, policyFile } from './shared.mts';
 import { describeProcessEnd } from '../../../../shared/processes/process-failure.mts';
-import { resolveTool, toolBinaryPath, trackTemporaryPath } from '../typed/tooling.mts';
+import { toolBinaryPath } from '../typed/tooling.mts';
+import { prettierPrecedence, usesLayeredPrettier, readLayout } from '../../preset/head-policy.mts';
+import { resolveTool } from '../../../../core/tooling/tool-resolution.mts';
+import { trackTemporaryPath } from '../../../../core/tooling/temporary-files.mts';
 import {
   importPrettier as importPrettierApi,
   isIgnoredByLayers,

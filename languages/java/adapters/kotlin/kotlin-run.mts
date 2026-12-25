@@ -16,9 +16,6 @@ type KotlinRun = {
   readonly withArguments: <Result>(run: (args: string[]) => Result) => Result;
 };
 
-const trackPath: (file: string) => string = trackTemporaryPath;
-const untrackPath: (file: string) => void = untrackTemporaryPath;
-
 const STYLE_FILE = 'style.json';
 
 function kotlinOptions(policy: JavaPolicy) {
@@ -36,7 +33,7 @@ function withStyleFile<Result>(style: unknown, use: (file: string | undefined) =
   if (style === undefined) {
     return use(undefined);
   }
-  const directory = trackPath(
+  const directory = trackTemporaryPath(
     mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-kotlin-style-')),
   );
   try {
@@ -45,7 +42,7 @@ function withStyleFile<Result>(style: unknown, use: (file: string | undefined) =
     return use(file);
   } finally {
     removeQuietly(directory);
-    untrackPath(directory);
+    untrackTemporaryPath(directory);
   }
 }
 

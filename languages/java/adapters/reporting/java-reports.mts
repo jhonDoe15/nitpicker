@@ -13,6 +13,7 @@ import {
 } from '../gradle-reports/report-modules.mts';
 import { readErrorProneFindings } from '../errorprone/java-errorprone.mts';
 import type { DeclarationCache } from '../errorprone/fluent/fluent-returns.mts';
+import type { SourceLists } from '../errorprone/lombok/source-text.mts';
 import { readCommentFindings } from '../comments/comment-findings.mts';
 import { readInlineSuppressionFindings } from '../suppressions/java-suppressions.mts';
 import { readGuardFindings } from '../../guards/index.mts';
@@ -21,7 +22,8 @@ import { readJavaStructureFindings } from '../metrics/java-structure.mts';
 import { testRunFindings } from '../test-runs/test-run-findings.mts';
 import { readClassLimitFindings } from '../size/class-limits.mts';
 import { modulesUnitLocator, sourceTextReader } from './function-locator.mts';
-import { checkstyleFindings, formatFindings, withoutRefutedFormat } from './format-findings.mts';
+import { checkstyleFindings, formatFindings } from './format-findings.mts';
+import { withoutRefutedFormat } from './skips/refuted-formatter.mts';
 import { withoutMainMethodFindings } from './entry-point/main-method.mts';
 import { readDocCommentFindings } from '../doc-comments/doc-comment-findings.mts';
 import { sarifFindings } from './sarif/sarif-reports.mts';
@@ -39,6 +41,7 @@ import {
   findingsFrom,
   ifTested,
 } from './test-coverage/coverage-findings.mts';
+import { isJoin, joinedPart } from '../collect/after-build/joined-part.mts';
 import { withJavaCountRatchets } from './counts/java-counts.mts';
 import {
   CHECKSTYLE_SKIPPED,
@@ -54,8 +57,13 @@ import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
 import { withoutOutsideAccess } from './field-findings/outside-access.mts';
 import { moduleStartupFacts, withoutStartupOnlyState } from './startup-state/startup-state.mts';
 import type { StartupFacts } from './startup-state/startup-only.mts';
+
 export { lazyStartupFacts } from './startup-state/startup-only.mts';
-import { listsOf, SOURCE_ROOTS, springFindings } from './spring-config/spring-config-findings.mts';
+import {
+  listsOf,
+  SOURCE_ROOTS,
+  startSpringFindings,
+} from './spring-config/spring-config-findings.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, listOf, textOf, textsOf, fieldsOf } from '../../../../shared/values/readers.mts';
 
@@ -65,6 +73,7 @@ type ReportRun = {
   readonly foreignKeys: unknown;
   readonly sequenceIds: unknown;
   readonly declarations: DeclarationCache;
+  readonly sourceLists: SourceLists;
 };
 type ModuleRun = ReportRun & {
   manifest: unknown;
@@ -196,19 +205,13 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
   return () => listOf(withModuleIdentity(withoutMainMethodFindings(finish(), readSource), module));
 }
 
-function awaitEffectsOf(options: Options): void {
-  const awaitEffects = options['awaitEffects'];
-  if (typeof awaitEffects === 'function') {
-    callUntyped(awaitEffects);
-  }
-}
-
 function reportRun(projectRoot: string): ReportRun {
   return {
     kotlinBuild: buildViews(),
     foreignKeys: foreignKeyGate(projectRoot),
     sequenceIds: sequenceGate(projectRoot),
     declarations: new Map(),
+    sourceLists: new Map(),
   };
 }
 
@@ -216,13 +219,15 @@ function wideReport(projectRoot: string, run: ModuleRun, reportBase: string): Ja
   if (run.options['projectWide'] === false) {
     return { findings: [], imports: undefined };
   }
-  const wide = callUntyped(projectWideReport, projectRoot, {
+  const wide: unknown = callUntyped(projectWideReport, projectRoot, {
     projects: callUntyped(reportModuleProjects, run.modules, 'root'),
     mergedRoot: path.join(reportBase, 'project'),
     manifest: run.manifest,
     kotlin: run.options['preset'] === KOTLIN,
     policy: run.options,
+    classUses: run.options['classUses'],
   });
+  joinedPart(run.options, 'awaitDuplicates');
   const duplicates = callUntyped(readProjectDuplicateFindings, reportBase, {
     preset: textOf(run.options['preset'] ?? 'java'),
     projectRoot,
@@ -248,6 +253,13 @@ function moduleRunOf(
   return { manifest, modules, options, nullFacts, startup, ...reportRun(projectRoot) };
 }
 
+function springFindingsOf(projectRoot: string, run: ModuleRun): () => Findings {
+  const started = run.options['springFindings'];
+  return isJoin(started)
+    ? () => listOf(callUntyped(started))
+    : startSpringFindings(projectRoot, run);
+}
+
 export function readJavaFindings(projectRoot: string, options: Options = {}): JavaReadout {
   const reportBase = textOf(options['reportBase']);
   const preset = textOf(options['preset'] ?? 'java');
@@ -258,20 +270,20 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
     requireKotlinManifest(manifest);
   }
   const run = moduleRunOf(projectRoot, { manifest, modules, options });
+  const spring = springFindingsOf(projectRoot, run);
   const moduleFinishes = modules
     .filter((module) => !isEmptyModule(projectRoot, module))
     .map((module) => moduleContextFindings(projectRoot, module, run));
   const wide = wideReport(projectRoot, run, reportBase);
-  awaitEffectsOf(options);
-  const moduleFindings = withoutRefutedFormat(moduleFinishes, run);
+  joinedPart(options, 'awaitEngineReports');
   const findings: unknown = callUntyped(
     applyRuleMessages,
     [
-      ...moduleFindings,
+      ...withoutRefutedFormat(moduleFinishes, run),
       ...listOf(wide.findings),
       ...listOf(readInlineSuppressionFindings(projectRoot, lintedRoots(manifest))),
       ...listOf(readCommentFindings(projectRoot, lintedRoots(manifest))),
-      ...springFindings(projectRoot, { manifest, options, modules }),
+      ...spring(),
     ],
     { preset, javaStyle: options['javaStyle'] },
   );

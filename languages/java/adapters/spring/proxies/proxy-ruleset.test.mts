@@ -8,8 +8,6 @@ import { byText } from '../../../../../shared/text-order/by-text.mts';
 import { SPRING_RULESET, springRuleset, writeSpringRuleset } from './proxy-ruleset.mts';
 
 const ruleset = readFileSync(SPRING_RULESET, 'utf8');
-const proxiedNames: Iterable<string> = PROXIED;
-const constraintNames: Readonly<Record<string, readonly string[]>> = CONSTRAINT_NAMES;
 const roots: string[] = [];
 
 function xpathOf(rule: string): string {
@@ -36,7 +34,7 @@ describe.each(['SpringProxyMethodVisibility', 'SpringProxySelfCall'])('%s', (rul
 
   it('lists the proxied annotations the Kotlin rules know', () => {
     expect(listOf(xpath, '$proxyNames :=', '$projectProxyAnnotations').sort(byText)).toEqual(
-      [...proxiedNames].sort(byText),
+      [...PROXIED].sort(byText),
     );
   });
 
@@ -46,10 +44,10 @@ describe.each(['SpringProxyMethodVisibility', 'SpringProxySelfCall'])('%s', (rul
     }
 
     expect(names('$constraintNames :=', 'return')).toEqual(
-      constraintNames['jakarta.validation.constraints'],
+      CONSTRAINT_NAMES['jakarta.validation.constraints'],
     );
     expect(names("'javax.validation.constraints.' ||", 'return')).toEqual(
-      constraintNames['org.hibernate.validator.constraints'],
+      CONSTRAINT_NAMES['org.hibernate.validator.constraints'],
     );
   });
 });

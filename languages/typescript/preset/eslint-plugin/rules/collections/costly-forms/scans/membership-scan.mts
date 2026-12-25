@@ -1,10 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  ancestorsOf,
-  contains,
-  variableNamed,
-  type SourceCode,
-} from '../../../typed/node-views.mts';
+import type { FileContext, SourceCode } from '../../../typed/node-views.mts';
+import { ancestorsOf, contains, variableNamed } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 import { sourceOf, unchangedBoundary, type Source } from '../receivers/sources.mts';
 import { indexParameterOf, isDedupeComparison } from '../receivers/read-only-uses.mts';
@@ -101,16 +97,16 @@ function mappingOf(mapped: TSESTree.Node): Mapping | undefined {
     : undefined;
 }
 
-function mappedSource(sourceCode: SourceCode, mapped: TSESTree.Node): Source | undefined {
+function mappedSource(context: FileContext, mapped: TSESTree.Node): Source | undefined {
   const found = mappingOf(mapped);
-  if (!found || isShortList(sourceCode, found.object)) {
+  if (!found || isShortList(context, found.object)) {
     return undefined;
   }
-  if (changesPerPass(sourceCode, found.callback, mapped)) {
+  if (changesPerPass(context.sourceCode, found.callback, mapped)) {
     return undefined;
   }
-  const boundary = unchangedBoundary(sourceCode, found.object);
-  return boundary && { boundary, plain: false, name: sourceCode.getText(mapped) };
+  const boundary = unchangedBoundary(context, found.object);
+  return boundary && { boundary, plain: false, name: context.sourceCode.getText(mapped) };
 }
 
 type Scan = {
@@ -141,31 +137,34 @@ function scanCall(call: TSESTree.CallExpression): Scan | undefined {
   return { receiver: unwrapped(callee.object), method, value };
 }
 
-function scannedSource(sourceCode: SourceCode, receiver: TSESTree.Node): Source | undefined {
+function scannedSource(context: FileContext, receiver: TSESTree.Node): Source | undefined {
   if (receiver.type !== AST_NODE_TYPES.Identifier) {
-    return mappedSource(sourceCode, receiver);
+    return mappedSource(context, receiver);
   }
-  return isArrayBinding(sourceCode, receiver) ? sourceOf(sourceCode, receiver) : undefined;
+  return isArrayBinding(context.sourceCode, receiver) ? sourceOf(context, receiver) : undefined;
 }
 
 export function membershipScan(
-  sourceCode: SourceCode,
+  context: FileContext,
   call: TSESTree.CallExpression,
 ): Finding | undefined {
   const scan = scanCall(call);
-  const source = scan && scannedSource(sourceCode, scan.receiver);
+  const source = scan && scannedSource(context, scan.receiver);
   if (
     scan === undefined ||
     source === undefined ||
-    !isRepeated(sourceCode, call, source.boundary) ||
-    !readsElement(sourceCode, scan.value, call) ||
-    isDedupeComparison(call, (identifier) => indexParameterOf(sourceCode, identifier) !== undefined)
+    !isRepeated(context, call, source.boundary) ||
+    !readsElement(context.sourceCode, scan.value, call) ||
+    isDedupeComparison(
+      call,
+      (identifier) => indexParameterOf(context.sourceCode, identifier) !== undefined,
+    )
   ) {
     return undefined;
   }
   return {
     node: call,
     messageId: 'scanInLoop',
-    data: { name: source.name, method: scan.method, value: sourceCode.getText(scan.value) },
+    data: { name: source.name, method: scan.method, value: context.sourceCode.getText(scan.value) },
   };
 }

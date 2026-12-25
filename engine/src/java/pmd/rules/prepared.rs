@@ -17,7 +17,7 @@ pub struct Prepared {
     pub scopes: Scopes,
     /// Why a vouched rule is handed back whatever the file is, found when the list is read.
     pub held: Vec<Option<String>>,
-    /// What the queries use, for `NP_XPATH_VOUCHED_OUT`.
+    /// What the queries use, for `--debug xpath-vouched-out`.
     pub used: Facts,
     /// Tells the thread copies of two sets apart.
     pub id: u64,

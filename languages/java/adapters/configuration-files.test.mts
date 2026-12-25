@@ -21,10 +21,8 @@ function resourceFiles(directory: string): string[] {
     );
 }
 
-const modulePathOf: (target: string) => string = checkoutModulePath;
-
 function staticImports(file: string): string[] {
-  const source = readFileSync(modulePathOf(path.join(packageRoot, file)), 'utf8');
+  const source = readFileSync(checkoutModulePath(path.join(packageRoot, file)), 'utf8');
   return [...source.matchAll(STATIC_IMPORT)].map(([, specifier]) =>
     path.relative(packageRoot, path.resolve(packageRoot, path.dirname(file), specifier ?? '')),
   );

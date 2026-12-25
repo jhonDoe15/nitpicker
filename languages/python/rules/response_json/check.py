@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name, finding
+from nodes.positions import position
 
 GUARDED = True
 RULE = "unchecked-response-json"
@@ -13,10 +14,6 @@ CLIENT_FACTORIES = {
 }
 BODY_READERS = {"json", "text", "content", "iter_content", "iter_lines"}
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
-
-
-def position(node):
-    return (node.lineno, node.col_offset)
 
 
 def client_names(function, aliases):

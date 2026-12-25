@@ -11,37 +11,19 @@ import {
 
 import type { FindingFactory, ReviewFinding } from '../typed/review-finding-types.mts';
 
-type RouteInput = {
-  rule: string;
-  path: string;
-  function: undefined;
-  key: undefined;
-  name: undefined;
-};
-
-const routeSentence: (input: RouteInput) => string | undefined = exceptionRoute;
-const matcherOf: (
-  exceptions: readonly unknown[],
-) => (rule: string, ...candidates: string[]) => boolean = exceptionMatcher;
-const optionalField: (name: string, value: string | undefined) => { allowedForm?: string } =
-  definedField;
-const identityCounter: () => (identity: string) => string = createIdentityCounter;
-const routed: (message: string, sentence: string | undefined) => string = appendSentence;
-const routeIn: (message: string) => boolean = hasExceptionRoute;
-
 const PRINTED_TOOLS = new Set([REVIEW_TOOL, SOURCE_TOOL]);
 
 type RouteTarget = { tool: string; rule: string; file: string; message: string };
 
 function withRoute(input: RouteTarget): string {
   const { tool, rule, file, message } = input;
-  if (routeIn(message)) {
+  if (hasExceptionRoute(message)) {
     return message;
   }
   const exceptionRule = PRINTED_TOOLS.has(tool) ? `${tool}/${rule}` : rule;
-  return routed(
+  return appendSentence(
     message,
-    routeSentence({
+    exceptionRoute({
       rule: exceptionRule,
       path: file,
       function: undefined,
@@ -52,7 +34,7 @@ function withRoute(input: RouteTarget): string {
 }
 
 export function findingFactory(): FindingFactory {
-  const next = identityCounter();
+  const next = createIdentityCounter();
   return ({ tool = REVIEW_TOOL, rule, file, line, symbol, key, message, allowedForm }) => ({
     tool,
     rule,
@@ -61,7 +43,7 @@ export function findingFactory(): FindingFactory {
     symbol,
     location: { line },
     message: withRoute({ tool, rule, file, message: message ?? '' }),
-    ...optionalField('allowedForm', allowedForm),
+    ...definedField('allowedForm', allowedForm),
     classification: 'enforceable',
   });
 }
@@ -99,7 +81,7 @@ export function withoutCoveredFindings<
   findings: Found[],
   { exceptions = [], modulePath }: { exceptions?: readonly unknown[]; modulePath?: string } = {},
 ): Found[] {
-  const lifted = matcherOf(exceptions);
+  const lifted = exceptionMatcher(exceptions);
   const reported = new Set(
     findings
       .filter(

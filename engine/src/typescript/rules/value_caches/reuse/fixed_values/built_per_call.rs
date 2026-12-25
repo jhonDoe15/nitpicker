@@ -1,4 +1,5 @@
 //! `fixed-values/built-per-call.mts`: a schema or a template built from fixed parts on every call.
+use crate::typescript::rules::support::nodes::is_called;
 use super::fixed_expression::is_fixed_schema;
 use super::super::constants::constant_arguments;
 use super::super::per_call::{enclosing_function, in_catch, runs_once};
@@ -113,10 +114,6 @@ fn chain_top(node: Node) -> Node {
         Some((name, call)) if !PARSES.contains(&name.as_str()) => chain_top(call),
         _ => node,
     }
-}
-
-fn is_called(node: Node) -> bool {
-    node.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node))
 }
 
 fn every_use<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, allowed: impl Fn(Node<'v>) -> bool) -> bool {

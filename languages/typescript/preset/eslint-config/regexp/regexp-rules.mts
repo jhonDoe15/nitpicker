@@ -1,10 +1,7 @@
 import {
-  patternRuleHints as untypedPatternRuleHints,
-  patternRuleIds as untypedPatternRuleIds,
+  patternRuleHints,
+  patternRuleIds,
 } from '../../../../../shared/rules/regex/pattern-rules.mts';
-
-const patternRuleHints: () => [string, string][] = untypedPatternRuleHints;
-const patternRuleIds: readonly string[] = untypedPatternRuleIds;
 
 const USELESS_FLAG_HINT =
   ' Remove the flag: a `g` or `y` regex keeps `lastIndex` between calls, so a reused one gives order-dependent results.';

@@ -1,11 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  ancestorsOf,
-  contains,
-  variableNamed,
-  type Ranged,
-  type SourceCode,
-} from '../../../typed/node-views.mts';
+import type { Ranged, FileContext, SourceCode } from '../../../typed/node-views.mts';
+import { ancestorsOf, contains, variableNamed } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 import { LOOPS, repeats, outerOf, someNode, unwrapped } from '../repeated-runs.mts';
 import { isShortList } from '../receivers/written/short-lists.mts';
@@ -26,9 +21,9 @@ function hasLiteralBound(loop: TSESTree.ForStatement): boolean {
   );
 }
 
-export function iteratesFixedList(sourceCode: SourceCode, node: TSESTree.Node): boolean {
+export function iteratesFixedList(context: FileContext, node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.ForOfStatement) {
-    return isShortList(sourceCode, node.right);
+    return isShortList(context, node.right);
   }
   if (node.type === AST_NODE_TYPES.ForStatement) {
     return hasLiteralBound(node);
@@ -38,11 +33,11 @@ export function iteratesFixedList(sourceCode: SourceCode, node: TSESTree.Node): 
   }
   const call = outerOf(node).parent;
   const callee = call?.type === AST_NODE_TYPES.CallExpression ? unwrapped(call.callee) : undefined;
-  return callee?.type === AST_NODE_TYPES.MemberExpression && isShortList(sourceCode, callee.object);
+  return callee?.type === AST_NODE_TYPES.MemberExpression && isShortList(context, callee.object);
 }
 
 export function onlyFixedRepeats(
-  sourceCode: SourceCode,
+  context: FileContext,
   node: TSESTree.Node,
   boundary: Ranged,
 ): boolean {
@@ -50,7 +45,7 @@ export function onlyFixedRepeats(
     (ancestor) => !contains(ancestor, boundary) && repeats(ancestor),
   );
   return (
-    repeating.length > 0 && repeating.every((ancestor) => iteratesFixedList(sourceCode, ancestor))
+    repeating.length > 0 && repeating.every((ancestor) => iteratesFixedList(context, ancestor))
   );
 }
 

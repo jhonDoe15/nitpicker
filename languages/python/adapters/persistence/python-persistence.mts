@@ -7,13 +7,11 @@ import type {
   ImportStatement,
   PythonModule,
 } from '../analysis/typed/python-graph-types.mts';
-import { escapeRegExp as untypedEscape } from '../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { aliases } from '../imports/import-aliases.mts';
 import { entryOf } from '../imports/typed/import-rule-types.mts';
 import { topPackage } from '../../libraries/import-names.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
-
-const escapeRegExp: (value: string) => string = untypedEscape;
 
 type KnownClass = ClassEntry & { readonly file: string };
 type ProjectIndex = {

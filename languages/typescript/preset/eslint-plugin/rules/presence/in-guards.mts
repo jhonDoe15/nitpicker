@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { TypedFacts } from '../promises/cannot-reject.mts';
-import { depthFirst, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { unwrapped } from '../typed/syntax-views.mts';
 import { syntaxChildren } from '../decided/syntax.mts';
 import { plainText, siblingsAfter } from './conditions.mts';

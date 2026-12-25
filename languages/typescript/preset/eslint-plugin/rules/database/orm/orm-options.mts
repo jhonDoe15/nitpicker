@@ -10,7 +10,8 @@ import {
   unwrapped,
   type Context,
 } from '../../security/security-values.mts';
-import { depthFirst, isNode, objectChildren } from '../../typed/node-views.mts';
+import { isNode } from '../../typed/node-views.mts';
+import { depthFirst, objectChildren } from '../../../../../../../shared/traversal.mts';
 import { calleeLabel, constructedName, type ModuleScope } from './orm-modules.mts';
 
 const TYPEORM_DRIVERS = new Set<string | undefined>([

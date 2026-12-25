@@ -2,14 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseAnalyzerReport as untypedParseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
+import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
 import { analyzeJavaCoupling, parseJdeps, readCouplingFindings } from './java-coupling.mts';
-import { kotlinModules as untypedKotlinModules } from '../kotlin/kotlin-metrics.mts';
-import type { Metrics } from '../kotlin/kotlin-metrics.mts';
-import type { CouplingReport, KotlinModules } from './java-coupling-types.mts';
+import { kotlinModules } from '../kotlin/kotlin-metrics.mts';
+import type { CouplingReport } from './java-coupling-types.mts';
 
-const parseAnalyzerReport: (report: unknown, tool: string) => unknown = untypedParseAnalyzerReport;
-const kotlinModules: (metrics: Metrics) => KotlinModules = untypedKotlinModules;
 const temporaryRoots: string[] = [];
 
 afterEach(() => {

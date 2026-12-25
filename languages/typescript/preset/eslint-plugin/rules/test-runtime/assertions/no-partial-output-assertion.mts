@@ -2,7 +2,7 @@ import { isDeclaredArray } from '../../analysis/imported/declared-arrays.mts';
 import { containedValues, isKnownArray } from '../../analysis/static-shapes.mts';
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isExpectCall, memberName } from '../../analysis/test-code-analysis.mts';
-import { chainOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 import {
   type AssertionVerdict,

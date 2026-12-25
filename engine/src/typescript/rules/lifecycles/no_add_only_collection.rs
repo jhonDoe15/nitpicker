@@ -1,4 +1,5 @@
-use super::close_scopes::{closers_of, function_name, is_function, name_of};
+use crate::typescript::rules::support::nodes::{enclosing_function, is_function, name_of};
+use super::close_scopes::{closers_of, function_name};
 use super::closed_keys::has_closed_keys;
 use super::collections::{Use, added_value, collections_of, destructured_from_this, use_kind, uses_of};
 use super::pending_values::holds_settlers;
@@ -14,16 +15,12 @@ static REGISTRATION_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("^(?:ini
 static SERVICE_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("(?:Service|Manager|Registry|Store|Cache|Client|Server|Gateway|Repository)$").expect("pattern"));
 
-fn adder_of(used: Node) -> Option<Node> {
-    used.ancestors().find(|node| is_function(*node))
-}
-
 fn is_constructor(function: Option<Node>) -> bool {
     function.and_then(|function| function.parent()).is_some_and(|parent| parent.is("MethodDefinition") && parent.text("kind").as_deref() == Some("constructor"))
 }
 
 fn name_of_adder(used: Node) -> Option<String> {
-    adder_of(used).and_then(function_name)
+    enclosing_function(used).and_then(function_name)
 }
 
 fn persists(function: Option<Node>, container: Node) -> bool {
@@ -57,7 +54,7 @@ fn growing_adds<'v>(uses: &[Node<'v>], container: Node<'v>) -> Vec<Node<'v>> {
         .copied()
         .filter(|used| match use_kind(*used) {
             Use::Add { call, method, key } => {
-                persists(adder_of(*used), container) && !literal_key(call, &method, key) && !REGISTRATION_NAME.is_match(&name_of_adder(*used).unwrap_or_default())
+                persists(enclosing_function(*used), container) && !literal_key(call, &method, key) && !REGISTRATION_NAME.is_match(&name_of_adder(*used).unwrap_or_default())
             }
             _ => false,
         })
@@ -67,7 +64,7 @@ fn growing_adds<'v>(uses: &[Node<'v>], container: Node<'v>) -> Vec<Node<'v>> {
 fn is_removed(uses: &[Node]) -> bool {
     uses.iter().any(|used| match use_kind(*used) {
         Use::Remove | Use::Escape => true,
-        Use::Reassign => !is_constructor(adder_of(*used)),
+        Use::Reassign => !is_constructor(enclosing_function(*used)),
         Use::Read { method, .. } => matches!(method.as_deref(), Some("size" | "length")),
         Use::Add { .. } => false,
     })

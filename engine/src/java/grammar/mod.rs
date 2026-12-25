@@ -10,7 +10,7 @@ mod numbers;
 mod whens;
 
 use super::annotations_run::before_spread;
-use code::code_bytes;
+use code::Code;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -32,61 +32,61 @@ pub fn masked(text: &str) -> Option<String> {
     }
     let delimited = bytes.as_ref().and_then(|bytes| String::from_utf8(bytes.clone()).ok());
     let text = delimited.as_deref().unwrap_or(text);
+    let code = &Code::of(text);
     if text.contains('\0') {
-        blank_quoted_nul(text, &mut bytes);
+        blank_quoted_nul(text, code, &mut bytes);
     }
     if text.contains("catch") && text.contains('|') && text.contains('@') {
-        catches::blank_alternative_annotations(text, &mut bytes);
+        catches::blank_alternative_annotations(text, code, &mut bytes);
     }
     if text.contains("\\u") {
-        names::mask_escaped_names(text, &mut bytes);
-        names::mask_multi_u_escapes_in_strings(text, &mut bytes);
+        names::mask_escaped_names(text, code, &mut bytes);
+        names::mask_multi_u_escapes_in_strings(text, code, &mut bytes);
     }
     if text.contains("...") {
         blank_spread_annotations(text, &mut bytes);
     }
     if text.contains("case") || text.contains("instanceof") {
-        join_record_pattern_names(text, &mut bytes);
+        join_record_pattern_names(text, code, &mut bytes);
         if text.contains("when") {
-            whens::mask_variables_named_when(text, &mut bytes);
+            whens::mask_variables_named_when(text, code, &mut bytes);
         }
     }
     if text.contains(')') && text.contains('=') {
-        blank_parenthesized_targets(text, &mut bytes);
+        blank_parenthesized_targets(text, code, &mut bytes);
     }
     if text.contains('\u{FFFD}') {
-        mask_replacement_characters(text, &mut bytes);
+        mask_replacement_characters(text, code, &mut bytes);
     }
     if text.contains('_') {
-        numbers::fill_number_underscores(text, &mut bytes);
+        numbers::fill_number_underscores(text, code, &mut bytes);
     }
     if text.contains('0') {
-        numbers::decimal_floats_after_zero(text, &mut bytes);
+        numbers::decimal_floats_after_zero(text, code, &mut bytes);
     }
     bytes.and_then(|bytes| String::from_utf8(bytes).ok())
 }
 
-fn mask_replacement_characters(text: &str, bytes: &mut Option<Vec<u8>>) {
-    let code = code_bytes(text);
+fn mask_replacement_characters(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
+    let code = code.bytes();
     for (at, _) in text.match_indices('\u{FFFD}').filter(|(at, _)| code[*at]) {
         bytes.get_or_insert_with(|| text.as_bytes().to_vec())[at..at + 3].fill(b'_');
     }
 }
 
-fn blank_parenthesized_targets(text: &str, bytes: &mut Option<Vec<u8>>) {
+fn blank_parenthesized_targets(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
     static TARGET: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\[[^\[\]]*\])*$").expect("pattern")
     });
     static ASSIGNMENT: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^\s*(?:>>>=|<<=|>>=|[-+*/%&|^]=|=)").expect("pattern"));
     let raw = text.as_bytes();
-    let mut code: Option<Vec<bool>> = None;
     for (close, _) in text.match_indices(')') {
         let Some(sign) = ASSIGNMENT.find(&text[close + 1..]) else { continue };
         if raw.get(close + 1 + sign.end()) == Some(&b'=') && sign.as_str().trim() == "=" {
             continue;
         }
-        let code = code.get_or_insert_with(|| code_bytes(text));
+        let code = code.bytes();
         if !code[close] {
             continue;
         }
@@ -133,8 +133,8 @@ fn blank_spread_annotations(text: &str, bytes: &mut Option<Vec<u8>>) {
     }
 }
 
-fn blank_quoted_nul(text: &str, bytes: &mut Option<Vec<u8>>) {
-    let code = code_bytes(text);
+fn blank_quoted_nul(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
+    let code = code.bytes();
     for (at, byte) in text.bytes().enumerate() {
         if byte == 0 && !code[at] {
             bytes.get_or_insert_with(|| text.as_bytes().to_vec())[at] = b' ';
@@ -142,13 +142,12 @@ fn blank_quoted_nul(text: &str, bytes: &mut Option<Vec<u8>>) {
     }
 }
 
-fn join_record_pattern_names(text: &str, bytes: &mut Option<Vec<u8>>) {
+fn join_record_pattern_names(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
     static CASE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:case|instanceof)\b").expect("pattern"));
     static DOTTED: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+").expect("pattern"));
-    let mut code: Option<Vec<bool>> = None;
     for case in CASE.find_iter(text) {
-        let code = code.get_or_insert_with(|| code_bytes(text));
+        let code = code.bytes();
         if !code[case.start()] {
             continue;
         }

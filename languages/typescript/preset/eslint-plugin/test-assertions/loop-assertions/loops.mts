@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, nameOf } from '../../rules/typed/node-views.mts';
+import { nameOf } from '../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../rules/analysis/ancestry/ancestry.mts';
 import { isCallLike } from '../unowned-async/node-facts/node-facts.mts';
 import { propertyName } from '../unowned-async/nodes.mts';
 import { firstDeclarator } from '../../rules/typed/syntax-views.mts';

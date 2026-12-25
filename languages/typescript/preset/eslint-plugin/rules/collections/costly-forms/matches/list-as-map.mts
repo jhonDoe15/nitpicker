@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { contains, variableNamed, type SourceCode } from '../../../typed/node-views.mts';
+import type { FileContext, SourceCode } from '../../../typed/node-views.mts';
+import { contains, variableNamed } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 import {
   memberName,
@@ -171,29 +172,29 @@ function soughtBy(call: TSESTree.CallExpression): Sought | undefined {
 }
 
 function isKeyedCollection(
-  sourceCode: SourceCode,
+  context: FileContext,
   call: TSESTree.CallExpression,
   { receiver, comparison }: Sought,
 ): boolean {
-  const collected = collectedList(sourceCode, receiver);
-  if (collected === undefined || !isRepeated(sourceCode, call, collected.boundary)) {
+  const collected = collectedList(context.sourceCode, receiver);
+  if (collected === undefined || !isRepeated(context, call, collected.boundary)) {
     return false;
   }
-  if (isDedupe(sourceCode, call, { list: receiver, compared: comparison.compared })) {
+  if (isDedupe(context.sourceCode, call, { list: receiver, compared: comparison.compared })) {
     return false;
   }
   return (
-    isCollectedByKey(sourceCode, collected, { call, comparison }) &&
-    !keyChanges(sourceCode, call, comparison.keys)
+    isCollectedByKey(context.sourceCode, collected, { call, comparison }) &&
+    !keyChanges(context.sourceCode, call, comparison.keys)
   );
 }
 
 export function listAsMap(
-  sourceCode: SourceCode,
+  context: FileContext,
   call: TSESTree.CallExpression,
 ): Finding | undefined {
   const sought = soughtBy(call);
-  if (sought === undefined || !isKeyedCollection(sourceCode, call, sought)) {
+  if (sought === undefined || !isKeyedCollection(context, call, sought)) {
     return undefined;
   }
   return {

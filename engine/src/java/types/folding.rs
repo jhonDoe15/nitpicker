@@ -6,12 +6,11 @@ use super::constant::{Constant, infix};
 use super::expr::unwrap;
 use super::scope::Resolver;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use tree_sitter::Node;
 
 /// The folded value of each node of a chain, by node id.
-pub type Folded<V> = RefCell<HashMap<usize, Option<V>>>;
+pub type Folded<V> = RefCell<rustc_hash::FxHashMap<usize, Option<V>>>;
 
 /// A string value: the text of a shared buffer between two offsets.
 pub type Piece = (Rc<RefCell<String>>, usize, usize);

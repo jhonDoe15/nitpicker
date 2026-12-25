@@ -1,14 +1,9 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { importedCalleeName, type ModuleBindings } from '../../analysis/subprocess-calls.mts';
 import { isFunctionNode } from '../../lifecycles/scope/close-scopes.mts';
-import {
-  ancestorsOf,
-  depthFirst,
-  nameOf,
-  nodeChildren,
-  variableNamed,
-  type SourceCode,
-} from '../../typed/node-views.mts';
+import { nameOf, nodeChildren, type SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, variableNamed } from '../../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { unwrapped } from '../../streams/stream-sources.mts';
 
 const CHILD_CALLS = new Set<string>(['spawn', 'fork', 'exec', 'execFile']);

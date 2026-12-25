@@ -10,7 +10,8 @@ import type {
   ShapedPlan,
   ValueHole,
 } from '../extract-types.mts';
-import { helperNameFor, indentOf, withLineEndingOf } from '../jvm-views.mts';
+import { helperNameFor } from '../../../../../shared/fix/recipes/extract/names.mts';
+import { indentOf, withLineEndingOf } from '../../../../../shared/fix/recipes/extract/text.mts';
 import { boundNames } from '../tree/names.mts';
 import { enclosingMember, isAnonymous, methodProblem } from './class-shape.mts';
 import { HELPER_AMBIGUOUS, helperStyleOf } from './helper-shape/helper-style.mts';

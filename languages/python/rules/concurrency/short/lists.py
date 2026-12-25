@@ -145,7 +145,8 @@ def is_check(statement, path, context):
 
 def written_after(statement, path, scope):
     end = (statement.end_lineno, statement.end_col_offset)
-    return any(
+    otherwise = [node for part in statement.orelse for node in ast.walk(part)]
+    return any(touches(node, path) for node in otherwise) or any(
         touches(node, path)
         for node in ast.walk(scope)
         if (getattr(node, "lineno", 0), getattr(node, "col_offset", 0)) >= end

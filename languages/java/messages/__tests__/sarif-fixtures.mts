@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { ingestSarif } from '../../../../shared/ingest/sarif.mts';
 import { temporaryRootMaker, writeFiles } from '../../../../core/test-support/temporary-roots.mts';
 
 export type SarifResult = {
@@ -14,9 +13,6 @@ export type SarifResult = {
 };
 export type Ingested = { message: string; identity: string };
 type Position = { line: number; column: number };
-
-export const ingest: (log: unknown, options: { tool: string }) => { findings: Ingested[] } =
-  ingestSarif;
 
 export function sourceProjectMaker(prefix: string, file: string): (source: string) => string {
   const makeRoot = temporaryRootMaker(prefix);

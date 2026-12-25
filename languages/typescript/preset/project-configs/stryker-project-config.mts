@@ -6,13 +6,12 @@ import {
   numberOr,
   textsOf,
 } from '../../../../shared/values/readers.mts';
+import { firstProjectFile } from '../../../../shared/conventions/read-inside.mts';
+import { isStringList, picked } from '../../../../shared/config.mts';
 import {
-  firstProjectFile,
-  isStringList,
   missingProjectConfig,
-  picked,
   precedenceLayers,
-} from '../project-tools/typed/shared-views.mts';
+} from '../../../../shared/conventions/tool-precedence.mts';
 import type { ToolSettings } from '../project-tools/typed/tool-types.mts';
 import { readConfigObject } from './config-module.mts';
 import type { StrykerConfig, StrykerMutant } from './project-config-types.mts';

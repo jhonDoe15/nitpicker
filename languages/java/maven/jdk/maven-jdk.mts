@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { noFittingJdk } from './jdk-skip.mts';
-import { javaCommand } from '../programs/java-command.mts';
+import { javaCommand } from '../maven-command.mts';
 import {
   type FeatureJdk,
   type Installed,

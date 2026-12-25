@@ -48,8 +48,8 @@ describe('nitpicker CLI', () => {
 
 Quality gate summary
 ✖ 1 new enforceable violation
-  fake-quality-analyzer/fixture-rule: Fixture finding
-    src/main/untracked.ts:1:4
+  src/main/untracked.ts
+    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]
 Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `),
     );
@@ -303,10 +303,10 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
         '',
         'Quality snapshot summary',
         '✖ 2 enforceable findings',
-        '  fake-quality-analyzer/fixture-rule: Fixture finding',
-        '    src/main/first.ts:1:4',
-        '  fake-quality-analyzer/other-rule: Fixture finding',
-        '    src/main/second.ts:1:4',
+        '  src/main/first.ts',
+        '    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]',
+        '  src/main/second.ts',
+        '    line 1: Fixture finding [fake-quality-analyzer/other-rule]',
         'By analyzer:',
         '  fake-quality-analyzer: 2 enforceable, 0 descriptive',
         'Full diagnostics: <path>',
@@ -373,8 +373,8 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
         '',
         'Quality snapshot summary',
         '✖ 1 enforceable finding',
-        '  fake-quality-analyzer/match-me: Fixture finding',
-        '    src/main/existing.ts:1:4',
+        '  src/main/existing.ts',
+        '    line 1: Fixture finding [fake-quality-analyzer/match-me]',
         'By analyzer:',
         '  fake-quality-analyzer: 1 enforceable, 0 descriptive',
         'Full diagnostics: <path>',
@@ -418,10 +418,15 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
         '',
         'Quality snapshot summary',
         '✖ 3 enforceable findings',
-        '  prettier-format/prettier/prettier: These lines are not formatted with Prettier. Run `nitpicker --fix` to format the changed files; it skips a file that was already unformatted on the base, so format such lines by hand.',
-        '    package-lock.json:1',
-        '    package.json:1',
-        '    src/main/example.ts:1',
+        '  package-lock.json',
+        '    Style:',
+        '      line 1: These lines are not formatted with Prettier. Run `nitpicker --fix` to format the changed files; it skips a file that was already unformatted on the base, so format such lines by hand. [prettier-format/prettier/prettier]',
+        '  package.json',
+        '    Style:',
+        '      line 1: These lines are not formatted with Prettier. [prettier-format/prettier/prettier]',
+        '  src/main/example.ts',
+        '    Style:',
+        '      line 1: These lines are not formatted with Prettier. [prettier-format/prettier/prettier]',
         'By analyzer:',
         '  prettier-format: 3 enforceable, 0 descriptive',
         'Ran only: prettier-format. Run nitpicker without --analyzer before you finish.',
@@ -460,8 +465,8 @@ Full diagnostics: /tmp/nitpicker-cli-output-${/[A-Za-z0-9]{6}/}/reports/report.t
         '',
         'Quality snapshot summary',
         '✖ 1 enforceable finding',
-        '  fake-quality-analyzer/fixture-rule: Fixture finding',
-        '    src/main/untracked.ts:1:4',
+        '  src/main/untracked.ts',
+        '    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]',
         'By analyzer:',
         '  fake-quality-analyzer: 1 enforceable, 0 descriptive',
         'Full diagnostics: <path>',

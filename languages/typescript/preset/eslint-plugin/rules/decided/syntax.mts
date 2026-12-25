@@ -1,13 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
-import { rangeKey as untypedRangeKey } from '../../../../../../shared/logic/terms.mts';
-import type { Range } from '../analysis/logic/term-views.mts';
-import { chainOf, depthFirst, isNode } from '../typed/node-views.mts';
+import { isNode } from '../typed/node-views.mts';
+import { chainOf, depthFirst } from '../../../../../../shared/traversal.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 
 export { isFunction };
-
-export const rangeKey: (range: Range) => string = untypedRangeKey;
 
 const SKIPPED = new Set(['parent', 'loc', 'range', 'tokens', 'comments']);
 

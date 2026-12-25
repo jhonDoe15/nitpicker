@@ -1,6 +1,7 @@
 import type { Node } from 'web-tree-sitter';
 import type { ParseText, SourceFile, TypeSources } from '../../../extract-types.mts';
-import { chainOf, readRealInside } from '../../../jvm-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
+import { readRealInside } from '../../../../../../../shared/conventions/read-inside.mts';
 import { JDK_THROWS, SAFE_JDK } from './jdk-throws.mts';
 import { annotatedRest } from '../../../tree/nodes.mts';
 import { field, namedChildren, parentOf, present, required, squashed } from '../../syntax.mts';

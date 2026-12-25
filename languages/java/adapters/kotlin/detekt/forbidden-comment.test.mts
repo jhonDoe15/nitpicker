@@ -2,12 +2,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { taskMarkerCases as untypedTaskMarkerCases } from '../../../../../shared/naming/test-support/task-marker-cases.mts';
+import { taskMarkerCases } from '../../../../../shared/naming/test-support/task-marker-cases.mts';
 import { fieldAt } from '../../../../../scripts/json/fields.mts';
 import { listEntriesOf, MERGED_LISTS } from './detekt-lists.mts';
-
-const taskMarkerCases: (engine: string, reported: boolean) => { name: string; text: string }[] =
-  untypedTaskMarkerCases;
 
 const TEXT = readFileSync(
   path.resolve(import.meta.dirname, '../../../detekt/nitpicker-detekt.yml'),

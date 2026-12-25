@@ -4,14 +4,13 @@ import type {
   RecipeSource,
   RuleRef,
 } from '../../../../../../core/fix/typed/fix-types.mts';
-import { generatedFile as untypedGeneratedFile } from '../../../../adapters/kotlin/scan/rules/markers.mts';
-import { lineAt, scanKotlinSource } from './kotlin-scan.mts';
+import { generatedFile } from '../../../../adapters/kotlin/scan/rules/markers.mts';
+import { lineAt } from '../../../../../../shared/conventions/lines.mts';
+import { scanKotlinSource } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 import type { KotlinFound, ScannedKotlin } from './kotlin-scan.mts';
 
 const KOTLIN_FILE = /\.kt$/u;
 const TEST_PATH = /(?:^|\/)src\/(?:test|[A-Za-z]*Test)\//u;
-
-const generatedFile: (scanned: ScannedKotlin) => boolean = untypedGeneratedFile;
 
 type KotlinOptions = {
   readonly id: string;

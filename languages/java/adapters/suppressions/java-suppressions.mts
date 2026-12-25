@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { ownFilesOf } from '../../builds/paths/module-path.mts';
 import path from 'node:path';
-import { exceptionRoute as untypedExceptionRoute } from '../../../../shared/exceptions/rule-names.mts';
-import { appendSentence as untypedAppendSentence } from '../../../../shared/messages/exception-sentence.mts';
+import { exceptionRoute } from '../../../../shared/exceptions/rule-names.mts';
+import { appendSentence } from '../../../../shared/messages/exception-sentence.mts';
 import { ERROR_PRONE_MESSAGE, errorProneEscapes } from './errorprone/errorprone-escapes.mts';
-import { hash, occurrenceCounter, projectFilesUnder } from '../typed/finding-views.mts';
+import { hash, occurrenceCounter } from '../../../../shared/rules/finding-parts.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import type {
   InlineFinding,
   SourceViews,
@@ -12,16 +13,6 @@ import type {
   SuppressionTool,
   WarningValue,
 } from './suppression-types.mts';
-
-const exceptionRoute: (entry: {
-  rule: string;
-  path: string;
-  function: undefined;
-  name: undefined;
-  key: undefined;
-}) => string | undefined = untypedExceptionRoute;
-const appendSentence: (message: string, sentence: string | undefined) => string =
-  untypedAppendSentence;
 
 export const INLINE_SUPPRESSION_RULE = 'InlineSuppression';
 export const INLINE_SUPPRESSIBLE_RULES = ['PMD.SpringDataNativeQuery'];
@@ -63,9 +54,10 @@ export function readInlineSuppressionFindings(
   projectRoot: string,
   sourceRoots: readonly string[],
 ): InlineFinding[] {
+  const ownFiles = ownFilesOf(projectRoot, sourceRoots);
   return sourceRoots.flatMap((sourceRoot) =>
     javaFiles(path.join(projectRoot, sourceRoot))
-      .filter(ownFilesOf(projectRoot, sourceRoot, sourceRoots))
+      .filter(ownFiles(sourceRoot))
       .flatMap((file) =>
         fileFindings(
           readFileSync(file, 'utf8'),

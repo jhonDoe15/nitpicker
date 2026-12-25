@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { inside } from '../../../eslint-plugin/rules/decided/syntax.mts';
-import { ancestorsOf } from '../../../eslint-plugin/rules/typed/node-views.mts';
+import { ancestorsOf } from '../../../eslint-plugin/rules/analysis/ancestry/ancestry.mts';
 import { isFunction, isExport } from '../../../eslint-plugin/rules/typed/syntax-views.mts';
 import {
   keptFix,

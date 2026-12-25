@@ -1,11 +1,12 @@
 //! ImpossibleNullComparison.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::helpers::arguments;
 use super::donot::{considered_final, owner_type};
 use super::fixes::Fix;
 use super::nodes::position;
 use super::vars::{Named, named};
 use super::Context;
-use crate::engine::source::{children, named_children, parent};
+use crate::engine::source::{children, parent};
 use crate::java::types::expr::Call;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -26,10 +27,6 @@ enum Fixer<'t> {
     Indexed(Node<'t>),
     Vector(Node<'t>),
     Extension(Node<'t>),
-}
-
-fn arguments(call: Node) -> Vec<Node> {
-    call.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
 }
 
 fn resolved<'t>(context: &Context, node: Node<'t>) -> Option<(Call, String)> {

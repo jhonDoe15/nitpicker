@@ -5,13 +5,9 @@ import {
   type SourceContext,
 } from '../../analysis/constant-resolution.mts';
 import { importedCalleeName, type ModuleBindings } from '../../analysis/subprocess-calls.mts';
-import {
-  chainOf,
-  depthFirst,
-  nameOf,
-  variableNamed,
-  type SourceCode,
-} from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { chainOf, depthFirst } from '../../../../../../../shared/traversal.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { unwrapOf } from '../../typed/syntax-views.mts';
 import { CONTAINMENT_WRAPPERS, baseOf, isSameBase } from './bases/base-paths.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';

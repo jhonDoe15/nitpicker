@@ -21,7 +21,10 @@ import {
   QUEUED_CALL_LIMIT_MS,
   sharedTypedServer,
 } from '../../../../../shared/engine/typed-server/typed-server.mts';
-import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../../core/tooling/temporary-files.mts';
 import { withTypescript7Config } from '../../typecheck/removed-options/typescript7-config.mts';
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';

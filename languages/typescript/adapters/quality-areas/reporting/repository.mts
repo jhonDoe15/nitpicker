@@ -6,6 +6,7 @@ import {
   type CouplingOptions,
 } from '../../../preset/coupling/evaluate-coupling.mts';
 import { evaluateTestRuntime } from '../../../../../shared/rules/test-runtime/evaluate.mts';
+import { withDomainHint } from './domain-hint/domain-hint.mts';
 import { evaluateStructure } from '../../../../../shared/rules/structure.mts';
 
 const STRUCTURE_HINTS = {
@@ -31,7 +32,11 @@ export function normalizeCoupling(
   );
 }
 
-export function normalizeStructure(report: unknown, analyzerName: string): Finding[] {
+export function normalizeStructure(
+  report: unknown,
+  analyzerName: string,
+  sourceRoots: readonly string[] = [],
+): Finding[] {
   return evaluateStructure(
     {
       ...fieldsOf(report),
@@ -49,7 +54,7 @@ export function normalizeStructure(report: unknown, analyzerName: string): Findi
     },
     analyzerName,
     { hints: STRUCTURE_HINTS },
-  );
+  ).map(withDomainHint(sourceRoots));
 }
 
 function entriesOf(report: unknown, key: string): Readonly<Record<string, unknown>>[] | undefined {

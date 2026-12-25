@@ -3,7 +3,6 @@ import { validateFacts } from '../../../../../../shared/rules/facts/schema.mts';
 import { fixtureFacts } from '../../test-support/design-facts-support.mts';
 
 const facts = fixtureFacts('member-types');
-const checkFacts: (bundle: unknown) => unknown = validateFacts;
 
 describe('Java design facts for a member type of a parameterized outer type', () => {
   it('names Outer<A, B>.Inner as Outer.Inner in a parameter and a return type', () => {
@@ -18,6 +17,6 @@ describe('Java design facts for a member type of a parameterized outer type', ()
   });
 
   it('passes the facts schema', () => {
-    expect(() => checkFacts({ ...facts, version: 1 })).not.toThrow();
+    expect(() => validateFacts({ ...facts, version: 1 })).not.toThrow();
   });
 });

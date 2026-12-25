@@ -1,7 +1,8 @@
 import ast
 import re
 
-from checks.common import finding, shown
+from checks.common import finding, shown, string_value
+from nodes.enclosing import enclosing_scope
 
 GUARDED = True
 RULE = "pattern-translation"
@@ -34,21 +35,15 @@ REGEX_FUNCTIONS = {
 }
 
 
-def constant_text(node):
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
-    return None
-
-
 def link_of(node):
     if not isinstance(node, ast.Call) or node.keywords:
         return None
     func = node.func
     if isinstance(func, ast.Attribute) and func.attr == "replace" and len(node.args) == 2:
-        return func.value, constant_text(node.args[1])
+        return func.value, string_value(node.args[1])
     is_sub = isinstance(func, ast.Attribute) and func.attr == "sub"
     if is_sub and isinstance(func.value, ast.Name) and func.value.id == "re" and len(node.args) == 3:
-        return node.args[2], constant_text(node.args[1])
+        return node.args[2], string_value(node.args[1])
     return None
 
 
@@ -102,20 +97,11 @@ def bound_name(node, parents):
     return None
 
 
-def scope_of(node, parents):
-    current = parents.get(id(node))
-    while current is not None and not isinstance(
-        current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Module)
-    ):
-        current = parents.get(id(current))
-    return current
-
-
 def flows_to_regex(node, parents):
     if reaches_regex(node, parents):
         return True
     name = bound_name(node, parents)
-    scope = scope_of(node, parents)
+    scope = enclosing_scope(node, parents)
     return name is not None and scope is not None and any(
         isinstance(use, ast.Name)
         and use.id == name

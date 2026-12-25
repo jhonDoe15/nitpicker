@@ -5,7 +5,8 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { contains, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { contains } from '../../analysis/ancestry/ancestry.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import { partsOf } from '../../analysis/narrowing/type-parts.mts';
 import { memberName } from '../../analysis/test-code-analysis.mts';
