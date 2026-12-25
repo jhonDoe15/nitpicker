@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../../adapters/typed/typescript-program.mts';
 import { NONE, at, on, opaque, optional } from './tree-nodes.mts';
 import type { Converted, ConverterTable, TreeContext, TreeNode } from './typed/tree-types.mts';
-import { listOf, statementsOf } from './typed/unit-views.mts';
+import { listOf, statementsOf } from '../../../../../../shared/near-duplicates/unit-parts.mts';
 
 const ts = typescriptApi();
 

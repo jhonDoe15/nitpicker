@@ -8,7 +8,6 @@ import {
   type BuildCommand,
   type Tools,
   type ToolChoices,
-  declaredToolChoices,
   enabled,
   gradle,
   maven,
@@ -17,11 +16,11 @@ import {
   projectWith,
   useDeclaredProjects,
 } from './__tests__/declared-projects.mts';
+import { declaredToolChoices } from '../../tool-config/declared/declared-choices.mts';
 import { orderingCases } from './__tests__/ordering-cases.mts';
 import { ENGINE_REPORT } from '../../../builds/errorprone/engine-diagnostics.mts';
-import { byText as byTextUntyped } from '../../../../../shared/text-order/by-text.mts';
+import { byText } from '../../../../../shared/text-order/by-text.mts';
 
-const byText: (left: string, right: string) => number = byTextUntyped;
 const runErrorProne: (context: {
   module: {
     basedir: string;

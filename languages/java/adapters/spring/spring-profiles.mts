@@ -3,7 +3,7 @@ import path from 'node:path';
 import { readSpringDocuments, valueOr } from './spring-config-files.mts';
 import { relaxKey } from './spring-config-parser.mts';
 import { hasLocalWord, hasTestWord, isProductionLike } from './profile-words.mts';
-import { projectFilePaths } from './typed/shared-views.mts';
+import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import type { ProfileKinds, ProfiledDocument, SpringDocument } from './typed/config-types.mts';
 
 const DEFAULT_TEST_SOURCE_ROOTS = ['src/test/java', 'src/test/kotlin'];

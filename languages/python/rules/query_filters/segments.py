@@ -1,7 +1,7 @@
 import ast
 import re
 
-from regexes.patterns import concatenation, is_text
+from nodes.values import is_text, sum_operands
 
 FIELD = re.compile(r"\{([^{}]*)\}|%\(([^)]*)\)s|%[sdr]")
 
@@ -55,7 +55,7 @@ def segments_of(node):
     if isinstance(node, ast.JoinedStr):
         return joined_segments(node)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        parts = concatenation(node)
+        parts = sum_operands(node)
         if not any(map(is_text, parts)):
             return None
         return [p.value if is_text(p) else p for p in parts]

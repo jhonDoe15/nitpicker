@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, rmdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { chainOf as untypedChainOf } from '../../../shared/traversal.mts';
+import { chainOf } from '../../../shared/traversal.mts';
 import { renderSarifReport } from '../../diff/reporting/sarif.mts';
 import { readTextOr } from '../discovery/repository-files.mts';
-import { reportFolder as untypedReportFolder } from '../plan/project-entry.mts';
+import { reportFolder } from '../plan/project-entry.mts';
 import { SUMMARY_FILE } from './combined-summary.mts';
 import type { ReportData } from '../../../shared/values/findings.mts';
 import type { MonorepoPlan, PlanProject } from '../project-types.mts';
@@ -19,8 +19,6 @@ type StaleReports = {
   readonly plan: MonorepoPlan;
   readonly clearReports: (folder: string) => void;
 };
-
-const chainOf: <T>(start: T, next: (current: T) => T | undefined) => T[] = untypedChainOf;
 
 const SARIF_FILES = ['report.sarif', 'report-baseline.sarif'];
 const JUNIT_FILE = 'report.junit.xml';
@@ -51,8 +49,6 @@ const EMPTY_REPORT: ReportData = {
   changedMetrics: [],
   toolErrors: [],
 };
-
-const reportFolder: (projectPath: string) => string = untypedReportFolder;
 const parseSarif: (text: string) => { readonly runs: SarifRun[] } = JSON.parse;
 const parseLog: (text: string) => object = JSON.parse;
 

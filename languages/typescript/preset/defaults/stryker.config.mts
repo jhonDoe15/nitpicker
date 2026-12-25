@@ -1,16 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readLayout as readUntypedLayout } from '../head-policy.mts';
-
-const readLayout: () => {
-  readonly sourceGlobs: readonly string[];
-  readonly testGlobs: readonly string[];
-  readonly runtimeExcludedGlobs: readonly string[];
-  readonly testRoots: readonly string[];
-  readonly sourceRoots: readonly string[];
-  readonly sourceTestDirectoryGlobs: readonly string[];
-  readonly testSupportGlobs: readonly string[];
-} = readUntypedLayout;
+import { readLayout } from '../head-policy.mts';
 
 const {
   sourceGlobs,

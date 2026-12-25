@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeJavaSnapshot } from '../../../../languages/java/adapters/java-runner.mts';
-import { fakeGradleRun as fakeGradleTools } from '../../../../languages/java/adapters/test-support/in-process-gradle.mts';
+import { fakeGradleRun } from '../../../../languages/java/adapters/test-support/in-process-gradle.mts';
 import { callUntyped } from '../../../../languages/java/adapters/typed/java-values.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import { writeFiles } from '../../../diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../diff/git/test-support/git-repository.mts';
 import { labelsOf } from '../../test-support/report-readers.mts';
 
-const fakeGradleRun: { readonly gradle: string; readonly spawn: unknown } = fakeGradleTools;
 const { temporaryRoot } = useGitFixtures();
 
 describe('Java analyzer findings from test console output', () => {

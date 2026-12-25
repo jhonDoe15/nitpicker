@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { scanKotlinSource } from '../typed/typed-scan.mts';
-import { httpSources as untypedHttpSources } from './http-sources.mts';
-
-type Source = { from: number; to: number; header: string | undefined };
-
-const httpSources: (scanned: ReturnType<typeof scanKotlinSource>) => Source[] = untypedHttpSources;
+import { scanKotlinSource } from '../kotlin-source.mts';
+import { httpSources } from './http-sources.mts';
 
 function found(source: string): (string | undefined)[][] {
   return httpSources(scanKotlinSource(source)).map(({ from, to, header }) => [

@@ -1,5 +1,5 @@
 import { FUNCTION_NAME } from '../../../shared/conventions/settings.mts';
-import { CO_CHANGE_DEFAULTS } from '../views/schema-views.mts';
+import { CO_CHANGE_DEFAULTS } from '../../../shared/project-rules/hygiene-rules.mts';
 import {
   HISTORY_KEYS,
   HISTORY_THRESHOLD_KEYS,

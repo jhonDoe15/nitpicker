@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, ASTUtils, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, depthFirst } from '../../rules/typed/node-views.mts';
+import { chainOf, depthFirst } from '../../../../../../shared/traversal.mts';
 
 export type Context = Readonly<TSESLint.RuleContext<'unsetFilter', []>>;
 type Filtered = {

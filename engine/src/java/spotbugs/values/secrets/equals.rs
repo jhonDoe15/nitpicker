@@ -11,17 +11,13 @@
 //!   the passphrase: a constant `String`, or for a `byte[]` passphrase `getBytes()` of a constant (also through a
 //!   local). `getBytes(Charset)`, an array literal and a `byte[]` constant field are quiet.
 use super::named::constant;
-use crate::engine::source::named_children;
+use crate::java::helpers::arguments;
 use crate::java::spotbugs::taint::{THIS, jdk};
 use crate::java::spotbugs::{Context, observed, returns};
 use crate::java::types::expr::{Binding, unwrap};
 use tree_sitter::Node;
 
 const DEPTH: usize = 4;
-
-fn arguments(node: Node) -> Vec<Node> {
-    node.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
 
 fn filled(context: &Context, node: Node) -> bool {
     folded(context, node, 0).is_some_and(|text| !text.is_empty())
@@ -39,7 +35,7 @@ fn folded(context: &Context, node: Node, depth: usize) -> Option<String> {
         "binary_expression" if depth < DEPTH && node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "+") && string(context, node) => {
             let left = folded(context, node.child_by_field_name("left")?, depth + 1)?;
             let right = folded(context, node.child_by_field_name("right")?, depth + 1)?;
-            Some(left + &right)
+            crate::java::types::constant::joined(&left, &right)
         }
         _ => None,
     }

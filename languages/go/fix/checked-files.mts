@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { containedPath } from '../../../core/fix/typed/views/fix-views.mts';
+import { containedPath } from '../../../core/fix/tool-steps/paths/contained-path.mts';
 import { inMatchingFolder } from '../../../shared/project-files/folders/matching-folders.mts';
 
 const SKIPPED_FOLDERS = new Set(['testdata', 'vendor', 'node_modules']);

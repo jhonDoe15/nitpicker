@@ -3,7 +3,8 @@ import { findVariable, isFunctionNode, referencesOf } from '../../analysis/const
 import { isStartupFunction } from '../../async/async-contexts.mts';
 import { bindingsOf, type ModuleBindings } from '../../security/imported-names.mts';
 import { memberName, type Context } from '../../security/security-values.mts';
-import { ancestorsOf, type FunctionNode } from '../../typed/node-views.mts';
+import type { FunctionNode } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { constantArguments } from '../constant-arguments.mts';
 import { chainEnd } from '../../../../../../../shared/traversal.mts';
 import type { Call } from '../kinds/construction-kinds.mts';

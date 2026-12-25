@@ -1,12 +1,10 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { pathInside as untypedPathInside } from '../../../../../shared/filesystem.mts';
+import { pathInside } from '../../../../../shared/filesystem.mts';
 import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { keepResults } from '../../jpa/jpa-source-filters.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
-
-const pathInside: (root: string, relative: string) => string | undefined = untypedPathInside;
 
 /** The SARIF property that marks a result the engine reported, not the SpotBugs JVM. */
 export const ENGINE_RESULT = 'nitpicker/engine';

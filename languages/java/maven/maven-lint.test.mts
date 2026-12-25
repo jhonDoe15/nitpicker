@@ -9,7 +9,8 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GRADLE_DIRECTORY, readPinnedTools } from '../catalog/java-build.mts';
 import { runFormat } from './format/maven-format.mts';
-import { FORMAT_ERRORS, FORMAT_FILES } from '../adapters/reporting/format-findings.mts';
+import { FORMAT_ERRORS } from '../adapters/reporting/format-findings.mts';
+import { FORMAT_FILES } from '../adapters/reporting/skips/refuted-formatter.mts';
 import { javaFiles, writeCheckstyleSetup } from './maven-lint.mts';
 import { toolDependencies } from './maven-tools.mts';
 

@@ -1,6 +1,6 @@
 //! Ported from `keyed/hits.mts`: whether a value is stored only on a miss and a hit hands it to the caller.
 use super::function_reads::{Entry, FunctionReads, entry_asked, value_of};
-use crate::typescript::rules::runtime::lifecycles::close::unwrap_expression;
+use crate::typescript::rules::support::nodes::unwrap_expression;
 use crate::typescript::rules::support::view::Node;
 
 pub struct Lookup<'t, 'v> {

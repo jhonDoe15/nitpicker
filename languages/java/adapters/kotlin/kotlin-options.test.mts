@@ -6,11 +6,8 @@ import { readConfigFile } from '../../../../core/configuration/config.mts';
 import { fieldAt } from '../../../../scripts/json/fields.mts';
 import {
   kotlinRuleAliasNotices,
-  withKotlinRuleAliases as untypedWithKotlinRuleAliases,
+  withKotlinRuleAliases,
 } from '../../catalog/kotlin/kotlin-settings.mts';
-
-const withKotlinRuleAliases: (config: Record<string, unknown>) => Record<string, unknown> =
-  untypedWithKotlinRuleAliases;
 
 const roots: string[] = [];
 

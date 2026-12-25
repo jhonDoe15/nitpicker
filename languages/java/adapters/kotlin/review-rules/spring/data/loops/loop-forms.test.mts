@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  factsView,
-  file,
-  findingFactory,
-  fn,
-  klass,
-  parameter,
-  springFindings,
-  type Loose,
-} from '../../test-support/spring-test-facts.mts';
+import { factsView, springFindings } from '../../test-support/spring-test-facts.mts';
+import { file, fn, klass, parameter, type Loose } from '../../../test-support/loose-facts.mts';
+import { findingFactory } from '../../../finding/review-finding.mts';
 import { chainOf } from './loop-scopes.mts';
 import type { InvocationFact } from '../../typed/spring-facts.mts';
 

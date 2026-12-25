@@ -5,14 +5,11 @@ import {
   COPIED_CONSTANT_EXCEPTION_RULE,
   UNRUN_TEST_EXCEPTION_RULE,
 } from '../catalog/rules/review-rule-names.mts';
-import {
-  adviceOf,
-  asSentence,
-  counterpartsOf,
-  guideCell,
-  ruleEntry,
-} from './typed/entry-views.mts';
-import type { RuleEntry } from './typed/entry-views.mts';
+import { adviceOf } from '../../../shared/reference/build/messages.mts';
+import { asSentence, ruleEntry } from '../../../shared/reference/entry.mts';
+import { counterpartsOf } from '../../../shared/reference/counterparts.mts';
+import { guideCell } from '../../../shared/reference/build/guide-tables.mts';
+import type { RuleEntry } from '../../../shared/reference/typed/entry-types.mts';
 import { SAMPLE_DETAILS, SAMPLE_TARGET, SPRING_CONFIG_WHY } from './typed/rule-samples.mts';
 import { UNRUN_TEST_ADVICE } from '../adapters/test-runs/unrun-tests.mts';
 import { SPRING_ARCH_MESSAGES } from '../adapters/spring-arch/spring-arch-messages.mts';

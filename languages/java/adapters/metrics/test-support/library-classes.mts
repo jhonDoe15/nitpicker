@@ -1,11 +1,7 @@
-import { partsOf as untypedPartsOf } from '../../../../../shared/rules/stability/test-support/library-project.mts';
-import { byText as untypedByText } from '../../../../../shared/text-order/by-text.mts';
+import { partsOf } from '../../../../../shared/rules/stability/test-support/library-project.mts';
+import { byText } from '../../../../../shared/text-order/by-text.mts';
 
 type LibraryUse = readonly string[];
-
-const partsOf: (reference: string) => { readonly feature?: string; readonly part: string } =
-  untypedPartsOf;
-const byText: (left: string, right: string) => number = untypedByText;
 const PART_CLASSES: Readonly<Record<string, string>> = {
   face: 'Api',
   domain: 'domain.Model',

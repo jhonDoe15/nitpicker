@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { blankLiterals as untypedBlankLiterals } from '../../../../adapters/review-rules/java-sources.mts';
+import { blankLiterals } from '../../../../adapters/review-rules/java-sources.mts';
 import { springWiringProblems as untypedSpringWiringProblems } from '../../../../adapters/spring/wiring/spring-wiring.mts';
 import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../../shared/project-files/project-files.mts';
 import { callUntyped } from '../../../../adapters/typed/java-values.mts';
@@ -17,8 +17,6 @@ type ModuleInput = {
   readonly read: Reader;
   readonly accepts: (name: string) => boolean;
 };
-
-const blankLiterals: (text: string) => string = untypedBlankLiterals;
 
 function isProblem(value: unknown): value is Problem {
   return (

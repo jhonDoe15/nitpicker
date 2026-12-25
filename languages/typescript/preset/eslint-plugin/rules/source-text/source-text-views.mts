@@ -6,7 +6,8 @@ import {
   stringValue,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import { chainOf, depthFirst, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { nameOf, nodeChildren } from '../typed/node-views.mts';
+import { chainOf, depthFirst } from '../../../../../../shared/traversal.mts';
 import { optionalText, textOf } from '../../../../../../shared/values/readers.mts';
 
 const { DefinitionType } = TSESLint.Scope;

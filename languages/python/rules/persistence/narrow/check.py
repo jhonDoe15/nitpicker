@@ -1,13 +1,9 @@
 import ast
 
 from checks.common import finding
-from persistence.memory.check import (
-    FUNCTIONS,
-    count_shape,
-    enclosing,
-    is_model,
-    is_skipped,
-)
+from nodes.enclosing import enclosing
+from nodes.names import name_loads
+from persistence.memory.check import FUNCTIONS, count_shape, is_model, is_skipped
 from persistence.narrow.columns import is_scalar_column
 from persistence.narrow.shapes import (
     base_model,
@@ -17,7 +13,7 @@ from persistence.narrow.shapes import (
     is_none_test,
     terminal,
 )
-from persistence.updates.loops import assignment_of, reads
+from persistence.updates.loops import assignment_of
 from persistence.updates.rows import rows_of
 
 GUARDED = True
@@ -30,7 +26,7 @@ def resolve(node, context):
     if not isinstance(node, ast.Name):
         return node
     function = enclosing(node, context, FUNCTIONS)
-    if function is None or len(reads(function, node.id)) != 1:
+    if function is None or len(name_loads(function, node.id)) != 1:
         return node
     value = assignment_of(function, node.id)
     return node if value is None else value

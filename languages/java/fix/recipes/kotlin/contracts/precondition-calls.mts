@@ -1,4 +1,9 @@
-import { closingIndex, escapeRegExp, literalAt, splitArguments } from '../shared/kotlin-scan.mts';
+import {
+  closingIndex,
+  literalAt,
+  splitArguments,
+} from '../../../../adapters/kotlin/scan/kotlin-source.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import type { ScannedKotlin } from '../shared/kotlin-scan.mts';
 
 type ThrowCall = { readonly end: number; readonly message: string | undefined };

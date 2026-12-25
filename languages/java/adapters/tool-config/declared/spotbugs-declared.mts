@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { XmlElement } from '../../../../../shared/ingest/report-records.mts';
-import { missingProjectConfig as untypedMissingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
+import { missingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { mavenTextsOf } from '../../../builds/narrowing/maven-sources.mts';
 import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
@@ -35,8 +35,6 @@ const THRESHOLD = 'threshold';
 const DEFAULT_CHOICE = 'default';
 const EFFORT = 'effort';
 const VISITORS = 'visitors';
-
-const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
 
 const MEDIUM = 'medium';
 const EFFORTS = ['min', 'less', DEFAULT_CHOICE, 'more', 'max'];

@@ -18,11 +18,11 @@ import { sharedRouteRule } from '../../../shared/exceptions/routes.mts';
 import { INLINE_SUPPRESSION_RULE } from './suppressions/java-suppressions.mts';
 import {
   parseArguments,
-  toolDigest,
   type JavaConfigureOptions,
   type JavaRunnerConfig,
   type ParsedArguments,
 } from './typed/java-policy-types.mts';
+import { declaredToolDigest } from './tool-config/declared/declared-choices.mts';
 import type { JavaFinding } from './typed/java-values.mts';
 
 const MOVES_OPTION = '--baseline-moves-file';
@@ -78,7 +78,7 @@ function declaredPrecedence(tools: ToolSettings): ((policyRoot: string) => strin
     return undefined;
   }
   const declared = Object.fromEntries(listed.map((tool) => [tool, tools[tool]?.precedence]));
-  return (policyRoot) => toolDigest(declared, policyRoot);
+  return (policyRoot) => declaredToolDigest(declared, policyRoot);
 }
 
 export const JAVA_CONFIGURATION: LanguageConfiguration<JavaConfigureOptions> = {

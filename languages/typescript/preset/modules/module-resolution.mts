@@ -4,10 +4,7 @@ import path from 'node:path';
 import type TypeScript from 'typescript';
 import { cachedValue } from '../../../../shared/values/caching/cached-value.mts';
 import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
-import {
-  chainOf as untypedChainOf,
-  parentDirectory as untypedParentDirectory,
-} from '../../../../shared/traversal.mts';
+import { chainOf, parentDirectory } from '../../../../shared/traversal.mts';
 import { aliasedSpecifier } from './specifiers/aliased-specifier.mts';
 import { packageName as packageNameOf } from './specifiers/package-name.mts';
 import { parsedTsconfig, readJsonc, referencedTsconfigs } from './tsconfig-files.mts';
@@ -19,10 +16,6 @@ import type {
   ReachStep,
   ResolveOptions,
 } from './typed/module-types.mts';
-
-const chainOf: (start: string, parent: (directory: string) => string | undefined) => string[] =
-  untypedChainOf;
-const parentDirectory: (directory: string) => string | undefined = untypedParentDirectory;
 
 const CONFIG_NAMES = ['tsconfig.json', 'jsconfig.json'];
 const BASE_URL = 'baseUrl';

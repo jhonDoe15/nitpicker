@@ -214,7 +214,7 @@ describe('quality-area analyzer catalog', () => {
       {
         tool: 'coverage',
         snapshot: 'head',
-        message: `coverage crashed with exit 2: no diagnostic output. ${String(linkSentence('analyzerCrashed'))}`,
+        message: `coverage crashed with exit 2: no diagnostic output. ${linkSentence('analyzerCrashed')}`,
       },
     ]);
   });

@@ -41,11 +41,6 @@ type JsonRequest = {
   readonly exitCode: number;
 };
 
-const countsByArea: (findings: readonly ReportEntry[]) => ReadonlyMap<unknown, unknown> =
-  areaCounts;
-const printed: (value: unknown) => string = printable;
-const withoutRoute: (message: string) => string = withoutExceptionRoute;
-
 const STATUS_OF_EXIT_CODE = ['passed', 'failed', 'error'];
 const labelsOf = findingLabeler({ areaOf });
 
@@ -109,7 +104,7 @@ function renderJson({
     counts: {
       failing: failing.length,
       byArea: Object.fromEntries(
-        [...countsByArea(failing)].map(([area, count]) => [textOf(area), count]),
+        [...areaCounts(failing)].map(([area, count]) => [textOf(area), count]),
       ),
       byLabel: labelCounts(failing.map((finding) => ({ labels: labelsOf(finding) }))),
       reportOnly: findings.length - failing.length,
@@ -152,14 +147,14 @@ function present(name: string, value: unknown): object {
 
 function findingEntry(finding: ReportEntry): object {
   const { tool, rule, location, exception, exceptionList } = finding;
-  const message = printed(finding.message);
+  const message = printable(finding.message);
   return {
     tool,
     rule,
     path: finding.path,
     ...present('line', fieldOf(location, 'line')),
     ...present('column', fieldOf(location, 'column')),
-    message: exception === undefined ? message : withoutRoute(message),
+    message: exception === undefined ? message : withoutExceptionRoute(message),
     labels: [...labelsOf(finding)],
     ...present('allowedForm', finding['allowedForm']),
     ...present('exception', exception),
@@ -171,7 +166,7 @@ function findingEntry(finding: ReportEntry): object {
 
 function toolErrorEntry(error: ReportEntry): object {
   const [firstLine] = String(error.message).split('\n');
-  const headline = printed(error.rule === undefined ? headlineOf(error.message) : firstLine);
+  const headline = printable(error.rule === undefined ? headlineOf(error.message) : firstLine);
   return {
     tool: error.tool,
     ...present('snapshot', error.snapshot),

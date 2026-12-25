@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, contains, type Ranged, type SourceCode } from '../../../typed/node-views.mts';
+import type { Ranged, FileContext } from '../../../typed/node-views.mts';
+import { ancestorsOf, contains } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 import { LOOPS, repeatedRole, repeats, someNode } from '../repeated-runs.mts';
 import { onlyFixedRepeats } from './fixed-repeats.mts';
@@ -70,7 +71,7 @@ export function runsOnce(node: TSESTree.Node, boundary: Ranged): boolean {
 }
 
 export function isRepeated(
-  sourceCode: SourceCode,
+  context: FileContext,
   node: TSESTree.Node,
   boundary: TSESTree.Node,
 ): boolean {
@@ -78,7 +79,7 @@ export function isRepeated(
   return (
     role !== undefined &&
     role !== 'handler' &&
-    !onlyFixedRepeats(sourceCode, node, boundary) &&
+    !onlyFixedRepeats(context, node, boundary) &&
     !runsOnce(node, boundary)
   );
 }

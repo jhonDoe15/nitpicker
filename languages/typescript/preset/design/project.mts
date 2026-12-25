@@ -1,13 +1,9 @@
 import type TypeScript from 'typescript';
-import { globMatcher } from '../unused-api/test-only/typed/layout-views.mts';
 import { exportedNodes } from './syntax/exports.mts';
 import type { ModuleFact, OwnedFile } from './design-types.mts';
-import {
-  type DesignContext,
-  type DesignLayout,
-  type FileInfo,
-  isGenerated,
-} from './typed/views.mts';
+import type { DesignContext, DesignLayout, FileInfo } from './typed/views.mts';
+import { globMatcher } from '../layout.mts';
+import { isGenerated } from '../unused-api/context.mts';
 
 function isOwned(
   info: FileInfo | undefined,

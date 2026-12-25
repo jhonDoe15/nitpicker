@@ -1,9 +1,10 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { catchLoggingFix } from '../../fixes/errors/catch-logging-fix.mts';
 import { fixable } from '../../fixes/support/descriptors.mts';
-import { librariesForFile as untypedLibrariesForFile } from '../../../libraries/file-libraries.mts';
-import { loggerShapes as untypedLoggerShapes } from '../../../libraries/project-libraries.mts';
-import { contains, type Ranged, type SourceCode } from '../typed/node-views.mts';
+import { librariesForFile } from '../../../libraries/file-libraries.mts';
+import { loggerShapes } from '../../../libraries/project-libraries.mts';
+import type { Ranged, SourceCode } from '../typed/node-views.mts';
+import { contains } from '../analysis/ancestry/ancestry.mts';
 import { perPolicyRule, type LibraryChoices } from '../typed/policy-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
@@ -18,12 +19,6 @@ type CatchState = {
 type TypeWrapper =
   TSESTree.TSAsExpression | TSESTree.TSNonNullExpression | TSESTree.TSSatisfiesExpression;
 type RuleContext = Readonly<TSESLint.RuleContext<MessageId, []>>;
-
-const librariesForFile: (
-  context: { readonly filename: string; readonly cwd: string },
-  libraries: LibraryChoices | undefined,
-) => LibraryChoices | undefined = untypedLibrariesForFile;
-const loggerShapes: (libraries: LibraryChoices | undefined) => string[] = untypedLoggerShapes;
 
 const ERROR_FIELD = 'err-field';
 

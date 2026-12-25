@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { referencesOf, type SourceContext } from '../analysis/constant-resolution.mts';
-import { ancestorsOf, functionBinding, nameOf } from '../typed/node-views.mts';
+import { functionBinding, nameOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 import { isLoop } from '../whole-lists/unbounded-lists.mts';
 

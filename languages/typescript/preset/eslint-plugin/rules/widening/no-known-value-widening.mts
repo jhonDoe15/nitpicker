@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { isWrittenMember } from '../analysis/mutations/changed-uses.mts';
 import { typeServices } from '../security/security-values.mts';
-import { chainOf } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { knownPredicateCall } from './known-predicates.mts';

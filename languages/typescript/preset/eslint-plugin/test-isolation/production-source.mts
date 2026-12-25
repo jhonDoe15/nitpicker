@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { readLayout } from '../rules/typed/policy-views.mts';
+import { readLayout } from '../../head-policy.mts';
 
 export function productionModulePath(specifier: unknown, filename: string): string | undefined {
   if (typeof specifier !== 'string') {

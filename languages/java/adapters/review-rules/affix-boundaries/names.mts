@@ -1,6 +1,4 @@
-import { wordsOf as untypedWordsOf } from '../../../../../shared/naming/name-words.mts';
-
-export const wordsOf: (name: string) => string[] = untypedWordsOf;
+import { wordsOf } from '../../../../../shared/naming/name-words.mts';
 
 const DIRECTORY_WORDS = new Set([
   'path',

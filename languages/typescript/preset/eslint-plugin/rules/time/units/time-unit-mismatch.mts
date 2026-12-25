@@ -1,14 +1,14 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceContext } from '../../analysis/constant-resolution.mts';
 import { parameterUnits } from './unit-parameters.mts';
+import type { Unit } from './unit-views.mts';
 import {
   conversionExample,
-  eslintUnitMessage,
   unitFactor,
   unitLabel,
   unitOfName,
-  type Unit,
-} from './unit-views.mts';
+} from '../../../../../../../shared/naming/time-units/unit-names.mts';
+import { eslintUnitMessage } from '../../../../../../../shared/naming/time-units/unit-messages.mts';
 import { calleeText, propertyName, unwrap } from './unit-nodes.mts';
 import { isNarrowing, mismatch, valueUnit, type UnitValue } from './unit-values.mts';
 import { writtenKey } from '../../typed/syntax-views.mts';

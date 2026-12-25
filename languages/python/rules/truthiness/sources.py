@@ -1,7 +1,8 @@
 import ast
-from collections import Counter
 
 from checks.common import last_name
+from collections import Counter
+from nodes.enclosing import enclosing
 from signatures.annotations import (
     FUNCTION_TYPES,
     NONE_MEMBER,
@@ -103,13 +104,6 @@ def is_queryset_expression(node, project=None):
                 isinstance(current.value, ast.Name) and current.value.id in RECEIVERS
             )
     return False
-
-
-def enclosing(node, context, kinds):
-    parent = context.parents.get(id(node))
-    while parent is not None and not isinstance(parent, kinds):
-        parent = context.parents.get(id(parent))
-    return parent
 
 
 def number_methods(project):

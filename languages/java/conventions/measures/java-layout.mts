@@ -1,14 +1,6 @@
-import {
-  indentOf as untypedIndentOf,
-  leadingSpaces as untypedLeadingSpaces,
-  majorityStep as untypedMajorityStep,
-} from '../../../../shared/conventions/lines.mts';
+import { indentOf, leadingSpaces, majorityStep } from '../../../../shared/conventions/lines.mts';
 import { measuredLineLength, UNBREAKABLE_LINE, withoutRawStrings } from './kotlin-line-length.mts';
 import { COMMENT_LINE } from '../../../../shared/patterns/text-patterns.mts';
-
-const indentOf: (line: string) => number = untypedIndentOf;
-const leadingSpaces: (line: string) => number = untypedLeadingSpaces;
-const majorityStep: (steps: number[]) => string | undefined = untypedMajorityStep;
 
 const OPENS_BLOCK = /\{\s*(?:\/\/.*)?$/;
 const OPENER = /\(\s*$/;

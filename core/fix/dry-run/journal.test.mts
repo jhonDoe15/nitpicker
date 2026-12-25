@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { messageOf, parseJson } from '../../../shared/values/readers.mts';
-import { createSnapshot } from '../test-support/engine-views.mts';
+import { createSnapshot } from '../engine/edits/snapshot.mts';
 import { dryRun } from './dry-run.mts';
 import { createJournal, journalWriter } from './journal.mts';
 import { journalPath, recoverInterruptedRun, saveJournal } from './journal-file.mts';

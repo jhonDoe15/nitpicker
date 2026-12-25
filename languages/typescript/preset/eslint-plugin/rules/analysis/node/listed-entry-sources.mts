@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { isTextLiteral, nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { isTextLiteral, nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { variableNamed } from '../ancestry/ancestry.mts';
 
 export type ListingScope = { readonly sourceCode: SourceCode };
 

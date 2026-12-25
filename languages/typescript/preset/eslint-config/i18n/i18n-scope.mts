@@ -1,6 +1,6 @@
 import type { Linter } from 'eslint';
 import { type I18nSettings, type ScopeLayout, linterConfigs } from '../typed/config-types.mts';
-import { hasScopePackage, productionScope, storyGlobs } from '../typed/scope-views.mts';
+import { hasScopePackage, productionScope, storyGlobs } from '../scope-support.mts';
 import { i18nRules } from './i18n-rules.mts';
 
 export function isI18nProject({

@@ -71,6 +71,7 @@ const REPORTED_ONCE = [
   parameter('string[]'),
   upload('if (parts.length > 16) log(parts);'),
   upload('if (parts.length > 101) return;'),
+  upload('if (parts.length > 16) { return; } else { parts.push(...options.more); }'),
   upload('if (parts.length >= 10 * 1000) return;'),
   upload('if (102 <= parts.length) return;'),
   upload('const most = 500;\n  if (parts.length > most) return;'),

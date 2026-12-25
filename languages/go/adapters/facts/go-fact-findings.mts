@@ -1,17 +1,12 @@
 import { RULE_IDS } from '../../../../shared/policy.mts';
-import { sharedFactFindings as untypedSharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
+import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { PUBLIC_FACES } from '../../../../shared/rules/features/feature-roles.mts';
 import { inspectBaseline, readInspect } from '../structure/go-inspect.mts';
 import { readTestRun } from '../tests/go-test.mts';
 import { goUnitFacts } from '../near-duplicates/go-unit-facts.mts';
 import { goFacts } from './go-facts.mts';
-import { registeredFactRules } from '../typed/shared-readers.mts';
+import { registeredFactRules } from '../../../../shared/project-rules/fact-rules.mts';
 import type { FindingRow, GoFacts, InspectContext } from '../go-types.mts';
-
-const sharedFactFindings: (
-  facts: unknown,
-  options: Readonly<Record<string, unknown>>,
-) => FindingRow[] = untypedSharedFactFindings;
 
 type Policy = {
   exceptions?: readonly unknown[] | undefined;

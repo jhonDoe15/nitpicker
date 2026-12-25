@@ -7,9 +7,9 @@
 //! sit on that kind of element (or has no `@Target`), a type one when it lists `TYPE_USE`. On an array a type
 //! annotation among the modifiers is on the element type; only one written before the first `[]` of the type (or before
 //! the `...` of a varargs parameter) is on the array itself.
+use crate::java::helpers::{modifiers, simple_name};
 use super::null_check_gate::{Gate, non_null, nullable};
 use crate::engine::source::{children, named_children};
-use crate::java::helpers::modifiers;
 use crate::java::types::model::target;
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
@@ -35,12 +35,8 @@ impl Said {
 /// What full or simple annotation names say: `Some(true)` non-null, `Some(false)` nullable, `None` nothing.
 pub(super) fn said(names: &[String]) -> Option<bool> {
     let mut found = Said::default();
-    names.iter().for_each(|name| found.add(simple(name)));
+    names.iter().for_each(|name| found.add(simple_name(name)));
     found.answer()
-}
-
-fn simple(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
 }
 
 fn is_annotation(node: Node) -> bool {
@@ -106,13 +102,13 @@ impl<'a> Gate<'a> {
         let variable = written.is_some_and(|written| written.kind() == "type_identifier" && type_parameter(self.file(), written, self.text(written)).is_some());
         // javac puts a type annotation written among the modifiers on the top level only of a simple (or generic) name;
         // a qualified type takes it on its first part, and an enum constant has no type to put it on.
-        let simple_type = !array && declaration.kind() != "enum_constant" && written.is_some_and(|written| simple_name(written));
+        let simple_type = !array && declaration.kind() != "enum_constant" && written.is_some_and(is_simply_named);
         let (mut on_type, mut on_declaration) = (Said::default(), Said::default());
         let mut unknown = false;
         for annotation in leading {
             let Some(name) = annotation.child_by_field_name("name") else { continue };
             let written_name = self.text(name);
-            if !non_null(simple(written_name)) && !nullable(simple(written_name)) {
+            if !non_null(simple_name(written_name)) && !nullable(simple_name(written_name)) {
                 continue;
             }
             let full = self.resolver().class_name(declaration, written_name).unwrap_or_else(|| written_name.to_string());
@@ -124,21 +120,21 @@ impl<'a> Gate<'a> {
                     self.guess();
                 }
                 unknown = true;
-                on_declaration.add(simple(written_name));
+                on_declaration.add(simple_name(written_name));
                 continue;
             };
             if declaration.kind() == "enum_constant" {
-                on_declaration.add(simple(written_name));
+                on_declaration.add(simple_name(written_name));
                 continue;
             }
             let declared = targets.is_none_or(|bits| bits & element != 0);
             let type_use = targets.is_some_and(|bits| bits & target::bit("TYPE_USE") != 0);
             if declared {
-                on_declaration.add(simple(written_name));
+                on_declaration.add(simple_name(written_name));
             }
             // On a type variable javac keeps an annotation that may also sit on the declaration off the type.
             if simple_type && type_use && !(variable && declared) {
-                on_type.add(simple(written_name));
+                on_type.add(simple_name(written_name));
             }
         }
         if unknown && on_declaration.non_null && on_declaration.nullable {
@@ -154,19 +150,19 @@ impl<'a> Gate<'a> {
             let before = self.file_text()[at..].split("...").next().unwrap_or_default();
             for word in before.split('@').skip(1) {
                 let name: String = word.trim_start().chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '.').collect();
-                on_type.add(simple(&name));
+                on_type.add(simple_name(&name));
             }
         } else if written.kind() == "array_type" {
             let outer = written.child_by_field_name("dimensions");
             for part in outer.map(children).unwrap_or_default().into_iter().take_while(|part| part.kind() != "[") {
                 if let Some(name) = is_annotation(part).then(|| part.child_by_field_name("name")).flatten() {
-                    on_type.add(simple(self.text(name)));
+                    on_type.add(simple_name(self.text(name)));
                 }
             }
         } else {
             for annotation in top_annotations(written) {
                 if let Some(name) = annotation.child_by_field_name("name") {
-                    on_type.add(simple(self.text(name)));
+                    on_type.add(simple_name(self.text(name)));
                 }
             }
         }
@@ -175,7 +171,7 @@ impl<'a> Gate<'a> {
 }
 
 /// A type written as a simple name, with or without type arguments.
-fn simple_name(written: Node) -> bool {
+fn is_simply_named(written: Node) -> bool {
     match written.kind() {
         "generic_type" => named_children(written).into_iter().next().is_some_and(|name| name.kind() == "type_identifier"),
         "type_identifier" | "integral_type" | "floating_point_type" | "boolean_type" => true,

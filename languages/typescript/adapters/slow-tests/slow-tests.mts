@@ -1,16 +1,16 @@
 import path from 'node:path';
 import { readOptional } from '../../../../shared/filesystem.mts';
 import { RULE_IDS } from '../../../../shared/policy.mts';
+import type { TestRunTime, TestTimeLimits } from './slow-test-rules.mts';
+import type { Layout } from '../typed/head-policy.mts';
+import { exceptionMatcher } from '../../../../shared/rules/exceptions.mts';
 import {
-  type TestRunTime,
-  type TestTimeLimits,
-  exceptionMatcher,
   slowestRuns,
   slowTestBudget,
   slowTestFindings,
   slowTestLimits,
-} from './slow-test-rules.mts';
-import { type Layout, readHeadPolicy, readLayout } from '../typed/head-policy.mts';
+} from '../../../../shared/rules/slow-tests/slow-test-finding.mts';
+import { readHeadPolicy, readLayout } from '../../preset/head-policy.mts';
 import type { Finding } from '../static-checks/shared.mts';
 import type { TestOptions, TestReport } from '../test-runners/typed/runner-types.mts';
 import { type TestCall, testCallsOf } from './test-calls.mts';

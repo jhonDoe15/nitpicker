@@ -1,5 +1,6 @@
 //! `no-truncating-split-limit`: `split(separator, limit)` whose last part is read, though JavaScript drops the text
 //! after it. Ported from `no-truncating-split-limit.mts`.
+use crate::typescript::rules::support::nodes::name_of;
 use super::{is_number, regex_of};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
@@ -14,10 +15,6 @@ const MIN_LIMIT: f64 = 2.0;
 fn has_capture_group(pattern: &str) -> bool {
     let characters: Vec<char> = pattern.chars().collect();
     (0..characters.len()).any(|at| characters[at] == '(' && (at == 0 || characters[at - 1] != '\\') && characters.get(at + 1) != Some(&'?'))
-}
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 fn limit_of(node: Node) -> Option<f64> {

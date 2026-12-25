@@ -1,4 +1,4 @@
-import { chainFrom } from '../typed/typed-scan.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import type {
   Compound,
   ExpressionRange,
@@ -81,7 +81,7 @@ function groupItems(closes: Map<number, number>, { from, to }: Group): Item[] {
   if (from >= to) {
     return [];
   }
-  return chainFrom<Item>({ token: from, close: closes.get(from) }, (item: Item) => {
+  return chainOf<Item>({ token: from, close: closes.get(from) }, (item: Item) => {
     const next = (item.close ?? item.token) + 1;
     return next < to ? { token: next, close: closes.get(next) } : undefined;
   });

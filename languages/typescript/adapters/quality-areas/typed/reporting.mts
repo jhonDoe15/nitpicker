@@ -1,26 +1,7 @@
 import type { Finding, NodeToolResult } from '../../static-checks/shared.mts';
 import type { Mutant } from './mutation.mts';
 import type { TestReport } from '../../test-runners/typed/runner-types.mts';
-import {
-  metricFindings as untypedMetricFindings,
-  declarationLine as untypedDeclarationLine,
-  nameFreeHash as untypedNameFreeHash,
-  occurrenceCounter as untypedOccurrenceCounter,
-  positiveInteger as untypedPositiveInteger,
-  summaryMetrics as untypedSummaryMetrics,
-  testsFailHeadline as untypedTestsFailHeadline,
-  testsFailOnBase as untypedTestsFailOnBase,
-} from '../../../../../shared/rules/finding-parts.mts';
-import { branchCoverageFindings as untypedBranchCoverageFindings } from '../../../../../shared/rules/test-quality/branch-coverage.mts';
-import { crapFindings as untypedCrapFindings } from '../../../../../shared/rules/test-quality/crap.mts';
-import { mutantFindings as untypedMutantFindings } from '../../../../../shared/rules/test-quality/mutation.mts';
-import {
-  failingTestEntries as untypedFailingTestEntries,
-  formattedValue as untypedFormattedValue,
-  valuesInMessage as untypedValuesInMessage,
-} from '../../../../../shared/rules/failing-tests/failing-tests.mts';
-import { stripAnsi as untypedStripAnsi } from '../../../../../shared/rules/console/ansi.mts';
-import { testsFailAnchor as untypedTestsFailAnchor } from '../../../../../shared/messages/troubleshooting.mts';
+import { metricFindings as untypedMetricFindings } from '../../../../../shared/rules/finding-parts.mts';
 
 export type Metric = {
   readonly analyzerName: string;
@@ -34,27 +15,6 @@ export type Metric = {
   readonly line?: number | undefined;
 };
 
-export type BranchInput = {
-  readonly path: string;
-  readonly key: string;
-  readonly percent: number;
-  readonly line: number | undefined;
-  readonly arms: readonly string[] | undefined;
-  readonly symbol: string | undefined;
-};
-
-export type CrapInput = {
-  readonly path: string;
-  readonly name: string;
-  readonly identity: string;
-  readonly ratchetKey: string;
-  readonly anchor?: string;
-  readonly declarationKey?: string;
-  readonly line: number | undefined;
-  readonly endLine: number | undefined;
-  readonly crap: number | undefined;
-};
-
 export type NeutralMutant = {
   readonly path: string;
   readonly identity: string;
@@ -62,15 +22,6 @@ export type NeutralMutant = {
   readonly label: string;
   readonly line: number | undefined;
   readonly [field: string]: unknown;
-};
-
-export type FailingTest = {
-  readonly file: string;
-  readonly name: string;
-  readonly message: string;
-  readonly line?: number;
-  readonly expected?: unknown;
-  readonly received?: unknown;
 };
 
 export type ShownValues = {
@@ -190,52 +141,3 @@ export type KnipReport = {
 export function metricFindings(metric: Metric): Finding[] {
   return untypedMetricFindings(metric);
 }
-
-export const summaryMetrics: (
-  analyzerName: string,
-  summary: Readonly<Record<string, unknown>> | undefined,
-  rule: string,
-) => Finding[] = untypedSummaryMetrics;
-
-export const occurrenceCounter: () => (key: string) => number = untypedOccurrenceCounter;
-
-export const positiveInteger: (value: unknown) => number | undefined = untypedPositiveInteger;
-
-export const declarationLine: (text: string) => string = untypedDeclarationLine;
-
-export const nameFreeHash: (text: string, name: string) => string = untypedNameFreeHash;
-
-export const testsFailHeadline: (count: number, consequence: string) => string =
-  untypedTestsFailHeadline;
-
-export const testsFailOnBase: (tests: readonly string[]) => string = untypedTestsFailOnBase;
-
-export const testsFailAnchor: (snapshot: string | undefined) => string | undefined =
-  untypedTestsFailAnchor;
-
-export const branchCoverageFindings: (
-  branches: readonly BranchInput[],
-  options: {
-    readonly tool: string;
-    readonly identify: (key: string, occurrence: number) => string;
-  },
-) => Finding[] = untypedBranchCoverageFindings;
-
-export const crapFindings: (
-  functions: readonly CrapInput[],
-  options: { readonly tool: string; readonly limit: number; readonly unknownMessage: string },
-) => Finding[] = untypedCrapFindings;
-
-export const mutantFindings: (
-  mutants: readonly NeutralMutant[],
-  options: { readonly tool: string },
-) => Finding[] = untypedMutantFindings;
-
-export const failingTestEntries: (failures: readonly FailingTest[]) => string[] =
-  untypedFailingTestEntries;
-
-export const formattedValue: (value: unknown) => string = untypedFormattedValue;
-
-export const valuesInMessage: (text: string) => ShownValues = untypedValuesInMessage;
-
-export const stripAnsi: (text: string) => string = untypedStripAnsi;

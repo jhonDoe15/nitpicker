@@ -1,7 +1,7 @@
 import { normalizeReportPath } from '../../../../../shared/ingest/report-records.mts';
 import { ingestFormatCheck } from '../../../../../shared/ingest/format-check.mts';
 import { formatAdvice } from '../../../../../shared/messages/format/format-advice.mts';
-import { ingestMypy, ingestPyright } from '../../../ingest/typed/type-check-views.mts';
+import { ingestMypy, ingestPyright } from '../../../ingest/type-check.mts';
 import { PYTHON_ANALYZER_NAME } from '../../python-analyzer.mts';
 import type { IngestedFinding, Manifest, TypesReport } from './report-types.mts';
 

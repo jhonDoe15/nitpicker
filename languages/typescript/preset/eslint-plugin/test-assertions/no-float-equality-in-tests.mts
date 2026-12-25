@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, isIdentifierNamed } from '../rules/typed/node-views.mts';
+import { isIdentifierNamed } from '../rules/typed/node-views.mts';
+import { chainOf } from '../../../../../shared/traversal.mts';
 import { ASSERTION_WRAPPERS, unwrapOf } from '../rules/typed/syntax-views.mts';
 import { moduleBindings } from '../rules/analysis/test-code-analysis.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';

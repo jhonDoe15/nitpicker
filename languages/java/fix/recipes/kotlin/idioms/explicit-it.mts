@@ -1,5 +1,5 @@
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { closingIndex } from '../shared/kotlin-scan.mts';
+import { closingIndex } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 import { indicesDown } from '../../shared/spans.mts';
 
 const EXPLICIT_IT = /\{(\s*)it\s*->[ \t]*/gu;

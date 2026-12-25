@@ -1,7 +1,9 @@
 import path from 'node:path';
 import { printLine, writeReport } from '../../../../shared/report-output/report-output.mts';
-import { cruise, existingRoots } from '../dependency-graph/typed/graph-views.mts';
-import { analyzeCoupling, readLayout } from './typed/typed-rules.mts';
+import { analyzeCoupling } from './analyze.mts';
+import { cruise } from '../dependency-graph/cruise.mts';
+import { existingRoots } from '../layout.mts';
+import { readLayout } from '../head-policy.mts';
 import { hubLine } from './report-lines/hub-line.mts';
 
 const output = process.stdout;

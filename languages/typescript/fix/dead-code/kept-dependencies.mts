@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { containedPath } from '../../../../core/fix/typed/views/fix-views.mts';
+import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
 import { isExcepted } from '../../../../shared/hygiene/rules.mts';
 import { PACKAGE_RULE_IDS } from '../../../../shared/project-rules/hygiene-rules.mts';
 import { fieldOf, fieldsOf, listOf, parseJson } from '../../../../shared/values/readers.mts';

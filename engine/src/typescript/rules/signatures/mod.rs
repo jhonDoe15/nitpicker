@@ -5,6 +5,7 @@ mod mutations;
 pub mod no_parameter_mutation;
 mod owners;
 
+pub use crate::typescript::rules::support::nodes::{is_function, name_of};
 use super::support::scope::Scopes;
 use super::support::view::Node;
 use super::typed::types::Types;
@@ -29,16 +30,6 @@ impl<'v> Scope<'_, '_, 'v> {
         static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").expect("pattern"));
         SPACES.replace_all(self.source(node), " ").into_owned()
     }
-}
-
-const FUNCTIONS: &[&str] = &["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
-
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
-
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 /// `calleeNameOf`: a called name, or the property of a plain member callee.

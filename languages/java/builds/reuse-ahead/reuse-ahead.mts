@@ -11,8 +11,9 @@ import {
   type JavaFinding,
   type JavaPolicy,
 } from '../../adapters/typed/java-values.mts';
+import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
-import { fieldOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
 import { required } from '../../../../shared/logic/typed/term-parts.mts';
 import {
   REQUEST_FILE,
@@ -37,7 +38,11 @@ import {
   sourceStamps,
 } from './reuse-request.mts';
 
-type Result = { readonly part: unknown; readonly notices: unknown };
+type Result = {
+  readonly part: unknown;
+  readonly notices: unknown;
+  readonly warnings: readonly string[];
+};
 type Settled = { readonly result: Result | undefined; readonly failure?: unknown };
 type ReviewOptions<Project> = {
   readonly projects: readonly Project[];
@@ -54,14 +59,22 @@ const PROCESS = fileURLToPath(
   checkoutModuleUrl(new URL('reuse-ahead-process.mjs', import.meta.url)),
 );
 const POLL_MS = 50;
-export function launchReuseProcess(folder: string): ChildProcess {
+export function launchReuseProcess(
+  folder: string,
+  environment: NodeJS.ProcessEnv = runnerEnvironment(),
+): ChildProcess {
   return spawn(process.execPath, [PROCESS, String(process.pid), folder], {
     stdio: 'ignore',
+    detached: process.platform !== 'win32',
+    env: environment,
   });
 }
 
 /** Starts an ahead run for a request; it replaces any other ahead run of the same part. */
-export function startReuseAhead(request: string, launch: Launch = launchReuseProcess): void {
+export function startReuseAhead(
+  request: string,
+  launch: Launch = (folder) => launchReuseProcess(folder),
+): void {
   if (started.has(request)) {
     return;
   }
@@ -93,10 +106,14 @@ function readResult(folder: string, request: string): Result | undefined {
   if (stamps !== JSON.stringify(sourceStamps(request))) {
     return undefined;
   }
-  return { part: fieldOf(result, 'part'), notices: fieldOf(result, 'notices') };
+  return {
+    part: fieldOf(result, 'part'),
+    notices: fieldOf(result, 'notices'),
+    warnings: textsOf(fieldOf(result, 'warnings')),
+  };
 }
 
-function takeAhead(request: string): unknown {
+export function takeAhead(request: string): unknown {
   const run = started.take(request);
   stopReuseAhead(partOf(request));
   if (run === undefined) {
@@ -105,6 +122,9 @@ function takeAhead(request: string): unknown {
   try {
     const { result } = settled(run, request);
     noteStoredNotices(result?.notices);
+    for (const warning of result?.warnings ?? []) {
+      process.emitWarning(warning);
+    }
     return result?.part;
   } finally {
     stop(run);

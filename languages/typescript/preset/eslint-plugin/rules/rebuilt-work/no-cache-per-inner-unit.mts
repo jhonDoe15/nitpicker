@@ -1,13 +1,9 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceContext } from '../analysis/constant-resolution.mts';
 import { innermostRepeat, type Repeat } from '../repeated-work/support/loop-invariance.mts';
-import {
-  contains,
-  depthFirst,
-  nameOf,
-  nodeChildren,
-  valueIdentifiersIn,
-} from '../typed/node-views.mts';
+import { nameOf, nodeChildren, valueIdentifiersIn } from '../typed/node-views.mts';
+import { contains } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 
 const CACHE_NAME = /(?:Cache|Caches|Memo|Memoizer|Shared)$/u;
 function identifiersIn(node: TSESTree.Node): TSESTree.Identifier[] {

@@ -7,13 +7,11 @@ import {
   PYTHON_ANALYZER_NAME,
 } from '../../../languages/python/adapters/python-analyzer.mts';
 import { configuredAnalyzers } from '../../../languages/typescript/preset/diff/configured-analyzers.mts';
-import { createHistoryAnalyzers as untypedHistory } from '../../../shared/history/analyzers.mts';
-import { createHygieneAnalyzers as untypedHygiene } from '../../../shared/hygiene/analyzers.mts';
+import { createHistoryAnalyzers } from '../../../shared/history/analyzers.mts';
+import { createHygieneAnalyzers } from '../../../shared/hygiene/analyzers.mts';
 import { type PlannedAnalyzer, planAnalyzerRuns } from './plan.mts';
 import type { ChangedFile } from './changed-files.mts';
 
-const createHygieneAnalyzers: (entry: string) => PlannedAnalyzer[] = untypedHygiene;
-const createHistoryAnalyzers: (entry: string) => PlannedAnalyzer[] = untypedHistory;
 const hygiene = createHygieneAnalyzers('entry.mjs');
 const history = createHistoryAnalyzers('entry.mjs');
 const modified = (...paths: string[]) => paths.map((path) => ({ path, kind: 'modified' as const }));

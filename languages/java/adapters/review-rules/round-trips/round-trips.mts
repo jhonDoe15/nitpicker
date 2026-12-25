@@ -2,31 +2,17 @@ import { ROUND_TRIP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import {
   ROUND_TRIP_DIRECTIONS,
-  isTestedPair as untypedIsTestedPair,
-  memberCall as untypedMemberCall,
-  roundTripMessage as untypedRoundTripMessage,
-  shownMember as untypedShownMember,
+  isTestedPair,
+  memberCall,
+  roundTripMessage,
+  shownMember,
 } from '../../../../../shared/rules/round-trips/round-trips.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
-import type {
-  TripFunction,
-  TripOptions,
-  TripPair,
-  TripProject,
-  TripSource,
-} from './trip-types.mts';
+import type { TripOptions, TripPair, TripProject, TripSource } from './trip-types.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { pathInside, projectSourceFiles } from '../java-sources.mts';
 import { mainPairs } from './main-pairs.mts';
 import { javaTestNames, kotlinTestNames } from './test-names.mts';
-
-const isTestedPair: (tests: readonly Set<string>[], pair: TripPair) => boolean =
-  untypedIsTestedPair;
-const memberCall: (owner: string | undefined, member: TripFunction, argument: string) => string =
-  untypedMemberCall;
-const roundTripMessage: (parts: { first: string; second: string; example: string }) => string =
-  untypedRoundTripMessage;
-const shownMember: (owner: string | undefined, member: TripFunction) => string = untypedShownMember;
 
 const OPEN_ENDED = new Set(['to', 'from']);
 

@@ -11,10 +11,6 @@ import type { CompileError } from './compiler-output.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 
-const identityCounter: () => (identity: string) => string = createIdentityCounter;
-const hashOf: (value: string) => string = hash;
-const compileErrorText: (text: string) => string = compileErrorMessage;
-
 function isCompileErrors(value: unknown): value is CompileError[] {
   return Array.isArray(value);
 }
@@ -66,14 +62,14 @@ export function compileErrorFindings(
   errors: readonly CompileError[],
   preset: string,
 ): JavaFinding[] {
-  const next = identityCounter();
+  const next = createIdentityCounter();
   return [
     ...errors.map(({ path, line, column, message }) => ({
       tool: COMPILE_ERROR_TOOL,
       rule: COMPILE_ERROR_RULE,
       path,
-      identity: next(`${COMPILE_ERROR_RULE}:${hashOf(message)}`),
-      message: compileErrorText(message),
+      identity: next(`${COMPILE_ERROR_RULE}:${hash(message)}`),
+      message: compileErrorMessage(message),
       classification: 'enforceable',
       location: column === undefined ? { line } : { line, column },
     })),

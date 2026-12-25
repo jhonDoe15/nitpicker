@@ -3,8 +3,12 @@ import type TypeScript from 'typescript';
 import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
-import { escapeRegExp, isToolInstalled, resolveTool } from '../typed/tooling.mts';
+import {
+  PACKAGE_ROOT,
+  isToolInstalled,
+  resolveTool,
+} from '../../../../core/tooling/tool-resolution.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { packageHasJavaScriptApi } from '../../typescript-api/api-redirect.mts';
 import { chainOf, isTypeScriptApi, parentOf, typescriptApi } from '../typed/typescript-program.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';

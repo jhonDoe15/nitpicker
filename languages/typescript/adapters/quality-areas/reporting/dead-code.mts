@@ -1,21 +1,18 @@
 import type { Finding } from '../../static-checks/shared.mts';
 import type { KnipReport } from '../typed/reporting.mts';
-import { escapeRegExp } from '../../typed/tooling.mts';
 import { readProjectSource, reportOf } from './source-hashes.mts';
 import { wholeFileHash } from '../hashing/whole-file-hash.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
-import {
-  exceptionHint as untypedExceptionHint,
-  isExcepted as untypedIsExcepted,
-} from '../../../../../shared/hygiene/rules.mts';
-import { allowedFormField as untypedAllowedFormField } from '../../../../../shared/messages/messages.mts';
+import { exceptionHint, isExcepted } from '../../../../../shared/hygiene/rules.mts';
+import { allowedFormField } from '../../../../../shared/messages/messages.mts';
 import { PACKAGE_RULE_IDS } from '../../../../../shared/project-rules/hygiene-rules.mts';
 import {
-  hash as untypedHash,
+  hash,
   type OccurrenceCounter,
   occurrenceCounter,
-  positiveInteger as untypedPositiveInteger,
+  positiveInteger,
 } from '../../../../../shared/rules/finding-parts.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
 const FILES = 'files';
 const TYPES = 'types';
@@ -33,22 +30,6 @@ type IssueEntry = {
   readonly analyzerName: string;
   readonly nextOccurrence: OccurrenceCounter;
 };
-
-const exceptionHint: (rule: string, path: string, packageName: string) => string =
-  untypedExceptionHint;
-const isExcepted: (
-  exceptions: readonly unknown[],
-  target: {
-    rule: string;
-    path: string;
-    packageName: string | undefined;
-    symbol: string | undefined;
-  },
-) => boolean = untypedIsExcepted;
-const allowedFormField: (...parts: readonly string[]) => { readonly allowedForm?: string } =
-  untypedAllowedFormField;
-const hash: (value: unknown) => string = untypedHash;
-const positiveInteger: (value: unknown) => number | undefined = untypedPositiveInteger;
 
 const DEAD_CODE_DECLARATIONS = new Map([
   ['exports', 'Export'],

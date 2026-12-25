@@ -1,4 +1,5 @@
 //! nitpicker PMD XPath rules that need types (typeIs, matchesSig), run against the project type index.
+use crate::java::helpers::arguments;
 use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::helpers::{annotation_names, declarators, has_modifier, in_interface_or_annotation, report};
@@ -37,12 +38,6 @@ impl FileRule for Typed {
 
 fn call_name<'f>(file: &'f SourceFile, call: Node) -> &'f str {
     call.field("name").map(|name| file.text_of(name)).unwrap_or_default()
-}
-
-fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    let Some(list) = call.field("arguments") else { return Vec::new() };
-    let mut cursor = list.walk();
-    list.named_children(&mut cursor).filter(|node| !node.kind().ends_with("comment")).collect()
 }
 
 fn receiver<'t>(call: Node<'t>) -> Option<Node<'t>> {

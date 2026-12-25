@@ -1,5 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, variableNamed, type SourceCode } from '../../../typed/node-views.mts';
+import type { FileContext, SourceCode } from '../../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../../shared/traversal.mts';
+import { variableNamed } from '../../../analysis/ancestry/ancestry.mts';
 import {
   calledMember,
   memberChain,
@@ -190,18 +192,18 @@ function pathOf(node: TSESTree.Node): { root: TSESTree.Identifier; path: string[
 }
 
 export function unchangedBoundary(
-  sourceCode: SourceCode,
+  context: FileContext,
   node: TSESTree.Node,
 ): TSESTree.Node | undefined {
   const found = pathOf(node);
-  if (found === undefined || isShortList(sourceCode, found.root)) {
+  if (found === undefined || isShortList(context, node)) {
     return undefined;
   }
-  const variable = variableNamed(sourceCode, found.root);
+  const variable = variableNamed(context.sourceCode, found.root);
   const changed = variable?.references.some(
     (reference) =>
       !reference.init &&
-      (reference.isWrite() || changesPath(sourceCode, reference.identifier, found.path)),
+      (reference.isWrite() || changesPath(context.sourceCode, reference.identifier, found.path)),
   );
   return changed === false ? declarationOf(variable) : undefined;
 }
@@ -242,27 +244,24 @@ function fallbackOf(node: TSESTree.Node): TSESTree.Node | undefined {
     : undefined;
 }
 
-function otherSource(
-  sourceCode: SourceCode,
-  node: TSESTree.Node,
-): Omit<Source, 'name'> | undefined {
+function otherSource(context: FileContext, node: TSESTree.Node): Omit<Source, 'name'> | undefined {
   const inner = fallbackOf(node) ?? valuesOf(node) ?? node;
-  const boundary = unchangedBoundary(sourceCode, inner);
+  const boundary = unchangedBoundary(context, inner);
   return boundary && { boundary, plain: false };
 }
 
-export function sourceOf(sourceCode: SourceCode, receiver: TSESTree.Node): Source | undefined {
-  if (isShortList(sourceCode, receiver)) {
+export function sourceOf(context: FileContext, receiver: TSESTree.Node): Source | undefined {
+  if (isShortList(context, receiver)) {
     return undefined;
   }
-  const text = sourceCode.getText(receiver);
+  const text = context.sourceCode.getText(receiver);
   const name = receiver.type === AST_NODE_TYPES.LogicalExpression ? `(${text})` : text;
   if (receiver.type === AST_NODE_TYPES.Identifier) {
-    const boundary = variableBoundary(sourceCode, receiver);
+    const boundary = variableBoundary(context.sourceCode, receiver);
     return boundary && { boundary, plain: true, name };
   }
   const field =
     receiver.type === AST_NODE_TYPES.MemberExpression && thisField(receiver) !== undefined;
-  const found = field ? fieldSource(sourceCode, receiver) : otherSource(sourceCode, receiver);
+  const found = field ? fieldSource(context.sourceCode, receiver) : otherSource(context, receiver);
   return found && { ...found, name };
 }

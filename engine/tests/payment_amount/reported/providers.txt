@@ -1,0 +1,210 @@
+=== Razorpay with its options in a variable
+--- app/api/razorpay/route.ts
+import Razorpay from 'razorpay';
+const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_ID!, key_secret: process.env.RAZORPAY_SECRET! });
+export async function POST(req: Request) {
+  const { bookingId, amount } = await req.json();
+  const options = {
+    amount: «Math.round(Number(amount) * 100)»,
+    currency: 'INR',
+    receipt: `receipt_${bookingId}`,
+  };
+  const order = await razorpay.orders.create(options);
+  return Response.json(order);
+}
+=== Razorpay under another name
+--- server/pay.js
+const Razorpay = require('razorpay');
+const client = new Razorpay({ key_id: process.env.KEY_ID, key_secret: process.env.KEY_SECRET });
+exports.createOrder = async (req, res) => {
+  const { totalPrice } = req.body;
+  const order = await client.orders.create({ amount: «totalPrice * 100», currency: 'INR' });
+  res.json(order);
+};
+=== PayPal with the server SDK
+--- pages/api/create-order.ts
+import paypal from '@paypal/checkout-server-sdk';
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { payPalClient } from '../../lib/paypal';
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (!req.body.order_price) {
+    return res.status(400).json({ message: 'order_price is missing' });
+  }
+  const request = new paypal.orders.OrdersCreateRequest();
+  request.prefer('return=representation');
+  request.requestBody({
+    intent: 'CAPTURE',
+    purchase_units: [{ amount: { currency_code: 'CAD', value: «req.body.order_price + ''» } }],
+  });
+  const response = await payPalClient().execute(request);
+  return res.status(201).json({ id: response.result.id });
+}
+=== PayPal over HTTP
+--- server/paypal.ts
+import { accessToken, base } from './paypal-session';
+export async function createOrder(req, res) {
+  const { cart, total } = req.body;
+  const response = await fetch(`${base}/v2/checkout/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await accessToken()}` },
+    body: JSON.stringify({
+      intent: 'CAPTURE',
+      purchase_units: [{ description: cart.name, amount: { currency_code: 'USD', value: «total.toFixed(2)» } }],
+    }),
+  });
+  res.json(await response.json());
+}
+=== Mercado Pago preference
+--- app/api/mercadopago/route.ts
+import { MercadoPagoConfig, Preference } from 'mercadopago';
+const client = new MercadoPagoConfig({ accessToken: process.env.MP_ACCESS_TOKEN! });
+export async function POST(request: Request) {
+  const { items } = await request.json();
+  const preference = await new Preference(client).create({
+    body: {
+      items: items.map((item: any) => ({
+        id: item.id,
+        title: item.title,
+        quantity: Number(item.quantity),
+        unit_price: «Number(item.precio)»,
+      })),
+    },
+  });
+  return Response.json({ id: preference.id });
+}
+=== Mercado Pago payment
+--- app/api/mercadopago/payment/route.ts
+import { MercadoPagoConfig, Payment } from 'mercadopago';
+const payment = new Payment(new MercadoPagoConfig({ accessToken: process.env.MP_ACCESS_TOKEN! }));
+export async function POST(request: Request) {
+  const { token, planId, amount, email } = await request.json();
+  const result = await payment.create({
+    body: { transaction_amount: «Number(amount)», token, description: planId, installments: 1, payer: { email } },
+  });
+  return Response.json({ status: result.status });
+}
+=== a changed payment intent takes the new amount from the request
+--- pages/api/cart.ts
+import { stripe } from '../../lib/stripe';
+export default async function handler(req, res) {
+  const { paymentIntentId, cartTotal } = req.body;
+  await stripe.paymentIntents.update(paymentIntentId, { amount: «cartTotal» });
+  res.status(200).json({ ok: true });
+}
+=== a price made for one payment is that payment's amount
+--- app/api/payment/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { title, unit_amount: price } = await request.json();
+  const created = await stripe.prices.create({ currency: 'usd', unit_amount: «price», product_data: { name: title } });
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [{ price: created.id, quantity: 1 }],
+  });
+  return Response.json({ url: session.url });
+}
+=== a subscription with its price in the request
+--- app/api/subscribe/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { plan_name, amount, interval } = await request.json();
+  const session = await stripe.checkout.sessions.create({
+    mode: 'subscription',
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'usd',
+          product_data: { name: plan_name },
+          recurring: { interval },
+          unit_amount: «amount»,
+        },
+      },
+    ],
+  });
+  return Response.json({ url: session.url });
+}
+=== a decimal amount in text is an amount too
+--- app/api/buy/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { sku, price } = await request.json();
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [
+      { quantity: 1, price_data: { currency: 'usd', product: sku, unit_amount_decimal: «String(price * 100)» } },
+    ],
+  });
+  return Response.json({ url: session.url });
+}
+=== the browser also sets what shipping costs
+--- app/api/checkout/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { productId, shippingCost } = await request.json();
+  const product = await db.product.findUniqueOrThrow({ where: { id: productId } });
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [{ price: product.stripePriceId, quantity: 1 }],
+    shipping_options: [
+      {
+        shipping_rate_data: {
+          type: 'fixed_amount',
+          display_name: 'Post',
+          fixed_amount: { currency: 'usd', amount: «Math.round(shippingCost * 100)» },
+        },
+      },
+    ],
+  });
+  return Response.json({ url: session.url });
+}
+=== a Stripe client made by require and called with a question mark
+--- server/pay.js
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+module.exports = async (req, res) => {
+  const { cartId, amount } = req.body;
+  const intent = await stripe?.paymentIntents.create({ amount: «amount», currency: 'gbp', metadata: { cartId } });
+  res.send({ secret: intent.client_secret });
+};
+=== line items that the browser wrote hold their own prices
+--- app/api/checkout/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { lineItems } = await request.json();
+  const session = await stripe.checkout.sessions.create({ mode: 'payment', line_items: «lineItems» });
+  return Response.json({ url: session.url });
+}
+=== a Stripe charge
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { token, itemId, amount } = req.body;
+  await stripe.charges.create({ «amount», currency: 'usd', source: token, metadata: { itemId } });
+  res.sendStatus(204);
+}
+=== a Mercado Pago preference of the older package
+--- server/pay.js
+const mercadopago = require('mercadopago');
+mercadopago.configure({ access_token: process.env.MP_ACCESS_TOKEN });
+exports.pay = async (req, res) => {
+  const { description, price, quantity } = req.body;
+  const preference = { items: [{ title: description, unit_price: «Number(price)», quantity: Number(quantity) }] };
+  const response = await mercadopago.preferences.create(preference);
+  res.json({ id: response.body.id });
+};
+=== PayPal with the newer server SDK
+--- server/pay.ts
+import { CheckoutPaymentIntent, Client, OrdersController } from '@paypal/paypal-server-sdk';
+import { credentials } from './credentials';
+const orders = new OrdersController(new Client({ clientCredentialsAuthCredentials: credentials }));
+export async function pay(req, res) {
+  const { cart, total } = req.body;
+  const { body } = await orders.createOrder({
+    body: {
+      intent: CheckoutPaymentIntent.Capture,
+      purchaseUnits: [{ description: cart.name, amount: { currencyCode: 'USD', value: «total» } }],
+    },
+  });
+  res.send(body);
+}

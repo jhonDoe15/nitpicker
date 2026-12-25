@@ -1,18 +1,13 @@
-import { listOf as untypedListOf, picked as untypedPicked } from '../../../../../shared/config.mts';
-import { precedenceLayers as untypedPrecedenceLayers } from '../../../../../shared/conventions/tool-precedence.mts';
+import { listOf, picked } from '../../../../../shared/config.mts';
+import { precedenceLayers } from '../../../../../shared/conventions/tool-precedence.mts';
 import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
-import type { KnipConfig } from '../typed/policy.mts';
+import type { KnipConfig } from '../../../preset/unused-api/test-only/typed/knip-types.mts';
 
 const RULES = 'rules';
 const PATHS = 'paths';
 const IGNORE_ISSUES = 'ignoreIssues';
 
 export type KnipLayer = { readonly precedence: string[] | undefined; readonly config: KnipConfig };
-
-const listOf: (value: unknown) => unknown[] = untypedListOf;
-const picked: (source: KnipConfig, keys: readonly string[]) => KnipConfig = untypedPicked;
-const precedenceLayers: (precedence: string[] | undefined) => { readonly nitpickerFirst: boolean } =
-  untypedPrecedenceLayers;
 
 const ENTRY = 'entry';
 const PROJECT = 'project';

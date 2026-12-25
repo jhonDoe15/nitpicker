@@ -1,11 +1,9 @@
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { isRecord as untypedIsRecord } from '../../../shared/rules/facts/shape/checks.mts';
+import { isRecord } from '../../../shared/rules/facts/shape/checks.mts';
 import { fieldOf, fieldsOf, listOf } from '../../../shared/values/readers.mts';
 
 type CompilerOptions = TypeScript.CompilerOptions;
-
-const isRecord: (value: unknown) => boolean = untypedIsRecord;
 
 const REMOVED_ENUM_VALUES: Readonly<Record<string, ReadonlySet<unknown>>> = {
   target: new Set([1]),

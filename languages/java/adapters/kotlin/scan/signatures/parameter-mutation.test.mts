@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { parameterMutations as untypedParameterMutations } from './parameter-mutation.mts';
-
-const parameterMutations: Check<Subjected> = untypedParameterMutations;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { parameterMutations } from './parameter-mutation.mts';
 
 function found(source: string) {
   const scanned = scanKotlinSource(source);

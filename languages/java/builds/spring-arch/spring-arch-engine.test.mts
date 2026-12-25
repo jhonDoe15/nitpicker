@@ -56,13 +56,12 @@ const writing: EngineStart = (argumentList) => {
 };
 
 describe('springArchOnEngine', () => {
-  it('runs the spring-arch subcommand with the directories, class path, roles and --jdk, not NITPICKER_JDK', () => {
+  it('runs the spring-arch subcommand with the directories, class path, roles and --jdk', () => {
     const { plan, environment, log } = setup();
-    const calls: { argumentList: readonly string[]; jdk: string | undefined; listed: string }[] =
-      [];
+    const calls: { argumentList: readonly string[]; listed: string }[] = [];
     const run: EngineStart = (argumentList, options) => {
       const listed = readFileSync(String(argumentList[6]), 'utf8');
-      calls.push({ argumentList, jdk: options.environment['NITPICKER_JDK'], listed });
+      calls.push({ argumentList, listed });
       return writing(argumentList, options);
     };
 
@@ -83,7 +82,6 @@ describe('springArchOnEngine', () => {
           '--jdk',
           plan.javaHome,
         ],
-        jdk: undefined,
         listed: '/libs/spring-context.jar\n/libs/spring-web.jar\n',
       },
     ]);

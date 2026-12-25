@@ -1,16 +1,16 @@
 //! Constant folding of operator chains without recursion: a chain thousands of operators long is folded once, each
 //! operator kept in a table, however deep the chain and however many of its levels are asked about.
+use super::constant::TEXT_RANGE;
 use crate::java::fields::Fields;
 use super::constant::{Constant, infix};
 use super::expr::unwrap;
 use super::scope::Resolver;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use tree_sitter::Node;
 
 /// The folded value of each node of a chain, by node id.
-pub type Folded<V> = RefCell<HashMap<usize, Option<V>>>;
+pub type Folded<V> = RefCell<rustc_hash::FxHashMap<usize, Option<V>>>;
 
 /// A string value: the text of a shared buffer between two offsets.
 pub type Piece = (Rc<RefCell<String>>, usize, usize);
@@ -184,6 +184,9 @@ impl<'a> Resolver<'a> {
                     match &buffer {
                         Some(buffer) => {
                             let text = piece.borrow()[start..end].to_string();
+                            if buffer.borrow().len() + text.len() > TEXT_RANGE {
+                                break;
+                            }
                             buffer.borrow_mut().push_str(&text);
                         }
                         None if piece.borrow().len() == end => {

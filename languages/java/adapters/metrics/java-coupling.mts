@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { outerClass as untypedOuterClass } from '../../ingest/class-names.mts';
+import { outerClass } from '../../ingest/class-names.mts';
 import {
   buildCouplingReport,
   evaluateCoupling,
@@ -25,8 +25,6 @@ import { underRoot } from '../../builds/paths/module-path.mts';
 function cycleFindings(untyped: unknown, ...args: readonly unknown[]): JavaFinding[] {
   return findingsOf(callUntyped(untyped, ...args));
 }
-
-const outerClass: (className: string) => string = untypedOuterClass;
 
 const COUPLING_TOOL = 'coupling';
 const JDEPS_REPORT = 'jdeps.txt';

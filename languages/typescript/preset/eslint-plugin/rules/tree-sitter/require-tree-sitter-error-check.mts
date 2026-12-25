@@ -1,6 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { textOf } from '../../../../../../shared/values/readers.mts';
-import { ancestorsOf, contains, depthFirst, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { nameOf, nodeChildren } from '../typed/node-views.mts';
+import { ancestorsOf, contains } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { enclosingFunction, isFunction, type FunctionNode } from '../typed/syntax-views.mts';
 import { readsConvertedTree } from './converted-trees.mts';
 import { isTreeSitterBinding, sourceOf } from './tree-sitter-module.mts';

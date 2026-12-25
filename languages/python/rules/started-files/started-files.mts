@@ -1,12 +1,10 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import {
-  depthFirst,
-  readTextIfExists,
-  shellCommands,
-  workflowCommands,
-  type CommandNode,
-} from './typed/started-views.mts';
+import { depthFirst } from '../../../../shared/traversal.mts';
+import { readTextIfExists } from '../../../../shared/filesystem.mts';
+import { shellCommands } from '../../../../shared/started-files/shell-commands.mts';
+import { workflowCommands } from '../../../../shared/started-files/workflow-commands.mts';
+import type { CommandNode } from './typed/started-views.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { tomlTable } from '../../adapters/configuration/project-files.mts';
 import { ASSIGNMENT_PREFIX } from '../../../../shared/patterns/text-patterns.mts';

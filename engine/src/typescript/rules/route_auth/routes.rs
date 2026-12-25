@@ -1,12 +1,12 @@
 //! `handlers.mts` and `middleware-names.mts`: the routes an Express, Fastify, Koa, Restify or Hono router
 //! registers in a file, and the auth middleware each runs, its own and its router's.
+use crate::typescript::rules::support::nodes::{name_of, unwrap};
 use super::shapes::{is_auth_name, key_name};
 use crate::typescript::rules::support::view::{Node, Value, View};
 use crate::typescript::rules::writes::imports::ImportedBinding;
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
-use crate::typescript::rules::support::nodes::unwrap;
 
 const HTTP_METHODS: [&str; 8] = ["get", "post", "put", "patch", "delete", "all", "options", "head"];
 const ROUTER_MODULES: [&str; 6] = ["express", "fastify", "koa-router", "@koa/router", "restify", "hono"];
@@ -25,10 +25,6 @@ pub struct Route<'v> {
     pub node: Node<'v>,
     pub shapes: Vec<String>,
     pub is_public: bool,
-}
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 /// `middlewareName`: the name a middleware is written with, through calls that build it.

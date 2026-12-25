@@ -2,17 +2,15 @@ import { readFileSync } from 'node:fs';
 import { parseForESLint } from '@typescript-eslint/parser';
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { SourceCode as ParsedSourceCode } from 'eslint';
-import { resolveModuleSpecifier as untypedResolve } from '../../../../modules/module-resolution.mts';
-import { readStamped, type StampedCache } from '../../react/support/typed-sources.mts';
+import { resolveModuleSpecifier } from '../../../../modules/module-resolution.mts';
+import { childrenOf, descendants } from '../../loops/shapes/loop-shapes.mts';
+import type { StampedCache } from '../../react/support/typed-sources.mts';
+import { readStamped } from '../../../../modules/stamped-file-cache.mts';
 import { nameOf, nameText, type FileContext } from '../../typed/node-views.mts';
 import { findVariable, soleDefinition } from '../constant-resolution.mts';
 import { defaultExport, namedExport, passesOn, starSource } from './module-exports.mts';
 import { decodedText } from '../../../../../../../shared/source-text/encoding/marked-text.mts';
 
-type Resolution = { readonly kind: string; readonly path?: string };
-
-const resolveModuleSpecifier: (written: string, containingFile: string) => Resolution =
-  untypedResolve;
 const { DefinitionType } = TSESLint.Scope;
 const MAX_HOPS = 8;
 const DEFAULT = 'default';
@@ -57,11 +55,21 @@ function parsedFile(filename: string): ParsedFile {
   }
 }
 
+function linkParents({ ast, visitorKeys }: TSESLint.SourceCode): void {
+  for (const node of descendants(ast, visitorKeys, () => false)) {
+    for (const child of childrenOf(node, visitorKeys)) {
+      Reflect.set(child, 'parent', node);
+    }
+  }
+}
+
 function parsedModule(filename: string): FileContext | undefined {
   const parsed = parsedFile(filename);
-  return parsed.kind === 'parsed' && isSourceCode(parsed.sourceCode)
-    ? { sourceCode: parsed.sourceCode, filename }
-    : undefined;
+  if (parsed.kind !== 'parsed' || !isSourceCode(parsed.sourceCode)) {
+    return undefined;
+  }
+  linkParents(parsed.sourceCode);
+  return { sourceCode: parsed.sourceCode, filename };
 }
 
 const modules: StampedCache<FileContext | undefined> = new Map();

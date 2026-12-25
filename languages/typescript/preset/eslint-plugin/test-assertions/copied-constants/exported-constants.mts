@@ -1,19 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import {
-  isExported as untypedIsExported,
-  scriptKindOf as untypedScriptKindOf,
-} from '../../../modules/module-sources.mts';
-import { readLayout } from '../../rules/typed/policy-views.mts';
+import { isExported, scriptKindOf } from '../../../modules/module-sources.mts';
 import { ts, variableNames } from '../../rules/typed/typescript-views.mts';
-import {
-  DEFAULT_EXPORT,
-  isConstantName,
-  readStamped,
-  resolvedFile,
-  type ConstantValue,
-} from './copied-constants-views.mts';
+import { resolvedFile, type ConstantValue } from './copied-constants-views.mts';
+import { readLayout } from '../../../head-policy.mts';
+import { DEFAULT_EXPORT } from '../../../syntax/exported-components.mts';
+import { isConstantName } from '../../../../../../shared/rules/copied-constants/copied-constants.mts';
+import { readStamped } from '../../../modules/stamped-file-cache.mts';
 import { hasModifier, localConstants, type ConstantEntry } from './constant-literals.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import {
@@ -37,9 +31,6 @@ export type ParsedModule = {
   readonly reexports: readonly Reexport[];
   readonly defined: ReadonlySet<string>;
 };
-
-const isExported: (statement: TypeScript.Node) => boolean = untypedIsExported;
-const scriptKindOf: (file: string) => TypeScript.ScriptKind = untypedScriptKindOf;
 
 export const MAX_REEXPORT_DEPTH = 4;
 const EMPTY: ParsedModule = { constants: new Map(), reexports: [], defined: new Set() };

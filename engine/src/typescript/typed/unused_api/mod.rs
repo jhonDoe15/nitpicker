@@ -12,6 +12,7 @@ mod sites;
 mod syntax;
 mod taken;
 mod targets;
+mod uses;
 
 use crate::typescript::typed::sources::is_declaration_file;
 use crate::typescript::types::nodes::{NodeTable, parse_handle};
@@ -24,12 +25,9 @@ use syntax::Passes;
 
 #[derive(Deserialize)]
 pub struct FileInput {
-    pub path: String,
     pub role: String,
     #[serde(default, rename = "packageDir")]
     pub package_dir: Option<String>,
-    #[serde(rename = "insideProject")]
-    pub inside_project: bool,
     pub ownable: bool,
 }
 

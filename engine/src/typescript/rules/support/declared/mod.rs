@@ -21,13 +21,20 @@ use std::path::{Path, PathBuf};
 const MAX_HOPS: usize = 8;
 const DEFAULT: &str = "default";
 
-/// A file a declaration is looked up in. The ESLint rules read an imported file without parent links, so nothing
-/// that starts from a name inside a pattern is followed there.
+/// A file a declaration is looked up in.
 #[derive(Clone, Copy)]
 pub struct Module<'c, 'a, 's> {
     pub scopes: &'c Scopes<'a, 's>,
     pub path: &'c Path,
     pub imported: bool,
+}
+
+impl<'a, 's> std::ops::Deref for Module<'_, 'a, 's> {
+    type Target = Scopes<'a, 's>;
+
+    fn deref(&self) -> &Scopes<'a, 's> {
+        self.scopes
+    }
 }
 
 pub enum Declared<'d, 'c, 'a, 's> {

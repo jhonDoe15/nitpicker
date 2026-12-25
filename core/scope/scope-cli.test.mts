@@ -83,8 +83,8 @@ function comparisonOutput(
 
 const ORDER_VIOLATION = [
   '✖ 1 new enforceable violation',
-  '  fake-quality-analyzer/fixture-rule: Fixture finding',
-  '    src/orders/order.ts:1:4',
+  '  src/orders/order.ts',
+  '    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]',
 ];
 
 describe('nitpicker with paths', () => {
@@ -222,8 +222,8 @@ describe('nitpicker with paths', () => {
         'Quality snapshot summary',
         'Scope: src/billing (1 finding outside it not shown)',
         '✖ 1 enforceable finding',
-        '  fake-quality-analyzer/fixture-rule: Fixture finding',
-        '    src/billing/bill.ts:1:4',
+        '  src/billing/bill.ts',
+        '    line 1: Fixture finding [fake-quality-analyzer/fixture-rule]',
         'By analyzer:',
         '  fake-quality-analyzer: 1 enforceable, 0 descriptive',
         'Full diagnostics: <path>',

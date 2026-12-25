@@ -208,7 +208,7 @@ describe('dependency preparation for every package manager', () => {
 
     expect(() => prepareSnapshotDependencies({ projectRoot, liveProjectRoot, toolRoot })).toThrow(
       new Error(
-        `Dependencies are not installed: ${path.join(liveProjectRoot, 'node_modules')} is missing. Yarn Plug'n'Play is not supported: set \`nodeLinker: node-modules\` in .yarnrc.yml and run \`yarn install\` in ${liveProjectRoot}. ${String(linkSentence('unsupportedYarn'))}`,
+        `Dependencies are not installed: ${path.join(liveProjectRoot, 'node_modules')} is missing. Yarn Plug'n'Play is not supported: set \`nodeLinker: node-modules\` in .yarnrc.yml and run \`yarn install\` in ${liveProjectRoot}. ${linkSentence('unsupportedYarn')}`,
       ),
     );
   });

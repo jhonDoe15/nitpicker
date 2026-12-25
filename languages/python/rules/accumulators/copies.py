@@ -4,6 +4,7 @@ from accumulators.bounds import runs_once
 from accumulators.kept import keeps_steps
 from checks.common import dotted_name, finding, own_nodes
 from effect_kinds.concurrency import enclosing_function
+from nodes.names import is_name
 
 RULE = "accumulator-copy"
 GUARDED = True
@@ -31,10 +32,6 @@ ANNOTATED = {
     "Set": "union",
 }
 OPENERS = {ast.List: "[*{0}, ...]", ast.Tuple: "(*{0}, ...)", ast.Set: "{{*{0}, ...}}"}
-
-
-def is_name(node, name):
-    return isinstance(node, ast.Name) and node.id == name
 
 
 def container_of(value):

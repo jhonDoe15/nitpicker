@@ -1,7 +1,8 @@
 import type { Linter } from 'eslint';
 import { securitySupportGlobs } from '../policy/security-facts.mts';
 import { type ScopeLayout, linterConfigs } from '../typed/config-types.mts';
-import { productionScope, readManifest } from '../typed/scope-views.mts';
+import { readManifest } from '../typed/scope-views.mts';
+import { productionScope } from '../scope-support.mts';
 import { SERVER_FRAMEWORKS } from '../../eslint-plugin/rules/security/http/forms/server-code.mts';
 import { serverRuleIds } from './server-rules.mts';
 import { nitpickerRules } from '../registry/policy-plugins.mts';

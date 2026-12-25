@@ -1,16 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  file,
-  findingFactory,
-  fixtureFacts,
-  fn,
-  klass,
-  property,
-  springFindings,
-  type Loose,
-} from '../test-support/spring-test-facts.mts';
+import { file, fn, klass, property, type Loose } from '../../test-support/loose-facts.mts';
+import { findingFactory } from '../../finding/review-finding.mts';
+import { fixtureFacts, springFindings } from '../test-support/spring-test-facts.mts';
 import { REPOSITORY_WRITES, WRITE_VERB } from './writes.mts';
 
 const FIXTURES = path.resolve(import.meta.dirname, '../../../../fixtures');

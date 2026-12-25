@@ -26,7 +26,6 @@ type Formatted = {
 };
 
 const OPERATION = 'java-format-fix';
-const javacExports: readonly string[] = JAVAC_EXPORTS;
 
 function formatterOf(style: string): unknown {
   return fieldOf(JAVA_FORMATTERS, style);
@@ -87,7 +86,7 @@ export function javaFormat({
         java,
         classpath,
         mainClass,
-        jvmArgs: javacExports,
+        jvmArgs: JAVAC_EXPORTS,
         args: [
           ...flags,
           ...optionFlags,

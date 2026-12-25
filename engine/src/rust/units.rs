@@ -6,7 +6,7 @@
 use super::standing::{Reader, places_any, rendered};
 use super::structure;
 use crate::engine::source::{SourceFile, children, named_children};
-use crate::near::units::{Fold, Functions, Grammar, Hooks, Kinds, Part, Shape, TreeNode, SNIPPET_LENGTH, Unit, Value, Walker, none};
+use crate::near::units::{Functions, Grammar, Hooks, Kinds, Part, Shape, TreeNode, SNIPPET_LENGTH, Unit, Value, Walker, none};
 use tree_sitter::Node;
 
 pub const GRAMMAR: Grammar = Grammar {
@@ -63,7 +63,6 @@ pub const GRAMMAR: Grammar = Grammar {
     pattern_reads: &["type", "condition"],
     upper_case_constants: true,
     identifier: "identifier",
-    fold: Fold::Words,
     quotes: &['"', '\'', '`'],
     snippet: SNIPPET_LENGTH,
 };

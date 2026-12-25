@@ -1,15 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { projectTestRunner } from './project-runner.mts';
-import { policyTestRunner as untypedPolicyTestRunner } from './policy-runner.mts';
-import { recordedTestRunner as untypedRecordedTestRunner } from './vocabulary/runner-vocabulary.mts';
-import {
-  headPolicyEnvironment,
-  withHeadPolicyFile,
-} from '../structure/test-support/policy-views.mts';
+import { policyTestRunner } from './policy-runner.mts';
+import { recordedTestRunner } from './vocabulary/runner-vocabulary.mts';
+import { headPolicyEnvironment, withHeadPolicyFile } from '../head-policy.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
-
-const policyTestRunner: (policy: object, projectRoot: string) => string = untypedPolicyTestRunner;
-const recordedTestRunner: (policy: object) => string | undefined = untypedRecordedTestRunner;
 
 const { projectWith: filesIn } = useTemporaryProjects('nitpicker-project-runner-');
 
@@ -49,7 +43,7 @@ describe('the test runner nitpicker runs for a snapshot', () => {
 
     const detected = withHeadPolicyFile(policy, (policyFile) => {
       for (const [name, value] of Object.entries(headPolicyEnvironment(policyFile))) {
-        vi.stubEnv(name, value ?? '');
+        vi.stubEnv(name, value);
       }
       return projectTestRunner({ projectRoot: base, runnerProjectRoot: live });
     });

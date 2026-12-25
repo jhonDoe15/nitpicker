@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled } from '../typed/typed-scan.mts';
 import { foundRuleLines as found } from '../typed/test-support/scan-found.mts';
-import { logAndRethrow as untypedLogAndRethrow } from './log-and-rethrow.mts';
-
-const logAndRethrow: Check<Ruled> = untypedLogAndRethrow;
+import { logAndRethrow } from './log-and-rethrow.mts';
 
 function guarded(handler: string[], { name = 'e' } = {}) {
   const body = handler.map((line: string) => `        ${line}`).join('\n');

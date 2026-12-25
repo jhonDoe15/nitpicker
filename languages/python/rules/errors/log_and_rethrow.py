@@ -5,10 +5,9 @@ from errors.logged_errors import (
     ERROR_METHODS,
     carries_exception,
     is_log_method,
-    is_name,
-    names_in,
     subject_of,
 )
+from nodes.names import is_name, names_in
 
 RULE = "log-and-rethrow"
 LOG_METHODS = ERROR_METHODS | {"exception", "fatal"}

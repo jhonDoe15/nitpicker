@@ -1,7 +1,8 @@
 import ast
-from collections import namedtuple
 
 from checks.common import dotted_name
+from collections import namedtuple
+from nodes.values import constant_value, keyword_value
 from security.resolve.scopes import MAX_HOPS, definition, module_where
 
 Relation = namedtuple("Relation", "name target manager lazy reverse")
@@ -27,14 +28,6 @@ def class_assignments(cls):
             yield target.id, value
 
 
-def keyword(call, name):
-    return next((k.value for k in call.keywords if k.arg == name), None)
-
-
-def constant(node):
-    return node.value if isinstance(node, ast.Constant) else None
-
-
 def target_name(node, owner):
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         name = node.value.rsplit(".", 1)[-1]
@@ -47,7 +40,7 @@ def target_name(node, owner):
 
 
 def relation_target(call, owner):
-    node = call.args[0] if call.args else keyword(call, "to")
+    node = call.args[0] if call.args else keyword_value(call, "to")
     return target_name(node, owner) if node is not None else None
 
 
@@ -76,7 +69,7 @@ def django_fields(cls, context):
 
 
 def reverse_name(owner, manager, call):
-    related = constant(keyword(call, "related_name"))
+    related = constant_value(keyword_value(call, "related_name"))
     if related is not None:
         hidden = not isinstance(related, str) or related.endswith("+") or "%" in related
         return None if hidden else related
@@ -92,27 +85,27 @@ def imports_sqlalchemy(context):
 
 
 def lazy_strategy(call):
-    lazy = keyword(call, "lazy")
-    options = keyword(call, "sa_relationship_kwargs")
+    lazy = keyword_value(call, "lazy")
+    options = keyword_value(call, "sa_relationship_kwargs")
     if isinstance(options, ast.Dict):
         for key, value in zip(options.keys, options.values):
-            if constant(key) == "lazy":
+            if constant_value(key) == "lazy":
                 lazy = value
     elif options is not None:
         return False
     if lazy is None:
         return True
-    value = constant(lazy)
+    value = constant_value(lazy)
     return isinstance(lazy, ast.Constant) and (
         value is None or value is True or value == "select"
     )
 
 
 def backref_of(call):
-    node = keyword(call, "backref")
+    node = keyword_value(call, "backref")
     if isinstance(node, ast.Call) and node.args:
-        return constant(node.args[0]), lazy_strategy(node)
-    name = constant(node)
+        return constant_value(node.args[0]), lazy_strategy(node)
+    name = constant_value(node)
     return (name, True) if isinstance(name, str) else (None, False)
 
 

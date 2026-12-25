@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { kotlinSourceRules as untypedKotlinSourceRules } from './costly-collections.mts';
-import { keyedLookups as untypedKeyedLookups } from './keyed-lookups.mts';
+import type { Check, Ruled } from '../typed/scan-shapes.mts';
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { kotlinSourceRules } from './costly-collections.mts';
+import { keyedLookups } from './keyed-lookups.mts';
 import { isRetry, loopBodies } from '../loops.mts';
 import { listMemberships as untypedListMemberships } from './list-membership.mts';
 
-const kotlinSourceRules: { main: Check<Ruled>[] } = untypedKotlinSourceRules;
-const keyedLookups: Check<Ruled> = untypedKeyedLookups;
 const listMemberships: Check<Ruled>[] = [untypedListMemberships];
 
 function found(body: string) {

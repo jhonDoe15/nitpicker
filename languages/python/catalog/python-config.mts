@@ -5,7 +5,7 @@ import {
   validateProjectRelativePath,
   validateStringArray,
 } from '../../../shared/config.mts';
-import { canonicalRule as untypedCanonicalRule } from '../../../shared/exceptions/rule-names.mts';
+import { canonicalRule } from '../../../shared/exceptions/rule-names.mts';
 import { rulesReportedBy } from '../../../shared/exceptions/presets/preset-rules.mts';
 import { validateExceptions } from '../../../shared/exceptions/validation.mts';
 import { COMMON_EXCEPTION_RULES } from '../../../shared/policy.mts';
@@ -19,8 +19,6 @@ import { suggestionOrAllowed } from '../../../shared/messages/closest-match.mts'
 const PYTHON = 'python';
 
 type RuleOptions = { readonly projectRuff: boolean };
-
-const canonicalRule: (rule: string) => string = untypedCanonicalRule;
 
 export const PYTHON_TOP_LEVEL_EXCEPTION_RULES = [
   ...rulesReportedBy(PYTHON, COMMON_EXCEPTION_RULES),

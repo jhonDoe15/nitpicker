@@ -1,4 +1,4 @@
-import { smallest as untypedSmallest } from '../../../../shared/lists/items.mjs';
+import { smallest } from '../../../../shared/lists/items.mjs';
 import { required } from '../../../../shared/logic/typed/term-parts.mts';
 import type {
   Counts,
@@ -23,8 +23,6 @@ type PoolSelection = {
   readonly filePath: string;
   readonly pool: ReadonlyMap<string, readonly CoverageUnit[]>;
 };
-
-const smallest: (values: readonly number[]) => number = untypedSmallest;
 const MEASURES: readonly Measure[] = ['lines', 'branches'];
 const LAMBDA_OWNER_SEGMENT = -2;
 

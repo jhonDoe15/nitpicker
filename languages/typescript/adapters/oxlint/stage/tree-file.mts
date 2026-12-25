@@ -3,7 +3,10 @@ import path from 'node:path';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { seedRepositoryTree } from '../../../../../shared/project-files/project-files.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
-import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../../core/tooling/temporary-files.mts';
 
 type SeededStage = {
   readonly stage: string;

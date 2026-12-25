@@ -2,7 +2,7 @@ import type { Rule } from 'eslint';
 import { fieldOf, fieldsOf } from '../../../../../../../shared/values/readers.mts';
 import { majorOf } from '../../../../dependency-versions/detected-version.mts';
 import { upgradeNote } from '../../../../dependency-versions/upgrade-note.mts';
-import { withHintText, withReportFilter } from '../../../typed/rule-views.mts';
+import { withHintText, withReportFilter } from '../../../rule-hints.mts';
 import {
   type Decorate,
   replayDecorationOf,

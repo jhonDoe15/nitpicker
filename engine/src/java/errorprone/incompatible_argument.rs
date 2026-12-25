@@ -4,6 +4,7 @@
 //! cannot infer it, or the name is a type parameter of an enclosing class of an inner class (the engine's types do
 //! not carry the outer instance's type arguments), the engine hands the file back to Error Prone.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::types::model::mentions;
 use super::Context;
 use super::capture::Captures;
 use super::compat::compatibility;
@@ -25,15 +26,6 @@ fn names(index: &TypeIndex, owner: &str, method: &Method) -> Vec<Option<String>>
             index.element_text(owner, kept.get("value")?)
         })
         .collect()
-}
-
-fn mentions(kind: &Type, name: &str) -> bool {
-    match kind {
-        Type::Variable(found) => found == name,
-        Type::Class(_, given) => given.iter().any(|part| mentions(part, name)),
-        Type::Array(element) | Type::Bounded(_, element) => mentions(element, name),
-        _ => false,
-    }
 }
 
 /// Whether `name` is a type parameter of a class that encloses `class` with an enclosing instance.

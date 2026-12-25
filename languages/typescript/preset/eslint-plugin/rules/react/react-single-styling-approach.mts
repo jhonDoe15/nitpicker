@@ -1,6 +1,6 @@
 import { cssInJsSource, stylesheetSpecifier } from '../../../layout.mts';
 import { variableNamed } from '../analysis/ancestry/ancestry.mts';
-import { expandsFully as untypedExpandsFully } from '../../../../../../shared/traversal.mts';
+import { expandsFully } from '../../../../../../shared/traversal.mts';
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import type {
   ApproachName,
@@ -13,9 +13,6 @@ import type {
 import type { SourceCode } from '../typed/node-views.mts';
 import { hasKind } from '../../../syntax/kinds/node-kinds.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
-
-const expandsFully: <T>(root: T, children: (node: T) => readonly T[] | undefined) => boolean =
-  untypedExpandsFully;
 
 const IDENTIFIER = 'Identifier';
 const PROPERTY = 'Property';

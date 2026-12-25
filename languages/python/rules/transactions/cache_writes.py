@@ -2,8 +2,9 @@ import ast
 
 from checks.common import finding, walk_statements
 from kinds.index import io_scope
+from nodes.names import names_in
 from transactions.cache_clients import cache_label
-from transactions.local_caches import names_in, stored_entries, written_names
+from transactions.local_caches import stored_entries, written_names
 from transactions.scopes import held_scopes
 
 RULE = "cache-write-in-transaction"

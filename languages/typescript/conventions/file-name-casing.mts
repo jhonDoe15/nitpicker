@@ -1,9 +1,7 @@
 import { hasField } from '../../../shared/values/readers.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../shared/paths/glob.mts';
 import { FIXTURE_PATH } from '../preset/layout/tool-inputs/lint-ignores.mts';
 import { SCRIPT_FILE } from '../../../shared/patterns/file-patterns.mts';
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
 
 const SOURCE_FILES = ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'];
 const FRAMEWORK_PREFIX = /^[_+$@(#~]/;

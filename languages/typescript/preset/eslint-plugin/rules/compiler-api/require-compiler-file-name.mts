@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { scopeChain } from '../typed/node-views.mts';
+import { scopeChain } from '../analysis/ancestry/ancestry.mts';
 import {
   apiName,
   type Definition,

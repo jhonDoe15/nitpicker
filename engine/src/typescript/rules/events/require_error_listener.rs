@@ -1,11 +1,13 @@
 //! `require-error-listener`, as it runs where the checker is not available: streams, sockets, child processes and
 //! clients need an `error` listener. The type-based parts of the JavaScript rule (emitter classes found by their
 //! type, helpers followed through their declarations) are left out.
+use crate::typescript::rules::patterns::syntax::string_value;
+use crate::typescript::rules::support::nodes::{is_function, name_of};
 use super::emitter_creations::{is_emitter_creation, is_server_creation};
 use super::emitter_modules::{is_connection_event, is_listen_method};
 use super::error_handling::{Outcome, references_outcome};
 use super::names::Env;
-use super::names::resolve::{is_function_node, member_name, name_of, resolve_constant, resolve_function, string_value, unwrapped};
+use super::names::resolve::{member_name, resolve_constant, resolve_function, unwrapped};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
@@ -63,7 +65,7 @@ fn variable_references<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>, written: Optio
 
 fn listener_function<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>) -> Option<Node<'v>> {
     match node {
-        Some(node) if is_function_node(node) => Some(node),
+        Some(node) if is_function(node) => Some(node),
         other => resolve_function(env, other),
     }
 }

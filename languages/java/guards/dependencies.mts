@@ -2,9 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveInside } from '../../../shared/conventions/read-inside.mts';
 import { parseJson, textOf } from '../../../shared/values/readers.mts';
+import { usesArchive, referencedNames } from '../builds/classes/class-references.mts';
 import {
-  archiveUsed,
-  referenced,
   reportOf,
   type Build,
   type DependencyFinding,
@@ -89,13 +88,13 @@ function withUsage(report: ParsedReport): DependencyReport {
   if (report.classDirectories === undefined) {
     return report;
   }
-  const names = referenced(report.classDirectories);
+  const names = referencedNames(report.classDirectories);
   return {
     ...report,
     ...(isQuarkusExtension(report.classDirectories) ? { quarkusExtension: true } : {}),
     declared: report.declared.map((entry) => ({
       ...entry,
-      used: entry.archivePaths.some((archive) => archiveUsed(archive, names)),
+      used: entry.archivePaths.some((archive) => usesArchive(archive, names)),
     })),
   };
 }

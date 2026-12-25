@@ -10,8 +10,6 @@ type KeyContext = {
   readonly definition: Definition;
 };
 
-const hashOf: (text: string) => string = hash;
-
 const CONSTANT_NAME = /^\p{Lu}[\p{Lu}\p{N}_]+$/u;
 
 function startsUppercase(name: string): boolean {
@@ -71,7 +69,7 @@ export function definitionKey(
   const resolved = references
     .map(([, reference]) => reference)
     .filter((reference) => reference !== undefined);
-  return hashOf(
+  return hash(
     `${definition.text}|${supertypes}|${[...new Set(resolved)].sort(compareText).join(',')}`,
   );
 }

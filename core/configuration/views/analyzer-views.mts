@@ -6,14 +6,7 @@ import {
 import { listOf } from '../../../shared/values/readers.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import { callUntyped } from '../../../shared/values/boundaries/untyped-call.mts';
-import { applyAnalyzerTimeouts as untypedApplyAnalyzerTimeouts } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { typescriptRuntime } from '../../languages/typescript-runtime.mts';
-
-export const applyAnalyzerTimeouts: (
-  analyzers: readonly ProfiledAnalyzer[],
-  timeouts: unknown,
-  knownNames: readonly string[],
-) => ProfiledAnalyzer[] = untypedApplyAnalyzerTimeouts;
 
 export function applyLayout(
   analyzers: readonly Analyzer[],

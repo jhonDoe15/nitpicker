@@ -1,8 +1,8 @@
+use crate::java::helpers::{annotation_names, declarators, has_modifier, simple_name};
 use super::shapes::{Scope, statements_in};
 use super::units::member_visibility;
 use crate::context::{Member, MemberKind, Shape, Visibility};
 use crate::engine::source::{SourceFile, named_children};
-use crate::java::helpers::{annotation_names, declarators, has_modifier};
 use std::collections::HashSet;
 use tree_sitter::Node;
 
@@ -44,12 +44,8 @@ pub fn field_names(file: &SourceFile, items: &[Node]) -> HashSet<String> {
         .collect()
 }
 
-fn simple(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
-}
-
 fn annotated(file: &SourceFile, declaration: Node, wanted: impl Fn(&str) -> bool) -> bool {
-    annotation_names(file, declaration).iter().any(|name| wanted(simple(name)))
+    annotation_names(file, declaration).iter().any(|name| wanted(simple_name(name)))
 }
 
 fn entry(file: &SourceFile, declaration: Node) -> bool {

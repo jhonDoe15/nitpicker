@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { readHeadPolicy, readLayout } from '../../head-policy.mts';
 import { resolveModuleSpecifier } from '../../modules/module-resolution.mts';
-import { sharedFactFindings as untypedSharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
+import { sharedFactFindings } from '../../../../../shared/rules/facts/evaluate.mts';
 import { importSourceText, neutralReuseFacts } from './definition-facts.mts';
 import { baselineFileReader, productionFacts, svgFiles } from './project-files.mts';
 import { projectPathOf } from './reuse-paths.mts';
@@ -12,12 +12,12 @@ import { scriptCheckFindings } from '../../../../../shared/engine-checks/project
 import { serverActionFindings } from '../../../../../shared/engine-checks/project-checks/server-actions/server-actions.mts';
 import { statedValueFindings } from '../../../../../shared/engine-checks/stated-values/stated-values.mts';
 import {
-  exceptionMatcher,
   hasScopePackage,
   readDependencyNames,
   scopePackage,
-  uniqueFindings,
-} from './typed/reuse-views.mts';
+} from '../../eslint-config/scope-support.mts';
+import { exceptionMatcher } from '../../../../../shared/rules/exceptions.mts';
+import { uniqueFindings } from '../../../../../shared/rules/reuse/reuse-finding.mts';
 import type { HeadPolicy } from '../../typed/head-policy-types.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
@@ -28,18 +28,6 @@ import type {
   ReuseFact,
   ReuseLayout,
 } from './typed/reuse-types.mts';
-
-const sharedFactFindings: (
-  facts: NeutralFacts,
-  options: {
-    readonly language: string;
-    readonly analyzerName: string;
-    readonly rules: readonly string[];
-    readonly policy: unknown;
-    readonly baseline?: unknown;
-    readonly withoutEngine?: 'notice' | 'javascript';
-  },
-) => Finding[] = untypedSharedFactFindings;
 
 const IGNORED: ModuleResolution = { kind: 'ignored' };
 

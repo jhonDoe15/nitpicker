@@ -8,7 +8,7 @@ import {
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { fixWorkingTree } from '../../../../core/fix/run-fix.mts';
 import type { FixOptions } from '../../../../core/fix/run-fix.mts';
-import { fakeJvmTools } from '../../../../core/fix/test-support/tool-views.mts';
+import { fakeJvmTools } from '../test-support/fake-jvm-tools.mts';
 import type { FileMap } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 

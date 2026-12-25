@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type TypeScript from 'typescript';
 import type { Finding } from '../../../adapters/static-checks/shared.mts';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
-import { readHeadPolicy, readLayout } from '../typed/rule-views.mts';
+import { readHeadPolicy, readLayout } from '../../head-policy.mts';
 import { measureClasses } from './class-measures.mts';
 import { fileFacts, resolveBase } from './class-links.mts';
 import { containedPath } from '../../../../../core/fix/tool-steps/paths/contained-path.mts';

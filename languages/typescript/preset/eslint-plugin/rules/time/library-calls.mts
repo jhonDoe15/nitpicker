@@ -1,15 +1,12 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceContext } from '../analysis/constant-resolution.mts';
-import { chainOf, type SourceCode } from '../typed/node-views.mts';
+import type { SourceCode, LibraryBinding } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { objectKeys, typeNames } from './date-calls.mts';
 import { propertyName } from './units/unit-nodes.mts';
-import {
-  hasTypeInformation,
-  libraryBinding,
-  variableOf,
-  type LibraryBinding,
-  type Problem,
-} from './time-views.mts';
+import { hasTypeInformation, type Problem } from './time-views.mts';
+import { libraryBinding } from '../boundaries/schema-fields/library-bindings.mts';
+import { variableOf } from '../../../libraries/module-bindings.mts';
 import {
   CHAIN_COMPARISONS,
   CHAIN_INSTANTS,

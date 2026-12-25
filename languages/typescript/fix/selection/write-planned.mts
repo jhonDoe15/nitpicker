@@ -1,12 +1,11 @@
 import type { FixSettings } from '../../../../core/fix/typed/fix-types.mts';
-import {
-  withFixedLineEndingsOf,
-  writeTexts,
-  type Bytes,
-} from '../../../../core/fix/typed/views/fix-views.mts';
+import type { Bytes } from '../../../../core/fix/typed/command-types.mts';
+import { withFixedLineEndingsOf } from '../../../../core/fix/tool-steps/rewrite/line-endings.mts';
+import { writeTexts } from '../../../../core/fix/engine/write-texts.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 import { applySuggestions } from '../suggestions/apply-suggestions.mts';
-import { suggestionName, type LintMessage } from '../suggestions/typed/suggestion-views.mts';
+import type { LintMessage } from '../suggestions/typed/suggestion-views.mts';
+import { suggestionName } from '../suggestions/suggestion-rules.mts';
 import { selectedEslintRules, selectedOutput } from './selected-fixes.mts';
 
 export const TOOL = 'eslint --fix';

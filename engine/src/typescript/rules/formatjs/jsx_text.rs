@@ -3,6 +3,7 @@
 //! `<samp>`. Text, a child expression of an element, and the values of the attributes the default include patterns
 //! name are checked: any element's `aria-label`, `aria-description`, `aria-details` and `aria-errormessage`, a
 //! lowercase tag's `placeholder` and `title`, and `img`'s `alt`.
+use crate::typescript::strings::is_space;
 use super::Run;
 use super::checks::{is_letter, text_of};
 use crate::typescript::rules::support::view::{Node, View};
@@ -19,7 +20,7 @@ pub fn check(run: &mut Run, view: &View) {
     for node in view.nodes() {
         match node.kind() {
             "JSXAttribute" if is_included(node) => attribute(run, node),
-            "JSXText" if node.text("value").is_some_and(|text| !text.chars().all(super::icu::is_js_space)) => report(run, node),
+            "JSXText" if node.text("value").is_some_and(|text| !text.chars().all(is_space)) => report(run, node),
             CONTAINER if node.parent().is_some_and(|parent| parent.is("JSXElement")) => {
                 if let Some(expression) = node.node(EXPRESSION).filter(|expression| !expression.is("JSXEmptyExpression")) {
                     expression_text(run, expression);

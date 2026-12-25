@@ -2,11 +2,8 @@ import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveProjectRoot } from '../configuration/project-checks/project-root.mts';
 import { publishHeadPolicy } from '../conventions/resolve.mts';
-import {
-  configureAll,
-  presetAnalyzers,
-  withRepositoryChecks,
-} from '../configuration/preset-analyzers.mts';
+import { presetAnalyzers, withRepositoryChecks } from '../configuration/preset-analyzers.mts';
+import { configureAnalyzers } from '../configuration/configure-analyzers.mts';
 import { describeConfigOverrides, loadConfig } from '../configuration/config.mts';
 import { parseDrillDownOptions, unknownArgumentError } from '../diff/comparison/cli.mts';
 import { didYouMean } from '../../shared/messages/closest-match.mts';
@@ -166,7 +163,7 @@ function configuredAnalyzers(
 ): readonly ProfiledAnalyzer[] {
   const { environment } = cli;
   return withRepositoryChecks(
-    configureAll(presetAnalyzers(config, cli.analyzers, environment), config, {
+    configureAnalyzers(presetAnalyzers(config, cli.analyzers, environment), config, {
       headPolicy: policy,
       environment,
     }),

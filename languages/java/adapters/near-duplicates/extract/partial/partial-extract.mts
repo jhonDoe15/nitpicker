@@ -9,7 +9,8 @@ import type {
   Pair,
 } from '../../extract-types.mts';
 import type { Input, Output, PartialRequest, Side } from './partial-types.mts';
-import { helperNameFor, lastSegment, withLineEndingOf } from '../../jvm-views.mts';
+import { helperNameFor, lastSegment } from '../../../../../../shared/fix/recipes/extract/names.mts';
+import { withLineEndingOf } from '../../../../../../shared/fix/recipes/extract/text.mts';
 import { boundNames } from '../../tree/names.mts';
 import { classProblem } from '../class-shape.mts';
 import { HELPER_AMBIGUOUS, helperStyleOf } from '../helper-shape/helper-style.mts';

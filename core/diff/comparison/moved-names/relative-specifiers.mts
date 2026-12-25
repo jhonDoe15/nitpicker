@@ -1,11 +1,5 @@
 import path from 'node:path';
-import {
-  isScriptPath as untypedIsScript,
-  scriptStem as untypedStem,
-} from '../../../../shared/paths/script-stem.mts';
-
-const isScriptPath: (file: string) => boolean = untypedIsScript;
-const scriptStem: (file: string) => string = untypedStem;
+import { isScriptPath, scriptStem } from '../../../../shared/paths/script-stem.mts';
 
 const RELATIVE_SPECIFIER = /(['"`])(\.{1,2}(?:\/[^'"`\s]*)?)\1/gu;
 const AMBIGUOUS = Symbol('ambiguous');

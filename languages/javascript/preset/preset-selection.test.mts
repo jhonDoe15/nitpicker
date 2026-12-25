@@ -11,19 +11,13 @@ import {
   javascriptAnalyzers,
 } from '../../typescript/preset/diff/configured-analyzers.mts';
 import {
-  readHeadPolicy as untypedReadHeadPolicy,
-  readLayout as untypedReadLayout,
-} from '../../typescript/preset/head-policy.mts';
-import {
-  type ResolvedHeadPolicy,
-  resolveHeadPolicy,
+  readHeadPolicy,
+  readLayout,
   withHeadPolicyFile,
-} from '../../typescript/adapters/dependency-graph/typed/head-policy-views.mts';
-import {
-  resolveLayout as untypedResolveLayout,
-  resolveLayoutFor as untypedResolveLayoutFor,
-} from '../../typescript/preset/layout.mts';
-import { createQualityChecks as untypedCreateQualityChecks } from '../../typescript/preset/quality-checks.mts';
+  resolveHeadPolicy,
+} from '../../typescript/preset/head-policy.mts';
+import { resolveLayout, resolveLayoutFor } from '../../typescript/preset/layout.mts';
+import { createQualityChecks } from '../../typescript/preset/quality-checks.mts';
 import { isJavascriptPolicy, JAVASCRIPT_PRESET } from './javascript-preset.mts';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
@@ -42,25 +36,6 @@ type PresetAnalyzer = Analyzer & {
     readonly toolRoot: string;
   }) => { readonly args: readonly string[] };
 };
-type QualityCheck = {
-  readonly name: string;
-  readonly patterns?: readonly string[];
-  readonly configurationFiles: readonly string[];
-};
-
-type QualityChecks = {
-  create(layout?: Layout): {
-    readonly staticChecks: QualityCheck[];
-    readonly qualityAreaChecks: QualityCheck[];
-  };
-};
-
-const readHeadPolicy = untypedReadHeadPolicy;
-const readLayout: (environment: Readonly<Record<string, string>>) => Layout = untypedReadLayout;
-const resolveLayout: (config?: object, roots?: string[], options?: { javascript: true }) => Layout =
-  untypedResolveLayout;
-const resolveLayoutFor: (policy?: ResolvedHeadPolicy) => Layout = untypedResolveLayoutFor;
-const createQualityChecks: QualityChecks['create'] = untypedCreateQualityChecks;
 
 function hasInvocation(analyzer: Analyzer): analyzer is PresetAnalyzer {
   return typeof analyzer['createInvocation'] === 'function';

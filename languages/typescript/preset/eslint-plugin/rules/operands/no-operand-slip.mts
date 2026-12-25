@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { key } from '../analysis/logic/term-views.mts';
+import { key } from '../../../../../../shared/logic/terms.mts';
 import type { SourceCode } from '../typed/node-views.mts';
 import { assignmentReport, erasingReport } from './operand-arithmetic.mts';
 import { chainSlips } from './operand-chains.mts';

@@ -19,3 +19,5 @@ export type Holder = { readonly shape: Shape; readonly node: Node; readonly shap
 export function shapeOf(node: Node): Shape {
   return { kind: node.type, children: [] };
 }
+const taken: Holder = read();
+export const { shape: takenShape, node: takenNode } = taken;

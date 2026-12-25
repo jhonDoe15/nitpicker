@@ -133,7 +133,7 @@ export function isObjectContractBoilerplate(finding: NearFinding, pair: NearPair
   }
   const [left, right] = contracts;
   if (finding.verdict === 'parameterizable') {
-    const holes = finding.parameters ?? [];
+    const holes = finding.parameters;
     const sides = sidesOf(holes, left, right);
     return holes.every((hole) => isNameHole(hole, sides));
   }

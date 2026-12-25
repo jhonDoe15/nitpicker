@@ -9,7 +9,7 @@ import {
   createRunnerApis,
   runnerApiVisitors,
 } from '../../rules/runner-apis/runner-apis.mts';
-import { ancestorsOf, contains } from '../../rules/typed/node-views.mts';
+import { ancestorsOf, contains } from '../../rules/analysis/ancestry/ancestry.mts';
 import { callbackOwner, chainHasProperty, testCallback } from '../test-calls.mts';
 import {
   FUNCTION_TYPES,

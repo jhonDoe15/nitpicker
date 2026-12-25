@@ -1,7 +1,4 @@
-import { compactMetricFindings as untypedCompactMetricFindings } from '../../../../shared/report-output/metric-groups.mts';
-
-const compactMetricFindings: (findings: readonly unknown[]) => readonly unknown[] =
-  untypedCompactMetricFindings;
+import { compactMetricFindings } from '../../../../shared/report-output/metric-groups.mts';
 
 export function cacheEntryText(
   key: string,

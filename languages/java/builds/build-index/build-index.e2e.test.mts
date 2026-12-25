@@ -6,7 +6,7 @@ import { useTempProjects } from '../../../../shared/test-support/temp-projects.m
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { collectJavaFindings } from '../../adapters/java-diff.mts';
 import { INIT_SCRIPT } from '../../catalog/java-build.mts';
-import { indexGradleBuild } from './gradle-index.mts';
+import { startGradleIndex } from './gradle-index.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
@@ -47,7 +47,7 @@ function gradleIndex(root: string) {
     ],
     { cwd: root, encoding: 'utf8', timeout: 180_000 },
   );
-  indexGradleBuild(reports, process.env);
+  startGradleIndex(reports, process.env)();
   return modulesOf(path.join(reports, 'build-index.json'));
 }
 

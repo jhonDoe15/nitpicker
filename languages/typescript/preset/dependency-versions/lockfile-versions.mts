@@ -4,13 +4,11 @@ import {
   ancestorDirectories,
   repositoryDirectories,
   firstFileIn,
-  readTextIfExists as untypedReadTextIfExists,
+  readTextIfExists,
 } from '../../../../shared/filesystem.mts';
 import { leadingSpaces } from '../../../../shared/conventions/lines.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { blockEnd, isContent, QUOTES, yamlValue } from './yaml-lines.mts';
-
-const readTextIfExists: (file: string) => string = untypedReadTextIfExists;
 
 type LockedVersion = { readonly version: string; readonly lockfile: string };
 

@@ -1,5 +1,6 @@
 //! `no-filtered-positional-pairing` (#2129): a list that was filtered, paired by position with one that was not:
 //! zipped, indexed with one index, or indexed with a position found in the other.
+use super::known::facts_at;
 use super::passes::recorded::{Filled, filled, left_out_ends};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
@@ -136,18 +137,19 @@ fn zips(view: &View, scope: &Scope, function: u32, out: &mut Vec<Finding>) {
         };
         let chained = receiver(view, call).is_some_and(|on| filters_in(view, on)) != given.first().is_some_and(|other| filters_in(view, *other));
         let walked = filled_from(view, function, call, [first, second]);
-        let shorter = walked == Some(Filled::Fewer);
+        let shorter = walked.and_then(|(list, filled)| (filled == Filled::Fewer).then_some(list));
         let uneven = scope.mismatched(first, second) && !nothing_left_out(view, function, call, [first, second]);
-        let apart = shorter || uneven && walked.is_none() || given.len() == 1 && chained;
-        if apart && !lengths_checked(view, function, call, first, second) {
-            let message = format!("`{first}` and `{second}` are zipped by position, but one of them was filtered and the other was not, so the pairs no longer line up: pair them before filtering, or filter the pairs.");
+        let apart = shorter.is_some() || uneven && walked.is_none() || given.len() == 1 && chained;
+        let pair = if shorter == Some(second) { [second, first] } else { [first, second] };
+        if apart && !lengths_checked(view, function, call, pair, shorter.is_some()) {
+            let message = format!("`{first}` and `{second}` are zipped by position, but one of them leaves out entries (by a filter, or by a loop that skips some) and the other does not, so the pairs no longer line up: pair them before filtering, or filter the pairs.");
             report(view, call, ID, message, out);
         }
     }
 }
 
 /// How a loop over one of the lists fills the other before the pairing, when neither changes in between.
-fn filled_from(view: &View, function: u32, pairing: u32, lists: [&str; 2]) -> Option<Filled> {
+fn filled_from<'l>(view: &View, function: u32, pairing: u32, lists: [&'l str; 2]) -> Option<(&'l str, Filled)> {
     let start = view.nodes[pairing as usize].start;
     let walks = view.below(function).filter(|node| view.kind(*node) == "for_expression");
     let before = walks.filter(|walk| view.nodes[*walk as usize].end <= start);
@@ -158,6 +160,7 @@ fn filled_from(view: &View, function: u32, pairing: u32, lists: [&str; 2]) -> Op
         (lists.contains(&walked) && walked != other && steady)
             .then(|| filled(view, function, walk, other, pairing))
             .flatten()
+            .map(|filled| (other, filled))
     });
     found.last()
 }
@@ -183,19 +186,15 @@ fn filters_in(view: &View, chain: u32) -> bool {
     iterates(view, chain) && chain_names(view, chain).any(|name| FILTERS.contains(&name))
 }
 
-/// Whether, before `at`, an `if a.len() != b.len()` leaves the block around it, so both lists have the same length.
-fn lengths_checked(view: &View, function: u32, at: u32, a: &str, b: &str) -> bool {
-    view.below(function).filter(|node| view.kind(*node) == "if_expression").any(|check| {
-        let mut outer = view.parent(check);
-        if outer.is_some_and(|node| view.kind(node) == "expression_statement") {
-            outer = outer.and_then(|node| view.parent(node));
-        }
-        let Some(block) = outer.filter(|node| view.kind(*node) == "block") else { return false };
-        let (block, end, start) = (&view.nodes[block as usize], view.nodes[check as usize].end, view.nodes[at as usize].start);
-        let covers = end <= start && start < block.end;
-        let leaves = view.field(check, "consequence").and_then(|then| view.children(then).last().copied()).is_some_and(|last| leaves(view, last));
-        let differ = view.field(check, "condition").is_some_and(|condition| lengths_differ(view, condition, a, b));
-        covers && leaves && differ && !changed_between(view, function, end..start, [a, b])
+/// Whether a check says that `a` is as long as `b`, or at least as long when `at_least`, and neither changed since.
+fn lengths_checked(view: &View, function: u32, at: u32, [a, b]: [&str; 2], at_least: bool) -> bool {
+    let start = view.nodes[at as usize].start;
+    let (a_len, b_len) = (format!("{a}.len()"), format!("{b}.len()"));
+    facts_at(view, at).into_iter().any(|fact| {
+        let (left, right) = (fact.left.trim_start_matches('&'), fact.right.trim_start_matches('&'));
+        let turned = left == b_len && right == a_len;
+        let long = fact.operator == "==" || at_least && fact.operator == if turned { "<=" } else { ">=" };
+        long && (turned || left == a_len && right == b_len) && !changed_between(view, function, fact.since..start, [a, b])
     })
 }
 
@@ -213,34 +212,6 @@ fn changed_between(view: &View, function: u32, span: std::ops::Range<usize>, lis
         }
         _ => false,
     })
-}
-
-fn leaves(view: &View, statement: u32) -> bool {
-    let inner = match view.kind(statement) {
-        "expression_statement" => view.children(statement).first().copied().unwrap_or(statement),
-        _ => statement,
-    };
-    let panics = view.kind(inner) == "macro_invocation" && ["panic!", "unreachable!"].iter().any(|name| view.text(inner).starts_with(name));
-    matches!(view.kind(inner), "return_expression" | "break_expression" | "continue_expression") || panics
-}
-
-/// Whether `condition` holds whenever `a.len() != b.len()`: that comparison, alone or as a side of `||`.
-fn lengths_differ(view: &View, condition: u32, a: &str, b: &str) -> bool {
-    if view.kind(condition) == "parenthesized_expression" {
-        return view.children(condition).first().is_some_and(|inner| lengths_differ(view, *inner, a, b));
-    }
-    let sides = view.children(condition);
-    let (true, Some(left), Some(right)) = (view.kind(condition) == "binary_expression", sides.first(), sides.last()) else { return false };
-    let operator = view.marks(condition);
-    if operator == "||" {
-        return lengths_differ(view, *left, a, b) || lengths_differ(view, *right, a, b);
-    }
-    let measured = |side: u32| {
-        let length = view.kind(side) == "call_expression" && callee(view, side) == Some("len");
-        length.then(|| receiver(view, side).map(|on| collection(view, on))).flatten()
-    };
-    let pair = (measured(*left), measured(*right));
-    operator == "!=" && (pair == (Some(a), Some(b)) || pair == (Some(b), Some(a)))
 }
 
 /// The base name of `a[i]`, with the index text, when the base is a plain name.
@@ -264,7 +235,7 @@ fn indexes(view: &View, scope: &Scope, function: u32, out: &mut Vec<Finding>) {
     for (base, index, node) in &seen {
         let partner = seen.iter().find(|(other, same, _)| same == index && scope.mismatched(base, other)).map(|(other, _, _)| *other);
         if let Some(other) = partner.or_else(|| found_in(view, *node, index).filter(|other| scope.mismatched(base, other))) {
-            if scope.filtered.contains(*base) || lengths_checked(view, function, *node, base, other) || !reported.insert(*node) {
+            if scope.filtered.contains(*base) || lengths_checked(view, function, *node, [*base, other], false) || !reported.insert(*node) {
                 continue;
             }
             let message = format!("`{base}[{index}]` reads a position of `{other}`, but `{other}` was filtered and `{base}` was not, so the positions no longer line up: pair them before filtering.");

@@ -1,5 +1,9 @@
 import { TIME_UNIT_MISMATCH } from '../../../catalog/rules/ids/code-rule-ids.mts';
-import { hintText, unitAllowedForm, unitDescription } from '../typed/message-views.mts';
+import { hintText } from '../typed/message-views.mts';
+import {
+  unitAllowedForm,
+  unitDescription,
+} from '../../../../../shared/naming/time-units/unit-messages.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { HintData, RuleHint } from '../hint-types.mts';
 

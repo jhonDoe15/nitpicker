@@ -1,5 +1,7 @@
 import ast
 
+from nodes.enclosing import enclosing_function
+from nodes.names import is_name
 from null_keys.inputs import is_source
 
 COMPARISONS = (ast.Is, ast.IsNot, ast.Eq, ast.NotEq, ast.In, ast.NotIn)
@@ -36,17 +38,6 @@ def same_subscript(node, guard):
         and ast.unparse(node.value) == ast.unparse(guard.comparators[0])
         and ast.unparse(node.slice) == ast.unparse(guard.left)
     )
-
-
-def enclosing_function(node, context):
-    parent = context.parents.get(id(node))
-    while parent is not None and not isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)):
-        parent = context.parents.get(id(parent))
-    return parent
-
-
-def is_name(node, name):
-    return isinstance(node, ast.Name) and node.id == name
 
 
 def tests_name(node, name):

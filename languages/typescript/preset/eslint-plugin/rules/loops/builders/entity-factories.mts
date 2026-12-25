@@ -4,12 +4,10 @@ import { TYPEORM } from '../../database/orm/orm-modules.mts';
 import { calleeDeclaration, calleeFamily } from '../../queries/receivers/orm-callee.mts';
 import { typeServices, type Context } from '../../security/security-values.mts';
 import { estreeCallView, ownerName } from '../../support/io/call-views.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
 import { fieldOf } from '../../../../../../../shared/values/readers.mts';
 import type { Call } from './chain-execution.mts';
 import { staysEntity } from './entity-flow.mts';
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 
 const FACTORY_OWNERS = new Set(['repo', 'repository']);
 const TYPEORM_OWNER = /(?:Repository|EntityManager)$/u;

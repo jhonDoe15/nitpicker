@@ -1,9 +1,4 @@
-import {
-  effectsSummary as effectsSummaryUntyped,
-  loopLines as loopLinesUntyped,
-} from '../../../effects/test-support/effects-projects.mts';
 import { runEngineOnSamples as runEngineOnSamplesUntyped } from '../../../effects/test-support/engine-samples.mts';
-import type { JavaFinding } from '../../../typed/java-values.mts';
 
 type EngineViolation = {
   readonly rule: string;
@@ -35,11 +30,6 @@ export type EngineReport = {
   readonly covered: readonly EngineFact[];
   readonly degraded: unknown;
 };
-
-export const effectsSummary: (report: { violations: readonly unknown[] }) => string[] =
-  effectsSummaryUntyped;
-export const loopLines: (findings: readonly JavaFinding[], tool: string, file: string) => number[] =
-  loopLinesUntyped;
 function isEngineReport(value: unknown): value is EngineReport {
   return typeof value === 'object' && value !== null && 'violations' in value && 'covered' in value;
 }

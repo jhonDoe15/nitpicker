@@ -1,4 +1,4 @@
-import type { Span } from './kotlin-scan.mts';
+import type { Span } from '../../../../adapters/near-duplicates/extract-types.mts';
 
 export function captured(match: RegExpMatchArray, group: number): string {
   return match.slice(group, group + 1).join('');

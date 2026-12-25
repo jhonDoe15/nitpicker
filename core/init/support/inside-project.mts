@@ -2,11 +2,8 @@ import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'nod
 import path from 'node:path';
 import { ancestorDirectories, isDirectory, pathInside } from '../../../shared/filesystem.mts';
 
-const ancestorsOf: (directory: string) => string[] = ancestorDirectories;
-const within: (root: string, relative: string) => string | undefined = pathInside;
-
 export function insideProject(root: string, relative: string): string {
-  const file = within(root, relative);
+  const file = pathInside(root, relative);
   if (file === undefined) {
     throw new Error(`${relative} is outside ${root}`);
   }
@@ -47,7 +44,7 @@ export function projectFileText(root: string, relative: string): string | undefi
 }
 
 function resolvedTarget(file: string): string | undefined {
-  const present = [file, ...ancestorsOf(path.dirname(file))].find(
+  const present = [file, ...ancestorDirectories(path.dirname(file))].find(
     (candidate) => lstatSync(candidate, { throwIfNoEntry: false }) !== undefined,
   );
   if (present === undefined || !existsSync(present)) {
@@ -61,7 +58,7 @@ function linkProblem(root: string, target: string | undefined): string | undefin
     return 'is a symbolic link to a missing file';
   }
   const realRoot = realpathSync(root);
-  return within(realRoot, path.relative(realRoot, target)) === undefined
+  return pathInside(realRoot, path.relative(realRoot, target)) === undefined
     ? `resolves through a symbolic link to ${target}, outside ${root}`
     : undefined;
 }

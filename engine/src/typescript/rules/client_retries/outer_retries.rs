@@ -1,7 +1,8 @@
 //! The retry around a call: the callback of `p-retry`, `async-retry` or `exponential-backoff`, or a counting loop
 //! whose `catch` goes on to the next pass.
+use crate::typescript::rules::support::nodes::is_function;
 use super::File;
-use super::built_clients::{is_function, resolve_function};
+use super::built_clients::resolve_function;
 use super::failures::failure_paths::{Answer, Reading};
 use super::failures::loop_decisions::decides_outside;
 use super::failures::plain_steps::runs_plain_calls;

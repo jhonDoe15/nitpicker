@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { afterEffects, effectsOf, type FlowContext } from '../effects.mts';
 import { fact, type Fact } from '../facts.mts';
 import { isFunction, syntaxChildren } from '../syntax.mts';

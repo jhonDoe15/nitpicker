@@ -5,16 +5,15 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import { isTestFunctionName, registrationRoot } from '../../rules/analysis/test-code-analysis.mts';
-import { chainOf } from '../../rules/typed/node-views.mts';
+import { resolvedFile, type ConstantValue } from './copied-constants-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
+import { byText } from '../../../../../../shared/text-order/by-text.mts';
 import {
-  byText,
   copiedConstantData,
   copiedConstantTemplate,
   isTrivialValue,
-  resolvedFile,
   valueKey,
-  type ConstantValue,
-} from './copied-constants-views.mts';
+} from '../../../../../../shared/rules/copied-constants/copied-constants.mts';
 import { definingModules } from './defining-modules.mts';
 import { exportedConstants } from './exported-constants.mts';
 import { importedModule, loadedModule, type ModuleLoad } from './module-loads.mts';

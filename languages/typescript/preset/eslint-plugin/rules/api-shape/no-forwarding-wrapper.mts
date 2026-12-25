@@ -4,9 +4,10 @@ import {
   type TSESLint,
   type TSESTree,
 } from '@typescript-eslint/utils';
-import { isComponentName as untypedIsComponentName } from '../../../syntax/component-names.mts';
+import { isComponentName } from '../../../syntax/component-names.mts';
 import { hasTypeInformation } from '../promises/cannot-reject.mts';
-import { variableNamed, type SourceCode } from '../typed/node-views.mts';
+import type { SourceCode } from '../typed/node-views.mts';
+import { variableNamed } from '../analysis/ancestry/ancestry.mts';
 import { soleReturnedValue } from '../typed/syntax-views.mts';
 import { hasSameFunctionSignature, isAsyncCallee } from './forwarding-signatures.mts';
 
@@ -21,8 +22,6 @@ type Candidate = {
   readonly reportNode: TSESTree.Node;
 };
 type Docs = { readonly requiresTypeChecking: boolean };
-
-const isComponentName: (name: string | undefined) => boolean = untypedIsComponentName;
 const MODULE_SCOPES = new Set<string>(['module', 'global']);
 
 function isExportDeclaration(node: TSESTree.Node): node is ExportDeclaration {

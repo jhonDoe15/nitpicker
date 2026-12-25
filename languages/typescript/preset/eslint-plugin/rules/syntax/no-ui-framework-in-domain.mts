@@ -1,22 +1,10 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import path from 'node:path';
-import {
-  packageSpecifierPattern as untypedPackageSpecifierPattern,
-  uiFrameworks,
-} from '../../../architecture/domain-packages.mts';
-import {
-  reachableModules as untypedReachableModules,
-  resolveModuleSpecifier as untypedResolveModuleSpecifier,
-} from '../../../modules/module-resolution.mts';
-import {
-  moduleSourceOf as untypedModuleSourceOf,
-  moduleSourcesOf as untypedModuleSourcesOf,
-} from '../../../modules/module-sources.mts';
+import { packageSpecifierPattern, uiFrameworks } from '../../../architecture/domain-packages.mts';
+import { reachableModules, resolveModuleSpecifier } from '../../../modules/module-resolution.mts';
+import { moduleSourceOf, moduleSourcesOf } from '../../../modules/module-sources.mts';
 
 type MessageIds = 'uiFramework' | 'jsxInDomain' | 'uiFrameworkThroughShared';
-type ReachStep =
-  | { readonly file: string; readonly truncated?: undefined }
-  | { readonly truncated: boolean; readonly file?: undefined };
 type ModuleSourceNode =
   | TSESTree.ImportDeclaration
   | TSESTree.ImportExpression
@@ -24,20 +12,6 @@ type ModuleSourceNode =
   | TSESTree.ExportAllDeclaration
   | TSESTree.TSImportEqualsDeclaration
   | TSESTree.CallExpression;
-
-const packageSpecifierPattern: (packages: readonly string[]) => RegExp =
-  untypedPackageSpecifierPattern;
-const resolveModuleSpecifier: (
-  written: string,
-  containingFile: string,
-) => { readonly kind: string; readonly path?: string | undefined } = untypedResolveModuleSpecifier;
-const reachableModules: (
-  entries: string,
-  specifiersOf: (file: string) => readonly string[],
-  limits: { readonly maxDepth: number; readonly maxFiles: number },
-) => Iterable<ReachStep> = untypedReachableModules;
-const moduleSourceOf: (node: TSESTree.Node) => string | undefined = untypedModuleSourceOf;
-const moduleSourcesOf: (file: string) => string[] = untypedModuleSourcesOf;
 
 export const UI_FRAMEWORK = packageSpecifierPattern(uiFrameworks);
 const SHARED_MODULE = /(?:^|\/)main\/shared\//u;

@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { testResourceRoots } from '../spring/spring-profiles.mts';
-import { hash as untypedHash } from '../../../../shared/rules/finding-parts.mts';
+import { hash } from '../../../../shared/rules/finding-parts.mts';
 import {
   FRAMEWORK_BRIDGE,
   classifyTestRuntime,
@@ -11,11 +11,11 @@ import {
   TEST_RUNTIME_ANALYZER,
   isEndToEndPath,
 } from '../../../../shared/rules/test-runtime/scope.mts';
-import { pathInside as untypedPathInside } from '../review-rules/java-sources.mts';
+import { pathInside } from '../review-rules/java-sources.mts';
 import { readDeclarations } from '../review-rules/source-declarations.mts';
 import { readTestGraph, type TestProject } from './test-graph.mts';
 import {
-  isAbstract as untypedIsAbstract,
+  isAbstract,
   namesMainResource,
   namesProductionCode,
   type ResourceRoots,
@@ -32,12 +32,6 @@ type Judged = {
   readonly namesProduction: boolean;
   readonly namesMainResource: boolean;
 };
-
-const hash: (text: string) => string = untypedHash;
-const pathInside: (root: string, file: string) => string = untypedPathInside;
-const isAbstract: (text: string, simple: string, options: { kotlinOpen?: true }) => boolean =
-  untypedIsAbstract;
-const isEndToEnd: (file: string) => boolean = isEndToEndPath;
 
 const REPORTS = ['jdeps-classes.txt', 'jdeps-test.txt'];
 
@@ -104,7 +98,7 @@ function declaredTests(
 }
 
 function isJudged({ file, namesProduction, namesMainResource }: Judged): boolean {
-  return !(isEndToEnd(file) || namesProduction || namesMainResource);
+  return !(isEndToEndPath(file) || namesProduction || namesMainResource);
 }
 
 function findingsByFile(

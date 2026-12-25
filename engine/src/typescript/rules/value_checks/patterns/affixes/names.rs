@@ -1,5 +1,6 @@
 //! The name helpers of the affix rules: `nameText`, `wordsOf` and the word sets, plus the small node helpers they share.
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::strings::is_space;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, unwrap};
@@ -22,12 +23,8 @@ pub fn cooked(quasi: Node) -> Option<String> {
     }
 }
 
-fn is_js_space(c: char) -> bool {
-    matches!(c, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
 fn is_separator(c: char) -> bool {
-    c == '_' || c == '-' || is_js_space(c)
+    c == '_' || c == '-' || is_space(c)
 }
 
 fn is_lower_digit(c: char) -> bool {

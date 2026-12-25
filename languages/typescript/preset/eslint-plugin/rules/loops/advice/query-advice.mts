@@ -1,9 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../../security/security-values.mts';
 import { estreeCallView } from '../../support/io/call-views.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
-import { contains, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { contains } from '../../analysis/ancestry/ancestry.mts';
 import { calleeName, isFunction } from '../../typed/syntax-views.mts';
 import {
   chainArguments,
@@ -29,8 +30,6 @@ export function isBatchable(advice: Advice): boolean {
 }
 
 type ItemScope = { readonly items: ReadonlySet<string>; readonly keys: VisitorKeys };
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 
 const SET_FUNCTIONS = new Set(['In', 'Any', 'inArray']);
 const SET_KEYS = new Set(['in', '$in', '_in']);

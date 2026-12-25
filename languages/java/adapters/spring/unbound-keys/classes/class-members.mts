@@ -1,5 +1,5 @@
 import { closingIndex, memberText, topLevelParts } from './source-structure.mts';
-import { escapeRegExp } from '../../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import type {
   BodyRead,
   ClassDeclaration,

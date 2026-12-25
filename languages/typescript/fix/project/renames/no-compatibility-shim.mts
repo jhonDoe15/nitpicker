@@ -2,14 +2,11 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { lintRecipe, type PlanRequest } from '../plan/lint-recipe.mts';
 import type { Planned, Project, ReplaceEdit } from '../typed/project-types.mts';
-import {
-  declined,
-  productionScope,
-  renameEdits,
-  replaceEdit,
-  symbolReferenceProblem,
-  verifyEdits,
-} from '../typed/project-views.mts';
+import { declined, replaceEdit } from '../edits/text-edits.mts';
+import { productionScope } from '../model/project-model.mts';
+import { renameEdits } from '../edits/symbol-rename.mts';
+import { symbolReferenceProblem } from '../edits/declines.mts';
+import { verifyEdits } from '../edits/verify-edits.mts';
 
 type Removal = { readonly nameNode: TypeScript.Node; readonly edit: ReplaceEdit };
 

@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainEnd } from '../../../../../../../../shared/traversal.mts';
-import { chainOf, isIdentifierNamed, nameOf } from '../../../typed/node-views.mts';
+import { chainEnd, chainOf } from '../../../../../../../../shared/traversal.mts';
+import { isIdentifierNamed, nameOf } from '../../../typed/node-views.mts';
 import {
   bare,
   enclosingStatement,

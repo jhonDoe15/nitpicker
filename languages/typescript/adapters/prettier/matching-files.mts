@@ -1,7 +1,7 @@
 import { type Dirent, lstatSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { globMatcher } from '../typed/head-policy.mts';
+import { globMatcher } from '../../../../shared/paths/glob.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
 const GLOB_CHARACTER = /[*?{[\]()!+@|]/u;

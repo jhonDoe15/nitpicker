@@ -1,12 +1,7 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { isVariableDefinition } from '../../../../syntax/kinds/node-kinds.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
-import { chainOf as untypedChainOf } from '../../../../../../../shared/traversal.mts';
-
-const chainOf: <Item>(
-  start: Item | undefined,
-  next: (current: Item) => Item | undefined,
-) => Item[] = untypedChainOf;
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 
 type Ranged = { readonly range: readonly [number, number] };
 

@@ -1,5 +1,6 @@
 //! UnnecessaryCheckNotNull.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::helpers::arguments;
 use super::fixes::Fix;
 use super::namefixes::qualify_type;
 use super::nodes::{position, unparenthesized};
@@ -10,10 +11,6 @@ use tree_sitter::Node;
 use crate::engine::source::ancestor;
 
 const MESSAGE: &str = "This null check is unnecessary; the expression can never be null";
-
-fn arguments(call: Node) -> Vec<Node> {
-    call.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
 
 fn is_check(context: &Context, call: Node) -> bool {
     let name = call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();

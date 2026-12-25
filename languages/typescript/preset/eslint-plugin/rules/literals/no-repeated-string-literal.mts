@@ -1,24 +1,19 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
 import {
   isDiscriminantComparison,
   isDiscriminantList,
   isRuleSeverity,
 } from './literal-contexts.mts';
 import {
-  DISCRIMINANT_KEYS as untypedDiscriminantKeys,
-  MAXIMUM_USES as untypedMaximumUses,
-  MINIMUM_LENGTH as untypedMinimumLength,
-  TRANSLATION_CALLS as untypedTranslationCalls,
-  isIdiomaticText as untypedIsIdiomaticText,
+  DISCRIMINANT_KEYS,
+  MAXIMUM_USES,
+  MINIMUM_LENGTH,
+  TRANSLATION_CALLS,
+  isIdiomaticText,
 } from '../../../../../../shared/literals/repeated-literal-exemptions.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { clippedText } from '../text-truncation/clipped-text.mts';
-
-const DISCRIMINANT_KEYS: readonly string[] = untypedDiscriminantKeys;
-const MAXIMUM_USES: number = untypedMaximumUses;
-const MINIMUM_LENGTH: number = untypedMinimumLength;
-const TRANSLATION_CALLS: readonly string[] = untypedTranslationCalls;
-const isIdiomaticText: (text: string) => boolean = untypedIsIdiomaticText;
 
 type Countable = TSESTree.Literal | TSESTree.TemplateLiteral;
 type Counted = { readonly node: Countable; readonly text: string };

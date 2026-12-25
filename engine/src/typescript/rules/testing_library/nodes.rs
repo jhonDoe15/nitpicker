@@ -1,4 +1,5 @@
 //! The node helpers of eslint-plugin-testing-library 7.16.2 (`src/node-utils`), on the ESTree-shaped view.
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::{Node, Value};
 
 const VALID_LEFT_HAND_SIDES: [&str; 23] = [
@@ -26,10 +27,6 @@ pub fn is_named(node: Option<Node>, wanted: &str) -> bool {
 
 pub fn is_kind(node: Option<Node>, kind: &str) -> bool {
     node.is_some_and(|node| node.is(kind))
-}
-
-pub fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "ArrowFunctionExpression" | "FunctionExpression" | "FunctionDeclaration")
 }
 
 pub fn string_literal(node: Option<Node>) -> Option<String> {

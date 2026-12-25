@@ -1,14 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import {
-  DISCRIMINANT_KEYS as untypedDiscriminantKeys,
-  ESLINT_SEVERITIES as untypedSeverities,
-  RULE_KEY_PATTERN as untypedRuleKeyPattern,
+  DISCRIMINANT_KEYS,
+  ESLINT_SEVERITIES,
+  RULE_KEY_PATTERN,
 } from '../../../../../../shared/literals/repeated-literal-exemptions.mts';
 import { nameOf } from '../typed/node-views.mts';
-
-const DISCRIMINANT_KEYS: readonly string[] = untypedDiscriminantKeys;
-const ESLINT_SEVERITIES: readonly unknown[] = untypedSeverities;
-const RULE_KEY_PATTERN: string = untypedRuleKeyPattern;
 
 const DISCRIMINANTS = new Set<string>(DISCRIMINANT_KEYS);
 const SEVERITIES = new Set<unknown>(ESLINT_SEVERITIES);

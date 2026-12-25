@@ -1,17 +1,10 @@
 import { readFileSync } from 'node:fs';
-import {
-  outerClass as untypedOuterClass,
-  packageOf,
-  simpleName,
-} from '../../ingest/class-names.mts';
+import { outerClass, packageOf, simpleName } from '../../ingest/class-names.mts';
 import { parseJdeps } from '../metrics/java-coupling.mts';
-import { pathInside as untypedPathInside } from '../review-rules/java-sources.mts';
+import { pathInside } from '../review-rules/java-sources.mts';
 import { ownersOf, resolver } from '../review-rules/test-only/test-only-classes.mts';
 import { EDGE_KINDS } from '../../../../shared/rules/test-runtime/classify.mts';
-import {
-  isFrameworkBridge as untypedIsFrameworkBridge,
-  isTestMarker as untypedIsTestMarker,
-} from './test-markers.mts';
+import { isFrameworkBridge, isTestMarker } from './test-markers.mts';
 
 export type TestProject = {
   readonly reportRoot: string;
@@ -31,11 +24,6 @@ type TestGraph = {
   readonly isProduction: (node: string) => boolean;
   readonly bridgesOf: (test: string, visited: Iterable<string>) => string[];
 };
-
-const outerClass: (className: string) => string = untypedOuterClass;
-const pathInside: (root: string, file: string) => string = untypedPathInside;
-const isTestMarker: (className: string) => boolean = untypedIsTestMarker;
-const isFrameworkBridge: (className: string) => boolean = untypedIsFrameworkBridge;
 
 function readProject(project: TestProject): ReadProject {
   function report(name: string): string {

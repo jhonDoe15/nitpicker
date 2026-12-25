@@ -4,7 +4,7 @@ import {
   type ParserServicesWithTypeInformation,
   type TSESTree,
 } from '@typescript-eslint/utils';
-import { isSideEffectFree as untypedIsSideEffectFree } from '../../../../../../shared/logic/purity.mts';
+import { isSideEffectFree } from '../../../../../../shared/logic/purity.mts';
 import {
   NO_EFFECTS,
   afterEffectsWith,
@@ -12,8 +12,9 @@ import {
 } from '../../../../../../shared/rules/decided/effect-merge.mts';
 import type { AfterEffects } from '../../../../../../shared/rules/decided/effect-merge.mts';
 import type { Effects } from '../../../../../../shared/rules/decided/typed/decided-types.mts';
-import { foldTree, type SourceCode } from '../typed/node-views.mts';
-import { toTerm, type Term } from '../analysis/logic/estree-terms.mts';
+import type { SourceCode } from '../typed/node-views.mts';
+import { foldTree } from '../../../../../../shared/traversal.mts';
+import { toTerm } from '../analysis/logic/estree-terms.mts';
 import { patternNames, typedServices, type Fact } from './facts.mts';
 import { unsteadyReads } from './models/property-kinds.mts';
 import { inside, isFunction, syntaxChildren } from './syntax.mts';
@@ -29,7 +30,6 @@ export type FlowContext = {
 type Written = { readonly target: TSESTree.Node };
 
 const { DefinitionType } = TSESLint.Scope;
-const isSideEffectFree: (term: Term) => boolean = untypedIsSideEffectFree;
 
 const EFFECTS = new Set<string>([
   AST_NODE_TYPES.AwaitExpression,

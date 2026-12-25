@@ -1,0 +1,442 @@
+=== total recomputed in another function, mismatch throws
+--- server/pay.ts
+import { stripe } from './stripe';
+import { assertTotal } from './totals';
+export async function pay(req, res) {
+  const { items, total } = req.body;
+  await assertTotal(items, total);
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  res.sendStatus(204);
+}
+--- server/totals.ts
+import { db } from './db';
+export async function assertTotal(items, total) {
+  let sum = 0;
+  for (const item of items) {
+    const product = await db.product.findUnique({ where: { id: item.id } });
+    sum += product.price * item.quantity;
+  }
+  if (Math.abs(sum - total) > 0.01) {
+    throw new Error('changed');
+  }
+}
+=== lines priced by a helper that reads the db by id
+--- server/pay.ts
+import { stripe } from './stripe';
+import { priced } from './priced';
+export async function pay(req, res) {
+  const lines = await priced(req.body.items);
+  const session = await stripe.checkout.sessions.create({
+    line_items: lines.map((l) => ({ quantity: l.quantity, price_data: { currency: 'usd', unit_amount: l.price * 100 } })),
+  });
+  res.json(session);
+}
+--- server/priced.ts
+import { db } from './db';
+export async function priced(items) {
+  const products = await db.product.findMany({ where: { id: { in: items.map((i) => i.id) } } });
+  return items.map((item) => {
+    const product = products.find((p) => p.id === item.id);
+    return { ...item, price: product.price };
+  });
+}
+=== checked by a class method on another object
+--- server/pay.ts
+import { stripe } from './stripe';
+import { PriceService } from './price-service';
+const prices = new PriceService();
+export async function pay(req, res) {
+  const { productId, amount } = req.body;
+  const ok = await prices.matches(productId, amount);
+  if (!ok) return res.sendStatus(409);
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { productId } });
+  res.sendStatus(204);
+}
+--- server/price-service.ts
+import { db } from './db';
+export class PriceService {
+  async matches(id, amount) {
+    const product = await db.product.findUnique({ where: { id } });
+    return product.price === amount;
+  }
+}
+=== the total from the request is kept only for a log, server total charged
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { items, total: shown } = req.body;
+  let total = 0;
+  for (const item of items) {
+    const product = await db.product.findUnique({ where: { id: item.id } });
+    total += product.price * item.quantity;
+  }
+  console.log(shown);
+  await stripe.paymentIntents.create({ amount: Math.round(total * 100), currency: 'usd' });
+  res.sendStatus(204);
+}
+=== for loop with let and index, prices from catalog object by id
+--- server/pay.ts
+import { stripe } from './stripe';
+const catalog = { a: { price: 100 }, b: { price: 200 } };
+export async function pay(req, res) {
+  let total = 0;
+  for (let i = 0; i < req.body.items.length; i++) {
+    const item = req.body.items[i];
+    total += catalog[item.id].price * item.quantity;
+  }
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== Promise.all of priced lines
+--- server/pay.ts
+import { stripe } from './stripe';
+import { Product } from './models';
+export async function pay(req, res) {
+  const line_items = await Promise.all(
+    req.body.items.map(async (item) => {
+      const product = await Product.findById(item.id);
+      return { price_data: { currency: 'usd', unit_amount: product.price }, quantity: item.quantity };
+    }),
+  );
+  res.json(await stripe.checkout.sessions.create({ line_items, mode: 'payment' }));
+}
+=== percentage of a server price with a request discount code
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { productId, code } = req.body;
+  const product = await db.product.findUnique({ where: { id: productId } });
+  const discount = code === 'TEN' ? 0.1 : 0;
+  await stripe.paymentIntents.create({ amount: product.price * (1 - discount), currency: 'usd' });
+  res.sendStatus(204);
+}
+=== pure compute function over constant price table by size
+--- server/pay.ts
+import { stripe } from './stripe';
+import { quote } from './quote';
+export async function pay(req, res) {
+  const amount = quote(req.body.order);
+  await stripe.paymentIntents.create({ amount, currency: 'usd' });
+  res.sendStatus(204);
+}
+--- server/quote.ts
+const BASE = { small: 500, large: 900 };
+export function quote(order) {
+  const base = BASE[order.size] ?? 500;
+  const extras = order.toppings.length * 100;
+  return base + extras;
+}
+=== distance times a constant rate
+--- server/pay.ts
+import { stripe } from './stripe';
+const RATE = 150;
+export async function pay(req, res) {
+  const { bookingId, distance } = req.body;
+  const fare = distance * RATE;
+  await stripe.paymentIntents.create({ amount: fare, currency: 'usd', metadata: { bookingId } });
+  res.sendStatus(204);
+}
+=== nights from two dates times room price
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { roomId, checkIn, checkOut } = req.body;
+  const room = await db.room.findUnique({ where: { id: roomId } });
+  const nights = Math.ceil((new Date(checkOut).getTime() - new Date(checkIn).getTime()) / 86400000);
+  await stripe.paymentIntents.create({ amount: room.price * nights * 100, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== nights by date times a constant
+--- server/pay.ts
+import { stripe } from './stripe';
+import { differenceInDays } from 'date-fns';
+export async function pay(req, res) {
+  const { roomId, checkIn, checkOut } = req.body;
+  const span = differenceInDays(new Date(checkOut), new Date(checkIn));
+  await stripe.paymentIntents.create({ amount: span * 12000, currency: 'usd', metadata: { roomId } });
+  res.sendStatus(204);
+}
+=== clamp by hand to the balance
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { invoiceId, orderId, amount } = req.body;
+  const order = await db.order.findUnique({ where: { id: orderId } });
+  if (amount > order.balance) return res.sendStatus(400);
+  await stripe.paymentIntents.create({ amount, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== check in express middleware named validateOrder of the project
+--- server/index.ts
+import express from 'express';
+import { stripe } from './stripe';
+import { checkTotals } from './check';
+const app = express();
+app.post('/pay', checkTotals, async (req, res) => {
+  const { orderId, amount } = req.body;
+  res.json(await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } }));
+});
+--- server/check.ts
+import { db } from './db';
+export async function checkTotals(req, res, next) {
+  const order = await db.order.findUnique({ where: { id: req.body.orderId } });
+  if (order.total !== req.body.amount) return res.sendStatus(409);
+  next();
+}
+=== lodash isEqual / decimal compare
+--- server/pay.ts
+import Decimal from 'decimal.js';
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { orderId, total } = req.body;
+  const order = await db.order.findUnique({ where: { id: orderId } });
+  if (!new Decimal(total).eq(order.total)) return res.sendStatus(409);
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== stripe client is wrapped, order recalculated by reduce over products map
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { items } = req.body;
+  const products = await db.product.findMany();
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const total = items.reduce((sum, item) => sum + byId.get(item.id).price * item.quantity, 0);
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== products record built in a loop
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { items } = req.body;
+  const byId = {};
+  for (const p of await db.product.findMany()) byId[p.id] = p;
+  const total = items.reduce((sum, item) => sum + byId[item.id].price * item.quantity, 0);
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== item price overwritten in place before use
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { items } = req.body;
+  for (const item of items) {
+    const p = await db.product.findUnique({ where: { id: item.id } });
+    item.price = p.price;
+  }
+  await stripe.checkout.sessions.create({ line_items: items.map((i) => ({ price_data: { currency: 'usd', unit_amount: i.price }, quantity: i.quantity })) });
+  res.sendStatus(204);
+}
+=== in-place in a called function
+--- server/pay.ts
+import { stripe } from './stripe';
+import { refresh } from './refresh';
+export async function pay(req, res) {
+  const { items } = req.body;
+  await refresh(items);
+  await stripe.checkout.sessions.create({ line_items: items.map((i) => ({ price_data: { currency: 'usd', unit_amount: i.price }, quantity: i.quantity })) });
+  res.sendStatus(204);
+}
+--- server/refresh.ts
+import { db } from './db';
+export async function refresh(items) {
+  await Promise.all(items.map(async (item) => {
+    const p = await db.product.findUnique({ where: { id: item.id } });
+    Object.assign(item, { price: p.price });
+  }));
+}
+=== raw sql comparison
+--- server/pay.ts
+import { stripe } from './stripe';
+import { pool } from './pool';
+export async function pay(req, res) {
+  const { productId, price } = req.body;
+  const { rowCount } = await pool.query('select 1 from products where id = $1 and price = $2', [productId, price]);
+  if (!rowCount) return res.sendStatus(409);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== mongoose findOne with price
+--- server/pay.ts
+import { stripe } from './stripe';
+import { Product } from './models';
+export async function pay(req, res) {
+  const { productId, price } = req.body;
+  const found = await Product.findOne({ _id: productId, price });
+  if (!found) return res.sendStatus(409);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== a fetchX function with the price as filter
+--- server/pay.ts
+import { stripe } from './stripe';
+import axios from 'axios';
+export async function pay(req, res) {
+  const { productId, price } = req.body;
+  const { data } = await axios.post('https://catalog/verify', { productId, price });
+  if (!data.valid) return res.sendStatus(409);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== captured by hand after a server check of the intent
+--- server/pay.ts
+import { stripe } from './stripe';
+import { recordAndVerifyTotal } from 'catalog';
+export async function pay(req, res) {
+  const { orderId, total } = req.body;
+  await recordAndVerifyTotal(orderId, total);
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== a quote token signed by the server
+--- server/pay.ts
+import { stripe } from './stripe';
+import { jwtVerify } from 'jose';
+import { key } from './key';
+export async function pay(req, res) {
+  const { quoteToken, orderId } = req.body;
+  const { payload } = await jwtVerify(quoteToken, key);
+  await stripe.paymentIntents.create({ amount: payload.total, currency: 'usd', metadata: { orderId } });
+  res.sendStatus(204);
+}
+=== give to a fundraiser, total of gift and covered fee
+--- server/fundraiser.ts
+import { stripe } from './stripe';
+export async function supportFundraiser(req, res) {
+  const { fundraiserId, amount, coverFee } = req.body;
+  const total = coverFee ? amount * 1.03 : amount;
+  await stripe.paymentIntents.create({ amount: Math.round(total * 100), currency: 'usd', metadata: { fundraiserId } });
+  res.sendStatus(204);
+}
+=== pay what you want with a minimum of the product
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { productId, price } = req.body;
+  const product = await db.product.findUnique({ where: { id: productId } });
+  if (price < product.minimum) return res.sendStatus(400);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== tip added to server price
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { orderId, tipAmount } = req.body;
+  const order = await db.order.findUnique({ where: { id: orderId } });
+  await stripe.paymentIntents.create({ amount: order.total + tipAmount, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== gratuity added to server price
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { orderId, gratuity } = req.body;
+  const order = await db.order.findUnique({ where: { id: orderId } });
+  await stripe.paymentIntents.create({ amount: order.total + gratuity, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== bid in an auction
+--- server/bid.ts
+import { stripe } from './stripe';
+export async function placeBid(req, res) {
+  const { itemId, bidAmount } = req.body;
+  await stripe.paymentIntents.create({ amount: bidAmount, currency: 'usd', capture_method: 'manual', metadata: { itemId } });
+  res.sendStatus(204);
+}
+=== zakat
+--- server/zakat.ts
+import { stripe } from './stripe';
+export async function payZakat(req, res) {
+  const { items } = req.body;
+  await stripe.checkout.sessions.create({ line_items: items.map((i) => ({ quantity: 1, price_data: { currency: 'usd', product_data: { name: i.type }, unit_amount: i.amount } })) });
+  res.sendStatus(204);
+}
+=== donation shown only by submit_type
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { projectId, price } = req.body;
+  await stripe.checkout.sessions.create({ submit_type: 'donate', line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: price } }] });
+  res.sendStatus(204);
+}
+=== internal service with api key middleware
+--- server/index.ts
+import express from 'express';
+import { stripe } from './stripe';
+import { requireApiKey } from './keys';
+const app = express();
+app.use(requireApiKey);
+app.post('/pay', async (req, res) => {
+  const { orderId, amount } = req.body;
+  res.json(await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } }));
+});
+--- server/keys.ts
+export function requireApiKey(req, res, next) {
+  if (req.headers['x-api-key'] !== process.env.API_KEY) return res.sendStatus(401);
+  next();
+}
+=== plain missed checkout with destructured nested
+--- app/api/checkout/route.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.K!);
+export async function POST(req: Request) {
+  const { cartItems } = await req.json();
+  const s = await stripe.checkout.sessions.create({ mode: 'payment', line_items: cartItems.map((i: any) => ({ price_data: { currency: 'usd', product_data: { name: i.name }, unit_amount: «Math.round(i.price * 100)» }, quantity: i.quantity })) });
+  return Response.json(s);
+}
+=== total by for loop over request prices
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  let total = 0;
+  for (const item of req.body.items) total += item.price * item.quantity;
+  await stripe.paymentIntents.create({ amount: «total», currency: 'usd' });
+  res.sendStatus(204);
+}
+=== price from the request preferred, server price as fallback
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { productId, price } = req.body;
+  const product = await db.product.findUnique({ where: { id: productId } });
+  await stripe.paymentIntents.create({ amount: «price ?? product.price», currency: 'usd' });
+  res.sendStatus(204);
+}
+=== a limit that is not the price: maximum constant
+--- server/pay.ts
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { productId, price } = req.body;
+  if (typeof price !== 'number' || price < 50 || price > 999999) return res.sendStatus(400);
+  await stripe.paymentIntents.create({ amount: «price», currency: 'usd', metadata: { productId } });
+  res.sendStatus(204);
+}
+=== server sum by for-of loop compared with request total in the same function
+--- server/pay.ts
+import { stripe } from './stripe';
+import { db } from './db';
+export async function pay(req, res) {
+  const { items, total } = req.body;
+  let sum = 0;
+  for (const item of items) {
+    const p = await db.product.findUnique({ where: { id: item.id } });
+    sum += p.price * item.quantity;
+  }
+  if (sum !== total) return res.sendStatus(409);
+  await stripe.paymentIntents.create({ amount: total, currency: 'usd' });
+  res.sendStatus(204);
+}

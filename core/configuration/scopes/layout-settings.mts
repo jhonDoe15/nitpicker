@@ -8,8 +8,8 @@ import {
   validateFolderGlobs,
   validateStringArray,
 } from '../../../shared/config.mts';
-import { factRuleSettings, isPlainObject } from '../views/config-views.mts';
-import { fieldOf, textsOf } from '../../../shared/values/readers.mts';
+import { factRuleSettings } from '../../../shared/project-rules/fact-rules.mts';
+import { fieldOf, textsOf, isPlainObject } from '../../../shared/values/readers.mts';
 import { didYouMean } from '../../../shared/messages/closest-match.mts';
 
 export const TYPESCRIPT_PRESETS: readonly (string | undefined)[] = [
