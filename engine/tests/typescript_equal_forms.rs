@@ -7,7 +7,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static RUNS: AtomicUsize = AtomicUsize::new(0);
-const RULES: &str = "no-full-list-for-early-answer,no-key-list-lookup";
+const RULES: &str = "no-full-list-for-early-answer,no-key-list-lookup,no-full-split-for-first-part";
 
 fn compiler() -> Option<PathBuf> {
     if let Some(named) = std::env::var_os("NITPICKER_TYPESCRIPT_COMPILER") {
@@ -149,4 +149,9 @@ fn a_part_with_an_operator_is_put_in_parentheses() {
     assert_eq!(advice("reportsKeyOrOther"), "`some((item) => value(item) === (name ?? other))`.");
     assert!(cases["reportsChosenKey"][0].ends_with("`some((item) => value(item) === (isFirst ? 'a' : 'b'))`."));
     assert_eq!(advice("reportsEitherSet"), "`(some ?? all).has(name)`.");
+}
+
+#[test]
+fn a_text_split_for_its_first_line_is_reported_when_it_can_be_long() {
+    check("", "case-first-line.ts");
 }

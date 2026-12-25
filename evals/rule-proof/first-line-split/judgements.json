@@ -1,0 +1,10 @@
+{
+  "34cc4e8ff2d2": {
+    "verdict": "true",
+    "reason": "A whole manifest file is read and cut into lines for its first one. Both forms give the same first part, also for an empty file."
+  },
+  "d5e007d4d944": {
+    "verdict": "true",
+    "reason": "The output of a search over the whole repository can have many lines, and only the first is shown. Both forms give the same line."
+  }
+}

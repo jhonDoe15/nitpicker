@@ -4,6 +4,7 @@ mod callbacks;
 mod library;
 mod lists;
 mod objects;
+mod texts;
 mod values;
 
 use super::Facts;
@@ -29,6 +30,12 @@ pub enum Condition {
     PlainObject,
     /// A string by its type.
     String,
+    /// A string by its type, or a missing one where `?.` asks first.
+    Text,
+    /// A text that is not short by its name, its value or a cut before.
+    CanBeLong,
+    /// A separator with a line break in it.
+    LineBreak,
     /// No holes: no element type with `undefined`, and nothing in the file that makes a hole in it or in a field of
     /// its name.
     Dense,
@@ -60,6 +67,9 @@ fn is_met<'a>(facts: Facts<'a>, condition: Condition, whole: Node<'a>, part: Nod
         Condition::Set => library::is_set(facts, part),
         Condition::PlainObject => is_plain_object(facts, part),
         Condition::String => values::is_string(facts, part),
+        Condition::Text => values::is_text(facts, part),
+        Condition::CanBeLong => texts::can_be_long(facts, part),
+        Condition::LineBreak => texts::has_line_break(facts, part),
         Condition::Dense => lists::is_dense(facts, part),
         Condition::NotShort => !lists::is_written_out(facts, part),
         Condition::Silent => Reader::strict(facts).is_silent_callback(part),

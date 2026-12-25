@@ -1,3 +1,4 @@
+import { rule as ruleNoStderrAsFailure } from '../../rules/processes/results/no-stderr-as-failure.mts';
 import { rule as ruleNoStringAsRegex } from '../../rules/regex/no-string-as-regex.mts';
 import { rule as ruleNoStringLengthAsByteCount } from '../../rules/byte-limits/no-string-length-as-byte-count.mts';
 import { rule as ruleNoSubtreeSearchPerAncestor } from '../../rules/repeated-work/ancestors/no-subtree-search-per-ancestor.mts';
@@ -97,9 +98,9 @@ import { rule as ruleReactNoHydrationMismatch } from '../../rules/react/hydratio
 import { rule as ruleReactNoLeakedEffectResource } from '../../rules/react/effects/react-no-leaked-effect-resource.mts';
 import { rule as ruleReactNoLiteralIdInListComponent } from '../../rules/react/ids/react-no-literal-id-in-list-component.mts';
 import { rule as ruleReactNoOutOfOrderResponse } from '../../rules/react/responses/react-no-out-of-order-response.mts';
-import { rule as ruleReactNoRandomKey } from '../../rules/react/render/react-no-random-key.mts';
 
 export const partRules = {
+  'no-stderr-as-failure': ruleNoStderrAsFailure,
   'no-string-as-regex': ruleNoStringAsRegex,
   'no-string-length-as-byte-count': ruleNoStringLengthAsByteCount,
   'no-subtree-search-per-ancestor': ruleNoSubtreeSearchPerAncestor,
@@ -199,5 +200,4 @@ export const partRules = {
   'react-no-leaked-effect-resource': ruleReactNoLeakedEffectResource,
   'react-no-literal-id-in-list-component': ruleReactNoLiteralIdInListComponent,
   'react-no-out-of-order-response': ruleReactNoOutOfOrderResponse,
-  'react-no-random-key': ruleReactNoRandomKey,
 };

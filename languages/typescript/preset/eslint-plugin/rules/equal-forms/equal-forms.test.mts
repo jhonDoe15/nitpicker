@@ -7,7 +7,13 @@ import {
 } from '../../test-support/equal-forms/table.mts';
 
 const INPUTS = 4000;
-const NOT_ABOUT_THE_ANSWER = new Set(['not-short', 'reads-once', 'no-narrowing']);
+const NOT_ABOUT_THE_ANSWER = new Set([
+  'not-short',
+  'reads-once',
+  'no-narrowing',
+  'can-be-long',
+  'line-break',
+]);
 const cases = readFormCases();
 const seeds = Array.from({ length: INPUTS }, (_, seed) => seed);
 

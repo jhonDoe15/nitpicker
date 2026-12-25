@@ -45,6 +45,11 @@ pub fn is_string(facts: Facts, node: Node) -> bool {
     all_members(facts, node, |_, kind| kind.flags & type_flags::STRING_LIKE != 0)
 }
 
+pub fn is_text(facts: Facts, node: Node) -> bool {
+    const TEXT: u32 = type_flags::STRING_LIKE | type_flags::UNDEFINED | type_flags::NULL;
+    all_members(facts, node, |_, kind| kind.flags & TEXT != 0)
+}
+
 /// Whether the type leaves out some values, in every part of a branded type too.
 fn excludes(types: &mut Types, kind: &Type, unwanted: u32) -> bool {
     types.parts(kind).iter().all(|part| part.flags & (unwanted | OPEN) == 0)

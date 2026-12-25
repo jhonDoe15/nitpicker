@@ -78,6 +78,7 @@ import { rule as ruleNoFloatEqualityInTests } from '../../test-assertions/no-flo
 import { rule as ruleNoForwardingMethodAlias } from '../../rules/api-shape/no-forwarding-method-alias.mts';
 import { rule as ruleNoForwardingWrapper } from '../../rules/api-shape/no-forwarding-wrapper.mts';
 import { rule as ruleNoFullListForEarlyAnswer } from '../../rules/equal-forms/no-full-list-for-early-answer.mts';
+import { rule as ruleNoFullSplitForFirstPart } from '../../rules/equal-forms/no-full-split-for-first-part.mts';
 import { rule as ruleNoGenericName } from '../../rules/naming/no-generic-name.mts';
 import { rule as ruleNoGitRepositoryPerTest } from '../../rules/test-runtime/processes/no-git-repository-per-test.mts';
 import { rule as ruleNoGrowingProcessArguments } from '../../rules/processes/arguments/no-growing-process-arguments.mts';
@@ -97,7 +98,6 @@ import { rule as ruleNoInternalModuleMocks } from '../../rules/test-runtime/asse
 import { rule as ruleNoInterpolatedLogMessage } from '../../rules/logging/interpolation/no-interpolated-log-message.mts';
 import { rule as ruleNoIntervalPollingInTests } from '../../rules/test-runtime/lifecycle/no-interval-polling-in-tests.mts';
 import { rule as ruleNoIoInLoop } from '../../rules/loops/no-io-in-loop.mts';
-import { rule as ruleNoKeyListLookup } from '../../rules/equal-forms/no-key-list-lookup.mts';
 
 export const partRules = {
   'bounded-container-teardown': ruleBoundedContainerTeardown,
@@ -180,6 +180,7 @@ export const partRules = {
   'no-forwarding-method-alias': ruleNoForwardingMethodAlias,
   'no-forwarding-wrapper': ruleNoForwardingWrapper,
   'no-full-list-for-early-answer': ruleNoFullListForEarlyAnswer,
+  'no-full-split-for-first-part': ruleNoFullSplitForFirstPart,
   'no-generic-name': ruleNoGenericName,
   'no-git-repository-per-test': ruleNoGitRepositoryPerTest,
   'no-growing-process-arguments': ruleNoGrowingProcessArguments,
@@ -199,5 +200,4 @@ export const partRules = {
   'no-interpolated-log-message': ruleNoInterpolatedLogMessage,
   'no-interval-polling-in-tests': ruleNoIntervalPollingInTests,
   'no-io-in-loop': ruleNoIoInLoop,
-  'no-key-list-lookup': ruleNoKeyListLookup,
 };

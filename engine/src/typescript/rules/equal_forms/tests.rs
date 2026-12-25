@@ -1,9 +1,13 @@
 use super::compiled::{Owner, all};
 
 #[test]
-fn every_form_of_the_table_compiles_and_belongs_to_one_of_the_two_rules() {
+fn every_form_of_the_table_compiles_and_belongs_to_one_of_the_rules() {
     assert!(!all().is_empty());
-    assert!(all().iter().all(|entry| [super::FULL_LIST, super::KEY_LIST].contains(&entry.pair.rule.as_str())));
+    assert!(
+        all()
+            .iter()
+            .all(|entry| [super::FULL_LIST, super::KEY_LIST, super::FULL_SPLIT].contains(&entry.pair.rule.as_str()))
+    );
 }
 
 #[test]

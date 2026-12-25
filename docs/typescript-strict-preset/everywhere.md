@@ -488,6 +488,14 @@ values] of part)` or `part.forEach((values, key) => ...)`) of a loop over severa
   - what only another file does is not seen: a missing element, a list with holes or a key hidden with
     `Object.defineProperty` that comes from there under a type that does not say so;
   - the project's `lib` has the method of the shorter form (`findLast` needs ES2023, `Object.hasOwn` ES2022).
+- `nitpicker/no-full-split-for-first-part` (type-aware, `strictNullChecks`, production source; report-only; engine only):
+  a text cut at every line break to read only the first part: `text.split('\n')[0]`, also with `?.`, `.at(0)` and
+  `.shift()`. Every line becomes a string of its own, although `text.split('\n', 1)[0]` stops at the first break with the
+  same answer. It reads the same table and stays silent when:
+  - the separator is not a string or regular expression with a line break in it, or `EOL`;
+  - the text is short by its name (`error.message`, `title`, `commitMessage`), is written out in the code or was cut
+    with `slice`;
+  - the value is not a string by its type.
 - TypeScript and JavaScript have no map collector that fails on an `undefined` or `null` value (the Java
   `pmd/NullMapValue` rule for `Collectors.toMap`): `Object.fromEntries` and `Map` accept both, so no rule covers it.
 - `nitpicker/no-raw-http-value`: HTTP text compared by exact case or split by hand, in all production
