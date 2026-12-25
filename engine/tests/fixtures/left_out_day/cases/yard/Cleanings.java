@@ -19,4 +19,6 @@ public interface Cleanings extends JpaRepository<Cleaning, Long> {
     @Query("select c from Cleaning c join Cleaning d on c.cleanerId = d.cleanerId "
             + "where c.doneAt between :from and :to and d.doneAt <= :to")
     List<Cleaning> repeated(LocalDateTime from, LocalDateTime to);
+
+    List<Cleaning> findByPlannedForBetween(LocalDateTime from, LocalDateTime to);
 }

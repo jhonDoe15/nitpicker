@@ -27,6 +27,10 @@ public class Yard {
         return cleanings.repeated(from.atStartOfDay(), to.atStartOfDay()); // reported
     }
 
+    public List<Cleaning> aColumnThatSometimesHoldsOnlyADay(LocalDate from, LocalDate to) {
+        return cleanings.findByPlannedForBetween(from.atStartOfDay(), to.atStartOfDay());
+    }
+
     public boolean apart(Cleaning first, Cleaning second, LocalDate from, LocalDate to) {
         if (first.getDoneAt().isBefore(from.atStartOfDay())) {
             return false;

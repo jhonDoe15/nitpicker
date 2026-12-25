@@ -70,6 +70,9 @@ impl Holds {
             Expr::Any(ways) => all(&ways),
             Expr::LeftOut(inner) => all(&[inner]),
             Expr::Step { name, of } if SMALL_STEPS.contains(&&*name) => all(&of[..1]),
+            Expr::Step { name, of } if &*name == "withHour" && eval.exprs.get(of[1]) == Expr::Int(0) => {
+                Seen { moment: false, day: true }
+            }
             Expr::Step { .. } => {
                 let moved = eval.exprs.moved(value).map_or(Seen::default(), |from| all(&[from]));
                 Seen { day: false, ..moved }
