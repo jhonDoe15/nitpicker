@@ -19,7 +19,7 @@ struct Specifiers<'s> {
 /// The names, or `None` for a file that knip may read otherwise: one that does not parse cleanly, names a module in
 /// a comment or a `require.resolve` call, or declares one.
 pub(super) fn specifiers(file: &Path) -> Option<Vec<String>> {
-    let text = std::fs::read_to_string(file).ok()?;
+    let text = crate::engine::encoding::read_typescript(file).ok()?;
     if text.contains("declare") {
         return None;
     }

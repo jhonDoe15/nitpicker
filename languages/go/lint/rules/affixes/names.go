@@ -2,7 +2,6 @@ package affixes
 
 import (
 	"go/ast"
-	"go/constant"
 	"go/types"
 	"slices"
 	"strings"
@@ -48,14 +47,6 @@ func nameHas(expr ast.Expr, words []string) bool {
 func isDirectoryName(expr ast.Expr) bool { return nameHas(expr, argumentWords) }
 func isHostName(expr ast.Expr) bool      { return nameHas(expr, hostWords) }
 func isLocationName(expr ast.Expr) bool  { return nameHas(expr, locationWords) }
-
-func constString(info *types.Info, expr ast.Expr) (string, bool) {
-	value := info.Types[expr].Value
-	if value == nil || value.Kind() != constant.String {
-		return "", false
-	}
-	return constant.StringVal(value), true
-}
 
 func text(expr ast.Expr) string {
 	return strings.Join(strings.Fields(types.ExprString(expr)), " ")

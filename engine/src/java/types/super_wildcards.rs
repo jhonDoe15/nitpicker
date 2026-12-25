@@ -11,7 +11,7 @@ use super::model::Type;
 use super::scope::{FileScope, Resolver};
 use crate::engine::source::{SourceFile, named_children, walk};
 use rayon::prelude::*;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 /// A type parameter as a signature writes it: its name and its bounds, the class bound first, each as written.

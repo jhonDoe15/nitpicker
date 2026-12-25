@@ -2,7 +2,6 @@ package httpvalues
 
 import (
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"net/textproto"
@@ -58,16 +57,8 @@ var (
 	mimeTable   = regexp.MustCompile(`(?i)mime|content_?type`)
 )
 
-func constString(info *types.Info, expr ast.Expr) (string, bool) {
-	value := info.Types[expr].Value
-	if value == nil || value.Kind() != constant.String {
-		return "", false
-	}
-	return constant.StringVal(value), true
-}
-
 func hasLetters(info *types.Info, expr ast.Expr) bool {
-	text, ok := constString(info, expr)
+	text, ok := support.ConstString(info, expr)
 	return ok && letters.MatchString(text)
 }
 
@@ -76,7 +67,7 @@ func isHeaderMap(typ types.Type) bool {
 }
 
 func nameLookups(pass *analysis.Pass, index *ast.IndexExpr) bool {
-	key, ok := constString(pass.TypesInfo, index.Index)
+	key, ok := support.ConstString(pass.TypesInfo, index.Index)
 	return ok && isHeaderMap(pass.TypesInfo.TypeOf(index.X)) && textproto.CanonicalMIMEHeaderKey(key) != key
 }
 
@@ -89,7 +80,7 @@ func cookiePrefixCall(pass *analysis.Pass, call *ast.CallExpr) bool {
 	if !support.IsFunc(pass.TypesInfo, call, "strings", "HasPrefix") || len(call.Args) != 2 {
 		return false
 	}
-	prefix, ok := constString(pass.TypesInfo, call.Args[1])
+	prefix, ok := support.ConstString(pass.TypesInfo, call.Args[1])
 	return ok && cookiePrefx.MatchString(prefix) && !isLowering(pass.TypesInfo, call.Args[0])
 }
 
@@ -190,7 +181,7 @@ func (found *finder) splitsByHand(call *ast.CallExpr) bool {
 	info := found.pass.TypesInfo
 	for _, name := range []string{"Split", "SplitN", "Cut"} {
 		if support.IsFunc(info, call, "strings", name) && len(call.Args) >= 2 {
-			separator, ok := constString(info, call.Args[1])
+			separator, ok := support.ConstString(info, call.Args[1])
 			origin := found.originOf(call.Args[0], 0)
 			return ok && separators.MatchString(separator) && origin.kind == headerOrigin &&
 				structuredHeaders.MatchString(origin.header)
@@ -211,7 +202,7 @@ func identName(expr ast.Expr) string {
 
 func flagged(info *types.Info, found origin, literal ast.Expr) bool {
 	if found.kind == schemeOrigin {
-		text, ok := constString(info, literal)
+		text, ok := support.ConstString(info, literal)
 		return ok && text != strings.ToLower(text)
 	}
 	return hasLetters(info, literal) && isValue(found)

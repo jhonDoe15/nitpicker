@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foundRuleLines } from '../typed/scan-found.mts';
+import { foundRuleLines } from '../typed/test-support/scan-found.mts';
 import { type Check, type Ruled } from '../typed/typed-scan.mts';
 import { httpValues as untypedHttpValues } from './http-values.mts';
 

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { temporaryProjectMaker } from '../../../../../core/test-support/temporary-roots.mts';
 import { typescriptApi } from '../../typed/typescript-program.mts';
-import { preEmitDiagnostics } from '../typescript-program.mts';
+import { preEmitResult } from '../typescript-program.mts';
 
 const writtenProject = temporaryProjectMaker('nitpicker-older-lookups-');
 
@@ -24,7 +24,7 @@ async function check(
     ...files,
   });
   const projectRoot = path.join(root, 'packages/app');
-  const diagnostics = await preEmitDiagnostics({
+  const { diagnostics } = await preEmitResult({
     ts: typescriptApi(),
     engine: 'native',
     configPath: path.join(projectRoot, 'tsconfig.json'),

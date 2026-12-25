@@ -3,7 +3,7 @@
 //! well; those come from the build's class files (`types::compiled`) and are not listed here.
 use super::Context;
 use super::javadoc::comment_before;
-use crate::engine::source::{ancestor, children, parent, walk};
+use crate::engine::source::{children, parent, walk};
 use crate::java::helpers::{declarators, has_modifier, modifiers};
 use tree_sitter::Node;
 

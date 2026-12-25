@@ -11,7 +11,7 @@ import type { ReportData, ReportEntry } from '../../../../shared/values/findings
 import { parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { finding } from '../test-support/report-builders.mts';
 import { renderConsoleSummary } from '../summary.mts';
-import { renderTextReport } from '../text.mts';
+import { textReport } from '../test-support/report-reading.mts';
 
 const temporaryRoots: string[] = [];
 
@@ -116,7 +116,7 @@ describe('red-base notes in the reports', () => {
   });
 
   it('keeps a red-base report green and lists the note in text and console output', () => {
-    const text = renderTextReport(report([NOTE]));
+    const text = textReport(report([NOTE]));
     const summary = renderConsoleSummary(report([NOTE]), { color: false, details: false });
 
     expect(text.split('\n').slice(-4)).toEqual([

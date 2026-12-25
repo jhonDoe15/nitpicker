@@ -2,11 +2,12 @@ package schema
 
 import (
 	"go/ast"
-	"go/constant"
 	"go/types"
 	"slices"
 
 	"golang.org/x/tools/go/analysis"
+
+	"github.com/jhonDoe15/nitpicker/languages/go/lint/rules/support"
 )
 
 const (
@@ -61,24 +62,16 @@ func (each chain) has(name string) bool {
 func (each chain) argument(info *types.Info, name string) (string, bool) {
 	for _, call := range slices.Backward(each.methods) {
 		if call.name == name && len(call.args) > 0 {
-			return stringValue(info, call.args[0])
+			return support.ConstString(info, call.args[0])
 		}
 	}
 	return "", false
 }
 
-func stringValue(info *types.Info, expr ast.Expr) (string, bool) {
-	value := info.Types[expr].Value
-	if value == nil || value.Kind() != constant.String {
-		return "", false
-	}
-	return constant.StringVal(value), true
-}
-
 func stringValues(info *types.Info, exprs []ast.Expr) ([]string, bool) {
 	var values []string
 	for _, expr := range exprs {
-		value, ok := stringValue(info, expr)
+		value, ok := support.ConstString(info, expr)
 		if !ok {
 			return nil, false
 		}
@@ -102,15 +95,11 @@ func returnedElements(pass *analysis.Pass, decl *ast.FuncDecl) ([]ast.Expr, bool
 			literal, ok := ast.Unparen(each.Results[0]).(*ast.CompositeLit)
 			if ok {
 				elements = append(elements, literal.Elts...)
-			} else if !isNil(pass.TypesInfo, each.Results[0]) {
+			} else if !support.IsNil(pass.TypesInfo, each.Results[0]) {
 				readable = false
 			}
 		}
 		return true
 	})
 	return elements, readable
-}
-
-func isNil(info *types.Info, expr ast.Expr) bool {
-	return info.Types[expr].IsNil()
 }

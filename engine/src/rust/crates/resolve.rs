@@ -8,7 +8,7 @@
 use super::manifest::{self, Dependency, Package};
 use super::scope::{self, EXTERN, Scope};
 use super::{DEPTH, normal};
-use crate::engine::source::{SourceFile, parent, walk};
+use crate::engine::source::{SourceFile, parent};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::Path;

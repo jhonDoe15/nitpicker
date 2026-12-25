@@ -63,7 +63,7 @@ fn read(project: &Path, relative: &str) -> Read {
         return lost("outside the project");
     }
     let path = project.join(relative);
-    let Ok(text) = std::fs::read_to_string(&path) else { return lost("cannot read") };
+    let Ok(text) = crate::engine::encoding::read_typescript(&path) else { return lost("cannot read") };
     let parsed = crate::engine::guard::file(PASS, relative, || {
         super::with_parsed(&path.to_string_lossy(), &text, |file| {
             if file.panicked || !file.errors.is_empty() {

@@ -2,17 +2,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
-import { forbiddenMethodsOf as untypedForbiddenMethods } from '../../adapters/kotlin/detekt/detekt-lists.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { kotlinSetup } from './kotlin-setup.mts';
 import type { JavaPolicy } from '../../adapters/typed/java-values.mts';
 import type { KotlinOptions, ProjectModule } from '../typed/kotlin-types.mts';
 
-import { pinnedKotlinTools as readPinnedTools } from '../typed/kotlin-setup-views.mts';
+import { pinnedKotlinTools as readPinnedTools } from '../test-support/pinned-kotlin-tools.mts';
+import { listEntriesOf, MERGED_LISTS } from '../../adapters/kotlin/detekt/detekt-lists.mts';
 
 type SetupResult = ReturnType<typeof kotlinSetup>;
-
-const forbiddenMethodsOf: (text: string) => unknown[] = untypedForbiddenMethods;
 
 const trees = temporaryTrees('nitpicker-kotlin-options-');
 const pinned = readPinnedTools();
@@ -207,12 +205,12 @@ describe('kotlinSetup', () => {
       path.join(projectRoot, 'config/detekt/detekt.yml'),
     ]);
     expect(optionsOf(result).detektLists).toBe(path.join(work, 'detekt-lists.yml'));
-    expect(forbiddenMethodsOf(readFileSync(textOf(optionsOf(result).detektLists), 'utf8'))).toEqual(
-      [
-        ...forbiddenMethodsOf(readFileSync(NITPICKER_DETEKT, 'utf8')),
-        { value: 'java.lang.Runtime.halt', reason: 'no halting' },
-      ],
-    );
+    expect(
+      listEntriesOf(readFileSync(textOf(optionsOf(result).detektLists), 'utf8'), MERGED_LISTS[0]),
+    ).toEqual([
+      ...listEntriesOf(readFileSync(NITPICKER_DETEKT, 'utf8'), MERGED_LISTS[0]),
+      { value: 'java.lang.Runtime.halt', reason: 'no halting' },
+    ]);
   });
 
   it('lays the followed conventions over the project detekt config again when the project is listed and the conventions are pinned', () => {

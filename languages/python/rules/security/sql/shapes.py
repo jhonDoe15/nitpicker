@@ -2,6 +2,7 @@ import ast
 
 from checks.common import dotted_name
 from security.resolve.scopes import SCOPES, is_enum_class
+from smells.leaving import always_leaves
 
 MAX_DEPTH = 10
 INERT = ("", False, False)
@@ -34,7 +35,6 @@ CONTAINERS |= {"MutableSequence", "dict", "Dict", "Mapping"}
 UNIONS = {"Union", "Optional"}
 WRAPPERS = {"Annotated", "Final", "ClassVar", "Required", "NotRequired", "ReadOnly"}
 COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)
-EXITS = (ast.Raise, ast.Return, ast.Continue, ast.Break)
 ANNOTATION_DEPTH = 6
 
 
@@ -122,11 +122,7 @@ def membership(test, name, operator):
     return []
 
 
-def exits(body):
-    return bool(body) and isinstance(body[-1], EXITS)
-
-
-def earlier_guards(statement, holder, name):
+def earlier_guards(statement, holder, name, context):
     found = []
     for field in ("body", "orelse", "finalbody"):
         block = getattr(holder, field, None)
@@ -135,7 +131,7 @@ def earlier_guards(statement, holder, name):
         for earlier in block[: block.index(statement)]:
             if (
                 isinstance(earlier, ast.If)
-                and exits(earlier.body)
+                and always_leaves(earlier.body, context)
                 and not earlier.orelse
             ):
                 found.extend(membership(earlier.test, name, ast.NotIn))
@@ -157,8 +153,8 @@ def guard_collections(node, context):
                     found.extend(membership(test, node.id, ast.In))
         if isinstance(holder, ast.If) and child in holder.body:
             found.extend(membership(holder.test, node.id, ast.In))
-        found.extend(earlier_guards(child, holder, node.id))
+        found.extend(earlier_guards(child, holder, node.id, context))
         child, holder = holder, context.parents.get(id(holder))
     if holder is not None:
-        found.extend(earlier_guards(child, holder, node.id))
+        found.extend(earlier_guards(child, holder, node.id, context))
     return found

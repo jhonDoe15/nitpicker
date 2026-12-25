@@ -42,7 +42,7 @@ pub fn run(args: &[String]) {
 
 /// The facts of the workspace `dir` (knip's only workspace, so its `cwd` too), as JSON, or the reason it goes back.
 pub fn answer(dir: &Path, production: bool) -> Value {
-    let manifest = std::fs::read_to_string(dir.join("package.json")).ok().and_then(|text| parse(&text));
+    let manifest = crate::engine::encoding::read_typescript(dir.join("package.json")).ok().and_then(|text| parse(&text));
     let Some(manifest) = manifest else { return json!({ "handBack": ["package.json"] }) };
     let names = match package_names(&manifest, production) {
         Ok(names) => names,
@@ -90,7 +90,7 @@ pub(super) fn package_names(manifest: &Value, production: bool) -> Result<Vec<St
 /// one at the monorepo root above (`pnpm-workspace.yaml` or `workspaces`).
 fn load(dir: &Path, package: &str) -> Option<Value> {
     let read = |base: &Path| {
-        let text = std::fs::read_to_string(base.join("node_modules").join(package).join("package.json")).ok()?;
+        let text = crate::engine::encoding::read_typescript(base.join("node_modules").join(package).join("package.json")).ok()?;
         parse(&text)
     };
     read(dir).or_else(|| monorepo_root_above(dir).and_then(|root| read(&root)))
@@ -102,7 +102,7 @@ fn monorepo_root_above(start: &Path) -> Option<PathBuf> {
         if current.join("pnpm-workspace.yaml").exists() {
             return Some(current.to_path_buf());
         }
-        let manifest = std::fs::read_to_string(current.join("package.json")).ok().and_then(|text| parse(&text));
+        let manifest = crate::engine::encoding::read_typescript(current.join("package.json")).ok().and_then(|text| parse(&text));
         if let Some(manifest) = manifest
             && truthy(manifest.get("workspaces"))
         {

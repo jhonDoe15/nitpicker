@@ -7,6 +7,7 @@ import { readStamped, type StampedCache } from '../../react/support/typed-source
 import { nameOf, nameText, type FileContext } from '../../typed/node-views.mts';
 import { findVariable, soleDefinition } from '../constant-resolution.mts';
 import { defaultExport, namedExport, passesOn, starSource } from './module-exports.mts';
+import { decodedText } from '../../../../../../../shared/source-text/encoding/marked-text.mts';
 
 type Resolution = { readonly kind: string; readonly path?: string };
 
@@ -39,7 +40,7 @@ type ParsedFile =
 
 function parsedFile(filename: string): ParsedFile {
   try {
-    const text = readFileSync(filename, 'utf8');
+    const text = decodedText(readFileSync(filename));
     const parsed = parseForESLint(text, {
       filePath: TYPED_FILE.test(filename) ? filename : `${filename}.tsx`,
       ecmaFeatures: { jsx: !PLAIN_TYPED_FILE.test(filename) },

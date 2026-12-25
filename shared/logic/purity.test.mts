@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { normalize, REWRITE_NAMES } from './normalize.mts';
+import { normalize } from './normalize.mts';
+import { EXPRESSION_REWRITES } from './rewrites/expressions.mts';
+import { ORDERING_REWRITES } from './rewrites/ordering.mts';
+import { STATEMENT_REWRITES } from './rewrites/statements.mts';
 import { cannotThrow, isSideEffectFree, pureCallKind } from './purity.mts';
 import { term, withRange } from './terms.mts';
 import { binary, boolean, call, member, name, not, number, text } from './test-support/build.mts';
@@ -57,7 +60,9 @@ describe('kinds of pure library calls', () => {
 
 describe('language-neutral normal form', () => {
   it('names every rewrite once', () => {
-    expect(REWRITE_NAMES).toEqual([
+    const rewrites = [...EXPRESSION_REWRITES, ...ORDERING_REWRITES, ...STATEMENT_REWRITES];
+
+    expect([...new Set(rewrites.map(({ name }) => name))]).toEqual([
       'double-negation',
       'de-morgan',
       'flipped-equality',

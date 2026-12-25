@@ -56,7 +56,7 @@ func messageFor(info *types.Info, call *ast.CallExpr) string {
 	case support.IsFunc(info, call, "strings", "HasPrefix"):
 		return prefixKind(info, receiver, arg)
 	case support.IsFunc(info, call, "strings", "HasSuffix"):
-		literal, isLiteral := constString(info, arg)
+		literal, isLiteral := support.ConstString(info, arg)
 		named := isLiteral && alphanumeric.MatchString(literal)
 		if (isHostName(arg) || (isHostName(receiver) && named)) && !startsWithBoundary(info, arg) {
 			return suffixMessage
@@ -66,7 +66,7 @@ func messageFor(info *types.Info, call *ast.CallExpr) string {
 }
 
 func prefixKind(info *types.Info, receiver, arg ast.Expr) string {
-	if literal, ok := constString(info, arg); ok {
+	if literal, ok := support.ConstString(info, arg); ok {
 		if _, direct := ast.Unparen(arg).(*ast.BasicLit); direct && originOnly.MatchString(literal) {
 			return originMessage
 		}

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
 import { PACKAGE_ROOT } from '../../../../../../core/tooling/tool-resolution.mts';
 import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
-import { testOptions } from '../../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../../test-runners/test-support/test-options.mts';
 import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import { MUTATION_REPORT_PATH } from '../scope/mutation-scope.mts';
 import { mutationReport } from '../mutation.mts';

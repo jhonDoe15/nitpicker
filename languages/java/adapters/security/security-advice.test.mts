@@ -8,12 +8,13 @@ import { ADVICE_GROUPS } from './advice-groups.mts';
 import {
   enclosingMethod,
   securityMessage,
-  securityPatterns,
   securitySubject,
   stableName,
   withoutDuplicateSites,
   withSecurityMessages,
 } from './security-advice.mts';
+
+const SECURITY_PATTERNS = ADVICE_GROUPS.flatMap(({ patterns }) => patterns);
 
 const LISTED_VERSION = '1.14.0';
 
@@ -205,7 +206,7 @@ describe('find-sec-bugs advice', () => {
   });
 
   it('covers every pattern of the pinned plugin that is not excluded, and nothing else', () => {
-    const covered = securityPatterns();
+    const covered = SECURITY_PATTERNS;
 
     expect([...covered, ...excluded].sort()).toEqual([...FIND_SEC_BUGS_PATTERNS].sort());
   });
@@ -231,7 +232,7 @@ describe('find-sec-bugs advice', () => {
       'TAPESTRY_ENDPOINT',
       'WICKET_ENDPOINT',
     ]);
-    expect(excluded.filter((pattern) => securityPatterns().includes(pattern))).toEqual([]);
+    expect(excluded.filter((pattern) => SECURITY_PATTERNS.includes(pattern))).toEqual([]);
   });
 
   it('gives each pattern one piece of advice', () => {
@@ -241,7 +242,7 @@ describe('find-sec-bugs advice', () => {
   });
 
   it('names the allowed form briefly and leaves the exception route to the shared sentence', () => {
-    const messages = securityPatterns().map((pattern) => securityMessage(pattern) ?? '');
+    const messages = SECURITY_PATTERNS.map((pattern) => securityMessage(pattern) ?? '');
 
     expect(
       messages.filter((message) =>
@@ -258,7 +259,7 @@ describe('find-sec-bugs advice', () => {
   });
 
   it('leads with the allowed form, and allows * on CORS without credentials as SpringCorsWildcard', () => {
-    const openings = securityPatterns().map(
+    const openings = SECURITY_PATTERNS.map(
       (pattern) => (securityMessage(pattern) ?? '').split(' ')[0] ?? '',
     );
 

@@ -93,8 +93,6 @@ const NAMESPACES: Readonly<Record<string, string>> = {
   mocha: MOCHA,
 };
 
-export const RUNNER_RULE_NAMESPACES = Object.values(NAMESPACES);
-
 const RUNNER_MODULES: Readonly<Record<string, string>> = {
   vitest: 'vitest',
   jest: '@jest/globals',

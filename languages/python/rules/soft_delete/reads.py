@@ -168,7 +168,7 @@ def helper_of(node, helpers):
     return None
 
 
-def status_of(chain, root, model, function, context, helpers):
+def status_of(chain, model, function, context, helpers):
     if is_shortcut(chain):
         if applies(chain, model, helpers, context):
             return FILTERED, helper_of(chain, helpers)
@@ -233,7 +233,7 @@ def reads_of(context):
                     root if is_shortcut(root) else outer_chain(root, context.parents)
                 )
                 status, helper = status_of(
-                    chain, root, model, function, context, helpers
+                    chain, model, function, context, helpers
                 )
                 if status != EXEMPT:
                     field = sorted(model.fields)[0]

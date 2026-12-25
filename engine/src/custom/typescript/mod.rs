@@ -66,7 +66,7 @@ fn convert(matcher: Matcher, names: &[String], typed: bool) -> M {
         Matcher::Kind(kind) => M::Kind(kind),
         Matcher::Regex(regex) => M::Regex(regex),
         Matcher::Pattern(pattern) => {
-            let (view, root) = super::language::typescript::compile(&pattern.source, typed).expect("checked when the rule was read");
+            let (view, root) = super::language::typescript::compile(&pattern, typed).expect("checked when the rule was read");
             M::Pattern(view, root)
         }
         Matcher::Imports { module, name } => M::Imports(module, name),

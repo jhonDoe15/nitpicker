@@ -13,6 +13,7 @@ from concurrency.functions import (
     resolve_callee,
 )
 from concurrency.remote import remote_of, text_of
+from concurrency.short.lists import stated_short
 
 RULE = "unbounded-fan-out"
 SEPARATOR = "\x1f"
@@ -40,20 +41,16 @@ def collection_text(node, scope):
     return text if len(text) <= MAX_COLLECTION_TEXT else "the collection"
 
 
-def covered_nodes(site, context):
-    holder = context.parents.get(id(site.collection))
-    mapped = isinstance(holder, ast.Call) and getattr(holder.func, "id", "") == "map"
-    return [id(site.work)] + ([id(holder)] if mapped else [])
-
-
 def reported_sites(context):
-    found, seen, work_ids = [], set(), set()
+    found, seen = [], set()
     scope = remote_of(context)
     for node in ast.walk(context.tree):
         if not isinstance(node, ast.Call):
             continue
         for site in sites_of(node, context):
-            if fixed_size(site.collection, scope, context):
+            if fixed_size(site.collection, scope, context) or stated_short(
+                site, context
+            ):
                 continue
             work = work_of(site, context)
             if work is None:
@@ -62,21 +59,10 @@ def reported_sites(context):
             collection = collection_text(site.collection, scope)
             parts = [site.combinator, collection, operation]
             subject = SEPARATOR.join(parts + [via, kind])
-            work_ids.update(covered_nodes(site, context))
             if (site.anchor.lineno, subject) not in seen:
                 seen.add((site.anchor.lineno, subject))
                 found.append((site, subject))
-    return found, work_ids
-
-
-def sites_reported(context):
-    return context.project.memo(
-        ("fan-out", context.path), lambda _: reported_sites(context)
-    )
-
-
-def reported_work(context):
-    return sites_reported(context)[1]
+    return found
 
 
 def check(context):
@@ -84,5 +70,5 @@ def check(context):
         return []
     return [
         finding(context.path, RULE, subject, site.anchor)
-        for site, subject in sites_reported(context)[0]
+        for site, subject in reported_sites(context)
     ]

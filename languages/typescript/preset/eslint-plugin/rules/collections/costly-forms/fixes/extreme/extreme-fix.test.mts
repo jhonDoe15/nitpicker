@@ -12,7 +12,7 @@ import {
   wrapped,
   type FixCase,
   type Kind,
-} from './extreme-cases.mts';
+} from './test-support/extreme-cases.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-extreme-fix-', { lib: ['ES2023'] });
 const unchecked = typedCases('nitpicker-extreme-unchecked-', {

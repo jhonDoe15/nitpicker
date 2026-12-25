@@ -24,6 +24,7 @@ type Launch = {
   readonly classpath: string;
   readonly owner: number;
   readonly maxHosts: number;
+  readonly cwd: string;
 };
 export type Job = {
   readonly dir: string;
@@ -48,7 +49,12 @@ export type Outcome =
 const START_TIMEOUT_MS = 60_000;
 const STALE_LOCK_MS = 120_000;
 const LOCK = '.lock';
-const HOST_FLAGS = ['-XX:+UseG1GC', '-XX:MaxHeapFreeRatio=30', '-XX:MinHeapFreeRatio=10'];
+const HOST_FLAGS = [
+  '-XX:+UseG1GC',
+  '-XX:MaxHeapFreeRatio=30',
+  '-XX:MinHeapFreeRatio=10',
+  '-XX:+ExitOnOutOfMemoryError',
+];
 
 async function awaitReady(job: Job, exited: () => boolean): Promise<boolean> {
   const ready = hostFile(job.dir, job.key, READY);
@@ -58,11 +64,11 @@ async function awaitReady(job: Job, exited: () => boolean): Promise<boolean> {
 
 async function startHost(job: Job): Promise<boolean> {
   evictIdle(job);
-  const { java, jvmArgs, classpath, owner } = job.launch;
+  const { java, jvmArgs, classpath, owner, cwd } = job.launch;
   const child = spawn(
     java,
     [...jvmArgs, ...HOST_FLAGS, '-cp', classpath, HOST_MAIN_CLASS, job.dir, job.key, String(owner)],
-    { detached: true, stdio: 'ignore', cwd: job.dir },
+    { detached: true, stdio: 'ignore', cwd },
   );
   let exited = false;
   child.on('exit', () => {
