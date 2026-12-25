@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { useGitFixtures } from '../../../../../../core/diff/git/test-support/git-repository.mts';
 import { parseAnalyzerReport } from '../../../../../../core/diff/comparison/finding-schema.mts';
 import { fieldOf, listOf, textOf } from '../../../../../../shared/values/readers.mts';
 import { readKotlinReviewFindings } from '../review-findings.mts';
@@ -9,17 +9,10 @@ import { testMethod } from '../test-support/facts.mts';
 import { file, fn, klass, testFile, wait } from '../test-support/loose-facts.mts';
 import { crashContained } from './rule-crash.mts';
 
-const temporaryRoots: string[] = [];
-
-afterEach(() => {
-  for (const root of temporaryRoots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+const { temporaryRoot } = useGitFixtures();
 
 function findingsWith(files: unknown[]): readonly unknown[] {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-crash-'));
-  temporaryRoots.push(root);
+  const root = temporaryRoot('nitpicker-kotlin-crash-');
   const reportRoot = path.join(root, 'build/nitpicker');
   mkdirSync(reportRoot, { recursive: true });
   writeFileSync(
@@ -33,7 +26,7 @@ function findingsWith(files: unknown[]): readonly unknown[] {
 describe('a Kotlin rule that crashes', () => {
   it('keeps the findings of the other rules and reports the crash as a tool error', () => {
     const findings = findingsWith([
-      file({ handlers: [null as never] }),
+      Object.assign(file(), { handlers: [null] }),
       testFile({
         classes: [klass('SampleTest')],
         functions: [testMethod(), fn('helper')],
@@ -45,10 +38,10 @@ describe('a Kotlin rule that crashes', () => {
     );
     const messages = findings.map((finding) => textOf(fieldOf(finding, 'message'))).join(' ');
 
-    expect(kinds.sort()).toEqual(['FixedSleepInTest enforceable', 'internal-error tool-error']);
-    expect(messages).toContain(
-      'Internal error in the kotlin analyzer, so its swallowed handler checks did not run',
-    );
+    expect(kinds.toSorted()).toEqual(['FixedSleepInTest enforceable', 'internal-error tool-error']);
+    expect(messages.match(/so its [\w ]+ checks did not run/gu)).toEqual([
+      'so its swallowed handler checks did not run',
+    ]);
     expect(() => parseAnalyzerReport({ findings }, 'kotlin')).not.toThrow();
   });
 

@@ -1,6 +1,6 @@
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import type { KotlinFile } from './typed/kotlin-fact-types.mts';
-import type { FindingFactory, RuleOptions } from './typed/review-finding-types.mts';
+import type { FindingFactory } from './typed/review-finding-types.mts';
 import type {
   FactsView,
   ReviewContext,
@@ -102,16 +102,26 @@ function honestyFindings(
 
 type RuleRun = readonly [checks: string, run: () => Finding[]];
 
-function ruleRuns(context: ReviewContext, finding: FindingFactory): RuleRun[] {
-  const { manifest, projectRoot, reportRoot } = context;
-  const { own, projectFiles, javaRoots, build } = projectView(context);
+type Inputs = {
+  readonly context: ReviewContext;
+  readonly finding: FindingFactory;
+  readonly view: ProjectView;
+};
+
+function testAndCallRuns({ context, finding, view }: Inputs): RuleRun[] {
+  const { manifest, projectRoot } = context;
+  const { own, projectFiles, javaRoots } = view;
   const isProduction = productionTypeResolver({ files: projectFiles, projectRoot, javaRoots });
   const declared = { finding, declaredIn: projectFiles };
-  const awaitility = (): boolean => hasAwaitility({ manifest, projectRoot });
   return [
     [
       'test wait',
-      () => testWaitFindings(own, { ...declared, awaitility: awaitility(), isProduction }),
+      () =>
+        testWaitFindings(own, {
+          ...declared,
+          awaitility: hasAwaitility({ manifest, projectRoot }),
+          isProduction,
+        }),
     ],
     ['test honesty', () => honestyFindings(context, finding)],
     [
@@ -126,6 +136,14 @@ function ruleRuns(context: ReviewContext, finding: FindingFactory): RuleRun[] {
     ['forwarding wrapper', () => forwardingWrapperFindings(own, declared)],
     ['method alias', () => methodAliasFindings(own, { finding })],
     ['singular and plural name', () => singularPluralFindings(own, { finding })],
+  ];
+}
+
+function codeRuns({ context, finding, view }: Inputs): RuleRun[] {
+  const { manifest, projectRoot, reportRoot } = context;
+  const { own, projectFiles, build } = view;
+  const declared = { finding, declaredIn: projectFiles };
+  return [
     ['timeout', () => timeoutFindings(own, { finding })],
     ['suspended update', () => suspendedUpdateFindings(own, declared)],
     ['swallowed handler', () => swallowedHandlerFindings(own, declared)],
@@ -158,8 +176,12 @@ function ruleRuns(context: ReviewContext, finding: FindingFactory): RuleRun[] {
 
 export function readKotlinReviewFindings(context: ReviewContext): Finding[] {
   const finding = findingFactory();
-  if (projectView(context).own.length === 0) {
+  const view = projectView(context);
+  if (view.own.length === 0) {
     return crashContained('test honesty', () => honestyFindings(context, finding));
   }
-  return ruleRuns(context, finding).flatMap(([checks, run]) => crashContained(checks, run));
+  const inputs = { context, finding, view };
+  return [...testAndCallRuns(inputs), ...codeRuns(inputs)].flatMap(([checks, run]) =>
+    crashContained(checks, run),
+  );
 }
