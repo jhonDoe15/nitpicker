@@ -10,14 +10,15 @@ import { carrierCall, isWait } from './carried-rows.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 
+const PROMISE = 'Promise';
 const ALL_SETTLED = 'allSettled';
 const RUNNER =
   /^(?:(?:execute|query|run)(?:Raw)?(?:$|All|First|One|Quer|Rows?|Select|SQL|Sql|Statement|Take|With)|takeFirst)/u;
 
 function allCall(call: MaybeNode): MaybeNode {
   return call?.type === AST_NODE_TYPES.CallExpression &&
-    (['Promise', 'Effect'].some((owner) => namespaceMember(call, owner) === 'all') ||
-      namespaceMember(call, 'Promise') === ALL_SETTLED)
+    ([PROMISE, 'Effect'].some((owner) => namespaceMember(call, owner) === 'all') ||
+      namespaceMember(call, PROMISE) === ALL_SETTLED)
     ? call
     : undefined;
 }
@@ -25,7 +26,7 @@ function allCall(call: MaybeNode): MaybeNode {
 export function isSettledList(site: TSESTree.Node): boolean {
   const call = site.parent?.parent;
   return (
-    call?.type === AST_NODE_TYPES.CallExpression && namespaceMember(call, 'Promise') === ALL_SETTLED
+    call?.type === AST_NODE_TYPES.CallExpression && namespaceMember(call, PROMISE) === ALL_SETTLED
   );
 }
 

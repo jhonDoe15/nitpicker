@@ -1,10 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../../shared/lists/lists.mts';
-import {
-  referencesOf,
-  isFunctionNode,
-  stringValue,
-} from '../../../analysis/constant-resolution.mts';
+import { referencesOf, isFunctionNode } from '../../../analysis/constant-resolution.mts';
 import {
   memberName,
   staticKey,
