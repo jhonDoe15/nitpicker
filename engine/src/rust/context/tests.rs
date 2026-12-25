@@ -1,4 +1,4 @@
-use super::{Listed, model, tests};
+use super::{Listed, TestModules, model};
 use crate::context::depth::{Depth, depths};
 use crate::context::{FileUnits, Shape, Type, TypeKind, Visibility};
 use std::path::PathBuf;
@@ -69,10 +69,10 @@ fn read(label: &str, sources: &[(&str, &str)]) -> (Vec<FileUnits>, Vec<Depth>, u
             let path = project.0.join(shown);
             std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
             std::fs::write(&path, text).expect("source");
-            Listed { path, shown: (*shown).to_string() }
+            Listed::new(path, (*shown).to_string())
         })
         .collect();
-    let found = model(&listed, &tests(&listed));
+    let found = model(&listed, &TestModules::of(&listed));
     let depth = depths(&found.units, &found.incomplete);
     (found.units, depth, found.hand_backs.len())
 }
