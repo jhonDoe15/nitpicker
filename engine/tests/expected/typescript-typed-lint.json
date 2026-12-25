@@ -2904,6 +2904,42 @@
   23
  ],
  [
+  "src/memo/keyed.ts",
+  "nitpicker/no-cached-rejection",
+  15,
+  3,
+  "pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); pages.set(key, attempt); try { return await attempt; } catch (error) { pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  15,
+  22
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-cached-rejection",
+  21,
+  5,
+  "pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); pages.set(key, attempt); try { return await attempt; } catch (error) { pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  21,
+  63
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-cached-rejection",
+  74,
+  7,
+  "reads keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); reads.set(key, attempt); try { return await attempt; } catch (error) { reads.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  74,
+  26
+ ],
+ [
+  "src/memo/keyed.ts",
+  "nitpicker/no-cached-rejection",
+  104,
+  5,
+  "this.#pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.#pages.set(key, attempt); try { return await attempt; } catch (error) { this.#pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  104,
+  30
+ ],
+ [
   "src/dropped_callbacks/dropped.test.ts",
   "nitpicker/no-dropped-subscription-handle",
   32,

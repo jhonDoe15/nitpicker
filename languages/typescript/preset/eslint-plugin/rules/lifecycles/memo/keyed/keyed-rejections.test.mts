@@ -87,9 +87,24 @@ const NEVER_FAILING = [
     'readQuietly(id)',
     'async function readQuietly(id: string) { const key = id.trim(); try { return await fetchUser(key); } catch (error) { report(error); } return undefined; }',
   ),
+  storing(
+    '(async () => { const found = await fetchUser(id).catch(() => undefined); return found ? { id: found.id.trim() } : undefined; })()',
+  ),
   storing('named(id)', 'async function named(id: string) { return { id }; }'),
   `${PRELUDE}const users = new Map();\nexport class Users { load(id: string) { ${HIT} const user = this.read(id); users.set(id, user); return user; } private async read(id: string) { try { return await fetchUser(id); } catch { return undefined; } } }`,
-].map((code) => code.replace('Map<string, Promise<User>>', 'Map<string, Promise<User | undefined>>'));
+].map((code) =>
+  code.replace('Map<string, Promise<User>>', 'Map<string, Promise<User | undefined>>'),
+);
+
+const FAILS_THE_SAME_AGAIN = [
+  "subtle.importKey('raw', secret)",
+  'readKey(secret)',
+  'Promise.resolve().then(() => crypto.subtle.digest(secret))',
+  "Promise.all([subtle.digest(secret), subtle.importKey('raw', secret)]).then(([key]) => key)",
+].map(
+  (value) =>
+    `type Subtle = { importKey(form: string, secret: string): Promise<string>; digest(secret: string): Promise<string> };\ndeclare const crypto: { subtle: Subtle };\nconst { subtle } = crypto;\nasync function readKey(secret: string) { const key = await crypto.subtle.importKey('raw', secret); return key.trim(); }\nconst keys = new Map<string, Promise<string>>();\nexport function load(secret: string) { let key = keys.get(secret); if (!key) { key = ${value}; keys.set(secret, key); } return key; }`,
+);
 
 const MEANT_TO_BE_REMEMBERED = [
   inModule(
@@ -101,6 +116,7 @@ const MEANT_TO_BE_REMEMBERED = [
   ),
   `${PRELUDE}const failures = new Map<string, Promise<User>>();\nexport function load(id: string) { const cached = failures.get(id); if (cached) { return cached; } const user = fetchUser(id); failures.set(id, user); return user; }`,
   `const modules = new Map<string, Promise<unknown>>();\nexport function load(name: string) { let loaded = modules.get(name); if (!loaded) { loaded = import(name); modules.set(name, loaded); } return loaded; }`,
+  `type Icon = { default: string };\nconst loaders: Record<string, () => Promise<Icon>> = {};\nconst icons = new Map<string, Promise<string>>();\nexport function load(name: string) { let icon = icons.get(name); if (!icon) { icon = loaders[name]!().then((module) => module.default); icons.set(name, icon); } return icon; }`,
 ];
 
 const LIVES_FOR_ONE_CALL = [
@@ -141,7 +157,25 @@ const MODULE_FORMS = [
   `${HIT} const user = fetchUser(id).then((found) => ({ ...found })); users.set(id, user); return user;`,
   `${HIT} const user = fetchUser(id).catch((error) => { throw new Error("no user", { cause: error }); }); users.set(id, user); return user;`,
   `${HIT} const user = (async () => { const found = await fetchUser(id); return found; })(); users.set(id, user); return user;`,
+  `${HIT} const user = Promise.all([fetchUser(id), Promise.resolve(id)]).then(([found]) => found); users.set(id, user); return user;`,
   `${HIT} const user = new Promise<User>((resolve, reject) => { fetchUser(id).then(resolve, reject); }); users.set(id, user); return user;`,
+];
+
+const TIMES = Array.from({ length: 40 }, (_, index) => index);
+const CALLS = Array.from({ length: 200 }, (_, index) => index);
+const DOUBLED_PATHS = [
+  inModule(
+    `${HIT} let user = fetchUser(id); ${TIMES.map((time) => `if (id === "${time}") { user = user.then((found) => ({ ...found })); }`).join(' ')} users.set(id, user); return user;`,
+  ),
+  inModule(
+    `${HIT} const user = step${CALLS.length}(id); users.set(id, user); return user;`,
+    `async function step0(id: string) { return await fetchUser(id); }\n${CALLS.map((call) => `async function step${call + 1}(id: string) { if (id) { return await step${call}(id); } return await step${call}(id); }`).join('\n')}`,
+  ),
+  inModule(
+    `${HIT} ${TIMES.concat(CALLS)
+      .map((key) => `users.set("${key}", fetchUser("${key}"));`)
+      .join(' ')} ${STORE}`,
+  ),
 ];
 
 tester.run('no-cached-rejection with one promise per key', rule, {
@@ -150,12 +184,14 @@ tester.run('no-cached-rejection with one promise per key', rule, {
     ...SETTLED_VALUES,
     ...EXPIRING,
     ...NEVER_FAILING,
+    ...FAILS_THE_SAME_AGAIN,
     ...MEANT_TO_BE_REMEMBERED,
     ...LIVES_FOR_ONE_CALL,
     ...SEEN_BY_OTHER_CODE,
     ...NOT_REUSED,
   ].map((code) => typed(code)),
   invalid: [
+    ...DOUBLED_PATHS.map((code) => typed(code, 'users')),
     ...MODULE_FORMS.map((body) => typed(inModule(body), 'users')),
     typed(
       inAsync(
@@ -180,13 +216,18 @@ tester.run('no-cached-rejection with one promise per key', rule, {
       ),
       'users',
     ),
-    typed(
-      inFactory(`function load(id: string) { ${HIT} ${STORE} } return { load };`),
-      'users',
-    ),
+    typed(inFactory(`function load(id: string) { ${HIT} ${STORE} } return { load };`), 'users'),
     typed(inFactory(`return { load(id: string) { ${HIT} ${STORE} } };`), 'users'),
     typed(inClass('private readonly users', 'users'), 'this.users'),
     typed(inClass('readonly #users', '#users'), 'this.#users'),
+    typed(
+      inClass(
+        'private readonly users: Map<string, Promise<User>>; private readonly names',
+        'users',
+        'constructor() { this.users = new Map(); }',
+      ).replace('names = new Map<string, Promise<User>>()', 'names = 1'),
+      'this.users',
+    ),
     typed(inClass('private users', 'users', 'close() { this.users.clear(); }'), 'this.users'),
     typed(
       'const pages = new Map();\nasync function read(url) { const answer = await fetchPage(url); return answer.text(); }\nexport function load(url) { if (!pages.has(url)) { pages.set(url, read(url)); } return pages.get(url); }',
