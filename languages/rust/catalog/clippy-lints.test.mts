@@ -64,6 +64,7 @@ describe('parseClippyHelp', () => {
       '                       clippy::all  clippy::needless-return',
       '               clippy::restriction  clippy::unwrap-used',
       '                     clippy::style  clippy::needless-return',
+      '                   clippy::default  clippy::needless-return',
     ].join('\n');
 
     expect(parseClippyHelp(help)).toEqual([
