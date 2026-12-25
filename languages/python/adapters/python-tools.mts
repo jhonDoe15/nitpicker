@@ -184,9 +184,7 @@ export function runPythonTools(context: ToolContext): ToolFailure[] {
       step(context, outcome);
       return [];
     } catch (error) {
-      if (error instanceof TestRunError) {
-        outcome = { ...outcome, ...error.outcome };
-      }
+      outcome = { ...outcome, ...(error instanceof TestRunError ? error.outcome : {}) };
       return [
         {
           rule: failureRule(error),

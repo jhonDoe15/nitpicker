@@ -191,10 +191,10 @@ export function withoutCoveredLines(
   const kept = spansBy([...covered.filter(({ verdict }) => verdict === 'owned'), ...effects]);
   return findings
     .filter((finding) => {
+      if (finding.tool === EFFECTS_TOOL && finding.rule === REACTIVE_RULE) {
+        return !coveredByOtherTool(finding, reactiveLines);
+      }
       if (finding.tool === EFFECTS_TOOL) {
-        if (finding.rule === REACTIVE_RULE) {
-          return !coveredByOtherTool(finding, reactiveLines);
-        }
         return finding.rule !== LOOP_RULE || !coveredByOtherTool(finding, loopLines);
       }
       const line = finding.location?.line;

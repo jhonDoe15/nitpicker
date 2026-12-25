@@ -22,7 +22,7 @@ pub fn plain(name: &str) -> String {
 
 impl<'a> Names<'a> {
     pub fn new(eval: &Eval<'a>) -> Names<'a> {
-        let tables = Tables { index: &eval.program.index, ids: RefCell::default() };
+        let tables = Tables { index: &eval.program.index, ids: RefCell::default(), lineages: RefCell::default() };
         Names { tables, classes: RefCell::default() }
     }
 

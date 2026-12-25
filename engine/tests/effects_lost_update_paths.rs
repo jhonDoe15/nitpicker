@@ -1,7 +1,8 @@
 mod effects_cases;
 
-use effects_cases::{Cases, places};
+use effects_cases::{Cases, places, timed, work_folder};
 use serde_json::Value;
+use std::path::Path;
 
 const RULE: &str = "LostUpdate";
 
@@ -83,4 +84,59 @@ fn a_strict_level_of_quarkus_or_an_xml_pool_is_read() {
     assert_eq!(inside("xml-strict", &[("application.properties", url), ("beans.xml", &strict)]), 0);
     let plain = pool("TRANSACTION_READ_COMMITTED");
     assert_eq!(inside("xml", &[("application.properties", url), ("beans.xml", &plain)]), 5);
+}
+
+fn seconds_for(name: &str, members: &str) -> (Vec<Value>, f64) {
+    let root = work_folder("lost_update_paths", name);
+    let source = root.join("Many.java");
+    let imports = ["java.util.*", "java.util.concurrent.locks.ReentrantLock"].map(|class| format!("import {class};\n"));
+    let fields = "Meters meters; ReentrantLock lock; Map<Object, Object> next;";
+    let text = format!("package rows;\n{}public class Many {{ {fields}\n{members} }}\n", imports.concat());
+    std::fs::write(&source, text).expect("source");
+    let rows = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/lost_update_paths/cases/rows");
+    let sources = [rows.join("Meter.java"), rows.join("Meters.java"), source];
+    let settings = [("application.properties", "spring.datasource.url=jdbc:postgresql://db/meters")];
+    let (report, taken) = timed(&root, "lost_update_paths", &sources, &settings);
+    (report.into_iter().filter(|row| row["rule"] == RULE).collect(), taken.as_secs_f64())
+}
+
+const CHANGE: &str = "{ Meter m = meters.findById(id).orElseThrow(); m.coins += 1; meters.save(m); }";
+
+fn doubling(levels: usize) -> String {
+    let level = |at: usize| format!("private void a{at}(Long id) {{ a{next}(id); a{next}(id); }}\n", next = at + 1);
+    (0..levels).map(level).chain([format!("private void a{levels}(Long id) {CHANGE}\n")]).collect()
+}
+
+#[test]
+fn many_requests_that_share_doubling_helpers_behind_a_lock_are_quick() {
+    let request = |at: usize| format!("public void r{at}(Long id) {{ lock.lock(); a0(id); }}\n");
+    let members: String = (0..300).map(request).chain([doubling(16)]).collect();
+    let (rows, seconds) = seconds_for("many-behind-a-lock", &members);
+    assert_eq!(rows.len(), 0);
+    assert!(seconds < 5.0, "{seconds} s");
+}
+
+#[test]
+fn a_value_that_doubles_at_every_step_is_given_up_on() {
+    let list = "List<Object> known = new ArrayList<>(); known.add(id);";
+    let steps = "x = ((Map<Object, Object>) x).get(x); ".repeat(40);
+    let after = "Meter m = meters.findById(id).orElseThrow(); m.coins = (Integer) x + m.coins; meters.save(m);";
+    let members = format!("public void walk(Long id, Object x) {{ {list} {steps} {after} }}");
+    let (rows, seconds) = seconds_for("doubling-value", &members);
+    assert_eq!(rows.len(), 1);
+    assert!(seconds < 5.0, "{seconds} s");
+}
+
+#[test]
+fn long_branches_and_long_chains_of_calls_are_quick() {
+    let branches = "if (more) { x = x + 1; } ".repeat(40);
+    let read = "Meter m = meters.findById(id).orElseThrow(); int x = m.coins;";
+    let branching =
+        format!("public void branches(Long id, boolean more) {{ {read} {branches} m.coins = x; meters.save(m); }}\n");
+    let link = |at: usize| format!("private void c{at}(Long id) {{ c{}(id); }}\n", at + 1);
+    let chain: String = (0..200).map(link).collect();
+    let members =
+        format!("{branching}public void chain(Long id) {{ c0(id); }}\n{chain}private void c200(Long id) {CHANGE}\n");
+    let (_, seconds) = seconds_for("branches-and-chains", &members);
+    assert!(seconds < 5.0, "{seconds} s");
 }
