@@ -154,6 +154,7 @@ def file_results(context, modules):
 
 def build_project(paths, options, findings=None):
     from index.project import Project
+    from walking.kept import forget
 
     project = Project(options, paths)
     for path in paths:
@@ -165,12 +166,14 @@ def build_project(paths, options, findings=None):
             continue
         if source is not None:
             project.add(FileContext(path, source[0], source[1], project))
+            forget()
     return project
 
 
 def check_all(paths, options, modules):
     from checks.comments import stub_findings
     from security.support import support_files
+    from walking.kept import forget
 
     findings = [item for path in paths for item in stub_findings(path)]
     project = build_project(paths, options, findings)
@@ -179,6 +182,7 @@ def check_all(paths, options, modules):
         found, allowed = file_results(context, modules)
         findings.extend(found)
         allowances.extend(allowed)
+        forget()
     support = project.memo("security-support-files", support_files)
     results = Results(findings + review_findings(project), allowances, sorted(support))
     results.project = project
@@ -219,8 +223,12 @@ def main(arguments):
     options = read_options(arguments)
     with open(list_file, encoding="utf-8") as handle:
         paths_to_check = [line.strip() for line in handle if line.strip()]
-    results = check_all(paths_to_check, options, load_checks())
-    write_reports(results, options, out_file)
+    modules = load_checks()
+    from walking.kept import kept_walks
+
+    with kept_walks():
+        results = check_all(paths_to_check, options, modules)
+        write_reports(results, options, out_file)
 
 
 def write_reports(results, options, out_file):

@@ -14,6 +14,7 @@ sys.path[:0] = [
 ]
 
 from python_facts import decoded, facts_of
+from walking.kept import forget, kept_walks
 
 
 TYPE_CHECKING = "TYPE_CHECKING"
@@ -292,11 +293,14 @@ def scan_file(root, relative, with_facts):
 
 def scan(root, files, with_facts=False):
     scanned = {}
-    for relative in files:
-        try:
-            scanned[relative] = scan_file(root, relative, with_facts)
-        except (SyntaxError, ValueError, RecursionError, OSError, tokenize.TokenError):
-            continue
+    with kept_walks():
+        for relative in files:
+            try:
+                scanned[relative] = scan_file(root, relative, with_facts)
+            except (SyntaxError, ValueError, RecursionError, OSError, tokenize.TokenError):
+                continue
+            finally:
+                forget()
     return scanned
 
 
