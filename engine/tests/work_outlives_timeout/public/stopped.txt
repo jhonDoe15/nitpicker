@@ -354,3 +354,104 @@ export async function undoneAfterAll(item: string, tries = 3): Promise<void> {
     await client.query('ROLLBACK');
   }
 }
+=== answers_that_an_unknown_database_may_keep
+--- src/app.ts
+import OpenAI from 'openai';
+import { change } from './store';
+import { withTimeout } from './timeout';
+const client = new OpenAI();
+async function ask(topics: string[]) {
+  const texts: string[] = [];
+  for (const content of topics) {
+    const answer = await client.responses.create({ model: 'gpt-5', input: content });
+    texts.push(answer.output_text);
+  }
+  return texts;
+}
+async function refresh(topics: string[]) {
+  const texts = await ask(topics);
+  await change(async (tx) => {
+    for (const text of texts) await tx.insert('topics', { text });
+  });
+}
+export const kept = (topics: string[]) => withTimeout(refresh(topics), 30_000);
+async function count(topics: string[]) {
+  await change((tx) => tx.insert('runs', { size: topics.length }));
+  const texts = await ask(topics);
+  texts.push('end');
+  return texts.length;
+}
+export const lost = (topics: string[]) => withTimeout(count(topics), 30_000); //~ goes-on-paying count
+--- src/store.ts
+import { open } from './platform';
+let store: any = null;
+export function change(run: (tx: any) => Promise<unknown>) {
+  store ??= open();
+  return store.transaction(run);
+}
+--- src/platform.ts
+export const open = () => (globalThis as any).platform.database();
+=== limits_that_postgres_is_given_in_other_ways
+--- src/app.ts
+import { Pool } from 'pg';
+import { withTimeout } from './timeout';
+const url = process.env.DATABASE_URL;
+const plain = new Pool({ connectionString: url });
+export async function inTheQuery() {
+  const client = await plain.connect();
+  try {
+    return await withTimeout(client.query({ text: 'select * from orders', query_timeout: 4_000 }), 5_000);
+  } finally {
+    client.release();
+  }
+}
+export async function tooLongInTheQuery() {
+  const client = await plain.connect();
+  try {
+    return await withTimeout(client.query({ text: 'select * from orders', query_timeout: 60_000 }), 5_000); //~ taken-away client.query
+  } finally {
+    client.release();
+  }
+}
+const short = new Pool({ connectionString: url, options: '-c lock_timeout=100 -c statement_timeout=4s' });
+export async function inTheOptions() {
+  const client = await short.connect();
+  try {
+    return await withTimeout(client.query('select * from orders'), 5_000);
+  } finally {
+    client.release();
+  }
+}
+const long = new Pool({ connectionString: url, options: '-c statement_timeout=60000' });
+export async function tooLongInTheOptions() {
+  const client = await long.connect();
+  try {
+    return await withTimeout(client.query('select * from orders'), 5_000); //~ taken-away client.query
+  } finally {
+    client.release();
+  }
+}
+const greeted = new Pool({ connectionString: url });
+greeted.on('connect', (client) => client.query('SET statement_timeout = 4000'));
+greeted.on('error', (error) => console.error(error));
+export async function onConnect() {
+  const client = await greeted.connect();
+  try {
+    return await withTimeout(client.query('select * from orders'), 5_000);
+  } finally {
+    client.release();
+  }
+}
+async function limited() {
+  const client = await plain.connect();
+  await client.query("set statement_timeout to '4s'");
+  return client;
+}
+export async function inTheHelper() {
+  const client = await limited();
+  try {
+    return await withTimeout(client.query('select * from orders'), 5_000);
+  } finally {
+    client.release();
+  }
+}

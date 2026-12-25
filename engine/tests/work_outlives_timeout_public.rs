@@ -89,6 +89,8 @@ cases! {
     a_row_that_a_prisma_schema_keeps_unique
     a_provider_that_is_asked_after_a_bad_answer
     a_late_row_that_is_rolled_back_before_the_next_try
+    answers_that_an_unknown_database_may_keep
+    limits_that_postgres_is_given_in_other_ways
 }
 
 cases! {

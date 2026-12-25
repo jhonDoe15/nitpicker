@@ -32,6 +32,22 @@ const KEEPERS: [&str; 14] = [
     "defer",
 ];
 
+/// What a write is called on an object that nothing is known of.
+const STORING: [&str; 12] = [
+    "insert",
+    "insertInto",
+    "insertOne",
+    "insertMany",
+    "update",
+    "updateOne",
+    "updateMany",
+    "upsert",
+    "save",
+    "store",
+    "persist",
+    "put",
+];
+
 const PRISMA_LIMITS: [(&str, f64); 2] = [("maxWait", 2_000.0), ("timeout", 5_000.0)];
 
 #[derive(Clone, Copy, Debug)]
@@ -44,6 +60,8 @@ pub struct Deed<'w> {
     /// The object whose method it is.
     pub lib: Option<Lib>,
     pub is_looped: bool,
+    /// Something that comes after it may keep what it gives.
+    pub is_kept: bool,
     /// The milliseconds after which the transaction around it is ended by its package. Zero when that is not shown.
     pub ends_after: Option<f64>,
 }
@@ -55,6 +73,15 @@ pub struct Deeds<'w> {
     pub looks_up: bool,
     /// It looks at a flag of its object before it waits for anything, which stops only what starts later.
     looks_first: bool,
+    /// It writes to something that is not known.
+    may_keep: bool,
+}
+
+impl Deeds<'_> {
+    fn keep(&mut self) {
+        self.may_keep = true;
+        self.list.iter_mut().for_each(|deed| deed.is_kept = true);
+    }
 }
 
 fn is_call(at: At) -> bool {
@@ -133,7 +160,8 @@ impl<'w> World<'w> {
         let mut found = {
             let flags: Vec<At<'w>> = own_flags(region);
             let looks_later = flags.iter().any(|flag| order.is_later(*flag));
-            Deeds { list: Vec::new(), looks_up: looks_later || self.looks_up(region), looks_first: !flags.is_empty() }
+            let looks_up = looks_later || self.looks_up(region);
+            Deeds { looks_up, looks_first: !flags.is_empty(), ..Deeds::default() }
         };
         let is_part = |at: &At<'w>| {
             is_call(*at) && !is_handler(*at, region) && !is_let_go(*at, region) && !is_before(*at, region)
@@ -145,13 +173,20 @@ impl<'w> World<'w> {
             }
             let is_looped = order.is_looped(self, call);
             if let Some(act) = self.act(call) {
-                found.list.push(Deed { site: call, call, act, lib: self.lib_of(call), is_looped, ends_after: None });
+                let lib = self.lib_of(call);
+                found.list.push(Deed { site: call, call, act, lib, is_looped, is_kept: false, ends_after: None });
                 continue;
+            }
+            if self.may_store(call) {
+                found.keep();
             }
             let own_limit = self.transaction_limit(call);
             for inner in self.run_by(call, depth) {
                 found.looks_up |= inner.looks_up || inner.looks_first && order.is_later(call);
                 found.looks_first |= inner.looks_first;
+                if inner.may_keep {
+                    found.keep();
+                }
                 let room = MAX_DEEDS.saturating_sub(found.list.len());
                 found.list.extend(inner.list.iter().take(room).map(|deed| Deed {
                     site: call,
@@ -162,6 +197,13 @@ impl<'w> World<'w> {
             }
         }
         found
+    }
+
+    /// `await tx.insert(rows)` on an object that nothing is known of.
+    fn may_store(&self, call: At<'w>) -> bool {
+        STORING.contains(&call.called())
+            && call.callee().is_some_and(|callee| callee.member().is_some())
+            && matches!(self.callee(call), Callee::Unknown | Callee::Parameter { .. })
     }
 
     /// How long a Prisma transaction may take: two seconds to start and five to run, unless its options say otherwise.

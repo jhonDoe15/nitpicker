@@ -335,7 +335,9 @@ It stays silent where the work may be stopped or is waited for:
 - a signal it is handed or reads that may come before the limit ends, or a flag that the timer sets;
 - a call that closes, kills, destroys, discards or cancels something on the timeout, also through a function of the
   project that has such a name or that closes or releases what it is handed, a query of another connection that kills
-  it (`KILL QUERY`, `pg_cancel_backend`), and a server limit (`statement_timeout`) that ends the query first;
+  it (`KILL QUERY`, `pg_cancel_backend`), and a limit that ends the query first: `statement_timeout` or
+  `query_timeout` of the pool, its `options` text or the query, or a `set statement_timeout` before it, in the helper
+  that lends the client or in `pool.on('connect')`;
 - a client that other code can still close, such as one that its module keeps in a variable, an answer that is used
   although it comes late, a second use of the promise, and a process that ends or shuts down.
 
@@ -348,13 +350,18 @@ It also stays silent where going on does no harm:
 - an insert that the database refuses the second time: the row brings its own id, or sets every column of a unique
   index or key of its Drizzle table or of its model in the project's Prisma schema, or is an account with an email
   address;
-- a chain of answers that only goes on when the model was cut off (`pause_turn`);
+- a chain of answers that only goes on when the model was cut off (`pause_turn`), or that the work stores itself, also
+  through a write (`insert`, `save`, ..) on an object that the rule knows nothing about;
 - a query that a `rollback` on the same connection waits for, also when that comes before the next try;
 - work that nobody waits for in the first place, single model calls, and loops over models or providers that stop at the
   first good answer;
 - Prisma transactions whose own limit ends before the wait does or is not shown, and other limits that matter and are
   not shown;
 - retries that a test on the error decides, and an answer that says the work goes on.
+
+It misses harm in two known forms: a `rollback` before the next try is believed without a `begin` before it, also when
+both run on the pool instead of one client; and a loop over models or candidates that pays for each of them is taken for
+a search when it has an early exit.
 
 Test files, stories, configuration and generated files are not reported, and files over 400,000 bytes are not read.
 

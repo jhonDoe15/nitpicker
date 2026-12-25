@@ -2,7 +2,6 @@
 use super::{Case, Found, Harm};
 use crate::typescript::outlived_timeout::known::callee::Callee;
 use crate::typescript::outlived_timeout::known::things::Lib;
-use crate::typescript::outlived_timeout::wait::Wait;
 use crate::typescript::outlived_timeout::world::at::{At, Name};
 use crate::typescript::outlived_timeout::world::names::Value;
 use oxc_ast::AstKind;
@@ -28,7 +27,7 @@ impl<'w> Case<'_, 'w> {
             End::Connection(name, advice) if !is_destroyed(*name) => Some((self.use_of(*name)?, advice.clone())),
             _ => None,
         });
-        let is_over = |site: At<'w>| self.database_stops(site) || self.server_stops(site) || self.is_waited_for(site);
+        let is_over = |site: At<'w>| self.database_stops(site) || self.is_waited_for(site);
         let connection = connection.filter(|(site, _)| !is_over(*site)).or_else(|| self.ended_transaction());
         if let Some((site, names)) = connection.filter(|(site, _)| !self.is_ping(*site)) {
             return Some(Found { harm: Harm::ConnectionTaken, site, names });
@@ -93,16 +92,6 @@ impl<'w> Case<'_, 'w> {
     fn is_only_call(&self, site: At<'w>) -> bool {
         let Some(body) = self.work.body else { return self.work.site == site };
         body.all().filter(|at| matches!(at.kind(), AstKind::CallExpression(_))).eq([site])
-    }
-
-    /// `set statement_timeout = 30000` on the same connection before.
-    fn server_stops(&self, site: At<'w>) -> bool {
-        let Some(function) = site.function() else { return false };
-        function.own().filter(|at| at.span().end <= site.span().start).any(|at| {
-            matches!(at.kind(), AstKind::CallExpression(_))
-                && at.called() == "query"
-                && at.argument(0).is_some_and(|text| text.text().contains("statement_timeout"))
-        })
     }
 
     /// The connection that the work uses is closed for good.
@@ -235,24 +224,6 @@ impl<'w> Case<'_, 'w> {
         self.after.lent.iter().filter(|lent| self.is_near(lent.call)).any(|lent| match self.world.callee(lent.call) {
             Callee::Method { thing, names } => thing.lib == Lib::Mutex && names == ["runExclusive"],
             _ => false,
-        })
-    }
-
-    /// `statement_timeout` of the pool ends a query before the wait is over.
-    fn database_stops(&self, site: At<'w>) -> bool {
-        let Callee::Method { thing, names } = self.world.callee(site) else { return false };
-        if thing.lib != Lib::PgConnection || names != ["query"] {
-            return false;
-        }
-        let pool = thing.made.callee().and_then(At::member).and_then(|(pool, _)| self.world.thing(pool));
-        let options = pool.and_then(|pool| self.world.object(pool.made.argument(0)?));
-        let own = options.and_then(|options| {
-            self.world.property(options, "statement_timeout").or(self.world.property(options, "query_timeout"))
-        });
-        let limit = |wait: &Wait<'w>| self.world.number(wait.limit?);
-        own.is_some_and(|own| match (self.world.number(own), limit(self.wait)) {
-            (Some(own), Some(limit)) => own <= limit,
-            _ => true,
         })
     }
 }

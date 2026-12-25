@@ -1,6 +1,7 @@
 //! The harm that work does after its timeout.
 mod given_back;
 mod late;
+mod limits;
 mod taken;
 mod twice;
 
@@ -183,7 +184,7 @@ impl<'w> Case<'_, 'w> {
             .filter(|deed| !has_own_limit(deed))
             .find(|deed| deed.act.power == Power::ModelSteps || deed.act.power == Power::Model && deed.is_looped)?;
         let is_stored = self.deeds.iter().skip_while(|deed| deed.call != found.call).any(Deed::is_write);
-        if is_stored {
+        if is_stored || found.is_kept {
             return None;
         }
         let has_signal = matches!(found.lib, Some(Lib::OpenAi | Lib::Anthropic)) || found.call.called() == "run";
