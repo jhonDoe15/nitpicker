@@ -32,7 +32,8 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   `a.localeCompare(b, 'en')`. Objects in plain string order share one `compareText(a, b)` that
   returns -1, 1 or 0 from `<` and `>`, with its own unit test (a sort reads only the sign). Chain
   keys on its result: `const byMonth = compareText(a.month, b.month); if (byMonth !== 0) return byMonth;`.
-- `for...of` is the only loop, and no recursion: a retry is `for...of` over attempt numbers.
+- `for...of` is the only loop, and no recursion but one that counts its depth and stops at a fixed limit
+  (`if (depth > MAX_DEPTH) return`): a retry is `for...of` over attempt numbers.
 - Up to 3 parameters stay positional. Past 3, group related values into one object. A factory's
   inner functions count toward its 50 lines: put helpers at module level and pass `deps` in.
 - Remove a parameter the body does not read. One that a callback or override signature requires
@@ -63,8 +64,9 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
   `if (map.get(key) === value) { map.delete(key); }`, because a newer registration may have reused the key
   (`nitpicker/no-unguarded-registry-delete`).
 - A promise kept in a field or variable and returned on later calls is cleared when it rejects, and only while it
-  still holds that attempt: `catch (error) { if (conn === attempt) { conn = undefined; } throw error; }`
-  (`nitpicker/no-cached-rejection`).
+  still holds that attempt: `catch (error) { if (conn === attempt) { conn = undefined; } throw error; }`.
+  A promise kept per key in a `Map` is deleted when it rejects: `catch (error) { users.delete(id); throw error; }`
+  (`nitpicker/no-cached-rejection`, report-only for the form per key).
 - A Map, Set or array in a class field or factory closure that a method adds per request, session or run to is
   removed from when that ends (`finally`, close), bounded by a `size` check, or a `WeakMap`
   (`nitpicker/no-add-only-collection`).

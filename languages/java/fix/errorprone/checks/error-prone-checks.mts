@@ -15,14 +15,6 @@ export function ruleOf(check: string): RuleRef {
   return { tool: ERROR_PRONE_TOOL, rule: check };
 }
 
-export function isSafeCheck(check: string): boolean {
-  return SAFE.has(check);
-}
-
-export function isReviewCheck(check: string): boolean {
-  return REVIEW.has(check);
-}
-
 function ownSelected(selectedRules: readonly string[]): string[] {
   const names = new Set(selectedRules);
   return OWN_CHECKS.map(({ check }) => check).filter((check) => {

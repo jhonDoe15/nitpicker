@@ -56,14 +56,6 @@ function readModule(moduleDir: string, options: ReportOptions): ModuleFindings {
   return { findings: findingsOf(fieldOf(read, 'findings')), imports: fieldOf(read, 'imports') };
 }
 
-export function readModuleFindings(
-  projectRoot: string,
-  moduleDirs: readonly string[],
-  options: ReportOptions,
-): JavaFinding[] {
-  return readModuleReport(projectRoot, moduleDirs, options).findings;
-}
-
 function withReactorFormat(
   findings: readonly JavaFinding[],
   moduleDirs: readonly string[],

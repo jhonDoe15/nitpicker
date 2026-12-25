@@ -9,6 +9,7 @@ import { typescriptApi } from '../../typed/typescript-program.mts';
 import { spawnCollected } from '../oxlint-process.mts';
 import { collectorSettings } from './collector-settings.mts';
 import { CODE_FILE } from '../../../../../shared/patterns/file-patterns.mts';
+import { decodedText } from '../../../../../shared/source-text/encoding/marked-text.mts';
 
 const MAX_LISTING_BYTES = 256 * 1024 * 1024;
 
@@ -69,7 +70,7 @@ export function globalDeclarationFiles({ files, libraryDirectory }: ProgramListi
 }
 
 function declaresGlobals(ts: typeof TypeScript, file: string): boolean {
-  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
+  const source = ts.createSourceFile(file, decodedText(readFileSync(file)), ts.ScriptTarget.Latest);
   if (!ts.isExternalModule(source)) {
     return true;
   }

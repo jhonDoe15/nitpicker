@@ -135,7 +135,7 @@ def growth_of(use, parents):
     return None
 
 
-def shrinks(use, parents):
+def shrinks(use):
     if isinstance(use, ast.Subscript):
         return isinstance(use.ctx, ast.Del)
     return use.attr in SHRINKS
@@ -164,7 +164,7 @@ def reads_back(uses, growth_node, key, parents):
 def growing_cache(owner, declaration, matches, context):
     parents = context.parents
     uses, escapes = classify(owner, declaration, matches, parents)
-    if escapes or not uses or any(shrinks(use, parents) for use in uses):
+    if escapes or not uses or any(shrinks(use) for use in uses):
         return []
     found = []
     for use in uses:

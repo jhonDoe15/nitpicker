@@ -2,8 +2,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   enablingFlags,
-  isReviewCheck,
-  isSafeCheck,
   LEFT_OUT_CHECKS,
   patchChecks,
   REVIEW_CHECKS,
@@ -55,7 +53,7 @@ describe('the Error Prone fix lists', () => {
     ['ClassCanBeStatic', false, true],
     ['MissingDefault', false, false],
   ])('tells %s apart by list: safe %s, review %s', (check, safe, review) => {
-    expect([isSafeCheck(check), isReviewCheck(check)]).toEqual([safe, review]);
+    expect([SAFE_CHECKS.includes(check), REVIEW_CHECKS.includes(check)]).toEqual([safe, review]);
   });
 });
 

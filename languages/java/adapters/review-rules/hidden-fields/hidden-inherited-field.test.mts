@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { PROJECT, useTempProjects } from '../test-support/temp-projects.mts';
 import { parseSource } from '../max-value-sums/source/source-file.mts';
 import { kindAt, lineAt, openerAt, partnerAt, textAt } from './own-regions.mts';
-import { readHiddenInheritedFieldFindings } from './hidden-inherited-field.mts';
+import { hiddenInheritedFieldsIn } from './hidden-inherited-field.mts';
+import { mainSourceTypes } from '../type-declarations/declarations.mts';
 
 const projectWith = useTempProjects('nitpicker-hidden-inherited-');
 
@@ -18,10 +19,12 @@ function scan(files: Readonly<Record<string, string>>) {
       return [`src/main/java/${pkg.replaceAll('.', '/')}/${name}.java`, `${body}\n`];
     }),
   );
-  return readHiddenInheritedFieldFindings(projectWith(sources), {
-    projects: [PROJECT],
-    kotlin: false,
-  });
+  return hiddenInheritedFieldsIn(
+    mainSourceTypes(projectWith(sources), {
+      projects: [PROJECT],
+      kotlin: false,
+    }),
+  );
 }
 
 function lines(files: Readonly<Record<string, string>>): [string, number, string][] {
@@ -278,9 +281,9 @@ class Child<V extends Comparable<V>> extends a.Base<V> {
       'src/main/kotlin/shop/Child.kt':
         'package shop\nclass Child : Base() {\n  fun grow(): Int { val size = 2; return size + this.size }\n}\n',
     });
-    expect(readHiddenInheritedFieldFindings(root, { projects: [PROJECT], kotlin: true })).toEqual(
-      [],
-    );
+    expect(
+      hiddenInheritedFieldsIn(mainSourceTypes(root, { projects: [PROJECT], kotlin: true })),
+    ).toEqual([]);
   });
 
   it('reports array, varargs and grouped lambda parameters, and skips nested and anonymous bodies', () => {

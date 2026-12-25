@@ -6,7 +6,7 @@ import { temporaryTrees } from '../../test-support/temporary-trees.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
 import { familyTasks, spotbugsTask } from './maven-module.mts';
 import { buildAndTest } from '../quick/maven-test-phase.mts';
-import { type ModuleDescription, reactorModules } from '../typed/module-description.mts';
+import { type ModuleDescription, reactorModules } from '../test-support/module-description.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 

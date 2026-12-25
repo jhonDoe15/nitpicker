@@ -33,7 +33,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   `a.localeCompare(b, 'en')`. Objects in plain string order share one `compareText(a, b)` that
   returns -1, 1 or 0 from `<` and `>`, with its own unit test (a sort reads only the sign). Chain
   keys on its result: `const byMonth = compareText(a.month, b.month); if (byMonth !== 0) return byMonth;`.
-- `for...of` is the only loop, and no recursion: a retry is `for...of` over attempt numbers.
+- `for...of` is the only loop, and no recursion but one that counts its depth and stops at a fixed limit
+  (`if (depth > MAX_DEPTH) return`): a retry is `for...of` over attempt numbers.
 - Up to 3 parameters stay positional. Past 3, group related values into one object. A factory's
   inner functions count toward its 50 lines: put helpers at module level and pass `deps` in.
 - Remove a parameter the body does not read. One that a callback or override signature requires

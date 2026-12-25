@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES, messageFields } from '../../../../shared/policy.mts';
 import { exceptionText } from '../../../../shared/rules/exceptions.mts';
-import { jvmReuseFacts, readJvmReuseFindings } from './jvm-reuse-facts.mts';
+import { jvmReuseFacts } from './jvm-reuse-facts.mts';
 import {
   createReuseProjects,
   JAVA_ROOT,
   KOTLIN_ROOT,
   SINGLE_PROJECT,
 } from './test-support/reuse-projects.mts';
+import { readJvmReuse } from './test-support/whole-reuse.mts';
 
 const PRODUCTION = 'production';
 
@@ -37,9 +38,9 @@ function featureClass(feature: string, name: string, uses = 'Money.cents()') {
 
 function sharedUsage(
   files: Record<string, string>,
-  options: Omit<Parameters<typeof readJvmReuseFindings>[1], 'projects'> = {},
+  options: Omit<Parameters<typeof readJvmReuse>[1], 'projects'> = {},
 ) {
-  return readJvmReuseFindings(project(files), { projects: SINGLE, ...options }).filter(
+  return readJvmReuse(project(files), { projects: SINGLE, ...options }).findings.filter(
     ({ rule }) => rule === RULE,
   );
 }
@@ -185,8 +186,8 @@ const ALIASED_BILLING = {
 };
 
 function bypasses(files: Record<string, string>) {
-  return readJvmReuseFindings(project(files), { projects: SINGLE, kotlin: true })
-    .filter(({ rule }) => rule === BYPASS)
+  return readJvmReuse(project(files), { projects: SINGLE, kotlin: true })
+    .findings.filter(({ rule }) => rule === BYPASS)
     .map(({ tool, path: file, identity, allowedForm }) => [tool, file, identity, allowedForm]);
 }
 

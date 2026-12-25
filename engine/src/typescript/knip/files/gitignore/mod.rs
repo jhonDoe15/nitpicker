@@ -168,7 +168,7 @@ fn git_dir(cwd: &str) -> Option<String> {
         return Some(git);
     }
     if is_file(&git) {
-        let text = std::fs::read_to_string(&git).ok()?;
+        let text = crate::engine::encoding::read_typescript(&git).ok()?;
         let target = js_trim(&text).strip_prefix("gitdir:")?.trim_start_matches(is_js_space);
         if target.is_empty() || target.contains(['\n', '\r', '\u{2028}', '\u{2029}']) {
             return None;

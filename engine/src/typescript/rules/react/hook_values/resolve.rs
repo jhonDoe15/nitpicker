@@ -107,7 +107,7 @@ fn from_file(module: Module, source: &str, name: &str, want: &Want, depth: usize
     if !seen.insert((path.clone(), name.to_string())) {
         return None;
     }
-    let Ok(text) = std::fs::read_to_string(&file) else {
+    let Ok(text) = crate::engine::encoding::read_typescript(&file) else {
         note_unread(&file);
         return None;
     };

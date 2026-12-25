@@ -274,12 +274,6 @@ impl<'m, 'a, 't> Ctx<'m, 'a, 't> {
             .unwrap_or_default()
     }
 
-    pub fn annotated(&self, owner: u32, name: &str) -> bool {
-        self.annotations(owner)
-            .into_iter()
-            .any(|annotation| self.type_is_exactly(annotation, name))
-    }
-
     /// The methods and other members a type declares directly.
     pub fn declarations(&self, declaration: u32, name: &'static str) -> Vec<u32> {
         let Some(body) = self

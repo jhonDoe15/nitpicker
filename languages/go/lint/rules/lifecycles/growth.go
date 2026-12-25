@@ -4,8 +4,10 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
 
+	"github.com/jhonDoe15/nitpicker/languages/go/lint/rules/lifecycles/lifespan"
 	"github.com/jhonDoe15/nitpicker/languages/go/lint/rules/support"
 	"golang.org/x/tools/go/analysis"
 )
@@ -13,7 +15,7 @@ import (
 var growthAnalyzer = &analysis.Analyzer{
 	Name:     "map_only_grows",
 	Doc:      "reports a map field of a shared struct that is written to and never deleted from",
-	Requires: support.Requires,
+	Requires: append(slices.Clone(support.Requires), lifespan.WaitsAnalyzer),
 	Run:      runGrowth,
 }
 
@@ -39,8 +41,12 @@ func runGrowth(pass *analysis.Pass) (any, error) {
 		}
 		collect(pass, declaration, shared, writes, removed, loaders)
 	}
+	if len(writes) == 0 {
+		return nil, nil
+	}
+	endsWithRun := lifespan.EndsWithRun(pass)
 	for field, found := range writes {
-		if !removed[field] {
+		if !removed[field] && !(endsWithRun && !lifespan.InPackageVariable(pass, field)) {
 			pass.Reportf(field.Pos(), growthMessage, field.Name(), found.writer+"()")
 		}
 	}
@@ -167,10 +173,11 @@ func collect(pass *analysis.Pass, declaration *ast.FuncDecl, shared map[*types.V
 		}
 		return fieldOf(pass, expression, shared)
 	}
+	creating := lifespan.WhileCreating(pass, declaration.Body)
 	skipped := hasPrefix(name, startupPrefixes) || loaders[name]
 	write := func(target ast.Expr) {
 		index, ok := target.(*ast.IndexExpr)
-		if !ok {
+		if !ok || creating[index] {
 			return
 		}
 		if field := resolve(index.X); field != nil && !skipped && !literalKey(pass, index.Index) {

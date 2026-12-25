@@ -5,8 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { validateConfig } from '../../../../core/configuration/validate.mts';
 import { loadConfig } from '../../../../core/configuration/config.mts';
 import { detectJavaBuild, describeJavaBuild } from '../../catalog/java-build.mts';
-import { configureJavaAnalyzer, parseJavaRunnerArguments } from '../../adapters/java-policy.mts';
+import { parseJavaRunnerArguments, JAVA_CONFIGURATION } from '../../adapters/java-policy.mts';
 import { validateJavaBuildSetting } from '../../catalog/settings/build-tool-setting.mts';
+import { configureRunnerAnalyzer } from '../../../../core/tooling/runner-language/configure/configure-runner.mts';
 
 const roots: string[] = [];
 
@@ -44,9 +45,13 @@ describe('java.analyzeGeneratedSources', () => {
       configurationHash: 'hash',
       createInvocation: () => ({ args: [] }),
     };
-    const { args } = configureJavaAnalyzer(base, {
-      java: { analyzeGeneratedSources: true },
-    }).createInvocation({ projectRoot: '.', toolRoot: '.' });
+    const { args } = configureRunnerAnalyzer(
+      base,
+      {
+        java: { analyzeGeneratedSources: true },
+      },
+      JAVA_CONFIGURATION,
+    ).createInvocation({ projectRoot: '.', toolRoot: '.' });
 
     expect(args.slice(0, 2)).toEqual(['--analyze-generated-sources', 'true']);
   });
@@ -75,9 +80,13 @@ describe('java.neverReturns', () => {
       createInvocation: () => ({ args: [] }),
     };
     const names = ['com.example.web.Responses.fail'];
-    const { args } = configureJavaAnalyzer(base, {
-      java: { analyzeGeneratedSources: false, neverReturns: names },
-    }).createInvocation({ projectRoot: '.', toolRoot: '.' });
+    const { args } = configureRunnerAnalyzer(
+      base,
+      {
+        java: { analyzeGeneratedSources: false, neverReturns: names },
+      },
+      JAVA_CONFIGURATION,
+    ).createInvocation({ projectRoot: '.', toolRoot: '.' });
 
     expect(
       parseJavaRunnerArguments(['--project-root', '.', ...args]).policy['neverReturns'],
@@ -155,10 +164,18 @@ describe('java.buildTool', () => {
       configurationHash: 'hash',
       createInvocation: () => ({ args: [] }),
     };
-    const plain = configureJavaAnalyzer(base, { java: { analyzeGeneratedSources: false } });
-    const pinned = configureJavaAnalyzer(base, {
-      java: { buildTool: 'maven', analyzeGeneratedSources: false },
-    });
+    const plain = configureRunnerAnalyzer(
+      base,
+      { java: { analyzeGeneratedSources: false } },
+      JAVA_CONFIGURATION,
+    );
+    const pinned = configureRunnerAnalyzer(
+      base,
+      {
+        java: { buildTool: 'maven', analyzeGeneratedSources: false },
+      },
+      JAVA_CONFIGURATION,
+    );
     const { args } = pinned.createInvocation({ projectRoot: '.', toolRoot: '.' });
 
     expect(args.slice(0, 2)).toEqual(['--build-tool', 'maven']);

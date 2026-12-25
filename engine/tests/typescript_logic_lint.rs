@@ -7,7 +7,7 @@ use std::process::Command;
 type Row = Vec<serde_json::Value>;
 
 const RULES: &str = "cognitive-complexity,no-self-recursion";
-const FILES: [&str; 4] = ["complexity.ts", "features/billing/domain/totals.ts", "line-separators.ts", "recursion.ts"];
+const FILES: [&str; 5] = ["bounded.ts", "complexity.ts", "features/billing/domain/totals.ts", "line-separators.ts", "recursion.ts"];
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));

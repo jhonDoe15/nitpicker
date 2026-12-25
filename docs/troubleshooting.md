@@ -757,7 +757,7 @@ environment. The environment its detection picked does not exist yet, or its man
 `pipenv install --dev`, `hatch env create`, or `python -m venv .venv`), in CI before nitpicker runs.
 Or point nitpicker at an environment with `python.environment` in `nitpicker.config.json`: `uv`, `poetry`,
 `pipenv`, `hatch`, `conda`, `path` (the tools on the `PATH`), or a virtualenv directory. See
-[the project's own environment](python-preset.md#the-projects-own-environment).
+[the project's own environment](python-preset/the-projects-own-environment.md).
 
 ### A Python tool is missing
 
@@ -829,7 +829,7 @@ files outside the source roots fail there while they pass in a normal run.
 sources under `also_copy` in `[tool.mutmut]` of `pyproject.toml`. If mutation testing is not wanted,
 set `"disable": ["mutation"]`. On native Windows mutmut does not run; see
 [Windows and WSL](#windows-and-wsl). See also
-[mutation testing for Python](python-preset.md#slice-6-mutation-testing).
+[mutation testing for Python](python-preset/slice-6-mutation-testing.md).
 
 ## Go
 
@@ -1126,7 +1126,7 @@ it), add a `jdkHome` entry in `~/.m2/toolchains.xml`, or install it with SDKMAN 
 
 **Symptom.** A Maven or Gradle run with several modules prints `nitpicker: Java tools run in separate JVMs per module (tool hosting is off: ...)`, or a Java tool reports something a run on one module does not, or `java` processes named `nitpicker.host.ToolHost` stay after a crashed run.
 
-**Cause.** Maven runs with two or more modules, and Gradle runs with three or more projects, keep one resident JVM per tool (see [Shared tool JVMs on Maven](internals/presets/java.md#shared-tool-jvms-on-maven)). The first line is only a notice: the run went on with a JVM per tool and module, which is slower, not different. A tool whose static state leaks between modules, or a sandbox that blocks Unix sockets, can make the hosted result differ.
+**Cause.** Maven runs with two or more modules, and Gradle runs with three or more projects, keep resident JVMs, one per tool and a few for detekt and the Kotlin compiler (see [Shared tool JVMs on Maven](internals/presets/java.md#shared-tool-jvms-on-maven)). The first line is only a notice: the run went on with a JVM per tool and module, which is slower, not different. A tool whose static state leaks between modules, or a sandbox that blocks Unix sockets, can make the hosted result differ.
 
 **Fix.** Set `NITPICKER_NO_TOOL_HOSTS=1` to turn hosting off; the results are those of a separate JVM per tool and module. Set `NITPICKER_TOOL_HOSTS_TRACE=<file>` to see which jobs ran hosted. Report a difference with the trace and the tool's name. A host exits by itself when the run that started it is gone; if one remains, kill it by its process id.
 

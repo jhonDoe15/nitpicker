@@ -115,7 +115,7 @@ def node_fix(source, context, item, fixer):
     return None, str(last or "no matching syntax node")
 
 
-def file_fix(source, context, item):
+def file_fix(context, item):
     name = os.path.basename(item["path"])
     if item["subject"] not in {name, f"{name} (unittest)"}:
         refuse("the file is left out of collection for another reason")
@@ -137,7 +137,7 @@ def rule_fixes(project, sources, findings):
         edits, reason = None, None
         try:
             if item["rule"] == UNCOLLECTED:
-                edits, reason = file_fix(source, context, item)
+                edits, reason = file_fix(context, item)
             else:
                 edits, reason = node_fix(
                     source, context, item, NODE_FIXES[item["rule"]]

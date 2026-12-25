@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exceptionHint } from '../typed/shared-readers.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { goFactFindings } from './go-fact-findings.mts';
 import { goFacts } from './go-facts.mts';
 import { reportDefinition, reportFile, reportUsage } from '../test-support/go-report-fixtures.mts';

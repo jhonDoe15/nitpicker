@@ -122,7 +122,7 @@ impl<'r> Eval<'r, '_> {
     where
         'r: 'p,
     {
-        let mut test = |candidate: Node, env: &mut Env<'p>| inner.is_none_or(|inner| self.matches(inner, candidate, env));
+        let test = |candidate: Node, env: &mut Env<'p>| inner.is_none_or(|inner| self.matches(inner, candidate, env));
         match (relation, field) {
             (Relation::Has, Some(field)) => in_field(node, field).into_iter().any(|child| test(child, env)),
             (Relation::Has, None) => match stop {

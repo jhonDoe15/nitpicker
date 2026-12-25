@@ -4,7 +4,7 @@ use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{parent, unparenthesized};
 use crate::java::types::identity::compares_identity;
-use crate::java::types::model::{OBJECT, Type, flag};
+use crate::java::types::model::{OBJECT, Type};
 use tree_sitter::Node;
 
 pub fn operator<'t>(binary: Node<'t>) -> Option<Node<'t>> {

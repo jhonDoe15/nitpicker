@@ -15,15 +15,15 @@ const CODE = /\.(?:java|kt|groovy|scala)$/u;
 const PUT_TOGETHER = /"([\w$.]+\.)(?:"\s*\+|%|\{|\$)/gu;
 const SEPARATOR = /[./$]/u;
 
-type Named = { readonly names: readonly string[] };
-type Texts = {
+export type Named = { readonly names: readonly string[] };
+export type Texts = {
   readonly files: ReadonlyMap<string, readonly ProjectText[]>;
   readonly spelled: ReadonlySet<string>;
   readonly packages: ReadonlySet<string>;
   readonly prefixes: readonly string[];
 };
 
-function namesIn(text: string): string[] {
+export function namesIn(text: string): string[] {
   return wordsIn(text).flatMap((word) => [word, ...(word.includes('$') ? word.split('$') : [])]);
 }
 
@@ -92,7 +92,7 @@ function lineStart(code: string, line: number): number {
     .join('\n').length;
 }
 
-function mentions(code: string, name: string): number {
+export function mentions(code: string, name: string): number {
   return wordsIn(code).filter((word) => word === name).length;
 }
 
@@ -119,7 +119,7 @@ function filesOnlyOf(group: readonly Declaration[]): ReadonlySet<string> {
   );
 }
 
-function isNamedOutsideCode(
+export function isNamedOutsideCode(
   { spelled, packages, prefixes }: Texts,
   { packageName, simpleName }: Pick<Declaration, 'packageName' | 'simpleName'>,
 ): boolean {
@@ -143,7 +143,7 @@ function isNamedIn(texts: Texts, group: readonly Declaration[]): boolean {
   });
 }
 
-function unnamed<Candidate extends Named>(
+export function unnamed<Candidate extends Named>(
   candidates: readonly Candidate[],
   { projectRoot, texts }: { readonly projectRoot: string; readonly texts: readonly ProjectText[] },
   isNamed: (texts: Texts, candidate: Candidate) => boolean,

@@ -2,7 +2,7 @@
 use crate::typescript::rules::react::names::{
     function_label, is_component_name, is_hook_name, is_server_file, unwrapped,
 };
-use crate::typescript::rules::react::{defs_of, enclosing_function, member_name, name_of, own_nodes, string_of};
+use crate::typescript::rules::react::{defs_of, enclosing_function, name_of, own_nodes, string_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;

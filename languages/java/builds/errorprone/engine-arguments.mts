@@ -151,13 +151,6 @@ export function ownPackages(classDirectories: readonly string[]): string[] {
   return sorted.filter((name) => !sorted.some((other) => name.startsWith(`${other}.`)));
 }
 
-export function withProjectFlags(text: string, flags: readonly string[]): string {
-  const lines = text.split('\n');
-  const separator = lines.indexOf(SOURCES);
-  const added = flags.map((flag) => `${PROJECT_FLAG}${flag}`);
-  return [...lines.slice(0, separator), ...added, ...lines.slice(separator)].join('\n');
-}
-
 export function writeRunFile(
   file: string,
   checks: readonly string[],

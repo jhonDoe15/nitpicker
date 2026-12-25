@@ -203,7 +203,7 @@ fn names_only(config: &Map<String, Value>, folder: &Path, ambient: &Ambient) -> 
 /// The package's program without the ambient files that change nothing in it, or none when the config has to be opened
 /// as it is. An error means the compiler no longer answers.
 pub(super) fn narrowed(server: &mut Server, compiler: &Path, project: &str, ambient: &Ambient) -> Result<Option<Opened>, String> {
-    let read = std::fs::read_to_string(project).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
+    let read = crate::engine::encoding::read_typescript(project).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
     let (Some(Value::Object(config)), Some(folder)) = (read, Path::new(project).parent()) else { return Ok(None) };
     let Some(written) = graph_config(&config, folder, ambient) else { return Ok(None) };
     if !names_only(&config, folder, ambient) {
