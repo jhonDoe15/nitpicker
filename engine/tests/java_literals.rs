@@ -13,7 +13,6 @@ fn folder(name: &str, sources: &[(&str, &str)]) -> PathBuf {
 
 fn engine(folder: &Path, rules: &str) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["--format", "legacy"]);
     command.arg(folder).args(["--rules", rules]);
     command
 }
@@ -52,11 +51,12 @@ fn literals_java_rejects_break_the_file() {
     let _ = std::fs::remove_dir_all(&folder);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
-    let mut broken: Vec<String> = report["syntaxErrorFiles"]
+    let mut broken: Vec<String> = report["handBacks"]
         .as_array()
         .expect("files")
         .iter()
-        .map(|file| Path::new(file.as_str().expect("file")).file_stem().expect("name").to_string_lossy().into_owned())
+        .filter(|handed| handed["reason"] == "unparsed")
+        .map(|handed| Path::new(handed["file"].as_str().expect("file")).file_stem().expect("name").to_string_lossy().into_owned())
         .collect();
     broken.sort();
     let mut wanted: Vec<&str> = sources.iter().map(|(name, _)| *name).filter(|name| !["Valid", "MultiCatch", "CatchComment", "StringMultiU", "EscapedCommentEnd", "EscapedSeparators"].contains(name)).collect();
@@ -78,7 +78,7 @@ fn literal_attributes_match_pmd() {
     let output = engine(&folder, "_PmdTree").arg("--debug").arg(format!("tree-out={}", out.display())).output().expect("engine runs");
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
-    assert_eq!(report["syntaxErrorFiles"].as_array().map(Vec::len), Some(0));
+    assert_eq!(report["handBacks"].as_array().map(Vec::len), Some(0));
     let dumped: String =
         std::fs::read_dir(&out).expect("dump").map(|entry| std::fs::read_to_string(entry.expect("file").path()).expect("text")).collect();
     let _ = std::fs::remove_dir_all(&folder);

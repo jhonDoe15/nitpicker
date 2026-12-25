@@ -1,5 +1,6 @@
 //! Which refusals `no-send-without-return` reports: a function has given its final answer and still reaches work that
 //! was meant for the other requests. `send_without_return/mod.rs` explains the format of the cases.
+mod lint_rows;
 mod send_without_return;
 
 use send_without_return::findings;

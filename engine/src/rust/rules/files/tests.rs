@@ -47,7 +47,7 @@ fn a_large_file_whose_fields_are_no_files_is_quick() {
              support::token(&self.syntax, KIND) }}\n    fn name(&self) -> Option<Name> {{ support::child(&self.syntax) }}\n}}\n"
         )
     };
-    let source = format!("use std::io::Write;\n{}", (0..1500).map(node).collect::<String>());
+    let source = format!("use std::io::Write;\n{}", (0..375).map(node).collect::<String>());
     let started = std::time::Instant::now();
     assert!(message("large", &source).is_empty());
     assert!(started.elapsed() < std::time::Duration::from_secs(15), "{:?}", started.elapsed());

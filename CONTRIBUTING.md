@@ -341,15 +341,16 @@ shipped binaries are built with the `dist` profile of `engine/Cargo.toml` (thin 
 because fat LTO takes about three times as long. That workflow compiles each binary twice, the second time with a
 recording of the busy code (see [the engine's speed rules](engine/README.md#speed-rules-for-engine-code)).
 
-`npm run check` runs the full test suite with coverage, recording its results in
+`npm run check` first checks the engine for compiler warnings (`cargo check` with the workflow's `-D warnings`),
+then runs the full test suite with coverage, recording its results in
 `reports/test-results`, and then the self-gate (nitpicker checks your change against the remote's
 default branch), which reads coverage and CRAP from those results instead of running the suite
 again ([Test results recorded by your test jobs](docs/usage.md#test-results-recorded-by-your-test-jobs)).
-It fails if either fails. Arguments after `--` go to vitest, so `npm run check -- --shard=2/3` runs
-only what one CI test shard runs; the self-gate then runs with `--quick`, without coverage and CRAP.
+It fails if any of them fails. Arguments after `--` go to vitest, so `npm run check -- --shard=2/3` runs
+only what one CI test shard runs, without the engine check; the self-gate then runs with `--quick`, without coverage and CRAP.
 A plain `node core/cli.mts` without recorded results runs the whole suite on both the base and the
 head for coverage; use `npm run check`, or `--quick` for the fast checks alone. It needs Node.js 22.18 or newer (CI
-uses 24) and Java 21 for the structure-metrics test. It checks your working tree, uncommitted and
+uses 24), Java 21 for the structure-metrics test, and for `npm run check` the Rust toolchain named above. It checks your working tree, uncommitted and
 untracked files included, while CI checks the pull request merged into its target branch, so commit
 everything and merge or rebase on the latest `main` before the final run. A change to a language's
 end-to-end behaviour also needs that language's suite (`npm run test:java`, `test:kotlin` or
@@ -441,7 +442,8 @@ when `self-gate-tests` failed. Mutation testing stays off until it fits a CI bud
 Before a pull request merges into `integration`, `npm run check:coverage` checks its branch coverage
 and CRAP locally. It first fails when a file that `npm run gen:rules` or `npm run gen:checks` writes
 is out of date, so merge `integration` before you run it, and run it for a rule or workflow change in
-any file type. It then runs the tests in the folders of the changed source files, plus the changed tests, and
+any file type. When the change touches Rust code or a cargo file of the engine, it next fails on any compiler
+warning there, as the `engine` workflow does. It then runs the tests in the folders of the changed source files, plus the changed tests, and
 judges what the change adds or edits, which takes a minute or two on four cores. As in
 CI, an unrun line that adds no branch is not a finding. A branch that only other tests reach reads as
 uncovered: test it beside the code, in the cheapest layer that works, or name those test files after

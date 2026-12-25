@@ -6,7 +6,7 @@ fn rows(case: &str, rule: &str) -> Vec<(u64, String, String, u64)> {
     let out = std::env::temp_dir().join(format!("nitpicker-{case}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(root)
-        .args(["--format", "legacy", "--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only", rule, "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only", rule, "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");
@@ -17,15 +17,15 @@ fn rows(case: &str, rule: &str) -> Vec<(u64, String, String, u64)> {
     for finding in report["findings"].as_array().unwrap() {
         let file = Path::new(finding["file"].as_str().unwrap());
         assert_eq!(file.file_name().unwrap().to_str().unwrap(), format!("{case}.java"));
-        let label = finding["arguments"][0].as_str().unwrap();
-        assert_eq!(finding["symbol"], format!("function:{label}"));
-        assert_eq!(finding["arguments"], serde_json::json!([label]));
+        let label = finding["data"]["arguments"][0].as_str().unwrap();
+        assert_eq!(finding["data"]["symbol"], format!("function:{label}"));
+        assert_eq!(finding["data"]["arguments"], serde_json::json!([label]));
         assert_eq!(finding["rule"], rule);
         rows.push((
             finding["line"].as_u64().unwrap(),
             label.to_owned(),
             finding["message"].as_str().unwrap().to_owned(),
-            finding["priority"].as_u64().unwrap(),
+            finding["data"]["priority"].as_u64().unwrap(),
         ));
     }
     rows.sort();

@@ -6,7 +6,6 @@ fn locations(rule: &str, fixture: &str) -> Vec<String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-growth-{fixture}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(root.join("fixtures/own-rule-fp").join(fixture))
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)

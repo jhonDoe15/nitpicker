@@ -115,6 +115,9 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   A pull request into `integration` merges without a CI run of its own: run the focused local checks
   and, for a code, rule or workflow change, `npm run check:coverage` before it merges, and fix forward what the
   `integration` run finds.
+- A change to the Rust engine builds without compiler warnings before it merges: the `engine` workflow fails on any,
+  such as an unused import. `npm run check:coverage` and `npm run check` look for them. To run that check alone:
+  `npm run check:engine`.
 - Review before merging. A pull request that changes rule or other program logic gets two
   independent adversarial reviews: one tries to break it with real reproductions, the other checks
   it against these rules, compares the docs with the code, and looks at maintainability. A

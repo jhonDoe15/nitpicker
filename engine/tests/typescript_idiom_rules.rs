@@ -2,6 +2,7 @@
 //! files, fixes included. Each policy variant of `expected/typescript-idiom-rules.settings.tsv` lists every fixture
 //! with the settings the plugin computes for it (whether the file uses the `effect` library); the expected rows of
 //! each variant come from running the JavaScript rules with that variant's libraries on the fixture folder.
+mod lint_rows;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
@@ -43,10 +44,10 @@ fn idiom_rules_report_what_the_eslint_rules_report() {
     for (variant, lines) in variants {
         let list = std::env::temp_dir().join(format!("nitpicker-engine-idiom-rules-{variant}-{}.tsv", std::process::id()));
         std::fs::write(&list, lines.join("\n")).expect("list");
-        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+        let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
         let _ = std::fs::remove_file(&list);
         assert!(output.status.success());
-        let found: Vec<Row> = serde_json::from_slice::<Vec<Row>>(&output.stdout).expect("json").into_iter().map(trimmed).collect();
+        let found: Vec<Row> = lint_rows::rows(&output.stdout).into_iter().map(trimmed).collect();
         let wanted: Vec<Row> = expected[&variant].iter().cloned().map(trimmed).collect();
         assert_eq!(sorted(found), sorted(wanted), "variant {variant}");
     }

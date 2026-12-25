@@ -14,7 +14,6 @@ fn a_regular_expression_that_does_not_compile_hides_nothing() {
     std::fs::write(case.join("Broken.java"), source).expect("source");
     let out = case.join("out.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&case)
         .args(["--rules", "DM_BOOLEAN_CTOR", "--out"])
         .arg(&out)
