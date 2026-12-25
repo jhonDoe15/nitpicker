@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import {
-  plainTextRegexes as untypedPlainTextRegexes,
-  unquotedRegexValues as untypedUnquotedRegexValues,
-} from './regex-values.mts';
-
-const plainTextRegexes: Check<Subjected> = untypedPlainTextRegexes;
-const unquotedRegexValues: Check<Subjected> = untypedUnquotedRegexValues;
+import type { Check, Subjected } from '../typed/scan-shapes.mts';
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { plainTextRegexes, unquotedRegexValues } from './regex-values.mts';
 
 function found(check: Check<Subjected>, lines: string[]) {
   const source = `class Routes {\n${lines.map((line: string) => `    ${line}`).join('\n')}\n}\n`;

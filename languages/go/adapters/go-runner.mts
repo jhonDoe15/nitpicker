@@ -27,7 +27,7 @@ import type {
 } from './go-types.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
-  withTroubleshooting as untypedWithTroubleshooting,
+  withTroubleshooting,
 } from '../../../shared/messages/troubleshooting.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
 
@@ -42,9 +42,6 @@ type GoOptions = {
 
 const GO_OPTIONS = ['--go-settings', '--part', '--baseline-moves-file'];
 const PARTS = [GO_ANALYZER_NAME, GO_MUTATION_ANALYZER_NAME];
-
-const withTroubleshooting: (message: string, anchor: string | undefined) => string =
-  untypedWithTroubleshooting;
 
 const FIX_ANCHORS: ReadonlyMap<string, string> = new Map([
   ['go-missing', TROUBLESHOOTING_ANCHORS.goMissing],

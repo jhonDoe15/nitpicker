@@ -3,9 +3,9 @@ import {
   LOG_FORMAT_ARGUMENTS,
   LOG_EXCEPTION_FIRST,
 } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { literalAt, literalsIn, splitArguments } from '../kotlin-source.mts';
-import { templatePieces } from '../security/sql-values.mts';
+import { templatePieces } from '../security/sql-templates.mts';
 import {
   IDENTIFIER,
   declaredTypes,

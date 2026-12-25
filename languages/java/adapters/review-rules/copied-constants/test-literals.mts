@@ -1,6 +1,6 @@
 import { textAt } from '../../reuse/source/jvm-members.mts';
 import { lineAt } from '../max-value-sums/source/positions.mts';
-import { isTrivialValue as untypedIsTrivialValue } from '../../../../../shared/rules/copied-constants/copied-constants.mts';
+import { isTrivialValue } from '../../../../../shared/rules/copied-constants/copied-constants.mts';
 import type { Parsed, Token } from '../../reuse/jvm-reuse-types.mts';
 import type { Literal, TestLiteral } from './constant-types.mts';
 import { tokenValue } from './jvm-values.mts';
@@ -12,8 +12,6 @@ import {
   identifiersOf,
   methodScopes,
 } from './method-scopes.mts';
-
-const isTrivialValue: (value: Literal) => boolean = untypedIsTrivialValue;
 
 const STATEMENT_ENDS = new Set([';', '{', '}']);
 const VALUE_BEFORE = new Set([IDENTIFIER, 'number', 'string', 'char']);

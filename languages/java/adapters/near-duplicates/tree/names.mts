@@ -1,5 +1,5 @@
 import type { Node } from 'web-tree-sitter';
-import { depthFirst } from '../jvm-views.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
 import type { ClassScope, Names, ShapeNode, Unstable } from '../jvm-types.mts';
 import {
   annotatedRest,
@@ -198,6 +198,14 @@ export function nameNode(text: string, { bound, scope, file }: Names): ShapeNode
   const value = scope.fields.get(text) ?? file.imported.get(text) ?? text;
   const unstable: Unstable = scope.unstable.has(text) ? { unstable: true } : {};
   return { kind: 'name', children: [], binding: 'free', value, text, ...unstable };
+}
+
+const QUALIFIED_TYPE = /^(?!(?:this|super)\.)(?<root>[a-z]\w*)(?:\.[a-z][a-z\d_]*)+\.[A-Z]\w*$/u;
+
+export function qualifiedType(written: string, { bound, scope }: Names): string | undefined {
+  const name = written.replaceAll(/\s+/gu, '');
+  const root = QUALIFIED_TYPE.exec(name)?.groups?.['root'];
+  return root === undefined || bound.has(root) || scope.fields.has(root) ? undefined : name;
 }
 
 export function methodNode(

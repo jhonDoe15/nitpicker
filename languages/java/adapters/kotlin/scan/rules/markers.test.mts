@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scanKotlinSource } from '../typed/typed-scan.mts';
+import { scanKotlinSource } from '../kotlin-source.mts';
 import { foundRuleLines as found } from '../typed/test-support/scan-found.mts';
 import { annotationMarkers, commentedOutCode, generatedFile } from './markers.mts';
 

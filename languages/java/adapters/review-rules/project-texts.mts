@@ -1,14 +1,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import { ownFilesOf } from '../../builds/paths/module-path.mts';
-import {
-  blankComments as untypedBlankComments,
-  blankLiterals as untypedBlankLiterals,
-  pathInside as untypedPathInside,
-  sourceFilesUnder as untypedSourceFilesUnder,
-} from './java-sources.mts';
+import { blankComments, blankLiterals, pathInside, sourceFilesUnder } from './java-sources.mts';
 
 export type TextProject = {
   readonly qualifier: string;
@@ -24,20 +19,6 @@ export type ProjectText = {
   readonly code?: string;
   readonly named: string;
 };
-
-const projectFilesUnder: (
-  root: string,
-  options: {
-    readonly includeIgnored: boolean;
-    readonly skipDirectory: (directory: unknown, entry: { readonly name: string }) => boolean;
-  },
-) => string[] = untypedProjectFilesUnder;
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
-const blankComments: (text: string) => string = untypedBlankComments;
-const blankLiterals: (text: string) => string = untypedBlankLiterals;
-const pathInside: (base: string, relative: string) => string = untypedPathInside;
-const sourceFilesUnder: (root: string, extensions: readonly string[]) => string[] =
-  untypedSourceFilesUnder;
 
 const CODE_EXTENSIONS = new Set(['.java', '.kt']);
 export const BINARY_EXTENSIONS: ReadonlySet<string> = new Set([
@@ -145,9 +126,9 @@ export function testRootsOf(
 }
 
 function mainFiles(projectRoot: string, project: TextProject): string[] {
-  const tests = testRootsOf(project);
+  const ownFiles = ownFilesOf(projectRoot, testRootsOf(project));
   return [...project.sourceRoots, ...project.kotlinSourceRoots].flatMap((root) =>
-    filesUnder(pathInside(projectRoot, root)).filter(ownFilesOf(projectRoot, root, tests)),
+    filesUnder(pathInside(projectRoot, root)).filter(ownFiles(root)),
   );
 }
 

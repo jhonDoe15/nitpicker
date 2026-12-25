@@ -1,6 +1,6 @@
 import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import type { Node } from 'web-tree-sitter';
-import { depthFirst } from '../jvm-views.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
 import { addToGroup } from '../../../../../shared/lists/lists.mts';
 import { switchOf, type Arm, type Switch } from './switch-arms.mts';
 import type { Grammar, ShorterFix } from './shorter-fixes.mts';

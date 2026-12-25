@@ -25,10 +25,9 @@ import { applyRuleMessages } from '../messages/rule-messages.mts';
 import { readSarifReport } from '../adapters/reporting/sarif/sarif-reports.mts';
 import { readPmdReport } from '../adapters/reporting/sarif/engine/pmd-engine-findings.mts';
 import { readGuardFindings } from './index.mts';
-import { coveredByCpd } from './cpd-duplicates.mts';
+import { coveredByCpd, readCpdFindings } from './cpd-duplicates.mts';
 import { readCouplingFindings } from '../adapters/metrics/java-coupling.mts';
 import { readErrorProneFindings } from '../adapters/errorprone/java-errorprone.mts';
-import { readCpdFindings } from './cpd-duplicates.mts';
 import { readLintFindings } from './javac-lint.mts';
 import { exceptionHint } from '../../../shared/rules/exceptions.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../shared/values/readers.mts';
@@ -47,12 +46,11 @@ type GuardRow = {
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const fixtures = path.join(import.meta.dirname, '..', 'adapters', 'fixtures');
-const untypedHint: (rule: string, file: string) => string = exceptionHint;
 
 function optionalGetMessage(file: string): string {
   return (
     'Use orElseThrow(), orElse(...), map or ifPresent instead of Optional.get(). ' +
-    untypedHint('pmd/OptionalGet', file)
+    exceptionHint('pmd/OptionalGet', file)
   );
 }
 

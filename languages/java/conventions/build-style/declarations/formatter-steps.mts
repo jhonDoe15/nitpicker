@@ -4,15 +4,13 @@ type StepCall = { name: string; argument: string };
 export type FormatterStep = { name: string; version: string; chain: StepCall[] };
 type Brackets = readonly [string, string];
 
-const balancedEndOf: (text: string, open: number, brackets: Brackets) => number = balancedEnd;
-
 const SPOTLESS = /\bspotless\s*\{/gu;
 const JAVA_BLOCK = /\bjava\s*\{/gu;
 const STEP = /\b(palantirJavaFormat|googleJavaFormat)\s*\(/giu;
 const CHAIN_CALL = /^\s*\.\s*(\w+)\s*\(/u;
 
 function closing(text: string, open: number, brackets: Brackets): number {
-  return Math.min(balancedEndOf(text, open, brackets), text.length - 1);
+  return Math.min(balancedEnd(text, open, brackets), text.length - 1);
 }
 
 function blocksAfter(text: string, pattern: RegExp): string[] {

@@ -1,9 +1,6 @@
-import { jscpdVersion as untypedJscpdVersion } from '../../../../../core/tooling/jscpd/run-jscpd.mts';
-import { linkSentence as untypedLinkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
+import { jscpdVersion as jscpdVersionText } from '../../../../../core/tooling/jscpd/run-jscpd.mts';
+import { linkSentence as linkSentenceText } from '../../../../../shared/messages/test-support/link-sentence.mts';
 import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
-
-const jscpdVersionText: () => unknown = untypedJscpdVersion;
-const linkSentenceText: (key: string) => unknown = untypedLinkSentence;
 
 export function jscpdVersion(): string {
   return textOf(jscpdVersionText());
@@ -21,8 +18,6 @@ export function runsOf(json: string): readonly unknown[] {
 export function testsRanOf(json: string): unknown {
   return fieldOf(parseJson(json), 'testsRan');
 }
-
-export { probe } from '../../execution/processes/python-process.mts';
 
 export function launchEnv(context: Readonly<Record<string, unknown>>, tool: string): unknown {
   const launcher = fieldOf(context, 'launcher');

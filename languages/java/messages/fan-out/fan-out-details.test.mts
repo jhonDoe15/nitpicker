@@ -164,7 +164,7 @@ function rulesetText(): string {
 
 const SHARED = [
   ['$clientTypes', '$permit'],
-  ['$sizes', '$mappers'],
+  ['$sizes', '$views'],
   ['$collection', '$growing'],
 ];
 

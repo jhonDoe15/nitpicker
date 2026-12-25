@@ -2,14 +2,12 @@ import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { kotlinDesignBundle, validateFacts } from '../test-support/views/kotlin-e2e-views.mts';
+import { kotlinDesignBundle } from '../test-support/views/kotlin-e2e-views.mts';
+import { validateFacts } from '../../../../../shared/rules/facts/schema.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { DEEP_CHAIN } from '../../test-support/kotlin/kotlin-metrics-sources.mts';
-import {
-  prepareCompiler,
-  runPsiProgram,
-  writeSources,
-} from '../test-support/views/kotlin-psi-views.mts';
+import { prepareCompiler, writeSources } from '../../test-support/kotlin/kotlin-psi-program.mts';
+import { runPsiProgram } from '../test-support/views/kotlin-psi-views.mts';
 import type { PsiCompiler } from '../test-support/views/kotlin-psi-views.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
 

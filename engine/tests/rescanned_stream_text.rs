@@ -160,7 +160,7 @@ cases! {
     m17_a_guard_that_finds_the_place_in_the_chunk
     m18_a_limit_tested_against_the_line
     m19_a_small_union_event
-    m20_a_byte_limit_checked_with_byteLength_of_Buffer
+    m20_a_byte_limit_checked_with_byte_length_of_buffer
     m21_a_remaining_budget
     p5_small_limit_with_else
     p6_regex_guard_on_chunk

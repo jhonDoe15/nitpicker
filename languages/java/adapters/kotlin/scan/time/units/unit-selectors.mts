@@ -1,17 +1,12 @@
 import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import {
-  isEpochName as untypedIsEpochName,
-  unitOfCallName as untypedUnitOfCallName,
-  unitOfConstant as untypedUnitOfConstant,
-  unitOfName as untypedUnitOfName,
+  isEpochName,
+  unitOfCallName,
+  unitOfConstant,
+  unitOfName,
 } from '../../../../../../../shared/naming/time-units/unit-names.mts';
 import { checkCall, hasDurationProperty, reportArgument, reportNarrowed } from './unit-reports.mts';
 import type { Parser, Selector, UnitBase, UnitValue } from './unit-shapes.mts';
-
-const isEpochName: (name: string) => boolean = untypedIsEpochName;
-const unitOfCallName: (name: string) => string | undefined = untypedUnitOfCallName;
-const unitOfConstant: (name: string) => string | undefined = untypedUnitOfConstant;
-const unitOfName: (name: string) => string | undefined = untypedUnitOfName;
 
 const UNIT_TYPES = new Set(['TimeUnit', 'ChronoUnit', 'DurationUnit']);
 const DURATION_PROPERTIES: ReadonlyMap<string, string> = new Map([

@@ -1,5 +1,5 @@
-import { hashIdentity as untypedHash } from '../../../../shared/ingest/report-records.mts';
-import { escapeRegExp as untypedEscape } from '../../../../shared/paths/glob.mts';
+import { hashIdentity } from '../../../../shared/ingest/report-records.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { readProjectFile } from '../../libraries/project-files.mts';
 import { listProductionModules } from '../analysis/python-sources.mts';
 import { readMutmutConfig } from '../project-tools/mutmut/mutmut-config.mts';
@@ -14,9 +14,6 @@ type Ignored = {
   readonly message: string;
 };
 type Options = { readonly file: string; readonly section: string; readonly options: Fields };
-
-const hashIdentity: (prefix: string, parts: string[]) => string = untypedHash;
-const escapeRegExp: (value: string) => string = untypedEscape;
 
 const MUTMUT_TOOL = 'mutmut';
 const MUTANT_IGNORED_RULE = 'mutant-ignored';

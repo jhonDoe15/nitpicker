@@ -1,7 +1,7 @@
 import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { URI_CREATE_DYNAMIC } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import {
   closingIndex,
   inImport,

@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  fn,
-  klass,
-  parameter,
-  property,
-  scope,
-  sourceFile,
-  type Loose,
-} from '../../test-support/spring-test-facts.mts';
+import { fn, klass, parameter, property, type Loose } from '../../../test-support/loose-facts.mts';
+import { scope, sourceFile } from '../../test-support/spring-test-facts.mts';
 import { COLUMN_RULES } from '../columns.mts';
 import { ENTITY_RULES } from '../entities.mts';
 import { annotation, imported, reportedBy } from './test-support/data-findings.mts';

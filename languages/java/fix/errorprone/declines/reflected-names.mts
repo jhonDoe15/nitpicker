@@ -1,5 +1,5 @@
 import { projectLines } from '../../project/project-lines.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
 const SEARCHED = [
   '*.java',
@@ -19,8 +19,6 @@ const WORD = '[A-Za-z0-9_]';
 
 type NameLookup = (name: string) => boolean;
 export type ProjectNames = { readonly quoted: NameLookup; readonly extended: NameLookup };
-
-const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
 
 function quotedPattern(name: string): RegExp {
   return new RegExp(`"[^"\\n]*(?<!${WORD})${escapeRegExp(name)}(?!${WORD})[^"\\n]*"`, 'u');

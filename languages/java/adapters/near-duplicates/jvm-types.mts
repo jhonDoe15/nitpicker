@@ -37,6 +37,7 @@ export type BaseContext = {
   readonly get: (source: Node | undefined) => ShapeNode;
   readonly name: (text: string, source: Node) => ShapeNode;
   readonly method: (text: string, source: Node) => ShapeNode;
+  readonly qualified: (written: string) => string | undefined;
   readonly unstable: (text: string) => Unstable;
 };
 

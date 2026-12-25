@@ -1,8 +1,8 @@
 import { TEST_ASSERTION_RULE } from '../../../catalog/kotlin/rules/kotlin-rule-names.mts';
 import { CATCH_LOG_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { readInside as untypedReadInside } from '../../../../../shared/conventions/read-inside.mts';
-import { exceptionHint as untypedExceptionHint } from '../../../../../shared/rules/exceptions.mts';
-import { createIdentityCounter as untypedCreateIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
+import { createIdentityCounter } from '../../../../../shared/ingest/report-records.mts';
 import { callUntyped } from '../../../../../shared/values/boundaries/untyped-call.mts';
 import { optionalText } from '../../../../../shared/values/readers.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
@@ -22,8 +22,6 @@ type Roots = { sourceRoots: readonly string[]; testRoots?: readonly string[] };
 function readInside(root: string, relative: string): string {
   return optionalText(callUntyped(untypedReadInside, root, relative, 'utf8')) ?? '';
 }
-const exceptionHint: (rule: string, path: string) => string = untypedExceptionHint;
-const createIdentityCounter: () => (identity: string) => string = untypedCreateIdentityCounter;
 
 const LANGUAGE = 'kotlin';
 const CATCH_LOG = { rule: CATCH_LOG_RULE, message: CATCH_LOG_MESSAGE };

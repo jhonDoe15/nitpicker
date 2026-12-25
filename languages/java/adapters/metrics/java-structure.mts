@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { globMatcher as untypedGlobMatcher } from '../../../../shared/paths/glob.mts';
+import { globMatcher } from '../../../../shared/paths/glob.mts';
 import {
   methodText,
   readStructureFindings,
@@ -28,8 +28,6 @@ import type { SourceCache } from '../../../../shared/function-reports/typed/stru
 import { pathInside } from '../review-rules/java-sources.mts';
 import { ownFilesOf } from '../../builds/paths/module-path.mts';
 import { isGeneratedSourcePath } from '../generated/generated-sources.mts';
-
-const globMatcher: (glob: string) => { test(file: string): boolean } = untypedGlobMatcher;
 
 export function readJavaStructureFindings(
   reportRoot: string,
@@ -186,8 +184,9 @@ function codeFiles(
   },
 ): CodeEntry[] {
   const extensions = kotlin ? [JAVA_EXTENSION, '.kt'] : [JAVA_EXTENSION];
+  const ownFiles = ownFilesOf(projectRoot, others);
   return [...new Set(roots)].flatMap((root) => {
-    const isOwn = ownFilesOf(projectRoot, root, others);
+    const isOwn = ownFiles(root);
     return textsOf(callUntyped(projectFilePaths, path.join(projectRoot, root)))
       .filter((file) => extensions.includes(path.extname(file)))
       .map((file) => ({

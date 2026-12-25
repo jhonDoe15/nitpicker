@@ -1,5 +1,5 @@
 import {
-  nestedCheckout as untypedNestedCheckout,
+  nestedCheckout,
   useGitCheckouts,
 } from '../../../../../core/diff/git/test-support/git-checkout.mts';
 import { useTempProjects } from '../rules/test-support/temp-projects.mts';
@@ -15,9 +15,6 @@ import {
 import { KOTLIN_SOURCE_MESSAGES, readKotlinSourceFindings } from './kotlin-scan.mts';
 
 type FilesByPath = Record<string, string>;
-
-const nestedCheckout: (directory: string, files: FilesByPath) => FilesByPath =
-  untypedNestedCheckout;
 const { gitCheckout: untypedGitCheckout } = useGitCheckouts();
 
 const { projectWith } = useTempProjects('nitpicker-kotlin-scan-');

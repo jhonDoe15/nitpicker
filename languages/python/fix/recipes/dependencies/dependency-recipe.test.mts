@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pythonDependenciesRecipe as recipe } from '../typed/recipe-views.mts';
-import type { Planned, TextEdit } from '../typed/recipe-views.mts';
-import type { DependencyFinding } from '../../typed/fix-types.mts';
+import { pythonDependenciesRecipe as recipe } from './dependency-recipe.mts';
+import type { Planned, TextEdit, DependencyFinding } from '../../typed/fix-types.mts';
 
 const PYPROJECT = `[project]
 name = "demo"

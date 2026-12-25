@@ -6,7 +6,7 @@ import { DUPLICATES_REPORT } from '../../../../core/tooling/jscpd/run-jscpd.mts'
 import {
   GO_DUPLICATE_GLOBS,
   GO_SKIPPED_FOLDERS,
-  skippedFolderGlobs as untypedSkippedFolderGlobs,
+  skippedFolderGlobs,
 } from '../../../../core/tooling/jscpd/skipped-folders.mts';
 import { duplicateFindings } from '../../../../core/tooling/jscpd/findings/duplicate-findings.mts';
 import { readInspect } from '../structure/go-inspect.mts';
@@ -15,7 +15,6 @@ import { listOf } from '../../../../shared/values/readers.mts';
 import type { FindingRow, GoContext, InspectReport } from '../go-types.mts';
 
 const SYNTAX = 'go';
-const skippedFolderGlobs: (folders: readonly string[]) => string[] = untypedSkippedFolderGlobs;
 
 function goDuplicateIgnores(
   report: InspectReport,

@@ -60,9 +60,7 @@ pub fn prepare(original: Tree) -> Prepared {
 }
 
 pub fn parse_tree(line: &str) -> Result<Tree, serde_json::Error> {
-    let Some(line) = mapped_surrogates(line) else {
-        return Err(serde::de::Error::custom("the input holds characters reserved for lone surrogates"));
-    };
+    let line = mapped_surrogates(line);
     let mut input = serde_json::Deserializer::from_str(&line);
     input.disable_recursion_limit();
     let raw: RawNode = serde::Deserialize::deserialize(&mut input)?;

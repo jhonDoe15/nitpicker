@@ -1,12 +1,12 @@
 import type * as ChildProcess from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { threadId } from 'node:worker_threads';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, parseJson } from '../../../../../../shared/values/readers.mts';
 import { temporaryTrees } from '../../../../test-support/temporary-trees.mts';
-import { type HostedTool, PLAIN_TOOL } from '../../config/host-config.mts';
+import { HOST_CONFIG_FILE, type HostedTool, PLAIN_TOOL } from '../../config/host-config.mts';
 import { HOSTS_VARIABLE, TRACE_VARIABLE } from '../../config/host-environment.config.mts';
 import { READY } from '../../config/host-files.mts';
 import { stopAllHosts } from '../../session/host-session.mts';
@@ -214,5 +214,18 @@ describe('a pooled tool', () => {
   it('asks a second host when the first is busy, and gives up when both are', () => {
     expect(call('busy', 4000, pooled)).toBeUndefined();
     expect(host.starts()).toBe('first\nfirst\n');
+  });
+});
+
+describe('a pooled tool with one host', () => {
+  it('waits for it while it is busy', () => {
+    writeFileSync(
+      path.join(host.hosts, HOST_CONFIG_FILE),
+      JSON.stringify({ owner: process.pid, classpath: '/none', maxHosts: 2 }),
+    );
+    const startedAt = Date.now();
+
+    expect(call('busy', 2000, { mainClass: 'probe.Pooled' })).toBeUndefined();
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(1000);
   });
 });

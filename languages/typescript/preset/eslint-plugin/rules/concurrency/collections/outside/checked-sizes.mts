@@ -164,12 +164,12 @@ export function isCheckedSize(
       exits(node.consequent) &&
       limits(context, node.test, list),
   );
+  const found = before[check];
+  const otherwise = found?.type === AST_NODE_TYPES.IfStatement ? found.alternate : null;
   return (
-    check >= 0 &&
-    !before
-      .slice(check + 1)
-      .some((node) =>
-        [...depthFirst(node, nodeChildren)].some((part) => writes(part, list, textOf)),
-      )
+    found !== undefined &&
+    ![...(otherwise ? [otherwise] : []), ...before.slice(check + 1)].some((node) =>
+      [...depthFirst(node, nodeChildren)].some((part) => writes(part, list, textOf)),
+    )
   );
 }

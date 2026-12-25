@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kotlinDocComments as untypedKotlinDocComments } from './kotlin-doc-comments.mts';
-
-const kotlinDocComments: (source: string) => {
-  line: number;
-  qualifier: string;
-  lines: unknown;
-  detailed: unknown;
-  kind?: string | undefined;
-}[] = untypedKotlinDocComments;
+import { kotlinDocComments } from './kotlin-doc-comments.mts';
 
 function declared(source: string) {
   return kotlinDocComments(source).map(({ line, qualifier }) => [line, qualifier]);

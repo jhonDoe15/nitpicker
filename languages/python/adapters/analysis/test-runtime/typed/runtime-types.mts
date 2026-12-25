@@ -45,7 +45,7 @@ export type RuntimeGraph = {
   readonly edges: Map<string, GraphEdge[]>;
 };
 
-export type RuntimeClassification = Readonly<Record<string, unknown>> & {
+type RuntimeClassification = Readonly<Record<string, unknown>> & {
   readonly test: string;
   readonly category: string;
 };

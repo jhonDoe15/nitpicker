@@ -155,8 +155,6 @@ export type UseLaunchFact = {
   scopeType: string;
 };
 
-const makeFinding: () => unknown = findingFactory;
-
 function isFinding(value: unknown): value is RuleFinding {
   return typeof value === 'object' && value !== null && 'rule' in value;
 }
@@ -315,7 +313,7 @@ export function run(
 ): RuleFinding[] {
   const found: unknown = Reflect.apply(rule, undefined, [
     files,
-    { finding: makeFinding(), projectRoot: '/nonexistent', ...options },
+    { finding: findingFactory(), projectRoot: '/nonexistent', ...options },
   ]);
   const findings = listOf(found);
   if (!(Array.isArray(found) && findings.every(isFinding))) {

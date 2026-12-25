@@ -1,8 +1,6 @@
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { closingIndex } from '../../source/brackets.mts';
 import type { Member, OutlineType } from '../../source/frames/java-members.mts';
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 
 type BodyMember = Member & { end: number };
 export type LockSite = { key: string; at: number; end: number; method?: true };

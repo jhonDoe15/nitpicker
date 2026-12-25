@@ -166,7 +166,7 @@ let $clientTypes := function($r) {
     },
     $writtenAfter := function($if, $name) {
       some $n in $if/ancestor-or-self::*[ancestor::MethodDeclaration or ancestor::ConstructorDeclaration]
-                    /following-sibling::*/descendant-or-self::*
+                    /(self::IfStatement[. is $if]/*[3] | following-sibling::*)/descendant-or-self::*
       satisfies $writes($n, $name)
     },
     $checked := function($anchor, $source) {

@@ -1,7 +1,8 @@
 import { leftIsolated, rightIsolated } from '../../../shared/boundaries.mts';
 import { kotlinRecipe } from '../../../shared/kotlin-recipe.mts';
-import { splitArguments } from '../../../shared/kotlin-scan.mts';
-import type { KotlinEdit, KotlinFound, ScannedKotlin, Span } from '../../../shared/kotlin-scan.mts';
+import { splitArguments } from '../../../../../../adapters/kotlin/scan/kotlin-source.mts';
+import type { KotlinEdit, KotlinFound, ScannedKotlin } from '../../../shared/kotlin-scan.mts';
+import type { Span } from '../../../../../../adapters/near-duplicates/extract-types.mts';
 import { type RepositoryTypes, repositoryTypes } from '../../../project/repository-types.mts';
 import { removalSpan } from '../../../../shared/spans.mts';
 import { isRepositoryName } from '../declared-names.mts';

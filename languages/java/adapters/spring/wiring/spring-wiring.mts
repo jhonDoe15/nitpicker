@@ -3,7 +3,8 @@ import path from 'node:path';
 import { blankLiterals } from '../../review-rules/java-sources.mts';
 import type { SpringProblem } from '../typed/spring-types.mts';
 import type { AnnotationUse, Feature, WiringCode, WiringSource } from './wiring-types.mts';
-import { escapeRegExp, projectFilesUnder } from '../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
 
 const SCHEDULING = 'org.springframework.scheduling.annotation';
 const CACHE = 'org.springframework.cache.annotation';

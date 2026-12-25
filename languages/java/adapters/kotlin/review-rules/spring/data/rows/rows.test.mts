@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fn, klass, parameter, scope, sourceFile } from '../../test-support/spring-test-facts.mts';
+import { fn, klass, parameter } from '../../../test-support/loose-facts.mts';
+import { scope, sourceFile } from '../../test-support/spring-test-facts.mts';
 import { QUERY_RULES } from '../queries.mts';
 import { annotation, imported, reportedBy } from '../unit/test-support/data-findings.mts';
 

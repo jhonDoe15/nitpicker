@@ -1,5 +1,6 @@
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { closingIndex, escapeRegExp } from '../shared/kotlin-scan.mts';
+import { closingIndex } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import type { KotlinEdit, KotlinFound, ScannedKotlin } from '../shared/kotlin-scan.mts';
 import { removalSpan } from '../../shared/spans.mts';
 

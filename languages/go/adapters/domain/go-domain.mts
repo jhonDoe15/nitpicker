@@ -1,7 +1,12 @@
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import { libraryConcern } from './go-domain-libraries.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
-import { adapterMessage, domainFinding, libraryMessage, listed } from '../typed/shared-readers.mts';
+import {
+  adapterMessage,
+  domainFinding,
+  libraryMessage,
+} from '../../../../shared/rules/domain/domain-messages.mts';
+import { listed } from '../../../../shared/rules/features/feature-boundaries.mts';
 import type { FindingRow, GoFile, GoImport, GoUsage, InspectReport } from '../go-types.mts';
 
 type DomainContext = { owner: string; module: string };

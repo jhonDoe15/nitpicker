@@ -29,8 +29,6 @@ type MavenRun = {
   readonly environment: Readonly<Record<string, string | undefined>>;
 };
 
-const projectChecksOff: readonly string[] = PROJECT_CHECKS_OFF;
-
 function classpathsOf(work: string, module: unknown): object {
   const dependencies = callUntyped(
     parseDependencyList,
@@ -48,7 +46,7 @@ function compileProject({ projectRoot, maven, spawn, work }: MavenRun): void {
       '--quiet',
       'test-compile',
       ...listOf(callUntyped(dependencyListArguments, work)),
-      ...projectChecksOff,
+      ...PROJECT_CHECKS_OFF,
     ],
   });
 }

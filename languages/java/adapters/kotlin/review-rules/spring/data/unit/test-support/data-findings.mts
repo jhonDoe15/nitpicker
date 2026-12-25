@@ -1,8 +1,6 @@
-import {
-  findingFactory,
-  springFindings,
-  type Loose,
-} from '../../../test-support/spring-test-facts.mts';
+import { findingFactory } from '../../../../finding/review-finding.mts';
+import { springFindings } from '../../../test-support/spring-test-facts.mts';
+import type { Loose } from '../../../../test-support/loose-facts.mts';
 import type { SpringRule } from '../../../typed/spring-shapes.mts';
 
 export function annotation(type: string, args: Record<string, string> = {}): Loose {

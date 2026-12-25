@@ -1,5 +1,5 @@
 import { OPERAND_SLIP } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { depthFirst } from '../typed/typed-scan.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { comparisonVerdict, constantComparison } from './constant-comparisons.mts';
 import type { ConstantComparison, Verdict } from './constant-comparisons.mts';
 import {

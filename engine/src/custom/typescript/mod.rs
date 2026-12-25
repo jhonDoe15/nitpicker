@@ -55,7 +55,7 @@ pub struct Rules {
     pub rules: Vec<Compiled>,
     by_kind: HashMap<String, Vec<usize>>,
     anywhere: Vec<usize>,
-    /// Nanoseconds and findings per rule, kept when `NP_CUSTOM_STATS` names a file.
+    /// Nanoseconds and findings per rule, kept when `--debug custom-stats` names a file.
     stats: Option<Vec<(AtomicU64, AtomicU64)>>,
 }
 
@@ -228,7 +228,7 @@ pub fn run(context: &mut Context) {
     }
 }
 
-/// Writes time and findings per rule to the file `NP_CUSTOM_STATS` names, one tab-separated line per rule.
+/// Writes time and findings per rule to the file `--debug custom-stats` names, one tab-separated line per rule.
 pub fn write_stats() {
     let (Some(active), Some(path)) = (ACTIVE.get(), crate::engine::settings::debug_value("custom-stats")) else { return };
     let Some(stats) = &active.stats else { return };

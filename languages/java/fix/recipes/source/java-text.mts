@@ -1,5 +1,3 @@
-import { lineAt } from '../../../../../shared/conventions/lines.mts';
-
 export type Masked = { readonly code: string; readonly literals: string };
 export type TypeBlock = {
   readonly kind: string;
@@ -48,8 +46,6 @@ const NESTING: Readonly<Record<string, number>> = {
   ']': -1,
   '}': -1,
 };
-
-export const lineOf: (text: string, offset: number) => number = lineAt;
 
 function isComment(piece: string): boolean {
   return piece.startsWith('//') || piece.startsWith('/*');

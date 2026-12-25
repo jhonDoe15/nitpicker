@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  addDependency,
-  addRaw,
-  arrayElements,
-  declaredEntries,
-  removeFromArray,
-  removeKeyLines,
-  scanToml,
-} from '../typed/recipe-views.mts';
-import type { TextEdit } from '../typed/recipe-views.mts';
+import { addDependency, addRaw, declaredEntries } from './pyproject-layout.mts';
+import { arrayElements, scanToml } from './toml-scan.mts';
+import { removeFromArray, removeKeyLines } from './toml-edits.mts';
+import type { TextEdit } from '../../typed/fix-types.mts';
 
 function applied(text: string, edit: TextEdit | undefined): string {
   if (edit === undefined) {

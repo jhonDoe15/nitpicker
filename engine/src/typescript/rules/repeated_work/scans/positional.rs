@@ -1,4 +1,5 @@
 //! `positional-reads.mts`: the lists a loop or callback reads by its index, and counted loops over a length.
+use super::filled::starts_empty;
 use super::filtered::is_fixed_table;
 use crate::typescript::rules::repeated_runs::invariance::is_plain_path;
 use crate::typescript::rules::repeated_work::{code_nodes, first_def, path_root, plain, text_of};
@@ -9,7 +10,7 @@ fn is_outer_partner(scopes: &Scopes, read: Node, object: Node, area: Node) -> bo
     let root = path_root(object);
     let definition = if root.is("Identifier") { first_def(scopes, root) } else { None };
     let written = read.parent().is_some_and(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(read));
-    !written && !is_fixed_table(scopes, object) && definition.is_none_or(|definition| !area.contains(definition.name))
+    !written && (starts_empty(scopes, object) || !is_fixed_table(scopes, object)) && definition.is_none_or(|definition| !area.contains(definition.name))
 }
 
 /// `indexedLists`: the outer lists read at the index within the area, one per text, in the order first read.

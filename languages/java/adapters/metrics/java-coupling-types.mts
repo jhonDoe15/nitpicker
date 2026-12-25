@@ -13,7 +13,7 @@ export type CouplingFeatures = {
   readonly generatedFiles: ReadonlySet<string>;
 };
 
-export type KotlinModules = {
+type KotlinModules = {
   readonly fileOf: ReadonlyMap<string, string>;
   readonly moduleOf: ReadonlyMap<string, string>;
 };

@@ -1,9 +1,9 @@
 import type { MainSourceOptions } from '../java-sources.mts';
 import { PROJECT, useTempProjects } from './temp-projects.mts';
 
-export type ReadFindings<Found> = (projectRoot: string, options: MainSourceOptions) => Found[];
+type ReadFindings<Found> = (projectRoot: string, options: MainSourceOptions) => Found[];
 
-export type LocatedFinding = {
+type LocatedFinding = {
   readonly rule: string;
   readonly message: string;
   readonly location: { readonly line: number };

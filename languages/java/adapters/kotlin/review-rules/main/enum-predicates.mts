@@ -2,7 +2,8 @@ import { ENUM_PREDICATE_RULE } from '../../../../catalog/rules/review-rule-names
 import type { KotlinFile } from '../typed/kotlin-fact-types.mts';
 import type { PredicateComparison, PredicateFact } from '../typed/kotlin-flow-types.mts';
 import type { ReviewFinding, RuleOptions } from '../typed/review-finding-types.mts';
-import { readEnums as untypedReadEnums } from '../../../review-rules/enum-predicates.mts';
+import { readEnums } from '../../../review-rules/enum-predicates.mts';
+import { appendAll } from '../../../../../../shared/lists/items.mjs';
 import { lastSegment } from '../../scan/typed/last-segment.mts';
 
 type EnumDeclaration = { packageName: string; constants: string[] };
@@ -10,8 +11,6 @@ type EnumIndex = Map<string, EnumDeclaration[]>;
 type Reference = { type: string; constant: string };
 type Constant = Reference & { declared: EnumDeclaration };
 type Operand = Constant & { subject?: string };
-
-const readEnums: (projectRoot: string) => EnumIndex = untypedReadEnums;
 
 const MESSAGE = `These comparisons list only some entries of {type}, so an entry added later silently falls into the other case. Classify every entry: a \`when\` without \`else\` (adding an entry then fails to compile), or a Boolean each entry declares (PAID(true)).`;
 const MINIMUM_ENTRIES = 3;
@@ -36,7 +35,9 @@ function kotlinEnums(files: KotlinFile[]): EnumIndex {
 function allEnums(files: KotlinFile[], projectRoot: string): EnumIndex {
   const enums = kotlinEnums(files);
   for (const [name, declared] of readEnums(projectRoot)) {
-    enums.set(name, [...(enums.get(name) ?? []), ...declared]);
+    const list = enums.get(name) ?? [];
+    appendAll(list, declared);
+    enums.set(name, list);
   }
   return enums;
 }

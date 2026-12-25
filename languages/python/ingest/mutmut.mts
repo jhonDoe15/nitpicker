@@ -54,10 +54,6 @@ const TOKEN = new RegExp(TOKEN_PARTS.join('|'), 'gu');
 const NUMBER = /^\d[\w.]*$/u;
 const STRING = /^[a-z]{0,2}["']/iu;
 const OPERATOR = /^[^\w\s"']+$/u;
-const mutantFindingsOf: (
-  mutants: IdentifiedMutant[],
-  options: { tool: string },
-) => IngestedFinding[] = mutantFindings;
 
 export function ingestMutmut(data: unknown, options: { tool?: string } = {}): FindingsResult {
   if (!isMutmutRun(data)) {
@@ -69,7 +65,7 @@ export function ingestMutmut(data: unknown, options: { tool?: string } = {}): Fi
   const mutants = parsed.flatMap(({ file, mutants: fileResults }) =>
     describedMutants(file, fileResults),
   );
-  const findings = mutantFindingsOf(withIdentities(mutants), { tool });
+  const findings = mutantFindings(withIdentities(mutants), { tool });
   addStatusSummaries(findings, parsed, tool);
   return { findings };
 }

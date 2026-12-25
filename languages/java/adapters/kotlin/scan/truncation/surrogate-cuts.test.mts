@@ -1,8 +1,5 @@
 import { describeBodyCases } from '../body-cases/test-support/body-cases.mts';
-import type { Check, Ruled } from '../typed/typed-scan.mts';
-import { surrogateSplittingCuts as untypedCuts } from './surrogate-cuts.mts';
-
-const surrogateSplittingCuts: Check<Ruled> = untypedCuts;
+import { surrogateSplittingCuts } from './surrogate-cuts.mts';
 
 describeBodyCases({
   title: 'surrogateSplittingCuts',

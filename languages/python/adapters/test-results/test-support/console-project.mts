@@ -3,7 +3,7 @@ import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-fi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from '../../execution/test-step.mts';
-import { createToolContext } from '../../test-support/typed/tool-context.mts';
+import { createToolContext } from '../../python-tools.mts';
 import {
   type ConsoleEntry as Entry,
   readConsoleReport,
