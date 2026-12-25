@@ -39,4 +39,5 @@ export type TopLevelProperty = {
   delegated: boolean;
   initializer?: string | undefined;
   argument?: string | undefined;
+  spread?: true | undefined;
 };

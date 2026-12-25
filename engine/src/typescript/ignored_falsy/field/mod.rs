@@ -120,7 +120,7 @@ impl Fields {
             if depth > 0 && !self.followed.insert(file.clone()) {
                 continue;
             }
-            let Ok(text) = std::fs::read_to_string(&file) else { continue };
+            let Ok(text) = crate::engine::encoding::read_typescript(&file) else { continue };
             let path = file.to_string_lossy().into_owned();
             with_side_parsed(&path, &text, |side| {
                 let mut read = Shapes::default();

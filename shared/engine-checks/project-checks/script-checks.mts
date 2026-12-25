@@ -92,6 +92,12 @@ const CHECKS = [
     unchecked: 'Given values that are ignored as missing',
     reads: SCRIPTS,
   },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.paymentAmountFromRequest,
+    label: 'the check for payments whose amount the buyer sets',
+    unchecked: 'Payment amounts that come from the request',
+    reads: SCRIPTS,
+  },
 ];
 
 export function scriptCheckFindings(

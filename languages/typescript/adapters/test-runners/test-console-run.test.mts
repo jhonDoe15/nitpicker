@@ -17,7 +17,7 @@ import {
 } from '../../preset/test-console/console-report.mts';
 import { TEST_CONSOLE_REPORT_PATH } from '../quality-areas/reporting/test-report.mts';
 import { consoleProducerPath, startTestConsole } from './test-console-run.mts';
-import { testOptions } from './typed/test-options.mts';
+import { testOptions } from './test-support/test-options.mts';
 import type { Environment } from './typed/runner-types.mts';
 import { parseJson } from '../../../../shared/values/readers.mts';
 

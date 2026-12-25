@@ -53,7 +53,7 @@ fn normalized(path: &Path) -> PathBuf {
 }
 
 fn generator_outputs(file: &Path) -> Vec<PathBuf> {
-    let Ok(text) = std::fs::read_to_string(file) else { return Vec::new() };
+    let Ok(text) = crate::engine::encoding::read_typescript(file) else { return Vec::new() };
     let patterns = patterns();
     let mut outputs = Vec::new();
     for generator in patterns.generator.captures_iter(&text) {
@@ -120,7 +120,7 @@ fn schemas_under(folder: &Path) -> Vec<PathBuf> {
 }
 
 fn schemas_named_in(directory: &Path) -> Vec<PathBuf> {
-    let Ok(text) = std::fs::read_to_string(directory.join("package.json")) else { return Vec::new() };
+    let Ok(text) = crate::engine::encoding::read_typescript(directory.join("package.json")) else { return Vec::new() };
     let Some(named) = patterns().schema_setting.captures(&text).and_then(|found| found.get(1)) else { return Vec::new() };
     let target = normalized(&directory.join(named.as_str()));
     if is_schema(&target) { vec![target] } else { schemas_under(&target) }
@@ -152,7 +152,7 @@ pub fn has_strict_undefined(schema: &Path) -> bool {
     if let Some(known) = STRICT.with(|strict| strict.borrow().get(schema).copied()) {
         return known;
     }
-    let found = std::fs::read_to_string(schema).is_ok_and(|text| patterns().strict_undefined.is_match(&text));
+    let found = crate::engine::encoding::read_typescript(schema).is_ok_and(|text| patterns().strict_undefined.is_match(&text));
     STRICT.with(|strict| strict.borrow_mut().insert(schema.to_path_buf(), found));
     found
 }

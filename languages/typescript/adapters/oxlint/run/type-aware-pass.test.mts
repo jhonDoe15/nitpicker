@@ -52,6 +52,10 @@ const EXPECTED = [
   { ruleId: 'no-debugger', line: 9 },
 ];
 
+function utf16(text: string): Buffer {
+  return Buffer.from(`\uFEFF${text}`, 'utf16le');
+}
+
 let root: string;
 let results: readonly LintResult[];
 let typeAwareRuns: number;
@@ -72,6 +76,8 @@ beforeAll(async () => {
     'src/react/mixed.ts': MIXED,
     'src/marked.ts': `\uFEFF${MIXED}`,
     'src/marked-crlf.ts': `\uFEFF${MIXED.replaceAll('\n', '\r\n')}`,
+    'src/utf16-little.ts': utf16(MIXED),
+    'src/utf16-big.ts': utf16(MIXED.replaceAll('\n', '\r\n')).swap16(),
   });
   vi.mocked(spawn).mockClear();
   results = await lintProject({
@@ -98,7 +104,7 @@ describe('the type-aware rules of eslint-lint', () => {
     expect(messagesOf('src/react/mixed.ts')).toEqual(EXPECTED);
   });
 
-  it.each(['src/marked.ts', 'src/marked-crlf.ts'])(
+  it.each(['src/marked.ts', 'src/marked-crlf.ts', 'src/utf16-little.ts', 'src/utf16-big.ts'])(
     'are at their place in %s, which begins with a byte order mark',
     (file) => {
       expect(messagesOf(file)).toEqual(EXPECTED);

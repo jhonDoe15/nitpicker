@@ -117,7 +117,7 @@ func (found *finder) callOrigin(call *ast.CallExpr, depth int) origin {
 	if !ok || selector.Sel.Name != "Get" || len(call.Args) != 1 || !isHeaderMap(info.TypeOf(selector.X)) {
 		return origin{}
 	}
-	name, named := constString(info, call.Args[0])
+	name, named := support.ConstString(info, call.Args[0])
 	if !named {
 		return origin{}
 	}

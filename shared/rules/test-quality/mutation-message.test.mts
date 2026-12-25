@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { mutantFindings, mutantMessage } from './mutation.mts';
+import { mutantFindings } from './mutation.mts';
 import { textOf } from '../../values/readers.mts';
 
 const advice =
   'Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears.';
 
-describe('mutantMessage', () => {
+function mutantMessage(mutant: object): string | undefined {
+  return mutantFindings([mutant], { tool: 'mut' })[0]?.message;
+}
+
+describe('the message of a mutant', () => {
   it.each([
     [
       'the replacement that no test caught',

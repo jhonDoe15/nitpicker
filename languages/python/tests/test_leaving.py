@@ -1,6 +1,7 @@
 import ast
 import textwrap
 import unittest
+from types import SimpleNamespace
 
 from tests import rules_path  # noqa: F401
 from smells.leaving import leaves_loops
@@ -24,7 +25,11 @@ def once(body, source="for i in xs:"):
         for node in ast.walk(tree)
         if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "q"
     )
-    return leaves_loops(call, parents_of(tree), ALIASES)
+    project = SimpleNamespace(contexts={}, locate=lambda _: None, memo=lambda _, build: build(None))
+    context = SimpleNamespace(
+        tree=tree, parents=parents_of(tree), aliases=ALIASES, path="a.py", project=project
+    )
+    return leaves_loops(call, context)
 
 
 class LeavingTest(unittest.TestCase):

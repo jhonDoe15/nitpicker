@@ -1,5 +1,5 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { inLoop, onceFor } from '../false-positives/loop-cases.mts';
+import { inLoop, onceFor } from '../false-positives/test-support/loop-cases.mts';
 import { rule } from '../no-io-in-loop.mts';
 
 const query = 'const row = await repository.findById(id);';

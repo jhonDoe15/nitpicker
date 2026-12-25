@@ -10,7 +10,6 @@ import {
   fallbackLines,
   OUTSIDE_PROJECT,
   parsedFiles,
-  readEngineLines,
   readEngineLinesSync,
   traceArguments,
   traceLines,
@@ -389,18 +388,6 @@ describe('reading what the engine wrote', () => {
       ['b.ts', 'nitpicker/x', 1, 1, 'why'],
     ]);
     expect(parsedFiles(['a.ts', 'b.ts'], findings)).toEqual(['b.ts']);
-  });
-
-  it('reads a file of JSON lines one value at a time', async () => {
-    const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-lines-'));
-    const file = path.join(directory, 'facts.jsonl');
-    writeFileSync(file, '{"file":"a.ts"}\n\n{"file":"b.ts"}\n');
-    const values: unknown[] = [];
-    for await (const value of readEngineLines(file)) {
-      values.push(value);
-    }
-    rmSync(directory, { recursive: true });
-    expect(values).toEqual([{ file: 'a.ts' }, { file: 'b.ts' }]);
   });
 
   it('reads JSON lines without waiting, also lines longer than one read', () => {

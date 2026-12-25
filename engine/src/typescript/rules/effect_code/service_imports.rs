@@ -58,7 +58,7 @@ fn has_extension(file: &str) -> bool {
 
 fn module_text(importer: &str, specifier: &str) -> Option<String> {
     let found = candidates(importer, specifier).into_iter().find(|file| has_extension(file) && Path::new(file).is_file())?;
-    std::fs::read(found).ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    std::fs::read(found).ok().map(|bytes| crate::engine::encoding::typescript_lossy(&bytes))
 }
 
 fn provides_layer_for(text: &str, capability: &str) -> bool {

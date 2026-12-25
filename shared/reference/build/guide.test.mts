@@ -13,7 +13,10 @@ const page = path.join(root, 'guide', 'page.md');
 
 beforeAll(() => {
   mkdirSync(path.join(root, 'guide'));
-  writeFileSync(guide, '# Guide\n\n| Id | Why |\n| --- | --- |\n| `a` | because |');
+  writeFileSync(
+    guide,
+    '# Guide\n\n| Id | Why |\n| --- | --- |\n| `a` | because |\n| `c` | [here](#guide), [there](other.md#x) |',
+  );
   writeFileSync(page, '# Page\n\n## Section\n');
 });
 
@@ -24,6 +27,12 @@ afterAll(() => {
 describe('guide tables', () => {
   it('reads a table that ends with the file', () => {
     expect(optionalGuideCell(guide, 'a', 'why')).toBe('because');
+  });
+
+  it('makes the links of a cell relative to the repository', () => {
+    expect(optionalGuideCell(guide, 'c', 'why')).toBe(
+      `[here](${guide}#guide), [there](${path.join(root, 'other.md')}#x)`,
+    );
   });
 
   it('names the guide, id and column of a missing cell', () => {

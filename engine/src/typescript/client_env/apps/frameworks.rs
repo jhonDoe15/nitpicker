@@ -95,6 +95,6 @@ pub fn is_library(folder: &Path, manifest: &Value, config: &str) -> bool {
 /// A Babel config, of its own or inside the bundler's, names a plugin that puts variables in.
 pub fn is_filled_by_babel(folder: &Path, config: &str) -> bool {
     let names_plugin = |text: &str| BABEL_PLUGINS.iter().any(|plugin| text.contains(plugin));
-    let texts = BABEL_FILES.iter().filter_map(|name| std::fs::read_to_string(folder.join(name)).ok());
+    let texts = BABEL_FILES.iter().filter_map(|name| crate::engine::encoding::read_typescript(folder.join(name)).ok());
     names_plugin(config) || texts.into_iter().any(|text| text.contains("plugins") && names_plugin(&text))
 }

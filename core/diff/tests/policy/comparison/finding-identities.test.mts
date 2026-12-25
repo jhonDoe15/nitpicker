@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compareFindings } from '../../../comparison/test-support/typed-compare.mts';
 import { parseFinding } from '../../../comparison/finding-schema.mts';
-import { canonicalCycleIdentity } from '../../../comparison/fingerprint.mts';
+import { comparisonKey } from '../../../comparison/fingerprint.mts';
 import { finding } from '../../../execution/test-support/analyzer-findings.mts';
 
 describe('quality diff finding identities', () => {
@@ -94,18 +94,14 @@ describe('quality diff finding identities', () => {
   });
 
   it('canonicalizes equivalent cycle traversal order', () => {
-    const first = canonicalCycleIdentity([
-      { source: 'src/a.ts', target: 'src/b.ts' },
-      { source: 'src/b.ts', target: 'src/c.ts' },
-      { source: 'src/c.ts', target: 'src/a.ts' },
-    ]);
-    const second = canonicalCycleIdentity([
-      { source: './src/c.ts', target: './src/a.ts' },
-      { source: './src/a.ts', target: './src/b.ts' },
-      { source: './src/b.ts', target: './src/c.ts' },
-    ]);
+    const cycle = (identity: string) =>
+      comparisonKey(
+        parseFinding(finding({ path: 'src/a.ts', identity, tool: 'structure', rule: 'cycle' })),
+      );
 
-    expect(first).toBe(second);
+    expect(cycle('cycle:src/c.ts>src/a.ts>src/b.ts')).toBe(
+      cycle('cycle:src/a.ts>src/b.ts>src/c.ts'),
+    );
   });
   it('keeps a feature finding when its importer is renamed and the target feature folder moves', () => {
     const base = finding({
