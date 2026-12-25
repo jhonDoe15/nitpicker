@@ -1,100 +1,186 @@
-//! `no-http-client-without-timeout` (#4511): a `reqwest` async client or a `ureq` agent built with no time limit, so a
-//! server that stops answering keeps the request forever. `reqwest::blocking` clients are left out: they give up after
-//! 30 seconds on their own.
+use super::flow::Flow;
+use super::limits::{Limits, named, wrapped};
+use super::site::{Kind, Sites, built, in_a_browser, mentions, message};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::crates::{model_of, resolved};
-use crate::rust::rules::support::{View, callee, in_test, report};
+use crate::rust::rules::support::{View, callee, calls, in_test, outer_function, report};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Mutex;
 
 pub const ID: &str = "no-http-client-without-timeout";
 
-/// Calls that hand back a finished client with the default settings.
-const DEFAULTS: &[&str] = &[
-    "reqwest::Client::new",
-    "reqwest::Client::default",
-    "ureq::agent",
-    "ureq::Agent::new",
-    "ureq::Agent::new_with_defaults",
+const SENDS: &[&str] = &[
+    "send",
+    "execute",
+    "call",
+    "run",
+    "send_json",
+    "send_form",
+    "send_string",
+    "send_bytes",
+    "send_empty",
+    "send_multipart",
 ];
+const CONNECTS: &[&str] = &["connect", "connect_lazy"];
 
-/// Calls that start a builder, which gives a client at `.build()`.
-const BUILDERS: &[&str] = &[
-    "reqwest::Client::builder",
-    "reqwest::ClientBuilder::new",
-    "ureq::builder",
-    "ureq::AgentBuilder::new",
-    "ureq::Agent::config_builder",
-];
+struct Waiting {
+    finding: Finding,
+    function: Option<String>,
+}
 
-pub struct ClientWithoutTimeout;
+#[derive(Default)]
+struct PerFile {
+    waiting: Vec<Waiting>,
+    wrapped: Vec<String>,
+    functions: Vec<(String, Vec<String>)>,
+}
 
-/// Whether the file anywhere calls a function or method that sets a time limit on work: `.timeout(..)`,
-/// `.connect_timeout(..)`, `tokio::time::timeout(..)`, `timeout_at` and their like. A client or a wait in such a file
-/// may get its limit there.
+#[derive(Default)]
+pub struct ClientWithoutTimeout(Mutex<BTreeMap<String, PerFile>>);
+
 fn limits_time(view: &View) -> bool {
-    let raced = view.all().any(|node| {
-        let named = view.field(node, "macro").map(|name| view.text(name));
-        view.kind(node) == "macro_invocation"
-            && named.is_some_and(|name| name.ends_with("select"))
-            && view.text(node).contains("sleep")
-    });
-    const IDLE: &[&str] = &["pool_idle_timeout", "http2_keep_alive_timeout", "tcp_user_timeout"];
-    raced
-        || view.all().filter(|node| view.kind(*node) == "call_expression").any(|call| {
-            callee(view, call).is_some_and(|name| {
-                let limit = name.starts_with("timeout") || name.ends_with("_timeout");
-                limit && !IDLE.contains(&name)
-            })
-        })
+    view.all().any(|node| match view.kind(node) {
+        "macro_invocation" => {
+            let name = view.field(node, "macro").map_or("", |name| view.text(name));
+            name.ends_with("select") && view.text(node).contains("sleep")
+        }
+        "call_expression" => callee(view, node).is_some_and(named),
+        _ => false,
+    })
 }
 
-/// The canonical path of the node, when it starts in `std` or in a dependency of the file's package.
-fn declared(view: &View, node: u32) -> Option<String> {
-    let path = resolved(view, node)?;
-    let root = path.split("::").next()?;
-    (root == "std" || model_of(view.file).dependency(root).is_some()).then_some(path)
+fn unlimited(view: &View, limits: &Limits, kind: Kind, call: u32) -> bool {
+    let Some(scope) = outer_function(view, call) else {
+        return matches!(kind, Kind::Client | Kind::Builder) && built_here(view, kind, call) && !limits.somewhere(call);
+    };
+    let flow = Flow::of(view, limits.bindings, scope, call);
+    if limits.around(&flow) {
+        return false;
+    }
+    match kind {
+        Kind::Get => true,
+        Kind::Request => flow.called_on(SENDS).is_some(),
+        Kind::Endpoint => flow.called_on(CONNECTS).is_some() && !limits.kept_alive(&flow) && !limits.somewhere(call),
+        Kind::Client | Kind::Builder => {
+            let made = match kind {
+                Kind::Builder if built(view, call) => Some(call),
+                Kind::Builder => flow.called_on(&["build"]).filter(|_| !flow.passed_on()),
+                _ => Some(call),
+            };
+            let sent = flow.called_on(SENDS).is_some();
+            let kept = made.is_some_and(|made| !only_tried(view, made));
+            kept && if sent { !limits.beside(&flow) } else { !limits.somewhere(call) }
+        }
+    }
 }
 
-/// Whether the builder chain that starts at `call` ends in `.build()` where it is written. A builder that is kept or
-/// passed on may get its limit later.
-fn built(view: &View, call: u32) -> bool {
+fn only_tried(view: &View, call: u32) -> bool {
     let mut at = call;
-    loop {
-        let Some(access) = view.parent(at).filter(|outer| view.kind(*outer) == "field_expression") else {
-            return false;
+    while let Some(outer) = view.parent(at) {
+        let tested = match view.kind(outer) {
+            "field_expression" => {
+                matches!(view.field(outer, "field").map(|name| view.text(name)), Some("is_ok" | "is_err"))
+            }
+            "call_expression" => callee(view, outer) == Some("map") && view.text(outer).ends_with("(|_| ())"),
+            _ => return false,
         };
-        let Some(next) = view.parent(access).filter(|outer| view.kind(*outer) == "call_expression") else {
-            return false;
-        };
-        if callee(view, next) == Some("build") {
+        if tested {
             return true;
         }
-        at = next;
+        at = outer;
     }
+    false
+}
+
+fn built_here(view: &View, kind: Kind, call: u32) -> bool {
+    kind == Kind::Client || built(view, call)
+}
+
+fn functions(view: &View) -> Vec<(String, Vec<String>)> {
+    let items = view.all().filter(|node| view.kind(*node) == "function_item" && !in_test(view, *node));
+    items
+        .filter_map(|item| {
+            let called = calls(view, item).into_iter().filter_map(|call| callee(view, call)).map(str::to_string);
+            Some((view.text(view.field(item, "name")?).to_string(), called.collect()))
+        })
+        .collect()
+}
+
+fn limited<'p>(files: &'p BTreeMap<String, PerFile>) -> HashSet<&'p str> {
+    let mut declared: HashMap<&str, Vec<&Vec<String>>> = HashMap::new();
+    for (name, called) in files.values().flat_map(|file| &file.functions) {
+        declared.entry(name).or_default().push(called);
+    }
+    let mut found = HashSet::new();
+    let mut next: Vec<&'p str> = files.values().flat_map(|file| &file.wrapped).map(String::as_str).collect();
+    while let Some(name) = next.pop() {
+        let Some([called]) = declared.get(name).map(Vec::as_slice) else { continue };
+        if found.insert(name) {
+            next.extend(called.iter().map(String::as_str));
+        }
+    }
+    found
+}
+
+fn waiting(view: &View, call: u32, message: String) -> impl Iterator<Item = Waiting> {
+    let mut own = Vec::new();
+    report(view, call, ID, message, &mut own);
+    let name = outer_function(view, call).and_then(|item| view.field(item, "name"));
+    let function = name.map(|name| view.text(name).to_string());
+    own.into_iter().map(move |finding| Waiting { finding, function: function.clone() })
+}
+
+fn check(view: &View, out: &mut Vec<Finding>) -> Vec<Waiting> {
+    let sites = Sites::of(view);
+    let calls = view.all().filter(|node| view.kind(*node) == "call_expression");
+    let found = calls.filter_map(|call| Some((call, sites.site(call)?))).filter(|(call, _)| !in_test(view, *call));
+    let mut found: Vec<(u32, (Kind, String))> = found.collect();
+    if found.is_empty() {
+        return Vec::new();
+    }
+    if !limits_time(view) {
+        found.retain(|(call, (kind, path))| {
+            let whole = matches!(kind, Kind::Client | Kind::Builder) && built_here(view, *kind, *call);
+            if whole {
+                report(view, *call, ID, message(*kind, path), out);
+            }
+            !whole
+        });
+    }
+    if found.is_empty() {
+        return Vec::new();
+    }
+    let bindings = view.bindings();
+    let limits = Limits::of(view, &bindings, &sites);
+    found.retain(|(call, (kind, _))| !in_a_browser(view, *call) && unlimited(view, &limits, *kind, *call));
+    found.into_iter().flat_map(|(call, (kind, path))| waiting(view, call, message(kind, &path))).collect()
 }
 
 impl crate::engine::FileRule for ClientWithoutTimeout {
     fn id(&self) -> &'static str {
         ID
     }
+
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
-        if !file.text.contains("reqwest") && !file.text.contains("ureq") {
-            return;
-        }
         let view = View::of(file);
-        if limits_time(&view) {
-            return;
+        let mut found = PerFile::default();
+        if ["timeout", "deadline", "select"].iter().any(|word| file.text.contains(word)) {
+            found.wrapped = wrapped(&view);
         }
-        for call in view.all().filter(|node| view.kind(*node) == "call_expression") {
-            let Some(path) = declared(&view, call) else { continue };
-            let without = DEFAULTS.contains(&path.as_str()) || BUILDERS.contains(&path.as_str()) && built(&view, call);
-            if without && !in_test(&view, call) {
-                let message = format!(
-                    "`{path}` here gives a client with no time limit, so a server that stops answering keeps the request \
-                     forever. Set `.timeout(..)`, or `.connect_timeout(..)` and `.read_timeout(..)` for long downloads."
-                );
-                report(&view, call, ID, message, out);
-            }
+        if mentions(&file.text) {
+            found.waiting = check(&view, out);
         }
+        found.functions = functions(&view);
+        if let Ok(mut files) = self.0.lock() {
+            files.insert(file.path.clone(), found);
+        }
+    }
+
+    fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
+        let mut files = self.0.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default();
+        let kept: Vec<Waiting> = files.values_mut().flat_map(|file| std::mem::take(&mut file.waiting)).collect();
+        let limited = limited(&files);
+        let free = |one: &Waiting| one.function.as_ref().is_none_or(|name| !limited.contains(name.as_str()));
+        out.extend(kept.into_iter().filter(free).map(|one| one.finding));
     }
 }

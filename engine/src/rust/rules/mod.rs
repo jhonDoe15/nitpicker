@@ -56,7 +56,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(temp::shared_path::SharedTempPath),
         Box::new(images::moving_tag::MovingImage),
         Box::new(flags::BooleanFlagParameter::default()),
-        Box::new(timeouts::client::ClientWithoutTimeout),
+        Box::new(timeouts::client::ClientWithoutTimeout::default()),
         Box::new(responses::UncheckedResponseJson),
         Box::new(honesty::assertion::TestWithoutAssertion),
         Box::new(honesty::sleep::SleepBeforeAssertion),

@@ -71,6 +71,15 @@
     "source": "gateways run on 8.4, 9.4, 10.4, 11.2, 12.0.0 and 12.7; socket-module.js of 11.2.0 and 12.0.0",
     "rules": ["structure/skipped-request-validation"]
   },
+  "reqwest/async-client-without-timeout": {
+    "ecosystem": "cargo",
+    "library": "reqwest",
+    "versions": ">=0.10.0",
+    "behaviour": "reqwest::Client and reqwest::get are async and wait for an answer without a time limit",
+    "otherwise": "up to 0.9 they block and give up after 30 seconds",
+    "source": "client.rs and lib.rs of 0.9.24, 0.10.10, 0.11.27, 0.12.24 and 0.13.1",
+    "rules": ["rust-rules/no-http-client-without-timeout"]
+  },
   "sqlx/failed-transaction-commits": {
     "ecosystem": "cargo",
     "library": "sqlx",

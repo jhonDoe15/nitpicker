@@ -27,6 +27,32 @@ in a project function whose only work is that query and that gets the item.
 
 HTTP requests are not reported: a batch endpoint does not show in the code.
 
+## Network calls without a time limit, Rust (`engine/src/rust/rules/timeouts/`)
+
+`no-http-client-without-timeout` starts at each call that makes a client, a request or an endpoint (`site.rs`) and
+asks whether something limits the wait.
+
+- **What limits it** (`limits.rs`): a `timeout` method on the client, its builder, its request or its endpoint; a
+  function such as `tokio::time::timeout` or `with_deadline` around the future; a `select!` or `race` with a sleep; a
+  `Timeout` layer around a channel. Not a pool, lock, channel, socket or idle limit, nor `None`.
+- **Which value it is on** (`flow.rs`): the value is followed through `let` and assignments in its function. A limit
+  around an awaited value covers what comes after it, so it does not count for the request before.
+- **A client that is sent from in its function** needs its limit there. One that leaves the function, or an endpoint
+  that connects, is accepted when the file limits any request, unless that limit is on another client built in the
+  file, or in test code.
+- **A function that runs under a limit.** Findings wait until every file is read. One is dropped when its function is
+  called under a time limit, directly or through other project functions. Names are compared, so a name that two
+  functions have is not followed.
+- A file with no time limit at all reports each client where it is built, without these questions.
+- `Endpoint::connect_with_connector` and HTTP/2 keep-alive pings are accepted, as is code for a browser
+  (`cfg(target_arch = "wasm32")`).
+
+Known limits:
+
+- The generated `Client::connect(url)` of a `tonic` service is not seen: its code is written at build time.
+- A limit that a request gets in another file, such as `set_timeout` on each request, is not seen.
+- `connect_timeout` alone is accepted, although it does not limit the answer.
+
 ## Failed reads that look like nothing found, Rust (`engine/src/rust/rules/failures/as_empty/`)
 
 `failed-read-as-empty` is the Rust half of the [TypeScript rule](typescript.md) of the same name, and both take their
