@@ -64,3 +64,22 @@ fn local_version(version: &Value) -> bool {
     let version = version.as_str().unwrap_or_default();
     ["workspace:", "file:", "link:", "portal:"].iter().any(|scheme| version.starts_with(scheme))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Installed;
+
+    #[test]
+    fn answers_again_without_reading_the_manifest() {
+        let root = std::env::temp_dir().join(format!("nitpicker-installed-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        let manifest = root.join("package.json");
+        std::fs::write(&manifest, r#"{"dependencies":{"a":"1"}}"#).unwrap();
+        let installed = Installed::default();
+        let first = installed.holds("a", &root.join("src/one.ts"));
+        std::fs::remove_file(&manifest).unwrap();
+        let again = installed.holds("a", &root.join("src/two.ts"));
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(first && again);
+    }
+}
