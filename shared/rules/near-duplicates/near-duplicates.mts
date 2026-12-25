@@ -105,14 +105,12 @@ function versionCopies(matches: readonly NearMatch[], options: MatchOptions): Ne
   );
 }
 
-function copyCheck(units: readonly FactUnit[], options: MatchOptions): CopyCheck {
+function wholeCopyCheck(units: readonly FactUnit[]): CopyCheck {
   const byId = identifiedUnits(units);
   const wholeMatch = wholeMatchCheck();
-  const withClones = { ...options, ...WITH_CLONES };
   return (first, other) => {
     const finding = wholeMatch(present(byId.get(first)), present(byId.get(other)));
-    const match = finding && { finding, pair: sides(finding, byId) };
-    return match !== undefined && isReported(match, withClones) ? match : undefined;
+    return finding && { finding, pair: sides(finding, byId) };
   };
 }
 
@@ -124,8 +122,12 @@ export function nearDuplicateFindings(
   const options = { ...search, isExcepted };
   const matches = allMatches(units, options);
   const reported = matches.filter((match) => isReported(match, options));
-  const compared = units.filter(({ file }) => !isExcepted(RULE_IDS.nearDuplicate, file));
-  const groups = copyGroups(withoutOlderVersions(reported, compared), copyCheck(units, options));
+  const wholeCopy = wholeCopyCheck(units);
+  const isWholeCopy = (first: string, other: string) => wholeCopy(first, other) !== undefined;
+  const groups = copyGroups(withoutOlderVersions(reported, isWholeCopy), (first, other) => {
+    const match = wholeCopy(first, other);
+    return match && isReported(match, { ...options, ...WITH_CLONES }) ? match : undefined;
+  });
   return [
     ...versionModuleFindings(versionCopies(matches, options), analyzerName),
     ...groups.map((group) => groupFinding(group, analyzerName)),

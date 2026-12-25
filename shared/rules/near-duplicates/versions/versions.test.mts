@@ -130,6 +130,25 @@ describe('a copy in an older version', () => {
     expect(sentencesOf(files)).toContain(COPY.replace('data-40', 'data-31'));
   });
 
+  it('is reported when the functions of the newest version are copies with other code', () => {
+    const files = {
+      'data/data-31/src/Rows.js': copy('load') + copy('find', 20),
+      [NEWEST]: other('load') + other('find').replace('/ 2', '/ 3'),
+    };
+
+    expect(sentencesOf(files)).toEqual([
+      COPY.replace('data-40', 'data-31'),
+      COPY.replace('10 / 20', '2 / 3'),
+    ]);
+  });
+
+  it('is reported in the last version that holds it', () => {
+    const files = { ...TWINS, [NEWEST]: other('load') + other('find').replace('/ 2', '/ 3') };
+    const older = sentencesOf(files).filter((sentence) => sentence.includes('10 / 20'));
+
+    expect(older).toEqual([COPY.replace('data-40', 'data-31')]);
+  });
+
   it('is left to the newest version when a file outside has the same code', () => {
     const files = { ...TWINS, 'src/Shelf.js': copy('shelf', 30) };
     const [, found] = sentencesOf(files);
