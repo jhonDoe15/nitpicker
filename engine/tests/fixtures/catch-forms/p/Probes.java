@@ -9,6 +9,7 @@ class Probes<K> extends AbstractSet<K> {
     private final Map<K, String> backing = null;
     private final Collection<K> members = null;
     private final Store store = null;
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(Probes.class);
 
     @Override
     public boolean contains(Object element) {
@@ -109,6 +110,51 @@ class Probes<K> extends AbstractSet<K> {
         } catch (ClassCastException e) { // swallowed
             log(e);
         }
+    }
+
+    String castsThroughALocal(Object key) {
+        try {
+            Object raw = backing.get(key);
+            return (String) raw;
+        } catch (ClassCastException e) { // swallowed
+            return null;
+        }
+    }
+
+    Object asksAFuture(java.util.concurrent.Future<String> future) throws Exception {
+        try {
+            return future.get();
+        } catch (ClassCastException e) { // swallowed
+            return null;
+        }
+    }
+
+    boolean nullCheckBesideARethrow(Object key) {
+        try {
+            return backing.containsKey(key);
+        } catch (ClassCastException e) {
+            throw e;
+        } catch (NullPointerException e) { // swallowed
+            return false;
+        }
+    }
+
+    void logsBeforeThrowing(Object key) {
+        try {
+            store.load(key);
+        } catch (RuntimeException e) {
+            LOG.warn("load failed", e);
+        }
+        throw new IllegalStateException("not loaded");
+    }
+
+    void logsAndGoesOn(Object key) {
+        try {
+            store.load(key);
+        } catch (RuntimeException e) { // swallowed
+            LOG.warn("load failed", e);
+        }
+        store.load(key);
     }
 
     private boolean check(String value) {

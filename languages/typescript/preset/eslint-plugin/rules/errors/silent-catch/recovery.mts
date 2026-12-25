@@ -187,7 +187,7 @@ function keyName(property: TSESTree.ObjectLiteralElement): string {
   return property.key.type === AST_NODE_TYPES.Identifier ? property.key.name : '';
 }
 
-export function saysFailed(argument: TSESTree.Node): boolean {
+function saysFailed(argument: TSESTree.Node): boolean {
   const value = unwrap(argument);
   return (
     value.type === AST_NODE_TYPES.ObjectExpression &&
@@ -240,7 +240,7 @@ function isEmptyLiteral(literal: TSESTree.Literal): boolean {
   );
 }
 
-function isEmptyValue(node: TSESTree.Node): boolean {
+export function isEmptyValue(node: TSESTree.Node): boolean {
   const value = unwrap(node);
   if (value.type === AST_NODE_TYPES.ArrayExpression) {
     return value.elements.length === 0;

@@ -104,6 +104,11 @@
        },
        $returns := Block//ReturnStatement[$own(.)],
        $probes := ('contains', 'containsKey', 'containsValue', 'containsAll', 'get', 'remove', 'indexOf', 'lastIndexOf'),
+       $absentAnswer := function($block) as xs:boolean {
+         count($block/*) = 1
+         and exists($block/ReturnStatement/(BooleanLiteral[@True = false()] | NullLiteral
+                                            | UnaryExpression[@Operator = '-']/NumericLiteral))
+       },
        $failed := function($value) as xs:boolean {
          exists($value[self::FieldAccess or self::VariableAccess[not(@Name = $locals)]]
                   [@Name = ('FAILED', 'FAILURE', 'ERROR', 'ERRORED')])
@@ -150,16 +155,17 @@
          and $lookup)
      or (empty($types[not(pmd-java:typeIs('java.lang.ClassCastException')
                           or pmd-java:typeIs('java.lang.NullPointerException'))])
-         and exists($try/CatchClause/CatchParameter//ClassType[pmd-java:typeIs('java.lang.ClassCastException')])
-         and $lookup
-         and exists($try/Block//MethodCall[@MethodName = $probes])
-         and empty($try/Block//MethodCall[not(@MethodName = ($probes, 'equals')
+         and $absentAnswer(Block)
+         and exists($try/CatchClause[CatchParameter//ClassType[pmd-java:typeIs('java.lang.ClassCastException')]]
+                      /Block[$absentAnswer(.)])
+         and count($work) = 1
+         and exists($work/self::ReturnStatement//MethodCall[@MethodName = $probes][ArgumentList/@Size = 1])
+         and empty($try/Block//MethodCall[not(@MethodName = ($probes, 'equals') and ArgumentList/@Size = 1
                or ArgumentList/@Size = 0 and matches(@MethodName, '^(get[A-Z]|keySet$|values$|entrySet$|delegate$)'))])
-         and empty($try/Block//CastExpression[.//MethodCall])
-         and empty($try/Block//ConstructorCall)
-         and count(Block/*) = 1
-         and exists(Block/ReturnStatement/(BooleanLiteral[@True = false()] | NullLiteral
-                                           | UnaryExpression[@Operator = '-']/NumericLiteral)))
+         and empty($try/Block//CastExpression[empty(ancestor::ArgumentList)])
+         and empty($try/Block//ConstructorCall))
+     or (empty($returns) and empty(Block/*[not($logs(.))]) and empty($try/FinallyClause)
+         and exists($try/following-sibling::*[1][self::ThrowStatement]))
      or exists(Block//MethodCall[$own(.)][@MethodName = ('add', 'put', 'addAll')]
            /*[1][self::VariableAccess or self::FieldAccess][matches(@Name, '(fail|reject|error|problem|invalid|skip)', 'i')])
      or exists(Block//MethodCall[$own(.)][not(@MethodName = ('log', 'atLevel', 'isLoggable', 'isEnabledForLevel'))]

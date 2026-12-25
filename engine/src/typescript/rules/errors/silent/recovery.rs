@@ -208,7 +208,7 @@ pub fn recovers<'s>(logs: &Logs<'_, '_, 's>, statement: Node<'s>) -> bool {
     !discarded_getter && (returned || own_call(call)) && recovers_by_name(logs, call) && asks_a_source(logs, call, waited)
 }
 
-pub fn says_failed(value: Node) -> bool {
+fn says_failed(value: Node) -> bool {
     value.is("ObjectExpression")
         && value.nodes("properties").into_iter().any(|property| {
             let key = property.node("key").and_then(|key| key.name()).unwrap_or_default();
@@ -229,7 +229,7 @@ pub fn tells_listener(call: Node) -> bool {
     callee_name(call).is_some_and(|name| LISTENER.is_match(&name))
 }
 
-fn is_empty_value(value: Node) -> bool {
+pub fn is_empty_value(value: Node) -> bool {
     let value = unwrap(value);
     match value.kind() {
         "ArrayExpression" => value.list("elements").is_empty(),

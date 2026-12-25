@@ -68,6 +68,7 @@ describe('catchOnlyLogs', () => {
     ['backing.keys.contains(element as K)', 'false'],
     ['backing[element]', 'null'],
     ['items.indexOf(element)', '-1'],
+    ['backing[element as K]', 'null'],
   ])('passes a collection probe %s that answers for a wrong type', (tried, answer) => {
     expect(found(catchOnlyLogs, probed(tried, answer))).toEqual([]);
   });
@@ -78,10 +79,33 @@ describe('catchOnlyLogs', () => {
     ['check(backing.get(element))', 'false', 'ClassCastException'],
     ['backing.contains(element)', 'true', 'ClassCastException'],
     ['backing.contains(element)', 'false', 'RuntimeException'],
+    ['future.get()', 'null', 'ClassCastException'],
+    ['loadAll().contains(element)', 'false', 'ClassCastException'],
+    ['backing.contains(element)', 'false', 'NullPointerException'],
   ])('flags %s answering %s for %s', (tried, answer, type) => {
     expect(found(catchOnlyLogs, probed(tried, answer, type))).toEqual([
       ['CatchOnlyLogsOrReturnsDefault', 4],
     ]);
+  });
+
+  const clause = (type: string, answer: string) => `catch (e: ${type}) {\n        ${answer}\n    }`;
+  const twice = (first: string, second: string) =>
+    `fun holds(element: Any?): Boolean {\n    try {\n        return backing.contains(element)\n    } ${first} ${second}\n}\n`;
+
+  it('passes a null check caught beside the wrong type', () => {
+    const wrong = clause('ClassCastException', 'return false');
+    const none = clause('NullPointerException', 'return false');
+
+    expect(found(catchOnlyLogs, twice(wrong, none))).toEqual([]);
+    expect(found(catchOnlyLogs, twice(none, wrong))).toEqual([]);
+  });
+
+  it('passes a log before a throw, and flags one the code goes on after', () => {
+    const logged = (next: string) =>
+      `fun load() {\n    try {\n        read()\n    } catch (e: IOException) {\n        log.warn("failed", e)\n    }\n    ${next}\n}\n`;
+
+    expect(found(catchOnlyLogs, logged('throw IllegalStateException("not read")'))).toEqual([]);
+    expect(found(catchOnlyLogs, logged('write()'))).toHaveLength(1);
   });
 
   it('passes the catch of a retry loop', () => {
