@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { staticKey, unwrapped, type Context } from '../../../security/security-values.mts';
 import { chainSteps, type QueryChain, type Step } from '../../query-chains.mts';
-import { onlyCounted } from './counted-rows.mts';
+import { readsNoOrder } from './counted-rows.mts';
 import { chainFixesRow, optionsFixRow } from './one-row.mts';
 import { relationKeys } from '../relations/prisma-relations.mts';
 import { queriedTable, tableName } from './table-names.mts';
@@ -15,6 +15,11 @@ export const PAGE_STEPS: ReadonlySet<string | undefined> = new Set<string | unde
 ]);
 const POSITIONS = new Set<string | undefined>(['offset', 'skip', 'cursor']);
 const SIZES = new Set<string | undefined>(['limit', 'take']);
+
+function limitOf(steps: readonly Step[]): TSESTree.Node | undefined {
+  const [only, ...others] = steps.filter(({ name }) => SIZES.has(name));
+  return others.length === 0 ? only?.call.arguments[0] : undefined;
+}
 
 function isOne(node: TSESTree.Node | undefined): boolean {
   const value = unwrapped(node);
@@ -38,8 +43,8 @@ export function isOrderFreeChain(
   const isSingle = isSingleRow(chain.steps);
   const table = queriedTable(chain.steps, chain.root);
   return (
-    (isSingle && chainFixesRow(context, chain)) ||
-    onlyCounted(context, query) ||
+    chainFixesRow(context, chain) ||
+    readsNoOrder(context, query, limitOf(chain.steps)) ||
     isUsedUpBatch(context, { query, filtered: chain, table, isSingle })
   );
 }
@@ -60,14 +65,15 @@ export function isOrderFreeFind(
   if (optionNamed(options, (key) => POSITIONS.has(key)) !== undefined) {
     return false;
   }
-  const isSingle = isOne(optionNamed(options, (key) => SIZES.has(key)));
+  const size = optionNamed(options, (key) => SIZES.has(key));
+  const isSingle = isOne(size);
   const where = optionNamed(options, (key) => key === 'where');
   const steps = chainSteps(call).steps.slice(-1);
   const filtered = { steps, names: new Set(steps.map(({ name }) => name)) };
   const table = tableName(steps[0]?.object);
   return (
-    (isSingle && optionsFixRow(context, where)) ||
-    onlyCounted(context, call) ||
+    optionsFixRow(context, where) ||
+    readsNoOrder(context, call, size) ||
     isUsedUpBatch(context, { query: call, filtered, table, isSingle })
   );
 }
@@ -82,10 +88,7 @@ export function isOneRelatedRow(
   call: TSESTree.CallExpression,
   { path, options }: Relation,
 ): boolean {
-  if (
-    optionNamed(options, (key) => POSITIONS.has(key)) !== undefined ||
-    !isOne(optionNamed(options, (key) => SIZES.has(key)))
-  ) {
+  if (optionNamed(options, (key) => POSITIONS.has(key)) !== undefined) {
     return false;
   }
   const model = tableName(chainSteps(call).steps.at(-1)?.object);

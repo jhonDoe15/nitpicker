@@ -4,6 +4,7 @@ mod filters;
 mod keys;
 mod named_options;
 mod one_row;
+mod sites;
 mod tables;
 mod used_up;
 
@@ -43,6 +44,13 @@ fn later_references<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Vec<Re
     scopes.references_with_types(variable).into_iter().filter(|reference| !(reference.write && declared.contains(&reference.identifier))).collect()
 }
 
+/// `limitOf`.
+fn limit_of<'s>(steps: &[Step<'s>]) -> Option<Node<'s>> {
+    let sizes: Vec<&Step> = steps.iter().filter(|step| named(step, &SIZES)).collect();
+    let [only] = sizes.as_slice() else { return None };
+    first_argument(only.call)
+}
+
 fn is_one(node: Option<Node>) -> bool {
     node.map(unwrapped).is_some_and(|value| value.is("Literal") && value.get("value") == Value::Number(1.0))
 }
@@ -65,8 +73,8 @@ pub fn is_order_free_chain<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, chai
         table: tables::queried_table(&chain.steps, chain.root),
         single: is_single_row(&chain.steps),
     };
-    (page.single && one_row::chain_fixes_row(scope, path, chain))
-        || counted::only_counted(scope.module.scopes, query)
+    one_row::chain_fixes_row(scope, path, chain)
+        || counted::reads_no_order(scope.module.scopes, query, limit_of(&chain.steps))
         || used_up::is_used_up_batch(&scope.module, page)
 }
 
@@ -80,18 +88,19 @@ pub fn is_order_free_find<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, call:
     if option_named(options, &POSITIONS).is_some() {
         return false;
     }
-    let single = is_one(option_named(options, &SIZES));
+    let size = option_named(options, &SIZES);
+    let single = is_one(size);
     let steps: Vec<Step> = chain_steps(call).steps.pop().into_iter().collect();
     let table = steps.first().and_then(|step| tables::table_name(Some(step.object)));
     let filtered = Filtered { names: steps.iter().map(|step| step.name.clone()).collect(), steps };
-    (single && one_row::options_fix_row(scope, path, option_named(options, &["where"]), None))
-        || counted::only_counted(scope.module.scopes, call)
+    one_row::options_fix_row(scope, path, option_named(options, &["where"]), None)
+        || counted::reads_no_order(scope.module.scopes, call, size)
         || used_up::is_used_up_batch(&scope.module, Page { query: call, filtered, table, single })
 }
 
 /// `isOneRelatedRow`: a relation that a find call loads has one row at most for each parent row.
 pub fn is_one_related_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, call: Node<'s>, (names, options): (&[String], Node<'s>)) -> bool {
-    if option_named(options, &POSITIONS).is_some() || !is_one(option_named(options, &SIZES)) {
+    if option_named(options, &POSITIONS).is_some() {
         return false;
     }
     let model = chain_steps(call).steps.last().and_then(|step| tables::table_name(Some(step.object)));

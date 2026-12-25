@@ -1,8 +1,8 @@
 //! `table-names.mts`: the table a query reads or writes, and the name its columns are qualified with.
 use super::{first_argument, named};
 use crate::typescript::rules::queries::chains::Step;
-use crate::typescript::rules::security_values::{call_name, member_name, string_value, unwrapped};
-use crate::typescript::rules::support::declared::{Answers, Declared, Module, declaration_of, exported_constants, imported_from};
+use crate::typescript::rules::security_values::{call_name, member_name, static_key, string_value, unwrapped};
+use crate::typescript::rules::support::declared::{Answers, Declared, Module, declaration_of, exported_constants, imported_from, value_at};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -16,6 +16,12 @@ static FILES: LazyLock<Answers<PathBuf, Labels>> = LazyLock::new(Answers::defaul
 
 /// The labels of the names that a file exports in another way, by the file and the name of the export.
 static LABELS: LazyLock<Answers<(PathBuf, String), Option<String>>> = LazyLock::new(Answers::default);
+
+/// A file, the object it exports, and the name of a table in that object.
+pub type Listing = (PathBuf, String, String);
+
+/// The labels of the tables in an object that a file exports.
+static LISTED: LazyLock<Answers<Listing, Option<String>>> = LazyLock::new(Answers::default);
 
 const REPOSITORY_CALLS: [&str; 3] = ["getRepository", "getTreeRepository", "withRepository"];
 
@@ -84,8 +90,47 @@ fn declared_at(module: Module, node: Node) -> Option<String> {
     label
 }
 
-/// `declaredLabel`: the place where a name is declared, which is one for all files and import names, or else its text.
+/// `listing`: the exported object that `schema.users` reads, when it comes from another file.
+pub fn listing(module: Module, node: Node) -> Option<Listing> {
+    let object = node.node("object").filter(|_| node.is("MemberExpression")).map(unwrapped)?;
+    let (file, name) = imported_from(module, object)?;
+    Some((file, name, member_name(node)?))
+}
+
+fn listed_value<'s>(object: Node<'s>, name: &str) -> Option<Node<'s>> {
+    let properties = if object.is("ObjectExpression") { object.nodes("properties") } else { Vec::new() };
+    let last = properties.into_iter().rfind(|property| property.is("SpreadElement") || static_key(*property).as_deref() == Some(name))?;
+    last.node("value").filter(|_| last.is("Property")).map(unwrapped).filter(|value| is_named(*value))
+}
+
+/// `tablePlace`: reads the table that `schema.users` names in the object `schema`.
+pub fn listed_table(module: Module, node: Node, read: &mut dyn FnMut(Module, Node)) {
+    let object = node.node("object").filter(|_| node.is("MemberExpression")).map(unwrapped);
+    let Some((object, name)) = object.zip(member_name(node)) else { return };
+    value_at(module, object, &mut |place, value| {
+        if let Some(listed) = listed_value(unwrapped(value), &name) {
+            read(place, listed);
+        }
+    });
+}
+
+fn listed_label(module: Module, node: Node) -> Option<String> {
+    let mut label = None;
+    listed_table(module, node, &mut |place, listed| label = Some(named_label(place, listed)));
+    label
+}
+
+/// `declaredLabel`: the label of a table by its name, or by its place in an object that lists tables.
 pub fn declared_label(module: Module, node: Node) -> String {
+    let listed = match listing(module, node) {
+        Some(listed) => LISTED.answer(listed, || listed_label(module, node)),
+        None => listed_label(module, node),
+    };
+    listed.unwrap_or_else(|| named_label(module, node))
+}
+
+/// The place where a name is declared, which is one for all files and import names, or else its text.
+fn named_label(module: Module, node: Node) -> String {
     let label = match imported_from(module, node) {
         Some((file, name)) => {
             let labels = FILES.answer(file.clone(), || file_labels(&file));

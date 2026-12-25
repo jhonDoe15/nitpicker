@@ -71,10 +71,14 @@ function isCertain(condition: Fact, fact: Fact): boolean {
 }
 
 function isFixedBy(facts: readonly Fact[]): (key: UniqueKey) => boolean {
-  const fixed = new Set(facts.filter(({ kind }) => kind === VALUE).map(({ column }) => column));
-  return ({ columns, only }) =>
-    columns.every((column) => fixed.has(column)) &&
-    only.every((condition) => facts.some((fact) => isCertain(condition, fact)));
+  const isFixed = (key: UniqueKey, name: string): boolean =>
+    facts.some(
+      ({ column, kind }) =>
+        column === name && (kind === VALUE || (kind === NULL && key.hasOneNull === true)),
+    );
+  return (key) =>
+    key.columns.every((column) => isFixed(key, column)) &&
+    key.only.every((condition) => facts.some((fact) => isCertain(condition, fact)));
 }
 
 function fixesRow(context: Context, table: MaybeNode, facts: readonly Fact[]): boolean {
