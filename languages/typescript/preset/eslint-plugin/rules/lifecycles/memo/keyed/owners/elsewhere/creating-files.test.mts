@@ -440,22 +440,18 @@ function creatingFile({ creates, owner = CLASS }: Case, index: number): string {
   return `${isImported ? '' : `import { ${name} } from '${file}';\n`}${creates.replaceAll('OWNER', file)}`;
 }
 
+function creatingFiles(each: Case, index: number): [string, string][] {
+  const name = `creating-${String(index + 1)}`;
+  const files: [string, string][] = [[`${name}.ts`, creatingFile(each, index)]];
+  return each.inTest === undefined
+    ? files
+    : [...files, [`${name}.test.ts`, creatingFile({ ...each, creates: each.inTest }, index)]];
+}
+
 const { tester, typed } = typedIoProject(
   'creating-files',
   DECLARED,
-  Object.fromEntries(
-    [...silent, ...reported].flatMap((each, index) => [
-      [`creating-${String(index + 1)}.ts`, creatingFile(each, index)],
-      ...(each.inTest === undefined
-        ? []
-        : [
-            [
-              `creating-${String(index + 1)}.test.ts`,
-              creatingFile({ ...each, creates: each.inTest }, index),
-            ],
-          ]),
-    ]),
-  ),
+  Object.fromEntries([...silent, ...reported].flatMap(creatingFiles)),
 );
 
 tester.run('no-cached-rejection by the files that create the owner', rule, {

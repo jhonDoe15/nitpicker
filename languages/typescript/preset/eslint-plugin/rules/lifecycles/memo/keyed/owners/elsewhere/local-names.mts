@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { cachedValue } from '../../../../../../../../../../shared/values/caching/cached-value.mts';
-import { descendantsOf, ts } from '../../../../../typed/typescript-views.mts';
+import { ancestorsOf, descendantsOf, ts } from '../../../../../typed/typescript-views.mts';
 import { functionAround, isInline } from './calls.mts';
 
 type Node = TypeScript.Node;
@@ -18,9 +18,13 @@ type ScopeNames = {
 
 const scopes = new WeakMap<Node, ScopeNames>();
 
+function functionsAround(node: Node): Node[] {
+  return ancestorsOf(node).filter(ts.isFunctionLike);
+}
+
 function functionsBetween(node: Node, outer: Node): Node[] {
-  const inner = functionAround(node);
-  return inner === undefined || inner === outer ? [] : [inner, ...functionsBetween(inner, outer)];
+  const functions = functionsAround(node);
+  return functions.slice(0, functions.indexOf(outer));
 }
 
 function isEndlessLoop(node: Node): boolean {
@@ -80,18 +84,31 @@ function namesOf(scope: Node): ScopeNames {
 }
 
 function declarationFor(use: Node, name: string): Named | undefined {
-  const scope = functionAround(use);
-  return scope === undefined
-    ? undefined
-    : (namesOf(scope).declared.get(name) ?? declarationFor(scope, name));
+  for (const scope of functionsAround(use)) {
+    const declared = namesOf(scope).declared.get(name);
+    if (declared !== undefined) {
+      return declared;
+    }
+  }
+  return undefined;
+}
+
+function innerPatterns(pattern: TypeScript.BindingName): TypeScript.BindingName[] {
+  return ts.isIdentifier(pattern)
+    ? []
+    : [...pattern.elements]
+        .filter((element) => ts.isBindingElement(element))
+        .map((element) => element.name);
 }
 
 export function boundNames(pattern: TypeScript.BindingName): string[] {
-  return ts.isIdentifier(pattern)
-    ? [pattern.text]
-    : pattern.elements.flatMap((element) =>
-        ts.isBindingElement(element) ? boundNames(element.name) : [],
-      );
+  const patterns = [pattern];
+  for (const each of patterns) {
+    for (const inner of innerPatterns(each)) {
+      patterns.push(inner);
+    }
+  }
+  return patterns.filter((each) => ts.isIdentifier(each)).map((name) => name.text);
 }
 
 function heldUses(name: string, scope: Node): Uses {
@@ -108,10 +125,14 @@ export function usesOf(name: string, near: Node): readonly Node[] | undefined {
   return scope && cachedValue(namesOf(scope).held, name, () => heldUses(name, scope)).nodes;
 }
 
-function startOf(value: Node): Node {
-  return ts.isPropertyAccessExpression(value) || ts.isCallExpression(value)
-    ? startOf(value.expression)
-    : value;
+function startOf(value: Node): Node | undefined {
+  const starts = [value];
+  for (const start of starts) {
+    if (ts.isPropertyAccessExpression(start) || ts.isCallExpression(start)) {
+      starts.push(start.expression);
+    }
+  }
+  return starts.at(-1);
 }
 
 export function isMadeHere(name: TypeScript.Identifier): boolean {

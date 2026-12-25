@@ -3,8 +3,9 @@ import { isProjectSource } from '../../../../../program-rules/project-source-fil
 import { descendantsOf, ts } from '../../../../../typed/typescript-views.mts';
 import { isCall, type Call } from './calls.mts';
 
-const TEST_PATH =
-  /(?:^|\/)(?:tests?|__tests__|__mocks__|test-support|e2e|fixtures|__fixtures__|bench|benchmarks?)\/|[.-](?:test|spec|perf|bench)\.[^/]+$/u;
+const TEST_FOLDER =
+  /(?:^|\/)(?:tests?|__tests__|__mocks__|test-support|e2e|fixtures|__fixtures__|bench|benchmarks?)\//u;
+const TEST_FILE = /[.-](?:test|spec|perf|bench)\.[^/]+$/u;
 
 const NO_PATH = /[^\s\S]/u;
 const MENTIONING = new Set([
@@ -21,7 +22,8 @@ function isTestBeside(fileName: string, owner: string): boolean {
   const folders = owner.split('/').slice(0, -1);
   const parts = fileName.split('/');
   const apart = parts.findIndex((part, index) => part !== folders[index]);
-  return TEST_PATH.test(parts.slice(apart).join('/'));
+  const place = parts.slice(apart).join('/');
+  return TEST_FOLDER.test(place) || TEST_FILE.test(place);
 }
 
 export function nameOfMaker(maker: TypeScript.Node): string | undefined {

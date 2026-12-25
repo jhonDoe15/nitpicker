@@ -210,7 +210,9 @@ export function holdersOf(creation: Node): Node[] | undefined {
     if (next === undefined) {
       return undefined;
     }
-    holders.push(...next.holders);
+    for (const holder of next.holders) {
+      holders.push(holder);
+    }
     for (const each of next.values) {
       values.add(each);
     }

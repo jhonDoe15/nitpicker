@@ -54,6 +54,17 @@ export function withoutParentheses(node: TypeScript.Expression): TypeScript.Expr
   return lastOf(chain, node);
 }
 
+export function ancestorsOf(node: TypeScript.Node): TypeScript.Node[] {
+  const chain = [node];
+  for (const current of chain) {
+    const parent = parentOf(current);
+    if (parent !== undefined) {
+      chain.push(parent);
+    }
+  }
+  return chain.slice(1);
+}
+
 export function descendantsOf(root: TypeScript.Node): TypeScript.Node[] {
   const found = [root];
   for (const node of found) {

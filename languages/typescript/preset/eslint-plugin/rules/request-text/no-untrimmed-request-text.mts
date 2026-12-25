@@ -1,9 +1,9 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { ts } from '../typed/typescript-views.mts';
+import { ancestorsOf, ts } from '../typed/typescript-views.mts';
 import { sourceOf } from '../request-inputs/bindings/ts-nodes.mts';
 import { hasGlobalTrimmer } from './global-trimmer.mts';
-import { ancestorsOf, isIdentifierName, reachesLookup } from './lookups.mts';
+import { isIdentifierName, reachesLookup } from './lookups.mts';
 import {
   type Binding,
   declaredBindings,
