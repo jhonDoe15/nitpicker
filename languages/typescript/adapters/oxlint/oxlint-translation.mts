@@ -53,6 +53,7 @@ const JEST_RULES_NATIVE_WITH_SAME_MESSAGE: ReadonlySet<string> = new Set([
   'jest/require-to-throw-message',
 ]);
 export const PARITY_BRIDGED_RULES: ReadonlySet<string> = new Set([
+  '@typescript-eslint/no-unused-private-class-members',
   'vitest/expect-expect',
   'vitest/no-conditional-expect',
   'vitest/no-conditional-in-test',
