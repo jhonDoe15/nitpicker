@@ -24,14 +24,28 @@ impl Producers {
         }
     }
 
-    fn holds(&self, index: u32) -> bool {
-        self.list().contains(&index)
+    fn covers(&self, other: &Producers) -> bool {
+        match self {
+            Producers::Small(..) => other.list().iter().all(|index| self.list().contains(index)),
+            Producers::Hashed(mine) => match other {
+                Producers::Hashed(theirs) if Arc::ptr_eq(mine, theirs) => true,
+                _ => holds_all(mine, other.list()),
+            },
+        }
     }
 
     fn same(&self, other: &Producers) -> bool {
-        let (mine, theirs) = (self.list(), other.list());
-        mine.len() == theirs.len() && theirs.iter().all(|index| mine.contains(index))
+        match (self, other) {
+            (Producers::Hashed(mine), Producers::Hashed(theirs)) => mine == theirs,
+            _ => self.list().len() == other.list().len() && self.covers(other),
+        }
     }
+}
+
+fn holds_all(sorted: &[u32], wanted: &[u32]) -> bool {
+    let start = wanted.first().and_then(|first| sorted.binary_search(first).ok());
+    let in_one_run = start.is_some_and(|at| sorted[at..].starts_with(wanted));
+    in_one_run || wanted.iter().all(|index| sorted.binary_search(index).is_ok())
 }
 
 /// ASM's `SourceValue`.
@@ -139,11 +153,14 @@ impl Interpreter for OrderedInterpreter {
                 Some(producers) => Ordered { size, producers },
             };
         }
-        let covered = second.producers.list().iter().all(|index| first.producers.holds(*index));
-        if first.size != second.size || !covered {
-            return Ordered { size, producers: hashed(first.producers.list(), second.producers.list()) };
-        }
-        first.clone()
+        let producers = if first.producers.covers(&second.producers) {
+            first.producers.clone()
+        } else if matches!(second.producers, Producers::Hashed(_)) && second.producers.covers(&first.producers) {
+            second.producers.clone()
+        } else {
+            hashed(first.producers.list(), second.producers.list())
+        };
+        Ordered { size, producers }
     }
 }
 
@@ -181,6 +198,16 @@ mod tests {
         assert_eq!(merged(&[9, 4], &[4, 1]), [1, 4, 9]);
         assert_eq!(merged(&[1, 4, 9], &[4]), [1, 4, 9]);
         assert_eq!(merged(&[4], &[1, 4, 9]), [1, 4, 9]);
+    }
+
+    #[test]
+    fn a_merge_that_adds_nothing_to_one_side_keeps_its_list() {
+        let (small, large) = (value(&[1, 4, 9]), value(&[1, 4, 7, 9]));
+        for (first, second) in [(&small, &large), (&large, &small), (&large, &large)] {
+            let merged = OrderedInterpreter.merge(first, second).producers;
+            let (Producers::Hashed(kept), Producers::Hashed(longer)) = (&merged, &large.producers) else { panic!() };
+            assert!(Arc::ptr_eq(kept, longer));
+        }
     }
 
     #[test]

@@ -116,6 +116,13 @@ impl<'b> Module<'b> {
         self.semantic.nodes().parent_id(id)
     }
 
+    /// What a name is declared as; of the overloads of a function, the one that holds its code.
+    pub fn declaration(&self, symbol: SymbolId) -> AstKind<'b> {
+        let again = self.semantic.scoping().symbol_redeclarations(symbol).iter().map(|again| self.kind(again.declaration));
+        let mut written = again.filter(|kind| matches!(kind, AstKind::Function(function) if function.body.is_some()));
+        written.next().unwrap_or_else(|| self.nodes.declaration(symbol))
+    }
+
     /// The module a name comes from, and what it is called there; `*` for the whole module.
     pub fn imported(&self, identifier: &IdentifierReference) -> Option<(String, String)> {
         let symbol = self.symbol(identifier)?;
@@ -195,6 +202,14 @@ impl<'b> Module<'b> {
             AstKind::VariableDeclarator(declarator) => Function::written(declarator.init.as_ref()?),
             _ => None,
         }
+    }
+
+    /// The value of a name that is declared with it by `const`.
+    pub fn constant(&self, symbol: SymbolId) -> Option<&'b Expression<'b>> {
+        let AstKind::VariableDeclarator(declarator) = self.declaration(symbol) else { return None };
+        let AstKind::VariableDeclaration(whole) = self.kind(self.parent(declarator.node_id.get())) else { return None };
+        declarator.id.get_binding_identifier()?;
+        declarator.init.as_ref().filter(|_| whole.kind.is_const())
     }
 
     /// The class around a node.

@@ -1,6 +1,7 @@
 import { optionalText } from '../../../../shared/values/readers.mts';
 import type { Finding } from '../../adapters/static-checks/shared.mts';
 import { readLayout } from '../../adapters/typed/head-policy.mts';
+import { sharesOnlyRowShape } from './rows/row-shapes.mts';
 import {
   evaluateDuplicates,
   jscpdClones,
@@ -59,11 +60,12 @@ export function normalizeDuplicates(
     ),
     'typescript',
   );
+  const isRowShape = sharesOnlyRowShape(projectRoot);
   const renamed =
     renamedReport === undefined
       ? []
       : renamedClones(jscpdClones(renamedReport, []), { projectRoot, syntax: 'typescript' }).filter(
-          (clone) => !isRepeatedTestData(clone, isTestFile, clone.original),
+          (clone) => !(isRepeatedTestData(clone, isTestFile, clone.original) || isRowShape(clone)),
         );
   return [
     ...evaluateDuplicates(withoutRenamedCopies(plain, renamed), analyzerName),

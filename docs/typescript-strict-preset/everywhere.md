@@ -1197,14 +1197,18 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   the project whose name ends in `limit`, `limiter`, `queue`, `sema`, `semaphore`, `throttle` or
   `mutex`; `sema.acquire()` in the callback; a literal or `const` array or object (also
   `as const`, `satisfies` and `!`) or its `Array.from` copy, the values of a TypeScript `enum`,
-  `slice` or `splice` with an explicit size (`urls.slice(i, i + SIZE)`), a loop or `Array.from`
+  `slice` or `splice` with an explicit size (`urls.slice(i, i + SIZE)`; a `size` read from `config`,
+  `options`, `opts`, `params` or `settings` counts as one), a loop or `Array.from`
   that ends at `Math.min(LIMIT, urls.length)`, and a part of a list
   that a loop reads one after another (`for...of`, `for await`, `parts[index]` or `parts.shift()`)
   from a call that has `chunk`, `chunks`, `chunked`, `batch` or `batches` as a word of its name, or
   is called `splitEvery`, `cluster` or `inGroupsOf`, and that gets a size other than a `.length`
   (all parts at once are reported; a text, a boolean, a date or a name or parameter whose written type
   is one of these or a list is no size; `any`, `unknown` or an own name such as `Size` says nothing against it); a list that the filling loop awaits and empties when it reaches
-  a size (`if (pending.length >= 8) { await Promise.all(pending); pending = []; }`); the rows of a
+  a size (`if (pending.length >= 8) { await Promise.all(pending); pending = []; }`), after a `continue`
+  until it is full, or every few rounds of a counter (`if (i % 8 === 7)`); a tuple type without a rest element;
+  an array or object literal, or an `enum`, exported by another file of the project; a list whose length
+  is checked first (`if (parts.length > MAX) throw ...`, or `return`); the rows of a
   query with a written `take` or `limit` that is not itself a `count()` of the rows; `Object.keys`, `values` or `entries` of a parameter whose
   written type is an interface or object type without an index signature; and a value read from
   `config`, `configuration`, `configService` or `process.env`. A

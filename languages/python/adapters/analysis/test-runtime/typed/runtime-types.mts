@@ -19,6 +19,7 @@ type FileLiterals = {
   readonly requests: readonly string[];
   readonly marks: readonly string[];
   readonly strings: readonly string[];
+  readonly paths: readonly string[];
 };
 
 export type Literals = Readonly<Record<string, FileLiterals>>;
@@ -74,6 +75,7 @@ export function literalsOf(value: unknown): Literals {
         requests: textsOf(fieldOf(found, 'requests')),
         marks: textsOf(fieldOf(found, 'marks')),
         strings: textsOf(fieldOf(found, 'strings')),
+        paths: textsOf(fieldOf(found, 'paths')),
       },
     ]),
   );

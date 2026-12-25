@@ -156,3 +156,143 @@ fn expires() {
     let paused = SLEEPS.replace("#[tokio::test]", "#[tokio::test(start_paused = true)]");
     assert_eq!(lines(&SleepBeforeAssertion, "src/a.rs", &paused), Vec::<usize>::new());
 }
+
+const NOT_TOO_SHORT: &str = r#"
+use std::thread::sleep;
+#[test]
+fn only_the_clock_moves() {
+    let stamps = Stamps::default();
+    sleep(STEP);
+    std::fs::write(&path, "longer").unwrap();
+    assert_eq!(stamps.of(&path), 6);
+}
+#[test]
+fn nothing_has_happened() {
+    let child = session(&inbox);
+    sleep(STEP);
+    assert!(!inbox.join("a.json").exists() && !inbox.join("b.json").exists());
+    finish(&inbox, child);
+    assert_eq!(answer(&inbox), "done");
+}
+#[test]
+fn nothing_was_sent() {
+    let (sender, receiver) = channel();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let seen: Arc<Mutex<Vec<Row>>> = Arc::new(Mutex::new(Vec::new()));
+    start(sender, calls.clone(), seen.clone());
+    sleep(STEP);
+    assert!(receiver.try_recv().is_err());
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert!(seen.lock().unwrap().is_empty());
+}
+fn poll() {
+    loop {
+        sleep(STEP);
+        if ready() { return; }
+    }
+}
+#[test]
+fn a_helper_that_polls() {
+    start();
+    poll();
+    assert!(path.exists());
+}
+"#;
+
+const TOO_SHORT: &str = r#"
+use std::thread::sleep;
+fn settle() {
+    sleep(STEP);
+}
+#[test]
+fn a_watcher_sees_the_file() {
+    let watcher = Watcher::spawn(&folder);
+    sleep(STEP);
+    std::fs::write(&path, "longer").unwrap();
+    assert_eq!(watcher.seen(), 1);
+}
+#[test]
+fn the_queue_is_worked_off() {
+    queue.lock().unwrap().push(job);
+    sleep(STEP);
+    assert!(queue.lock().unwrap().is_empty());
+}
+#[test]
+fn both_kinds() {
+    start();
+    sleep(STEP);
+    assert!(!failed.exists());
+    assert_eq!(done.load(Ordering::SeqCst), 3);
+}
+#[test]
+fn through_a_helper() {
+    start();
+    settle();
+    assert!(path.exists());
+}
+#[test]
+fn the_worker_has_stopped() {
+    worker.stop();
+    sleep(STEP);
+    assert!(!worker.is_running());
+}
+#[test]
+fn a_value_is_read_first() {
+    start();
+    sleep(STEP);
+    let answer = read();
+    assert_eq!(answer, 3);
+}
+#[test]
+fn the_jobs_given_at_the_start_are_done() {
+    let queue = Arc::new(Mutex::new(vec![job]));
+    let running = AtomicBool::new(true);
+    let pending = pool_with_jobs(3);
+    start(&queue, &running);
+    sleep(STEP);
+    assert!(queue.lock().unwrap().is_empty());
+    sleep(STEP);
+    assert!(!running.load(Ordering::SeqCst));
+    sleep(STEP);
+    assert_eq!(pending.len(), 0);
+}
+#[test]
+fn the_file_was_there() {
+    let daemon = Daemon::start(dir.path());
+    let pid = dir.path().join("pid");
+    assert!(pid.exists());
+    daemon.signal_stop();
+    sleep(STEP);
+    assert!(!pid.exists());
+}
+#[test]
+fn the_count_goes_back() {
+    let active = Arc::new(AtomicUsize::new(0));
+    active.fetch_add(1, Ordering::SeqCst);
+    start(active.clone());
+    sleep(STEP);
+    assert_eq!(active.load(Ordering::SeqCst), 0);
+}
+#[test]
+fn the_lock_is_swept() {
+    make_lock(&lock);
+    let sweeper = Sweeper::start();
+    sleep(STEP);
+    assert!(!lock.exists());
+}
+#[test]
+fn a_value_is_read_before_the_next_wait() {
+    start();
+    sleep(STEP);
+    let first = read();
+    sleep(STEP);
+    assert_eq!(first, 3);
+}
+"#;
+
+#[test]
+fn a_wait_that_cannot_be_too_short_is_left_alone() {
+    let found = lines(&SleepBeforeAssertion, "src/a.rs", NOT_TOO_SHORT);
+    assert!(found.is_empty(), "{found:?}");
+    assert_eq!(lines(&SleepBeforeAssertion, "src/a.rs", TOO_SHORT), [9, 16, 22, 29, 35, 41, 51, 53, 55, 64, 72, 79, 85, 87]);
+}
