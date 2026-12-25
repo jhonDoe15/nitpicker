@@ -26,10 +26,10 @@ describe('a blocking wait and the timeout of its publisher', () => {
     ],
     [
       'in a variable',
-      ['    fun a(m: Mono<String>): String? {', '        val limited = m.timeout(LIMIT)'].concat(
-        '        return limited.block()',
-        '    }',
-      ),
+      [
+        '    fun a(m: Mono<String>): String? {',
+        '        val limited: Mono<String> = m.timeout(LIMIT)',
+      ].concat('        return limited.block()', '    }'),
     ],
     [
       'in a helper',
@@ -59,12 +59,23 @@ describe('a blocking wait and the timeout of its publisher', () => {
       'a helper without a body here',
       '    fun a(m: Mono<String>) = Mono.zip(m, b()).block()\n    abstract fun b(): Mono<String>',
     ],
+    ['a publisher in parentheses', '    fun a() = (Mono.just(1)).block()'],
     [
       'two helpers of one name',
       '    fun a() = b(1).toMono().block()\n    fun b(n: Int) = c().timeout(LIMIT)\n    fun b(s: String) = c()',
     ],
   ])('reports %s', (_name, body) => {
     expect(lines(body)).toEqual([FIRST]);
+  });
+
+  it('does not pick between two values of one name', () => {
+    expect(
+      lines(
+        '    fun a(m: Mono<String>) { val one: Mono<String> = m.timeout(LIMIT) }',
+        '    fun b(m: Mono<String>) { val one: Mono<String> = m',
+        '        one.block() }',
+      ),
+    ).toEqual([FIRST + 2]);
   });
 
   it('answers quickly for a chain of 200 calls', () => {

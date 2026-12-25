@@ -110,6 +110,14 @@ describe('a request without a timeout and the wait for its answer', () => {
     expect(lines(source)).toEqual([2]);
   });
 
+  it('follows a request kept in a property of the file', () => {
+    const request = 'val request = HttpRequest.newBuilder(uri).build()';
+    const send = 'val answer = http.sendAsync(request, ofString())';
+
+    expect(lines([request, `${send}.orTimeout(5, SECONDS)`])).toEqual([]);
+    expect(lines([request, `${send}.join()`])).toEqual([1]);
+  });
+
   it('answers quickly for a long chain and many uses', () => {
     const steps = '.thenApply { it }'.repeat(200);
     const sends = Array.from(
