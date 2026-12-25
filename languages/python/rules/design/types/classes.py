@@ -3,8 +3,9 @@ import ast
 from checks.common import dotted_name
 from design.resolve.lookup import base_entries, external_bases
 from design.resolve.symbols import Klass
-from design.support.attributes import attribute_sites, is_dunder
+from design.support.attributes import attribute_sites
 from design.support.decorators import VALIDATORS
+from nodes.names import is_dunder
 
 ENUM_BASES = {"enum.Enum", "enum.IntEnum", "enum.StrEnum", "enum.Flag", "enum.IntFlag"}
 INTERFACE_BASES = {"typing.Protocol", "typing_extensions.Protocol", "abc.ABC"}

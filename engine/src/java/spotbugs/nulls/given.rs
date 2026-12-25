@@ -5,9 +5,10 @@
 //!   method reference of its name, and every call hands over a value that cannot be null there: `this`, a new object, a
 //!   string literal, or a local or parameter nothing assigns that the caller dereferences in a statement or `if`
 //!   condition always run before the call.
+use crate::java::helpers::arguments;
 use super::super::Context;
 use super::chain::{assigned, kept};
-use super::effects::{Unit, arguments};
+use super::effects::Unit;
 use super::forward::{Kind, NULL, Origin, Site};
 use super::marks;
 use super::paths::strip;

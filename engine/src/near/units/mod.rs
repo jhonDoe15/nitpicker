@@ -7,7 +7,7 @@ mod tests;
 mod tree;
 mod walker;
 
-pub use grammar::{Fold, Functions, Grammar, Kinds, Part, Shape, Value};
+pub use grammar::{Functions, Grammar, Kinds, Part, Shape, Value};
 pub use tree::{SNIPPET_KINDS, SNIPPET_LENGTH, TreeNode, at, flat, is_space, none, short_text, valued};
 pub use walker::{Hooks, Walker, units};
 

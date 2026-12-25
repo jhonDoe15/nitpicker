@@ -15,54 +15,12 @@ mod published;
 mod tests;
 
 use super::files::paths;
-use super::unused_files::{Analysed, Hand, analysed, export_targets, hand};
+use super::unused_files::{Analysed, Hand, export_targets, hand};
 use deputy::{Deputy, Reference};
 use issues::{Issue, Issues, Kind};
 use manifest::Manifest;
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::path::Path;
-
-/// `typescript-knip-dependencies --dir <workspace> [--config <knip config JSON file>]`: one JSON object,
-/// `{"issues": [{"file", "dependencies", "devDependencies", ...}], "handBack": null}` with knip's issues per
-/// workspace-relative file, as its JSON reporter writes them, or `{"handBack": [reasons]}` when knip has to answer.
-pub fn run(args: &[String]) {
-    let mut arguments = crate::cli::Args::new("typescript-knip-dependencies", args);
-    let mut dir = None;
-    let mut config = Value::Object(Default::default());
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--dir" => dir = Some(arguments.value("--dir")),
-            "--config" => {
-                let file = arguments.value("--config");
-                config = serde_json::from_str(&crate::cli::args::read(&file)).unwrap_or_else(|problem| {
-                    crate::cli::fail(&format!("typescript-knip-dependencies: {file} is not JSON: {problem}"))
-                });
-            }
-            other => arguments.unknown(other),
-        }
-    }
-    let dir = arguments.required(dir, "--dir");
-    println!("{}", dependency_issues(Path::new(&dir), &config));
-}
-
-/// knip's dependency issues for the workspace `dir` (knip's only workspace) with the knip `config`, or the reasons it
-/// cannot say.
-pub fn dependency_issues(dir: &Path, config: &Value) -> Value {
-    match find(dir, config) {
-        Ok(issues) => json!({ "issues": issues, "handBack": null }),
-        Err(reasons) => json!({ "handBack": reasons }),
-    }
-}
-
-fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
-    for key in ["include", "exclude", "tags"] {
-        if config.get(key).is_some() {
-            return hand(format!("config {key}"));
-        }
-    }
-    Manifest::read(dir)?;
-    issues_in(dir, &analysed(dir, config, false)?, config)
-}
 
 /// The dependency issues of a workspace whose files are read.
 pub(super) fn issues_in(dir: &Path, analysed: &Analysed, config: &Value) -> Result<Vec<Value>, Hand> {

@@ -10,7 +10,6 @@ from locators.model import (
 from locators.resolve.scopes import (
     attribute_bindings,
     bindings,
-    enclosing_class,
     local_entries,
     name_entries,
 )
@@ -21,6 +20,8 @@ from locators.resolve.symbols import (
     resolve_in,
     symbols,
 )
+from nodes.enclosing import enclosing_class
+from nodes.names import attribute_root
 
 LIBRARY_ROOTS = frozenset(INSTANCE_LIBRARIES) | frozenset(PROVIDER_LIBRARIES)
 
@@ -68,12 +69,6 @@ def library_of(dotted, field, context):
             if candidate in spec[field]:
                 return library
     return None
-
-
-def root_name(node):
-    while isinstance(node, ast.Attribute):
-        node = node.value
-    return node.id if isinstance(node, ast.Name) else None
 
 
 def class_reference(dotted, context):
@@ -164,7 +159,7 @@ def returned_reference(dotted, context):
 
 
 def call_reference(call, context):
-    root = root_name(call.func)
+    root = attribute_root(call.func)
     if root and local_entries(root, call, context) is not None:
         return None
     dotted = dotted_name(call.func, context.aliases)
@@ -195,7 +190,7 @@ def owner_reference(node, context):
 
 
 def attribute_reference(node, context):
-    root = root_name(node)
+    root = attribute_root(node)
     if root in OWNER_NAMES and isinstance(node.value, ast.Name):
         return owner_reference(node, context)
     if root and local_entries(root, node, context) is not None:

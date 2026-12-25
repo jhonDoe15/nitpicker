@@ -1,9 +1,10 @@
 import ast
 from collections import Counter
 
+from nodes.enclosing import enclosing
 from signatures.annotations import FUNCTION_TYPES, members_of, parameters_of
 from truthiness.numbers import bound_names
-from truthiness.sources import enclosing, is_queryset_expression, receiver_class
+from truthiness.sources import is_queryset_expression, receiver_class
 
 SEQUENCE_TYPES = {"list", "List", "Sequence", "MutableSequence"}
 COLLECTORS = {"list", "sorted", "tuple"}

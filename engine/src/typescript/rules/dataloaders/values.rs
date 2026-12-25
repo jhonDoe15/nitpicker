@@ -1,5 +1,6 @@
 //! `batch-values.mts`: what is wrong with a value a batch function returns.
 use crate::typescript::rules::security_values::{is_function_node, resolve_constant};
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::resolve_function;
@@ -21,10 +22,6 @@ const PROMISE_WRAPPERS: [&str; 2] = ["all", "resolve"];
 struct Scope<'c, 'a, 's> {
     keys: &'c str,
     scopes: &'c Scopes<'a, 's>,
-}
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 fn unwrap_once(node: Node) -> Option<Node> {

@@ -1,8 +1,9 @@
 //! `emitter-creations.mts` without type information: where an expression creates an emitter nobody listens to yet.
+use crate::typescript::rules::patterns::syntax::string_value;
 use super::emitter_modules::{EMITTER_SOURCES, Modules, is_chainable_method, is_listen_method};
 use super::names::Env;
 use super::names::bindings::{imported_function, is_module_value};
-use super::names::resolve::{is_call, member_name, resolve_constant, string_value, unwrapped};
+use super::names::resolve::{is_call, member_name, resolve_constant, unwrapped};
 use crate::typescript::rules::support::view::Node;
 
 #[derive(Clone, Copy, PartialEq)]

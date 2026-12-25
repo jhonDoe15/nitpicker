@@ -2,6 +2,7 @@
 //! `@Nullable`. The fix unboxes the getter, and with it the matching setter and getter of the `@AutoValue.Builder`, or
 //! else the matching parameter of a trivial factory method; one row per fixed getter, each with the whole class's fix.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::fixes::Fix;
 use super::hierarchy::{declared_method, formals, super_methods};
@@ -77,16 +78,12 @@ fn decapitalize(name: &str) -> String {
     }
 }
 
-fn name<'c>(context: &'c Context, method: Node) -> &'c str {
-    method.child_by_field_name("name").map_or("", |name| context.text(name))
-}
-
 fn same_property(context: &Context, getter: Node, setter: Node, all_prefixed: bool) -> bool {
-    let mut property = name(context, getter).to_string();
+    let mut property = name_text(context, getter).to_string();
     if all_prefixed {
         property = decapitalize(&property[getter_prefix(context, getter).len()..]);
     }
-    let setter = name(context, setter);
+    let setter = name_text(context, setter);
     let Some(first) = property.chars().next() else { return setter == property };
     setter == property || setter == format!("set{}{}", first.to_ascii_uppercase(), &property[first.len_utf8()..])
 }
@@ -107,7 +104,7 @@ fn trivial_factory(context: &Context, method: Node, getters: usize) -> Option<bo
     if arguments.iter().any(|argument| argument.kind() != "identifier") {
         return Some(false);
     }
-    let names: Vec<&str> = parameters.iter().map(|parameter| name(context, *parameter)).collect();
+    let names: Vec<&str> = parameters.iter().map(|parameter| name_text(context, *parameter)).collect();
     let passed: Vec<&str> = arguments.iter().map(|argument| context.text(*argument)).collect();
     Some(names == passed)
 }
@@ -151,7 +148,7 @@ fn builder_methods(context: &Context, builder: Node, getters: &mut [Getter]) {
         }
         let shown = returned(method).and_then(|kind| written_shape(context, kind));
         let found = getters.iter_mut().find(|getter| {
-            !getter.fix.is_empty() && name(context, getter.method) == name(context, method) && shown.is_some() && returned(getter.method).and_then(|kind| written_shape(context, kind)) == shown
+            !getter.fix.is_empty() && name_text(context, getter.method) == name_text(context, method) && shown.is_some() && returned(getter.method).and_then(|kind| written_shape(context, kind)) == shown
         });
         if let (Some(getter), Some(kind)) = (found, returned(method)) {
             unbox_edit(context, kind, &mut getter.fix);

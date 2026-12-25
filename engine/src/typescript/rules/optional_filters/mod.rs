@@ -8,9 +8,9 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::text_of;
 use crate::typescript::rules::program_index::{report_node, root_of};
-use crate::typescript::rules::html_text::parts::is_js_space;
 use crate::typescript::rules::record_scope::sites::is_owner_field;
 use crate::typescript::rules::typed::types::Types;
+use crate::typescript::strings::is_space;
 use crate::typescript::types::tables::kind as k;
 use sites::{Client, Reach, Site};
 use values::Value;
@@ -30,7 +30,7 @@ fn effect(reach: Reach) -> &'static str {
 }
 
 fn shown(value: &At) -> String {
-    let words: Vec<&str> = text_of(value).split(is_js_space).filter(|word| !word.is_empty()).collect();
+    let words: Vec<&str> = text_of(value).split(is_space).filter(|word| !word.is_empty()).collect();
     let text = words.join(" ");
     match text.char_indices().nth(MAX_VALUE) {
         Some((end, _)) => format!("{}...", &text[..end]),

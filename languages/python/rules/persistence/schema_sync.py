@@ -1,8 +1,9 @@
 import ast
 
 from checks.common import dotted_name, finding, last_name
+from nodes.enclosing import ancestors
+from nodes.values import keyword_value
 from security.resolve.booleans import can_be_true
-from security.resolve.calls import keyword
 from security.resolve.scopes import where_of
 from security.support import exempt
 
@@ -29,13 +30,6 @@ MAIN_GUARD = "__main__"
 def subject_of(node):
     text = ast.unparse(node)
     return text if len(text) <= SUBJECT_LENGTH else last_name(node) or "call"
-
-
-def ancestors(node, context):
-    parent = context.parents.get(id(node))
-    while parent is not None:
-        yield parent
-        parent = context.parents.get(id(parent))
 
 
 def in_function(node, context):
@@ -112,7 +106,7 @@ def metadata_change(node, context):
 
 
 def switched_on(call, name, context):
-    value = keyword(call, name)
+    value = keyword_value(call, name)
     return value is not None and can_be_true(value, where_of(call, context))
 
 

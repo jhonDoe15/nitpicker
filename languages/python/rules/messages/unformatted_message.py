@@ -1,15 +1,10 @@
 import ast
 
-from checks.common import finding, is_log_call, dotted_name, shown
+from checks.common import dotted_name, finding, is_log_call, shown, string_value
 from messages.exceptions import is_plain_exception_call
-from messages.placeholders import (
-    BUILTINS,
-    brace_fields,
-    expression_of,
-    literal_text,
-    names_in,
-)
+from messages.placeholders import BUILTINS, brace_fields, expression_of
 from messages.scope_names import bound_names
+from nodes.names import names_in
 
 RULE = "unformatted-message-placeholder"
 GUARDED = True
@@ -57,7 +52,7 @@ def check(context):
     found = []
     for node in ast.walk(context.tree):
         message = message_of(node, context)
-        text = literal_text(message) if message is not None else None
+        text = string_value(message) if message is not None else None
         field = unfilled_field(text, node, context) if text else None
         if field is not None:
             found.append(finding(context.path, RULE, shown("{" + field + "}"), message))

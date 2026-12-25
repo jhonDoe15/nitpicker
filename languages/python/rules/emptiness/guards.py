@@ -1,6 +1,7 @@
 import ast
 
 from emptiness.twins import is_twin_step, settles_twin, twin_names
+from nodes.enclosing import enclosing_function
 from signatures.annotations import FUNCTION_TYPES
 from smells.leaving import always_leaves
 
@@ -116,15 +117,8 @@ def is_guard_step(parent, child, name):
     return boolean_guard(parent, child, name) or comprehension_guard(parent, name)
 
 
-def function_of(node, context):
-    parent = context.parents.get(id(node))
-    while parent is not None and not isinstance(parent, FUNCTION_TYPES):
-        parent = context.parents.get(id(parent))
-    return parent
-
-
 def is_guarded(node, name, context):
-    function = function_of(node, context)
+    function = enclosing_function(node, context)
     twins = set()
     if function is not None:
         twins = twin_names(function, {name})

@@ -1,4 +1,5 @@
 //! TreeToString: `Tree#toString` used inside a `BugChecker`.
+use crate::java::errorprone::parts::name_text;
 use super::fixes::Fix;
 use super::hierarchy::{closure, formals};
 use super::owners::{is_descendant, receiver_name};
@@ -23,10 +24,6 @@ enum Kind {
 
 fn is_tree(context: &Context, kind: &Type) -> bool {
     matches!(kind.erased(), Type::Class(name, _) if context.resolver.index.is_subtype(&name, TREE))
-}
-
-fn name_of<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
 }
 
 /// What decides whether a field in scope can be named from the place of the match.
@@ -228,7 +225,7 @@ fn fields_of<'t>(context: &Context, class: Node<'t>, prev: Node<'t>, wanted: &dy
 }
 
 fn replacement(context: &Context, state: &str, expression: Node) -> String {
-    if expression.kind() == "method_invocation" && name_of(context, expression) == "Literal" {
+    if expression.kind() == "method_invocation" && name_text(context, expression) == "Literal" {
         let treemaker = receiver_name(context, expression, false).is_some_and(|owner| is_descendant(context, &owner, &["com.sun.tools.javac.tree.TreeMaker"]));
         if let (true, [only]) = (treemaker, arguments(expression).as_slice()) {
             return format!("{state}.getConstantExpression({})", context.text(*only));
@@ -302,7 +299,7 @@ fn is_array_subtype(context: &Context, kind: &Type, of: &Type) -> bool {
 
 fn method_call(context: &Context, node: Node) {
     let Some(resolved) = context.resolver.resolve_call(node) else { return };
-    let name = name_of(context, node);
+    let name = name_text(context, node);
     let method = &resolved.method;
     let owner = if node.child_by_field_name("object").is_some() { resolved.receiver.erased().name() } else { resolved.declaring.clone() };
     let object = Type::class("java.lang.Object");

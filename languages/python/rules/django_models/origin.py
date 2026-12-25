@@ -1,8 +1,9 @@
 import ast
 
 from django_models.graph import project_graph
+from nodes.enclosing import enclosing_class
 from orm.origins import DJANGO_MANAGERS, DJANGO_QUERYSET, resolve_name
-from security.resolve.scopes import MAX_HOPS, definition, enclosing_class, where_of
+from security.resolve.scopes import MAX_HOPS, definition, where_of
 
 CHAIN = DJANGO_QUERYSET | {"none"}
 

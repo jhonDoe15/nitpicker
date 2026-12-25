@@ -4,6 +4,7 @@ import re
 from checks.common import finding, own_nodes, parameter_names
 from concurrency.functions import resolve_callee
 from concurrency.remote import is_self
+from nodes.names import decorator_name
 
 RULE = "swapped-arguments"
 GUARDED = True
@@ -39,13 +40,6 @@ def argument_name(node):
     if isinstance(node, ast.Attribute) and is_self(node.value):
         return node.attr
     return None
-
-
-def decorator_name(decorator):
-    node = decorator.func if isinstance(decorator, ast.Call) else decorator
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return node.id if isinstance(node, ast.Name) else None
 
 
 def plain_callee(function):

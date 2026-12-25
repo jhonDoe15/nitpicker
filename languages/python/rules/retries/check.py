@@ -1,11 +1,12 @@
 import ast
 
 from checks.common import finding, walk_statements
+from checks.loop_scope import enclosing_loop
 from effect_kinds.tables import UNSAFE_KINDS
 from kinds.index import io_scope
 from kinds.sites import outer_calls
 from retries.scopes import retry_scopes
-from smells.loops import enclosing_loop, is_retry_attempt
+from smells.loops import is_retry_attempt
 
 GUARDED = True
 RULE = "retry-without-idempotency"

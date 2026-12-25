@@ -1,7 +1,7 @@
 import ast
 
-from checks.common import dotted_name, finding, functions_of, own_nodes
-from containers.scope import contains, name_stores, parameter_names
+from checks.common import dotted_name, finding, functions_of, own_nodes, parameter_names
+from containers.scope import contains, name_stores
 from repeated_work.scope_helpers import (
     binding_of,
     is_settled,

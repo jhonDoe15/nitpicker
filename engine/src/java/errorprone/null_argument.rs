@@ -22,6 +22,7 @@
 //! inside the array's type (Error Prone reads only annotations on the array type itself), a type variable with a
 //! bound, and an enclosing class it does not know.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::helpers::simple_name;
 use super::null_check_gate::{non_null, nullable};
 use super::nodes::unparenthesized;
 use super::parts::{arguments, preferred};
@@ -177,14 +178,10 @@ impl Know {
     }
 }
 
-fn simple(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
-}
-
 fn message(info: &ClassInfo, method: &Method, at: usize) -> String {
     let name = method.names.get(at).filter(|name| !name.is_empty()).cloned().unwrap_or_else(|| format!("arg{at}"));
     let constructor = method.name == "<init>";
-    let owner = if constructor { simple(&info.name).to_string() } else { method.name.clone() };
+    let owner = if constructor { simple_name(&info.name).to_string() } else { method.name.clone() };
     format!("Null is not permitted for parameter '{name}' of {} '{owner}'.", if constructor { "constructor" } else { "method" })
 }
 
@@ -285,7 +282,7 @@ fn has_extra_parameter(context: &Context, resolved: &Call) -> Know {
         return Know::of(outer);
     }
     let Some(outer) = info.name.strip_prefix(&info.package).map(|rest| rest.trim_start_matches('.')).filter(|rest| rest.contains('.')) else { return Know::No };
-    let outer_class = info.name.strip_suffix(&format!(".{}", simple(outer))).and_then(|name| context.resolver.index.get(name));
+    let outer_class = info.name.strip_suffix(&format!(".{}", simple_name(outer))).and_then(|name| context.resolver.index.get(name));
     let implicitly_static = info.is_interface || info.enum_constants.is_some() || info.record_components.is_some() || info.flags & (flag::STATIC | flag::ENUM | flag::RECORD) != 0;
     match outer_class {
         Some(outer_class) => Know::of(!implicitly_static && !outer_class.is_interface),
@@ -306,9 +303,9 @@ fn non_null_parameter(context: &Context, info: &ClassInfo, method: &Method, at: 
         return Know::No;
     }
     let full: &[String] = method.detail.parameter_annotations.get(at).map_or(&[], Vec::as_slice);
-    let nullable_names: Vec<&String> = full.iter().filter(|name| nullable(simple(name))).collect();
+    let nullable_names: Vec<&String> = full.iter().filter(|name| nullable(simple_name(name))).collect();
     let bit = at < 64 && method.nullable_parameters >> at & 1 == 1;
-    if (!nullable_names.is_empty() || bit) && full.iter().any(|name| non_null(simple(name))) {
+    if (!nullable_names.is_empty() || bit) && full.iter().any(|name| non_null(simple_name(name))) {
         return Know::Unsure;
     }
     // On an array parameter Error Prone sees the annotations of the parameter itself: a declaration annotation, not a

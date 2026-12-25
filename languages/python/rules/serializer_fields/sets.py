@@ -3,7 +3,8 @@ import re
 
 from django_declarations.classes import meta_assignment, meta_model
 from django_declarations.entries import elements, text_of
-from orm.models import class_assignments, constant
+from nodes.values import constant_value
+from orm.models import class_assignments
 from serializer_nulls.fields import is_serializer_class
 
 ALL_FIELDS = "__all__"
@@ -26,7 +27,7 @@ def names_of(node):
 
 def field_set(cls, model):
     fields = meta_assignment(cls, "fields")
-    if isinstance(fields, ast.Constant) and constant(fields) == ALL_FIELDS:
+    if isinstance(fields, ast.Constant) and constant_value(fields) == ALL_FIELDS:
         return set(model.fields) - (names_of(meta_assignment(cls, "exclude")) or set())
     return names_of(fields)
 

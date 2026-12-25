@@ -2,6 +2,7 @@
 //! Ported from `no-string-length-as-byte-count.mts` and `string-lengths.mts`, on the path without type answers
 //! (the rule runs without types in oxlint, so `valueKind` is always unknown).
 use crate::typescript::rules::Context;
+use crate::typescript::rules::generated_code::plain_name;
 use crate::typescript::rules::security_values::{defs, member_name, unwrapped};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
@@ -43,16 +44,6 @@ fn leaves(node: Node) -> Vec<Node> {
         }
     }
     found
-}
-
-/// `plainName`: an identifier's name, or the property name of a member that is not computed.
-fn plain_name(node: Node) -> Option<String> {
-    let plain = unwrapped(node);
-    if plain.is("Identifier") {
-        return plain.name().map(|name| name.into_owned());
-    }
-    let property = plain.node("property").filter(|_| plain.is("MemberExpression") && !plain.flag("computed"))?;
-    property.name().map(|name| name.into_owned())
 }
 
 fn has_byte_name(node: Node) -> bool {

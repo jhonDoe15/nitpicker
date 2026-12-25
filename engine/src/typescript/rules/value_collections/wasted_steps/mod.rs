@@ -8,20 +8,10 @@ mod spreads;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::repeated_runs::{called_member, member_name, outer_of, unwrapped};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::value_collections::costly_forms::runs::number_value;
 
 pub(super) const RULE: &str = "no-wasted-collection-step";
-
-/// `numberValue`: a number literal, perhaps negated.
-pub(super) fn number_value(node: Option<Node>) -> Option<f64> {
-    let value = unwrapped(node?);
-    let negated = value.is("UnaryExpression") && value.text("operator").as_deref() == Some("-");
-    let literal = if negated { unwrapped(value.node("argument")?) } else { value };
-    match literal.get("value") {
-        Value::Number(number) if literal.is("Literal") => Some(if negated { -number } else { number }),
-        _ => None,
-    }
-}
 
 /// `methodCall`: a call of the named plain method, and its receiver.
 pub(super) fn method_call<'v>(node: Node<'v>, name: &str) -> Option<(Node<'v>, Node<'v>)> {

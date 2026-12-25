@@ -1,7 +1,9 @@
 import ast
 
 from checks.common import dotted_name, own_nodes
-from security.resolve.calls import keyword, partial_target
+from nodes.enclosing import enclosing_class
+from nodes.values import keyword_value
+from security.resolve.calls import partial_target
 from security.resolve.classes import (
     attribute_values,
     bases_of,
@@ -9,14 +11,7 @@ from security.resolve.classes import (
     function_of,
     is_self,
 )
-from security.resolve.scopes import (
-    FUNCTIONS,
-    MAX_HOPS,
-    Where,
-    definition,
-    enclosing_class,
-    lookup,
-)
+from security.resolve.scopes import FUNCTIONS, MAX_HOPS, Where, definition, lookup
 
 SESSION_FACTORIES = {
     "requests.Session",
@@ -74,7 +69,7 @@ def adapter_sets_timeout(adapter, where):
 
 def request_override(value, where):
     target = partial_target(value, where.context.aliases)
-    return target is None or keyword(target, "timeout") is not None
+    return target is None or keyword_value(target, "timeout") is not None
 
 
 def configured_keys(scope, where):

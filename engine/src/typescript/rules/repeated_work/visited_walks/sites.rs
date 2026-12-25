@@ -1,13 +1,12 @@
 //! `walk-sites.mts`: the functions that run for every node of a tree, the recursive functions of a file, and the
 //! walk over the code of a function that leaves nested functions closed.
+use crate::typescript::rules::support::nodes::{is_function, is_identifier, unwrap};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
-use crate::typescript::rules::support::nodes::{is_identifier, unwrap};
 
 const WALK_CALLS: &[&str] = &["forEach", "forEachChild", "map", "traverse", "visitEachChild", "visitNodes", "walk"];
 const VISITOR_CALLS: &[&str] = &["ancestor", "full", "fullAncestor", "recursive", "simple", "traverse", "walk"];
-const FUNCTIONS: &[&str] = &["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 const WRAPPERS: &[&str] = &["ChainExpression", "TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression", "TSTypeAssertion"];
 
 static VISITOR_METHOD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:visit|enter|exit|preVisit|postVisit|endVisit|leave)(?:[A-Z_$]|$)").expect("pattern"));
@@ -16,10 +15,6 @@ static VISITOR_TYPE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Visitor|Sca
 pub struct Visited<'v> {
     pub function: Node<'v>,
     pub param: String,
-}
-
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
 }
 
 fn is_name_slot(node: Node, child: Node) -> bool {

@@ -2,6 +2,7 @@
 //! functions, Playwright fixture `use` callbacks, static hook methods of a class, and hooks behind a
 //! `process.env.NODE_ENV` build-time guard. The rule still reports them as the plugin does; the report carries the
 //! exemption as a condition, which the preset does not hold.
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
 
 pub const CONDITION: &str = "preset-exempt-hook";
@@ -11,7 +12,6 @@ const IN_CLASS: &str = "cannot be called in a class component.";
 const CONDITIONAL: &str = "is called conditionally.";
 const EARLY_RETURN: &str = "early return?";
 const STORY_KEYS: [&str; 2] = ["render", "decorators"];
-const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionDeclaration", "FunctionExpression"];
 const EQUALITY: [&str; 4] = ["===", "!==", "==", "!="];
 const BRANCHING: [&str; 10] = [
     "SwitchCase",
@@ -29,10 +29,6 @@ const BRANCHING: [&str; 10] = [
 enum Guard<'v> {
     Test(Node<'v>),
     Untested,
-}
-
-fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
 }
 
 fn key_name(node: Option<Node>) -> Option<String> {
