@@ -1,0 +1,130 @@
+=== an_element_behind_a_condition
+--- src/Orders.tsx
+export function Orders({ data, page, store }) {
+  store.open('orders');
+  return data.open ? (
+    <Avatar image={data.image} size={page.size ?? 'small'} name={data.name || page.name} />
+  ) : null;
+}
+--- src/People.tsx
+export function People({ data, page, store }) {
+  store.open('people');
+  return data.open ? (
+    <Avatar image={data.image} size={page.size ?? 'small'} name={data.name || page.name} />
+  ) : null;
+}
+--- src/Rooms.tsx
+export function Rooms({ data, page, store }) {
+  store.open('rooms');
+  return data.open ? (
+    <Avatar image={data.image} size={page.size ?? 'small'} name={data.name || page.name} />
+  ) : null;
+}
+=== an_element_after_a_condition
+--- src/Orders.tsx
+export function Orders({ data, page, store }) {
+  store.open('orders');
+  return data.open && <Avatar image={data.image} size={page.size ?? 'small'} name={data.name || page.name} />;
+}
+--- src/People.tsx
+export function People({ data, page, store }) {
+  store.open('people');
+  return data.open && <Avatar image={data.image} size={page.size ?? 'small'} name={data.name || page.name} />;
+}
+--- src/Rooms.tsx
+export function Rooms({ data, page, store }) {
+  store.open('rooms');
+  return data.open && <Avatar image={data.image} size={page.size ?? 'small'} name={data.name || page.name} />;
+}
+=== state_and_handlers_that_repeated_hook_logic_reports
+--- src/Orders.tsx
+import { useState } from 'react';
+import { send } from './send';
+
+export function Orders({ data }) {
+  const [busy, setBusy] = useState(false);
+  const save = async (row) => {
+    setBusy(true);
+    try {
+      await send(row);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <OrdersForm busy={busy} onSave={save} rows={data.orders} />;
+}
+--- src/People.tsx
+import { useState } from 'react';
+import { send } from './send';
+
+export function People({ data }) {
+  const [busy, setBusy] = useState(false);
+  const save = async (row) => {
+    setBusy(true);
+    try {
+      await send(row);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <PeopleForm busy={busy} onSave={save} rows={data.people} />;
+}
+--- src/Rooms.tsx
+import { useState } from 'react';
+import { send } from './send';
+
+export function Rooms({ data }) {
+  const [busy, setBusy] = useState(false);
+  const save = async (row) => {
+    setBusy(true);
+    try {
+      await send(row);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <RoomsForm busy={busy} onSave={save} rows={data.rooms} />;
+}
+=== a_handler_without_state_of_its_own
+--- src/Orders.tsx
+import { send } from './send';
+
+export function Orders({ data, page }) {
+  const save = async (row) => { //~
+    page.start(true);
+    try {
+      await send(row);
+    } finally {
+      page.start(false);
+    }
+  };
+  return <OrdersForm onSave={save} rows={data.orders} />;
+}
+--- src/People.tsx
+import { send } from './send';
+
+export function People({ data, page }) {
+  const save = async (row) => { //~
+    page.start(true);
+    try {
+      await send(row);
+    } finally {
+      page.start(false);
+    }
+  };
+  return <PeopleForm onSave={save} rows={data.people} />;
+}
+--- src/Rooms.tsx
+import { send } from './send';
+
+export function Rooms({ data, page }) {
+  const save = async (row) => { //~
+    page.start(true);
+    try {
+      await send(row);
+    } finally {
+      page.start(false);
+    }
+  };
+  return <RoomsForm onSave={save} rows={data.rooms} />;
+}

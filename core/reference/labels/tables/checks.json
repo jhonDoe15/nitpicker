@@ -86,6 +86,7 @@
   "structure/new-icon-asset": ["maintainability"],
   "structure/parallel-modules": ["maintainability"],
   "structure/repeated-format": ["maintainability"],
+  "structure/repeated-block": ["maintainability"],
   "structure/repeated-condition": ["maintainability"],
   "structure/repeated-conversion": ["maintainability"],
   "structure/restated-list": ["maintainability"],

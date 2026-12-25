@@ -1,0 +1,17 @@
+=== forty_nine_equal_tokens_are_no_copy_for_the_clone_check
+  if (data.kind === 'open' || data.kind === 'late') { //~
+    store.rows.push({ ...data, seen: 1 });
+  } else {
+    store.rows.push(-data.a);
+  }
+=== fifty_equal_tokens_on_five_lines_are_no_copy_for_the_clone_check
+  if (data.kind === 'open' || data.kind === 'late') { //~
+    store.rows.push({ ...data, seen: 1 }); } else {
+    store.rows.push(data ? 1 : page); }
+=== a_callback_that_does_more_than_pass_values_on
+  store.watch(page, (row) => { //~
+    if (row.open) store.keep(row, page.name);
+    store.count(row.total * 2);
+  });
+=== an_element_that_is_built_from_a_computed_value
+  const badge = data.open ? render(page.name, data.total * 2) : notify(page.name, store.first(data)); //~

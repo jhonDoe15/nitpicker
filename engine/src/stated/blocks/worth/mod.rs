@@ -2,7 +2,7 @@ mod flow;
 mod passes;
 mod setup;
 
-use super::parts::{FUNCTIONS, Kind};
+use super::parts::{At, FUNCTIONS, Kind};
 use super::source::{Block, Source};
 
 const ENOUGH_CALLS: usize = 3;
@@ -41,8 +41,16 @@ fn logic(source: &Source, block: &Block) -> bool {
 }
 
 fn element(source: &Source, block: &Block) -> bool {
-    let value = passes::value(source, block.first());
-    block.statements.len() == 1 && value.is_some_and(|value| source.tree.kind(value) == Kind::Markup)
+    let tree = &source.tree;
+    let shown = |at: At| tree.kind(tree.bare(at)) == Kind::Markup;
+    let picked = |value: At| {
+        let mut ways = tree.children(value).skip(1);
+        tree.kind(value) == Kind::Logic
+            && tree.children(value).any(shown)
+            && ways.all(|way| shown(way) || tree.kind(tree.bare(way)) == Kind::Fixed)
+    };
+    let value = passes::value(source, block.first()).filter(|_| block.statements.len() == 1);
+    value.is_some_and(|value| shown(value) || picked(value))
 }
 
 fn object_method(source: &Source, block: &Block) -> bool {

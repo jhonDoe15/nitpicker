@@ -813,7 +813,7 @@ target type.
 
 `nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules <ids>]` reads the listed
 TypeScript, JavaScript, Java and Rust files and writes `repeated-format`, `restated-list`, `second-library`,
-`restated-schema`, `repeated-hook-logic`, `conflicting-default`, `library-copy` and `unread-setting` findings; each carries `data.subject`
+`restated-schema`, `repeated-hook-logic`, `repeated-block`, `conflicting-default`, `library-copy` and `unread-setting` findings; each carries `data.subject`
 (the `/pattern/flags`, the restating declaration's name, the module, key and default, the function's name, or the variable's), which the finding's identity hashes.
 Test folders and files, generated files and Rust `#[cfg(test)]` and test-attributed items are not read, and files compare only within one
 language family and one package (the nearest folder with a `package.json`, `pom.xml`, Gradle build file or

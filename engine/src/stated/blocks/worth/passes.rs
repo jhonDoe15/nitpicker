@@ -1,7 +1,7 @@
 use crate::stated::blocks::parts::{At, Kind};
 use crate::stated::blocks::source::Source;
 
-const HOLDS: &[Kind] = &[Kind::Function, Kind::DeclaredFunction, Kind::Class, Kind::Set, Kind::Change, Kind::Update];
+const HOLDS: &[Kind] = &[Kind::DeclaredFunction, Kind::Class, Kind::Set, Kind::Change, Kind::Update];
 
 pub fn value(source: &Source, statement: At) -> Option<At> {
     let tree = &source.tree;
@@ -50,8 +50,21 @@ fn unread_call(source: &Source, statement: At) -> bool {
     let called = written.map(|written| if tree.kind(written) == Kind::Void { tree.child(written, 0) } else { Some(written) });
     called.flatten().is_some_and(|call| {
         let call = tree.bare(call);
-        tree.kind(call) == Kind::Call && !tree.has(call, HOLDS)
+        let functions = || tree.own(call, &[Kind::Function]).filter(|at| tree.kind(*at) == Kind::Function);
+        tree.kind(call) == Kind::Call
+            && !tree.own(call, &[Kind::Function]).any(|at| tree.is(at, HOLDS))
+            && functions().all(|function| only_passes(source, function))
     })
+}
+
+fn only_passes(source: &Source, function: At) -> bool {
+    let tree = &source.tree;
+    let Some(body) = tree.last_child(function) else { return false };
+    if tree.kind(body) == Kind::Block {
+        return tree.child(body, 0).is_some() && tree.children(body).all(|inner| on(source, inner));
+    }
+    let body = tree.bare(body);
+    matches!(tree.kind(body), Kind::Call | Kind::New) && plain(source, body)
 }
 
 pub fn on(source: &Source, statement: At) -> bool {
@@ -61,14 +74,7 @@ pub fn on(source: &Source, statement: At) -> bool {
     }
     let Some(value) = value(source, statement) else { return false };
     match tree.kind(value) {
-        Kind::Function if tree.kind(statement) != Kind::Return => {
-            let Some(body) = tree.last_child(value) else { return false };
-            if tree.kind(body) == Kind::Block {
-                return tree.child(body, 0).is_some() && tree.children(body).all(|inner| on(source, inner));
-            }
-            let body = tree.bare(body);
-            matches!(tree.kind(body), Kind::Call | Kind::New) && plain(source, body)
-        }
+        Kind::Function if tree.kind(statement) != Kind::Return => only_passes(source, value),
         Kind::Set => tree.children(value).all(|side| plain(source, side)),
         _ => plain(source, value),
     }

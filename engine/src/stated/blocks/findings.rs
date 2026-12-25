@@ -1,4 +1,4 @@
-use super::copies::{Surroundings, cloned};
+use super::copies::{self, Copied, Surroundings, cloned};
 use super::source::{Block, Source};
 use super::{Written, names, silent, worth};
 use crate::engine::finding::Finding;
@@ -66,7 +66,7 @@ fn repeated(files: &[Stated]) -> (Vec<u64>, BTreeMap<usize, Wanted>) {
 fn judged(
     path: &str,
     file: usize,
-    source: &Source,
+    (source, copied): (&Source, &[Copied]),
     wanted: &Wanted,
     meaning: impl FnOnce(&[Block]) -> Vec<Option<Vec<String>>>,
 ) -> Vec<Place> {
@@ -85,7 +85,7 @@ fn judged(
             end_line: source.line(to - 1),
             tokens: source.tokens(&block),
             meaning: meaning.filter(|_| worth::sharing(source, &block)),
-            around: Surroundings::of(&source.copied, file, from..to),
+            around: Surroundings::of(copied, file, from..to),
         }
     };
     blocks.into_iter().zip(meanings).zip(wanted).map(place).collect()
@@ -96,14 +96,17 @@ fn read(project: &Path, stated: &Stated, file: usize, wanted: &Wanted) -> Vec<Pl
     if stated.family == Family::Java {
         let Some(parsed) = crate::engine::runner::parse(&path, &crate::java::Java) else { return Vec::new() };
         let source = Source::java(&parsed);
-        return judged(&stated.file, file, &source, wanted, |blocks| {
+        return judged(&stated.file, file, (&source, &copies::java(source.text)), wanted, |blocks| {
             names::java::meaning(&stated.file, &parsed, &source, blocks)
         });
     }
     let Some(text) = crate::engine::source::read_text(&path) else { return Vec::new() };
     crate::typescript::with_tokens(&stated.file, &text, |parsed| {
         let source = Source::script(parsed);
-        judged(&stated.file, file, &source, wanted, |blocks| names::script::meaning(parsed, &source, blocks))
+        let copied = copies::script(parsed);
+        judged(&stated.file, file, (&source, &copied), wanted, |blocks| {
+            names::script::meaning(parsed, &source, blocks)
+        })
     })
 }
 

@@ -1,0 +1,6 @@
+=== forty_nine_equal_tokens_are_no_copy_for_the_clone_check
+    if (request.size() == 1 || request.last()) { //~
+      store.rows().add(request.text("a-b"));
+    } else {
+      store.lost(1.5);
+    }

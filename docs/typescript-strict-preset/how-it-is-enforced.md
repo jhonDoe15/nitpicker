@@ -108,7 +108,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `files`, `exports` and `types`, plus the reuse rules (`shared-used-by-one-feature`, `duplicate-definition`,
   `sibling-copy-edit`, `near-duplicate`, `duplicate-branch`, `result-slip`, `exported-name-collision`,
   `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`,
-  `repeated-hook-logic`, `unread-setting`, `second-library`, `library-copy`, `helper-copy`,
+  `repeated-hook-logic`, `repeated-block`, `unread-setting`, `second-library`, `library-copy`, `helper-copy`,
   `redefined-library-component`, `new-icon-asset`), `list-item-fetch`, `undefined-client-env`,
   `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`, `rescanned-stream-text`,
   `overwritten-optional-spread`,
@@ -136,7 +136,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   the rules take exceptions like the file limits.
 - The reuse rules (`shared-used-by-one-feature`, `duplicate-definition`, `sibling-copy-edit`, `near-duplicate`,
   `duplicate-branch`, `result-slip`, `exported-name-collision`, `parallel-modules`, `repeated-key-table`,
-  `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`, `unread-setting`, `second-library`,
+  `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`, `repeated-block`, `unread-setting`, `second-library`,
   `library-copy`, `helper-copy`, `redefined-library-component`, `new-icon-asset`), `list-item-fetch`,
   `undefined-client-env`, `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`,
   `rescanned-stream-text`, `overwritten-optional-spread`, `overwritten-merge`, `no-imported-state-change` and `skipped-request-validation`

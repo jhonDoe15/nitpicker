@@ -1,4 +1,5 @@
-use super::source::hash;
+use super::source::{hash, lexed};
+use crate::typescript::ParsedFile;
 use std::ops::Range;
 
 const CLONE_TOKENS: usize = 50;
@@ -111,12 +112,13 @@ pub fn java(text: &str) -> Vec<Copied> {
     }
 }
 
-pub fn lexed(text: &str, tokens: &[Range<usize>]) -> Vec<Copied> {
-    let mut lexer = Lexer { text, at: 0, line: 1, found: Vec::with_capacity(tokens.len()) };
-    for token in tokens {
-        lexer.line += text[lexer.at..token.start].matches('\n').count() as u32;
-        lexer.at = token.start;
-        lexer.push(token.len());
+pub fn script(file: &ParsedFile) -> Vec<Copied> {
+    let mut lexer = Lexer { text: file.text, at: 0, line: 1, found: Vec::with_capacity(file.tokens.len()) };
+    for token in lexed(file) {
+        let (from, to) = (token.start() as usize, token.end() as usize);
+        lexer.line += file.text[lexer.at..from].matches('\n').count() as u32;
+        lexer.at = from;
+        lexer.push(to - from);
     }
     lexer.found
 }
@@ -150,9 +152,11 @@ impl Surroundings {
         self.tokens[self.block.end..].iter().map(|token| token.hash)
     }
 
-    fn lines(&self, before: usize, after: usize) -> u32 {
-        let run = &self.tokens[self.block.start - before..self.block.end + after];
-        run[run.len() - 1].end_line - run[0].line + 1
+    fn long(&self, before: usize, after: usize) -> bool {
+        let (first, last) = (self.block.start - before, self.block.end + after - 1);
+        let next = usize::from(last - first >= CLONE_TOKENS);
+        let end = self.tokens.get(last + next).unwrap_or(&self.tokens[last]);
+        end.end_line - self.tokens[first].line >= CLONE_LINES
     }
 
     fn cloned_with(&self, other: &Surroundings) -> bool {
@@ -166,8 +170,8 @@ impl Surroundings {
         }
         let before = self.before().zip(other.before()).take_while(same).count();
         let after = self.after().zip(other.after()).take_while(same).count();
-        let long = |held: &Surroundings| held.lines(before, after) >= CLONE_LINES;
-        before + after + self.block.len() >= CLONE_TOKENS && long(self) && long(other)
+        let enough = before + after + self.block.len() >= CLONE_TOKENS;
+        enough && (self.long(before, after) || other.long(before, after))
     }
 }
 

@@ -1,4 +1,3 @@
-use super::copies::{self, Copied};
 use super::parts::{self, At, Kind, Tree};
 use super::{LONGEST, MINIMUM_TOKENS, Written};
 use crate::engine::source::{SourceFile, walk};
@@ -13,7 +12,6 @@ pub struct Source<'t> {
     pub java: bool,
     pub tree: Tree,
     pub lines: LineTable,
-    pub copied: Vec<Copied>,
     starts: Vec<usize>,
     hashes: Vec<u64>,
 }
@@ -28,6 +26,10 @@ pub fn hash(text: &str) -> u64 {
 
 fn closes(text: &str) -> bool {
     matches!(text, ")" | "]" | "}" | ">")
+}
+
+pub fn lexed<'f>(file: &'f ParsedFile) -> impl Iterator<Item = &'f Token> {
+    file.tokens.iter().filter(|token| token.kind() != Lexed::Eof)
 }
 
 fn template_parts(text: &str, token: &Token) -> Vec<Range<usize>> {
@@ -57,7 +59,7 @@ impl Block {
 }
 
 impl<'t> Source<'t> {
-    fn new(text: &'t str, java: bool, tree: Tree, tokens: &[Range<usize>], copied: Vec<Copied>) -> Source<'t> {
+    fn new(text: &'t str, java: bool, tree: Tree, tokens: &[Range<usize>]) -> Source<'t> {
         let (mut starts, mut hashes) = (Vec::with_capacity(tokens.len()), vec![0_u64]);
         for (at, token) in tokens.iter().enumerate() {
             let written = &text[token.clone()];
@@ -68,15 +70,12 @@ impl<'t> Source<'t> {
                 hashes.push(before.wrapping_mul(SPREAD).wrapping_add(hash(written)));
             }
         }
-        Source { text, java, tree, lines: LineTable::of(text), copied, starts, hashes }
+        Source { text, java, tree, lines: LineTable::of(text), starts, hashes }
     }
 
     pub fn script(file: &ParsedFile<'t>) -> Source<'t> {
-        let written = file.tokens.iter().filter(|token| token.kind() != Lexed::Eof);
-        let tokens: Vec<Range<usize>> = written.clone().map(|token| token.start() as usize..token.end() as usize).collect();
-        let copied = copies::lexed(file.text, &tokens);
-        let split: Vec<Range<usize>> = written.flat_map(|token| template_parts(file.text, token)).collect();
-        Source::new(file.text, false, parts::script::read(file), &split, copied)
+        let split: Vec<Range<usize>> = lexed(file).flat_map(|token| template_parts(file.text, token)).collect();
+        Source::new(file.text, false, parts::script::read(file), &split)
     }
 
     pub fn java(file: &'t SourceFile) -> Source<'t> {
@@ -88,7 +87,7 @@ impl<'t> Source<'t> {
                 tokens.push(node.byte_range());
             }
         });
-        Source::new(&file.text, true, parts::java::read(file), &tokens, copies::java(&file.text))
+        Source::new(&file.text, true, parts::java::read(file), &tokens)
     }
 
     pub fn written(&self, at: At) -> &'t str {

@@ -1,0 +1,12 @@
+=== a_suffix_of_a_number_is_a_token_of_its_own_for_the_clone_check
+    if (request.size() == 1 || request.last()) {
+      store.rows().add(request.text("a-b"));
+    } else {
+      store.lost(15L);
+    }
+=== a_comment_counts_for_the_clone_check
+    if (request.size() == 1 || request.last()) { // one two
+      store.rows().add(request.text("a-b"));
+    } else {
+      store.lost(1.5);
+    }

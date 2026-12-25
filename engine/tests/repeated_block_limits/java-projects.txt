@@ -1,0 +1,218 @@
+=== a_comment_in_one_file_ends_the_copy_for_the_clone_check
+--- src/main/java/shop/Orders.java
+package shop;
+
+class Orders {
+
+  int read(Request request, Store store) {
+    store.open("Orders");
+    if (request.size() == 1 || request.last()) { //~
+      store.rows().add(request.text("a-b")); // first
+    } else {
+      store.lost(1.5);
+    }
+    return store.orders();
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+class People {
+
+  int read(Request request, Store store) {
+    store.open("People");
+    if (request.size() == 1 || request.last()) { //~
+      store.rows().add(request.text("a-b")); // second
+    } else {
+      store.lost(1.5);
+    }
+    return store.people();
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+class Rooms {
+
+  int read(Request request, Store store) {
+    store.open("Rooms");
+    if (request.size() == 1 || request.last()) { //~
+      store.rows().add(request.text("a-b")); // third
+    } else {
+      store.lost(1.5);
+    }
+    return store.rooms();
+  }
+}
+=== fields_with_one_type_mean_the_same
+--- src/main/java/shop/Orders.java
+package shop;
+
+class Orders {
+  private static final int LOWEST = 1;
+  private int limit;
+
+  int read(Request request, Store store) {
+    store.open("Orders");
+    int size = limit > 0 && request.size() > limit ? limit : Math.max(request.size() - limit, LOWEST * 2); //~
+    store.keep(size);
+    return store.orders();
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+class People {
+  private static final int LOWEST = 2;
+  private int limit;
+
+  int read(Request request, Store store) {
+    store.open("People");
+    int size = limit > 0 && request.size() > limit ? limit : Math.max(request.size() - limit, LOWEST * 2); //~
+    store.keep(size);
+    return store.people();
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+class Rooms {
+  private static final int LOWEST = 3;
+  private int limit;
+
+  int read(Request request, Store store) {
+    store.open("Rooms");
+    int size = limit > 0 && request.size() > limit ? limit : Math.max(request.size() - limit, LOWEST * 2); //~
+    store.keep(size);
+    return store.rooms();
+  }
+}
+=== a_field_with_another_type_in_each_file
+--- src/main/java/shop/Orders.java
+package shop;
+
+class Orders {
+  private static final int LOWEST = 1;
+  private int limit;
+
+  int read(Request request, Store store) {
+    store.open("Orders");
+    int size = limit > 0 && request.size() > limit ? limit : Math.max(request.size() - limit, LOWEST * 2);
+    store.keep(size);
+    return store.orders();
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+class People {
+  private static final int LOWEST = 1;
+  private long limit;
+
+  int read(Request request, Store store) {
+    store.open("People");
+    int size = limit > 0 && request.size() > limit ? limit : Math.max(request.size() - limit, LOWEST * 2);
+    store.keep(size);
+    return store.people();
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+class Rooms {
+  private static final int LOWEST = 1;
+  private double limit;
+
+  int read(Request request, Store store) {
+    store.open("Rooms");
+    int size = limit > 0 && request.size() > limit ? limit : Math.max(request.size() - limit, LOWEST * 2);
+    store.keep(size);
+    return store.rooms();
+  }
+}
+=== a_type_declared_in_each_file
+--- src/main/java/shop/Orders.java
+package shop;
+
+class Orders {
+  record Entry(String text) {}
+
+  int read(Request request, Store store) {
+    store.open("Orders");
+    Entry entry = request.size() > 1 && request.last() ? new Entry(request.text("a-b")) : new Entry(request.path());
+    store.keep(entry);
+    return store.orders();
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+class People {
+  record Entry(String text) {}
+
+  int read(Request request, Store store) {
+    store.open("People");
+    Entry entry = request.size() > 1 && request.last() ? new Entry(request.text("a-b")) : new Entry(request.path());
+    store.keep(entry);
+    return store.people();
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+class Rooms {
+  record Entry(String text) {}
+
+  int read(Request request, Store store) {
+    store.open("Rooms");
+    Entry entry = request.size() > 1 && request.last() ? new Entry(request.text("a-b")) : new Entry(request.path());
+    store.keep(entry);
+    return store.rooms();
+  }
+}
+=== a_generated_annotation
+--- src/main/java/shop/Orders.java
+package shop;
+
+@Generated("tool")
+class Orders {
+  static final int LOWEST = 1;
+  int limit;
+
+  int read(Request request, Store store) {
+    store.open("Orders");
+    int size = limit > 0 && request.size() > limit ? limit : Math.max(request.size() - limit, LOWEST * 2);
+    store.keep(size);
+    return store.orders();
+  }
+}
+--- src/main/java/shop/People.java
+package shop;
+
+@Generated("tool")
+class People {
+  static final int LOWEST = 1;
+  int limit;
+
+  int read(Request request, Store store) {
+    store.open("People");
+    int size = limit > 0 && request.size() > limit ? limit : Math.max(request.size() - limit, LOWEST * 2);
+    store.keep(size);
+    return store.people();
+  }
+}
+--- src/main/java/shop/Rooms.java
+package shop;
+
+@Generated("tool")
+class Rooms {
+  static final int LOWEST = 1;
+  int limit;
+
+  int read(Request request, Store store) {
+    store.open("Rooms");
+    int size = limit > 0 && request.size() > limit ? limit : Math.max(request.size() - limit, LOWEST * 2);
+    store.keep(size);
+    return store.rooms();
+  }
+}
