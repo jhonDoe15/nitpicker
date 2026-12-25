@@ -1,11 +1,22 @@
 //! `table-names.mts`: the table a query reads or writes, and the name its columns are qualified with.
 use super::{first_argument, named};
-use crate::typescript::rules::database::modules::ModuleScope;
 use crate::typescript::rules::queries::chains::Step;
 use crate::typescript::rules::security_values::{call_name, member_name, string_value, unwrapped};
+use crate::typescript::rules::support::declared::{Answers, Declared, Module, declaration_of, exported_constants, imported_from};
 use crate::typescript::rules::support::view::Node;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock};
 
 const TABLE_STEPS: [&str; 3] = ["selectFrom", "from", "createQueryBuilder"];
+type Labels = Arc<HashMap<String, String>>;
+
+/// The labels of the constants that a file exports. A schema file often holds every table, so it is read once for all.
+static FILES: LazyLock<Answers<PathBuf, Labels>> = LazyLock::new(Answers::default);
+
+/// The labels of the names that a file exports in another way, by the file and the name of the export.
+static LABELS: LazyLock<Answers<(PathBuf, String), Option<String>>> = LazyLock::new(Answers::default);
+
 const REPOSITORY_CALLS: [&str; 3] = ["getRepository", "getTreeRepository", "withRepository"];
 
 fn is_repository_call(call: Node) -> bool {
@@ -43,13 +54,55 @@ pub fn queried_table(steps: &[Step], root: Node) -> Option<String> {
     }
 }
 
-/// `tableLabel`: the alias of a table text, or the source of a table object.
-pub fn table_label(module: &ModuleScope, node: Option<Node>) -> Option<String> {
+fn is_named(node: Node) -> bool {
+    node.is("Identifier") || node.is("MemberExpression")
+}
+
+fn label_at(file: &Path, name: Node) -> String {
+    format!("{}:{}", file.display(), name.start())
+}
+
+fn file_labels(file: &Path) -> Labels {
+    let mut labels = HashMap::new();
+    exported_constants(file, &mut |name, value| {
+        if let Some(id) = value.parent().and_then(|declarator| declarator.node("id")) {
+            labels.insert(name, label_at(file, id));
+        }
+    });
+    Arc::new(labels)
+}
+
+fn declared_at(module: Module, node: Node) -> Option<String> {
+    let mut label = None;
+    declaration_of(module, node, &mut |declared| {
+        label = match declared {
+            Declared::Here(place, definition) => Some(label_at(place.path, definition.name)),
+            Declared::Default(place, value) => Some(label_at(place.path, value)),
+            _ => None,
+        };
+    });
+    label
+}
+
+/// `declaredLabel`: the place where a name is declared, which is one for all files and import names, or else its text.
+pub fn declared_label(module: Module, node: Node) -> String {
+    let label = match imported_from(module, node) {
+        Some((file, name)) => {
+            let labels = FILES.answer(file.clone(), || file_labels(&file));
+            labels.get(&name).cloned().or_else(|| LABELS.answer((file, name), || declared_at(module, node)))
+        }
+        None => Some(node).filter(|node| is_named(*node)).and_then(|node| declared_at(module, node)),
+    };
+    label.unwrap_or_else(|| module.scopes.source(node).to_string())
+}
+
+/// `tableLabel`: the alias of a table text, or the label of a table object.
+pub fn table_label(module: Module, node: Option<Node>) -> Option<String> {
     let target = unwrapped(node?);
     if let Some(text) = string_value(Some(target)) {
         return Some(text.trim().rsplit(char::is_whitespace).next().unwrap_or_default().to_string());
     }
-    (target.is("Identifier") || target.is("MemberExpression")).then(|| module.source(target).to_string())
+    is_named(target).then(|| declared_label(module, target))
 }
 
 /// `queriedNode`: the table a query names, before its alias or its text is read.

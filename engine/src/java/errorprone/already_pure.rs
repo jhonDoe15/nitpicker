@@ -57,7 +57,7 @@ fn is_object_pair(method: &Method, count: usize) -> bool {
     method.parameters.len() == count && method.parameters.iter().all(|kind| matches!(kind, Type::Class(name, _) if name == "java.lang.Object"))
 }
 
-impl<'c, 'a, 't> Constants<'c, 'a, 't> {
+impl<'c, 'a: 't, 't> Constants<'c, 'a, 't> {
     pub fn new(context: &'c Context<'a>) -> Constants<'c, 'a, 't> {
         Constants { context, assigned: RefCell::new(HashMap::new()) }
     }
