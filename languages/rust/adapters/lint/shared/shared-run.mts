@@ -54,8 +54,10 @@ export function blocksOf({ name: mine, members, builtOn }: Crate): Blocks {
 }
 
 function compiledFor(workspace: CargoWorkspace, { name: mine, builtOn }: Crate): Compiles {
-  const manifestsOf = (wanted: (name: string) => boolean): ReadonlySet<string> =>
-    new Set(workspace.packages.filter(({ name }) => wanted(name)).map((each) => each.manifestPath));
+  function manifestsOf(wanted: (name: string) => boolean): ReadonlySet<string> {
+    const found = workspace.packages.filter(({ name }) => wanted(name));
+    return new Set(found.map((each) => each.manifestPath));
+  }
   const own = manifestsOf((name) => name === mine);
   const linked = manifestsOf((name) => builtOn.has(name));
   return (manifestPath, targetKinds) =>
