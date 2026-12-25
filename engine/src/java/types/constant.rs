@@ -17,6 +17,15 @@ pub struct Thrown;
 
 pub type Folded = Result<Option<Constant>, Thrown>;
 
+/// The longest text a constant is folded to: javac refuses far shorter ones, and constants that double each other
+/// would otherwise take all the memory.
+pub const TEXT_RANGE: usize = 1 << 20;
+
+/// Two constant texts in a row, `None` past `TEXT_RANGE`.
+pub fn joined(left: &str, right: &str) -> Option<String> {
+    (left.len() + right.len() <= TEXT_RANGE).then(|| [left, right].concat())
+}
+
 impl Constant {
     pub fn is_zero(self) -> bool {
         match self {

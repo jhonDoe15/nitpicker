@@ -252,7 +252,7 @@ impl TypeIndex {
             Expr::Binary(operator, left_expr, right_expr) if operator == "+" => {
                 let (left, right) = (self.constant(left_expr, class, depth)?, self.constant(right_expr, class, depth)?);
                 match (&left, &right) {
-                    (Value::Str(_), _) | (_, Value::Str(_)) => Some(Value::Str(left.shown() + &right.shown())),
+                    (Value::Str(_), _) | (_, Value::Str(_)) => super::constant::joined(&left.shown(), &right.shown()).map(Value::Str),
                     _ => infix("+", number(left_expr)?, number(right_expr)?).ok().flatten().map(Value::Num),
                 }
             }

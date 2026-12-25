@@ -252,7 +252,7 @@ fn promoted(value: Const) -> Const {
 
 fn binary(operator: &str, left: Const, right: Const) -> Option<Const> {
     if operator == "+" && (matches!(left, Const::Str(_)) || matches!(right, Const::Str(_))) {
-        return Some(Const::Str(left.shown() + &right.shown()));
+        return crate::java::types::constant::joined(&left.shown(), &right.shown()).map(Const::Str);
     }
     if let (Const::Str(a), Const::Str(b)) = (&left, &right) {
         return Some(Const::Bool(match operator {
