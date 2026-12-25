@@ -60,6 +60,21 @@ PMD selects nothing for an element name it has no node type for, without an erro
 query of the Java rulesets and fails on a name missing from `tests/rules/pmd-node-names.txt`, the concrete
 node types of PMD 7.16.0's Java tree.
 
+PMD also selects nothing for an attribute a node does not have. `src/java/pmd/xpath/attributes/pmd-attributes.txt`
+lists the XPath attributes of each node type of PMD 7.16.0, read from PMD's own `AttributeAxisIterator`. A query
+that asks a named node for an attribute PMD does not give it, or any node for an attribute no node has, cannot be
+read: a custom rule is refused, one of nitpicker's rules stops the run, and a project's XPath rule is handed back
+to PMD. The attribute axis never gives what the engine alone records on its tree. Such a record has a name that
+starts with a lowercase letter, as `prefix` on a unary expression does; PMD's `containsComment` is the one
+exception. `nitpicker-engine tree` and custom rule plugins still show them.
+
+The engine records only some of those attributes. `attributes/unrecorded.txt` lists the ones it does not, and a
+custom rule that asks a named node for one of them is refused, since it has no PMD to fall back on. A project's
+rule that asks for one is handed back to PMD at run time, and none of nitpicker's rules may ask for one.
+A custom rule that reaches such an attribute through a wildcard, a union or a variable does not run on that
+file, and the report says why. Where PMD gives an attribute to every node of a kind, `attributes/defaults.rs`
+fills the nodes the builder left without it.
+
 Other switches: `--xpath-only <rule,rule>` (or the rule names in `--rules`) runs some rules, `--debug xpath-stats=<file>` writes time
 and findings per rule, `--debug slow-xpath=<ms>` prints the files slower than that, `--debug resolver` prints each
 type question the resolver gave up on.

@@ -13,10 +13,18 @@ const gradle = process.env['NITPICKER_GRADLE'] || 'gradle';
 const FIXTURE = path.resolve(import.meta.dirname, '../../fixtures/spring-project');
 const runs: CheckstyleRun[] = [];
 
-describe.skipIf(!enabled)('Checkstyle in a default Gradle run of the Spring fixture', () => {
+describe.skipIf(!enabled)('Checkstyle in a default Gradle run', () => {
   afterAll(() => {
     removeCheckstyleFolders(runs);
   });
+
+  it('fails when Checkstyle cannot load a project module', () => {
+    const project = path.resolve(import.meta.dirname, '../../fixtures/gradle-project');
+    const fixture = withProjectConfig({ fixture: project }, 'MemberName', ['NoSuchCheck']);
+    expect(() => {
+      runs.push(checkstyleRun({ gradle }, fixture, { ...process.env, NITPICKER_ENGINE: 'off' }));
+    }).toThrow(/Unable to create Root Module|NoSuchCheck/u);
+  }, 180_000);
 
   it('never starts: the engine reports the rows, and with the engine off a notice stands in for them', (context) => {
     context.skip(
