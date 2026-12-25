@@ -4,16 +4,12 @@ import {
   TEST_ONLY_EXCEPTION_RULE,
 } from '../../../catalog/rules/review-rule-names.mts';
 import { existsSync, readFileSync } from 'node:fs';
-import { outerClass as untypedOuterClass } from '../../../ingest/class-names.mts';
+import { outerClass } from '../../../ingest/class-names.mts';
 import { parseJdeps } from '../../metrics/java-coupling.mts';
 import type { CouplingEdge } from '../../metrics/java-coupling-types.mts';
-import { exceptionText as untypedExceptionText } from '../../../../../shared/rules/exceptions.mts';
-import {
-  EXCEPTION_HINT,
-  allowedForm as untypedAllowedForm,
-  messageFields as untypedMessageFields,
-} from '../../../../../shared/policy.mts';
-import { pathInside as untypedPathInside } from '../java-sources.mts';
+import { exceptionText } from '../../../../../shared/rules/exceptions.mts';
+import { EXCEPTION_HINT, allowedForm, messageFields } from '../../../../../shared/policy.mts';
+import { pathInside } from '../java-sources.mts';
 import { isNamedElsewhere, readProjectTexts, type TextProject } from '../project-texts.mts';
 import { readDeclarations } from '../source-declarations.mts';
 import {
@@ -60,15 +56,6 @@ type Candidate = {
 };
 
 type TestOnlyFinding = JavaFinding & { readonly location: { readonly line: number } };
-
-const outerClass: (className: string) => string = untypedOuterClass;
-const exceptionText: (rule: string, file: string) => string = untypedExceptionText;
-const allowedForm: (text: string) => string = untypedAllowedForm;
-const messageFields: (
-  message: string,
-  values: Readonly<Record<string, string>>,
-) => Readonly<Record<string, unknown>> = untypedMessageFields;
-const pathInside: (base: string, relative: string) => string = untypedPathInside;
 
 const REPORTS = ['jdeps.txt', 'jdeps-classes.txt', 'jdeps-test.txt'];
 const MESSAGE = `Class {name} is only used by tests: no production code or project file names it. ${allowedForm('Move it to the test sources, or use it from production code.')} A framework may still load it by name or by scanning, so check that first. ${EXCEPTION_HINT}`;

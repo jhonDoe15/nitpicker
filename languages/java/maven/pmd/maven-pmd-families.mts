@@ -7,6 +7,7 @@ import {
   type EngineSteps,
 } from '../../../../shared/engine/module/engine-steps.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { once } from '../../../../shared/values/caching/memoized.mts';
 import { writeRulesets } from '../../adapters/tool-config/pmd-wrappers.mts';
 import { NITPICKER_RULESET } from '../../adapters/tool-config/layer-files.mts';
 import { PMD_LOG } from '../../adapters/reporting/sarif/processing/pmd-rule-crashes.mts';
@@ -233,21 +234,6 @@ function* pmdFamily(options: PmdOptions, setup: () => Prepared | undefined): Eng
   if (ready !== undefined) {
     runPmdJava(options, ready.files, yield* rulesetsToRun(options, ready));
   }
-}
-
-function once<T>(make: () => T): () => T {
-  let made: { readonly value: T } | { readonly error: unknown } | undefined;
-  return () => {
-    try {
-      made ??= { value: make() };
-    } catch (error) {
-      made ??= { error };
-    }
-    if ('error' in made) {
-      throw made.error;
-    }
-    return made.value;
-  };
 }
 
 /**

@@ -16,7 +16,6 @@ fn sync_member(name: &str) -> Option<&'static str> {
 }
 
 /// `displayName`.
-#[allow(dead_code)]
 pub fn display_name(method: &str) -> &str {
     if method == SYNC_TEMPLATE { "$.sync" } else { method }
 }
@@ -45,7 +44,6 @@ pub fn promisified_binding(declarator: Node, bindings: &ModuleBindings) -> Optio
 }
 
 /// `templateTag`: the method of a tagged template tag (`execa\`...\``, `execa(options)\`...\``) and its call.
-#[allow(dead_code)]
 pub fn template_tag<'v>(tag: Node<'v>, bindings: &ModuleBindings) -> Option<(String, Option<Node<'v>>)> {
     let called = tag.is("CallExpression");
     let method = callee_method(if called { tag.node("callee")? } else { tag }, bindings)?;

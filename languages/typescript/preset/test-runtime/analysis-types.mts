@@ -16,6 +16,7 @@ export type GraphDependency = {
   readonly dynamic?: unknown;
   readonly preCompilationOnly?: unknown;
   readonly dependencyTypes?: readonly string[];
+  readonly couldNotResolve?: unknown;
 };
 
 export type GraphModule = {
@@ -29,6 +30,13 @@ export type Edge = {
   readonly target: string;
   readonly kind: 'runtime' | 'type-only';
   readonly dynamic: boolean;
+  readonly specifier?: string | undefined;
+};
+
+export type WorkspaceImport = {
+  readonly specifier: string;
+  readonly target: string;
+  readonly runtime: boolean;
 };
 
 export type TestClassification = {
@@ -50,7 +58,7 @@ export type RuntimeReport = {
 export type AnalyzeOptions = {
   readonly layout?: AnalysisLayout;
   readonly productionRoots?: readonly string[];
-  readonly isWorkspaceSource?: (source: string) => boolean;
+  readonly projectRoot?: string;
   readonly sourceTexts?: ReadonlyMap<string, string>;
   readonly subprocessBridges?: readonly string[];
 };

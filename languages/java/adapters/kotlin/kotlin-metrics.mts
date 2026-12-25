@@ -5,13 +5,10 @@ import { ingestCrapFunctions } from '../../ingest/crap.mts';
 import { ownRange } from '../../ingest/units/unit-coverage.mts';
 import type { CoverageUnit, FunctionUnit } from '../../ingest/units/unit-types.mts';
 import { MESSAGES, RULE_IDS } from '../../../../shared/policy.mts';
+import { definedField, NESTING_FIX } from '../../../../shared/messages/messages.mts';
+import { repeatsInSource } from '../../../../shared/rules/finding-parts.mts';
 import {
-  definedField as untypedDefinedField,
-  NESTING_FIX,
-} from '../../../../shared/messages/messages.mts';
-import { repeatsInSource as untypedRepeatsInSource } from '../../../../shared/rules/finding-parts.mts';
-import {
-  methodText as untypedMethodText,
+  methodText,
   structureFindings,
 } from '../../../../shared/function-reports/structure-report.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
@@ -64,15 +61,6 @@ export type KotlinFinding = Finding & {
   };
 };
 type Roots = { projectRoot: string; jacoco: string; crapLimit?: number | undefined };
-
-const definedField: (name: string, value: string | undefined) => Record<string, string> =
-  untypedDefinedField;
-const repeatsInSource: (name: string) => boolean = untypedRepeatsInSource;
-const methodText: (
-  sources: Map<string, string[]>,
-  projectRoot: string,
-  entry: { file: string; start: number; end: number },
-) => string = untypedMethodText;
 const unknownMessage: string = MESSAGES.crapCoverageUnknownPlain;
 
 function isMetrics(value: unknown): value is Metrics {

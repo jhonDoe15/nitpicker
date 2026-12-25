@@ -21,8 +21,6 @@ type WorkspaceRequest = {
 };
 type Workspace = { readonly cwd: string; readonly defaultsFile: string | undefined };
 
-const track: (file: string) => string = trackTemporaryPath;
-
 const DEFAULTS_FILE = 'ktlint-defaults.editorconfig';
 const WORKSPACE = 'workspace';
 const ROOT_EDITORCONFIG: EditorConfigFile = { path: '.editorconfig', text: 'root = true\n' };
@@ -81,7 +79,9 @@ export function withStyleWorkspace<Result>(
   request: WorkspaceRequest,
   use: (workspace: Workspace) => Result,
 ): Result {
-  const root = track(mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-kotlin-style-')));
+  const root = trackTemporaryPath(
+    mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-kotlin-style-')),
+  );
   try {
     return use(buildWorkspace(root, request));
   } finally {

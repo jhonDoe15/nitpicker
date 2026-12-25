@@ -10,7 +10,7 @@ import {
   sourceRoots,
   readSpringConfigFindings,
 } from '../__tests__/spring-config-projects.mts';
-import { springWiringProblems as problemsUntyped } from './spring-wiring.mts';
+import { springWiringProblems } from './spring-wiring.mts';
 
 type WiringProblem = {
   readonly path: string;
@@ -18,12 +18,6 @@ type WiringProblem = {
   readonly key: string;
   readonly message: string;
 };
-
-const springWiringProblems: (
-  projectRoot: string,
-  sourceRoots: string[],
-  resourceRoots?: string[],
-) => WiringProblem[] = problemsUntyped;
 
 const { gitCheckout } = useGitCheckouts();
 const { temporaryRoot } = useGitFixtures();

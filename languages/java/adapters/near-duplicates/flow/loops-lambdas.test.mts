@@ -118,6 +118,7 @@ describe('decided-condition: loops, conditionals, lambdas and equals on Java', (
     ].join('\n');
 
     expect(decided(text)).toEqual([
+      '4: `java.util.Objects.equals(s, "b")` is always false here: it is inside the `if ("a".equals(s))` on line 3, so the code it guards never runs',
       '5: `s.equals("a")` is always true here: it is inside the `if ("a".equals(s))` on line 3',
       '7: `count.equals(6)` is always false here: it is inside the `if (count.equals(5))` on line 7, so the code it guards never runs',
     ]);

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Subjected, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { compatibilityShims as untypedCompatibilityShims } from './compatibility-shims.mts';
-
-const compatibilityShims: Check<Subjected> = untypedCompatibilityShims;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { compatibilityShims } from './compatibility-shims.mts';
 
 function found(source: string) {
   const scanned = scanKotlinSource(source);

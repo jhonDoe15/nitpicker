@@ -4,18 +4,12 @@ import { reviewStraySemicolon } from './checkstyle/stray-semicolon.mts';
 import { ingestCheckstyle } from '../../ingest/formatting/checkstyle.mts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ingestFormatCheck as untypedIngestFormatCheck } from '../../../../shared/ingest/format-check.mts';
-import { projectRelative as untypedProjectRelative } from '../../../../shared/ingest/sarif.mts';
-import { containedPath as untypedContainedPath } from '../../../../shared/paths/contained-path.mts';
+import { ingestFormatCheck } from '../../../../shared/ingest/format-check.mts';
+import { projectRelative } from '../../../../shared/ingest/sarif.mts';
+import { containedPath } from '../../../../shared/paths/contained-path.mts';
 import { formatAdvice } from '../../../../shared/messages/format/format-advice.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { JAVA_FORMATTER_TOOLS, NOT_YOUR_JAVA_FORMATTER } from '../style/java-style.mts';
-
-const containedPath: (
-  root: string,
-  relative: string,
-  options: { readonly outside: (relative: string) => string },
-) => string = untypedContainedPath;
 
 type FormatFinding = { readonly path: string; readonly [field: string]: unknown };
 type FormatRequest = {
@@ -30,15 +24,8 @@ type CheckstyleRequest = {
   readonly mainCheckstyle: string | undefined;
 };
 
-const ingestFormatCheck: (
-  text: string,
-  options: { readonly tool: string; readonly message: string },
-) => { readonly findings: readonly FormatFinding[] } = untypedIngestFormatCheck;
-const projectRelative: (uri: string, roots: readonly string[]) => string | undefined =
-  untypedProjectRelative;
-
 export const FORMAT_ERRORS = 'format-errors.txt';
-export { FORMAT_FILES, withoutRefutedFormat } from './skips/refuted-formatter.mts';
+
 const FORMATTER_ERROR = /^(?<file>.+):(?<line>\d+):(?<column>\d+): error: (?<message>.*)$/u;
 const JVM_NOTE = /^(?:NOTE: )?Picked up /u;
 const CARET = /^\s*\^\s*$/u;

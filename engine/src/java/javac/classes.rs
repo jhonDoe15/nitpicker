@@ -4,11 +4,12 @@ mod callee;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use callee::Callee;
+use rustc_hash::FxHashMap;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
 /// Fills `names` with the name of every class written in the file, by node.
-pub fn number(file: &SourceFile, package: &str, names: &mut HashMap<usize, String>) {
+pub fn number(file: &SourceFile, package: &str, names: &mut FxHashMap<usize, String>) {
     ClassNamer { file, counters: HashMap::new(), names }.inside(file.tree.root_node(), package, true);
 }
 
@@ -56,7 +57,7 @@ fn arguments_of(list: Node) -> Vec<Node> {
 struct ClassNamer<'f, 'n> {
     file: &'f SourceFile,
     counters: HashMap<(String, String), u32>,
-    names: &'n mut HashMap<usize, String>,
+    names: &'n mut FxHashMap<usize, String>,
 }
 
 impl ClassNamer<'_, '_> {

@@ -2,118 +2,114 @@ import { RULE_IDS } from '../../../../shared/policy.mts';
 import { normalizeGitPath } from '../../git/normalize.mts';
 import type { FindingPair, MatchedCode, TrackedFinding } from '../model/finding-types.mts';
 
-const PAIR = /^near-duplicate:([^#|]+)#([^|]+)\|([^#|]+)#([^|]+)$/u;
+const PREFIX = 'near-duplicate:';
+const BETWEEN_UNITS = /\|(?=[^|#]+#)/u;
 
-function unitsOf(finding: TrackedFinding) {
-  const [, firstPath, firstName, secondPath, secondName] =
-    (finding.rule === RULE_IDS.nearDuplicate && PAIR.exec(finding.identity)) || [];
-  if (firstPath === undefined || secondPath === undefined) {
+type Unit = { readonly path: string; readonly key: string };
+type Copies = { readonly finding: TrackedFinding; readonly units: readonly Unit[] };
+type Moves = ReadonlyMap<string, string>;
+
+function unitsOf(finding: TrackedFinding, renames: Moves): Unit[] {
+  if (finding.rule !== RULE_IDS.nearDuplicate || !finding.identity.startsWith(PREFIX)) {
     return [];
   }
-  return [
-    { path: normalizeGitPath(firstPath), name: firstName },
-    { path: normalizeGitPath(secondPath), name: secondName },
-  ].map(({ path, name }) => ({
-    path,
-    key: JSON.stringify([finding.tool, finding.classification, path, name]),
-  }));
+  return finding.identity
+    .slice(PREFIX.length)
+    .split(BETWEEN_UNITS)
+    .map((unit) => {
+      const place = unit.indexOf('#');
+      const oldPath = normalizeGitPath(unit.slice(0, place));
+      const newPath = renames.get(oldPath) ?? oldPath;
+      const key = JSON.stringify([
+        finding.tool,
+        finding.classification,
+        newPath,
+        unit.slice(place),
+      ]);
+      return { path: newPath, key };
+    });
 }
 
-function indexByUnit(baseFindings: readonly TrackedFinding[]) {
-  const byUnit = new Map<string, Set<TrackedFinding>>();
-  for (const base of baseFindings) {
-    for (const { key } of unitsOf(base)) {
-      const findings = byUnit.get(key) ?? new Set<TrackedFinding>();
-      findings.add(base);
-      byUnit.set(key, findings);
+function copiesIn(findings: readonly TrackedFinding[], renames: Moves): Copies[] {
+  return findings
+    .map((finding) => ({ finding, units: unitsOf(finding, renames) }))
+    .filter(({ units }) => units.length > 0);
+}
+
+function indexByUnit(base: readonly Copies[]): Map<string, Set<Copies>> {
+  const byUnit = new Map<string, Set<Copies>>();
+  for (const copies of base) {
+    for (const { key } of copies.units) {
+      const known = byUnit.get(key) ?? new Set<Copies>();
+      byUnit.set(key, known.add(copies));
     }
   }
   return byUnit;
 }
 
-type Pairing = {
-  readonly baseFindings: readonly TrackedFinding[];
-  readonly headFindings: readonly TrackedFinding[];
-  readonly isTouched: (finding: TrackedFinding) => boolean;
-};
+function reportedBefore(head: Copies, byUnit: ReadonlyMap<string, Set<Copies>>) {
+  for (const { key } of head.units) {
+    const reported = [...(byUnit.get(key) ?? [])];
+    const partners = new Set(reported.flatMap(({ units }) => units.map((unit) => unit.key)));
+    const [base] = reported;
+    if (base !== undefined && head.units.every((unit) => partners.has(unit.key))) {
+      return base;
+    }
+  }
+  return undefined;
+}
 
-function headsByPartner(headFindings: readonly TrackedFinding[]) {
-  const byUnit = new Map<string, Map<string, TrackedFinding>>();
-  const sides = headFindings.flatMap((head) => {
-    const keys = unitsOf(head).map(({ key }) => key);
-    return keys.flatMap((unit) =>
-      keys.filter((key) => key !== unit).map((partner) => ({ unit, partner, head })),
-    );
+function pairsWithoutNewCopy(head: readonly Copies[], base: readonly Copies[]): FindingPair[] {
+  const byUnit = indexByUnit(base);
+  return head.flatMap((copies) => {
+    const before = reportedBefore(copies, byUnit);
+    return before === undefined ? [] : [{ head: copies.finding, base: before.finding }];
   });
-  for (const { unit, partner, head } of sides) {
-    const heads = byUnit.get(unit) ?? new Map<string, TrackedFinding>();
-    byUnit.set(unit, heads.set(partner, head));
-  }
-  return byUnit;
 }
 
-function pairsJoinedByAnotherCopy({
-  baseFindings,
-  headFindings,
-  isTouched,
-}: Pairing): FindingPair[] {
-  const byUnit = headsByPartner(headFindings);
-  const used = new Set<TrackedFinding>();
+function pairsOfUntouchedUnits(head: readonly Copies[], base: readonly Copies[]): FindingPair[] {
+  const byUnit = indexByUnit(base);
   const pairs: FindingPair[] = [];
-  for (const base of baseFindings.filter((finding) => !isTouched(finding))) {
-    const [first, second] = unitsOf(base).map(({ key }) => byUnit.get(key));
-    const [, head] =
-      [...(second ?? [])].find(
-        ([partner, finding]) => first?.has(partner) === true && !used.has(finding),
-      ) ?? [];
-    if (head !== undefined) {
-      used.add(head);
-      pairs.push({ head, base });
-    }
-  }
-  return pairs;
-}
-
-function pairsOfUntouchedUnits({ baseFindings, headFindings, isTouched }: Pairing): FindingPair[] {
-  const byUnit = indexByUnit(baseFindings);
-  const pairs: FindingPair[] = [];
-  for (const head of headFindings.filter((finding) => !isTouched(finding))) {
-    const base = unitsOf(head)
+  for (const { finding, units } of head) {
+    const before = units
       .map(({ key }) => byUnit.get(key)?.values().next().value)
-      .find((finding) => finding !== undefined);
-    if (base === undefined) {
+      .find((copies) => copies !== undefined);
+    if (before === undefined) {
       continue;
     }
-    pairs.push({ head, base });
-    for (const { key } of unitsOf(base)) {
-      byUnit.get(key)?.delete(base);
+    pairs.push({ head: finding, base: before.finding });
+    for (const { key } of before.units) {
+      byUnit.get(key)?.delete(before);
     }
   }
   return pairs;
 }
 
-export function matchNearDuplicatePairs({
+export function matchNearDuplicates({
   baseFindings,
   headFindings,
+  renames,
   touchedCode,
 }: {
   readonly baseFindings: readonly TrackedFinding[];
   readonly headFindings: readonly TrackedFinding[];
+  readonly renames: Moves;
   readonly touchedCode: MatchedCode | undefined;
 }): FindingPair[] {
+  const base = copiesIn(baseFindings, renames);
+  const head = copiesIn(headFindings, new Map());
+  const known = pairsWithoutNewCopy(head, base);
   if (touchedCode === undefined) {
-    return [];
+    return known;
   }
   const { changedLines } = touchedCode;
-  function isTouched(finding: TrackedFinding): boolean {
-    return unitsOf(finding).some(({ path }) => changedLines.has(path));
-  }
-  const joined = pairsJoinedByAnotherCopy({ baseFindings, headFindings, isTouched });
-  const matched = new Set(joined.flatMap(({ head, base }) => [head, base]));
-  const untouched = pairsOfUntouchedUnits({
-    baseFindings: baseFindings.filter((finding) => !matched.has(finding)),
-    headFindings: headFindings.filter((finding) => !matched.has(finding)),
-    isTouched,
-  });
-  return [...joined, ...untouched];
+  const matched = new Set(known.flatMap((pair) => [pair.head, pair.base]));
+  const untouched = pairsOfUntouchedUnits(
+    head.filter(
+      ({ finding, units }) =>
+        !(matched.has(finding) || units.some(({ path }) => changedLines.has(path))),
+    ),
+    base.filter(({ finding }) => !matched.has(finding)),
+  );
+  return [...known, ...untouched];
 }

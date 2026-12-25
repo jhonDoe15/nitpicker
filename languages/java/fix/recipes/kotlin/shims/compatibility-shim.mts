@@ -1,6 +1,6 @@
 import type { RecipeFix } from '../../../../../../core/fix/typed/fix-types.mts';
 import { compatibilityShims } from '../../../../adapters/kotlin/scan/signatures/compatibility-shims.mts';
-import { lineAt } from '../shared/kotlin-scan.mts';
+import { lineAt } from '../../../../../../shared/conventions/lines.mts';
 import { aliasPlan } from './alias-shim.mts';
 import { deprecatedFunctionPlan } from './deprecated-function-shim.mts';
 import { projectRecipe } from './source-index.mts';

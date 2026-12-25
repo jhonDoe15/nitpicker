@@ -1,5 +1,5 @@
 import type { Node } from 'web-tree-sitter';
-import { chainOf, depthFirst } from '../jvm-views.mts';
+import { chainOf, depthFirst } from '../../../../../shared/traversal.mts';
 
 export type Arm = {
   readonly nodes: readonly Node[];

@@ -4,7 +4,8 @@ import type {
   StringLiteral,
   TextPart,
 } from '../../typed/unbound-types.mts';
-import { escapeRegExp } from '../../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
+
 const OPENERS: Readonly<Record<string, string>> = { '(': ')', '{': '}', '[': ']', '<': '>' };
 const CLOSERS = new Set([')', '}', ']', '>']);
 const LITERAL = /"""([\s\S]*?)"""|"((?:\\.|[^"\\\n])*)"/gu;

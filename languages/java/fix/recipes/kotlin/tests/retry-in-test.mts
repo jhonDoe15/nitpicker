@@ -6,7 +6,8 @@ import { importsOf } from '../../../../adapters/kotlin/review-rules/tests/discov
 import { retriesInTests } from '../../../../adapters/kotlin/review-rules/tests/honesty/retries/retry-tests.mts';
 import type { TestScanned } from '../../../../adapters/kotlin/review-rules/tests/typed/discovery-types.mts';
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { closingIndex, escapeRegExp, splitArguments } from '../shared/kotlin-scan.mts';
+import { closingIndex, splitArguments } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import type { KotlinEdit, KotlinFound } from '../shared/kotlin-scan.mts';
 import { removalSpan } from '../../shared/spans.mts';
 import { largest } from '../../../../../../shared/lists/lists.mts';

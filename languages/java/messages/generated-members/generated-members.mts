@@ -1,9 +1,9 @@
 import { MEMBER_CYCLE_RULE, SKIPPED_SUPER_RULE } from '../../catalog/rules/review-rule-names.mts';
 import path from 'node:path';
-import { lazy as untypedLazy } from '../../../../shared/rules/finding-parts.mts';
+import { lazy } from '../../../../shared/rules/finding-parts.mts';
 import {
-  cycleText as untypedCycleText,
-  memberCycles as untypedMemberCycles,
+  cycleText,
+  memberCycles,
 } from '../../../../shared/rules/generated-members/member-cycles.mts';
 import { offsetOf } from '../../adapters/review-rules/java-sources.mts';
 import {
@@ -34,7 +34,6 @@ type MemberEdge = {
   line: number;
   many: boolean;
 };
-type Cycle = readonly MemberEdge[];
 type Generated = { klass: ProjectClass; included: (field: JavaField) => boolean };
 type Closing = { text: string; kinds: MemberKind[] };
 type Model = { project: () => JavaProject; closing: () => Map<string, Closing> };
@@ -46,14 +45,8 @@ type MemberFinding = {
   readonly location?: { readonly line: number; readonly column?: number } | undefined;
 };
 type Filter = <Finding extends MemberFinding>(finding: Finding, model: Model) => Finding[];
-
-const lazy: <T>(read: () => T) => () => T = untypedLazy;
-const memberCycles: (edges: MemberEdge[]) => { edge: MemberEdge; cycle: Cycle }[] =
-  untypedMemberCycles;
-const cycleText: (cycle: Cycle, edge: MemberEdge) => string = untypedCycleText;
 const KINDS: readonly MemberKind[] = ['toString', 'equals'];
 
-export { MEMBER_CYCLE_RULE, SKIPPED_SUPER_RULE };
 export const GENERIC_CYCLE = 'a cycle of fields';
 export const GENERIC_MEMBERS = 'The generated toString, equals and hashCode';
 export const GENERIC_EXCLUDE = '@ToString.Exclude and @EqualsAndHashCode.Exclude';

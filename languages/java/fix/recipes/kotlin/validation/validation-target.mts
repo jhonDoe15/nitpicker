@@ -1,7 +1,7 @@
-import { CONSTRAINT_NAMES as UNTYPED_CONSTRAINT_NAMES } from '../../../../adapters/kotlin/review-rules/validation/constraint-names.mts';
+import { CONSTRAINT_NAMES } from '../../../../adapters/kotlin/review-rules/validation/constraint-names.mts';
 import { kotlinRecipe } from '../shared/kotlin-recipe.mts';
-import { splitArguments } from '../shared/kotlin-scan.mts';
-import type { Span } from '../shared/kotlin-scan.mts';
+import { splitArguments } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
+import type { Span } from '../../../../adapters/near-duplicates/extract-types.mts';
 import { captured } from '../shared/captured.mts';
 
 type Annotation = {
@@ -10,8 +10,6 @@ type Annotation = {
   readonly name: string;
   readonly end: number;
 };
-
-const CONSTRAINT_NAMES: Readonly<Record<string, readonly string[]>> = UNTYPED_CONSTRAINT_NAMES;
 
 const CASCADE = new Set(['jakarta.validation', 'javax.validation']);
 const IMPORT = /^[ \t]*import[ \t]+([\w.]+)(?:[ \t]+as[ \t]+(\w+))?[ \t]*$/gmu;

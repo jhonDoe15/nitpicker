@@ -5,9 +5,9 @@ import {
   importOf,
   klass,
   parameter,
-  springViews,
   type Loose,
-} from '../../test-support/spring-test-facts.mts';
+} from '../../../test-support/loose-facts.mts';
+import { springViews } from '../../test-support/spring-test-facts.mts';
 
 const ITEMS = 'List<Item>';
 const ANY_LIST = 'List<Any>';

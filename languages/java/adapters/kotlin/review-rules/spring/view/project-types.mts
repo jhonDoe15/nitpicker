@@ -8,7 +8,7 @@ import {
   readConverted,
   readJavaSource,
 } from '../typed/java-source.mts';
-import { memoized, once } from '../typed/memoized.mts';
+import { memoized, once } from '../../../../../../../shared/values/caching/memoized.mts';
 import { nameResolver, resolvesTo, typeName } from '../spring-names.mts';
 import { ADVICE, ASPECT, DATA_REPOSITORIES } from '../spring-types.mts';
 import { appendAll } from '../../../../../../../shared/lists/items.mjs';

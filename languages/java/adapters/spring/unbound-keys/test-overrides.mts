@@ -4,7 +4,8 @@ import {
   stringLiterals,
   topLevelParts,
 } from './classes/source-structure.mts';
-import { escapeRegExp, largest } from '../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { largest } from '../../../../../shared/lists/items.mjs';
 import type {
   ArgumentsText,
   AttributeValue,

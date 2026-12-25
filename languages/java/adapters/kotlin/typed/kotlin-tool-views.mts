@@ -1,20 +1,5 @@
 import { existsSync } from 'node:fs';
-import { resolveInside as untypedResolveInside } from '../../../../../shared/conventions/read-inside.mts';
-import {
-  missingProjectConfig as untypedMissingProjectConfig,
-  precedenceLayers as untypedPrecedenceLayers,
-} from '../../../../../shared/conventions/tool-precedence.mts';
-import { troubleshootingError as untypedTroubleshootingError } from '../../../../../shared/messages/troubleshooting.mts';
-
-const resolveInside: (root: string, relative: string) => string | undefined = untypedResolveInside;
-export const missingProjectConfig: (tool: string, looked: string) => string =
-  untypedMissingProjectConfig;
-export const precedenceLayers: (precedence: string[] | undefined) => {
-  usesProject: boolean;
-  nitpickerFirst: boolean;
-} = untypedPrecedenceLayers;
-export const troubleshootingError: (message: string, anchor: string) => Error =
-  untypedTroubleshootingError;
+import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 
 export function existingInside(root: string, files: readonly string[]): string[] {
   return files

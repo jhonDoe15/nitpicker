@@ -3,8 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { collectJavaFindings } from '../../java-diff.mts';
 import {
-  NITPICKER_SPOTBUGS as NITPICKER_SPOTBUGS_UNTYPED,
-  spotbugsArguments as spotbugsArgumentsUntyped,
+  NITPICKER_SPOTBUGS,
+  spotbugsArguments,
 } from '../../tool-config/declared/spotbugs-declared.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import {
@@ -13,7 +13,6 @@ import {
   classpathOf,
   compiled,
   choiceArguments,
-  declaredToolChoices,
   enabled,
   gradle,
   maven,
@@ -23,6 +22,7 @@ import {
   runJar,
   useDeclaredProjects,
 } from './__tests__/declared-projects.mts';
+import { declaredToolChoices } from '../../tool-config/declared/declared-choices.mts';
 import { orderingCases } from './__tests__/ordering-cases.mts';
 
 const HOLDER = `package demo;
@@ -82,9 +82,6 @@ const MAVEN_PLUGIN = `<build><plugins><plugin>
   </plugin></plugins></build>
 </project>`;
 const REAL_RULES = [['EI_EXPOSE_REP'], ['DM_CONVERT_CASE'], ['DM_CONVERT_CASE'], []];
-const NITPICKER_SPOTBUGS: { effort: string; threshold: string } = NITPICKER_SPOTBUGS_UNTYPED;
-const spotbugsArguments: (settings: { effort: string; threshold: string }) => string[] =
-  spotbugsArgumentsUntyped;
 const fixtures = path.resolve(import.meta.dirname, '../../fixtures/gradle-project');
 const mavenFixture = path.resolve(import.meta.dirname, '../../../maven/fixtures/single/pom.xml');
 

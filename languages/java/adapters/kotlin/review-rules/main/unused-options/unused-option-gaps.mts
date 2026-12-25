@@ -3,10 +3,7 @@ import type { CallerGap } from './unused-option-types.mts';
 import type { CallerNote, OptionUnit } from './unused-option-sites.mts';
 import { limitedUnits, publicFunctionUnits } from './unused-option-units.mts';
 import { declaredNames } from '../../spring/spring-names.mts';
-import { compareText as untypedCompareText } from '../../../../../../../shared/paths/path-order.mts';
-
-const compareText: (left: string, right: string) => number = untypedCompareText;
-const declaredOf: (files: FactsView['files']) => Set<string> = declaredNames;
+import { compareText } from '../../../../../../../shared/paths/path-order.mts';
 
 type Withheld = { unit: OptionUnit; module: FactsModule; gaps: string[] };
 
@@ -95,7 +92,7 @@ export function callerNote(build: FactsView): CallerNote | undefined {
   return build.memo(
     'unused-option-note',
     () => {
-      const declared = declaredOf(build.files);
+      const declared = declaredNames(build.files);
       const withheld = build.modules.flatMap((module) => withheldUnits(build, module, declared));
       const first =
         withheld.length === 0

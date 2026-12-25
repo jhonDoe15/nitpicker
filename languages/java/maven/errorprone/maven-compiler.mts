@@ -11,7 +11,7 @@ import type {
   SourcePatterns,
 } from '../compile-sets/compiler-types.mts';
 import { executionsWithGoal, textAt } from '../configuration/pom-elements.mts';
-import { escapeXml } from '../../builds/typed/xml-views.mts';
+import { escapeXml } from '../../../../shared/xml/xml-write.mts';
 
 const ARTIFACT_ID = 'artifactId';
 

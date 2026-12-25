@@ -5,7 +5,7 @@ import {
   type Source,
   type SpanEdit,
 } from '../source/java-source.mts';
-import { escapeRegExp } from '../../../adapters/typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import { classify, type Call } from './forwarder-calls.mts';
 import type { Forwarder } from './forwarder-parse.mts';
 import { accessibleFrom, type Resolved } from './forwarder-target.mts';

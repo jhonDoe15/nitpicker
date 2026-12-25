@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { futuresWithoutException as untypedFuturesWithoutException } from './future-completions.mts';
-
-const futuresWithoutException: Check<Ruled> = untypedFuturesWithoutException;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { futuresWithoutException } from './future-completions.mts';
 
 function lines(source: string) {
   const scanned = scanKotlinSource(source);

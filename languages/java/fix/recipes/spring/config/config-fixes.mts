@@ -1,21 +1,15 @@
-import { isSensitiveEndpoint as untypedIsSensitiveEndpoint } from '../../../../adapters/spring/config-rules/actuator.mts';
-import { stripBracketsAndQuotes as untypedStripBracketsAndQuotes } from '../../../../adapters/spring/spring-config-files.mts';
-import { relaxKey as untypedRelaxKey } from '../../../../adapters/spring/spring-config-parser.mts';
+import { isSensitiveEndpoint } from '../../../../adapters/spring/config-rules/actuator.mts';
+import { stripBracketsAndQuotes } from '../../../../adapters/spring/spring-config-files.mts';
+import { relaxKey } from '../../../../adapters/spring/spring-config-parser.mts';
 import {
-  isLiteralSecret as untypedIsLiteralSecret,
+  isLiteralSecret,
   placeholderDefault as untypedPlaceholderDefault,
   resolveDefaults as untypedResolveDefaults,
-  secretVariable as untypedSecretVariable,
+  secretVariable,
 } from '../../../../adapters/spring/spring-secrets.mts';
 import { callUntyped } from '../../../../adapters/typed/java-values.mts';
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import type { ConfigTarget, Operation, SpringEntry } from './config-types.mts';
-
-const isSensitiveEndpoint: (endpoint: string) => boolean = untypedIsSensitiveEndpoint;
-const stripBracketsAndQuotes: (text: string) => string = untypedStripBracketsAndQuotes;
-const relaxKey: (key: string) => string = untypedRelaxKey;
-const isLiteralSecret: (key: string, value: string) => boolean = untypedIsLiteralSecret;
-const secretVariable: (key: string) => string = untypedSecretVariable;
 
 function placeholderDefault(value: string): string {
   return textOf(callUntyped(untypedPlaceholderDefault, value));

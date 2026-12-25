@@ -1,7 +1,12 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import type { ClassBodyRequest, ClassTextRequest, Scan, ScanEntry } from '../../extract-types.mts';
-import { escapeRegExp, isRealPathInside, readRealInside, resolveInside } from '../../jvm-views.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
+import {
+  isRealPathInside,
+  readRealInside,
+  resolveInside,
+} from '../../../../../../shared/conventions/read-inside.mts';
 import { pairOf, present } from '../syntax.mts';
 import { isJdkType } from './names/jdk-types.mts';
 

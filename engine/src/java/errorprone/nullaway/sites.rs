@@ -50,7 +50,7 @@ impl<'t> Flow<'_, 't> {
     fn arguments_passed(&mut self, node: Node<'t>, reported: &mut Seen) {
         let resolver = self.context.resolver;
         let resolved = resolver.call_formals(node);
-        if traced(self.context, node, "NP_DBG") {
+        if traced(self.context, node, "resolver") {
             let line = node.start_position().row + 1;
             eprintln!("DBG {line} {} -> {:?}", self.context.text(node).lines().next().unwrap_or(""), resolved.as_ref().map(|(call, _)| (&call.declaring, &call.method.name, &call.method.parameters, call.method.nullable_parameters, call.method.varargs)));
             if let (None, Some(object)) = (&resolved, node.child_by_field_name("object")) {

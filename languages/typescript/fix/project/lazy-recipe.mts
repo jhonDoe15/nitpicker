@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import type { RuleRef } from '../../../../core/fix/typed/fix-types.mts';
 import type { FixContext, ProjectPlan, ProjectRecipe } from './typed/project-types.mts';
@@ -38,7 +38,7 @@ export function lazyRecipe({
     safety,
     plan: (context: FixContext) => {
       const loaded: unknown = require(
-        checkoutModulePath(fileURLToPath(new URL(module, import.meta.url))),
+        fileURLToPath(checkoutModuleUrl(new URL(module, import.meta.url))),
       );
       const recipe = fieldOf(loaded, exportName);
       if (!isPlanner(recipe)) {

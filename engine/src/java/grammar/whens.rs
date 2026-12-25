@@ -1,4 +1,4 @@
-use super::code::code_bytes;
+use super::code::Code;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -7,11 +7,11 @@ const WHEN: &str = "when";
 /// The grammar reads `when` after the type of a pattern as the start of a guard. Where it names the pattern's
 /// variable (`case String when ->`, `o instanceof Box(String when)`) its last letter becomes a `_`, and the rules
 /// read the name from the real text.
-pub(super) fn mask_variables_named_when(text: &str, bytes: &mut Option<Vec<u8>>) {
+pub(super) fn mask_variables_named_when(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
     static OPENING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:case|instanceof)\b").expect("pattern"));
-    let code = code_bytes(text);
+    let code = code.bytes();
     for opening in OPENING.find_iter(text).filter(|opening| code[opening.start()]) {
-        let mut reader = Reader { text, code: &code, at: opening.end(), named: Vec::new() };
+        let mut reader = Reader { text, code, at: opening.end(), named: Vec::new() };
         reader.pattern();
         for at in reader.named {
             bytes.get_or_insert_with(|| text.as_bytes().to_vec())[at + WHEN.len() - 1] = b'_';

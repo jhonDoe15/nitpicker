@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BUSY, READY } from '../../config/host-files.mts';
-import { evictIdle } from '../host-eviction.mts';
+import { affordableSlots, evictIdle, shortOfMemory } from '../host-eviction.mts';
+import { pooledSlots } from '../host-polling.mts';
 import { pidOf, spawnFakeHost } from './test-support/fake-host.mts';
 
 const DEAD_PID = 4_000_001;
@@ -54,7 +55,7 @@ describe('evictIdle', () => {
     writeFileSync(path.join(dir, `working${BUSY}`), '');
     writeFileSync(path.join(dir, `leased.lease-${String(process.pid)}`), '');
 
-    evictIdle(launch(dir, 4));
+    evictIdle(launch(dir, 4), false);
 
     expect(readdirSync(dir).toSorted()).toEqual([
       `gone${READY}`,
@@ -73,8 +74,35 @@ describe('evictIdle', () => {
       second: { alive: true, age: 20 },
     });
 
-    evictIdle(launch(dir, 1));
+    evictIdle(launch(dir, 1), false);
 
     expect(readdirSync(dir)).toEqual([]);
+  });
+});
+
+describe('a machine short of memory', () => {
+  it('is one with less than 2 GiB still free, and never one that cannot tell', () => {
+    const gib = 1024 ** 3;
+
+    expect([shortOfMemory(gib), shortOfMemory(3 * gib), shortOfMemory(undefined)]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('gets a new host in place of the oldest idle one, not beside it', async () => {
+    const dir = await hostsWith({
+      old: { alive: true, age: 10 },
+      newer: { alive: true, age: 20 },
+    });
+
+    evictIdle(launch(dir, 14), true);
+
+    expect(readdirSync(dir)).toEqual([`newer${READY}`]);
+  });
+
+  it('keeps a pooled tool to one host', () => {
+    expect([affordableSlots(14, true), affordableSlots(14, false)]).toEqual([1, pooledSlots(14)]);
   });
 });

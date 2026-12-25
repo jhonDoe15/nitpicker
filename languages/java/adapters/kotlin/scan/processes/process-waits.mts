@@ -1,7 +1,8 @@
 import { PROCESS_WAIT_WITHOUT_TIMEOUT } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingIndex, enclosingOpen, lineAt, lineStart } from '../kotlin-source.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
-import { chainFrom, escapeRegExp } from '../typed/typed-scan.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
 type WaitScope = { start: number; end: number; text: string; inLambda: boolean };
@@ -45,7 +46,7 @@ function headerStart(code: string, open: number): number {
 }
 
 function enclosingOpens(code: string, offset: number): number[] {
-  const shifted = chainFrom(
+  const shifted = chainOf(
     enclosingOpen(code, offset) + 1,
     (next) => enclosingOpen(code, next - 1) + 1,
   );
@@ -70,7 +71,7 @@ function continuesChain(code: string, start: number): boolean {
 }
 
 function statementStart(code: string, offset: number): number {
-  const starts = chainFrom(lineStart(code, offset) + 1, (shifted) =>
+  const starts = chainOf(lineStart(code, offset) + 1, (shifted) =>
     shifted > 1 && continuesChain(code, shifted - 1) ? lineStart(code, shifted - 2) + 1 : undefined,
   );
   const start = present(starts.at(-1)) - 1;
@@ -78,7 +79,7 @@ function statementStart(code: string, offset: number): number {
 }
 
 function statementRest(code: string, offset: number): string {
-  const starts = chainFrom(code.indexOf('\n', offset) + 1, (next) =>
+  const starts = chainOf(code.indexOf('\n', offset) + 1, (next) =>
     continuesChain(code, next) ? code.indexOf('\n', next) + 1 : undefined,
   );
   const last = starts.at(-1);

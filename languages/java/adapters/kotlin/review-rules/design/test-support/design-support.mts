@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fieldOf, listOf, textOf, textsOf } from '../../../../../../../shared/values/readers.mts';
-import { kotlinDesignBundle, kotlinDesignFindings } from '../kotlin-design.mts';
+import { kotlinDesignFindings } from '../kotlin-design.mts';
 import { jsonFile } from '../../../../../../../shared/values/json/json-file.mts';
 
 export type Item = {
@@ -32,8 +32,6 @@ export type DesignFinding = {
 };
 
 type Evaluator = (facts: unknown, options: unknown) => unknown[];
-
-export const bundleOf: (facts: Recorded) => { packages: unknown } = kotlinDesignBundle;
 
 function isRecorded(value: unknown): value is Recorded {
   return Array.isArray(fieldOf(value, 'types')) && Array.isArray(fieldOf(value, 'callables'));

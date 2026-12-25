@@ -11,7 +11,7 @@ import {
   textOf,
 } from '../../../../../../shared/values/readers.mts';
 import type { Fields } from '../../../../../../shared/values/readers.mts';
-import { appendAll } from '../../typed/shared-views.mts';
+import { appendAll } from '../../../../../../shared/lists/items.mjs';
 import type { ClasspathMetadata, MetadataProperty } from '../../typed/unbound-types.mts';
 
 const METADATA_FILES = [

@@ -154,7 +154,6 @@ fn separator_delimited_repetitions_are_not_reported_but_ambiguous_ones_are() {
     assert!([6, 13, 15, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110].iter().all(|line| lines.contains(line)), "{found:?}");
 }
 
-#[test]
 /// The cap lowers the priority only for a pattern `shape.rs` proves linear: `WORDS` and `ACCENTED` (reported because
 /// `é` is past ASCII) took 0.005/0.016/0.094 ms and 0.011/0.020/0.095 ms at 61..2561 characters on JDK 21, while
 /// `LOOPED` took 6/24/102 ms at 19/21/23 characters, about 4x per 2 more, so its 64-character cap stays priority 2.

@@ -25,8 +25,6 @@ type PatternSite = {
   readonly flags: string;
   readonly inMigration: boolean;
 };
-
-const routeSentence: RegExp = ROUTE_SENTENCE;
 const KINDS = new Map(Object.entries(JVM_REGEX_RULES).map(([kind, rule]) => [rule, kind]));
 const BACKTRACKING = 'backtracking';
 const ESCAPES: Readonly<Record<string, string>> = {
@@ -142,7 +140,7 @@ function defectFindings(
       const key = `${textOf(fieldOf(defect, 'rule'))}\0${site.pattern}`;
       const occurrence = nextOccurrence(`${finding.path}\0${key}`);
       const suffix = occurrence === 1 ? '' : `#${String(occurrence)}`;
-      const route = routeSentence.exec(textOf(finding.message))?.[0];
+      const route = ROUTE_SENTENCE.exec(textOf(finding.message))?.[0];
       const message = appendSentence(textOf(fieldOf(defect, 'message')), route);
       return findingsOf([
         callUntyped(

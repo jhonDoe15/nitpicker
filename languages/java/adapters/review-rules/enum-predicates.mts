@@ -12,7 +12,7 @@ import {
   readJavaSource,
   staticImportsOf,
 } from './java-sources.mts';
-import { lazy as lazyUntyped } from '../../../../shared/rules/finding-parts.mts';
+import { lazy } from '../../../../shared/rules/finding-parts.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import type { StaticImport } from './review-types.mts';
 import {
@@ -25,8 +25,6 @@ import {
 type EnumDeclaration = { readonly packageName: string; readonly constants: string[] };
 type Enums = Map<string, EnumDeclaration[]>;
 type EnumSource = { readonly text: string; readonly enums: () => Enums };
-
-const lazy: (read: () => Enums) => () => Enums = lazyUntyped;
 
 const GENERIC_ENUM = 'an enum of the project';
 const MINIMUM_CONSTANTS = 3;

@@ -2,7 +2,7 @@ import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { collectJavaFindings } from '../../java-diff.mts';
-import { nitpickerPitArguments as nitpickerPitArgumentsUntyped } from '../../tool-config/declared/pit-declared.mts';
+import { nitpickerPitArguments } from '../../tool-config/declared/pit-declared.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import {
   type BuildCommand,
@@ -11,7 +11,6 @@ import {
   classpathOf,
   compiled,
   choiceArguments,
-  declaredToolChoices,
   enabled,
   gradle,
   maven,
@@ -20,6 +19,7 @@ import {
   runJar,
   useDeclaredProjects,
 } from './__tests__/declared-projects.mts';
+import { declaredToolChoices } from '../../tool-config/declared/declared-choices.mts';
 
 const CALC = `package demo;
 
@@ -106,7 +106,6 @@ const REAL_MUTANTS = [
   PROJECT_MUTANTS,
   NITPICKER_MUTANTS,
 ];
-const nitpickerPitArguments: () => string[] = nitpickerPitArgumentsUntyped;
 const fixtures = path.resolve(import.meta.dirname, '../../fixtures/gradle-project');
 const mavenFixture = path.resolve(import.meta.dirname, '../../../maven/fixtures/single/pom.xml');
 

@@ -1,6 +1,6 @@
 import { describeRuleFinding as untypedDescribe, RULES_TOOL } from '../rules/rule-hints.mts';
 import { identitySubject } from '../rules/hints/effects/identity.mts';
-import { createIdentities } from './typed/type-check-views.mts';
+import { createIdentities } from './identities.mts';
 import { withRegexDefects } from '../rules/regexes/regex-defects.mts';
 import { MINIMUM_PYTHON } from '../catalog/python-config.mts';
 import type { IngestedFinding, RulesReportEntry } from './typed/ingest-types.mts';

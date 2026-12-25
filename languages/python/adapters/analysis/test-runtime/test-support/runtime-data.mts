@@ -37,8 +37,6 @@ type TestRuntimeReport = {
   readonly summary: Row;
 };
 type FixtureEntry = { name: string; autouse: boolean; requests: readonly string[] };
-
-const evaluate: (report: { findings: Row[] }, analyzerName: string) => Row[] = evaluateTestRuntime;
 const NO_MODULE = JSON_NULL;
 
 function dotted(file: string): string {
@@ -135,8 +133,9 @@ export function categories(report: TestRuntimeReport): Record<string, string> {
 }
 
 export function messageOf(rule: string): string {
-  const found = evaluate({ findings: [{ test: 'any.py', category: rule }] }, 'test-runtime').find(
-    ({ classification }) => classification === 'enforceable',
-  );
+  const found = evaluateTestRuntime(
+    { findings: [{ test: 'any.py', category: rule }] },
+    'test-runtime',
+  ).find(({ classification }) => classification === 'enforceable');
   return textOf(found?.['message']);
 }

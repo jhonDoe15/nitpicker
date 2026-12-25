@@ -1,11 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { projectFilesUnder as projectFilesUnderUntyped } from '../../../../../shared/project-files/project-files.mts';
+import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
 import type { OutlineType } from '../../../source/frames/java-members.mts';
 import type { IndexRoots } from '../source-facts/source-index.mts';
 import { bodyStart } from './java-type-names.mts';
-
-const projectFilesUnder: (root: string) => string[] = projectFilesUnderUntyped;
 
 /** Where a class is named by a class literal. */
 export type Place = { readonly file: string; readonly at: number };

@@ -1,28 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  braceDepths as untypedBraceDepths,
-  closingIndex as untypedClosingIndex,
-  enclosingOpen as untypedEnclosingOpen,
-  isCompositionRoot as untypedIsCompositionRoot,
-  lineText as untypedLineText,
-  literalAt as untypedLiteralAt,
-  splitArguments as untypedSplitArguments,
+  braceDepths,
+  closingIndex,
+  enclosingOpen,
+  isCompositionRoot,
+  lineText,
+  literalAt,
+  splitArguments,
+  lineOf,
+  scanKotlinSource,
 } from './kotlin-source.mts';
-import { type Literal, type Scanned, lineOf, scanKotlinSource } from './typed/typed-scan.mts';
-
-type Argument = {
-  start: number;
-  end: number;
-};
-
-const braceDepths: (code: string) => Int32Array = untypedBraceDepths;
-const closingIndex: (code: string, open: number) => number = untypedClosingIndex;
-const enclosingOpen: (code: string, offset: number) => number = untypedEnclosingOpen;
-const isCompositionRoot: (scanned: Scanned) => boolean = untypedIsCompositionRoot;
-const lineText: (scanned: Scanned, line: number) => string = untypedLineText;
-const literalAt: (scanned: Scanned, offset: number) => Literal | undefined = untypedLiteralAt;
-const splitArguments: (code: string, open: number) => { close: number; parts: Argument[] } =
-  untypedSplitArguments;
 
 describe('scanKotlinSource', () => {
   it('blanks comments and string bodies in place and keeps every line where it was', () => {

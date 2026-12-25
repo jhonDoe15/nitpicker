@@ -11,7 +11,7 @@ export function ingestFormatCheck(
   const seen = new Set<string>();
   const findings: Finding[] = [];
   for (const line of text.split(/\r?\n/)) {
-    const filePath = normalizeReportPath(line.trim(), options.root);
+    const filePath = normalizeReportPath(line.trim());
     if (line.trim() === '' || filePath === undefined || seen.has(filePath)) {
       continue;
     }

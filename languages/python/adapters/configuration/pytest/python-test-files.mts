@@ -39,11 +39,6 @@ export function mutmutTestPatterns({ django }: { readonly django: boolean }): st
   ];
 }
 
-const filePaths: (
-  root: string,
-  options: { skipDirectory: (absolute: string) => boolean },
-) => string[] = projectFilePaths;
-
 function isTestScope(file: string): boolean {
   const parts = file.split('/');
   const inTestDirectory = parts.length > 1 && ROOT_TEST_DIRECTORIES.includes(String(parts[0]));
@@ -52,7 +47,7 @@ function isTestScope(file: string): boolean {
 
 export function existingTestFiles(projectRoot: string): string[] {
   const top = path.resolve(projectRoot);
-  return filePaths(top, {
+  return projectFilePaths(top, {
     skipDirectory: (absolute: string) =>
       path.dirname(absolute) === top && !ROOT_TEST_DIRECTORIES.includes(path.basename(absolute)),
   }).filter((file: string) => isTestScope(file));
