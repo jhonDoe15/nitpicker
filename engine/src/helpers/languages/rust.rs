@@ -2,23 +2,9 @@ use super::Listing;
 use crate::engine::Language;
 use crate::engine::source::{SourceFile, named_children, walk};
 use crate::helpers::{Declared, Source, Traits, Visibility};
-use crate::rust::{Rust, is_test};
+use crate::rust::{Rust, attributes, is_test};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
-
-fn attributes<'f>(file: &'f SourceFile, item: Node) -> Vec<&'f str> {
-    let mut found = Vec::new();
-    let mut before = item.prev_sibling();
-    while let Some(node) = before {
-        match node.kind() {
-            "attribute_item" => found.push(file.text_of(node)),
-            "line_comment" | "block_comment" => {}
-            _ => break,
-        }
-        before = node.prev_sibling();
-    }
-    found
-}
 
 fn uses(file: &SourceFile, node: Node, prefix: &str, source: &mut Source) {
     let joined = |part: &str| if prefix.is_empty() { part.to_string() } else { format!("{prefix}::{part}") };
