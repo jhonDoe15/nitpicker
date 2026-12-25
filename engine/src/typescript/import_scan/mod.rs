@@ -39,7 +39,7 @@ fn line(path: &str, display: &str) -> Value {
     });
     match read {
         Ok((metadata, bytes)) => {
-            let Some(scan) = scanned(&String::from_utf8_lossy(&bytes)) else {
+            let Some(scan) = scanned(&crate::engine::encoding::typescript_lossy(&bytes)) else {
                 return json!({"file": display, "unread": "a module name holds a lone surrogate"});
             };
             let mtime = metadata.modified().ok().and_then(|time| time.duration_since(UNIX_EPOCH).ok());

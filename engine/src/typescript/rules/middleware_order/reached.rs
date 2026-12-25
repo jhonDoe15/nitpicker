@@ -79,7 +79,7 @@ fn module_text(specifier: &str, from: &Path, depth: usize) -> Option<String> {
         return None;
     }
     let file: PathBuf = Modules::shared().project_file(specifier, from)?;
-    let text = std::fs::read_to_string(&file).ok()?;
+    let text = crate::engine::encoding::read_typescript(&file).ok()?;
     let mut all = text
         .lines()
         .filter(|line| !line.trim_start().starts_with("//"))

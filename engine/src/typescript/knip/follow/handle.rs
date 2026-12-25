@@ -97,7 +97,7 @@ fn may_have_host(cwd: &str, manifest: &Value, name: &str) -> bool {
     Path::new(cwd).ancestors().any(|dir| {
         listed.iter().any(|package| {
             let file = dir.join("node_modules").join(package.as_str()).join("package.json");
-            let Ok(text) = std::fs::read_to_string(&file) else { return file.exists() };
+            let Ok(text) = crate::engine::encoding::read_typescript(&file) else { return file.exists() };
             match serde_json::from_str::<Value>(&text) {
                 Ok(installed) => installed
                     .get("peerDependencies")
