@@ -174,6 +174,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - Text built in a loop goes into one `StringBuilder` or `Collectors.joining()`, not `text = text.concat(x)`,
   `String.format("%s%s", text, x)`, `reduce("", String::concat)` or `builder.insert(0, x)`
   (`pmd/TextCopiedPerStep`).
+- A `NumberFormat`, `SimpleDateFormat` or XML factory with the same arguments for every element is built
+  once before the loop, not inside it (`pmd/CostlyObjectPerStep`).
 - Skip a collection step whose result is thrown away: `anyMatch(...)` instead of
   `filter(...).findFirst().isPresent()` or `filter(...).count() > 0`, and `size()` or `isEmpty()` on
   the source instead of on a `toList()` or `new ArrayList<>(source)` copy

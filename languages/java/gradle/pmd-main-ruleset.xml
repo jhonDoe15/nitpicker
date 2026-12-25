@@ -7453,6 +7453,80 @@ return
       </property>
     </properties>
   </rule>
+  <rule name="CostlyObjectPerStep" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="Build this once before the loop: building it costs several times more than using it. Do not keep it in a static field, because it is not safe to share between threads.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $loops := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatement'),
+    $steps := ('forEach', 'forEachOrdered', 'forEachRemaining', 'map', 'flatMap', 'filter', 'anyMatch', 'allMatch',
+               'noneMatch', 'peek', 'removeIf', 'mapToObj', 'mapToInt', 'mapToLong', 'mapToDouble', 'takeWhile',
+               'dropWhile', 'computeIfPresent', 'replaceAll'),
+    $literal := function($e) {
+      exists($e[self::StringLiteral or self::NumericLiteral or self::CharLiteral or self::BooleanLiteral
+                or self::FieldAccess[*[1][self::TypeExpression]]])
+    },
+    $literalList := function($e) {
+      exists($e[self::MethodCall[@MethodName = ('of', 'asList')][*[1][self::TypeExpression]]
+                  [ArgumentList/@Size > 0][every $item in ArgumentList/* satisfies $literal($item)]
+                | self::ArrayInitializer | self::ArrayAllocation/ArrayInitializer
+                | self::MethodCall[@MethodName = 'values'][ArgumentList/@Size = 0][*[1][self::TypeExpression]]])
+    },
+    $isStep := function($lambda) {
+      exists($lambda/parent::ArgumentList/parent::MethodCall[@MethodName = $steps]
+        [*[1][pmd-java:typeIs('java.util.stream.BaseStream') or pmd-java:typeIs('java.lang.Iterable')
+              or pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Iterator')]])
+    },
+    $few := function($repeat) {
+      if ($repeat/self::ForeachStatement) then $literalList($repeat/*[2])
+      else if ($repeat/self::ForStatement)
+        then exists($repeat/InfixExpression[@Operator = ('<', '<=')]/*[2][self::NumericLiteral[number(@Image) <= 10]])
+      else if ($repeat/self::LambdaExpression)
+        then (let $chain := $repeat/parent::ArgumentList/parent::MethodCall/*[1]
+              return $literalList($chain) or $literalList($chain/*[1]))
+      else false()
+    },
+    $escapes := function($use) {
+      exists($use/parent::ArgumentList | $use/parent::ReturnStatement | $use/parent::LambdaExpression
+             | $use/parent::ArrayInitializer | $use/parent::ConditionalExpression
+             | $use/parent::AssignmentExpression)
+    },
+    $kept := function($node, $repeat) {
+      $escapes($node)
+      or (some $local in $node/parent::VariableDeclarator/VariableId/@Name
+          satisfies (some $use in $repeat//VariableAccess[@Name = $local] satisfies $escapes($use)))
+    },
+    $varies := function($node, $repeat) {
+      let $inner := ($repeat//VariableId/@Name, $repeat//AssignmentExpression/*[1]/@Name,
+                     $repeat//UnaryExpression[@Operator = ('++', '--')]/*[1]/@Name)
+      return exists($node/ArgumentList//(VariableAccess | FieldAccess[*[1][self::ThisExpression]])[@Name = $inner])
+        or exists($node/ArgumentList//MethodCall[@MethodName = ('next', 'poll', 'pop', 'take', 'remove', 'nextElement')])
+    }
+return (
+  //MethodCall[starts-with(@MethodName, 'get') and ends-with(@MethodName, 'Instance')]
+    [*[1][self::TypeExpression][pmd-java:typeIs('java.text.NumberFormat')]],
+  //ConstructorCall[ClassType[@SimpleName = 'SimpleDateFormat'][pmd-java:typeIs('java.text.SimpleDateFormat')]],
+  //MethodCall[@MethodName = ('newInstance', 'newFactory')]
+    [*[1][self::TypeExpression][pmd-java:typeIs('javax.xml.parsers.DocumentBuilderFactory')
+          or pmd-java:typeIs('javax.xml.parsers.SAXParserFactory')
+          or pmd-java:typeIs('javax.xml.stream.XMLInputFactory')
+          or pmd-java:typeIs('javax.xml.transform.TransformerFactory')
+          or pmd-java:typeIs('javax.xml.validation.SchemaFactory')]]
+)[let $node := .,
+      $repeat := ancestor::*[local-name() = $loops or self::LambdaExpression][1]
+  return exists($repeat)
+    and ($repeat[not(self::LambdaExpression)] or $isStep($repeat))
+    and empty(ancestor::ForInit[parent::* is $repeat])
+    and empty($repeat/self::ForeachStatement/*[2]/descendant-or-self::*[. is $node])
+    and empty(ancestor::*[self::CatchClause or self::AnonymousClassDeclaration or self::ClassDeclaration]
+                [ancestor::*[. is $repeat]])
+    and not($few($repeat)) and not($varies($node, $repeat)) and not($kept($node, $repeat))]
+  [not(nitpicker:leavesLoops())]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="TextCopiedPerStep" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="The text is copied for every element, so building it takes quadratic time. Append to one StringBuilder made before the loop, or collect the stream with Collectors.joining(). For insert(0, ...), append and go through the elements the other way around.">
     <priority>3</priority>

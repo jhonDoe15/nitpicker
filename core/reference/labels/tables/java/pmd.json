@@ -345,6 +345,7 @@
   "pmd/UnnecessaryVarargsArrayCreation": ["simplification"],
   "pmd/UnorderedQuery": ["bug", "persistence"],
   "pmd/ConfiguredRegexDelimiter": ["bug"],
+  "pmd/CostlyObjectPerStep": ["performance"],
   "pmd/UnquotedRegexValue": ["bug", "security"],
   "pmd/UnsafeStopFlag": ["bug", "async"],
   "pmd/UnsynchronizedSharedCollection": ["bug", "async"],
