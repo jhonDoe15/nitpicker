@@ -31,6 +31,16 @@ function marked(body: string): string[] {
 }
 
 describe('weak assertions in JUnit tests', () => {
+  it('reads calls named after inherited object members without a crash', () => {
+    const body = `        assertEquals("10", value.toString(16))
+        constructor(value)
+        value.valueOf(1)
+        value.hasOwnProperty("id")
+        assertTrue(order != null) // weak`;
+
+    expect(flagged(body)).toEqual(marked(body));
+  });
+
   it.each([
     [
       'a not-null check that guards nothing later in the test',
