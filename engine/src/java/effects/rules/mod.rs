@@ -19,6 +19,7 @@ use super::inheritance;
 use super::jobs;
 use super::jpa::{entities::Entities, lazy_relation};
 use super::kinds::summaries::Summaries;
+use super::left_out_day;
 use super::lost_update;
 use super::races;
 use super::reactive;
@@ -40,7 +41,7 @@ pub struct Sums {
     pub starts: Option<Summaries>,
 }
 
-pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
+pub fn run(program: &Program, report: &mut Report, module: &Module, shared: bool) -> Sums {
     let roots: Vec<String> = module.main.iter().chain(&module.resources).cloned().collect();
     let list_types = schema::list_types(&roots);
     races::check_then_write::run(program, report);
@@ -78,6 +79,7 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     uncommitted_row::run(program, &summaries, &scopes, report);
     swallowed_rollback::run(program, report);
     lost_update::run(program, report, &roots);
+    left_out_day::run(program, report, shared);
     let starts = crate::engine::settings::debugging("effects-starts").then(|| {
         let found = starts::summaries(program);
         found.compute(program);

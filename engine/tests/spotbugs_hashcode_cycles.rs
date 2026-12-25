@@ -14,7 +14,6 @@ fn hashcode_patterns_end_on_a_superclass_loop() {
     let out = dir.join("out.json");
     let patterns = "HE_EQUALS_USE_HASHCODE,HE_EQUALS_NO_HASHCODE,HE_INHERITS_EQUALS_USE_HASHCODE";
     let mut child = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--spotbugs-only", patterns, "--out"])
         .arg(&out)

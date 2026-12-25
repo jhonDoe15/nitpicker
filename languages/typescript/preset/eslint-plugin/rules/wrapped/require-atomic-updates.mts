@@ -87,19 +87,22 @@ function propertyName(key: TSESTree.PropertyNameNonComputed): string {
 }
 
 function patternStep(
+  keys: readonly string[],
   child: TSESTree.Node | undefined,
   parent: TSESTree.Node,
 ): readonly string[] | undefined {
+  if (parent.type === AST_NODE_TYPES.RestElement) {
+    return [];
+  }
   if (parent.type === AST_NODE_TYPES.Property && parent.value === child) {
-    return [parent.computed ? ANY_KEY : propertyName(parent.key)];
+    return [parent.computed ? ANY_KEY : propertyName(parent.key), ...keys];
   }
   if (parent.type === AST_NODE_TYPES.ArrayPattern) {
-    return [ANY_KEY];
+    return [ANY_KEY, ...keys];
   }
   return parent.type === AST_NODE_TYPES.AssignmentPattern ||
-    parent.type === AST_NODE_TYPES.ObjectPattern ||
-    parent.type === AST_NODE_TYPES.RestElement
-    ? []
+    parent.type === AST_NODE_TYPES.ObjectPattern
+    ? keys
     : undefined;
 }
 
@@ -109,18 +112,14 @@ function patternKeys(identifier: TSESTree.Identifier | TSESTree.JSXIdentifier): 
       ? node.parent
       : undefined,
   );
-  const keys: string[] = [];
+  let keys: readonly string[] | undefined = [];
   for (const [index, parent] of nodes.slice(1).entries()) {
-    const step = patternStep(nodes[index], parent);
-    if (step === undefined) {
+    keys = patternStep(keys, nodes[index], parent);
+    if (keys === undefined) {
       return [];
     }
-    if (parent.type === AST_NODE_TYPES.RestElement) {
-      keys.length = 0;
-    }
-    appendAll(keys, step);
   }
-  return keys.toReversed();
+  return keys;
 }
 
 function childrenOf(node: TSESTree.Node): TSESTree.Node[] {

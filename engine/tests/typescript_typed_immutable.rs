@@ -4,6 +4,7 @@
 //! The plugin rule overflows the stack on `src/limits/expanding.ts`, and `src/known/` holds the cases of the known
 //! differences in the engine's README: two files the engine hands back, and one whose plugin result depends on the
 //! order of type ids, where the rows are the engine's.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -58,7 +59,7 @@ fn lint(compiler: &Path, name: &str) -> Vec<Row> {
     let lines: Vec<String> = FILES.iter().map(|file| format!("{}\t{file}", fixture.join(file).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", "functional/prefer-immutable-types", "--files"])
+        .args(["typescript-lint", "--rules", "functional/prefer-immutable-types", "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -69,7 +70,7 @@ fn lint(compiler: &Path, name: &str) -> Vec<Row> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let rows = serde_json::from_str(&std::fs::read_to_string(&out).expect("rows")).expect("json");
+    let rows = lint_rows::rows(std::fs::read_to_string(&out).expect("rows"));
     let _ = std::fs::remove_file(&list);
     let _ = std::fs::remove_file(&out);
     sorted(rows)

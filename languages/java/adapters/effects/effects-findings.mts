@@ -12,7 +12,7 @@ import {
   textsOf,
 } from '../../../../shared/values/readers.mts';
 import { callUntyped, type JavaFinding } from '../typed/java-values.mts';
-import { LOST_UPDATE } from '../../catalog/rules/effects-rule-names.mts';
+import { LAST_DAY_LEFT_OUT, LOST_UPDATE } from '../../catalog/rules/effects-rule-names.mts';
 import { EFFECTS_MESSAGES } from './effects-messages.mts';
 import { EFFECTS_TOOL, noticesOf } from './effects-notices.mts';
 import { reportOf, type EffectsReport, type LocatedFact } from './effects-types.mts';
@@ -33,7 +33,7 @@ type EffectsContext = {
 const messageFor: Readonly<Record<string, unknown>> = EFFECTS_MESSAGES;
 
 const EFFECTS_REPORT = 'effects.json';
-const REPORT_ONLY_RULES: ReadonlySet<string> = new Set([LOST_UPDATE]);
+const REPORT_ONLY_RULES: ReadonlySet<string> = new Set([LOST_UPDATE, LAST_DAY_LEFT_OUT]);
 const LOOP_RULE = 'IoCallInLoop';
 const CATCH_RULE = 'SpringNoSwallowedTransactionException';
 const REACTIVE_RULE = 'ReactiveLookupPerElement';

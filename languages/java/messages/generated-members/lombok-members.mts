@@ -92,8 +92,9 @@ function names(value: string | undefined): string[] | undefined {
 }
 
 function declares(klass: JavaClass, declared: [string, number][]): boolean {
-  const own = new Set(klass.methods.map(({ name, parameters }) => `${name}/${String(parameters)}`));
-  return declared.some(([name, parameters]) => own.has(`${name}/${String(parameters)}`));
+  return declared.some(([name, parameters]) =>
+    klass.methods.some((method) => method.name === name && method.parameters === parameters),
+  );
 }
 
 export function generatedMember(
