@@ -74,6 +74,9 @@ pub fn of_object<'f>(nodes: &Nodes, fields: &'f Lazy<'_>, id: NodeId, depth: usi
         let here = nodes.semantic.nodes().kind(at).span();
         let (above_id, above) = nodes.above(at);
         match above {
+            AstKind::ObjectProperty(property) if property.key.static_name().is_some_and(|key| {
+                matches!(key.as_str(), Some("$push" | "$addToSet"))
+            }) => return None,
             AstKind::CallExpression(call) if call.callee.span() != here && is_assign(&call.callee) => {
                 let record = call.arguments.first().and_then(Argument::as_expression);
                 if let Some(Expression::Identifier(record)) = record.filter(|record| record.span() != here) {
@@ -83,7 +86,7 @@ pub fn of_object<'f>(nodes: &Nodes, fields: &'f Lazy<'_>, id: NodeId, depth: usi
             AstKind::CallExpression(call) if call.callee.span() != here => {
                 if let Some((name, object)) = method(&call.callee)
                     && let Some((usage, new)) = kind_of(name)
-                    && store::is_store(nodes, object)
+                    && (store::is_store(nodes, object) || model_of(fields, object).is_some())
                 {
                     let new = new || builds(nodes, name, call, id);
                     return Some(Target { usage, new, shape: model_of(fields, object) });

@@ -41,7 +41,9 @@ pub fn is_required_amount(name: &str) -> bool {
 }
 
 pub fn is_never_zero(name: &str) -> bool {
-    ends_in(name, &NEVER_ZERO) || any(&words(name), &NEVER_ZERO_ANYWHERE)
+    let all = words(name);
+    let time = all.len() > 1 && all.last().is_some_and(|last| last == "at") || any(&all, &["timestamp"]);
+    time || ends_in(name, &NEVER_ZERO) || any(&all, &NEVER_ZERO_ANYWHERE)
 }
 
 pub fn is_place(name: &str) -> bool {

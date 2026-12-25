@@ -196,5 +196,12 @@ pub fn schema_shape(shapes: &Shapes, schema: &Expression) -> Option<Shape> {
 }
 
 pub fn model_shape(shapes: &Shapes, expression: &Expression) -> Option<Shape> {
-    schema_shape(shapes, exported_model(expression)?)
+    let schema = exported_model(expression)?;
+    let defines = matches!(expression.without_parentheses(), Expression::CallExpression(call)
+        if matches!(call.callee.without_parentheses(), Expression::StaticMemberExpression(member)
+            if member.property.name == "define"));
+    match schema.without_parentheses() {
+        Expression::ObjectExpression(object) if defines => Some(schema_fields(object)),
+        other => schema_shape(shapes, other),
+    }
 }

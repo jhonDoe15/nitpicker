@@ -84,27 +84,13 @@ fn read_by_name(receiver: &Expression) -> Option<Origin> {
     Some(Origin { sent, shape: None })
 }
 
-fn uploaded(nodes: &Nodes) -> Vec<Span> {
-    let middleware = |argument: &Argument| {
-        let text = nodes.text(argument.span());
-        let signs = [".single(", ".array(", ".fields(", ".none()", ".any()"];
-        !text.contains("=>") && signs.iter().any(|sign| text.contains(sign))
-    };
-    let calls = nodes.semantic.nodes().iter().filter_map(|node| match node.kind() {
-        AstKind::CallExpression(call) if call.arguments.iter().any(middleware) => Some(call.span),
-        _ => None,
-    });
-    calls.collect()
-}
-
 impl<'n, 'b> Origins<'n, 'b> {
     pub fn of(nodes: &'n Nodes<'b>, parsed: &ParsedFile) -> Origins<'n, 'b> {
         let text = parsed.text;
         let only_forms = text.contains(".urlencoded(") && !text.contains(".json(") && !text.contains("bodyParser.json");
-        let takes_files = ["multer(", "req.file", "request.file"].iter().any(|sign| text.contains(sign));
-        let forms = only_forms || takes_files || uploads::handles(parsed.path);
+        let forms = only_forms || text.contains("formidable(") || uploads::handles(parsed.path);
         let server = parsed.program.directives.iter().any(|directive| directive.directive == "use server");
-        Origins { nodes, forms, server, uploads: uploaded(nodes) }
+        Origins { nodes, forms, server, uploads: uploads::spans(nodes) }
     }
 
     pub fn of_value(&self, fields: &Lazy, value: &'b Expression<'b>) -> Option<Origin> {
@@ -177,6 +163,9 @@ impl<'n, 'b> Origins<'n, 'b> {
                     }
                     "parse" | "safeParse" | "parseAsync" => {
                         let mut origin = self.of_source(fields, first?, &[], depth + 1)?;
+                        if self.nodes.text(member.object.span()).starts_with("formidable") {
+                            origin.sent = Sent::Form;
+                        }
                         if let Expression::Identifier(schema) = &member.object {
                             origin.shape = fields.shape(&schema.name);
                         }

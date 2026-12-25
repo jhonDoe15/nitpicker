@@ -2,7 +2,7 @@ mod dropped;
 mod guard;
 mod or;
 mod refused;
-mod zero;
+mod usage;
 
 use super::Context;
 use super::field::built::UNREAD;
@@ -15,6 +15,7 @@ use oxc_span::GetSpan;
 use std::collections::BTreeMap;
 
 pub use guard::emptied;
+pub use usage::zero_refused;
 
 pub type Rows = BTreeMap<u32, String>;
 
@@ -41,12 +42,6 @@ impl<'b> Context<'_, 'b> {
         let source = self.nodes.semantic.source_text();
         signs.iter().any(|sign| source.contains(sign.as_str()))
             || ["toUpperCase", "toLowerCase"].iter().any(|call| source.contains(&format!("{written}.{call}(")))
-    }
-
-    fn is_a_job(&self, field: &str) -> bool {
-        let source = self.nodes.semantic.source_text().to_ascii_lowercase();
-        field == "position"
-            && ["company", "salary", "department", "employee", "jobtitle"].iter().any(|sign| source.contains(sign))
     }
 
     fn is_used_as_list(&self, value: &Value) -> bool {
@@ -80,6 +75,9 @@ impl<'b> Context<'_, 'b> {
         if unread && declared.is_empty() {
             return None;
         }
+        if empty != Empty::Text && self.is_used_as_a_string(value) {
+            return None;
+        }
         if empty == Empty::Text && self.is_used_as_list(value) {
             return None;
         }
@@ -87,7 +85,8 @@ impl<'b> Context<'_, 'b> {
             && !declared.iter().any(|decl| decl.allows_zero)
             && (names::is_never_zero(value.name)
                 || self.is_used_as_text(value.expression)
-                || declared.is_empty() && self.is_a_job(field))
+                || self.is_refused_before(value)
+                || declared.is_empty() && self.is_a_role(field))
         {
             return None;
         }

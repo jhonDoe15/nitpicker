@@ -91,6 +91,11 @@ fn mongoose_field(decl: &mut Decl, object: &ObjectExpression) {
                     decl.kind = Some(mongoose_type(&name.name));
                 }
             }
+            Some("validate") => {
+                if let Expression::ObjectExpression(validators) = value {
+                    mongoose_field(decl, validators);
+                }
+            }
             Some("comment" | "description") => decl.shows_zero |= explains_zero(value),
             Some(name @ ("min" | "minlength" | "minLength")) => limit(decl, name, number(first(value))),
             Some("required") if matches!(first(value), Some(Expression::BooleanLiteral(found)) if found.value) => {

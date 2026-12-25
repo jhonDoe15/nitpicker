@@ -21,6 +21,7 @@ pub struct Context<'n, 'b> {
     pub fields: Lazy<'n>,
     pub stores: Deferred<'n, Vec<Span>>,
     pub emptied: Deferred<'n, Vec<(Span, &'b str)>>,
+    pub zero_refused: Deferred<'n, Vec<(Span, &'b str)>>,
 }
 
 impl Context<'_, '_> {
@@ -37,6 +38,7 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
         fields: LazyCell::new(Box::new(|| Fields::of(&nodes, parsed))),
         stores: LazyCell::new(Box::new(|| destination::store::users(&nodes))),
         emptied: LazyCell::new(Box::new(|| forms::emptied(&nodes))),
+        zero_refused: LazyCell::new(Box::new(|| forms::zero_refused(&nodes))),
     };
     forms::all(&context)
 }

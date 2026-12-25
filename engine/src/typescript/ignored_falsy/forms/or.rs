@@ -1,5 +1,5 @@
 use super::{Rows, Value};
-use crate::typescript::ignored_falsy::field::shapes::key_name;
+use crate::typescript::ignored_falsy::field::shapes::{Type, key_name};
 use crate::typescript::ignored_falsy::field::{Empty, Use, names};
 use crate::typescript::ignored_falsy::origin::Sent;
 use crate::typescript::ignored_falsy::destination::{self, Target};
@@ -162,6 +162,11 @@ fn report<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &Found<'_, 'b, 
         _ => false,
     };
     if other_type {
+        return;
+    }
+    let always = matches!(last.without_parentheses(), Expression::BooleanLiteral(found) if found.value);
+    let declared = value.origin.shape.as_ref().and_then(|shape| shape.get(value.name)?.kind);
+    if always && !(declared == Some(Type::Flag) || declared.is_none() && names::is_flag(value.name)) {
         return;
     }
     let tested = context.text(value.expression);

@@ -2,12 +2,14 @@ use crate::typescript::support::nodes::Nodes;
 use crate::typescript::support::words::words;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, IdentifierReference};
-use oxc_semantic::NodeId;
+use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 
 const STORES: [&str; 12] =
     ["db", "database", "prisma", "tx", "trx", "repo", "repository", "model", "collection", "knex", "sequelize", "dao"];
 const MODEL_SOURCES: [&str; 5] = ["model", "entit", "db", "schema", "database"];
+const QUERIES: [&str; 13] = ["find", "findOne", "findMany", "findUnique", "findAll", "findById", "findByPk",
+    "findByIdAndUpdate", "findOneAndUpdate", "updateOne", "updateMany", "insertMany", "countDocuments"];
 const OWN: [&str; 6] = ["save", "findById", "findByPk", "findByIdAndUpdate", "findOneByOrFail", "findOneBy"];
 
 fn names_a_store(name: &str) -> bool {
@@ -17,11 +19,20 @@ fn names_a_store(name: &str) -> bool {
         })
 }
 
-fn of_the_project(source: &str) -> bool {
-    source.starts_with(['.', '#']) || source.starts_with("@/") || source.starts_with("~/") || {
-        let lower = source.to_ascii_lowercase();
-        MODEL_SOURCES.iter().any(|sign| lower.contains(sign))
-    }
+fn names_a_model(source: &str) -> bool {
+    let lower = source.to_ascii_lowercase();
+    MODEL_SOURCES.iter().any(|sign| lower.contains(sign))
+}
+
+fn is_of_the_project(source: &str) -> bool {
+    source.starts_with(['.', '#']) || source.starts_with("@/") || source.starts_with("~/") || names_a_model(source)
+}
+
+fn is_queried(nodes: &Nodes, symbol: SymbolId) -> bool {
+    nodes.uses(symbol).any(|used| {
+        matches!(nodes.above(used), (_, AstKind::StaticMemberExpression(member))
+            if QUERIES.contains(&member.property.name.as_str()))
+    })
 }
 
 fn is_model(nodes: &Nodes, name: &IdentifierReference) -> bool {
@@ -32,15 +43,22 @@ fn is_model(nodes: &Nodes, name: &IdentifierReference) -> bool {
     let declared = nodes.semantic.scoping().symbol_declaration(symbol);
     let around = std::iter::once(declared).chain(nodes.semantic.nodes().ancestor_ids(declared));
     around.map(|id| nodes.semantic.nodes().kind(id)).any(|kind| match kind {
-        AstKind::ImportDeclaration(import) => import.source.value.as_str().is_some_and(of_the_project),
+        AstKind::ImportDeclaration(import) => import.source.value.as_str().is_some_and(|source| {
+            names_a_model(source) || is_of_the_project(source) && is_queried(nodes, symbol)
+        }),
         AstKind::VariableDeclarator(declarator) => {
             let text = declarator.init.as_ref().map(|init| nodes.text(init.span())).unwrap_or_default();
             let required = text.split_once("require(").is_some_and(|(_, source)| {
-                of_the_project(source.trim_start_matches(['\'', '"']))
+                let source = source.trim_start_matches(['\'', '"']);
+                let path = source.split(['\'', '"']).next().unwrap_or_default();
+                names_a_model(path) || is_of_the_project(path) && is_queried(nodes, symbol)
             });
             required || ["model(", "define(", "models."].iter().any(|sign| text.contains(sign))
         }
-        AstKind::Class(class) => class.heritage.is_some() || !class.decorators.is_empty(),
+        AstKind::Class(class) => {
+            let based = class.heritage.as_ref().is_some_and(|base| nodes.text(base.expression.span()) == "Model");
+            based || !class.decorators.is_empty() || is_queried(nodes, symbol)
+        }
         _ => false,
     })
 }

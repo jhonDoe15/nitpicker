@@ -47,6 +47,11 @@ fn asks_for_it(context: &Context, value: &Expression, answer: &Statement) -> boo
         && !["switched", "disabled", "confirm", "accept", "agree", "must be"].iter().any(|sign| text.contains(sign))
 }
 
+fn says_why(context: &Context, answer: &Statement) -> bool {
+    let text = context.nodes.text(answer.span()).to_ascii_lowercase();
+    ["greater than", "more than", "at least", "positive", "must be"].iter().any(|sign| text.contains(sign))
+}
+
 pub fn statement<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &'b IfStatement<'b>) {
     if !refuses(context, &found.consequent) {
         return;
@@ -63,6 +68,9 @@ pub fn statement<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &'b IfSt
             continue;
         }
         let Some(empty) = context.empty(&value, value.name, None, Use::Refusal) else { continue };
+        if empty == Empty::Zero && says_why(context, &found.consequent) {
+            continue;
+        }
         if empty == Empty::False && !asks_for_it(context, value.expression, &found.consequent) {
             continue;
         }

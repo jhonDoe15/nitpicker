@@ -12,7 +12,7 @@ use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{AssignmentOperator, BinaryOperator, LogicalOperator, UnaryOperator};
 
-const NO_FILTERS: [&str; 5] = ["orderBy", "sort", "order", "select", "include"];
+const NO_FILTERS: [&str; 7] = ["orderBy", "sort", "order", "select", "include", "$push", "$addToSet"];
 
 fn operands<'b>(test: &'b Expression<'b>, into: &mut Vec<&'b Expression<'b>>) {
     match test.without_parentheses() {
