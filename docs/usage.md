@@ -918,8 +918,8 @@ allowed form apart from the problem has no `allowedForm`, and a finding that can
 with an exception (a tool error) has no `exception`. The `reason` in `exception`
 is a placeholder: an entry with it is refused until you replace it with the real reason. A failing
 finding inside a function has `enclosingFunction`: the `name`, `startLine` and `endLine` of the
-outermost function around its line. TypeScript, JavaScript, Java and Rust files need the engine for it;
-Go files need nothing. The fields are described in [`spec/findings.schema.json`](../spec/findings.schema.json).
+outermost function around its line. TypeScript, JavaScript, Java and Rust files need the engine for it,
+and Python files a Python 3 on the `PATH`; Go and Kotlin files need nothing. The fields are described in [`spec/findings.schema.json`](../spec/findings.schema.json).
 
 New descriptive findings appear under "Design notes for review (not failing)" in the console.
 The summary shows the first sentence, rule and source location for up to ten notes; an overflow count
