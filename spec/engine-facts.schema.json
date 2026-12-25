@@ -2158,7 +2158,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "`context`: the engine code model of the listed files (`units`) and each package's depth (`depth`), as docs/internals.md describes under Engine code model."
+      "description": "`context`: the engine code model of the listed files (`units`) and each package's depth (`depth`), as docs/internals/engine/context.md describes under Engine code model."
     },
     "effects": {
       "type": "object",

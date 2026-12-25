@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { chainEnd } from '../../../../../../../../shared/traversal.mts';
-import { chainOf, isIdentifierNamed } from '../../../typed/node-views.mts';
+import { chainOf, isIdentifierNamed, nameOf } from '../../../typed/node-views.mts';
 import {
   bare,
   enclosingStatement,
@@ -104,6 +104,14 @@ export function sentOrLoadedBy(file: File, call: TSESTree.Node): TSESTree.Node |
 export function onlyCloses(file: File, call: TSESTree.CallExpression): boolean {
   const link = linkOf(call);
   return link?.method === 'end' && call.arguments.length === 0 && isResponse(file, link.receiver);
+}
+
+export function settlesDeferred(call: TSESTree.Node): boolean {
+  const link = linkOf(call);
+  if (link?.method !== 'resolve' && link?.method !== 'reject') {
+    return false;
+  }
+  return /defer(?:red)?$/iu.test(String(namedMember(link.receiver) ?? nameOf(link.receiver)));
 }
 
 export function breaksOff(file: File, call: TSESTree.Node): boolean {
