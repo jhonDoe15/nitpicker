@@ -1,0 +1,282 @@
+=== a_catch_that_answers_and_lets_the_rest_run
+export async function connect(req, res) {
+  try {
+    await verify(req.query.code);
+  } catch (error) {
+    logger.error(error);
+    res.redirect('/admin?error=failed'); //~ catch res response
+  }
+  res.redirect('/admin');
+}
+=== a_catch_that_hands_the_error_on_and_lets_the_request_through
+export async function authenticate(req, res, next) {
+  try {
+    req.user = await tokens.verify(req.headers.authorization);
+  } catch (error) {
+    next(error); //~ catch next()
+  }
+  next();
+}
+=== a_catch_inside_an_outer_branch
+export class KakaoStrategy {
+  async validate(accessToken, refreshToken, profile, done) {
+    let user = await this.users.find(profile.id);
+    if (!user) {
+      try {
+        user = await this.users.create(profile);
+      } catch (error) {
+        this.logger.error(error);
+        done(error); //~ catch done()
+      }
+    }
+    const session = await this.sessions.open(user.id);
+    done(null, session);
+  }
+}
+=== both_ends_of_a_try_answer_and_a_second_answer_follows
+export async function webhook(req, res) {
+  const event = parse(req.body);
+  if (event.type === 'checkout.completed') {
+    try {
+      const data = await sendReceipt(event);
+      res.status(200).json({ data }); //~ if res response
+    } catch (error) {
+      res.status(500).json({ error }); //~ catch res response
+    }
+  }
+  return res.status(200).send();
+}
+=== an_awaited_catch_callback_leaves_only_the_callback
+export async function isLogged(request, response, next) {
+  const user = await tokens.verify(request.headers.authorization).catch((error) => {
+    next(error); //~ callback next()
+  });
+  request.headers.user = user?.id;
+  next();
+}
+=== a_return_in_an_awaited_catch_callback_does_not_leave_the_handler
+export async function createOrder(req, res) {
+  await stock.reserve(req.body.items).catch(() => {
+    return res.status(409).json({ error: 'Sold out' }); //~ callback res response
+  });
+  await orders.create(req.body);
+  res.sendStatus(201);
+}
+=== a_catch_callback_as_an_expression
+export async function createOrder(req, res) {
+  await stock.reserve(req.body.items).catch(() => res.status(409).json({ error: 'Sold out' })); //~ callback res response
+  await orders.create(req.body);
+  res.sendStatus(201);
+}
+=== the_result_of_an_awaited_catch_callback_is_checked
+export async function show(req, res) {
+  const post = await posts.find(req.params.id).catch((error) => {
+    res.status(500).json({ error: error.message });
+  });
+  if (!post) return;
+  await views.add(post.id);
+  res.json(post);
+}
+=== a_catch_callback_that_nobody_awaits
+export function show(req, res) {
+  posts.find(req.params.id).then((post) => res.json(post)).catch((error) => {
+    res.status(500).json({ error: error.message });
+  });
+  views.add(req.params.id);
+}
+=== the_value_that_the_catch_left_missing_is_checked
+export async function show(req, res) {
+  let user;
+  try {
+    user = await sessions.read(req);
+  } catch {
+    res.status(401).json({ error: 'Sign in' });
+  }
+  if (user) {
+    await views.add(user.id);
+    res.json(user);
+  }
+}
+=== the_value_that_the_catch_left_missing_ends_the_function
+export async function show(req, res) {
+  let user;
+  try {
+    user = await sessions.read(req);
+  } catch {
+    res.status(401).json({ error: 'Sign in' });
+  }
+  if (!user) return;
+  await views.add(user.id);
+  res.json(user);
+}
+=== a_finally_runs_on_purpose
+export async function upload(req, res) {
+  const job = await jobs.start(req.body);
+  try {
+    await job.run();
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  } finally {
+    await jobs.recordEnd(job.id);
+  }
+}
+=== the_catch_around_an_answer_is_not_what_runs_next
+export async function show(req, res) {
+  try {
+    if (req.query.preview) {
+      res.status(403).json({ error: 'No preview' });
+    } else {
+      res.json(await posts.find(req.params.id));
+    }
+  } catch (error) {
+    await reportFailure(error);
+    res.status(500).json({ error: 'Failed' });
+  }
+}
+=== work_after_the_outer_branch
+export async function update(req, res) {
+  if (req.body.email) {
+    if (await isTaken(req.body.email)) {
+      res.status(409).json({ error: 'Taken' }); //~ if res response
+    }
+  }
+  await users.update(req.user.id, req.body);
+  res.json({ ok: true });
+}
+=== an_else_that_does_not_hold_the_rest
+export async function update(req, res) {
+  if (!isValid(req.body)) {
+    res.status(400).json({ error: 'Invalid' }); //~ if res response
+  } else {
+    await audit(req);
+  }
+  await users.update(req.user.id, req.body);
+  res.json({ ok: true });
+}
+=== the_answer_stands_in_the_else
+export async function update(req, res) {
+  if (isValid(req.body)) {
+    await audit(req);
+  } else {
+    res.status(400).json({ error: 'Invalid' }); //~ if res response
+  }
+  await users.update(req.user.id, req.body);
+  res.json({ ok: true });
+}
+=== an_else_that_holds_the_rest
+export async function update(req, res) {
+  if (!isValid(req.body)) {
+    res.status(400).json({ error: 'Invalid' });
+  } else {
+    await users.update(req.user.id, req.body);
+    res.json({ ok: true });
+  }
+}
+=== one_bad_item_does_not_stop_the_loop
+export async function createAll(req, res) {
+  for (const item of req.body.items) {
+    if (!item.name) {
+      res.status(400).json({ error: 'Name is missing' }); //~ if res response
+    }
+    await items.create(item);
+  }
+}
+=== a_break_leaves_the_loop_and_not_the_handler
+export async function createAll(req, res) {
+  for (const item of req.body.items) {
+    if (!item.name) {
+      res.status(400).json({ error: 'Name is missing' }); //~ if res response
+      break;
+    }
+  }
+  await items.createMany(req.body.items);
+  res.sendStatus(201);
+}
+=== a_break_that_ends_a_switch_at_the_end
+export async function handler(req, res) {
+  switch (req.method) {
+    case 'POST':
+      if (!req.body.name) {
+        res.status(400).json({ error: 'Name is missing' });
+        break;
+      }
+      await items.create(req.body);
+      res.sendStatus(201);
+      break;
+    default:
+      res.status(405).end();
+  }
+}
+=== the_rest_runs_only_after_an_answer
+export async function connect(req, res) {
+  if (req.query.shop) {
+    res.redirect(`/shops/${req.query.shop}`);
+  } else {
+    res.redirect('/');
+  }
+  await startFirstSync(req.user.id);
+}
+=== work_after_an_answer_that_every_request_gets
+export async function receive(req, res) {
+  res.sendStatus(200);
+  await handle(req.body);
+}
+=== an_answer_and_what_belongs_to_it_in_the_same_branch
+export async function createTask(req, res) {
+  if (req.body.text) {
+    const task = await tasks.create(req.body);
+    res.send({ ok: true, task });
+    broadcast({ type: 'task.created', task });
+  } else {
+    res.status(400).send({ ok: false });
+  }
+}
+=== a_throw_leaves_the_handler
+export async function update(req, res) {
+  if (!isValid(req.body)) {
+    res.status(400).json({ error: 'Invalid' });
+    throw new Error('refused');
+  }
+  await users.update(req.user.id, req.body);
+}
+=== the_process_ends_after_the_answer
+export async function stop(req, res) {
+  if (req.query.now) {
+    res.status(503).end('Stopping');
+    process.exit(1);
+  }
+  await drain();
+  res.end('drained');
+}
+=== an_optional_next_step_in_a_catch
+export function attachUser(sessions) {
+  return async (req, res, next) => {
+    try {
+      req.user = await sessions.read(req);
+    } catch (error) {
+      if (next) next(error); //~ catch next()
+    }
+    if (next) next();
+  };
+}
+=== an_open_answer_in_a_catch
+export async function update(req, res) {
+  try {
+    await lock(req.params.id);
+  } catch (error) {
+    if (!res.headersSent) {
+      res.status(409).json({ error: 'Locked' }); //~ catch res response
+    }
+  }
+  await users.update(req.params.id, req.body);
+}
+=== another_function_may_have_answered
+export async function connect(req, res) {
+  if (req.query.shop) {
+    shops.redirectAfterConnect(res, req.query.shop);
+  } else {
+    res.redirect('/');
+  }
+  await startFirstSync(req.user.id);
+}

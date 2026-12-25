@@ -1,0 +1,212 @@
+=== a_next_step_taken_out_of_an_object
+app.use(({ req, next }) => {
+  if (!req.user) {
+    next();
+  }
+  saveVisit(req);
+});
+
+=== an_error_made_by_a_function
+app.get('/orders', async (req, res, next) => {
+  if (!req.user) {
+    next(createError(401)); //~ if next()
+  }
+  res.json(await findOrders(req.user));
+});
+
+=== an_error_made_by_a_method
+app.get('/orders', async (req, res, next) => {
+  if (!req.user) {
+    next(errors.makeError(401)); //~ if next()
+  }
+  res.json(await findOrders(req.user));
+});
+
+=== a_result_made_by_a_function
+function load(id, callback) {
+  if (cache.has(id)) {
+    callback(readCache(id));
+  }
+  refresh(id);
+}
+
+=== an_answer_nobody_waits_for
+app.get('/orders', async (req, res) => {
+  if (!req.user) {
+    void res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  await countVisit(req);
+});
+
+=== a_method_with_a_computed_name
+app.get('/orders', async (req, res) => {
+  if (!req.user) {
+    res[format]({ error: 'Sign in first' });
+  }
+  await countVisit(req);
+});
+
+=== a_status_from_a_variable
+app.get('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(code).json({ error: 'Sign in first' }); //~ if res response
+  }
+  await countVisit(req);
+});
+
+=== a_status_without_a_value
+app.get('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status().json({ error: 'Sign in first' }); //~ if res response
+  }
+  await countVisit(req);
+});
+
+=== another_assignment_before_the_answer
+app.get('/orders', async (req, res) => {
+  if (!req.user) {
+    req.visits = 1;
+    res.json({ error: 'Sign in first' }); //~ if res response
+  }
+  await countVisit(req);
+});
+
+=== an_if_that_asks_for_the_callback
+function load(id, callback) {
+  if (callback) {
+    callback(null);
+  }
+  refresh(id);
+}
+
+=== a_condition_that_hands_the_response_on
+app.get('/orders', async (req, res) => {
+  if (isStale(req, res)) {
+    res.status(400).json({ error: 'Reload the page' });
+  }
+  await countVisit(req);
+});
+
+=== a_catch_callback_with_a_finally_behind_it
+app.post('/orders', async (req, res) => {
+  await checkStock(req.body)
+    .catch((error) => {
+      res.status(409).json({ error: error.message }); //~ callback res response
+    })
+    .finally(() => stopTimer());
+  await saveOrder(req.body);
+});
+
+=== a_finally_that_is_not_called
+app.post('/orders', async (req, res) => {
+  await use(checkStock(req.body).catch((error) => {
+    res.status(409).json({ error: error.message });
+  }).finally);
+  await saveOrder(req.body);
+});
+
+=== the_assigned_result_of_an_awaited_catch_is_checked
+app.post('/orders', async (req, res) => {
+  let stock;
+  stock = await checkStock(req.body).catch((error) => {
+    res.status(409).json({ error: error.message });
+  });
+  if (!stock) return;
+  await saveOrder(req.body);
+});
+
+=== a_catch_callback_that_gives_something_else_back
+app.post('/orders', async (req, res) => {
+  const stock = await checkStock(req.body).catch((error) => {
+    if (error.code === 'EMPTY') {
+      res.status(409).json({ error: error.message }); //~ callback res response
+    }
+    return defaultStock;
+  });
+  await saveOrder(req.body, stock);
+});
+
+=== a_catch_that_does_not_wait_for_the_callback
+app.post('/orders', async (req, res) => {
+  const orders = [await checkStock(req.body).catch(handle)];
+  return await checkStock(req.body).catch((error) => {
+    res.status(409).json({ error: error.message });
+  });
+});
+
+=== a_catch_at_the_top_of_a_module
+await load().catch((next) => {
+  return next();
+});
+if (ready) {
+  start();
+}
+
+=== a_catch_at_the_top_of_a_module_gives_a_value
+await load().catch(() => {
+  return 1;
+});
+await load().catch(() => {
+  return;
+});
+
+=== an_answer_in_code_that_never_runs
+app.get('/orders', async (req, res) => {
+  if (!req.user) {
+    return;
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  await countVisit(req);
+});
+
+=== an_answer_that_another_branch_leaves
+app.get('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  if (req.query.full ? req.user.admin : req.user.reader) {
+    req.query.full ? res.json(await readAll()) : res.json(await readSome());
+  }
+});
+
+=== a_flag_beside_an_answer_that_is_given_back
+stream._destroy = function (err, callback) {
+  let called = false;
+  if (err) called = false;
+  socket.once('error', (error) => {
+    log(error);
+    called = true;
+    if (error.fatal) stop();
+    return callback(error);
+  });
+  socket.once('close', () => {
+    if (!called) callback(err);
+    process.nextTick(emitClose, stream);
+  });
+};
+
+=== a_response_that_is_handed_over_twice
+app.get('/orders', async (req, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Sign in first' }); //~ if res response
+  }
+  measure(res);
+  measure(res);
+  await countVisit(req);
+});
+
+=== a_flag_beside_a_return_without_a_value
+stream._destroy = function (err, callback) {
+  let called = false;
+  socket.once('error', (error) => {
+    if (error.fatal) {
+      called = true;
+      return;
+    }
+    callback(error);
+  });
+  socket.once('close', () => {
+    if (!called) callback(err);
+    saveClosed(stream);
+  });
+};
