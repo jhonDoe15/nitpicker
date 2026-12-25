@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { memberName } from '../../analysis/test-code-analysis.mts';
 import {
   ancestorsOf,
@@ -7,12 +7,14 @@ import {
   contains,
   depthFirst,
   type Ranged,
+  type SourceCode,
+  variableNamed,
 } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { unwrapped } from '../../security/security-values.mts';
 import { outermostWrapper } from '../../analysis/ancestry/ancestry.mts';
 
-export { contains, memberName, unwrapped };
+export { memberName, unwrapped };
 
 export type MethodUse =
   | {
@@ -58,6 +60,14 @@ const LISTENER_METHODS = new Set([
   'prependListener',
   'prependOnceListener',
   'subscribe',
+]);
+
+export const LOOPS: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.ForOfStatement,
+  AST_NODE_TYPES.ForInStatement,
+  AST_NODE_TYPES.ForStatement,
+  AST_NODE_TYPES.WhileStatement,
+  AST_NODE_TYPES.DoWhileStatement,
 ]);
 
 export function outerOf(node: TSESTree.Node): TSESTree.Node {
@@ -137,6 +147,20 @@ function isRecursive(fn: FunctionNode): boolean {
   return name !== undefined && referencesName(fn.body, name);
 }
 
+const HANDLER_NAME = /^on[A-Z]/u;
+
+function handlerName(parent: TSESTree.Node | undefined): unknown {
+  if (parent?.type === AST_NODE_TYPES.JSXExpressionContainer) {
+    return parent.parent.type === AST_NODE_TYPES.JSXAttribute ? parent.parent.name.name : '';
+  }
+  const named = parent?.type === AST_NODE_TYPES.Property ? parent.key : undefined;
+  return named?.type === AST_NODE_TYPES.Identifier ? named.name : '';
+}
+
+function isHandlerValue(fn: TSESTree.Node): boolean {
+  return HANDLER_NAME.test(String(handlerName(outerOf(fn).parent)));
+}
+
 function roleOf(
   node: TSESTree.Node,
   child: TSESTree.Node | undefined,
@@ -147,6 +171,9 @@ function roleOf(
   }
   if (!isFunction(node)) {
     return undefined;
+  }
+  if (isHandlerValue(node)) {
+    return 'handler';
   }
   return callbackRole(node) ?? (recursion && isRecursive(node) ? 'recursion' : undefined);
 }
@@ -178,11 +205,31 @@ function codeChildren(node: TSESTree.Node): TSESTree.Node[] {
   return childrenExcept(node, isNameSlot);
 }
 
+export function allNodes(node: TSESTree.Node): TSESTree.Node[] {
+  return [...depthFirst<TSESTree.Node>(node, codeChildren)];
+}
+
 export function someNode(
   node: TSESTree.Node,
   predicate: (node: TSESTree.Node) => boolean,
 ): boolean {
-  return [...depthFirst<TSESTree.Node>(node, codeChildren)].some(predicate);
+  return allNodes(node).some(predicate);
+}
+
+export function memberNames(links: readonly TSESTree.Node[]): string[] | undefined {
+  const names = links
+    .filter((link) => link.type === AST_NODE_TYPES.MemberExpression)
+    .map((link) => memberName(link))
+    .toReversed();
+  return names.every((name) => name !== undefined) ? names : undefined;
+}
+
+export function repeats(node: TSESTree.Node): boolean {
+  return LOOPS.has(node.type) || (isFunction(node) && callbackRole(node) === 'callback');
+}
+
+export function repeatsAround(node: TSESTree.Node): TSESTree.Node[] {
+  return ancestorsOf(node).filter((ancestor) => !isFunction(ancestor) && repeats(ancestor));
 }
 
 export function referencesName(node: TSESTree.Node, name: string): boolean {
@@ -217,6 +264,17 @@ export function singleParameter(fn: TSESTree.Node | undefined): string | undefin
   }
   const [parameter] = fn.params;
   return parameter?.type === AST_NODE_TYPES.Identifier ? parameter.name : undefined;
+}
+
+export function constDeclarator(
+  sourceCode: SourceCode,
+  identifier: TSESTree.Identifier,
+): TSESTree.VariableDeclarator | undefined {
+  const definition = variableNamed(sourceCode, identifier)?.defs[0];
+  return definition?.type === TSESLint.Scope.DefinitionType.Variable &&
+    definition.parent.kind === 'const'
+    ? definition.node
+    : undefined;
 }
 
 export function equalitySides(

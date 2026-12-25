@@ -111,7 +111,7 @@ public class LookupFixed {
     B
   }
 
-  private static final List<Item> ITEMS = List.of(new Item(1, "a", Kind.A), new Item(2, "b", Kind.B));
+  private static final List<Item> ITEMS = List.copyOf(List.of(new Item(1, "a", Kind.A), new Item(2, "b", Kind.B)));
   private final List<Item> own = List.of(new Item(3, "c", Kind.A));
 
   void find(List<Order> orders) {
@@ -136,7 +136,7 @@ public class LookupFixed {
   }
 
   void whileLoop(List<Order> orders) {
-    List<Item> local = List.of(new Item(5, "e", Kind.B));
+    List<Item> local = List.copyOf(List.of(new Item(5, "e", Kind.B)));
     int count = 0;
     while (count < orders.size()) {
       Order order = orders.get(count++);
@@ -166,7 +166,7 @@ public class LookupFixed {
     }
   }
 
-  private static final List<Label> LABELS = List.of(new Label("a"));
+  private static final List<Label> LABELS = List.copyOf(List.of(new Label("a")));
 
   void plainGetter(List<Order> orders) {
     for (Order order : orders) {
@@ -194,7 +194,7 @@ public class LookupFixed {
     B
   }
 
-  private static final List<Item> ITEMS = List.of(new Item(1, "a", Kind.A), new Item(2, "b", Kind.B));
+  private static final List<Item> ITEMS = List.copyOf(List.of(new Item(1, "a", Kind.A), new Item(2, "b", Kind.B)));
   private final List<Item> own = List.of(new Item(3, "c", Kind.A));
 
   void find(List<Order> orders) {
@@ -222,7 +222,7 @@ public class LookupFixed {
   }
 
   void whileLoop(List<Order> orders) {
-    List<Item> local = List.of(new Item(5, "e", Kind.B));
+    List<Item> local = List.copyOf(List.of(new Item(5, "e", Kind.B)));
     int count = 0;
     Map<Long, Item> localById = local.stream().collect(${toMap('item', 3)});
     while (count < orders.size()) {
@@ -255,7 +255,7 @@ public class LookupFixed {
     }
   }
 
-  private static final List<Label> LABELS = List.of(new Label("a"));
+  private static final List<Label> LABELS = List.copyOf(List.of(new Label("a")));
 
   void plainGetter(List<Order> orders) {
     Set<String> labelsTextSet = LABELS.stream().map(label -> label.getText()).collect(Collectors.toSet());

@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import {
   calledMember,
+  constDeclarator,
   memberName,
   someNode,
 } from '../../collections/costly-forms/repeated-runs.mts';
@@ -28,16 +29,9 @@ const WRAPPERS = new Set<string>([
 ]);
 function sourceOf(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Node {
   const value = unwrapped(node);
-  if (value.type !== AST_NODE_TYPES.Identifier) {
-    return value;
-  }
-  const definition = variableNamed(sourceCode, value)?.defs[0];
-  const declarator = definition?.node;
-  return declarator?.type === AST_NODE_TYPES.VariableDeclarator &&
-    declarator.parent.kind === 'const' &&
-    declarator.init !== null
-    ? unwrapped(declarator.init)
-    : value;
+  const held =
+    value.type === AST_NODE_TYPES.Identifier ? constDeclarator(sourceCode, value) : undefined;
+  return held?.init ? unwrapped(held.init) : value;
 }
 
 export function filterOf(
