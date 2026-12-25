@@ -152,7 +152,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `[Cascade.PERSIST]` (MikroORM); the join rows already go with the owner. Sequelize is not
   checked: `onDelete: 'CASCADE'` on a `belongsToMany` only removes rows of the through table, which
   is the allowed form. Port of `JpaManyToManyCascade`.
-- `nitpicker/no-unordered-query` (all production code): a page of rows, or a nested list, whose
+- `nitpicker/no-unordered-query` (all production code; report-only: its findings print as design notes and
+  never fail the change, because about one in six is still wrong on public applications): a page of rows, or a nested list, whose
   order the database picks. A query-builder chain (Kysely `selectFrom`, Knex, TypeORM and MikroORM
   `createQueryBuilder`, Drizzle `select().from()`) with `limit`, `offset`, `take` or `skip` and no
   `orderBy`, `addOrderBy` or `orderByRaw` (also when a local builder variable gets the order in
@@ -166,7 +167,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   no `orderBy`. A Mongoose `Model.find()` (on a model the file makes with `mongoose.model`) with
   `skip` and no `sort` counts too, and options kept in a `const` are read. The order is
   not asked for when it cannot change the result: `limit(1)` (or `LIMIT 1`) on a query that selects
-  only a constant or a count; a query that asks for one row by its `id` or by a unique key of a
+  only a constant, or only an aggregate such as `count()` or `MAX(...)`, without a `groupBy`; a query that asks for one row by its `id` or by a unique key of a
   Drizzle table, with any limit and no offset; rows that are only counted or
   tested for presence (`rows.length`, `if (row)`, or `select({ n: count() }).from(...)` around the
   page); rows that are used only after a check that fewer came back than the limit asks for, so
@@ -174,7 +175,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   and `if (rows.length > MAX) throw ...`;
   not with `selectDistinctOn`, `distinctOn` or Prisma's `distinct`, which keep one row of each group); and a batch of ids that the same function
   uses up, so that the query no longer finds it: it deletes those rows, or updates a column that
-  the filter of the query reads. Rows are followed through `await`, `yield*`, `Promise.all` and `Effect.all`, a
+  the filter of the query reads. Rows are followed through `await`, `yield*`, `Promise.all`, `Promise.allSettled` and `Effect.all`, a
   callback that a call runs as its first argument and gives on (`retry(() => query)`,
   `Effect.tryPromise(...)`, but not `map` and the like, a call that gets a second function, or a
   callback that reads page by page with `gt(table.id, after)` or `offset(from)`), and `.pipe(...)` with steps such as

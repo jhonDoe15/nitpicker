@@ -1658,7 +1658,7 @@ as `pmd/ConfigurationReadOutsideCompositionRoot`, with or without Spring; in a S
 `kotlin-source/ConfigurationReadOutsideCompositionRoot`, except `System.getenv`, which is detekt's
 `ForbiddenMethodCall` there, with the same files allowed.
 
-Query order: `nitpicker/no-unordered-query` (strict preset, production source) reports a query that takes a
+Query order: `nitpicker/no-unordered-query` (strict preset, production source, report-only) reports a query that takes a
 page of rows (`limit`, `offset`, `take`, `skip`, a cursor, or SQL `LIMIT`, `OFFSET` or `FETCH`) or builds an
 `array_agg`/`json_agg` list with no ORDER BY, so which rows come back can change between runs. It reads Kysely,
 Knex, TypeORM, Drizzle and Mongoose builder chains, Prisma, TypeORM and Sequelize option objects and SQL text. It
