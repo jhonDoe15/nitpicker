@@ -14,11 +14,16 @@ export function named(name: string, alias?: string | JsonNull): NameRef {
 
 const PACKAGE_WILDCARD = '.*';
 
-function exactTarget(dotted: string, resolver: Resolver): LinkTarget[] {
+type Importer = { readonly file: string; readonly resolver: Resolver };
+
+function exactTarget(dotted: string, { file, resolver }: Importer): LinkTarget[] {
   const parts = dotted.split('.');
   const owners = parts.map((_, index) => {
     const length = parts.length - index;
-    return { length, to: resolver.fileOf(resolver.moduleStem(parts.slice(0, length).join('.'))) };
+    return {
+      length,
+      to: resolver.fileOf(resolver.moduleStem(parts.slice(0, length).join('.'), file)),
+    };
   });
   const owner = owners.find(({ to }) => to !== undefined);
   if (owner === undefined) {
@@ -31,24 +36,23 @@ function exactTarget(dotted: string, resolver: Resolver): LinkTarget[] {
 function loadedTargets(
   { name }: Reference,
   fetched: readonly string[],
-  resolver: Resolver,
+  { file, resolver }: Importer,
 ): LinkTarget[] {
   const names = fetched.map((fetchedName) => named(fetchedName));
   if (name.endsWith(PACKAGE_WILDCARD)) {
-    const stem = resolver.moduleStem(name.slice(0, -PACKAGE_WILDCARD.length));
+    const stem = resolver.moduleStem(name.slice(0, -PACKAGE_WILDCARD.length), file);
     return stem === undefined ? [] : resolver.filesUnder(stem).map((to) => ({ to, names }));
   }
-  const to = resolver.fileOf(resolver.moduleStem(name));
+  const to = resolver.fileOf(resolver.moduleStem(name, file));
   return to === undefined ? [] : [{ to, names }];
 }
 
 function attributeTargets(
-  file: string,
   { binding, attributes }: AttributeUse,
-  resolver: Resolver,
+  { file, resolver }: Importer,
 ): LinkTarget[] {
   if (binding.kind === 'module') {
-    return exactTarget([binding.module, ...attributes].join('.'), resolver);
+    return exactTarget([binding.module, ...attributes].join('.'), { file, resolver });
   }
   const stem = resolver.baseStem(file, binding);
   const submodule = stem === undefined ? undefined : resolver.fileOf(`${stem}/${binding.name}`);
@@ -62,17 +66,18 @@ export function referenceTargets(
   context: ReferenceContext,
 ): [Reference | AttributeUse, LinkTarget[]][] {
   const { scanned, resolver } = context;
+  const importer = { file, resolver };
   const fetched = scanned[file]?.fetchedNames ?? [];
   const strings = (scanned[file]?.references ?? []).map((reference): [Reference, LinkTarget[]] => [
     reference,
     reference.dynamic
-      ? loadedTargets(reference, fetched, resolver)
-      : exactTarget(reference.name, resolver),
+      ? loadedTargets(reference, fetched, importer)
+      : exactTarget(reference.name, importer),
   ]);
   const attributes = context.referenceOnly.has(file)
     ? (scanned[file]?.attributeUses ?? []).map((use): [AttributeUse, LinkTarget[]] => [
         use,
-        attributeTargets(file, use, resolver),
+        attributeTargets(use, importer),
       ])
     : [];
   return [...strings, ...attributes];

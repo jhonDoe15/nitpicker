@@ -43,6 +43,7 @@ type QualityAreaAnalyzerSettings = {
   readonly reportedTools?: readonly string[] | undefined;
   readonly shardWeight?: number | undefined;
   readonly publishesModuleImports?: true | undefined;
+  readonly colocatedWith?: readonly string[] | undefined;
 };
 
 type OptionalRoots = {
@@ -87,10 +88,12 @@ export function createQualityAreaAnalyzer({
   reportedTools = [],
   shardWeight = 1,
   publishesModuleImports,
+  colocatedWith,
 }: QualityAreaAnalyzerSettings): QualityAreaAnalyzer {
   return {
     name,
     publishesModuleImports: publishesModuleImports ?? false,
+    ...(colocatedWith === undefined ? {} : { colocatedWith }),
     version,
     configurationHash,
     exclusions,

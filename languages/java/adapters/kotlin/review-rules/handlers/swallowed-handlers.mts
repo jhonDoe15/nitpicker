@@ -91,8 +91,9 @@ export function swallowedHandlerFindings(
   files: KotlinFile[],
   { finding, declaredIn = files }: RuleOptions,
 ): ReviewFinding[] {
-  return files.flatMap((file) =>
-    (file.handlers ?? []).flatMap((caught) => {
+  return files
+    .flatMap((file) => (file.handlers ?? []).map((caught) => ({ file, caught })))
+    .flatMap(({ file, caught }) => {
       const resolved = resolve(file, caught.type, declaredIn);
       const reported = resolved === undefined ? undefined : ruleOf(caught, resolved);
       if (resolved === undefined || reported === undefined) {
@@ -109,6 +110,5 @@ export function swallowedHandlerFindings(
           message: reported.message,
         }),
       ];
-    }),
-  );
+    });
 }

@@ -12,6 +12,8 @@ use crate::typescript::rules::typed::types::Types;
 use std::cell::RefCell;
 use std::collections::HashSet;
 
+const CONVERSIONS: [&str; 5] = ["String", "Number", "BigInt", "parseInt", "parseFloat"];
+
 struct Write<'v> {
     target: Node<'v>,
     value: Option<Node<'v>>,
@@ -49,7 +51,19 @@ fn awaited_calls(value: Node) -> Vec<Node> {
     }
 }
 
+fn is_conversion(node: Node) -> bool {
+    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else { return false };
+    if callee.is("Identifier") {
+        return callee.name().is_some_and(|name| CONVERSIONS.contains(&name.as_ref()));
+    }
+    let field = callee.node("object").is_some_and(|object| object.is("MemberExpression"));
+    field && callee_name(Some(callee)) == "toString" && node.nodes("arguments").is_empty()
+}
+
 fn is_work(node: Node) -> bool {
+    if is_conversion(node) {
+        return false;
+    }
     matches!(
         node.kind(),
         "CallExpression"

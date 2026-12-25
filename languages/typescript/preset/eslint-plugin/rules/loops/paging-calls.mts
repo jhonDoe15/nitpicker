@@ -42,7 +42,7 @@ export function isArithmeticSelfUpdate({ operator, left, right }: IdentifierAssi
   );
 }
 
-function isOpenLoop(loop: TestedLoop): boolean {
+export function isOpenLoop(loop: TestedLoop): boolean {
   const { test } = loop;
   return test === null || (test.type === AST_NODE_TYPES.Literal && test.value === true);
 }

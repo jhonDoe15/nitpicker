@@ -240,7 +240,7 @@ function isEmptyLiteral(literal: TSESTree.Literal): boolean {
   );
 }
 
-function isEmptyValue(node: TSESTree.Node): boolean {
+export function isEmptyValue(node: TSESTree.Node): boolean {
   const value = unwrap(node);
   if (value.type === AST_NODE_TYPES.ArrayExpression) {
     return value.elements.length === 0;
