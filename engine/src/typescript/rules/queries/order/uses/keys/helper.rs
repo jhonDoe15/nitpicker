@@ -34,7 +34,7 @@ struct Bindings<'t, 'c, 'a, 's, 'd, 'b, 'p> {
 fn passed_value<'s>(tables: &Tables<'_, '_, 's>, node: Node<'s>) -> Passed {
     let target = tables.resolved(node);
     let column = if string_value(Some(target)).is_none() { tables.column_of(Some(target)) } else { None };
-    Passed { label: tables.label_of(node).unwrap_or_default(), column, value: tables.is_value(Some(node)), texts: tables.value_texts(Some(target)) }
+    Passed { label: tables.label_of(node).unwrap_or_default(), column, value: tables.is_value(Some(node)), optional: tables.is_optional(node), texts: tables.value_texts(Some(target)) }
 }
 
 fn is_plain(property: Node) -> bool {
@@ -122,13 +122,21 @@ impl<'s, 'p> Bindings<'_, '_, '_, 's, '_, '_, 'p> {
         if let Some(value) = slot.value {
             return Some((name, passed_value(self.given, value)));
         }
-        let passed = Passed { label: format!("({name})"), column: slot.column, value: slot.closed?, texts: Vec::new() };
+        let passed = Passed { label: format!("({name})"), column: slot.column, value: slot.closed?, optional: false, texts: Vec::new() };
         Some((name, passed))
     }
 }
 
-fn inside<'c, 'a, 'p>(tables: &Tables, module: Module<'c, 'a, 'p>, passed: Vec<Binding>) -> Tables<'c, 'a, 'p> {
-    Tables { module: Some(module), passed, depth: tables.depth + 1, wanted: tables.wanted.clone(), known: tables.known.clone() }
+fn inside<'c, 'a, 'p>((tables, call): (&Tables<'c, '_, '_>, Node), module: Module<'c, 'a, 'p>, passed: Vec<Binding>) -> Tables<'c, 'a, 'p> {
+    Tables {
+        module: Some(module),
+        passed,
+        depth: tables.depth + 1,
+        branches: tables.branches,
+        within: format!("{}{} ", tables.within, tables.label_of(call).unwrap_or_default()),
+        wanted: tables.wanted.clone(),
+        known: tables.known.clone(),
+    }
 }
 
 /// The function that a declaration stands for, with what it returns when returning it is all the function does.
@@ -159,11 +167,11 @@ pub fn read_helper<'s, T>(tables: &Tables<'_, '_, 's>, call: Node<'s>, read: imp
     declaration_of(module, called, &mut |declared| {
         let Some(place) = declared.place() else { return };
         let Some((helper, returned)) = returning(&declared) else { return };
-        let own = inside(tables, place, Vec::new());
+        let own = inside((tables, call), place, Vec::new());
         let bindings = Bindings { given: tables, own: &own };
         let slots = helper.nodes("params").into_iter().enumerate().map(|(index, parameter)| bindings.argument_slot(parameter, index, &arguments));
         let passed = slots.flat_map(|slot| bindings.of(slot)).collect();
-        found = read.take().map(|read| read(&inside(tables, place, passed), returned));
+        found = read.take().map(|read| read(&inside((tables, call), place, passed), returned));
     });
     found
 }

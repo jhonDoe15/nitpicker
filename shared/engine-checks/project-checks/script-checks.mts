@@ -51,6 +51,12 @@ const CHECKS = [
     reads: SCRIPTS,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.unchangedSearchInLoop,
+    label: 'the check for graph searches that a loop repeats',
+    unchecked: 'Searches of a graph or tree that a loop repeats',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.overwrittenOptionalSpread,
     label: 'the check for optional values that replace each other',
     unchecked: 'Optional values that replace each other',

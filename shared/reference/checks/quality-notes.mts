@@ -46,6 +46,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'A timeout only ends the waiting. The mail that is sent again arrives twice, and each connection that comes too late is missing from its pool until the pool is empty.',
     'Stop the work: hand it an `AbortSignal` that the timeout aborts and check it before each step, use the time limit of the client itself, give each try the same idempotency key, or wait for the work before its connection or lock goes back.',
   ],
+  'unchanged-search-in-loop': [
+    'A function that searches a graph or tree, such as everything below a folder, called on every turn of a loop with inputs that the loop never changes.',
+    'Every turn walks the same graph to the same answer, so the time grows with the size of the graph times the length of the loop.',
+    'Call the search once before the loop, keep its answer in a variable and read that in the loop.',
+  ],
   'overwritten-optional-spread': [
     'Two optional spreads in one object that set the same key to two halves of one condition, such as `...(from && { at: { gte: from } })` before `...(to && { at: { lte: to } })`.',
     'An object holds one value for each key, so when both are given the second replaces the first without an error, and the query answers with more than was asked for.',

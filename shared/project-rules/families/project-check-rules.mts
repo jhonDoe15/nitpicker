@@ -9,6 +9,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   failedReadAsEmpty: 'failed-read-as-empty',
   rescannedStreamText: 'rescanned-stream-text',
   workOutlivesTimeout: 'work-outlives-timeout',
+  unchangedSearchInLoop: 'unchanged-search-in-loop',
   skippedRequestValidation: 'skipped-request-validation',
   overwrittenOptionalSpread: 'overwritten-optional-spread',
   overwrittenMerge: 'overwritten-merge',
@@ -49,6 +50,15 @@ function rescannedStreamTextRule(id: string): RuleEntry {
   };
 }
 
+function unchangedSearchInLoopRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a function that searches a graph or tree, by recursion, a list of work or a climb to the root, is called on every turn of a loop although nothing it reads changes there; loops that change what the search reads, wait, stop at the first answer or call code that cannot be read, searches that few turns reach, small graphs written out in the code, answers that are changed afterwards, and test files are left alone',
+  };
+}
+
 function workOutlivesTimeoutRule(id: string): RuleEntry {
   return {
     id,
@@ -63,6 +73,7 @@ function failureAndWaitRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): Rule
     failedReadAsEmptyRule(ids.failedReadAsEmpty),
     rescannedStreamTextRule(ids.rescannedStreamText),
     workOutlivesTimeoutRule(ids.workOutlivesTimeout),
+    unchangedSearchInLoopRule(ids.unchangedSearchInLoop),
   ];
 }
 
@@ -100,6 +111,15 @@ function changedValueRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEn
   ];
 }
 
+function importedStateChangeRule(id: string): RuleEntry {
+  return {
+    id,
+    ...IN_SCRIPTS,
+    limit:
+      'report-only: a function that assigns, counts, deletes, merges or calls an array, `Map` or `Set` method on an object or array literal, an instance of a class of the project or such a class that another module of the same package exports; libraries, other workspace packages, factory results, setters, own methods, watched stores, own copies, holders whose only property is `current` or `value`, decorated and `$state` fields, elements reached through a loop, start-up files (by their default names), stories, tests, test helpers and mocks are left alone',
+  };
+}
+
 export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>): RuleEntry[] {
   return [
     {
@@ -134,12 +154,7 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
     },
     ...failureAndWaitRules(ids),
     ...overwrittenRules(ids),
-    {
-      id: ids.importedStateChange,
-      ...IN_SCRIPTS,
-      limit:
-        'report-only: a function that assigns, counts, deletes, merges or calls an array, `Map` or `Set` method on an object or array literal, an instance of a class of the project or such a class that another module of the same package exports; libraries, other workspace packages, factory results, setters, own methods, watched stores, own copies, holders whose only property is `current` or `value`, decorated and `$state` fields, elements reached through a loop, start-up files (by their default names), stories, tests, test helpers and mocks are left alone',
-    },
+    importedStateChangeRule(ids.importedStateChange),
     {
       id: ids.skippedRequestValidation,
       ...IN_TYPESCRIPT,

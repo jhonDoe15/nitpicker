@@ -2,7 +2,13 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { chainEnd } from '../../lifecycles/scope/close-scopes.mts';
 import { TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
 import { isEmptyCollection, isEmptyObject } from '../silent-catch/recovery.mts';
-import { lastName, logLevel, propertyName } from './catch-shapes.mts';
+import {
+  isFailureName,
+  lastName,
+  memberName,
+  saysFailure,
+} from '../silent-catch/support/names.mts';
+import { logLevel, propertyName } from './catch-shapes.mts';
 
 const RESPONSE_METHODS = new Set([
   'status',
@@ -68,7 +74,32 @@ export function isFailureReturn(statement: TSESTree.ReturnStatement): boolean {
   if (value.type === AST_NODE_TYPES.NewExpression) {
     return !isEmptyCollection(value);
   }
-  return value.type === AST_NODE_TYPES.ObjectExpression && !isEmptyObject(value);
+  return value.type === AST_NODE_TYPES.ObjectExpression
+    ? !isEmptyObject(value)
+    : namesFailure(value);
+}
+
+function isConstant(name: string): boolean {
+  return name === name.toUpperCase();
+}
+
+function isFailureMember(value: TSESTree.Node): boolean {
+  const name = memberName(value);
+  if (value.type !== AST_NODE_TYPES.MemberExpression || name === undefined) {
+    return false;
+  }
+  const listed = /^[A-Z]/u.test(lastName(value.object) ?? '');
+  return (listed || isConstant(name)) && isFailureName(name);
+}
+
+function namesFailure(value: TSESTree.Node): boolean {
+  if (value.type === AST_NODE_TYPES.Literal) {
+    return typeof value.value === 'string' && saysFailure(value.value);
+  }
+  if (value.type === AST_NODE_TYPES.Identifier) {
+    return isConstant(value.name) && isFailureName(value.name);
+  }
+  return isFailureMember(value);
 }
 
 function memberRoot(node: TSESTree.Node): TSESTree.Node {

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { findingsOf } from '../../typed/java-values.mts';
 import {
   CHECKSTYLE_SKIPPED,
+  DETEKT_CRASHED,
   ERROR_PRONE_SKIPPED,
   FORMAT_SKIPPED,
   STRUCTURE_SKIPPED,
@@ -76,5 +77,24 @@ describe('the tools a build skipped for want of a JDK', () => {
     expect(
       findingsOf(skippedToolFindings({ reportRoot, javaStyle: 'google' })).map(({ tool }) => tool),
     ).toEqual(['structure', 'crap']);
+  });
+
+  it('reports a crashed detekt rule as a tool error that leaves the findings to be compared', () => {
+    skip(DETEKT_CRASHED, "detekt's IgnoredReturnValue rule crashed on A.kt, so it was left out");
+
+    expect(
+      findingsOf(skippedToolFindings({ reportRoot, javaStyle: 'google', moduleDir: 'core' })).map(
+        ({ tool, rule, classification, message }) => [tool, rule, classification, message],
+      ),
+    ).toEqual([
+      [
+        'detekt',
+        'rule-crashed',
+        'tool-error',
+        "In module core, detekt's IgnoredReturnValue rule crashed on A.kt, so it was left out; " +
+          'every other detekt rule ran.',
+      ],
+    ]);
+    expect(skippedFiles(reportRoot)).toEqual(new Set());
   });
 });
