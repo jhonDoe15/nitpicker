@@ -135,7 +135,7 @@ function enteredBy(value: Node, call: Call, checker: TypeScript.TypeChecker): En
   const fn = ts.isIdentifier(call.expression)
     ? checker.getResolvedSignature(call)?.declaration
     : undefined;
-  const parameter = fn?.parameters[call.arguments?.findIndex((each) => each === value) ?? 0];
+  const parameter = fn?.parameters.find((_, index) => call.arguments?.[index] === value);
   return fn !== undefined &&
     parameter !== undefined &&
     ts.isParameter(parameter) &&

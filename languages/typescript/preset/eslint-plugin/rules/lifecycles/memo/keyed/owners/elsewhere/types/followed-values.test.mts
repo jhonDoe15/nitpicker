@@ -4,6 +4,7 @@ import {
 } from '../../../../../../../test-support/promises/creating-files-project.mts';
 import {
   HIT,
+  inFactory,
   PRELUDE,
   STORE,
 } from '../../../../../../../test-support/promises/kept-promise-cases.mts';
@@ -11,6 +12,25 @@ import {
 const METHOD = `${PRELUDE}export class Users { reader() { const users = new Map<string, Promise<User>>(); return (id: string) => { ${HIT} ${STORE} }; } }`;
 
 const SHORT_LIVED: readonly Case[] = [
+  {
+    title: 'a reader of a built-in type given to a call that is awaited',
+    owner: inFactory(`return (id: string) => { ${HIT} ${STORE} };`).replace(
+      'createLoader()',
+      'createLoader(): Function',
+    ),
+    creates:
+      'declare function settle(value: unknown): Promise<unknown>;\nexport async function open() { const rows = await settle(createLoader()); return rows; }\nexport const rows = open();',
+  },
+  {
+    title: 'a key that finds another value',
+    creates:
+      'export function has(rows: Record<string, number>) { const loader = new Users(); return rows[String(loader)] ?? rows[loader as any]; }',
+  },
+  {
+    title: 'a method that its base class does not name',
+    creates:
+      'class Base { size = 1; }\nclass Yard extends Base { moorAll() { return new Users(); } }\nexport const once = (id: string) => new Yard().moorAll().load(id);',
+  },
   {
     title: 'a subclass made at each call',
     creates:

@@ -170,11 +170,11 @@ function contractsOf(checker: TypeScript.TypeChecker, { parent }: Member): TypeS
   if (ts.isObjectLiteralExpression(parent)) {
     return [checker.getContextualType(parent)].filter((type) => type !== undefined);
   }
-  return ts.isClassLike(parent)
-    ? (parent.heritageClauses ?? [])
-        .flatMap(({ types }) => types)
-        .map((type) => checker.getTypeAtLocation(type))
-    : [];
+  return [parent]
+    .filter(ts.isClassLike)
+    .flatMap(({ heritageClauses }) => heritageClauses ?? [])
+    .flatMap(({ types }) => types)
+    .map((type) => checker.getTypeAtLocation(type));
 }
 
 function isSignature(declaration: TypeScript.Declaration): boolean {
