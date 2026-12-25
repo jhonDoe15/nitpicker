@@ -46,6 +46,10 @@ export function bodyOf(source: Node | undefined, context: KotlinContext): ShapeN
   return blockOrStatements(source, context, statementOf);
 }
 
+function requiredBodyOf(owner: Node, body: Node | undefined, context: KotlinContext): ShapeNode {
+  return body === undefined ? at(BLOCK_KIND, owner, []) : bodyOf(body, context);
+}
+
 function blockOf(source: Node, context: KotlinContext): PlacedNode {
   return at(
     BLOCK_KIND,
@@ -115,7 +119,7 @@ function ifOf(source: Node, context: KotlinContext): PlacedNode {
   if (context.isStatement(source)) {
     return at('if', source, [
       condition,
-      bodyOf(consequence, context),
+      requiredBodyOf(source, consequence, context),
       bodyOf(alternative, context),
     ]);
   }
@@ -133,13 +137,13 @@ function loopParts(source: Node): Node[] {
 function forOf(source: Node, context: KotlinContext): PlacedNode {
   const [declaration, iterable, body] = loopParts(source);
   const { type, name } = declaredOf(present(declaration), context);
-  return at('foreach', source, [type, name, context.get(iterable), bodyOf(body, context)]);
+  return at('foreach', source, [type, name, context.get(iterable), requiredBodyOf(source, body, context)]);
 }
 
 function conditionAndBody(source: Node, context: KotlinContext): ShapeNode[] {
   const condition = field(source, CONDITION_FIELD);
   const body = loopParts(source).find((child) => child.id !== condition?.id);
-  return [context.get(condition), bodyOf(body, context)];
+  return [context.get(condition), requiredBodyOf(source, body, context)];
 }
 
 function whileOf(source: Node, context: KotlinContext): PlacedNode {
