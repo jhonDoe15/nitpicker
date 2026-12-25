@@ -214,7 +214,7 @@ no-runtime-exclusive-props-check	eslint/nitpicker/no-runtime-exclusive-props-che
 no-scan-per-call-over-fixed-collection	eslint/nitpicker/no-scan-per-call-over-fixed-collection	Disallow scanning an unchanging collection for a parameter in a function called from a loop or many places.
 no-secret-in-log	eslint/nitpicker/no-secret-in-log	Disallow secrets passed to a log call or an error message.
 no-self-recursion	eslint/nitpicker/no-self-recursion	Disallow a function that calls itself, directly or through another function.
-no-send-without-return	eslint/nitpicker/no-send-without-return	Report an if branch that sends a response or calls next or a callback without returning, so the code after it runs too.
+no-send-without-return	eslint/nitpicker/no-send-without-return	Report a branch, catch or awaited .catch callback that answers a request, calls back or rejects without returning, so work meant for the other runs follows.
 no-sequential-independent-reads	eslint/nitpicker/no-sequential-independent-reads	Start independent reads together instead of awaiting them one after another.
 no-server-or-worker-per-test	eslint/nitpicker/no-server-or-worker-per-test	Do not start a server or worker thread in each test or beforeEach.
 no-service-locator	eslint/nitpicker/no-service-locator	Disallow service lookups in a DI container (inversify, tsyringe, typedi, awilix, NestJS ModuleRef and application context), direct or through project helpers, outside the composition root.

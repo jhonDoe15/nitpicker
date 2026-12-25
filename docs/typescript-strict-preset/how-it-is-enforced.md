@@ -49,9 +49,9 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   selector to the list of its scope; a test proves that a file under `features/x/domain/` gets both
   the global and the domain bans.
 - The React scope lives in `languages/typescript/preset/eslint-config/react/react-scope.mjs`; see "React"
-  above and `docs/internals.md`. Its rules are strict rules too (`react-rules.mjs` lists them).
+  above and `docs/internals/presets/typescript.md`. Its rules are strict rules too (`react-rules.mjs` lists them).
 - The i18n scope lives in `languages/typescript/preset/eslint-config/i18n/i18n-scope.mjs`; see
-  "Internationalized messages" above and `docs/internals.md`. Its rules are strict rules too
+  "Internationalized messages" above and `docs/internals/presets/typescript.md`. Its rules are strict rules too
   (`i18n-rules.mjs` lists them).
 - The server scope lives in `languages/typescript/preset/eslint-config/server/server-scope.mjs`; see
   "Server code" above. Its rules, `nitpicker/no-local-time-zone` and
@@ -110,8 +110,11 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `parallel-modules`, `repeated-key-table`, `repeated-format`, `restated-list`, `restated-schema`,
   `repeated-hook-logic`, `unread-setting`, `second-library`, `library-copy`, `helper-copy`,
   `redefined-library-component`, `new-icon-asset`), `list-item-fetch`, `undefined-client-env`,
-  `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`, `no-imported-state-change`, `skipped-request-validation`, the unused-API rules and `component-story-missing`, which come from
-  the `coupling` and `structure` checks, not from ESLint; the JavaScript preset runs them too, except
+  `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`, `rescanned-stream-text`,
+  `overwritten-optional-spread`,
+  `overwritten-merge`, `no-imported-state-change`, `skipped-request-validation`, the unused-API rules and
+  `component-story-missing`, which come from the `coupling` and `structure` checks, not from ESLint; the JavaScript
+  preset runs them too, except
   `restated-schema`, `lossy-json-type` and `skipped-request-validation`, which need written types. The structure, CRAP
   and coverage rules take an optional `function` (required for `changed-branch-coverage`) that limits the entry to one
   function. The message of each finding prints the entry. See [Exceptions for rules nitpicker
@@ -136,8 +139,9 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `repeated-format`, `restated-list`, `restated-schema`, `repeated-hook-logic`, `unread-setting`, `second-library`,
   `library-copy`, `helper-copy`, `redefined-library-component`, `new-icon-asset`), `list-item-fetch`,
   `undefined-client-env`, `server-action-without-auth`, `stale-prop-copy`, `lossy-json-type`,
-  `no-imported-state-change` and `skipped-request-validation` come from the `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the JavaScript preset runs
-  them too, except `restated-schema`, `lossy-json-type` and `skipped-request-validation`.
+  `rescanned-stream-text`, `overwritten-optional-spread`, `overwritten-merge`, `no-imported-state-change` and `skipped-request-validation`
+  come from the `coupling` and `structure` checks, not from ESLint, and take exceptions the same way; the JavaScript
+  preset runs them too, except `restated-schema`, `lossy-json-type` and `skipped-request-validation`.
 - `layout.sharedRoots` and `layout.featureRoots` (folder globs, default `<sourceRoot>/main/shared` and
   `<sourceRoot>/main/features`) change which folders `shared-used-by-one-feature` and
   `foreign-feature-persistence` treat as shared and as features; `[]` in `featureRoots` turns it off. The ESLint boundary rules keep the default layout.

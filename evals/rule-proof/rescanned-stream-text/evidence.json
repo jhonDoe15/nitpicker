@@ -1,0 +1,228 @@
+{
+  "id": "rescanned-stream-text",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 9,
+    "false": 0,
+    "debatable": 2,
+    "same": 0,
+    "unrelated": 2,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "next-ipc-frames",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "b6098b5a4303",
+          "rule": "rescanned-stream-text",
+          "file": "turbopack/crates/turbopack-node/js/src/child_process/index.ts",
+          "line": 86,
+          "message": "`buffer` is joined with each chunk by `Buffer.concat`, so all of it is copied for every chunk, so one long message takes quadratic time. Keep the bytes in a list until there are enough of them, then join them once.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "1acb8bb8a722",
+          "rule": "typescript-typecheck/TS2552",
+          "file": "turbopack/crates/turbopack-node/js/src/child_process/index.ts",
+          "line": 86,
+          "message": "Cannot find name 'Buffer'. Did you mean 'buffer'?",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "vscode-child-process-messages",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "a277484a2623",
+          "rule": "rescanned-stream-text",
+          "file": "src/vs/platform/agentHost/node/codex/codexAppServerClient.ts",
+          "line": 238,
+          "message": "`this._buf` is searched from its start with `indexOf` for every chunk, which copies the whole text each time, so one long message takes quadratic time. Search only the new chunk for the end of the message, keep the parts in a list and join them once.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "9267c0fab3f8",
+          "rule": "functional/no-this-expressions",
+          "file": "src/vs/platform/agentHost/node/codex/codexAppServerClient.ts",
+          "line": 238,
+          "message": "Unexpected this, use functions not classes.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "biome-json-rpc",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "19893bad8d5a",
+          "rule": "rescanned-stream-text",
+          "file": "packages/@biomejs/backend-jsonrpc/src/transport.ts",
+          "line": 178,
+          "message": "`this.pendingData` is joined with each chunk by `Buffer.concat`, so all of it is copied for every chunk, so one long message takes quadratic time. Keep the bytes in a list until there are enough of them, then join them once.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "vscode-go-debug-adapter",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "5c5ff384980d",
+          "rule": "rescanned-stream-text",
+          "file": "extension/src/goDebugFactory.ts",
+          "line": 200,
+          "message": "`this.rawData` is joined with each chunk by `Buffer.concat`, so all of it is copied for every chunk, so one long message takes quadratic time. Keep the bytes in a list until there are enough of them, then join them once.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "cline-mcp-client",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "832af075996d",
+          "rule": "rescanned-stream-text",
+          "file": "sdk/packages/core/src/extensions/mcp/client.ts",
+          "line": 160,
+          "message": "`this.buffer` is searched from its start with `indexOf` for every chunk, which copies the whole text each time, so one long message takes quadratic time. Remember the length once the header is found, then only compare lengths until enough has arrived.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "inspector-daemon",
+      "kind": "sample",
+      "total": 3,
+      "findings": [
+        {
+          "key": "db33b28fae02",
+          "rule": "rescanned-stream-text",
+          "file": "clients/mcpdo/src/connection/auth-helper.ts",
+          "line": 558,
+          "message": "`buffer` is searched from its start with `indexOf` for every chunk, which copies the whole text each time, so one long message takes quadratic time. Search only the new chunk for the end of the message, keep the parts in a list and join them once.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "61c842053945",
+          "rule": "rescanned-stream-text",
+          "file": "clients/mcpdo/src/daemon/client.ts",
+          "line": 398,
+          "message": "`buffer` is searched from its start with `indexOf` for every chunk, which copies the whole text each time, so one long message takes quadratic time. Search only the new chunk for the end of the message, keep the parts in a list and join them once.",
+          "verdict": "true"
+        },
+        {
+          "key": "144d42c3327e",
+          "rule": "rescanned-stream-text",
+          "file": "clients/mcpdo/src/daemon/stream-client.ts",
+          "line": 243,
+          "message": "`buffer` is searched from its start with `indexOf` for every chunk, which copies the whole text each time, so one long message takes quadratic time. Search only the new chunk for the end of the message, keep the parts in a list and join them once.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "playwright-pipe",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "e318254d6e2b",
+          "rule": "rescanned-stream-text",
+          "file": "packages/playwright-core/src/tools/dashboard/dashboardApp.ts",
+          "line": 342,
+          "message": "`buffer` is searched from its start with `indexOf` for every chunk, which copies the whole text each time, so one long message takes quadratic time. Search only the new chunk for the end of the message, keep the parts in a list and join them once.",
+          "verdict": "debatable"
+        },
+        {
+          "key": "ff923c78bfd2",
+          "rule": "rescanned-stream-text",
+          "file": "packages/utils/pipeTransport.ts",
+          "line": 76,
+          "message": "`this._data` is joined with each chunk by `Buffer.concat`, so all of it is copied for every chunk, so one long message takes quadratic time. Keep the bytes in a list until there are enough of them, then join them once.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "tsx-ipc",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "47c153f159d3",
+          "rule": "rescanned-stream-text",
+          "file": "src/utils/ipc/server.ts",
+          "line": 14,
+          "message": "`buffer` is joined with each chunk by `Buffer.concat`, so all of it is copied for every chunk, so one long message takes quadratic time. Keep the bytes in a list until there are enough of them, then join them once.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

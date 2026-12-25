@@ -943,7 +943,7 @@ self.items.append(item)`), also through a package `__init__` that re-exports it 
   flag that is only passed on or stored are not reported. A module function named `set_up_db` or
   `from_config` is checked. A method that overrides a base class without `@override` is reported;
   mark it `@override` (`typing_extensions.override` before Python 3.12). The finding names the
-  class: `Mailer.deliver(urgent)`. The [parameter rules table](../internals.md#parameter-rules-across-presets)
+  class: `Mailer.deliver(urgent)`. The [parameter rules table](../internals/shared/rules.md#parameter-rules-across-presets)
   compares the presets.
 - Unused arguments (ruff `ARG001`-`ARG005`) skip names that start with `_`, `*args` and `**kwargs`,
   `@override` and `@abstractmethod` methods, `@overload`, dunder methods other than `__init__`,
@@ -999,8 +999,8 @@ self.items.append(item)`), also through a package `__init__` that re-exports it 
   queryset slice (`Order.objects.filter(...)[:20]`, also through a local) on a model the project
   declares whose `Meta` and bases set no `ordering`; `func.array_agg`/`json_agg`/`jsonb_agg` without
   `aggregate_order_by` or `within_group`, and Django `ArrayAgg`/`JSONBAgg` without `order_by` (or
-  `ordering`). `limit(1)` on a `select` of only counts or constants and `LIMIT 1` on a constant or a
-  count pass; `.first()` and an index (`[0]`) are not reported. It is the counterpart of
+  `ordering`). `limit(1)` on a `select` of only counts or constants and `LIMIT 1` on a constant, a
+  count or one `id` of a single table pass; `.first()` and an index (`[0]`) are not reported. It is the counterpart of
   `nitpicker/no-unordered-query` and reads SQL text with a port of
   `shared/rules/queries/sql-order.mts` that the e2e tests check against it.
 - `unbounded-query-array` reports, in main sources of a file that imports SQLAlchemy or SQLModel, a

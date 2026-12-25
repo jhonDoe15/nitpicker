@@ -1,0 +1,13 @@
+import { inArray } from 'drizzle-orm';
+import { db, orders } from './db.ts';
+import { LIVE_STATES } from './states.ts';
+import DataLoader from 'dataloader';
+import { settings } from './settings.ts';
+export const users = new DataLoader(async (ids: readonly string[]) => { return db.select().from(orders).where(inArray(orders.id, ids)); }, { maxBatchSize: 100 });
+export const users = new DataLoader(async (ids: readonly string[]) => { return db.select().from(orders).where(inArray(orders.id, ids)); }, { cache: false, maxBatchSize: 2 * 100 });
+export const users = new DataLoader(async (ids: readonly string[]) => { return db.select().from(orders).where(inArray(orders.id, ids)); });
+export const users = new DataLoader(async (ids: readonly string[]) => { return db.select().from(orders).where(inArray(orders.id, ids)); }, { cache: false });
+export const users = new DataLoader(async (ids: readonly string[]) => { return db.select().from(orders).where(inArray(orders.id, ids)); }, { ...settings });
+export const users = new DataLoader(async (ids: readonly string[]) => { return db.select().from(orders).where(inArray(orders.id, ids)); }, { maxBatchSize: Infinity });
+export const users = new DataLoader(async (ids: readonly string[]) => { return db.select().from(orders).where(inArray(orders.id, ids)); }, { maxBatchSize: Number.POSITIVE_INFINITY });
+export const users = new DataLoader(async (ids: readonly string[]) => { return db.select().from(orders).where(inArray(orders.id, ids)); }, { maxBatchSize: undefined });

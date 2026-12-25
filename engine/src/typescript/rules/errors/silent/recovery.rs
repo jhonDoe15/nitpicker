@@ -1,0 +1,168 @@
+use super::super::catches::shapes::unwrap;
+use super::logs::Logs;
+use super::names::{callee_name, last_name, member_name};
+use crate::typescript::rules::support::view::{Node, Value};
+use regex::Regex;
+use std::sync::LazyLock;
+
+static PARSER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:parse\w*|URL|RegExp|decodeURI|decodeURIComponent|BigInt|atob)$").expect("parser")
+});
+static CHECK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"^(?:(?:is|has|can|supports|assert|validate|check|ensure)(?:[A-Z]\w*)?|String|Number|Boolean|trim|toString|slice|split",
+        r"|replace|test|includes|startsWith|endsWith|toLowerCase|toUpperCase)$",
+    ))
+    .expect("check")
+});
+static READS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:read|fetch|load)|^stringify$").expect("reads"));
+
+static NOT_RECOVERY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"^(?:cleanup|cleanUp|close|dispose|release|clear|stop|teardown|tearDown)(?:$|[A-Z_0-9])|^(?:empty|emptyList|emptyMap|emptySet|of|ofNullable|valueOf|singleton|singletonList|singletonMap|asList",
+        r"|copyOf|none|absent|format|toString|equals|hashCode|name|ordinal|size|length|success|ok|just|completedFuture",
+        r"|noContent|fail|map|filter|slice|join|split|trim|concat|from|stringify|keys|values|entries|freeze|assign",
+        r"|String|Number|Boolean|Array|Object)$|^(?:get|is|has|to|empty|format)[A-Z]|[Dd]efault|^(?:assert|print|log",
+        r"|warn|info|debug|trace|error|report|record|ignore|swallow|track|count|increment|metric|audit|alert|notify",
+        r"|emit|dispatch)",
+    ))
+    .expect("names")
+});
+static SETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^set[A-Z]").expect("setter"));
+static TIMER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^set(?:Timeout|Immediate|Interval)$").expect("timer"));
+static FAILURES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)fail|reject|error|invalid|skip|problem").expect("list"));
+static FAILURE_WORD: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^(?:failed|failure|error|errored|rejected)$").expect("word"));
+static LISTENER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:on|handle)(?:[A-Z]\w*)?(?:Error|Failure|Failed)$").expect("listener"));
+const PLAIN_RECEIVERS: [&str; 6] = ["JSON", "Object", "Array", "Math", "String", "Number"];
+
+fn is_call(node: Node) -> bool {
+    node.is("CallExpression") || node.is("NewExpression")
+}
+
+fn is_parse(call: Node) -> bool {
+    callee_name(call).is_some_and(|name| PARSER.is_match(&name))
+}
+
+fn only_parses(statement: Node) -> bool {
+    statement.subtree().all(|node| {
+        if node.is("AwaitExpression") {
+            return false;
+        }
+        if !is_call(node) {
+            return true;
+        }
+        let name = node.node("callee").and_then(last_name).unwrap_or_default();
+        let feeds_a_parse = node.ancestors().take_while(|outer| *outer != statement).any(|outer| is_call(outer) && is_parse(outer));
+        !READS.is_match(&name) && (PARSER.is_match(&name) || CHECK.is_match(&name) || feeds_a_parse)
+    })
+}
+
+pub fn only_parses_text(handler: Node) -> bool {
+    let block = handler.parent().and_then(|statement| statement.node("block"));
+    let statements = block.map(|block| block.nodes("body")).unwrap_or_default();
+    let Some((first, rest)) = statements.split_first() else { return false };
+    let parses = first.subtree().any(|node| is_call(node) && is_parse(node));
+    let answers = rest.len() <= 1 && rest.iter().all(|next| next.is("ReturnStatement") || next.is("IfStatement"));
+    parses && answers && statements.iter().all(|statement| only_parses(*statement))
+}
+
+fn recovers_by_name<'s>(logs: &Logs<'_, '_, 's>, call: Node<'s>) -> bool {
+    let Some(name) = callee_name(call) else { return false };
+    let callee = call.node("callee").map(unwrap);
+    if !callee.is_some_and(|callee| callee.is("Identifier") || member_name(callee).is_some()) {
+        return false;
+    }
+    let receiver = callee.filter(|callee| callee.is("MemberExpression")).and_then(|callee| callee.node("object"));
+    let receiver = receiver.and_then(last_name);
+    if receiver.as_deref().is_some_and(|receiver| PLAIN_RECEIVERS.contains(&receiver)) {
+        return false;
+    }
+    if receiver.as_deref() == Some("Promise") {
+        let argument = call.nodes("arguments").first().copied().map(unwrap);
+        return argument.is_some_and(|argument| argument.is("CallExpression") && recovers_by_name(logs, argument));
+    }
+    let setter = SETTER.is_match(&name) && !TIMER.is_match(&name);
+    !NOT_RECOVERY.is_match(&name) && !setter && !logs.is_log(call)
+}
+
+fn awaited(value: Node) -> Node {
+    let mut value = unwrap(value);
+    while value.is("AwaitExpression") || (value.is("UnaryExpression") && value.text("operator").as_deref() == Some("void")) {
+        let Some(inner) = value.node("argument") else { break };
+        value = unwrap(inner);
+    }
+    value
+}
+
+fn own_call(call: Node) -> bool {
+    call.node("callee").map(unwrap).is_some_and(|callee| {
+        callee.is("Identifier") || callee.node("object").is_some_and(|object| object.is("ThisExpression"))
+    })
+}
+
+pub fn recovers<'s>(logs: &Logs<'_, '_, 's>, statement: Node<'s>) -> bool {
+    let key = match statement.kind() {
+        "ReturnStatement" => "argument",
+        "ExpressionStatement" => "expression",
+        _ => return false,
+    };
+    let Some(call) = statement.node(key).map(awaited).filter(|call| call.is("CallExpression")) else { return false };
+    (statement.is("ReturnStatement") || own_call(call)) && recovers_by_name(logs, call)
+}
+
+fn says_failed(value: Node) -> bool {
+    value.is("ObjectExpression")
+        && value.nodes("properties").into_iter().any(|property| {
+            let key = property.node("key").and_then(|key| key.name()).unwrap_or_default();
+            let denied = property.node("value").is_some_and(|value| value.get("value") == Value::Bool(false));
+            (["ok", "success", "valid"].contains(&key.as_ref()) && denied) || key == "reason" || key == "error"
+        })
+}
+
+pub fn keeps_failure(call: Node) -> bool {
+    let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else { return false };
+    let adds = member_name(callee).is_some_and(|name| ["push", "add", "set"].contains(&name.as_str()));
+    let collection = callee.node("object").and_then(last_name).is_some_and(|name| FAILURES.is_match(&name));
+    let marks = |argument: Node| argument.text("value").is_some_and(|text| FAILURE_WORD.is_match(&text));
+    adds && (collection || call.nodes("arguments").into_iter().map(unwrap).any(|value| says_failed(value) || marks(value)))
+}
+
+pub fn tells_listener(call: Node) -> bool {
+    callee_name(call).is_some_and(|name| LISTENER.is_match(&name))
+}
+
+fn is_empty_value(value: Node) -> bool {
+    let value = unwrap(value);
+    match value.kind() {
+        "ArrayExpression" => value.list("elements").is_empty(),
+        "ObjectExpression" => value.nodes("properties").is_empty(),
+        "NewExpression" => is_empty_collection(value),
+        "Identifier" => value.name().as_deref() == Some("undefined"),
+        "Literal" => match value.get("value") {
+            Value::Null | Value::Bool(false) => !value.has("regex"),
+            Value::Number(_) => value.text("raw").as_deref() == Some("0"),
+            Value::Text(..) => value.text("value").is_some_and(|text| text.is_empty()),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+pub fn is_empty_collection(created: Node) -> bool {
+    let collection = created.node("callee").and_then(last_name);
+    let kinds = ["Map", "Set", "WeakMap", "WeakSet", "Array"];
+    collection.is_some_and(|name| kinds.contains(&name.as_str())) && created.nodes("arguments").is_empty()
+}
+
+pub fn is_empty_object(object: Node) -> bool {
+    let properties = object.nodes("properties");
+    let denies = |property: &Node| {
+        let key = property.node("key").and_then(|key| key.name()).unwrap_or_default();
+        ["ok", "success", "valid"].contains(&key.as_ref())
+    };
+    properties.iter().all(|property| {
+        !denies(property) && property.is("Property") && property.node("value").is_some_and(is_empty_value)
+    })
+}

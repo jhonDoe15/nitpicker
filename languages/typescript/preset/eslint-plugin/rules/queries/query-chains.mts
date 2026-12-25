@@ -22,7 +22,7 @@ export type QueryChain = ChainShape & {
   readonly library: Library;
   readonly names: Set<string | undefined>;
 };
-type Expanded = ChainShape & { readonly related: Step[] };
+export type Expanded = ChainShape & { readonly related: Step[] };
 type Names = { readonly names: ReadonlySet<string | undefined> };
 type MaybeNode = TSESTree.Node | undefined;
 
@@ -88,7 +88,7 @@ export function chainSteps(node: TSESTree.Node): ChainShape {
   return { root: pending.at(-1), steps };
 }
 
-function nextStep(node: TSESTree.Node): TSESTree.CallExpression | undefined {
+export function nextStep(node: TSESTree.Node): TSESTree.CallExpression | undefined {
   const object = outermostOf(node, TYPE_WRAPPERS);
   const member = object.parent;
   if (member?.type !== AST_NODE_TYPES.MemberExpression || member.object !== object) {
@@ -120,7 +120,7 @@ function initialised(variable: Builder['variable']): Builder | undefined {
     : undefined;
 }
 
-function outermostCall(first: TSESTree.CallExpression): TSESTree.CallExpression {
+export function outermostCall(first: TSESTree.CallExpression): TSESTree.CallExpression {
   const calls = [first];
   for (const call of calls) {
     const next = nextStep(call);
@@ -152,13 +152,20 @@ function variableChains(variable: TSESLint.Scope.Variable): ChainShape[] | undef
   return found.length === chains.length ? found : undefined;
 }
 
-function continuedRoot(own: ChainShape): MaybeNode {
-  return own.steps.some((step) => START_STEPS.has(step.name)) ? undefined : own.root;
+type RootTest = (root: MaybeNode) => boolean;
+
+function continuedRoot(own: ChainShape, isRoot: RootTest): MaybeNode {
+  const isStart = own.steps.some((step) => START_STEPS.has(step.name)) || isRoot(own.root);
+  return isStart ? undefined : own.root;
 }
 
-function expandedChain(context: Context, node: TSESTree.Node): Expanded | undefined {
+export function expandedChain(
+  context: Context,
+  node: TSESTree.Node,
+  isRoot: RootTest = () => false,
+): Expanded | undefined {
   const own = chainSteps(node);
-  const root = continuedRoot(own);
+  const root = continuedRoot(own, isRoot);
   const builders = [root, assignedTarget(outermostOf(node, TYPE_WRAPPERS))]
     .map((identifier) => builderVariable(context, identifier))
     .filter((builder): builder is Builder => builder !== undefined);

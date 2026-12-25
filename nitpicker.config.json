@@ -556,6 +556,29 @@
       "reason": "Each fills a collector that the caller creates for this purpose and reads after the walk."
     },
     {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/conditions.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/stages.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/statements.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/work/work.mts"
+      ],
+      "reason": "The ways through a function are followed along its syntax tree, mirroring the engine; the depth is the nesting of one function's source, and the steps in one function are limited (#6066)."
+    },
+    {
+      "rule": "nitpicker/no-parameter-mutation",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/answers/flags.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/conditions.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/file-view.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/run.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/stages.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/statements.mts",
+        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/way/way.mts"
+      ],
+      "reason": "The record of one file and of one run is made for this purpose: it remembers what was already worked out and collects what the run meets, and the rule reads it after the walk (#6066)."
+    },
+    {
       "rule": "nitpicker/no-prefix-without-boundary",
       "paths": ["languages/typescript/preset/test-runner/test-files/jest-test-files.mts"],
       "reason": "The next character is checked, so a longer name such as /foobar or /foo-x is rejected; in a regex source a slash is not the only valid boundary, so the check cannot be a prefix that ends in one."
@@ -711,6 +734,11 @@
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": ["core/installed.test.mts"],
       "reason": "Opt-in end-to-end suite that packs the package and runs real npm installs for three dependency layouts (minutes per layout, and removing each installed tree takes long enough to need its own hook timeout); it is skipped unless NITPICKER_INSTALLED_TEST=1."
+    },
+    {
+      "rule": "nitpicker/no-raised-test-timeout",
+      "paths": ["core/install-check/presets.test.mts"],
+      "reason": "Opt-in end-to-end suite that packs the package and installs it with npm into an empty folder (about two minutes, and removing the installed tree can take longer than the default hook timeout); it is skipped unless NITPICKER_INSTALLED_TEST=1."
     },
     {
       "rule": "nitpicker/no-raised-test-timeout",
@@ -1136,7 +1164,6 @@
       "paths": ["languages/java/maven/maven-command.mts"],
       "reason": "javaCommand locates the toolchain from JAVA_HOME, which is how every Java tool is found."
     },
-
     {
       "rule": "nitpicker/no-production-console",
       "paths": ["languages/java/maven/security/spotbugs-engine-plan.mts"],
@@ -1346,6 +1373,13 @@
       "rule": "nitpicker/no-weak-assertion",
       "paths": ["core/configuration/schema/config-schema.test.mts", "core/skills/skills.test.mts"],
       "reason": "Each assertion states a property over every documented example or every listed reason, so the value differs per case and cannot be pinned: some preset accepts the example, and the reason is not empty."
+    },
+    {
+      "rule": "duplicate-clone",
+      "paths": [
+        "languages/typescript/preset/eslint-plugin/rules/queries/arrays/array-sources.test.mts"
+      ],
+      "reason": "Only the shape of this table of named cases equals the one in page-uses.test.mts; no case is in both. Remove this when duplicate-clone reads the contents of table rows (#6323)."
     }
   ],
   "analyzerTimeoutMinutes": {
@@ -1355,7 +1389,9 @@
     "structure": 5
   },
   "tools": {
-    "dependency-cruiser": { "precedence": ["nitpicker", "project"] },
+    "dependency-cruiser": {
+      "precedence": ["nitpicker", "project"]
+    },
     "tests": {
       "timeouts": {
         "defaults": {
