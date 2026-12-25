@@ -10,7 +10,7 @@ fn lines(text: &str) -> Vec<usize> {
         tree,
         names: Default::default(),
         lone_returns: Vec::new(),
-        above: Default::default(),
+        above: Default::default(), patterns: Default::default(),
     };
     let rule = BooleanFlagParameter::default();
     let mut out = Vec::new();

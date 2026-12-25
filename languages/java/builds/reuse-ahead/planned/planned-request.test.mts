@@ -1,14 +1,15 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fieldsOf } from '../../../../../shared/values/readers.mts';
 import {
   createReuseProjects,
   JAVA_ROOT,
 } from '../../../adapters/reuse/test-support/reuse-projects.mts';
 import { reportModuleProjects } from '../../project-wide.mts';
 import { GRADLE_PLAN_FILE, PLANNED_FILE } from '../reuse-files.mts';
-import { reviewRequest } from '../reuse-request.mts';
-import { plannedReviewRequest } from './planned-request.mts';
+import { REUSE_PART, reuseRequest, reviewRequest } from '../reuse-request.mts';
+import { plannedRunRequest } from './planned-request.mts';
 
 const { project } = createReuseProjects();
 
@@ -34,7 +35,11 @@ function setup(count = 50) {
   const folder = path.join(root, 'planned');
   mkdirSync(folder);
   const planned = { projectRoot: root, reportBase: path.join(root, 'report'), kotlin: false };
-  writeFileSync(path.join(folder, PLANNED_FILE), JSON.stringify({ ...planned, policy: {} }));
+  const planFile = path.join(folder, GRADLE_PLAN_FILE);
+  writeFileSync(
+    path.join(folder, PLANNED_FILE),
+    JSON.stringify({ ...planned, planFile, policy: {} }),
+  );
   return { root, folder, reportBase: planned.reportBase };
 }
 
@@ -52,12 +57,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('plannedReviewRequest', () => {
+describe('plannedRunRequest', () => {
   it('computes the request of the module plan Gradle wrote', () => {
     const { root, folder, reportBase } = setup();
     writePlan(folder, [MODULE]);
 
-    expect(plannedReviewRequest(folder)).toBe(expected(root, reportBase));
+    expect(plannedRunRequest(folder)).toBe(expected(root, reportBase));
   });
 
   it('waits for the plan, and reads it once Gradle writes it', () => {
@@ -69,7 +74,7 @@ describe('plannedReviewRequest', () => {
       return 'timed-out';
     });
 
-    expect(plannedReviewRequest(folder)).toBe(expected(root, reportBase));
+    expect(plannedRunRequest(folder)).toBe(expected(root, reportBase));
     expect(waits).toEqual([100]);
   });
 
@@ -78,7 +83,7 @@ describe('plannedReviewRequest', () => {
     const parent = vi.spyOn(process, 'ppid', 'get');
     parent.mockReturnValueOnce(100).mockReturnValue(1);
 
-    expect(plannedReviewRequest(folder)).toBeUndefined();
+    expect(plannedRunRequest(folder)).toBeUndefined();
   });
 
   it('gives up when its folder is gone', () => {
@@ -88,34 +93,63 @@ describe('plannedReviewRequest', () => {
       return 'timed-out';
     });
 
-    expect(plannedReviewRequest(folder)).toBeUndefined();
+    expect(plannedRunRequest(folder)).toBeUndefined();
+  });
+
+  it('computes the reuse request of the plan, with the published flags, for a reuse run', () => {
+    const { root, folder, reportBase } = setup();
+    const file = path.join(folder, PLANNED_FILE);
+    const planned: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    writeFileSync(file, JSON.stringify({ ...fieldsOf(planned), part: REUSE_PART }));
+    writePlan(folder, [{ ...MODULE, manifest: { ...ROOTS, published: true } }]);
+
+    const modules = [{ ...MODULE, path: ':', reportRoot: path.join(reportBase, 'root') }];
+    const projects = reportModuleProjects(modules, 'root');
+    expect(plannedRunRequest(folder)).toBe(
+      reuseRequest(root, {
+        projects: projects.map((entry) => ({ ...entry, published: true })),
+        kotlin: false,
+        policy: {},
+      }),
+    );
+  });
+
+  it('leaves the published flags out of a review request, as the report projects have none', () => {
+    const { root, folder, reportBase } = setup();
+    writePlan(folder, [{ ...MODULE, manifest: { ...ROOTS, published: true } }]);
+
+    const modules = [{ ...MODULE, path: ':', reportRoot: path.join(reportBase, 'root') }];
+    const projects = reportModuleProjects(modules, 'root');
+    expect(plannedRunRequest(folder)).toBe(
+      reviewRequest(root, { projects, kotlin: false, policy: {} }),
+    );
   });
 
   it('computes nothing from a planned file that is not JSON', () => {
     const { folder } = setup();
     writeFileSync(path.join(folder, PLANNED_FILE), '{');
 
-    expect(plannedReviewRequest(folder)).toBeUndefined();
+    expect(plannedRunRequest(folder)).toBeUndefined();
   });
 
   it('computes nothing from a plan with no module', () => {
     const { folder } = setup();
     writePlan(folder, []);
 
-    expect(plannedReviewRequest(folder)).toBeUndefined();
+    expect(plannedRunRequest(folder)).toBeUndefined();
   });
 
   it('computes nothing from a plan with a module outside the report', () => {
     const { folder } = setup();
     writePlan(folder, [{ ...MODULE, key: '../elsewhere' }]);
 
-    expect(plannedReviewRequest(folder)).toBeUndefined();
+    expect(plannedRunRequest(folder)).toBeUndefined();
   });
 
   it('computes nothing for a project with too few sources', () => {
     const { folder } = setup(1);
     writePlan(folder, [MODULE]);
 
-    expect(plannedReviewRequest(folder)).toBeUndefined();
+    expect(plannedRunRequest(folder)).toBeUndefined();
   });
 });

@@ -95,7 +95,7 @@ fn kind_of(context: &Context, expression: Node) -> Option<Type> {
     context.resolver.type_of(expression)
 }
 
-fn field_of<'t>(usages: &Usages<'_, '_, 't>, access: Node<'t>) -> Option<Node<'t>> {
+fn field_of<'t>(usages: &Usages<'_, 't, 't>, access: Node<'t>) -> Option<Node<'t>> {
     let context = usages.context;
     let object = access.child_by_field_name("object")?;
     let name = context.text(access.child_by_field_name("field")?);
@@ -108,11 +108,10 @@ fn field_of<'t>(usages: &Usages<'_, '_, 't>, access: Node<'t>) -> Option<Node<'t
     if let Some(inner) = members.iter().find(|part| part.kind() == "enum_body_declarations").copied() {
         members = children(inner);
     }
-    members
-        .into_iter()
-        .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"))
-        .flat_map(declarators)
-        .find(|declarator| declarator.child_by_field_name("name").is_some_and(|written| context.text(written) == name))
+    match members.iter().find(|part| matches!(part.kind(), "field_declaration" | "constant_declaration")).and_then(|first| parent(*first)) {
+        Some(holder) => context.scopes.field(holder, name),
+        None => None,
+    }
 }
 
 impl<'t> Usages<'_, '_, 't> {

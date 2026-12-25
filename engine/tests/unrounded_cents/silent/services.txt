@@ -1,0 +1,42 @@
+=== services that take the amount in whole units
+--- src/pay.ts
+import createMollieClient from '@mollie/api-client';
+import { MercadoPagoConfig, Payment } from 'mercadopago';
+const mollie = createMollieClient({ apiKey: process.env.MOLLIE_KEY! });
+const mercado = new Payment(new MercadoPagoConfig({ accessToken: process.env.MP_TOKEN! }));
+export const first = (total: number) =>
+  mollie.payments.create({ amount: { currency: 'EUR', value: total.toFixed(2) }, description: 'Order' });
+export const second = (total: number) => mercado.create({ body: { transaction_amount: total * 100 } });
+=== a field that takes parts of a cent
+--- src/price.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const price = (product: string, perCall: number) =>
+  stripe.prices.create({ product, currency: 'usd', unit_amount_decimal: String(perCall * 100) });
+=== a field that is no amount
+--- src/pay.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const pay = (amount: number, level: number) =>
+  stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { level: level * 100 } });
+=== an amount in a file that pays elsewhere
+--- src/chart.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+export const pay = (amount: number) => stripe.paymentIntents.create({ amount, currency: 'usd' });
+export const point = (share: number) => ({ amount: share * 100 });
+=== an amount for a function whose unit is not known
+--- src/pay.ts
+import { gateway } from './gateway';
+export const pay = (total: number) => gateway.charge({ amount: total * 100 });
+=== a comment and a text
+--- src/notes.ts
+// amount: price * 100 would be off by a cent
+export const hint = 'Send Math.floor(price * 100) to the payment service';
+=== a value that may already be whole for all the code shows
+--- src/pay.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+const isWhole = (value: number) => Number.isInteger(value);
+export const pay = (total: number) =>
+  stripe.paymentIntents.create({ amount: isWhole(total) ? total * 100 : Math.round(total * 100), currency: 'usd' });

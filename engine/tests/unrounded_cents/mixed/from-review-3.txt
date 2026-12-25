@@ -1,0 +1,80 @@
+=== integer checked
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.K!);
+export function pay(price: number) {
+  const amount = price * 100;
+  if (!Number.isInteger(amount)) throw new Error('bad');
+  return stripe.paymentIntents.create({ amount, currency: 'usd' });
+}
+=== whole price
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.K!);
+const PRICE = 20;
+export const pay = () => stripe.paymentIntents.create({ amount: PRICE * 100, currency: 'usd' });
+=== rounded in a helper
+--- src/a.ts
+import Stripe from 'stripe';
+import { toCents } from './money';
+const stripe = new Stripe(process.env.K!);
+export const pay = (price: number) => stripe.paymentIntents.create({ amount: toCents(price), currency: 'usd' });
+--- src/money.ts
+export const toCents = (price: number) => Math.round(price * 100);
+=== text fixed first
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.K!);
+export const pay = (price: number) =>
+  stripe.paymentIntents.create({ amount: Number((price * 100).toFixed(0)), currency: 'usd' });
+=== percent not money
+--- src/a.ts
+export const percent = (part: number, price: number) => Math.floor((part / price) * 100);
+=== decimal library
+--- src/a.ts
+import Stripe from 'stripe';
+import Decimal from 'decimal.js';
+const stripe = new Stripe(process.env.K!);
+export const pay = (price: string) =>
+  stripe.paymentIntents.create({ amount: new Decimal(price).times(100).toNumber(), currency: 'usd' });
+=== a floor for display loses a cent
+--- src/a.ts
+export const show = (price: number) => «Math.floor(price * 100)» / 100;
+=== real floor
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.K!);
+export const pay = (price: number) =>
+  stripe.paymentIntents.create({ amount: «Math.floor(price * 100)», currency: 'usd' });
+=== real after a loop total
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.K!);
+export function pay(items: { price: number; quantity: number }[]) {
+  let total = 0;
+  for (const item of items) total += item.price * item.quantity;
+  return stripe.paymentIntents.create({ amount: «total * 100», currency: 'usd' });
+}
+=== yen
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.K!);
+export const pay = (price: number) => stripe.paymentIntents.create({ amount: Math.round(price), currency: 'jpy' });
+=== rows of whole amounts
+--- src/a.ts
+type T = { amountCents: number };
+const rows: [string, number][] = [['Rent', 1650], ['Food', 560]];
+export const items: T[] = rows.map(([name, dollars]) => ({ name, amountCents: dollars * 100 }));
+=== list of whole prices
+--- src/a.ts
+const plans = [{ name: 'a', price: 20 }, { name: 'b', price: 50 }];
+export const items = plans.map((plan) => ({ name: plan.name, amountCents: plan.price * 100 }));
+=== list of prices with cents
+--- src/a.ts
+const plans = [{ name: 'a', price: 19.99 }, { name: 'b', price: 50 }];
+export const items = plans.map((plan) => ({ name: plan.name, amountCents: «plan.price * 100» }));
+=== whole in a for of
+--- src/a.ts
+const amounts = [10, 25, 50];
+export const items: { amountCents: number }[] = [];
+for (const dollars of amounts) items.push({ amountCents: dollars * 100 });
