@@ -4,7 +4,6 @@ use crate::typescript::failures::calls::view::method;
 use crate::typescript::failures::calls::{Act, Called, Relation};
 use crate::typescript::failures::reads::follow::{Event, What};
 use crate::typescript::failures::signs::awaited::is_awaited;
-use crate::typescript::support::words::words;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{CallExpression, Expression};
 use oxc_span::{GetSpan, Span};
@@ -139,7 +138,7 @@ impl<'b> Judge<'_, 'b> {
             });
             reads.any(|read| read.relation(called) == Relation::Same)
         };
-        let is_accepted = || sends(called) && self.entry.drop.logged;
+        let is_accepted = || sends(called) && self.entry.drop.told.is_some();
         let is_expected = || {
             let made = self.with_spread(call, called);
             let is_keyed = self.reads().any(|read| read.is_keyed_like(&made));

@@ -44,8 +44,7 @@ configurations {
 dependencies {
     lombok 'org.projectlombok:lombok:1.18.36'
     implementation "com.google.errorprone:error_prone_check_api:${pinned('errorProne')}"
-    implementation "com.tngtech.archunit:archunit:1.5.1"
-    implementation "org.ow2.asm:asm-analysis:${pinned('asm')}"
+    implementation "org.ow2.asm:asm:${pinned('asm')}"
     implementation "org.jetbrains.kotlin:kotlin-compiler-embeddable:${pinned('kotlinCompiler')}"
     implementation "net.sourceforge.pmd:pmd-core:${pinned('pmd')}"
     implementation "net.sourceforge.pmd:pmd-java:${pinned('pmd')}"

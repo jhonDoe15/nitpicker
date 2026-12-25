@@ -1,5 +1,5 @@
 import { rule as ioInLoop } from '../no-io-in-loop.mts';
-import { loopCases } from './cases.mts';
+import { loopCases } from '../../../test-support/queries/loop-cases.mts';
 
 const { tester, silent, reported } = loopCases('made-lists');
 
