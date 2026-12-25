@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { descendants } from '../../../rules/loops/shapes/loop-shapes.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
 import { hasOnlyTypeFlags } from '../../../rules/support/checked-types.mts';
-import { ancestorsOf } from '../../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../../rules/analysis/ancestry/ancestry.mts';
 import { ts } from '../../../rules/typed/typescript-views.mts';
 import { MUTATING_METHODS } from './invariants.mts';
 

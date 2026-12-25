@@ -1,12 +1,8 @@
 import path from 'node:path';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { createFixService } from '../../code-fixes/language-service.mts';
-import {
-  globMatcher as untypedGlobMatcher,
-  resolveLayoutFor as untypedResolveLayoutFor,
-  toPosix as untypedToPosix,
-} from '../../../preset/layout.mts';
-import { configFileGlobsFor as untypedConfigFileGlobsFor } from '../../../preset/eslint-config/policy/production-policy.mts';
+import { globMatcher, resolveLayoutFor, toPosix } from '../../../preset/layout.mts';
+import { configFileGlobsFor } from '../../../preset/eslint-config/policy/production-policy.mts';
 import type { FixContext, FixInputs, FixLayout, Project } from '../typed/project-types.mts';
 import {
   CODE_FILE,
@@ -21,10 +17,6 @@ type ProjectSettings = {
 };
 
 const ts = typescriptApi();
-const globMatcher: (glob: string) => { test(name: string): boolean } = untypedGlobMatcher;
-const resolveLayoutFor: () => FixLayout = untypedResolveLayoutFor;
-const toPosix: (file: string) => string = untypedToPosix;
-const configFileGlobsFor: (layout: FixLayout) => readonly string[] = untypedConfigFileGlobsFor;
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 const SKIPPED_DIRECTORIES = ['node_modules', 'dist', 'build', 'coverage', '.git'];

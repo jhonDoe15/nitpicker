@@ -11,10 +11,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { headPolicyEnvironment } from '../../../../../shared/head-policy.mts';
 import type { NitpickerConfig } from '../../../../../shared/values/config-types.mts';
-import {
-  type ResolvedHeadPolicy,
-  resolveHeadPolicy,
-} from '../../dependency-graph/typed/head-policy-views.mts';
+import type { ResolvedHeadPolicy } from '../../dependency-graph/typed/head-policy-views.mts';
+import { resolveHeadPolicy } from '../../../preset/head-policy.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { applyLayout, configuredAnalyzers } from '../../../preset/diff/configured-analyzers.mts';
 

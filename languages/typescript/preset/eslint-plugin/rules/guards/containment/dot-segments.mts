@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../../analysis/constant-resolution.mts';
-import { depthFirst } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 
 type Node = TSESTree.Node;
 

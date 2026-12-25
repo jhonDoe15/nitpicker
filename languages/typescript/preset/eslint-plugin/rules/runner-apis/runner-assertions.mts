@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { isExpectCall, memberName } from '../analysis/test-code-analysis.mts';
 
 const PARTIAL_OUTPUT = 'partialOutput';

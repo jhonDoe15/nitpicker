@@ -1,9 +1,14 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { vi } from 'vitest';
-import { resolveHeadPolicy } from '../../test-support/policy-views.mts';
-import type { ToolSettings } from '../../test-support/policy-views.mts';
-import { PICK_SOURCE, createRunnerProjects, rulesOf, runArea } from './runner-views.mts';
+import { resolveHeadPolicy } from '../../../head-policy.mts';
+import type { ToolSettings } from '../../../typed/head-policy-types.mts';
+import {
+  PICK_SOURCE,
+  createRunnerProjects,
+  rulesOf,
+  runArea,
+} from '../../../../adapters/test-runners/test-support/runner-project.mts';
 import type { ProjectFiles } from './runner-views.mts';
 import { withProjectTestFiles } from '../../../test-runner/test-files/project-test-files.mts';
 

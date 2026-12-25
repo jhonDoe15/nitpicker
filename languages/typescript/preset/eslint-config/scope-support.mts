@@ -1,9 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import {
-  repositoryDirectories as untypedRepositoryDirectories,
-  readTextIfExists as untypedReadTextIfExists,
-} from '../../../../shared/filesystem.mts';
+import { repositoryDirectories, readTextIfExists } from '../../../../shared/filesystem.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import type { ResolvedLayout } from '../typed/layout-types.mts';
 import { codeExtensions } from '../layout.mts';
@@ -16,9 +13,6 @@ const REACT_PACKAGE = 'react';
 type Scope = 'react' | 'i18n' | 'icons';
 type Manifest = Readonly<Record<string, unknown>>;
 type FrameworkConventions = { defaultExports: string[]; entryPoints: string[] };
-
-const readTextIfExists: (file: string) => string = untypedReadTextIfExists;
-const repositoryDirectories: (directory: string) => string[] = untypedRepositoryDirectories;
 
 const scopePackages: Readonly<Record<Scope, readonly string[]>> = {
   react: ['react'],

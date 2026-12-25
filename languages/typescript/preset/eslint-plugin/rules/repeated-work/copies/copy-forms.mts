@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { calledMember, memberName } from '../../collections/costly-forms/repeated-runs.mts';
-import { ancestorsOf, chainOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 
 const COPYING_CALLS = new Set(['Array.from', 'structuredClone', 'Buffer.from']);

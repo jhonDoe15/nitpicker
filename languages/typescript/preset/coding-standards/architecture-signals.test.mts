@@ -3,17 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { collectArchitectureSignals } from './check.mts';
-import { resolveLayout as untypedResolveLayout } from '../layout.mts';
-import type { ProjectLayout } from '../callback-protocols/typed/project-layout.mts';
+import { resolveLayout } from '../layout.mts';
 import {
   analyzePublicContractUsage,
   hasImplementingClass,
 } from '../architecture/public-contract-usage.mts';
-
-const resolveLayout: (
-  layout?: { readonly sourceRoots?: string[] },
-  exclude?: string[],
-) => ProjectLayout = untypedResolveLayout;
 
 describe('architecture signal paths', () => {
   let root: string;

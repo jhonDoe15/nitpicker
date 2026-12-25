@@ -1,24 +1,16 @@
 import path from 'node:path';
 import { configModuleUrl } from '../../../shared/processes/run-hosts/fresh-modules.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../shared/paths/checkout-module.mts';
-import { layeredPolicy as untypedLayeredPolicy } from './lint-engine/project-layer.mts';
+import { checkoutModulePath } from '../../../shared/paths/checkout-module.mts';
+import { layeredPolicy } from './lint-engine/project-layer.mts';
 import { fieldOf, fieldsOf, listOf, parseJson, textsOf } from '../../../shared/values/readers.mts';
-import type { Environment } from '../../../shared/processes/environment.mts';
 import { isParser, releasingChildren } from './lint-engine/memory/released-children.mts';
 import { shareLintRunState } from './lint-run-state/lint-run-state.mts';
 import { guardedEntries } from '../preset/eslint-config/fix-guards/guarded-plugins.mts';
 import { preloadUnlessMetadataOnly } from '../preset/eslint-config/registry/policy-plugins.mts';
 
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
-
 const DEFAULT_EXPORT = 'default';
 
 type PolicyEntry = Readonly<Record<string, unknown>>;
-
-const layeredPolicy: (
-  entries: readonly PolicyEntry[],
-  environment: Environment,
-) => Promise<PolicyEntry[]> = untypedLayeredPolicy;
 
 const policyConfigPath = requiredEnvironmentPath('NITPICKER_DIFF_ESLINT_POLICY_CONFIG');
 const projectRoot = requiredEnvironmentPath('NITPICKER_DIFF_ESLINT_PROJECT_ROOT');

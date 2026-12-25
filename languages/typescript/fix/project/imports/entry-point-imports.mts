@@ -1,13 +1,10 @@
 import { layoutOf, withProject } from '../model/project-model.mts';
 import { moduleReferences } from '../model/module-references.mts';
-import { escapeRegExp } from '../../../adapters/typed/tooling.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import type { FixContext, Project, ProjectPlan, ProjectRecipe } from '../typed/project-types.mts';
-import {
-  analyzeEntryPoints,
-  fullLayoutOf,
-  layoutFeatures,
-  projectGraph,
-} from '../typed/reuse-views.mts';
+import { analyzeEntryPoints, fullLayoutOf } from '../typed/reuse-views.mts';
+import { layoutFeatures } from '../../../preset/architecture/strict-layout.mts';
+import { projectGraph } from '../model/project-graph.mts';
 import type { PlanResult } from '../typed/reuse-views.mts';
 import { importLine, retargetEdits } from './retarget.mts';
 import type { RetargetItem } from './retarget.mts';

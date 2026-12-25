@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { depthFirst, nodeChildren, isWrittenTo } from '../typed/node-views.mts';
+import { nodeChildren, isWrittenTo } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { enclosingUnit } from '../support/flow/enclosing-unit.mts';
 import { escapeText as escapeRegExp, leaves } from '../support/flow/guard-forms.mts';
 

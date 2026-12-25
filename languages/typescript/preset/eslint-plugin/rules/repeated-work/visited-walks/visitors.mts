@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, isIdentifierNamed } from '../../typed/node-views.mts';
+import { isIdentifierNamed } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { isRecursive } from './recursion.mts';
 import { calleeName, functionName, methodName, paramNames } from './walk-sites.mts';

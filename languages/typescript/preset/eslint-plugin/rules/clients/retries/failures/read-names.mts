@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../../analysis/constant-resolution.mts';
 import { descendants } from '../../../loops/shapes/loop-shapes.mts';
 import type { Context } from '../../../security/security-values.mts';
-import { contains } from '../../../typed/node-views.mts';
+import { contains } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 
 const MAX_STEPS = 4;

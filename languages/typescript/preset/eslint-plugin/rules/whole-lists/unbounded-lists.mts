@@ -5,7 +5,8 @@ import {
   resolveConstant,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import { ancestorsOf, contains, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf, contains } from '../analysis/ancestry/ancestry.mts';
 import { TYPE_WRAPPERS, unwrapOf } from '../typed/syntax-views.mts';
 import { CONSTANT_NAME } from '../urls/construction/url-values.mts';
 

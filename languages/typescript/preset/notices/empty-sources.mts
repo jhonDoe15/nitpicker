@@ -1,22 +1,12 @@
-import type { DetectedPreset } from '../../../../core/configuration/project-checks/preset-detection.mts';
-import { detectedPreset as untypedDetectedPreset } from '../../../../core/configuration/project-checks/preset-detection.mts';
-import { projectFilePaths as untypedProjectFilePaths } from '../../../../shared/project-files/project-files.mts';
+import { detectedPreset } from '../../../../core/configuration/project-checks/preset-detection.mts';
+import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
-  withTroubleshooting as untypedWithTroubleshooting,
+  withTroubleshooting,
 } from '../../../../shared/messages/troubleshooting.mts';
 import { objectOf } from '../../../../shared/values/readers.mts';
 import type { Layout } from '../../adapters/typed/head-policy.mts';
-import {
-  EXCLUDED_PATH_PATTERN,
-  codeExtensionNames,
-  resolveLayoutFor as untypedResolveLayoutFor,
-} from '../layout.mts';
-
-const detectedPreset: (projectRoot: string) => DetectedPreset | undefined = untypedDetectedPreset;
-const projectFilePaths: (projectRoot: string) => string[] = untypedProjectFilePaths;
-const withTroubleshooting: (message: string, anchor: string) => string = untypedWithTroubleshooting;
-const resolveLayoutFor: (policy: object) => Layout = untypedResolveLayoutFor;
+import { EXCLUDED_PATH_PATTERN, codeExtensionNames, resolveLayoutFor } from '../layout.mts';
 
 type EmptySourcesError = {
   tool: string;

@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { lazyTypeScriptApi } from '../typed/lazy-typescript-api.mts';
+import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
 
 type Api = typeof TypeScript;
 

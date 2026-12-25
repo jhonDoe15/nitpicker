@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { calledMember, memberName } from '../../../collections/costly-forms/repeated-runs.mts';
-import { constantInitializer, type SourceCode } from '../../../typed/node-views.mts';
+import type { SourceCode } from '../../../typed/node-views.mts';
+import { constantInitializer } from '../../../analysis/ancestry/ancestry.mts';
 import { isFunction, unwrapped } from '../../../typed/syntax-views.mts';
 
 const MAX_LINKS = 3;

@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Rule, Scope } from 'eslint';
 import { lastOf } from '../../../../../../../../shared/lists/lists.mts';
-import { chainOf, isNode } from '../../../../../eslint-plugin/rules/typed/node-views.mts';
+import { isNode } from '../../../../../eslint-plugin/rules/typed/node-views.mts';
+import { chainOf } from '../../../../../../../../shared/traversal.mts';
 
 type Node = TSESTree.Node;
 type Callback = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;

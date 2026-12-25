@@ -5,14 +5,8 @@ import {
   type SourceContext,
 } from '../../../analysis/constant-resolution.mts';
 import { memberName } from '../../../analysis/test-code-analysis.mts';
-import {
-  chainOf,
-  depthFirst,
-  functionBinding,
-  isNode,
-  nameOf,
-  objectChildren,
-} from '../../../typed/node-views.mts';
+import { functionBinding, isNode, nameOf } from '../../../typed/node-views.mts';
+import { chainOf, depthFirst, objectChildren } from '../../../../../../../../shared/traversal.mts';
 import { lastOf } from '../../../../../../../../shared/lists/lists.mts';
 import { chainHasProperty, isTestFunctionChain } from '../../../../test-quality/test-calls.mts';
 

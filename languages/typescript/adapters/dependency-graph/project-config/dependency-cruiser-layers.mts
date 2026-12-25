@@ -1,12 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
+import { isPlainObject, listOf } from '../../../../../shared/config.mts';
+import { precedenceLayers } from '../../../../../shared/conventions/tool-precedence.mts';
 import {
-  isPlainObject as untypedIsPlainObject,
-  listOf as untypedListOf,
-} from '../../../../../shared/config.mts';
-import { precedenceLayers as untypedPrecedenceLayers } from '../../../../../shared/conventions/tool-precedence.mts';
-import {
-  isDependencyCruiserOwnedOption as untypedIsOwnedOption,
-  patternSource as untypedPatternSource,
+  isDependencyCruiserOwnedOption,
+  patternSource,
 } from '../../../preset/project-tools/config-values.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 
@@ -33,13 +30,6 @@ export type GraphLayer = {
   readonly precedence: string[] | undefined;
   readonly config: CruiserConfig;
 };
-
-const isPlainObject: (value: unknown) => boolean = untypedIsPlainObject;
-const listOf: (value: unknown) => unknown[] = untypedListOf;
-const precedenceLayers: (precedence: string[] | undefined) => { readonly nitpickerFirst: boolean } =
-  untypedPrecedenceLayers;
-const isDependencyCruiserOwnedOption: (key: string) => boolean = untypedIsOwnedOption;
-const patternSource: (pattern: unknown) => unknown = untypedPatternSource;
 
 function pathsOf(option: unknown): unknown[] {
   const source = patternSource(option);

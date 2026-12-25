@@ -1,8 +1,11 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
 import { callChainLink } from '../../typed/syntax-views.mts';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
-import { libraryBinding, variableOf, VALIDATION_LIBRARIES } from './library-bindings.mts';
+import { libraryBinding } from './library-bindings.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
+import { variableOf } from '../../../../libraries/module-bindings.mts';
+import { VALIDATION_LIBRARIES } from '../../../../libraries/validation-libraries.mts';
 import { SCHEMA_FORMS, type SchemaForms, type SchemaId } from './schema-forms.mts';
 
 export type SchemaLibrary = {

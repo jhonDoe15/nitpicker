@@ -1,8 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { staticKeyName } from '../analysis/static-shapes.mts';
-import { constantInitializer, requiredLiteral, type SourceCode } from '../typed/node-views.mts';
+import { requiredLiteral, type SourceCode } from '../typed/node-views.mts';
 import { ASSERTION_WRAPPERS, unwrapOf } from '../typed/syntax-views.mts';
-import { libraryBinding, variableOf, type LibraryBinding } from './library-bindings.mts';
+import { libraryBinding, type LibraryBinding } from './library-bindings.mts';
+import { constantInitializer } from '../analysis/ancestry/ancestry.mts';
+import { variableOf } from '../../../libraries/module-bindings.mts';
 
 export const TYPEORM = 'TypeORM';
 export const MIKRO_ORM = 'MikroORM';

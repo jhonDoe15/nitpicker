@@ -2,13 +2,13 @@ import type { Linter } from 'eslint';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
-import { selectTypeScriptApi as untypedSelectTypeScriptApi } from '../../../typescript-api/api-selection.mts';
+import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
+import { selectTypeScriptApi } from '../../../typescript-api/api-selection.mts';
 import {
-  checksJavascript as untypedChecksJavascript,
-  projectTsconfigs as untypedProjectTsconfigs,
-  readJsonc as untypedReadJsonc,
-  referencedTsconfigs as untypedReferencedTsconfigs,
+  checksJavascript,
+  projectTsconfigs,
+  readJsonc,
+  referencedTsconfigs,
 } from '../../modules/tsconfig-files.mts';
 
 export type JavascriptLayout = {
@@ -18,27 +18,11 @@ export type JavascriptLayout = {
   readonly projectCodeFiles?: (projectRoot: string) => readonly string[];
 };
 
-type ProjectFileOptions = {
-  readonly skipDirectory: (absolute: string, entry: { readonly name: string }) => boolean;
-};
-
 type ConfigCoverage = {
   readonly directory: string;
   readonly checked: boolean;
   readonly files: ReadonlySet<string>;
 };
-
-const projectFilesUnder: (root: string, options: ProjectFileOptions) => string[] =
-  untypedProjectFilesUnder;
-const selectTypeScriptApi: () => { readonly file: string } = untypedSelectTypeScriptApi;
-const checksJavascript: (configFile: string) => boolean = untypedChecksJavascript;
-const projectTsconfigs: (
-  projectRoot: string,
-  files: readonly string[],
-  hiddenFile: (file: string) => boolean,
-) => string[] = untypedProjectTsconfigs;
-const readJsonc: (file: string) => unknown = untypedReadJsonc;
-const referencedTsconfigs: (configFile: string) => string[] = untypedReferencedTsconfigs;
 
 function isTypeScriptApi(value: unknown): value is typeof TypeScript {
   return typeof value === 'object' && value !== null && 'parseJsonConfigFileContent' in value;

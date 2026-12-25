@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { projectFilePaths } from '../../typed/files/file-views.mts';
+import { projectFilePaths } from '../../../../../../shared/project-files/project-files.mts';
 import { firstCaptures } from '../../../../../../shared/values/text/captures.mts';
 
 const RUNNER_CONFIG =

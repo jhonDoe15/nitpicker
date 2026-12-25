@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { depthFirst, nameOf, nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { enclosingFunction } from '../react/react-effects.mts';
 
 const SPECIAL_KEYS = new Set(['__proto__', 'constructor', 'prototype']);

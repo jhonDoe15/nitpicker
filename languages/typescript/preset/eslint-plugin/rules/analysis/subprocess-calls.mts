@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { depthFirst } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { resolveConstant, stringValue, type SourceContext } from './constant-resolution.mts';
 import { importedCalleeName, type ModuleBindings } from './node/subprocess-bindings.mts';
 

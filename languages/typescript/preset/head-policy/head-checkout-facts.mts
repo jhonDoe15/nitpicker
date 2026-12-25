@@ -1,7 +1,6 @@
 import { projectConfigTools } from '../project-tools/project-config-files.mts';
 import { headCapturedFacts } from '../project-tools/project-tool-policy.mts';
-import { picked } from '../typed/head-policy-views.mts';
-import { omitted } from '../../../../shared/config.mts';
+import { omitted, picked } from '../../../../shared/config.mts';
 import { hasField } from '../../../../shared/values/readers.mts';
 import type { HeadPolicyFile, ToolSettings } from '../typed/head-policy-types.mts';
 

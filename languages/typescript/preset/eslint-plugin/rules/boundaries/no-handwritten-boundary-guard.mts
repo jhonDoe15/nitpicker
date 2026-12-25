@@ -3,13 +3,13 @@ import { isNarrowedByInstanceof } from '../analysis/narrowing/instanceof-guards.
 import { librariesForFile } from '../../../libraries/file-libraries.mts';
 import { validationBehavior } from '../../../libraries/project-libraries.mts';
 import { isParsedBySchema, schemaContext } from '../../../libraries/schema-calls.mts';
+import { jsdocOptionSchema, type JsdocOptions } from '../typed/jsdoc-views.mts';
+import { nameOf, type SourceCode } from '../typed/node-views.mts';
 import {
-  jsdocOptionSchema,
   typePredicateTags,
   withJsdoc,
-  type JsdocOptions,
-} from '../typed/jsdoc-views.mts';
-import { ancestorsOf, nameOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
+} from '../../../../../javascript/preset/documentation/jsdoc.mts';
+import { ancestorsOf, variableNamed } from '../analysis/ancestry/ancestry.mts';
 import { perPolicyRule, type LibraryChoices } from '../typed/policy-views.mts';
 
 type MessageId = 'typePredicate' | 'inlineNarrowing' | 'overloadCast' | 'unparsedJson' | 'jsonCopy';

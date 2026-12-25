@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { hash as hashText } from '../../../../../shared/rules/finding-parts.mts';
+import { hash } from '../../../../../shared/rules/finding-parts.mts';
 import { persistenceOfModule } from './persistence-modules.mts';
 import type {
   ModuleResolution,
@@ -14,8 +14,6 @@ import type {
 import type { Binding, DefinitionFact } from './typed/syntax-types.mts';
 
 const DEFAULT_EXPORT = 'default';
-
-const hash: (value: string) => string = hashText;
 
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 

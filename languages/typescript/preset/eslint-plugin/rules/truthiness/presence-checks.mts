@@ -6,15 +6,9 @@ import {
 } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { ts } from '../typed/typescript-views.mts';
-import {
-  ancestorsOf,
-  depthFirst,
-  isNode,
-  nameOf,
-  plainText,
-  variableNamed,
-  type SourceCode,
-} from '../typed/node-views.mts';
+import { isNode, nameOf, plainText, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf, variableNamed } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { returnedExpression } from '../collections/costly-forms/repeated-runs.mts';
 import { patternNames } from '../decided/facts.mts';
 import { syntaxChildren } from '../decided/syntax.mts';

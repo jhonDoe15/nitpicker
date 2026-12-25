@@ -1,10 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import {
-  specifiersOf as untypedSpecifiersOf,
-  stringLeaves as untypedStringLeaves,
-} from '../modules/production-imports.mts';
-import { readJsonc as untypedReadJsonc } from '../modules/tsconfig-files.mts';
+import { specifiersOf, stringLeaves } from '../modules/production-imports.mts';
+import { readJsonc } from '../modules/tsconfig-files.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { projectImports, projectSources } from './cruise.mts';
 import type { DependencyGraph, GraphImport } from './graph-types.mts';
@@ -14,10 +11,6 @@ type WorkspacePackage = { readonly folder: string; readonly fields: PackageField
 type WorkspaceImport = { readonly from: string } & (
   { readonly to: string } | { readonly package: string }
 );
-
-const specifiersOf: (file: string) => string[] = untypedSpecifiersOf;
-const stringLeaves: (value: unknown) => string[] = untypedStringLeaves;
-const readJsonc: (file: string) => unknown = untypedReadJsonc;
 
 const ENTRY_FIELDS = ['source', 'types', 'typings', 'module', 'main'];
 const OUTPUT_FOLDER = /^(?:dist|build|lib|out)\/(?:(?:esm|cjs|es|types)\/)?/u;

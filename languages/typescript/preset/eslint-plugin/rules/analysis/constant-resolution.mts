@@ -1,5 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, isNode, scopeChain, type SourceCode } from '../typed/node-views.mts';
+import { isNode, type SourceCode } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
+import { scopeChain } from './ancestry/ancestry.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 export type SourceContext = { readonly sourceCode: SourceCode };

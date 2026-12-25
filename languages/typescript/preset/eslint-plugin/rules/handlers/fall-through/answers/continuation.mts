@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isLoop } from '../../../decided/statement-flow.mts';
-import { ancestorsOf, isIdentifierNamed, nameOf } from '../../../typed/node-views.mts';
+import { isIdentifierNamed, nameOf } from '../../../typed/node-views.mts';
+import { ancestorsOf } from '../../../analysis/ancestry/ancestry.mts';
 import { enclosingFunction, type FunctionNode } from '../../../typed/syntax-views.mts';
 import {
   bare,

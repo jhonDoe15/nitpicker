@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { EntryLayout, PackageEntry } from './workspace-types.mts';
 import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
-import { depthFirst } from './entry-views.mts';
+import { depthFirst } from '../../../../../shared/traversal.mts';
 import { codeExtensionNames, toPosix } from '../../layout.mts';
 import { literalPrefix } from '../../../../../shared/paths/glob.mts';
 import { matchesPathGlob } from '../../../../../shared/paths/path-glob/path-glob.mts';

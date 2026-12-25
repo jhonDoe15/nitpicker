@@ -1,16 +1,18 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { never } from '../../../../../../../shared/values/no-ops/no-ops.mts';
-import { foldTree, isNode, type SourceCode } from '../../typed/node-views.mts';
+import { isNode, type SourceCode } from '../../typed/node-views.mts';
 import {
   fieldsOf,
   isStatementComposite,
   type Composite,
   type StatementComposite,
 } from './term-fields.mts';
-import { term, withRange, type Term } from './term-views.mts';
+import type { Term } from '../../../../../../../shared/logic/typed/term-types.mts';
+import { foldTree } from '../../../../../../../shared/traversal.mts';
+import { term, withRange } from '../../../../../../../shared/logic/terms.mts';
 
-export type { Term } from './term-views.mts';
+export type { Term } from '../../../../../../../shared/logic/typed/term-types.mts';
 
 export type TermOptions = {
   readonly isBoolean?: (node: TSESTree.Node) => boolean;

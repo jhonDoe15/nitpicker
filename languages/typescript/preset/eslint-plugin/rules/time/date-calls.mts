@@ -8,7 +8,8 @@ import type { SourceContext } from '../analysis/constant-resolution.mts';
 import { isIdentifierNamed, isUndeclared, type SourceCode } from '../typed/node-views.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { propertyName } from './units/unit-nodes.mts';
-import { hasTypeInformation, initializer, variableOf, type Problem } from './time-views.mts';
+import { hasTypeInformation, initializer, type Problem } from './time-views.mts';
+import { variableOf } from '../../../libraries/module-bindings.mts';
 import {
   DATE_ONLY,
   LOCAL_DATE_METHODS,

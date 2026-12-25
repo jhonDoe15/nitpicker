@@ -2,10 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { eslintMessageWithHint } from '../../../typescript/adapters/hints/test-support/hint-input.mts';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
 import { typescriptApi } from '../../../typescript/adapters/typed/typescript-program.mts';
-import {
-  resolveHeadPolicy,
-  withHeadPolicyFile,
-} from '../../../typescript/adapters/dependency-graph/typed/head-policy-views.mts';
+import { withHeadPolicyFile, resolveHeadPolicy } from '../../../typescript/preset/head-policy.mts';
 
 const originalPolicy = process.env[HEAD_POLICY_ENV];
 const hintSource = typescriptApi().createSourceFile(

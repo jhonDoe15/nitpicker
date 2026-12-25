@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveLayoutFor } from '../../../preset/layout.mts';
-import { lazyTypeScriptApi } from '../../typed/lazy-typescript-api.mts';
+import { lazyTypeScriptApi } from '../../../typescript-api/lazy-typescript-api.mts';
 import { inMemory, type MemoryFiles } from '../test-support/memory-project.mts';
 import type { Planned } from '../typed/project-types.mts';
 import {

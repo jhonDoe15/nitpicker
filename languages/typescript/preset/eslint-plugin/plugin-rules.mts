@@ -5,10 +5,6 @@ import { conditionsHold } from './engine/engine-requests.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine/engine-rules.mts';
 import { ruleLoaders } from './rules.generated.mts';
 
-type Loaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;
-
-const loaders: Loaders = ruleLoaders;
-
 export function pluginRule(name: string, rule: unknown): [string, Rule.RuleModule] {
   if (!isRuleModule(rule)) {
     throw new TypeError(`The nitpicker rule ${name} is not an ESLint rule module.`);
@@ -31,7 +27,7 @@ export function pluginRule(name: string, rule: unknown): [string, Rule.RuleModul
 export async function ruleModulesNamed(names: readonly string[]): Promise<Record<string, unknown>> {
   const rules = await Promise.all(
     names.map(async (name) => {
-      const load = Object.hasOwn(loaders, name) ? loaders[name] : undefined;
+      const load = Object.hasOwn(ruleLoaders, name) ? ruleLoaders[name] : undefined;
       if (load === undefined) {
         throw new Error(`${name} is not a nitpicker rule`);
       }

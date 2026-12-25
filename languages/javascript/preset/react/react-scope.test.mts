@@ -5,10 +5,11 @@ import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { usePresetConfig } from '../../../typescript/preset/test-support/preset-config-import.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
-import { lintFixture } from '../../../typescript/preset/failure-messages/test-support/typed/lint-fixture.mts';
+import { lintFixture } from '../../../typescript/preset/failure-messages/test-support/harness.mts';
 import { reactSyntaxConfigFor } from '../../../typescript/preset/eslint-config/react/react-scope.mts';
 import { isReactProject } from '../../../typescript/preset/eslint-config/scope-support.mts';
 import { resolveLayout } from '../../../typescript/preset/layout.mts';
+
 const fixtureRoot = path.join(import.meta.dirname, '../fixtures/react-project');
 const layout = resolveLayout({}, [], { javascript: true });
 const { linterConfigFor } = usePresetConfig('javascript-react');

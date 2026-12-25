@@ -3,18 +3,18 @@ import { unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildOnceAsync } from '../../../../core/tooling/build-once/build-once-async.mts';
-import {
-  linkPolicyFile,
-  toolBinaryPath,
-  trackTemporaryPath,
-  untrackTemporaryPath,
-} from '../typed/tooling.mts';
+import { toolBinaryPath } from '../typed/tooling.mts';
 import {
   ARCHITECTURE_CONFIG,
   dependencyGraphTsconfig,
 } from '../../preset/dependency-graph/cruise.mts';
 import { readLayout } from '../../preset/head-policy.mts';
-import { revivedExpression as untypedRevivedExpression } from '../../preset/project-tools/config-values.mts';
+import { revivedExpression } from '../../preset/project-tools/config-values.mts';
+import { linkPolicyFile } from '../../../../core/tooling/policy-links.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../core/tooling/temporary-files.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 import { policyPath } from '../static-checks/policy/policy-path.mts';
@@ -74,7 +74,6 @@ type Cruise = {
 };
 
 const TOOL = 'dependency-cruiser';
-const revivedExpression: (value: unknown) => string = untypedRevivedExpression;
 
 const SUFFIX_BYTES = 6;
 const TSCONFIG_NAME = 'tsconfig.quality.json';

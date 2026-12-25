@@ -7,14 +7,14 @@ import { REACT_ENGINE_RULES } from './react-rules/react-engine-rules.mts';
 import { RUNTIME_ENGINE_RULES } from './runtime-rules.mts';
 import { jsonFacts, optionFacts, testRootOf } from './fact-builders.mts';
 import { productionModulePath } from '../test-isolation/production-source.mts';
-import { stylesheetSpecifier as untypedStylesheetSpecifier } from '../../layout.mts';
+import { stylesheetSpecifier } from '../../layout.mts';
 import { isBrowserTestModule } from '../rules/analysis/test-code-analysis.mts';
 import {
   isExemptPath,
   reachesProduction,
 } from '../rules/test-runtime/assertions/test-must-use-production-runtime.mts';
 import { vocabularyOf } from '../rules/runner-apis/runner-option.mts';
-import { readLayout } from '../rules/typed/policy-views.mts';
+import { readLayout } from '../../head-policy.mts';
 import path from 'node:path';
 import { featureOf } from '../rules/contracts/contract-infrastructure-type.mts';
 import { TEST_SOURCES } from './facts/test-sources-fact.mts';
@@ -27,8 +27,6 @@ import { VALUE_ENGINE_RULES } from './value-rules/value-engine-rules.mts';
 import { IDIOM_ENGINE_RULES } from './idiom-rules/idiom-engine-rules.mts';
 import { LOGIC_ENGINE_RULES } from './logic-rules/logic-engine-rules.mts';
 import { ATOMIC_UPDATES } from './logic-rules/atomic-updates.mts';
-
-const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
 
 const TYPED = { needs: 'types' } as const;
 const EFFECTS: EngineRule = { ...TYPED, ...TEST_SOURCES };

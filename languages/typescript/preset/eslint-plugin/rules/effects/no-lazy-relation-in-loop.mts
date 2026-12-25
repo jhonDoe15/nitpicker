@@ -12,7 +12,8 @@ import {
 } from '../loops/shapes/loop-shapes.mts';
 import { leavesItsLoops } from '../loops/shapes/leaving-calls.mts';
 import { typeServices, type Context } from '../security/security-values.mts';
-import { contains, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { contains } from '../analysis/ancestry/ancestry.mts';
 import { ASSERTION_WRAPPERS, unwrapOf } from '../typed/syntax-views.mts';
 import {
   helperRelation,

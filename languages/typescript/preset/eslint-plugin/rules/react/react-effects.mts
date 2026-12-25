@@ -6,14 +6,8 @@ import {
   type FunctionNode,
 } from '../typed/syntax-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
-import {
-  ancestorsOf,
-  nameOf,
-  nodeChildren,
-  nodesWithoutNested,
-  variableNamed,
-  type SourceCode,
-} from '../typed/node-views.mts';
+import { nameOf, nodeChildren, nodesWithoutNested, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf, variableNamed } from '../analysis/ancestry/ancestry.mts';
 
 export { calleeNameOf, isFunctionNode, type FunctionNode };
 export type EffectCallback = (TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression) & {

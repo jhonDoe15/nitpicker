@@ -1,10 +1,10 @@
 import type TypeScript from 'typescript';
-import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
-import { descendantsOf, parentOf, ts, withoutParentheses } from '../typed/typescript-views.mts';
+import { wordsOf } from '../../../../../../shared/naming/secret-words.mts';
+import { descendantsOf, ts, withoutParentheses } from '../typed/typescript-views.mts';
+import { parentOf } from '../../../../adapters/typed/typescript-program.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { chainEnd } from '../../../../../../shared/traversal.mts';
 
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 const INCLUDING = new Set(['including', 'include', 'includes', 'with']);
 const COLLECTION_NOUNS = new Set([
   'items',

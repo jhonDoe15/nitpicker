@@ -1,11 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { pathInside } from '../../../../../shared/filesystem.mts';
-import { projectFilePaths as untypedProjectFilePaths } from '../../../../../shared/project-files/project-files.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import { readFileHead } from '../../../../../shared/conventions/generated/generator-marker.mts';
 import { codeExtensionNames } from '../../layout.mts';
 import { PACKAGE_MANIFEST_PATH } from '../../../../../shared/patterns/file-patterns.mts';
-
-const projectFilePaths: (root: string) => string[] = untypedProjectFilePaths;
 
 const CODE_FILE = new RegExp(`\\.(?:${codeExtensionNames.join('|')})$`, 'u');
 const PLAYWRIGHT_PACKAGE = '"@playwright/test"';
