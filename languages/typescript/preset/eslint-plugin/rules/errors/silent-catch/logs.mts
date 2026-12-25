@@ -51,12 +51,19 @@ function effectClaims(search: Search, claim: Claim): Claim[] | undefined {
       : callClaims(search, effect);
   }
   if (effect.type === AST_NODE_TYPES.AssignmentExpression) {
-    return localVariable(search.sourceCode, effect.left, claim.within) === undefined ? undefined : [];
+    return localVariable(search.sourceCode, effect.left, claim.within) === undefined
+      ? undefined
+      : [];
   }
   return effect.type === AST_NODE_TYPES.UpdateExpression &&
     localVariable(search.sourceCode, effect.argument, claim.within) !== undefined
     ? []
     : undefined;
+}
+
+function converts(call: TSESTree.CallExpression): boolean {
+  const name = lastName(call.callee) ?? '';
+  return CONVERTER.test(name) || name === 'join' || name === 'trim';
 }
 
 function computingClaims(search: Search, claim: Claim): Claim[] | undefined {
@@ -65,9 +72,7 @@ function computingClaims(search: Search, claim: Claim): Claim[] | undefined {
     if (node.type !== AST_NODE_TYPES.CallExpression) {
       continue;
     }
-    const name = lastName(node.callee) ?? '';
-    const converts = CONVERTER.test(name) || name === 'join' || name === 'trim';
-    if (converts || collectsLocally(search.sourceCode, node, claim.within)) {
+    if (converts(node) || collectsLocally(search.sourceCode, node, claim.within)) {
       continue;
     }
     const found = callClaims(search, node);
@@ -108,6 +113,11 @@ function statementClaims(search: Search, claim: Claim): Claim[] | undefined {
   if (node.type === AST_NODE_TYPES.IfStatement) {
     return ifClaims(claim, node);
   }
+  return endingClaims(search, claim);
+}
+
+function endingClaims(search: Search, claim: Claim): Claim[] | undefined {
+  const { node } = claim;
   if (node.type === AST_NODE_TYPES.ReturnStatement) {
     return claim.helper !== undefined && node.argument === null ? [] : undefined;
   }

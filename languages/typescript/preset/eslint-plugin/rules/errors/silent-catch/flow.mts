@@ -145,9 +145,10 @@ function callStep(flow: Flow, call: TSESTree.CallExpression, value: TSESTree.Nod
   if (call.callee === value) {
     return TEXT_METHODS.has(memberName(value) ?? '') ? [call] : 'used';
   }
-  if (isLog(flow.sourceCode, call)) {
-    return [];
-  }
+  return isLog(flow.sourceCode, call) ? [] : argumentStep(flow, call);
+}
+
+function argumentStep(flow: Flow, call: TSESTree.CallExpression): Step {
   const name = lastName(call.callee);
   const formats = name !== undefined && !MONITORING.test(name) && insideLog(flow, call);
   if (formats || CONVERTER.test(name ?? '')) {
@@ -206,6 +207,13 @@ function patternStep(flow: Flow, pattern: TSESTree.Node): Step {
   });
 }
 
+function unaryStep(unary: TSESTree.UnaryExpression): Step {
+  if (unary.operator === 'void') {
+    return [];
+  }
+  return unary.parent.type === AST_NODE_TYPES.ExpressionStatement ? 'used' : [unary];
+}
+
 function stepFrom(flow: Flow, value: TSESTree.Node): Step {
   const { parent } = value;
   if (parent === undefined || parent.type === AST_NODE_TYPES.ExpressionStatement) {
@@ -215,10 +223,7 @@ function stepFrom(flow: Flow, value: TSESTree.Node): Step {
     return [parent];
   }
   if (parent.type === AST_NODE_TYPES.UnaryExpression) {
-    if (parent.operator === 'void') {
-      return [];
-    }
-    return parent.parent.type === AST_NODE_TYPES.ExpressionStatement ? 'used' : [parent];
+    return unaryStep(parent);
   }
   if (parent.type === AST_NODE_TYPES.BinaryExpression) {
     return isShapeOrText(parent) ? [parent] : 'used';

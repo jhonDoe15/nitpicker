@@ -57,20 +57,26 @@ function comparesShape(comparison: TSESTree.BinaryExpression): boolean {
   );
 }
 
+function shapeAnswer(outer: TSESTree.Node): boolean | undefined {
+  if (outer.type === AST_NODE_TYPES.MemberExpression) {
+    return SHAPE_MEMBERS.has(memberName(outer) ?? '');
+  }
+  if (outer.type === AST_NODE_TYPES.BinaryExpression) {
+    return comparesShape(outer);
+  }
+  const typed = outer.type === AST_NODE_TYPES.UnaryExpression && outer.operator === 'typeof';
+  return typed ? true : undefined;
+}
+
 function asksOnlyShape(value: TSESTree.Node, test: TSESTree.Node): boolean {
   let inner = value;
   for (const outer of ancestorsOf(value)) {
     if (inner === test) {
       return true;
     }
-    if (outer.type === AST_NODE_TYPES.MemberExpression) {
-      return SHAPE_MEMBERS.has(memberName(outer) ?? '');
-    }
-    if (outer.type === AST_NODE_TYPES.BinaryExpression) {
-      return comparesShape(outer);
-    }
-    if (outer.type === AST_NODE_TYPES.UnaryExpression && outer.operator === 'typeof') {
-      return true;
+    const answer = shapeAnswer(outer);
+    if (answer !== undefined) {
+      return answer;
     }
     if (!PASSED_ON.has(outer.type)) {
       return false;

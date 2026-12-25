@@ -334,6 +334,10 @@ export function parsesAfterAComputedCall(text: string): unknown {
 }
 
 export class Client {
+  static {
+    run();
+  }
+
   handler;
   #quiet = () => {};
   private report = (error: unknown) => logger.warn(error);
