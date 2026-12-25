@@ -567,7 +567,7 @@ It stays silent when:
 
 - one condition asks for what the other rules out, or the two compare one input with values or ranges;
 - one input is computed from the other, or a condition of one reads the other;
-- an `if` that asks for both and nothing else, or that compares whether each is given, returns or throws before;
+- an `if` that asks for both and nothing else, or that compares whether each is given, returns, throws, breaks or continues before;
   `invariant` or `assert` demands the same; or a branch around the object rules one out;
 - a union type written in the file types one of the two inputs `never` in each of its members;
 - a later spread asks for both, the key is set again after the two, or it is assigned later on the variable that holds
@@ -583,17 +583,18 @@ statements.
 
 `nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>` reads the TypeScript and JavaScript
 files and reports, at the key, a property or JSX attribute `k` that a later spread of `x` sets again. `x` is a variable
-or a path such as `this.options`, also as `x ?? {}`, and all of these hold:
+or a path such as `this.options`, also as `x ?? {}` or `x || {}`, and all of these hold:
 
 - The value of `k` is made from `x.k`, directly, through a variable or through `const { k } = x`: spread into an object
   or list with something else, joined by `+`, a template or a function named for merging (`merge..`, `compose..`,
-  `combine..`, `chain..`, `concat`, `join`, `extend`, `assign`, `cn`, `cx`, `clsx`, `classnames`, `twMerge`, `twJoin`);
-  changed by a method of it, `new Date`, `String` or `Number`; meant to win, as in `denied || x.disabled`; or a function
+  `combine..`, `chain..`, `deepMerge..`, `deepmerge..`, `concat`, `join`, `extend`, `assign`, `cn`, `cx`, `clsx`, `classnames`, `twMerge`, `twJoin`);
+  changed by a method of it, `new Date`, `String`, `Number`, `BigInt`, `parseInt` or `parseFloat`; meant to win, as in `denied || x.disabled`; or a function
   that calls `x.k` and does something else too, also one that is declared by name or kept by `useCallback`. What
   `useMemo` gives back is read the same way.
 - Neither `x` nor `x.k` is written or deleted between reading the value and the spread, also by `Object.assign`,
   `Reflect.set` or `Reflect.deleteProperty`.
 - `k` is not set again after the spread.
+- No still later spread is of something the value falls back from, which would set `k` as it was meant to be.
 
 A fallback such as `x.k ?? d` (also inside `String` or `Number`), a copy with nothing added (also `slice()` and
 `concat()`), `Boolean`, a function that only passes the call on and any other

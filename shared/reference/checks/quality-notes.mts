@@ -34,7 +34,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
   'overwritten-optional-spread': [
     'Two optional spreads in one object that set the same key to two halves of one condition, such as `...(from && { at: { gte: from } })` before `...(to && { at: { lte: to } })`.',
     'An object holds one value for each key, so when both are given the second replaces the first without an error, and the query answers with more than was asked for.',
-    'Put both halves into one value: `...((from || to) && { at: { ...(from && { gte: from }), ...(to && { lte: to }) } })`.',
+    'Put both halves into one value: `...((from || to) && { at: { ...(from && { gte: from }), ...(to && { lte: to }) } })`; two lists go into one `$and` or `AND` list, each as an item of its own.',
   ],
   'overwritten-merge': [
     'A key whose value is made from `options.key`, such as merged headers, followed by `...options` in the same object or element.',
