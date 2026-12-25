@@ -41,7 +41,11 @@ impl<'b> Flow<'_, 'b> {
         if walk.divided && way != Way::Big {
             return;
         }
-        let mut after = Walk::default();
+        if walk.probing {
+            self.up(walk, id);
+            return;
+        }
+        let mut after = Walk { probing: true, ..Walk::default() };
         self.up(&mut after, id);
         walk.add(way, span);
         if let Some(sink) = walk.sinks.last_mut() {

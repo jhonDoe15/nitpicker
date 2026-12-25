@@ -22,7 +22,7 @@ fn rows(parsed: &ParsedFile) -> BTreeMap<u32, String> {
     }
     let known = Known::of(parsed, &nodes);
     let values = Values { nodes: &nodes, known: &known };
-    let flow = Flow { nodes: &nodes, known: &known };
+    let flow = Flow::new(&nodes, &known);
     for product in product::all(&nodes, &values) {
         let value = values.product(&product);
         if value.is_silent() {

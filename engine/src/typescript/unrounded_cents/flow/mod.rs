@@ -14,6 +14,7 @@ use oxc_ast::ast::{AssignmentTarget, Expression};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{AssignmentOperator, BinaryOperator, UnaryOperator};
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 
 #[derive(PartialEq)]
@@ -39,6 +40,7 @@ pub struct Walk {
     pub sinks: Vec<Sink>,
     pub rounded: bool,
     divided: bool,
+    probing: bool,
     entered: HashMap<NodeId, NodeId>,
     given: HashSet<NodeId>,
     seen: HashSet<NodeId>,
@@ -52,17 +54,31 @@ impl Walk {
     }
 }
 
+const PRODUCT_STEPS: usize = 20_000;
+const FILE_STEPS: usize = 1_000_000;
+
 pub struct Flow<'n, 'b> {
     pub nodes: &'n Nodes<'b>,
     pub known: &'n Known,
+    steps: Cell<usize>,
+    spent: Cell<usize>,
 }
 
 fn is_zero(expression: &Expression) -> bool {
     matches!(expression.without_parentheses(), Expression::NumericLiteral(number) if number.value == 0.0)
 }
 
-impl<'b> Flow<'_, 'b> {
+impl<'n, 'b> Flow<'n, 'b> {
+    pub fn new(nodes: &'n Nodes<'b>, known: &'n Known) -> Self {
+        Flow { nodes, known, steps: Cell::new(0), spent: Cell::new(0) }
+    }
+
+    fn is_spent(&self) -> bool {
+        self.steps.get() > PRODUCT_STEPS || self.spent.get() > FILE_STEPS
+    }
+
     pub fn sinks(&self, product: &Product<'b>) -> Vec<Sink> {
+        self.steps.set(0);
         let mut walk = Walk::default();
         match product.in_place {
             Some(AssignmentTarget::AssignmentTargetIdentifier(target)) => {
@@ -72,6 +88,9 @@ impl<'b> Flow<'_, 'b> {
             }
             Some(target) => self.assigned(&mut walk, product.id, target),
             None => self.up(&mut walk, product.id),
+        }
+        if self.is_spent() {
+            return Vec::new();
         }
         walk.sinks
     }
@@ -122,7 +141,9 @@ impl<'b> Flow<'_, 'b> {
     }
 
     pub fn up(&self, walk: &mut Walk, id: NodeId) {
-        if walk.seen.insert(id) {
+        self.steps.set(self.steps.get() + 1);
+        self.spent.set(self.spent.get() + 1);
+        if !self.is_spent() && walk.seen.insert(id) {
             self.parent(walk, id);
         }
     }

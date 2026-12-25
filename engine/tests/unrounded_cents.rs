@@ -124,3 +124,18 @@ fn a_value_multiplied_in_place_is_answered_with_an_assignment() {
                 return stripe.paymentIntents.create({ amount, currency: 'usd' }); }";
     assert_eq!(fix("place", code), "`amount = Math.round(amount * 100)`.");
 }
+
+#[test]
+fn a_value_that_is_cut_and_used_twice_at_every_step_is_followed_in_time() {
+    let mut values = String::from("export const pay = (price: number) => {\n  const v0 = price * 100;\n");
+    let mut calls = String::from("const f0 = (price: number) => price * 100;\n");
+    for step in 1..=30 {
+        let last = step - 1;
+        values.push_str(&format!("  const v{step} = Math.floor(v{last}) + Math.ceil(v{last});\n"));
+        calls.push_str(&format!("const f{step} = (p: number) => Math.floor(f{last}(p)) + Math.floor(f{last}(p + 1));\n"));
+    }
+    values.push_str("  return v30;\n};\n");
+    let marked = values.replacen("Math.floor(v0)", "«Math.floor(v0)»", 1);
+    let cases = format!("=== values\n--- src/pay.ts\n{marked}=== calls\n--- src/pay.ts\n{calls}");
+    marked_cases::assert_cases(COMMAND, "cut_twice", &cases);
+}
