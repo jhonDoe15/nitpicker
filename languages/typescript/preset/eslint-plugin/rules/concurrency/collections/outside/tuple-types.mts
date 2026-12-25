@@ -31,8 +31,7 @@ function tupleStep(stated: Stated): Step<Stated> {
   if (node.type === AST_NODE_TYPES.TSTypeOperator) {
     const { operator, typeAnnotation } = node;
     return (
-      operator === 'readonly' &&
-      typeAnnotation !== undefined && [{ module, node: typeAnnotation }]
+      operator === 'readonly' && typeAnnotation !== undefined && [{ module, node: typeAnnotation }]
     );
   }
   return aliased(stated);
@@ -42,7 +41,5 @@ export function isTuple(context: Context, target: TSESTree.Node): boolean {
   const name =
     target.type === AST_NODE_TYPES.Identifier ? soleDefinition(context, target)?.name : undefined;
   const node = name && annotationOf(name);
-  return (
-    node !== undefined && everyStep<Stated>({ module: context, node }, MAX_STEPS, tupleStep)
-  );
+  return node !== undefined && everyStep<Stated>({ module: context, node }, MAX_STEPS, tupleStep);
 }

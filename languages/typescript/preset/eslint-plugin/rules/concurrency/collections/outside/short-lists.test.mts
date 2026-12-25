@@ -120,7 +120,9 @@ function imported(statement: string, list: string): string {
 
 const tester = typescriptRuleTester();
 
-afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(ROOT, { recursive: true, force: true });
+});
 
 tester.run('unbounded-fan-out short lists', rule, {
   valid: SILENT,

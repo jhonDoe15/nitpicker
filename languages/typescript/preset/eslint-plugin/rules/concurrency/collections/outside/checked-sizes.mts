@@ -19,23 +19,27 @@ type TextOf = (node: TSESTree.Node) => string;
 type List = { readonly text: string; readonly root: TSESTree.Node };
 
 function listOf(collection: TSESTree.Node): TSESTree.Node {
-  let node = skipped(collection);
-  while (
-    node.type === AST_NODE_TYPES.CallExpression &&
-    node.callee.type === AST_NODE_TYPES.MemberExpression &&
-    SAME_OR_FEWER.has(memberName(node.callee))
-  ) {
-    node = skipped(node.callee.object);
+  const chain = [skipped(collection)];
+  for (const node of chain) {
+    if (
+      node.type === AST_NODE_TYPES.CallExpression &&
+      node.callee.type === AST_NODE_TYPES.MemberExpression &&
+      SAME_OR_FEWER.has(memberName(node.callee))
+    ) {
+      chain.push(skipped(node.callee.object));
+    }
   }
-  return node;
+  return chain.at(-1) ?? collection;
 }
 
 function rootOf(node: TSESTree.Node): TSESTree.Node {
-  let root = node;
-  while (root.type === AST_NODE_TYPES.MemberExpression) {
-    root = root.object;
+  const chain = [node];
+  for (const current of chain) {
+    if (current.type === AST_NODE_TYPES.MemberExpression) {
+      chain.push(current.object);
+    }
   }
-  return root;
+  return chain.at(-1) ?? node;
 }
 
 function declarationName(context: Context, node: TSESTree.Node): TSESTree.Node | undefined {
@@ -62,11 +66,13 @@ function comparesLength(context: Context, test: TSESTree.Node, list: List): bool
 }
 
 function limits(context: Context, test: TSESTree.Node, list: List): boolean {
-  if (test.type === AST_NODE_TYPES.LogicalExpression) {
-    const { left, operator, right } = test;
-    return operator === '||' && [left, right].some((side) => limits(context, side, list));
+  const sides = [test];
+  for (const side of sides) {
+    if (side.type === AST_NODE_TYPES.LogicalExpression && side.operator === '||') {
+      sides.push(side.left, side.right);
+    }
   }
-  return comparesLength(context, test, list);
+  return sides.some((side) => comparesLength(context, side, list));
 }
 
 function isSmall(most: TSESTree.Node): boolean {
@@ -98,19 +104,20 @@ function writes(node: TSESTree.Node, list: List, textOf: TextOf): boolean {
 function statementsBefore(node: TSESTree.Node): TSESTree.Node[] {
   const { parent } = node;
   return parent?.type === AST_NODE_TYPES.BlockStatement || parent?.type === AST_NODE_TYPES.Program
-    ? parent.body.slice(0, parent.body.indexOf(node as TSESTree.Statement))
+    ? parent.body.slice(
+        0,
+        parent.body.findIndex((statement) => statement === node),
+      )
     : [];
 }
 
 function earlier(at: TSESTree.Node): TSESTree.Node[] {
-  const found: TSESTree.Node[] = [];
-  for (const node of [at, ...ancestorsOf(at)]) {
-    if (isFunctionNode(node)) {
-      break;
-    }
-    found.unshift(...statementsBefore(node));
-  }
-  return found;
+  const chain = [at, ...ancestorsOf(at)];
+  const end = chain.findIndex((node) => isFunctionNode(node));
+  return chain
+    .slice(0, end < 0 ? chain.length : end)
+    .reverse()
+    .flatMap(statementsBefore);
 }
 
 export function isCheckedSize(
@@ -118,7 +125,9 @@ export function isCheckedSize(
   collection: TSESTree.Node,
   at: TSESTree.Node,
 ): boolean {
-  const textOf: TextOf = (node) => context.sourceCode.getText(node);
+  function textOf(part: TSESTree.Node): string {
+    return context.sourceCode.getText(part);
+  }
   const node = listOf(collection);
   const list: List = { text: textOf(node), root: rootOf(node) };
   const before = earlier(at);

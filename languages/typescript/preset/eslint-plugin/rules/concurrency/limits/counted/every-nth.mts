@@ -20,16 +20,24 @@ function counts(node: TSESTree.Node, name: string): boolean {
   );
 }
 
-function isCounter(node: TSESTree.Node, { list, statement }: Loop): boolean {
-  if (node.type === AST_NODE_TYPES.BinaryExpression) {
-    return node.operator === '+' && isCounter(node.left, { list, statement });
+function added(node: TSESTree.Node): TSESTree.Node {
+  const terms = [node];
+  for (const term of terms) {
+    if (term.type === AST_NODE_TYPES.BinaryExpression && term.operator === '+') {
+      terms.push(term.left);
+    }
   }
-  if (node.type === AST_NODE_TYPES.MemberExpression) {
-    return memberName(node) === 'length' && isIdentifierNamed(node.object, list);
+  return terms.at(-1) ?? node;
+}
+
+function isCounter(node: TSESTree.Node, { list, statement }: Loop): boolean {
+  const counter = added(node);
+  if (counter.type === AST_NODE_TYPES.MemberExpression) {
+    return memberName(counter) === 'length' && isIdentifierNamed(counter.object, list);
   }
   return (
-    node.type === AST_NODE_TYPES.Identifier &&
-    [...depthFirst(statement, nodeChildren)].some((part) => counts(part, node.name))
+    counter.type === AST_NODE_TYPES.Identifier &&
+    [...depthFirst(statement, nodeChildren)].some((part) => counts(part, counter.name))
   );
 }
 
