@@ -6,6 +6,7 @@ pub mod derived;
 mod divide;
 mod literal;
 mod ranged;
+pub mod repeated;
 
 use super::{Arith, Bool, Compare, Refusal};
 use crate::solver::formula::encode::Encoding;
@@ -13,6 +14,7 @@ use crate::typescript::rules::logic_terms::Term;
 pub use derived::Derived;
 use num_bigint::BigInt;
 use ranged::{Ranged, choice, constant, difference, product, sum};
+use repeated::Operation;
 use std::rc::Rc;
 
 const LEAST_COMPARED_BITS: u32 = 32;
@@ -267,12 +269,21 @@ pub fn vector_of(
     }
     let all: Vec<&Vector> = operands.iter().flatten().collect();
     let first = all.first().ok_or(Refusal::MissingOperand)?;
-    Ok(Some(match node.kind {
+    if let Some(kept) = encoding
+        .operations
+        .iter()
+        .find_map(|operation| operation.result_for(node, width, &all))
+    {
+        return Ok(Some(kept));
+    }
+    let made = match node.kind {
         "binary" => binary(encoding, node, first, all.get(1).ok_or(Refusal::MissingOperand)?, width)?,
         "unary" => unary(encoding, node.value(), first, width),
         "cast" => wrapped(encoding, &first.ranged(), width),
         _ => absolute(encoding, first, width),
-    }))
+    };
+    encoding.operations.push(Operation::new(node, width, &all, &made));
+    Ok(Some(made))
 }
 
 fn common(encoding: &mut Encoding, left: &Vector, right: &Vector) -> (Rc<Arith>, Rc<Arith>) {
