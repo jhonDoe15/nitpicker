@@ -1,0 +1,413 @@
+== one client, then pages without an end
+pub struct Api;
+impl Api {
+    pub async fn all(&self) -> reqwest::Result<()> {
+        let client = reqwest::Client::new();
+        for page in 1.. {
+            if client.get(url(page)).send().await?.content_length() == Some(0) {
+                break;
+            }
+        }
+        Ok(())
+    }
+}
+== a helper returns the client and the method loops with it
+pub struct Api { base: String }
+impl Api {
+    fn client(&self) -> reqwest::Client {
+        reqwest::Client::builder().user_agent("shop").build().unwrap_or_default()
+    }
+    pub async fn all(&self, ids: &[u64]) -> reqwest::Result<()> {
+        let client = self.client();
+        for id in ids {
+            client.get(format!("{}/{id}", self.base)).send().await?;
+        }
+        Ok(())
+    }
+}
+== a client lent to a function that loops
+pub struct Api;
+impl Api {
+    pub async fn all(&self, ids: &[u64]) -> reqwest::Result<()> {
+        let client = reqwest::Client::new();
+        fetch_each(&client, ids).await
+    }
+}
+async fn fetch_each(client: &reqwest::Client, ids: &[u64]) -> reqwest::Result<()> {
+    for id in ids {
+        client.get(url(*id)).send().await?;
+    }
+    Ok(())
+}
+== waiting until the server answers
+use std::time::{Duration, Instant};
+pub async fn wait(url: &str, limit: Duration) -> bool {
+    let start = Instant::now();
+    while start.elapsed() < limit {
+        if reqwest::Client::new().get(url).send().await.is_ok() {
+            return true;
+        }
+        tokio::time::sleep(PAUSE).await;
+    }
+    false
+}
+== a pass that sends and then returns
+pub async fn first(urls: &[String]) -> Option<reqwest::Result<reqwest::Response>> {
+    for url in urls {
+        if usable(url) {
+            let answer = reqwest::Client::new().get(url).send().await;
+            return Some(answer);
+        }
+    }
+    None
+}
+== a command derived in another file
+use crate::cli::Publish;
+impl Publish {
+    pub async fn run(&self) -> anyhow::Result<()> {
+        reqwest::Client::new().post(&self.url).send().await?;
+        Ok(())
+    }
+}
+@@ src/cli.rs
+use clap::Args;
+#[derive(Args)]
+pub struct Publish { pub url: String }
+@@ src/lib.rs
+mod a;
+mod cli;
+== a structopt command
+use structopt::StructOpt;
+#[derive(StructOpt)]
+pub struct Publish { url: String }
+impl Publish {
+    pub async fn run(&self) -> anyhow::Result<()> {
+        reqwest::Client::new().post(&self.url).send().await?;
+        Ok(())
+    }
+}
+== a command that takes the arguments of clap
+pub struct Publish;
+impl Publish {
+    pub async fn execute(&self, matches: &clap::ArgMatches) -> anyhow::Result<()> {
+        reqwest::Client::new().post(url_of(matches)).send().await?;
+        Ok(())
+    }
+}
+== headers filled by a helper
+pub struct Api { base: String }
+impl Api {
+    pub async fn user(&self, token: &str) -> anyhow::Result<String> {
+        let mut headers = reqwest::header::HeaderMap::new();
+        sign(&mut headers, token)?;
+        let client = reqwest::Client::builder().default_headers(headers).build()?;
+        Ok(client.get(&self.base).send().await?.text().await?)
+    }
+}
+== a method that only the start of the program calls
+pub struct Setup { url: String }
+impl Setup {
+    pub async fn schema(&self) -> reqwest::Result<String> {
+        reqwest::Client::new().get(&self.url).send().await?.text().await
+    }
+}
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let setup = Setup { url: url() };
+    setup.schema().await?;
+    Ok(())
+}
+== a method that only a sign-in calls
+pub struct Auth { url: String }
+impl Auth {
+    async fn keys(&self) -> reqwest::Result<String> {
+        reqwest::Client::new().get(&self.url).send().await?.text().await
+    }
+    pub async fn sign_in(&self) -> reqwest::Result<String> {
+        self.keys().await
+    }
+}
+== a method that a loop also calls
+pub struct Setup { url: String }
+impl Setup {
+    pub async fn schema(&self) -> reqwest::Result<String> {
+        reqwest::Client::new().get(&self.url).send().await?.text().await //~
+    }
+}
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let setup = Setup { url: url() };
+    setup.schema().await?;
+    for _ in requests() {
+        setup.schema().await?;
+    }
+    Ok(())
+}
+== a method that an ordinary function calls
+pub struct Mail { url: String }
+impl Mail {
+    pub async fn send(&self) -> reqwest::Result<()> {
+        reqwest::Client::new().post(&self.url).send().await?; //~
+        Ok(())
+    }
+}
+pub async fn notify(mail: &Mail) {
+    let _ = mail.send().await;
+}
+== a closure given to a route
+use axum::{Router, routing::get};
+pub fn router() -> Router {
+    Router::new().route("/ping", get(|| async { reqwest::get(URL).await.is_ok().to_string() })) //~
+}
+== a fallback handler
+use axum::Router;
+async fn proxy() -> String {
+    reqwest::get(URL).await.unwrap().text().await.unwrap() //~
+}
+pub fn router() -> Router {
+    Router::new().fallback(proxy)
+}
+== a loop that sleeps for minutes
+use std::time::Duration;
+async fn refresh(url: &str) -> R {
+    reqwest::Client::new().get(url).send().await
+}
+pub async fn keep(url: String) {
+    loop {
+        refresh(&url).await;
+        tokio::time::sleep(Duration::from_secs(60 * 5)).await;
+    }
+}
+== a loop that sleeps for a day written as a constant
+use std::time::Duration;
+const EVERY: Duration = Duration::from_secs(86_400);
+pub async fn keep(url: String) {
+    loop {
+        reqwest::Client::new().get(&url).send().await;
+        tokio::time::sleep(EVERY).await;
+    }
+}
+== a loop that ticks at an interval passed in
+use std::time::Duration;
+pub async fn keep(url: String, period: Duration) {
+    let mut ticker = tokio::time::interval(period);
+    loop {
+        ticker.tick().await;
+        reqwest::Client::new().get(&url).send().await;
+    }
+}
+== a loop that sleeps a short while
+use std::time::Duration;
+pub async fn keep(url: String) {
+    loop {
+        reqwest::Client::new().get(&url).send().await; //~
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+}
+== a loop that sleeps long only after a failure
+use std::time::Duration;
+pub async fn keep(urls: Receiver<String>) {
+    loop {
+        let url = urls.recv().await;
+        if reqwest::Client::new().get(&url).send().await.is_err() { //~
+            tokio::time::sleep(Duration::from_secs(600)).await;
+        }
+    }
+}
+== a client built only when the cache misses
+use std::collections::HashMap;
+pub struct Keys { cache: HashMap<String, String> }
+impl Keys {
+    pub async fn fetch(&mut self, id: &str) -> reqwest::Result<String> {
+        if let Some(known) = self.cache.get(id) {
+            return Ok(known.clone());
+        }
+        let key = reqwest::Client::new().get(id).send().await?.text().await?;
+        self.cache.insert(id.to_string(), key.clone());
+        Ok(key)
+    }
+}
+== a method that returns early for another reason
+pub struct Keys { url: String }
+impl Keys {
+    pub async fn fetch(&self, id: Option<&str>) -> reqwest::Result<()> {
+        if let Some(id) = id.filter(|id| id.is_empty()) {
+            return Ok(());
+        }
+        reqwest::Client::new().get(&self.url).send().await?; //~
+        Ok(())
+    }
+}
+== a crate that only holds test tools
+
+@@ testing/src/b.rs
+pub async fn probe(urls: &[String]) {
+    for url in urls {
+        reqwest::Client::new().get(url).send().await;
+    }
+}
+== a token fetched only when the stored one has run out
+use std::time::Instant;
+pub struct Auth { token: Option<String>, expires_at: Instant }
+impl Auth {
+    pub async fn token(&mut self) -> reqwest::Result<String> {
+        if let Some(token) = &self.token {
+            if Instant::now() < self.expires_at {
+                return Ok(token.clone());
+            }
+        }
+        let token = reqwest::Client::new().post(URL).send().await?.text().await?;
+        self.token = Some(token.clone());
+        Ok(token)
+    }
+}
+== a request refused when the input has run out
+pub struct Api { expired: bool }
+impl Api {
+    pub async fn call(&self) -> anyhow::Result<()> {
+        if self.expired {
+            return Err(anyhow::anyhow!("expired"));
+        }
+        reqwest::Client::new().get(URL).send().await?; //~
+        Ok(())
+    }
+}
+== a loop that waits for the user to type
+pub async fn chat(url: &str) -> anyhow::Result<()> {
+    loop {
+        let mut line = String::new();
+        std::io::stdin().read_line(&mut line)?;
+        reqwest::Client::new().post(url).body(line).send().await?;
+    }
+}
+== a loop that waits for a prompt to be answered
+pub async fn chat(url: &str, mut editor: Editor) -> anyhow::Result<()> {
+    while let Ok(line) = editor.readline("> ") {
+        reqwest::Client::new().post(url).body(line).send().await?;
+    }
+    Ok(())
+}
+== a module declared for tests only
+#[cfg(test)]
+mod probe;
+@@ src/a/probe.rs
+pub async fn probe(urls: &[String]) {
+    for url in urls {
+        reqwest::Client::new().get(url).send().await;
+    }
+}
+== a module declared for every build
+mod probe;
+@@ src/a/probe.rs
+pub async fn probe(urls: &[String]) {
+    for url in urls {
+        reqwest::Client::new().get(url).send().await; //~
+    }
+}
+== a function that only a sign in method calls
+pub struct App { url: String }
+impl App {
+    pub async fn sign_in(&self) {
+        fetch_token(&self.url).await;
+    }
+}
+async fn fetch_token(url: &str) {
+    reqwest::Client::new().post(url).send().await;
+}
+== a function that only a download method calls
+pub struct App;
+pub struct Tool;
+impl App {
+    pub async fn download_tools(&self) {
+        Tool::fetch().await;
+    }
+}
+impl Tool {
+    async fn fetch() {
+        reqwest::Client::new().get(URL).send().await;
+    }
+}
+== a loop that waits for as long as the check says
+use std::time::Duration;
+async fn check_for_update() -> Duration {
+    match reqwest::Client::new().get(URL).send().await {
+        Ok(_) => Duration::from_secs(24 * 60 * 60),
+        Err(_) => Duration::from_secs(7 * 24 * 60 * 60),
+    }
+}
+pub async fn watch() {
+    loop {
+        let wait = check_for_update().await;
+        tokio::time::sleep(wait).await;
+    }
+}
+== a loop that waits for a short time the check says
+use std::time::Duration;
+async fn poll() -> Duration {
+    reqwest::Client::new().get(URL).send().await; //~
+    Duration::from_secs(2)
+}
+pub async fn watch() {
+    loop {
+        let wait = poll().await;
+        tokio::time::sleep(wait).await;
+    }
+}
+== a shutdown handler
+pub struct Agent { url: String }
+impl Agent {
+    pub async fn on_shutdown(&self) {
+        reqwest::Client::new().post(&self.url).send().await;
+    }
+}
+== a loop around select with an hourly tick
+use std::time::Duration;
+pub async fn report(url: String, mut stop: Receiver<()>) {
+    let mut hourly = tokio::time::interval(Duration::from_secs(3600));
+    loop {
+        tokio::select! {
+            _ = hourly.tick() => {}
+            _ = stop.recv() => break,
+        }
+        reqwest::Client::new().post(&url).send().await;
+    }
+}
+== a loop around select with a branch that brings work
+use std::time::Duration;
+pub async fn report(url: String, mut events: Receiver<()>) {
+    let mut hourly = tokio::time::interval(Duration::from_secs(3600));
+    loop {
+        tokio::select! {
+            _ = hourly.tick() => {}
+            _ = events.recv() => {}
+        }
+        reqwest::Client::new().post(&url).send().await; //~
+    }
+}
+== a valid token checked in a block of its own
+use std::time::Instant;
+pub struct Auth { state: Mutex<Option<Token>> }
+impl Auth {
+    pub async fn token(&self) -> reqwest::Result<String> {
+        {
+            let held = self.state.lock().await;
+            if let Some(token) = held.as_ref() {
+                if token.expires_at > Instant::now() {
+                    return Ok(token.value.clone());
+                }
+            }
+        }
+        reqwest::Client::new().post(URL).send().await?.text().await
+    }
+}
+== an input checked before the request
+pub struct Api;
+impl Api {
+    pub async fn show(&self, id: &str) -> anyhow::Result<()> {
+        if !is_valid(id) {
+            return Ok(());
+        }
+        reqwest::Client::new().get(id).send().await?; //~
+        Ok(())
+    }
+}

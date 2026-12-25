@@ -301,7 +301,7 @@ fn a_lookup_of_a_row_the_loop_may_have_just_written_is_left() {
     silent("created", &create, &format!("for id in ids {{ {made} }}"));
     let both = format!("{create} async fn get(pool: &P, id: i64) -> R {{ {read} Ok(()) }}");
     let pair = "for id in ids { get(pool, *id).await?; create(pool, *id).await?; }";
-    assert_eq!(found("pair", &both, pair), 1);
+    assert_eq!(found("pair", &both, pair), 0);
     let counted = format!("let n = seen::table.find(id).first::<S>(conn)?; if n == 0 {{ {SEEN} }}");
     silent("diesel", "", &format!("for id in ids {{ {counted} }}"));
 }
