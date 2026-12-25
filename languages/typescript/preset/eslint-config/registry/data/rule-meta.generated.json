@@ -4460,8 +4460,7 @@
             "messages": {
               "sharedMock": "`{{name}}` is shared by {{tests}} tests and keeps its calls between them, so `{{form}}` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => { {{reset}}; })`, or `clearMocks: true` in the runner config), or create the mock inside the test."
             }
-          },
-          "fields": { "defaultOptions": [] }
+          }
         },
         "no-uncleared-timeout": {
           "file": "rules/lifecycles/timers/no-uncleared-timeout.mjs",

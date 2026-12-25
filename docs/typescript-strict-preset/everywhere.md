@@ -468,10 +468,13 @@ values] of part)` or `part.forEach((values, key) => ...)`) of a loop over severa
   those conditions cannot be seen in the file or its types:
   - the list is an array by its type, not a tuple or a list written out in the code, and has no holes where that matters;
   - the callbacks are written in the call or in the same file, write nothing and call only functions whose code is
-    visible or known. A callback that would run fewer times cannot throw either (no `!`, no property of `list[0]`);
+    visible or known. A callback that would run fewer times cannot throw either (no `!`, no property of `list[0]`, also
+    not through another name, a field or `field!: T`), and reads no getter;
   - the second callback does not read the index or the list, and is no type guard where `find` would lose the type;
   - the wanted value cannot be `NaN` or `undefined` where the forms differ on it, and a key is a string;
-  - the object is plain data by its type: not a class, a list, a function, an error or `any`;
+  - the object is plain data by its type: not a class, a list, a function, an error, `{}`, `process.env` or `any`;
+  - what only another file does is not seen: a missing element, a list with holes or a key hidden with
+    `Object.defineProperty` that comes from there under a type that does not say so;
   - the project's `lib` has the method of the shorter form (`findLast` needs ES2023, `Object.hasOwn` ES2022).
 - TypeScript and JavaScript have no map collector that fails on an `undefined` or `null` value (the Java
   `pmd/NullMapValue` rule for `Collectors.toMap`): `Object.fromEntries` and `Map` accept both, so no rule covers it.

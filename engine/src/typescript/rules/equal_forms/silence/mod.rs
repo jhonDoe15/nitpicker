@@ -4,10 +4,12 @@
 mod calls;
 mod kinds;
 mod members;
+mod missing;
 
 use super::Facts;
 use super::conditions::{Callback, callback_of, is_plain_object, result_of};
 use crate::typescript::rules::support::view::Node;
+pub use missing::hides_missing;
 
 /// How many functions of the file a callback is followed through.
 const HOPS: u8 = 3;
@@ -97,7 +99,7 @@ impl<'a> Reader<'a> {
                 || (self.is_primitive(left) && self.is_primitive(right));
         }
         if operator == "in" {
-            return self.is_primitive(left) && is_plain_object(self.facts, right);
+            return self.is_primitive(left) && self.is_there(right) && is_plain_object(self.facts, right);
         }
         ARITHMETIC.contains(&operator)
             && ((self.is_number(left) && self.is_number(right)) || (self.is_text(left) && self.is_text(right)))

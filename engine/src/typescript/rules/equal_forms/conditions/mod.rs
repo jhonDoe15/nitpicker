@@ -3,6 +3,7 @@
 mod callbacks;
 mod library;
 mod lists;
+mod objects;
 mod values;
 
 use super::Facts;
@@ -13,8 +14,8 @@ use crate::typescript::rules::support::view::Node;
 pub use callbacks::{Callback, callback_of, declared_function, result_of};
 pub use library::is_map_or_set;
 pub use lists::is_array;
+pub use objects::{has_getter, is_field, is_plain_object, is_promised_field};
 use serde::Deserialize;
-pub use values::is_plain_object;
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "kebab-case")]
@@ -28,7 +29,8 @@ pub enum Condition {
     PlainObject,
     /// A string by its type.
     String,
-    /// No holes: no element type with `undefined`, and nothing in the file that makes a hole.
+    /// No holes: no element type with `undefined`, and nothing in the file that makes a hole in it or in a field of
+    /// its name.
     Dense,
     /// Not a list written out in the code.
     NotShort,
@@ -66,8 +68,8 @@ fn is_met(facts: Facts, condition: Condition, whole: Node, part: Node) -> bool {
         Condition::ElementOnly => callbacks::takes_element_only(facts, part),
         Condition::ReadsOnce => callbacks::reads_once(facts, part),
         Condition::NoNarrowing => callbacks::is_no_guard(facts, part),
-        Condition::NotNan => values::is_never(facts, part, values::NAN),
-        Condition::NotUndefined => values::is_never(facts, part, values::UNDEFINED),
+        Condition::NotNan => values::is_never_nan(facts, part),
+        Condition::NotUndefined => values::is_never_undefined(facts, part),
     }
 }
 

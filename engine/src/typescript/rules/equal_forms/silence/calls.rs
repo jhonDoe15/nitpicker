@@ -1,6 +1,7 @@
 //! Calls that run no code of others: reading methods of strings, lists, maps and sets, a few globals, and functions
 //! of the same file whose one expression is silent itself.
 use super::Reader;
+use super::missing::hides_missing;
 use crate::typescript::rules::equal_forms::conditions::{declared_function, is_array, is_map_or_set, is_plain_object};
 use crate::typescript::rules::repeated_runs::{is_function, member_name};
 use crate::typescript::rules::repeated_work::is_global;
@@ -49,7 +50,7 @@ impl<'a> Reader<'a> {
     fn asks_own_key(&self, arguments: &[Node<'a>]) -> bool {
         let [object, key] = arguments else { return false };
         let has_key = self.reads(*key) && self.is_primitive(*key);
-        has_key && self.reads(*object) && is_plain_object(self.facts, *object)
+        has_key && self.is_there(*object) && is_plain_object(self.facts, *object)
     }
 
     /// `/text/.test(value)` on a pattern written in place, without a flag that makes it remember its position.
@@ -93,7 +94,8 @@ impl<'a> Reader<'a> {
     fn follows(&self, callee: Node<'a>, arguments: &[Node<'a>]) -> bool {
         let Some(function) = declared_function(self.facts, callee).filter(|_| self.hops > 0) else { return false };
         let inner = Reader { hops: self.hops - 1, ..*self };
-        let given = |argument: Node<'a>| self.reads(argument) && (self.may_throw || !self.can_be_missing(argument));
+        let given =
+            |argument: Node<'a>| self.reads(argument) && (self.may_throw || !hides_missing(self.facts, argument));
         arguments.iter().all(|argument| given(*argument)) && inner.runs_silently(function)
     }
 

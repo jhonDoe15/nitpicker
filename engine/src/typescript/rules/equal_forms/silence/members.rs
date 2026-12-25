@@ -1,28 +1,12 @@
 //! Property reads and parameters that run no code and find an object where they expect one.
 use super::Reader;
-use crate::typescript::rules::equal_forms::conditions::is_plain_object;
-use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::equal_forms::conditions::{has_getter, is_field, is_plain_object};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::types::server::Type;
-use crate::typescript::types::tables::{symbol_flags, type_flags};
+use crate::typescript::types::tables::type_flags;
 
 const MISSING: u32 = type_flags::UNDEFINED | type_flags::NULL | type_flags::VOID;
 const OPEN: u32 = type_flags::ANY | type_flags::UNKNOWN | type_flags::NEVER;
-
-/// `a[b]`, whose type leaves out that the element can be missing, an assertion, or a call of a plain function, which
-/// can hand either of them on.
-fn hides_missing(node: Node) -> bool {
-    match node.kind() {
-        "MemberExpression" => node.flag("computed"),
-        "CallExpression" => node.node("callee").is_some_and(|callee| callee.is("Identifier")),
-        kind => matches!(kind, "TSNonNullExpression" | "TSAsExpression" | "TSTypeAssertion"),
-    }
-}
-
-fn is_optional_chain(node: Node) -> bool {
-    std::iter::successors(Some(node), |current| current.node("object").or_else(|| current.node("callee")))
-        .any(|link| link.flag("optional"))
-}
 
 impl<'a> Reader<'a> {
     /// The types of the object a property is read from, unless one of them is unknown or can be missing.
@@ -36,45 +20,15 @@ impl<'a> Reader<'a> {
         (!kinds.is_empty() && kinds.iter().all(|kind| kind.flags & (MISSING | OPEN) == 0)).then_some(kinds)
     }
 
-    /// Whether the type of an object hides that it can be missing: an element read, what a function of the file gives
-    /// back, or a name that was given such a value.
-    pub(super) fn can_be_missing(&self, object: Node<'a>) -> bool {
-        if hides_missing(object) {
-            return true;
-        }
-        let Some(symbol) = variable_of(self.facts.scopes, object).filter(|_| object.is("Identifier")) else {
-            return false;
-        };
-        let started = self.facts.scopes.defs(symbol).iter().any(|definition| {
-            let picked =
-                definition.name.parent().is_some_and(|parent| parent.is("ArrayPattern") || parent.flag("computed"));
-            picked || definition.node.node("init").is_some_and(hides_missing)
-        });
-        started
-            || self.facts.scopes.references(symbol).iter().filter(|reference| reference.write).any(|reference| {
-                let assignment = reference.identifier.parent().filter(|parent| parent.is("AssignmentExpression"));
-                assignment.and_then(|assignment| assignment.node("right")).is_some_and(hides_missing)
-            })
-    }
-
-    /// Whether the object of a member read or a method call is worked out silently and is there.
-    pub(super) fn is_present(&self, member: Node<'a>, object: Node<'a>) -> bool {
-        let optional = member.flag("optional");
-        self.reads(object)
-            && (optional || self.may_throw || !(self.can_be_missing(object) || is_optional_chain(object)))
-    }
-
-    /// A declared property without a getter.
     fn is_field(&self, owner: &Type, name: &str) -> bool {
-        let mut types = self.facts.types.borrow_mut();
-        let Some(owner) = types.apparent(owner) else { return false };
-        types.property(&owner, name).is_some_and(|property| property.flags & symbol_flags::ACCESSOR == 0)
+        is_field(&mut self.facts.types.borrow_mut(), owner, name)
     }
 
     fn reads_element(&self, object: Node<'a>, key: Node<'a>, owners: &[Type]) -> bool {
         let is_list = |kind: &Type| kind.is_tuple || self.facts.types.borrow_mut().is_array_type(kind);
         let plain_key = self.reads(key) && (self.is_number(key) || self.is_text(key));
-        plain_key && (owners.iter().all(is_list) || is_plain_object(self.facts, object))
+        plain_key
+            && (owners.iter().all(is_list) || (is_plain_object(self.facts, object) && !has_getter(self.facts, object)))
     }
 
     pub(super) fn reads_member(&self, member: Node<'a>) -> bool {

@@ -106,6 +106,16 @@ fn a_larger_class_mixes_both() {
 }
 
 #[test]
+fn getters_and_missing_values_that_a_type_hides_are_seen() {
+    check("", "case-hidden.ts");
+}
+
+#[test]
+fn unusual_values_lists_and_objects_are_seen() {
+    check("", "case-values.ts");
+}
+
+#[test]
 fn a_form_the_library_lacks_is_not_advised() {
     check("old", "case-library.ts");
 }
@@ -124,4 +134,14 @@ fn a_message_names_the_list_and_the_key() {
     let map = format!("{} Ask it directly: `byId.has(name)`.", listed("byId"));
     assert_eq!(cases["reportsKeysOfField"], [object]);
     assert_eq!(cases["reportsMapKeys"], [map]);
+}
+
+#[test]
+fn a_part_with_an_operator_is_put_in_parentheses() {
+    let Some(compiler) = compiler() else { return };
+    let cases = findings_by_case("", "case-values.ts", &compiler);
+    let advice = |case: &str| cases[case][0].rsplit_once(": ").expect("advice").1.to_string();
+    assert_eq!(advice("reportsKeyOrOther"), "`some((item) => value(item) === (name ?? other))`.");
+    assert!(cases["reportsChosenKey"][0].ends_with("`some((item) => value(item) === (isFirst ? 'a' : 'b'))`."));
+    assert_eq!(advice("reportsEitherSet"), "`(some ?? all).has(name)`.");
 }
