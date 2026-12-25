@@ -1,15 +1,11 @@
 import path from 'node:path';
-import { importedModules, importEdges, longestKnownPrefix } from '../python-coupling.mts';
+import { importEdges } from '../python-coupling.mts';
 import { EDGE_KINDS } from '../../../../../shared/rules/test-runtime/classify.mts';
 import { keptName } from '../../../libraries/import-names.mts';
+import { importsSeenByTests, namedEdges } from './roots/import-roots.mts';
 import { INIT } from './pytest/constants.mts';
-import { ancestorDirectories, createFixtureScope } from './pytest/fixture-reach.mts';
-import type {
-  ImportStatement,
-  ImportsByFile,
-  OtherModule,
-  PythonModule,
-} from '../typed/python-graph-types.mts';
+import { createFixtureScope } from './pytest/fixture-reach.mts';
+import type { ImportsByFile, OtherModule, PythonModule } from '../typed/python-graph-types.mts';
 import type {
   FileEdge,
   FixtureReach,
@@ -19,83 +15,7 @@ import type {
   RuntimeGraph,
 } from './typed/runtime-types.mts';
 
-type Known = ReadonlySet<string>;
-type PrefixScope = { prefix: string; known: Known };
-
 const NO_FIXTURES: FixtureReach = { files: [], unresolved: new Set(), marks: new Set() };
-
-function importRootPrefix(file: string, packages: Known): string {
-  const root = ancestorDirectories(file).find((directory) => !packages.has(directory)) ?? '.';
-  return root === '.' ? '' : root.replaceAll('/', '.');
-}
-
-function underPrefix(statement: ImportStatement, prefix: string): ImportStatement {
-  return statement.module === null
-    ? { ...statement, names: statement.names.map((name) => `${prefix}.${name}`) }
-    : { ...statement, module: `${prefix}.${statement.module}` };
-}
-
-function resolvesBesideTest(
-  entry: PythonModule,
-  statement: ImportStatement,
-  { prefix, known }: PrefixScope,
-): boolean {
-  return importedModules(entry, statement, known).some(
-    (target) => target?.startsWith(`${prefix}.`) === true,
-  );
-}
-
-function siblingFirst(
-  entry: PythonModule,
-  statements: readonly ImportStatement[],
-  { prefix, known }: PrefixScope,
-): ImportStatement[] {
-  return statements.flatMap((statement) => {
-    if (statement.level !== 0) {
-      return [statement];
-    }
-    return statement.names.map((name) => {
-      const single = { ...statement, names: [name] };
-      const beside = underPrefix(single, prefix);
-      return resolvesBesideTest(entry, beside, { prefix, known }) ? beside : single;
-    });
-  });
-}
-
-function importsSeenByPytest(
-  entries: readonly GraphEntry[],
-  imports: ImportsByFile,
-): ImportsByFile {
-  const packages = new Set(
-    entries
-      .filter(({ file }) => path.posix.basename(file) === INIT)
-      .map(({ file }) => path.posix.dirname(file)),
-  );
-  const known = new Set(entries.map(({ module }) => module));
-  return {
-    ...imports,
-    ...Object.fromEntries(
-      entries.flatMap((entry): [string, ImportStatement[]][] => {
-        const prefix = importRootPrefix(entry.file, packages);
-        const statements = imports[entry.file];
-        return prefix === '' || statements === undefined || entry.production
-          ? []
-          : [[entry.file, siblingFirst(entry, statements, { prefix, known })]];
-      }),
-    ),
-  };
-}
-
-function namedEdges(others: readonly OtherModule[], literals: Literals, known: Known): FileEdge[] {
-  return others.flatMap(({ file, module }) =>
-    (literals[file]?.strings ?? []).flatMap((name) => {
-      const target = longestKnownPrefix(name, known);
-      return target === undefined
-        ? []
-        : [{ source: module, target, kind: EDGE_KINDS.RUNTIME, dynamic: true }];
-    }),
-  );
-}
 
 function runtimeTargets(bySource: ReadonlyMap<string, readonly FileEdge[]>): Map<string, string[]> {
   return new Map(
@@ -123,10 +43,9 @@ export function buildRuntimeGraph({
   const fileOf = new Map(
     entries.map(({ module, file }): [string, string] => [module, file]).reverse(),
   );
-  const known = new Set(fileOf.keys());
   const fileEdges = [
-    ...importEdges(entries, importsSeenByPytest(entries, imports)),
-    ...namedEdges(others, literals, known),
+    ...importEdges(entries, importsSeenByTests({ entries, imports, literals })),
+    ...namedEdges({ entries, others, literals }),
   ].map((edge): FileEdge => ({
     ...edge,
     source: keptName(fileOf.get(edge.source), edge.source),

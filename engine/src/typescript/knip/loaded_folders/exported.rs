@@ -62,7 +62,9 @@ fn named(module: &Module, symbol: SymbolId, member: Option<&str>, left: usize) -
 /// The method of a class, or of the class that it extends.
 fn method(module: &Module, class: &Class, member: &str, left: usize) -> Option<Origin> {
     let own = class.body.body.iter().find_map(|element| match element {
-        ClassElement::MethodDefinition(method) if is_named(&method.key, member) => Some(method.value.span.start),
+        ClassElement::MethodDefinition(method) if method.value.body.is_some() && is_named(&method.key, member) => {
+            Some(method.value.span.start)
+        }
         ClassElement::PropertyDefinition(field) if is_named(&field.key, member) => {
             field.value.as_ref().and_then(Function::written).map(Function::start)
         }
