@@ -37,6 +37,16 @@ pub struct ListedProject {
 
 impl ListedProject {
     pub fn read(command: &'static str, rest: &[String], considered: impl Fn(&str) -> bool) -> ListedProject {
+        ListedProject::read_with(command, rest, considered, |_, _| false)
+    }
+
+    /// Also takes the arguments that `own` knows: it reads their value and answers `true`.
+    pub fn read_with(
+        command: &'static str,
+        rest: &[String],
+        considered: impl Fn(&str) -> bool,
+        mut own: impl FnMut(&str, &mut Args) -> bool,
+    ) -> ListedProject {
         let mut arguments = Args::new(command, rest);
         let (mut out, mut project, mut files) = (None, None, None);
         while let Some(argument) = arguments.next() {
@@ -44,6 +54,7 @@ impl ListedProject {
                 "--out" => out = Some(arguments.value("--out")),
                 "--project" => project = Some(arguments.value("--project")),
                 "--files" => files = Some(arguments.value("--files")),
+                other if own(other, &mut arguments) => {}
                 other => arguments.unknown(other),
             }
         }

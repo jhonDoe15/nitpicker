@@ -1,3 +1,4 @@
-for (const part of chunk(ids, this.settings.size)) {
-  await Promise.all(part.map((id) => fetch(id)));
+export async function upload(parts: string[], options: Options) {
+  if (parts.length > 10 * 10) return;
+  await Promise.all(parts.map((part) => fetch(part)));
 }
