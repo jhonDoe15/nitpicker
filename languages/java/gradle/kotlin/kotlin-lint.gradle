@@ -65,7 +65,11 @@ def registerLint = { Map lint ->
         dependsOn lint.dependencies
         def log = new ByteArrayOutputStream()
         def report = reportDir.map { it.file(lint.report) }
+        def written = { int code, String output ->
+            report.get().asFile.text = groovy.json.JsonOutput.toJson([exitCode: code, output: output])
+        }
         onlyIf { !lint.present().isEmpty() }
+        gradle.ext.nitpickerToolHost.exec(it, { int status, String output, String errors -> written(status, output + errors) }, [0])
         doFirst {
             reportDir.get().asFile.mkdirs()
             standardOutput = log
@@ -74,10 +78,7 @@ def registerLint = { Map lint ->
             try {
                 libraries = lint.libraries().findAll { it.exists() }
             } catch (Exception failure) {
-                report.get().asFile.text = groovy.json.JsonOutput.toJson([
-                    exitCode: 1,
-                    output  : "error: the class path could not be resolved: ${failure.message}".toString(),
-                ])
+                written(1, "error: the class path could not be resolved: ${failure.message}".toString())
                 throw new org.gradle.api.tasks.StopExecutionException()
             }
             def classes = new File(temporaryDir, 'classes')
@@ -91,12 +92,7 @@ def registerLint = { Map lint ->
             argumentFile.text = arguments.collect { quoted(it.toString()) + '\n' }.join('')
             args("@${argumentFile.absolutePath}".toString())
         }
-        doLast {
-            report.get().asFile.text = groovy.json.JsonOutput.toJson([
-                exitCode: executionResult.get().exitValue,
-                output  : log.toString('UTF-8'),
-            ])
-        }
+        doLast { written(executionResult.get().exitValue, log.toString('UTF-8')) }
     }
 }
 

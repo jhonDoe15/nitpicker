@@ -140,6 +140,7 @@ function hostedProvider(
     timeout: options.timeout,
     label: name,
     waitWhenBusy: true,
+    pooled: false,
   });
 }
 
