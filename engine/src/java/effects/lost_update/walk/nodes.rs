@@ -23,7 +23,7 @@ fn constant(value: &Const) -> Value {
 impl Walk<'_> {
     fn value(&self, frame: usize, sources: Sources<'_>) -> Value {
         let values = &self.frames[frame].values;
-        Value::any(sources.iter().filter_map(|source| values.get(source).cloned()))
+        Value::any(sources.iter().filter_map(|source| values.get(*source as usize).cloned().flatten()))
     }
 
     fn top(&self, frame: usize, flow: &MethodFlow, index: usize) -> Value {
@@ -41,14 +41,15 @@ impl Walk<'_> {
     pub(super) fn walk(&mut self, frame: usize) {
         let flow = self.frames[frame].flow.clone();
         self.steps += flow.len();
+        self.frames[frame].values = vec![None; flow.len()];
         for index in 0..flow.len() {
-            if self.steps > super::MOST_STEPS {
+            if self.steps > super::MOST_STEPS || self.has_nothing_to_find() {
                 return;
             }
             if flow.reached(index)
                 && let Some(value) = self.node(frame, &flow, index)
             {
-                self.frames[frame].values.insert(index as u32, value);
+                self.frames[frame].values[index] = Some(value);
             }
         }
     }
