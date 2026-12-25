@@ -109,10 +109,10 @@ const App = () => <Deep><div><p>${PART_MADE}</p></div></Deep>;`;
   });
 
   it('is followed in a time that does not double with every step', () => {
-    const steps = Array.from(
-      { length: 24 },
-      (_, at) => `const a${at + 1} = Date.now() ? a${at}.props.children : a${at}.props.icon;`,
-    );
+    const steps = Array.from({ length: 24 }, (_, at) => {
+      const [from, to] = [String(at), String(at + 1)];
+      return `const a${to} = Date.now() ? a${from}.props.children : a${from}.props.icon;`;
+    });
     const code = `const Steps = ({ children }: any) => {
   const a0 = children;
   ${steps.join('\n  ')}
