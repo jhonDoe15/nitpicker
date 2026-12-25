@@ -22,6 +22,7 @@ describe('the entries of the Rust rules', () => {
     expect(RUST_REPORT_ONLY_RULE_IDS).toEqual([
       'no-unused-public-item',
       'no-silent-error-drop',
+      'no-ignored-failure-in-transaction',
       'no-unbuffered-file-io',
       'no-http-client-per-call',
     ]);

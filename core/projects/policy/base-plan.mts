@@ -2,6 +2,8 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from '../../diff/git/repository/command.mts';
 import { inspectRepository } from '../plan/inspect.mts';
+import { withoutTroubleshooting } from '../../../shared/messages/troubleshooting.mts';
+import { messageOf, textOf } from '../../../shared/values/readers.mts';
 import { canChangePlan, isPlanInput, withBaseTree as untypedWithBaseTree } from './base-tree.mts';
 import type { MonorepoPlan } from '../project-types.mts';
 
@@ -13,7 +15,10 @@ type BaseQuery = {
 
 type BaseTree = { readonly root: string; readonly files: readonly string[] };
 
-export type BasePlanResult = { readonly plan: MonorepoPlan | undefined };
+export type BasePlanResult = {
+  readonly plan: MonorepoPlan | undefined;
+  readonly problem?: string;
+};
 
 const withBaseTree: <Result>(
   query: { readonly repositoryRoot: string; readonly mergeBaseSha: string },
@@ -27,8 +32,9 @@ function inspectedPlan(inspection: {
 }): BasePlanResult {
   try {
     return { plan: inspectRepository(inspection).plan };
-  } catch {
-    return { plan: undefined };
+  } catch (error) {
+    const reason = textOf(withoutTroubleshooting(messageOf(error)));
+    return { plan: undefined, problem: reason.replaceAll(inspection.repositoryRoot, 'the base') };
   }
 }
 

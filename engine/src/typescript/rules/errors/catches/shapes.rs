@@ -1,4 +1,5 @@
 use super::super::caught_variables::declared;
+use super::super::silent::names::{last_name, names_log};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::support::nodes;
@@ -27,19 +28,8 @@ pub fn property_name(callee: Node) -> Option<String> {
     (!callee.flag("computed")).then(|| property.name().map(|name| name.to_string())).flatten()
 }
 
-pub fn last_name(node: Node) -> Option<String> {
-    let mut value = unwrap(node);
-    while value.is("CallExpression") {
-        value = unwrap(value.node("callee")?);
-    }
-    if value.is("Identifier") {
-        return value.name().map(|name| name.to_string());
-    }
-    if value.is("MemberExpression") { property_name(value) } else { None }
-}
-
 fn is_logger(receiver: Node) -> bool {
-    last_name(receiver).map(|name| name.to_lowercase()).is_some_and(|name| name == "console" || name.contains("log"))
+    last_name(receiver).is_some_and(|name| name == "debug" || names_log(&name))
 }
 
 pub fn log_level(call: Node) -> Option<String> {

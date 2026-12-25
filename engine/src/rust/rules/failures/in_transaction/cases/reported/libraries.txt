@@ -1,0 +1,158 @@
+== tokio-postgres
+## tokio-postgres = "0.7"
+pub async fn place(client: &mut tokio_postgres::Client, id: i64) -> Result<(), tokio_postgres::Error> {
+    let tx = client.transaction().await?;
+    tx.execute("INSERT INTO orders VALUES ($1)", &[&id]).await?;
+    let _ = tx.execute("INSERT INTO order_notes VALUES ($1)", &[&id]).await; //~
+    tx.commit().await
+}
+== tokio-postgres through a deadpool pool
+## tokio-postgres = "0.7"
+## deadpool-postgres = "0.14"
+pub async fn place(pool: &deadpool_postgres::Pool, id: i64) -> anyhow::Result<()> {
+    let mut client = pool.get().await?;
+    let tx = client.transaction().await?;
+    tx.execute("INSERT INTO orders VALUES ($1)", &[&id]).await?;
+    if let Err(error) = tx.execute("INSERT INTO order_notes VALUES ($1)", &[&id]).await { //~
+        tracing::warn!(%error, "no note");
+    }
+    tx.commit().await?;
+    Ok(())
+}
+== the blocking postgres crate
+## postgres = "0.19"
+pub fn place(client: &mut postgres::Client, id: i64) -> Result<(), postgres::Error> {
+    let mut tx = client.transaction()?;
+    tx.execute("INSERT INTO orders VALUES ($1)", &[&id])?;
+    tx.execute("INSERT INTO order_notes VALUES ($1)", &[&id]).ok(); //~
+    tx.commit()
+}
+== SeaORM with begin
+## sea-orm = { version = "1.1", features = ["sqlx-postgres", "runtime-tokio-rustls"] }
+pub async fn place(db: &DatabaseConnection, order: order::ActiveModel, note: note::ActiveModel) -> Result<(), DbErr> {
+    let txn = db.begin().await?;
+    order.insert(&txn).await?;
+    if let Err(error) = note.insert(&txn).await { //~
+        tracing::warn!(%error, "no note");
+    }
+    txn.commit().await
+}
+== SeaORM with a closure, which commits when it answers Ok
+## sea-orm = { version = "1.1", features = ["sqlx-postgres", "runtime-tokio-rustls"] }
+impl Intervals {
+    pub async fn add(&self, interval: interval::ActiveModel, to: u64) -> anyhow::Result<()> {
+        self.db
+            .transaction::<_, (), DbErr>(|tx| {
+                Box::pin(async move {
+                    interval.save(tx).await?;
+                    let _ = Self::set_watermark(tx, to).await; //~
+                    Ok(())
+                })
+            })
+            .await?;
+        Ok(())
+    }
+    async fn set_watermark(tx: &DatabaseTransaction, to: u64) -> Result<(), DbErr> {
+        watermark::ActiveModel { id: Set(1), at: Set(to) }.save(tx).await?;
+        Ok(())
+    }
+}
+== Diesel
+## diesel = { version = "2.2", features = ["postgres"] }
+pub fn place(conn: &mut PgConnection, order: &NewOrder, note: &NewNote) -> QueryResult<()> {
+    conn.transaction(|conn| {
+        diesel::insert_into(orders::table).values(order).execute(conn)?;
+        let _ = diesel::insert_into(notes::table).values(note).execute(conn); //~
+        Ok(())
+    })
+}
+== diesel-async with an async closure
+## diesel = { version = "2.2", features = ["postgres"] }
+## diesel-async = { version = "0.10", features = ["postgres", "deadpool"] }
+pub async fn remove(conn: &mut AsyncPgConnection, id: i32) -> anyhow::Result<()> {
+    conn.transaction(async |conn| {
+        let result = diesel::delete(versions::table.filter(versions::id.eq(id))).execute(conn).await; //~
+        match result {
+            Ok(1) => {}
+            Ok(count) => warn!("deleted {count}"),
+            Err(error) => warn!("not deleted: {error}"),
+        }
+        if let Err(error) = update_default(id, conn).await { //~
+            warn!("no default version: {error}");
+        }
+        Ok::<_, anyhow::Error>(())
+    })
+    .await
+}
+async fn update_default(id: i32, conn: &mut AsyncPgConnection) -> QueryResult<()> {
+    diesel::update(crates::table.find(id)).set(crates::changed.eq(true)).execute(conn).await?;
+    Ok(())
+}
+== sqlx before 0.7 is lent the transaction without a star
+## sqlx = { version = "0.6", features = ["postgres", "runtime-tokio-rustls"] }
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut tx).await?;
+    let _ = sqlx::query("INSERT INTO order_notes VALUES ($1)").bind(id).execute(&mut tx).await; //~
+    tx.commit().await
+}
+== the checked macros of sqlx, and a transaction lent with as_mut
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query!("INSERT INTO orders VALUES ($1)", id).execute(tx.as_mut()).await?;
+    let _ = sqlx::query!("INSERT INTO order_notes VALUES ($1)", id).execute(tx.as_mut()).await; //~
+    tx.commit().await
+}
+== two databases are compiled in and the type says which one it is
+## sqlx = { version = "0.8", features = ["postgres", "sqlite", "runtime-tokio"] }
+pub async fn place(pool: &sqlx::PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO order_notes VALUES ($1)").bind(id).execute(&mut *tx).await; //~
+    tx.commit().await
+}
+== the lock file says which version an open range means
+## sqlx = { version = ">=0.8", features = ["postgres", "runtime-tokio"] }
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await; //~
+    tx.commit().await
+}
+@@ Cargo.lock
+[[package]]
+name = "sqlx"
+version = "0.9.1"
+== diesel-async 0.7 takes a boxed future
+## diesel = { version = "2.2", features = ["postgres"] }
+## diesel-async = { version = "0.7", features = ["postgres"] }
+pub async fn place(conn: &mut AsyncPgConnection, order: &NewOrder, note: &NewNote) -> QueryResult<()> {
+    conn.transaction(|conn| {
+        async move {
+            diesel::insert_into(orders::table).values(order).execute(conn).await?;
+            let _ = diesel::insert_into(notes::table).values(note).execute(conn).await; //~
+            Ok(())
+        }
+        .scope_boxed()
+    })
+    .await
+}
+== the crates share one version
+@@ Cargo.toml
+[workspace]
+members = ["crates/app"]
+[workspace.dependencies]
+sqlx = { version = "0.8", features = ["postgres", "runtime-tokio"] }
+@@ crates/app/Cargo.toml
+[package]
+name = "app"
+edition = "2021"
+[dependencies]
+sqlx = { workspace = true }
+@@ crates/app/src/lib.rs
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await; //~
+    tx.commit().await
+}
