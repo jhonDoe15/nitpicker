@@ -1,8 +1,8 @@
 import { isBound, nodesOf, present, tripleOf } from '../../../near-duplicates/tree/nodes.mts';
 import type { TreeNode } from '../../../near-duplicates/tree/tree-types.mts';
 import type { NearHole, NearMatch, NearSide } from '../near-types.mts';
+import { isJvmFile } from '../unit-id.mts';
 
-const OVERLOADING_FILE = /\.(?:java|kts?)$/u;
 const TYPE_LIST = /\([^()]*(?:\([^()]*\)[^()]*)*\)(?:#\d+)?$/u;
 const CONSTRUCTOR = /\.<init>\(/u;
 const ANY_VALUE = new Set(['Object', 'Any', 'Any?']);
@@ -80,7 +80,7 @@ function passesOnChanged(here: NearSide, other: NearSide): boolean {
 
 function areOverloads([here, other]: NearMatch['pair']): boolean {
   return (
-    OVERLOADING_FILE.test(here.file) &&
+    isJvmFile(here) &&
     !CONSTRUCTOR.test(here.name) &&
     methodOf(here) === methodOf(other) &&
     parametersOf(here.tree).length === parametersOf(other.tree).length

@@ -157,9 +157,10 @@ object`. Instance methods are left to the duplicates check, as class methods are
   (`platform-variants.mts`). Two files with the same path apart from the version of a folder
   (`spark/v3.5` and `spark/v4.1`, `http-ee9` and `http-ee10`) belong to a module kept once per supported version.
   Their copies give one finding for all versions of the module (`versions/version-modules.mts`), which names the
-  modules and how many functions they share. Copies inside such a module are left out when a newer version repeats them
-  with the same code, so each is reported once, in the newest version that has it (`versions/version-twins.mts`). A number counts as a version after a
-  `v`, with a dot or underscore in it, or at the end of the name of a folder that holds a `src/` folder.
+  modules and how many functions they share. Copies inside such a module are left out when a newer version
+  repeats them with the same code, so each is reported once, in the newest version that has it
+  (`versions/version-twins.mts`). A number counts as a version after a `v`, with a dot or underscore in it, or
+  at the end of the name of a folder that holds a `src/` folder.
   Two example programs are not compared with each other (`example-programs.mts`): a folder such as
   `demo` or `shop-quickstart` is one program, each folder or file in a folder such as `examples` or
   `samples` is one, and so is each file below a `benchmarks` folder. Below `src/main/java` only the
