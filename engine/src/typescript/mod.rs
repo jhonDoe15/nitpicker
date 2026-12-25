@@ -21,6 +21,7 @@ pub mod resolve;
 pub mod row_fetches;
 pub mod rules;
 pub mod sibling_files;
+pub mod skipped_month;
 pub mod stale_copy;
 pub mod strings;
 pub mod support;

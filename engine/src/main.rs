@@ -86,6 +86,7 @@ fn run(command: &str, rest: &[String]) {
         "overwritten-merge" => typescript::overwritten::merges::run(rest),
         "overwritten-optional-spread" => typescript::overwritten::halves::run(rest),
         "ignored-falsy-value" => typescript::ignored_falsy::run(rest),
+        "skipped-month" => typescript::skipped_month::run(rest),
         "unrounded-cents" => typescript::unrounded_cents::run(rest),
         "skipped-request-validation" => typescript::request_rules::run(rest),
         "typescript-lint" => cli::typescript::lint(rest),

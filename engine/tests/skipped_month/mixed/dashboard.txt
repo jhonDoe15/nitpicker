@@ -1,0 +1,49 @@
+=== a dashboard with right and wrong months
+--- src/Dashboard.tsx
+import { useMemo, useState } from 'react';
+import { Chart } from './Chart';
+
+type Sale = { at: string; total: number };
+const label = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+export function Dashboard({ sales }: { sales: Sale[] }) {
+  const [shown, setShown] = useState(new Date());
+  const [budgetMonth, setBudgetMonth] = useState(() => new Date(new Date().setDate(1)));
+
+  const bars = useMemo(
+    () =>
+      Array.from({ length: 6 }, (_, i) => {
+        const date = new Date();
+        «date.setMonth(date.getMonth() - (5 - i))»;
+        const key = date.toISOString().slice(0, 7);
+        return { key, total: sales.filter((sale) => sale.at.startsWith(key)).length };
+      }),
+    [sales],
+  );
+
+  const recent = useMemo(() => {
+    const since = new Date();
+    since.setMonth(since.getMonth() - 1);
+    return sales.filter((sale) => new Date(sale.at) >= since);
+  }, [sales]);
+
+  const back = () => {
+    const date = new Date(shown);
+    «date.setMonth(date.getMonth() - 1)»;
+    setShown(date);
+  };
+
+  const nextBudget = () => {
+    const date = new Date(budgetMonth);
+    date.setMonth(date.getMonth() + 1);
+    setBudgetMonth(date);
+  };
+
+  return (
+    <main>
+      <button onClick={back}>{label(shown)}</button>
+      <button onClick={nextBudget}>{label(budgetMonth)}</button>
+      <Chart bars={bars} recent={recent.length} />
+    </main>
+  );
+}

@@ -1,0 +1,92 @@
+=== the last months of a chart name one month twice
+--- src/growth.ts
+export function lastSixMonths() {
+  return Array.from({ length: 6 }, (_, i) => {
+    const date = new Date();
+    «date.setMonth(date.getMonth() - i)»;
+    return date.toLocaleString('en-US', { month: 'short' });
+  }).reverse();
+}
+=== a key of year and month
+--- src/months.ts
+export const monthKeys = (count: number) =>
+  Array.from({ length: count }, (_, i) => {
+    const d = new Date();
+    «d.setMonth(d.getMonth() - (count - 1 - i))»;
+    return d.toISOString().slice(0, 7);
+  });
+export const paddedKeys = (count: number) =>
+  Array.from({ length: count }, (_, i) => {
+    const d = new Date(Date.now());
+    «d.setMonth(d.getMonth() - i)»;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+=== the number of the month is compared
+--- src/revenue.ts
+type Invoice = { createdAt: string; total: number };
+export function revenue(invoices: Invoice[]) {
+  const now = new Date();
+  return [0, 1, 2, 3, 4, 5].map((i) => {
+    const month = new Date(now);
+    «month.setMonth(month.getMonth() - i)»;
+    return invoices.filter((invoice) => new Date(invoice.createdAt).getMonth() === month.getMonth()).length;
+  });
+}
+=== the first and last day are made from the shifted date
+--- src/report.ts
+import { prisma } from './db';
+export async function monthlyTotals() {
+  const totals = [];
+  for (let i = 5; i >= 0; i--) {
+    const day = new Date();
+    «day.setMonth(day.getMonth() - i)»;
+    const start = new Date(day.getFullYear(), day.getMonth(), 1);
+    const end = new Date(day.getFullYear(), day.getMonth() + 1, 1);
+    totals.push(await prisma.order.count({ where: { createdAt: { gte: start, lt: end } } }));
+  }
+  return totals;
+}
+=== a date library writes only the month
+--- src/labels.ts
+import { format, startOfMonth } from 'date-fns';
+import dayjs from 'dayjs';
+export function nextLabel() {
+  const next = new Date();
+  «next.setMonth(next.getMonth() + 1)»;
+  return format(next, 'MMMM yyyy');
+}
+export function previousKey() {
+  const previous = new Date();
+  «previous.setMonth(previous.getMonth() - 1)»;
+  return dayjs(previous).format('YYYY-MM');
+}
+export function previousStart() {
+  const previous = new Date();
+  «previous.setMonth(previous.getMonth() - 1)»;
+  return startOfMonth(previous);
+}
+=== one date that walks back in a loop is read before each step
+--- src/walk.js
+export function monthOptions() {
+  const options = [];
+  const date = new Date();
+  for (let i = 0; i < 12; i++) {
+    options.push(date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
+    «date.setMonth(date.getMonth() - 1)»;
+  }
+  return options;
+}
+=== the date is made in one expression with the day of today
+--- src/keys.ts
+export function nextMonthKey() {
+  const now = new Date();
+  const next = «new Date(now.getFullYear(), now.getMonth() + 1, now.getDate())»;
+  return `${next.getFullYear()}-${next.getMonth() + 1}`;
+}
+=== today is only the default of a parameter
+--- src/label.ts
+export function nextMonthLabel(date = new Date()) {
+  const next = new Date(date);
+  «next.setMonth(next.getMonth() + 1)»;
+  return next.toLocaleDateString('en-US', { month: 'long' });
+}

@@ -1,0 +1,87 @@
+=== the first of next month is set in the wrong order
+--- src/usage.ts
+export function nextReset(): Date {
+  const reset = new Date();
+  «reset.setMonth(reset.getMonth() + 1)»;
+  reset.setDate(1);
+  reset.setHours(0, 0, 0, 0);
+  return reset;
+}
+=== the first of last month
+--- src/range.ts
+export function lastMonth(today: Date) {
+  const start = new Date(today);
+  «start.setMonth(start.getMonth() - 1)»;
+  start.setDate(1);
+  return start;
+}
+=== a time is set between the month and the day
+--- src/later.ts
+export function firstOfNextMonth(from: Date) {
+  const next = new Date(from.valueOf());
+  «next.setUTCMonth(next.getUTCMonth() + 1)»;
+  next.setUTCHours(7, 0, 0, 0);
+  next.setUTCDate(1);
+  return next;
+}
+=== the day of a card that is set last does not bring the month back
+--- src/card.ts
+export function nextStatement(closing: Date, dueDay: number) {
+  const due = new Date(closing);
+  «due.setMonth(due.getMonth() + 1)»;
+  due.setDate(dueDay);
+  return due;
+}
+=== a capped day that is set last does not bring the month back
+--- src/payout.ts
+const daysIn = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+export function nextPayout(from: Date, day: number) {
+  const payout = new Date(from);
+  «payout.setMonth(payout.getMonth() + 1)»;
+  payout.setDate(Math.min(day, daysIn(payout)));
+  return payout;
+}
+=== the month and the day are set in one line
+--- src/picker.js
+export function previous(shown) {
+  const date = new Date(shown);
+  return «date.setMonth(date.getMonth() - 1)», date.setDate(1), date;
+}
+=== a search for the next month of a schedule
+--- src/cron.ts
+export function nextMonthOf(from: Date, months: Set<number>) {
+  const current = new Date(from);
+  while (!months.has(current.getUTCMonth() + 1)) {
+    «current.setUTCMonth(current.getUTCMonth() + 1)»;
+    current.setUTCDate(1);
+  }
+  return current;
+}
+=== the day is set after the branches that move the month
+--- src/half.ts
+export function shifted(base: Date, back: boolean) {
+  const date = new Date(base);
+  if (back) {
+    «date.setMonth(date.getMonth() - 1)»;
+  } else {
+    «date.setMonth(date.getMonth() + 1)»;
+  }
+  date.setDate(16);
+  return date;
+}
+=== the day is capped by a look at the date that has already moved on
+--- src/late-cap.ts
+export function nextRun(from: Date) {
+  const date = new Date(from);
+  «date.setMonth(date.getMonth() + 1)»;
+  date.setDate(Math.min(date.getDate(), 28));
+  return date;
+}
+=== the first day of a quarter
+--- src/quarter.ts
+export function startOfQuarter(day: Date) {
+  const date = new Date(day);
+  «date.setMonth(date.getMonth() - (date.getMonth() % 3))»;
+  date.setDate(1);
+  return date;
+}

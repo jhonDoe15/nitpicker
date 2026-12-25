@@ -1,0 +1,113 @@
+=== about a month ago
+--- src/recent.ts
+import { prisma } from './db';
+export async function recentOrders() {
+  const since = new Date();
+  since.setMonth(since.getMonth() - 1);
+  return prisma.order.findMany({ where: { createdAt: { gte: since } } });
+}
+export async function cleanUp() {
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - 6);
+  await prisma.log.deleteMany({ where: { createdAt: { lt: cutoff } } });
+}
+=== a window of about a month ahead
+--- src/ahead.ts
+import { api } from './api';
+export function appointments(doctorId: string) {
+  const startDate = new Date();
+  const endDate = new Date();
+  endDate.setMonth(endDate.getMonth() + 1);
+  return api.get('/appointments', { params: { doctorId, startDate, endDate } });
+}
+export async function expiringSoon(items: { expiresAt: Date }[]) {
+  const limit = new Date();
+  limit.setMonth(limit.getMonth() + 1);
+  return items.filter((item) => item.expiresAt <= limit);
+}
+=== the reach of a date picker
+--- src/Picker.tsx
+import { DatePicker } from './date-picker';
+export function Picker() {
+  const maxDate = new Date();
+  maxDate.setMonth(maxDate.getMonth() + 3);
+  return <DatePicker minDate={new Date()} maxDate={maxDate} />;
+}
+=== how long a cookie, a link or a token lasts
+--- src/token.ts
+import { db } from './db';
+export async function shareLink(documentId: string) {
+  const expiresAt = new Date();
+  expiresAt.setMonth(expiresAt.getMonth() + 1);
+  return db.links.insert({ documentId, expiresAt });
+}
+export function remember(value: string) {
+  const expires = new Date();
+  expires.setMonth(expires.getMonth() + 6);
+  document.cookie = `seen=${value}; expires=${expires.toUTCString()}`;
+}
+=== only the whole date is shown
+--- src/shown.ts
+export function inOneMonth() {
+  const date = new Date();
+  date.setMonth(date.getMonth() + 1);
+  return date.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+export function monthAgo() {
+  const date = new Date();
+  date.setMonth(date.getMonth() - 1);
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+}
+=== a limit in a function about payments
+--- src/upcoming.ts
+import { prisma } from './db';
+export async function getUpcomingPayments(userId: string) {
+  const limit = new Date();
+  limit.setMonth(limit.getMonth() + 1);
+  return prisma.payment.findMany({ where: { userId, dueDate: { lte: limit } } });
+}
+export function billingSoon(items: { nextBillingDate: Date }[]) {
+  const nextMonth = new Date();
+  nextMonth.setMonth(nextMonth.getMonth() + 1);
+  return items.filter((item) => item.nextBillingDate <= nextMonth);
+}
+=== the preset of a range starts from a date in state
+--- src/Range.tsx
+import { useState } from 'react';
+export function Range({ onPick }: { onPick: (from: Date, to: Date) => void }) {
+  const [to] = useState(new Date());
+  const [from, setFrom] = useState(new Date());
+  const lastThreeMonths = () => {
+    const start = new Date(to);
+    start.setMonth(start.getMonth() - 3);
+    setFrom(start);
+    onPick(start, to);
+  };
+  return <button onClick={lastThreeMonths}>{from.toLocaleDateString('en-US')}</button>;
+}
+=== the whole date is built in pieces or cut to midnight
+--- src/pieces.ts
+const monthAgo = () => {
+  const date = new Date();
+  date.setMonth(date.getMonth() - 1);
+  const year = date.getFullYear();
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  return `${year}-${month}-${day}`;
+};
+const parts = () => {
+  const date = new Date();
+  date.setMonth(date.getMonth() - 1);
+  return { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() };
+};
+const midnight = () => {
+  const date = new Date();
+  date.setMonth(date.getMonth() - 1);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+};
+const text = () => {
+  const date = new Date();
+  date.setMonth(date.getMonth() - 1);
+  return date.toISOString().slice(0, 10);
+};
+export const since = { monthAgo, parts, midnight, text };
