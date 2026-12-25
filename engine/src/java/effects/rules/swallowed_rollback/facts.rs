@@ -33,17 +33,19 @@ pub enum Kind {
 }
 
 type Method = (String, Arc<str>, Arc<str>);
+/// What is known by a key, filled as the rule asks.
+type Memo<K, V> = RefCell<HashMap<K, V>>;
 
 pub struct Facts<'a> {
     pub program: &'a Program,
     pub managers: Rc<Managers>,
     templates: Templates<'a>,
     library: Library,
-    sites: RefCell<HashMap<(usize, usize), Option<Rc<Site>>>>,
-    proxies: RefCell<HashMap<Method, Proxy>>,
-    live: RefCell<HashMap<(usize, Fixed), Rc<Vec<bool>>>>,
-    apart: RefCell<HashMap<usize, bool>>,
-    targets: RefCell<HashMap<(bool, Arc<Member>), Target>>,
+    sites: Memo<(usize, usize), Option<Rc<Site>>>,
+    proxies: Memo<Method, Proxy>,
+    live: Memo<(usize, Fixed), Rc<Vec<bool>>>,
+    apart: Memo<usize, bool>,
+    targets: Memo<(bool, Arc<Member>), Target>,
 }
 
 impl<'a> Facts<'a> {

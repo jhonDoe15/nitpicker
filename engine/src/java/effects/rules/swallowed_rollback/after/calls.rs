@@ -134,8 +134,8 @@ impl<'a> Calls<'a> {
 fn going_on(flow: &MethodFlow, calls: &[Outcome]) -> Vec<bool> {
     let blocks = flow.def().code.as_ref().map_or(&[][..], |code| &code.try_catch[..]);
     let mut from: Vec<Vec<usize>> = vec![Vec::new(); flow.len()];
-    for at in 0..flow.len() {
-        let next = match calls[at] {
+    for (at, call) in calls.iter().enumerate() {
+        let next = match call {
             Outcome::RollsBack => Vec::new(),
             Outcome::Throws => {
                 let covers = blocks.iter().filter(|block| (block.start..block.end).contains(&(at as u32)));

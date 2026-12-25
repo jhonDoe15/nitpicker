@@ -30,11 +30,12 @@ const SAVES: &[&str] = &["save", "saveAll"];
 
 /// What a call raises, and the manager of the transaction it marks.
 type Own = (Vec<Exc>, Manager);
+type Known = HashMap<(usize, usize, Given), Rc<Option<Own>>>;
 
 pub struct Sources<'a> {
     facts: Rc<Facts<'a>>,
     pub rows: Rows<'a>,
-    known: RefCell<HashMap<(usize, usize, Given), Rc<Option<Own>>>>,
+    known: RefCell<Known>,
 }
 
 fn marked(mut exc: Exc, label: String) -> Exc {
