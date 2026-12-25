@@ -79,7 +79,13 @@ that passes the loop's own element when that element is a collection (also throu
 such as `createQuery(...).setParameter("ids", chunk).getResultList()`), or a slice of a list that the
 loop steps along by more than one (`ids.subList(start, end)` with `start += 500`), also when a local
 variable, a copy, a map (`Map.of("ids", chunk)`), a parameter object or an earlier step of the chain
-holds it, unless an outer loop repeats the whole walk per item, `addBatch`, `clearBatch` and
+holds it, unless an outer loop repeats the whole walk per item. A part is also one when it is taken
+by its index (`parts.get(i)`), passed by method reference over what `partition`, `chunked` or
+`windowed` returns, sent from a buffer declared outside the loop that is checked for its size
+(`buffer.size() == 500`) and cleared there, rebuilt as a new list that only loops over the part fill,
+cut from `page * size` to the next page, walked with a `for` whose start moves to the slice's end, or
+held in an array by a helper named like a partition or batch call; so are the rows that the query of
+a part returned when the next query takes them as a collection. Also skipped are `addBatch`, `clearBatch` and
 `clearParameters` on a JDBC statement, an `executeBatch` behind a condition (`if (++count % 100 == 0)`)
 that stands between it and the `addBatch`, or after an inner loop that adds the rows of one chunk, a
 `commit()` right after such an `executeBatch`, the `...Async` calls

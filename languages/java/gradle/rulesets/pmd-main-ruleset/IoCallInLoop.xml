@@ -238,6 +238,8 @@ return ($rows | $rows/*[1]/descendant-or-self::MethodCall | $rows ! $queryCalls(
     $parts := $kept($kept($kept($direct | $gathered($direct)))),
     $rows := $kept($found($parts)),
     $taking := $takers($parts | $rows),
+    $cuts := ('partition', 'chunked', 'windowed'),
+    $cutNames := //VariableDeclarator[*[2][self::MethodCall][@MethodName = $cuts]]/VariableId/@Name,
     $statements := //MethodCall[*[1][pmd-java:typeIs('java.sql.Statement')]],
     $flushes := $statements[@MethodName = ('executeBatch', 'executeLargeBatch')]
       [let $pass := (ancestor::* intersect $bodies)[last()], $call := ., $statement := *[1]/@Name,
@@ -312,10 +314,8 @@ return
     [let $receiver := ../../*[1],
          $source := if ($receiver[self::MethodCall][@MethodName = ('stream', 'parallelStream')])
            then $receiver/*[1] else $receiver,
-         $cuts := ('partition', 'chunked', 'windowed'),
          $name := $source[self::VariableAccess]/@Name
-     return empty($source[self::MethodCall][@MethodName = $cuts]
-       | //VariableDeclarator[VariableId/@Name = $name][*[2][self::MethodCall][@MethodName = $cuts]])]
+     return empty($source[self::MethodCall][@MethodName = $cuts]) and not($name = $cutNames)]
 ) except ($springWrites | $springFlushes | $springRowWrites
   | $batchedWrites)
 ]]></value></property></properties>
