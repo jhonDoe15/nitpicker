@@ -232,6 +232,16 @@ fn timer(view: &View, bindings: &Bindings, values: &Values, node: u32) -> bool {
         })
 }
 
+pub fn may_limit(view: &View) -> bool {
+    let timers = names_a_timer(&view.file.text);
+    view.all().any(|node| match view.kind(node) {
+        "call_expression" => {
+            callee(view, node).is_some_and(|name| waits_with_a_limit(name) || timers && RACES.contains(&name))
+        }
+        _ => timers && select(view, node),
+    })
+}
+
 fn limited(view: &View, bindings: &Bindings, values: &Values, node: u32) -> Vec<u32> {
     let timed = |future: &u32| timer(view, bindings, values, *future);
     if select(view, node) {

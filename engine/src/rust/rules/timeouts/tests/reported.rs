@@ -15,8 +15,9 @@ fn read(u: &str) { ureq::get(u).call(); }
 fn write(u: &str) { ureq::post(u).set(\"a\", \"b\").send_json(1); }
 fn kept(u: &str) { let request = ureq::put(u); let request = request.set(\"a\", \"b\"); request.call(); }
 fn assigned(u: &str) { let mut request = ureq::get(u); request = request.query(\"a\", \"b\"); request.call(); }
+fn handed(u: &str) -> R { let answer = ureq::get(u).call()?; parse(answer) }
 ";
-    expect("ureq", source, &[2, 3, 4, 5]);
+    expect("ureq", source, &[2, 3, 4, 5, 6]);
 }
 
 #[test]
@@ -28,8 +29,9 @@ async fn fixed() { Channel::from_static(\"http://orders\").connect().await }
 fn lazy(a: String) { let endpoint = Endpoint::from_shared(a)?; let endpoint = endpoint.tcp_nodelay(true); endpoint.connect_lazy() }
 fn built(a: Uri) { Channel::builder(a).connect_lazy() }
 fn made(a: String) { tonic::transport::Endpoint::new(a)?.connect_lazy() }
+fn handed(a: Uri) { let channel = Channel::builder(a).connect_lazy(); OrdersClient::new(channel) }
 ";
-    expect("tonic", source, &[3, 4, 5, 6, 7]);
+    expect("tonic", source, &[3, 4, 5, 6, 7, 8]);
 }
 
 #[test]

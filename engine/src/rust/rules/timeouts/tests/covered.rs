@@ -89,6 +89,13 @@ fn many_limits_are_read_quickly() {
     let nested = (0..120).fold("wait()".to_string(), |inner, at| {
         format!("async {{ q.push(timeout(LIMIT, async {{ {inner}; step{at}().await }})); }}")
     });
+    let one = |at: usize| {
+        let made = format!("fn new(a: u8) -> S{at} {{ S{at} }}");
+        let with = format!("fn with(self, a: u8) -> S{at} {{ S{at}::new(a).with(a) }}");
+        format!("struct S{at};\nimpl S{at} {{ {made}\n{with} }}\n")
+    };
+    let builders: String = (0..2_000).map(one).collect();
+    quickly("fast-builders", &format!("{builders}async fn f() {{ timeout(LIMIT, reqwest::get(U)).await }}\n"));
     quickly("fast-nested", &format!("async fn f() {{ let mut q = Vec::new(); {nested}.await }}\n"));
     let pushes = "q.push(step()); ".repeat(2000);
     let reads = "q.len(); ".repeat(2000);

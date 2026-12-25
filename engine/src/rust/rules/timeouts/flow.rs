@@ -71,7 +71,7 @@ fn still_it(view: &View, node: u32) -> bool {
 }
 
 impl<'v, 'f> Flow<'v, 'f> {
-    pub fn of(view: &'v View<'f>, values: &Values, scope: u32, site: u32) -> Flow<'v, 'f> {
+    pub fn of(view: &'v View<'f>, values: &Values, (scope, site): (u32, u32), ends: &[&str]) -> Flow<'v, 'f> {
         let mut flow = Flow { view, scope, site, names: HashSet::from([site]), own: HashSet::new() };
         let mut open = vec![site];
         while let Some(name) = open.pop() {
@@ -83,7 +83,9 @@ impl<'v, 'f> Flow<'v, 'f> {
                     open.extend(used.filter(|used| flow.names.insert(**used)));
                 }
                 let Some(outer) = view.parent(at).filter(|outer| at != scope && still_it(view, *outer)) else { break };
-                waits = waits && view.kind(outer) != "await_expression";
+                let ended =
+                    view.kind(outer) == "call_expression" && callee(view, outer).is_some_and(|by| ends.contains(&by));
+                waits = waits && !ended && view.kind(outer) != "await_expression";
                 at = outer;
             }
         }
