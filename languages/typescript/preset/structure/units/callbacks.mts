@@ -1,6 +1,7 @@
 import type TypeScript from 'typescript';
 import { parentOf, typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import type { FunctionLike } from './function-unit-types.mts';
+import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 const ts = typescriptApi();
 
@@ -118,9 +119,7 @@ function changeable(written: TypeScript.TypeNode, names: Names): boolean {
     if (declaredHere(type, names)) {
       return true;
     }
-    for (const part of writtenParts(type)) {
-      pending.push(part);
-    }
+    appendAll(pending, writtenParts(type));
   }
   return false;
 }
@@ -164,9 +163,7 @@ function outermost(node: TypeScript.Node): {
     const parent = parentOf(current);
     if (parent !== undefined && isWrapper(parent)) {
       chain.push(parent);
-      for (const written of writtenOn(parent)) {
-        checked.push(written);
-      }
+      appendAll(checked, writtenOn(parent));
     }
   }
   return { top, checked };
