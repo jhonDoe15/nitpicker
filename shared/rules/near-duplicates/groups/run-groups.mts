@@ -5,6 +5,7 @@ import { unitIdOf } from '../unit-id.mts';
 import { SAME_FORM, holesFromFirst, joinedForm, placesOf, type SharedForm } from './places.mts';
 
 type Links = Map<string, Map<string, NearMatch>>;
+type RunGroup = CopyGroup & { readonly runs: readonly RunPlace[] };
 type Family = { form: SharedForm; readonly keys: Set<string>; readonly matches: NearMatch[] };
 
 function runPlace({ finding }: NearMatch, side: NearSide): RunPlace {
@@ -78,7 +79,7 @@ function familiesFrom(first: string, links: Links): Family[] {
   return families;
 }
 
-function groupOf(family: Family, places: ReadonlyMap<string, RunPlace>): CopyGroup {
+function groupOf(family: Family, places: ReadonlyMap<string, RunPlace>): RunGroup {
   const runs = [...family.keys].sort(compareText).map((key) => present(places.get(key)));
   const { matches } = family;
   return {
@@ -89,9 +90,29 @@ function groupOf(family: Family, places: ReadonlyMap<string, RunPlace>): CopyGro
   };
 }
 
+function joined(group: RunGroup, other: RunGroup): RunGroup {
+  return {
+    units: group.units,
+    matches: [...group.matches, ...other.matches],
+    parameters: [...group.parameters, ...other.parameters],
+    runs: [...group.runs, ...other.runs],
+  };
+}
+
+function withAllRuns(groups: readonly RunGroup[]): CopyGroup[] {
+  const byUnits = new Map<string, RunGroup>();
+  for (const group of groups) {
+    const key = group.units.join('|');
+    const known = byUnits.get(key);
+    byUnits.set(key, known === undefined ? group : joined(known, group));
+  }
+  return [...byUnits.values()];
+}
+
 export function runGroups(matches: readonly NearMatch[]): CopyGroup[] {
   const { places, links } = linkedPlaces(matches);
-  return [...places.keys()]
+  const groups = [...places.keys()]
     .sort(compareText)
     .flatMap((first) => familiesFrom(first, links).map((family) => groupOf(family, places)));
+  return withAllRuns(groups);
 }

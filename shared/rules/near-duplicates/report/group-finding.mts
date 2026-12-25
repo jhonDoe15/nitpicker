@@ -16,6 +16,7 @@ import type {
 import { holeList } from './hole-text.mts';
 
 const PARTIAL_RUN = 'partial-run';
+const SEVERAL_RUNS = 'partial-runs';
 
 const FIXES: Readonly<Record<string, string>> = {
   same: 'Keep one, and call it from {places}.',
@@ -29,6 +30,7 @@ const FIXES: Readonly<Record<string, string>> = {
     'the differing values as parameters, and call it from {places}. Pass in what it cannot get ' +
     'from the type, such as a constructor.',
   [PARTIAL_RUN]: 'Extract lines {run} into one function, and call it from {places}.',
+  [SEVERAL_RUNS]: 'Extract lines {run} into one function each, and call them from {places}.',
 };
 
 const SAME_DIFFERENCES: Readonly<Record<string, string>> = {
@@ -78,9 +80,9 @@ function differenceOf({ matches, parameters }: CopyGroup): string {
   return `apart from ${countedParts(differingParts(parameters))} (${example}${holeList(parameters)})`;
 }
 
-function fixKey({ matches, parameters }: CopyGroup): string {
-  if (present(matches[0]).finding.verdict === PARTIAL_RUN) {
-    return PARTIAL_RUN;
+function fixKey({ parameters, units, runs = [] }: CopyGroup): string {
+  if (runs.length > 0) {
+    return runs.length > units.length ? SEVERAL_RUNS : PARTIAL_RUN;
   }
   const parts = differingParts(parameters).map(([noun]) => `${noun}s`);
   return parts.length === 0 ? 'same' : parts.join(',');
@@ -109,16 +111,22 @@ function placeOf({ name, file, start }: NearSide): string {
 type Named = Readonly<Record<'name' | 'other' | 'difference' | 'fix', string>>;
 type Report = { readonly here: NearSide; readonly values: Named };
 
+function runsOf({ units }: CopyGroup, runs: readonly RunPlace[], place: number): string {
+  const own = runs.filter((_, index) => index % units.length === place);
+  return listNames(own.map(({ run }) => lines(run)));
+}
+
 function runReport(group: CopyGroup, runs: readonly RunPlace[]): Report {
-  const last = present(runs.at(-1));
+  const last = group.units.length - 1;
+  const { unit: here } = present(runs[last]);
   const others = runs
-    .slice(0, -1)
-    .map(({ unit, run }) => `${unit.name} (${unit.file}:${lines(run)})`);
-  const run = lines(last.run);
+    .slice(0, last)
+    .map(({ unit }, place) => `${unit.name} (${unit.file}:${runsOf(group, runs, place)})`);
+  const run = runsOf(group, runs, last);
   return {
-    here: last.unit,
+    here,
     values: {
-      name: last.unit.name,
+      name: here.name,
       other: listNames(others),
       difference: `in lines ${run} here`,
       fix: fixOf(group, run),
@@ -147,7 +155,7 @@ export function groupFinding(group: CopyGroup, analyzerName: string): Finding {
   return reuseFinding(analyzerName, {
     key: 'nearDuplicate',
     path: here.file,
-    identity: `near-duplicate:${units.join('|')}`,
+    identity: `near-duplicate${runs.length === 0 ? '' : '-run'}:${units.join('|')}`,
     symbol: here.name,
     line: here.start,
     values,

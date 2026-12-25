@@ -115,4 +115,33 @@ describe('functions that share a run of statements', () => {
 
     expect(findingsOf(units.toReversed())).toEqual(findingsOf(units));
   });
+
+  it('are one finding when the same functions share two runs', () => {
+    const labels = [
+      ['a0', 'b0', 'c1', 'd1'],
+      ['a0', 'b1', 'c0', 'd0'],
+      ['a1', 'b1', 'c1', 'd2'],
+      ['a1', 'b2', 'c0', 'd1'],
+    ];
+    const units = labels.map(([table = '', carrier = '', bill = '', key = ''], index) =>
+      unitOf(`f${String(index)}`, [
+        String(OWN[index]),
+        `const parcel = carriers.open("${table}", order.address, 20);`,
+        `parcel.weigh(scale.read(order.lines), "${carrier}");`,
+        'parcel.route(map.find(order.address, "north"));',
+        'parcel.seal(boxes.take("small"), clock.now());',
+        String(OWN[(index + 1) % 4]),
+        `const letter = printers.open("${bill}", order.customer, 30);`,
+        `letter.write(scribe.read(order.notes), "${key}");`,
+        'letter.stamp(post.find(order.customer, "south"));',
+        'letter.fold(papers.take("large"), clock.now());',
+      ]),
+    );
+
+    expect(sentencesOf(units)).toEqual([
+      'f3 is a copy of f0 (src/orders.js:3-6 and 8-11), f1 (src/orders.js:3-6 and 8-11) and f2 ' +
+        '(src/orders.js:3-6 and 8-11) in lines 3-6 and 8-11 here. Extract lines 3-6 and 8-11 ' +
+        'into one function each, and call them from all 4 places.',
+    ]);
+  });
 });
