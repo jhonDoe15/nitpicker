@@ -1,0 +1,48 @@
+=== a_flag_remembers_that_the_callback_was_called
+stream._destroy = function (err, callback) {
+  let called = false;
+  socket.once('error', (error) => {
+    called = true;
+    callback(error);
+  });
+  socket.once('close', () => {
+    if (!called) callback(err);
+    process.nextTick(emitClose, stream);
+  });
+};
+
+=== a_flag_is_switched_in_the_branch_that_answers
+app.get('/report', (req, res) => {
+  let sent = false;
+  const timer = setTimeout(() => {
+    if (!sent) {
+      sent = true;
+      res.status(503).json({ error: 'Too slow' });
+    }
+    stopReport(req.params.id);
+  }, 5000);
+  makeReport(req.params.id, timer);
+});
+
+=== a_flag_from_the_awaited_catch_ends_the_function
+app.post('/orders', async (req, res) => {
+  let failed = false;
+  await checkStock(req.body).catch((error) => {
+    failed = true;
+    res.status(409).json({ error: error.message });
+  });
+  if (failed) return;
+  await saveOrder(req.body);
+});
+
+=== a_flag_about_something_else_is_an_ordinary_condition
+app.post('/orders', async (req, res) => {
+  let allowed = false;
+  if (req.user.role === 'buyer') {
+    allowed = true;
+  }
+  if (!allowed) {
+    res.status(403).json({ error: 'Not allowed' }); //~ if res response
+  }
+  await saveOrder(req.body);
+});

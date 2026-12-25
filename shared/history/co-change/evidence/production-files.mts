@@ -73,7 +73,10 @@ const GENERATED_NAME = new RegExp(
 );
 
 function isUnderRoot(file: string, roots: readonly string[]): boolean {
-  return roots.some((root) => file.startsWith(`${root.replace(/\/+$/u, '')}/`));
+  return roots.some((root) => {
+    const folder = root.replace(/\/+$/u, '');
+    return folder === '.' || file.startsWith(`${folder}/`);
+  });
 }
 
 function isInTestFolder(file: string): boolean {

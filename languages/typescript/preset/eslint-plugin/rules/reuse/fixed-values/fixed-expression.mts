@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
-import { nodeChildren } from '../../typed/node-views.mts';
+import { constantInitializer, nodeChildren } from '../../typed/node-views.mts';
+import { depthFirst, chainEnd } from '../../../../../../../shared/traversal.mts';
 
 type Scan = {
   readonly context: SourceContext;
@@ -71,37 +72,33 @@ function isName(node: TSESTree.Identifier): boolean {
   );
 }
 
-function chainStart(node: TSESTree.Node): TSESTree.Node {
+function receiverOf(node: TSESTree.Node): TSESTree.Node | undefined {
   if (node.type === AST_NODE_TYPES.CallExpression) {
-    return chainStart(node.callee);
+    return node.callee;
   }
-  return node.type === AST_NODE_TYPES.MemberExpression ? chainStart(node.object) : node;
+  return node.type === AST_NODE_TYPES.MemberExpression ? node.object : undefined;
 }
 
-function constantInit(
-  scan: Scan,
-  name: TSESTree.Identifier,
-): TSESTree.Expression | null | undefined {
-  const definition = findVariable(scan.context, name, name.name)?.defs.at(0);
-  return definition?.type === DefinitionType.Variable && definition.parent.kind === 'const'
-    ? definition.node.init
-    : undefined;
+function chainStart(node: TSESTree.Node): TSESTree.Node {
+  return chainEnd(node, receiverOf);
+}
+
+function nextStart(scan: Scan, start: TSESTree.Node): TSESTree.Node | undefined {
+  if (start.type !== AST_NODE_TYPES.Identifier || scan.zod.has(start.name)) {
+    return undefined;
+  }
+  const init = constantInitializer(scan.context.sourceCode, start);
+  if (init === undefined || scan.seen.has(init)) {
+    return undefined;
+  }
+  scan.seen.add(init);
+  return chainStart(init);
 }
 
 function isSchemaRoot(scan: Scan, callee: TSESTree.Node): boolean {
-  const start = chainStart(callee);
-  if (start.type !== AST_NODE_TYPES.Identifier) {
-    return false;
-  }
-  if (scan.zod.has(start.name)) {
-    return true;
-  }
-  const init = constantInit(scan, start);
-  if (!init || scan.seen.has(init)) {
-    return false;
-  }
-  scan.seen.add(init);
-  return isSchemaRoot(scan, init);
+  const first = chainStart(callee);
+  const root = chainEnd(first, (start) => nextStart(scan, start));
+  return root.type === AST_NODE_TYPES.Identifier && scan.zod.has(root.name);
 }
 
 function isFixedDefinition(definition: TSESLint.Scope.Definition): boolean {
@@ -140,18 +137,24 @@ function isTypeOnly(node: TSESTree.Node): boolean {
   return node.type.startsWith('TS') && !TYPE_WRAPPERS.has(node.type);
 }
 
-function visit(scan: Scan, node: TSESTree.Node, deferred: boolean): boolean {
+type Step = { readonly node: TSESTree.Node; readonly deferred: boolean };
+
+function isFixedPart(scan: Scan, { node, deferred }: Step): boolean {
   if (node.type === AST_NODE_TYPES.Identifier) {
     return isName(node) || isFixedName(scan, node);
   }
   if (isTypeOnly(node)) {
     return true;
   }
-  if (node.type === AST_NODE_TYPES.ThisExpression || (!deferred && changes(scan, node))) {
-    return false;
+  return node.type !== AST_NODE_TYPES.ThisExpression && (deferred || !changes(scan, node));
+}
+
+function partsOf({ node, deferred }: Step): Step[] {
+  if (node.type === AST_NODE_TYPES.Identifier || isTypeOnly(node)) {
+    return [];
   }
   const later = deferred || isDeferred(node);
-  return nodeChildren(node).every((child) => visit(scan, child, later));
+  return nodeChildren(node).map((child) => ({ node: child, deferred: later }));
 }
 
 export function isFixedSchema(
@@ -159,5 +162,11 @@ export function isFixedSchema(
   root: TSESTree.Node,
   zod: ReadonlySet<string>,
 ): boolean {
-  return visit({ context, root, zod, seen: new Set() }, root, false);
+  const scan = { context, root, zod, seen: new Set<TSESTree.Node>() };
+  for (const step of depthFirst<Step>({ node: root, deferred: false }, partsOf)) {
+    if (!isFixedPart(scan, step)) {
+      return false;
+    }
+  }
+  return true;
 }

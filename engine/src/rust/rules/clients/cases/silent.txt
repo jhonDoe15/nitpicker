@@ -1,0 +1,271 @@
+== built before the loop
+pub async fn statuses(urls: &[String]) -> reqwest::Result<Vec<u16>> {
+    let client = reqwest::Client::new();
+    let mut out = Vec::new();
+    for url in urls {
+        out.push(client.get(url).send().await?.status().as_u16());
+    }
+    Ok(out)
+}
+== built in a constructor
+pub struct Api { client: reqwest::Client }
+impl Api {
+    pub fn new() -> Self {
+        Self { client: reqwest::Client::new() }
+    }
+    pub fn with_agent(agent: &str) -> reqwest::Result<Self> {
+        let client = reqwest::Client::builder().user_agent(agent).build()?;
+        Ok(Self { client })
+    }
+    pub async fn status(&self, url: &str) -> reqwest::Result<u16> {
+        Ok(self.client.get(url).send().await?.status().as_u16())
+    }
+}
+== a constructor that sends a first request
+pub struct Api { client: reqwest::Client, token: String }
+impl Api {
+    pub async fn connect(url: &str) -> reqwest::Result<Self> {
+        let client = reqwest::Client::new();
+        let token = client.post(url).send().await?.text().await?;
+        Ok(Self { client, token })
+    }
+}
+== a method that stores the client
+pub struct Api { client: Option<reqwest::Client> }
+impl Api {
+    pub fn reset(&mut self) {
+        self.client = Some(reqwest::Client::new());
+    }
+}
+== a builder method that hands the client on
+pub struct Settings { limit: std::time::Duration }
+impl Settings {
+    pub fn build(&self) -> reqwest::Result<Api> {
+        let client = reqwest::Client::builder().timeout(self.limit).build()?;
+        Ok(Api::with(client))
+    }
+}
+== kept in a LazyLock
+use std::sync::LazyLock;
+static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(reqwest::Client::new);
+static SLOW: LazyLock<reqwest::Client> = LazyLock::new(|| reqwest::Client::builder().build().unwrap_or_default());
+pub struct Api;
+impl Api {
+    pub async fn status(&self, url: &str) -> reqwest::Result<u16> {
+        Ok(CLIENT.get(url).send().await?.status().as_u16())
+    }
+}
+== filled once on first use
+pub struct Api { client: std::sync::OnceLock<reqwest::Client> }
+impl Api {
+    fn client(&self) -> &reqwest::Client {
+        self.client.get_or_init(|| reqwest::Client::new())
+    }
+}
+== a cloned client shares its connections
+pub struct Api { client: reqwest::Client }
+impl Api {
+    pub async fn status(&self, url: &str) -> reqwest::Result<u16> {
+        let client = self.client.clone();
+        Ok(client.get(url).send().await?.status().as_u16())
+    }
+}
+== a function without a known repeated caller
+pub async fn download(url: &str) -> reqwest::Result<Vec<u8>> {
+    let client = reqwest::Client::new();
+    Ok(client.get(url).send().await?.bytes().await?.to_vec())
+}
+== the start of a program
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let client = reqwest::Client::new();
+    println!("{}", client.get(URL).send().await?.text().await?);
+    Ok(())
+}
+@@ src/lib.rs
+mod other;
+== a command that runs once
+use clap::Args;
+#[derive(Args)]
+pub struct Publish { url: String }
+impl Publish {
+    pub async fn run(&self) -> anyhow::Result<()> {
+        reqwest::Client::new().post(&self.url).send().await?;
+        Ok(())
+    }
+}
+== a method that uses up its value
+pub struct Upload { url: String }
+impl Upload {
+    pub async fn send(self) -> reqwest::Result<()> {
+        reqwest::Client::new().post(&self.url).send().await?;
+        Ok(())
+    }
+}
+== settings that differ per call
+pub struct Api { base: String }
+impl Api {
+    pub async fn status(&self, limit: std::time::Duration) -> reqwest::Result<u16> {
+        let client = reqwest::Client::builder().timeout(limit).build()?;
+        Ok(client.get(&self.base).send().await?.status().as_u16())
+    }
+}
+== a proxy per item
+pub async fn alive(proxies: &[String]) -> usize {
+    let mut count = 0;
+    for proxy in proxies {
+        let Ok(proxy) = reqwest::Proxy::all(proxy) else { continue };
+        let Ok(client) = reqwest::Client::builder().proxy(proxy).build() else { continue };
+        count += usize::from(client.get(URL).send().await.is_ok());
+    }
+    count
+}
+== an own cookie jar per account
+pub async fn log_in(accounts: &[Account]) -> reqwest::Result<Vec<reqwest::Client>> {
+    let mut sessions = Vec::new();
+    for account in accounts {
+        let client = reqwest::Client::builder().cookie_store(true).build()?;
+        client.post(LOGIN).json(account).send().await?;
+        sessions.push(client);
+    }
+    Ok(sessions)
+}
+== a client for each of a few fixed regions
+pub fn regions() -> Vec<(&'static str, reqwest::Client)> {
+    ["eu", "us"].into_iter().map(|region| (region, reqwest::Client::new())).collect()
+}
+== an address pinned for the call
+pub struct Fetch { limit: std::time::Duration }
+impl Fetch {
+    pub async fn get(&self, host: &str, at: std::net::SocketAddr) -> reqwest::Result<String> {
+        let client = reqwest::Client::builder().timeout(self.limit).resolve(host, at).build()?;
+        client.get(format!("https://{host}")).send().await?.text().await
+    }
+}
+== a struct that has a client, which no-bypassed-collaborator reports
+pub struct Api { client: reqwest::Client }
+impl Api {
+    pub fn new(client: reqwest::Client) -> Self {
+        Self { client }
+    }
+    pub async fn status(&self, url: &str) -> reqwest::Result<u16> {
+        Ok(reqwest::Client::new().get(url).send().await?.status().as_u16())
+    }
+}
+== a type of the project named Client
+pub struct Client;
+impl Client { pub fn new() -> Self { Self } }
+pub fn all(names: &[String]) {
+    for name in names {
+        Client::new().greet(name);
+    }
+}
+== axum state made when the routes are
+use axum::{Router, extract::State, routing::get};
+async fn weather(State(client): State<reqwest::Client>) -> Result<String, AppError> {
+    Ok(client.get(URL).send().await?.text().await?)
+}
+pub fn router() -> Router {
+    Router::new().route("/weather", get(weather)).with_state(reqwest::Client::new())
+}
+== retries around one client
+pub async fn fetch(url: &str) -> reqwest::Result<String> {
+    let client = reqwest::Client::new();
+    for _ in 0..3 {
+        if let Ok(answer) = client.get(url).send().await {
+            return answer.text().await;
+        }
+    }
+    client.get(url).send().await?.text().await
+}
+== test code
+#[cfg(test)]
+mod tests {
+    #[tokio::test]
+    async fn answers() {
+        for path in paths() {
+            let answer = reqwest::Client::new().get(path).send().await.unwrap();
+            assert!(answer.status().is_success());
+        }
+    }
+}
+== headers filled from a parameter
+pub struct Api { base: String }
+impl Api {
+    pub async fn user(&self, token: &str) -> anyhow::Result<String> {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert("authorization", token.parse()?);
+        let client = reqwest::Client::builder().default_headers(headers).build()?;
+        Ok(client.get(&self.base).send().await?.text().await?)
+    }
+}
+== a setting switched on by a parameter
+pub struct Api { base: String }
+impl Api {
+    pub async fn check(&self, insecure: bool) -> anyhow::Result<u16> {
+        let mut builder = reqwest::Client::builder();
+        if insecure {
+            builder = builder.danger_accept_invalid_certs(true);
+        }
+        Ok(builder.build()?.get(&self.base).send().await?.status().as_u16())
+    }
+}
+== cookies that must not mix between two sign-ins
+pub struct Site { base: String }
+impl Site {
+    pub async fn page(&self, login: &Login) -> anyhow::Result<String> {
+        let client = reqwest::Client::builder().cookie_store(true).build()?;
+        client.post(format!("{}/login", self.base)).form(login).send().await?;
+        Ok(client.get(format!("{}/home", self.base)).send().await?.text().await?)
+    }
+}
+== used inside a loop over a few fixed regions
+pub async fn healthy() -> usize {
+    let mut count = 0;
+    for region in ["eu", "us"] {
+        let client = reqwest::Client::new();
+        count += usize::from(client.get(format!("https://{region}.example.com")).send().await.is_ok());
+    }
+    count
+}
+== a worker that builds one client for all its passes
+pub struct Worker { url: String }
+impl Worker {
+    pub async fn run(&self) {
+        let client = reqwest::Client::new();
+        loop {
+            self.tick().await;
+            let _answer = client.get(&self.url).send().await;
+        }
+    }
+}
+== an answer fetched once and kept
+pub struct Keys { url: String, keys: tokio::sync::OnceCell<KeySet> }
+impl Keys {
+    pub async fn get(&self) -> reqwest::Result<&KeySet> {
+        self.keys.get_or_try_init(|| async { reqwest::Client::new().get(&self.url).send().await?.json().await }).await
+    }
+}
+== a factory method that only the start of the program uses
+pub struct Settings { agent: String }
+impl Settings {
+    pub fn client(&self) -> reqwest::Client {
+        reqwest::Client::builder().user_agent(&self.agent).build().unwrap_or_default()
+    }
+}
+pub fn build(settings: &Settings) -> App {
+    App { http: settings.client() }
+}
+== a function that only a test calls in a loop
+pub async fn status(url: &str) -> reqwest::Result<u16> {
+    Ok(reqwest::Client::new().get(url).send().await?.status().as_u16())
+}
+#[cfg(test)]
+mod tests {
+    #[tokio::test]
+    async fn answers() {
+        for url in urls() {
+            assert_eq!(super::status(url).await.unwrap(), 200);
+        }
+    }
+}
