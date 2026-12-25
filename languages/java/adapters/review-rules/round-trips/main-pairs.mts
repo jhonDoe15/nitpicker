@@ -1,10 +1,8 @@
-import { roundTripPairs as untypedRoundTripPairs } from '../../../../../shared/rules/round-trips/round-trips.mts';
+import { roundTripPairs } from '../../../../../shared/rules/round-trips/round-trips.mts';
 import { bodyOf, LANGUAGE_RULES, parseStructure } from '../../reuse/source/jvm-declarations.mts';
 import type { Language, Range, Structure } from '../../reuse/source/jvm-source-types.mts';
 import { appendAll } from '../../../../../shared/lists/items.mjs';
 import type { FunctionContext, MemberEntry, TripFunction, TripPair } from './trip-types.mts';
-
-const roundTripPairs: (members: readonly TripFunction[]) => TripPair[] = untypedRoundTripPairs;
 
 const INTERFACE = 'interface';
 const KOTLIN = 'kotlin';

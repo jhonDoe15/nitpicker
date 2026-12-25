@@ -7,14 +7,6 @@ import { appendAll, largest } from '../../../../shared/lists/items.mjs';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type Visit = { readonly directory: string; readonly depth: number };
-
-type SpringDocuments = (
-  projectRoot: string,
-  roots: readonly string[],
-) => readonly { readonly entries: readonly { readonly key: string; readonly value: string }[] }[];
-
-const documentsOf: SpringDocuments = readSpringDocuments;
-const defaultOf: (value: string) => string = placeholderDefault;
 const BATCH_KEYS = new Set(
   [
     'hibernate.default_batch_fetch_size',
@@ -62,10 +54,10 @@ function resourceRoots(projectRoot: string): string[] {
 }
 
 function sizeIn(projectRoot: string, roots: readonly string[]): number | undefined {
-  const sizes = documentsOf(projectRoot, roots)
+  const sizes = readSpringDocuments(projectRoot, roots)
     .flatMap((document) => document.entries)
     .filter((entry) => BATCH_KEYS.has(relaxKey(entry.key)))
-    .map((entry) => Number.parseInt(defaultOf(entry.value).trim(), 10))
+    .map((entry) => Number.parseInt(placeholderDefault(entry.value).trim(), 10))
     .filter((size) => Number.isInteger(size) && size > 1);
   return sizes.length === 0 ? undefined : largest(sizes);
 }

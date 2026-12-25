@@ -8,7 +8,7 @@ import type { ContextLayout, FileInfo } from '../typed/context-types.mts';
 import type { PackagesInfo } from '../workspace/workspace-types.mts';
 import { fileEntry, isOwnablePath } from '../context.mts';
 
-type FileInput = Pick<FileInfo, 'path' | 'role' | 'packageDir' | 'insideProject'> & {
+type FileInput = Pick<FileInfo, 'role' | 'packageDir'> & {
   readonly ownable: boolean;
 };
 
@@ -101,13 +101,11 @@ export function engineFiles({
     ]),
   );
   const input = Object.fromEntries(
-    [...entries].map(([fileName, { path: file, role, packageDir, insideProject }]) => [
+    [...entries].map(([fileName, { role, packageDir }]) => [
       fileName,
       {
-        path: file,
         role,
         packageDir,
-        insideProject,
         ownable: isOwnablePath(entries.get(fileName), layout),
       },
     ]),

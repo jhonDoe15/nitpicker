@@ -2,11 +2,9 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
-import { typeFindings } from '../../python-reports.mts';
-import {
-  createToolContext,
-  type ToolContextOptions,
-} from '../../test-support/typed/tool-context.mts';
+import { typeFindings } from '../../typed/report/report-ingest.mts';
+import { createToolContext } from '../../python-tools.mts';
+import type { ToolContextOptions } from '../../typed/context/tool-context-types.mts';
 import { readTypesReport } from '../../typed/report/report-views.mts';
 import { TYPES_REPORT, typeCheck } from '../../python-types.mts';
 

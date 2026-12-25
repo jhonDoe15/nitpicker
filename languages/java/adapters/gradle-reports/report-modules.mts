@@ -125,10 +125,8 @@ function readModule(reportBase: string, entry: unknown): ReportModule | undefine
   };
 }
 
-const sourceBuildsOf: (directory: string) => readonly string[] = includedSourceBuilds;
-
 function includedBuildsHint(projectRoot: string | undefined): string {
-  const builds = projectRoot === undefined ? [] : sourceBuildsOf(projectRoot);
+  const builds = projectRoot === undefined ? [] : includedSourceBuilds(projectRoot);
   if (builds.length === 0) {
     return '';
   }

@@ -1,10 +1,10 @@
 import {
-  bracketGroups as untypedBracketGroups,
-  indentOf as untypedIndentOf,
+  bracketGroups,
+  indentOf,
   withoutMultilineStrings,
 } from '../../../../shared/conventions/lines.mts';
 import type { Optional } from '../typed/optional.mts';
-import { smallest as untypedSmallest } from '../../../../shared/lists/items.mjs';
+import { smallest } from '../../../../shared/lists/items.mjs';
 import { COMMENT_LINE } from '../../../../shared/patterns/text-patterns.mts';
 
 type BracketGroup = { opener: string; inner: string[]; closer: string };
@@ -13,13 +13,6 @@ export type LengthOptions = {
   joinLengths: (lines: string[]) => number[];
   wrappedOnly?: Optional<boolean>;
 };
-
-const bracketGroups: (
-  lines: string[],
-  patterns: { opener: RegExp; closer: RegExp },
-) => BracketGroup[] = untypedBracketGroups;
-const indentOf: (line: string) => number = untypedIndentOf;
-const smallest: (values: number[]) => number = untypedSmallest;
 
 const WIDTHS = [100, 120, 140];
 const MIN_BEYOND = 2;

@@ -2,7 +2,7 @@
 use super::super::runs::{repeated_role, Role};
 use super::fixed::{only_fixed_repeats, repeats, LOOPS};
 use crate::typescript::rules::repeated_runs::{is_function, some_node};
-use crate::typescript::rules::support::scope::Scopes;
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::view::Node;
 
 const LEAVING: &[&str] = &["BreakStatement", "ReturnStatement", "ThrowStatement"];
@@ -41,9 +41,9 @@ pub fn runs_once(node: Node, boundary: Node) -> bool {
 }
 
 /// `isRepeated`.
-pub fn is_repeated<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, boundary: Node<'v>) -> bool {
+pub fn is_repeated<'v>(module: &Module<'_, '_, 'v>, node: Node<'v>, boundary: Node<'v>) -> bool {
     repeated_role(node, boundary, false).is_some_and(|role| role != Role::Handler)
-        && !only_fixed_repeats(scopes, node, boundary)
+        && !only_fixed_repeats(module, node, boundary)
         && !runs_once(node, boundary)
 }
 

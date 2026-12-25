@@ -8,7 +8,7 @@ import {
 } from '../../builds/java-modules.mts';
 import path from 'node:path';
 import { lazyStartupFacts, readJavaFindings } from '../reporting/java-reports.mts';
-import { withoutRefutedFormat } from '../reporting/format-findings.mts';
+import { withoutRefutedFormat } from '../reporting/skips/refuted-formatter.mts';
 import { readProjectDuplicateFindings } from '../kotlin/kotlin-duplicates.mts';
 import { retargetSentence } from '../../../../shared/messages/exception-sentence.mts';
 import { projectWideReport } from '../../builds/project-wide.mts';

@@ -3,13 +3,14 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { temporaryTrees } from '../../test-support/temporary-trees.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
-import { type ModuleDescription, reactorModules } from '../test-support/module-description.mts';
+import type { ReactorModule } from '../maven-project.mts';
+import { readReactor } from '../maven-project.mts';
 
 const trees = temporaryTrees('nitpicker-maven-kotlin-');
 
 afterEach(trees.cleanup);
 
-function moduleWith(build: string, directories: readonly string[]): ModuleDescription {
+function moduleWith(build: string, directories: readonly string[]): ReactorModule {
   const root = trees.tree({
     'pom.xml': '<project><groupId>demo</groupId><artifactId>shop</artifactId></project>',
   });
@@ -17,7 +18,7 @@ function moduleWith(build: string, directories: readonly string[]): ModuleDescri
     mkdirSync(path.join(root, directory), { recursive: true });
   }
   const pom = `<project><groupId>demo</groupId><artifactId>shop</artifactId><build>${build}</build></project>`;
-  const [module] = reactorModules(root, pom);
+  const [module] = readReactor(root, pom);
   if (module === undefined) {
     throw new Error('The reactor has no module');
   }
@@ -35,7 +36,7 @@ const kotlinPlugin = (sourceDirs: string[] = []): string =>
         .join('')}</sourceDirs></configuration>`) +
   '</execution></executions></plugin></plugins>';
 
-function relativeKotlinRoots(module: ModuleDescription): unknown {
+function relativeKotlinRoots(module: ReactorModule): unknown {
   return moduleManifest({
     module,
     classpaths: { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] },

@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeGoSnapshot, runGoCli } from './go-runner.mts';
-import { linkSentence as untypedLinkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import type { Spawn } from './go-types.mts';
-
-const linkSentence: (anchor: string) => string | undefined = untypedLinkSentence;
 
 function messagesOf(spawn: Spawn) {
   return analyzeGoSnapshot({ projectRoot: process.cwd(), spawn, environment: {} }).findings.map(
@@ -22,7 +20,7 @@ describe('the Go tool errors', () => {
         rule: 'go-missing',
         message:
           'go was not found on the PATH: install Go (https://go.dev/dl/) or put its bin folder on the PATH. ' +
-          String(linkSentence('goMissing')),
+          linkSentence('goMissing'),
       },
     ]);
   });
@@ -37,7 +35,7 @@ describe('the Go tool errors', () => {
 
     expect(first?.rule).toBe('go-env-failed');
     expect(first?.message).toBe(
-      `go env exited 1:\ngo: errors parsing go.mod\n${String(linkSentence('goModuleFails'))}`,
+      `go env exited 1:\ngo: errors parsing go.mod\n${linkSentence('goModuleFails')}`,
     );
   });
 });

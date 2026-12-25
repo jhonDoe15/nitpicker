@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { processWaitsWithoutTimeout as untypedProcessWaitsWithoutTimeout } from './process-waits.mts';
-
-const processWaitsWithoutTimeout: Check<Ruled> = untypedProcessWaitsWithoutTimeout;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { processWaitsWithoutTimeout } from './process-waits.mts';
 
 function lines(source: string) {
   const scanned = scanKotlinSource(source);

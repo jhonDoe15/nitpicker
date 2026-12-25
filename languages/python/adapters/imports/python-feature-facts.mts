@@ -1,7 +1,7 @@
 import { featureFactAnalysis } from '../../../../shared/rules/facts/evaluate.mts';
 import { PUBLIC_FACES } from '../../../../shared/rules/features/feature-roles.mts';
 import { RULE_IDS } from '../../../../shared/policy.mts';
-import { statementTargets as untypedTargets, WHOLE_MODULE } from '../analysis/python-coupling.mts';
+import { statementTargets, WHOLE_MODULE } from '../analysis/python-coupling.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import type { FeatureView } from './typed/import-rule-types.mts';
 import type {
@@ -12,7 +12,6 @@ import type {
 import { addToGroup } from '../../../../shared/lists/lists.mts';
 
 type FeatureAnalysis = FeatureView & { readonly findings: IngestedFinding[] };
-type Target = { readonly target: string | undefined; readonly name: string };
 type NamedImport = { readonly name: string };
 type FactOptions = {
   readonly isGenerated?: ((file: string) => boolean) | undefined;
@@ -25,12 +24,6 @@ type FactsReport = {
   readonly modules: readonly PythonModule[];
   readonly imports: ImportsByFile;
 };
-
-const statementTargets: (
-  importer: PythonModule,
-  statement: ImportStatement,
-  known: ReadonlySet<string>,
-) => Target[] = untypedTargets;
 
 const COUPLING_TOOL = 'coupling';
 export const FEATURE_RULES = [

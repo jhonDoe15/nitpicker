@@ -1,7 +1,7 @@
 import { mutantFindings } from '../../../shared/rules/test-quality/mutation.mts';
 import { decodeEntities } from '../../../shared/ingest/report-records.mts';
 import { hash } from '../../../shared/rules/finding-parts.mts';
-import { escapeRegExp as escapedText } from '../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../shared/paths/glob.mts';
 import { listOf, textOf } from '../../../shared/values/readers.mts';
 
 const KILLED_STATUS = 'Killed';
@@ -30,8 +30,6 @@ type Grouped = { readonly mutant: Mutant; readonly status: string; readonly file
 type GroupEntry = Grouped & { readonly key: string };
 type Groups = Map<string, GroupEntry[]>;
 type LineAt = (filePath: string, line: number) => string | undefined;
-
-const escapeRegExp: (value: string) => string = escapedText;
 
 const PIT_WAY_OUT =
   'If no input can tell the two apart (a compareTo boundary, a discarded lambda return, a field set to the value it already has, a redundant trim() or sorted()), simplify the code so this mutant disappears.';

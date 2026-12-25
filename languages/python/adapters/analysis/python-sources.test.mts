@@ -6,8 +6,8 @@ import {
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
 import { createScratch } from '../test-support/scratch.mts';
-import { NON_PRODUCTION_GLOBS } from './python-sources.mts';
 import {
+  NON_PRODUCTION_GLOBS,
   existingSourceRoots,
   functionText,
   listOtherModules,
@@ -15,7 +15,7 @@ import {
   nonProductionGlobs,
   pythonSourceFiles,
   writeSourceListing,
-} from './typed/sources-views.mts';
+} from './python-sources.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 

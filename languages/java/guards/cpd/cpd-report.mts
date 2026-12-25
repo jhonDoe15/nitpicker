@@ -7,15 +7,12 @@ import { signalEnd } from '../../../../shared/processes/process-failure.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
-const signalEnded: (status: string) => string = signalEnd;
-
 const CPD_REPORT = 'cpd.xml';
 const CPD_FAILURE = 'cpd-failed.txt';
 const CPD_NOT_RUN = 'cpd-not-run';
 const CPD_SKIPPED = 'cpd-skipped.txt';
 const CPD_SKIPPED_RULE = 'cpd-skipped-paths';
-const rootPatternOf: (tool: string) => RegExp | undefined = reportRootPattern;
-const CPD_ROOT = rootPatternOf('cpd');
+const CPD_ROOT = reportRootPattern('cpd');
 const JVM_NOTE = /^(?:NOTE: )?Picked up \w+/u;
 const MAX_ERROR_LINES = 10;
 const DUPLICATES_TOOL = 'duplicates';
@@ -57,7 +54,7 @@ function failedRun(status: string): string {
   if (status === 'ETIMEDOUT') {
     return 'did not finish within the tool timeout';
   }
-  return /^SIG[A-Z0-9]+$/u.test(status) ? signalEnded(status) : `could not run (${status})`;
+  return /^SIG[A-Z0-9]+$/u.test(status) ? signalEnd(status) : `could not run (${status})`;
 }
 
 function lexErrors(xml: string): string[] {

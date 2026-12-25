@@ -11,14 +11,16 @@ function sideOf(side: number, file: string, name: string, tree: TreeNode = make(
 }
 
 function finding(
-  parameters: Pick<NearHole, 'a' | 'b'>[] | undefined,
+  parameters: Pick<NearHole, 'a' | 'b'>[],
   verdict = 'parameterizable',
 ): NearFinding {
-  const holes =
-    parameters === undefined
-      ? {}
-      : { parameters: parameters.map((hole) => ({ ...hole, passable: true })) };
-  return { verdict, units: [], rewritten: false, ...holes };
+  return {
+    verdict,
+    units: [],
+    template: make('function'),
+    parameters: parameters.map((hole) => ({ ...hole, passable: true })),
+    rewritten: false,
+  };
 }
 
 function type(value?: string): TreeNode {
@@ -46,7 +48,7 @@ describe('the boilerplate of an object contract', () => {
       ],
       true,
     ],
-    ['nothing', undefined, true],
+    ['nothing', [], true],
     ['a member of another class', [{ a: member('Other#id'), b: member('Order#key') }], false],
     ['a name that is no member', [{ a: member('id'), b: member('key') }], false],
     ['types with no name', [{ a: type(), b: type() }], false],
@@ -82,7 +84,7 @@ describe('functions specialized by type', () => {
     ['nodes with no words', [{ a: type(), b: type() }], false],
     ['a size alone', [{ a: number, b: number }], false],
     ['a whole expression', [{ a: make('call', [identifier('f')]), b: type('int') }], false],
-    ['nothing', undefined, false],
+    ['nothing', [], false],
   ])('reads a pair that differs in %s', (_name, holes, expected) => {
     expect(isTypeSpecialized(finding(holes), pair)).toBe(expected);
   });
@@ -99,7 +101,7 @@ describe('functions specialized by type', () => {
     ['lack a return', make('function'), signature('int'), false],
     ['lack a type', signature('int', undefined), signature('long', type('long')), false],
   ])('compares a shared run in signatures that %s', (_name, left, right, expected) => {
-    const run = finding(undefined, 'partial-run');
+    const run = finding([], 'partial-run');
 
     expect(isTypeSpecialized(run, [unit(0, left), unit(1, right)])).toBe(expected);
   });

@@ -7,9 +7,9 @@ import {
   enabled,
   maven,
   fixtures,
-  EMPTY_CATCH,
   copyOf,
 } from '../../__tests__/maven-preset-project.mts';
+import { EMPTY_CATCH } from '../../test-support/maven-e2e-sources.mts';
 
 describe.skipIf(!enabled)('Java preset on a Maven reactor change', () => {
   useMavenPresetProject();

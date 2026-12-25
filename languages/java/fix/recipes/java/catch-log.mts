@@ -1,9 +1,6 @@
 import type { FixRecipe, RecipeFix } from '../../../../../core/fix/typed/fix-types.mts';
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
-import {
-  catchLogCalls as untypedCatchLogCalls,
-  endOfText,
-} from '../../../source/catch-logging.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { catchLogCalls, endOfText } from '../../../source/catch-logging.mts';
 
 type LoggerCall = {
   readonly index: number;
@@ -11,16 +8,6 @@ type LoggerCall = {
   readonly level: string;
   readonly args: readonly string[];
 };
-
-type CaughtLog = { readonly caught: string; readonly call: LoggerCall };
-
-const catchLogCalls: (
-  code: string,
-  language: string,
-  options: { readonly reportedElsewhere: Set<number> },
-) => readonly CaughtLog[] = untypedCatchLogCalls;
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 
 const RULE = { tool: 'pmd', rule: 'CatchLogWithoutException' };
 const JAVA_FILE = /\.java$/u;

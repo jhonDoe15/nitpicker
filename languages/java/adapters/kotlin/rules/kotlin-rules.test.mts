@@ -2,20 +2,18 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { assigned } from '../../kotlin-e2e/test-support/views/assigned.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import {
-  exceptionHint,
   withAllowedForm,
-  withKotlinRuleMessage,
-} from './test-support/kotlin-finding-views.mts';
-import type { RuleFinding } from './test-support/kotlin-finding-views.mts';
-import type { KotlinRuleCase } from './test-support/kotlin-guard-cases.mts';
-import {
   compilerWarningRule,
   isBannedSuppression,
   isUnusedCodeSuppression,
   ONE_WAY_RULE_IDS,
   SUPPRESSION_RULE,
 } from './kotlin-rules.mts';
+import { withKotlinRuleMessage } from './kotlin-messages.mts';
+import type { RuleFinding } from './kotlin-rules.mts';
+import type { KotlinRuleCase } from './test-support/kotlin-guard-cases.mts';
 import {
   COROUTINES,
   ONE_WAY_RULES,
@@ -25,7 +23,7 @@ import {
 import { expectedMessage, kotlinRuleCases } from './test-support/kotlin-rule-cases.mts';
 import { fileURLToPath } from 'node:url';
 import { repeatedStringLiterals } from '../scan/literals/repeated-strings.mts';
-import { scanKotlinSource } from '../scan/typed/typed-scan.mts';
+import { scanKotlinSource } from '../scan/kotlin-source.mts';
 
 const DISABLED_DETEKT_RULES = ['detekt.complexity.StringLiteralDuplication'];
 

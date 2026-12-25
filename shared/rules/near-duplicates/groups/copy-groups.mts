@@ -1,9 +1,21 @@
 import { compareText } from '../../../near-duplicates/tree/keys.mts';
-import type { NearMatch } from '../near-types.mts';
+import type { CopyGroup, NearMatch } from '../near-types.mts';
+import {
+  SAME_FORM,
+  holesFromFirst,
+  joinedForm,
+  parametersOf,
+  placesOf,
+  type Place,
+  type SharedForm,
+} from './places.mts';
 
 export type CopyCheck = (first: string, other: string) => NearMatch | undefined;
 
 type Links = Map<string, Map<string, NearMatch>>;
+type Copy = { readonly unit: string; readonly match: NearMatch; readonly isLinked: boolean };
+type Places = ReadonlyMap<string, Place>;
+type Family = { form: SharedForm; readonly copies: Copy[] };
 
 function linksOf(links: Links, unit: string): Map<string, NearMatch> {
   const known = links.get(unit) ?? new Map<string, NearMatch>();
@@ -17,56 +29,108 @@ function link(links: Links, match: NearMatch): void {
   linksOf(links, right).set(left, match);
 }
 
-function copiesOf(first: string, links: Links, copyOf: CopyCheck): Set<string> {
-  function laterLinks(unit: string): string[] {
-    return [...linksOf(links, unit).keys()].filter((other) => compareText(first, other) < 0);
+function isEqual({ finding }: NearMatch): boolean {
+  return finding.verdict === 'same';
+}
+
+function isWhole({ finding }: NearMatch): boolean {
+  return finding.verdict !== 'partial-run' && new Set(finding.units).size > 1;
+}
+
+function copiesOf(first: string, links: Links, copyOf: CopyCheck): Copy[] {
+  function laterLinks(unit: string): [string, NearMatch][] {
+    return [...linksOf(links, unit)].filter(([other]) => compareText(first, other) < 0);
   }
-  const copies = new Set(laterLinks(first));
-  const tried = new Set(copies);
+  const copies = laterLinks(first).map(([unit, match]) => ({ unit, match, isLinked: true }));
+  const tried = new Set(copies.map(({ unit }) => unit));
   for (const copy of copies) {
-    const untried = laterLinks(copy).filter((unit) => !tried.has(unit));
-    for (const unit of untried) {
-      tried.add(unit);
-    }
-    const found = untried.flatMap((unit) => {
+    const untried = laterLinks(copy.unit).filter(([unit]) => !tried.has(unit));
+    for (const [unit] of untried) {
       const match = copyOf(first, unit);
-      return match === undefined ? [] : [{ unit, match }];
-    });
-    for (const { unit, match } of found) {
-      copies.add(unit);
-      link(links, match);
+      tried.add(unit);
+      copies.push(...(match === undefined ? [] : [{ unit, match, isLinked: false }]));
     }
   }
   return copies;
 }
 
-function unlinkEachOther(copies: ReadonlySet<string>, links: Links): void {
-  for (const copy of copies) {
-    const linked = linksOf(links, copy);
-    for (const unit of [...linked.keys()].filter((other) => copies.has(other))) {
-      linked.delete(unit);
+function byDifferences(left: Copy, right: Copy): number {
+  return (
+    Number(isEqual(left.match)) - Number(isEqual(right.match)) || compareText(left.unit, right.unit)
+  );
+}
+
+function joins(family: Family, copy: Copy, places: Places): boolean {
+  const form = joinedForm(family.form, places);
+  if (form === undefined) {
+    return false;
+  }
+  family.form = form;
+  family.copies.push(copy);
+  return true;
+}
+
+function familiesOf(copies: readonly Copy[]): Family[] {
+  const families: Family[] = [];
+  for (const copy of copies.toSorted(byDifferences)) {
+    const places = placesOf(copy.match);
+    if (!families.some((family) => joins(family, copy, places))) {
+      const family = { form: SAME_FORM, copies: [] };
+      joins(family, copy, places);
+      families.push(family);
+    }
+  }
+  return families.filter((family) => family.copies.some(({ isLinked }) => isLinked));
+}
+
+function unlinkFrom(linked: Map<string, NearMatch>, units: readonly string[]): void {
+  for (const unit of units) {
+    linked.delete(unit);
+  }
+}
+
+function unlinkCopies(families: readonly Family[], links: Links): void {
+  const equal = families.flatMap(({ copies }) => copies.filter(({ match }) => isEqual(match)));
+  for (const { copies } of families) {
+    const units = [...copies, ...equal].map(({ unit }) => unit);
+    for (const unit of units) {
+      unlinkFrom(linksOf(links, unit), units);
     }
   }
 }
 
-function isEqual({ finding }: NearMatch): boolean {
-  return finding.verdict === 'same' && new Set(finding.units).size > 1;
+function groupOf(first: string, { form, copies }: Family): CopyGroup {
+  const [only, ...others] = copies;
+  return {
+    units: [first, ...copies.map(({ unit }) => unit)].toSorted(compareText),
+    matches: copies
+      .toSorted((left, right) => compareText(left.unit, right.unit))
+      .map(({ match }) => match),
+    parameters:
+      only !== undefined && others.length === 0 ? holesFromFirst(only.match) : parametersOf(form),
+  };
 }
 
-function pairKey({ finding }: NearMatch): string {
-  return finding.units.toSorted(compareText).join('|');
+function pairGroup(match: NearMatch): CopyGroup {
+  return {
+    units: match.finding.units.toSorted(compareText),
+    matches: [match],
+    parameters: holesFromFirst(match),
+  };
 }
 
-export function oncePerCopy(matches: readonly NearMatch[], copyOf: CopyCheck): NearMatch[] {
+export function copyGroups(matches: readonly NearMatch[], copyOf: CopyCheck): CopyGroup[] {
   const links: Links = new Map();
-  for (const match of matches.filter(isEqual)) {
+  for (const match of matches.filter(isWhole)) {
     link(links, match);
   }
+  const groups = matches.filter((match) => !isWhole(match)).map(pairGroup);
   for (const first of [...links.keys()].sort(compareText)) {
-    unlinkEachOther(copiesOf(first, links, copyOf), links);
+    const families = familiesOf(copiesOf(first, links, copyOf));
+    unlinkCopies(families, links);
+    for (const family of families) {
+      groups.push(groupOf(first, family));
+    }
   }
-  const kept = new Set([...links.values()].flatMap((linked) => [...linked.values()]));
-  return [...matches.filter((match) => !isEqual(match)), ...kept].sort((left, right) =>
-    compareText(pairKey(left), pairKey(right)),
-  );
+  return groups.toSorted((left, right) => compareText(left.units.join('|'), right.units.join('|')));
 }

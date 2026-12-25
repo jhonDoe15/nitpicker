@@ -1,6 +1,4 @@
-import { libraryClass as libraryClassUntyped } from '../../metrics/test-support/library-classes.mts';
-
-const libraryClass: (reference: string) => string = libraryClassUntyped;
+import { libraryClass } from '../../metrics/test-support/library-classes.mts';
 
 function sourceOf(name: string, dependencies: readonly string[]): string {
   const cut = name.lastIndexOf('.');

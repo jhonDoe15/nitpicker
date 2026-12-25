@@ -1,5 +1,5 @@
 import { RULE_IDS } from '../../../../shared/policy.mts';
-import { sharedFactFindings as untypedSharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
+import { sharedFactFindings } from '../../../../shared/rules/facts/evaluate.mts';
 import { directoryOf, goPackages } from '../facts/go-packages.mts';
 import type {
   FindingRow,
@@ -10,11 +10,6 @@ import type {
   GoUsage,
   InspectReport,
 } from '../go-types.mts';
-
-const sharedFactFindings: (
-  facts: unknown,
-  options: Readonly<Record<string, unknown>>,
-) => FindingRow[] = untypedSharedFactFindings;
 
 type EntryReport = Pick<InspectReport, 'files' | 'definitions' | 'usages'>;
 type Reexport = GoImportFact & { readonly reexport: true };

@@ -4,10 +4,7 @@ import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-type
 import type { Declaration } from '../unused-options/unused-option-types.mts';
 import { compactType, grouping } from '../../kotlin-facts.mts';
 import { forwardsArguments, isPlainForwarder, type Forwarder } from './forwarding-shape.mts';
-import {
-  declaredNames as untypedDeclaredNames,
-  springManagedOwner as untypedManagedOwner,
-} from '../../spring/spring-names.mts';
+import { declaredNames, springManagedOwner } from '../../spring/spring-names.mts';
 import {
   declarationOf,
   functionKind,
@@ -18,10 +15,6 @@ import {
 type Owners = { kinds: Map<string, string>; managed: (owner: string) => boolean };
 type Target = { fn: FunctionFact; declaration: Declaration };
 type TargetIndex = { targets: Map<string, Target[]>; typeAliases: Set<string> };
-
-const declaredNames: (files: KotlinFile[]) => Set<string> = untypedDeclaredNames;
-const springManagedOwner: (file: KotlinFile, declared: Set<string>) => (owner: string) => boolean =
-  untypedManagedOwner;
 
 const MESSAGE = `This function only passes its parameters, in order, to another function. Call that function directly where this one is used and delete the wrapper. Factories named of or from and copies such as List.copyOf are allowed.`;
 const SKIPPED_NAMES = new Set(['main', 'valueOf', 'fromString', 'of', 'from', 'invoke', 'copy']);

@@ -11,17 +11,11 @@ import {
   type Fields,
 } from '../../../../../shared/values/readers.mts';
 import type { ToolContext } from '../../typed/context/tool-context-types.mts';
-import type {
-  IgnoreEntry,
-  LintSettings,
-  ReadableRuffLayers,
-  RuffLayers,
-  RuffProject,
-} from '../typed/ruff-types.mts';
+import type { IgnoreEntry, LintSettings, RuffLayers, RuffProject } from '../typed/ruff-types.mts';
 import type { ToolLayers } from '../typed/tool-types.mts';
 import { PYTHON_SETTING_IDS } from '../../../catalog/python-conventions.mts';
 import { followed } from '../../formatting/format-options.mts';
-import { readRuffLayers as untypedReadLayers } from '../../formatting/project-format-config.mts';
+import { readRuffLayers } from '../../formatting/project-format-config.mts';
 import {
   attempt,
   parseToml,
@@ -34,7 +28,6 @@ import { optionsBesideNitpicker, optionsOverNitpicker } from './ruff-option-lint
 import { layoutGlobals, mergeTables, projectLint } from './ruff-project-lint.mts';
 import { resolvedLint } from './ruff-settings.mts';
 
-const readRuffLayers: (root: string) => ReadableRuffLayers | undefined = untypedReadLayers;
 type LayeredInput = {
   nitpicker: Fields;
   project: RuffProject;

@@ -1,5 +1,5 @@
 import { standingOf, wordCount, type Source } from '../source/java-source.mts';
-import { escapeRegExp } from '../../../adapters/typed/regex-escape.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import type { Forwarder } from './forwarder-parse.mts';
 
 export type Call = { readonly at: number; readonly qualifierAt: number | undefined };

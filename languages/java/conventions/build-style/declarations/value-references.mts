@@ -1,6 +1,4 @@
-import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 
 const QUOTED = /^(["'])([\s\S]*)\1$/u;
 const INTERPOLATED = /^\$\{?([\w.-]+)\}?$/u;

@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
-import { mutationMarkerFindings as untypedFindings } from './mutation-markers.mts';
+import { mutationMarkerFindings } from './mutation-markers.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 
 const { temporaryRoot } = useGitFixtures();
-
-const mutationMarkerFindings: (context: {
-  projectRoot: string;
-  project: { sourceRoots: string[] };
-}) => IngestedFinding[] = untypedFindings;
 
 function context(files: Readonly<Record<string, string>>) {
   const projectRoot = temporaryRoot('nitpicker-mutation-markers-');

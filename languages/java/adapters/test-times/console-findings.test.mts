@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { hash as hashUntyped } from '../../../../shared/rules/finding-parts.mts';
-import { parseFinding as parseFindingUntyped } from '../../../../core/diff/comparison/finding-schema.mts';
-import { normalizeConsoleMessage as normalizeConsoleMessageUntyped } from '../../../../shared/rules/console/console-messages.mts';
+import { hash } from '../../../../shared/rules/finding-parts.mts';
+import { parseFinding } from '../../../../core/diff/comparison/finding-schema.mts';
+import { normalizeConsoleMessage } from '../../../../shared/rules/console/console-messages.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import { testConsoleFindings } from './console-findings.mts';
-
-const hash: (text: string) => string = hashUntyped;
-const parseFinding: (finding: unknown) => unknown = parseFindingUntyped;
-const normalizeConsoleMessage: (message: string) => string = normalizeConsoleMessageUntyped;
 
 const ORDER_TEST = 'src/test/java/shop/OrderTest.java';
 const CART_TEST = 'src/test/java/shop/CartTest.java';

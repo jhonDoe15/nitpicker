@@ -1,8 +1,6 @@
-import { escapeRegExp as untypedEscapeRegExp } from '../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../shared/paths/glob.mts';
 import { closingIndex } from './brackets.mts';
 import { isFailureCall, logCalls, topLevelArguments, type LogCall } from './loggers.mts';
-
-const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 
 export const CATCH_LOG_MESSAGE =
   'Pass the caught exception to the logger as its own argument so the stack trace is kept (log.error("what failed", e), or logger.error(e) { "what failed" }). e.message, e.toString() and a string template of the exception drop it.';

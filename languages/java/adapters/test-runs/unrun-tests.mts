@@ -5,15 +5,12 @@ import {
 } from '../../catalog/rules/review-rule-names.mts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { exceptionHint as exceptionHintUntyped } from '../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { inModule } from '../../builds/paths/module-path.mts';
-import { projectFilesUnder as projectFilesUnderUntyped } from '../../../../shared/project-files/project-files.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { TEST_DECLARATION } from '../test-runtime/test-markers.mts';
 import { isAbstract } from '../test-runtime/test-sources.mts';
-
-const exceptionHint: (rule: string, file: string) => string = exceptionHintUntyped;
-const projectFilesUnder: (directory: string) => string[] = projectFilesUnderUntyped;
 
 export type UnrunContext = {
   readonly projectRoot: string;
@@ -47,9 +44,6 @@ export const UNRUN_TEST_ADVICE = {
 const TEST_RESULTS = 'test-results';
 const SOURCE_FILE = /\.(?:java|kt|groovy)$/u;
 const FAILSAFE_NAME = /^IT|IT$|ITCase$/u;
-const KOTEST_SPECS = 'Fun|String|Should|Describe|Behavior|Word|Free|Feature|Expect|Annotation';
-const KOTEST_SPEC = String.raw`:\s*(?:${KOTEST_SPECS})Spec\b`;
-export const DECLARES_KOTEST_SPEC = new RegExp(KOTEST_SPEC, 'u');
 const PACKAGE = /^\s*package\s+([\w.]+)/mu;
 const JAVA_TEST_ROOT = /(^|\/)src\/test\/java$/u;
 

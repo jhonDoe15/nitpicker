@@ -8,6 +8,7 @@ use super::comparison::{callback_comparison, Comparison};
 use crate::typescript::rules::repeated_runs::{is_function, member_name, outer_of, some_node, unwrapped};
 use crate::typescript::rules::repeated_work::{first_def, text_of};
 use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
@@ -152,7 +153,7 @@ fn key_changes(call: Node, keys: &[String]) -> bool {
 }
 
 /// The list's name and the key, when a search by key only finds what the same loop collected.
-pub fn list_as_map<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>) -> Option<(String, String)> {
+pub fn list_as_map<'v>(module: &Module<'_, '_, 'v>, text: &str, call: Node<'v>) -> Option<(String, String)> {
     let callee = unwrapped(call.node("callee")?);
     let arguments = call.list("arguments");
     let [Some(callback)] = arguments.as_slice() else { return None };
@@ -161,10 +162,10 @@ pub fn list_as_map<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>) -> O
     }
     let receiver = unwrapped(callee.node("object")?);
     let comparison = callback_comparison(*callback)?;
-    let collected = receiver.is("Identifier").then(|| collected_list(scopes, receiver)).flatten()?;
-    if !is_repeated(scopes, call, collected.boundary)
-        || is_dedupe(scopes, text, call, receiver, &comparison.compared)
-        || !is_collected_by_key(scopes, text, &collected, call, &comparison)
+    let collected = receiver.is("Identifier").then(|| collected_list(module, receiver)).flatten()?;
+    if !is_repeated(module, call, collected.boundary)
+        || is_dedupe(module, text, call, receiver, &comparison.compared)
+        || !is_collected_by_key(module, text, &collected, call, &comparison)
         || key_changes(call, &comparison.keys)
     {
         return None;

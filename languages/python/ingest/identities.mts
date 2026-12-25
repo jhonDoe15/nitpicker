@@ -1,6 +1,5 @@
 import { createIdentityCounter } from '../../../shared/ingest/report-records.mts';
 
-const newCounter: () => (identity: string) => string = createIdentityCounter;
 const LINE_REFERENCE = /\s+(?:on|from) line \d+/g;
 
 export function withoutLineNumbers(subject: string): string {
@@ -13,7 +12,7 @@ export function createIdentities(): (parts: IdentityParts) => string {
   const counters = new Map<string, (identity: string) => string>();
   return ({ path, rule, subject }: IdentityParts) => {
     const key = JSON.stringify([path, rule]);
-    const counter = counters.get(key) ?? newCounter();
+    const counter = counters.get(key) ?? createIdentityCounter();
     counters.set(key, counter);
     return counter(withoutLineNumbers(subject));
   };

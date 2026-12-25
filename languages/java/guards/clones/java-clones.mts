@@ -5,13 +5,11 @@ import { javaOutline, type JavaOutline } from './members.mts';
 import { isCloneNoise } from './noise.mts';
 import type { OutlinedWindow } from './windows.mts';
 
-const projectFileOf: (root: string, file: string) => string | undefined = projectFile;
-
 export function javaCloneNoise(projectRoot: string): (clone: object) => boolean {
   const outlines = new Map<string, JavaOutline | undefined>();
   function outlineOf(file: string): JavaOutline | undefined {
     if (!outlines.has(file)) {
-      const absolute = projectFileOf(projectRoot, file);
+      const absolute = projectFile(projectRoot, file);
       const readable = file.endsWith('.java') && absolute !== undefined && existsSync(absolute);
       outlines.set(file, readable ? javaOutline(readFileSync(absolute, 'utf8')) : undefined);
     }

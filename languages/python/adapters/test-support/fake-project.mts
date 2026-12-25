@@ -5,7 +5,7 @@ import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files
 import type { FakeProjects, Files, Settings, ContextExtras } from './typed/project-types.mts';
 import type { RecordedCall } from './typed/fake-call.mts';
 import { parseCall } from './typed/json-views.mts';
-import { createToolContext } from './typed/tool-context.mts';
+import { createToolContext } from '../python-tools.mts';
 import { installFakeToolchain } from './fake-toolchain.mts';
 
 export function createFakeProjects(): FakeProjects {

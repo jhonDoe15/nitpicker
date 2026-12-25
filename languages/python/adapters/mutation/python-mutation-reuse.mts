@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { insideProject } from '../../libraries/project-files.mts';
-import { runGit as untypedRunGit } from '../../../../core/diff/git/repository/command.mts';
+import { runGit } from '../../../../core/diff/git/repository/command.mts';
 import { diffFromBase } from '../../../../core/tooling/git/base-diff.mts';
 import { callUntyped as call } from '../../../../shared/values/boundaries/untyped-call.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
@@ -20,8 +20,6 @@ type GitListing =
   | { readonly error: unknown; readonly listing?: undefined; readonly prefix?: undefined };
 type Scanned = { readonly modules: PythonModule[]; readonly imports: ImportsByFile };
 type StaleCheck = (file: string) => boolean;
-
-const runGit: (root: string, args: string[]) => string = untypedRunGit;
 
 const REUSABLE_STATUSES = ['M', 'A'];
 

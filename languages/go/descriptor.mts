@@ -1,3 +1,4 @@
+import { treeSpans } from '../../core/tooling/tree-sitter/spans/tree-spans.mts';
 import {
   BUILD_TAG,
   GO_EXCEPTION_RULES,
@@ -13,6 +14,7 @@ export const descriptor = {
   validate: validateGoConfig,
   isBroadRule: isBroadGoRule,
   lintTools: GO_LINTER_TOOLS,
+  spanCommands: [{ extensions: ['.go'], read: treeSpans('go') }],
   settings: {
     buildTag: BUILD_TAG,
     exceptionRules: GO_EXCEPTION_RULES,

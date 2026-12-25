@@ -1,6 +1,8 @@
 //! `no-repeated-keyed-scan`, `no-filtered-positional-pairing` and `keyed-reads.mts`: a collection read by key, and
 //! whether a part of the code reads what changes from pass to pass.
+pub mod filled;
 pub mod filtered;
+pub mod guards;
 pub mod key_loops;
 pub mod keyed_scan;
 pub mod pairing;

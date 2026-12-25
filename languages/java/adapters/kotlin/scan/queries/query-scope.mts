@@ -1,8 +1,8 @@
 import { textOf } from '../../../../../../shared/values/readers.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import { DYNAMIC } from '../../../../../../shared/rules/security/sql-text.mts';
 import { literalAt, splitArguments } from '../kotlin-source.mts';
-import { templatePieces } from '../security/sql-values.mts';
+import { templatePieces } from '../security/sql-templates.mts';
 import type { Scanned, Literal } from '../typed/scan-shapes.mts';
 
 const FUNCTION = /(?<![\w$])fun(?![\w$])/g;

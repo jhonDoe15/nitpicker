@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
-import { dynamicUris as untypedDynamicUris } from './uri-parsing.mts';
-
-const dynamicUris: Check<Ruled> = untypedDynamicUris;
+import { lineOf, scanKotlinSource } from '../kotlin-source.mts';
+import { dynamicUris } from './uri-parsing.mts';
 
 const IMPORTS =
   'import java.net.URI\nimport java.net.URISyntaxException\nimport java.net.URLDecoder\n\n';

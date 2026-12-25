@@ -3,14 +3,12 @@ import path from 'node:path';
 import { byCodeUnits } from '../../../../../core/scope/mutation-scope.mts';
 import { GitCommandError, runGit } from '../../../../../core/diff/git/repository/command.mts';
 import { type ComparisonRoots, comparisonRoots, readChangedFiles } from '../comparison-changes.mts';
-import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../shared/filesystem.mts';
+import { ancestorDirectories } from '../../../../../shared/filesystem.mts';
 import type { JavaFinding, JavaPolicy } from '../../../adapters/typed/java-values.mts';
 import { listOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { insideFolder } from '../../../../../shared/paths/contained-path.mts';
 
 type ChangedFilesRun = { readonly policy?: JavaPolicy | undefined };
-
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
 
 const BUILD_FILE = /^(?:pom\.xml|(?:build|settings)\.gradle(?:\.kts)?)$/u;
 const BUILD_FILES = ['pom.xml', 'build.gradle', 'build.gradle.kts'];

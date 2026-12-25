@@ -17,7 +17,7 @@ import {
   reportingCheckstyleConfig,
   withGuardChecks,
 } from '../checkstyle/checkstyle-config.mts';
-import { unformattedCheckstyle } from '../rulesets/rules-plan.mts';
+import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unformatted-checks.mts';
 import { scopedRuleset } from '../rulesets/pmd-rulesets.mts';
 import {
   ON_ENGINE,

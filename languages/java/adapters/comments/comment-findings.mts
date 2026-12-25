@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { ownFilesOf } from '../../builds/paths/module-path.mts';
 import path from 'node:path';
-import { hash, occurrenceCounter, projectFilesUnder } from '../typed/finding-views.mts';
+import { hash, occurrenceCounter } from '../../../../shared/rules/finding-parts.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import { lineOf } from '../suppressions/java-suppressions.mts';
 import { commentLines, commentedOutCode } from './commented-out-code.mts';
 import {

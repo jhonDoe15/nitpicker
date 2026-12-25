@@ -108,7 +108,7 @@ function hasFamilySignature(here: NearSide, other: NearSide): boolean {
 }
 
 function isFamilyPair(finding: NearFinding, [here, other]: NearPair): boolean {
-  const holes = finding.parameters ?? [];
+  const holes = finding.parameters;
   if (finding.verdict === 'partial-run' && holes.length === 0) {
     return hasFamilySignature(here, other);
   }

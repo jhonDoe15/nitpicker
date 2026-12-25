@@ -1,5 +1,6 @@
 import type { PlanFile } from '../typed/fix-types.mts';
-import { collectProjectFiles, createSnapshot } from '../typed/core-views.mts';
+import { collectProjectFiles } from '../../../../core/fix/all-files/project-files.mts';
+import { createSnapshot } from '../../../../core/fix/engine/edits/snapshot.mts';
 
 const PYTHON_FILE = /\.py$/u;
 

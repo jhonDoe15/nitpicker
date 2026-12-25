@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { globMatcher } from '../../../../../shared/paths/glob.mts';
 import {
-  copiedConstantMessage as untypedCopiedConstantMessage,
-  valueKey as untypedValueKey,
+  copiedConstantMessage,
+  valueKey,
 } from '../../../../../shared/rules/copied-constants/copied-constants.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { readJvmDefinitions } from '../../reuse/source/jvm-definitions.mts';
@@ -17,21 +17,11 @@ import type {
   ConstantPolicy,
   ConstantProject,
   JvmSource,
-  Literal,
   MentionedConstant,
   TestLiteral,
 } from './constant-types.mts';
 import { mainConstants } from './jvm-constants.mts';
 import { testLiterals } from './test-literals.mts';
-
-const valueKey: (literal: Literal) => string = untypedValueKey;
-const copiedConstantMessage: (parts: {
-  names: string[];
-  owner: string;
-  literal: Literal;
-  pin: string;
-}) => string = untypedCopiedConstantMessage;
-const matcherOf: (glob: string) => Matcher = globMatcher;
 
 type Matcher = { test: (file: string) => boolean };
 
@@ -238,7 +228,7 @@ export function readCopiedConstantFindings(
     policy?: ConstantPolicy;
   },
 ): ReviewFinding[] {
-  const excluded = (policy.exclude ?? []).map((glob) => matcherOf(glob));
+  const excluded = (policy.exclude ?? []).map((glob) => globMatcher(glob));
   function rootsOf(test: boolean): string[] {
     return projects.flatMap((project) => sourceRootsOf(project, { kotlin, test }));
   }

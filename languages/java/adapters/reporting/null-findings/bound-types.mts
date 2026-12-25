@@ -1,16 +1,10 @@
 import { lastSegment } from '../../kotlin/review-rules/spring/types/type-names.mts';
-import {
-  PARENTHESES as PARENTHESES_UNTYPED,
-  balancedEnd as balancedEndUntyped,
-} from '../../../../../shared/source-text/brackets/balanced.mts';
+import { PARENTHESES, balancedEnd } from '../../../../../shared/source-text/brackets/balanced.mts';
 import { addToGroup } from '../../../../../shared/lists/lists.mts';
 import { classAt, type JavaClass } from '../source-facts/java-model.mts';
 import type { SourceIndex } from '../source-facts/source-index.mts';
 import { present } from '../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
-const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
-const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
-  balancedEndUntyped;
 const ANNOTATION_LOOKAHEAD = 400;
 
 const READ_CALL =

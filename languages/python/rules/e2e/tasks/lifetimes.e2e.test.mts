@@ -3,10 +3,8 @@ import { useScripts, type OutcomeRow } from '../../test-support/python-rule-scri
 import { createRuleChecker } from '../../test-support/python-rule-harness.mts';
 import { ingestRulesReport } from '../../../ingest/rules-report.mts';
 import { applyPythonExceptions } from '../../../adapters/configuration/python-exceptions.mts';
-import type { IngestedFinding } from '../../../ingest/typed/ingest-types.mts';
 import { applyRuleHints } from '../../rule-hints.mts';
 
-const applyHints: (findings: readonly IngestedFinding[]) => IngestedFinding[] = applyRuleHints;
 const { outcomes, describeRules, itOutcomes } = useScripts({
   enabled: process.env['NITPICKER_PYTHON_E2E'] === '1',
   hidden: ['io-in-loop'],
@@ -261,7 +259,7 @@ describeRules('task-outlives-resource in a task group', () => {
 
   it('advises awaiting the task only where a task handle exists', () => {
     const message = (subject: string) =>
-      applyHints(
+      applyRuleHints(
         ingestRulesReport(JSON.stringify([{ rule: RULE, path: 'a.py', subject, line: 3 }])),
       )[0]?.message;
 
@@ -394,8 +392,8 @@ describeRules('task-outlives-resource reporting', () => {
       subject: 'stream passed to start_soon in run',
       line: 5,
     };
-    const before = applyHints(ingestRulesReport(JSON.stringify([raw])));
-    const after = applyHints(ingestRulesReport(JSON.stringify([{ ...raw, line: 9 }])));
+    const before = applyRuleHints(ingestRulesReport(JSON.stringify([raw])));
+    const after = applyRuleHints(ingestRulesReport(JSON.stringify([{ ...raw, line: 9 }])));
 
     expect(after).toEqual([{ ...before[0], location: { line: 9 } }]);
     expect(applyPythonExceptions(after, [{ rule: RULE, paths: ['src/worker.py'] }])).toEqual([]);
