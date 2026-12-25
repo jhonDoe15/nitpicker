@@ -168,6 +168,10 @@ object`. Instance methods are left to the duplicates check, as class methods are
   such values. An operator, a condition, a lambda or a `finally` is logic, and so are two equal
   functions that put a value together from at least 3 calls; those are reported. Rust has its own
   form of this (`rust/plain-bodies.mts`).
+  Constructors of two classes are left out when the lines they share only fill fields with a value or
+  one plain call (`this.shop = requireNonNull(shop)`), or pass values on to `super` or `this`
+  (`bodies/field-stores.mts`): final fields can only be set there. Two constructors of one class are
+  reported, since one can call the other.
 - **`shared-used-by-one-feature`.** The same facts feed the feature rule: a source file under a
   folder that `layout.sharedRoots` matches (default `**/shared`, such as
   `src/main/java/com/acme/shared`) that only the files of one feature use, directly or through
