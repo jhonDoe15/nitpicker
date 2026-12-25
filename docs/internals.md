@@ -1672,7 +1672,9 @@ and Go rules for I/O in a loop do report them and do not share these limits.
   cloud libraries.
 - **Now and then** (`idle.rs`): a loop that pauses five minutes or more on every pass, for an interval passed in, or
   until the user types, does not repeat. A client built after an early return that answers from a map, a cache or a
-  token that has not expired is made on a miss only.
+  token that has not expired is made on a miss only. Neither does a loop whose
+  only other `select!` branches leave it and whose remaining one waits for a long tick, or one that waits for as long as
+  a function with a long pause answers. A shutdown function runs once.
 - **Tests** (both rules): crates and folders for test tools (`testing`, `smoke-test`, names ending in `-tests` and the
   like) and modules declared with `#[cfg(test)]` are not read.
 - **Once** (`context.rs`): a pass that a `return` or `break` follows ends its loop, and a loop that sleeps until a

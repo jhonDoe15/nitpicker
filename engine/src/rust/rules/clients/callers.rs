@@ -28,6 +28,8 @@ const RARE: &[&str] = &[
     "upgrade",
 ];
 
+const ENDS: &[&str] = &["shutdown", "teardown"];
+
 pub(super) struct MethodCall {
     pub name: String,
     pub repeats: bool,
@@ -65,7 +67,10 @@ impl Project<'_> {
             let by = match call.repeat {
                 Some(_) => Some("a loop".to_string()),
                 None if self.handles(&call.from) => Some(format!("the handler `{}`", call.from.name)),
-                None => call.from.method.then(|| format!("the method `{}`", call.from.name)),
+                None => {
+                    let serves = call.from.method && !runs_rarely(&call.from.name);
+                    serves.then(|| format!("the method `{}`", call.from.name))
+                }
             };
             by.map(|by| format!("on every call of `{}`, which {by} calls", site.within.name))
         });
@@ -99,7 +104,7 @@ impl Project<'_> {
         if let Some(repeat) = site.repeat {
             return (site.fate == Fate::Used).then(|| looping(repeat).to_string());
         }
-        if self.commands.contains(&site.within.holder) {
+        if site.within.name.split('_').any(|word| ENDS.contains(&word)) || self.commands.contains(&site.within.holder) {
             return None;
         }
         if site.in_a_route {

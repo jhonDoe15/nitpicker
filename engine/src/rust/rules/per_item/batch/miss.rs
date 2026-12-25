@@ -121,7 +121,17 @@ fn holds_both(view: &View, around: u32, used: u32, items: &[String]) -> bool {
 
 fn new_ids(view: &View, around: u32, call: u32) -> Vec<u32> {
     let Some(id) = result_of(view, around, call) else { return vec![call] };
-    view.below(around).filter(|node| view.kind(*node) == "identifier" && view.text(*node) == id).collect()
+    let mut names = vec![id];
+    let lets = view.below(around).filter(|node| view.kind(*node) == "let_declaration");
+    for held in lets {
+        let Some(value) = view.field(held, "value") else { continue };
+        let taken = [".get", ".try_get", ".id"].iter().any(|part| view.text(value).contains(part));
+        if taken && names.iter().any(|name| reads(view, value, name)) {
+            names.extend(view.field(held, "pattern").and_then(|pattern| bound(view, pattern).pop()));
+        }
+    }
+    let named = |node: &u32| view.kind(*node) == "identifier" && names.iter().any(|name| name == view.text(*node));
+    view.below(around).filter(named).collect()
 }
 
 pub fn keeps_new_id(view: &View, around: u32, call: u32) -> bool {
