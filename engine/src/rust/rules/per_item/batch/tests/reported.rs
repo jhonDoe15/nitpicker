@@ -32,7 +32,7 @@ async fn all(client: &tokio_postgres::Client, conn: &mut PgConnection, ids: &[i6
         diesel::insert_into(seen::table).values(seen::id.eq(id)).execute(conn)?;
         diesel::delete(seen::table.filter(seen::id.eq(id))).execute(conn)?;
         client.query_one(ONE, &[id]).await?;
-        client.execute(\"insert into seen (id) values ($1)\", &[id]).await?;
+        client.execute(\"insert into audit (id) values ($1)\", &[id]).await?;
     }
     Ok(())
 }

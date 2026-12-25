@@ -1,0 +1,230 @@
+== JSON through buffers
+use std::fs::File;
+use std::io::{BufReader, BufWriter};
+pub fn copy(from: &str, to: &str) -> anyhow::Result<()> {
+    let state: State = serde_json::from_reader(BufReader::new(File::open(from)?))?;
+    serde_json::to_writer(BufWriter::new(File::create(to)?), &state)?;
+    Ok(())
+}
+== a buffer put around the file by map
+use std::fs::File;
+use std::io::BufReader;
+pub fn load(path: &str) -> anyhow::Result<State> {
+    Ok(serde_json::from_reader(File::open(path).map(BufReader::new)?)?)
+}
+== JSON as one text
+use std::fs::File;
+use std::io::{Read, Write};
+pub fn copy(from: &str, to: &str) -> anyhow::Result<()> {
+    let mut text = String::new();
+    File::open(from)?.read_to_string(&mut text)?;
+    let state: State = serde_json::from_str(&text)?;
+    File::create(to)?.write_all(serde_json::to_string(&state)?.as_bytes())?;
+    Ok(())
+}
+== JSON to something that is no file
+pub fn answer(state: &State, socket: &mut Socket) -> serde_json::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    serde_json::to_writer(&mut bytes, state)?;
+    serde_json::to_writer(socket, state)?;
+    Ok(bytes)
+}
+== YAML has its own buffer
+use std::fs::File;
+pub fn copy(from: &str, to: &str) -> anyhow::Result<()> {
+    let state: State = serde_yaml::from_reader(File::open(from)?)?;
+    serde_yaml::to_writer(File::create(to)?, &state)?;
+    Ok(())
+}
+== CSV has its own buffer
+use std::fs::File;
+pub fn load(path: &str) -> csv::Result<Vec<Row>> {
+    csv::Reader::from_reader(File::open(path)?).deserialize().collect()
+}
+== a header read once
+use std::fs::File;
+use std::io::Read;
+pub fn is_archive(path: &str) -> std::io::Result<bool> {
+    let mut magic = [0; 4];
+    File::open(path)?.read_exact(&mut magic)?;
+    Ok(&magic == b"PK\x03\x04")
+}
+== large blocks read in a loop
+use std::fs::File;
+use std::io::Read;
+pub fn digest(path: &str, hasher: &mut Hasher) -> std::io::Result<()> {
+    let mut file = File::open(path)?;
+    let mut block = [0u8; 8192];
+    loop {
+        let count = file.read(&mut block)?;
+        if count == 0 {
+            return Ok(());
+        }
+        hasher.update(&block[..count]);
+    }
+}
+== records read at places far apart
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+pub fn load(path: &str, offsets: &[u64]) -> std::io::Result<Vec<[u8; 16]>> {
+    let mut file = File::open(path)?;
+    let mut records = Vec::new();
+    for offset in offsets {
+        let mut record = [0; 16];
+        file.seek(SeekFrom::Start(*offset))?;
+        file.read_exact(&mut record)?;
+        records.push(record);
+    }
+    Ok(records)
+}
+== bytes one by one, which clippy reports
+use std::fs::File;
+use std::io::Read;
+pub fn lines(path: &str) -> std::io::Result<usize> {
+    let mut count = 0;
+    for byte in File::open(path)?.bytes() {
+        count += usize::from(byte? == b'\n');
+    }
+    Ok(count)
+}
+== a type of the project named File
+use crate::virtual_disk::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        writeln!(file, "{row}")?;
+    }
+    Ok(())
+}
+== a buffered Tokio file
+use tokio::fs::File;
+use tokio::io::{AsyncWriteExt, BufWriter};
+pub async fn save(path: &str, rows: &[Row]) -> std::io::Result<()> {
+    let mut file = BufWriter::new(File::create(path).await?);
+    for row in rows {
+        file.write_all(format!("{}\n", row.name).as_bytes()).await?;
+    }
+    file.flush().await
+}
+== test code
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+    #[test]
+    fn reads_rows() {
+        let mut file = std::fs::File::create("rows").unwrap();
+        for at in 0..count() {
+            writeln!(file, "{at}").unwrap();
+        }
+        assert_eq!(super::rows("rows"), count());
+    }
+}
+== a header read from a file that the caller goes on reading
+use std::fs::File;
+pub fn header(file: &mut File) -> bincode::Result<Header> {
+    bincode::deserialize_from(file)
+}
+== records read from a file that the caller goes on reading
+use std::fs::File;
+use std::io::Read;
+pub fn names(file: &mut File, count: usize) -> std::io::Result<Vec<[u8; 8]>> {
+    let mut names = Vec::new();
+    for _ in 0..count {
+        let mut name = [0; 8];
+        file.read_exact(&mut name)?;
+        names.push(name);
+    }
+    Ok(names)
+}
+== headers with a jump over what follows each
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+pub fn count(path: &str) -> std::io::Result<usize> {
+    let mut file = File::open(path)?;
+    let mut header = [0; 8];
+    let mut count = 0;
+    while file.read_exact(&mut header).is_ok() {
+        let size = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
+        file.seek(SeekFrom::Current(size.into()))?;
+        count += 1;
+    }
+    Ok(count)
+}
+== values patched at places far apart
+use std::fs::File;
+use std::io::{Seek, SeekFrom, Write};
+pub fn patch(path: &str, patches: &[(u64, u32)]) -> std::io::Result<()> {
+    let mut file = File::options().write(true).open(path)?;
+    for (offset, value) in patches {
+        file.seek(SeekFrom::Start(*offset))?;
+        file.write_all(&value.to_le_bytes())?;
+    }
+    Ok(())
+}
+== a kernel file that takes one value per write
+use std::fs::OpenOptions;
+use std::io::Write;
+pub fn limit(pids: &[u32]) -> std::io::Result<()> {
+    let mut file = OpenOptions::new().write(true).open("/sys/fs/cgroup/jobs/cgroup.procs")?;
+    for pid in pids {
+        write!(file, "{pid}")?;
+    }
+    Ok(())
+}
+== every line is flushed on purpose
+use std::fs::File;
+use std::io::Write;
+pub fn save(path: &str, rows: &[String]) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for row in rows {
+        writeln!(file, "{row}")?;
+        file.flush()?;
+    }
+    Ok(())
+}
+== every line of a Tokio file is flushed on purpose
+use tokio::fs::File;
+use tokio::io::AsyncWriteExt;
+pub async fn save(path: &str, rows: &[Row]) -> std::io::Result<()> {
+    let mut file = File::create(path).await?;
+    for row in rows {
+        file.write_all(format!("{}\n", row.name).as_bytes()).await?;
+        file.flush().await?;
+    }
+    Ok(())
+}
+== lines of a running program
+use std::fs::File;
+use std::io::{BufRead, BufReader, Write};
+use std::process::ChildStdout;
+pub fn log(output: ChildStdout, path: &str) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    for line in BufReader::new(output).lines() {
+        writeln!(file, "{}", line?)?;
+    }
+    Ok(())
+}
+== lines of a connection
+use std::fs::File;
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpStream;
+pub fn log(address: &str, path: &str) -> std::io::Result<()> {
+    let stream = TcpStream::connect(address)?;
+    let mut file = File::create(path)?;
+    for line in BufReader::new(stream).lines() {
+        writeln!(file, "{}", line?)?;
+    }
+    Ok(())
+}
+== a request before every line
+use std::fs::File;
+use std::io::Write;
+pub async fn export(ids: &[u64], path: &str) -> anyhow::Result<()> {
+    let mut file = File::create(path)?;
+    for id in ids {
+        let row = fetch(*id).await?;
+        writeln!(file, "{row}")?;
+    }
+    Ok(())
+}

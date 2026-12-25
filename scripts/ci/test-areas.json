@@ -98,6 +98,18 @@
       "reason": "Code under test held in a string literal; the test runs no import."
     },
     {
+      "file": "languages/typescript/adapters/quality-areas/knip/entries/loaded-folders.test.mts",
+      "kind": "not-a-call",
+      "calls": [
+        "import(path.join(folder, name))",
+        "import(new URL(job, jobs).href)",
+        "import(path.join(jobs, job))",
+        "import(path.join(jobs, name))",
+        "import(process.argv[2] ?? '')"
+      ],
+      "reason": "Code under test held in string literals; the test runs no import."
+    },
+    {
       "file": "languages/go/adapters/near-duplicates/units.test.mts",
       "kind": "not-a-call",
       "calls": ["import (_ \"embed\"; . \"math\"; \"example.com/shop/v2\" )"],
