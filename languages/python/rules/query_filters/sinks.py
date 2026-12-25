@@ -1,7 +1,7 @@
 import ast
 
-from checks.common import dotted_name
-from regexes.patterns import is_text
+from checks.common import dotted_name, last_name
+from nodes.values import is_text
 
 LDAP_ROOTS = ("ldap", "ldap3", "django_auth_ldap", "ldap_sync")
 SEARCH_METHODS = {
@@ -26,12 +26,6 @@ def imports_ldap(context):
     )
 
 
-def target_name(node):
-    if isinstance(node, ast.Name):
-        return node.id
-    return node.attr if isinstance(node, ast.Attribute) else None
-
-
 def is_regex_call(call, aliases):
     name = dotted_name(call.func, aliases) or ""
     return name.split(".")[0] in REGEX_MODULES and "." in name
@@ -50,7 +44,7 @@ def call_candidates(call, aliases):
 
 def assignment_candidates(node):
     if isinstance(node, ast.Assign):
-        names = {target_name(target) for target in node.targets}
+        names = {last_name(target) for target in node.targets}
         return [node.value] if names & FILTER_NAMES else []
     if isinstance(node, ast.Dict):
         return [

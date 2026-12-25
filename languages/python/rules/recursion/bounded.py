@@ -1,11 +1,11 @@
 """Cycles of calls that count a parameter up and leave at a fixed limit."""
 
 import ast
-from collections import Counter
 
 from checks.common import dotted_name
-from checks.loop_scope import ancestors
-from null_branches.targets import enclosing_function
+from checks.loop_scope import chain_from
+from collections import Counter
+from nodes.enclosing import enclosing_function_in
 from sharing.values import binds_locally
 from smells.leaving import always_leaves
 
@@ -65,7 +65,7 @@ class Limits:
         self.highest = MAX_FRAMES
 
     def number_of(self, name):
-        if binds_locally(enclosing_function(name, self.parents), name.id):
+        if binds_locally(enclosing_function_in(name, self.parents), name.id):
             return None
         dotted = dotted_name(name, self.aliases)
         if name.id in self.numbers or dotted in (None, name.id):
@@ -142,7 +142,7 @@ class Limits:
 
     def guards(self, call, function, name):
         """Whether the call only runs while the counter is below its limit."""
-        chain = ancestors(call, self.parents)
+        chain = chain_from(call, self.parents)
         inside = chain[: chain.index(function) + 1]
         return any(
             self.held_by(parent, child, name) for child, parent in zip(inside, inside[1:])
@@ -164,7 +164,7 @@ def frames_of(cycle, parents):
     """How many stack frames one turn takes: its functions, and one for each comprehension around a call."""
     functions = {id(function) for edge in cycle for function in edge[:2]}
     nested = sum(
-        any(isinstance(outer, NESTING) for outer in ancestors(reference, parents)[1:]) for _, _, reference in cycle
+        any(isinstance(outer, NESTING) for outer in chain_from(reference, parents)[1:]) for _, _, reference in cycle
     )
     return len(functions) + nested
 

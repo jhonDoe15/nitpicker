@@ -1,6 +1,7 @@
 import ast
 
-from signatures.annotations import NONE_MEMBER, decorator_names, members_of
+from nodes.names import decorator_names
+from signatures.annotations import NONE_MEMBER, members_of
 
 NUMBER_TYPES = {"int", "float", "complex", "Decimal", "Fraction"}
 ZERO_VALUED_TYPES = NUMBER_TYPES | {"timedelta", "QuerySet"}

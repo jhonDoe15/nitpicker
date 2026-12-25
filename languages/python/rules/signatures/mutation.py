@@ -1,13 +1,10 @@
 import ast
 
 from checks.common import dotted_name, finding
-from signatures.annotations import (
-    FUNCTION_TYPES,
-    decorator_names,
-    is_hook,
-    qualified_name,
-)
-from signatures.copies import copy_positions
+from nodes.enclosing import enclosing_function
+from nodes.names import decorator_names
+from nodes.positions import position
+from reach.derived import derived_events
 from reach.kinds import (
     ANY_MUTATORS,
     CONTAINERS,
@@ -15,8 +12,9 @@ from reach.kinds import (
     OPERATOR_SYMBOLS,
     container_parameters,
 )
-from reach.derived import derived_events
-from signatures.scopes import key_of, position, visible_nodes
+from signatures.annotations import FUNCTION_TYPES, is_hook, qualified_name
+from signatures.copies import alias_keys, copy_positions
+from signatures.scopes import key_of, visible_nodes
 
 RULE = "parameter-mutation"
 MODULE_MUTATORS = {
@@ -106,18 +104,6 @@ def mutation_labels(node, kinds, context):
     ]
 
 
-def alias_keys(nodes, name):
-    keys = set()
-    for node in nodes:
-        if isinstance(node, ast.Assign) and key_of(node.value) == name:
-            keys.update(
-                key
-                for key in map(key_of, node.targets)
-                if key is not None and key != name
-            )
-    return keys
-
-
 def parameter_findings(function, name, kind, context):
     nodes = visible_nodes(function, name)
     kinds = dict.fromkeys({name, *alias_keys(nodes, name)}, kind)
@@ -139,13 +125,6 @@ def parameter_findings(function, name, kind, context):
             subject = f"{label} ({qualified_name(function, context)})"
             found.append(finding(context.path, RULE, subject, node))
     return found
-
-
-def enclosing_function(node, context):
-    parent = context.parents.get(id(node))
-    while parent is not None and not isinstance(parent, FUNCTION_TYPES):
-        parent = context.parents.get(id(parent))
-    return parent
 
 
 def is_private_helper(function, context):

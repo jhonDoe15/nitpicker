@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import own_nodes
+from nodes.positions import position_or_zero
 
 ORDERING = (ast.Lt, ast.Gt, ast.LtE, ast.GtE)
 SIZED = {"len", "sorted", "list", "tuple", "set", "sum", "min", "max", "enumerate"}
@@ -38,8 +39,4 @@ def dereferences(function):
     for node in own_nodes(function):
         for receiver in receivers_of(node):
             found.append((receiver, node))
-    return sorted(found, key=lambda item: position(item[0]))
-
-
-def position(node):
-    return (getattr(node, "lineno", 0), getattr(node, "col_offset", 0))
+    return sorted(found, key=lambda item: position_or_zero(item[0]))

@@ -2,6 +2,7 @@ import ast
 import re
 
 from checks.common import last_name
+from nodes.values import is_none, parsed_annotation
 from persistence.memory.models import located_class
 from persistence.relationships import RELATIONSHIP, SQLMODEL, call_kind, call_options
 
@@ -39,26 +40,13 @@ class Mapped:
         self.target = target
 
 
-def parsed(node):
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        try:
-            return ast.parse(node.value, mode="eval").body
-        except SyntaxError:
-            return None
-    return node
-
-
-def is_none(node):
-    return isinstance(node, ast.Constant) and node.value is None
-
-
 def one_side(nodes):
     sides = [side for side in nodes if not is_none(side)]
     return annotation_of(sides[0]) if len(sides) == 1 else (None, None)
 
 
 def annotation_of(node):
-    node = parsed(node)
+    node = parsed_annotation(node)
     if isinstance(node, ast.Subscript):
         head = last_name(node.value)
         if head in WRAPPERS:
@@ -76,7 +64,7 @@ def annotation_of(node):
 
 
 def class_name(node):
-    node = parsed(node)
+    node = parsed_annotation(node)
     if isinstance(node, ast.Lambda):
         node = node.body
     if isinstance(node, ast.Constant) and isinstance(node.value, str):

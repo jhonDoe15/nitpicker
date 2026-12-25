@@ -1,8 +1,9 @@
 import ast
 
-from checks.common import finding
+from checks.common import finding, string_value
 from kinds.names import call_text
-from related_writes.units import direct_writes, session_base, spans
+from nodes.enclosing import contains_start
+from related_writes.units import direct_writes, session_base
 
 RULE = "write-outside-transaction"
 DEFAULT_ALIAS = "default"
@@ -25,22 +26,14 @@ def bound_names(function):
     return names
 
 
-def literal(node):
-    return (
-        node.value
-        if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        else None
-    )
-
-
 def block_alias(expression):
     if not isinstance(expression, ast.Call):
         return DEFAULT_ALIAS
     for keyword in expression.keywords:
-        if keyword.arg == "using" and literal(keyword.value):
-            return literal(keyword.value)
-    if expression.args and literal(expression.args[0]):
-        return literal(expression.args[0])
+        if keyword.arg == "using" and string_value(keyword.value):
+            return string_value(keyword.value)
+    if expression.args and string_value(expression.args[0]):
+        return string_value(expression.args[0])
     return DEFAULT_ALIAS
 
 
@@ -49,14 +42,14 @@ def requested_alias(call):
     while isinstance(node, (ast.Call, ast.Attribute)):
         if isinstance(node, ast.Call):
             for keyword in node.keywords:
-                if keyword.arg == "using" and literal(keyword.value):
-                    return literal(keyword.value)
+                if keyword.arg == "using" and string_value(keyword.value):
+                    return string_value(keyword.value)
             if (
                 isinstance(node.func, ast.Attribute)
                 and node.func.attr == "using"
                 and node.args
             ):
-                return literal(node.args[0])
+                return string_value(node.args[0])
             node = node.func
         else:
             node = node.value
@@ -76,7 +69,7 @@ def foreign_findings(function, qualified, scope, blocks, context):
     found, seen = [], set()
     for block in blocks:
         for call in writes:
-            if id(call) in seen or not spans(block.node, call):
+            if id(call) in seen or not contains_start(block.node, call):
                 continue
             if block.django:
                 alias = requested_alias(call)

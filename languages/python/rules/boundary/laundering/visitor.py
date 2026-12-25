@@ -1,7 +1,6 @@
 import ast
 
 from boundary.laundering.bindings import (
-    COMPREHENSIONS,
     TYPING,
     comprehension_bindings,
     parameters,

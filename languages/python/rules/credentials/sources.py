@@ -1,6 +1,6 @@
 import ast
 
-from checks.common import dotted_name, last_name, words_of
+from checks.common import dotted_name, last_name, string_value, words_of
 
 ENVIRONMENT_READERS = {
     "os.getenv",
@@ -15,19 +15,13 @@ SETTINGS_CALLS = {"config", "env"}
 ENUM_BASES = {"Enum", "StrEnum", "IntEnum", "Flag", "IntFlag"}
 
 
-def string_key(node):
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
-    return None
-
-
 def target_name(target):
     if isinstance(target, ast.Name):
         return target.id
     if isinstance(target, ast.Attribute):
         return target.attr
     if isinstance(target, ast.Subscript):
-        return string_key(target.slice)
+        return string_value(target.slice)
     return None
 
 
@@ -53,7 +47,7 @@ def reads_settings(call, aliases):
 
 
 def keyed_default(call, aliases):
-    key = string_key(call.args[0]) if call.args else None
+    key = string_value(call.args[0]) if call.args else None
     option = isinstance(call.func, ast.Attribute) and call.func.attr == "add_argument"
     if key is None or not (option or reads_settings(call, aliases)):
         return None
@@ -66,7 +60,7 @@ def keyed_default(call, aliases):
 
 def set_attribute(call):
     named = isinstance(call.func, ast.Name) and call.func.id == "setattr"
-    key = string_key(call.args[1]) if named and len(call.args) == 3 else None
+    key = string_value(call.args[1]) if named and len(call.args) == 3 else None
     return (key, call.args[2]) if key is not None else None
 
 
@@ -77,7 +71,7 @@ def call_pairs(call, aliases):
 
 def returned_value(function):
     body = function.body
-    documented = body and isinstance(body[0], ast.Expr) and string_key(body[0].value)
+    documented = body and isinstance(body[0], ast.Expr) and string_value(body[0].value)
     first = body[1] if documented and len(body) > 1 else body[0]
     names = [a.arg for a in function.args.posonlyargs + function.args.args]
     bare = (
@@ -127,7 +121,7 @@ def named_values(node, aliases):
         return [
             (key.value, value, value)
             for key, value in zip(node.keys, node.values)
-            if string_key(key) is not None
+            if string_value(key) is not None
         ]
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
         return defaults(node) + returned_value(node)

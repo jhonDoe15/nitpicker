@@ -6,7 +6,8 @@ from external_asserts.nullable import (
     instance_model,
     nullable_index,
 )
-from external_asserts.sources import client_source, read_source, unwrapped
+from external_asserts.sources import client_source, read_source
+from nodes.values import unwrap_await
 from smells.leaving import always_leaves
 
 RULE = "assert-on-external-state"
@@ -103,7 +104,7 @@ def assertion_findings(context, function):
     for node in own_nodes(function):
         if not isinstance(node, ast.Assert):
             continue
-        target = unwrapped(asserted(node.test))
+        target = unwrap_await(asserted(node.test))
         source = source_of(target, node, function, context, found)
         if source is not None and not has_guard(function, node, target, context):
             subject = f"{ast.unparse(target)}|{source}"
