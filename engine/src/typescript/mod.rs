@@ -16,6 +16,7 @@ pub mod lossy_json;
 pub mod nest;
 pub mod outlived_timeout;
 pub mod overwritten;
+pub mod payment_amounts;
 pub mod request_rules;
 pub mod rescanned_stream;
 pub mod resolve;
@@ -31,6 +32,7 @@ pub mod tree;
 pub mod typed;
 pub mod types;
 pub mod unchanged_search;
+pub mod value_flow;
 pub mod unicode;
 pub mod unrounded_cents;
 

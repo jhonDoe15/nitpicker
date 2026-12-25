@@ -1,0 +1,169 @@
+=== nothing says what the amount is for
+--- app/api/create-payment-intent/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { amount } = await request.json();
+  const intent = await stripe.paymentIntents.create({ amount, currency: 'usd' });
+  return Response.json({ clientSecret: intent.client_secret });
+}
+=== the currency, the metadata and the customer do not say it either
+--- app/api/create-payment-intent/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { amount, currency = 'usd', metadata = {}, customer, email } = await request.json();
+  if (!amount || isNaN(amount)) {
+    return Response.json({ error: 'Invalid amount' }, { status: 400 });
+  }
+  const intent = await stripe.paymentIntents.create({
+    amount: Math.round(amount * 100),
+    currency,
+    customer,
+    receipt_email: email,
+    metadata,
+  });
+  return Response.json({ clientSecret: intent.client_secret });
+}
+=== a Razorpay order is made for every payment
+--- app/api/razorpay-order/route.ts
+import Razorpay from 'razorpay';
+const razorpay = new Razorpay({ key_id: process.env.KEY_ID!, key_secret: process.env.KEY_SECRET! });
+export async function POST(request: Request) {
+  const { amount, userId } = await request.json();
+  const order = await razorpay.orders.create({ amount: amount * 100, currency: 'INR', notes: { userId } });
+  return Response.json(order);
+}
+=== a line item without a word about what is bought
+--- src/app.controller.ts
+import { Body, Controller, Post } from '@nestjs/common';
+import { stripe } from './stripe';
+@Controller()
+export class AppController {
+  @Post('cash')
+  async cash(@Body() body: any) {
+    const { value } = body;
+    const price_data = { currency: 'gbp', product_data: { name: 'Good cause' }, unit_amount: value * 100 };
+    return stripe.checkout.sessions.create({ mode: 'payment', line_items: [{ quantity: 1, price_data }] });
+  }
+}
+=== part of an invoice may be paid
+--- app/api/invoices/pay/route.ts
+import { stripe } from '../../../../lib/stripe';
+export async function POST(request: Request) {
+  const { invoiceId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { invoiceId } });
+  return new Response(null, { status: 204 });
+}
+=== a check that cannot be read may compare the price
+--- app/api/pay/route.ts
+import { assertPrice } from '@shop/pricing';
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, price } = await request.json();
+  await assertPrice(productId, price);
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== a condition on an unknown function may compare the price
+--- app/api/pay/route.ts
+import { matches } from '@shop/pricing';
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, price } = await request.json();
+  if (!(await matches(productId, price))) {
+    return new Response(null, { status: 400 });
+  }
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== an unknown function may answer with a price of its own
+--- app/api/pay/route.ts
+import { quote } from '@shop/pricing';
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, price } = await request.json();
+  await stripe.paymentIntents.create({ amount: await quote(productId, price), currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== a function that no route of the project calls
+--- lib/payments.ts
+import { stripe } from './stripe';
+export async function createIntent(productId: string, price: number) {
+  return stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { productId } });
+}
+=== a difference that is only logged is still a comparison
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+import { db } from '../../../lib/db';
+export async function POST(request: Request) {
+  const { productId, price } = await request.json();
+  const product = await db.product.findUniqueOrThrow({ where: { id: productId } });
+  if (product.price !== price) {
+    console.warn('price differs', productId);
+  }
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== an unreadable function with a plain name may compare the price
+--- app/api/pay/route.ts
+import { prepareOrder } from '@shop/orders';
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, price } = await request.json();
+  await prepareOrder({ productId, price });
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd' });
+  return new Response(null, { status: 204 });
+}
+=== a schema that cannot be read may take only some prices
+--- app/api/pay/route.ts
+import { purchase } from '@shop/schemas';
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, price } = purchase.parse(await request.json());
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+=== a limit that cannot be read may be the price
+--- app/api/pay/route.ts
+import { lowest } from '@shop/pricing';
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, price } = await request.json();
+  if (price < lowest) {
+    return new Response(null, { status: 400 });
+  }
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { productId } });
+  return new Response(null, { status: 204 });
+}
+=== a middleware that cannot be read may compare the price
+--- server/index.ts
+import express from 'express';
+import { verifyPrice } from '@shop/pricing';
+import { stripe } from './stripe';
+const app = express();
+app.post('/pay', verifyPrice, async (req, res) => {
+  const { productId, price } = req.body;
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { productId } });
+  res.sendStatus(204);
+});
+=== the name of the payer is not something bought
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { name, email, message, amount } = await request.json();
+  await stripe.paymentIntents.create({
+    amount: amount * 100,
+    currency: 'usd',
+    receipt_email: email,
+    description: message,
+    metadata: { name },
+  });
+  return new Response(null, { status: 204 });
+}
+=== words that only contain plan or order name nothing bought
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { amount, explanation, borderColor } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { explanation, borderColor } });
+  return new Response(null, { status: 204 });
+}
