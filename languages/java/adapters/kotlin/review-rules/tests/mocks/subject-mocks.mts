@@ -111,27 +111,16 @@ function staticSites(scanned: Scanned, file: KotlinFile, checks: Checks): Site[]
     const open = match.index + match[0].length - 1;
     const { parts } = splitArguments(code, open);
     const used = FIRST_ARGUMENT_ONLY.has(groupOf(match, 1)) ? parts.slice(0, 1) : parts;
-    const seen = new Set<string>();
-    return used.flatMap((part) => {
-      const target = staticTarget(code.slice(part.start, part.end), scanned, part);
-      if (
-        target === undefined ||
-        seen.has(target.name) ||
-        !checks[target.kind](target.name, file)
-      ) {
-        return [];
-      }
-      seen.add(target.name);
-      const name = lastSegment(target.name);
-      return [
-        {
-          rule: STATIC_MOCK_RULE,
-          offset: match.index,
-          name,
-          message: staticMessage(groupOf(match, 1), name),
-        },
-      ];
-    });
+    const targets = used
+      .map((part) => staticTarget(code.slice(part.start, part.end), scanned, part))
+      .filter((target) => target !== undefined)
+      .filter(({ kind, name }) => checks[kind](name, file));
+    return [...new Set(targets.map(({ name }) => name))].map(lastSegment).map((name) => ({
+      rule: STATIC_MOCK_RULE,
+      offset: match.index,
+      name,
+      message: staticMessage(groupOf(match, 1), name),
+    }));
   });
 }
 

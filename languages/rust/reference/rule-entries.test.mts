@@ -20,8 +20,10 @@ describe('the entries of the Rust rules', () => {
 
   it('runs every report-only rule', () => {
     expect(RUST_REPORT_ONLY_RULE_IDS).toEqual([
+      'no-allocating-sort-key',
       'no-unused-public-item',
       'no-silent-error-drop',
+      'no-ignored-failure-in-transaction',
       'no-unbuffered-file-io',
       'no-http-client-per-call',
     ]);

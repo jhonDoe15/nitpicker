@@ -35,6 +35,51 @@ describe('quality diff finding identities', () => {
     expect(compare('src/b.ts').newFindings).toEqual([head]);
   });
 
+  describe('for a group of equal functions, each reported against the first one', () => {
+    const copyOf = (first: string, other: string) =>
+      finding({
+        tool: 'structure',
+        rule: 'near-duplicate',
+        path: `src/${other}.ts`,
+        symbol: other,
+        identity: `near-duplicate:src/${first}.ts#${first}|src/${other}.ts#${other}`,
+      });
+    const compare = (
+      edited: readonly string[],
+      [base, head]: readonly (readonly [string, string])[][],
+    ) => {
+      const { newFindings } = compareFindings({
+        baseFindings: (base ?? []).map((pair) => copyOf(...pair)),
+        headFindings: (head ?? []).map((pair) => copyOf(...pair)),
+        touchedCode: {
+          changedLines: new Map(
+            edited.map((name) => [`src/${name}.ts`, { added: false, ranges: [[1, 2]] }]),
+          ),
+          isStrictRule: () => false,
+        },
+      });
+      return newFindings.map(({ symbol }) => symbol);
+    };
+    const group = (first: string, ...others: string[]) =>
+      others.map((other): [string, string] => [first, other]);
+
+    it('counts a new copy that sorts first once', () => {
+      expect(compare(['a'], [group('b', 'c', 'd'), group('a', 'b', 'c', 'd')])).toEqual(['b']);
+    });
+
+    it('counts nothing when the first copy is gone', () => {
+      expect(compare(['a'], [group('a', 'b', 'c', 'd'), group('b', 'c', 'd')])).toEqual([]);
+    });
+
+    it('counts a new copy of a function whose old copy is gone', () => {
+      expect(compare(['a'], [group('b', 'c'), group('a', 'c')])).toEqual(['c']);
+    });
+
+    it('counts both when one of the old copies was edited too', () => {
+      expect(compare(['a', 'c'], [group('b', 'c'), group('a', 'b', 'c')])).toEqual(['b', 'c']);
+    });
+  });
+
   it('canonicalizes equivalent cycle traversal order', () => {
     const first = canonicalCycleIdentity([
       { source: 'src/a.ts', target: 'src/b.ts' },

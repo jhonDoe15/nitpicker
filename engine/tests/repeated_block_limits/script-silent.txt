@@ -1,0 +1,36 @@
+=== fifty_equal_tokens_on_six_lines_are_a_copy_for_the_clone_check
+  if (data.kind === 'open' || data.kind === 'late') {
+    store.rows.push({ ...data, seen: 1 });
+  } else {
+    store.rows.push(data ? 1 : page);
+  }
+=== a_call_whose_callback_only_passes_values_on
+  store.watch(page, (row) => {
+    store.keep(row, page.name);
+    notify.send(page.name, row.total, data.first, data.last);
+  });
+=== callbacks_in_callbacks_that_only_pass_values_on
+  store.watch(page, (row) => {
+    row.watch(data.first, (cell) => { notify.send(page.name, cell.total, data.last); }); });
+=== a_debug_call_behind_its_own_check
+  if (notify.isDebugEnabled()) {
+    notify.write(page.name, `${data.rows.length} rows`, store.first(data) ?? store.last(data));
+  }
+=== the_arguments_of_the_function_around
+  const given = arguments.length > 1 ? store.join(arguments[1], page.name) : store.first(data ?? page);
+  store.keep(given);
+=== the_folder_of_the_file
+  const folder = path.resolve(__dirname, '../..', data.name ?? page.name, `${page.kind}.json`);
+  store.keep(folder);
+=== the_name_of_the_file
+  const folder = path.relative(page.root, __filename).split('/').slice(1, data.depth ?? 2);
+  store.keep(folder);
+=== the_address_of_the_module
+  const folder = new URL(`../${data.name ?? page.name}/list.json`, import.meta.url).pathname.slice(1);
+  store.keep(folder);
+=== a_neighbour_that_is_imported
+  const loaded = (await import('./list')).read(data.rows ?? page.rows, `${page.kind}.json`);
+  store.keep(loaded);
+=== a_neighbour_that_is_required
+  const loaded = require('../list').read(data.rows ?? page.rows, `${page.kind}.json`);
+  store.keep(loaded);

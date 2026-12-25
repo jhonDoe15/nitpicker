@@ -122,9 +122,16 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - A message that arrives in chunks is searched only in the new chunk: keep the parts in a list and join them once when
   it is complete, and keep arriving bytes in a list until there are enough (`structure/rescanned-stream-text`,
   report-only).
+- A search of a graph or tree, such as all folders below one, whose inputs a loop does not change runs once before the
+  loop: `const below = foldersBelow(tree, root)`, then `below.has(id)` in it (`structure/unchanged-search-in-loop`,
+  report-only).
 - A function never changes what another module exports (`settings.verbose = true`, `languages.sort()` on an
   imported list): export a function from the owning module that makes the change, or work on a copy
   (`structure/no-imported-state-change`, report-only).
+- A price becomes whole cents with `Math.round(price * 100)`, never with `Math.floor`, `parseInt` or `| 0` and never
+  unrounded in a payment request, a stored value or a comparison (`structure/unrounded-cents`, report-only).
+- A value a caller sends is tested for being missing, `!== undefined` or `??`, never for being truthy, where `0`,
+  `false` or empty text can be meant (`structure/ignored-falsy-value`, report-only).
 - `JSON.parse` of text read from a file, `localStorage`, a response body or a message runs inside `try { ... } catch {
 ... }` that returns a failure result or a default, then the value is validated
   (`nitpicker/no-unguarded-json-parse`).
@@ -405,6 +412,13 @@ Promise.all([getUser(id), listOrders(id)])`, not two awaits in a row (`nitpicker
   into `new Set`/`Promise.all`, `{ ...options }` not `{ ...(options || {}) }`, no length check
   before `some`/`every`, `[await one]` not `Promise.all([one])`, and no `await` inside
   `Promise.all([...])` (`nitpicker/no-wasted-collection-step`).
+- Ask a list for an early answer in one step: `rows.some((r) => r.open && r.id === id)` not
+  `rows.filter((r) => r.open).some((r) => r.id === id)`, `rows.findLast(p)` not `rows.filter(p).at(-1)` or
+  `[...rows].reverse().find(p)`, `rows.some((r) => r.id === id)` not `rows.map((r) => r.id).includes(id)`
+  (`nitpicker/no-full-list-for-early-answer`, report-only).
+- Ask an object, map or set for one key directly, above all in a loop: `Object.hasOwn(handlers, name)` not
+  `Object.keys(handlers).includes(name)`, `byId.has(id)` not `[...byId.keys()].includes(id)`
+  (`nitpicker/no-key-list-lookup`, report-only).
 - Compare HTTP text case-insensitively and parse structured headers: lowercase a header value, media
   type, charset, scheme, cookie name or file extension (`value.toLowerCase()`) before comparing it, and
   parse `Accept*`, `Content-Type`, `Cache-Control`, `If-None-Match` and `Cookie` with the `content-type`,

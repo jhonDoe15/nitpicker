@@ -1,0 +1,49 @@
+=== a NestJS app with a service, a filter and a schema
+--- src/tasks/dto.ts
+import { IsBoolean, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+export class UpdateTaskDto {
+  @IsOptional() @IsString() title?: string;
+  @IsOptional() @IsString() notes?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(100) progress?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(5) effort?: number;
+  @IsOptional() @IsBoolean() blocked?: boolean;
+}
+export class TaskFilterDto {
+  @IsOptional() @IsString() search?: string;
+  @IsOptional() @IsBoolean() blocked?: boolean;
+}
+--- src/tasks/tasks.service.ts
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma.service';
+import type { TaskFilterDto, UpdateTaskDto } from './dto';
+@Injectable()
+export class TasksService {
+  constructor(private readonly prisma: PrismaService) {}
+  find(filter: TaskFilterDto) {
+    return this.prisma.task.findMany({
+      where: {
+        ...(filter.search && { title: { contains: filter.search } }),
+        ...(«filter.blocked» && { blocked: filter.blocked }),
+      },
+      orderBy: { position: 'asc' },
+    });
+  }
+  async update(id: string, dto: UpdateTaskDto) {
+    const task = await this.prisma.task.findUnique({ where: { id } });
+    if (!task) throw new NotFoundException();
+    return this.prisma.task.update({
+      where: { id },
+      data: {
+        title: dto.title || task.title,
+        notes: «dto.notes || undefined»,
+        progress: «dto.progress || task.progress»,
+        effort: dto.effort || task.effort,
+        blocked: dto.blocked ?? task.blocked,
+      },
+    });
+  }
+  async close(id: string, dto: UpdateTaskDto) {
+    const isOpen = !dto.blocked;
+    return isOpen ? this.prisma.task.update({ where: { id }, data: { closedAt: new Date() } }) : null;
+  }
+}

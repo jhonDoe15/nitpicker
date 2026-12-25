@@ -45,6 +45,12 @@ const CHECKS = [
     reads: SCRIPTS,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.unchangedSearchInLoop,
+    label: 'the check for graph searches that a loop repeats',
+    unchecked: 'Searches of a graph or tree that a loop repeats',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.overwrittenOptionalSpread,
     label: 'the check for optional values that replace each other',
     unchecked: 'Optional values that replace each other',
@@ -66,6 +72,18 @@ const CHECKS = [
     rule: PROJECT_CHECK_RULE_IDS.skippedRequestValidation,
     label: 'the check for validation rules that never run',
     unchecked: 'Validation rules on request classes that never run',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.unroundedCents,
+    label: 'the check for prices turned into cents without rounding',
+    unchecked: 'Prices turned into cents without rounding',
+    reads: SCRIPTS,
+  },
+  {
+    rule: PROJECT_CHECK_RULE_IDS.ignoredFalsyValue,
+    label: 'the check for given values that are ignored as missing',
+    unchecked: 'Given values that are ignored as missing',
     reads: SCRIPTS,
   },
 ];

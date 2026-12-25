@@ -21,6 +21,7 @@ import {
   type ResourceRoots,
 } from './test-sources.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { required } from '../../../../shared/values/required.mts';
 import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
 import { completeProjects } from '../typed/complete-projects.mts';
 
@@ -68,16 +69,21 @@ function declaredTests(
     productionNames,
   }: { declaring: ReadonlySet<string>; productionNames: ReadonlySet<string> },
 ): Judged[] {
-  return projects.flatMap((project) => {
-    const nodes = [...declaring].filter((node) => node.startsWith(`${project.qualifier}\0`));
-    if (nodes.length === 0) {
-      return [];
-    }
-    const resources = resourceRootsOf(projectRoot, project);
-    const declarations = readDeclarations(projectRoot, testRoots(project));
-    return nodes.flatMap((node) => {
-      const className = node.slice(project.qualifier.length + 1);
-      const declared = declarations.get(className);
+  return projects
+    .map((project) => ({
+      project,
+      nodes: [...declaring].filter((node) => node.startsWith(`${project.qualifier}\0`)),
+    }))
+    .filter(({ nodes }) => nodes.length > 0)
+    .flatMap(({ project, nodes }) => {
+      const resources = resourceRootsOf(projectRoot, project);
+      const declarations = readDeclarations(projectRoot, testRoots(project));
+      return nodes.map((node) => {
+        const className = node.slice(project.qualifier.length + 1);
+        return { node, className, resources, declared: declarations.get(className) };
+      });
+    })
+    .flatMap(({ node, className, resources, declared }) => {
       if (declared === undefined) {
         return [];
       }
@@ -95,7 +101,6 @@ function declaredTests(
             },
           ];
     });
-  });
 }
 
 function isJudged({ file, namesProduction, namesMainResource }: Judged): boolean {
@@ -106,15 +111,15 @@ function findingsByFile(
   report: unknown,
   judged: readonly Judged[],
 ): { test: string; category: unknown; sourceHash: string }[] {
+  const judgedAt = Map.groupBy(judged, ({ node }) => node);
   const files = new Map(
-    listOf(fieldOf(report, 'findings')).flatMap((finding) =>
-      judged
-        .filter(({ node }) => node === textOf(fieldOf(finding, 'test')))
-        .map(({ file, sourceHash }) => {
-          const category = fieldOf(finding, 'category');
-          return [file, { test: file, category, sourceHash }] as const;
-        }),
-    ),
+    listOf(fieldOf(report, 'findings')).flatMap((finding) => {
+      const tests = judgedAt.get(textOf(fieldOf(finding, 'test')));
+      const category = fieldOf(finding, 'category');
+      return required(tests, 'judged test of a finding').map(
+        ({ file, sourceHash }) => [file, { test: file, category, sourceHash }] as const,
+      );
+    }),
   );
   return [...files.values()].toSorted((left, right) => left.test.localeCompare(right.test));
 }

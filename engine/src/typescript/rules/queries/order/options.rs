@@ -1,11 +1,12 @@
 //! `order/query-options.mts`: the page keys (`take`, `skip`, `cursor`, `limit`, `offset`) of a find call's
 //! options, and of the relations it loads, that have no order key beside them.
-use super::uses::{is_order_free_find, named_options};
+use super::uses::{is_one_related_row, is_order_free_find, named_options};
 use crate::typescript::rules::queries::mongoose_models::unsorted_model_option;
 use crate::typescript::rules::queries::libraries::{Library, QueryScope};
 use crate::typescript::rules::security_values::{member_name, static_key, unwrapped};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
+use std::path::Path;
 use std::sync::LazyLock;
 
 const PAGE_KEYS: [&str; 5] = ["take", "skip", "cursor", "limit", "offset"];
@@ -52,26 +53,26 @@ fn unordered_page(object: Node) -> Option<Node> {
     keyed.iter().rfind(|(key, _)| key == page).map(|(_, property)| *property)
 }
 
-fn nested_objects(object: Node) -> Vec<Node> {
-    properties(object)
-        .into_iter()
-        .filter(|property| static_key(*property).is_some_and(|key| NESTED_KEYS.contains(&key.as_str())))
-        .filter_map(|property| self::object(property.node("value").map(unwrapped)))
-        .flat_map(properties)
-        .filter_map(|relation| self::object(relation.node("value").map(unwrapped)))
-        .collect()
+/// `nestedRelations`: the options of each relation an object loads, with the names that lead to it.
+fn nested_relations<'s>(path: &[String], options: Node<'s>) -> Vec<(Vec<String>, Node<'s>)> {
+    let loaded = properties(options).into_iter().filter(|property| static_key(*property).is_some_and(|key| NESTED_KEYS.contains(&key.as_str())));
+    let relations = loaded.filter_map(|property| object(property.node("value").map(unwrapped))).flat_map(properties);
+    let named = relations.filter_map(|relation| {
+        let name = static_key(relation).unwrap_or_default();
+        Some(([path, &[name]].concat(), object(relation.node("value").map(unwrapped))?))
+    });
+    named.collect()
 }
 
-fn relation_pages(object: Node) -> Vec<Node> {
-    let mut pending: Vec<(Node, usize)> = nested_objects(object).into_iter().map(|relation| (relation, 0)).collect();
+fn relation_pages<'s>(options: Node<'s>, one_row: impl Fn((&[String], Node<'s>)) -> bool) -> Vec<Node<'s>> {
+    let mut pending = nested_relations(&[], options);
     let mut pages = Vec::new();
     let mut at = 0;
-    while at < pending.len() {
-        let (relation, depth) = pending[at];
+    while let Some((path, relation)) = pending.get(at).cloned() {
         at += 1;
-        pages.extend(unordered_page(relation));
-        if depth < MAX_NESTING {
-            pending.extend(nested_objects(relation).into_iter().map(|child| (child, depth + 1)));
+        pages.extend(unordered_page(relation).filter(|_| !one_row((&path, relation))));
+        if path.len() <= MAX_NESTING {
+            pending.extend(nested_relations(&path, relation));
         }
     }
     pages
@@ -82,7 +83,7 @@ fn uses_orm(scope: &QueryScope) -> bool {
 }
 
 /// `unorderedOptionPages`: the unordered page keys of a find call's option objects.
-pub fn unordered_option_pages<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>) -> Vec<Node<'s>> {
+pub fn unordered_option_pages<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, call: Node<'s>) -> Vec<Node<'s>> {
     let callee = call.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression"));
     let name = callee.and_then(member_name);
     let name = name.as_deref();
@@ -95,7 +96,7 @@ pub fn unordered_option_pages<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>
     let pages = objects.flat_map(|object| {
         let own = top_level && !(name == Some("findMany") && has_other_keys(object));
         let page = if own { unordered_page(object) } else { None };
-        page.filter(|_| !is_order_free_find(scope, call, object)).into_iter().chain(relation_pages(object))
+        page.filter(|_| !is_order_free_find(scope, path, call, object)).into_iter().chain(relation_pages(object, |relation| is_one_related_row(scope, path, call, relation)))
     });
     pages.chain(unsorted_model_option(module, call)).collect()
 }

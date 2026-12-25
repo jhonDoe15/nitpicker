@@ -13,6 +13,7 @@ import {
   patternDefects,
 } from '../../../../core/tooling/regex-patterns/pattern-defects.mts';
 import { withProjectEnumPredicates } from '../review-rules/enum-predicates.mts';
+import { textUntilClosed } from '../review-rules/bracketed-text.mts';
 import { offsetOf } from '../review-rules/java-sources.mts';
 import { runsOnceInMigration, staysQuick } from './migration-patterns.mts';
 import { type JavaFinding, callUntyped, findingsOf } from '../typed/java-values.mts';
@@ -41,7 +42,6 @@ const ESCAPES: Readonly<Record<string, string>> = {
 };
 const STRING_LITERAL = /^"((?:[^\n"\\]|\\.)*)"/u;
 const ESCAPE = /\\(?:u+([\dA-Fa-f]{4})|([0-3]?[0-7]{1,2})|(.))/gu;
-const PARENS = /[()]/gu;
 const COMPILE_BEFORE = /\bcompile\s*\(\s*$/u;
 const HEX_RADIX = 16;
 const OCTAL_RADIX = 8;
@@ -71,22 +71,11 @@ export function javaStringLiteral(text: string, start: number): Literal | undefi
   };
 }
 
-function argumentRest(text: string, from: number): string {
-  let depth = 0;
-  for (const { 0: paren, index } of text.slice(from).matchAll(PARENS)) {
-    depth += paren === '(' ? 1 : -1;
-    if (depth < 0) {
-      return text.slice(from, from + index);
-    }
-  }
-  return '';
-}
-
 function flagsAfter(
   text: string,
   { start, end }: { readonly start: number; readonly end: number },
 ): string | undefined {
-  const rest = argumentRest(text, end).trim();
+  const rest = (textUntilClosed(text, end, { brackets: '()', open: 1 }) ?? '').trim();
   if (!rest.startsWith(',')) {
     return '';
   }

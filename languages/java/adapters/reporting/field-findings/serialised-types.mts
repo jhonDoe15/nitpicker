@@ -38,10 +38,8 @@ function declaredTypes(source: JavaSource, offset: number, variable: string): st
 function returnedTypes(source: JavaSource): string[] {
   return source.classes.flatMap((found) => {
     const writesBodies = REST_CONTROLLER.test(typeHeader(source.clean, found));
-    return found.members.flatMap((member) => {
-      if (member.kind !== 'method') {
-        return [];
-      }
+    const methods = found.members.filter(({ kind }) => kind === 'method');
+    return methods.flatMap((member) => {
       const written = source.clean.slice(member.start, member.bodyStart);
       const handled = MAPPING.test(written) && (writesBodies || RESPONSE_BODY.test(written));
       const returned = member.header.replace(METHOD_NAME, '');

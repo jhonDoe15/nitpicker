@@ -2,6 +2,7 @@ use super::finding::Finding;
 use super::source::SourceFile;
 use super::{FileFacts, FunctionMetric, Language, Options};
 use rayon::prelude::*;
+use std::borrow::Borrow;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -72,14 +73,14 @@ pub(crate) fn parse_in(path: &PathBuf, language: &dyn Language, encoding: Option
     let (text, lone_returns) = super::source::read_source(path, encoding)?;
     let tree = parse_text(&text, language)?;
     let names = language.names(&text, &tree);
-    Some(SourceFile { path: path.to_string_lossy().into_owned(), text, tree, names, lone_returns, above: Default::default() })
+    Some(SourceFile { path: path.to_string_lossy().into_owned(), text, tree, names, lone_returns, above: Default::default(), patterns: Default::default() })
 }
 
 pub(crate) fn project_outline(file: SourceFile, language: &dyn Language) -> Option<SourceFile> {
     let Some(text) = language.outline(&file) else { return Some(file) };
     let tree = parse_text(&text, language)?;
     let names = language.names(&text, &tree);
-    Some(SourceFile { path: file.path, text, tree, names, lone_returns: Vec::new(), above: Default::default() })
+    Some(SourceFile { path: file.path, text, tree, names, lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() })
 }
 
 /// What one file gives a run: its findings, facts and line count, whether it is broken, and its path.
@@ -97,10 +98,22 @@ pub fn outline_of(path: &PathBuf, language: &dyn Language, options: &Options) ->
 }
 
 pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, min_tokens: usize, options: &Options) -> RunResult {
+    run_read(files, language, only, min_tokens, options, |at| parse_in(&files[at], language, options.encoding))
+}
+
+/// `run` for a caller that may hold the files parsed: the rules check what `read` gives for the file at an index.
+pub fn run_read<F: Borrow<SourceFile>>(
+    files: &[PathBuf],
+    language: &dyn Language,
+    only: Option<&[String]>,
+    min_tokens: usize,
+    options: &Options,
+    read: impl Fn(usize) -> Option<F> + Sync,
+) -> RunResult {
     let rules = rules_of(language, options, only);
     let started = std::time::Instant::now();
     let needed = rules.iter().any(|rule| rule.needs_project());
-    // The project is built from outlines, which are dropped before the rules run: a file's full tree lives only while its rules run.
+    // The project is built from outlines, which are dropped before the rules run: a full tree that `read` does not keep lives only while its rules run.
     let outlines: Vec<SourceFile> = if needed { files.par_iter().filter_map(|path| outline_of(path, language, options)).collect() } else { Vec::new() };
     let parse_ms = started.elapsed().as_secs_f64() * 1e3;
     let project = language.project(&outlines, options, needed);
@@ -108,9 +121,10 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
     let project_ms = started.elapsed().as_secs_f64() * 1e3 - parse_ms;
     let per_file: Vec<Checked> = files
         .par_iter()
-        .filter_map(|path| {
+        .enumerate()
+        .filter_map(|(at, path)| {
             let shown = path.to_string_lossy();
-            let checked = || parse_in(path, language, options.encoding).map(|file| check(&file, language, &rules, project.as_ref(), min_tokens));
+            let checked = || read(at).map(|file| check(file.borrow(), language, &rules, project.as_ref(), min_tokens));
             super::guard::file("rules", &shown, checked).unwrap_or_else(|_| Some(lost(&shown)))
         })
         .collect();

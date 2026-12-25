@@ -11,7 +11,8 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   `try { return schema.safeParse(JSON.parse(text)); } catch { return { kind: 'malformed-json' }; }`.
 - Logging a caught error is not handling it: a `catch` that only logs, voids or formats the error, or returns a default, is
   reported (`nitpicker/no-silent-catch`). Throw, return a failure result, answer with an error response, or record the failure (`ok = false`,
-  `failed++`, `String(error)` stored, sent or returned). Only `console` and `logger`-style receivers (`logger`, `req.log`) count as logs.
+  `failed++`, `String(error)` stored, sent or returned). An empty or log-only `catch` passes only when the very next
+  statement after the `try` is a failure answer (`throw`, `Promise.reject`, a failure result). Only `console` and `logger`-style receivers (`logger`, `req.log`) count as logs.
 - Log a failure once: a `catch` that logs the error at `warn` or `error` level and then throws it (or a wrapper
   around it) reports one failure twice (`nitpicker/no-log-and-rethrow`). Throw with `{ cause: error }` and let the
   handler that deals with it log it, or log it and handle it here without throwing.

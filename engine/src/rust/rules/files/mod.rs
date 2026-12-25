@@ -11,11 +11,9 @@ use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::graph::{called, called_in_file, declared_twice};
 use crate::rust::rules::per_item::shape::deferred::{skipped_file, test_tooling};
 use crate::rust::rules::support::{View, in_test};
-use crate::rust::test_modules::TestModules;
 use helper::{Does, Takes};
 use ops::Op;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use value::{Context, File, Key, Kind};
 
@@ -130,9 +128,10 @@ fn handed(context: &Context, call: u32) -> Vec<(Key, Found)> {
     }
     let given = context.arguments(call).into_iter().enumerate();
     let files: Vec<(usize, File)> = given.filter_map(|(at, one)| Some((at, context.file(one)?))).collect();
-    let Some(target) = called_in_file(view, call).or_else(|| called(view, call)).filter(|_| !files.is_empty()) else {
+    if files.is_empty() {
         return Vec::new();
-    };
+    }
+    let Some(target) = called_in_file(view, call).or_else(|| called(view, call)) else { return Vec::new() };
     let found = files.into_iter().map(|(at, file)| {
         let repeated = repeated(context, call, &file);
         let to = (target.clone(), at);
@@ -150,9 +149,6 @@ impl FileRule for UnbufferedFileIo {
     fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
         let mentions = ["File", "OpenOptions", "tempfile", "Write", "Read"];
         if skipped_file(file) || test_tooling(file) || !mentions.iter().any(|word| file.text.contains(word)) {
-            if let Some(mut files) = self.0.lock().ok().filter(|_| file.text.contains("mod ")) {
-                files.insert(file.path.clone(), PerFile::default());
-            }
             return;
         }
         let view = View::of(file);
@@ -177,9 +173,7 @@ impl FileRule for UnbufferedFileIo {
         let twice = declared_twice(files.values().flat_map(|file| file.helpers.iter().map(|((name, _), _)| name)));
         let helpers: HashMap<&(String, usize), Takes> =
             files.values().flat_map(|file| &file.helpers).map(|(at, takes)| (at, *takes)).collect();
-        let paths: Vec<PathBuf> = files.keys().map(PathBuf::from).collect();
-        let tests = TestModules::of(&paths);
-        for (path, file) in files.iter().filter(|(path, _)| !tests.holds(Path::new(path))) {
+        for (path, file) in &files {
             let mut reported = HashSet::new();
             for candidate in &file.candidates {
                 let message = match &candidate.found {

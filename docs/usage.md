@@ -254,8 +254,41 @@ TypeScript preset's; for another preset, install the tarball with the peers its 
 `npm install` takes the asset URL directly:
 `https://github.com/jhonDoe15/nitpicker/releases/download/v<version>/nitpicker-<version>.tgz`.
 
-The tarball carries the agent skills; install the one for your preset from `./node_modules/nitpicker`
-as the [README](../README.md) describes.
+The tarball carries the agent skills; [Teach your agent](#teach-your-agent) installs the one for your
+preset from `./node_modules/nitpicker`.
+
+### Without a `package.json`
+
+A Java, Kotlin, Python, Go or Rust project can run the tarball through `npx`. It needs Node.js 22.14 or
+newer:
+
+```sh
+npx --yes https://github.com/jhonDoe15/nitpicker/releases/download/v0.1.0-rc.5/nitpicker-0.1.0-rc.5.tgz init
+```
+
+`init` writes `nitpicker.config.json` and names what is still missing. Run the same command without `init`
+to check a change. The guide of each preset lists what your project provides.
+
+### Teach your agent
+
+The gate finds a problem after the code is written. The agent skill of your preset explains the
+allowed forms before that, so the agent can write them the first time. Install it with
+[skills](https://skills.sh), which works with Claude Code, Cursor, Codex and other agents, from the
+nitpicker you installed, so the skill matches the rules your gate runs:
+
+```sh
+npx skills add ./node_modules/nitpicker --skill nitpicker-typescript
+```
+
+Without a `node_modules` install (a Python, Java, Kotlin, Go or Rust project run through `npx`), install
+it from the release tag of your version, for example
+`npx skills add jhonDoe15/nitpicker#v0.1.0-rc.5 --skill nitpicker-python`. `npx nitpicker init` prints
+the right one. `npx skills add jhonDoe15/nitpicker --skill nitpicker-typescript` installs the skill
+from the default branch, which can describe rules your version does not run yet. `skills` asks which
+agents to install for and whether to install into this project (commit the result to share it) or
+for your user; `-a claude-code` and `-g` answer those up front. A Kotlin project with Java
+sources adds `nitpicker-java` too. For an agent without skills, add the
+[agent snippet](agents-snippet.md) to your `AGENTS.md`.
 
 ## First run
 
@@ -1694,7 +1727,7 @@ change adds; a file already on the base is left alone. Each message names the ex
 | `lint-check-suppressed-everywhere` | a Checkstyle `<suppress>` that matches every file (`files` of `.`, `.*` or `.+`, no `lines` or `columns`) for a module the project's Checkstyle configuration enables, or a PMD ruleset that includes a rule and excludes every file (`<exclude-pattern>.*</exclude-pattern>`) or sets its `violationSuppressRegex` to `.*`; Java projects                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `pmd-xpath-rule-mistake`           | a project-owned PMD XPath rule that names an element the PMD 7 Java tree has no node type for (it selects nothing), scans from the document root inside a predicate (a `//X` path or `ancestor::CompilationUnit//` in `[...]`; a cheap `/CompilationUnit/X` child path is not reported), or applies a single-item function (`string`, `lower-case`, `starts-with`, `contains`, `matches`, `normalize-space`) or `eq`/`ne` to an unguarded `FormalParameters/FormalParameter`, `ArgumentList/*`, `ClassBody/*` or `Block/*` path (not guarded by `[1]`, `count(...) = 1` or `exactly-one(`); Java projects                                                                                                                                                                                                                                                                                                     |
 | `only-end-to-end-covered`          | nothing: it lists lines that only end-to-end tests run, and never fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `new-member-hits-default`          | nothing: it lists each `switch`, `if` chain, run of early returns or nested conditional that sends a member the change adds to an enum, a union or a sealed type where nobody wrote for it, and never fails; Java and TypeScript, with a comparison only |
+| `new-member-hits-default`          | nothing: it lists each `switch`, `if` chain, run of early returns or nested conditional that sends a member the change adds to an enum, a union or a sealed type where nobody wrote for it, and never fails; Java and TypeScript, with a comparison only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 An env file that holds only public build-time values (every key starts with `VITE_`, `NEXT_PUBLIC_`,
 `NUXT_PUBLIC_`, `EXPO_PUBLIC_`, `PUBLIC_`, `REACT_APP_`, `VUE_APP_` or `GATSBY_`) is fine. Tooling that
@@ -2180,7 +2213,8 @@ remove it. The same rules run on every preset whose column in the
   more implementations only refuse by throwing that it is not supported.
 - `pass-through-module` (Java, TypeScript and JavaScript): a class or module whose 3 or more
   public functions only forward to one other class or module of the project, which other code
-  already calls directly.
+  already calls directly. In Java, protected and package-private methods count like public ones when
+  the methods behind them are at least as open.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation. Steps are calls that directly follow each other. Outside Rust, only
   calls whose results nothing uses count, and a method named like a setter (`setName`) does not.
@@ -2204,6 +2238,8 @@ remove it. The same rules run on every preset whose column in the
 - `restated-list` (TypeScript and Java): a union or list that writes out the same strings as a list
   or enum it could be derived from.
 - `repeated-conversion` (Java): a type built from another by hand where a converter already does it.
+- `repeated-block` (TypeScript, JavaScript and Java): the same short block of logic written in three
+  or more files of a package, too small for the duplicate check. Report-only.
 - `repeated-hook-logic` (TypeScript and JavaScript): state, handlers and effects of a React
   component written again in another. One custom hook can hold them.
 - `restated-schema` (TypeScript): a type that writes out, field by field, what a zod schema already
@@ -2247,9 +2283,17 @@ remove it. The same rules run on every preset whose column in the
   all fine; a log line alone is not.
 - `rescanned-stream-text` (TypeScript and JavaScript): a message of a child process, socket or file that is
   searched, copied or parsed again from its start for every chunk, so one long message takes quadratic time.
+- `unchanged-search-in-loop` (TypeScript and JavaScript): a function that searches a graph or tree is called on every
+  turn of a loop, although nothing it reads changes there, so each turn walks the same graph to the same answer.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class or a type that
   is gone in the compiled code, or no pipe reaches the handler or the message in its application. JavaScript has no written types to start from.
+- `unrounded-cents` (TypeScript and JavaScript): a price multiplied by 100 that is cut off to cents, sent to a
+  payment service, kept or compared as cents without rounding. `19.99 * 100` is `1998.9999999999998`, so some
+  prices lose a cent or are refused.
+- `ignored-falsy-value` (TypeScript and JavaScript): a `0`, `false` or empty text that a caller can mean and
+  that is treated as not given, as in `if (body.stock)` or `body.price || row.price`, so the request succeeds
+  and the old value or a default stays.
 
 These five do fail, because they are not a guess:
 
@@ -3647,8 +3691,8 @@ new and touched code must comply.
   `declare global` augmentations and global declaration files without imports or exports); no
   `enum` or `namespace`; classes only as `Error` subclasses; named functions use the `function`
   keyword (arrow functions only as callbacks); named exports only (config files and
-  `declare module` blocks may default-export); early returns, no `else` after
-  `return`, no nested ternaries; `switch` over a union handles every case; no `as` (except
+  `declare module` blocks may default-export); early returns, no `else` after a
+  branch that always leaves (report-only after `throw`, `continue` and `break`), no nested ternaries; `switch` over a union handles every case; no `as` (except
   `as const`), `any`, non-null `!`, `<Type>value`, or `null` (except strict comparison and
   as an object field or array element in the data passed to `JSON.stringify`, or its replacer); no comments except doc comments on exported API, no inline lint disables, no `@ts-ignore`,
   `@ts-expect-error` or `@ts-nocheck`; `for...of` is the only loop (no `for(;;)`, `for...in`,
@@ -5201,6 +5245,9 @@ npx nitpicker aggregate --input-root shards --shard-count 3
   and takes the policy from the head commit recorded in the shards (or from `--policy-root`).
   Analyzer versions include the runtime for Java and Kotlin (the JDK), Python and Go, so run the
   aggregate job with the same toolchain as the shards.
+- On Linux the Python rule script checks files in `NITPICKER_MAX_PARALLEL` worker processes, and in
+  2 when the variable is unset, never more than the CPUs it is pinned to (a CPU quota of a container
+  is not read). Each worker adds memory.
 - Set `NITPICKER_MAX_PARALLEL` to a positive integer to cap how many analyzers run at once within
   one job. It also sizes the heap of every built-in Node analyzer (and of the Node tools it starts,
   ESLint among them): three quarters of the memory less 1.5 GB for each other analyzer that can run at

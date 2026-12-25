@@ -1,0 +1,18 @@
+{
+  "pairs": [
+    {
+      "id": "sort-by-built-key",
+      "rule": "no-allocating-sort-key",
+      "forms": [
+        { "slow": "$LIST.sort_by_key($KEY)", "fast": "$LIST.sort_by_cached_key($KEY)" },
+        { "slow": "$LIST.sort_unstable_by_key($KEY)", "fast": "$LIST.sort_by_cached_key($KEY)" }
+      ],
+      "where": { "$LIST": ["sorted-in-place"], "$KEY": ["one-item", "silent", "allocates"] },
+      "cost": {
+        "slow": { "lists": 1, "reads": "every-comparison" },
+        "fast": { "lists": 1, "reads": "all" }
+      },
+      "message": "Building the sort key of `$LIST` allocates, again for both sides of every comparison. Build it once per item with `sort_by_cached_key`, or compare borrowed fields with `sort_by`: `a.name.cmp(&b.name)`."
+    }
+  ]
+}

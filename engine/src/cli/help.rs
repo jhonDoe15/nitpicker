@@ -184,6 +184,8 @@ nitpicker-engine stale-prop-copy --out <file> --project <folder> --files <list>"
 nitpicker-engine no-imported-state-change --out <file> --project <folder> --files <list>"),
     internal("lossy-json-type", "types with a Date, Map or Set on a value read from JSON", "\
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
+    internal("unchanged-search-in-loop", "searches of a graph or tree that a loop repeats although nothing changes", "\
+nitpicker-engine unchanged-search-in-loop --out <file> --project <folder> --files <list>"),
     internal("failed-read-as-empty", "reads whose failure looks like nothing found, and a change relies on it", "\
 nitpicker-engine failed-read-as-empty --out <file> --project <folder> --files <list>"),
     internal("rescanned-stream-text", "messages of a stream that are searched or copied again for every chunk", "\
@@ -192,10 +194,14 @@ nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <
 nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>"),
     internal("overwritten-optional-spread", "optional filters of which only the last one counts", "\
 nitpicker-engine overwritten-optional-spread --out <file> --project <folder> --files <list>"),
+    internal("ignored-falsy-value", "a given 0, false or empty text treated as not given (not built yet)", "\
+nitpicker-engine ignored-falsy-value --out <file> --project <folder> --files <list>"),
+    internal("unrounded-cents", "prices turned into cents without rounding (not built yet)", "\
+nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"),
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
-nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,conflicting-default,unread-setting,library-copy]"),
+nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,repeated-block,conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\

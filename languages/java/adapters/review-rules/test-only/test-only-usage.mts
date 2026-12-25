@@ -12,6 +12,7 @@ export type Resolve = (target: string, qualifier: string) => string | undefined;
 
 export type Usages = {
   readonly production: Set<string>;
+  readonly users: ReadonlyMap<string, ReadonlySet<string>>;
   readonly wired: Set<string>;
   readonly applications: Set<string>;
 };
@@ -177,7 +178,7 @@ export function mainUsages(
   resolve: Resolve,
   metas: ReadonlyMap<string, readonly string[]> = new Map(),
 ): Usages {
-  const production = new Set<string>();
+  const users = new Map<string, Set<string>>();
   const wired = new Set<string>();
   const applications = new Set<string>();
   const edges = projects.flatMap(({ qualifier, mainEdges }) =>
@@ -194,8 +195,8 @@ export function mainUsages(
       applications.add(qualifier);
     }
     if (used !== undefined && used !== own) {
-      production.add(used);
+      users.set(used, (users.get(used) ?? new Set()).add(own));
     }
   }
-  return { production, wired, applications };
+  return { production: new Set(users.keys()), users, wired, applications };
 }

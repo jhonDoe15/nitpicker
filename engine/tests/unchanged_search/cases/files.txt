@@ -1,0 +1,139 @@
+=== renamed_default_and_forwarded_imports
+--- depth.ts
+import type { Item } from './graph';
+export default function depthOf(item: Item): number {
+  return 1 + Math.max(0, ...item.children.map(depthOf));
+}
+--- index.ts
+export { below as idsBelow } from './graph';
+export * from './depth';
+--- use.ts
+import depth from './depth';
+import type { Graph, Item } from './graph';
+import { below as inside } from './graph';
+import * as graphs from './graph';
+import { idsBelow } from '.';
+export const rows = (graph: Graph, root: Item) => [
+  graph.items.filter((item) => item.children.length > «depth(root)), //~ depth
+  graph.items.filter((item) => «inside(graph, root.id).has(item.id)), //~ inside
+  graph.items.filter((item) => «graphs.below(graph, root.id).has(item.id)), //~ graphs.below
+  graph.items.filter((item) => «idsBelow(graph, root.id).has(item.id)), //~ idsBelow
+];
+=== an_import_through_a_path_alias
+--- tsconfig.json
+{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } } }
+--- src/lib/depth.ts
+export type Leaf = { children: Leaf[] };
+export const depthOf = (leaf: Leaf): number => 1 + Math.max(0, ...leaf.children.map(depthOf));
+--- src/use.ts
+import { depthOf, type Leaf } from '@/lib/depth';
+export const deep = (leaves: Leaf[], root: Leaf) =>
+  leaves.filter((leaf) => leaf.children.length > «depthOf(root)); //~ depthOf
+=== a_javascript_file
+--- use.js
+const { below } = require('./search');
+const depthOf = (item) => 1 + Math.max(0, ...item.children.map(depthOf));
+export const deep = (items, root) =>
+  items.filter((item) => item.children.length > «depthOf(root)); //~ depthOf
+export const inside = (graph, root) =>
+  graph.items.filter((item) => «below(graph, root).has(item.id)); //~ below
+--- search.js
+function below(graph, start) {
+  const found = new Set([start]);
+  for (const id of found) graph.edges.forEach((edge) => edge.from === id && found.add(edge.to));
+  return found;
+}
+module.exports = { below };
+=== a_method_of_the_same_class
+--- tree.ts
+import type { Item } from './graph';
+export class Tree {
+  private readonly names: string[] = [];
+  constructor(private readonly links: Map<string, string[]>) {}
+  private below(start: string, found = new Set<string>()) {
+    for (const next of this.links.get(start) ?? []) {
+      if (found.has(next)) continue;
+      found.add(next);
+      this.below(next, found);
+    }
+    return found;
+  }
+  inside(items: Item[], root: string) {
+    for (const item of items) if («this.below(root).has(item.id)) this.names.push(item.title); //~ this.below
+    return this.names;
+  }
+}
+=== a_method_of_the_same_class_whose_field_changes
+--- tree.ts
+import type { Edge } from './graph';
+export class Tree {
+  private links = new Map<string, string[]>();
+  private below(start: string, found = new Set<string>()) {
+    for (const next of this.links.get(start) ?? []) {
+      if (found.has(next)) continue;
+      found.add(next);
+      this.below(next, found);
+    }
+    return found;
+  }
+  private link(edge: Edge) {
+    this.links.set(edge.from, [...(this.links.get(edge.from) ?? []), edge.to]);
+  }
+  add(edges: Edge[], root: string) {
+    for (const edge of edges) if (!this.below(root).has(edge.from)) this.link(edge);
+  }
+}
+=== a_method_of_a_class_of_the_project
+--- links.ts
+export class Links {
+  constructor(private readonly next: Map<string, string[]>) {}
+  below(start: string) {
+    const waiting = [start];
+    const found = new Set<string>();
+    for (const id of waiting) {
+      for (const next of this.next.get(id) ?? []) {
+        if (!found.has(next)) waiting.push(next);
+        found.add(next);
+      }
+    }
+    return found;
+  }
+}
+--- use.ts
+import { Links } from './links';
+export const inside = (links: Links, ids: string[], root: string) =>
+  ids.filter((id) => «links.below(root).has(id)); //~ links.below
+export function made(next: Map<string, string[]>, ids: string[], root: string) {
+  const links = new Links(next);
+  return ids.filter((id) => «links.below(root).has(id)); //~ links.below
+}
+=== a_function_that_may_be_any_of_several
+--- use.ts
+import { below, type Graph } from './graph';
+interface Search { below(root: string): Set<string> }
+const none = () => new Set<string>();
+const SEARCHES: Record<string, typeof below> = { below, none };
+export const some = (search: Search, ids: string[], root: string) => ids.filter((id) => search.below(root).has(id));
+export const picked = (graph: Graph, ids: string[], root: string, kind: string) =>
+  ids.filter((id) => SEARCHES[kind](graph, root).has(id));
+export const handed = (graph: Graph, ids: string[], root: string, find: typeof below) =>
+  ids.filter((id) => find(graph, root).has(id));
+=== another_function_of_the_same_name
+--- use.ts
+import { below, type Graph } from './graph';
+export const total = (graph: Graph, root: string) => below(graph, root).size;
+export function inside(graph: Graph, root: string) {
+  const known = new Set([root]);
+  const below = (_: Graph, __: string) => known;
+  return graph.items.filter((item) => below(graph, root).has(item.id));
+}
+=== tests_stories_and_mocks_are_left_alone
+--- use.test.ts
+import { below, type Graph } from './graph';
+export const inside = (graph: Graph, root: string) => graph.items.filter((item) => below(graph, root).has(item.id));
+--- use.stories.tsx
+import { below, type Graph } from './graph';
+export const inside = (graph: Graph, root: string) => graph.items.filter((item) => below(graph, root).has(item.id));
+--- __mocks__/use.ts
+import { below, type Graph } from '../graph';
+export const inside = (graph: Graph, root: string) => graph.items.filter((item) => below(graph, root).has(item.id));

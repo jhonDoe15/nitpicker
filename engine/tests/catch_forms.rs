@@ -76,3 +76,24 @@ fn commons_logging_and_a_generated_logger_are_logs() {
 fn what_a_catch_does_not_own_is_not_a_log() {
     assert_marked("ReviewFixes.java");
 }
+
+/// A `get...` call with arguments that is returned or kept asks a second source, and so does one kept in a local first.
+/// Ending another object's connection and calling what throws handle the failure. A plain getter does not.
+#[test]
+fn a_getter_that_asks_again_and_a_recovery_on_another_object_are_silent() {
+    assert_marked("SecondSource.java");
+}
+
+/// A loop that runs until the last statement of the `try` flips its flag tries again, so nothing is swallowed. A loop
+/// that serves on, one the catch leaves and one the catch ends by itself lose the failure.
+#[test]
+fn a_loop_that_tries_again_until_it_succeeds_is_silent() {
+    assert_marked("RetryLoops.java");
+}
+
+/// A lookup that answers "absent" for a key of the wrong type follows the collection contract. A lone null check, a
+/// wider type, a cast of the answer and work that is not a lookup stay reported.
+#[test]
+fn a_collection_probe_of_the_wrong_type_is_silent() {
+    assert_marked("Probes.java");
+}

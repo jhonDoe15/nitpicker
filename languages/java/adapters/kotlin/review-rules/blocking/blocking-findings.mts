@@ -23,23 +23,27 @@ function blockingCallFindings(
     .filter(({ test }) => !test)
     .flatMap((file) => {
       const resolver = resolverFor(file, project.declared);
-      return (file.coroutines?.calls ?? []).flatMap((call) => {
-        const blocking = classifyBlocking(call, resolver, project);
-        if (blocking === undefined || covered.has(callKey(file, call))) {
-          return [];
-        }
-        const scope = scopeName(file, call);
-        return [
-          finding({
-            tool: SOURCE_TOOL,
-            rule: BLOCKING_RULE,
-            file: file.file,
-            line: call.line,
-            symbol: `${scope}.${blocking.subject}`,
-            message: blockingMessage(blocking.subject, blocking.basis, scope),
-          }),
-        ];
-      });
+      return (file.coroutines?.calls ?? []).map((call) => ({
+        file,
+        call,
+        blocking: classifyBlocking(call, resolver, project),
+      }));
+    })
+    .flatMap(({ file, call, blocking }) => {
+      if (blocking === undefined || covered.has(callKey(file, call))) {
+        return [];
+      }
+      const scope = scopeName(file, call);
+      return [
+        finding({
+          tool: SOURCE_TOOL,
+          rule: BLOCKING_RULE,
+          file: file.file,
+          line: call.line,
+          symbol: `${scope}.${blocking.subject}`,
+          message: blockingMessage(blocking.subject, blocking.basis, scope),
+        }),
+      ];
     });
 }
 

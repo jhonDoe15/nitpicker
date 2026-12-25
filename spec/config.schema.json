@@ -547,6 +547,8 @@
                         "structure/repeated-conversion",
                         "repeated-hook-logic",
                         "structure/repeated-hook-logic",
+                        "repeated-block",
+                        "structure/repeated-block",
                         "conflicting-default",
                         "structure/conflicting-default",
                         "library-copy",
@@ -567,13 +569,19 @@
                         "structure/failed-read-as-empty",
                         "rescanned-stream-text",
                         "structure/rescanned-stream-text",
+                        "unchanged-search-in-loop",
+                        "structure/unchanged-search-in-loop",
                         "overwritten-optional-spread",
                         "structure/overwritten-optional-spread",
                         "overwritten-merge",
                         "structure/overwritten-merge",
                         "no-imported-state-change",
                         "skipped-request-validation",
-                        "structure/skipped-request-validation"
+                        "structure/skipped-request-validation",
+                        "unrounded-cents",
+                        "structure/unrounded-cents",
+                        "ignored-falsy-value",
+                        "structure/ignored-falsy-value"
                       ]
                     }
                   }
@@ -1827,6 +1835,7 @@
                     "repeated-condition",
                     "repeated-conversion",
                     "repeated-hook-logic",
+                    "repeated-block",
                     "conflicting-default",
                     "library-copy",
                     "unread-setting",
@@ -1837,10 +1846,13 @@
                     "lossy-json-type",
                     "failed-read-as-empty",
                     "rescanned-stream-text",
+                    "unchanged-search-in-loop",
                     "overwritten-optional-spread",
                     "overwritten-merge",
                     "no-imported-state-change",
-                    "skipped-request-validation"
+                    "skipped-request-validation",
+                    "unrounded-cents",
+                    "ignored-falsy-value"
                   ]
                 }
               }
@@ -2140,6 +2152,7 @@
                     "repeated-condition",
                     "repeated-conversion",
                     "repeated-hook-logic",
+                    "repeated-block",
                     "conflicting-default",
                     "library-copy",
                     "unread-setting",
@@ -2150,10 +2163,13 @@
                     "lossy-json-type",
                     "failed-read-as-empty",
                     "rescanned-stream-text",
+                    "unchanged-search-in-loop",
                     "overwritten-optional-spread",
                     "overwritten-merge",
                     "no-imported-state-change",
-                    "skipped-request-validation"
+                    "skipped-request-validation",
+                    "unrounded-cents",
+                    "ignored-falsy-value"
                   ]
                 }
               }
@@ -2315,13 +2331,19 @@
                           "structure/failed-read-as-empty",
                           "rescanned-stream-text",
                           "structure/rescanned-stream-text",
+                          "unchanged-search-in-loop",
+                          "structure/unchanged-search-in-loop",
                           "overwritten-optional-spread",
                           "structure/overwritten-optional-spread",
                           "overwritten-merge",
                           "structure/overwritten-merge",
                           "no-imported-state-change",
                           "skipped-request-validation",
-                          "structure/skipped-request-validation"
+                          "structure/skipped-request-validation",
+                          "unrounded-cents",
+                          "structure/unrounded-cents",
+                          "ignored-falsy-value",
+                          "structure/ignored-falsy-value"
                         ]
                       },
                       "anyOf": [
@@ -2503,6 +2525,8 @@
                             "structure/library-copy",
                             "repeated-conversion",
                             "structure/repeated-conversion",
+                            "repeated-block",
+                            "structure/repeated-block",
                             "unread-setting",
                             "structure/unread-setting",
                             "folder-depth-limit",
@@ -2720,6 +2744,8 @@
                           "structure/repeated-conversion",
                           "repeated-hook-logic",
                           "structure/repeated-hook-logic",
+                          "repeated-block",
+                          "structure/repeated-block",
                           "conflicting-default",
                           "structure/conflicting-default",
                           "library-copy",
@@ -2738,13 +2764,19 @@
                           "structure/failed-read-as-empty",
                           "rescanned-stream-text",
                           "structure/rescanned-stream-text",
+                          "unchanged-search-in-loop",
+                          "structure/unchanged-search-in-loop",
                           "overwritten-optional-spread",
                           "structure/overwritten-optional-spread",
                           "overwritten-merge",
                           "structure/overwritten-merge",
                           "no-imported-state-change",
                           "skipped-request-validation",
-                          "structure/skipped-request-validation"
+                          "structure/skipped-request-validation",
+                          "unrounded-cents",
+                          "structure/unrounded-cents",
+                          "ignored-falsy-value",
+                          "structure/ignored-falsy-value"
                         ]
                       },
                       "anyOf": [
@@ -3053,6 +3085,7 @@
                             "effects/StaticIoAccess",
                             "effects/EntityReloadedAfterBulkUpdate",
                             "effects/AsyncReadBeforeCommit",
+                            "effects/SwallowedRollback",
                             "effects/LostUpdate",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
@@ -4291,6 +4324,8 @@
         "structure/repeated-conversion",
         "repeated-hook-logic",
         "structure/repeated-hook-logic",
+        "repeated-block",
+        "structure/repeated-block",
         "conflicting-default",
         "structure/conflicting-default",
         "library-copy",
@@ -4311,13 +4346,19 @@
         "structure/failed-read-as-empty",
         "rescanned-stream-text",
         "structure/rescanned-stream-text",
+        "unchanged-search-in-loop",
+        "structure/unchanged-search-in-loop",
         "overwritten-optional-spread",
         "structure/overwritten-optional-spread",
         "overwritten-merge",
         "structure/overwritten-merge",
         "no-imported-state-change",
         "skipped-request-validation",
-        "structure/skipped-request-validation"
+        "structure/skipped-request-validation",
+        "unrounded-cents",
+        "structure/unrounded-cents",
+        "ignored-falsy-value",
+        "structure/ignored-falsy-value"
       ]
     }
   }

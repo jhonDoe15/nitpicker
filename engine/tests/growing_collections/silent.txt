@@ -1,0 +1,464 @@
+## one entry per class, field or bean name
+    private final Map<String, String> BY_CLASS = new ConcurrentHashMap<>();
+    private final Map<String, String> BY_FIELD = new ConcurrentHashMap<>();
+    private final Map<String, String> BY_BEAN = new ConcurrentHashMap<>();
+    void add(Object source, String fieldName, String beanId) {
+        BY_CLASS.computeIfAbsent(source.getClass().getName(), String::trim);
+        BY_FIELD.computeIfAbsent(fieldName, String::trim);
+        BY_BEAN.computeIfAbsent(beanId, String::trim);
+    }
+## one entry per class that is given
+    private final Map<String, String> SOURCES = new ConcurrentHashMap<>();
+    void add(Class<?> type, String source) {
+        SOURCES.put(source, type.getName());
+    }
+## handlers and listeners
+    private final List<Runnable> STARTED = new ArrayList<>();
+    private final List<StopListener> STOPPED = new ArrayList<>();
+    void onStart(Runnable action) {
+        STARTED.add(action);
+    }
+    void onStop(StopListener listener) {
+        STOPPED.add(listener);
+    }
+## filled by helpers of the initializer
+    private final Map<String, Integer> CODES = new HashMap<>();
+    {
+        fill();
+    }
+    private void fill() {
+        code("a", 1);
+        for (String host : List.of("b", "c")) {
+            code(host, 2);
+        }
+    }
+    private void code(String host, int value) {
+        CODES.put(host, value);
+    }
+## every caller gives a constant
+    private final Map<String, String> SCRIPTS = new ConcurrentHashMap<>();
+    String click() {
+        return script("click.js");
+    }
+    String hover() {
+        return script("hover.js");
+    }
+    private String script(String file) {
+        return SCRIPTS.computeIfAbsent(file, String::trim);
+    }
+## filled once
+    private final List<String> LINES = new ArrayList<>();
+    List<String> lines(List<String> read) {
+        if (LINES.isEmpty()) {
+            LINES.addAll(read);
+        }
+        return LINES;
+    }
+## a warning that is written once per setting
+    private final Set<String> WARNED = ConcurrentHashMap.newKeySet();
+    void warnOnce() {
+        String message = UUID.randomUUID().toString();
+        WARNED.add(message);
+    }
+## dropped by a helper that returns null
+    private final Map<String, Integer> OPEN = new ConcurrentHashMap<>();
+    void opened() {
+        String userId = UUID.randomUUID().toString();
+        OPEN.merge(userId, 1, Integer::sum);
+    }
+    void closed(String userId) {
+        OPEN.computeIfPresent(userId, (key, count) -> less(count));
+    }
+    private Integer less(int count) {
+        return count == 1 ? null : count - 1;
+    }
+## dropped through a local variable that can be null
+    private final Map<String, Integer> OPEN = new ConcurrentHashMap<>();
+    void change(int by) {
+        String userId = UUID.randomUUID().toString();
+        OPEN.compute(userId, (key, count) -> {
+            Integer next = null;
+            if (count == null || count + by > 0) {
+                next = by;
+            }
+            return next;
+        });
+    }
+## removed through a method reference, a view or an iterator
+    private final Map<String, String> A = new ConcurrentHashMap<>();
+    private final Map<String, String> B = new ConcurrentHashMap<>();
+    private final Map<String, String> C = new ConcurrentHashMap<>();
+    void put(String value) {
+        String userId = UUID.randomUUID().toString();
+        A.put(userId, value);
+        B.put(userId, value);
+        C.put(userId, value);
+    }
+    void drop(List<String> ids) {
+        ids.forEach(A::remove);
+        B.keySet().removeIf(ids::contains);
+        Iterator<String> all = C.keySet().iterator();
+        all.next();
+        all.remove();
+    }
+## limited, or handed to code that may clean it
+    private final Map<String, String> SMALL = new HashMap<>();
+    private final Map<String, String> SHARED = new HashMap<>();
+    private final BlockingQueue<String> LAST = new LinkedBlockingQueue<>(100);
+    private final Map<String, String> RECENT = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+            return size() > 100;
+        }
+    };
+    void put(String value) {
+        String userId = UUID.randomUUID().toString();
+        if (SMALL.size() >= 100) {
+            return;
+        }
+        SMALL.put(userId, value);
+        SHARED.put(userId, value);
+        LAST.offer(value);
+        RECENT.put(userId, value);
+    }
+    void clean() {
+        Cleaner.clean(SHARED);
+    }
+## emptied by a new map
+    private Map<String, String> current = new HashMap<>();
+    void put(String value) {
+        String userId = UUID.randomUUID().toString();
+        current.put(userId, value);
+    }
+    void reset() {
+        current = new HashMap<>();
+    }
+## a bean that lives as long as its request
+    @org.springframework.stereotype.Component
+    @org.springframework.web.context.annotation.RequestScope
+    static class Bundles {
+        private final Map<String, String> bundles = new ConcurrentHashMap<>();
+        void save(String text) {
+            String url = UUID.randomUUID().toString();
+            bundles.put(url, text);
+        }
+    }
+## a field of an object that comes and goes
+    static class Visit {
+        private final Map<String, String> pages = new HashMap<>();
+        void save(String text) {
+            String url = UUID.randomUUID().toString();
+            pages.put(url, text);
+        }
+    }
+## closed keys of a set and a map
+    private final Map<Locale, String> TEXTS = new ConcurrentHashMap<>();
+    private final Set<Thread.State> STATES = new HashSet<>();
+    void put(Thread thread, Locale locale, String text) {
+        TEXTS.put(locale, text);
+        STATES.add(thread.getState());
+    }
+## caches with a limit of any kind
+    private static final Cache<String, String> SIZED = CacheBuilder.newBuilder().maximumSize(10).build();
+    private static final Cache<String, String> SOFT = CacheBuilder.newBuilder().softValues().build();
+    private static final Cache<String, String> CLEANED = CacheBuilder.newBuilder().build();
+    private static final Cache<String, String> GIVEN = CacheBuilder.from("maximumSize=10").build();
+    static void put(String value) {
+        String userId = UUID.randomUUID().toString();
+        SIZED.put(userId, value);
+        SOFT.put(userId, value);
+        CLEANED.put(userId, value);
+        GIVEN.put(userId, value);
+    }
+    static void reset() {
+        CLEANED.invalidateAll();
+    }
+## handed out as it is
+    private final Map<String, String> PARTS = new ConcurrentHashMap<>();
+    void part(String text) {
+        String uploadId = UUID.randomUUID().toString();
+        PARTS.put(uploadId, text);
+    }
+    Map<String, String> parts() {
+        return PARTS;
+    }
+## a list that others add themselves to
+    private final List<String> MAPPINGS = new ArrayList<>();
+    void addServlet(String mapping) {
+        MAPPINGS.add(mapping);
+    }
+## filled when the application starts
+    @org.springframework.stereotype.Component
+    static class Connectors {
+        private final Map<String, String> connectors = new ConcurrentHashMap<>();
+        void collect(ApplicationStartedEvent event) {
+            for (String channel : event.channels()) {
+                connectors.put(channel, channel);
+            }
+        }
+    }
+    record ApplicationStartedEvent(List<String> channels) {}
+## a static field, whatever fills it
+    private static final Map<String, String> BY_USER = new ConcurrentHashMap<>();
+    private static final List<String> MESSAGES = new ArrayList<>();
+    static void put(String message) {
+        String userId = UUID.randomUUID().toString();
+        BY_USER.put(userId, message);
+        MESSAGES.add(message);
+    }
+## a cache of a tool that runs once
+    private static final Cache<String, String> FILES = CacheBuilder.newBuilder().build();
+    public static void main(String[] args) {
+        FILES.put(args[0], args[1]);
+    }
+## a cache that drops entries through its map
+    private final Cache<String, Integer> open = CacheBuilder.newBuilder().build();
+    void opened() {
+        String userId = UUID.randomUUID().toString();
+        open.put(userId, 1);
+    }
+    void closed(String userId) {
+        open.asMap().computeIfPresent(userId, (key, count) -> count == 1 ? null : count - 1);
+    }
+## filled by a start method that a framework interface names
+    private final Map<String, String> libraries = new ConcurrentHashMap<>();
+    public void postConstruct() {
+        for (String url : List.of("a", "b")) {
+            libraries.put(url + UUID.randomUUID(), url);
+        }
+    }
+## an answer that only takes a few values
+    interface Order {
+        String getStatus();
+        String getTenantId();
+    }
+    interface Orders {
+        Order create(String user);
+    }
+    private Orders orders;
+    private final Map<String, String> byStatus = new ConcurrentHashMap<>();
+    private final Map<String, String> byTenant = new ConcurrentHashMap<>();
+    private final Map<Integer, String> byHour = new ConcurrentHashMap<>();
+    void count(String user, LocalDateTime now) {
+        byStatus.put(orders.create(user).getStatus(), "");
+        byTenant.put(orders.create(user).getTenantId(), "");
+        byHour.put(now.getHour(), "");
+    }
+## the time is only the value, or is only asked
+    private final Map<String, Long> times = new ConcurrentHashMap<>();
+    private final Map<String, String> answers = new ConcurrentHashMap<>();
+    void seen(String room) {
+        times.put(room, System.nanoTime());
+        answers.put(roomOf(UUID.randomUUID()), room);
+    }
+    String roomOf(UUID visit) {
+        return "all";
+    }
+## filled when the application starts, by the framework's methods
+    private final Map<UUID, String> started = new ConcurrentHashMap<>();
+    private final Map<UUID, String> injected = new ConcurrentHashMap<>();
+    private final Map<UUID, String> tasks = new ConcurrentHashMap<>();
+    public void run(String... args) {
+        started.put(UUID.randomUUID(), "");
+    }
+    @Autowired
+    void inject(String text) {
+        injected.put(UUID.randomUUID(), text);
+    }
+    public void configureTasks(Object registrar) {
+        tasks.put(UUID.randomUUID(), "");
+    }
+## code inside the value
+    private final Map<UUID, List<StopListener>> listeners = new ConcurrentHashMap<>();
+    void listen(StopListener listener) {
+        listeners.computeIfAbsent(UUID.randomUUID(), key -> new ArrayList<>()).add(listener);
+    }
+## a cache of an object that comes and goes, or with a limit from a helper
+    static class Page {
+        private final Cache<UUID, String> parts = CacheBuilder.newBuilder().build();
+        void add(String part) {
+            parts.put(UUID.randomUUID(), part);
+        }
+    }
+    private final Cache<UUID, String> limited = Limits.limited(CacheBuilder.newBuilder()).build();
+    void keep(String text) {
+        limited.put(UUID.randomUUID(), text);
+    }
+## nothing shows where the key comes from: one entry per request address
+    private final Map<String, Long> LAST = new ConcurrentHashMap<>();
+    boolean allowed(String ip, long now) {
+        Long before = LAST.put(ip, now);
+        return before == null || now - before > 1000;
+    }
+## nothing shows where the key comes from: the key is made from an id in a local variable
+    private final Map<String, Integer> TRIES = new HashMap<>();
+    synchronized void failed(User user) {
+        String key = "login:" + user.getId();
+        TRIES.merge(key, 1, Integer::sum);
+    }
+## nothing shows where the key comes from: a list that logs every call
+    private final List<String> LINES = new ArrayList<>();
+    void note(String line) {
+        LINES.add(line);
+    }
+    int count() {
+        return LINES.size();
+    }
+## nothing shows where the key comes from: a synchronized set of sessions
+    private final Set<String> SEEN = Collections.synchronizedSet(new HashSet<>());
+    boolean first(String sessionId) {
+        return SEEN.add(sessionId);
+    }
+## nothing shows where the key comes from: made when it is first needed
+    private Map<UUID, String> names;
+    Case() {
+        names = new ConcurrentHashMap<>();
+    }
+    void name(UUID item, String text) {
+        names.put(item, text);
+    }
+## nothing shows where the key comes from: compute never drops the entry
+    private final Map<String, Integer> VISITS = new ConcurrentHashMap<>();
+    void visit(String url) {
+        VISITS.compute(url, (key, count) -> {
+            if (count == null) {
+                return 1;
+            }
+            return count + 1;
+        });
+    }
+## nothing shows where the key comes from: only asks whether it is empty
+    private final Map<String, String> BODIES = new HashMap<>();
+    void keep(String url, String body) {
+        BODIES.put(url, body);
+    }
+    boolean any() {
+        return BODIES.size() > 0;
+    }
+## nothing shows where the key comes from: copied for a reader
+    private final Map<String, String> OWNERS = new HashMap<>();
+    void own(String file, String owner) {
+        OWNERS.put(file, owner);
+    }
+    Map<String, String> all() {
+        return Collections.unmodifiableMap(OWNERS);
+    }
+    List<String> owners() {
+        return new ArrayList<>(OWNERS.values());
+    }
+## nothing shows where the key comes from: a list of events per topic
+    private final Map<String, List<String>> HISTORY = new ConcurrentHashMap<>();
+    void happened(String topic, String event) {
+        HISTORY.computeIfAbsent(topic, key -> new ArrayList<>()).add(event);
+    }
+## nothing shows where the key comes from: a bean without evidence about the key
+    @org.springframework.stereotype.Service
+    static class Rooms {
+        private final Map<String, Integer> open = new ConcurrentHashMap<>();
+        void join(String room) {
+            open.merge(room, 1, Integer::sum);
+        }
+    }
+## nothing shows where the key comes from: a static cache without a limit
+    private static final Cache<String, String> USERS = CacheBuilder.newBuilder().recordStats().build();
+    static void remember(String userId, String name) {
+        USERS.put(userId, name);
+    }
+## dropped when an optional is empty
+    private final Map<String, Integer> open = new ConcurrentHashMap<>();
+    void opened() {
+        String userId = UUID.randomUUID().toString();
+        open.put(userId, 1);
+    }
+    void closed(String userId) {
+        open.computeIfPresent(userId, (key, count) -> Optional.of(count).filter(left -> left > 1).orElse(null));
+    }
+## a key read from a request or a message object
+    interface ReqData {
+        Long getOrderId();
+    }
+    interface PayMessage {
+        String id();
+    }
+    private final Map<Long, String> orders = new ConcurrentHashMap<>();
+    private final Set<String> paid = ConcurrentHashMap.newKeySet();
+    void pay(ReqData data) {
+        orders.put(data.getOrderId(), "");
+    }
+    void paid(PayMessage message) {
+        paid.add(message.id());
+    }
+## a key read from a request, also through a private method
+    private final Map<String, Long> byAddress = new ConcurrentHashMap<>();
+    private final Map<String, String> byPath = new ConcurrentHashMap<>();
+    void allowed(HttpServletRequest request, long now) {
+        String ip = request.getRemoteAddr();
+        note(ip, now);
+    }
+    private void note(String ip, long now) {
+        byAddress.put(ip, now);
+    }
+    @GetMapping("/{file}")
+    void get(@PathVariable String file) {
+        byPath.computeIfAbsent(file, String::trim);
+    }
+    private static final Cache<String, String> BY_SESSION = CacheBuilder.newBuilder().build();
+    static void remember(HttpSession session, String name) {
+        BY_SESSION.put(session.getId(), name);
+    }
+## the next element of something that is read
+    private final Map<String, String> named = new ConcurrentHashMap<>();
+    private final Map<String, String> scanned = new ConcurrentHashMap<>();
+    private final Map<String, String> cut = new ConcurrentHashMap<>();
+    void refresh(Set<String> names, String text) {
+        Iterator<String> all = names.iterator();
+        while (all.hasNext()) {
+            String name = all.next();
+            named.put(name, name);
+        }
+        Scanner scanner = new Scanner(text);
+        scanned.put(scanner.next(), "");
+        StringTokenizer parts = new StringTokenizer(text);
+        cut.put(parts.nextToken(), "");
+    }
+## something else than an id is created
+    interface CodecFactory {
+        String create();
+    }
+    private final Map<String, String> codecs = new ConcurrentHashMap<>();
+    void codec(CodecFactory codecFactory) {
+        codecs.put(codecFactory.create(), "");
+    }
+## the id of another thing, read through an object made here
+    static class Meta {
+        private final Class<?> plugin;
+        Meta(Class<?> plugin) {
+            this.plugin = plugin;
+        }
+        String getPluginId() {
+            return plugin.getName();
+        }
+    }
+    private final Map<String, String> plugins = new ConcurrentHashMap<>();
+    void plug(Class<?> plugin) {
+        Meta meta = new Meta(plugin);
+        plugins.put(meta.getPluginId(), "");
+    }
+## a part of a time that comes back
+    private final Map<Object, String> parts = new ConcurrentHashMap<>();
+    void at(LocalDateTime now) {
+        parts.put(now.getMonth(), "");
+        parts.put(now.getMonthValue(), "");
+        parts.put(now.getDayOfMonth(), "");
+        parts.put(now.getMinute(), "");
+    }
+## bounded lists in a map
+    private final Map<String, Queue<String>> last = new ConcurrentHashMap<>();
+    private final Map<String, Queue<UUID>> ids = new ConcurrentHashMap<>();
+    @PostMapping("/rooms")
+    void say(String room, String text) {
+        last.computeIfAbsent(room, key -> new LinkedBlockingDeque<>(50)).offer(text);
+        ids.computeIfAbsent(room, key -> {
+            return new ArrayBlockingQueue<>(50);
+        }).offer(UUID.randomUUID());
+    }
