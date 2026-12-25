@@ -8460,9 +8460,72 @@
   "no-unordered-query/order-68.ts",
   "nitpicker/no-unordered-query",
   12,
-  137,
+  150,
   "limit(1) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
   12,
+  155
+ ],
+ [
+  "no-unordered-query/order-68.ts",
+  "nitpicker/no-unordered-query",
+  13,
+  171,
+  "limit(1) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  13,
+  176
+ ],
+ [
+  "no-unordered-query/order-68.ts",
+  "nitpicker/no-unordered-query",
+  14,
+  177,
+  "limit(1) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  14,
+  182
+ ],
+ [
+  "no-unordered-query/order-68.ts",
+  "nitpicker/no-unordered-query",
+  15,
+  147,
+  "limit(1) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  15,
+  152
+ ],
+ [
+  "no-unordered-query/order-68.ts",
+  "nitpicker/no-unordered-query",
+  16,
+  150,
+  "limit(1) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  16,
+  155
+ ],
+ [
+  "no-unordered-query/order-68.ts",
+  "nitpicker/no-unordered-query",
+  17,
+  151,
+  "limit(1) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  17,
+  156
+ ],
+ [
+  "no-unordered-query/order-68.ts",
+  "nitpicker/no-unordered-query",
+  18,
+  151,
+  "limit(1) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  18,
+  156
+ ],
+ [
+  "no-unordered-query/order-68.ts",
+  "nitpicker/no-unordered-query",
+  19,
+  137,
+  "limit(1) picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+  19,
   142
  ],
  [

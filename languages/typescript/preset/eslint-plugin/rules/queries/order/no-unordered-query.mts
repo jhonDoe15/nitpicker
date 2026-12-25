@@ -32,8 +32,8 @@ const COUNT_STEPS = new Set<string | undefined>(['count', 'countAll', 'countDist
 const CONSTANT_SELECTION =
   /\b(?:count(?:All|Distinct)?|max|min|sum|avg)\s*\(|\.lit\s*\(|\bexists\s*\(|\bsql(?:<[^>]*>)?\s*`\s*1\s*`|^['"`]\s*1\s*(?:as\s+\w+)?['"`]$/u;
 const SQL_AGGREGATE = /\b(?:COUNT|MAX|MIN|SUM|AVG)\s*\(/u;
-const ROW_BY_ROW = /\b(?:over|OVER)\s*\(|\b(?:select(?:From)?|SELECT)\b/u;
-const GROUP_STEP = /^(?:addGroupBy|groupBy)/u;
+const ROW_BY_ROW = /\b(?:over|select(?:From)?)\b/iu;
+const SEVERAL_ROWS_STEP = /^(?:addGroupBy|groupBy|union|intersect|except)/u;
 const AGGREGATE_NAMES = new Set<string | undefined>(['array_agg', 'json_agg', 'jsonb_agg']);
 const AGGREGATE_STEPS = new Set<string | undefined>(['jsonAgg']);
 const FORM_LENGTH = 40;
@@ -58,7 +58,7 @@ function selectsOneValue(context: Context, selection: TSESTree.Node): boolean {
 }
 
 function isConstantSelection(context: Context, steps: Step[]): boolean {
-  const isGrouped = steps.some(({ name }) => name !== undefined && GROUP_STEP.test(name));
+  const hasSeveralRows = steps.some(({ name }) => name !== undefined && SEVERAL_ROWS_STEP.test(name));
   const selections = steps.filter(
     (step) => SELECTION_STEPS.has(step.name) || COUNT_STEPS.has(step.name),
   );
@@ -71,7 +71,7 @@ function isConstantSelection(context: Context, steps: Step[]): boolean {
           step.call.arguments.every(
             (argument) =>
               CONSTANT_SELECTION.test(context.sourceCode.getText(argument)) ||
-              (!isGrouped && selectsOneValue(context, argument)),
+              (!hasSeveralRows && selectsOneValue(context, argument)),
           )),
     )
   );

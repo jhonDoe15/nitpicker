@@ -35,8 +35,7 @@ static CONSTANT_SELECTION: LazyLock<Regex> = LazyLock::new(|| {
 
 static SQL_AGGREGATE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?-u:\b)(?:COUNT|MAX|MIN|SUM|AVG)[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]*\(").expect("pattern"));
-static ROW_BY_ROW: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?-u:\b)(?:over|OVER)[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]*\(|(?-u:\b)(?:select(?:From)?|SELECT)(?-u:\b)").expect("pattern"));
+static ROW_BY_ROW: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?-u:\b)(?:over|select(?:From)?)(?-u:\b)").expect("pattern"));
 
 #[derive(Clone, Copy, PartialEq)]
 enum Message {
@@ -50,8 +49,10 @@ struct Tracker<'c, 'a, 's> {
     reported: Vec<(u32, u32, Message, String)>,
 }
 
-fn is_group_step(step: &Step) -> bool {
-    step.name.as_deref().is_some_and(|name| name.starts_with("groupBy") || name.starts_with("addGroupBy"))
+/// `SEVERAL_ROWS_STEP`: a step after which a query of aggregates can give more than one row.
+fn gives_several(step: &Step) -> bool {
+    const STARTS: [&str; 5] = ["addGroupBy", "groupBy", "union", "intersect", "except"];
+    step.name.as_deref().is_some_and(|name| STARTS.iter().any(|start| name.starts_with(start)))
 }
 
 fn utf16_length(text: &str) -> usize {
@@ -93,12 +94,12 @@ impl Tracker<'_, '_, '_> {
 
     fn is_constant_selection(&self, steps: &[Step]) -> bool {
         let selections: Vec<&Step> = steps.iter().filter(|step| named(step, &SELECTION_STEPS) || named(step, &COUNT_STEPS)).collect();
-        let grouped = steps.iter().any(is_group_step);
+        let several = steps.iter().any(gives_several);
         !selections.is_empty()
             && selections.iter().all(|step| {
                 let arguments = step.call.nodes("arguments");
                 named(step, &COUNT_STEPS)
-                    || (!arguments.is_empty() && arguments.iter().all(|argument| CONSTANT_SELECTION.is_match(self.source(*argument)) || (!grouped && self.selects_one_value(*argument))))
+                    || (!arguments.is_empty() && arguments.iter().all(|argument| CONSTANT_SELECTION.is_match(self.source(*argument)) || (!several && self.selects_one_value(*argument))))
             })
     }
 }

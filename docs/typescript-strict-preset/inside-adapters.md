@@ -167,7 +167,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   no `orderBy`. A Mongoose `Model.find()` (on a model the file makes with `mongoose.model`) with
   `skip` and no `sort` counts too, and options kept in a `const` are read. The order is
   not asked for when it cannot change the result: `limit(1)` (or `LIMIT 1`) on a query that selects
-  only a constant, or only an aggregate such as `count()` or `MAX(...)`, without a `groupBy`; a query that asks for one row by its `id` or by a unique key of a
+  only a constant, or only an aggregate such as `count()` or `MAX(...)`, without a `groupBy` or `union`; a query that asks for one row by its `id` or by a unique key of a
   Drizzle table, with any limit and no offset; rows that are only counted or
   tested for presence (`rows.length`, `if (row)`, or `select({ n: count() }).from(...)` around the
   page); rows that are used only after a check that fewer came back than the limit asks for, so
