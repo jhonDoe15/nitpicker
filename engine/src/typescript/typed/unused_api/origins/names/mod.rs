@@ -6,12 +6,13 @@ use crate::typescript::typed::unused_api::outside::production_files;
 use crate::typescript::typed::unused_api::reads::is_member_name;
 use crate::typescript::typed::unused_api::references::walked;
 use crate::typescript::typed::unused_api::resolve::referenced_symbol;
-use crate::typescript::typed::unused_api::syntax::{callee_name, text};
+use crate::typescript::typed::unused_api::syntax::text;
 use crate::typescript::types::nodes::{NodeTable, ROOT, parse_handle};
 use crate::typescript::types::tables::kind as K;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+mod cloning;
 mod uses;
 pub(super) use uses::{Use, holder_of};
 
@@ -52,6 +53,8 @@ pub struct Names {
     opened: HashSet<String>,
     /// `cloneElement(...)` calls that give more props or children.
     pub(super) clones: Vec<Clone>,
+    /// The names that a file gives `cloneElement` itself.
+    cloning: HashMap<Rc<str>, HashSet<String>>,
     /// The identifiers that stand for a value, by file and name.
     known: HashMap<Rc<str>, HashMap<String, Vec<u32>>>,
     uses: HashMap<Place, Option<Rc<Vec<Use>>>>,
@@ -74,17 +77,6 @@ fn loaded_module(table: &NodeTable, node: u32) -> Option<u32> {
         }
         _ => None,
     }
-}
-
-/// Whether a call gives an element more props or other children.
-fn is_clone(table: &NodeTable, node: u32) -> bool {
-    table.kind(node) == K::CALL_EXPRESSION
-        && table
-            .child(node, "expression")
-            .and_then(|callee| callee_name(table, callee))
-            .as_deref()
-            == Some("cloneElement")
-        && table.listed(node, "arguments").len() > 1
 }
 
 /// Whether a namespace is used as an object, and not only for one of its members.
@@ -169,16 +161,11 @@ impl Names {
                 }
                 _ => {}
             }
-            if is_clone(&table, node) {
-                self.clones.push(Clone::new(Place {
-                    path: path.clone(),
-                    node,
-                }));
-            }
             if let Some(specifier) = loaded_module(&table, node) {
                 self.open(analysis, &table.handle(specifier, &path))?;
             }
         }
+        self.add_clones(&table, &path);
         for (name, specifier) in namespaces {
             if self
                 .named_in(&table, &path, &name)

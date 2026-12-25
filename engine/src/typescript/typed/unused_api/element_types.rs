@@ -202,8 +202,12 @@ pub fn may_hold_element(analysis: &mut Analysis, path: &str, node: u32, names: &
     };
     if names.is_empty() {
         // The elements of a list stand for the list where React takes both.
-        let is_list = analysis.session.property_of(kind.id, "forEach")?.is_some();
-        return Ok(is_list || may_be_element(analysis, path, node)?);
+        for member in members_of(analysis, kind, F::UNION)? {
+            if analysis.session.property_of(member.id, "forEach")?.is_some() {
+                return Ok(true);
+            }
+        }
+        return may_be_element(analysis, path, node);
     }
     let holding = OPEN | F::OBJECT | F::INTERSECTION;
     Ok(members_of(analysis, kind, F::UNION)?

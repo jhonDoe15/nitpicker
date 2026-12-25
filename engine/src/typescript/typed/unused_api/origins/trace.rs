@@ -1,6 +1,6 @@
 //! Follows a value inwards to the elements it can be, all sources at once.
 use super::names::{Names, Place};
-use super::values::{Value, returned_by, value_of};
+use super::values::{Value, returned_by};
 use crate::typescript::typed::unused_api::Analysis;
 use crate::typescript::typed::unused_api::element_types::may_hold_element;
 use crate::typescript::typed::unused_api::methods::inherited_member;
@@ -14,7 +14,7 @@ use std::collections::HashSet;
 /// How many values are looked at for one reader.
 const FOLLOWED: usize = 2_000;
 /// How many names inside each other are told apart; what is found further in counts as anything below.
-const DEEPEST: usize = 6;
+pub(super) const DEEPEST: usize = 6;
 /// Stands for every entry of a list and every property of an object.
 pub(super) const ANY: &str = "*";
 /// Stands for the value itself and everything inside it, elements inside elements too.
@@ -139,7 +139,7 @@ impl<'a, 'b> Trace<'a, 'b> {
         let all = |nodes: Vec<u32>, names: &[String]| -> Vec<Item> {
             nodes.into_iter().map(|node| Item::new(place.at(node), names)).collect()
         };
-        match value_of(&table, place.node) {
+        match self.names.value_of(&table, &place) {
             Value::Unknown => Ok(None),
             Value::Nothing => Ok(Some(Vec::new())),
             Value::Element(tag) => self.of_element(&place, tag, first, inner),
@@ -282,6 +282,10 @@ pub(super) fn function_at(table: &NodeTable, declaration: u32) -> Option<u32> {
                 .child(declaration, "initializer")
                 .filter(|_| is_fixed)
                 .map(|value| unwrap_expression(table, value))?
+        }
+        K::PROPERTY_ASSIGNMENT => {
+            let value = table.child(declaration, "initializer")?;
+            unwrap_expression(table, value)
         }
         _ => declaration,
     };

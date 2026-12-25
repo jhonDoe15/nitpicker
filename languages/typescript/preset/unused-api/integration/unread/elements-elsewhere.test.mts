@@ -274,6 +274,20 @@ const App = ({ id }: { id: string }) => <main id={id}>${frame}</main>;`;
     },
   );
 
+  it.each([
+    ['a function', `{ make: () => [${FIXED}] }`],
+    ['a method', `{ make() { return [${FIXED}]; } }`],
+  ])('is left alone when %s of an exported object makes it for such a parent', (_name, kit) => {
+    const code = `import { kit } from './kit';
+const App = ({ id }: { id: string }) => <main id={id}><Frame all={kit.make()} /></main>;`;
+    const made = {
+      'src/kit.tsx': `import { Part } from './part';\nexport const kit = ${kit};\n`,
+    };
+
+    expect(unread(code, { ...library('read(child.props.tone);'), ...made })).toEqual([]);
+    expect(unread(code, { ...library('exports.Frame = null;'), ...made })).toEqual(REPORTED);
+  });
+
   it('is left alone when a function of another file hands it on to such a parent', () => {
     const code = `import { useParts } from './parts';
 const App = ({ id }: { id: string }) => { const all = useParts(); return <Frame key={id}>{all}</Frame>; };`;

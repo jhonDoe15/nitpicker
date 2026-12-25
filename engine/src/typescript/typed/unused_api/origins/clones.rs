@@ -1,7 +1,7 @@
 //! `cloneElement(...)` calls, which give the props of a component without a tag for it.
 use super::names::{Names, Place, Use};
 use super::trace::{BELOW, Item, Sources, Trace};
-use super::values::{Value, value_of};
+use super::values::Value;
 use crate::typescript::typed::unused_api::Analysis;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -36,7 +36,7 @@ pub(super) fn settle_clones(analysis: &mut Analysis, names: &mut Names) -> Resul
         for index in 0..names.clones.len() {
             let known = names.clones[index].clone();
             let table = analysis.table(&known.call.path)?;
-            let Value::Cloned { element, .. } = value_of(&table, known.call.node) else {
+            let Value::Cloned { element, .. } = names.value_of(&table, &known.call) else {
                 continue;
             };
             let Sources { elements, is_open } = Trace::new(analysis, names).sources_of(known.call.at(element))?;
@@ -72,7 +72,7 @@ impl Trace<'_, '_> {
             }
             let call = clone.call.clone();
             let table = self.analysis.table(&call.path)?;
-            let Value::Cloned { props, children, .. } = value_of(&table, call.node) else {
+            let Value::Cloned { props, children, .. } = self.names.value_of(&table, &call) else {
                 continue;
             };
             if name == "children" || name == BELOW {

@@ -1,9 +1,10 @@
 //! The variables, lists, objects and calls that hold an element or the function that gives it back.
 use super::origins::KEEPING;
 use super::placement::{called, is_operator};
-use super::syntax::{callee_name, literal_key_name, unwrap_expression};
-use super::uses::{ASSIGNING, Uses};
-use crate::typescript::types::nodes::NodeTable;
+use super::reads::below;
+use super::syntax::{callee_name, literal_key_name, text, unwrap_expression};
+use super::uses::{ASSIGNING, Uses, function_around};
+use crate::typescript::types::nodes::{NodeTable, ROOT};
 use crate::typescript::types::tables::kind as K;
 
 /// The variable that a declaration, an assignment or `list.push(...)` around `node` gives the value to.
@@ -75,13 +76,8 @@ pub fn is_called_by(table: &NodeTable, parent: u32, node: u32) -> bool {
             || called(table, parent).is_some_and(|name| ["flatMap", "map", "useMemo"].contains(&name.as_str())))
 }
 
-/// Where a member of an object that a variable holds is read, by its name or by a key worked out at run time; none
-/// when the object itself goes further.
-pub fn object_places(uses: &Uses, member: u32) -> Option<Vec<u32>> {
-    let table = uses.table;
-    let key = table
-        .child(member, "name")
-        .and_then(|name| literal_key_name(table, name));
+/// The name of the variable that holds the object which `member` is written in.
+pub fn object_holder(table: &NodeTable, member: u32) -> Option<u32> {
     let mut object = table.parent(member)?;
     while let Some(outer) = table
         .parent(object)
@@ -89,12 +85,60 @@ pub fn object_places(uses: &Uses, member: u32) -> Option<Vec<u32>> {
     {
         object = outer;
     }
-    let holder = table
+    table
         .parent(object)
-        .filter(|holder| table.kind(*holder) == K::VARIABLE_DECLARATION)?;
-    let name = table
-        .child(holder, "name")
-        .filter(|name| table.kind(*name) == K::IDENTIFIER)?;
+        .filter(|holder| table.kind(*holder) == K::VARIABLE_DECLARATION)
+        .and_then(|holder| table.child(holder, "name"))
+        .filter(|name| table.kind(*name) == K::IDENTIFIER)
+}
+
+/// Whether the function around `node` gets the value of this identifier from its callers.
+fn is_given(table: &NodeTable, identifier: u32) -> bool {
+    let name = text(table, identifier);
+    let mut function = function_around(table, identifier);
+    while function != ROOT {
+        let mut own = below(table, function)
+            .into_iter()
+            .filter(|node| function_around(table, *node) == function);
+        let declaration = own.find(|node| {
+            matches!(
+                table.kind(*node),
+                K::PARAMETER | K::BINDING_ELEMENT | K::VARIABLE_DECLARATION
+            ) && table.child(*node, "name").is_some_and(|own| text(table, own) == name)
+        });
+        if let Some(declaration) = declaration {
+            return table.kind(declaration) != K::VARIABLE_DECLARATION;
+        }
+        function = function_around(table, function);
+    }
+    false
+}
+
+/// Whether a call calls a function that the code around it is given: `render(...)`, `props.render(...)`.
+pub fn calls_given(table: &NodeTable, call: u32) -> bool {
+    let Some(mut root) = table.child(call, "expression") else {
+        return false;
+    };
+    while table.kind(root) == K::PROPERTY_ACCESS_EXPRESSION {
+        let Some(object) = table.child(root, "expression") else {
+            return false;
+        };
+        if table.kind(object) == K::THIS_KEYWORD {
+            return callee_name(table, root).as_deref() == Some("props");
+        }
+        root = unwrap_expression(table, object);
+    }
+    table.kind(root) == K::IDENTIFIER && is_given(table, root)
+}
+
+/// Where a member of an object that a variable holds is read, by its name or by a key worked out at run time; none
+/// when the object itself goes further.
+pub fn object_places(uses: &Uses, member: u32) -> Option<Vec<u32>> {
+    let table = uses.table;
+    let key = table
+        .child(member, "name")
+        .and_then(|name| literal_key_name(table, name));
+    let name = object_holder(table, member)?;
     let mut found = Vec::new();
     for used in uses.of_variable(name)? {
         let access = table

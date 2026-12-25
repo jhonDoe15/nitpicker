@@ -19,6 +19,10 @@ pub const KEEPING: [&str; 12] = [
     "toReversed",
     "toSorted",
 ];
+/// Those among them that give back one entry.
+pub const SINGLE: [&str; 4] = ["at", "find", "pop", "shift"];
+/// The function of React that gives an element more props.
+pub const CLONING: &str = "cloneElement";
 /// Methods that call the function they are given with each value of the list.
 const EACH: [&str; 8] = [
     "every",
@@ -76,6 +80,22 @@ fn is_children_api(table: &NodeTable, callee: u32) -> bool {
         == Some("Children")
 }
 
+/// What a call of `cloneElement`, by any name, gives back.
+pub fn cloned_value(table: &NodeTable, call: u32) -> Value {
+    let arguments = table.listed(call, "arguments");
+    let is_plain = arguments
+        .iter()
+        .all(|argument| table.kind(*argument) != K::SPREAD_ELEMENT);
+    match arguments.first().filter(|_| is_plain) {
+        None => Value::Unknown,
+        Some(element) => Value::Cloned {
+            element: *element,
+            props: arguments.get(1).copied(),
+            children: arguments.get(2..).unwrap_or_default().to_vec(),
+        },
+    }
+}
+
 fn called_value(table: &NodeTable, call: u32) -> Value {
     let arguments = table.listed(call, "arguments");
     let Some(callee) = table
@@ -92,17 +112,8 @@ fn called_value(table: &NodeTable, call: u32) -> Value {
             .filter(|given| is_function_expression(table, **given))
             .copied()
     };
-    if name == "cloneElement" {
-        let is_plain = arguments
-            .iter()
-            .all(|argument| table.kind(*argument) != K::SPREAD_ELEMENT);
-        return first
-            .filter(|_| is_plain)
-            .map_or(Value::Unknown, |element| Value::Cloned {
-                element,
-                props: arguments.get(1).copied(),
-                children: arguments.get(2..).unwrap_or_default().to_vec(),
-            });
+    if name == CLONING {
+        return cloned_value(table, call);
     }
     if is_children_api(table, callee) && matches!(name.as_str(), "only" | "toArray") {
         return first.map_or(Value::Unknown, |first| Value::Same(vec![first]));
@@ -121,7 +132,7 @@ fn called_value(table: &NodeTable, call: u32) -> Value {
     }
     if table.kind(callee) == K::PROPERTY_ACCESS_EXPRESSION && KEEPING.contains(&name.as_str()) {
         let list = table.child(callee, "expression");
-        if matches!(name.as_str(), "at" | "find" | "pop" | "shift") {
+        if SINGLE.contains(&name.as_str()) {
             return list.map_or(Value::Unknown, Value::Entry);
         }
         let more = arguments.iter().copied().filter(|_| name == "concat");

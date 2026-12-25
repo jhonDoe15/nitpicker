@@ -178,7 +178,7 @@ impl OpenRead {
         (site.placement == Placement::Tested && self.loaders.contains(&*site.path))
             || matches!(
                 site.placement,
-                Placement::Returned | Placement::Exported(_) | Placement::Held
+                Placement::Returned | Placement::Exported(_) | Placement::Member(_) | Placement::Held
             )
             || site.around.iter().any(|tag| {
                 self.components.contains(tag)
@@ -206,6 +206,7 @@ impl Elements {
                     self.given.push(given(method));
                     continue;
                 }
+                Placement::Member(member) if !fixed.is_empty() => self.given.push(given(member)),
                 Placement::Exported(function) if !fixed.is_empty() => self.exported.push(given(function)),
                 _ => {}
             }

@@ -192,6 +192,40 @@ describe('a list that is filled later', () => {
     expect(unread(filled(code))).toEqual([]);
   });
 
+  it.each([
+    ['found', 'cols.find((col) => col.key)!.icon = MADE;'],
+    ['found and kept in a variable', 'const col = cols.find((one) => one.key)!; col.icon = MADE;'],
+    ['the last one', 'cols.at(-1)!.icon = MADE;'],
+    ['each of some', 'cols.filter((col) => col.key).forEach((col) => { col.icon = MADE; });'],
+    ['changed by the test itself', 'cols.filter((col) => { col.icon = MADE; return true; });'],
+    ['by a key worked out at run time', "for (const key of ['icon']) cols[0][key] = MADE;"],
+    ['kept in another object', 'const kept = { first: cols[0] }; kept.first.icon = MADE;'],
+    ['kept in another list', 'const kept = [cols[0]]; kept[0].icon = MADE;'],
+    ['given in an object', 'fill({ one: cols[0] });'],
+    ['given to a function of an object', 'kit.fill(cols[0]);'],
+    ['by its definition', "Object.defineProperty(cols[0], 'icon', { value: MADE });"],
+  ])('gives an entry of a list the element: %s', (_name, change) => {
+    const code = `const fill = ({ one }: any) => { one.icon = ${PART_MADE}; };
+const kit = { fill: (one: any) => { one.icon = ${PART_MADE}; } };
+const App = () => {
+  const cols: any[] = [{ key: 'a' }];
+  ${change.replace('MADE', PART_MADE)}
+  return <>{cols.map((col) => <Tone>{col.icon}</Tone>)}</>;
+};`;
+
+    expect(unread(code)).toEqual([]);
+  });
+
+  it('gives no element to the entries of another list', () => {
+    const code = `const App = () => {
+  const [cols, rows]: [any[], any[]] = [[{}], [{}]];
+  rows.find(Boolean).icon = ${PART_MADE};
+  return <>{cols.map((col) => <Tone>{col.icon}</Tone>)}{rows[0].icon}</>;
+};`;
+
+    expect(unread(code)).toEqual(REPORTED);
+  });
+
   it('has no element that another list of the object gets', () => {
     const code = `by.b.push(${PART_MADE}); return <>{by.b}{by.a.${SHOWN}}</>;`;
 
@@ -247,6 +281,24 @@ const Give = ({ children }: any) => React.cloneElement(children, { icon: ${PART_
 const App = () => <Give><Slot /></Give>;`,
     ],
     [
+      'cloneElement by the name of its import',
+      `import { cloneElement as copy } from 'react';
+${SLOT}
+const App = () => copy(<Slot />, { icon: ${PART_MADE} });`,
+    ],
+    [
+      'cloneElement taken from React',
+      `const { cloneElement: copy } = React;
+${SLOT}
+const App = () => copy(<Slot />, { icon: ${PART_MADE} });`,
+    ],
+    [
+      'cloneElement in a variable',
+      `const copy = React.cloneElement;
+${SLOT}
+const App = () => copy(<Slot />, { icon: ${PART_MADE} });`,
+    ],
+    [
       'new children of cloneElement',
       `const App = () => React.cloneElement(<Tone />, {}, ${PART_MADE});`,
     ],
@@ -293,5 +345,67 @@ const Plain = ({ icon }: { icon?: any }) => <p>{icon}</p>;
 const App = () => <><Slot icon={<b />} />{React.cloneElement(<Plain />, { icon: ${PART_MADE} })}</>;`;
 
     expect(unread(code)).toEqual(REPORTED);
+  });
+});
+
+describe('a list of elements that may be missing', () => {
+  const GIVEN = `<Box>{all.get('a')}</Box>`;
+
+  it.each([
+    ['of anything', 'any[]', `[${PART_MADE}]`, GIVEN],
+    ['of nodes', 'React.ReactNode[]', `[${PART_MADE}]`, GIVEN],
+    ['a set', 'Set<React.ReactNode>', `new Set([${PART_MADE}])`, GIVEN],
+    ['an optional prop', 'React.ReactElement[]', `[${PART_MADE}]`, `<Show all={all.get('a')} />`],
+  ])('may lead to the element: %s', (_name, type, list, shown) => {
+    const code = `const Box = ({ children }: { children?: any }) => <i {...children.props} />;
+const Show = ({ all }: { all?: React.ReactElement[] | undefined }) => <Box>{all}</Box>;
+const App = () => {
+  const all = new Map<string, ${type}>();
+  all.set('a', ${list});
+  return ${shown};
+};`;
+
+    expect(unread(code)).toEqual([]);
+  });
+
+  it('does not lead to it when the entries are texts', () => {
+    const code = `const App = () => {
+  const all = new Map<string, string>();
+  return <><Tone>{all.get('a')}</Tone>${PART_MADE}</>;
+};`;
+
+    expect(unread(code)).toEqual(REPORTED);
+  });
+});
+
+describe('a function called render', () => {
+  const READER = '(one: any) => <p title={one.props.tone} />';
+
+  it.each([
+    ['a prop', `const Give = ({ render }: any) => render(${PART_MADE});`],
+    ['a prop that may be missing', `const Give = ({ render }: any) => render?.(${PART_MADE});`],
+    ['a member of the props', `const Give = (props: any) => props.render(${PART_MADE});`],
+    [
+      'a prop of a class',
+      `class Give extends React.Component<any> { render() { return this.props.render(${PART_MADE}); } }`,
+    ],
+  ])('may read the element when it is given: %s', (_name, give) => {
+    const code = `${give}\nconst App = () => <Give render={${READER}} />;`;
+
+    expect(unread(code)).toEqual([]);
+  });
+
+  it.each([
+    ['the function', 'render'],
+    ['a method', 'createRoot(1).render'],
+    ['a method of a variable', 'at.render'],
+  ])('only shows the element when a library has it: %s', (_name, render) => {
+    const code = `import { createRoot, render } from './library';
+const App = () => { const at = createRoot(1); ${render}(${PART_MADE}); return <Tone>{at.icon}</Tone>; };`;
+    const library = `export declare const render: (shown: unknown) => void;
+export declare const createRoot: (node: unknown) => { icon: any; render(shown: unknown): void };
+`;
+
+    expect(unread(code, { 'src/library.d.ts': library })).toEqual(REPORTED);
   });
 });

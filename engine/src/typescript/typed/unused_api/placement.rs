@@ -1,6 +1,9 @@
 //! What happens to an element: where it is rendered, followed through the variables and functions of its file, or
 //! that code may give it to any parent.
-use super::holders::{calls_of, holder_of, is_called_by, is_in_object, is_kept_by, is_kept_by_name, object_places};
+use super::holders::{
+    calls_given, calls_of, holder_of, is_called_by, is_in_object, is_kept_by, is_kept_by_name, object_holder,
+    object_places,
+};
 use super::syntax::{callee_name, is_function_expression, is_wrapper_call, text, unwrap_expression};
 use super::uses::{ASSIGNING, Uses, is_function};
 use crate::typescript::types::nodes::NodeTable;
@@ -26,6 +29,8 @@ pub enum Placement {
     Tested,
     /// What the function that this node of the file declares gives back, wherever other files call it.
     Exported(u32),
+    /// What this function of an object that a variable holds gives back, wherever other code calls it.
+    Member(u32),
     /// What this method or field of a class gives back, wherever other code calls it.
     Method(u32),
 }
@@ -197,7 +202,14 @@ fn step(uses: &Uses, parent: u32, node: u32) -> Step {
         );
     }
     if matches!(kind, K::METHOD_DECLARATION | K::PROPERTY_ASSIGNMENT | K::GET_ACCESSOR) && is_in_object(table, parent) {
-        return through(object_places(uses, parent), not_followed);
+        let gives = is_function(table.kind(node)) || kind == K::METHOD_DECLARATION;
+        let is_member = gives && object_holder(table, parent).is_some();
+        let otherwise = if is_member {
+            Placement::Member(parent)
+        } else {
+            not_followed
+        };
+        return through(object_places(uses, parent), otherwise);
     }
     if matches!(kind, K::METHOD_DECLARATION | K::PROPERTY_DECLARATION | K::GET_ACCESSOR) {
         return Step::At(Placement::Method(parent));
@@ -238,7 +250,7 @@ fn step(uses: &Uses, parent: u32, node: u32) -> Step {
         if is_test(&name) {
             return Step::At(Placement::Tested);
         }
-        if RENDERING.contains(&name.as_str()) {
+        if RENDERING.contains(&name.as_str()) && !calls_given(table, parent) {
             return Step::At(Placement::Rendered);
         }
     }
