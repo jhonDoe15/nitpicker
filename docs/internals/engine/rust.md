@@ -54,7 +54,7 @@ HTTP requests are not reported: a batch endpoint does not show in the code.
   not declared on the type itself, which covers a project `Deref`.
 
 `no-repeated-keyed-scan` uses it for a function or method that searches a list by a key it is given
-(`loops/keyed_scan/searched.rs`): reported at the search when a loop calls it with a key from each item while the list
+(`loops/keyed_scan/searched.rs`, `during.rs`): reported at the search when a loop calls it with a key from each item while the list
 stays the same. The key must be required for a match (`a == key && ..`), not one of several ways to match. Left alone:
 an array of fixed size, a list that the loop changes or that the search itself reorders or shortens, a `&mut` list
 parameter, a test that also compares the start or end of a text, and a caller that walks one value or a few written-out
