@@ -18,6 +18,7 @@ import {
   type Container,
   type GrowingAdd,
 } from './growth-facts.mts';
+import { hasClosedKeys } from './closed-keys.mts';
 
 function ownsSettlers(binding: Binding, uses: readonly NonRoot[], container: Container): boolean {
   const settlers = uses.flatMap((use) => {
@@ -68,7 +69,7 @@ export const rule: TSESLint.RuleModule<'grows'> = {
         }
         seen.add(binding.name);
         const firstAdd = unboundedAdd(binding, container);
-        if (firstAdd !== undefined) {
+        if (firstAdd !== undefined && !hasClosedKeys(context, binding)) {
           context.report({
             node: binding.node,
             messageId: 'grows',

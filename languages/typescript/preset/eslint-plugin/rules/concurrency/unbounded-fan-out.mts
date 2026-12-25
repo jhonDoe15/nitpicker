@@ -6,9 +6,10 @@ import { suggestible } from '../../fixes/support/descriptors.mts';
 import type { ReportFix } from '../../fixes/support/ranges.mts';
 import type { Context } from '../security/security-values.mts';
 import { createBounds, type Bounds } from './bounds.mts';
-import { isFixedCollection } from './collections/fixed-collections.mts';
+import { isLimitedCollection } from './collections/limited-collections.mts';
 import { createIo, type Io } from './fan-out-io.mts';
 import type { ClientSpec } from './io-origin.mts';
+import { projectCall, type ProjectCalls } from './limits/project-calls.mts';
 import type { Invocation } from './origins/origin-types.mts';
 import {
   combinatorName,
@@ -31,11 +32,17 @@ export type FanOutScope = {
   readonly context: Context;
   readonly bounds: Bounds;
   readonly io: Io;
+  readonly calls?: ProjectCalls;
 };
 type Entry = {
   readonly worker: Worker;
   readonly depth: number;
   readonly origin: Invocation | undefined;
+};
+type Hit = {
+  readonly call: Invocation;
+  readonly kind: ClientSpec['kind'];
+  readonly via?: string;
 };
 type HelperCall = { readonly call: Invocation; readonly helper: FunctionNode };
 export type SuggestedFix = {
@@ -62,16 +69,29 @@ function labelOf(context: Context, call: Invocation): string {
   return text.length <= MAX_TEXT ? `${text}()` : 'a call';
 }
 
-function foundAt(
-  scope: FanOutScope,
-  entry: Entry,
-  hit: { readonly call: Invocation; readonly kind: ClientSpec['kind'] },
-): Found {
+function foundAt(scope: FanOutScope, entry: Entry, hit: Hit): Found {
   const operation = labelOf(scope.context, hit.call);
   if (entry.depth === 0 || entry.origin === undefined) {
-    return { kind: hit.kind, operation };
+    return { kind: hit.kind, operation, ...(hit.via !== undefined && { via: hit.via }) };
   }
   return { kind: hit.kind, operation: labelOf(scope.context, entry.origin), via: operation };
+}
+
+function callStep(
+  scope: FanOutScope,
+  entry: Entry,
+  call: Invocation,
+): { readonly found?: Found; readonly helper?: FunctionNode } {
+  const kind = scope.io.ioKind(call);
+  if (kind !== undefined) {
+    return { found: foundAt(scope, entry, { call, kind }) };
+  }
+  const helper = entry.depth < MAX_HELPER_DEPTH ? scope.io.helperOf(call) : undefined;
+  if (helper !== undefined) {
+    return { helper };
+  }
+  const inProject = scope.calls?.(scope.context, call, entry.depth);
+  return inProject === undefined ? {} : { found: foundAt(scope, entry, { call, ...inProject }) };
 }
 
 function inspect(
@@ -87,11 +107,10 @@ function inspect(
     if (scope.bounds.wrapsInFunction(call, root)) {
       continue;
     }
-    const kind = scope.io.ioKind(call);
-    if (kind !== undefined) {
-      return { found: foundAt(scope, entry, { call, kind }), helpers };
+    const { found, helper } = callStep(scope, entry, call);
+    if (found !== undefined) {
+      return { found, helpers };
     }
-    const helper = entry.depth < MAX_HELPER_DEPTH ? scope.io.helperOf(call) : undefined;
     if (helper !== undefined) {
       helpers.push({ call, helper });
     }
@@ -135,16 +154,21 @@ export function reportSites(
     readonly data: Readonly<Record<string, string>>;
     readonly sites: readonly Site[];
     readonly fix: SuggestedFix;
+    readonly calls?: ProjectCalls;
   },
   textOf: (collection: TSESTree.Node) => string,
 ): void {
   const { context } = scope;
   const reported = new Set();
-  for (const { collection, worker } of at.sites) {
-    const found = remoteIn(scope, worker);
+  const unlimited = at.sites.filter(
+    ({ collection }) => !isLimitedCollection(context, collection, at.node),
+  );
+  for (const { collection, worker } of unlimited) {
+    const found =
+      remoteIn(scope, worker) ?? (at.calls && remoteIn({ ...scope, calls: at.calls }, worker));
     const text = textOf(collection);
     const key = JSON.stringify([found?.operation, text]);
-    if (found === undefined || reported.has(key) || isFixedCollection(context, collection)) {
+    if (found === undefined || reported.has(key)) {
       continue;
     }
     reported.add(key);
@@ -166,7 +190,8 @@ export function reportSites(
 function reportGroup(scope: FanOutScope, group: Group): void {
   const { context } = scope;
   const { node, combinator, sites, fix } = group;
-  const at = { node, messageId: 'unbounded', data: { combinator }, sites, fix };
+  const data = { combinator };
+  const at = { node, messageId: 'unbounded', data, sites, fix, calls: projectCall };
   reportSites(scope, at, (collection) => context.sourceCode.getText(collection));
 }
 

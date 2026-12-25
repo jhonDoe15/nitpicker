@@ -26,6 +26,11 @@ const { DefinitionType } = TSESLint.Scope;
 const DEFAULT = 'default';
 const INFINITE = new Set(['Infinity']);
 const LIMITER_NAME = /(?:limit|limiter|queue|sema|semaphore|throttle|throttler|mutex)$/iu;
+export const ACQUIRING_METHODS: ReadonlySet<string> = new Set([
+  'acquire',
+  'removeTokens',
+  'runExclusive',
+]);
 const PROJECT_MODULE = /^[./]/u;
 
 function isNamedProperty(property: TSESTree.Node, name: string): property is TSESTree.Property {
@@ -205,7 +210,7 @@ function acquiresIn(scope: Scope, fn: FunctionNode): boolean {
     (node) =>
       node.type === AST_NODE_TYPES.CallExpression &&
       node.callee.type === AST_NODE_TYPES.MemberExpression &&
-      ['acquire', 'removeTokens', 'runExclusive'].includes(memberName(node.callee) ?? '') &&
+      ACQUIRING_METHODS.has(memberName(node.callee) ?? '') &&
       limiterAt(scope, node.callee, fn),
   );
 }

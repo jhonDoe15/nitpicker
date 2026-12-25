@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { chainOf } from '../../typed/node-views.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import {
   findVariable,
@@ -7,6 +8,7 @@ import {
   resolveFunction,
   stringValue,
 } from '../../analysis/constant-resolution.mts';
+import { isWrittenAddress } from './forms/address-types.mts';
 import {
   leafValues,
   memberName,
@@ -21,9 +23,15 @@ const UNKNOWN = 'unknown';
 
 export type ConfigState = typeof MISSING | 'set' | typeof UNKNOWN | 'url';
 
+type Reader = {
+  readonly context: Context;
+  readonly isNone: (context: Context, value: TSESTree.Node) => boolean;
+};
+
 const NO_VALUE = new Set(['undefined', 'null']);
 const CALLBACK_NAME = /^(?:resolve|reject|cb|callback|done|next|listener|on[A-Z]\w*|handle\w*)$/u;
 const LOCAL_URL = /^(?:data|blob):/iu;
+const PAGE_PATH = /^\/(?!\/)/u;
 const LOCAL_URL_NAME = /^(?:data|blob|object)(?:Url|Uri|URL|URI)$/u;
 
 export function isAbsent(context: Context, node: TSESTree.Node | undefined): boolean {
@@ -97,12 +105,17 @@ function buildsLocalUrl(target: TSESTree.Node): boolean {
   return isMetaUrl || isObjectUrl;
 }
 
-function namesLocalUrl(target: TSESTree.Node): boolean {
-  const text =
+function leadingText(target: TSESTree.Node): string | undefined {
+  return (
     stringValue(target) ??
     (target.type === AST_NODE_TYPES.TemplateLiteral
       ? String(target.quasis[0]?.value.cooked)
-      : undefined);
+      : undefined)
+  );
+}
+
+function namesLocalUrl(target: TSESTree.Node): boolean {
+  const text = leadingText(target);
   if (text !== undefined) {
     return LOCAL_URL.test(text);
   }
@@ -114,6 +127,20 @@ function namesLocalUrl(target: TSESTree.Node): boolean {
 export function isLocalUrl(context: Context, node: TSESTree.Node | undefined): boolean {
   const target = unwrapped(resolveConstant(context, unwrapped(node)));
   return target !== undefined && namesLocalUrl(target);
+}
+
+export function isPagePath(context: Context, node: TSESTree.Node | undefined): boolean {
+  const joined = new Set<TSESTree.Node>();
+  const parts = chainOf(node, (part) => {
+    const target = unwrapped(resolveConstant(context, unwrapped(part)));
+    if (target.type !== AST_NODE_TYPES.BinaryExpression || joined.has(target)) {
+      return undefined;
+    }
+    joined.add(target);
+    return target.left;
+  });
+  const first = unwrapped(resolveConstant(context, unwrapped(parts.at(-1))));
+  return first !== undefined && PAGE_PATH.test(leadingText(first) ?? '');
 }
 
 function laterWrites(
@@ -152,15 +179,15 @@ function laterWrites(
 }
 
 function objectState(
-  context: Context,
+  { context, isNone }: Reader,
   resolved: TSESTree.ObjectExpression,
   keys: readonly string[],
 ): ConfigState {
-  for (const key of keys) {
-    const value = propertyNamed(context, resolved, key);
-    if (value !== undefined) {
-      return isAbsent(context, value) ? MISSING : 'set';
-    }
+  const values = keys
+    .map((key) => propertyNamed(context, resolved, key))
+    .filter((value) => value !== undefined);
+  if (values.length > 0) {
+    return values.every((value) => isNone(context, value)) ? MISSING : 'set';
   }
   const spreads = resolved.properties.filter(
     (entry) => entry.type === AST_NODE_TYPES.SpreadElement,
@@ -177,15 +204,18 @@ function isUrlValue(context: Context, node: TSESTree.Node, resolved: TSESTree.No
   return (
     resolved.type === AST_NODE_TYPES.Literal ||
     resolved.type === AST_NODE_TYPES.TemplateLiteral ||
+    isWrittenAddress(context, node) ||
+    isWrittenAddress(context, resolved) ||
     isUrlType(context, node)
   );
 }
 
-export function configState(
-  context: Context,
+function stateFor(
+  reader: Reader,
   node: TSESTree.Node | undefined,
   keys: readonly string[],
 ): ConfigState {
+  const { context } = reader;
   if (node === undefined) {
     return MISSING;
   }
@@ -196,8 +226,25 @@ export function configState(
   if (resolved.type !== AST_NODE_TYPES.ObjectExpression) {
     return isAbsent(context, resolved) ? MISSING : UNKNOWN;
   }
-  const state = objectState(context, resolved, keys);
+  const state = objectState(reader, resolved, keys);
   return state === 'set' ? state : (laterWrites(context, node, keys) ?? state);
+}
+
+export function configState(
+  context: Context,
+  node: TSESTree.Node | undefined,
+  keys: readonly string[],
+): ConfigState {
+  return stateFor({ context, isNone: isAbsent }, node, keys);
+}
+
+export function lacksLimit(
+  reader: Reader,
+  nodes: readonly (TSESTree.Node | undefined)[],
+  keys: readonly string[],
+): boolean {
+  const states = nodes.map((node) => stateFor(reader, node, keys));
+  return !(states.includes('set') || states.includes(UNKNOWN));
 }
 
 export function lacksTimeout(
@@ -205,8 +252,7 @@ export function lacksTimeout(
   nodes: readonly (TSESTree.Node | undefined)[],
   keys: readonly string[],
 ): boolean {
-  const states = nodes.map((node) => configState(context, node, keys));
-  return !(states.includes('set') || states.includes(UNKNOWN));
+  return lacksLimit({ context, isNone: isAbsent }, nodes, keys);
 }
 
 export function configNodes(

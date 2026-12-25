@@ -2,6 +2,7 @@ import { type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { listOf } from '../../../../../../../shared/values/readers.mts';
 import { suggestible } from '../../../fixes/support/descriptors.mts';
 import { HTTP_TIMEOUT_MS, httpTimeoutFix } from '../../../fixes/security/http-timeout-fix.mts';
+import { isServerCode } from './forms/server-code.mts';
 import { clientBindings, clientCall, type ClientScope, type Found } from './http-clients.mts';
 import {
   axiosPosition,
@@ -20,6 +21,7 @@ type Defaults = {
 
 const AXIOS = 'axios';
 const FETCH = 'fetch';
+const SERVER_CODE = 'server-code';
 const PROJECT_DEFAULTS = [AXIOS, FETCH];
 
 function coveredByDefaults(found: Found, defaults: Defaults): boolean {
@@ -41,7 +43,7 @@ export const rule: TSESLint.RuleModule<MessageIds, Options> = {
       {
         type: 'object',
         properties: {
-          fetch: { type: 'boolean' },
+          fetch: { anyOf: [{ type: 'boolean' }, { type: 'string', enum: [SERVER_CODE] }] },
           nodeFetchTimeout: { type: 'boolean' },
           projectDefaults: { type: 'array', items: { type: 'string', enum: PROJECT_DEFAULTS } },
         },
@@ -63,9 +65,11 @@ export const rule: TSESLint.RuleModule<MessageIds, Options> = {
       owners: new Set<string | undefined>(),
     };
     const pending: { node: TSESTree.CallExpression; found: Found }[] = [];
+    const inServerCode = options[FETCH] === SERVER_CODE;
     const scope: ClientScope = {
       context,
-      checkFetch: options[FETCH] !== false,
+      checkFetch: inServerCode ? isServerCode(context) : options[FETCH] !== false,
+      skipPagePaths: inServerCode,
       nodeFetchTimeout: options['nodeFetchTimeout'] !== false,
       ...clientBindings(context.sourceCode.ast),
     };

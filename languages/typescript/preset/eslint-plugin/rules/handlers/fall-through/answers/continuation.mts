@@ -2,7 +2,14 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isLoop } from '../../../decided/statement-flow.mts';
 import { ancestorsOf, isIdentifierNamed, nameOf } from '../../../typed/node-views.mts';
 import { enclosingFunction, type FunctionNode } from '../../../typed/syntax-views.mts';
-import { enclosingStatement, namedMember, parameterOf, subtree, type File } from '../file-view.mts';
+import {
+  bare,
+  enclosingStatement,
+  namedMember,
+  parameterOf,
+  subtree,
+  type File,
+} from '../file-view.mts';
 import { isError, isPlain } from './errors.mts';
 import type { Weight } from './response.mts';
 
@@ -52,6 +59,24 @@ export function continuationOwner(file: File, node: TSESTree.Identifier): Functi
   const before = place.fn.params.slice(0, place.index).at(-1);
   const isGivingBack = node.name === 'done' && isIdentifierNamed(before, 'client');
   return isGivingBack ? undefined : place.fn;
+}
+
+export function guardedCall(node: TSESTree.Node): TSESTree.CallExpression | undefined {
+  if (node.type !== AST_NODE_TYPES.LogicalExpression || node.operator !== '&&') {
+    return undefined;
+  }
+  const call = bare(node.right);
+  if (
+    call.type !== AST_NODE_TYPES.CallExpression ||
+    call.callee.type !== AST_NODE_TYPES.Identifier
+  ) {
+    return undefined;
+  }
+  const { name } = call.callee;
+  const isAskedFor = subtree(node.left).every(
+    (inner) => inner.type !== AST_NODE_TYPES.Identifier || inner.name === name,
+  );
+  return isAskedFor ? call : undefined;
 }
 
 function isKept(fn: FunctionNode, name: string): boolean {

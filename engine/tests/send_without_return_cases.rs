@@ -420,3 +420,20 @@ handler_cases! {
     a_kind_of_failure_that_is_set_later,
     a_list_that_is_read_again,
 }
+
+handler_cases! {
+    review_small:
+    a_member_that_is_switched_after_the_branch,
+    another_member_than_the_one_asked_for,
+    a_member_of_the_refused_request,
+    listeners_are_removed_for_every_run,
+    a_file_is_closed_for_every_run,
+    an_answer_through_a_promise_or_a_callback,
+    another_object_that_rejects,
+    an_error_and_a_callback_in_one_condition,
+    two_checks_of_the_callback,
+    the_other_arm_of_an_error_and_a_callback,
+    a_guarded_call_as_a_statement,
+    a_guarded_call_of_every_run,
+    a_call_with_a_reason_of_its_own,
+}
