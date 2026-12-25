@@ -19,6 +19,18 @@ const inLoop = (body: string): string => inFunction(`  for (const entry of items
 describe('an else after a branch that always leaves', () => {
   it.each([
     ['return', inFunction('  if (item) {\n    return 1;\n  } else {\n    send(item);\n  }'), 3],
+    [
+      'a chain whose branches all leave, once',
+      inFunction(
+        '  if (item) {\n    return 1;\n  } else if (items) {\n    return 2;\n  } else {\n    log();\n  }',
+      ),
+      3,
+    ],
+    [
+      'a var, which may be declared twice',
+      inFunction('  if (item) {\n    return 1;\n  } else {\n    var sent = 1;\n  }'),
+      3,
+    ],
     ['return without braces', inFunction('  if (item) return 1;\n  else send(item);'), 2],
     [
       'throw',
@@ -71,6 +83,30 @@ describe('an else after a branch that always leaves', () => {
       inFunction(
         '  if (item) {\n    if (items) {\n      throw new Error();\n    }\n    log();\n' +
           '  } else {\n    send(item);\n  }',
+      ),
+    ],
+    [
+      'an earlier branch of the chain that goes on',
+      inFunction(
+        '  if (item) {\n    send(item);\n  } else if (items) {\n    throw new Error();\n' +
+          '  } else {\n    log();\n  }',
+      ),
+    ],
+    [
+      'an earlier branch that goes on before a return',
+      inFunction('  if (item) send(item);\n  else if (items) return 1;\n  else log();'),
+    ],
+    [
+      'a name the else declares that is used again',
+      inFunction(
+        '  if (item) {\n    return 1;\n  } else {\n    const sent = 1;\n    send(sent);\n  }\n' +
+          '  const sent = 2;\n  send(sent);',
+      ),
+    ],
+    [
+      'a function the else declares',
+      inFunction(
+        '  if (item) {\n    throw new Error();\n  } else {\n    function send() {}\n    send();\n  }',
       ),
     ],
   ])('is left alone with %s', (_form, code) => {
