@@ -68,6 +68,7 @@ const RULES_BUILT_FROM = new Map<string, string>([
   [STATED_RULE_IDS.helperCopy, STATED_TABLE],
   [STATED_RULE_IDS.restatedSchema, STATED_TABLE],
   [STATED_RULE_IDS.repeatedHookLogic, STATED_TABLE],
+  [STATED_RULE_IDS.repeatedBlock, STATED_TABLE],
   [STATED_RULE_IDS.repeatedCondition, STATED_TABLE],
   [STATED_RULE_IDS.repeatedConversion, STATED_TABLE],
   [PROJECT_CHECK_RULE_IDS.listItemFetch, 'listItemFetch'],

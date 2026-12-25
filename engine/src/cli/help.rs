@@ -201,7 +201,7 @@ nitpicker-engine unrounded-cents --out <file> --project <folder> --files <list>"
     internal("skipped-request-validation", "validation rules on request classes that never run", "\
 nitpicker-engine skipped-request-validation --out <file> --project <folder> --files <list>"),
     internal("stated-values", "formats, value lists, second libraries and defaults across files", "\
-nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,conflicting-default,unread-setting,library-copy]"),
+nitpicker-engine stated-values --out <file> --project <folder> --files <list> [--rules repeated-format,restated-list,second-library,restated-schema,repeated-hook-logic,repeated-block,conflicting-default,unread-setting,library-copy]"),
     internal("java-jar-annotations", "the annotation facts of class path jars", "\
 nitpicker-engine java-jar-annotations --jars <list> --out <file>"),
     internal("java-repeats", "business conditions and type conversions written again", "\

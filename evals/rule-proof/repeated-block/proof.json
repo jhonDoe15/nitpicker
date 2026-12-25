@@ -1,0 +1,68 @@
+{
+  "issue": 6179,
+  "language": "typescript",
+  "rules": ["repeated-block"],
+  "expect": "Reports a short block of logic that three or more files of one package repeat, too short for the clone check. No wrong reports.",
+  "runner": "command",
+  "command": [
+    "stated-values",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}",
+    "--rules",
+    "repeated-block"
+  ],
+  "cases": [
+    {
+      "name": "playwright-third-browser",
+      "kind": "seeded",
+      "repo": "https://github.com/microsoft/playwright",
+      "commit": "d1e04e6a123802949452704adbae8126e7f86165",
+      "files": [
+        "packages/playwright-core/src/server/chromium/crPage.ts",
+        "packages/playwright-core/src/server/firefox/ffPage.ts",
+        "packages/playwright-core/package.json"
+      ],
+      "patch": "seed.patch",
+      "at": [
+        { "file": "packages/playwright-core/src/server/webview/webViewPage.ts", "lines": [11, 13] }
+      ]
+    },
+    {
+      "name": "playwright-browsers",
+      "kind": "sample",
+      "repo": "https://github.com/microsoft/playwright",
+      "commit": "d1e04e6a123802949452704adbae8126e7f86165",
+      "files": [
+        "packages/playwright-core/src/server/chromium",
+        "packages/playwright-core/src/server/firefox",
+        "packages/playwright-core/src/server/webkit",
+        "packages/playwright-core/package.json"
+      ]
+    },
+    {
+      "name": "home-assistant-panels",
+      "kind": "sample",
+      "repo": "https://github.com/home-assistant/frontend",
+      "commit": "bfc80fe1cfdddbd3919517c039ad8cc50dd23e7f",
+      "files": [
+        "src/panels/climate",
+        "src/panels/light",
+        "src/panels/maintenance",
+        "src/panels/security",
+        "src/panels/config/integrations/integration-panels",
+        "package.json"
+      ]
+    },
+    {
+      "name": "webpack-library",
+      "kind": "sample",
+      "repo": "https://github.com/webpack/webpack",
+      "commit": "ec72719b207cae15e4a7546464cd952a9102a729",
+      "files": ["lib/esm", "lib/library", "lib/runtime", "package.json"]
+    }
+  ]
+}

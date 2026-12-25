@@ -101,10 +101,11 @@ function explainedCycles(
   reported: readonly CycleEntry[],
   edges: readonly CycleEdge[],
 ): ExplainedCycle[] {
+  const edgesOf = Map.groupBy(edges, ({ cycle }) => cycle);
   const cycles = new Map(reported.map(({ cycle }) => [cycle.join('\0'), cycle]));
   return [...cycles.values()].map((features) => ({
     features,
-    edges: edges.filter(({ cycle }) => cycle === features).map(({ from, to }) => ({ from, to })),
+    edges: present(edgesOf.get(features)).map(({ from, to }) => ({ from, to })),
   }));
 }
 

@@ -254,8 +254,41 @@ TypeScript preset's; for another preset, install the tarball with the peers its 
 `npm install` takes the asset URL directly:
 `https://github.com/jhonDoe15/nitpicker/releases/download/v<version>/nitpicker-<version>.tgz`.
 
-The tarball carries the agent skills; install the one for your preset from `./node_modules/nitpicker`
-as the [README](../README.md) describes.
+The tarball carries the agent skills; [Teach your agent](#teach-your-agent) installs the one for your
+preset from `./node_modules/nitpicker`.
+
+### Without a `package.json`
+
+A Java, Kotlin, Python, Go or Rust project can run the tarball through `npx`. It needs Node.js 22.14 or
+newer:
+
+```sh
+npx --yes https://github.com/jhonDoe15/nitpicker/releases/download/v0.1.0-rc.5/nitpicker-0.1.0-rc.5.tgz init
+```
+
+`init` writes `nitpicker.config.json` and names what is still missing. Run the same command without `init`
+to check a change. The guide of each preset lists what your project provides.
+
+### Teach your agent
+
+The gate finds a problem after the code is written. The agent skill of your preset explains the
+allowed forms before that, so the agent can write them the first time. Install it with
+[skills](https://skills.sh), which works with Claude Code, Cursor, Codex and other agents, from the
+nitpicker you installed, so the skill matches the rules your gate runs:
+
+```sh
+npx skills add ./node_modules/nitpicker --skill nitpicker-typescript
+```
+
+Without a `node_modules` install (a Python, Java, Kotlin, Go or Rust project run through `npx`), install
+it from the release tag of your version, for example
+`npx skills add jhonDoe15/nitpicker#v0.1.0-rc.5 --skill nitpicker-python`. `npx nitpicker init` prints
+the right one. `npx skills add jhonDoe15/nitpicker --skill nitpicker-typescript` installs the skill
+from the default branch, which can describe rules your version does not run yet. `skills` asks which
+agents to install for and whether to install into this project (commit the result to share it) or
+for your user; `-a claude-code` and `-g` answer those up front. A Kotlin project with Java
+sources adds `nitpicker-java` too. For an agent without skills, add the
+[agent snippet](agents-snippet.md) to your `AGENTS.md`.
 
 ## First run
 
@@ -2202,6 +2235,8 @@ remove it. The same rules run on every preset whose column in the
 - `restated-list` (TypeScript and Java): a union or list that writes out the same strings as a list
   or enum it could be derived from.
 - `repeated-conversion` (Java): a type built from another by hand where a converter already does it.
+- `repeated-block` (TypeScript, JavaScript and Java): the same short block of logic written in three
+  or more files of a package, too small for the duplicate check. Report-only.
 - `repeated-hook-logic` (TypeScript and JavaScript): state, handlers and effects of a React
   component written again in another. One custom hook can hold them.
 - `restated-schema` (TypeScript): a type that writes out, field by field, what a zod schema already

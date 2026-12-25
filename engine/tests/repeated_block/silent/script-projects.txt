@@ -1,0 +1,336 @@
+=== two_files_are_not_enough
+--- src/orders.ts
+export function orders(data, page, store) {
+  store.open('orders');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/people.ts
+export function people(data, page, store) {
+  store.open('people');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+=== three_copies_in_two_files_are_not_enough
+--- src/orders.ts
+export function orders(data, page, store) {
+  store.open('orders');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+export function archived(data, page, store) {
+  store.open('archived');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/people.ts
+export function people(data, page, store) {
+  store.open('people');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+=== renamed_copies_are_left_to_the_near_copy_check
+--- src/orders.ts
+export function orders(data, page, store) {
+  store.open('orders');
+  const ordersPage = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/people.ts
+export function people(data, page, store) {
+  store.open('people');
+  const peoplePage = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/rooms.ts
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const roomsPage = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+=== three_packages
+--- orders/package.json
+{}
+--- orders/src/orders.ts
+export function orders(data, page, store) {
+  store.open('orders');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- people/package.json
+{}
+--- people/src/people.ts
+export function people(data, page, store) {
+  store.open('people');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- rooms/package.json
+{}
+--- rooms/src/rooms.ts
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+=== one_name_imported_from_three_modules
+--- src/orders.ts
+import { round } from './orders/money';
+export function orders(data, page, store) {
+  store.open('orders');
+  const total = round(data.price * page.count) + round(data.fee ?? 0) - store.discount(data, page);
+}
+--- src/people.ts
+import { round } from './people/money';
+export function people(data, page, store) {
+  store.open('people');
+  const total = round(data.price * page.count) + round(data.fee ?? 0) - store.discount(data, page);
+}
+--- src/rooms.ts
+import { round } from './rooms/money';
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const total = round(data.price * page.count) + round(data.fee ?? 0) - store.discount(data, page);
+}
+=== a_name_every_file_declares_for_itself
+--- src/orders.ts
+const round = (value) => Math.round(value);
+export function orders(data, page, store) {
+  store.open('orders');
+  const total = round(data.price * page.count) + round(data.fee ?? 0) - store.discount(data, page);
+}
+--- src/people.ts
+const round = (value) => Math.floor(value);
+export function people(data, page, store) {
+  store.open('people');
+  const total = round(data.price * page.count) + round(data.fee ?? 0) - store.discount(data, page);
+}
+--- src/rooms.ts
+const round = (value) => Math.ceil(value);
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const total = round(data.price * page.count) + round(data.fee ?? 0) - store.discount(data, page);
+}
+=== tests_whatever_their_name
+--- src/orders.test.ts
+export function orders(data, page, store) {
+  store.open('orders');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/__tests__/people.ts
+export function people(data, page, store) {
+  store.open('people');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/rooms.spec.ts
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+=== files_that_call_a_test_runner
+--- src/checks/orders.ts
+describe('orders', () => {
+  it('reads orders', () => {
+    const page = 1;
+    const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+    expect(results.orders).toBe(page);
+  });
+});
+--- src/checks/people.ts
+describe('people', () => {
+  it('reads people', () => {
+    const page = 2;
+    const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+    expect(results.people).toBe(page);
+  });
+});
+--- src/checks/rooms.ts
+describe('rooms', () => {
+  it('reads rooms', () => {
+    const page = 3;
+    const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+    expect(results.rooms).toBe(page);
+  });
+});
+=== stories
+--- src/orders.stories.ts
+export function orders(data, page, store) {
+  store.open('orders');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/people.stories.ts
+export function people(data, page, store) {
+  store.open('people');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/rooms.stories.ts
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+=== demos_and_examples_stand_alone
+--- demos/orders.ts
+export function orders(data, page, store) {
+  store.open('orders');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- examples/people.ts
+export function people(data, page, store) {
+  store.open('people');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- playground/rooms.ts
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+=== migrations_must_not_change
+--- src/migrations/001_orders.ts
+export function orders(data, page, store) {
+  store.open('orders');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/migrations/002_people.ts
+export function people(data, page, store) {
+  store.open('people');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/migrations/003_rooms.ts
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+=== generated_files
+--- src/orders.ts
+// @generated by the client builder
+export function orders(data, page, store) {
+  store.open('orders');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/people.ts
+// @generated by the client builder
+export function people(data, page, store) {
+  store.open('people');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/rooms.ts
+// @generated by the client builder
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+=== files_whose_header_says_they_are_generated
+--- src/orders.ts
+/* This file was automatically generated. Changes are lost. */
+export function orders(data, page, store) {
+  store.open('orders');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/people.ts
+/* This file was automatically generated. Changes are lost. */
+export function people(data, page, store) {
+  store.open('people');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+--- src/rooms.ts
+/* This file was automatically generated. Changes are lost. */
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+=== minified_files
+--- src/orders.js
+function orders(data,page,store){store.open('orders');const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };store.orders(results);store.orders0(page,0);store.orders1(page,1);store.orders2(page,2);store.orders3(page,3);store.orders4(page,4);store.orders5(page,5);store.orders6(page,6);store.orders7(page,7);store.orders8(page,8);store.orders9(page,9);store.orders10(page,10);store.orders11(page,11);store.orders12(page,12);store.orders13(page,13);}
+--- src/people.js
+function people(data,page,store){store.open('people');const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };store.people(results);store.people0(page,0);store.people1(page,1);store.people2(page,2);store.people3(page,3);store.people4(page,4);store.people5(page,5);store.people6(page,6);store.people7(page,7);store.people8(page,8);store.people9(page,9);store.people10(page,10);store.people11(page,11);store.people12(page,12);store.people13(page,13);}
+--- src/rooms.js
+function rooms(data,page,store){store.open('rooms');const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };store.rooms(results);store.rooms0(page,0);store.rooms1(page,1);store.rooms2(page,2);store.rooms3(page,3);store.rooms4(page,4);store.rooms5(page,5);store.rooms6(page,6);store.rooms7(page,7);store.rooms8(page,8);store.rooms9(page,9);store.rooms10(page,10);store.rooms11(page,11);store.rooms12(page,12);store.rooms13(page,13);}
+=== statements_outside_a_function_are_configuration
+--- src/orders.ts
+import { data, page } from './orders/start';
+const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+export default results;
+--- src/people.ts
+import { data, page } from './people/start';
+const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+export default results;
+--- src/rooms.ts
+import { data, page } from './rooms/start';
+const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+export default results;
+=== a_jump_to_a_loop_outside_the_block
+--- src/orders.ts
+export function orders(rows, seen, store) {
+  for (const row of rows) {
+    if (!row.name || seen.has(row.name.trim())) continue;
+    seen.add(row.name.trim().toLowerCase());
+    store.orders(row);
+  }
+}
+--- src/people.ts
+export function people(rows, seen, store) {
+  for (const row of rows.open) {
+    if (!row.name || seen.has(row.name.trim())) continue;
+    seen.add(row.name.trim().toLowerCase());
+    store.people(row);
+  }
+}
+--- src/rooms.ts
+export function rooms(rows, seen, store) {
+  for (const row of store.rows()) {
+    if (!row.name || seen.has(row.name.trim())) continue;
+    seen.add(row.name.trim().toLowerCase());
+    store.rooms(row);
+  }
+}
+=== a_generator_that_waits_in_the_block
+--- src/orders.ts
+export function* orders(data, page, store) {
+  store.open('orders');
+  const team = yield store.select(data.team, page.team ?? 'none');
+  if (!team || team.closed) throw new Error(`No team ${data.team}`);
+  store.orders(team);
+}
+--- src/people.ts
+export function* people(data, page, store) {
+  store.open('people');
+  const team = yield store.select(data.team, page.team ?? 'none');
+  if (!team || team.closed) throw new Error(`No team ${data.team}`);
+  store.people(team);
+}
+--- src/rooms.ts
+export function* rooms(data, page, store) {
+  store.open('rooms');
+  const team = yield store.select(data.team, page.team ?? 'none');
+  if (!team || team.closed) throw new Error(`No team ${data.team}`);
+  store.rooms(team);
+}
+=== one_pair_is_a_clone_and_the_third_is_alone
+--- src/orders.ts
+export function orders(data, page, store) {
+  store.open('orders');
+  const open = data.rows.filter((row) => row.open);
+  store.keep(open.length);
+  store.sort(open);
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+  store.show(results);
+}
+--- src/people.ts
+export function people(data, page, store) {
+  store.open('people');
+  const open = data.rows.filter((row) => row.open);
+  store.keep(open.length);
+  store.sort(open);
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+  store.show(results);
+}
+--- src/rooms.ts
+export function rooms(data, page, store) {
+  store.open('rooms');
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) };
+}
+=== an_element_that_is_already_a_component
+--- src/Orders.tsx
+export function Orders({ data, page, store }) {
+  store.open('orders');
+  return <Avatar image={data.image} size={page.size ?? 'small'} name={data.name || page.name} open={store.open} />;
+}
+--- src/People.tsx
+export function People({ data, page, store }) {
+  store.open('people');
+  return <Avatar image={data.image} size={page.size ?? 'small'} name={data.name || page.name} open={store.open} />;
+}
+--- src/Rooms.tsx
+export function Rooms({ data, page, store }) {
+  store.open('rooms');
+  return <Avatar image={data.image} size={page.size ?? 'small'} name={data.name || page.name} open={store.open} />;
+}
