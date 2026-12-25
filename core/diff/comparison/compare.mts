@@ -2,7 +2,7 @@ import { changedByDiff } from './base-red/unknown-base.mts';
 import { baseMoves, comparisonKey } from './fingerprint.mts';
 import { againstMissingReports } from './notices/missing-reports.mts';
 import { matchSimilarFindings } from './similar/match.mts';
-import { matchNearDuplicatePairs } from './similar/near-duplicates.mts';
+import { matchNearDuplicates } from './similar/near-duplicates.mts';
 import { matchAnchoredFindings } from './anchored/match.mts';
 import { matchMovedFindings } from './anchored/moved.mts';
 import { matchMovedMessages } from './moved-names/moved-messages.mts';
@@ -104,9 +104,10 @@ function moveSimilarFindings(
   present.unchangedFindings = present.unchangedFindings.concat(similar.matched);
   const unmatched = baseFindings.filter((finding) => !similar.matchedBase.has(finding));
   const remaining = moveMessageFindings(present, unmatched, { moves, touchedCode });
-  const counterparts = matchNearDuplicatePairs({
+  const counterparts = matchNearDuplicates({
     baseFindings: remaining,
     headFindings: present.newFindings.filter((finding) => present.withoutBase.has(finding)),
+    renames: moves.files,
     touchedCode,
   });
   return settled(present, { pairs: counterparts, baseFindings: remaining, touchedCode })
