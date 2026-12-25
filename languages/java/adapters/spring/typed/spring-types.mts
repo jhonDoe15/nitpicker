@@ -14,7 +14,7 @@ export type SpringConfigOptions = {
   readonly kotlinTestSourceRoots?: readonly string[];
   readonly springClasspath?: readonly string[];
   readonly jpaModules?: JpaRoots | undefined;
-  readonly baselineRoot?: string;
+  readonly baselineRoot?: string | undefined;
 };
 
 export type SpringFinding = {

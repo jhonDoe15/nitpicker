@@ -83,7 +83,7 @@ function gradleRun(kotlin: string | undefined, completeBuild: boolean): string[]
     }),
   });
   writeFiles(reportBaseOf(root), { 'duplicates.json': JSON.stringify({ runs: [] }) });
-  const read = readingFrom(readJavaFindings)(root, { quick: true, completeBuild });
+  const read = readingFrom(readJavaFindings)(root, { quick: true as const, completeBuild });
   return collectionLines(read.findings);
 }
 
@@ -112,7 +112,7 @@ function mavenRun(web: string, { home, completeBuild }: { home: string; complete
     });
   }
   const modules = [home, 'web'].map((module) => path.join(root, module));
-  const options = { reportDirectory: 'target/nitpicker', quick: true, completeBuild };
+  const options = { reportDirectory: 'target/nitpicker', quick: true as const, completeBuild };
   return collectionLines(readModuleReport(root, modules, options).findings);
 }
 

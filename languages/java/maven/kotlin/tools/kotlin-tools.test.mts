@@ -190,8 +190,11 @@ describe('the Kotlin formatter check', () => {
     return check;
   }
 
-  it('runs ktlint and keeps its report, findings included', () => {
-    expect(format('ktlint', { tool: { status: 1 } })()).toEqual({
+  it.each([
+    ['with findings', 1],
+    ['with no exit status', undefined],
+  ])('runs ktlint and keeps the report it wrote when it ends %s', (_name, status) => {
+    expect(format('ktlint', { tool: { status } })()).toEqual({
       ktlint: 'written',
       ktfmt: '',
       runs: 1,

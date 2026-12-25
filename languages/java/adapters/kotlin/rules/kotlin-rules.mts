@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import {
   COROUTINES,
   ONE_WAY_RULES,
@@ -10,8 +11,8 @@ export type RuleFinding = {
   readonly tool: string;
   readonly rule: string;
   readonly path?: string | undefined;
-  readonly message: string;
-  readonly classification: string;
+  readonly message?: string | undefined;
+  readonly classification?: string | undefined;
   readonly allowedForm?: string | undefined;
   readonly [field: string]: unknown;
 };
@@ -69,14 +70,14 @@ export function compilerWarningRule(token: string): string | undefined {
   return COMPILER_WARNINGS.get(token);
 }
 
-export function withAllowedForm(finding: RuleFinding): RuleFinding {
+export function withAllowedForm<Found extends RuleFinding>(finding: Found): Found {
   const rule = ONE_WAY_RULES.find(({ id }) => id === finding.rule);
   if (finding.tool !== DETEKT_TOOL || rule?.allowed === undefined) {
     return finding;
   }
   return {
     ...finding,
-    message: appendSentence(finding.message, rule.allowed),
+    message: appendSentence(textOf(finding.message), rule.allowed),
     allowedForm: rule.allowed,
   };
 }

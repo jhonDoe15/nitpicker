@@ -33,23 +33,26 @@ function frontendEntry(root: string): ProjectEntry | undefined {
   return undefined;
 }
 
-export function frontendPairLayout(root: string): MonorepoLayout | undefined {
+function jvmEntry(root: string): ProjectEntry | undefined {
   const marker = detectedPreset(root);
-  if (
-    marker === undefined ||
-    !JVM_PRESETS.has(marker.preset) ||
-    !('javaSources' in marker) ||
-    !(marker.javaSources || marker.kotlinSources) ||
-    !existsSync(path.join(root, 'package.json')) ||
-    !setsNoProject(root)
-  ) {
+  return marker !== undefined &&
+    JVM_PRESETS.has(marker.preset) &&
+    'javaSources' in marker &&
+    (marker.javaSources || marker.kotlinSources)
+    ? { path: '.', preset: marker.preset }
+    : undefined;
+}
+
+export function frontendPairLayout(root: string): MonorepoLayout | undefined {
+  const jvm = jvmEntry(root);
+  if (jvm === undefined || !existsSync(path.join(root, 'package.json')) || !setsNoProject(root)) {
     return undefined;
   }
   const frontend = frontendEntry(root);
   if (frontend === undefined) {
     return undefined;
   }
-  const entries = [{ path: '.', preset: marker.preset }, frontend];
+  const entries = [jvm, frontend];
   const members = entries.map(({ preset }) => ({
     path: `.@${preset}`,
     folder: '.',

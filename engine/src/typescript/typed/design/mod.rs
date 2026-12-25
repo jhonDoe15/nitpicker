@@ -14,7 +14,7 @@ mod refusal;
 mod script_fields;
 mod scripts;
 mod sites;
-mod syntax;
+pub mod syntax;
 mod targets;
 mod text;
 mod types;

@@ -32,7 +32,7 @@ type LimitFile = {
 
 export type CheckName = keyof typeof MESSAGES & keyof typeof GREW_MESSAGES;
 
-type LimitOptions = {
+export type LimitOptions = {
   readonly analyzerName: string;
   readonly thresholds?: unknown;
   readonly exceptions?: readonly unknown[] | undefined;

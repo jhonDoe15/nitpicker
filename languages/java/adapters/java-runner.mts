@@ -207,11 +207,11 @@ export function withHeadPolicy(policy: JavaPolicy, headPolicy: unknown): JavaPol
   const { conventions, kotlin, history } = fields;
   return {
     ...policy,
-    conventions,
+    conventions: conventions === undefined ? undefined : fieldsOf(conventions),
     javaStyle: javaStyle(conventions),
     ...(javaStyleVoted(fieldOf(headPolicy, 'votedConventions')) ? { javaStyleVoted: true } : {}),
     ...springPolicy(fields),
-    kotlinFormatter: fieldOf(kotlin, 'formatter') ?? policy.kotlinFormatter,
+    kotlinFormatter: optionalText(fieldOf(kotlin, 'formatter')) ?? policy.kotlinFormatter,
     ...(kotlin === undefined ? {} : { kotlinFacts: kotlin }),
     ...(history === undefined ? {} : { history }),
   };

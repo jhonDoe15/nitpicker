@@ -1,6 +1,5 @@
 import type TypeScript from 'typescript';
-import { ts } from '../typed/typescript-views.mts';
-import { parentOf } from '../../../../adapters/typed/typescript-program.mts';
+import { ancestorsOf, ts } from '../typed/typescript-views.mts';
 import { nameOf } from '../request-inputs/bindings/import-bindings.mts';
 import { calleeName } from '../request-inputs/sources/request-calls.mts';
 
@@ -48,17 +47,6 @@ type FilterScope = {
 
 export function isIdentifierName(name: string | undefined): boolean {
   return name !== undefined && IDENTIFIER_NAME.test(name);
-}
-
-export function ancestorsOf(node: TypeScript.Node): TypeScript.Node[] {
-  const chain = [node];
-  for (const current of chain) {
-    const parent = parentOf(current);
-    if (parent !== undefined) {
-      chain.push(parent);
-    }
-  }
-  return chain.slice(1);
 }
 
 function isPassThroughCall(parent: TypeScript.Node, current: TypeScript.Node): boolean {

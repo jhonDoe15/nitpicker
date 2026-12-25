@@ -15,7 +15,10 @@ export type SourceListing = {
 
 export type StaticImport = { readonly owner: string; readonly name: string };
 
-export type SourceLocation = { readonly line: number; readonly column?: number | undefined };
+export type SourceLocation = {
+  readonly line?: number | undefined;
+  readonly column?: number | undefined;
+};
 
 export type DepthChanges = Readonly<Record<string, number | undefined>>;
 

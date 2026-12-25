@@ -11,7 +11,11 @@ describe('readJavaFindings with a crash in one group of Kotlin checks', () => {
   it('keeps the findings of the build tools and reports the crash as a tool error', () => {
     const findings = javaFindingsOf(projectWithKotlinReports(), {
       preset: 'kotlin',
-      conventions: { 'kotlin.detachedWorkRunners': 5 },
+      conventions: {
+        get 'kotlin.detachedWorkRunners'(): string[] {
+          throw new TypeError('unreadable convention');
+        },
+      },
     });
     const errors = findings.filter((finding) => finding.rule === 'internal-error');
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readWorkspaceFile, withWorkspace, writeWorkspaceFile } from './formatter-run.mts';
-import { unlessRefuted } from './java-format.mts';
+import { javaFormat, unlessRefuted } from './java-format.mts';
 
 const FORMATTED = 'class A {}\n';
 
@@ -22,6 +22,14 @@ const SOURCES = new Map([
   ['C.java', 'class C {}\r\n'],
   ['D.java', 'class D {}\n'],
 ]);
+
+describe('javaFormat', () => {
+  it('refuses a style that is no Java formatter', () => {
+    const request = { classpath: [], java: 'java', executeFixCommand: () => '' };
+
+    expect(() => javaFormat({ ...request, style: 'tabs' })).toThrow('tabs is not a Java formatter');
+  });
+});
 
 describe('unlessRefuted', () => {
   it('formats when the formatter changes half of the files or fewer', () => {

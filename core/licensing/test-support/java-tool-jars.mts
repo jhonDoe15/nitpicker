@@ -77,6 +77,8 @@ export function resolveToolJars({
   readonly pinned: Pinned;
 }): string[] {
   const classpaths = resolveTools({
+    quick: false,
+    mutationOff: false,
     projectRoot,
     maven,
     pinned,

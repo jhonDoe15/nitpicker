@@ -15,11 +15,11 @@ import { readConsoleEntries } from './console-output.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 
 type ConsoleEntry = { readonly file: string; readonly test: string; readonly messages: string[] };
-type ConsoleAllow = { readonly contains: string; readonly paths?: readonly string[] };
-type ConsoleOptions = {
-  readonly allow?: readonly ConsoleAllow[];
-  readonly exceptions?: readonly unknown[];
-  readonly modulePath?: string;
+export type ConsoleAllow = { readonly contains: string; readonly paths?: readonly string[] };
+export type ConsoleOptions = {
+  readonly allow?: readonly ConsoleAllow[] | undefined;
+  readonly exceptions?: readonly unknown[] | undefined;
+  readonly modulePath?: string | undefined;
   readonly moduleRoot?: string;
 };
 type PrintedMessage = { readonly file: string; readonly test: string; readonly message: string };
