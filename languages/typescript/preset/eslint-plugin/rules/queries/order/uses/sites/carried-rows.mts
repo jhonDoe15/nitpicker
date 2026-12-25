@@ -1,10 +1,23 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { isFunctionNode } from '../../../../analysis/constant-resolution.mts';
-import { callName, memberName, staticKey } from '../../../../security/security-values.mts';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { ancestorsOf } from '../../../../analysis/ancestry/ancestry.mts';
+import {
+  isFunctionNode,
+  resolveConstant,
+  soleDefinition,
+  stringValue,
+} from '../../../../analysis/constant-resolution.mts';
+import { matches } from '../../../../lifecycles/shared/scopes.mts';
+import {
+  callName,
+  memberName,
+  staticKey,
+  type Context,
+} from '../../../../security/security-values.mts';
 import { enclosingFunction } from '../../../../typed/syntax-views.mts';
 import { nextStep } from '../../../query-chains.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
+type FunctionNode = Extract<TSESTree.Node, { params: TSESTree.Parameter[]; body: unknown }>;
 
 const THEN = 'then';
 const OTHER_RESULTS = new Set<string | undefined>([
@@ -36,6 +49,10 @@ const PASSING_STEPS = new Set<string | undefined>([
   'withSpan',
 ]);
 
+const BOUNDS = /^(?:\$?(?:gt|lt)e?|(?:More|Less)Than(?:OrEqual)?|offset|skip|cursor)$/u;
+const BEFORE_BOUND = /(?:(?:^|[^<>-])>=?|<=?|\b(?:offset|OFFSET))\s*$/u;
+const COMPARISONS = new Set<string | undefined>(['<', '<=', '>', '>=']);
+
 export function isWait(node: MaybeNode): node is TSESTree.Node {
   return (
     node?.type === AST_NODE_TYPES.AwaitExpression ||
@@ -50,7 +67,7 @@ function calledWith(argument: MaybeNode): TSESTree.CallExpression | undefined {
     : undefined;
 }
 
-function returningCallback(site: TSESTree.Node): MaybeNode {
+function returningCallback(site: TSESTree.Node): FunctionNode | undefined {
   const { parent } = site;
   const callback =
     parent?.type === AST_NODE_TYPES.ReturnStatement ? enclosingFunction(parent) : parent;
@@ -64,12 +81,67 @@ export function thenCall(site: TSESTree.Node): TSESTree.CallExpression | undefin
     : undefined;
 }
 
-export function carrierCall(site: TSESTree.Node): TSESTree.CallExpression | undefined {
+function isFunctionValue(context: Context, node: TSESTree.Node): boolean {
+  const value = resolveConstant(context, node);
+  return (
+    isFunctionNode(value) ||
+    (value.type === AST_NODE_TYPES.Identifier &&
+      soleDefinition(context, value)?.type === TSESLint.Scope.DefinitionType.FunctionName)
+  );
+}
+
+function isBoundArgument(call: TSESTree.CallExpression, value: TSESTree.Node): boolean {
+  return (
+    call.callee !== value &&
+    (matches(BOUNDS, callName(call)) ||
+      call.arguments.some((argument) => COMPARISONS.has(stringValue(argument))))
+  );
+}
+
+function isTextBound(template: TSESTree.TemplateLiteral, value: TSESTree.Node): boolean {
+  const at = template.expressions.findIndex((expression) => expression === value);
+  return matches(BEFORE_BOUND, template.quasis[at]?.value.raw);
+}
+
+function isPageBound(value: TSESTree.Node): boolean {
+  const { parent } = value;
+  if (parent?.type === AST_NODE_TYPES.TemplateLiteral) {
+    return isTextBound(parent, value);
+  }
+  if (parent?.type === AST_NODE_TYPES.Property) {
+    return parent.value === value && matches(BOUNDS, staticKey(parent));
+  }
+  return parent?.type === AST_NODE_TYPES.CallExpression && isBoundArgument(parent, value);
+}
+
+function readsPages(context: Context, callback: FunctionNode): boolean {
+  return context.sourceCode
+    .getDeclaredVariables(callback)
+    .flatMap(({ references }) => references.filter((reference) => reference.isRead()))
+    .some(({ identifier }) => {
+      const above = ancestorsOf(identifier);
+      const path = [identifier, ...above.slice(0, above.indexOf(callback))];
+      return path.some((node) => isPageBound(node));
+    });
+}
+
+function givesOn(context: Context, callback: FunctionNode, call: TSESTree.CallExpression): boolean {
+  return (
+    !OTHER_RESULTS.has(callName(call)) &&
+    !call.arguments.slice(1).some((other) => isFunctionValue(context, other)) &&
+    !readsPages(context, callback)
+  );
+}
+
+export function carrierCall(
+  context: Context,
+  site: TSESTree.Node,
+): TSESTree.CallExpression | undefined {
   const callback = returningCallback(site);
   const holder = callback?.parent;
   const isTried = holder?.type === AST_NODE_TYPES.Property && staticKey(holder) === 'try';
   const call = calledWith(isTried ? holder.parent : callback);
-  return call === undefined || OTHER_RESULTS.has(callName(call)) ? undefined : call;
+  return callback && call && givesOn(context, callback, call) ? call : undefined;
 }
 
 export function calledName(node: MaybeNode): string | undefined {

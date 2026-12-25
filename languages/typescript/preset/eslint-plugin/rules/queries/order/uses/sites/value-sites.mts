@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../../../shared/lists/lists.mts';
 import { matches } from '../../../../lifecycles/shared/scopes.mts';
-import { callName, namespaceMember } from '../../../../security/security-values.mts';
+import { callName, namespaceMember, type Context } from '../../../../security/security-values.mts';
 import { isBooleanUse } from '../../../columns/boolean-uses.mts';
 import { nextStep } from '../../../query-chains.mts';
 import { outerOf } from '../../../result-uses.mts';
@@ -27,13 +27,13 @@ function declaredPattern(value: TSESTree.Node, index: number): MaybeNode {
     : undefined;
 }
 
-export function parallelPattern(site: TSESTree.Node): MaybeNode {
+export function parallelPattern(context: Context, site: TSESTree.Node): MaybeNode {
   const list = site.parent;
   const all = allCall(list?.parent);
   if (list?.type !== AST_NODE_TYPES.ArrayExpression || all === undefined) {
     return undefined;
   }
-  const waited = (carrierCall(all) ?? all).parent;
+  const waited = (carrierCall(context, all) ?? all).parent;
   const index = list.elements.findIndex((element) => element === site);
   return isWait(waited) ? declaredPattern(waited, index) : undefined;
 }

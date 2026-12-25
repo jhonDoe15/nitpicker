@@ -165,7 +165,7 @@ function pendingUses(context: Context, held: Held): Uses {
   }
   const call = nextStep(site);
   return call === undefined
-    ? patternUses(context, parallelPattern(site), { ...held, mode: held.result })
+    ? patternUses(context, parallelPattern(context, site), { ...held, mode: held.result })
     : queryUses(context, { call: outermostCall(call), cap: held.cap });
 }
 
@@ -199,13 +199,13 @@ function memberUses(member: TSESTree.MemberExpression, held: Held): Uses {
   return element && [{ ...rowOf(held), node: element }];
 }
 
-function passedOn(site: TSESTree.Node, held: Held): Held | undefined {
+function passedOn(context: Context, site: TSESTree.Node, held: Held): Held | undefined {
   const choice = choiceOf(site);
   if (choice !== undefined) {
     return { ...held, node: choice };
   }
   const result = held.mode === QUERY ? held.result : held.mode;
-  const call = carrierCall(site) ?? (held.mode === QUERY ? undefined : thenCall(site));
+  const call = carrierCall(context, site) ?? (held.mode === QUERY ? undefined : thenCall(site));
   return call && { ...held, node: call, mode: QUERY, result };
 }
 
@@ -223,7 +223,7 @@ function valueUses(context: Context, site: TSESTree.Node, held: Held): Uses {
   if (held.mode !== QUERY && isRead) {
     return [];
   }
-  const passed = passedOn(site, held);
+  const passed = passedOn(context, site, held);
   if (passed !== undefined) {
     return [passed];
   }

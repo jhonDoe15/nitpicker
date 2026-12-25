@@ -49,7 +49,8 @@ function lastChange(context: Context, node: TSESTree.Node): number {
   const changes = references
     .filter((reference) => reference.isWrite() && reference.init !== true)
     .map(({ identifier }) => identifier.range[0]);
-  return Math.max(0, ...changes.filter((position) => position < node.range[0]));
+  const before = changes.filter((position) => position < node.range[0]);
+  return before.toSorted((left, right) => right - left)[0] ?? 0;
 }
 
 function baseOf(context: Context, node: TSESTree.Node): string {

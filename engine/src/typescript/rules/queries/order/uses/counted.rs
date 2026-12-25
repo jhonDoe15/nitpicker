@@ -145,7 +145,7 @@ fn pending_uses<'s>(scopes: &Scopes<'_, 's>, site: Node<'s>, held: Held<'s>) -> 
     }
     match next_step(site) {
         Some(call) => query_uses(scopes, outermost_call(call)),
-        None => pattern_uses(scopes, parallel_pattern(site), ready),
+        None => pattern_uses(scopes, parallel_pattern(scopes, site), ready),
     }
 }
 
@@ -185,7 +185,7 @@ fn member_uses<'s>(member: Node<'s>, site: Node<'s>, held: Held<'s>) -> Uses<'s>
 }
 
 /// `passedOn`: the value one branch gives, or the promise its callback resolves.
-fn passed_on<'s>(site: Node<'s>, held: Held<'s>) -> Option<Held<'s>> {
+fn passed_on<'s>(scopes: &Scopes<'_, 's>, site: Node<'s>, held: Held<'s>) -> Option<Held<'s>> {
     let parent = site.parent()?;
     let is_choice = (parent.is("ConditionalExpression") && parent.node("test") != Some(site))
         || (parent.is("LogicalExpression") && parent.text("operator").as_deref() != Some("&&"));
@@ -193,7 +193,7 @@ fn passed_on<'s>(site: Node<'s>, held: Held<'s>) -> Option<Held<'s>> {
         return Some(Held { node: parent, ..held });
     }
     let pending = held.mode == Mode::Query;
-    let call = carrier_call(site).or_else(|| then_call(site).filter(|_| !pending))?;
+    let call = carrier_call(scopes, site).or_else(|| then_call(site).filter(|_| !pending))?;
     Some(Held { node: call, mode: Mode::Query, result: if pending { held.result } else { held.mode }, ..held })
 }
 
@@ -209,7 +209,7 @@ fn held_uses<'s>(scopes: &Scopes<'_, 's>, held: Held<'s>) -> Uses<'s> {
     if held.mode != Mode::Query && (is_presence_test(site) || (held.mode == Mode::Rows && is_length_assertion(site))) {
         return Some(Vec::new());
     }
-    if let Some(passed) = passed_on(site, held) {
+    if let Some(passed) = passed_on(scopes, site, held) {
         return Some(vec![passed]);
     }
     if held.mode == Mode::Query {

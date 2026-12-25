@@ -24,6 +24,18 @@ typescriptRuleTester().run('no-unordered-query: rows that a callback or generato
       `const [rows, more] = await run(() => Promise.all([${JOBS}.limit(n + 1), ${JOBS}.limit(1)]), id); if (rows.length > n || more.length > 0) throw id; return rows;`,
     ),
     waits(`return run(() => ${JOBS}.limit(1)).then((rows) => rows.length);`),
+    waits(
+      `const rows = await run(() => ${JOBS}.limit(1), { again: () => id }); return rows.length;`,
+    ),
+    waits(
+      `const rows = await run((tx, on) => tx.select().from(jobs).where(eq(jobs.on, on)).limit(1), id); return rows.length;`,
+    ),
+    waits(
+      `const rows = await run(({ cursor = 1 }) => db.select().from(jobs).where(eq(jobs.at, cursor)).limit(1)); return rows.length;`,
+    ),
+    waits(
+      `const rows = await run((on) => db.select().from(jobs).where(sql\`${'${jobs.on}'} = ${'${on}'} and ${'${jobs.at}'} <> ${'${on}'} and data ->> ${'${on}'} = 1\`).limit(1)); return rows.length;`,
+    ),
     yields(`const rows = yield* ${JOBS}.limit(1); return rows.length > 0;`),
     yields(`const row = yield* ${JOBS}.limit(1).get(); if (row === undefined) return n;`),
     yields(`const [row] = yield* run(() => ${JOBS}.limit(1)); return row !== undefined;`),
@@ -56,6 +68,35 @@ typescriptRuleTester().run('no-unordered-query: rows that a callback or generato
     waits(`const rows = await id.map(() => ${JOBS}.limit(1)); return rows.length;`),
     waits(`const rows = await run({ next: () => ${JOBS}.limit(1) }); return rows.length;`),
     waits(`const rows = run(() => ${JOBS}.limit(1)); return rows.length;`),
+    waits(
+      `const rows = await run(() => ${JOBS}.limit(9), (list) => id(list)); return rows.length;`,
+    ),
+    waits(
+      `const use = (list) => id(list); const rows = await run(() => ${JOBS}.limit(9), use); return rows.length;`,
+    ),
+    waits(
+      `function use(list) { return id(list); } const rows = await run(() => ${JOBS}.limit(9), use); return rows.length;`,
+    ),
+    waits(
+      `const [rows] = await run(() => Promise.all([${JOBS}.limit(9)]), (list) => id(list)); return rows.length;`,
+    ),
+    ...[
+      'where(gt(jobs.id, after)).limit(9)',
+      'where(after ? lte(jobs.id, after.id) : undefined).limit(9)',
+      "where('id', '>', after).limit(9)",
+      'where({ id: { gt: after } }).limit(9)',
+      'where({ id: MoreThan(after) }).limit(9)',
+      'where(sql`${jobs.id} > ${after}`).limit(9)',
+      'where(sql`${jobs.id} <= ${after}`).limit(9)',
+      'limit(9).offset(after * 9)',
+    ].map((page) =>
+      waits(
+        `const rows = await run((after) => db.select().from(jobs).${page}); return rows.length;`,
+      ),
+    ),
+    waits(
+      `const rows = await run(({ after }) => n.run(() => db.select().from(jobs).where(gt(jobs.id, after)).limit(9))); return rows.length;`,
+    ),
     waits(`const load = run(() => ${JOBS}.limit(1)); return load();`),
     waits(`const rows = await run(() => ${JOBS}.limit(n + 1)); return rows.slice(0, n);`),
     waits(`const [rows] = run(() => Promise.all([${JOBS}.limit(1)])); return rows.length;`),

@@ -171,7 +171,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   uses up, so that the query no longer finds it: it deletes those rows, or updates a column that
   the filter of the query reads. Rows are followed through `await`, `yield*`, `Promise.all` and `Effect.all`, a
   callback that a call runs as its first argument and gives on (`retry(() => query)`,
-  `Effect.tryPromise(...)`, but not `map` and the like), and `.pipe(...)` with steps such as
+  `Effect.tryPromise(...)`, but not `map` and the like, a call that gets a second function, or a
+  callback that reads page by page with `gt(table.id, after)` or `offset(from)`), and `.pipe(...)` with steps such as
   `Effect.mapError` or `Effect.map`. A single row (`limit(1)`) counts as such a batch only inside a
   `while`, `do` or `for` loop, because elsewhere the other matching rows are never reached. The
   unique keys are read from the table declaration, in the same file or behind an import:
