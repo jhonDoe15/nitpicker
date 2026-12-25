@@ -1,3 +1,7 @@
+import type { ChildProcess } from 'node:child_process';
+import { existsSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import type { ReusePart } from '../../adapters/reuse/jvm-reuse-types.mts';
 import { findingsOf } from '../../adapters/typed/java-values.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
@@ -8,6 +12,7 @@ export const STATUS_FILE = 'status.json';
 export const HEARTBEAT_FILE = 'heartbeat';
 export const PLANNED_FILE = 'planned.json';
 export const GRADLE_PLAN_FILE = 'gradle-plan.json';
+export const STAMPS_FILE = 'stamps.json';
 export const HEARTBEAT_MS = 1000;
 export const SILENCE_LIMIT_MS = 30 * HEARTBEAT_MS;
 
@@ -38,4 +43,57 @@ export function reusePartOf(value: unknown): ReusePart | undefined {
     entryFindings: findingsOf(fieldOf(value, 'entryFindings')),
     usage: { modules, packages, imports },
   };
+}
+
+export type Launch = (folder: string) => ChildProcess;
+export type Started = {
+  readonly folder: string;
+  readonly child: ChildProcess;
+  readonly since: number;
+  readonly part: string;
+  readonly planFile?: string;
+};
+
+function startedRuns() {
+  const runs = new Map<string, Started>();
+  return {
+    has: (request: string): boolean => runs.has(request),
+    add(request: string, run: Started): void {
+      runs.set(request, run);
+    },
+    take(request: string): Started | undefined {
+      const run = runs.get(request);
+      runs.delete(request);
+      return run;
+    },
+    takeAll(part?: string): Started[] {
+      const taken = [...runs].filter(([, run]) => part === undefined || run.part === part);
+      for (const [request] of taken) {
+        runs.delete(request);
+      }
+      return taken.map(([, run]) => run);
+    },
+  };
+}
+
+export const started = startedRuns();
+
+export function launchIn(folder: string, launch: Launch): ChildProcess {
+  const child = launch(folder);
+  child.on('error', () => undefined);
+  child.unref();
+  return child;
+}
+
+export function stop({ folder, child }: Started): void {
+  if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+    child.kill();
+  }
+  removeQuietly(folder);
+}
+
+export function isRunning({ folder, since }: Started): boolean {
+  const beat = path.join(folder, HEARTBEAT_FILE);
+  const last = existsSync(beat) ? statSync(beat).mtimeMs : since;
+  return Date.now() - last < SILENCE_LIMIT_MS;
 }

@@ -1,0 +1,60 @@
+=== a field that must be given is refused when it is false or zero
+--- src/polls.js
+exports.vote = async (req, res) => {
+  const { pollId, isAnonymous } = req.body;
+  if (!pollId || «!isAnonymous») {
+    return res.status(400).json({ message: 'All fields are required' });
+  }
+  res.json(await req.db.votes.insertOne({ pollId, isAnonymous }));
+};
+exports.setStock = async (req, res) => {
+  if («!req.body.stock») return res.status(400).json({ message: 'stock is missing' });
+  res.json(await req.db.products.updateOne({ _id: req.params.id }, { $set: { stock: req.body.stock } }));
+};
+=== a refusal that throws
+--- src/readings.ts
+import { BadRequestException, Body, Controller, Post } from '@nestjs/common';
+import { ReadingDto } from './reading.dto';
+@Controller('readings')
+export class ReadingsController {
+  @Post()
+  create(@Body() dto: ReadingDto) {
+    if (!dto.sensorId || «!dto.rainfall») {
+      throw new BadRequestException('sensorId and rainfall are required');
+    }
+    return dto;
+  }
+}
+--- src/reading.dto.ts
+import { IsNumber, IsString, Min } from 'class-validator';
+export class ReadingDto {
+  @IsString() sensorId: string;
+  @IsNumber() @Min(0) rainfall: number;
+}
+=== nobody can ask for the ones that are not
+--- src/todos.ts
+import { prisma } from './prisma';
+type Filter = { completed?: boolean; ownerId?: string };
+export const list = (filter: Filter) =>
+  prisma.todo.findMany({
+    where: {
+      ...(filter.ownerId && { ownerId: filter.ownerId }),
+      ...(«filter.completed» && { completed: filter.completed }),
+    },
+  });
+export function count(filter: Filter) {
+  const where: { completed?: boolean } = {};
+  if («filter.completed») where.completed = filter.completed;
+  return prisma.todo.count({ where });
+}
+=== a status that is a number
+--- src/orders.ts
+import { prisma } from './prisma';
+enum OrderStatus {
+  Waiting = 0,
+  Paid = 1,
+  Sent = 2,
+}
+export function list(filter: { status?: OrderStatus }) {
+  return prisma.order.findMany({ where: { status: «filter.status || undefined» } });
+}

@@ -1691,7 +1691,7 @@ change adds; a file already on the base is left alone. Each message names the ex
 | `lint-check-suppressed-everywhere` | a Checkstyle `<suppress>` that matches every file (`files` of `.`, `.*` or `.+`, no `lines` or `columns`) for a module the project's Checkstyle configuration enables, or a PMD ruleset that includes a rule and excludes every file (`<exclude-pattern>.*</exclude-pattern>`) or sets its `violationSuppressRegex` to `.*`; Java projects                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `pmd-xpath-rule-mistake`           | a project-owned PMD XPath rule that names an element the PMD 7 Java tree has no node type for (it selects nothing), scans from the document root inside a predicate (a `//X` path or `ancestor::CompilationUnit//` in `[...]`; a cheap `/CompilationUnit/X` child path is not reported), or applies a single-item function (`string`, `lower-case`, `starts-with`, `contains`, `matches`, `normalize-space`) or `eq`/`ne` to an unguarded `FormalParameters/FormalParameter`, `ArgumentList/*`, `ClassBody/*` or `Block/*` path (not guarded by `[1]`, `count(...) = 1` or `exactly-one(`); Java projects                                                                                                                                                                                                                                                                                                     |
 | `only-end-to-end-covered`          | nothing: it lists lines that only end-to-end tests run, and never fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `new-member-hits-default`          | nothing: it lists each `switch`, `if` chain, run of early returns or nested conditional that sends a member the change adds to an enum, a union or a sealed type where nobody wrote for it, and never fails; Java and TypeScript, with a comparison only |
+| `new-member-hits-default`          | nothing: it lists each `switch`, `if` chain, run of early returns or nested conditional that sends a member the change adds to an enum, a union or a sealed type where nobody wrote for it, and never fails; Java and TypeScript, with a comparison only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 An env file that holds only public build-time values (every key starts with `VITE_`, `NEXT_PUBLIC_`,
 `NUXT_PUBLIC_`, `EXPO_PUBLIC_`, `PUBLIC_`, `REACT_APP_`, `VUE_APP_` or `GATSBY_`) is fine. Tooling that
@@ -2250,6 +2250,12 @@ remove it. The same rules run on every preset whose column in the
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class or a type that
   is gone in the compiled code, or no pipe reaches the handler or the message in its application. JavaScript has no written types to start from.
+- `unrounded-cents` (TypeScript and JavaScript): a price multiplied by 100 that is cut off to cents, sent to a
+  payment service, kept or compared as cents without rounding. `19.99 * 100` is `1998.9999999999998`, so some
+  prices lose a cent or are refused.
+- `ignored-falsy-value` (TypeScript and JavaScript): a `0`, `false` or empty text that a caller can mean and
+  that is treated as not given, as in `if (body.stock)` or `body.price || row.price`, so the request succeeds
+  and the old value or a default stays.
 
 These five do fail, because they are not a guess:
 
@@ -5201,6 +5207,9 @@ npx nitpicker aggregate --input-root shards --shard-count 3
   and takes the policy from the head commit recorded in the shards (or from `--policy-root`).
   Analyzer versions include the runtime for Java and Kotlin (the JDK), Python and Go, so run the
   aggregate job with the same toolchain as the shards.
+- On Linux the Python rule script checks files in `NITPICKER_MAX_PARALLEL` worker processes, and in
+  2 when the variable is unset, never more than the CPUs it is pinned to (a CPU quota of a container
+  is not read). Each worker adds memory.
 - Set `NITPICKER_MAX_PARALLEL` to a positive integer to cap how many analyzers run at once within
   one job. It also sizes the heap of every built-in Node analyzer (and of the Node tools it starts,
   ESLint among them): three quarters of the memory less 1.5 GB for each other analyzer that can run at

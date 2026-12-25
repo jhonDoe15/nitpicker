@@ -107,6 +107,8 @@
   "structure/overwritten-merge": ["bug"],
   "structure/no-imported-state-change": ["maintainability"],
   "structure/skipped-request-validation": ["bug", "security"],
+  "structure/unrounded-cents": ["bug"],
+  "structure/ignored-falsy-value": ["bug"],
   "structure/protocol-contract": ["reliability"],
   "structure/redefined-library-component": ["maintainability"],
   "structure/repeated-key-table": ["maintainability", "bug"],
