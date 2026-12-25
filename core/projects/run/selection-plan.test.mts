@@ -117,7 +117,7 @@ describe('a base whose project plan cannot be read', () => {
     warnOfBasePlan({ changed: [] }, stderr);
 
     expect(written).toEqual([
-      'nitpicker: The base\'s project plan cannot be read (nitpicker.config.json: "projects" lists gone, which is not a folder under the base); the base is analysed with the head config.\n',
+      'nitpicker: The base\'s project plan cannot be read (nitpicker.config.json: "projects" lists gone, which is not a folder under the base); settings from the base\'s projects list are ignored.\n',
     ]);
   });
 

@@ -31,7 +31,7 @@ export function warnOfBasePlan(
 ): void {
   if (basePlanProblem !== undefined) {
     stderr.write(
-      `nitpicker: The base's project plan cannot be read (${basePlanProblem}); the base is analysed with the head config.\n`,
+      `nitpicker: The base's project plan cannot be read (${basePlanProblem}); settings from the base's projects list are ignored.\n`,
     );
   }
 }
