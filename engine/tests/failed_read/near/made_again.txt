@@ -231,3 +231,83 @@ export async function f(id, x) {
   if (existingFile) return;
   await createInvoice(x);
 }
+=== text about a missing mail
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const mail = await getMail(id).catch(() => null);
+  if (!mail) await sendNotification(x, 'That mail is gone');
+}
+=== alert when the state cannot be read
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const alert = await getAlert(id).catch(() => null);
+  if (!alert) await sendMessage(x, 'No such alert');
+}
+=== existing plan, a mail goes out
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const existingPlan = await this.load(id).catch(() => null);
+  if (existingPlan) return;
+  await sendTransaction(x);
+}
+=== service with plain name
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await consul.getService(x).catch(() => null);
+  if (!row) await consul.createService({ name: x, port: 1 });
+}
+=== grafana folder object
+--- src/a.ts
+import { db, api, octokit, k8s, iam, repo, stripe, logger, listSessions, revokeSession, listUsers, notifyUser } from './lib';
+export async function f(id, x) {
+  const row = await grafana.getDashboard(x).catch(() => null);
+  if (!row) await grafana.createDashboard({ slug: x });
+}
+=== raw transaction
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, token) {
+  const existingArtifact = await this.load(id).catch(() => null);
+  if (!existingArtifact) await sendAndConfirmTransaction(x, [token]);
+}
+=== tx
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, token) {
+  const existingArtifact = await this.load(id).catch(() => null);
+  if (!existingArtifact) await sendTx(x);
+}
+=== fork by path
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, token) {
+  const fork = await api.findFork(x).catch(() => null);
+  if (!fork) await api.post(`/repos/${x}/forks`, {});
+}
+=== fork by name
+--- src/a.ts
+import { db, api, octokit, listUsers, notifyUser } from './lib';
+export async function f(id, x, token) {
+  const fork = await octokit.findFork(x).catch(() => null);
+  if (!fork) await octokit.rest.repos.createFork({ owner: x });
+}
+=== fork by a request, asked with a yes or no
+--- src/a.ts
+class Api {
+  async forkExists(repo) {
+    try {
+      return !!(await this.request(`/repos/${repo}`)).fork;
+    } catch {
+      return false;
+    }
+  }
+  async start(repo) {
+    if (!(await this.forkExists(repo))) {
+      await this.request(`/repos/${repo}/forks`, { method: 'POST' });
+    }
+  }
+}

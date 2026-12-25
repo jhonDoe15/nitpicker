@@ -34,6 +34,13 @@ pub fn things(name: &str) -> Vec<String> {
         .collect()
 }
 
+/// The call makes or sends a transaction, unlike `createInTransaction`, which works in one.
+pub fn names_transaction(name: &str) -> bool {
+    let words = words(name);
+    let at = words.iter().position(|word| ["transaction", "tx"].contains(&word.as_str()));
+    at.is_some_and(|at| at > 0 && !LINKING.contains(&words[at - 1].as_str()))
+}
+
 /// The table that a statement in SQL reads or changes.
 pub fn table(sql: &str) -> Option<String> {
     let mut words =

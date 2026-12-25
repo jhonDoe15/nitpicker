@@ -39,6 +39,8 @@ cases!(the_harm_next_to_each_silent_kind_is_reported, "kinds/reported");
 cases!(skipped_work_that_nothing_relies_on_is_silent, "near/skipped_work");
 cases!(a_second_one_that_does_no_harm_is_silent, "near/made_again");
 cases!(mistakes_that_look_like_the_silent_kinds_are_reported, "near/reported");
+cases!(closing_what_the_program_holds_is_silent, "near/closed_down");
+cases!(closing_a_stored_thing_held_by_a_client_is_reported, "near/closed_things");
 cases!(right_and_wrong_callers_of_one_repository_are_told_apart, "mixed/workspace_module");
 
 const ADVICE: &str = "Let the failure through, stop with an answer that says it failed, or return a result that \

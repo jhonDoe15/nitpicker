@@ -9,7 +9,7 @@ use crate::typescript::support::words::words;
 use given::{Given, given};
 use oxc_ast::ast::{CallExpression, Expression};
 use oxc_span::Span;
-use things::{of_path, table, things};
+use things::{names_transaction, of_path, table, things};
 pub use verbs::Act;
 use view::{View, argument, literal, member_name, method, options, property, view};
 
@@ -233,7 +233,8 @@ impl Called {
     /// The name stands for another thing: `existingArtifact` for a call that makes a transaction.
     pub fn is_other_than(&self, name: &str) -> bool {
         let known = things(name);
-        !known.is_empty() && self.thing.as_ref().is_some_and(|thing| !known.contains(thing))
+        let is_other = |thing: &String| !known.contains(thing);
+        !known.is_empty() && self.thing.as_ref().map_or_else(|| names_transaction(&self.name), is_other)
     }
 
     pub fn root(&self) -> &str {

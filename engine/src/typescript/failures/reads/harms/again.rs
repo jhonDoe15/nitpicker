@@ -46,6 +46,8 @@ const NOT_STORED: &[&str] = &[
 ];
 /// Things that hold for one visit, so a new one is made each time.
 const ONE_TIME: &[&str] = &["session", "checkout", "code", "otp", "challenge", "nonce", "captcha"];
+/// Things of which a service answers with the one that is there: `POST /repos/{repo}/forks`.
+const ONLY_ONE: &[&str] = &["fork"];
 const PLACEHOLDER: &[&str] = &[
     "default",
     "empty",
@@ -166,6 +168,7 @@ impl<'b> Judge<'_, 'b> {
         let is_built = words.last().is_some_and(|word| NOT_STORED.contains(&word.as_str()))
             || words.iter().any(|word| PLACEHOLDER.contains(&word.as_str()))
             || called.is_about(ONE_TIME)
+            || called.is_about(ONLY_ONE)
             || (sends(called) && called.is_about(TEXTS) && !self.asks_if_sent());
         if is_built {
             return false;

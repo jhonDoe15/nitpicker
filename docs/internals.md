@@ -654,14 +654,16 @@ It stays silent for:
 - a failure that is thrown on, answered as a failure, or told apart by a flag, a typed result or a `Map` that is asked
   whether it is null;
 - caches, files, browser storage, bodies of requests, and what is `expired`, `stale` or left over from before;
-- a second one that the store refuses (`calls/given.rs`, `calls/nature.rs`): made under the `id`, `path`, `ref`, `tag` or
+- a second one that the store refuses (`calls/given.rs`, `calls/nature/`): made under the `id`, `path`, `ref`, `tag` or
   own name it was looked up by, in Kubernetes, with a revision (`_rev`), with a caught duplicate, with `onConflict` or
-  another word for it (`HARMLESS`), or a thing that exists once by its name, such as a bucket. The `name` in a `where`
+  another word for it (`HARMLESS`), or a thing
+  that exists once by its name, such as a bucket or a fork. The `name` in a `where`
   or in a call of a repository is no such key, because a database refuses nothing unless it is told to;
 - a call that never returns (`links/stopping.rs`): `redirect()`, `process.exit()`, `error()` of SvelteKit, a failed
   `assert`, a function of the project that only throws, or one that throws when its first parameter is empty;
-- closing down what the program holds (`HANDLES`: `closePool(pool)`, but not `closeAccount(account)`), and removing what
-  is there for a while only (`SHORT_LIVED`, `ON_SCREEN`);
+- closing down what the program holds (`calls/nature/closing.rs`, `HANDLES`). Only the thing that is closed counts:
+  `closePool(pool)` is left alone, `closeAccount(account)` and `client.tickets.close(ticket)` are not;
+- removing what is there for a while only (`SHORT_LIVED`, `ON_SCREEN`);
 - rows saved one by one (`repository.save(list)`), and `{ merge: true }`;
 - skipped work that later code makes up for with a second look, or with a removal by a condition of its own
   (`deleteMany({ where })`, but not `revokeSession(currentId)`);

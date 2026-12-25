@@ -1,4 +1,6 @@
 //! What kind of thing a call works on: a stored one, a copy, a file, or something the program holds itself.
+mod closing;
+
 use super::given::{Given, Lookup, has_same_key};
 use super::things::things;
 use super::{Act, Called, has_word};
@@ -12,63 +14,6 @@ const IN_ANSWERS: &[&str] =
 const ASKING_BY_KEY: &[&str] = &["get", "retrieve", "describe", "read", "fetch", "inspect", "head"];
 /// Objects of the language, whose methods are named like reads and changes.
 const LANGUAGE: &[&str] = &["Promise", "Object", "Array", "Reflect", "Map", "Set", "JSON", "Math"];
-/// Verbs for a thing that the program itself runs, such as a worker or a browser.
-const CLOSING: &[&str] = &["close", "stop", "terminate", "kill", "destroy", "complete", "finish"];
-/// Those that are said of nothing that is stored.
-const ENDING: &[&str] = &["stop", "terminate", "kill"];
-/// Things that the program itself holds, unlike the account of `closeAccount(account)`.
-const HANDLES: &[&str] = &[
-    "agent",
-    "browser",
-    "bot",
-    "channel",
-    "client",
-    "conn",
-    "connection",
-    "connections",
-    "consumer",
-    "context",
-    "cursor",
-    "database",
-    "db",
-    "driver",
-    "handle",
-    "interval",
-    "listener",
-    "loader",
-    "logger",
-    "modal",
-    "observer",
-    "page",
-    "pool",
-    "process",
-    "producer",
-    "progress",
-    "proxy",
-    "reader",
-    "recorder",
-    "redis",
-    "scheduler",
-    "sdk",
-    "server",
-    "socket",
-    "span",
-    "spinner",
-    "stream",
-    "tab",
-    "terminal",
-    "timer",
-    "trace",
-    "tracer",
-    "transport",
-    "tunnel",
-    "watcher",
-    "window",
-    "worker",
-    "workers",
-    "writer",
-    "ws",
-];
 /// Things that are kept under a name by a service, and by a database only where it is told to.
 const DATABASES: &[&str] = &[
     "db",
@@ -199,15 +144,6 @@ impl Called {
 
     pub fn is_of_language(&self) -> bool {
         LANGUAGE.contains(&self.root())
-    }
-
-    /// Gives back what the program itself holds: `closePool(pool)`, `worker.stop()`.
-    pub fn closes_down(&self) -> bool {
-        let verb = self.first_word();
-        let is_handle = has_word(&self.shown, HANDLES) || self.given.iter().any(|given| has_word(&given.text, HANDLES));
-        let is_running = self.given.is_empty() && ENDING.contains(&verb.as_str());
-        let is_own = self.holder().is_none() && self.words().len() == 1 && self.given.is_empty();
-        CLOSING.contains(&verb.as_str()) && (is_handle || is_running || is_own) && !self.is_given_key()
     }
 
     /// Takes one thing by its id or by itself: `revokeSession(currentId)`, unlike `revokeSessions(userId)`.
