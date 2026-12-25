@@ -58,3 +58,17 @@ import type { Join } from 'join-kit';
 export const join: Join = (a: string, b: string, c: string, d: string) => a + b + c + d;
 ## given-inside-a-fragment.tsx
 export const Names = () => <>{(a, b, c, d) => a + b + c + d}</>;
+## variable-without-a-type.ts
+export const create = (name, size, colour, open) => name; // reported 4
+## property-without-a-type.ts
+export class Maker {
+  create = (name, size, colour, open) => name; // reported 4
+}
+## variable-checked-with-satisfies.ts
+import type { Handler } from 'library';
+export const create = ((name, size, colour, open) => name) satisfies Handler;
+## default-export-checked-with-satisfies.ts
+import type { ErrorRequestHandler } from 'express';
+export default ((error, request, response, next) => { next(error); }) satisfies ErrorRequestHandler;
+## callback-in-an-array-argument.ts
+register([(a, b, c, d) => a]);

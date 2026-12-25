@@ -189,6 +189,13 @@ function handedOver(parent: TypeScript.Node, top: TypeScript.Node): boolean {
   if (ts.isCallExpression(parent) || ts.isNewExpression(parent)) {
     return parent.expression !== top;
   }
+  if (ts.isArrayLiteralExpression(parent)) {
+    const holder = parent.parent;
+    return ts.isCallExpression(holder) || ts.isNewExpression(holder);
+  }
+  if (ts.isExportAssignment(parent)) {
+    return ts.isSatisfiesExpression(parent.expression) || ts.isAsExpression(parent.expression);
+  }
   return isJsxValue(parent) || (ts.isPropertyAssignment(parent) && parent.initializer === top);
 }
 
@@ -212,21 +219,28 @@ function surroundingsOf(node: FunctionLike): Surroundings | undefined {
   const { top, checked } = outermost(node);
   const parent = top.parent;
   if (holds(parent, top)) {
-    return { declared: parent.type, checked };
+    const typed = parent.type !== undefined || checked.length > 0;
+    return typed ? { declared: parent.type, checked } : undefined;
   }
   return handedOver(parent, top) ? { declared: undefined, checked } : undefined;
+}
+
+function memberName(callee: TypeScript.Expression): string | undefined {
+  if (ts.isPropertyAccessExpression(callee)) {
+    return callee.name.text;
+  }
+  const key = ts.isElementAccessExpression(callee) ? callee.argumentExpression : undefined;
+  return key !== undefined && ts.isStringLiteralLike(key) ? key.text : undefined;
 }
 
 function isArgumentOf(node: FunctionLike, methods: ReadonlySet<string>): boolean {
   const { top } = outermost(node);
   const call = parentOf(top);
-  return (
-    call !== undefined &&
-    ts.isCallExpression(call) &&
-    call.expression !== top &&
-    ts.isPropertyAccessExpression(call.expression) &&
-    methods.has(call.expression.name.text)
-  );
+  if (call === undefined || !ts.isCallExpression(call) || call.expression === top) {
+    return false;
+  }
+  const name = memberName(call.expression);
+  return name !== undefined && methods.has(name);
 }
 
 export function isListCallback(node: FunctionLike): boolean {

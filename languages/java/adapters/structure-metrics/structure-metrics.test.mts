@@ -25,6 +25,23 @@ const ingestCrap: (
 const SOURCE_ROOT = 'src/main/java';
 const EMPTY_JACOCO = '<report name="empty"></report>';
 
+const HEADERS = `package demo;
+
+class Headers {
+  void run(java.util.List<String> names) {
+    for (String name : names.stream().filter(x -> { if (x.isEmpty()) { return false; } return true; }).toList()) {
+      System.out.println(name);
+    }
+    while (names.removeIf(x -> { if (x.isEmpty()) { return false; } return true; })) {
+      System.out.println(names);
+    }
+    if (names.stream().anyMatch(x -> { if (x.isEmpty()) { return false; } return true; })) {
+      System.out.println(names);
+    }
+  }
+}
+`;
+
 const CONSTRUCTS = `package demo;
 
 import java.util.List;
@@ -225,6 +242,7 @@ public class Constructs {
 const { temporaryRoot } = useGitFixtures();
 let measured: Measured;
 let initializers: Entry[];
+let headers: Entry[];
 
 function projectWith(files: Readonly<Record<string, string>>): string {
   const root = temporaryRoot('nitpicker-structure-');
@@ -258,6 +276,7 @@ beforeAll(() => {
   const root = projectWith({
     [`${SOURCE_ROOT}/demo/Constructs.java`]: CONSTRUCTS,
     [`${SOURCE_ROOT}/demo/Initializers.java`]: INITIALIZERS,
+    [`${SOURCE_ROOT}/demo/Headers.java`]: HEADERS,
   });
   const result = measure(root);
   measured = {
@@ -268,6 +287,7 @@ beforeAll(() => {
   initializers = measured.structure.filter((entry) =>
     textOf(entry['file']).endsWith('Initializers.java'),
   );
+  headers = measured.structure.filter((entry) => textOf(entry['file']).endsWith('Headers.java'));
   measured.structure = measured.structure.filter((entry) =>
     textOf(entry['file']).endsWith('Constructs.java'),
   );
@@ -276,6 +296,12 @@ beforeAll(() => {
 describe('StructureMetrics.java', () => {
   it('parses clean sources silently', () => {
     expect({ status: measured.status, stderr: measured.stderr }).toEqual({ status: 0, stderr: '' });
+  });
+
+  it('counts a list callback in a header from the depth of the statement it heads', () => {
+    expect(
+      headers.map(({ name, maxControlNesting }) => `${textOf(name)} ${String(maxControlNesting)}`),
+    ).toContain('Headers.run 2');
   });
 
   it('counts complexity and names the signature of every method and constructor', () => {

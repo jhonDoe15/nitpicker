@@ -310,7 +310,7 @@ impl<'f> Body<'f> {
             "if_statement" => {
                 let mut current = node;
                 loop {
-                    self.each(current.child_by_field_name("condition"), next);
+                    self.each(current.child_by_field_name("condition"), next - 1);
                     self.each(current.child_by_field_name("consequence"), next);
                     match current.child_by_field_name("alternative") {
                         Some(other) if other.kind() == "if_statement" => {
@@ -326,21 +326,35 @@ impl<'f> Body<'f> {
             }
             // A `for` header's initializers and updates, a `catch` parameter and a `try` resource are not statements of the body.
             "for_statement" => {
-                self.each(node.child_by_field_name("condition"), next);
+                self.read_aside(node.child_by_field_name("init"), next - 1);
+                self.read_aside(node.child_by_field_name("update"), next - 1);
+                self.each(node.child_by_field_name("condition"), next - 1);
                 self.each(node.child_by_field_name("body"), next);
             }
             "catch_clause" => self.each(node.child_by_field_name("body"), next),
             "try_with_resources_statement" => {
-                for part in children(node).into_iter().filter(|part| part.kind() != "resource_specification") {
-                    self.walk(part, next);
+                for part in children(node) {
+                    if part.kind() == "resource_specification" {
+                        self.read_aside(Some(part), next);
+                    } else {
+                        self.walk(part, next);
+                    }
                 }
             }
             _ => {
+                let header = is_control(node).then(|| node.child_by_field_name("condition").or_else(|| node.child_by_field_name("value"))).flatten();
                 for part in children(node) {
-                    self.walk(part, next);
+                    self.walk(part, if Some(part) == header { next - 1 } else { next });
                 }
             }
         }
+    }
+
+    /// Read for its list callbacks only: what stands here is not a statement of the body.
+    fn read_aside(&mut self, node: Option<Node>, depth: u64) {
+        let statements = self.statements;
+        self.each(node, depth);
+        self.statements = statements;
     }
 
     fn each(&mut self, node: Option<Node>, depth: u64) {

@@ -128,3 +128,42 @@ class Case {
         }
     }
 }
+## a callback in a loop header
+package shop;
+
+class Case {
+    void send(List<String> names, boolean ready) {
+        if (ready) {
+            ship(names);
+        }
+        for (String s : names.stream().filter(x -> { if (x.isEmpty()) { return false; } return true; }).toList()) {
+            ship(names);
+        }
+    }
+}
+## a callback in a condition
+package shop;
+
+class Case {
+    void send(List<String> names, boolean ready) {
+        if (ready) {
+            ship(names);
+        }
+        if (names.stream().anyMatch(x -> { if (x.isEmpty()) { return false; } return true; })) {
+            ship(names);
+        }
+    }
+}
+## a callback in a while condition
+package shop;
+
+class Case {
+    void send(List<String> names, boolean ready) {
+        if (ready) {
+            ship(names);
+        }
+        while (names.removeIf(x -> { if (x.isEmpty()) { return false; } return true; })) {
+            ship(names);
+        }
+    }
+}

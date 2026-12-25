@@ -5,7 +5,7 @@ use crate::engine::CONTROL_NESTING_LIMIT;
 use super::{ClassEntry, FunctionEntry};
 use oxc_ast::AstKind;
 use oxc_ast::ast::*;
-use oxc_span::GetSpan;
+use oxc_span::{GetSpan, Span};
 use std::collections::HashMap;
 
 fn is_control(kind: AstKind) -> bool {
@@ -25,6 +25,25 @@ fn is_control(kind: AstKind) -> bool {
 fn is_else_if(shape: &Shape, index: u32) -> bool {
     match (shape.kind(index), shape.parent_kind(index)) {
         (AstKind::IfStatement(inner), Some(AstKind::IfStatement(outer))) => outer.alternate.as_ref().is_some_and(|alternate| alternate.span() == inner.span),
+        _ => false,
+    }
+}
+
+/// A condition, loop header or switch subject runs before or beside the body, so it opens no level there.
+fn is_header(shape: &Shape, parent: u32, child: u32) -> bool {
+    let is = |span: Span| shape.tree.is_span(child, span);
+    match shape.kind(parent) {
+        AstKind::IfStatement(statement) => is(statement.test.span()),
+        AstKind::WhileStatement(statement) => is(statement.test.span()),
+        AstKind::DoWhileStatement(statement) => is(statement.test.span()),
+        AstKind::SwitchStatement(statement) => is(statement.discriminant.span()),
+        AstKind::ForOfStatement(statement) => is(statement.right.span()) || is(statement.left.span()),
+        AstKind::ForInStatement(statement) => is(statement.right.span()) || is(statement.left.span()),
+        AstKind::ForStatement(statement) => {
+            statement.init.as_ref().is_some_and(|init| is(init.span()))
+                || statement.test.as_ref().is_some_and(|test| is(test.span()))
+                || statement.update.as_ref().is_some_and(|update| is(update.span()))
+        }
         _ => false,
     }
 }
@@ -86,13 +105,14 @@ struct Body {
 
 fn measure(shape: &Shape, index: u32, depth: u32, body: &mut Body) {
     for child in shape.tree.children(index) {
+        let at = if is_header(shape, index, child) { depth - 1 } else { depth };
         if shape.function_like(child) {
             if callbacks::is_list_callback(shape, child) {
-                body.nesting = body.nesting.max(joined(shape, child, depth));
+                body.nesting = body.nesting.max(joined(shape, child, at));
             }
             continue;
         }
-        let inside = if is_control(shape.kind(child)) && !is_else_if(shape, child) { depth + 1 } else { depth };
+        let inside = if is_control(shape.kind(child)) && !is_else_if(shape, child) { at + 1 } else { at };
         body.own = body.own.max(inside);
         body.nesting = body.nesting.max(inside);
         body.statements += u32::from(is_statement(shape, child));
@@ -113,9 +133,21 @@ fn joined(shape: &Shape, callback: u32, depth: u32) -> u32 {
 
 /// A list callback inside a function is judged with that function, unless its own statements are over the limit.
 fn judged_nesting(shape: &Shape, unit: u32, body: &Body) -> u32 {
-    let enclosed = || std::iter::successors(shape.tree.parent(unit), |at| shape.tree.parent(*at)).any(|at| shape.function_like(at));
+    let enclosed = || in_a_body(shape, unit);
     let absorbed = body.own <= CONTROL_NESTING_LIMIT && callbacks::is_list_callback(shape, unit) && enclosed();
     if absorbed { body.own } else { body.nesting }
+}
+
+/// Whether the nearest function around the unit reads it with its body. One in a parameter default is read by none.
+fn in_a_body(shape: &Shape, unit: u32) -> bool {
+    let mut below = unit;
+    while let Some(above) = shape.tree.parent(below) {
+        if shape.function_like(above) {
+            return shape.body(above) == Some(below);
+        }
+        below = above;
+    }
+    false
 }
 
 fn body_metrics(shape: &Shape, unit: u32) -> Body {

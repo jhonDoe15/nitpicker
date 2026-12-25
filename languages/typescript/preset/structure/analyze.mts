@@ -20,6 +20,7 @@ import {
 } from './units/function-units.mts';
 import type { FunctionLike } from './units/function-unit-types.mts';
 import { isListCallback, signatureFixes } from './units/callbacks.mts';
+import { headerParts, isControlNode, isElseIf } from './sources/control-nodes.mts';
 import { FUNCTION_STRUCTURE_LIMITS } from '../../../../shared/policy.mts';
 import type {
   AnalysisClass,
@@ -61,23 +62,6 @@ function location(
   return { start, end, lines: end - start + 1 };
 }
 
-function isControlNode(node: TypeScript.Node): boolean {
-  return (
-    ts.isIfStatement(node) ||
-    ts.isForStatement(node) ||
-    ts.isForInStatement(node) ||
-    ts.isForOfStatement(node) ||
-    ts.isWhileStatement(node) ||
-    ts.isDoStatement(node) ||
-    ts.isSwitchStatement(node) ||
-    ts.isCatchClause(node)
-  );
-}
-
-function isElseIf(node: TypeScript.Node, parent: TypeScript.Node): boolean {
-  return ts.isIfStatement(node) && ts.isIfStatement(parent) && parent.elseStatement === node;
-}
-
 type BodyMetrics = FunctionMetrics & { readonly ownNesting: number };
 
 function functionBodyMetrics(functionNode: FunctionLike): BodyMetrics {
@@ -93,7 +77,12 @@ function functionBodyMetrics(functionNode: FunctionLike): BodyMetrics {
       return [];
     }
     const nextDepth = opensLevel(node, parent) ? depth + 1 : depth;
-    return syntaxChildren(node).map((child) => ({ node: child, depth: nextDepth, parent: node }));
+    const headers = headerParts(node);
+    return syntaxChildren(node).map((child) => ({
+      node: child,
+      depth: headers.includes(child) ? nextDepth - 1 : nextDepth,
+      parent: node,
+    }));
   }
   if (functionNode.body === undefined) {
     return { statements, ownNesting, maxControlNesting: ownNesting };
@@ -129,10 +118,12 @@ function parentsOf(node: TypeScript.Node): TypeScript.Node[] {
 }
 
 function isEnclosed(unit: TypeScript.Node): boolean {
-  for (const node of depthFirst(unit, parentsOf)) {
-    if (node !== unit && isFunctionLike(node)) {
-      return true;
+  let below = unit;
+  for (const above of depthFirst(unit, parentsOf)) {
+    if (above !== unit && isFunctionLike(above)) {
+      return above.body === below;
     }
+    below = above;
   }
   return false;
 }

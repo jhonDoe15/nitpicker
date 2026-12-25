@@ -14,3 +14,44 @@
     console.log(value);
   }
 });
+## loop-header-callback.ts
+export function run(items) {
+  for (const each of items.filter((x) => { if (x) { return false; } return true; })) {
+    send(each);
+  }
+}
+## if-condition-callback.ts
+export function run(items) {
+  if (items.some((x) => { if (x) { return false; } return true; })) {
+    send(items);
+  }
+}
+## while-condition-callback.ts
+export function run(items) {
+  while (items["some"]((x) => { if (x) { return false; } return true; })) {
+    send(items);
+  }
+}
+## switch-subject-callback.ts
+export function run(items) {
+  switch (items.map((x) => { if (x) { return 1; } return 2; })[0]) {
+    default: send(items);
+  }
+}
+## element-access-callback.ts
+export function run(items, ready) { // reported 4
+  if (ready) {
+    items['forEach']((x) => {
+      if (x) {
+        send(x);
+      }
+    });
+    if (items) {
+      items['forEach']((x) => {
+        if (x) {
+          send(x);
+        }
+      });
+    }
+  }
+}

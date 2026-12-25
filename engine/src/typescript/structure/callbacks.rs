@@ -109,6 +109,13 @@ struct Surroundings<'a> {
     checked: Vec<&'a TSType<'a>>,
 }
 
+impl<'a> Surroundings<'a> {
+    /// A variable or property with no type on it takes one from nowhere: its author owns the list.
+    fn typed(self) -> Option<Self> {
+        (self.declared.is_some() || !self.checked.is_empty()).then_some(self)
+    }
+}
+
 fn surroundings<'a>(shape: &Shape<'_, 'a>, index: u32) -> Option<Surroundings<'a>> {
     let mut found = Surroundings::default();
     match shape.kind(index) {
@@ -137,10 +144,14 @@ fn surroundings<'a>(shape: &Shape<'_, 'a>, index: u32) -> Option<Surroundings<'a
             if matches!(shape.parent_kind(parent), Some(AstKind::JSXAttribute(_) | AstKind::JSXElement(_) | AstKind::JSXFragment(_))) => {}
         AstKind::VariableDeclarator(declarator) => {
             found.declared = declarator.type_annotation.as_ref().map(|written| &written.type_annotation);
+            return found.typed();
         }
         AstKind::PropertyDefinition(property) if property.value.as_ref().is_some_and(|value| is_top(value.span())) => {
             found.declared = property.type_annotation.as_ref().map(|written| &written.type_annotation);
+            return found.typed();
         }
+        AstKind::ArrayExpression(_) if matches!(shape.parent_kind(parent), Some(AstKind::CallExpression(_) | AstKind::NewExpression(_))) => {}
+        AstKind::ExportDefaultDeclaration(_) if !found.checked.is_empty() => {}
         _ => return None,
     }
     Some(found)

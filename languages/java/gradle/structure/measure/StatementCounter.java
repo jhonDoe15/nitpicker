@@ -3,13 +3,18 @@ package nitpicker.structure.measure;
 import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.CatchTree;
 import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.DoWhileLoopTree;
+import com.sun.source.tree.EnhancedForLoopTree;
 import com.sun.source.tree.ForLoopTree;
 import com.sun.source.tree.IfTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.StatementTree;
+import com.sun.source.tree.SwitchExpressionTree;
+import com.sun.source.tree.SwitchTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TryTree;
+import com.sun.source.tree.WhileLoopTree;
 import com.sun.source.util.TreeScanner;
 
 final class StatementCounter extends TreeScanner<Void, Integer> {
@@ -61,12 +66,12 @@ final class StatementCounter extends TreeScanner<Void, Integer> {
   @Override
   public Void visitIf(IfTree tree, Integer depth) {
     IfTree branch = tree;
-    scan(branch.getCondition(), depth);
+    scan(branch.getCondition(), depth - 1);
     scan(branch.getThenStatement(), depth);
     while (branch.getElseStatement() instanceof IfTree chained) {
       statements += 1;
       branch = chained;
-      scan(branch.getCondition(), depth);
+      scan(branch.getCondition(), depth - 1);
       scan(branch.getThenStatement(), depth);
     }
     return scan(branch.getElseStatement(), depth);
@@ -74,8 +79,41 @@ final class StatementCounter extends TreeScanner<Void, Integer> {
 
   @Override
   public Void visitForLoop(ForLoopTree tree, Integer depth) {
-    scan(tree.getCondition(), depth);
+    readAside(tree.getInitializer(), depth - 1);
+    readAside(tree.getUpdate(), depth - 1);
+    scan(tree.getCondition(), depth - 1);
     return scan(tree.getStatement(), depth);
+  }
+
+  @Override
+  public Void visitEnhancedForLoop(EnhancedForLoopTree tree, Integer depth) {
+    scan(tree.getVariable(), depth);
+    scan(tree.getExpression(), depth - 1);
+    return scan(tree.getStatement(), depth);
+  }
+
+  @Override
+  public Void visitWhileLoop(WhileLoopTree tree, Integer depth) {
+    scan(tree.getCondition(), depth - 1);
+    return scan(tree.getStatement(), depth);
+  }
+
+  @Override
+  public Void visitDoWhileLoop(DoWhileLoopTree tree, Integer depth) {
+    scan(tree.getStatement(), depth);
+    return scan(tree.getCondition(), depth - 1);
+  }
+
+  @Override
+  public Void visitSwitch(SwitchTree tree, Integer depth) {
+    scan(tree.getExpression(), depth - 1);
+    return scan(tree.getCases(), depth);
+  }
+
+  @Override
+  public Void visitSwitchExpression(SwitchExpressionTree tree, Integer depth) {
+    scan(tree.getExpression(), depth - 1);
+    return scan(tree.getCases(), depth);
   }
 
   @Override
@@ -85,9 +123,16 @@ final class StatementCounter extends TreeScanner<Void, Integer> {
 
   @Override
   public Void visitTry(TryTree tree, Integer depth) {
+    readAside(tree.getResources(), depth);
     scan(tree.getBlock(), depth);
     scan(tree.getCatches(), depth);
     return scan(tree.getFinallyBlock(), depth);
+  }
+
+  private void readAside(Iterable<? extends Tree> trees, int depth) {
+    int counted = statements;
+    scan(trees, depth);
+    statements = counted;
   }
 
   private static int joinedNesting(LambdaExpressionTree lambda) {
