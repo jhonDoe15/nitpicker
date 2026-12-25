@@ -119,9 +119,10 @@ impl Parser {
                     break;
                 }
                 if self.arena[id].kind != "dots" {
-                    range.insert(0, self.arena[id].value.clone());
+                    range.push(self.arena[id].value.clone());
                 }
             }
+            range.reverse();
             output = expand_range(range)?;
             self.backtrack = true;
         }

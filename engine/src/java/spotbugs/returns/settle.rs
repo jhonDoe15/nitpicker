@@ -214,7 +214,7 @@ impl Judge<'_> {
             .iter()
             .find(|method| method.name == *name && super::jdk::parameters(&method.parameters) == key.2);
         let Some(method) = method else { return false };
-        if method.is_static || method.is_private || name == "<init>" {
+        if method.is_static || method.is_private {
             return self.direct(key);
         }
         if self.implements_jdk(key) || (method.is_abstract && !method.throws.is_empty()) {

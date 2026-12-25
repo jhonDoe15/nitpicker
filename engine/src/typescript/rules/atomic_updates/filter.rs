@@ -116,14 +116,15 @@ fn pattern_keys(identifier: Node) -> Vec<String> {
                 } else {
                     parent.node("key").map(property_name).unwrap_or_default()
                 };
-                keys.insert(0, key);
+                keys.push(key);
             }
-            "ArrayPattern" => keys.insert(0, ANY_KEY.to_string()),
+            "ArrayPattern" => keys.push(ANY_KEY.to_string()),
             "AssignmentPattern" | "ObjectPattern" => {}
             _ => return Vec::new(),
         }
         child = parent;
     }
+    keys.reverse();
     keys
 }
 

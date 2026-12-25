@@ -171,11 +171,14 @@ fn shape_root<'v>(tree: &Tree<'v>, expression: Option<T<'v>>) -> Option<(Option<
             _ => ShapeStep::default(),
         };
         if let Some(operation) = step.operation {
-            operations.insert(0, operation);
+            operations.push(operation);
         }
         match step.next {
             Some(next) => pending.push(Some(next)),
-            None => return step.shape.map(|shape| (Some(shape), operations)),
+            None => {
+                operations.reverse();
+                return step.shape.map(|shape| (Some(shape), operations));
+            }
         }
     }
     None

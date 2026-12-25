@@ -141,11 +141,9 @@ fn check_description(context: &Context, actual: Node) -> Option<String> {
         if !arguments(invocation).is_empty() {
             return None;
         }
-        names.insert(
-            0,
-            format!("{}()", context.text(invocation.child_by_field_name("name")?)),
-        );
+        names.push(format!("{}()", context.text(invocation.child_by_field_name("name")?)));
         if is_actual_method(context, expression) || refers_to_field_named_actual(context, expression) {
+            names.reverse();
             return Some(format!("\"{}\"", names.join(".")));
         }
         if expression.kind() != "method_invocation" {

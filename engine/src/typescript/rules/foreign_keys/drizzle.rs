@@ -102,12 +102,13 @@ fn chain_of(expression: Option<Node>) -> Vec<Node> {
     let mut calls = Vec::new();
     let mut next = expression;
     while let Some(node) = next.filter(|node| node.is("CallExpression")) {
-        calls.insert(0, node);
+        calls.push(node);
         next = node
             .node("callee")
             .filter(|callee| callee.is("MemberExpression"))
             .and_then(|callee| callee.node("object"));
     }
+    calls.reverse();
     calls
 }
 

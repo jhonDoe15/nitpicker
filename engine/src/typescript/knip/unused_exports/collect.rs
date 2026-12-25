@@ -1296,9 +1296,10 @@ impl<'a> Visit<'a> for Collector<'_> {
         let mut parts = vec![it.right.name.to_string()];
         let mut left = &it.left;
         while let TSTypeName::QualifiedName(inner) = left {
-            parts.insert(0, inner.right.name.to_string());
+            parts.push(inner.right.name.to_string());
             left = &inner.left;
         }
+        parts.reverse();
         if let TSTypeName::IdentifierReference(root) = left
             && !self.is_shadowed(root.name.as_str(), root.span.start)
         {

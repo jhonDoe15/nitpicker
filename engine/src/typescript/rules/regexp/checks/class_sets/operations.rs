@@ -40,10 +40,11 @@ fn operands(run: &Run, expression: Id) -> Vec<Id> {
     let mut found = Vec::new();
     let mut operand = expression;
     while run.pattern.node(operand).kind == Kind::ClassIntersection {
-        found.insert(0, run.pattern.children(operand)[1]);
+        found.push(run.pattern.children(operand)[1]);
         operand = run.pattern.children(operand)[0];
     }
-    found.insert(0, operand);
+    found.push(operand);
+    found.reverse();
     found
 }
 

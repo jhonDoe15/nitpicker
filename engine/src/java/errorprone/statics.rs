@@ -135,9 +135,9 @@ pub(super) fn qualify_class(context: &Context, at: Node, class: &str, imports: &
     let Some(packages) = top.map(|count| count - 1) else {
         return class.to_string();
     };
-    let mut names: Vec<String> = Vec::new();
+    let mut start = packages;
     for end in (packages + 1..=parts.len()).rev() {
-        names.insert(0, parts[end - 1].to_string());
+        start = end - 1;
         let found = find_ident(context, at, parts[end - 1]);
         if matches!(&found, Ident::Class(full) if *full == parts[..end].join(".")) {
             break;
@@ -145,13 +145,12 @@ pub(super) fn qualify_class(context: &Context, at: Node, class: &str, imports: &
         if end == packages + 1 {
             match found {
                 Ident::Nothing => *imports = true,
-                _ if packages > 0 => names.insert(0, parts[..packages].join(".")),
-                _ => {}
+                _ => start = 0,
             }
             break;
         }
     }
-    names.join(".")
+    parts[start..].join(".")
 }
 
 const STATEMENTS: &[&str] = &[

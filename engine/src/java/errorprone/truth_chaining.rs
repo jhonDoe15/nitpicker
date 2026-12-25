@@ -80,11 +80,9 @@ fn check_description(context: &Context, actual: Node) -> Option<String> {
         if !arguments(invocation).is_empty() {
             return None;
         }
-        parts.insert(
-            0,
-            format!("{}()", context.text(invocation.child_by_field_name("name")?)),
-        );
+        parts.push(format!("{}()", context.text(invocation.child_by_field_name("name")?)));
         if is_actual_method(context, object) || refers_to_actual_field(context, object) {
+            parts.reverse();
             return Some(format!("\"{}\"", parts.join(".")));
         }
         invocation = object;

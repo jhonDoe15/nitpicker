@@ -153,11 +153,12 @@ fn chain_of_pipes(outer: Node) -> Vec<Node> {
     while index < receivers.len() {
         let receiver = receivers[index];
         if is_pipe(receiver) {
-            pipes.insert(0, receiver);
+            pipes.push(receiver);
             receivers.extend(pipe_receiver(receiver).map(unwrapped));
         }
         index += 1;
     }
+    pipes.reverse();
     pipes
 }
 

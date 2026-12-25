@@ -72,8 +72,9 @@ pub fn chain_steps(node: Node) -> ChainShape {
     let mut current = unwrapped(node);
     while let Some(step) = step_of(current) {
         current = step.object;
-        steps.insert(0, step);
+        steps.push(step);
     }
+    steps.reverse();
     ChainShape { root: current, steps }
 }
 
