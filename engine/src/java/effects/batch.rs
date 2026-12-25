@@ -35,10 +35,23 @@ impl<'a> Batching<'a> {
         let filled = |found: &Loop| {
             let slots = identity.slots.items().iter();
             slots.clone().any(|slot| {
-                self.declared_before(flow, *slot, found, &identity) && self.filled_in(flow, &origins, *slot, found)
+                self.declared_before(flow, *slot, found, &identity)
+                    && self.filled_in(flow, &origins, *slot, found)
+                    && !self.sent_while_rebuilt(flow, index, *slot, found)
             })
         };
         self.around(flow, index).iter().any(filled)
+    }
+
+    /// Whether each pass of an outer loop makes the list anew and every pass of the loop that fills it sends it:
+    /// `for part { ids = new ArrayList(); for item : part { ids.add(item); query(ids); } }` runs once per item.
+    fn sent_while_rebuilt(&self, flow: &MethodFlow, call: usize, slot: u32, found: &Loop) -> bool {
+        let outer = self.around(flow, call).into_iter().filter(|outer| outer.start < found.start);
+        let rebuilt = outer.filter(|outer| outer.end >= found.end).any(|outer| {
+            (outer.start..found.start).any(|at| flow.is(at, ASTORE) && flow.var(at) == Some(slot))
+        });
+        let skips = |at: usize| flow.jump(at).is_some_and(|target| target > call && target <= found.end);
+        rebuilt && !(found.start..call).any(|at| !flow.is(at, GOTO) && skips(at))
     }
 
     fn around(&self, flow: &MethodFlow, index: usize) -> Vec<Loop> {

@@ -14,7 +14,8 @@ rules of a module to the engine and leaves PMD the rules it implements in Java (
 - `src/engine/`: language-neutral part (file walk, parallel run, findings, token duplicates). `engine::Options`
   holds what every language reads (encoding, test-only, the request); a language's own settings sit in
   `Options::language`, parsed and read back by that language (Java's in `src/java/settings.rs`). `tree/` is the
-  syntax tree of the Java and Rust checks (see "Speed rules for engine code").
+  syntax tree of the Java and Rust checks, `memory/` the memory functions of the Linux binaries (see "Speed rules
+  for engine code").
 - `src/near/`: the near-duplicate search, and the units every language hands it (`src/near/units/`, see
   "Near-duplicate units").
 - `src/java/`: Java checks on the syntax tree (a set of Checkstyle checks, facts, metrics).
@@ -327,8 +328,12 @@ line, the symbol, and the values its message names. They are empty when any modu
 (`unread_settings/`, #5052) is the first: `shapes/` follows `@ConfigurationProperties` types to their fields and keys,
 `escapes/` finds the types whose objects are handed on whole, with the frames of the effects analysis over every class
 that handles one, and `names.rs` the keys that code or resources spell out. `coupling/unused-method` (`unused_methods/`,
-#5004) lists the methods without a use: `framework.rs` holds what may call a method without naming it and `place.rs`
-finds its line; Node then drops the ones that other project files name. To add a rule, append its rows in
+#5004) lists the methods without a use: `framework.rs` holds what may call a method without naming it, `place.rs`
+finds its line, and `circles.rs` the methods that only call each other. A call written in the source counts unless the
+class files show that it means another method. Rows of one circle share a `circle`, the name of one of its methods; the
+report's `sources` lists the source files behind the class files, whose calls Node need not look up by name. Node then drops the ones that other project files name. `coupling/unread-parameter`
+(`unread_parameters/`, #6213) reads the class files of every implementation of a method again (`bodies.rs`) and lists the
+parameters none of them loads. To add a rule, append its rows in
 `report.rs` and its message in `languages/java/builds/build-index/rows/`.
 
 One request per module, `<id>.index-module.json`:
@@ -954,6 +959,13 @@ requests so far.
   empty node, such as the `;` the grammar adds in `return 1 }`, although it is among the children. The engine's node
   gives it. No valid file compared so far showed a difference.
 - `tests/spotbugs_deep_nesting.rs` guards the time of a method with a 3,000-branch `else if` chain.
+- Measure the binary that ships. On Linux that is the musl build (`cargo build --profile dist --target
+  x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating, copying and comparing small blocks.
+  `src/engine/memory/` replaces those functions there: `compare.rs` and `copy.rs` work in blocks of 16 and 32 bytes
+  whose last one overlaps the one before, and mimalloc's `override` feature gives the parser library's C code the engine's allocator.
+  `memcpy` is replaced on x86-64 only, because musl has a fast one for arm64. The empty `asm!` in the copy loops keeps
+  the compiler from turning a loop into a call of the function it is part of. `engine-binaries.yml`, which runs for a
+  release or by hand, checks that the linked binary uses the replacements.
 
 ## Context facts for XPath rules
 
@@ -1307,8 +1319,12 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
   condition, `biased;` is not a branch, and a `select!` that does not read as branches counts as any macro. `test` is set inside `#[cfg(test)]` modules
   and files (`#![cfg(test)]`), under conditions that need `test` (`cfg(all(test, ..))`), on `#[test]` and
   `#[<runtime>::test]` functions, and, in `rust-structure`, in the files of a module that a `#[cfg(test)] mod
-name;` (or one with `#[path]`) declares at the top of a listed file; a declaration inside an inline `mod { }`,
-  or in a file not listed, is not followed. Functions in a `const` initializer or inside an item macro
+  name;` (or one with `#[path]`) declares in a listed file, also inside an inline `mod { }`. A file that production
+  code uses is never one of them: a crate root (a test target aside), and a file that a listed
+  file outside test code reads with `include!("..")` or declares without the attribute: by name, by any `#[path]`,
+  by a path in `cfg_attr`, or through a macro of a listed file that is handed the name. Not followed:
+  an `include!` with a path from `concat!`, and a macro that is defined elsewhere, called by another macro or handed the
+  whole declaration as tokens. Functions in a `const` initializer or inside an item macro
   (`cfg_if! { .. }`) are not reported, and a file the grammar cannot read is unparsed.
   `tests/fixtures/rust/expected-structure.json` holds the hand-checked answers.
 - `rust-reuse`: one JSON line per file with `nearDuplicateUnits` shaped like the TypeScript units (`function`,

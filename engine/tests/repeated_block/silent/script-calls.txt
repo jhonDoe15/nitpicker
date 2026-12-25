@@ -1,0 +1,51 @@
+=== hooks_are_setup
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const { revalidate } = useRevalidator();
+  const [open, setOpen] = useState(false);
+=== a_guard_that_only_throws
+  if (!data || !page.rows || !store.team || !store.team.members) {
+    throw new Error('A page with a team is required');
+  }
+=== a_log_line
+  console.info('read', data.rows.length > 0, page.rows.length, store.team.members.length, store.open.length, 1);
+=== a_log_line_under_a_condition
+  if (page.verbose && data.rows.length > 0) {
+    console.debug('read', data.rows.length, page.rows.length, store.team.members.length);
+  }
+=== a_message_with_fixed_texts
+  notify({
+    type: 'error',
+    title: page.t('orders.failed'),
+    message: page.t('orders.retry'),
+    duration: 5000,
+    closable: true,
+  });
+=== a_message_that_picks_its_text
+  notify.error(`Failed to save ${data.name}${data.detail ? `: ${data.detail}` : ''}`, { time: page.time ?? 5000 });
+=== a_request_that_only_fills_in_values
+  const answer = await store.fetch(page.url, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${data.token}`, Accept: 'application/json' },
+  });
+=== several_statements_that_only_pass_values_on
+  store.setName(data.name);
+  store.setPage(page.number + 1);
+  store.setOwner(data.owner.id);
+  store.setTeam(data.team.id);
+=== a_handler_that_only_passes_values_on
+  const submit = (event) => {
+    event.preventDefault();
+    store.save({ name: data.name, page: page.number, owner: data.owner });
+  };
+=== columns_of_a_table
+  data.uuid('id').primary().defaultTo(page.uuid());
+  data.integer('position').notNullable();
+=== two_calls_are_not_three
+  void store.reset({ key: [page.orders, page.people, page.rooms] });
+  void store.reset({ key: [page.totals, page.teams, page.archive] });
+=== a_negative_number_is_no_operator
+  const shown = store.slice(data.rows, -10, -1).concat(page.first, page.second, page.third, page.fourth);
+=== a_short_expression_is_a_coincidence
+  const x = (data.left + data.right) / 2;
+  const y = page.top + 1;

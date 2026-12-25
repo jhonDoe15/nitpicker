@@ -140,13 +140,54 @@ return
         message="Use a deadline: mono.block(Duration.ofSeconds(30)), and likewise blockOptional(Duration), blockFirst(Duration) and blockLast(Duration), or keep the code reactive and let the caller subscribe. This call waits for the publisher with no limit, so a publisher that never completes (a stuck connection, a lost signal) hangs this thread for good. An exception fits only code whose purpose is to wait for the publisher, such as the main method of a command.">
     <priority>3</priority>
     <properties><property name="xpath"><value><![CDATA[
-//MethodCall[@MethodName = ('block', 'blockOptional', 'blockFirst', 'blockLast')][ArgumentList[@Size = 0]]
+let $spine := function($value) {
+      $value/descendant-or-self::*[not(ancestor-or-self::*[ancestor::* intersect $value]
+        [self::ArgumentList or exists(preceding-sibling::*)])]
+    },
+    $steps := function($value) {
+      let $own := $spine($value),
+          $name := $own/self::VariableAccess/@Name,
+          $body := $value/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1],
+          $declared := $body//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name]
+      return ($own/self::MethodCall,
+        if (count($declared) = 1 and empty($body//AssignmentExpression/*[1][self::VariableAccess[@Name = $name]]))
+        then $spine($declared/*[2])/self::MethodCall else ())
+    },
+    $limit := function($step) {
+      $step[@MethodName = 'timeout'][ArgumentList/*[1][pmd-java:typeIs('java.time.Duration')]]
+        [ArgumentList/@Size = 1 or ArgumentList/*[2][pmd-java:typeIs('reactor.core.scheduler.Scheduler')]]
+    },
+    $startsMore := function($step) {
+      $step/@MethodName = ('flatMap', 'flatMapMany', 'flatMapSequential', 'flatMapDelayError', 'concatMap',
+          'concatMapDelayError', 'switchMap', 'zipWith', 'zipWhen', 'mergeWith', 'concatWith', 'startWith',
+          'delayElement', 'delayElements', 'delaySequence', 'delaySubscription', 'delayUntil', 'expand', 'expandDeep',
+          'thenMany', 'thenEmpty', 'and', 'as', 'transform', 'transformDeferred')
+        or $step/@MethodName = ('then', 'or') and $step/ArgumentList/@Size > 0
+        or $step/@MethodName = ('repeat', 'retry') and $step/ArgumentList/@Size = 0
+    },
+    $limitedHere := function($value) {
+      let $steps := $steps($value)
+      return exists($steps[exists($limit(.))]) and (
+        let $last := (for $at in 1 to count($steps) return $at[exists($limit($steps[$at]))])[1]
+        return empty($steps[position() < $last][$startsMore(.)]))
+    },
+    $limited := function($value) {
+      $limitedHere($value) or (
+        let $call := $spine($value)/self::MethodCall[*[1][self::ArgumentList or self::ThisExpression]],
+            $results := $call/ancestor::ClassBody[1]/MethodDeclaration[@Name = $call/@MethodName]
+              [FormalParameters/@Size = $call/ArgumentList/@Size]
+              //ReturnStatement[ancestor::*[self::LambdaExpression or self::MethodDeclaration][1][self::MethodDeclaration]]/*[1]
+        return count($results) = 1 to 20 and empty($steps($value)[$startsMore(.)])
+          and (every $result in $results satisfies $limitedHere($result)))
+    }
+return //MethodCall[@MethodName = ('block', 'blockOptional', 'blockFirst', 'blockLast')][ArgumentList[@Size = 0]]
   [*[1][pmd-java:typeIs('reactor.core.publisher.Mono') or pmd-java:typeIs('reactor.core.publisher.Flux')]]
   [let $enclosing := ancestor::*[self::LambdaExpression or self::MethodDeclaration or self::ClassBody][1]
    return not($enclosing[self::MethodDeclaration][ClassType[pmd-java:typeIs('reactor.core.publisher.Mono')
               or pmd-java:typeIs('reactor.core.publisher.Flux') or pmd-java:typeIs('org.reactivestreams.Publisher')]])
      and not($enclosing[self::LambdaExpression][parent::ArgumentList/parent::MethodCall/*[1][not(self::TypeExpression)]
               [pmd-java:typeIs('reactor.core.publisher.Mono') or pmd-java:typeIs('reactor.core.publisher.Flux')]])]
+  [not($limited(*[1]))]
 ]]></value></property></properties>
   </rule>
 

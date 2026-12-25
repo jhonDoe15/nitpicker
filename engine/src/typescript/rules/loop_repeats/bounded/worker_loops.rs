@@ -6,6 +6,7 @@ use crate::typescript::rules::loop_repeats::chains::{chain_start, inputs_so_far,
 use crate::typescript::rules::loop_repeats::names::{
     callee_name, descendants, is_consuming_call, is_tested_loop, never,
 };
+use crate::typescript::rules::loop_repeats::paging::is_open_loop;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::typed::types::Types;
 use std::cell::RefCell;
@@ -93,6 +94,27 @@ fn tests_only_stop_flags(test: Node) -> bool {
     true
 }
 
+fn leaves(statement: Node) -> bool {
+    let last = if statement.is("BlockStatement") { statement.nodes("body").last().copied() } else { Some(statement) };
+    last.is_some_and(|last| matches!(last.kind(), "ReturnStatement" | "BreakStatement" | "ThrowStatement"))
+}
+
+fn stops_from_body(lp: Node) -> bool {
+    let body = lp.node("body").filter(|body| body.is("BlockStatement"));
+    body.is_some_and(|body| {
+        body.nodes("body").into_iter().any(|statement| {
+            statement.is("IfStatement")
+                && statement.node("alternate").is_none()
+                && statement.node("consequent").is_some_and(leaves)
+                && statement.node("test").is_some_and(tests_only_stop_flags)
+        })
+    })
+}
+
+fn ends_on_stop(lp: Node) -> bool {
+    if is_open_loop(lp) { stops_from_body(lp) } else { lp.node("test").is_some_and(tests_only_stop_flags) }
+}
+
 fn takes_next(node: Node) -> bool {
     let verb = |callee: Node| {
         words_of(&callee_name(Some(callee))).first().is_some_and(|word| TAKING_VERBS.contains(&word.as_str()))
@@ -114,7 +136,7 @@ fn takes_something_new(types: &RefCell<Types>, call: Node, lp: Node) -> Option<b
 /// `isWorkerCall`; `None` when the compiler refused.
 pub fn is_worker_call(types: &RefCell<Types>, call: Node, lp: Option<Node>) -> Option<bool> {
     let Some(lp) = lp.filter(|lp| is_tested_loop(Some(*lp))) else { return Some(false) };
-    if !lp.node("test").is_some_and(tests_only_stop_flags) {
+    if !ends_on_stop(lp) {
         return Some(false);
     }
     Some(!takes_something_new(types, call, lp)?)

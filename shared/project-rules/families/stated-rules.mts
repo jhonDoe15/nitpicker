@@ -12,6 +12,7 @@ export const STATED_RULE_IDS = {
   libraryCopy: 'library-copy',
   repeatedConversion: 'repeated-conversion',
   repeatedHookLogic: 'repeated-hook-logic',
+  repeatedBlock: 'repeated-block',
   unreadSetting: 'unread-setting',
 };
 
@@ -62,6 +63,11 @@ const RULES: Readonly<Record<keyof typeof STATED_RULE_IDS, StatedRule>> = {
     limit:
       'report-only: state, refs, handlers and effects of a top-level React component or custom hook that are linked by data flow and written again in the same package, in a file that imports React or Preact hooks: equal token for token once their own names are set aside, in any order of the statements other than effects, while props and other values from the component may differ; a group has 30 tokens or more, state or a ref, and an effect or a handler of two or more statements (not only calls of its own setters) or a `try`; left alone are a group that renders JSX, writes anything outside itself, needs a value computed from its own state or declared after an early return, has effects with another effect or hook call between them or uses a name declared at the top of one of the files, a group split across packages, and tests and stories',
     languages: SCRIPTS,
+  },
+  repeatedBlock: {
+    limit:
+      'report-only: one to four whole statements inside a function, of 28 tokens or more, with the same tokens in three or more production files of one package, when they hold logic of their own (an operator, a condition, a loop, a template with a value, an index, a `try`; in Java also a lambda, in TypeScript and JavaScript also three calls or functions) and fit one function: at most one result, no `return` on one way only, no `break`, `continue` or `yield` of the code around them, and statements that belong together; silent for a block that starts or ends with setup (a declaration that only calls a hook or reads a name, a log call, an `if` that checks a log level, a guard that only leaves, a last `return` of names), that only passes values on, that names something with another import, another written type (Java) or a declaration of its own in each file, that uses `this` or `super`, in TypeScript and JavaScript also `arguments`, `__dirname`, `__filename`, `import.meta` or a relative `import()` or `require()`, that is one element, that stands in a copy `duplicate-clone` reports or where `repeated-hook-logic` reports it, for `equals`, `hashCode` and `toString`, and for tests, stories, examples, migrations, generated and minified files',
+    languages: [...SCRIPTS, ...JAVA],
   },
   conflictingDefault: {
     limit:

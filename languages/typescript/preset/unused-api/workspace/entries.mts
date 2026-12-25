@@ -5,6 +5,7 @@ import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import { depthFirst } from './entry-views.mts';
 import { codeExtensionNames, toPosix } from '../../layout.mts';
 import { literalPrefix } from '../../../../../shared/paths/glob.mts';
+import { matchesPathGlob } from '../../../../../shared/paths/path-glob/path-glob.mts';
 
 const MANIFEST_ENTRY_FIELDS = ['source', 'types', 'typings', 'module', 'main'];
 const FALLBACK_ROOTS = ['src', '.'];
@@ -37,7 +38,7 @@ function isSourceEntry(file: string, layout: EntryLayout): boolean {
   return (
     codeExtensionNames.includes(extension) &&
     !file.endsWith('.d.ts') &&
-    !layout.excludedGlobs.some((glob) => path.posix.matchesGlob(file, glob)) &&
+    !layout.excludedGlobs.some((glob) => matchesPathGlob(file, glob)) &&
     existsSync(file)
   );
 }

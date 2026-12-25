@@ -204,6 +204,10 @@ export type RegexSite = {
   end: number;
 };
 
+function spanKey({ start, end }: Span): string {
+  return `${String(start)}:${String(end)}`;
+}
+
 export function regexSites(scanned: Scanned): RegexSite[] {
   const { code } = scanned;
   const constructed = [...code.matchAll(CONSTRUCTOR)]
@@ -261,17 +265,24 @@ function plainLiteral(scanned: Scanned, part: Span): string | undefined {
   return text === undefined || METACHARACTERS.test(text) || text === '' ? undefined : text;
 }
 
+export type SiteAt = (span: Span) => RegexSite | undefined;
+
+export function singlePatternSites(scanned: Scanned): SiteAt {
+  const sites = regexSites(scanned).filter((site) => site.count === 1);
+  const bySpan = new Map(sites.map((site) => [spanKey(site), site]));
+  return (span) => bySpan.get(spanKey(span));
+}
+
 export function plainTextRegexes(scanned: Scanned): Subjected[] {
   const { code } = scanned;
-  const sites = regexSites(scanned).filter((site) => site.count === 1);
+  const siteAt = singlePatternSites(scanned);
   return [...code.matchAll(PLAIN_USE)].flatMap((match) => {
     const open = match.index + match[0].length - 1;
     const first = splitArguments(code, open).parts[0];
     if (first === undefined) {
       return [];
     }
-    const argument = trimmed(code, first);
-    const site = sites.find(({ start, end }) => start === argument.start && end === argument.end);
+    const site = siteAt(trimmed(code, first));
     const text = site === undefined ? undefined : plainLiteral(scanned, site.part);
     return site === undefined || text === undefined
       ? []

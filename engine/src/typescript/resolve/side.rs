@@ -4,7 +4,8 @@
 //! goes back to the JavaScript rules. A JavaScript file is read as TSX when only that parses, as the compiler parses
 //! TypeScript syntax in JavaScript files.
 use crate::typescript::rules::support::early_errors;
-use crate::typescript::{ParsedFile, source_type_of, with_parsed_as};
+use crate::typescript::{ParsedFile, parsed_in, source_type_of, with_parsed_as};
+use oxc_allocator::Allocator;
 use oxc_span::SourceType;
 use std::cell::RefCell;
 
@@ -35,6 +36,12 @@ pub fn with_side_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile)
         true => read_as(path, text, SourceType::tsx(), &mut run),
         false => found,
     }
+}
+
+/// `with_side_parsed` for a file whose tree is kept in `allocator`.
+pub fn side_parsed_in<'a>(allocator: &'a Allocator, path: &'a str, text: &'a str) -> Option<ParsedFile<'a>> {
+    let read = |source_type| Some(parsed_in(allocator, (path, text), false, source_type)).filter(clean);
+    read(source_type_of(path)).or_else(|| if is_typescript(path) { None } else { read(SourceType::tsx()) })
 }
 
 /// `with_side_parsed` for a file that is only read as oxc takes its extension: JSX or types in a `.js` file do not

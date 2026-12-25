@@ -127,8 +127,9 @@ export function protocolContractFindings(
   if (contracts.length === 0) {
     return [];
   }
-  return index.callables.flatMap((caller) =>
-    receiverValueCalls(caller, index).flatMap((entry) => {
+  return index.callables
+    .flatMap((caller) => receiverValueCalls(caller, index).map((entry) => ({ caller, entry })))
+    .flatMap(({ caller, entry }) => {
       const governed = governing(entry, contracts, index);
       if (governed === undefined) {
         return [];
@@ -144,6 +145,5 @@ export function protocolContractFindings(
           message: violationMessage(violation, { entry, ...scope }),
         }),
       );
-    }),
-  );
+    });
 }

@@ -107,9 +107,10 @@ function nestedIn(outer: ClassInfo, klass: ClassInfo | undefined): boolean {
 function helperIndex(scanned: TestScanned, tests: TestNode[]): HelperIndex {
   const owners = functionOwners(scanned);
   const all = functionsOf(scanned);
+  const testOffsets = new Set(tests.map(({ offset }) => offset));
   const bodies = [...tests.map(({ body }) => body), ...all.map(({ body }) => body)];
   const helpers = all
-    .filter((fn) => !tests.some(({ offset }) => offset === fn.offset))
+    .filter((fn) => !testOffsets.has(fn.offset))
     .filter((fn) => !bodies.some((body) => body !== fn.body && inside(body, fn.offset)))
     .map((fn) => ({ ...fn, owner: owners.get(fn.offset) }));
   return { helpers, byName: Map.groupBy(helpers, ({ name }) => name) };
