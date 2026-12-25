@@ -1,0 +1,55 @@
+=== a_fallback_with_the_empty_page
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) }; //~
+=== an_error_turned_into_an_answer
+  try { //~
+    return store.save(data);
+  } catch (error) {
+    return page.status(error.code || 500).send({ message: error.message });
+  }
+=== a_function_that_toggles_a_value
+  const toggle = (value) => //~
+    data.includes(value) ? data.filter((held) => held !== value) : [...data, value];
+=== an_effect_with_its_clean_up
+  const timer = setInterval(() => page.tick(Date.now()), 1000); //~
+  return () => clearInterval(timer);
+=== a_listener_that_is_added_and_removed
+  document.addEventListener('keydown', data.onKey, true); //~
+  return () => { document.removeEventListener('keydown', data.onKey, true); };
+=== a_list_that_is_created_when_the_key_is_new
+  if (!store.has(page)) store.set(page, []); //~
+  store.get(page).push(data);
+=== two_ways_out_that_both_return
+  if (data.team) { //~
+    return { name: data.team.name, open: true };
+  } else {
+    return { name: 'none', open: !page.site };
+  }
+=== a_guard_that_works_before_it_throws
+  if (!store.allows(data.user)) { //~
+    store.audit(data.user, page.path);
+    throw new Error(`Denied: ${page.path}`);
+  }
+=== the_one_value_the_block_changes_can_be_its_result
+  let address = page;
+  if (data.id) address += `/${data.id}`; //~
+  else address += page.kind ?? page.path ?? '/all';
+  return address;
+=== a_loop_with_its_own_continue
+  for (const row of data.rows) { //~
+    if (row.hidden || !row.name) continue;
+    store.names.push(row.name.trim());
+  }
+=== setup_before_a_block_is_not_part_of_it
+  const team = useTeam();
+  if (!team) return;
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) }; //~
+=== a_log_line_after_a_block_is_not_part_of_it
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) }; //~
+  console.info(results.page);
+  return results;
+=== a_return_of_plain_names_is_not_part_of_it
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: Math.max(page, 1) }; //~
+  return { results, page };
+=== only_the_longest_of_overlapping_blocks
+  const results = data ?? { rows: [], perPage: 10, page: 1, pages: 1 }; //~
+  store.keep(results.rows.filter((row) => row.open), page);

@@ -1319,8 +1319,12 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
   condition, `biased;` is not a branch, and a `select!` that does not read as branches counts as any macro. `test` is set inside `#[cfg(test)]` modules
   and files (`#![cfg(test)]`), under conditions that need `test` (`cfg(all(test, ..))`), on `#[test]` and
   `#[<runtime>::test]` functions, and, in `rust-structure`, in the files of a module that a `#[cfg(test)] mod
-name;` (or one with `#[path]`) declares at the top of a listed file; a declaration inside an inline `mod { }`,
-  or in a file not listed, is not followed. Functions in a `const` initializer or inside an item macro
+  name;` (or one with `#[path]`) declares in a listed file, also inside an inline `mod { }`. A file that production
+  code uses is never one of them: a crate root (a test target aside), and a file that a listed
+  file outside test code reads with `include!("..")` or declares without the attribute: by name, by any `#[path]`,
+  by a path in `cfg_attr`, or through a macro of a listed file that is handed the name. Not followed:
+  an `include!` with a path from `concat!`, and a macro that is defined elsewhere, called by another macro or handed the
+  whole declaration as tokens. Functions in a `const` initializer or inside an item macro
   (`cfg_if! { .. }`) are not reported, and a file the grammar cannot read is unparsed.
   `tests/fixtures/rust/expected-structure.json` holds the hand-checked answers.
 - `rust-reuse`: one JSON line per file with `nearDuplicateUnits` shaped like the TypeScript units (`function`,

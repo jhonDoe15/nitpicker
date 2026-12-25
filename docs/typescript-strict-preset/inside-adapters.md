@@ -161,9 +161,13 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   no `orderBy`. A Mongoose `Model.find()` (on a model the file makes with `mongoose.model`) with
   `skip` and no `sort` counts too, and options kept in a `const` are read. The order is
   not asked for when it cannot change the result: `limit(1)` (or `LIMIT 1`) on a query that selects
-  only a constant or a count, or that asks for one row by its `id` or by a unique key of a Drizzle
-  table; rows that are only counted or
-  tested for presence (`rows.length`, `if (row)`); and a batch of ids that the same function
+  only a constant or a count; a query that asks for one row by its `id` or by a unique key of a
+  Drizzle table, with any limit and no offset; rows that are only counted or
+  tested for presence (`rows.length`, `if (row)`, or `select({ n: count() }).from(...)` around the
+  page); rows that are used only after a check that fewer came back than the limit asks for, so
+  that they are all there are (`limit(2)` and `rows.length === 1 ? rows[0] : null`, or `limit(MAX + 1)`
+  and `if (rows.length > MAX) throw ...`;
+  not with `selectDistinctOn`, `distinctOn` or Prisma's `distinct`, which keep one row of each group); and a batch of ids that the same function
   uses up, so that the query no longer finds it: it deletes those rows, or updates a column that
   the filter of the query reads. A single row (`limit(1)`) counts as such a batch only inside a
   `while`, `do` or `for` loop, because elsewhere the other matching rows are never reached. The
@@ -172,7 +176,8 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   over several. The filter has to compare every column of one key with a value. An index with
   `.where(...)` counts only when the filter repeats that condition (`isNull`, `isNotNull`, `eq` or
   `inArray` with constants, or the same as SQL text), or when it rules out what the index leaves out
-  (`ne`, `notInArray`, `<>`, `not in`), and each joined table has to give one row too. A filter that a
+  (`ne`, `notInArray`, `<>`, `not in`), and each joined table has to give one row too. `isNull` fixes a column only for a key with
+  `nullsNotDistinct()`. A table can be read from an object that lists tables (`schema.users`). A filter that a
   function builds is read when returning it is all the function does; it can be in another file, and
   what the call passes to it counts as if it was written there. A value that a function builds is read
   in the same way. A method is not followed.

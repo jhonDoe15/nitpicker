@@ -214,12 +214,15 @@ fn specifiers(file: &ParsedFile) -> Vec<String> {
         .collect()
 }
 
-pub fn read(path: &str, source: &str, stated: &mut Stated) -> Result<(), String> {
-    crate::typescript::with_parsed(path, source, |file| {
+pub fn read(path: &str, source: &str, listing: bool, stated: &mut Stated) -> Result<(), String> {
+    crate::typescript::with_tokens(path, source, |file| {
         if file.panicked || !file.errors.is_empty() {
             return Err(file.errors.first().cloned().unwrap_or_else(|| "unparsed".to_string()));
         }
         stated.imports = specifiers(file);
+        if listing {
+            stated.written = super::blocks::script(file);
+        }
         let lines: Vec<usize> = std::iter::once(0).chain(file.text.match_indices('\n').map(|(at, _)| at + 1)).collect();
         let mut reader = Reader { file, lines, constant: false, stated };
         reader.visit_program(file.program);

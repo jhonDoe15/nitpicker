@@ -220,8 +220,9 @@ export function suspendedUpdateFindings(
   { finding, declaredIn }: { finding: FindingFactory; declaredIn: KotlinFile[] },
 ): ReviewFinding[] {
   const view = viewOf(declaredIn);
-  return files.flatMap((file) =>
-    (file.updates ?? []).flatMap((update) => {
+  return files
+    .flatMap((file) => (file.updates ?? []).map((update) => ({ file, update })))
+    .flatMap(({ file, update }) => {
       const { klass, method, lambdas } = enclosing(update);
       const site: SuspensionSite = { file, view, klass };
       if (!isSharedVariable(update, site)) {
@@ -242,6 +243,5 @@ export function suspendedUpdateFindings(
           message: message(call, update.target),
         }),
       ];
-    }),
-  );
+    });
 }

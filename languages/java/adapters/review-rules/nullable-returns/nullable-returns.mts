@@ -83,20 +83,31 @@ export const NULLABLE_RETURN_ALLOWED = nullableReturnMessage({
 
 type ModelledFile = { readonly file: string; readonly model: FileModel };
 
+function nullableMethods(
+  source: FileModel['source'],
+  methods: readonly MethodInfo[],
+  documented: ReturnType<typeof documentedNullable>,
+): Map<MethodInfo, Nullable> {
+  const nullable = new Map<MethodInfo, Nullable>();
+  for (const method of methods) {
+    const found = nullableOf(source, method, documented);
+    if (found !== undefined) {
+      nullable.set(method, found);
+    }
+  }
+  return nullable;
+}
+
 function modelOf(file: string, text: string): ModelledFile {
   const source = parseSource(text, { file, kotlin: false });
   const pkg = packageOf(text);
   const documented = documentedNullable(text);
-  const classes = classesOf(source, pkg).map((cls): ProjectClass => {
-    const nullable = new Map<MethodInfo, Nullable>();
-    for (const method of cls.methods) {
-      const found = nullableOf(source, method, documented);
-      if (found !== undefined) {
-        nullable.set(method, found);
-      }
-    }
-    return { ...cls, file, source, nullable };
-  });
+  const classes = classesOf(source, pkg).map((cls): ProjectClass => ({
+    ...cls,
+    file,
+    source,
+    nullable: nullableMethods(source, cls.methods, documented),
+  }));
   return {
     file,
     model: { source, pkg, imports: importsOf(text), statics: staticsOf(text), classes },
