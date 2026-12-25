@@ -25,6 +25,7 @@ pub const RUNS: &[&str] = &[
 
 const CHANGES: &[&str] = &["execute", "execute_batch", "execute_many", "batch_execute", "insert", "copy_in"];
 
+const NAMES: usize = 4;
 const WRAPS: &[&str] = &["AssertSqlSafe", "from", "new"];
 const FORMATS: &[&str] = &["format", "concat", "formatcp", "concatcp", "formatdoc", "indoc"];
 
@@ -88,11 +89,16 @@ fn text_in(view: &View, link: u32) -> Option<u32> {
     }
 }
 
-fn formatted(view: &View, given: u32) -> Option<String> {
+fn formatted(view: &View, given: u32, names: usize) -> Option<String> {
     let base = *chain(view, given).last()?;
+    if view.kind(base) == "identifier" {
+        let held = declaration(view, base, view.text(base)).filter(|held| view.kind(*held) == "let_declaration")?;
+        let is_kept = names > 0 && !view.text(held).starts_with("let mut ");
+        return view.field(held, "value").filter(|_| is_kept).and_then(|value| formatted(view, value, names - 1));
+    }
     if view.kind(base) == "call_expression" {
         let is_wrapper = callee(view, base).is_some_and(|name| WRAPS.contains(&name));
-        return arguments(view, base).first().filter(|_| is_wrapper).and_then(|inner| formatted(view, *inner));
+        return arguments(view, base).first().filter(|_| is_wrapper).and_then(|inner| formatted(view, *inner, names));
     }
     if is_text(view, base) {
         return literal(view, base);
@@ -109,7 +115,7 @@ fn literal(view: &View, link: u32) -> Option<String> {
         let given = arguments(view, link);
         let written = given.iter().copied().find(|node| is_text(view, *node));
         if written.is_none() {
-            return given.iter().find_map(|node| formatted(view, *node));
+            return given.iter().find_map(|node| formatted(view, *node, NAMES));
         }
         written
     } else {

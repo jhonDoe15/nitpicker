@@ -410,3 +410,21 @@ pub async fn a(pool: &PgPool, ids: &[i64]) -> sqlx::Result<()> {
     tx.commit().await
 }
 async fn settle(tx: &mut PgConnection, ids: &[i64]) -> sqlx::Result<()> { sqlx::query("INSERT INTO s VALUES ($1)").bind(ids).execute(&mut *tx).await?; Ok(()) }
+== a setting whose text has a name, in a helper, and only reads
+pub async fn stats(pool: &PgPool, tenant: &Tenant) -> anyhow::Result<i64> {
+    let mut tx = pool.begin().await?;
+    tenant.apply(&mut *tx).await?;
+    let total: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM users").fetch_one(&mut *tx).await.unwrap_or((0,));
+    tx.commit().await?;
+    Ok(total.0)
+}
+impl Tenant {
+    pub async fn apply<'c, E>(&self, executor: E) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'c, Database = sqlx::Postgres>,
+    {
+        let query = format!("SET LOCAL app.tenant = '{}';", self.id);
+        sqlx::query(&query).execute(executor).await?;
+        Ok(())
+    }
+}
