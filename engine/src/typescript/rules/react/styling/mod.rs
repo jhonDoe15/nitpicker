@@ -4,6 +4,7 @@ pub mod objects;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::types::text::is_line_break;
 use objects::is_inline_style_object;
 
 const RULE: &str = "react-single-styling-approach";
@@ -79,17 +80,13 @@ fn message(approach: &Approach, kind: Kind) -> String {
     }
 }
 
-fn is_line_terminator(character: char) -> bool {
-    matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}')
-}
-
 /// `stylesheetSpecifier`: a stylesheet extension at the end, or followed by a query that runs to the end of the line.
 fn is_stylesheet(source: &str) -> bool {
     source.match_indices('.').any(|(at, _)| {
         let rest = &source[at + 1..];
         STYLESHEET_EXTENSIONS.iter().any(|extension| {
             rest.strip_prefix(extension).is_some_and(|after| {
-                after.is_empty() || after.strip_prefix('?').is_some_and(|query| !query.chars().any(is_line_terminator))
+                after.is_empty() || after.strip_prefix('?').is_some_and(|query| !query.chars().any(is_line_break))
             })
         })
     })

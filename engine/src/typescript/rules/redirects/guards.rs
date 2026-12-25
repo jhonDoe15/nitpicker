@@ -1,20 +1,16 @@
 //! The slash checks of `no-slash-only-redirect-guard`: a target tested with `startsWith('/')`, a bare `^/` regular
 //! expression, or a first character compared with `'/'`, and the calls that redirect to a target.
+use crate::typescript::rules::support::nodes::{name_of, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::{last_name_of, string_value};
 use regex::Regex;
 use std::sync::LazyLock;
-use crate::typescript::rules::support::nodes::unwrap;
 
 const NULLISH_WRAPPERS: [&str; 3] = ["ChainExpression", "TSNonNullExpression", "TSAsExpression"];
 const BARE_SLASH_PATTERNS: [&str; 7] = [r"^\/", r"^\/.*", r"^\/.+", r"^\/\S*", r"^\/\S+", r"^\/.*$", r"^\/\S*$"];
 const REDIRECT_CALLS: [&str; 4] = ["redirect", "permanentRedirect", "navigate", "redirectTo"];
 const ROUTER_METHODS: [&str; 3] = ["push", "replace", "assign"];
 static ROUTER_OWNER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)router|history|navigat|location").expect("pattern"));
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
 
 fn is_slash(node: Option<Node>) -> bool {
     string_value(node).as_deref() == Some("/")

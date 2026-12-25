@@ -1,7 +1,8 @@
 //! Ported from `keyed/makers.mts`: whether what holds a map lives longer than one call.
 use super::owners::creations::{function_binding, is_made_in_calls};
 use super::owners::one_operation::{is_class_for_one_operation, is_given_one_operation};
-use crate::typescript::rules::lifecycles::close_scopes::{function_name, is_function, name_of, unwrap_expression};
+use crate::typescript::rules::support::nodes::{is_function, name_of, unwrap_expression};
+use crate::typescript::rules::lifecycles::close_scopes::function_name;
 use crate::typescript::rules::runtime::lifecycles::scopes::is_hook_name;
 use crate::typescript::rules::runtime::walk::without_nested;
 use crate::typescript::rules::support::scope::Scopes;

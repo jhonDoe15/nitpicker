@@ -7,10 +7,11 @@
 //!   in `0..=size-offset` (an unknown offset counts as 0; for `arraycopy` the smaller of the two arrays' room). Both
 //!   offsets of `arraycopy` are checked, then the length; placed on the called method.
 use crate::engine::source::Up;
+use crate::java::helpers::arguments;
 use super::super::super::Context;
 use super::super::super::idioms::called;
 use super::super::super::idioms::encoding::written_owner;
-use super::super::calls::randoms::{arguments, call_line};
+use super::super::calls::randoms::call_line;
 use super::super::found::Findings;
 use super::super::numbers::source::called_place;
 use super::known::Known;

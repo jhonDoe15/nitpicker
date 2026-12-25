@@ -2,6 +2,7 @@
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::runtime::processes::timeouts::keys::{is_null_literal, property_key_name};
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;
 
@@ -15,10 +16,6 @@ pub enum EnvKeys<'v> {
 enum Lookup<'v> {
     Unknown,
     Known(Option<Node<'v>>),
-}
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node?.name().map(|name| name.into_owned())
 }
 
 fn is_nothing(node: Option<Node>) -> bool {

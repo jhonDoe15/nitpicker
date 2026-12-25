@@ -1,5 +1,6 @@
 //! Checks that ask what type the place of an expression wants.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::types::model::mentions;
 use super::Context;
 use super::fixes::Fix;
 use super::values::value_name;
@@ -152,7 +153,7 @@ fn bound_from_argument(context: &Context, node: Node) -> bool {
     };
     let position = position.min(last);
     let Some(Type::Variable(name)) = formal else { return false };
-    if !method.type_parameters.contains(name) || method.generic_parameters.iter().enumerate().any(|(at, kind)| at != position && names_variable(kind, name)) {
+    if !method.type_parameters.contains(name) || method.generic_parameters.iter().enumerate().any(|(at, kind)| at != position && mentions(kind, name)) {
         return false;
     }
     let slot = match &method.generic_returns {
@@ -160,7 +161,7 @@ fn bound_from_argument(context: &Context, node: Node) -> bool {
         Type::Class(_, given) => given.iter().position(|argument| matches!(argument, Type::Variable(own) if own == name)),
         _ => None,
     };
-    if !names_variable(&method.generic_returns, name) {
+    if !mentions(&method.generic_returns, name) {
         return true;
     }
     if let Type::Array(element) = &method.generic_returns {
@@ -237,13 +238,4 @@ fn split_top(text: &str) -> Vec<&str> {
     }
     parts.push(&text[start..]);
     parts
-}
-
-fn names_variable(kind: &Type, name: &str) -> bool {
-    match kind {
-        Type::Variable(own) => own == name,
-        Type::Class(_, arguments) => arguments.iter().any(|argument| names_variable(argument, name)),
-        Type::Array(element) | Type::Bounded(_, element) => names_variable(element, name),
-        _ => false,
-    }
 }

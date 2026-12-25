@@ -1,14 +1,11 @@
 //! `constant-resolution.mts`, `security-values.mts` and the node views of the ESLint plugin, on the ESTree view.
+use crate::typescript::rules::patterns::syntax::string_value;
+use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, is_function, name_of, unwrap};
 use super::Env;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, unwrap};
 
 const MAX_RESOLVE_DEPTH: usize = 8;
-
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
 
 /// `unwrapped` of `security-values.mts`.
 pub fn unwrapped(node: Node) -> Node {
@@ -24,27 +21,8 @@ fn unwrap_types(mut node: Node) -> Node {
     node
 }
 
-pub fn is_function_node(node: Node) -> bool {
-    matches!(node.kind(), "ArrowFunctionExpression" | "FunctionExpression" | "FunctionDeclaration")
-}
-
 pub fn is_call(node: Node) -> bool {
     matches!(node.kind(), "CallExpression" | "NewExpression")
-}
-
-pub fn string_value(node: Option<Node>) -> Option<String> {
-    let node = node?;
-    if node.is("Literal") {
-        return node.text("value").map(|text| text.into_owned());
-    }
-    if node.is("TemplateLiteral") && node.nodes("expressions").is_empty() {
-        let quasi = node.nodes("quasis").into_iter().next()?;
-        return match quasi.get("value") {
-            Value::Node(index) => node.view.at(index).text("cooked").map(|text| text.into_owned()),
-            _ => None,
-        };
-    }
-    None
 }
 
 /// `memberName` of `security-values.mts`.
@@ -115,7 +93,7 @@ pub fn resolve_function<'a, 'v>(env: &Env<'a, 'v>, node: Option<Node<'v>>) -> Op
     match definition.kind {
         DefKind::FunctionName => Some(definition.node),
         DefKind::Variable if definition.node.parent()?.text("kind").as_deref() == Some("const") => {
-            definition.node.node("init").filter(|init| is_function_node(*init))
+            definition.node.node("init").filter(|init| is_function(*init))
         }
         _ => None,
     }

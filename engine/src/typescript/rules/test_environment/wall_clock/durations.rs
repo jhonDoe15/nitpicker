@@ -1,7 +1,8 @@
 //! `clock-durations.mts`: whether a value is the difference of two reads of the same clock, and whether a call or
 //! assignment replaces the clock.
+use crate::typescript::rules::support::nodes::literal_text;
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_values::{find_variable, is_write};
 use std::collections::HashSet;
 
@@ -136,11 +137,6 @@ fn is_clock_difference(scopes: &Scopes, node: Node) -> bool {
 pub fn is_measured_duration(scopes: &Scopes, node: Node) -> bool {
     let values = held_values(scopes, node);
     !values.is_empty() && values.into_iter().all(|value| value.is_some_and(|value| is_clock_difference(scopes, value)))
-}
-
-fn literal_text(node: Option<Node>) -> Option<String> {
-    let node = node.filter(|node| node.is("Literal") && matches!(node.get("value"), Value::Text(..)))?;
-    node.text("value").map(|value| value.into_owned())
 }
 
 fn replaces_by_call(call: Node) -> bool {

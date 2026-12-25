@@ -14,13 +14,17 @@
 //! - DMI_USELESS_SUBSTRING / DMI_MISLEADING_SUBSTRING: `substring(0)` written against `String`, or
 //!   `StringBuilder` and `StringBuffer`; priority 2.
 //! Calls are on the line of their `(`, `new` on the line javac gives it.
+use crate::java::helpers::arguments;
 use super::super::super::Context;
 use super::super::super::idioms::encoding::written_owner;
 use super::super::super::taint::lines::line as invoke_line;
 use super::super::found::{Found, Findings};
 use super::super::numbers::source::called_place;
-use super::super::numbers::values::{constant_condition, folded, initializer_constant, operator, primitive, stores, text_constant, text_on_all_paths, whole};
-use super::randoms::{arguments, call_line, static_of};
+use super::super::numbers::values::{
+    constant_condition, folded, initializer_constant, operator, primitive, stores, text_constant, text_on_all_paths,
+    whole,
+};
+use super::randoms::{call_line, static_of};
 use crate::java::types::constant::Constant;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;

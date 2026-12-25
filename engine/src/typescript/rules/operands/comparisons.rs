@@ -1,5 +1,6 @@
 //! `constant-comparisons.mts` with `shared/logic/comparisons/constant-verdicts.mts`: two comparisons of one value
 //! against constants, tried on sample values to see whether they contradict, always hold, or one decides the other.
+use crate::typescript::strings::is_space;
 use super::terms::is_stable;
 use crate::typescript::rules::logic_terms::{key, Term};
 
@@ -55,19 +56,14 @@ fn number_constant(node: &Term) -> Option<Constant> {
     let negated = node.kind == "unary" && node.value() == Some("-");
     let literal = if negated { node.children.first()? } else { node };
     let text = literal.value().filter(|_| literal.kind == "literal")?;
-    let is_text = text.starts_with('"') || text.trim_matches(is_js_space).is_empty();
+    let is_text = text.starts_with('"') || text.trim_matches(is_space).is_empty();
     let value = if is_text { f64::NAN } else { js_number_of(text) };
     value.is_finite().then(|| Constant::Number(if negated { -value } else { value }))
 }
 
-fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}')
-        || matches!(character, '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
 /// `Number(text)` for the literal spellings a term holds: decimal numbers, or words that are not numbers.
 fn js_number_of(text: &str) -> f64 {
-    let trimmed = text.trim_matches(is_js_space);
+    let trimmed = text.trim_matches(is_space);
     let plain = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
     if plain == "Infinity" {
         return if trimmed.starts_with('-') { f64::NEG_INFINITY } else { f64::INFINITY };

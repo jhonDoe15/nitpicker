@@ -1,5 +1,5 @@
 //! Ported from `keyed/owners/creations.mts`: whether calls of the same file make the owner of a map.
-use crate::typescript::rules::lifecycles::close_scopes::{is_function, name_of};
+use crate::typescript::rules::support::nodes::{is_function, name_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 

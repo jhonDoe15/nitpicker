@@ -2,6 +2,7 @@
 //! `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM`, with the `env` option added where the options are a plain object.
 mod fix;
 
+use crate::typescript::rules::runtime::processes::bindings::subprocess_bindings;
 use super::object_keys::collect_object_keys;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::resolve_constant;
@@ -9,7 +10,7 @@ use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::runtime::processes::timeouts::keys::property_key_name;
-use crate::typescript::rules::test_runtime::per_test::subprocess::{describe_subprocess, subprocess_bindings};
+use crate::typescript::rules::test_runtime::per_test::subprocess::describe_subprocess;
 use crate::typescript::rules::test_runtime::per_test::wrapper::describe_wrapper_call;
 
 const RULE: &str = "hermetic-git-in-tests";
