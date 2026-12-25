@@ -14,7 +14,6 @@ sys.path[:0] = [
 ]
 
 from python_facts import decoded, facts_of
-from walking.kept import forget, kept_walks
 
 
 TYPE_CHECKING = "TYPE_CHECKING"
@@ -249,35 +248,9 @@ def collect(root, flags):
     return found
 
 
-INITIALIZERS = {"__init__.py", "__init__.pyi"}
-
-
-def is_all_assignment(node):
-    return (
-        isinstance(node, ast.Assign)
-        and isinstance(node.value, (ast.List, ast.Tuple))
-        and any(isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets)
-    )
-
-
-def exported_names(tree):
-    return [
-        item.value
-        for node in tree.body
-        if is_all_assignment(node)
-        for item in node.value.elts
-        if isinstance(item, ast.Constant) and isinstance(item.value, str)
-    ]
-
-
-def exports_of(tree, relative):
-    names = exported_names(tree) if relative.rsplit("/", 1)[-1] in INITIALIZERS else []
-    if not names:
-        return []
-    return [{"level": 1, "module": None, "names": names, "typeOnly": True, "exported": True}]
-
-
 def imports_of(tree, relative=""):
+    from exports import exports_of
+
     return collect(tree, type_checking_names(tree)) + exports_of(tree, relative)
 
 
@@ -292,15 +265,14 @@ def scan_file(root, relative, with_facts):
 
 
 def scan(root, files, with_facts=False):
+    from walking.kept import each_file
+
     scanned = {}
-    with kept_walks():
-        for relative in files:
-            try:
-                scanned[relative] = scan_file(root, relative, with_facts)
-            except (SyntaxError, ValueError, RecursionError, OSError, tokenize.TokenError):
-                continue
-            finally:
-                forget()
+    for relative in each_file(files):
+        try:
+            scanned[relative] = scan_file(root, relative, with_facts)
+        except (SyntaxError, ValueError, RecursionError, OSError, tokenize.TokenError):
+            continue
     return scanned
 
 

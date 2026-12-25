@@ -1,4 +1,3 @@
-import ast
 from types import SimpleNamespace
 
 from near_tree_parts import BaseConverter, literal_of, located, operator, shortened

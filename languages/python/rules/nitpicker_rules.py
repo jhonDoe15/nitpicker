@@ -1,4 +1,5 @@
 import ast
+import functools
 import importlib
 import json
 import os
@@ -154,7 +155,6 @@ def file_results(context, modules):
 
 def build_project(paths, options, findings=None):
     from index.project import Project
-    from walking.kept import forget
 
     project = Project(options, paths)
     for path in paths:
@@ -166,30 +166,20 @@ def build_project(paths, options, findings=None):
             continue
         if source is not None:
             project.add(FileContext(path, source[0], source[1], project))
-            forget()
     return project
-
-
-def check_files(project, modules):
-    from walking.kept import forget
-    from workers.forked import forked_map
-
-    def check_file(path):
-        results = file_results(project.contexts[path], modules)
-        forget()
-        return results
-
-    return forked_map(check_file, list(project.contexts))
 
 
 def check_all(paths, options, modules):
     from checks.comments import stub_findings
     from security.support import support_files
+    from workers.forked import forked_map
 
     findings = [item for path in paths for item in stub_findings(path)]
     project = build_project(paths, options, findings)
     allowances = []
-    for found, allowed in check_files(project, modules):
+    check = functools.partial(file_results, modules=modules)
+    contexts = list(project.contexts.values())
+    for found, allowed in forked_map(check, contexts, options.get("workerLimit")):
         findings.extend(found)
         allowances.extend(allowed)
     support = project.memo("security-support-files", support_files)
@@ -230,14 +220,11 @@ def main(arguments):
         skipped(out_file)
         return
     options = read_options(arguments)
+    options["workerLimit"] = os.environ.get("NITPICKER_MAX_PARALLEL")
     with open(list_file, encoding="utf-8") as handle:
         paths_to_check = [line.strip() for line in handle if line.strip()]
-    modules = load_checks()
-    from walking.kept import kept_walks
-
-    with kept_walks():
-        results = check_all(paths_to_check, options, modules)
-        write_reports(results, options, out_file)
+    results = check_all(paths_to_check, options, load_checks())
+    write_reports(results, options, out_file)
 
 
 def write_reports(results, options, out_file):

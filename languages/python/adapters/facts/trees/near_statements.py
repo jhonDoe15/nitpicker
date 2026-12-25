@@ -2,6 +2,8 @@ import ast
 
 from near_tree_parts import NONE, BaseConverter, flat, literal_of, located, operator
 
+EXPRESSION = "expression"
+
 
 class StatementConverter(BaseConverter):
     def looped(self, loop, value, source):
@@ -104,7 +106,7 @@ class StatementConverter(BaseConverter):
         labels = self.pattern_labels(case.pattern)
         if case.guard is not None:
             condition = flat(self.source_lines.segment(case.guard) or "")
-            guard = located("expression", case.guard, value="guard:" + condition)
+            guard = located(EXPRESSION, case.guard, value="guard:" + condition)
             labels.append(guard)
         label = located("statement", case.pattern, labels, value="label")
         return located("statement", case.pattern, [label, self.block(case.body, case.pattern)], value="rule")
