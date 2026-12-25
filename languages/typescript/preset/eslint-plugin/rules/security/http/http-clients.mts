@@ -42,7 +42,7 @@ export type ClientBindings = {
 export type ClientScope = ClientBindings & {
   readonly context: Context;
   readonly checkFetch: boolean;
-  readonly skipPagePaths?: boolean;
+  readonly skipPagePaths: boolean;
   readonly nodeFetchTimeout: boolean;
 };
 const AXIOS = 'axios';
@@ -188,7 +188,7 @@ function needsNoServer(
   { context, skipPagePaths }: ClientScope,
   address: TSESTree.Node | undefined,
 ): boolean {
-  return isLocalUrl(context, address) || (skipPagePaths === true && isPagePath(context, address));
+  return isLocalUrl(context, address) || (skipPagePaths && isPagePath(context, address));
 }
 
 function fetchInits(

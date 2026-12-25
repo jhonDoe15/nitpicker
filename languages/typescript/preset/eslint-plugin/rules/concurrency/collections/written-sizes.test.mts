@@ -24,7 +24,7 @@ function page(limit: string): string {
 function pushes(count: number): string {
   const lines = Array.from(
     { length: count },
-    (_, index) => `    running.push(fetch(url + ${index}));`,
+    (_, index) => `    running.push(fetch(url + ${String(index)}));`,
   );
   return [
     'export async function run(urls) {',

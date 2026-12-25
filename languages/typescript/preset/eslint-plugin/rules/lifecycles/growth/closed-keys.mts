@@ -77,20 +77,22 @@ function queryStep({ module }: Place, name: TSESTree.Node): Step<Place> {
   return declaration === undefined || valueStep(declaration);
 }
 
+function namedStep(place: Place): Step<Place> {
+  const { module, node } = place;
+  if (node.type === AST_NODE_TYPES.TSTypeReference) {
+    return referenceStep(place, node.typeName);
+  }
+  return node.type === AST_NODE_TYPES.TSTypeQuery
+    ? queryStep(place, node.exprName)
+    : node.type === AST_NODE_TYPES.TSConstructorType || hasFixedValues(module, node);
+}
+
 function keyStep(place: Place): Step<Place> {
   const { module, node } = place;
-  switch (node.type) {
-    case AST_NODE_TYPES.TSUnionType:
-      return node.types.map((part) => ({ module, node: part }));
-    case AST_NODE_TYPES.TSTypeReference:
-      return referenceStep(place, node.typeName);
-    case AST_NODE_TYPES.TSTypeQuery:
-      return queryStep(place, node.exprName);
-    case AST_NODE_TYPES.TSTypeLiteral:
-      return makesObjects(node.members);
-    default:
-      return node.type === AST_NODE_TYPES.TSConstructorType || hasFixedValues(module, node);
+  if (node.type === AST_NODE_TYPES.TSUnionType) {
+    return node.types.map((part) => ({ module, node: part }));
   }
+  return node.type === AST_NODE_TYPES.TSTypeLiteral ? makesObjects(node.members) : namedStep(place);
 }
 
 function constructedKey(value: WrittenValue): TSESTree.TypeNode | undefined {

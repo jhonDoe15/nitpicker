@@ -1,30 +1,24 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { nameOf, type FileContext } from '../../../typed/node-views.mts';
+import { isConstAssertion } from '../member-steps.mts';
 import { annotationOf, constantValue, declarationAt, type Place } from '../source-modules.mts';
 
 type Written = {
   readonly value?: TSESTree.Expression;
-  readonly isConst?: boolean;
+  readonly isConst: boolean;
   readonly stated?: TSESTree.TypeNode | undefined;
 };
 export type WrittenConstant = Written & { readonly module: FileContext };
 
 const LISTS = new Set<string | undefined>(['Array', 'ReadonlyArray']);
 
-function isConstAssertion({ typeAnnotation }: TSESTree.TSAsExpression): boolean {
-  return (
-    typeAnnotation.type === AST_NODE_TYPES.TSTypeReference &&
-    nameOf(typeAnnotation.typeName) === 'const'
-  );
-}
-
 function writtenAs(value: TSESTree.Expression): Written {
   if (value.type !== AST_NODE_TYPES.TSAsExpression) {
-    return { value };
+    return { value, isConst: false };
   }
   return isConstAssertion(value)
     ? { value: value.expression, isConst: true }
-    : { stated: value.typeAnnotation };
+    : { stated: value.typeAnnotation, isConst: false };
 }
 
 function writtenValue(value: TSESTree.Expression): Written {
@@ -45,7 +39,7 @@ export function writtenConstant(
   const stated = annotationOf(found.definition.name);
   const value = constantValue(found);
   if (stated !== undefined || value === undefined) {
-    return { module: found.module, stated };
+    return { module: found.module, stated, isConst: false };
   }
   return { module: found.module, ...writtenValue(value) };
 }

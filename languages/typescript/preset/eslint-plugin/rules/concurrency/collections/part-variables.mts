@@ -90,7 +90,7 @@ function canBeSize(context: Context, value: TSESTree.Node): boolean {
   }
   return value.type === AST_NODE_TYPES.ObjectExpression
     ? holdsNumber(context, value)
-    : !NO_SIZES.has(value.type) && !isStatedOtherwise(context, value);
+    : !(NO_SIZES.has(value.type) || isStatedOtherwise(context, value));
 }
 
 function isSize(context: Context, node: TSESTree.Node): boolean {
