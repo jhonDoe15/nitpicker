@@ -1,8 +1,10 @@
+import type { SpawnResult, JavaFinding } from '../../adapters/typed/java-values.mts';
+import type { PitHistory } from '../pit-history/pit-history.mts';
+import { mavenModule } from '../../maven/test-support/maven-module.mts';
 import { existsSync, mkdirSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { JavaFinding } from '../../adapters/typed/java-values.mts';
 import { runPit } from '../../maven/pit/maven-pit.mts';
 import { pitFailureFindings } from './pit-failure.mts';
 import {
@@ -12,8 +14,6 @@ import {
   writeSkippedTests,
 } from './pit-skipped.mts';
 import { baseRetryStopped, writeRetryStopped } from './retry-stopped.mts';
-
-type Result = { readonly status: number; readonly stdout: string; readonly stderr: string };
 
 const roots: string[] = [];
 
@@ -39,23 +39,21 @@ function moduleTree() {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), '');
   }
-  const module = {
+  const module = mavenModule({
     basedir: root,
     outputDirectory: path.join(root, 'classes'),
     testOutputDirectory: path.join(root, 'test-classes'),
-    sourceRoots: [],
-    testJvmArgs: [],
-  };
+  });
   return { root, module };
 }
 
 function runWith(
-  results: readonly (Result | (() => Result))[],
+  results: readonly (SpawnResult | (() => SpawnResult))[],
   deadline?: number,
   {
     tree = moduleTree(),
     history,
-  }: { tree?: ReturnType<typeof moduleTree>; history?: unknown } = {},
+  }: { tree?: ReturnType<typeof moduleTree>; history?: PitHistory } = {},
 ): { root: string; calls: [string][]; timeouts: unknown[] } {
   const { root, module } = tree;
   const calls: [string][] = [];
@@ -64,12 +62,13 @@ function runWith(
     module,
     reportDir: root,
     tools: { pit: [] },
+    configs: {},
     classpaths: { testRuntime: [] },
     isArchunit: () => false,
-    spawn: (_java: unknown, args: readonly string[], options: { readonly timeout?: number }) => {
+    spawn: (_java, args, options) => {
       calls.push([readFileSync((args[0] ?? '').slice(1), 'utf8')]);
       timeouts.push(options.timeout);
-      const result = results[Math.min(calls.length, results.length) - 1];
+      const result = results[Math.min(calls.length, results.length) - 1] ?? PASSED;
       return typeof result === 'function' ? result() : result;
     },
     timeoutMs: 15 * 60_000,

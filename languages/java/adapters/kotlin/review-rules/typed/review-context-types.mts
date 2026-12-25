@@ -2,12 +2,12 @@ import type { KotlinFile } from './kotlin-fact-types.mts';
 import type { CallerGap } from '../main/unused-options/unused-option-types.mts';
 
 export type ReviewManifest = {
-  sourceRoots?: string[];
-  testSourceRoots?: string[];
-  kotlinSourceRoots?: string[];
-  kotlinTestSourceRoots?: string[];
-  projectDependencies?: string[];
-  kotlinCallerGaps?: CallerGap[];
+  sourceRoots?: readonly string[] | undefined;
+  testSourceRoots?: readonly string[] | undefined;
+  kotlinSourceRoots?: readonly string[] | undefined;
+  kotlinTestSourceRoots?: readonly string[] | undefined;
+  projectDependencies?: readonly string[] | undefined;
+  kotlinCallerGaps?: CallerGap[] | undefined;
   kotlinAllOpen?:
     { annotations?: string[] | undefined; presets?: string[] | undefined } | undefined;
   spring?: unknown;
@@ -49,7 +49,7 @@ export type ViewContext = {
   reportRoot: string;
   projectRoot: string;
   manifest: ReviewManifest;
-  modules?: ReviewModule[] | undefined;
+  modules?: readonly ReviewModule[] | undefined;
 };
 
 export type ReviewContext = ViewContext & {

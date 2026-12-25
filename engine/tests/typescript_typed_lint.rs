@@ -74,6 +74,8 @@ fn lint(arguments: &[&std::ffi::OsStr], name: &str) -> Vec<Row> {
         "src/memo/cache.ts",
         "src/memo/keyed.ts",
         "src/memo/owners.ts",
+        "src/memo/made_elsewhere.ts",
+        "src/memo/makers.ts",
         "src/subscriptions/handles.ts",
         "src/waterfalls/waits.ts",
         "src/json/stringify.ts",
@@ -124,7 +126,7 @@ fn every_file_stays_with_the_plugin_without_the_compiler() {
     let missing = std::env::temp_dir().join("nitpicker-engine-no-such-compiler");
     let rows = lint(&[std::ffi::OsStr::new("--compiler"), missing.as_os_str()], "missing");
     let rules: Vec<&str> = rows.iter().map(|row| row[1].as_str().unwrap_or_default()).collect();
-    assert_eq!(rules, ["!types"; 39]);
+    assert_eq!(rules, ["!types"; 41]);
     assert!(
         rows.iter()
             .all(|row| row[4].as_str().is_some_and(|message| !message.is_empty())),
@@ -282,7 +284,7 @@ fn a_compiler_that_stops_part_way_leaves_files_without_types_instead_of_without_
     };
     let before = whole.iter().filter(|row| without_types(row)).count();
     assert!(
-        unanswered.len() > before && unanswered.len() < 37,
+        unanswered.len() > before && unanswered.len() < 39,
         "{} files without types",
         unanswered.len()
     );

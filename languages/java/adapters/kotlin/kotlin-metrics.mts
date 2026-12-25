@@ -1,3 +1,4 @@
+import type { DetektCount } from './detekt/detekt-counts.mts';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { KOTLIN_REPORTS } from './report-names/kotlin-report-names.mts';
@@ -50,6 +51,7 @@ export type Metrics = {
   readonly functions: readonly MetricsFunction[];
   readonly files: readonly MetricsFile[];
   readonly types?: readonly MetricsType[] | undefined;
+  readonly detektCounts?: readonly DetektCount[] | undefined;
 };
 export type KotlinFinding = Finding & {
   readonly allowedForm?: string | undefined;

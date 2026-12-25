@@ -83,6 +83,7 @@ describe('the unused-parameter finding in the framework allowances', () => {
     const root = project();
     const file = 'src/main/kotlin/Shop.kt';
     const kept = withFrameworkAllowances([finding(file, 2), finding(file, 5)], {
+      spring: false,
       projectRoot: root,
     });
 
@@ -93,7 +94,7 @@ describe('the unused-parameter finding in the framework allowances', () => {
   it('keeps the finding of another rule on an annotated function', () => {
     const root = project();
     const other = finding('src/main/kotlin/Shop.kt', 2, 'detekt.style.MagicNumber');
-    const kept = withFrameworkAllowances([other], { projectRoot: root });
+    const kept = withFrameworkAllowances([other], { projectRoot: root, spring: false });
 
     rmSync(root, { recursive: true, force: true });
     expect(kept).toEqual([other]);
@@ -106,6 +107,7 @@ describe('the unused-parameter finding in the framework allowances', () => {
       finding('src/main/kotlin/Shop.kt', 5),
     ];
     const kept = withFrameworkAllowances(findings, {
+      spring: false,
       projectRoot: root,
       testRoots: ['src/test/kotlin'],
     });

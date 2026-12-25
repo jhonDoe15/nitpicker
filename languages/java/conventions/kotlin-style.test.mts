@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { kotlinProjects } from '../adapters/kotlin/test-support/kotlin-project.mts';
+import { textConventions } from '../adapters/kotlin/style/kotlin-style-files.mts';
 import { kotlinStyle } from './kotlin-style.mts';
 import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 
@@ -18,6 +19,15 @@ describe('the Kotlin style summary', () => {
     expect(kotlinStyle({ config, projectRoot }).summary({})).toEqual([
       `Could not read the Kotlin style settings: "kotlin.detektConfig" is config/detekt.yml, which does not exist: create it, or change or remove "kotlin.detektConfig". ${linkSentence('projectToolConfigMissing')}`,
     ]);
+  });
+});
+
+describe('the conventions as text', () => {
+  it('keeps a convention without a choice, and writes a number as text', () => {
+    expect(textConventions({ 'kotlin.indentation': undefined, 'kotlin.lineLength': 120 })).toEqual({
+      'kotlin.indentation': undefined,
+      'kotlin.lineLength': '120',
+    });
   });
 });
 
@@ -65,6 +75,13 @@ describe('the Kotlin style of a Gradle build', () => {
     expect(kotlinStyle({ config, projectRoot, source }).project).toEqual({
       'kotlin.indentation': { choice: '2', from: 'your build file' },
     });
+  });
+
+  it('takes nothing from detekt when the project has no detekt config', () => {
+    const projectRoot = projects.project({ 'build.gradle.kts': '' });
+    const config = { tools: { detekt: { precedence: ['project', 'nitpicker'] } } };
+
+    expect(kotlinStyle({ config, projectRoot }).project).toEqual({});
   });
 
   it.each([

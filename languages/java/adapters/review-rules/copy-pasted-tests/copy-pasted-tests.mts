@@ -60,7 +60,7 @@ export function readCopyPastedTestFindings(
   }: {
     projects: readonly SourceProject[];
     kotlin: boolean;
-    policy?: { readonly exclude?: readonly string[] };
+    policy?: { readonly exclude?: readonly string[] | undefined };
   },
 ): ReviewFinding[] {
   const extensions = kotlin ? ['.java', '.kt'] : ['.java'];

@@ -1,3 +1,4 @@
+import type { Language } from '../reuse/source/jvm-source-types.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createIdentityCounter } from '../../../../shared/ingest/report-records.mts';
@@ -11,9 +12,9 @@ import {
   textOf,
   textsOf,
 } from '../../../../shared/values/readers.mts';
-import { callUntyped, type JavaFinding } from '../typed/java-values.mts';
+import { type JavaFinding } from '../typed/java-values.mts';
 import { LAST_DAY_LEFT_OUT, LOST_UPDATE } from '../../catalog/rules/effects-rule-names.mts';
-import { EFFECTS_MESSAGES } from './effects-messages.mts';
+import { EFFECTS_MESSAGES, effectsMessage } from './effects-messages.mts';
 import { EFFECTS_TOOL, noticesOf } from './effects-notices.mts';
 import { reportOf, type EffectsReport, type LocatedFact } from './effects-types.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
@@ -30,7 +31,6 @@ type EffectsContext = {
   readonly kotlin: boolean;
   readonly buildIndex?: unknown;
 };
-const messageFor: Readonly<Record<string, unknown>> = EFFECTS_MESSAGES;
 
 const EFFECTS_REPORT = 'effects.json';
 const REPORT_ONLY_RULES: ReadonlySet<string> = new Set([LOST_UPDATE, LAST_DAY_LEFT_OUT]);
@@ -47,7 +47,7 @@ const LOOP_RULES = new Set([
   'SpringDataNoFlush',
 ]);
 
-function languageOf(file: string): string {
+function languageOf(file: string): Language {
   return file.endsWith('.kt') ? 'kotlin' : 'java';
 }
 
@@ -91,8 +91,7 @@ export function readEffectsReport(
   const counters = new Map<string, (key: string) => string>();
   const findings = report.violations.flatMap((violation) => {
     const { rule, className, fileName, line, firstLine, detail } = violation;
-    const describe = messageFor[rule];
-    if (describe === undefined) {
+    if (!Object.hasOwn(EFFECTS_MESSAGES, rule)) {
       throw new Error(`Unknown effects rule ${rule} in ${EFFECTS_REPORT}`);
     }
     const filePath = resolve(className, fileName);
@@ -101,7 +100,7 @@ export function readEffectsReport(
     }
     const unique = counters.get(filePath) ?? createIdentityCounter();
     counters.set(filePath, unique);
-    const message = textOf(callUntyped(describe, violation.raw, languageOf(filePath)));
+    const message = textOf(effectsMessage(rule, violation.raw, languageOf(filePath)));
     return [
       {
         tool: EFFECTS_TOOL,

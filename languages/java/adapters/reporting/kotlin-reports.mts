@@ -9,6 +9,7 @@ import { withDetektCountRatchets } from '../kotlin/detekt/detekt-counts.mts';
 import { functionUnitLocator } from './function-locator.mts';
 import { kotlinFormatAdvice } from '../kotlin/style/kotlin-format-advice.mts';
 import {
+  type Metrics,
   readKotlinCrapFindings,
   readKotlinMetrics,
   readKotlinStructureFindings,
@@ -33,25 +34,20 @@ import { withoutTransactionAwareCacheWrites } from '../spring/transactions/trans
 import { springRoots } from '../spring/transactions/transaction-filters.mts';
 import { withoutTransactionalCallers } from '../spring/transactions/transactional-callers.mts';
 import { withoutSpringCoveredReads } from '../spring/configuration/covered-reads.mts';
-import { callUntyped } from '../typed/java-values.mts';
-import {
-  fieldOf,
-  listOf,
-  messageOf,
-  parseJson,
-  textsOf,
-} from '../../../../shared/values/readers.mts';
+import type { ReviewContext } from '../kotlin/review-rules/typed/review-context-types.mts';
+import type { ModuleContext } from './typed/module-context.mts';
+import type { JavaFinding } from '../typed/java-values.mts';
+import type { JavaManifest } from '../../builds/typed/java-manifest.mts';
+import { messageOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
 
-type KotlinContext = Readonly<Record<string, unknown>> & {
-  readonly reportRoot: string;
-  readonly projectRoot: string;
-};
-type GeneratedFilter = (
-  mutants: readonly object[],
-) => (mutant: object, filePath: string | undefined) => unknown;
-const DEFAULT_ADVICE: unknown = callUntyped(kotlinFormatAdvice, { ktfmtStyle: 'meta' }, {});
-export function requireKotlinManifest(manifest: unknown): void {
-  if (fieldOf(manifest, 'kotlin') !== true) {
+type GeneratedFilter = ReturnType<typeof createGeneratedFilter>;
+const DEFAULT_ADVICE = kotlinFormatAdvice({
+  ktfmtStyle: 'meta',
+  ktfmtEditorconfig: false,
+  editorconfigIgnored: false,
+});
+export function requireKotlinManifest(manifest: JavaManifest): void {
+  if (manifest['kotlin'] !== true) {
     throw new Error(
       'The kotlin preset needs a project that applies the Kotlin plugin (org.jetbrains.kotlin.jvm, org.jetbrains.kotlin.multiplatform or org.jetbrains.kotlin.android for Gradle, kotlin-maven-plugin for Maven); this one does not',
     );
@@ -61,13 +57,9 @@ export function jacocoSourceRoots({
   sourceRoots,
   manifest,
   kotlin,
-}: {
-  sourceRoots: readonly string[];
-  manifest: unknown;
-  kotlin: boolean;
-}): readonly string[] {
+}: Pick<ModuleContext, 'sourceRoots' | 'manifest' | 'kotlin'>): readonly string[] {
   return kotlin
-    ? [...new Set([...sourceRoots, ...textsOf(fieldOf(manifest, 'kotlinSourceRoots'))])]
+    ? [...new Set([...sourceRoots, ...textsOf(manifest.kotlinSourceRoots)])]
     : sourceRoots;
 }
 export function kotlinGeneratedFilter({ reportRoot }: { reportRoot: string }): GeneratedFilter {
@@ -91,110 +83,89 @@ export function kotlinGeneratedFilter({ reportRoot }: { reportRoot: string }): G
     );
   }
 }
-function reviewViews(context: KotlinContext): Record<string, unknown> {
-  const { reportRoot, projectRoot } = context;
-  const assertionHelpers = fieldOf(context['conventions'], 'kotlin.assertionHelpers') ?? [];
+function reviewViews(context: ModuleContext): ReviewContext {
+  const { reportRoot, projectRoot, manifest, modules, foreignKeys } = context;
   return {
-    ...{
-      reportRoot,
-      projectRoot,
-      manifest: context['manifest'],
-      modules: context['modules'],
-      foreignKeys: context['foreignKeys'],
-    },
-    buildViews: context['kotlinBuild'],
-    assertionHelpers,
+    reportRoot,
+    projectRoot,
+    manifest,
+    modules,
+    foreignKeys,
+    buildViews: context.kotlinBuild,
+    assertionHelpers: textsOf(context.conventions?.['kotlin.assertionHelpers']),
   };
 }
-function contained(checks: string, read: () => unknown): readonly unknown[] {
-  return crashContained(checks, () => listOf(read()));
-}
-function kotlinRoots(manifest: unknown): { testRoots: string[]; sourceRoots: string[] } {
-  return {
-    testRoots: textsOf(fieldOf(manifest, 'kotlinTestSourceRoots')),
-    sourceRoots: textsOf(fieldOf(manifest, 'kotlinSourceRoots')),
-  };
-}
-type RuleInputs = { readonly metrics: unknown; readonly views: unknown; readonly advice: unknown };
+type RuleInputs = {
+  readonly metrics: Metrics;
+  readonly views: ReviewContext;
+  readonly advice: unknown;
+};
 function kotlinRuleFindings(
-  context: KotlinContext,
+  context: ModuleContext,
   { metrics, views, advice }: RuleInputs,
-): unknown {
-  const { reportRoot, projectRoot } = context;
-  const manifest = context['manifest'];
-  const { testRoots, sourceRoots } = kotlinRoots(manifest);
-  const runners = fieldOf(context['conventions'], 'kotlin.detachedWorkRunners') ?? [];
-  return callUntyped(
-    withDetektCountRatchets,
-    callUntyped(
-      applyKotlinRuleMessages,
-      callUntyped(withoutCoveredCasts, [
-        ...listOf(
-          callUntyped(withFrameworkAllowances, detektFindings(reportRoot, advice), {
+): JavaFinding[] {
+  const { reportRoot, projectRoot, manifest } = context;
+  const { kotlinTestSourceRoots: testRoots = [], kotlinSourceRoots: sourceRoots = [] } = manifest;
+  return withDetektCountRatchets(
+    applyKotlinRuleMessages(
+      withoutCoveredCasts([
+        ...withFrameworkAllowances(detektFindings(reportRoot, advice), {
+          projectRoot,
+          testRoots,
+          spring: manifest['spring'] === true,
+        }),
+        ...crashContained('source', () =>
+          readKotlinSourceFindings(
             projectRoot,
-            spring: fieldOf(manifest, 'spring') === true,
-            testRoots,
-          }),
+            manifest,
+            textsOf(context.conventions?.['kotlin.detachedWorkRunners']),
+          ),
         ),
-        ...contained('source', () =>
-          callUntyped(readKotlinSourceFindings, projectRoot, manifest, runners),
-        ),
-        ...contained('fan-out', () =>
-          fieldOf(callUntyped(readKotlinFanOutFindings, views), 'findings'),
-        ),
+        ...crashContained('fan-out', () => readKotlinFanOutFindings(views).findings),
         ...readCompilerFindings(reportRoot, sourceRoots, testRoots),
       ]),
     ),
-    fieldOf(metrics, 'detektCounts'),
+    metrics.detektCounts,
     functionUnitLocator({ ...context, kotlin: true }),
   );
 }
-export function readKotlinFindings(context: KotlinContext, crapLimit: unknown): unknown {
-  const { reportRoot, projectRoot } = context;
-  const manifest = context['manifest'];
-  const jacoco = context['jacoco'];
-  const formatAdvice = context['formatAdvice'] ?? DEFAULT_ADVICE;
+export function readKotlinFindings(
+  context: ModuleContext,
+  crapLimit: number | undefined,
+): JavaFinding[] {
+  const { reportRoot, projectRoot, manifest, jacoco, classLimits } = context;
+  const { kotlinTestSourceRoots: testRoots = [], kotlinSourceRoots: sourceRoots = [] } = manifest;
+  const advice = context.formatAdvice ?? DEFAULT_ADVICE;
   const metrics = readKotlinMetrics(reportRoot);
   const views = reviewViews(context);
-  const { testRoots, sourceRoots } = kotlinRoots(manifest);
-  const ruleFindings = kotlinRuleFindings(context, { metrics, views, advice: formatAdvice });
-  const findings = callUntyped(
-    withoutCoveredFindings,
-    callUntyped(withoutSpringCoveredReads, [
-      ...listOf(ruleFindings),
+  const findings = withoutCoveredFindings(
+    withoutSpringCoveredReads([
+      ...kotlinRuleFindings(context, { metrics, views, advice }),
       ...readKotlinNotes(reportRoot),
-      ...contained('suppression', () =>
+      ...crashContained('suppression', () =>
         readSuppressionFindings(projectRoot, { sourceRoots, testRoots }),
       ),
-      ...contained('catch logging', () =>
+      ...crashContained('catch logging', () =>
         readCatchLogFindings(projectRoot, { sourceRoots, testRoots }),
       ),
-      ...contained('test assertion', () =>
-        callUntyped(readTestAssertionFindings, projectRoot, testRoots, views['assertionHelpers']),
+      ...crashContained('test assertion', () =>
+        readTestAssertionFindings(projectRoot, testRoots, views.assertionHelpers),
       ),
-      ...formatterFindings(reportRoot, fieldOf(manifest, 'kotlinFormatter'), formatAdvice),
-      ...listOf(callUntyped(readKotlinReviewFindings, views)),
-      ...contained('structure', () => readKotlinStructureFindings(metrics, projectRoot)),
-      ...contained('class limit', () =>
-        callUntyped(readKotlinClassLimitFindings, metrics, context['classLimits']),
-      ),
+      ...formatterFindings(reportRoot, manifest['kotlinFormatter'], advice),
+      ...readKotlinReviewFindings(views),
+      ...crashContained('structure', () => readKotlinStructureFindings(metrics, projectRoot)),
+      ...crashContained('class limit', () => readKotlinClassLimitFindings(metrics, classLimits)),
       ...(jacoco === undefined
         ? []
-        : contained('CRAP score', () =>
-            callUntyped(readKotlinCrapFindings, metrics, { projectRoot, jacoco, crapLimit }),
+        : crashContained('CRAP score', () =>
+            readKotlinCrapFindings(metrics, { projectRoot, jacoco, crapLimit }),
           )),
     ]),
-    context['classLimits'],
+    classLimits,
   );
-  return withoutTransactionFindings(findings, {
-    projectRoot,
-    roots: callUntyped(springRoots, context),
-  });
-}
-function withoutTransactionFindings(findings: unknown, options: Record<string, unknown>): unknown {
-  return callUntyped(
-    withoutTransactionalCallers,
-    callUntyped(withoutTransactionAwareCacheWrites, findings, options),
+  const options = { projectRoot, roots: springRoots(context) };
+  return withoutTransactionalCallers(
+    withoutTransactionAwareCacheWrites(findings, options),
     options,
   );
 }

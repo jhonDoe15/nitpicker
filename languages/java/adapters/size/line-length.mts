@@ -1,12 +1,12 @@
 import { JAVA_LINE_LENGTH } from '../../../../shared/project-rules/size-rules.mts';
 import { evaluateFileLimits } from '../../../../shared/rules/file-limits.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { type JavaFinding } from '../typed/java-values.mts';
 
 type LineLengthFile = { readonly path: string; readonly text: string };
 
 type LineLengthOptions = {
   readonly analyzerName: string;
-  readonly exceptions?: unknown;
+  readonly exceptions?: readonly unknown[] | undefined;
   readonly lineLength?: number;
 };
 
@@ -29,8 +29,7 @@ export function javaLineLengthFindings(
   files: readonly LineLengthFile[],
   { analyzerName, exceptions, lineLength = JAVA_LINE_LENGTH }: LineLengthOptions,
 ): JavaFinding[] {
-  const findings: unknown = callUntyped(
-    evaluateFileLimits,
+  return evaluateFileLimits(
     files.map((file) => ({ ...file, text: maskTextBlocks(file.text) })),
     {
       analyzerName,
@@ -39,5 +38,4 @@ export function javaLineLengthFindings(
       checks: ['lineLength'],
     },
   );
-  return findingsOf(findings);
 }

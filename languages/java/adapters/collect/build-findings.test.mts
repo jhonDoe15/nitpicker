@@ -1,4 +1,4 @@
-import type { SpawnSyncReturns } from 'node:child_process';
+import type { SpawnResult } from '../typed/java-values.mts';
 import {
   chmodSync,
   cpSync,
@@ -73,14 +73,11 @@ function spawnReturn(envelope: {
   readonly status: number;
   readonly stdout?: string;
   readonly stderr?: string;
-}): SpawnSyncReturns<string> {
+}): SpawnResult {
   return {
-    pid: 1,
-    output: ['', '', ''],
     stdout: JSON.stringify({ stdout: '', stderr: '', ...envelope }),
     stderr: '',
     status: 0,
-    signal: null,
   };
 }
 

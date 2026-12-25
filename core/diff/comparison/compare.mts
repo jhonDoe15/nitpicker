@@ -50,8 +50,9 @@ export function compareFindings({
   const withoutExactMatch = [...baseByKey]
     .filter(([key]) => !headByKey.has(key))
     .map(([, baseFinding]) => baseFinding);
+  const whole = { moves, touchedCode, allBase: baseFindings };
   const anchored = moveAnchoredFindings(present, {
-    baseFindings: moveSimilarFindings(present, withoutExactMatch, { moves, touchedCode }),
+    baseFindings: moveSimilarFindings(present, withoutExactMatch, whole),
     snapshots: { base: baseFindings, head: headFindings },
     renames: moves.files,
     touchedCode,
@@ -93,7 +94,7 @@ function indexSnapshots({ baseFindings, headFindings, moves, touchedCode }: Inde
 function moveSimilarFindings(
   present: Present,
   baseFindings: readonly TrackedFinding[],
-  { moves, touchedCode }: MoveContext,
+  { moves, touchedCode, allBase }: MoveContext & { readonly allBase: readonly TrackedFinding[] },
 ) {
   const similar = matchSimilarFindings({
     headFindings: present.newFindings,
@@ -105,7 +106,8 @@ function moveSimilarFindings(
   const unmatched = baseFindings.filter((finding) => !similar.matchedBase.has(finding));
   const remaining = moveMessageFindings(present, unmatched, { moves, touchedCode });
   const counterparts = matchNearDuplicates({
-    baseFindings: remaining,
+    baseFindings: allBase,
+    unmatchedBase: remaining,
     headFindings: present.newFindings.filter((finding) => present.withoutBase.has(finding)),
     renames: moves.files,
     touchedCode,

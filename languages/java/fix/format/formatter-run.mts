@@ -1,3 +1,4 @@
+import type { ExecuteFixCommand } from '../../../../core/fix/tool-steps/commands/fix-command.mts';
 import { isUtf8 } from 'node:buffer';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,8 +10,7 @@ import {
   untrackTemporaryPath,
 } from '../../../../core/tooling/temporary-files.mts';
 import { runJava } from '../../maven/maven-command.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
-import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
+import type { SpawnResult } from '../../adapters/typed/java-values.mts';
 import type { Tools } from '../tools/tool-classpath.mts';
 
 export type FormatterPlan = {
@@ -21,18 +21,18 @@ export type FormatterPlan = {
 type FormatterJar = {
   readonly operation: string;
   readonly tool: string;
-  readonly java?: unknown;
-  readonly classpath: unknown;
+  readonly java?: string;
+  readonly classpath: readonly string[] | undefined;
   readonly mainClass: string;
   readonly jvmArgs?: readonly string[];
   readonly args: readonly string[];
   readonly cwd: string;
   readonly acceptedStatuses: readonly number[];
-  readonly executeFixCommand: unknown;
+  readonly executeFixCommand: ExecuteFixCommand;
 };
 
 export function withWorkspace<T>(use: (directory: string) => T): T {
-  const directory = textOf(trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-fix-'))));
+  const directory = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-fix-')));
   try {
     return use(directory);
   } finally {
@@ -46,7 +46,7 @@ export function writeWorkspaceFile(
   relative: string,
   content: string | Uint8Array,
 ): string {
-  const target: string = containedPath(root, relative);
+  const target = containedPath(root, relative);
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, content);
   return target;
@@ -71,8 +71,8 @@ export function runFormatterJar({
   cwd,
   acceptedStatuses,
   executeFixCommand,
-}: FormatterJar): unknown {
-  return callUntyped(runJava, {
+}: FormatterJar): SpawnResult {
+  return runJava({
     ...(java === undefined ? {} : { java }),
     tool,
     classpath,
@@ -80,8 +80,7 @@ export function runFormatterJar({
     jvmArgs,
     args,
     cwd,
-    accept: (result: unknown) =>
-      acceptedStatuses.some((status) => fieldOf(result, 'status') === status),
-    spawn: callUntyped(fixSpawn, { operation, acceptedStatuses, executeFixCommand }),
+    accept: (result) => acceptedStatuses.some((status) => result.status === status),
+    spawn: fixSpawn({ operation, acceptedStatuses, executeFixCommand }),
   });
 }

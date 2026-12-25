@@ -1,8 +1,9 @@
+import type { JavaFinding } from '../adapters/typed/java-values.mts';
 import { mutantFindings } from '../../../shared/rules/test-quality/mutation.mts';
 import { decodeEntities } from '../../../shared/ingest/report-records.mts';
 import { hash } from '../../../shared/rules/finding-parts.mts';
 import { escapeRegExp } from '../../../shared/paths/glob.mts';
-import { listOf, textOf } from '../../../shared/values/readers.mts';
+import { textOf } from '../../../shared/values/readers.mts';
 
 const KILLED_STATUS = 'Killed';
 
@@ -45,7 +46,7 @@ const STATUS_NAMES: Readonly<Record<string, string>> = {
   STARTED: 'Ignored',
 };
 
-export function ingestPit(xml: string, options: PitOptions = {}): { findings: unknown[] } {
+export function ingestPit(xml: string, options: PitOptions = {}): { findings: JavaFinding[] } {
   if (!/<mutations[\s>]|<mutations\/>/u.test(xml)) {
     throw new TypeError('PIT report root element must be <mutations>');
   }
@@ -57,9 +58,7 @@ export function ingestPit(xml: string, options: PitOptions = {}): { findings: un
     .filter((mutant) => mutant !== undefined);
 
   const { groups, statusCounts, leftOut } = groupMutants(mutants, { resolvePath, generated });
-  const findings = listOf(
-    mutantFindings(neutralMutants(groups, options), { tool, wayOut: PIT_WAY_OUT }),
-  );
+  const findings = mutantFindings(neutralMutants(groups, options), { tool, wayOut: PIT_WAY_OUT });
   return {
     findings: [
       ...findings,
@@ -175,7 +174,7 @@ function neutralMutants(groups: Groups, { functionAt, sourceText }: PitOptions):
   return neutral;
 }
 
-function statusSummaries(statusCounts: ReadonlyMap<string, number>, tool: string): unknown[] {
+function statusSummaries(statusCounts: ReadonlyMap<string, number>, tool: string): JavaFinding[] {
   return [...statusCounts].map(([status, value]) => ({
     tool,
     rule: 'mutation-summary',
@@ -187,7 +186,7 @@ function statusSummaries(statusCounts: ReadonlyMap<string, number>, tool: string
   }));
 }
 
-function leftOutSummary(count: number, tool: string): unknown[] {
+function leftOutSummary(count: number, tool: string): JavaFinding[] {
   return count === 0
     ? []
     : [

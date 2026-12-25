@@ -1,20 +1,25 @@
 import { RULE_IDS } from '../../../../shared/policy.mts';
+import { required } from '../../../../shared/values/required.mts';
 import { normalizeGitPath } from '../../git/normalize.mts';
 import type { FindingPair, MatchedCode, TrackedFinding } from '../model/finding-types.mts';
 
-const PREFIX = 'near-duplicate:';
+const PREFIX = /^near-duplicate(?<run>-run)?:/u;
 const BETWEEN_UNITS = /\|(?=[^|#]+#)/u;
 
 type Unit = { readonly path: string; readonly key: string };
-type Copies = { readonly finding: TrackedFinding; readonly units: readonly Unit[] };
+type Copies = {
+  readonly finding: TrackedFinding;
+  readonly units: readonly Unit[];
+  readonly isRun: boolean;
+};
 type Moves = ReadonlyMap<string, string>;
 
 function unitsOf(finding: TrackedFinding, renames: Moves): Unit[] {
-  if (finding.rule !== RULE_IDS.nearDuplicate || !finding.identity.startsWith(PREFIX)) {
+  if (finding.rule !== RULE_IDS.nearDuplicate || !PREFIX.test(finding.identity)) {
     return [];
   }
   return finding.identity
-    .slice(PREFIX.length)
+    .replace(PREFIX, '')
     .split(BETWEEN_UNITS)
     .map((unit) => {
       const place = unit.indexOf('#');
@@ -32,7 +37,11 @@ function unitsOf(finding: TrackedFinding, renames: Moves): Unit[] {
 
 function copiesIn(findings: readonly TrackedFinding[], renames: Moves): Copies[] {
   return findings
-    .map((finding) => ({ finding, units: unitsOf(finding, renames) }))
+    .map((finding) => ({
+      finding,
+      units: unitsOf(finding, renames),
+      isRun: PREFIX.exec(finding.identity)?.groups?.['run'] !== undefined,
+    }))
     .filter(({ units }) => units.length > 0);
 }
 
@@ -47,16 +56,18 @@ function indexByUnit(base: readonly Copies[]): Map<string, Set<Copies>> {
   return byUnit;
 }
 
-function reportedBefore(head: Copies, byUnit: ReadonlyMap<string, Set<Copies>>) {
-  for (const { key } of head.units) {
-    const reported = [...(byUnit.get(key) ?? [])];
-    const partners = new Set(reported.flatMap(({ units }) => units.map((unit) => unit.key)));
-    const [base] = reported;
-    if (base !== undefined && head.units.every((unit) => partners.has(unit.key))) {
-      return base;
-    }
+function reportedBefore({ units, isRun }: Copies, byUnit: ReadonlyMap<string, Set<Copies>>) {
+  function isNamedWithAll({ key }: Unit): boolean {
+    const partners = new Set(
+      [...(byUnit.get(key) ?? [])].flatMap((copies) => copies.units.map((unit) => unit.key)),
+    );
+    return units.every((unit) => partners.has(unit.key));
   }
-  return undefined;
+  const known = units.filter(isNamedWithAll);
+  const isKnown = isRun ? known.length === units.length : known.length > 0;
+  return isKnown
+    ? byUnit.get(required(known[0], 'known copy').key)?.values().next().value
+    : undefined;
 }
 
 function pairsWithoutNewCopy(head: readonly Copies[], base: readonly Copies[]): FindingPair[] {
@@ -87,16 +98,19 @@ function pairsOfUntouchedUnits(head: readonly Copies[], base: readonly Copies[])
 
 export function matchNearDuplicates({
   baseFindings,
+  unmatchedBase,
   headFindings,
   renames,
   touchedCode,
 }: {
   readonly baseFindings: readonly TrackedFinding[];
+  readonly unmatchedBase: readonly TrackedFinding[];
   readonly headFindings: readonly TrackedFinding[];
   readonly renames: Moves;
   readonly touchedCode: MatchedCode | undefined;
 }): FindingPair[] {
-  const base = copiesIn(baseFindings, renames);
+  const left = copiesIn(unmatchedBase, renames);
+  const base = [...left, ...copiesIn(baseFindings, renames)];
   const head = copiesIn(headFindings, new Map());
   const known = pairsWithoutNewCopy(head, base);
   if (touchedCode === undefined) {
@@ -109,7 +123,7 @@ export function matchNearDuplicates({
       ({ finding, units }) =>
         !(matched.has(finding) || units.some(({ path }) => changedLines.has(path))),
     ),
-    base.filter(({ finding }) => !matched.has(finding)),
+    left.filter(({ finding }) => !matched.has(finding)),
   );
   return [...known, ...untouched];
 }

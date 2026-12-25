@@ -1,3 +1,4 @@
+import { mavenModule } from '../../../../languages/java/maven/test-support/maven-module.mts';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { renderConsoleSummary, renderSnapshotConsole } from '../summary.mts';
@@ -143,12 +144,10 @@ describe('console tool errors', () => {
     const mavenErrors = failedModuleFindings(
       [
         {
-          module: {
+          module: mavenModule({
             coordinates: 'demo:checks:1.0',
-            packaging: 'jar',
             basedir: path.join(ROOT, 'checks'),
-            buildDirectory: path.join(ROOT, 'checks', 'target'),
-          },
+          }),
           reason:
             'Failed to execute goal org.apache.maven.plugins:maven-enforcer-plugin:3.5.0:enforce on project checks: Rule failed: Error: file not found',
         },

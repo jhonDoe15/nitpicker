@@ -19,6 +19,7 @@ const ruleset = path.resolve(import.meta.dirname, '../../../../gradle/pmd-rulese
 
 function scopedRulesets(root: string): string {
   const { mainRuleset, testsRuleset } = writeRulesets({
+    reactor: false,
     module: {
       basedir: root,
       sourceRoots: [path.join(root, 'src/main/java')],

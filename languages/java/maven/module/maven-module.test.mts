@@ -1,3 +1,4 @@
+import { mavenModule } from '../test-support/maven-module.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -6,7 +7,7 @@ import { temporaryTrees } from '../../test-support/temporary-trees.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
 import { familyTasks, spotbugsTask } from './maven-module.mts';
 import { buildAndTest } from '../quick/maven-test-phase.mts';
-import type { ReactorModule } from '../maven-project.mts';
+import type { MavenModule } from '../typed/maven-values.mts';
 import { readReactor } from '../maven-project.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
@@ -15,7 +16,7 @@ const trees = temporaryTrees('nitpicker-maven-manifest-');
 
 afterEach(trees.cleanup);
 
-function singleModule(): ReactorModule {
+function singleModule(): MavenModule {
   const root = trees.tree({
     'pom.xml': '<project><groupId>demo</groupId><artifactId>shop</artifactId></project>',
   });
@@ -127,12 +128,23 @@ describe('moduleManifest', () => {
 });
 
 describe('familyTasks', () => {
+  const base = {
+    module: mavenModule(),
+    reportDir: '/project/target/nitpicker',
+    tools: {},
+    configs: {},
+    environment: {},
+    classpaths: { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] },
+  };
   const request = {
-    structure: { id: 'structure' },
-    checkstyle: { id: 'style' },
-    checks: {},
-    errorProne: { id: 'errorprone' },
-    pmd: { id: 'pmd' },
+    structure: { ...base, reportDir: 'structure' },
+    checkstyle: { ...base, reportDir: 'style', pinned: {}, style: {} },
+    checks: {
+      ...{ ...base, pinned: {}, coverageModule: base.module },
+      ...{ springArch: false, springRoles: undefined },
+    },
+    errorProne: { ...base, reportDir: 'errorprone' },
+    pmd: { ...base, reportDir: 'pmd', spring: false, reactor: false },
   };
 
   it('runs the families as one engine task when the engine is there', () => {
@@ -154,36 +166,33 @@ describe('familyTasks', () => {
 });
 
 describe('spotbugsTask', () => {
+  const run = { reportDir: '/reports', tools: {}, configs: {}, projectRoot: '/repo' };
+  const spotbugsModule = mavenModule();
+
   it.each([
     [
-      { auxClasspath: ['/classes'], spotbugsModule: { id: 'java' } },
+      { auxClasspath: ['/classes'], spotbugsModule },
       'with the Kotlin preset SpotBugs reads the Java classes next to the Kotlin ones',
     ],
-    [{ spotbugsModule: { id: 'java' } }, undefined],
+    [{ auxClasspath: undefined, spotbugsModule }, undefined],
   ])('leaves a module with Kotlin sources to SpotBugs: %j', (kotlin, reason) => {
     const environment = { JAVA_HOME: '/jdk' };
-    const { options } = spotbugsTask(
-      {},
-      { kotlin, classpaths: { mainCompile: ['/m2/a.jar'] }, projectRoot: '/repo', environment },
-    );
+    const { options } = spotbugsTask({
+      ...run,
+      kotlin,
+      classpaths: { mainCompile: ['/m2/a.jar'] },
+      environment,
+    });
 
     expect(fieldOf(options, 'leftBecause')).toBe(reason);
     expect(fieldOf(options, 'engine')).toEqual(
       reason === undefined ? { compileClasspath: ['/m2/a.jar'], environment } : undefined,
     );
   });
-
-  it('gives SpotBugs no engine without an environment', () => {
-    const tasks = [undefined, null].map((environment) =>
-      spotbugsTask({}, { kotlin: {}, classpaths: {}, projectRoot: '/repo', environment }),
-    );
-
-    expect(tasks.map(({ options }) => fieldOf(options, 'engine'))).toEqual([undefined, undefined]);
-  });
 });
 
 describe('buildAndTest', () => {
-  function mavenArguments(module: ReactorModule): readonly string[] {
+  function mavenArguments(module: MavenModule): readonly string[] {
     const calls: (readonly string[])[] = [];
     buildAndTest({
       projectRoot: '/repo',
@@ -224,7 +233,7 @@ describe('buildAndTest', () => {
   );
 
   it('skips Spring AOT processing unless the tests run in AOT mode', () => {
-    const aotArguments = (module: Partial<ReactorModule>): string[] =>
+    const aotArguments = (module: Partial<MavenModule>): string[] =>
       mavenArguments({ ...singleModule(), ...module }).filter((arg: string) => arg.includes('aot'));
 
     expect([

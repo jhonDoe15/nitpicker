@@ -5,16 +5,17 @@ import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { toolSlots } from './slots/tool-slots.mts';
 import { runToolCalls } from './calls/tool-calls.mts';
 import { callsAreOff } from './calls/call-environment.config.mts';
+import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { attempt } from '../../../../shared/values/attempt/attempt.mts';
 
-type ToolRun = (options: Readonly<Record<string, unknown>>) => void;
-type ToolTask = {
+type ToolRun = (options: Readonly<Record<string, unknown>> & { readonly spawn: JavaSpawn }) => void;
+export type ToolTask = {
   readonly run: ToolRun;
   readonly url: string;
   readonly name: string;
   readonly options: Readonly<Record<string, unknown>>;
 };
-type RunMode = { readonly spawn?: unknown };
+type RunMode = { readonly spawn?: JavaSpawn | undefined };
 
 const SUPERVISOR_URL = textOf(
   checkoutModuleUrl(new URL('tool-supervisor.mjs', import.meta.url)).href,
