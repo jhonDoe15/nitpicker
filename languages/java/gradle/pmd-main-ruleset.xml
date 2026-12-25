@@ -6517,60 +6517,312 @@ return (
     </properties>
   </rule>
   <rule name="UnboundedCollectionField" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This field of a singleton bean only ever gains entries, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in a finally block or the close or destroy method), keep a bounded cache (Caffeine or Guava with a maximum size or expiry), or use a WeakHashMap keyed by the object. An exception fits only for a registry filled at startup.">
-    <priority>3</priority>
+        message="This field lives as long as the process and only ever gains entries, from new ids, times or requests that add to a list, so memory grows. Remove the entry when its request, session or run ends (in a finally block or the close or destroy method), keep a bounded cache (Caffeine or Guava with a maximum size or expiry), or use a WeakHashMap keyed by the object.">
+    <priority>4</priority>
     <properties>
       <property name="xpath">
         <value><![CDATA[
 let $adding := ('put', 'add', 'addAll', 'putAll', 'computeIfAbsent', 'putIfAbsent', 'merge', 'offer', 'push',
                 'addFirst', 'addLast', 'offerFirst', 'offerLast', 'compute'),
+    $filling := ('put', 'putAll', 'get', 'getAll', 'getUnchecked'),
     $removing := ('remove', 'clear', 'removeIf', 'removeAll', 'retainAll', 'poll', 'pop', 'pollFirst', 'pollLast',
-                  'removeFirst', 'removeLast', 'evict', 'invalidate', 'trimToSize', 'subList', 'take', 'drainTo',
-                  'pollFirstEntry', 'pollLastEntry'),
-    $springBean := ('org.springframework.stereotype.Component', 'org.springframework.stereotype.Service',
-                    'org.springframework.stereotype.Repository', 'org.springframework.stereotype.Controller',
-                    'org.springframework.web.bind.annotation.RestController'),
-    $plain := ('java.util.HashMap', 'java.util.LinkedHashMap', 'java.util.TreeMap', 'java.util.ArrayList',
-               'java.util.LinkedList', 'java.util.HashSet', 'java.util.LinkedHashSet', 'java.util.TreeSet',
-               'java.util.ArrayDeque'),
-    $startup := '^(init|register|setup|configure|load|populate|build)'
-return //ClassDeclaration[ModifierList/Annotation[pmd-java:typeIs('org.springframework.stereotype.Component')
-                  or pmd-java:typeIs('org.springframework.stereotype.Service')
-                  or pmd-java:typeIs('org.springframework.stereotype.Repository')
-                  or pmd-java:typeIs('org.springframework.stereotype.Controller')
-                  or pmd-java:typeIs('org.springframework.web.bind.annotation.RestController')
-                  or pmd-java:typeIs('jakarta.inject.Singleton')
-                  or pmd-java:typeIs('javax.inject.Singleton')]]
-  /ClassBody/FieldDeclaration[@Static = false()]
-  [ClassType[pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Collection')]]
-  [not(ClassType[pmd-java:typeIs('java.util.WeakHashMap')])]
-  [not(let $field := VariableDeclarator/VariableId/@Name return
-       (ClassType[(pmd-java:typeIs('java.util.Map') and TypeArguments/*[1][pmd-java:typeIs('java.lang.Enum')]
-                    and TypeArguments/*[2][not(pmd-java:typeIs('java.util.Collection') or pmd-java:typeIs('java.util.Map'))])
-                  or (pmd-java:typeIs('java.util.Set') and TypeArguments/*[1][pmd-java:typeIs('java.lang.Enum')])]
-        or VariableDeclarator/MethodCall[pmd-java:matchesSig('java.util.EnumSet#_(_*)')])
-       and empty(ancestor::ClassBody[1]//MethodCall[@MethodName = $adding]/*[1]
-         /descendant-or-self::MethodCall[@MethodName = ('get', 'getOrDefault', 'computeIfAbsent', 'compute', 'merge')]
-         [*[1][(self::VariableAccess or self::FieldAccess) and @Name = $field]]))]
-  [not(pmd-java:modifiers() = 'final'
-       and ancestor::ClassDeclaration[1]/ModifierList/Annotation[some $t in $springBean satisfies pmd-java:typeIs($t)]
-       and VariableDeclarator/ConstructorCall/ClassType[some $t in $plain satisfies pmd-java:typeIsExactly($t)])]
-  [VariableDeclarator[not(.//ConstructorCall[pmd-java:typeIs('java.util.WeakHashMap')])]
-                     [not(.//MethodDeclaration[@Name = 'removeEldestEntry'])]]
-  [let $name := VariableDeclarator/VariableId/@Name,
-       $body := ancestor::ClassBody[1],
-       $uses := $body//MethodCall[*[1][(self::VariableAccess or self::FieldAccess) and @Name = $name]],
-       $growing := $uses[@MethodName = $adding]
-         [not(ancestor::ConstructorDeclaration or ancestor::Initializer)]
-         [not(ancestor::MethodDeclaration[matches(@Name, $startup) or ModifierList/Annotation[pmd-java:typeIs('jakarta.annotation.PostConstruct') or pmd-java:typeIs('javax.annotation.PostConstruct')]])]
-         [not(ArgumentList/*[1][self::StringLiteral or self::NumericLiteral])]
-   return exists($growing)
-     and empty($body//MethodCall[@MethodName = $removing][*[1][descendant-or-self::*[(self::VariableAccess or self::FieldAccess) and @Name = $name]]])
-     and empty($body//VariableDeclarator[not(parent::FieldDeclaration)][.//*[(self::VariableAccess or self::FieldAccess) and @Name = $name]])
-     and empty($body//MethodCall/ArgumentList/*[(self::VariableAccess or self::FieldAccess) and @Name = $name])
-     and empty($body//AssignmentExpression[*[1][(self::VariableAccess or self::FieldAccess) and @Name = $name]]
-                                          [not(ancestor::ConstructorDeclaration)])
-     and empty($body//InfixExpression[@Operator = ('<', '<=', '>', '>=')]//MethodCall[@MethodName = 'size'][*[1][(self::VariableAccess or self::FieldAccess) and @Name = $name]])]
+                  'removeFirst', 'removeLast', 'evict', 'invalidate', 'invalidateAll', 'trimToSize', 'subList', 'take',
+                  'drainTo', 'pollFirstEntry', 'pollLastEntry', 'removeAllElements', 'removeElement', 'removeElementAt'),
+    $reading := ('get', 'getOrDefault', 'containsKey', 'containsValue', 'contains', 'isEmpty', 'put', 'putIfAbsent',
+                 'computeIfAbsent', 'compute', 'merge', 'add', 'offer', 'getIfPresent', 'stream', 'indexOf'),
+    $copying := '^(copyOf|toString|valueOf|unmodifiable\w*|join|println|print|format|info|debug|trace|warn|error|equals)$',
+    $limits := ('maximumSize', 'maximumWeight', 'expireAfterWrite', 'expireAfterAccess', 'expireAfter', 'weakKeys',
+                'weakValues', 'softValues'),
+    $code := concat('(Listener|Handler|Filter|Reporter|Provider|Plugin|Consumer|Aware|Interceptor|Hook|Callback|Factory|',
+                    'Supplier|Function|Predicate|Runnable|Callable|Converter|Verifier|Module|Processor|Strategy|Extension|',
+                    'Resolver|Adapter|Visitor|Observer|Subscriber|Customizer|Initializer|Validator|Parser|Serializer|',
+                    'Binding|Definition|Descriptor|Type|Class|Method|Field|Annotation|Loader|Service|Manager|Collector|',
+                    'Checker|Rule|Command|Executor|Closeable|Disposable|Metric|Gauge|Counter|Timer|Policy|Operations|Guard|',
+                    'Persistence|Extension|Bean|Activator|Wrapper|Holder|Language|Servlet|Producer)$'),
+    $startup := '^(init|register|setup|configure|load|populate|build)',
+    $bodies := ('ClassBody', 'EnumBody', 'RecordBody'),
+    $members := ('MethodDeclaration', 'ConstructorDeclaration', 'CompactConstructorDeclaration', 'Initializer',
+                 'FieldDeclaration'),
+    $member := function($node) { $node/ancestor::*[local-name() = $members][1] },
+    $isCache := function($type) {
+      exists($type[pmd-java:typeIs('com.github.benmanes.caffeine.cache.Cache')
+        or pmd-java:typeIs('com.github.benmanes.caffeine.cache.LoadingCache')
+        or pmd-java:typeIs('com.github.benmanes.caffeine.cache.AsyncCache')
+        or pmd-java:typeIs('com.github.benmanes.caffeine.cache.AsyncLoadingCache')
+        or pmd-java:typeIs('com.google.common.cache.Cache')
+        or pmd-java:typeIs('com.google.common.cache.LoadingCache')])
+    },
+    $isBean := function($class) {
+      exists($class/ModifierList/Annotation[pmd-java:typeIs('org.springframework.stereotype.Component')
+        or pmd-java:typeIs('org.springframework.stereotype.Service')
+        or pmd-java:typeIs('org.springframework.stereotype.Repository')
+        or pmd-java:typeIs('org.springframework.stereotype.Controller')
+        or pmd-java:typeIs('org.springframework.web.bind.annotation.RestController')])
+    },
+    $scoped := function($class) { exists($class/ModifierList/Annotation[matches(@SimpleName, 'Scope(d)?$')]) },
+    $isSingleton := function($class) {
+      exists($class/ModifierList/Annotation[pmd-java:typeIs('jakarta.inject.Singleton')
+        or pmd-java:typeIs('javax.inject.Singleton')])
+    },
+    $plain := function($value) {
+      exists($value/self::ConstructorCall/ClassType[pmd-java:typeIsExactly('java.util.HashMap')
+        or pmd-java:typeIsExactly('java.util.LinkedHashMap') or pmd-java:typeIsExactly('java.util.TreeMap')
+        or pmd-java:typeIsExactly('java.util.ArrayList') or pmd-java:typeIsExactly('java.util.LinkedList')
+        or pmd-java:typeIsExactly('java.util.HashSet') or pmd-java:typeIsExactly('java.util.LinkedHashSet')
+        or pmd-java:typeIsExactly('java.util.TreeSet') or pmd-java:typeIsExactly('java.util.ArrayDeque')])
+    },
+    $created := function($value) {
+      $plain($value)
+      or exists($value/self::ConstructorCall/ClassType[pmd-java:typeIsExactly('java.util.concurrent.ConcurrentHashMap')
+        or pmd-java:typeIsExactly('java.util.concurrent.ConcurrentSkipListMap')
+        or pmd-java:typeIsExactly('java.util.concurrent.ConcurrentSkipListSet')
+        or pmd-java:typeIsExactly('java.util.concurrent.CopyOnWriteArrayList')
+        or pmd-java:typeIsExactly('java.util.concurrent.CopyOnWriteArraySet')
+        or pmd-java:typeIsExactly('java.util.concurrent.ConcurrentLinkedQueue')
+        or pmd-java:typeIsExactly('java.util.concurrent.ConcurrentLinkedDeque')
+        or pmd-java:typeIsExactly('java.util.concurrent.PriorityBlockingQueue')
+        or pmd-java:typeIsExactly('java.util.PriorityQueue') or pmd-java:typeIsExactly('java.util.EnumMap')
+        or pmd-java:typeIsExactly('java.util.Hashtable') or pmd-java:typeIsExactly('java.util.IdentityHashMap')
+        or pmd-java:typeIsExactly('java.util.Vector') or pmd-java:typeIsExactly('java.util.Stack')])
+      or exists($value/self::ConstructorCall[ArgumentList/@Size = 0]
+        /ClassType[pmd-java:typeIsExactly('java.util.concurrent.LinkedBlockingQueue')
+          or pmd-java:typeIsExactly('java.util.concurrent.LinkedBlockingDeque')])
+      or exists($value/self::MethodCall
+        [@MethodName = 'newKeySet' or matches(@MethodName, '^new(Concurrent|Linked|Tree|Identity)?Hash(Map|Set)$')
+         or @MethodName = ('newConcurrentMap', 'newTreeMap', 'newTreeSet', 'newArrayList', 'newLinkedList',
+                           'newCopyOnWriteArrayList', 'newCopyOnWriteArraySet', 'newIdentityHashMap')]
+        [*[1][self::TypeExpression[ClassType/@SimpleName = ('ConcurrentHashMap', 'Maps', 'Sets', 'Lists')]]])
+    },
+    $grown := function($value) {
+      ($created($value)
+       or exists($value/self::MethodCall[matches(@MethodName, '^(synchronized\w+|newSetFromMap)$')]
+                   /ArgumentList/*[1][$created(.)]))
+      and empty($value//AnonymousClassDeclaration//MethodDeclaration)
+    },
+    $onChain := function($start, $value) {
+      empty($start/ancestor::ArgumentList[ancestor::* intersect $value])
+    },
+    $openCache := function($value) {
+      exists($value/self::MethodCall[@MethodName = ('build', 'buildAsync')])
+      and exists($value/descendant-or-self::MethodCall[@MethodName = 'newBuilder'][$onChain(., $value)]
+                   [*[1][self::TypeExpression/ClassType/@SimpleName = ('Caffeine', 'CacheBuilder')]])
+      and empty($value//MethodCall[@MethodName = $limits])
+    },
+    $closedKey := function($type) {
+      exists($type[pmd-java:typeIs('java.lang.Class') or pmd-java:typeIs('java.lang.reflect.AnnotatedElement')
+        or pmd-java:typeIs('java.lang.reflect.Type')
+        or pmd-java:typeIs('java.lang.reflect.Member') or pmd-java:typeIs('java.nio.charset.Charset')
+        or pmd-java:typeIs('java.util.Locale') or pmd-java:typeIs('java.util.Currency')
+        or pmd-java:typeIs('java.time.ZoneId') or pmd-java:typeIs('java.util.TimeZone')
+        or pmd-java:typeIs('java.lang.Boolean') or pmd-java:typeIs('java.lang.Character')
+        or pmd-java:typeIs('java.lang.ClassLoader') or pmd-java:typeIs('java.lang.Module')])
+    },
+    $enumBound := function($field, $value) {
+      let $type := $field/ClassType return
+      exists($type[pmd-java:typeIs('java.util.Map')]/TypeArguments[*[1][pmd-java:typeIs('java.lang.Enum')]]
+               /*[2][not(pmd-java:typeIs('java.util.Collection') or pmd-java:typeIs('java.util.Map'))])
+      or exists($type[pmd-java:typeIs('java.util.Set')]/TypeArguments/*[1][pmd-java:typeIs('java.lang.Enum')])
+      or exists($value/self::MethodCall[pmd-java:matchesSig('java.util.EnumSet#_(_*)')])
+    },
+    $isField := function($node, $field) {
+      let $id := $field/VariableDeclarator[1]/VariableId, $name := $id/@Name, $body := $field/parent::* return
+      exists($node/self::VariableAccess[@Name = $name]
+        [ancestor::*[local-name() = $bodies][FieldDeclaration/VariableDeclarator/VariableId/@Name = $name][1] is $body]
+        [empty($member(.)//VariableId[@Name = $name][not(parent::VariableDeclarator/parent::FieldDeclaration)])])
+      or exists($node/self::FieldAccess[@Name = $name]
+        [*[1][self::ThisExpression or self::TypeExpression/ClassType/@SimpleName = $body/parent::*/@SimpleName]])
+    },
+    $results := function($function) {
+      $function/self::LambdaExpression/*[2][not(self::Block)]
+      | $function//ReturnStatement[ancestor::LambdaExpression[1] is $function
+                                   or $function/self::ConstructorCall]/*[1]
+    },
+    $nullish := function($result) {
+      exists($result/descendant-or-self::NullLiteral
+               [not(parent::InfixExpression or parent::ArgumentList/parent::*[not(@MethodName = 'orElse')])])
+    },
+    $returnsNull := function($name, $unit) {
+      exists($unit//MethodDeclaration[@Name = $name]//ReturnStatement/*[1][$nullish(.)])
+    },
+    $drops := function($call) {
+      let $function := $call/ArgumentList/*[last()], $unit := $call/ancestor::CompilationUnit return
+      $returnsNull($function/self::MethodReference/@MethodName, $unit)
+      or (some $result in $results($function) satisfies
+           $nullish($result)
+           or $returnsNull($result/self::MethodCall/@MethodName, $unit)
+           or exists($function//VariableDeclarator[VariableId/@Name = $result/self::VariableAccess/@Name]/*[2][$nullish(.)])
+           or exists($function//AssignmentExpression[*[1]/@Name = $result/self::VariableAccess/@Name]/*[2][$nullish(.)]))
+    },
+    $within := function($node, $outer) { some $above in $node/ancestor-or-self::* satisfies $above is $outer },
+    $holdsCode := function($type) {
+      exists($type/TypeArguments/ClassType[last()]/descendant-or-self::ClassType[matches(@SimpleName, $code)])
+    },
+    $passes := ('valueOf', 'format', 'join', 'parseLong', 'parseInt', 'fromString', 'hash', 'asList', 'of', 'concat',
+                'get', 'create', 'pair'),
+    $fixedPart := concat('^(get|is)?(\w*(Class|Type|Kind|Status|State|Mode|Level|Locale|Tenant|TenantId|Role|Method|Topic|Protocol|AppName|ServiceName))$|',
+                         '^(get)?(DayOfWeek|DayOfMonth|DayOfYear|Month|MonthValue|Hour|Minute|Second|Nano|length|size)$'),
+    $requestTypes := ('HttpServletRequest', 'ServletRequest', 'HttpSession', 'HttpSessionEvent', 'ServerHttpRequest',
+                      'ServerWebExchange', 'ServerRequest', 'WebRequest', 'NativeWebRequest', 'ServletWebRequest',
+                      'ContainerRequestContext', 'UriInfo', 'RoutingContext', 'HttpServerRequest', 'HttpServerExchange',
+                      'FullHttpRequest', 'WebSocketSession', 'StompHeaderAccessor', 'SimpMessageHeaderAccessor',
+                      'SessionConnectEvent', 'SessionConnectedEvent', 'SessionDisconnectEvent', 'SessionSubscribeEvent',
+                      'MultipartFile', 'Principal', 'Authentication', 'UserDetails', 'OAuth2User', 'Jwt',
+                      'ConsumerRecord', 'ChannelHandlerContext', 'SocketIOClient', 'Socket', 'SocketChannel'),
+    $handles := ('RequestMapping', 'GetMapping', 'PostMapping', 'PutMapping', 'DeleteMapping', 'PatchMapping',
+                 'MessageMapping', 'SubscribeMapping', 'KafkaListener', 'RabbitListener', 'JmsListener', 'SqsListener',
+                 'PulsarListener', 'OnMessage', 'OnOpen', 'GET', 'POST', 'PUT', 'DELETE', 'PATCH'),
+    $flows := function($value) {
+      $value/descendant-or-self::*[self::VariableAccess or self::MethodCall or self::ConstructorCall or self::FieldAccess]
+        [every $above in ancestor::*[ancestor-or-self::* intersect $value] satisfies
+           ($above[self::InfixExpression][@Operator = '+']
+            or $above[self::ConstructorCall or self::CastExpression or self::ConditionalExpression]
+            or $above[self::MethodCall][not(matches(@MethodName, $fixedPart))]
+            or $above[self::ArgumentList][parent::ConstructorCall or parent::MethodCall/@MethodName = $passes])]
+    },
+    $origins := function($uses, $local) {
+      (for $use in $uses[self::VariableAccess]
+       return let $name := $use/@Name, $home := $member($use), $params := $home/FormalParameters/FormalParameter,
+                  $at := $params[VariableId/@Name = $name]/count(preceding-sibling::FormalParameter) + 1
+              return ($home//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name]/*[2],
+                      $home//ForeachStatement[LocalVariableDeclaration//VariableId/@Name = $name]/*[2],
+                      $home//AssignmentExpression[*[1]/self::VariableAccess/@Name = $name]/*[2],
+                      if (exists($at))
+                      then $local[@MethodName = $home/@Name][ArgumentList/@Size = count($params)]/ArgumentList/*[$at]
+                      else ())) | ()
+    },
+    $changes := function($part) {
+      empty($part[pmd-java:typeIs('java.lang.Enum') or pmd-java:typeIs('java.lang.Boolean') or $closedKey(.)]) and (
+      exists($part[pmd-java:typeIs('java.time.temporal.Temporal') or pmd-java:typeIs('java.util.Date')])
+      or exists($part/self::MethodCall[@MethodName = ('randomUUID', 'nanoTime', 'currentTimeMillis')])
+      or exists($part/self::MethodCall[@MethodName = ('incrementAndGet', 'getAndIncrement')][
+           *[1][pmd-java:typeIs('java.util.concurrent.atomic.AtomicLong')
+                or pmd-java:typeIs('java.util.concurrent.atomic.AtomicInteger')]])
+      or exists($part/self::MethodCall[matches(@MethodName, '^(create|generate|issue|next|new|random)([A-Z]\w*)?(Id|ID|Token|Uuid|UUID|Code|Ticket)$')
+                                          and @MethodName != 'nextToken'
+                   or @MethodName = ('create', 'generate', 'issue')
+                      and matches(*[1]/@Name, '([Tt]oken|[Uu]uid|[Tt]icket|[Nn]once|[Oo]tp|^id|Id)s?([A-Z]|$)')]
+                  [*[1][self::VariableAccess or self::FieldAccess][not(matches(@Name, 'key', 'i'))]]))
+    },
+    $newId := function($part) {
+      let $from := $part/self::MethodCall/*[1][self::VariableAccess],
+          $made := $member($from)//VariableDeclarator[VariableId/@Name = $from/@Name]/*[2]/self::ConstructorCall/ClassType
+      return exists($made)
+        and ($part/@MethodName = ('getId', 'id', 'uuid', 'getUuid', 'getUUID', 'getGuid', 'getGUID', 'getToken')
+             or (some $type in $made satisfies $part/@MethodName = (concat('get', $type/@SimpleName, 'Id'),
+                                                                    concat('get', $type/@SimpleName, 'ID'))))
+    },
+    $keepsChanging := function($value, $local) {
+      let $one := $flows($value), $two := $flows($origins($one, $local)), $three := $flows($origins($two, $local)),
+          $four := $flows($origins($three, $local))
+      return some $part in ($one | $two | $three | $four) satisfies $changes($part) or $newId($part)
+    },
+    $repeats := function($node) {
+      exists($member($node)/self::MethodDeclaration
+        [ModifierList/Annotation/@SimpleName = ($handles, 'Scheduled')
+         or FormalParameters/FormalParameter/ClassType/@SimpleName = $requestTypes])
+    },
+    $constant := function($value) {
+      exists($value[self::StringLiteral or self::NumericLiteral or self::ClassLiteral])
+      or exists($value[self::VariableAccess or self::FieldAccess][upper-case(@Name) = @Name])
+    },
+    $filledOnce := function($add, $sizes) {
+      some $size in $sizes satisfies $member($size) is $member($add)
+    },
+    $atStart := function($node) {
+      let $home := $member($node) return
+      exists($home[self::ConstructorDeclaration or self::CompactConstructorDeclaration or self::Initializer
+                   or self::FieldDeclaration])
+      or exists($home/self::MethodDeclaration[matches(@Name, $startup)
+           or @Name = ('configureTasks', 'setApplicationContext', 'setBeanFactory')
+           or (@Name = 'run' and FormalParameters/FormalParameter[ClassType/@SimpleName = 'ApplicationArguments'
+                                                                  or @Varargs = true()])
+           or (@Name = 'start' and @Arity = 0)
+           or ModifierList/Annotation[@SimpleName = ('Autowired', 'Inject')]
+           or @Name = ('afterPropertiesSet', 'afterSingletonsInstantiated', 'postConstruct')
+           or (starts-with(@Name, 'set') and $node/@MethodName = ('putAll', 'addAll'))
+           or FormalParameters/FormalParameter/ClassType[matches(@SimpleName, '(Startup|Started|Ready|Refreshed)Event$')]
+           or ModifierList/Annotation[pmd-java:typeIs('jakarta.annotation.PostConstruct')
+                                      or pmd-java:typeIs('javax.annotation.PostConstruct')]])
+    },
+    $callers := function($homes, $local) {
+      for $home in $homes return $local[@MethodName = $home/@Name][not($member(.) is $home)]
+    },
+    $constantCalls := function($add, $local) {
+      let $home := $member($add)[self::MethodDeclaration][pmd-java:modifiers() = 'private'],
+          $at := $home/FormalParameters/FormalParameter[VariableId/@Name = $add/ArgumentList/*[1]/self::VariableAccess/@Name]
+                   /count(preceding-sibling::*[self::FormalParameter]) + 1,
+          $ways := $callers($home, $local)
+      return exists($at) and exists($ways) and (every $way in $ways satisfies $constant($way/ArgumentList/*[$at]))
+    },
+    $fromStart := function($node, $local) {
+      $atStart($node)
+      or (let $near := $callers($member($node)[pmd-java:modifiers() = 'private'], $local)[not($atStart(.))],
+              $all := $callers($member($node)[pmd-java:modifiers() = 'private'], $local),
+              $far := $callers($near/$member(.)[pmd-java:modifiers() = 'private'], $local)
+          return exists($all)
+            and (every $caller in $near satisfies exists($member($caller)[pmd-java:modifiers() = 'private']))
+            and (every $caller in $far satisfies $atStart($caller)) and (empty($near) or exists($far)))
+    }
+return //FieldDeclaration[count(VariableDeclarator) = 1]
+  [ClassType[pmd-java:typeIs('java.util.Map') or pmd-java:typeIs('java.util.Collection') or $isCache(.)]]
+  [$isCache(ClassType) and pmd-java:modifiers() = 'static' or not(pmd-java:modifiers() = 'static')
+   and ($isBean(parent::ClassBody/parent::ClassDeclaration)
+        or $isSingleton(parent::ClassBody/parent::ClassDeclaration))]
+  [pmd-java:modifiers() = 'static' or not($scoped(parent::*/parent::*))]
+  [not($closedKey(ClassType/TypeArguments/*[1]))]
+  /self::FieldDeclaration[let $field := .,
+       $unit := ancestor::CompilationUnit,
+       $static := pmd-java:modifiers() = 'static',
+       $cache := $isCache(ClassType),
+       $name := VariableDeclarator/VariableId/@Name,
+       $uses := ($unit//VariableAccess[@Name = $name] | $unit//FieldAccess[@Name = $name])[$isField(., $field)],
+       $calls := $uses[empty(preceding-sibling::*)]/parent::MethodCall,
+       $sizes := $calls[@MethodName = ('isEmpty', 'size')][ancestor::IfStatement],
+       $local := $unit//MethodCall[*[1][self::ArgumentList or self::ThisExpression or self::TypeExpression]],
+       $assigned := $uses[empty(preceding-sibling::*)]/parent::AssignmentExpression,
+       $values := (VariableDeclarator/*[2] | $assigned/*[2])[not(self::NullLiteral)],
+       $listed := exists(ClassType[pmd-java:typeIs('java.util.Collection')][not(pmd-java:typeIs('java.util.Set'))])
+              and empty($calls[@MethodName = ('contains', 'indexOf')]),
+       $lists := exists(ClassType/TypeArguments/*[2][pmd-java:typeIs('java.util.Collection')])
+              and (every $made in $calls/ArgumentList/*[2]/($results(.) | self::ConstructorCall) satisfies $grown($made)),
+       $logs := $lists and empty(ClassType/TypeArguments/*[2][pmd-java:typeIs('java.util.Set')]),
+       $nested := exists($calls[@MethodName = ('get', 'getOrDefault', 'computeIfAbsent', 'compute', 'merge')]
+                    [some $outer in ancestor::MethodCall[@MethodName = $adding] satisfies
+                       $within(., $outer/*[1])])
+   return exists($calls[@MethodName = (if ($cache) then $filling else $adding)]
+                   [not($constant(ArgumentList/*[1])) and not($constantCalls(., $local))]
+                   [not($filledOnce(., $sizes))]
+                   [not($fromStart(., $local))]
+                   [$keepsChanging(ArgumentList/*[1], $local) or $listed and $repeats(.)
+                    or $logs and $repeats(.) and exists(parent::MethodCall[@MethodName = ('add', 'addLast', 'offer')])
+                    or $keepsChanging(parent::MethodCall[@MethodName = ('add', 'addLast', 'offer')]/ArgumentList/*[1][$lists], $local)])
+     and not($holdsCode(ClassType))
+     and not(matches($name, '(warned|logged|reported)', 'i'))
+     and not($static and exists($unit//MethodDeclaration[@Name = 'main'][pmd-java:modifiers() = 'static']))
+     and empty($calls[@MethodName = $adding]/ArgumentList/ThisExpression)
+     and empty($uses/parent::ReturnStatement[not($member(.)[pmd-java:modifiers() = 'private'])])
+     and exists($values)
+     and (every $value in $values satisfies if ($cache) then $openCache($value) else $grown($value))
+     and not(not($static) and pmd-java:modifiers() = 'final' and $isBean($field/parent::*/parent::*)
+             and $plain(VariableDeclarator/*[2]))
+     and not($enumBound($field, $values) and not($nested))
+     and empty($assigned[not($member(.)[self::ConstructorDeclaration or self::Initializer])])
+     and empty($uses/ancestor::MethodCall[@MethodName = $removing]
+                 [some $part in *[1]/descendant-or-self::* satisfies $isField($part, $field)])
+     and empty($uses/parent::MethodReference[@MethodName = $removing])
+     and empty($calls[@MethodName = ('compute', 'computeIfPresent', 'merge')][$drops(.)])
+     and empty($calls[@MethodName = 'asMap']
+                 /parent::MethodCall[@MethodName = ('compute', 'computeIfPresent', 'merge')][$drops(.)])
+     and empty($uses[ancestor::VariableDeclarator[not(parent::FieldDeclaration)]]
+                 [not(parent::MethodCall[@MethodName = $reading]
+                      and empty($field/ClassType/TypeArguments/*[2][pmd-java:typeIs('java.util.Collection')
+                                                                     or pmd-java:typeIs('java.util.Map')]))])
+     and empty($uses/parent::ArgumentList/parent::*[not(self::MethodCall[matches(@MethodName, $copying)])]
+                 [not(self::ConstructorCall/ClassType[pmd-java:typeIs('java.util.Collection')
+                                                      or pmd-java:typeIs('java.util.Map')])])
+     and empty($calls[@MethodName = ('size', 'mappingCount', 'estimatedSize')]
+                 /ancestor::InfixExpression[@Operator = ('<', '<=', '>', '>=', '==', '!=')]
+                 [empty(*[self::NumericLiteral[@Image = '0']])])]
 ]]></value>
       </property>
     </properties>

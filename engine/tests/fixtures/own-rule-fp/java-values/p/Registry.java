@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.PostMapping;
 
 enum Kind { FAST, SLOW }
 
@@ -19,10 +20,11 @@ class Registry {
     private Set<Kind> seen = new HashSet<>();
     private Set<Kind> flags = EnumSet.noneOf(Kind.class);
     private Map<Kind, List<String>> history = new EnumMap<>(Kind.class); // reported
-    private Map<Kind, Object> buckets = new EnumMap<>(Kind.class); // reported
-    private Map<String, String> byName = new HashMap<>(); // reported
+    private Map<Kind, Object> buckets = new EnumMap<>(Kind.class);
+    private Map<String, String> byName = new HashMap<>();
     private List<Kind> log = new ArrayList<>(); // reported
 
+    @PostMapping("/record")
     void record(Kind kind, String value) {
         handlers.put(kind, value);
         byKind.put(kind, value);
