@@ -144,6 +144,13 @@ project.tester.run('no-parameter-mutation aliases', rule, {
       'merged.lib.entry',
     ),
     flagged(
+      'export function f(options: { lib: { entry: string } }) { const merged = named({ name: "x" }, options); ' +
+        'merged.lib.entry = "x"; return merged; }\nfunction named<T>({ name }: { name: string }, b: T): T { ' +
+        'log(name); return { ...b }; }',
+      'propertyWrite',
+      'merged.lib.entry',
+    ),
+    flagged(
       'export function f(hmr: { port: number }) { const proxy = hmr; Object.defineProperty(proxy, "port", { get() { ' +
         'return 1; } }); }',
       'propertyWrite',

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import * as prettier from 'prettier';
 import { encodePage, REFERENCE_DATA_DIRECTORY } from '../../shared/reference/store.mts';
+import { addToGroup } from '../../shared/lists/lists.mts';
 import { containedPath } from '../../shared/paths/contained-path.mts';
 import { PAGES } from '../../shared/reference/pages.mts';
 import { buildReference } from './build.mts';
@@ -42,9 +43,13 @@ export async function formattedText(
 }
 
 function dataFiles(entries: readonly ReferenceEntry[]): [string, string][] {
-  return PAGES.map(({ id }) => [
+  const byPage = new Map<string, ReferenceEntry[]>(PAGES.map(({ id }) => [id, []]));
+  for (const entry of entries) {
+    addToGroup(byPage, entry['page'], entry);
+  }
+  return [...byPage].map(([id, onPage]) => [
     `${REFERENCE_DATA_DIRECTORY}/${id}.json`,
-    JSON.stringify(encodePage(entries.filter(({ page }) => page === id))),
+    JSON.stringify(encodePage(onPage)),
   ]);
 }
 
