@@ -7789,6 +7789,7 @@ let $loops := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatemen
       and empty($repeat//AssignmentExpression[@Operator = '='][*[1][@Name = $name]]
                   [empty(*[2]/descendant-or-self::*[self::VariableAccess or self::FieldAccess][@Name = $name])])
       and empty($repeat//MethodCall[@MethodName = 'setLength'][*[1][@Name = $name]])
+      and empty($repeat/self::ForStatement/ForInit//MethodCall[@MethodName = 'length'][*[1][@Name = $name]])
       and empty($repeat/self::*[self::WhileStatement or self::ForStatement]
                   /(InfixExpression | *[1][self::InfixExpression])
                   //MethodCall[@MethodName = 'length'][*[1][@Name = $name]])
@@ -7834,7 +7835,15 @@ return (
   //MethodCall[@MethodName = 'reduce']
     [ArgumentList[@Size = (2, 3)][*[1][self::StringLiteral]][$joins(*[2])]]
     [not($literalList(*[1]) or $literalList(*[1]/*[1]) or $literalList(*[1]/*[1]/*[1]))]/ArgumentList
-)[not(nitpicker:leavesLoops())]
+)[let $node := .
+  return empty(ancestor::IfStatement
+                 [*[1][self::InfixExpression[@Operator = '=='][*[2][self::NumericLiteral]]
+                       /*[1]/@Name = (ancestor::ForStatement/ForInit//VariableId/@Name,
+                                     ancestor::LambdaExpression[parent::ArgumentList/parent::MethodCall/*[1]
+                                       /descendant-or-self::MethodCall[@MethodName = ('range', 'rangeClosed')]]
+                                       /LambdaParameterList/LambdaParameter/VariableId/@Name)]]
+                 [exists(*[2]/descendant-or-self::*[. is $node])])]
+  [not(nitpicker:leavesLoops())]
 ]]></value>
       </property>
     </properties>

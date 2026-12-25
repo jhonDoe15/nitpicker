@@ -87,3 +87,33 @@
         }
         return all.toList();
     }
+## zeros that pad a number to a width
+    String padded(int number, int width) {
+        StringBuilder text = new StringBuilder().append(number);
+        for (int at = text.length(); at < width; at++) {
+            text.insert(0, "0");
+        }
+        return text.toString();
+    }
+## put at the front on the first turn only
+    String keys(List<User> users) {
+        StringBuilder text = new StringBuilder();
+        for (int at = 0; at < users.size(); at++) {
+            text.append(users.get(at).id());
+            if (at == 0) {
+                text.insert(0, users.get(at).name());
+            }
+        }
+        return text.toString();
+    }
+## put at the front for the first index of a range only
+    String keys(List<User> users) {
+        StringBuilder text = new StringBuilder();
+        IntStream.range(0, users.size()).forEach(at -> {
+            text.append(users.get(at).id());
+            if (at == 0) {
+                text.insert(0, users.get(at).name());
+            }
+        });
+        return text.toString();
+    }

@@ -776,7 +776,7 @@ let $name := string(@Name),
         and (some $jump in $statement/following-sibling::*
                              [self::BreakStatement or self::ReturnStatement or self::ThrowStatement]
              satisfies (if (empty($jump/self::BreakStatement)) then true()
-               else (let $target := if ($jump/@Label)
+               else (let $target := if ($jump/@Label != '')
                        then $jump/ancestor::LabeledStatement[@Label = $jump/@Label][1]/*[last()]
                        else $jump/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement
                                               or self::DoStatement or self::SwitchStatement][1]
