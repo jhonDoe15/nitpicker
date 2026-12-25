@@ -7,10 +7,10 @@ import { usesLayeredPrettier } from '../preset/head-policy.mts';
 import { validateConventions } from '../../../shared/conventions/settings.mts';
 import {
   layeredPrettierOptions,
-  measureOf,
   PRETTIER_CONVENTIONS,
   prettierConventionOptions,
 } from './typed/convention-views.mts';
+import { measureOf } from './measures/test-support/convention-lookup.mts';
 
 function helper(index: number): string {
   return `

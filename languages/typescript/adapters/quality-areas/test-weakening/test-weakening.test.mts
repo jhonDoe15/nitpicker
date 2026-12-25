@@ -10,7 +10,7 @@ import { normalizeMutation } from '../reporting/tests.mts';
 import { strykerRunConfig } from '../runners/stryker/stryker-config.mts';
 import { runScopedMutation } from './scoped-mutation.mts';
 import { testedSourceModules } from './tested-modules.mts';
-import { testOptions } from '../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import type { QualityAreaOptions } from '../typed/area-types.mts';
 import type { Mutant, MutationReport } from '../typed/mutation.mts';
 

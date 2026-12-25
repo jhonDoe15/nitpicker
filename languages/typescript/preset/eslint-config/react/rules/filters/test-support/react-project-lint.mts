@@ -3,11 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import parser from '@typescript-eslint/parser';
-import { resolveLayout } from '../../../../layout.mts';
-import { reactScopeConfigFor } from '../../react-scope.mts';
-import type { ReactScope } from '../../../typed/config-types.mts';
+import { resolveLayout } from '../../../../../layout.mts';
+import { reactScopeConfigFor } from '../../../react-scope.mts';
+import type { ReactScope } from '../../../../typed/config-types.mts';
 
-const nodeModules = path.resolve(import.meta.dirname, '../../../../../../../node_modules');
+const nodeModules = path.resolve(import.meta.dirname, '../../../../../../../../node_modules');
 
 const compilerOptions = {
   strict: true,

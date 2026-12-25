@@ -1,5 +1,5 @@
 import type { FailureMessageCase } from './typed/case-types.mts';
-import { strictDomainConfig } from '../../eslint-config/strict/strict-domain.mts';
+import { strictDomainConfig } from '../../eslint-config/test-support/strict-scopes.mts';
 import { policyFailureMessageCases } from './policy/policy-cases.mts';
 
 const PARAMETER_HINT = 'as a parameter';

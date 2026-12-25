@@ -43,11 +43,3 @@ export const CROSS_TOOL_OVERLAPS: readonly Overlap[] = [
     secondary: OUTLIVED,
   },
 ];
-
-export function overlapTools(): string[] {
-  return [
-    ...new Set(
-      CROSS_TOOL_OVERLAPS.flatMap(({ primary, secondary }) => [primary.tool, secondary.tool]),
-    ),
-  ];
-}

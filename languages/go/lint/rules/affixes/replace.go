@@ -60,8 +60,8 @@ func isOnce(info *types.Info, expr ast.Expr) bool {
 }
 
 func replaceMessage(info *types.Info, pattern, replacement ast.Expr) string {
-	if literal, ok := constString(info, pattern); ok {
-		if empty, isConstant := constString(info, replacement); isConstant && empty == "" &&
+	if literal, ok := support.ConstString(info, pattern); ok {
+		if empty, isConstant := support.ConstString(info, replacement); isConstant && empty == "" &&
 			suffixPattern.MatchString(literal) {
 			return suffixReplaceMessage
 		}

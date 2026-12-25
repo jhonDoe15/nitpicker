@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { testOptions } from '../../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../../test-runners/test-support/test-options.mts';
 import {
   COVERAGE_REPORT_PATH,
   coverageReportProblem,

@@ -187,15 +187,17 @@ const MESSAGE_REWRITERS = new Map<string, Rewriter>([
   ]),
 ]);
 
-function eslintHint({ ruleId, text, relativePath, node, sourceFile }: HintInput): HintedFields {
+export function eslintHint({
+  ruleId,
+  text,
+  relativePath,
+  node,
+  sourceFile,
+}: HintInput): HintedFields {
   const rewrite = MESSAGE_REWRITERS.get(ruleId);
   const rewritten =
     rewrite === undefined ? text : rewrite({ text, relativePath, node, sourceFile });
   return withStatedForm(ruleId, typeof rewritten === 'string' ? { message: rewritten } : rewritten);
-}
-
-export function eslintMessageWithHint(options: HintInput): string {
-  return eslintHint(options).message;
 }
 
 export function routedEslintFields(options: HintInput): HintedFields {

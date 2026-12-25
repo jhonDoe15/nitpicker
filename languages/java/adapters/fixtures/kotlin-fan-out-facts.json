@@ -47,10 +47,26 @@
           "entries": ["EU", "US"]
         },
         {
+          "name": "Mirrors",
+          "qualified": "Mirrors",
+          "kind": "object",
+          "line": 24,
+          "data": false,
+          "open": false,
+          "local": false,
+          "visibility": "public",
+          "constructorVisibility": "public",
+          "annotations": [],
+          "supers": [],
+          "superCall": false,
+          "primaryParameters": [],
+          "entries": []
+        },
+        {
           "name": "Bounded",
           "qualified": "Bounded",
           "kind": "class",
-          "line": 22,
+          "line": 28,
           "data": false,
           "open": false,
           "local": false,
@@ -66,7 +82,7 @@
               "vararg": false,
               "default": false,
               "property": "val",
-              "line": 22,
+              "line": 28,
               "annotations": []
             },
             {
@@ -75,7 +91,7 @@
               "vararg": false,
               "default": false,
               "property": "val",
-              "line": 22,
+              "line": 28,
               "annotations": []
             }
           ],
@@ -85,7 +101,7 @@
       "functions": [
         {
           "name": "permitted",
-          "line": 29,
+          "line": 35,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -98,7 +114,7 @@
               "type": "List<String>",
               "vararg": false,
               "default": false,
-              "line": 29,
+              "line": 35,
               "annotations": []
             }
           ],
@@ -119,7 +135,7 @@
         },
         {
           "name": "acquired",
-          "line": 33,
+          "line": 39,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -132,7 +148,7 @@
               "type": "List<String>",
               "vararg": false,
               "default": false,
-              "line": 33,
+              "line": 39,
               "annotations": []
             }
           ],
@@ -153,7 +169,7 @@
         },
         {
           "name": "dispatched",
-          "line": 46,
+          "line": 52,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -166,7 +182,7 @@
               "type": "List<String>",
               "vararg": false,
               "default": false,
-              "line": 46,
+              "line": 52,
               "annotations": []
             }
           ],
@@ -187,7 +203,7 @@
         },
         {
           "name": "helperPermit",
-          "line": 50,
+          "line": 56,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -200,7 +216,7 @@
               "type": "List<String>",
               "vararg": false,
               "default": false,
-              "line": 50,
+              "line": 56,
               "annotations": []
             }
           ],
@@ -221,7 +237,7 @@
         },
         {
           "name": "chunks",
-          "line": 54,
+          "line": 60,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -234,7 +250,7 @@
               "type": "List<String>",
               "vararg": false,
               "default": false,
-              "line": 54,
+              "line": 60,
               "annotations": []
             }
           ],
@@ -255,7 +271,7 @@
         },
         {
           "name": "chunkLoop",
-          "line": 58,
+          "line": 64,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -268,7 +284,7 @@
               "type": "List<String>",
               "vararg": false,
               "default": false,
-              "line": 58,
+              "line": 64,
               "annotations": []
             }
           ],
@@ -289,7 +305,7 @@
         },
         {
           "name": "literal",
-          "line": 64,
+          "line": 70,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -314,7 +330,7 @@
         },
         {
           "name": "property",
-          "line": 68,
+          "line": 74,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -339,7 +355,7 @@
         },
         {
           "name": "regions",
-          "line": 72,
+          "line": 78,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -364,7 +380,7 @@
         },
         {
           "name": "workers",
-          "line": 76,
+          "line": 82,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -377,7 +393,7 @@
               "type": "Channel<String>",
               "vararg": false,
               "default": false,
-              "line": 76,
+              "line": 82,
               "annotations": []
             },
             {
@@ -385,7 +401,7 @@
               "type": "Int",
               "vararg": false,
               "default": false,
-              "line": 76,
+              "line": 82,
               "annotations": []
             }
           ],
@@ -406,7 +422,7 @@
         },
         {
           "name": "numbered",
-          "line": 80,
+          "line": 86,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -419,7 +435,7 @@
               "type": "Channel<String>",
               "vararg": false,
               "default": false,
-              "line": 80,
+              "line": 86,
               "annotations": []
             },
             {
@@ -427,7 +443,7 @@
               "type": "Int",
               "vararg": false,
               "default": false,
-              "line": 80,
+              "line": 86,
               "annotations": []
             }
           ],
@@ -448,7 +464,7 @@
         },
         {
           "name": "until",
-          "line": 86,
+          "line": 92,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -461,7 +477,7 @@
               "type": "Channel<String>",
               "vararg": false,
               "default": false,
-              "line": 86,
+              "line": 92,
               "annotations": []
             },
             {
@@ -469,7 +485,7 @@
               "type": "Int",
               "vararg": false,
               "default": false,
-              "line": 86,
+              "line": 92,
               "annotations": []
             }
           ],
@@ -490,7 +506,7 @@
         },
         {
           "name": "awaited",
-          "line": 90,
+          "line": 96,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -503,7 +519,7 @@
               "type": "List<String>",
               "vararg": false,
               "default": false,
-              "line": 90,
+              "line": 96,
               "annotations": []
             }
           ],
@@ -524,7 +540,7 @@
         },
         {
           "name": "awaitedLoop",
-          "line": 94,
+          "line": 100,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -537,7 +553,7 @@
               "type": "List<String>",
               "vararg": false,
               "default": false,
-              "line": 94,
+              "line": 100,
               "annotations": []
             }
           ],
@@ -558,7 +574,7 @@
         },
         {
           "name": "firstTen",
-          "line": 101,
+          "line": 107,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -571,7 +587,7 @@
               "type": "List<String>",
               "vararg": false,
               "default": false,
-              "line": 101,
+              "line": 107,
               "annotations": []
             }
           ],
@@ -592,7 +608,7 @@
         },
         {
           "name": "window",
-          "line": 105,
+          "line": 111,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -605,7 +621,7 @@
               "type": "List<String>",
               "vararg": false,
               "default": false,
-              "line": 105,
+              "line": 111,
               "annotations": []
             }
           ],
@@ -626,77 +642,6 @@
         },
         {
           "name": "sequential",
-          "line": 109,
-          "owner": "Bounded",
-          "local": false,
-          "visibility": "public",
-          "modifiers": [],
-          "annotations": [],
-          "typeParameters": false,
-          "parameters": [
-            {
-              "name": "urls",
-              "type": "List<String>",
-              "vararg": false,
-              "default": false,
-              "line": 109,
-              "annotations": []
-            }
-          ],
-          "hasBody": true,
-          "emptyBody": false,
-          "expressionBody": true,
-          "forward": {
-            "name": "forEach",
-            "qualifier": "urls",
-            "typeArguments": false,
-            "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }]
-          }
-        },
-        {
-          "name": "untyped",
-          "line": 111,
-          "owner": "Bounded",
-          "local": false,
-          "visibility": "public",
-          "modifiers": ["suspend"],
-          "annotations": [],
-          "typeParameters": false,
-          "parameters": [
-            {
-              "name": "urls",
-              "type": "List<String>",
-              "vararg": false,
-              "default": false,
-              "line": 111,
-              "annotations": []
-            },
-            {
-              "name": "client",
-              "type": "Any",
-              "vararg": false,
-              "default": false,
-              "line": 111,
-              "annotations": []
-            }
-          ],
-          "hasBody": true,
-          "emptyBody": false,
-          "expressionBody": true,
-          "forward": {
-            "name": "coroutineScope",
-            "typeArguments": false,
-            "arguments": [
-              {
-                "text": "{ urls.map { async { client.toString() } }.awaitAll() }",
-                "spread": false,
-                "lambda": true
-              }
-            ]
-          }
-        },
-        {
-          "name": "joined",
           "line": 115,
           "owner": "Bounded",
           "local": false,
@@ -718,6 +663,77 @@
           "emptyBody": false,
           "expressionBody": true,
           "forward": {
+            "name": "forEach",
+            "qualifier": "urls",
+            "typeArguments": false,
+            "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }]
+          }
+        },
+        {
+          "name": "untyped",
+          "line": 117,
+          "owner": "Bounded",
+          "local": false,
+          "visibility": "public",
+          "modifiers": ["suspend"],
+          "annotations": [],
+          "typeParameters": false,
+          "parameters": [
+            {
+              "name": "urls",
+              "type": "List<String>",
+              "vararg": false,
+              "default": false,
+              "line": 117,
+              "annotations": []
+            },
+            {
+              "name": "client",
+              "type": "Any",
+              "vararg": false,
+              "default": false,
+              "line": 117,
+              "annotations": []
+            }
+          ],
+          "hasBody": true,
+          "emptyBody": false,
+          "expressionBody": true,
+          "forward": {
+            "name": "coroutineScope",
+            "typeArguments": false,
+            "arguments": [
+              {
+                "text": "{ urls.map { async { client.toString() } }.awaitAll() }",
+                "spread": false,
+                "lambda": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "joined",
+          "line": 121,
+          "owner": "Bounded",
+          "local": false,
+          "visibility": "public",
+          "modifiers": [],
+          "annotations": [],
+          "typeParameters": false,
+          "parameters": [
+            {
+              "name": "urls",
+              "type": "List<String>",
+              "vararg": false,
+              "default": false,
+              "line": 121,
+              "annotations": []
+            }
+          ],
+          "hasBody": true,
+          "emptyBody": false,
+          "expressionBody": true,
+          "forward": {
             "name": "map",
             "qualifier": "urls",
             "typeArguments": false,
@@ -732,7 +748,7 @@
         },
         {
           "name": "pooled",
-          "line": 117,
+          "line": 123,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -745,7 +761,7 @@
               "type": "List<String>",
               "vararg": false,
               "default": false,
-              "line": 117,
+              "line": 123,
               "annotations": []
             }
           ],
@@ -767,7 +783,7 @@
         },
         {
           "name": "gated",
-          "line": 119,
+          "line": 125,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -780,7 +796,7 @@
               "type": "List<String>",
               "vararg": false,
               "default": false,
-              "line": 119,
+              "line": 125,
               "annotations": []
             }
           ],
@@ -802,7 +818,7 @@
         },
         {
           "name": "guardedSend",
-          "line": 131,
+          "line": 137,
           "owner": "Bounded",
           "local": false,
           "visibility": "public",
@@ -815,7 +831,7 @@
               "type": "List<HttpRequest>",
               "vararg": false,
               "default": false,
-              "line": 131,
+              "line": 137,
               "annotations": []
             }
           ],
@@ -833,12 +849,162 @@
               }
             ]
           }
+        },
+        {
+          "name": "required",
+          "line": 142,
+          "owner": "Bounded",
+          "local": false,
+          "visibility": "public",
+          "modifiers": ["suspend"],
+          "annotations": [],
+          "typeParameters": false,
+          "parameters": [
+            {
+              "name": "urls",
+              "type": "List<String>",
+              "vararg": false,
+              "default": false,
+              "line": 142,
+              "annotations": []
+            }
+          ],
+          "hasBody": true,
+          "emptyBody": false,
+          "expressionBody": true,
+          "forward": {
+            "name": "coroutineScope",
+            "typeArguments": false,
+            "arguments": [
+              {
+                "text": "{ require(urls.size <= 20) { \"Too many pages\" } urls.map { async { pages.page(it) } }.awaitAll() }",
+                "spread": false,
+                "lambda": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "returnedEarly",
+          "line": 147,
+          "owner": "Bounded",
+          "local": false,
+          "visibility": "public",
+          "modifiers": ["suspend"],
+          "annotations": [],
+          "typeParameters": false,
+          "parameters": [
+            {
+              "name": "urls",
+              "type": "List<String>",
+              "vararg": false,
+              "default": false,
+              "line": 147,
+              "annotations": []
+            }
+          ],
+          "hasBody": true,
+          "emptyBody": false,
+          "expressionBody": true,
+          "forward": {
+            "name": "coroutineScope",
+            "typeArguments": false,
+            "arguments": [
+              {
+                "text": "{ if (urls.size > 20) { return@coroutineScope } for (url in urls) { launch { pages.page(url) } } }",
+                "spread": false,
+                "lambda": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "homePages",
+          "line": 156,
+          "owner": "Bounded",
+          "local": false,
+          "visibility": "public",
+          "modifiers": ["suspend"],
+          "annotations": [],
+          "typeParameters": false,
+          "parameters": [],
+          "hasBody": true,
+          "emptyBody": false,
+          "expressionBody": true,
+          "forward": {
+            "name": "coroutineScope",
+            "typeArguments": false,
+            "arguments": [
+              {
+                "text": "{ HOME_PAGES.map { async { pages.page(it) } }.awaitAll() }",
+                "spread": false,
+                "lambda": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "mirrored",
+          "line": 158,
+          "owner": "Bounded",
+          "local": false,
+          "visibility": "public",
+          "modifiers": ["suspend"],
+          "annotations": [],
+          "typeParameters": false,
+          "parameters": [],
+          "hasBody": true,
+          "emptyBody": false,
+          "expressionBody": true,
+          "forward": {
+            "name": "coroutineScope",
+            "typeArguments": false,
+            "arguments": [
+              {
+                "text": "{ Mirrors.ALL.map { async { pages.page(it) } }.awaitAll() }",
+                "spread": false,
+                "lambda": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "emptyOrTooMany",
+          "line": 160,
+          "owner": "Bounded",
+          "local": false,
+          "visibility": "public",
+          "modifiers": ["suspend"],
+          "annotations": [],
+          "typeParameters": false,
+          "parameters": [
+            {
+              "name": "urls",
+              "type": "List<String>?",
+              "vararg": false,
+              "default": false,
+              "line": 160,
+              "annotations": []
+            }
+          ],
+          "hasBody": true,
+          "emptyBody": false
         }
       ],
       "properties": [
         {
+          "name": "ALL",
+          "line": 25,
+          "owner": "Mirrors",
+          "var": false,
+          "lateinit": false,
+          "delegated": false,
+          "annotations": [],
+          "initializer": "listOf"
+        },
+        {
           "name": "permits",
-          "line": 23,
+          "line": 29,
           "owner": "Bounded",
           "var": false,
           "lateinit": false,
@@ -848,7 +1014,7 @@
         },
         {
           "name": "gate",
-          "line": 24,
+          "line": 30,
           "owner": "Bounded",
           "var": false,
           "lateinit": false,
@@ -858,7 +1024,7 @@
         },
         {
           "name": "pool",
-          "line": 25,
+          "line": 31,
           "owner": "Bounded",
           "var": false,
           "lateinit": false,
@@ -868,7 +1034,7 @@
         },
         {
           "name": "limited",
-          "line": 26,
+          "line": 32,
           "owner": "Bounded",
           "var": false,
           "lateinit": false,
@@ -878,7 +1044,7 @@
         },
         {
           "name": "mirrors",
-          "line": 27,
+          "line": 33,
           "owner": "Bounded",
           "var": false,
           "lateinit": false,
@@ -887,12 +1053,17 @@
           "initializer": "listOf"
         }
       ],
-      "globals": [],
+      "globals": [{ "name": "HOME_PAGES", "line": 22, "initializer": "listOf" }],
       "waits": [],
       "predicates": [],
       "handlers": [],
+      "topLevelProperties": [
+        { "name": "HOME_PAGES", "var": false, "delegated": false, "initializer": "listOf" }
+      ],
       "typeAliases": [],
       "calls": [
+        { "name": "listOf", "positional": 2, "named": [], "spread": false, "lambda": false },
+        { "name": "Semaphore", "positional": 1, "named": [], "spread": false, "lambda": false },
         { "name": "Semaphore", "positional": 1, "named": [], "spread": false, "lambda": false },
         {
           "name": "newFixedThreadPool",
@@ -908,7 +1079,6 @@
           "spread": false,
           "lambda": false
         },
-        { "name": "listOf", "positional": 2, "named": [], "spread": false, "lambda": false },
         { "name": "coroutineScope", "positional": 0, "named": [], "spread": false, "lambda": true },
         { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
         { "name": "async", "positional": 0, "named": [], "spread": false, "lambda": true },
@@ -920,435 +1090,583 @@
         { "name": "acquire", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "release", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "async", "positional": 1, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "guarded", "positional": 1, "named": [], "spread": false, "lambda": false },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "chunked", "positional": 1, "named": [], "spread": false, "lambda": false },
+        { "name": "forEach", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "repeat", "positional": 1, "named": [], "spread": false, "lambda": true },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
         { "name": "receive", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "await", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "await", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "take", "positional": 1, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "subList", "positional": 2, "named": [], "spread": false, "lambda": false },
         { "name": "minOf", "positional": 2, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "toString", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "supplyAsync", "positional": 0, "named": [], "spread": false, "lambda": true },
         { "name": "join", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "supplyAsync", "positional": 2, "named": [], "spread": false, "lambda": false },
+        { "name": "acquire", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "release", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "ofString", "positional": 0, "named": [], "spread": false, "lambda": false },
-        { "name": "send", "positional": 2, "named": [], "spread": false, "lambda": false }
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "send", "positional": 2, "named": [], "spread": false, "lambda": false },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "require", "positional": 1, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false }
       ],
       "references": [],
       "scopes": [
         {
           "id": 0,
           "k": "class",
+          "name": "Mirrors",
+          "qualified": "Mirrors",
+          "visibility": "public"
+        },
+        {
+          "id": 1,
+          "k": "class",
           "name": "Bounded",
           "qualified": "Bounded",
           "visibility": "public"
         },
-        { "id": 1, "parent": 0, "k": "fun", "name": "permitted", "line": 29 },
-        { "id": 2, "parent": 1, "k": "lambda", "host": "coroutineScope", "line": 29 },
+        { "id": 2, "parent": 1, "k": "fun", "name": "permitted", "line": 35 },
+        { "id": 3, "parent": 2, "k": "lambda", "host": "coroutineScope", "line": 35 },
         {
-          "id": 3,
-          "parent": 2,
+          "id": 4,
+          "parent": 3,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls",
-          "line": 30,
+          "line": 36,
           "collection": { "root": "urls", "links": [] }
         },
-        { "id": 4, "parent": 3, "k": "lambda", "host": "async", "line": 30 },
+        { "id": 5, "parent": 4, "k": "lambda", "host": "async", "line": 36 },
         {
-          "id": 5,
-          "parent": 4,
+          "id": 6,
+          "parent": 5,
           "k": "lambda",
           "host": "withPermit",
           "qualifier": "permits",
-          "line": 30,
+          "line": 36,
           "collection": { "root": "permits", "links": [] }
         },
-        { "id": 6, "parent": 0, "k": "fun", "name": "acquired", "line": 33 },
-        { "id": 7, "parent": 6, "k": "lambda", "host": "coroutineScope", "line": 33 },
+        { "id": 7, "parent": 1, "k": "fun", "name": "acquired", "line": 39 },
+        { "id": 8, "parent": 7, "k": "lambda", "host": "coroutineScope", "line": 39 },
         {
-          "id": 8,
-          "parent": 7,
+          "id": 9,
+          "parent": 8,
           "k": "lambda",
           "host": "forEach",
           "qualifier": "urls",
-          "line": 34,
+          "line": 40,
           "collection": { "root": "urls", "links": [] }
         },
-        { "id": 9, "parent": 8, "k": "lambda", "host": "launch", "line": 35 },
-        { "id": 10, "parent": 0, "k": "fun", "name": "dispatched", "line": 46 },
-        { "id": 11, "parent": 10, "k": "lambda", "host": "coroutineScope", "line": 46 },
-        {
-          "id": 12,
-          "parent": 11,
-          "k": "lambda",
-          "host": "map",
-          "qualifier": "urls",
-          "line": 47,
-          "collection": { "root": "urls", "links": [] }
-        },
+        { "id": 10, "parent": 9, "k": "lambda", "host": "launch", "line": 41 },
+        { "id": 11, "parent": 1, "k": "fun", "name": "dispatched", "line": 52 },
+        { "id": 12, "parent": 11, "k": "lambda", "host": "coroutineScope", "line": 52 },
         {
           "id": 13,
           "parent": 12,
           "k": "lambda",
+          "host": "map",
+          "qualifier": "urls",
+          "line": 53,
+          "collection": { "root": "urls", "links": [] }
+        },
+        {
+          "id": 14,
+          "parent": 13,
+          "k": "lambda",
           "host": "async",
           "argument": "limited",
-          "line": 47
+          "line": 53
         },
-        { "id": 14, "parent": 0, "k": "fun", "name": "helperPermit", "line": 50 },
-        { "id": 15, "parent": 14, "k": "lambda", "host": "coroutineScope", "line": 50 },
+        { "id": 15, "parent": 1, "k": "fun", "name": "helperPermit", "line": 56 },
+        { "id": 16, "parent": 15, "k": "lambda", "host": "coroutineScope", "line": 56 },
         {
-          "id": 16,
-          "parent": 15,
+          "id": 17,
+          "parent": 16,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls",
-          "line": 51,
+          "line": 57,
           "collection": { "root": "urls", "links": [] }
         },
-        { "id": 17, "parent": 16, "k": "lambda", "host": "async", "line": 51 },
-        { "id": 18, "parent": 0, "k": "fun", "name": "chunks", "line": 54 },
-        { "id": 19, "parent": 18, "k": "lambda", "host": "coroutineScope", "line": 54 },
-        {
-          "id": 20,
-          "parent": 19,
-          "k": "lambda",
-          "host": "forEach",
-          "qualifier": "urls.chunked(20)",
-          "line": 55,
-          "params": [{ "name": "chunk" }],
-          "collection": { "root": "urls", "links": [{ "name": "chunked", "arguments": ["20"] }] }
-        },
+        { "id": 18, "parent": 17, "k": "lambda", "host": "async", "line": 57 },
+        { "id": 19, "parent": 1, "k": "fun", "name": "chunks", "line": 60 },
+        { "id": 20, "parent": 19, "k": "lambda", "host": "coroutineScope", "line": 60 },
         {
           "id": 21,
           "parent": 20,
           "k": "lambda",
+          "host": "forEach",
+          "qualifier": "urls.chunked(20)",
+          "line": 61,
+          "params": [{ "name": "chunk" }],
+          "collection": { "root": "urls", "links": [{ "name": "chunked", "arguments": ["20"] }] }
+        },
+        {
+          "id": 22,
+          "parent": 21,
+          "k": "lambda",
           "host": "map",
           "qualifier": "chunk",
-          "line": 55,
+          "line": 61,
           "collection": { "root": "chunk", "links": [] }
         },
-        { "id": 22, "parent": 21, "k": "lambda", "host": "async", "line": 55 },
-        { "id": 23, "parent": 0, "k": "fun", "name": "chunkLoop", "line": 58 },
-        { "id": 24, "parent": 23, "k": "lambda", "host": "coroutineScope", "line": 58 },
+        { "id": 23, "parent": 22, "k": "lambda", "host": "async", "line": 61 },
+        { "id": 24, "parent": 1, "k": "fun", "name": "chunkLoop", "line": 64 },
+        { "id": 25, "parent": 24, "k": "lambda", "host": "coroutineScope", "line": 64 },
         {
-          "id": 25,
-          "parent": 24,
+          "id": 26,
+          "parent": 25,
           "k": "foreach",
           "condition": "for",
           "clock": false,
           "params": [{ "name": "chunk" }],
           "range": "urls.chunked(20)",
-          "line": 59,
+          "line": 65,
           "collection": { "root": "urls", "links": [{ "name": "chunked", "arguments": ["20"] }] }
         },
         {
-          "id": 26,
-          "parent": 25,
+          "id": 27,
+          "parent": 26,
           "k": "lambda",
           "host": "map",
           "qualifier": "chunk",
-          "line": 60,
+          "line": 66,
           "collection": { "root": "chunk", "links": [] }
         },
-        { "id": 27, "parent": 26, "k": "lambda", "host": "async", "line": 60 },
-        { "id": 28, "parent": 0, "k": "fun", "name": "literal", "line": 64 },
-        { "id": 29, "parent": 28, "k": "lambda", "host": "coroutineScope", "line": 64 },
+        { "id": 28, "parent": 27, "k": "lambda", "host": "async", "line": 66 },
+        { "id": 29, "parent": 1, "k": "fun", "name": "literal", "line": 70 },
+        { "id": 30, "parent": 29, "k": "lambda", "host": "coroutineScope", "line": 70 },
         {
-          "id": 30,
-          "parent": 29,
+          "id": 31,
+          "parent": 30,
           "k": "lambda",
           "host": "map",
           "qualifier": "listOf(\"https://a.example\", \"https://b.example\")",
-          "line": 65,
+          "line": 71,
           "collection": {
             "links": [
               { "name": "listOf", "arguments": ["\"https://a.example\"", "\"https://b.example\""] }
             ]
           }
         },
-        { "id": 31, "parent": 30, "k": "lambda", "host": "async", "line": 65 },
-        { "id": 32, "parent": 0, "k": "fun", "name": "property", "line": 68 },
-        { "id": 33, "parent": 32, "k": "lambda", "host": "coroutineScope", "line": 68 },
+        { "id": 32, "parent": 31, "k": "lambda", "host": "async", "line": 71 },
+        { "id": 33, "parent": 1, "k": "fun", "name": "property", "line": 74 },
+        { "id": 34, "parent": 33, "k": "lambda", "host": "coroutineScope", "line": 74 },
         {
-          "id": 34,
-          "parent": 33,
+          "id": 35,
+          "parent": 34,
           "k": "lambda",
           "host": "map",
           "qualifier": "mirrors",
-          "line": 69,
+          "line": 75,
           "collection": { "root": "mirrors", "links": [] }
         },
-        { "id": 35, "parent": 34, "k": "lambda", "host": "async", "line": 69 },
-        { "id": 36, "parent": 0, "k": "fun", "name": "regions", "line": 72 },
-        { "id": 37, "parent": 36, "k": "lambda", "host": "coroutineScope", "line": 72 },
+        { "id": 36, "parent": 35, "k": "lambda", "host": "async", "line": 75 },
+        { "id": 37, "parent": 1, "k": "fun", "name": "regions", "line": 78 },
+        { "id": 38, "parent": 37, "k": "lambda", "host": "coroutineScope", "line": 78 },
         {
-          "id": 38,
-          "parent": 37,
+          "id": 39,
+          "parent": 38,
           "k": "lambda",
           "host": "map",
           "qualifier": "Region.entries",
-          "line": 73,
+          "line": 79,
           "collection": { "root": "Region", "links": [{ "name": "entries" }] }
         },
-        { "id": 39, "parent": 38, "k": "lambda", "host": "async", "line": 73 },
-        { "id": 40, "parent": 0, "k": "fun", "name": "workers", "line": 76 },
-        { "id": 41, "parent": 40, "k": "lambda", "host": "coroutineScope", "line": 76 },
+        { "id": 40, "parent": 39, "k": "lambda", "host": "async", "line": 79 },
+        { "id": 41, "parent": 1, "k": "fun", "name": "workers", "line": 82 },
+        { "id": 42, "parent": 41, "k": "lambda", "host": "coroutineScope", "line": 82 },
         {
-          "id": 42,
-          "parent": 41,
+          "id": 43,
+          "parent": 42,
           "k": "lambda",
           "host": "repeat",
           "argument": "workers",
-          "line": 77
+          "line": 83
         },
-        { "id": 43, "parent": 42, "k": "lambda", "host": "launch", "line": 77 },
+        { "id": 44, "parent": 43, "k": "lambda", "host": "launch", "line": 83 },
         {
-          "id": 44,
-          "parent": 43,
+          "id": 45,
+          "parent": 44,
           "k": "foreach",
           "condition": "for",
           "clock": false,
           "params": [{ "name": "url" }],
           "range": "channel",
-          "line": 77,
+          "line": 83,
           "collection": { "root": "channel", "links": [] }
         },
-        { "id": 45, "parent": 0, "k": "fun", "name": "numbered", "line": 80 },
-        { "id": 46, "parent": 45, "k": "lambda", "host": "coroutineScope", "line": 80 },
+        { "id": 46, "parent": 1, "k": "fun", "name": "numbered", "line": 86 },
+        { "id": 47, "parent": 46, "k": "lambda", "host": "coroutineScope", "line": 86 },
         {
-          "id": 47,
-          "parent": 46,
+          "id": 48,
+          "parent": 47,
           "k": "loop",
           "condition": "for",
           "clock": false,
           "params": [{ "name": "i" }],
           "range": "1..workers",
-          "line": 81,
+          "line": 87,
           "collection": {
             "root": "1..workers",
             "links": [],
             "range": { "operator": "..", "from": "1", "to": "workers" }
           }
         },
-        { "id": 48, "parent": 47, "k": "lambda", "host": "launch", "line": 82 },
+        { "id": 49, "parent": 48, "k": "lambda", "host": "launch", "line": 88 },
         {
-          "id": 49,
-          "parent": 48,
+          "id": 50,
+          "parent": 49,
           "k": "foreach",
           "condition": "for",
           "clock": false,
           "params": [{ "name": "url" }],
           "range": "channel",
-          "line": 82,
+          "line": 88,
           "collection": { "root": "channel", "links": [] }
         },
-        { "id": 50, "parent": 0, "k": "fun", "name": "until", "line": 86 },
-        { "id": 51, "parent": 50, "k": "lambda", "host": "coroutineScope", "line": 86 },
+        { "id": 51, "parent": 1, "k": "fun", "name": "until", "line": 92 },
+        { "id": 52, "parent": 51, "k": "lambda", "host": "coroutineScope", "line": 92 },
         {
-          "id": 52,
-          "parent": 51,
+          "id": 53,
+          "parent": 52,
           "k": "lambda",
           "host": "map",
           "qualifier": "(0 until concurrency)",
-          "line": 87,
+          "line": 93,
           "collection": {
             "root": "0 until concurrency",
             "links": [],
             "range": { "operator": "until", "from": "0", "to": "concurrency" }
           }
         },
-        { "id": 53, "parent": 52, "k": "lambda", "host": "async", "line": 87 },
-        { "id": 54, "parent": 0, "k": "fun", "name": "awaited", "line": 90 },
-        { "id": 55, "parent": 54, "k": "lambda", "host": "coroutineScope", "line": 90 },
+        { "id": 54, "parent": 53, "k": "lambda", "host": "async", "line": 93 },
+        { "id": 55, "parent": 1, "k": "fun", "name": "awaited", "line": 96 },
+        { "id": 56, "parent": 55, "k": "lambda", "host": "coroutineScope", "line": 96 },
         {
-          "id": 56,
-          "parent": 55,
+          "id": 57,
+          "parent": 56,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls",
-          "line": 91,
+          "line": 97,
           "collection": { "root": "urls", "links": [] }
         },
-        { "id": 57, "parent": 56, "k": "lambda", "host": "async", "line": 91 },
-        { "id": 58, "parent": 0, "k": "fun", "name": "awaitedLoop", "line": 94 },
-        { "id": 59, "parent": 58, "k": "lambda", "host": "coroutineScope", "line": 94 },
+        { "id": 58, "parent": 57, "k": "lambda", "host": "async", "line": 97 },
+        { "id": 59, "parent": 1, "k": "fun", "name": "awaitedLoop", "line": 100 },
+        { "id": 60, "parent": 59, "k": "lambda", "host": "coroutineScope", "line": 100 },
         {
-          "id": 60,
-          "parent": 59,
+          "id": 61,
+          "parent": 60,
           "k": "foreach",
           "condition": "for",
           "clock": false,
           "params": [{ "name": "url" }],
           "range": "urls",
-          "line": 95,
+          "line": 101,
           "collection": { "root": "urls", "links": [] }
         },
-        { "id": 61, "parent": 60, "k": "lambda", "host": "async", "line": 96 },
-        { "id": 62, "parent": 0, "k": "fun", "name": "firstTen", "line": 101 },
-        { "id": 63, "parent": 62, "k": "lambda", "host": "coroutineScope", "line": 101 },
+        { "id": 62, "parent": 61, "k": "lambda", "host": "async", "line": 102 },
+        { "id": 63, "parent": 1, "k": "fun", "name": "firstTen", "line": 107 },
+        { "id": 64, "parent": 63, "k": "lambda", "host": "coroutineScope", "line": 107 },
         {
-          "id": 64,
-          "parent": 63,
+          "id": 65,
+          "parent": 64,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls.take(10)",
-          "line": 102,
+          "line": 108,
           "collection": { "root": "urls", "links": [{ "name": "take", "arguments": ["10"] }] }
         },
-        { "id": 65, "parent": 64, "k": "lambda", "host": "async", "line": 102 },
-        { "id": 66, "parent": 0, "k": "fun", "name": "window", "line": 105 },
-        { "id": 67, "parent": 66, "k": "lambda", "host": "coroutineScope", "line": 105 },
+        { "id": 66, "parent": 65, "k": "lambda", "host": "async", "line": 108 },
+        { "id": 67, "parent": 1, "k": "fun", "name": "window", "line": 111 },
+        { "id": 68, "parent": 67, "k": "lambda", "host": "coroutineScope", "line": 111 },
         {
-          "id": 68,
-          "parent": 67,
+          "id": 69,
+          "parent": 68,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls.subList(0, minOf(10, urls.size))",
-          "line": 106,
+          "line": 112,
           "collection": {
             "root": "urls",
             "links": [{ "name": "subList", "arguments": ["0", "minOf(10, urls.size)"] }]
           }
         },
-        { "id": 69, "parent": 68, "k": "lambda", "host": "async", "line": 106 },
-        { "id": 70, "parent": 0, "k": "fun", "name": "sequential", "line": 109 },
+        { "id": 70, "parent": 69, "k": "lambda", "host": "async", "line": 112 },
+        { "id": 71, "parent": 1, "k": "fun", "name": "sequential", "line": 115 },
         {
-          "id": 71,
-          "parent": 70,
+          "id": 72,
+          "parent": 71,
           "k": "lambda",
           "host": "forEach",
-          "qualifier": "urls",
-          "line": 109,
-          "collection": { "root": "urls", "links": [] }
-        },
-        { "id": 72, "parent": 0, "k": "fun", "name": "untyped", "line": 111 },
-        { "id": 73, "parent": 72, "k": "lambda", "host": "coroutineScope", "line": 111 },
-        {
-          "id": 74,
-          "parent": 73,
-          "k": "lambda",
-          "host": "map",
-          "qualifier": "urls",
-          "line": 112,
-          "collection": { "root": "urls", "links": [] }
-        },
-        { "id": 75, "parent": 74, "k": "lambda", "host": "async", "line": 112 },
-        { "id": 76, "parent": 0, "k": "fun", "name": "joined", "line": 115 },
-        {
-          "id": 77,
-          "parent": 76,
-          "k": "lambda",
-          "host": "map",
           "qualifier": "urls",
           "line": 115,
           "collection": { "root": "urls", "links": [] }
         },
+        { "id": 73, "parent": 1, "k": "fun", "name": "untyped", "line": 117 },
+        { "id": 74, "parent": 73, "k": "lambda", "host": "coroutineScope", "line": 117 },
+        {
+          "id": 75,
+          "parent": 74,
+          "k": "lambda",
+          "host": "map",
+          "qualifier": "urls",
+          "line": 118,
+          "collection": { "root": "urls", "links": [] }
+        },
+        { "id": 76, "parent": 75, "k": "lambda", "host": "async", "line": 118 },
+        { "id": 77, "parent": 1, "k": "fun", "name": "joined", "line": 121 },
         {
           "id": 78,
           "parent": 77,
           "k": "lambda",
-          "host": "supplyAsync",
-          "qualifier": "CompletableFuture",
-          "line": 115,
-          "collection": { "root": "CompletableFuture", "links": [] }
-        },
-        { "id": 79, "parent": 0, "k": "fun", "name": "pooled", "line": 117 },
-        {
-          "id": 80,
-          "parent": 79,
-          "k": "lambda",
           "host": "map",
           "qualifier": "urls",
-          "line": 117,
+          "line": 121,
           "collection": { "root": "urls", "links": [] }
         },
         {
-          "id": 81,
-          "parent": 80,
-          "k": "lambda",
-          "host": "supplyAsync",
-          "qualifier": "CompletableFuture",
-          "line": 117,
-          "collection": { "root": "CompletableFuture", "links": [] }
-        },
-        { "id": 82, "parent": 0, "k": "fun", "name": "gated", "line": 119 },
-        {
-          "id": 83,
-          "parent": 82,
-          "k": "lambda",
-          "host": "map",
-          "qualifier": "urls",
-          "line": 120,
-          "collection": { "root": "urls", "links": [] }
-        },
-        {
-          "id": 84,
-          "parent": 83,
+          "id": 79,
+          "parent": 78,
           "k": "lambda",
           "host": "supplyAsync",
           "qualifier": "CompletableFuture",
           "line": 121,
           "collection": { "root": "CompletableFuture", "links": [] }
         },
-        { "id": 85, "parent": 0, "k": "fun", "name": "guardedSend", "line": 131 },
-        { "id": 86, "parent": 85, "k": "lambda", "host": "coroutineScope", "line": 131 },
+        { "id": 80, "parent": 1, "k": "fun", "name": "pooled", "line": 123 },
         {
-          "id": 87,
-          "parent": 86,
+          "id": 81,
+          "parent": 80,
+          "k": "lambda",
+          "host": "map",
+          "qualifier": "urls",
+          "line": 123,
+          "collection": { "root": "urls", "links": [] }
+        },
+        {
+          "id": 82,
+          "parent": 81,
+          "k": "lambda",
+          "host": "supplyAsync",
+          "qualifier": "CompletableFuture",
+          "line": 123,
+          "collection": { "root": "CompletableFuture", "links": [] }
+        },
+        { "id": 83, "parent": 1, "k": "fun", "name": "gated", "line": 125 },
+        {
+          "id": 84,
+          "parent": 83,
+          "k": "lambda",
+          "host": "map",
+          "qualifier": "urls",
+          "line": 126,
+          "collection": { "root": "urls", "links": [] }
+        },
+        {
+          "id": 85,
+          "parent": 84,
+          "k": "lambda",
+          "host": "supplyAsync",
+          "qualifier": "CompletableFuture",
+          "line": 127,
+          "collection": { "root": "CompletableFuture", "links": [] }
+        },
+        { "id": 86, "parent": 1, "k": "fun", "name": "guardedSend", "line": 137 },
+        { "id": 87, "parent": 86, "k": "lambda", "host": "coroutineScope", "line": 137 },
+        {
+          "id": 88,
+          "parent": 87,
           "k": "lambda",
           "host": "map",
           "qualifier": "requests",
-          "line": 133,
+          "line": 139,
           "collection": { "root": "requests", "links": [] }
         },
-        { "id": 88, "parent": 87, "k": "lambda", "host": "async", "line": 133 },
+        { "id": 89, "parent": 88, "k": "lambda", "host": "async", "line": 139 },
         {
-          "id": 89,
-          "parent": 88,
+          "id": 90,
+          "parent": 89,
           "k": "lambda",
           "host": "withPermit",
           "qualifier": "permits",
-          "line": 133,
+          "line": 139,
           "collection": { "root": "permits", "links": [] }
+        },
+        { "id": 91, "parent": 1, "k": "fun", "name": "required", "line": 142 },
+        { "id": 92, "parent": 91, "k": "lambda", "host": "coroutineScope", "line": 142 },
+        {
+          "id": 93,
+          "parent": 92,
+          "k": "lambda",
+          "host": "map",
+          "qualifier": "urls",
+          "line": 144,
+          "checked": ["urls"],
+          "collection": { "root": "urls", "links": [] }
+        },
+        {
+          "id": 94,
+          "parent": 93,
+          "k": "lambda",
+          "host": "async",
+          "line": 144,
+          "checked": ["urls"]
+        },
+        { "id": 95, "parent": 1, "k": "fun", "name": "returnedEarly", "line": 147 },
+        { "id": 96, "parent": 95, "k": "lambda", "host": "coroutineScope", "line": 147 },
+        {
+          "id": 97,
+          "parent": 96,
+          "k": "foreach",
+          "condition": "for",
+          "clock": false,
+          "params": [{ "name": "url" }],
+          "range": "urls",
+          "checked": ["urls"],
+          "line": 151,
+          "collection": { "root": "urls", "links": [] }
+        },
+        {
+          "id": 98,
+          "parent": 97,
+          "k": "lambda",
+          "host": "launch",
+          "line": 152,
+          "checked": ["urls"]
+        },
+        { "id": 99, "parent": 1, "k": "fun", "name": "homePages", "line": 156 },
+        { "id": 100, "parent": 99, "k": "lambda", "host": "coroutineScope", "line": 156 },
+        {
+          "id": 101,
+          "parent": 100,
+          "k": "lambda",
+          "host": "map",
+          "qualifier": "HOME_PAGES",
+          "line": 156,
+          "collection": { "root": "HOME_PAGES", "links": [] }
+        },
+        { "id": 102, "parent": 101, "k": "lambda", "host": "async", "line": 156 },
+        { "id": 103, "parent": 1, "k": "fun", "name": "mirrored", "line": 158 },
+        { "id": 104, "parent": 103, "k": "lambda", "host": "coroutineScope", "line": 158 },
+        {
+          "id": 105,
+          "parent": 104,
+          "k": "lambda",
+          "host": "map",
+          "qualifier": "Mirrors.ALL",
+          "line": 158,
+          "collection": { "root": "Mirrors", "links": [{ "name": "ALL" }] }
+        },
+        { "id": 106, "parent": 105, "k": "lambda", "host": "async", "line": 158 },
+        { "id": 107, "parent": 1, "k": "fun", "name": "emptyOrTooMany", "line": 160 },
+        {
+          "id": 108,
+          "parent": 107,
+          "k": "lambda",
+          "host": "coroutineScope",
+          "line": 162,
+          "checked": ["urls"]
+        },
+        {
+          "id": 109,
+          "parent": 108,
+          "k": "lambda",
+          "host": "forEach",
+          "qualifier": "urls",
+          "line": 162,
+          "checked": ["urls"],
+          "collection": { "root": "urls", "links": [] }
+        },
+        {
+          "id": 110,
+          "parent": 109,
+          "k": "lambda",
+          "host": "launch",
+          "line": 162,
+          "checked": ["urls"]
         }
       ],
       "invocations": [
         {
-          "line": 23,
+          "line": 22,
+          "name": "listOf",
+          "arguments": [
+            { "text": "\"https://a.example\"", "spread": false, "lambda": false },
+            { "text": "\"https://b.example\"", "spread": false, "lambda": false }
+          ],
+          "assignedTo": "HOME_PAGES"
+        },
+        {
+          "line": 25,
           "scope": 0,
+          "name": "listOf",
+          "arguments": [
+            { "text": "\"https://a.example\"", "spread": false, "lambda": false },
+            { "text": "\"https://b.example\"", "spread": false, "lambda": false }
+          ],
+          "assignedTo": "ALL"
+        },
+        {
+          "line": 29,
+          "scope": 1,
           "name": "Semaphore",
           "arguments": [{ "text": "8", "spread": false, "lambda": false }],
           "assignedTo": "permits"
         },
         {
-          "line": 24,
-          "scope": 0,
+          "line": 30,
+          "scope": 1,
           "name": "Semaphore",
           "arguments": [{ "text": "4", "spread": false, "lambda": false }],
           "receiver": "java.util.concurrent",
           "assignedTo": "gate"
         },
         {
-          "line": 25,
-          "scope": 0,
+          "line": 31,
+          "scope": 1,
           "name": "newFixedThreadPool",
           "arguments": [{ "text": "8", "spread": false, "lambda": false }],
           "receiver": "Executors",
           "assignedTo": "pool"
         },
         {
-          "line": 26,
-          "scope": 0,
+          "line": 32,
+          "scope": 1,
           "name": "limitedParallelism",
           "arguments": [{ "text": "8", "spread": false, "lambda": false }],
           "receiver": "Dispatchers.IO",
           "assignedTo": "limited"
         },
         {
-          "line": 27,
-          "scope": 0,
+          "line": 33,
+          "scope": 1,
           "name": "listOf",
           "arguments": [
             { "text": "\"https://a.example\"", "spread": false, "lambda": false },
@@ -1357,8 +1675,8 @@
           "assignedTo": "mirrors"
         },
         {
-          "line": 29,
-          "scope": 1,
+          "line": 35,
+          "scope": 2,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -1370,8 +1688,8 @@
           "returned": true
         },
         {
-          "line": 30,
-          "scope": 2,
+          "line": 36,
+          "scope": 3,
           "name": "map",
           "arguments": [
             {
@@ -1385,8 +1703,8 @@
           "statement": true
         },
         {
-          "line": 30,
-          "scope": 3,
+          "line": 36,
+          "scope": 4,
           "name": "async",
           "arguments": [
             { "text": "{ permits.withPermit { pages.page(it) } }", "spread": false, "lambda": true }
@@ -1394,24 +1712,24 @@
           "statement": true
         },
         {
-          "line": 30,
-          "scope": 4,
+          "line": 36,
+          "scope": 5,
           "name": "withPermit",
           "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
           "receiver": "permits",
           "statement": true
         },
         {
-          "line": 30,
-          "scope": 5,
+          "line": 36,
+          "scope": 6,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 30,
-          "scope": 2,
+          "line": 36,
+          "scope": 3,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.map { async { permits.withPermit { pages.page(it) } } }",
@@ -1428,8 +1746,8 @@
           "statement": true
         },
         {
-          "line": 33,
-          "scope": 6,
+          "line": 39,
+          "scope": 7,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -1441,8 +1759,8 @@
           "returned": true
         },
         {
-          "line": 34,
-          "scope": 7,
+          "line": 40,
+          "scope": 8,
           "name": "forEach",
           "arguments": [
             {
@@ -1455,8 +1773,8 @@
           "statement": true
         },
         {
-          "line": 35,
-          "scope": 8,
+          "line": 41,
+          "scope": 9,
           "name": "launch",
           "arguments": [
             {
@@ -1468,32 +1786,32 @@
           "statement": true
         },
         {
-          "line": 36,
-          "scope": 9,
+          "line": 42,
+          "scope": 10,
           "name": "acquire",
           "arguments": [],
           "receiver": "permits",
           "statement": true
         },
         {
-          "line": 38,
-          "scope": 9,
+          "line": 44,
+          "scope": 10,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 40,
-          "scope": 9,
+          "line": 46,
+          "scope": 10,
           "name": "release",
           "arguments": [],
           "receiver": "permits",
           "statement": true
         },
         {
-          "line": 46,
-          "scope": 10,
+          "line": 52,
+          "scope": 11,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -1505,8 +1823,8 @@
           "returned": true
         },
         {
-          "line": 47,
-          "scope": 11,
+          "line": 53,
+          "scope": 12,
           "name": "map",
           "arguments": [
             { "text": "{ async(limited) { pages.page(it) } }", "spread": false, "lambda": true }
@@ -1516,8 +1834,8 @@
           "statement": true
         },
         {
-          "line": 47,
-          "scope": 12,
+          "line": 53,
+          "scope": 13,
           "name": "async",
           "arguments": [
             { "text": "limited", "spread": false, "lambda": false },
@@ -1526,16 +1844,16 @@
           "statement": true
         },
         {
-          "line": 47,
-          "scope": 13,
+          "line": 53,
+          "scope": 14,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 47,
-          "scope": 11,
+          "line": 53,
+          "scope": 12,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.map { async(limited) { pages.page(it) } }",
@@ -1548,8 +1866,8 @@
           "statement": true
         },
         {
-          "line": 50,
-          "scope": 14,
+          "line": 56,
+          "scope": 15,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -1561,8 +1879,8 @@
           "returned": true
         },
         {
-          "line": 51,
-          "scope": 15,
+          "line": 57,
+          "scope": 16,
           "name": "map",
           "arguments": [
             { "text": "{ async { pages.guarded(it) } }", "spread": false, "lambda": true }
@@ -1572,23 +1890,23 @@
           "statement": true
         },
         {
-          "line": 51,
-          "scope": 16,
+          "line": 57,
+          "scope": 17,
           "name": "async",
           "arguments": [{ "text": "{ pages.guarded(it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
-          "line": 51,
-          "scope": 17,
+          "line": 57,
+          "scope": 18,
           "name": "guarded",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 51,
-          "scope": 15,
+          "line": 57,
+          "scope": 16,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.map { async { pages.guarded(it) } }",
@@ -1601,8 +1919,8 @@
           "statement": true
         },
         {
-          "line": 54,
-          "scope": 18,
+          "line": 60,
+          "scope": 19,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -1614,8 +1932,8 @@
           "returned": true
         },
         {
-          "line": 55,
-          "scope": 19,
+          "line": 61,
+          "scope": 20,
           "name": "chunked",
           "arguments": [{ "text": "20", "spread": false, "lambda": false }],
           "receiver": "urls",
@@ -1623,8 +1941,8 @@
           "statement": true
         },
         {
-          "line": 55,
-          "scope": 19,
+          "line": 61,
+          "scope": 20,
           "name": "forEach",
           "arguments": [
             {
@@ -1641,68 +1959,8 @@
           "statement": true
         },
         {
-          "line": 55,
-          "scope": 20,
-          "name": "map",
-          "arguments": [
-            { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
-          ],
-          "receiver": "chunk",
-          "after": ["awaitAll"],
-          "statement": true
-        },
-        {
-          "line": 55,
+          "line": 61,
           "scope": 21,
-          "name": "async",
-          "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
-          "statement": true
-        },
-        {
-          "line": 55,
-          "scope": 22,
-          "name": "page",
-          "arguments": [{ "text": "it", "spread": false, "lambda": false }],
-          "receiver": "pages",
-          "statement": true
-        },
-        {
-          "line": 55,
-          "scope": 20,
-          "name": "awaitAll",
-          "arguments": [],
-          "receiver": "chunk.map { async { pages.page(it) } }",
-          "previous": {
-            "name": "map",
-            "arguments": [
-              { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
-            ]
-          },
-          "statement": true
-        },
-        {
-          "line": 58,
-          "scope": 23,
-          "name": "coroutineScope",
-          "arguments": [
-            {
-              "text": "{ for (chunk in urls.chunked(20)) { chunk.map { async { pages.page(it) } }.awaitAll() } }",
-              "spread": false,
-              "lambda": true
-            }
-          ],
-          "returned": true
-        },
-        {
-          "line": 59,
-          "scope": 25,
-          "name": "chunked",
-          "arguments": [{ "text": "20", "spread": false, "lambda": false }],
-          "receiver": "urls"
-        },
-        {
-          "line": 60,
-          "scope": 25,
           "name": "map",
           "arguments": [
             { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
@@ -1712,23 +1970,23 @@
           "statement": true
         },
         {
-          "line": 60,
-          "scope": 26,
+          "line": 61,
+          "scope": 22,
           "name": "async",
           "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
-          "line": 60,
-          "scope": 27,
+          "line": 61,
+          "scope": 23,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 60,
-          "scope": 25,
+          "line": 61,
+          "scope": 21,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "chunk.map { async { pages.page(it) } }",
@@ -1742,7 +2000,67 @@
         },
         {
           "line": 64,
+          "scope": 24,
+          "name": "coroutineScope",
+          "arguments": [
+            {
+              "text": "{ for (chunk in urls.chunked(20)) { chunk.map { async { pages.page(it) } }.awaitAll() } }",
+              "spread": false,
+              "lambda": true
+            }
+          ],
+          "returned": true
+        },
+        {
+          "line": 65,
+          "scope": 26,
+          "name": "chunked",
+          "arguments": [{ "text": "20", "spread": false, "lambda": false }],
+          "receiver": "urls"
+        },
+        {
+          "line": 66,
+          "scope": 26,
+          "name": "map",
+          "arguments": [
+            { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+          ],
+          "receiver": "chunk",
+          "after": ["awaitAll"],
+          "statement": true
+        },
+        {
+          "line": 66,
+          "scope": 27,
+          "name": "async",
+          "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
+          "statement": true
+        },
+        {
+          "line": 66,
           "scope": 28,
+          "name": "page",
+          "arguments": [{ "text": "it", "spread": false, "lambda": false }],
+          "receiver": "pages",
+          "statement": true
+        },
+        {
+          "line": 66,
+          "scope": 26,
+          "name": "awaitAll",
+          "arguments": [],
+          "receiver": "chunk.map { async { pages.page(it) } }",
+          "previous": {
+            "name": "map",
+            "arguments": [
+              { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+            ]
+          },
+          "statement": true
+        },
+        {
+          "line": 70,
+          "scope": 29,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -1754,8 +2072,8 @@
           "returned": true
         },
         {
-          "line": 65,
-          "scope": 29,
+          "line": 71,
+          "scope": 30,
           "name": "listOf",
           "arguments": [
             { "text": "\"https://a.example\"", "spread": false, "lambda": false },
@@ -1765,8 +2083,8 @@
           "statement": true
         },
         {
-          "line": 65,
-          "scope": 29,
+          "line": 71,
+          "scope": 30,
           "name": "map",
           "arguments": [
             { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
@@ -1783,23 +2101,23 @@
           "statement": true
         },
         {
-          "line": 65,
-          "scope": 30,
+          "line": 71,
+          "scope": 31,
           "name": "async",
           "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
-          "line": 65,
-          "scope": 31,
+          "line": 71,
+          "scope": 32,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 65,
-          "scope": 29,
+          "line": 71,
+          "scope": 30,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "listOf(\"https://a.example\", \"https://b.example\").map { async { pages.page(it) } }",
@@ -1812,8 +2130,8 @@
           "statement": true
         },
         {
-          "line": 68,
-          "scope": 32,
+          "line": 74,
+          "scope": 33,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -1825,8 +2143,8 @@
           "returned": true
         },
         {
-          "line": 69,
-          "scope": 33,
+          "line": 75,
+          "scope": 34,
           "name": "map",
           "arguments": [
             { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
@@ -1836,23 +2154,23 @@
           "statement": true
         },
         {
-          "line": 69,
-          "scope": 34,
+          "line": 75,
+          "scope": 35,
           "name": "async",
           "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
-          "line": 69,
-          "scope": 35,
+          "line": 75,
+          "scope": 36,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 69,
-          "scope": 33,
+          "line": 75,
+          "scope": 34,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "mirrors.map { async { pages.page(it) } }",
@@ -1865,8 +2183,8 @@
           "statement": true
         },
         {
-          "line": 72,
-          "scope": 36,
+          "line": 78,
+          "scope": 37,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -1878,8 +2196,8 @@
           "returned": true
         },
         {
-          "line": 73,
-          "scope": 37,
+          "line": 79,
+          "scope": 38,
           "name": "map",
           "arguments": [
             { "text": "{ async { pages.page(it.url) } }", "spread": false, "lambda": true }
@@ -1889,23 +2207,23 @@
           "statement": true
         },
         {
-          "line": 73,
-          "scope": 38,
+          "line": 79,
+          "scope": 39,
           "name": "async",
           "arguments": [{ "text": "{ pages.page(it.url) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
-          "line": 73,
-          "scope": 39,
+          "line": 79,
+          "scope": 40,
           "name": "page",
           "arguments": [{ "text": "it.url", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 73,
-          "scope": 37,
+          "line": 79,
+          "scope": 38,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "Region.entries.map { async { pages.page(it.url) } }",
@@ -1918,8 +2236,8 @@
           "statement": true
         },
         {
-          "line": 76,
-          "scope": 40,
+          "line": 82,
+          "scope": 41,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -1931,8 +2249,8 @@
           "returned": true
         },
         {
-          "line": 77,
-          "scope": 41,
+          "line": 83,
+          "scope": 42,
           "name": "repeat",
           "arguments": [
             { "text": "workers", "spread": false, "lambda": false },
@@ -1945,8 +2263,8 @@
           "statement": true
         },
         {
-          "line": 77,
-          "scope": 42,
+          "line": 83,
+          "scope": 43,
           "name": "launch",
           "arguments": [
             { "text": "{ for (url in channel) pages.page(url) }", "spread": false, "lambda": true }
@@ -1954,15 +2272,15 @@
           "statement": true
         },
         {
-          "line": 77,
-          "scope": 44,
+          "line": 83,
+          "scope": 45,
           "name": "page",
           "arguments": [{ "text": "url", "spread": false, "lambda": false }],
           "receiver": "pages"
         },
         {
-          "line": 80,
-          "scope": 45,
+          "line": 86,
+          "scope": 46,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -1974,8 +2292,8 @@
           "returned": true
         },
         {
-          "line": 82,
-          "scope": 47,
+          "line": 88,
+          "scope": 48,
           "name": "launch",
           "arguments": [
             { "text": "{ for (url in channel) pages.page(url) }", "spread": false, "lambda": true }
@@ -1983,15 +2301,15 @@
           "statement": true
         },
         {
-          "line": 82,
-          "scope": 49,
+          "line": 88,
+          "scope": 50,
           "name": "page",
           "arguments": [{ "text": "url", "spread": false, "lambda": false }],
           "receiver": "pages"
         },
         {
-          "line": 86,
-          "scope": 50,
+          "line": 92,
+          "scope": 51,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -2003,8 +2321,8 @@
           "returned": true
         },
         {
-          "line": 87,
-          "scope": 51,
+          "line": 93,
+          "scope": 52,
           "name": "map",
           "arguments": [
             {
@@ -2018,8 +2336,8 @@
           "statement": true
         },
         {
-          "line": 87,
-          "scope": 52,
+          "line": 93,
+          "scope": 53,
           "name": "async",
           "arguments": [
             { "text": "{ pages.page(channel.receive()) }", "spread": false, "lambda": true }
@@ -2027,17 +2345,17 @@
           "statement": true
         },
         {
-          "line": 87,
-          "scope": 53,
+          "line": 93,
+          "scope": 54,
           "name": "page",
           "arguments": [{ "text": "channel.receive()", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
-        { "line": 87, "scope": 53, "name": "receive", "arguments": [], "receiver": "channel" },
+        { "line": 93, "scope": 54, "name": "receive", "arguments": [], "receiver": "channel" },
         {
-          "line": 87,
-          "scope": 51,
+          "line": 93,
+          "scope": 52,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "(0 until concurrency).map { async { pages.page(channel.receive()) } }",
@@ -2054,8 +2372,8 @@
           "statement": true
         },
         {
-          "line": 90,
-          "scope": 54,
+          "line": 96,
+          "scope": 55,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -2067,8 +2385,8 @@
           "returned": true
         },
         {
-          "line": 91,
-          "scope": 55,
+          "line": 97,
+          "scope": 56,
           "name": "map",
           "arguments": [
             { "text": "{ async { pages.page(it) }.await() }", "spread": false, "lambda": true }
@@ -2077,24 +2395,24 @@
           "statement": true
         },
         {
-          "line": 91,
-          "scope": 56,
+          "line": 97,
+          "scope": 57,
           "name": "async",
           "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
           "after": ["await"],
           "statement": true
         },
         {
-          "line": 91,
-          "scope": 57,
+          "line": 97,
+          "scope": 58,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 91,
-          "scope": 56,
+          "line": 97,
+          "scope": 57,
           "name": "await",
           "arguments": [],
           "receiver": "async { pages.page(it) }",
@@ -2105,8 +2423,8 @@
           "statement": true
         },
         {
-          "line": 94,
-          "scope": 58,
+          "line": 100,
+          "scope": 59,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -2118,31 +2436,31 @@
           "returned": true
         },
         {
-          "line": 96,
-          "scope": 60,
+          "line": 102,
+          "scope": 61,
           "name": "async",
           "arguments": [{ "text": "{ pages.page(url) }", "spread": false, "lambda": true }],
           "assignedTo": "page"
         },
         {
-          "line": 96,
-          "scope": 61,
+          "line": 102,
+          "scope": 62,
           "name": "page",
           "arguments": [{ "text": "url", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 97,
-          "scope": 60,
+          "line": 103,
+          "scope": 61,
           "name": "await",
           "arguments": [],
           "receiver": "page",
           "statement": true
         },
         {
-          "line": 101,
-          "scope": 62,
+          "line": 107,
+          "scope": 63,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -2154,8 +2472,8 @@
           "returned": true
         },
         {
-          "line": 102,
-          "scope": 63,
+          "line": 108,
+          "scope": 64,
           "name": "take",
           "arguments": [{ "text": "10", "spread": false, "lambda": false }],
           "receiver": "urls",
@@ -2163,8 +2481,8 @@
           "statement": true
         },
         {
-          "line": 102,
-          "scope": 63,
+          "line": 108,
+          "scope": 64,
           "name": "map",
           "arguments": [
             { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
@@ -2178,23 +2496,23 @@
           "statement": true
         },
         {
-          "line": 102,
-          "scope": 64,
+          "line": 108,
+          "scope": 65,
           "name": "async",
           "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
-          "line": 102,
-          "scope": 65,
+          "line": 108,
+          "scope": 66,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 102,
-          "scope": 63,
+          "line": 108,
+          "scope": 64,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.take(10).map { async { pages.page(it) } }",
@@ -2207,8 +2525,8 @@
           "statement": true
         },
         {
-          "line": 105,
-          "scope": 66,
+          "line": 111,
+          "scope": 67,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -2220,8 +2538,8 @@
           "returned": true
         },
         {
-          "line": 106,
-          "scope": 67,
+          "line": 112,
+          "scope": 68,
           "name": "subList",
           "arguments": [
             { "text": "0", "spread": false, "lambda": false },
@@ -2232,8 +2550,8 @@
           "statement": true
         },
         {
-          "line": 106,
-          "scope": 67,
+          "line": 112,
+          "scope": 68,
           "name": "minOf",
           "arguments": [
             { "text": "10", "spread": false, "lambda": false },
@@ -2241,8 +2559,8 @@
           ]
         },
         {
-          "line": 106,
-          "scope": 67,
+          "line": 112,
+          "scope": 68,
           "name": "map",
           "arguments": [
             { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
@@ -2259,23 +2577,23 @@
           "statement": true
         },
         {
-          "line": 106,
-          "scope": 68,
+          "line": 112,
+          "scope": 69,
           "name": "async",
           "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
-          "line": 106,
-          "scope": 69,
+          "line": 112,
+          "scope": 70,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 106,
-          "scope": 67,
+          "line": 112,
+          "scope": 68,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.subList(0, minOf(10, urls.size)).map { async { pages.page(it) } }",
@@ -2288,24 +2606,24 @@
           "statement": true
         },
         {
-          "line": 109,
-          "scope": 70,
+          "line": 115,
+          "scope": 71,
           "name": "forEach",
           "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
           "receiver": "urls",
           "returned": true
         },
         {
-          "line": 109,
-          "scope": 71,
+          "line": 115,
+          "scope": 72,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 111,
-          "scope": 72,
+          "line": 117,
+          "scope": 73,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -2317,8 +2635,8 @@
           "returned": true
         },
         {
-          "line": 112,
-          "scope": 73,
+          "line": 118,
+          "scope": 74,
           "name": "map",
           "arguments": [
             { "text": "{ async { client.toString() } }", "spread": false, "lambda": true }
@@ -2328,23 +2646,23 @@
           "statement": true
         },
         {
-          "line": 112,
-          "scope": 74,
+          "line": 118,
+          "scope": 75,
           "name": "async",
           "arguments": [{ "text": "{ client.toString() }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
-          "line": 112,
-          "scope": 75,
+          "line": 118,
+          "scope": 76,
           "name": "toString",
           "arguments": [],
           "receiver": "client",
           "statement": true
         },
         {
-          "line": 112,
-          "scope": 73,
+          "line": 118,
+          "scope": 74,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.map { async { client.toString() } }",
@@ -2357,8 +2675,8 @@
           "statement": true
         },
         {
-          "line": 115,
-          "scope": 76,
+          "line": 121,
+          "scope": 77,
           "name": "map",
           "arguments": [
             {
@@ -2371,8 +2689,8 @@
           "returned": true
         },
         {
-          "line": 115,
-          "scope": 77,
+          "line": 121,
+          "scope": 78,
           "name": "supplyAsync",
           "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
           "receiver": "CompletableFuture",
@@ -2380,16 +2698,16 @@
           "statement": true
         },
         {
-          "line": 115,
-          "scope": 78,
+          "line": 121,
+          "scope": 79,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 115,
-          "scope": 77,
+          "line": 121,
+          "scope": 78,
           "name": "join",
           "arguments": [],
           "receiver": "CompletableFuture.supplyAsync { pages.page(it) }",
@@ -2400,8 +2718,8 @@
           "statement": true
         },
         {
-          "line": 117,
-          "scope": 79,
+          "line": 123,
+          "scope": 80,
           "name": "map",
           "arguments": [
             {
@@ -2414,8 +2732,8 @@
           "returned": true
         },
         {
-          "line": 117,
-          "scope": 80,
+          "line": 123,
+          "scope": 81,
           "name": "supplyAsync",
           "arguments": [
             { "text": "{ pages.page(it) }", "spread": false, "lambda": false },
@@ -2425,16 +2743,16 @@
           "statement": true
         },
         {
-          "line": 117,
-          "scope": 81,
+          "line": 123,
+          "scope": 82,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 120,
-          "scope": 82,
+          "line": 126,
+          "scope": 83,
           "name": "map",
           "arguments": [
             {
@@ -2447,8 +2765,8 @@
           "returned": true
         },
         {
-          "line": 121,
-          "scope": 83,
+          "line": 127,
+          "scope": 84,
           "name": "supplyAsync",
           "arguments": [
             {
@@ -2461,32 +2779,32 @@
           "statement": true
         },
         {
-          "line": 122,
-          "scope": 84,
+          "line": 128,
+          "scope": 85,
           "name": "acquire",
           "arguments": [],
           "receiver": "gate",
           "statement": true
         },
         {
-          "line": 124,
-          "scope": 84,
+          "line": 130,
+          "scope": 85,
           "name": "page",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
           "statement": true
         },
         {
-          "line": 126,
-          "scope": 84,
+          "line": 132,
+          "scope": 85,
           "name": "release",
           "arguments": [],
           "receiver": "gate",
           "statement": true
         },
         {
-          "line": 131,
-          "scope": 85,
+          "line": 137,
+          "scope": 86,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -2498,16 +2816,16 @@
           "returned": true
         },
         {
-          "line": 132,
-          "scope": 86,
+          "line": 138,
+          "scope": 87,
           "name": "ofString",
           "arguments": [],
           "receiver": "HttpResponse.BodyHandlers",
           "assignedTo": "body"
         },
         {
-          "line": 133,
-          "scope": 86,
+          "line": 139,
+          "scope": 87,
           "name": "map",
           "arguments": [
             {
@@ -2521,8 +2839,8 @@
           "statement": true
         },
         {
-          "line": 133,
-          "scope": 87,
+          "line": 139,
+          "scope": 88,
           "name": "async",
           "arguments": [
             {
@@ -2534,16 +2852,16 @@
           "statement": true
         },
         {
-          "line": 133,
-          "scope": 88,
+          "line": 139,
+          "scope": 89,
           "name": "withPermit",
           "arguments": [{ "text": "{ client.send(it, body) }", "spread": false, "lambda": true }],
           "receiver": "permits",
           "statement": true
         },
         {
-          "line": 133,
-          "scope": 89,
+          "line": 139,
+          "scope": 90,
           "name": "send",
           "arguments": [
             { "text": "it", "spread": false, "lambda": false },
@@ -2553,8 +2871,8 @@
           "statement": true
         },
         {
-          "line": 133,
-          "scope": 86,
+          "line": 139,
+          "scope": 87,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "requests.map { async { permits.withPermit { client.send(it, body) } } }",
@@ -2569,6 +2887,241 @@
             ]
           },
           "statement": true
+        },
+        {
+          "line": 142,
+          "scope": 91,
+          "name": "coroutineScope",
+          "arguments": [
+            {
+              "text": "{ require(urls.size <= 20) { \"Too many pages\" } urls.map { async { pages.page(it) } }.awaitAll() }",
+              "spread": false,
+              "lambda": true
+            }
+          ],
+          "returned": true
+        },
+        {
+          "line": 143,
+          "scope": 92,
+          "name": "require",
+          "arguments": [
+            { "text": "urls.size <= 20", "spread": false, "lambda": false },
+            { "text": "{ \"Too many pages\" }", "spread": false, "lambda": true }
+          ],
+          "statement": true
+        },
+        {
+          "line": 144,
+          "scope": 92,
+          "name": "map",
+          "arguments": [
+            { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+          ],
+          "receiver": "urls",
+          "after": ["awaitAll"],
+          "statement": true
+        },
+        {
+          "line": 144,
+          "scope": 93,
+          "name": "async",
+          "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
+          "statement": true
+        },
+        {
+          "line": 144,
+          "scope": 94,
+          "name": "page",
+          "arguments": [{ "text": "it", "spread": false, "lambda": false }],
+          "receiver": "pages",
+          "statement": true
+        },
+        {
+          "line": 144,
+          "scope": 92,
+          "name": "awaitAll",
+          "arguments": [],
+          "receiver": "urls.map { async { pages.page(it) } }",
+          "previous": {
+            "name": "map",
+            "arguments": [
+              { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+            ]
+          },
+          "statement": true
+        },
+        {
+          "line": 147,
+          "scope": 95,
+          "name": "coroutineScope",
+          "arguments": [
+            {
+              "text": "{ if (urls.size > 20) { return@coroutineScope } for (url in urls) { launch { pages.page(url) } } }",
+              "spread": false,
+              "lambda": true
+            }
+          ],
+          "returned": true
+        },
+        {
+          "line": 152,
+          "scope": 97,
+          "name": "launch",
+          "arguments": [{ "text": "{ pages.page(url) }", "spread": false, "lambda": true }],
+          "statement": true
+        },
+        {
+          "line": 152,
+          "scope": 98,
+          "name": "page",
+          "arguments": [{ "text": "url", "spread": false, "lambda": false }],
+          "receiver": "pages",
+          "statement": true
+        },
+        {
+          "line": 156,
+          "scope": 99,
+          "name": "coroutineScope",
+          "arguments": [
+            {
+              "text": "{ HOME_PAGES.map { async { pages.page(it) } }.awaitAll() }",
+              "spread": false,
+              "lambda": true
+            }
+          ],
+          "returned": true
+        },
+        {
+          "line": 156,
+          "scope": 100,
+          "name": "map",
+          "arguments": [
+            { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+          ],
+          "receiver": "HOME_PAGES",
+          "after": ["awaitAll"],
+          "statement": true
+        },
+        {
+          "line": 156,
+          "scope": 101,
+          "name": "async",
+          "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
+          "statement": true
+        },
+        {
+          "line": 156,
+          "scope": 102,
+          "name": "page",
+          "arguments": [{ "text": "it", "spread": false, "lambda": false }],
+          "receiver": "pages",
+          "statement": true
+        },
+        {
+          "line": 156,
+          "scope": 100,
+          "name": "awaitAll",
+          "arguments": [],
+          "receiver": "HOME_PAGES.map { async { pages.page(it) } }",
+          "previous": {
+            "name": "map",
+            "arguments": [
+              { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+            ]
+          },
+          "statement": true
+        },
+        {
+          "line": 158,
+          "scope": 103,
+          "name": "coroutineScope",
+          "arguments": [
+            {
+              "text": "{ Mirrors.ALL.map { async { pages.page(it) } }.awaitAll() }",
+              "spread": false,
+              "lambda": true
+            }
+          ],
+          "returned": true
+        },
+        {
+          "line": 158,
+          "scope": 104,
+          "name": "map",
+          "arguments": [
+            { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+          ],
+          "receiver": "Mirrors.ALL",
+          "after": ["awaitAll"],
+          "statement": true
+        },
+        {
+          "line": 158,
+          "scope": 105,
+          "name": "async",
+          "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
+          "statement": true
+        },
+        {
+          "line": 158,
+          "scope": 106,
+          "name": "page",
+          "arguments": [{ "text": "it", "spread": false, "lambda": false }],
+          "receiver": "pages",
+          "statement": true
+        },
+        {
+          "line": 158,
+          "scope": 104,
+          "name": "awaitAll",
+          "arguments": [],
+          "receiver": "Mirrors.ALL.map { async { pages.page(it) } }",
+          "previous": {
+            "name": "map",
+            "arguments": [
+              { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+            ]
+          },
+          "statement": true
+        },
+        {
+          "line": 162,
+          "scope": 107,
+          "name": "coroutineScope",
+          "arguments": [
+            {
+              "text": "{ urls.forEach { launch { pages.page(it) } } }",
+              "spread": false,
+              "lambda": true
+            }
+          ],
+          "statement": true
+        },
+        {
+          "line": 162,
+          "scope": 108,
+          "name": "forEach",
+          "arguments": [
+            { "text": "{ launch { pages.page(it) } }", "spread": false, "lambda": true }
+          ],
+          "receiver": "urls",
+          "statement": true
+        },
+        {
+          "line": 162,
+          "scope": 109,
+          "name": "launch",
+          "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
+          "statement": true
+        },
+        {
+          "line": 162,
+          "scope": 110,
+          "name": "page",
+          "arguments": [{ "text": "it", "spread": false, "lambda": false }],
+          "receiver": "pages",
+          "statement": true
         }
       ],
       "catches": [],
@@ -2576,12 +3129,61 @@
       "nullReturns": [],
       "exceptionUses": [],
       "locals": [
-        { "name": "page", "scope": 60, "line": 96, "initializer": "async" },
-        { "name": "body", "scope": 86, "line": 132, "initializer": "ofString" }
+        { "name": "page", "scope": 61, "line": 102, "initializer": "async" },
+        { "name": "body", "scope": 87, "line": 138, "initializer": "ofString" }
       ],
       "throws": [],
-      "loads": [],
+      "loads": [
+        {
+          "name": "listOf",
+          "call": true,
+          "receiver": [],
+          "arguments": [{}, {}],
+          "line": 22,
+          "text": "listOf(\"https://a.example\", \"https://b.example\")",
+          "context": { "kind": "file", "owner": "", "member": "HOME_PAGES" }
+        },
+        {
+          "name": "listOf",
+          "call": true,
+          "receiver": [],
+          "arguments": [{}, {}],
+          "line": 25,
+          "text": "listOf(\"https://a.example\", \"https://b.example\")",
+          "context": { "kind": "object", "owner": "Mirrors", "member": "ALL" }
+        }
+      ],
       "bindings": [
+        {
+          "name": "HOME_PAGES",
+          "owner": "",
+          "local": false,
+          "init": [
+            {
+              "name": "listOf",
+              "call": true,
+              "arguments": [
+                { "text": "\"https://a.example\"", "spread": false, "lambda": false },
+                { "text": "\"https://b.example\"", "spread": false, "lambda": false }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ALL",
+          "owner": "Mirrors",
+          "local": false,
+          "init": [
+            {
+              "name": "listOf",
+              "call": true,
+              "arguments": [
+                { "text": "\"https://a.example\"", "spread": false, "lambda": false },
+                { "text": "\"https://b.example\"", "spread": false, "lambda": false }
+              ]
+            }
+          ]
+        },
         {
           "name": "permits",
           "owner": "Bounded",
@@ -2711,6 +3313,9 @@
       "waits": [],
       "predicates": [],
       "handlers": [],
+      "topLevelProperties": [
+        { "name": "sharedClient", "var": false, "delegated": false, "initializer": "newHttpClient" }
+      ],
       "typeAliases": [],
       "calls": [
         { "name": "newHttpClient", "positional": 0, "named": [], "spread": false, "lambda": false },
@@ -3007,6 +3612,7 @@
       "waits": [],
       "predicates": [],
       "handlers": [],
+      "topLevelProperties": [],
       "typeAliases": [],
       "calls": [
         { "name": "Semaphore", "positional": 1, "named": [], "spread": false, "lambda": false },
@@ -3934,8 +4540,160 @@
           }
         },
         {
-          "name": "fetch",
+          "name": "cappedTooHigh",
           "line": 115,
+          "owner": "Unbounded",
+          "local": false,
+          "visibility": "public",
+          "modifiers": ["suspend"],
+          "annotations": [],
+          "typeParameters": false,
+          "parameters": [
+            {
+              "name": "urls",
+              "type": "List<String>",
+              "vararg": false,
+              "default": false,
+              "line": 115,
+              "annotations": []
+            }
+          ],
+          "hasBody": true,
+          "emptyBody": false,
+          "expressionBody": true,
+          "forward": {
+            "name": "coroutineScope",
+            "typeArguments": false,
+            "arguments": [
+              {
+                "text": "{ require(urls.size <= 5000) urls.map { async { pages.page(it) } }.awaitAll() }",
+                "spread": false,
+                "lambda": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "cappedThenGrown",
+          "line": 120,
+          "owner": "Unbounded",
+          "local": false,
+          "visibility": "public",
+          "modifiers": ["suspend"],
+          "annotations": [],
+          "typeParameters": false,
+          "parameters": [
+            {
+              "name": "urls",
+              "type": "MutableList<String>",
+              "vararg": false,
+              "default": false,
+              "line": 120,
+              "annotations": []
+            },
+            {
+              "name": "more",
+              "type": "List<String>",
+              "vararg": false,
+              "default": false,
+              "line": 120,
+              "annotations": []
+            }
+          ],
+          "hasBody": true,
+          "emptyBody": false,
+          "expressionBody": true,
+          "forward": {
+            "name": "coroutineScope",
+            "typeArguments": false,
+            "arguments": [
+              {
+                "text": "{ require(urls.size <= 20) urls.addAll(more) urls.map { async { pages.page(it) } }.awaitAll() }",
+                "spread": false,
+                "lambda": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "cappedOnAnotherList",
+          "line": 126,
+          "owner": "Unbounded",
+          "local": false,
+          "visibility": "public",
+          "modifiers": ["suspend"],
+          "annotations": [],
+          "typeParameters": false,
+          "parameters": [
+            {
+              "name": "urls",
+              "type": "List<String>",
+              "vararg": false,
+              "default": false,
+              "line": 126,
+              "annotations": []
+            },
+            {
+              "name": "names",
+              "type": "List<String>",
+              "vararg": false,
+              "default": false,
+              "line": 126,
+              "annotations": []
+            }
+          ],
+          "hasBody": true,
+          "emptyBody": false,
+          "expressionBody": true,
+          "forward": {
+            "name": "coroutineScope",
+            "typeArguments": false,
+            "arguments": [
+              {
+                "text": "{ require(names.size <= 20) urls.map { async { pages.page(it) } }.awaitAll() }",
+                "spread": false,
+                "lambda": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "warnedOnly",
+          "line": 131,
+          "owner": "Unbounded",
+          "local": false,
+          "visibility": "public",
+          "modifiers": ["suspend"],
+          "annotations": [],
+          "typeParameters": false,
+          "parameters": [
+            {
+              "name": "urls",
+              "type": "List<String>",
+              "vararg": false,
+              "default": false,
+              "line": 131,
+              "annotations": []
+            }
+          ],
+          "hasBody": true,
+          "emptyBody": false,
+          "expressionBody": true,
+          "forward": {
+            "name": "coroutineScope",
+            "typeArguments": false,
+            "arguments": [
+              {
+                "text": "{ if (urls.size > 20) { println(\"Many pages\") } urls.map { async { pages.page(it) } }.awaitAll() }",
+                "spread": false,
+                "lambda": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "fetch",
+          "line": 138,
           "owner": "Unbounded",
           "local": false,
           "visibility": "private",
@@ -3949,7 +4707,7 @@
               "type": "String",
               "vararg": false,
               "default": false,
-              "line": 115,
+              "line": 138,
               "annotations": []
             }
           ],
@@ -3980,6 +4738,7 @@
       "waits": [],
       "predicates": [],
       "handlers": [],
+      "topLevelProperties": [],
       "typeAliases": [],
       "calls": [
         { "name": "Semaphore", "positional": 1, "named": [], "spread": false, "lambda": false },
@@ -4003,18 +4762,35 @@
         { "name": "getForObject", "positional": 2, "named": [], "spread": false, "lambda": false },
         { "name": "filter", "positional": 0, "named": [], "spread": false, "lambda": true },
         { "name": "isNotBlank", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
         { "name": "fetch", "positional": 1, "named": [], "spread": false, "lambda": false },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "forEach", "positional": 0, "named": [], "spread": false, "lambda": true },
         { "name": "trim", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "sortedBy", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "associateWith", "positional": 0, "named": [], "spread": false, "lambda": true },
         { "name": "mapTo", "positional": 1, "named": [], "spread": false, "lambda": true },
         { "name": "mutableListOf", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "repeat", "positional": 1, "named": [], "spread": false, "lambda": true },
         { "name": "withPermit", "positional": 0, "named": [], "spread": false, "lambda": true },
         { "name": "println", "positional": 1, "named": [], "spread": false, "lambda": false },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "take", "positional": 1, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "chunked", "positional": 1, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "relay", "positional": 1, "named": [], "spread": false, "lambda": false },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "supplyAsync", "positional": 0, "named": [], "spread": false, "lambda": true },
         {
           "name": "newCachedThreadPool",
@@ -4023,12 +4799,21 @@
           "spread": false,
           "lambda": false
         },
+        { "name": "forEach", "positional": 0, "named": [], "spread": false, "lambda": true },
         { "name": "execute", "positional": 0, "named": [], "spread": false, "lambda": true },
         { "name": "thread", "positional": 0, "named": [], "spread": false, "lambda": true },
         { "name": "download", "positional": 2, "named": [], "spread": false, "lambda": false },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
         { "name": "listOf", "positional": 1, "named": [], "spread": false, "lambda": false },
         { "name": "map", "positional": 1, "named": [], "spread": false, "lambda": false },
-        { "name": "page", "positional": 1, "named": [], "spread": false, "lambda": false }
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "map", "positional": 0, "named": [], "spread": false, "lambda": true },
+        { "name": "send", "positional": 2, "named": [], "spread": false, "lambda": false },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "require", "positional": 1, "named": [], "spread": false, "lambda": false },
+        { "name": "page", "positional": 1, "named": [], "spread": false, "lambda": false },
+        { "name": "awaitAll", "positional": 0, "named": [], "spread": false, "lambda": false },
+        { "name": "addAll", "positional": 1, "named": [], "spread": false, "lambda": false }
       ],
       "references": ["fetch"],
       "scopes": [
@@ -4135,6 +4920,15 @@
           "id": 26,
           "parent": 24,
           "k": "lambda",
+          "host": "sortedBy",
+          "qualifier": "urls.map { it.trim() }",
+          "line": 49,
+          "collection": { "root": "urls", "links": [{ "name": "map", "arguments": [] }] }
+        },
+        {
+          "id": 27,
+          "parent": 24,
+          "k": "lambda",
           "host": "map",
           "qualifier": "urls.map { it.trim() }.sortedBy { it }",
           "line": 49,
@@ -4146,12 +4940,12 @@
             ]
           }
         },
-        { "id": 27, "parent": 26, "k": "lambda", "host": "async", "line": 49 },
-        { "id": 28, "parent": 0, "k": "fun", "name": "indexed", "line": 52 },
-        { "id": 29, "parent": 28, "k": "lambda", "host": "coroutineScope", "line": 52 },
+        { "id": 28, "parent": 27, "k": "lambda", "host": "async", "line": 49 },
+        { "id": 29, "parent": 0, "k": "fun", "name": "indexed", "line": 52 },
+        { "id": 30, "parent": 29, "k": "lambda", "host": "coroutineScope", "line": 52 },
         {
-          "id": 30,
-          "parent": 29,
+          "id": 31,
+          "parent": 30,
           "k": "lambda",
           "host": "map",
           "qualifier": "(0 until urls.size)",
@@ -4162,36 +4956,36 @@
             "range": { "operator": "until", "from": "0", "to": "urls.size" }
           }
         },
-        { "id": 31, "parent": 30, "k": "lambda", "host": "async", "line": 53 },
-        { "id": 32, "parent": 0, "k": "fun", "name": "indices", "line": 56 },
-        { "id": 33, "parent": 32, "k": "lambda", "host": "coroutineScope", "line": 56 },
+        { "id": 32, "parent": 31, "k": "lambda", "host": "async", "line": 53 },
+        { "id": 33, "parent": 0, "k": "fun", "name": "indices", "line": 56 },
+        { "id": 34, "parent": 33, "k": "lambda", "host": "coroutineScope", "line": 56 },
         {
-          "id": 34,
-          "parent": 33,
+          "id": 35,
+          "parent": 34,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls.indices",
           "line": 57,
           "collection": { "root": "urls", "links": [{ "name": "indices" }] }
         },
-        { "id": 35, "parent": 34, "k": "lambda", "host": "async", "line": 57 },
-        { "id": 36, "parent": 0, "k": "fun", "name": "associated", "line": 60 },
-        { "id": 37, "parent": 36, "k": "lambda", "host": "coroutineScope", "line": 60 },
+        { "id": 36, "parent": 35, "k": "lambda", "host": "async", "line": 57 },
+        { "id": 37, "parent": 0, "k": "fun", "name": "associated", "line": 60 },
+        { "id": 38, "parent": 37, "k": "lambda", "host": "coroutineScope", "line": 60 },
         {
-          "id": 38,
-          "parent": 37,
+          "id": 39,
+          "parent": 38,
           "k": "lambda",
           "host": "associateWith",
           "qualifier": "urls",
           "line": 61,
           "collection": { "root": "urls", "links": [] }
         },
-        { "id": 39, "parent": 38, "k": "lambda", "host": "async", "line": 61 },
-        { "id": 40, "parent": 0, "k": "fun", "name": "collected", "line": 64 },
-        { "id": 41, "parent": 40, "k": "lambda", "host": "coroutineScope", "line": 64 },
+        { "id": 40, "parent": 39, "k": "lambda", "host": "async", "line": 61 },
+        { "id": 41, "parent": 0, "k": "fun", "name": "collected", "line": 64 },
+        { "id": 42, "parent": 41, "k": "lambda", "host": "coroutineScope", "line": 64 },
         {
-          "id": 42,
-          "parent": 41,
+          "id": 43,
+          "parent": 42,
           "k": "lambda",
           "host": "mapTo",
           "qualifier": "urls",
@@ -4199,44 +4993,44 @@
           "line": 65,
           "collection": { "root": "urls", "links": [] }
         },
-        { "id": 43, "parent": 42, "k": "lambda", "host": "async", "line": 65 },
-        { "id": 44, "parent": 0, "k": "fun", "name": "repeated", "line": 68 },
-        { "id": 45, "parent": 44, "k": "lambda", "host": "coroutineScope", "line": 68 },
+        { "id": 44, "parent": 43, "k": "lambda", "host": "async", "line": 65 },
+        { "id": 45, "parent": 0, "k": "fun", "name": "repeated", "line": 68 },
+        { "id": 46, "parent": 45, "k": "lambda", "host": "coroutineScope", "line": 68 },
         {
-          "id": 46,
-          "parent": 45,
+          "id": 47,
+          "parent": 46,
           "k": "lambda",
           "host": "repeat",
           "argument": "urls.size",
           "line": 69
         },
-        { "id": 47, "parent": 46, "k": "lambda", "host": "launch", "line": 69 },
-        { "id": 48, "parent": 0, "k": "fun", "name": "permitElsewhere", "line": 72 },
-        { "id": 49, "parent": 48, "k": "lambda", "host": "coroutineScope", "line": 72 },
+        { "id": 48, "parent": 47, "k": "lambda", "host": "launch", "line": 69 },
+        { "id": 49, "parent": 0, "k": "fun", "name": "permitElsewhere", "line": 72 },
+        { "id": 50, "parent": 49, "k": "lambda", "host": "coroutineScope", "line": 72 },
         {
-          "id": 50,
-          "parent": 49,
+          "id": 51,
+          "parent": 50,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls",
           "line": 73,
           "collection": { "root": "urls", "links": [] }
         },
-        { "id": 51, "parent": 50, "k": "lambda", "host": "async", "line": 74 },
+        { "id": 52, "parent": 51, "k": "lambda", "host": "async", "line": 74 },
         {
-          "id": 52,
-          "parent": 51,
+          "id": 53,
+          "parent": 52,
           "k": "lambda",
           "host": "withPermit",
           "qualifier": "permits",
           "line": 75,
           "collection": { "root": "permits", "links": [] }
         },
-        { "id": 53, "parent": 0, "k": "fun", "name": "everything", "line": 81 },
-        { "id": 54, "parent": 53, "k": "lambda", "host": "coroutineScope", "line": 81 },
+        { "id": 54, "parent": 0, "k": "fun", "name": "everything", "line": 81 },
+        { "id": 55, "parent": 54, "k": "lambda", "host": "coroutineScope", "line": 81 },
         {
-          "id": 55,
-          "parent": 54,
+          "id": 56,
+          "parent": 55,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls.take(urls.size)",
@@ -4246,12 +5040,12 @@
             "links": [{ "name": "take", "arguments": ["urls.size"] }]
           }
         },
-        { "id": 56, "parent": 55, "k": "lambda", "host": "async", "line": 82 },
-        { "id": 57, "parent": 0, "k": "fun", "name": "perChunk", "line": 85 },
-        { "id": 58, "parent": 57, "k": "lambda", "host": "coroutineScope", "line": 85 },
+        { "id": 57, "parent": 56, "k": "lambda", "host": "async", "line": 82 },
+        { "id": 58, "parent": 0, "k": "fun", "name": "perChunk", "line": 85 },
+        { "id": 59, "parent": 58, "k": "lambda", "host": "coroutineScope", "line": 85 },
         {
-          "id": 59,
-          "parent": 58,
+          "id": 60,
+          "parent": 59,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls.chunked(10)",
@@ -4259,32 +5053,32 @@
           "params": [{ "name": "chunk" }],
           "collection": { "root": "urls", "links": [{ "name": "chunked", "arguments": ["10"] }] }
         },
-        { "id": 60, "parent": 59, "k": "lambda", "host": "async", "line": 86 },
+        { "id": 61, "parent": 60, "k": "lambda", "host": "async", "line": 86 },
         {
-          "id": 61,
-          "parent": 60,
+          "id": 62,
+          "parent": 61,
           "k": "lambda",
           "host": "map",
           "qualifier": "chunk",
           "line": 86,
           "collection": { "root": "chunk", "links": [] }
         },
-        { "id": 62, "parent": 0, "k": "fun", "name": "relayed", "line": 89 },
-        { "id": 63, "parent": 62, "k": "lambda", "host": "coroutineScope", "line": 89 },
+        { "id": 63, "parent": 0, "k": "fun", "name": "relayed", "line": 89 },
+        { "id": 64, "parent": 63, "k": "lambda", "host": "coroutineScope", "line": 89 },
         {
-          "id": 64,
-          "parent": 63,
+          "id": 65,
+          "parent": 64,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls",
           "line": 90,
           "collection": { "root": "urls", "links": [] }
         },
-        { "id": 65, "parent": 64, "k": "lambda", "host": "async", "line": 90 },
-        { "id": 66, "parent": 0, "k": "fun", "name": "futures", "line": 93 },
+        { "id": 66, "parent": 65, "k": "lambda", "host": "async", "line": 90 },
+        { "id": 67, "parent": 0, "k": "fun", "name": "futures", "line": 93 },
         {
-          "id": 67,
-          "parent": 66,
+          "id": 68,
+          "parent": 67,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls",
@@ -4293,18 +5087,18 @@
           "collection": { "root": "urls", "links": [] }
         },
         {
-          "id": 68,
-          "parent": 67,
+          "id": 69,
+          "parent": 68,
           "k": "lambda",
           "host": "supplyAsync",
           "qualifier": "CompletableFuture",
           "line": 94,
           "collection": { "root": "CompletableFuture", "links": [] }
         },
-        { "id": 69, "parent": 0, "k": "fun", "name": "pooled", "line": 96 },
+        { "id": 70, "parent": 0, "k": "fun", "name": "pooled", "line": 96 },
         {
-          "id": 70,
-          "parent": 69,
+          "id": 71,
+          "parent": 70,
           "k": "lambda",
           "host": "forEach",
           "qualifier": "urls",
@@ -4312,42 +5106,42 @@
           "collection": { "root": "urls", "links": [] }
         },
         {
-          "id": 71,
-          "parent": 70,
+          "id": 72,
+          "parent": 71,
           "k": "lambda",
           "host": "execute",
           "qualifier": "executor",
           "line": 98,
           "collection": { "root": "executor", "links": [] }
         },
-        { "id": 72, "parent": 0, "k": "fun", "name": "threads", "line": 101 },
+        { "id": 73, "parent": 0, "k": "fun", "name": "threads", "line": 101 },
         {
-          "id": 73,
-          "parent": 72,
+          "id": 74,
+          "parent": 73,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls",
           "line": 101,
           "collection": { "root": "urls", "links": [] }
         },
-        { "id": 74, "parent": 73, "k": "lambda", "host": "thread", "line": 101 },
-        { "id": 75, "parent": 0, "k": "fun", "name": "topLevel", "line": 103 },
-        { "id": 76, "parent": 75, "k": "lambda", "host": "coroutineScope", "line": 103 },
+        { "id": 75, "parent": 74, "k": "lambda", "host": "thread", "line": 101 },
+        { "id": 76, "parent": 0, "k": "fun", "name": "topLevel", "line": 103 },
+        { "id": 77, "parent": 76, "k": "lambda", "host": "coroutineScope", "line": 103 },
         {
-          "id": 77,
-          "parent": 76,
+          "id": 78,
+          "parent": 77,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls",
           "line": 104,
           "collection": { "root": "urls", "links": [] }
         },
-        { "id": 78, "parent": 77, "k": "lambda", "host": "async", "line": 104 },
-        { "id": 79, "parent": 0, "k": "fun", "name": "referenced", "line": 107 },
-        { "id": 80, "parent": 79, "k": "lambda", "host": "coroutineScope", "line": 107 },
+        { "id": 79, "parent": 78, "k": "lambda", "host": "async", "line": 104 },
+        { "id": 80, "parent": 0, "k": "fun", "name": "referenced", "line": 107 },
+        { "id": 81, "parent": 80, "k": "lambda", "host": "coroutineScope", "line": 107 },
         {
-          "id": 81,
-          "parent": 80,
+          "id": 82,
+          "parent": 81,
           "k": "lambda",
           "host": "map",
           "qualifier": "urls",
@@ -4355,20 +5149,76 @@
           "params": [{ "name": "url" }],
           "collection": { "root": "urls", "links": [] }
         },
-        { "id": 82, "parent": 81, "k": "lambda", "host": "async", "line": 108 },
-        { "id": 83, "parent": 0, "k": "fun", "name": "shared", "line": 111 },
-        { "id": 84, "parent": 83, "k": "lambda", "host": "coroutineScope", "line": 111 },
+        { "id": 83, "parent": 82, "k": "lambda", "host": "async", "line": 108 },
+        { "id": 84, "parent": 0, "k": "fun", "name": "shared", "line": 111 },
+        { "id": 85, "parent": 84, "k": "lambda", "host": "coroutineScope", "line": 111 },
         {
-          "id": 85,
-          "parent": 84,
+          "id": 86,
+          "parent": 85,
           "k": "lambda",
           "host": "map",
           "qualifier": "requests",
           "line": 112,
           "collection": { "root": "requests", "links": [] }
         },
-        { "id": 86, "parent": 85, "k": "lambda", "host": "async", "line": 112 },
-        { "id": 87, "parent": 0, "k": "fun", "name": "fetch", "line": 115 }
+        { "id": 87, "parent": 86, "k": "lambda", "host": "async", "line": 112 },
+        { "id": 88, "parent": 0, "k": "fun", "name": "cappedTooHigh", "line": 115 },
+        { "id": 89, "parent": 88, "k": "lambda", "host": "coroutineScope", "line": 115 },
+        {
+          "id": 90,
+          "parent": 89,
+          "k": "lambda",
+          "host": "map",
+          "qualifier": "urls",
+          "line": 117,
+          "collection": { "root": "urls", "links": [] }
+        },
+        { "id": 91, "parent": 90, "k": "lambda", "host": "async", "line": 117 },
+        { "id": 92, "parent": 0, "k": "fun", "name": "cappedThenGrown", "line": 120 },
+        { "id": 93, "parent": 92, "k": "lambda", "host": "coroutineScope", "line": 120 },
+        {
+          "id": 94,
+          "parent": 93,
+          "k": "lambda",
+          "host": "map",
+          "qualifier": "urls",
+          "line": 123,
+          "collection": { "root": "urls", "links": [] }
+        },
+        { "id": 95, "parent": 94, "k": "lambda", "host": "async", "line": 123 },
+        { "id": 96, "parent": 0, "k": "fun", "name": "cappedOnAnotherList", "line": 126 },
+        { "id": 97, "parent": 96, "k": "lambda", "host": "coroutineScope", "line": 126 },
+        {
+          "id": 98,
+          "parent": 97,
+          "k": "lambda",
+          "host": "map",
+          "qualifier": "urls",
+          "line": 128,
+          "checked": ["names"],
+          "collection": { "root": "urls", "links": [] }
+        },
+        {
+          "id": 99,
+          "parent": 98,
+          "k": "lambda",
+          "host": "async",
+          "line": 128,
+          "checked": ["names"]
+        },
+        { "id": 100, "parent": 0, "k": "fun", "name": "warnedOnly", "line": 131 },
+        { "id": 101, "parent": 100, "k": "lambda", "host": "coroutineScope", "line": 131 },
+        {
+          "id": 102,
+          "parent": 101,
+          "k": "lambda",
+          "host": "map",
+          "qualifier": "urls",
+          "line": 135,
+          "collection": { "root": "urls", "links": [] }
+        },
+        { "id": 103, "parent": 102, "k": "lambda", "host": "async", "line": 135 },
+        { "id": 104, "parent": 0, "k": "fun", "name": "fetch", "line": 138 }
       ],
       "invocations": [
         {
@@ -4741,14 +5591,14 @@
         },
         {
           "line": 49,
-          "scope": 26,
+          "scope": 27,
           "name": "async",
           "arguments": [{ "text": "{ fetch(it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
           "line": 49,
-          "scope": 27,
+          "scope": 28,
           "name": "fetch",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "statement": true
@@ -4767,7 +5617,7 @@
         },
         {
           "line": 52,
-          "scope": 28,
+          "scope": 29,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -4780,7 +5630,7 @@
         },
         {
           "line": 53,
-          "scope": 29,
+          "scope": 30,
           "name": "map",
           "arguments": [
             { "text": "{ async { fetch(urls[it]) } }", "spread": false, "lambda": true }
@@ -4791,21 +5641,21 @@
         },
         {
           "line": 53,
-          "scope": 30,
+          "scope": 31,
           "name": "async",
           "arguments": [{ "text": "{ fetch(urls[it]) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
           "line": 53,
-          "scope": 31,
+          "scope": 32,
           "name": "fetch",
           "arguments": [{ "text": "urls[it]", "spread": false, "lambda": false }],
           "statement": true
         },
         {
           "line": 53,
-          "scope": 31,
+          "scope": 32,
           "name": "get",
           "receiver": "urls",
           "index": true,
@@ -4813,7 +5663,7 @@
         },
         {
           "line": 53,
-          "scope": 29,
+          "scope": 30,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "(0 until urls.size).map { async { fetch(urls[it]) } }",
@@ -4827,7 +5677,7 @@
         },
         {
           "line": 56,
-          "scope": 32,
+          "scope": 33,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -4840,7 +5690,7 @@
         },
         {
           "line": 57,
-          "scope": 33,
+          "scope": 34,
           "name": "map",
           "arguments": [
             { "text": "{ async { fetch(urls[it]) } }", "spread": false, "lambda": true }
@@ -4851,21 +5701,21 @@
         },
         {
           "line": 57,
-          "scope": 34,
+          "scope": 35,
           "name": "async",
           "arguments": [{ "text": "{ fetch(urls[it]) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
           "line": 57,
-          "scope": 35,
+          "scope": 36,
           "name": "fetch",
           "arguments": [{ "text": "urls[it]", "spread": false, "lambda": false }],
           "statement": true
         },
         {
           "line": 57,
-          "scope": 35,
+          "scope": 36,
           "name": "get",
           "receiver": "urls",
           "index": true,
@@ -4873,7 +5723,7 @@
         },
         {
           "line": 57,
-          "scope": 33,
+          "scope": 34,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.indices.map { async { fetch(urls[it]) } }",
@@ -4887,7 +5737,7 @@
         },
         {
           "line": 60,
-          "scope": 36,
+          "scope": 37,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -4900,7 +5750,7 @@
         },
         {
           "line": 61,
-          "scope": 37,
+          "scope": 38,
           "name": "associateWith",
           "arguments": [{ "text": "{ async { fetch(it) } }", "spread": false, "lambda": true }],
           "receiver": "urls",
@@ -4908,21 +5758,21 @@
         },
         {
           "line": 61,
-          "scope": 38,
+          "scope": 39,
           "name": "async",
           "arguments": [{ "text": "{ fetch(it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
           "line": 61,
-          "scope": 39,
+          "scope": 40,
           "name": "fetch",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "statement": true
         },
         {
           "line": 64,
-          "scope": 40,
+          "scope": 41,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -4935,7 +5785,7 @@
         },
         {
           "line": 65,
-          "scope": 41,
+          "scope": 42,
           "name": "mapTo",
           "arguments": [
             { "text": "mutableListOf()", "spread": false, "lambda": false },
@@ -4945,24 +5795,24 @@
           "after": ["awaitAll"],
           "statement": true
         },
-        { "line": 65, "scope": 41, "name": "mutableListOf", "arguments": [] },
+        { "line": 65, "scope": 42, "name": "mutableListOf", "arguments": [] },
         {
           "line": 65,
-          "scope": 42,
+          "scope": 43,
           "name": "async",
           "arguments": [{ "text": "{ fetch(it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
           "line": 65,
-          "scope": 43,
+          "scope": 44,
           "name": "fetch",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "statement": true
         },
         {
           "line": 65,
-          "scope": 41,
+          "scope": 42,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.mapTo(mutableListOf()) { async { fetch(it) } }",
@@ -4977,7 +5827,7 @@
         },
         {
           "line": 68,
-          "scope": 44,
+          "scope": 45,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -4990,7 +5840,7 @@
         },
         {
           "line": 69,
-          "scope": 45,
+          "scope": 46,
           "name": "repeat",
           "arguments": [
             { "text": "urls.size", "spread": false, "lambda": false },
@@ -5000,21 +5850,21 @@
         },
         {
           "line": 69,
-          "scope": 46,
+          "scope": 47,
           "name": "launch",
           "arguments": [{ "text": "{ fetch(urls[it]) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
           "line": 69,
-          "scope": 47,
+          "scope": 48,
           "name": "fetch",
           "arguments": [{ "text": "urls[it]", "spread": false, "lambda": false }],
           "statement": true
         },
         {
           "line": 69,
-          "scope": 47,
+          "scope": 48,
           "name": "get",
           "receiver": "urls",
           "index": true,
@@ -5022,7 +5872,7 @@
         },
         {
           "line": 72,
-          "scope": 48,
+          "scope": 49,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -5035,7 +5885,7 @@
         },
         {
           "line": 73,
-          "scope": 49,
+          "scope": 50,
           "name": "map",
           "arguments": [
             {
@@ -5050,7 +5900,7 @@
         },
         {
           "line": 74,
-          "scope": 50,
+          "scope": 51,
           "name": "async",
           "arguments": [
             {
@@ -5063,7 +5913,7 @@
         },
         {
           "line": 75,
-          "scope": 51,
+          "scope": 52,
           "name": "withPermit",
           "arguments": [{ "text": "{ println(it) }", "spread": false, "lambda": true }],
           "receiver": "permits",
@@ -5071,21 +5921,21 @@
         },
         {
           "line": 75,
-          "scope": 52,
+          "scope": 53,
           "name": "println",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "statement": true
         },
         {
           "line": 76,
-          "scope": 51,
+          "scope": 52,
           "name": "fetch",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "statement": true
         },
         {
           "line": 78,
-          "scope": 49,
+          "scope": 50,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.map { async { permits.withPermit { println(it) } fetch(it) } }",
@@ -5103,7 +5953,7 @@
         },
         {
           "line": 81,
-          "scope": 53,
+          "scope": 54,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -5116,7 +5966,7 @@
         },
         {
           "line": 82,
-          "scope": 54,
+          "scope": 55,
           "name": "take",
           "arguments": [{ "text": "urls.size", "spread": false, "lambda": false }],
           "receiver": "urls",
@@ -5125,7 +5975,7 @@
         },
         {
           "line": 82,
-          "scope": 54,
+          "scope": 55,
           "name": "map",
           "arguments": [{ "text": "{ async { fetch(it) } }", "spread": false, "lambda": true }],
           "receiver": "urls.take(urls.size)",
@@ -5138,21 +5988,21 @@
         },
         {
           "line": 82,
-          "scope": 55,
+          "scope": 56,
           "name": "async",
           "arguments": [{ "text": "{ fetch(it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
           "line": 82,
-          "scope": 56,
+          "scope": 57,
           "name": "fetch",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "statement": true
         },
         {
           "line": 82,
-          "scope": 54,
+          "scope": 55,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.take(urls.size).map { async { fetch(it) } }",
@@ -5164,7 +6014,7 @@
         },
         {
           "line": 85,
-          "scope": 57,
+          "scope": 58,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -5177,7 +6027,7 @@
         },
         {
           "line": 86,
-          "scope": 58,
+          "scope": 59,
           "name": "chunked",
           "arguments": [{ "text": "10", "spread": false, "lambda": false }],
           "receiver": "urls",
@@ -5186,7 +6036,7 @@
         },
         {
           "line": 86,
-          "scope": 58,
+          "scope": 59,
           "name": "map",
           "arguments": [
             {
@@ -5205,14 +6055,14 @@
         },
         {
           "line": 86,
-          "scope": 59,
+          "scope": 60,
           "name": "async",
           "arguments": [{ "text": "{ chunk.map { fetch(it) } }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
           "line": 86,
-          "scope": 60,
+          "scope": 61,
           "name": "map",
           "arguments": [{ "text": "{ fetch(it) }", "spread": false, "lambda": true }],
           "receiver": "chunk",
@@ -5220,14 +6070,14 @@
         },
         {
           "line": 86,
-          "scope": 61,
+          "scope": 62,
           "name": "fetch",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "statement": true
         },
         {
           "line": 86,
-          "scope": 58,
+          "scope": 59,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.chunked(10).map { chunk -> async { chunk.map { fetch(it) } } }",
@@ -5245,7 +6095,7 @@
         },
         {
           "line": 89,
-          "scope": 62,
+          "scope": 63,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -5258,7 +6108,7 @@
         },
         {
           "line": 90,
-          "scope": 63,
+          "scope": 64,
           "name": "map",
           "arguments": [
             { "text": "{ async { pages.relay(it) } }", "spread": false, "lambda": true }
@@ -5269,14 +6119,14 @@
         },
         {
           "line": 90,
-          "scope": 64,
+          "scope": 65,
           "name": "async",
           "arguments": [{ "text": "{ pages.relay(it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
           "line": 90,
-          "scope": 65,
+          "scope": 66,
           "name": "relay",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "receiver": "pages",
@@ -5284,7 +6134,7 @@
         },
         {
           "line": 90,
-          "scope": 63,
+          "scope": 64,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.map { async { pages.relay(it) } }",
@@ -5298,7 +6148,7 @@
         },
         {
           "line": 94,
-          "scope": 66,
+          "scope": 67,
           "name": "map",
           "arguments": [
             {
@@ -5312,7 +6162,7 @@
         },
         {
           "line": 94,
-          "scope": 67,
+          "scope": 68,
           "name": "supplyAsync",
           "arguments": [{ "text": "{ fetch(url) }", "spread": false, "lambda": true }],
           "receiver": "CompletableFuture",
@@ -5320,14 +6170,14 @@
         },
         {
           "line": 94,
-          "scope": 68,
+          "scope": 69,
           "name": "fetch",
           "arguments": [{ "text": "url", "spread": false, "lambda": false }],
           "statement": true
         },
         {
           "line": 97,
-          "scope": 69,
+          "scope": 70,
           "name": "newCachedThreadPool",
           "arguments": [],
           "receiver": "Executors",
@@ -5335,7 +6185,7 @@
         },
         {
           "line": 98,
-          "scope": 69,
+          "scope": 70,
           "name": "forEach",
           "arguments": [
             { "text": "{ executor.execute { fetch(it) } }", "spread": false, "lambda": true }
@@ -5345,7 +6195,7 @@
         },
         {
           "line": 98,
-          "scope": 70,
+          "scope": 71,
           "name": "execute",
           "arguments": [{ "text": "{ fetch(it) }", "spread": false, "lambda": true }],
           "receiver": "executor",
@@ -5353,14 +6203,14 @@
         },
         {
           "line": 98,
-          "scope": 71,
+          "scope": 72,
           "name": "fetch",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "statement": true
         },
         {
           "line": 101,
-          "scope": 72,
+          "scope": 73,
           "name": "map",
           "arguments": [{ "text": "{ thread { fetch(it) } }", "spread": false, "lambda": true }],
           "receiver": "urls",
@@ -5368,21 +6218,21 @@
         },
         {
           "line": 101,
-          "scope": 73,
+          "scope": 74,
           "name": "thread",
           "arguments": [{ "text": "{ fetch(it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
           "line": 101,
-          "scope": 74,
+          "scope": 75,
           "name": "fetch",
           "arguments": [{ "text": "it", "spread": false, "lambda": false }],
           "statement": true
         },
         {
           "line": 103,
-          "scope": 75,
+          "scope": 76,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -5395,7 +6245,7 @@
         },
         {
           "line": 104,
-          "scope": 76,
+          "scope": 77,
           "name": "map",
           "arguments": [
             { "text": "{ async { download(client, it) } }", "spread": false, "lambda": true }
@@ -5406,14 +6256,14 @@
         },
         {
           "line": 104,
-          "scope": 77,
+          "scope": 78,
           "name": "async",
           "arguments": [{ "text": "{ download(client, it) }", "spread": false, "lambda": true }],
           "statement": true
         },
         {
           "line": 104,
-          "scope": 78,
+          "scope": 79,
           "name": "download",
           "arguments": [
             { "text": "client", "spread": false, "lambda": false },
@@ -5423,7 +6273,7 @@
         },
         {
           "line": 104,
-          "scope": 76,
+          "scope": 77,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.map { async { download(client, it) } }",
@@ -5437,7 +6287,7 @@
         },
         {
           "line": 107,
-          "scope": 79,
+          "scope": 80,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -5450,7 +6300,7 @@
         },
         {
           "line": 108,
-          "scope": 80,
+          "scope": 81,
           "name": "map",
           "arguments": [
             {
@@ -5465,7 +6315,7 @@
         },
         {
           "line": 108,
-          "scope": 81,
+          "scope": 82,
           "name": "async",
           "arguments": [
             {
@@ -5478,7 +6328,7 @@
         },
         {
           "line": 108,
-          "scope": 82,
+          "scope": 83,
           "name": "listOf",
           "arguments": [{ "text": "url", "spread": false, "lambda": false }],
           "after": ["map"],
@@ -5486,7 +6336,7 @@
         },
         {
           "line": 108,
-          "scope": 82,
+          "scope": 83,
           "name": "map",
           "arguments": [{ "text": "this@Unbounded::fetch", "spread": false, "lambda": false }],
           "receiver": "listOf(url)",
@@ -5498,14 +6348,14 @@
         },
         {
           "line": 108,
-          "scope": 82,
+          "scope": 83,
           "name": "fetch",
           "reference": true,
           "receiver": "this@Unbounded"
         },
         {
           "line": 108,
-          "scope": 80,
+          "scope": 81,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "urls.map { url -> async { listOf(url).map(this@Unbounded::fetch) } }",
@@ -5523,7 +6373,7 @@
         },
         {
           "line": 111,
-          "scope": 83,
+          "scope": 84,
           "name": "coroutineScope",
           "arguments": [
             {
@@ -5536,7 +6386,7 @@
         },
         {
           "line": 112,
-          "scope": 84,
+          "scope": 85,
           "name": "map",
           "arguments": [
             {
@@ -5551,7 +6401,7 @@
         },
         {
           "line": 112,
-          "scope": 85,
+          "scope": 86,
           "name": "async",
           "arguments": [
             {
@@ -5564,7 +6414,7 @@
         },
         {
           "line": 112,
-          "scope": 86,
+          "scope": 87,
           "name": "send",
           "arguments": [
             { "text": "it", "spread": false, "lambda": false },
@@ -5575,14 +6425,14 @@
         },
         {
           "line": 112,
-          "scope": 86,
+          "scope": 87,
           "name": "ofString",
           "arguments": [],
           "receiver": "HttpResponse.BodyHandlers"
         },
         {
           "line": 112,
-          "scope": 84,
+          "scope": 85,
           "name": "awaitAll",
           "arguments": [],
           "receiver": "requests.map { async { sharedClient.send(it, HttpResponse.BodyHandlers.ofString()) } }",
@@ -5600,7 +6450,255 @@
         },
         {
           "line": 115,
-          "scope": 87,
+          "scope": 88,
+          "name": "coroutineScope",
+          "arguments": [
+            {
+              "text": "{ require(urls.size <= 5000) urls.map { async { pages.page(it) } }.awaitAll() }",
+              "spread": false,
+              "lambda": true
+            }
+          ],
+          "returned": true
+        },
+        {
+          "line": 116,
+          "scope": 89,
+          "name": "require",
+          "arguments": [{ "text": "urls.size <= 5000", "spread": false, "lambda": false }],
+          "statement": true
+        },
+        {
+          "line": 117,
+          "scope": 89,
+          "name": "map",
+          "arguments": [
+            { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+          ],
+          "receiver": "urls",
+          "after": ["awaitAll"],
+          "statement": true
+        },
+        {
+          "line": 117,
+          "scope": 90,
+          "name": "async",
+          "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
+          "statement": true
+        },
+        {
+          "line": 117,
+          "scope": 91,
+          "name": "page",
+          "arguments": [{ "text": "it", "spread": false, "lambda": false }],
+          "receiver": "pages",
+          "statement": true
+        },
+        {
+          "line": 117,
+          "scope": 89,
+          "name": "awaitAll",
+          "arguments": [],
+          "receiver": "urls.map { async { pages.page(it) } }",
+          "previous": {
+            "name": "map",
+            "arguments": [
+              { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+            ]
+          },
+          "statement": true
+        },
+        {
+          "line": 120,
+          "scope": 92,
+          "name": "coroutineScope",
+          "arguments": [
+            {
+              "text": "{ require(urls.size <= 20) urls.addAll(more) urls.map { async { pages.page(it) } }.awaitAll() }",
+              "spread": false,
+              "lambda": true
+            }
+          ],
+          "returned": true
+        },
+        {
+          "line": 121,
+          "scope": 93,
+          "name": "require",
+          "arguments": [{ "text": "urls.size <= 20", "spread": false, "lambda": false }],
+          "statement": true
+        },
+        {
+          "line": 122,
+          "scope": 93,
+          "name": "addAll",
+          "arguments": [{ "text": "more", "spread": false, "lambda": false }],
+          "receiver": "urls",
+          "statement": true
+        },
+        {
+          "line": 123,
+          "scope": 93,
+          "name": "map",
+          "arguments": [
+            { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+          ],
+          "receiver": "urls",
+          "after": ["awaitAll"],
+          "statement": true
+        },
+        {
+          "line": 123,
+          "scope": 94,
+          "name": "async",
+          "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
+          "statement": true
+        },
+        {
+          "line": 123,
+          "scope": 95,
+          "name": "page",
+          "arguments": [{ "text": "it", "spread": false, "lambda": false }],
+          "receiver": "pages",
+          "statement": true
+        },
+        {
+          "line": 123,
+          "scope": 93,
+          "name": "awaitAll",
+          "arguments": [],
+          "receiver": "urls.map { async { pages.page(it) } }",
+          "previous": {
+            "name": "map",
+            "arguments": [
+              { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+            ]
+          },
+          "statement": true
+        },
+        {
+          "line": 126,
+          "scope": 96,
+          "name": "coroutineScope",
+          "arguments": [
+            {
+              "text": "{ require(names.size <= 20) urls.map { async { pages.page(it) } }.awaitAll() }",
+              "spread": false,
+              "lambda": true
+            }
+          ],
+          "returned": true
+        },
+        {
+          "line": 127,
+          "scope": 97,
+          "name": "require",
+          "arguments": [{ "text": "names.size <= 20", "spread": false, "lambda": false }],
+          "statement": true
+        },
+        {
+          "line": 128,
+          "scope": 97,
+          "name": "map",
+          "arguments": [
+            { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+          ],
+          "receiver": "urls",
+          "after": ["awaitAll"],
+          "statement": true
+        },
+        {
+          "line": 128,
+          "scope": 98,
+          "name": "async",
+          "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
+          "statement": true
+        },
+        {
+          "line": 128,
+          "scope": 99,
+          "name": "page",
+          "arguments": [{ "text": "it", "spread": false, "lambda": false }],
+          "receiver": "pages",
+          "statement": true
+        },
+        {
+          "line": 128,
+          "scope": 97,
+          "name": "awaitAll",
+          "arguments": [],
+          "receiver": "urls.map { async { pages.page(it) } }",
+          "previous": {
+            "name": "map",
+            "arguments": [
+              { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+            ]
+          },
+          "statement": true
+        },
+        {
+          "line": 131,
+          "scope": 100,
+          "name": "coroutineScope",
+          "arguments": [
+            {
+              "text": "{ if (urls.size > 20) { println(\"Many pages\") } urls.map { async { pages.page(it) } }.awaitAll() }",
+              "spread": false,
+              "lambda": true
+            }
+          ],
+          "returned": true
+        },
+        {
+          "line": 133,
+          "scope": 101,
+          "name": "println",
+          "arguments": [{ "text": "\"Many pages\"", "spread": false, "lambda": false }],
+          "statement": true
+        },
+        {
+          "line": 135,
+          "scope": 101,
+          "name": "map",
+          "arguments": [
+            { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+          ],
+          "receiver": "urls",
+          "after": ["awaitAll"],
+          "statement": true
+        },
+        {
+          "line": 135,
+          "scope": 102,
+          "name": "async",
+          "arguments": [{ "text": "{ pages.page(it) }", "spread": false, "lambda": true }],
+          "statement": true
+        },
+        {
+          "line": 135,
+          "scope": 103,
+          "name": "page",
+          "arguments": [{ "text": "it", "spread": false, "lambda": false }],
+          "receiver": "pages",
+          "statement": true
+        },
+        {
+          "line": 135,
+          "scope": 101,
+          "name": "awaitAll",
+          "arguments": [],
+          "receiver": "urls.map { async { pages.page(it) } }",
+          "previous": {
+            "name": "map",
+            "arguments": [
+              { "text": "{ async { pages.page(it) } }", "spread": false, "lambda": true }
+            ]
+          },
+          "statement": true
+        },
+        {
+          "line": 138,
+          "scope": 104,
           "name": "page",
           "arguments": [{ "text": "url", "spread": false, "lambda": false }],
           "receiver": "pages",
@@ -5612,7 +6710,7 @@
       "nullReturns": [],
       "exceptionUses": [],
       "locals": [
-        { "name": "executor", "scope": 69, "line": 97, "initializer": "newCachedThreadPool" }
+        { "name": "executor", "scope": 70, "line": 97, "initializer": "newCachedThreadPool" }
       ],
       "throws": [],
       "loads": [],

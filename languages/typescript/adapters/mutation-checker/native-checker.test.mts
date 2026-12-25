@@ -10,7 +10,7 @@ import {
   mutationTypecheck,
   nativeCheckerRuntime,
 } from './native-checker.mts';
-import { testOptions } from '../test-runners/typed/test-options.mts';
+import { testOptions } from '../test-runners/test-support/test-options.mts';
 import { fieldsOf, parseJson } from '../../../../shared/values/readers.mts';
 import { strictProjects } from './test-support/strict-project.mts';
 

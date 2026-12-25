@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseJson } from '../../../../../../shared/values/readers.mts';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
-import { testOptions } from '../../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../../test-runners/test-support/test-options.mts';
 import { runNodeTool } from '../../typed/tooling.mts';
 import { knipConfigFile, knipReports } from '../knip-run.mts';
 import { KNIP_JSON_REPORTER_VARIABLE, KNIP_REPORT_FILE_VARIABLE } from '../knip-reporter.mts';

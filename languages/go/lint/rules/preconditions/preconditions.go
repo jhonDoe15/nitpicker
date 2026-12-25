@@ -56,15 +56,11 @@ func checkedNames(info *types.Info, cond ast.Expr) []string {
 	if call, isCall := operand.(*ast.CallExpr); isCall && len(call.Args) == 1 && support.IsBuiltin(info, call, "len") {
 		operand = call.Args[0]
 	}
-	empty := isNil(info, binary.Y) || isEmptyString(info, binary.Y) || isZero(info, binary.Y)
+	empty := support.IsNil(info, binary.Y) || isEmptyString(info, binary.Y) || isZero(info, binary.Y)
 	if !empty {
 		return nil
 	}
 	return operandNames(operand)
-}
-
-func isNil(info *types.Info, expr ast.Expr) bool {
-	return info.Types[expr].IsNil()
 }
 
 func isEmptyString(info *types.Info, expr ast.Expr) bool {
