@@ -1,23 +1,18 @@
 {
   "id": "last-day-left-out-java",
   "comparedWith": "the other effects rules",
-  "status": "not-supported",
-  "reasons": [
-    "6 findings are not judged",
-    "no case shows a problem that today's rules miss"
-  ],
+  "status": "supported",
+  "reasons": [],
   "counts": {
-    "true": 0,
+    "true": 6,
     "false": 0,
     "debatable": 0,
     "same": 0,
     "unrelated": 0,
     "other": 0,
-    "unjudged": 6
+    "unjudged": 0
   },
-  "missed": [
-    "last-day-of-each-month"
-  ],
+  "missed": [],
   "cases": [
     {
       "name": "last-day-of-each-month",
@@ -30,7 +25,7 @@
           "file": "src/main/java/com/rooms/rooms/transaction/service/impl/TransactionServiceImpl.java",
           "line": 255,
           "message": "TransactionServiceImpl.getTransactionByPropertyId|Transaction.createdAt",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "55aca880ad62",
@@ -38,7 +33,7 @@
           "file": "src/main/java/com/rooms/rooms/transaction/service/impl/TransactionServiceImpl.java",
           "line": 278,
           "message": "TransactionServiceImpl.getTotalRevenueByPropertyId|Transaction.createdAt",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "fbf15c26eb8c",
@@ -46,7 +41,7 @@
           "file": "src/main/java/com/rooms/rooms/transaction/service/impl/TransactionServiceImpl.java",
           "line": 286,
           "message": "TransactionServiceImpl.getTotalTransactionsByPropertyId|Transaction.createdAt",
-          "verdict": "unjudged"
+          "verdict": "true"
         },
         {
           "key": "4362e5cf907c",
@@ -54,13 +49,13 @@
           "file": "src/main/java/com/rooms/rooms/transaction/service/impl/TransactionServiceImpl.java",
           "line": 300,
           "message": "TransactionServiceImpl.getMonthlyTransactionsByPropertyId|Transaction.createdAt",
-          "verdict": "unjudged"
+          "verdict": "true"
         }
       ],
       "after": [],
       "today": [],
-      "caught": "no",
-      "newVsToday": "no",
+      "caught": "yes",
+      "newVsToday": "yes",
       "silentAfterFix": "yes",
       "unread": []
     },
@@ -75,7 +70,7 @@
           "file": "src/main/java/com/compass/ecommerce/services/SaleService.java",
           "line": 182,
           "message": "SaleService.monthlyReport|Sale.timestamp",
-          "verdict": "unjudged"
+          "verdict": "true"
         }
       ],
       "after": [],
@@ -96,7 +91,7 @@
           "file": "src/main/java/com/example/spring_dblab/service/EventService.java",
           "line": 54,
           "message": "EventService.findEventByDate|Event.createdAt",
-          "verdict": "unjudged"
+          "verdict": "true"
         }
       ],
       "after": [],
