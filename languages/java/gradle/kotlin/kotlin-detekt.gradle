@@ -173,7 +173,7 @@ tasks.register('nitpickerDetekt', JavaExec) {
         }
     }
     def detektTask = it
-    gradle.ext.nitpickerToolHost.exec(it) { int status, String output, String errors -> checkExit(detektTask, status, output + errors) }
+    gradle.ext.nitpickerToolHost.exec(it, { int status, String output, String errors -> checkExit(detektTask, status, output + errors) }, [0, 2])
     doFirst {
         reportDir.get().asFile.mkdirs()
         report.get().asFile.delete()

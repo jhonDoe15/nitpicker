@@ -42,7 +42,11 @@ const JAVA_STARTED = engineOn
   ? JAVA_TOOLS.filter((tool) => !ENGINE_TOOLS.includes(tool))
   : JAVA_TOOLS;
 const JAVA_SKIPPED = engineOn ? ENGINE_TOOLS : [];
-const KOTLIN_TOOLS = ['io.gitlab.arturbosch.detekt.cli.Main', 'nitpicker.kotlinpsi.KotlinPsi'];
+const KOTLIN_TOOLS = [
+  'io.gitlab.arturbosch.detekt.cli.Main',
+  'nitpicker.kotlinpsi.KotlinPsi',
+  'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler',
+];
 const KOTLIN_MODULES = 2;
 const base = mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-hosts-'));
 

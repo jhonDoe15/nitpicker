@@ -40,3 +40,17 @@ export async function modifiedAt(file: string): Promise<Stats | undefined> {
   const [result] = await Promise.allSettled([stat(file)]);
   return result.status === 'fulfilled' ? result.value : undefined;
 }
+
+export function inFreeSlot<Reply>(
+  slots: number,
+  converseIn: (slot: number, waits: boolean) => Reply | 'busy',
+): Reply | undefined {
+  let result: Reply | 'busy' = 'busy';
+  for (let slot = 0; result === 'busy' && slot < slots; slot += 1) {
+    result = converseIn(slot, false);
+  }
+  if (result === 'busy') {
+    result = converseIn(process.pid % slots, true);
+  }
+  return result === 'busy' ? undefined : result;
+}

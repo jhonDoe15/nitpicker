@@ -12,10 +12,14 @@ export type HostConfig = {
 export type HostedTool = {
   readonly paths: 'absolute' | 'resolved';
   readonly loader: 'warm' | 'fresh';
+  readonly pooled?: boolean;
+  readonly launchedInCwd?: boolean;
 };
 
 export const PLAIN_TOOL: HostedTool = { paths: 'absolute', loader: 'warm' };
 const RESOLVING_TOOL: HostedTool = { ...PLAIN_TOOL, paths: 'resolved' };
+const POOLED_TOOL: HostedTool = { ...PLAIN_TOOL, pooled: true };
+const COMPILER_TOOL: HostedTool = { ...RESOLVING_TOOL, pooled: true, launchedInCwd: true };
 
 export const HOST_CONFIG_FILE = 'config.json';
 export const HOST_MAIN_CLASS = 'nitpicker.host.ToolHost';
@@ -36,7 +40,8 @@ export const HOSTED_TOOLS: Readonly<Record<string, HostedTool>> = {
   CpdReport: PLAIN_TOOL,
   GeneratedClasses: PLAIN_TOOL,
   StructureMetrics: RESOLVING_TOOL,
-  'io.gitlab.arturbosch.detekt.cli.Main': PLAIN_TOOL,
+  'io.gitlab.arturbosch.detekt.cli.Main': POOLED_TOOL,
+  'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler': COMPILER_TOOL,
   'nitpicker.kotlinpsi.KotlinPsi': RESOLVING_TOOL,
 };
 

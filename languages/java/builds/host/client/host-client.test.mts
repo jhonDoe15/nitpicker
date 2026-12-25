@@ -9,6 +9,7 @@ const { hasRelativePath, hostedRun, hostedSpawnFor, onlyPlainOptions, privateDir
   await import('./host-client.mts');
 
 import { HOST_CONFIG_FILE, PLAIN_TOOL } from '../config/host-config.mts';
+import { inFreeSlot } from './host-polling.mts';
 
 const ALLOWED = { 'probe.Probe': PLAIN_TOOL };
 const roots: string[] = [];
@@ -63,6 +64,36 @@ function withSources(): string {
 function run(java: string, args: readonly string[] = ['echo']) {
   return { java, classpath: ['/tools'], mainClass: 'probe.Probe', args, cwd: tmpdir() };
 }
+
+describe('inFreeSlot', () => {
+  const done = { pid: 1, output: [], stdout: '', stderr: '', status: 0, signal: null };
+
+  function asked(slots: number, busy: readonly number[], finallyBusy = false) {
+    const calls: [number, boolean][] = [];
+    const reply = inFreeSlot(slots, (slot, waits) => {
+      calls.push([slot, waits]);
+      return (waits ? finallyBusy : busy.includes(slot)) ? 'busy' : done;
+    });
+    return { calls, reply };
+  }
+
+  it('takes the first host that is free', () => {
+    expect(asked(3, [0])).toEqual({
+      calls: [
+        [0, false],
+        [1, false],
+      ],
+      reply: done,
+    });
+  });
+
+  it('waits for one host when all are busy, and gives up when it stays busy', () => {
+    const waited: [number, boolean] = [process.pid % 2, true];
+
+    expect(asked(2, [0, 1]).calls).toEqual([[0, false], [1, false], waited]);
+    expect(asked(2, [0, 1], true).reply).toBeUndefined();
+  });
+});
 
 describe('hasRelativePath', () => {
   const cwd = temporary('nitpicker-hostclient-cwd-');
