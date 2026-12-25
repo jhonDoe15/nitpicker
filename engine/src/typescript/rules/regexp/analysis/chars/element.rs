@@ -214,7 +214,7 @@ pub fn unicode_set(pattern: &Pattern, id: Id, flags: Flags) -> Option<UnicodeSet
     let builder = Builder {
         pattern,
         flags,
-        env: env::of(flags.unicode || flags.unicode_sets, flags.ignore_case),
+        env: env::of(flags.reads_code_points(), flags.ignore_case),
     };
     if flags.unicode_sets {
         return builder.unicode_set(id);
@@ -224,7 +224,7 @@ pub fn unicode_set(pattern: &Pattern, id: Id, flags: Flags) -> Option<UnicodeSet
 
 /// `JS.createCharSet(ranges, flags)`.
 pub fn created(ranges: Vec<(u32, u32)>, flags: Flags) -> CharSet {
-    let env = env::of(flags.unicode || flags.unicode_sets, flags.ignore_case);
+    let env = env::of(flags.reads_code_points(), flags.ignore_case);
     let pattern = Pattern {
         nodes: Vec::new(),
         units: Vec::new(),

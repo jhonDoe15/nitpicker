@@ -152,7 +152,7 @@ fn bridged(context: &Context, own: &str) -> bool {
     let index = context.resolver.index;
     let generic = |method: &Method| {
         let open = method.generic_parameters.first().is_some_and(Type::open);
-        let inherited = !method.is_static && !method.is_private;
+        let inherited = method.is_overridable();
         method.name == "compareTo" && inherited && open && takes(&method.parameters, OBJECT)
     };
     index

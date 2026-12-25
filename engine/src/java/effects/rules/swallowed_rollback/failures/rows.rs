@@ -183,7 +183,7 @@ impl<'a> Rows<'a> {
             let kind = self.handed(flow, *slot, given, depth)?;
             entity = entity.or(kind);
         }
-        (!found.terminals.is_empty() || !found.parameters.is_empty()).then_some(entity)
+        (!found.is_unknown()).then_some(entity)
     }
 
     /// The row a method of the project makes and gives back.

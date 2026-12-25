@@ -508,7 +508,7 @@ fn field(context: &Context, node: Node) -> Option<Fact> {
 fn call(context: &Context, unit: &Unit, state: &State, node: Node) -> Option<Fact> {
     let found = context.resolver.resolve_call(node)?;
     let method = &found.method;
-    let origin = if method.is_static || method.is_private {
+    let origin = if !method.is_overridable() {
         Origin::Hidden
     } else {
         Origin::Returned

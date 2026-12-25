@@ -50,7 +50,7 @@ fn started(context: &Context, own: &str, call: Node) -> Option<String> {
         return None;
     }
     let found = context.resolver.resolve_call(call)?;
-    if found.method.is_static || !found.method.parameters.is_empty() {
+    if !found.method.takes_only_receiver() {
         return None;
     }
     let owner = written_owner(context, own, call)?;

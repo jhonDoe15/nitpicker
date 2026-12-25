@@ -2721,7 +2721,7 @@ impl<'a> Resolver<'a> {
         if self.as_declared {
             return self.result_as_declared(call, &resolved);
         }
-        if resolved.method.name == "getClass" && resolved.method.parameters.is_empty() {
+        if resolved.method.is_get_class() {
             return Some(Type::Class(
                 "java.lang.Class".to_string(),
                 vec![resolved.receiver.erased()],

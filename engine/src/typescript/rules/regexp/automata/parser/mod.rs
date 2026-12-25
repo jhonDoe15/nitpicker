@@ -87,7 +87,7 @@ pub struct Parser<'p> {
 
 impl<'p> Parser<'p> {
     pub fn new(pattern: &'p Pattern, flags: Flags) -> Parser<'p> {
-        let env = env::of(flags.unicode || flags.unicode_sets, flags.ignore_case);
+        let env = env::of(flags.reads_code_points(), flags.ignore_case);
         let max = if flags.unicode { 0x10ffff } else { 0xffff };
         Parser {
             pattern,

@@ -291,6 +291,28 @@ pub struct Method {
     pub starts: bool,
 }
 
+impl Method {
+    pub fn is_instance_method(&self) -> bool {
+        !self.is_static && self.name != "<init>"
+    }
+
+    pub fn is_overridable(&self) -> bool {
+        !self.is_static && !self.is_private
+    }
+
+    pub fn takes_only_receiver(&self) -> bool {
+        !self.is_static && self.parameters.is_empty()
+    }
+
+    pub fn is_hash_code(&self) -> bool {
+        self.name == "hashCode" && self.parameters.is_empty()
+    }
+
+    pub fn is_get_class(&self) -> bool {
+        self.name == "getClass" && self.parameters.is_empty()
+    }
+}
+
 /// What javac's method symbol gives beyond its signature: modifiers and annotations as written, for checks that compare
 /// an override with the method it overrides.
 #[derive(Clone, Debug, Default)]

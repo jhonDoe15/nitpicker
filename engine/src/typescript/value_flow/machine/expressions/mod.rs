@@ -44,7 +44,7 @@ fn is_amount_like(name: &str) -> bool {
 pub(super) fn scaled<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
     let by_record = |one: &Value<'a>, other: &Value<'a>| {
         let mut origins = one.reaching();
-        if other.stored && other.reaching().is_empty() {
+        if other.is_only_stored() {
             origins.retain(|origin| is_price_like(&origin.name) || is_price_like(&origin.path));
         } else if counts(other) {
             origins.retain(|origin| is_amount_like(&origin.name) || is_amount_like(&origin.path));
@@ -65,7 +65,7 @@ pub(super) fn scaled<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
 }
 
 pub(super) fn fallback<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
-    if right.is_empty_default() || (left.reaching().is_empty() && left.stored) {
+    if right.is_empty_default() || left.is_only_stored() {
         left
     } else {
         left.with(&right)
@@ -244,7 +244,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                             }
                             built.fields.extend(other.fields.clone());
                         }
-                        _ if value.stored || !value.origins.is_empty() => {
+                        _ if !value.is_unsourced() => {
                             built.fields.clear();
                             built.rest = Some(value);
                         }

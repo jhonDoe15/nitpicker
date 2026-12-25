@@ -19,6 +19,11 @@ pub struct Flags {
 }
 
 impl Flags {
+    /// Whether the pattern is read as code points: the `u` or the `v` flag.
+    pub fn reads_code_points(&self) -> bool {
+        self.unicode || self.unicode_sets
+    }
+
     pub fn of(flags: &str) -> Flags {
         let has = |flag: char| flags.contains(flag);
         Flags {

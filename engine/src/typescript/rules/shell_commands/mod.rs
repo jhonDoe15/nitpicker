@@ -187,7 +187,7 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let program = view.program();
     let bindings = with_promisified(program, module_bindings(program, CHILD_PROCESS));
-    if bindings.named.is_empty() && bindings.namespaces.is_empty() {
+    if bindings.is_empty() {
         return;
     }
     let found: Vec<(u32, u32, String)> = view

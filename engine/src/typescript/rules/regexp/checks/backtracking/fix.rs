@@ -29,7 +29,7 @@ fn is_character(kind: Kind) -> bool {
 
 /// `charToLiteral(set, flags)` throws where the `i` flag is asked for and the class is not closed under case.
 fn literal_throws(set: &CharSet, flags: Flags) -> bool {
-    flags.ignore_case && ignore_case_choice(set, flags.unicode || flags.unicode_sets) == Choice::Forbidden
+    flags.ignore_case && ignore_case_choice(set, flags.reads_code_points()) == Choice::Forbidden
 }
 
 impl Trade<'_, '_> {

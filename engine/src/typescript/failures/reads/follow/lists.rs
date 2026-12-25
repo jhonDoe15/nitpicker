@@ -143,7 +143,7 @@ impl<'b> Run<'_, 'b> {
         }
         let nodes = self.nodes;
         let called = Called::of(call, nodes.text(call.span));
-        let is_list = |value: &Value| value.own && value.is_list();
+        let is_list = |value: &Value| value.is_own_list();
         let takes_all = nodes
             .names(call.span)
             .any(|name| self.known.get(&name).is_some_and(is_list));

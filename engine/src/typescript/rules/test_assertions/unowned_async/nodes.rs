@@ -33,6 +33,12 @@ pub struct ModuleBindings {
     pub namespaces: HashSet<String>,
 }
 
+impl ModuleBindings {
+    pub fn is_empty(&self) -> bool {
+        self.named.is_empty() && self.namespaces.is_empty()
+    }
+}
+
 pub struct FileBindings {
     pub assertion_names: HashSet<String>,
     pub expects: ModuleBindings,

@@ -103,7 +103,7 @@ fn takes_done(env: &Env, test: Node, call: Node) -> bool {
             ),
         }
     } else {
-        let node_test = !env.bindings.node_test.named.is_empty() || !env.bindings.node_test.namespaces.is_empty();
+        let node_test = !env.bindings.node_test.is_empty();
         (parameters.get(usize::from(node_test)).copied(), false)
     };
     let Some(parameter) = parameter.filter(|parameter| parameter.is("Identifier")) else {

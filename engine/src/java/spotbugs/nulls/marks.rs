@@ -32,7 +32,7 @@ pub fn method(index: &TypeIndex, declaring: &str, method: &Method) -> bool {
                 .any(|other| same(other) && flagged(index, info, other.flags))
         })
     };
-    if method.is_static || method.name == "<init>" {
+    if !method.is_instance_method() {
         return marked(declaring);
     }
     marked(declaring) || index.lineage_seen(declaring).iter().any(|ancestor| marked(ancestor))
@@ -64,7 +64,7 @@ pub fn on_purpose(index: &TypeIndex, declaring: &str, method: &Method) -> bool {
             })
         })
     };
-    if method.is_static || method.name == "<init>" {
+    if !method.is_instance_method() {
         return marked(declaring);
     }
     marked(declaring) || index.lineage_seen(declaring).iter().any(|ancestor| marked(ancestor))
@@ -240,7 +240,7 @@ pub fn nonnull_parameters(index: &TypeIndex, declaring: &str, method: &Method) -
     if method.varargs {
         return 0;
     }
-    let inherits = !method.is_static && method.name != "<init>";
+    let inherits = method.is_instance_method();
     let defaulted = by_default(index, declaring, false);
     let above = if inherits {
         overridden(index, declaring, method)

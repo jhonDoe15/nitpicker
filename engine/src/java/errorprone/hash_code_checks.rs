@@ -65,7 +65,7 @@ impl Scan<'_, '_> {
         }
         let accepted = match self.acceptable {
             Acceptable::Nothing => false,
-            Acceptable::HashCode => method.name == "hashCode" && method.parameters.is_empty(),
+            Acceptable::HashCode => method.is_hash_code(),
             Acceptable::EqualsOrGetClass => {
                 method.name == "getClass"
                     || (method.name == "equals"

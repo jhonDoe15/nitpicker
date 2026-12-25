@@ -122,7 +122,7 @@ impl<'b> Run<'_, 'b> {
 
     fn each(&mut self, each: &'b ForOfStatement<'b>) {
         let list = self.value(&each.right);
-        if list.own && list.is_list() {
+        if list.is_own_list() {
             self.skip(each.span, each.right.span());
         } else if list.own && list.truth() == Some(false) {
             self.has_thrown = true;

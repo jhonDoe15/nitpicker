@@ -265,7 +265,7 @@ fn wanted_call<'a>(context: &Context<'a>, node: Node) -> Option<(&'a str, crate:
     let name = context.text(node.child_by_field_name("name")?);
     let name = METHODS.iter().find(|(_, wanted)| *wanted == name)?.1;
     let call = context.resolver.resolve_call(node)?;
-    (!call.method.is_static && call.method.parameters.is_empty()).then_some((name, call))
+    call.method.takes_only_receiver().then_some((name, call))
 }
 
 /// Whether the code calls a listed JDK member by name, as the class file then refers to it.

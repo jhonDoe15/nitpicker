@@ -207,6 +207,13 @@ pub struct Function {
     pub class: Option<usize>,
 }
 
+impl Function {
+    /// Whether a call hands back a promise or an iterator instead of what the body returns.
+    pub fn is_suspended(&self) -> bool {
+        self.waits || self.yields
+    }
+}
+
 #[derive(Debug)]
 pub struct Field {
     pub name: String,

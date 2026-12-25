@@ -46,10 +46,8 @@ pub fn value(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
             if let Some(why) = call.raw.then(|| passed::raw_call(unchecked, node, &call)).flatten() {
                 return Some(why);
             }
-            let returned = through
-                || call.raw
-                || unchecked.holds_raw(&call.method.generic_returns)
-                || getter_of_class(&call.method);
+            let returned =
+                through || call.raw || unchecked.holds_raw(&call.method.generic_returns) || call.method.is_get_class();
             if returned { result(unchecked, node) } else { None }
         }
         "object_creation_expression" => {
@@ -157,9 +155,6 @@ pub fn created_raw(unchecked: &Unchecked, creation: Node) -> bool {
 }
 
 /// `getClass()` gives `Class<? extends |T|>`, which holds a raw type for a generic class.
-fn getter_of_class(method: &Method) -> bool {
-    method.name == "getClass" && method.parameters.is_empty()
-}
 
 fn assigned_through_raw(unchecked: &Unchecked, access: Node) -> bool {
     let target = parent(access).filter(|holder| {

@@ -194,7 +194,7 @@ pub fn super_methods<'c>(
     origin: &ClassInfo,
     method: &Method,
 ) -> Vec<(&'c ClassInfo, &'c Method)> {
-    if method.is_static || method.name == "<init>" {
+    if !method.is_instance_method() {
         return Vec::new();
     }
     let mut found = Vec::new();
