@@ -1,8 +1,6 @@
-let pending = [];
-for (const url of urls) {
-pending.push(fetch(url));
-if (done) continue;
-await Promise.all(pending);
-pending = [];
+export async function upload(parts: string[], groups: string[][]) {
+  if (parts.length > 16) return;
+  for (const parts of groups) {
+    await Promise.all(parts.map((part) => fetch(part)));
+  }
 }
-await Promise.all(pending);

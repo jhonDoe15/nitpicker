@@ -1,7 +1,7 @@
 let pending = [];
 for (const url of urls) {
 pending.push(fetch(url));
-if (8 > pending.length) { continue; }
+if (pending.length < 8) continue;
 await Promise.all(pending);
 pending = [];
 }

@@ -1,6 +1,5 @@
-let pending = [];
-for (let i = 0; i < urls.length; i++) {
-pending.push(fetch(urls[i]));
-if ((i - 1) % 8 === 0) { await Promise.all(pending); pending = []; }
+export async function upload(parts: string[], options: Options) {
+  if (parts.length > 16) return;
+  ({ parts } = await load());
+  await Promise.all(parts.map((part) => fetch(part)));
 }
-await Promise.all(pending);

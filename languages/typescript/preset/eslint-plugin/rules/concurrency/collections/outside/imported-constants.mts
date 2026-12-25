@@ -1,6 +1,12 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { constantValue, declarationAt } from '../../../analysis/imported/source-modules.mts';
+import {
+  constantValue,
+  declarationAt,
+  type Declaration,
+} from '../../../analysis/imported/source-modules.mts';
+import { constantNumber } from '../../../analysis/constant-resolution.mts';
 import type { Context } from '../../../security/security-values.mts';
+import { depthFirst, nodeChildren } from '../../../typed/node-views.mts';
 import { skipped } from '../../io-origin.mts';
 
 const { DefinitionType } = TSESLint.Scope;
@@ -21,12 +27,31 @@ function isWrittenList(node: TSESTree.Node): boolean {
   );
 }
 
-export function isImportedList(context: Context, target: TSESTree.Node): boolean {
+function declaredElsewhere(context: Context, target: TSESTree.Node): Declaration | undefined {
   const found =
     target.type === AST_NODE_TYPES.Identifier || target.type === AST_NODE_TYPES.MemberExpression
       ? declarationAt(context, target)
       : undefined;
-  if (found === undefined || found.module.filename === context.filename) {
+  return found?.module.filename === context.filename ? undefined : found;
+}
+
+function isNamed({ type }: TSESTree.Node): boolean {
+  return type === AST_NODE_TYPES.Identifier;
+}
+
+export function importedNumber(context: Context, target: TSESTree.Node): number | undefined {
+  const found = declaredElsewhere(context, target);
+  const value = found && constantValue(found);
+  return found === undefined ||
+    value === undefined ||
+    [...depthFirst(value, nodeChildren)].some(isNamed)
+    ? undefined
+    : constantNumber(found.module, value);
+}
+
+export function isImportedList(context: Context, target: TSESTree.Node): boolean {
+  const found = declaredElsewhere(context, target);
+  if (found === undefined) {
     return false;
   }
   if (found.definition.type === DefinitionType.TSEnumName) {

@@ -1,10 +1,16 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, isFunctionNode } from '../../../analysis/constant-resolution.mts';
+import {
+  constantNumber,
+  findVariable,
+  isFunctionNode,
+  resolveConstant,
+} from '../../../analysis/constant-resolution.mts';
 import { memberName, type Context } from '../../../security/security-values.mts';
 import { exits } from '../../../support/flow/fill-once.mts';
 import { ancestorsOf, depthFirst, nodeChildren } from '../../../typed/node-views.mts';
 import { skipped } from '../../io-origin.mts';
 import { countOf } from '../fixed-collections.mts';
+import { importedNumber } from './imported-constants.mts';
 
 const SAME_OR_FEWER = new Set<string | undefined>([
   'filter',
@@ -15,6 +21,7 @@ const SAME_OR_FEWER = new Set<string | undefined>([
   'toReversed',
 ]);
 const GROWS = new Set<string | undefined>(['push', 'unshift', 'splice']);
+const MOST_AT_ONCE = 100;
 type TextOf = (node: TSESTree.Node) => string;
 type List = { readonly text: string; readonly root: TSESTree.Node };
 
@@ -61,7 +68,8 @@ function comparesLength(context: Context, test: TSESTree.Node, list: List): bool
     context.sourceCode.getText(size.object) === list.text &&
     declarationName(context, rootOf(size.object)) === declarationName(context, list.root) &&
     countOf(context, most) &&
-    !isSmall(most)
+    !isSmall(most) &&
+    !isLarge(context, most)
   );
 }
 
@@ -73,6 +81,12 @@ function limits(context: Context, test: TSESTree.Node, list: List): boolean {
     }
   }
   return sides.some((side) => comparesLength(context, side, list));
+}
+
+function isLarge(context: Context, most: TSESTree.Node): boolean {
+  const written = constantNumber(context, resolveConstant(context, most));
+  const value = written ?? importedNumber(context, most);
+  return value !== undefined && value > MOST_AT_ONCE;
 }
 
 function isSmall(most: TSESTree.Node): boolean {
