@@ -62,6 +62,20 @@ jobs:
           cargo build --profile dist --locked --target "$TARGET"
           mkdir -p "bin/$NAME"
           cp "target/$TARGET/dist/nitpicker-engine${{ runner.os == 'Windows' && '.exe' || '' }}" "bin/$NAME/"
+      - name: Check that the Linux binary allocates and compares with the engine's own functions
+        if: runner.os == 'Linux'
+        env:
+          BINARY: engine/bin/${{ matrix.name }}/nitpicker-engine
+          NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          symbols=$(nm -S "$BINARY")
+          field() { awk -v name="$1" -v at="$2" '$4 == name { print $at }' <<<"$symbols"; }
+          missing() { echo "::error::$1 is the C library's"; exit 1; }
+          own=$(field mi_malloc 1)
+          { [ -n "$own" ] && [ "$(field malloc 1)" = "$own" ]; } || missing malloc
+          [ "$((16#0$(field memcmp 2)))" -gt 64 ] || missing memcmp
+          if [ "$NAME" = linux-x64 ]; then [ -n "$(field memcpy 3)" ] || missing memcpy; fi
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: engine-${{ matrix.name }}

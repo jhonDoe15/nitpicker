@@ -14,7 +14,8 @@ rules of a module to the engine and leaves PMD the rules it implements in Java (
 - `src/engine/`: language-neutral part (file walk, parallel run, findings, token duplicates). `engine::Options`
   holds what every language reads (encoding, test-only, the request); a language's own settings sit in
   `Options::language`, parsed and read back by that language (Java's in `src/java/settings.rs`). `tree/` is the
-  syntax tree of the Java and Rust checks (see "Speed rules for engine code").
+  syntax tree of the Java and Rust checks, `memory/` the memory functions of the Linux binaries (see "Speed rules
+  for engine code").
 - `src/near/`: the near-duplicate search, and the units every language hands it (`src/near/units/`, see
   "Near-duplicate units").
 - `src/java/`: Java checks on the syntax tree (a set of Checkstyle checks, facts, metrics).
@@ -958,6 +959,13 @@ requests so far.
   empty node, such as the `;` the grammar adds in `return 1 }`, although it is among the children. The engine's node
   gives it. No valid file compared so far showed a difference.
 - `tests/spotbugs_deep_nesting.rs` guards the time of a method with a 3,000-branch `else if` chain.
+- Measure the binary that ships. On Linux that is the musl build (`cargo build --profile dist --target
+  x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating, copying and comparing small blocks.
+  `src/engine/memory/` replaces those functions there: `compare.rs` and `copy.rs` work in blocks of 16 and 32 bytes
+  whose last one overlaps the one before, and mimalloc's `override` feature gives the parser library's C code the engine's allocator.
+  `memcpy` is replaced on x86-64 only, because musl has a fast one for arm64. The empty `asm!` in the copy loops keeps
+  the compiler from turning a loop into a call of the function it is part of. `engine-binaries.yml`, which runs for a
+  release or by hand, checks that the linked binary uses the replacements.
 
 ## Context facts for XPath rules
 
