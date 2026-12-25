@@ -5,6 +5,7 @@ use super::reads::{note_element_reads, note_typed_targets};
 use super::resolve::{name_of_declaration, referenced_symbol, target_of, target_of_symbol};
 use super::syntax::{Passes, callee_name, is_string_literal_like, is_wrapper_call, jsx_passes, object_passes, text, unwrap_expression};
 use super::targets::wrapped_reference;
+use super::uses::Uses;
 use super::{Analysis, Reference, declared};
 use crate::typescript::types::nodes::{NodeTable, ROOT};
 use crate::typescript::types::server::Symbol;
@@ -20,6 +21,7 @@ struct State<'f> {
     names: HashSet<String>,
     namespaces: HashSet<String>,
     consumed: HashSet<u32>,
+    uses: Uses<'f>,
 }
 
 fn is_type_node(kind: u32) -> bool {
@@ -307,7 +309,7 @@ fn visit(analysis: &mut Analysis, state: &mut State, node: u32) -> Result<(), St
             if let Some(target) = referenced_component(analysis, state, tag)? {
                 consume(state, tag.expect("referenced"));
                 record(analysis, target, state, "call", Some(jsx_passes(state.table, node)));
-                analysis.registry.outside.elements.place(target, state.table, node);
+                analysis.registry.outside.elements.place(target, &state.uses, node);
             }
             Ok(())
         }
@@ -360,8 +362,9 @@ pub fn collect(analysis: &mut Analysis) -> Result<(), String> {
         let table = analysis.table(&path)?;
         let ImportedNames { targets: mut names, namespaces } = imported_names(analysis, &path, &table)?;
         names.extend(analysis.registry.names.iter().cloned());
-        let mut state = State { path: &path, table: &table, role, package_dir, names, namespaces, consumed: HashSet::new() };
         let nodes = walked(&table);
+        let uses = Uses::new(&table, &nodes);
+        let mut state = State { path: &path, table: &table, role, package_dir, names, namespaces, consumed: HashSet::new(), uses };
         ask_ahead(analysis, &state, &nodes);
         for node in nodes.iter().copied() {
             visit(analysis, &mut state, node)?;
