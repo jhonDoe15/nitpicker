@@ -200,7 +200,7 @@ pub fn run(rest: &[String]) {
             extra.insert("repeats".into(), repeats.into());
         }
         if graphed {
-            let (rows, modules) = imports(files, &tests);
+            let (rows, modules) = imports(&files, &tests);
             extra.insert("imports".into(), rows.into());
             extra.insert("modules".into(), modules.into());
         }
@@ -233,7 +233,7 @@ fn depth(listed: &[Listed], tests: &super::test_modules::TestModules) -> Vec<cra
 /// The module graph of the listed files: which file each `use` and path outside test code reaches, with the module
 /// paths of both ends when they are in one crate, and where each file sits in its crate.
 fn imports(
-    files: Vec<Listed>,
+    files: &[Listed],
     tests: &super::test_modules::TestModules,
 ) -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
     let shown: std::collections::HashMap<PathBuf, String> = files
@@ -269,15 +269,15 @@ fn imports(
     )
 }
 
-/// Each file parsed and checked against the guard, or why it is left out. A file is dropped when its work is done.
+/// Each file parsed and checked against the guard, or why it is left out.
 fn each<T: Send>(
-    files: Vec<Listed>,
+    files: &[Listed],
     command: &'static str,
     work: impl Fn(&engine::source::SourceFile, &str) -> T + Sync,
 ) -> Vec<Result<T, (String, String)>> {
     use rayon::prelude::*;
     files
-        .into_par_iter()
+        .par_iter()
         .map(|listed| {
             let shown = &listed.shown;
             let parsed = || -> Result<T, String> {
@@ -321,7 +321,7 @@ pub fn structure(rest: &[String]) {
         return;
     }
     let tests = super::test_modules::TestModules::of(&files);
-    let counted = each(files, "rust-structure", |file, shown| {
+    let counted = each(&files, "rust-structure", |file, shown| {
         let functions: Vec<_> = super::structure::functions_in(file, tests.holds(std::path::Path::new(&file.path)))
             .into_iter()
             .map(|function| super::structure::Function {
@@ -364,10 +364,12 @@ struct ReuseLine<'r> {
 /// or `{path, unparsed}`.
 pub fn reuse(rest: &[String]) {
     let given = given("rust-reuse", rest, &[]);
-    let mut files = each(listed(&given.files), "rust-reuse", |file, shown| {
+    let held = listed(&given.files);
+    let mut files = each(&held, "rust-reuse", |file, shown| {
         (shown.to_string(), super::standing::read(file, shown))
     });
     super::standing::settle(&mut files.iter_mut().flatten().map(|(_, read)| read).collect::<Vec<_>>());
+    drop(held);
     let line = |file: Result<(String, super::standing::Read), (String, String)>| match file {
         Ok((path, read)) => serde_json::to_string(&ReuseLine {
             path: &path,

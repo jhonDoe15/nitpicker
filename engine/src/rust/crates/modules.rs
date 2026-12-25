@@ -1,7 +1,8 @@
 //! The module tree of one crate, read from its root down as lookups need it: `mod a;` is `a.rs` or `a/mod.rs` in
 //! the folder of the declaring module, `#[path = ".."]` names the file from the declaring file's folder, and inline
-//! `mod a { .. }` (nested too) lives in the same file. A module file is parsed once, the first time a lookup walks
-//! into it; the file a rule checks is placed by its path and checked against its parent's declaration only.
+//! `mod a { .. }` (nested too) lives in the same file. A module file is read once, the first time a lookup walks into
+//! it, from the parse the run holds when the file is one of its own; the file a rule checks is placed by its path and
+//! checked against its parent's declaration only.
 use super::scope::{self, Scope};
 use super::{DEPTH, normal};
 use crate::engine::source::{SourceFile, named_children};
@@ -117,13 +118,10 @@ impl Crate {
 /// A module file, parsed: its scope and the modules it declares. Modules a file reached by `#[path]` declares sit
 /// in the folder of that file, as for `mod.rs`.
 fn load(file: &Path, folder: PathBuf) -> Option<Arc<Module>> {
-    let source = crate::engine::runner::parse(&file.to_path_buf(), &crate::rust::Rust)?;
     let base = file.parent().map(Path::to_path_buf).unwrap_or_default();
-    Some(Arc::new(summary(
-        &source,
-        source.tree.root_node(),
-        &Folders { folder, base },
-    )))
+    let folders = Folders { folder, base };
+    let read = |source: &SourceFile| summary(source, source.tree.root_node(), &folders);
+    crate::rust::context::parsed(file, read).map(Arc::new)
 }
 
 fn summary(source: &SourceFile, holder: Node, folders: &Folders) -> Module {

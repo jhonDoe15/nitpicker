@@ -1,4 +1,4 @@
-use super::{Listed, TestModules, model};
+use super::{Listed, TestModules, model, parsed};
 use crate::context::depth::{Depth, depths};
 use crate::context::{FileUnits, Shape, Type, TypeKind, Visibility};
 use std::path::PathBuf;
@@ -317,4 +317,20 @@ fn every_binary_is_its_own_module() {
     );
     let names: Vec<&str> = rows.iter().map(|row| row.package.as_str()).collect();
     assert_eq!(names, ["shop_app[src/bin/a/main]", "shop_app[src/bin/b/main]"]);
+}
+
+#[test]
+fn a_file_the_run_holds_is_parsed_once_for_everyone_who_reads_it() {
+    let project = Project(std::env::temp_dir().join(format!("nitpicker-held-{}", std::process::id())));
+    std::fs::create_dir_all(&project.0).expect("folder");
+    let path = crate::rust::crates::normal(&project.0.join("lib.rs"));
+    std::fs::write(&path, "pub fn first() {}").expect("source");
+    let text = || parsed(&path, |file| file.text.clone());
+    let listed = Listed::new(path.clone(), "lib.rs".to_string());
+    let held = listed.file().map(std::ptr::from_ref);
+    assert_eq!(parsed(&path, std::ptr::from_ref), held);
+    std::fs::write(&path, "pub fn second() {}").expect("source");
+    assert_eq!(text().as_deref(), Some("pub fn first() {}"));
+    drop(listed);
+    assert_eq!(text().as_deref(), Some("pub fn second() {}"));
 }
