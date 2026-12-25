@@ -51,7 +51,7 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   - Picking work skips issues with that label. Before starting an issue, check the label and
     `git log origin/integration --grep='#<N>\b'`.
   - When `integration` merges into `main`, the workflow closes the labelled issues and drops the
-    label. To do it by hand, run
+    label, a few hundred per hourly run when there are many, so a large backlog takes several. To do it by hand, run
     `git fetch origin` in a full clone, then
     `node scripts/release/fixed-on-integration/cli.mts close --apply`.
 - Engine speed-ups and engine bugs become rules too, with an issue filed first.

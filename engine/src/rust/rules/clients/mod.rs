@@ -11,12 +11,10 @@ use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::graph::{called, declared_twice};
 use crate::rust::rules::per_item::shape::deferred::{once, skipped_file, test_tooling};
 use crate::rust::rules::support::{View, in_test, outer_function};
-use crate::rust::test_modules::TestModules;
 use callers::{MethodCall, Project};
 use context::{Known, Repeat};
 use site::{Creation, Fate};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 pub const ID: &str = "no-http-client-per-call";
@@ -210,9 +208,7 @@ impl FileRule for HttpClientPerCall {
             shared_names: declared_twice(defined),
             commands: files.values().flat_map(|file| &file.commands).collect(),
         };
-        let paths: Vec<PathBuf> = files.keys().map(PathBuf::from).collect();
-        let tests = TestModules::of(&paths);
-        for (path, file) in files.iter().filter(|(path, _)| !tests.holds(Path::new(path))) {
+        for (path, file) in &files {
             for site in &file.sites {
                 let Some(reason) = project.reason(site) else { continue };
                 out.push(Finding {
