@@ -138,6 +138,14 @@ shapes!(kept_and_thrown, "Kept", 0:
     list_thrown_in_the_handler asserted_in_the_handler
 );
 shapes!(kept_and_thrown_by_the_object, "Batch", 0: flag note);
+shapes!(thrown_by_a_helper_in_the_handler, "Handled", 0:
+    messages_checked messages_asserted flag_checked result_verified result_that_throws made_result_verified
+    own_state_verified strict_helper each_result_throws judged
+);
+shapes!(thrown_by_the_object_in_the_handler, "Handled.Worker", 0: work);
+shapes!(not_thrown_by_a_helper_in_the_handler, "Handled", 1:
+    lenient_helper made_result_only_exists field_of_the_same_name
+);
 shapes!(kept_and_not_thrown, "Kept", 1:
     notes_only_read each_logged future_with_another_answer created_or_read helper_that_checks_its_text
     helper_that_writes_a_report

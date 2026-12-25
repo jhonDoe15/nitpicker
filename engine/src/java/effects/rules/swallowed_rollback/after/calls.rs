@@ -11,6 +11,7 @@ use crate::java::effects::flow::program::Program;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// Methods of libraries that always throw.
 const RETHROW: &[(&str, &[&str])] = &[
@@ -97,13 +98,17 @@ impl<'a> Calls<'a> {
     /// Whether a library runs a function object here that contains a `throw`, as `errors.forEach(e -> { throw e; })`
     /// does.
     fn work_throws(&self, flow: &MethodFlow, at: usize) -> bool {
-        let runs = flow.call(at).is_some_and(|call| targets::runs_works(call));
+        if !flow.call(at).is_some_and(|call| targets::runs_works(call)) {
+            return false;
+        }
         let throwing = |body: &Rc<MethodFlow>| throws(body.def());
-        runs && self
-            .program
-            .lambdas(flow)
-            .iter()
-            .any(|made| made.consumer == Some(at) && made.bodies.iter().any(throwing))
+        let referred = |target: &Arc<Member>| {
+            let found = self.program.declaration(&target.owner, &target.name, &target.desc);
+            found.is_some_and(|(owner, method)| throws(owner.method(method)))
+        };
+        let uses = self.program.lambdas(flow);
+        let mut here = uses.iter().filter(|made| made.consumer == Some(at));
+        here.any(|made| made.bodies.iter().any(throwing) || made.reference.as_ref().is_some_and(referred))
     }
 
     fn body(&self, call: &Member, depth: usize) -> Outcome {

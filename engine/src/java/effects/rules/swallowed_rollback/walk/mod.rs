@@ -56,7 +56,7 @@ pub struct Walk<'a> {
 }
 
 /// The values of the caller that the callee sees under the keys of its own.
-fn outward(step: &Step, inner: &HashSet<Key>) -> HashSet<Key> {
+fn outward(program: &Program, step: &Step, inner: &HashSet<Key>) -> HashSet<Key> {
     let callee = &step.callee;
     let fixed = callee.def().access & ACC_STATIC != 0;
     let count = descriptor::argument_count(&callee.def().desc);
@@ -74,7 +74,7 @@ fn outward(step: &Step, inner: &HashSet<Key>) -> HashSet<Key> {
                     None => (!fixed && *slot == 0).then_some(0),
                 };
                 let value = position.and_then(|at| operands.get(at).copied());
-                found.extend(keys(&step.caller, value));
+                found.extend(keys(program, &step.caller, value));
             }
             Key::Node(_) => {}
         }
@@ -160,7 +160,11 @@ impl<'a> Walk<'a> {
         let mut returned = find.swallowed.returns.clone();
         let mut changed = follower.changed(flow, &find.swallowed);
         for step in visit.steps.iter().rev() {
-            changed = Changed { keys: outward(step, &changed.keys), fields: outward(step, &changed.fields) };
+            let program = self.facts.program;
+            changed = Changed {
+                keys: outward(program, step, &changed.keys),
+                fields: outward(program, step, &changed.fields),
+            };
             let mut next: Vec<Value> = Vec::new();
             for value in returned {
                 let value = if step.values == step.after { value } else { Value::Unknown };

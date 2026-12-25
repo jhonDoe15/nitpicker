@@ -1,25 +1,27 @@
 //! The paths from a node to the end of the method, with what is known about the values on them.
+mod helpers;
+
 use super::super::failures::exceptions::Exc;
 use super::calls::{Calls, Outcome};
-use super::effects::{Changed, Effects};
+use super::effects::Effects;
 use super::values::{self, Locals, Value};
-use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::Operand;
 use crate::java::bytecode::code::opcodes::*;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
+use std::cell::Cell;
 use std::collections::HashSet;
 
 /// After so many nodes the walk forgets the values, and later it stops and takes the method as ending in a throw.
 const EXACT: usize = 20_000;
 const MOST: usize = 100_000;
-/// How far a method of an object is followed into others of the same object.
-const OBJECT: usize = 3;
 
 pub struct Paths<'a> {
     pub program: &'a Program,
     pub calls: Calls<'a>,
+    /// How many helpers deep the walk is.
+    depth: Cell<usize>,
 }
 
 #[derive(Default, Clone)]
@@ -37,7 +39,7 @@ pub struct Start {
     pub made: Vec<(u32, Value)>,
 }
 
-fn read(made: &[(u32, Value)], source: u32) -> Value {
+pub(super) fn read(made: &[(u32, Value)], source: u32) -> Value {
     made.iter().rev().find(|(node, _)| *node == source).map_or(Value::Unknown, |(_, value)| *value)
 }
 
@@ -56,12 +58,12 @@ fn asks_class(flow: &MethodFlow, at: usize) -> bool {
 
 impl<'a> Paths<'a> {
     pub fn new(program: &'a Program) -> Paths<'a> {
-        Paths { program, calls: Calls::new(program) }
+        Paths { program, calls: Calls::new(program), depth: Cell::new(0) }
     }
 
     /// The call at the node as this path sees it.
     fn throws(&self, flow: &MethodFlow, at: usize, effects: &Effects, made: &[(u32, Value)]) -> Outcome {
-        let by_object = || !effects.holds(at) && self.object_throws(flow, at, &effects.changed.of_the_object(), 0);
+        let by_helper = || self.helper_throws(flow, at, effects, made);
         match self.calls.outcome(flow, at) {
             Outcome::Checks => {
                 let first = flow.operands(at).first().copied().unwrap_or_default();
@@ -73,42 +75,18 @@ impl<'a> Paths<'a> {
                 let fine = (named(&["requireNonNull"]) && matches!(value, Value::Object | Value::Caught))
                     || (named(&["ifPresent"]) && value == Value::Empty);
                 let shown = || match effects.holds(at) {
-                    true => effects.hands_over(self.program, flow, at),
-                    false => effects.show_at(self.program, flow, at) || by_object(),
+                    true => effects.hands_over(self.program, flow, at) || by_helper(),
+                    false => effects.show_at(self.program, flow, at) || by_helper(),
                 };
                 if sure || (!fine && shown()) { Outcome::Throws } else { Outcome::Passes }
             }
-            Outcome::Passes if by_object() => Outcome::Throws,
+            Outcome::Passes if by_helper() => Outcome::Throws,
             found => found,
         }
     }
 
-    /// Whether the method the call runs throws when one of these fields of its object shows the failure, as the last
-    /// step of an object that collects failures does.
-    fn object_throws(&self, flow: &MethodFlow, at: usize, changed: &Changed, depth: usize) -> bool {
-        let Some(call) = flow.call(at).filter(|_| !changed.is_empty() && depth < OBJECT) else { return false };
-        let Some((owner, method)) = self.program.declaration(&call.owner, &call.name, &call.desc) else { return false };
-        let body = self.program.flow(&owner, method);
-        if !body.analyzed() || body.def().access & ACC_STATIC != 0 {
-            return false;
-        }
-        let effects = Effects::of_object(&body, changed.clone());
-        let own = |node: usize| Origins::new(&body).identity(body.receiver(node)).parameters.contains(0);
-        (0..body.len()).any(|node| match body.insn(node).map(|insn| &insn.operand) {
-            Some(Operand::Jump(_) | Operand::Switch(_)) => {
-                self.one_side_throws(&body, node) && effects.show_at(self.program, &body, node)
-            }
-            Some(Operand::Method(_)) => {
-                let checks = self.calls.outcome(&body, node) == Outcome::Checks;
-                (checks && effects.show_at(self.program, &body, node))
-                    || (own(node) && self.object_throws(&body, node, changed, depth + 1))
-            }
-            _ => false,
-        })
-    }
-
     /// Whether only some of the ways on from the test lead to a return.
-    fn one_side_throws(&self, flow: &MethodFlow, at: usize) -> bool {
+    pub(super) fn one_side_throws(&self, flow: &MethodFlow, at: usize) -> bool {
         let returning = self.calls.returning(flow);
         let mut sides = values::onward(flow, at).into_iter().map(|side| returning.get(side) == Some(&true));
         let first = sides.next();

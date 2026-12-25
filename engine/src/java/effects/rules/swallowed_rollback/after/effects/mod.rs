@@ -1,81 +1,20 @@
 //! What a failure leaves behind: what its handler stores and changes, and what is left undone because the rest of
 //! the `try` did not run.
+mod changed;
+
 use super::super::failures::exceptions;
 use super::values::{Locals, onward};
 use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::opcodes::*;
 use crate::java::bytecode::code::{Operand, TryCatch};
-use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
-use crate::java::effects::classes::index::ACC_BRIDGE;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::{self, Origins};
 use crate::java::effects::flow::program::Program;
 use crate::java::effects::flow::reach;
+use changed::changes;
+pub use changed::{Changed, Key, field, keys, state};
 use std::collections::HashSet;
-
-/// The first word of the names of methods that only read.
-const READS: &[&str] =
-    &["get", "is", "has", "size", "contains", "equals", "hashCode", "toString", "to", "find", "load"];
-/// Libraries that only write a log or a metric.
-const LOGS: &[&str] = &[
-    "org/slf4j/",
-    "java/util/logging/",
-    "java/lang/System$Logger",
-    "java/io/PrintStream",
-    "org/apache/logging/",
-    "org/apache/log4j/",
-    "org/apache/commons/logging/",
-    "org/jboss/logging/",
-    "ch/qos/logback/",
-    "com/google/common/flogger/",
-    "io/github/oshai/kotlinlogging/",
-    "mu/",
-    "io/micrometer/",
-    "io/opentelemetry/",
-    "io/prometheus/",
-    "com/codahale/metrics/",
-];
-/// Values nothing can be changed in.
-const FIXED: &[&str] = &["java/lang/", "java/math/", "java/time/", "java/util/UUID", "java/util/Optional"];
-
-/// An object as two places of a method see it.
-#[derive(PartialEq, Eq, Hash, Clone)]
-pub enum Key {
-    Node(u32),
-    Parameter(u32),
-    Field(String),
-}
-
-pub fn keys(flow: &MethodFlow, value: Option<Sources<'_>>) -> Vec<Key> {
-    let identity = Origins::new(flow).identity(value);
-    let node = |at: &u32| match flow.field(*at as usize) {
-        Some(field) => Key::Field(field.name.to_string()),
-        None => Key::Node(*at),
-    };
-    let parameters = identity.parameters.items().iter().map(|slot| Key::Parameter(*slot));
-    identity.terminals.items().iter().map(node).chain(parameters).collect()
-}
-
-/// Objects that show the failure. `fields` are those in fields that a call was made on, which may be services: only
-/// a condition on them counts.
-#[derive(Default, Clone)]
-pub struct Changed {
-    pub keys: HashSet<Key>,
-    pub fields: HashSet<Key>,
-}
-
-impl Changed {
-    /// The fields among them, by name. An object sees those of its own in all its methods.
-    pub fn of_the_object(&self) -> Changed {
-        let named = |keys: &HashSet<Key>| keys.iter().filter(|key| matches!(key, Key::Field(_))).cloned().collect();
-        Changed { keys: named(&self.keys), fields: named(&self.fields) }
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.keys.is_empty() && self.fields.is_empty()
-    }
-}
 
 #[derive(Default)]
 pub struct Effects {
@@ -89,26 +28,16 @@ pub struct Effects {
     told: HashSet<Key>,
 }
 
-/// Whether the name begins with one of the words that stand for a read: `isOpen` does, `issue` does not.
-fn reads(name: &str) -> bool {
-    let word = |rest: &str| !rest.starts_with(|next: char| next.is_ascii_lowercase());
-    name == "<init>" || READS.iter().any(|read| name.strip_prefix(read).is_some_and(word))
-}
-
 /// Whether the call can keep what it is given, as `errors.add(e)` and `first.addSuppressed(e)` do.
 fn keeps(call: &Member) -> bool {
     call.owner.starts_with("java/util/") || &*call.name == "addSuppressed"
-}
-
-fn logs(class: &str) -> bool {
-    LOGS.iter().any(|library| class.starts_with(library))
 }
 
 /// The collections and exceptions, those in fields left out, that the nodes put an exception into.
 fn told(program: &Program, flow: &MethodFlow, nodes: &[bool]) -> HashSet<Key> {
     let calls = (0..flow.len()).filter(|at| nodes[*at] && flow.call(*at).is_some_and(|call| keeps(call)));
     let telling = calls.filter(|at| flow.operands(*at).iter().any(|one| exceptions::is_one(program, flow, Some(one))));
-    let taken = |at: usize| flow.operands(at).iter().flat_map(|one| keys(flow, Some(one))).collect::<Vec<_>>();
+    let taken = |at: usize| flow.operands(at).iter().flat_map(|one| keys(program, flow, Some(one))).collect::<Vec<_>>();
     telling.flat_map(taken).filter(|key| matches!(key, Key::Node(_) | Key::Parameter(1..))).collect()
 }
 
@@ -136,64 +65,6 @@ fn steps_loop(flow: &MethodFlow, at: usize) -> bool {
         let test = (head..end).find(|node| flow.jump(*node).is_some_and(|_| !flow.is(*node, GOTO)));
         test.is_some_and(|test| (head..test).any(|node| flow.var(node) == Some(u32::from(*var))))
     })
-}
-
-/// The fields that a method of the same object stores to.
-fn own_stores(program: &Program, flow: &MethodFlow, at: usize) -> Vec<String> {
-    let Some(call) = flow.call(at) else { return Vec::new() };
-    let found = program.declaration(&call.owner, &call.name, &call.desc);
-    let Some((owner, method)) = found.filter(|(owner, method)| owner.method(*method).access & ACC_BRIDGE == 0) else {
-        return Vec::new();
-    };
-    let body = program.flow(&owner, method);
-    let stores = (0..body.len()).filter(|at| body.is(*at, PUTFIELD) || body.is(*at, PUTSTATIC));
-    stores.filter_map(|at| body.field(at).map(|field| field.name.to_string())).collect()
-}
-
-/// The objects the nodes change: by a store to a field or an array, or by a call on them or with them.
-fn changes(program: &Program, flow: &MethodFlow, nodes: &[bool]) -> Changed {
-    let mut found = Changed::default();
-    let instance = flow.def().access & ACC_STATIC == 0;
-    let this = |key: &Key| instance && *key == Key::Parameter(0);
-    for at in (0..flow.len()).filter(|at| nodes[*at]) {
-        if let Some(field) = flow.field(at).filter(|_| flow.is(at, PUTFIELD) || flow.is(at, PUTSTATIC)) {
-            found.keys.insert(Key::Field(field.name.to_string()));
-        }
-        let operands = flow.operands(at);
-        if flow.is(at, PUTFIELD) || (i32::from(IASTORE)..=i32::from(SASTORE)).contains(&flow.opcode(at)) {
-            let target = keys(flow, operands.first().copied());
-            found.keys.extend(target.into_iter().filter(|key| !this(key)));
-        }
-        let Some(call) = flow.call(at) else { continue };
-        if reads(&call.name) || logs(&call.owner) {
-            continue;
-        }
-        let receiver = usize::from(!flow.is(at, INVOKESTATIC));
-        let kinds = descriptor::arguments(&call.desc);
-        for (position, operand) in operands.iter().enumerate() {
-            let kind = position.checked_sub(receiver).and_then(|argument| kinds.get(argument).copied());
-            let class = kind.map_or(Some(&*call.owner), descriptor::object_name);
-            let fixed = |class: &str| !class.contains("StringBu") && FIXED.iter().any(|one| class.starts_with(one));
-            if class.is_none_or(fixed) {
-                continue;
-            }
-            for key in keys(flow, Some(operand)) {
-                match key {
-                    key if this(&key) => {
-                        let stores = own_stores(program, flow, at);
-                        found.keys.extend(stores.into_iter().map(Key::Field));
-                    }
-                    Key::Field(_) => {
-                        found.fields.insert(key);
-                    }
-                    key => {
-                        found.keys.insert(key);
-                    }
-                }
-            }
-        }
-    }
-    found
 }
 
 impl Effects {
@@ -228,6 +99,32 @@ impl Effects {
         Effects { nodes, skipped: vec![false; flow.len()], changed, ..Effects::default() }
     }
 
+    /// What the handler changes apart from this call of its own.
+    pub fn changed_without(&self, program: &Program, flow: &MethodFlow, at: usize) -> Changed {
+        let mut nodes = self.nodes.clone();
+        nodes[at] = false;
+        changes(program, flow, &nodes)
+    }
+
+    /// The state that the handler changes in the object of the call, when the object is in a field.
+    pub fn state_of(&self, program: &Program, flow: &MethodFlow, at: usize) -> Vec<Key> {
+        let of = |node: usize| {
+            let fields = keys(program, flow, flow.receiver(node)).into_iter();
+            fields.filter(|key| matches!(key, Key::Field(_))).collect::<Vec<_>>()
+        };
+        let own = of(at);
+        let others = (0..flow.len()).filter(|node| *node != at && self.nodes[*node] && flow.call(*node).is_some());
+        let same = others.filter(|node| !own.is_empty() && of(*node).iter().any(|key| own.contains(key)));
+        same.flat_map(|node| state(program, flow, node)).collect()
+    }
+
+    /// Whether the handler makes the value with a call or a `new`.
+    pub fn makes(&self, flow: &MethodFlow, value: Sources<'_>) -> bool {
+        let identity = Origins::new(flow).identity(Some(value));
+        let made = |at: usize| self.nodes[at] && (flow.call(at).is_some() || flow.is(at, NEW));
+        identity.terminals.items().iter().any(|at| made(*at as usize))
+    }
+
     /// Whether the node only runs because of the failure.
     pub fn holds(&self, at: usize) -> bool {
         self.nodes[at]
@@ -235,7 +132,7 @@ impl Effects {
 
     /// Whether the call at the node takes the exception, or an object the handler put it into.
     pub fn hands_over(&self, program: &Program, flow: &MethodFlow, at: usize) -> bool {
-        let known = |one| keys(flow, Some(one)).iter().any(|key| self.told.contains(key));
+        let known = |one| keys(program, flow, Some(one)).iter().any(|key| self.told.contains(key));
         flow.operands(at).iter().any(|one| known(one) || exceptions::is_one(program, flow, Some(one)))
     }
 
@@ -256,7 +153,7 @@ impl Effects {
             if self.nodes[node] || holds(Key::Node(node as u32)) {
                 return true;
             }
-            if flow.field(node).is_some_and(|field| holds(Key::Field(field.name.to_string()))) {
+            if flow.field(node).is_some_and(|field| holds(self::field(program, field))) {
                 return true;
             }
             if origins::is_load(flow, node) {
@@ -265,8 +162,7 @@ impl Effects {
                 return stores.iter().any(|store| stored(*store as usize))
                     || parameter.is_some_and(|slot| holds(Key::Parameter(slot)));
             }
-            let read = |field| holds(Key::Field(field));
-            test && flow.call(node).is_some() && own_reads(program, flow, node).into_iter().any(read)
+            test && flow.call(node).is_some() && own_reads(program, flow, node).into_iter().any(holds)
         };
         let origins = Origins::new(flow);
         flow.operands(at).iter().any(|operand| origins.depends_on(Some(operand), shows))
@@ -278,13 +174,13 @@ fn counted(insn: &crate::java::bytecode::code::Insn) -> bool {
 }
 
 /// The fields that a small method of the same object reads, as a getter does.
-fn own_reads(program: &Program, flow: &MethodFlow, at: usize) -> Vec<String> {
+fn own_reads(program: &Program, flow: &MethodFlow, at: usize) -> Vec<Key> {
     let own = Origins::new(flow).identity(flow.receiver(at)).parameters.contains(0);
     let Some(call) = flow.call(at).filter(|_| own && flow.def().access & ACC_STATIC == 0) else { return Vec::new() };
     let Some((owner, method)) = program.declaration(&call.owner, &call.name, &call.desc) else { return Vec::new() };
     let body = program.flow(&owner, method);
     let reads = (0..body.len()).filter(|at| body.len() < 40 && body.is(*at, GETFIELD));
-    reads.filter_map(|at| body.field(at).map(|field| field.name.to_string())).collect()
+    reads.filter_map(|at| body.field(at).map(|one| field(program, one))).collect()
 }
 
 /// The locals on the way into a handler: those before the call that failed.
