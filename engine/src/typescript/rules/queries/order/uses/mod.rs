@@ -75,7 +75,7 @@ fn option_named<'s>(object: Node<'s>, wanted: &[&str]) -> Option<Node<'s>> {
 }
 
 /// `isOrderFreeFind`.
-pub fn is_order_free_find<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>, options: Node<'s>) -> bool {
+pub fn is_order_free_find<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, call: Node<'s>, options: Node<'s>) -> bool {
     if option_named(options, &POSITIONS).is_some() {
         return false;
     }
@@ -83,7 +83,7 @@ pub fn is_order_free_find<'s>(scope: &QueryScope<'_, '_, 's>, call: Node<'s>, op
     let steps: Vec<Step> = chain_steps(call).steps.pop().into_iter().collect();
     let table = steps.first().and_then(|step| tables::table_name(Some(step.object)));
     let filtered = Filtered { names: steps.iter().map(|step| step.name.clone()).collect(), steps };
-    (single && one_row::options_fix_id(scope, option_named(options, &["where"])))
+    (single && one_row::options_fix_id(scope, path, option_named(options, &["where"])))
         || counted::only_counted(scope.module.scopes, call)
         || used_up::is_used_up_batch(&scope.module, Page { query: call, filtered, table, single })
 }

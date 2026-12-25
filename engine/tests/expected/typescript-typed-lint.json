@@ -3667,5 +3667,113 @@
   "`out` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
   117,
   22
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  13,
+  35,
+  "This loop copies `this.items` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  13,
+  72
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  22,
+  20,
+  "This loop copies `result` with `new Map` on every pass, so the work grows with the square of the list. Create it once before the loop and change it in place. An exception fits only when the list is always tiny.",
+  22,
+  35
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  33,
+  40,
+  "This loop copies `seen` with `new Set` on every pass, so the work grows with the square of the list. Create it once before the loop and change it in place. An exception fits only when the list is always tiny.",
+  33,
+  53
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  95,
+  14,
+  "`Buffer.concat` copies all of `data` again for every chunk, so the work grows with the square of the data. Collect the chunks in an array and join them once at the end. An exception fits only when the data is always tiny.",
+  95,
+  42
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  104,
+  46,
+  "`Buffer.concat` copies all of `data` again for every chunk, so the work grows with the square of the data. Collect the chunks in an array and join them once at the end. An exception fits only when the data is always tiny.",
+  104,
+  74
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  114,
+  21,
+  "`Buffer.concat` copies all of `this.data` again for every chunk, so the work grows with the square of the data. Collect the chunks in an array and join them once at the end. An exception fits only when the data is always tiny.",
+  114,
+  54
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  141,
+  33,
+  "This loop copies `state.items` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  141,
+  72
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-accumulator-concat",
+  146,
+  35,
+  "This loop copies `this.st.items` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+  146,
+  78
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  23,
+  7,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  23,
+  15
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  33,
+  40,
+  "domain/ code does not mutate values, and Set.add changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  33,
+  57
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  83,
+  7,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  83,
+  15
+ ],
+ [
+  "src/collections/growing.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  123,
+  33,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  123,
+  40
  ]
 ]

@@ -22,6 +22,7 @@ export const OVERRIDE_DROPS_BASE_STATE = 'OverrideDropsBaseState';
 export const STATIC_IO_ACCESS = 'StaticIoAccess';
 export const ENTITY_RELOADED_AFTER_BULK_UPDATE = 'EntityReloadedAfterBulkUpdate';
 export const ASYNC_READ_BEFORE_COMMIT = 'AsyncReadBeforeCommit';
+export const SWALLOWED_ROLLBACK = 'SwallowedRollback';
 export const LOST_UPDATE = 'LostUpdate';
 export const LAST_DAY_LEFT_OUT = 'LastDayLeftOut';
 
@@ -50,6 +51,7 @@ export const EFFECTS_RULE_NAMES: readonly string[] = [
   STATIC_IO_ACCESS,
   ENTITY_RELOADED_AFTER_BULK_UPDATE,
   ASYNC_READ_BEFORE_COMMIT,
+  SWALLOWED_ROLLBACK,
   LOST_UPDATE,
   LAST_DAY_LEFT_OUT,
 ];

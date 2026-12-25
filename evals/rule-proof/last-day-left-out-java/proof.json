@@ -2,9 +2,7 @@
   "issue": 6191,
   "language": "java",
   "runner": "effects",
-  "rules": [
-    "LastDayLeftOut"
-  ],
+  "rules": ["LastDayLeftOut"],
   "expect": "Reports a range of days whose last day is compared at midnight: a real fix that ends each month at the end of its last day, reported before and silent after. Also reports a month that is filtered in the code and a period whose two days are picked, and stays silent on two conditions that hold for different rows of one query.",
   "cases": [
     {
@@ -16,10 +14,7 @@
       "at": [
         {
           "file": "src/main/java/com/rooms/rooms/transaction/service/impl/TransactionServiceImpl.java",
-          "lines": [
-            300,
-            300
-          ]
+          "lines": [300, 300]
         }
       ],
       "files": [

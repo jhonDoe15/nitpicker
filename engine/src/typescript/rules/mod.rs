@@ -29,6 +29,7 @@ mod effect_code;
 pub(in crate::typescript) mod effects;
 mod empty_lists;
 mod entity_versions;
+mod equal_forms;
 mod errors;
 mod falsy_errors;
 mod escaping;

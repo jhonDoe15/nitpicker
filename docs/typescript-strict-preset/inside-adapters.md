@@ -163,7 +163,11 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `.primaryKey()` and `.unique()` on a column, and `primaryKey(...)`, `unique()` and `uniqueIndex()`
   over several. The filter has to compare every column of one key with a value. An index with
   `.where(...)` counts only when the filter repeats that condition (`isNull`, `isNotNull`, `eq` or
-  `inArray` with constants, or the same as SQL text), and each joined table has to give one row too.
+  `inArray` with constants, or the same as SQL text), or when it rules out what the index leaves out
+  (`ne`, `notInArray`, `<>`, `not in`), and each joined table has to give one row too. A filter that a
+  function builds is read when returning it is all the function does; it can be in another file, and
+  what the call passes to it counts as if it was written there. A value that a function builds is read
+  in the same way. A method is not followed.
   `id` counts as a key unless the declaration states another primary key.
   The unique columns of a Prisma schema or a TypeORM entity are not read. A chain
   that goes through `$call`, `$if`, `modify` or `$dynamic`, or a builder passed to another
