@@ -7,6 +7,7 @@ const PARSER = 'app.use(express.json());\n';
 const READER = "app.post('/x', (req, res) => res.json(req.body));\n";
 const CATCHER = 'app.use((error, req, res, next) => res.status(500).end());\n';
 const ROUTE = "app.get('/x', async (req, res) => res.end());\n";
+const CAUGHT = `${EXPRESS}function log(req, res, next) { next(); }\n${CATCHER}`;
 const SETUP =
   "function setup(server) { server.post('/x', (req, res) => res.json(req.body)); }\nsetup(app);\n";
 
@@ -113,6 +114,8 @@ typescriptRuleTester().run('no-misplaced-middleware: which error handlers are ea
       'the handler before may raise from its module',
       `${EXPRESS}function check(req, res, next) { next(new Error('no')); }\napp.use(check);\n${CATCHER}${ROUTE}`,
     ),
+    valid('a list of handlers is no path', `${CAUGHT}app.use([log]);`),
+    valid('a list with a path and a handler is no path', `${CAUGHT}app.use(['/x', log]);`),
     valid('a setup before the handler', `${EXPRESS}setup(app);\n${CATCHER}${ROUTE}`),
     valid(
       'three parameters, one unpacked',
@@ -121,6 +124,7 @@ typescriptRuleTester().run('no-misplaced-middleware: which error handlers are ea
     valid('three other names', `${EXPRESS}app.use((err, name, res) => res.end());`),
   ],
   invalid: [
+    early('a list of paths after the handler', `${CAUGHT}app.use(['/x', ['/y']], log);`),
     early('a setup after the handler', `${EXPRESS}const setup = () => 1;\n${CATCHER}setup(app);`),
     early(
       'an imported handler before it',
