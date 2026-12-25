@@ -6,7 +6,7 @@ mod named;
 mod side;
 
 pub use builtin::is_builtin;
-pub use side::{note_unread, take_unread, with_named_parsed, with_side_parsed};
+pub use side::{note_unread, side_parsed_in, take_unread, with_named_parsed, with_side_parsed};
 
 use compiler::config::{self, Options};
 use compiler::json::Json;
