@@ -47,7 +47,7 @@ import { FAMILY_EVALUATORS } from '../families/family-findings.mts';
 import { decidedAhead, type DecidedAheadOptions } from '../../logic/sync/ahead/decided-ahead.mts';
 import { solverAnswers } from './solver/engine-answers.mts';
 import type { ReuseModule } from './typed/reuse-module-types.mts';
-import type { DecidedUnit } from '../decided/typed/decided-types.mts';
+import type { DecidedUnit, RuleContext } from '../decided/typed/decided-types.mts';
 import type { BaselineSource, Facts, FactUnit } from './typed/fact-types.mts';
 import type {
   EvaluatorInput,
@@ -90,6 +90,14 @@ function decisionOptions({ decisionWorkers }: EvaluatorOptions): DecidedAheadOpt
   };
 }
 
+function solverFindings(
+  findings: (units: readonly DecidedUnit[], context: RuleContext) => Finding[],
+  { facts, context, options }: EvaluatorInput,
+): Finding[] {
+  const units = namedUnits(facts);
+  return decidedAhead(() => findings(units, context), decisionOptions(options));
+}
+
 const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
   'duplicate-definition': ({ modules, context, options }) =>
     duplicateDefinitionFindings(
@@ -113,20 +121,11 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
       withoutEngine: options.withoutEngine === 'notice' ? 'notice' : 'javascript',
       exactCopies: options.exactCopies === 'reported' ? 'reported' : 'left-to-duplicate-clone',
     }),
-  'decided-condition': ({ facts, context, options }) =>
-    decidedAhead(
-      () => decidedConditionFindings(namedUnits(facts), context),
-      decisionOptions(options),
-    ),
+  'decided-condition': (input) => solverFindings(decidedConditionFindings, input),
   'duplicate-branch': ({ facts, context }) => duplicateBranchFindings(unitsOf(facts), context),
   'result-slip': ({ facts, context }) => resultSlipFindings(namedUnits(facts), context),
-  'integer-slip': ({ facts, context, options }) =>
-    decidedAhead(() => integerSlipFindings(namedUnits(facts), context), decisionOptions(options)),
-  'shorter-condition': ({ facts, context, options }) =>
-    decidedAhead(
-      () => shorterConditionFindings(namedUnits(facts), context),
-      decisionOptions(options),
-    ),
+  'integer-slip': (input) => solverFindings(integerSlipFindings, input),
+  'shorter-condition': (input) => solverFindings(shorterConditionFindings, input),
   'public-alternative-bypass': ({ facts, context }) =>
     publicAlternativeFindings(publicAlternativeBypasses(moduleGraph(facts)), context),
   'test-only-export': ({ facts, context }) => testOnlyFactFindings(facts, context),

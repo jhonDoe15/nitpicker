@@ -13,7 +13,7 @@ fn sum(parts: &[(usize, Rational)], constant: Rational) -> Linear {
     form
 }
 
-impl Lowering {
+impl Lowering<'_> {
     fn sign(&mut self, unknown: usize, positive: bool, holds: bool) -> Nnf {
         let weight = Rational::whole(if positive { -1 } else { 1 });
         self.bound(sum(&[(unknown, weight)], Rational::zero()), Relation::Below, holds)

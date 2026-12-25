@@ -3,8 +3,12 @@ use super::polynomial::{cases, Polynomial, Product};
 use super::{Arith, Bool, Compare, Refusal};
 use crate::solver::numbers::Rational;
 use crate::solver::theory::{Constraint, Linear, Relation};
+use crate::solver::Work;
 use std::collections::HashMap;
 use std::rc::Rc;
+
+/// Reading one comparison takes about as long as handling this many terms of a sum.
+const TERMS_PER_COMPARISON: usize = 96;
 
 #[derive(Clone, Debug)]
 pub enum Nnf {
@@ -20,7 +24,8 @@ pub enum Atom {
     Related(Constraint),
 }
 
-pub struct Lowering {
+pub struct Lowering<'a> {
+    work: &'a Work,
     pub atoms: Vec<Atom>,
     index: HashMap<Atom, usize>,
     products: HashMap<Product, usize>,
@@ -60,9 +65,9 @@ pub fn any(parts: Vec<Nnf>) -> Nnf {
     }
 }
 
-impl Lowering {
-    pub fn new(whole: &[bool]) -> Lowering {
-        Lowering { atoms: Vec::new(), index: HashMap::new(), products: HashMap::new(), definitions: Vec::new(), whole: whole.to_vec() }
+impl Lowering<'_> {
+    pub fn new<'a>(whole: &[bool], work: &'a Work) -> Lowering<'a> {
+        Lowering { work, atoms: Vec::new(), index: HashMap::new(), products: HashMap::new(), definitions: Vec::new(), whole: whole.to_vec() }
     }
 
     pub fn flag_atom(&self, flag: usize) -> Option<usize> {
@@ -178,6 +183,7 @@ impl Lowering {
     }
 
     fn compared(&mut self, compare: Compare, left: &Rc<Arith>, right: &Rc<Arith>, holds: bool) -> Result<Nnf, Refusal> {
+        self.work.charge_terms(TERMS_PER_COMPARISON);
         let difference = Rc::new(Arith::Difference(left.clone(), right.clone()));
         let every = match cases(&difference) {
             Err(Refusal::TooManyCases) => return self.compared_by_name(compare, &difference, holds),
@@ -201,6 +207,10 @@ impl Lowering {
 
     /// The formula, or its negation when `holds` is false, with negations pushed down to the facts.
     pub fn lowered(&mut self, formula: &Rc<Bool>, holds: bool) -> Result<Nnf, Refusal> {
+        self.work.charge_terms(1);
+        if self.work.is_spent() {
+            return Err(Refusal::TooMuchWork);
+        }
         Ok(match formula.as_ref() {
             Bool::Constant(value) => Nnf::Constant(*value == holds),
             Bool::Flag(flag) => self.fact(Atom::Flag(*flag), holds),

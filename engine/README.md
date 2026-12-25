@@ -940,7 +940,7 @@ share one tree per file, kept until the call ends.
   gives it. No valid file compared so far showed a difference.
 - `tests/spotbugs_deep_nesting.rs` guards the time of a method with a 3,000-branch `else if` chain.
 - Measure the binary that ships. On Linux that is the musl build (`cargo build --profile dist --target
-  x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating, copying and comparing small blocks.
+x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating, copying and comparing small blocks.
   `src/engine/memory/` replaces those functions there: `compare.rs` and `copy.rs` work in blocks of 16 and 32 bytes
   whose last one overlaps the one before, and mimalloc's `override` feature gives the parser library's C code the engine's allocator.
   `memcpy` is replaced on x86-64 only, because musl has a fast one for arm64. The empty `asm!` in the copy loops keeps
@@ -1322,7 +1322,7 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
   condition, `biased;` is not a branch, and a `select!` that does not read as branches counts as any macro. `test` is set inside `#[cfg(test)]` modules
   and files (`#![cfg(test)]`), under conditions that need `test` (`cfg(all(test, ..))`), on `#[test]` and
   `#[<runtime>::test]` functions, and, in `rust-structure`, in the files of a module that a `#[cfg(test)] mod
-  name;` (or one with `#[path]`) declares in a listed file, also inside an inline `mod { }`. A file that production
+name;` (or one with `#[path]`) declares in a listed file, also inside an inline `mod { }`. A file that production
   code uses is never one of them: a crate root (a test target aside), and a file that a listed
   file outside test code reads with `include!("..")` or declares without the attribute: by name, by any `#[path]`,
   by a path in `cfg_attr`, or through a macro of a listed file that is handed the name. Not followed:
@@ -1339,6 +1339,7 @@ an attribute on a field of a struct literal that a `|` follows, which looks like
   per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
   settle it; `shared/logic` then asks Z3. With `"explain": true` the result is a counterexample in the text
   `counterexample` of `shared/logic/decide.mts` gives, or `none` when the engine proves there is none.
+  Terms may nest as deeply as the caller writes them, and a text may hold half a surrogate pair.
 
 On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
 --duplicates 100` about 1.7 s (release build, 4 cores).
@@ -1388,7 +1389,7 @@ nitpicker-engine typescript-typed-serve
 | Check              | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `public-contracts` | The public contract usage check of `coding-standards`. It asks the compiler only about member reads named like a contract method; `--all-reads` asks about every read. An optional `--input` names the own root (`{"ownRoot": "<folder>"}`), for a workspace package whose program holds the whole workspace: contracts then come only from classes and interfaces under it, and uses still count from every production file.                                                                       |
-| `unused-api`       | The unused option and unused prop check, with the props a component never reads. nitpicker decides which files the program has and what role each plays and passes that with `--input`; the engine returns the targets, their members and the references it found, and nitpicker turns them into findings.                                                                                                                                                                                                                                  |
+| `unused-api`       | The unused option and unused prop check, with the props a component never reads. nitpicker decides which files the program has and what role each plays and passes that with `--input`; the engine returns the targets, their members and the references it found, and nitpicker turns them into findings.                                                                                                                                                                                          |
 | `design`           | The facts of the design signals check: the project's types with their fields, and its callables with their parameters, calls, reads and decisions (`src/typescript/typed/design/`). nitpicker names the files that count with `--input`, marks what is published and evaluates the rules.                                                                                                                                                                                                           |
 | `report-types`     | Type questions about single lint reports whose rule cannot see types (`src/typescript/typed/report_types.rs`). `--input` lists questions of a file and UTF-16 extent: `promise-context` (whether an async function, or the method `member` of an object literal, sits where a function returning a thenable is expected) and `string-type` (whether an expression is a string, `any` or `unknown`). The answer is one `true`, `false` or `null` per question; nitpicker drops the report on `true`. |
 
@@ -1587,7 +1588,11 @@ A product of two unknowns is only known through rules the search adds when the n
 below, and, for a whole factor, that the product is that many times the other factor.
 
 "true" and "false" are proofs. A step budget ends a search that grows too far, and the answer is then "open",
-as when Z3 runs out of its resource limit.
+as when Z3 runs out of its resource limit. Steps do not say how long a question is, so its size has a limit of its
+own (`solver/work.rs`): the parts of the formula looked at and the terms of the sums handled count against
+200,000,000 for each question, over its whole answer. That is far above what any recorded question needs (its proofs
+stay under 2,000,000), and it ends a condition of several hundred comparisons after seconds, as "open". It is a count and
+not a clock, so an answer is the same on every machine.
 
 ### Fixed-width numbers (`formula/vectors/`)
 
