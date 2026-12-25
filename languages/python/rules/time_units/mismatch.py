@@ -117,7 +117,7 @@ class Checker:
         data.update(extra or {})
         self.report(node, kind, data)
 
-    def named(self, node, target, value):
+    def named(self, target, value):
         name = target.id if isinstance(target, ast.Name) else getattr(target, "attr", None)
         if name is not None and value is not None:
             self.target(value, "assigned", name, unit_of_name(name), value)
@@ -182,10 +182,10 @@ class Checker:
                     self.mixed(node, left, right)
         elif isinstance(node, ast.Assign):
             for target in node.targets:
-                self.named(node, target, node.value)
+                self.named(target, node.value)
         elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
             if not isinstance(node, ast.AugAssign) or isinstance(node.op, MIXING):
-                self.named(node, node.target, node.value)
+                self.named(node.target, node.value)
         elif isinstance(node, ast.Call):
             self.call(node)
         elif isinstance(node, ast.Dict):

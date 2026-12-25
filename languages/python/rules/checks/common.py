@@ -1,7 +1,6 @@
 import ast
 import re
 
-TEST_DIRECTORIES = {"tests", "test"}
 BOUNDARY_DIRECTORY = "adapters"
 DOMAIN_DIRECTORY = "domain"
 LOG_METHODS = {

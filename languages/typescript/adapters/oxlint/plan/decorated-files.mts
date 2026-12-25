@@ -7,6 +7,7 @@ import {
 } from '../../../conventions/measures/parsing/estree-program.mts';
 import { parsedTsconfig } from '../../../preset/modules/tsconfig-files.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { decodedText } from '../../../../../shared/source-text/encoding/marked-text.mts';
 
 type Settings = Readonly<Record<string, unknown>>;
 
@@ -16,7 +17,7 @@ const DECORATOR_METADATA_RULES = ['@typescript-eslint/consistent-type-imports'];
 const DECORATOR = /@[A-Za-z_$]/u;
 
 export function hasDecoratorNode(absoluteFile: string): boolean {
-  const text = readFileSync(absoluteFile, 'utf8');
+  const text = decodedText(readFileSync(absoluteFile));
   if (!DECORATOR.test(text)) {
     return false;
   }

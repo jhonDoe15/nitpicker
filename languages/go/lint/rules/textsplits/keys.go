@@ -46,26 +46,19 @@ func keyParts(info *types.Info, expr ast.Expr) ([]ast.Expr, string) {
 	return nil, ""
 }
 
-func sumOperands(expr ast.Expr) []ast.Expr {
-	if binary, ok := ast.Unparen(expr).(*ast.BinaryExpr); ok && binary.Op == token.ADD {
-		return append(sumOperands(binary.X), sumOperands(binary.Y)...)
-	}
-	return []ast.Expr{expr}
-}
-
 func concatParts(info *types.Info, binary *ast.BinaryExpr) ([]ast.Expr, string) {
 	if binary.Op != token.ADD || !isString(info, binary) {
 		return nil, ""
 	}
-	operands := sumOperands(binary)
+	operands := support.SumOperands(binary)
 	separator := ""
 	var parts []ast.Expr
 	for position, operand := range operands {
-		if text, ok := constString(info, operand); !ok {
+		if text, ok := support.ConstString(info, operand); !ok {
 			parts = append(parts, operand)
 		} else if delimiter.MatchString(text) && position > 0 && position < len(operands)-1 {
-			_, before := constString(info, operands[position-1])
-			_, after := constString(info, operands[position+1])
+			_, before := support.ConstString(info, operands[position-1])
+			_, after := support.ConstString(info, operands[position+1])
 			if !before && !after {
 				separator = text
 			}
@@ -75,7 +68,7 @@ func concatParts(info *types.Info, binary *ast.BinaryExpr) ([]ast.Expr, string) 
 }
 
 func sprintfParts(info *types.Info, call *ast.CallExpr) ([]ast.Expr, string) {
-	format, ok := constString(info, call.Args[0])
+	format, ok := support.ConstString(info, call.Args[0])
 	if !ok {
 		return nil, ""
 	}
@@ -101,13 +94,13 @@ func sprintfParts(info *types.Info, call *ast.CallExpr) ([]ast.Expr, string) {
 
 func joinParts(info *types.Info, call *ast.CallExpr) ([]ast.Expr, string) {
 	literal, ok := ast.Unparen(call.Args[0]).(*ast.CompositeLit)
-	separator, isConst := constString(info, call.Args[1])
+	separator, isConst := support.ConstString(info, call.Args[1])
 	if !ok || !isConst || !delimiter.MatchString(separator) || len(literal.Elts) < 2 {
 		return nil, ""
 	}
 	var parts []ast.Expr
 	for _, element := range literal.Elts {
-		if _, constant := constString(info, element); !constant {
+		if _, constant := support.ConstString(info, element); !constant {
 			parts = append(parts, element)
 		}
 	}

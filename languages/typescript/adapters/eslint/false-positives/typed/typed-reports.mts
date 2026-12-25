@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { decodedText } from '../../../../../../shared/source-text/encoding/marked-text.mts';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
@@ -117,7 +118,7 @@ function questionsOf(results: readonly unknown[], projectRoot: string): Asked[] 
       return [];
     }
     const file = validatedProjectFile(projectRoot, filePath);
-    const text = readFileSync(file.canonicalPath, 'utf8');
+    const text = decodedText(readFileSync(file.canonicalPath));
     const sourceFile = ts.createSourceFile(
       file.relativePath,
       text,

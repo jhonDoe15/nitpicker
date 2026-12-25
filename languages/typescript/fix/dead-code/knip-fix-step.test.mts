@@ -106,6 +106,17 @@ describe('knipFixStep', () => {
     expect(read(root, 'src/lib.ts')).toBe(project['src/lib.ts']);
   });
 
+  it('hands the installed packages to the copy it works on', () => {
+    const root = projectWith({ ...project, 'node_modules/left-pad/package.json': '{}' });
+    const installed: string[] = [];
+    fix(root, ['package.json'], [], ({ cwd }) => {
+      installed.push(...readdirSync(path.join(textOf(cwd), 'node_modules')));
+      return { status: 0, stdout: '', stderr: '' };
+    });
+
+    expect(installed).toEqual(['left-pad']);
+  });
+
   it('keeps a dependency that code loads by name', () => {
     const root = createProject();
     writeFileSync(

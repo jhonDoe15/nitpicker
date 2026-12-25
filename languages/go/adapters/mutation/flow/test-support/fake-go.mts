@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Spawn } from '../../go-types.mts';
+import type { Spawn } from '../../../go-types.mts';
 
 export const PACKAGE = 'example.com/shop/shop';
 

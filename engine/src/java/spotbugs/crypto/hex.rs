@@ -26,7 +26,7 @@ fn in_order<'a>(node: Node<'a>, wanted: &HashSet<usize>, out: &mut Vec<Node<'a>>
         }
         "try_statement" | "try_with_resources_statement" if children(node).iter().any(|part| part.kind() == "finally_clause") => {
             let finally = children(node).into_iter().find(|part| part.kind() == "finally_clause");
-            let mut finished = |out: &mut Vec<Node<'a>>| finally.iter().for_each(|clause| in_order(*clause, wanted, out));
+            let finished = |out: &mut Vec<Node<'a>>| finally.iter().for_each(|clause| in_order(*clause, wanted, out));
             for part in children(node).into_iter().filter(|part| !matches!(part.kind(), "catch_clause" | "finally_clause")) {
                 in_order(part, wanted, out);
             }

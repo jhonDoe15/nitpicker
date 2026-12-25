@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import finding
+from recursion.bounded import without_bounded
 
 RULE = "self-recursion"
 DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -114,16 +115,24 @@ def edges_of(tree):
     return edges, parents
 
 
-def reachable(start, edges):
-    seen = {id(start)}
-    pending = [start]
-    while pending:
-        current = pending.pop()
-        for source, target, _ in edges:
-            if source is current and id(target) not in seen:
-                seen.add(id(target))
-                pending.append(target)
-    return seen
+def reach_of(edges):
+    """What each function reaches, by its id, walked once."""
+    onward = {}
+    for source, target, _ in edges:
+        onward.setdefault(id(source), set()).add(id(target))
+    known = {}
+
+    def reach(start):
+        if start not in known:
+            seen, pending = {start}, [start]
+            while pending:
+                fresh = onward.get(pending.pop(), set()) - seen
+                seen |= fresh
+                pending.extend(fresh)
+            known[start] = seen
+        return known[start]
+
+    return reach
 
 
 def contains(outer, inner, parents):
@@ -135,11 +144,10 @@ def contains(outer, inner, parents):
     return False
 
 
-def first_in_cycle(source, edges):
+def first_in_cycle(source, edges, reach):
+    around = reach(id(source))
     members = [
-        member
-        for _, member, _ in edges
-        if id(source) in reachable(member, edges) and id(member) in reachable(source, edges)
+        member for _, member, _ in edges if id(member) in around and id(source) in reach(id(member))
     ]
     return all((source.lineno, source.col_offset) <= (m.lineno, m.col_offset) for m in members)
 
@@ -148,22 +156,22 @@ def calls_back(source, target, edges):
     return any(a is target and b is source for a, b, _ in edges)
 
 
-def starts_cycle(edge, edges, parents):
+def starts_cycle(edge, edges, parents, reach):
     source, target, _ = edge
-    if id(source) not in reachable(target, edges):
+    if id(source) not in reach(id(target)):
         return False
     if contains(source, target, parents) and calls_back(source, target, edges):
         return False
-    return first_in_cycle(source, edges)
+    return first_in_cycle(source, edges, reach)
 
 
-def report(edge, edges, parents, context):
+def report(edge, edges, parents, context, reach):
     source, target, node = edge
     if source is target:
         return finding(context.path, RULE, source.name, node)
-    if contains(target, source, parents) and id(source) in reachable(target, edges):
+    if contains(target, source, parents) and id(source) in reach(id(target)):
         return finding(context.path, RULE, target.name, node)
-    if starts_cycle(edge, edges, parents):
+    if starts_cycle(edge, edges, parents, reach):
         return finding(context.path, RULE, f"{source.name} <-> {target.name}", node)
     return None
 
@@ -171,6 +179,10 @@ def report(edge, edges, parents, context):
 def check(context):
     if context.tests:
         return []
-    edges, parents = edges_of(context.tree)
-    reports = (report(edge, edges, parents, context) for edge in edges)
+    every, parents = edges_of(context.tree)
+    edges = without_bounded(
+        every, reach_of(every), context, lambda function: method_owner(function, parents) is not None
+    )
+    reach = reach_of(edges)
+    reports = (report(edge, edges, parents, context, reach) for edge in edges)
     return [item for item in reports if item is not None]

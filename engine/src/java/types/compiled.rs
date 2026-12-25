@@ -13,7 +13,6 @@ pub const ACC_FINAL: u16 = 0x0010;
 pub const ACC_SYNCHRONIZED: u16 = 0x0020;
 pub const ACC_NATIVE: u16 = 0x0100;
 
-const GENERATED: &[u8] = b"Llombok/Generated;";
 const MAX_DEPTH: u8 = 64;
 
 /// A load or store of a field in a method's code.

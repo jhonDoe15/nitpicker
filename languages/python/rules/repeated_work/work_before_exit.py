@@ -8,10 +8,10 @@ from repeated_work.scope_helpers import (
     reads_name,
     statement_blocks,
 )
+from smells.leaving import always_leaves
 
 RULE = "work-before-early-exit"
 GUARDED = True
-EXITS = (ast.Return, ast.Raise, ast.Break, ast.Continue)
 BRANCHING = (ast.IfExp, ast.BoolOp)
 PURE_CONSTRUCTORS = {"dict", "frozenset", "list", "set", "sorted", "tuple"}
 PURE_STDLIB_CONSTRUCTORS = {"collections.Counter"}
@@ -166,10 +166,6 @@ def is_costly(root, aliases):
     return any(is_costly_step(node, aliases) for node in ast.walk(root))
 
 
-def ends_in_exit(body):
-    return bool(body) and isinstance(body[-1], EXITS)
-
-
 def nested_functions(scope):
     return {
         node.name: node
@@ -190,11 +186,11 @@ def calls_reader(statement, name, nested):
     return False
 
 
-def is_early_exit(statement, name, nested):
+def is_early_exit(statement, name, nested, context):
     return (
         isinstance(statement, ast.If)
         and not statement.orelse
-        and ends_in_exit(statement.body)
+        and always_leaves(statement.body, context)
         and is_settled(statement.test)
         and not reads_name(statement.test, name)
         and not any(reads_name(item, name) for item in statement.body)
@@ -230,7 +226,7 @@ def check_scope(scope, context):
                 continue
             if (
                 read_later(scope, name, statement)
-                and is_early_exit(following, name, nested)
+                and is_early_exit(following, name, nested, context)
                 and is_costly(init, context.aliases)
                 and is_pure_work(init, context.aliases)
             ):

@@ -48,7 +48,7 @@ def has_unresolved_base(cls, context):
     return any(definition(base, where) is None for base in cls.bases)
 
 
-def is_self_call(call, context):
+def is_self_call(call):
     owner = call.func.value if isinstance(call.func, ast.Attribute) else None
     return isinstance(owner, ast.Name) and owner.id in SELF_NAMES
 
@@ -58,7 +58,7 @@ def target_of(call, context):
     if isinstance(call.func, ast.Name):
         found = definition(call.func, where, kinds=FUNCTIONS)
         return (found[0], found[1].context) if found else None
-    if is_self_call(call, context):
+    if is_self_call(call):
         cls = enclosing_class(call, context)
         return method_in(cls, context, call.func.attr) if cls is not None else None
     if isinstance(call.func, ast.Attribute) and not is_enum_class(
@@ -108,7 +108,7 @@ def returned_evidence(project):
                     if isinstance(node, ast.Return) and node.value
                     else None
                 )
-                if names and isinstance(call, ast.Call) and is_self_call(call, context):
+                if names and isinstance(call, ast.Call) and is_self_call(call):
                     found.setdefault(call.func.attr, set()).add(names)
     return {name: next(iter(kinds)) for name, kinds in found.items() if len(kinds) == 1}
 
@@ -117,7 +117,7 @@ def call_type(call, context):
     located = target_of(call, context)
     if located is not None:
         return declared_type(*located)
-    if not is_self_call(call, context):
+    if not is_self_call(call):
         return None
     cls = enclosing_class(call, context)
     if cls is None or not has_unresolved_base(cls, context):

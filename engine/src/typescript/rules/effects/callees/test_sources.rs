@@ -28,7 +28,7 @@ fn relative(from: &str, to: &str) -> String {
 
 impl TestSources {
     pub fn read(path: &str) -> Option<TestSources> {
-        let text = std::fs::read_to_string(path).ok()?;
+        let text = crate::engine::encoding::read_typescript(path).ok()?;
         let mut lines = text.lines();
         let directory = lines.next()?.trim_end_matches('/');
         let directory = if directory.is_empty() { "/" } else { directory }.to_string();

@@ -224,7 +224,7 @@ pub fn url_equals_hash_code(context: &Context, node: Node) {
     }
 }
 
-fn can_be_overridden(context: &Context, method: Node) -> bool {
+fn can_be_overridden(method: Node) -> bool {
     let has = |word: &str| crate::java::helpers::has_modifier(method, word);
     let in_interface = parent(method).is_some_and(|body| body.kind() == "interface_body");
     if has("abstract") || (in_interface && method.child_by_field_name("body").is_none() && !has("static") && !has("default") && !has("private")) {
@@ -286,7 +286,7 @@ pub fn unused_type_parameter(context: &Context, node: Node) {
         "class_declaration" if crate::java::helpers::has_modifier(node, "final") && !skipped_by_outer(context, node) => handle_parameters(context, node, node),
         "record_declaration" if !skipped_by_outer(context, node) => handle_parameters(context, node, node),
         "method_declaration" | "constructor_declaration" => {
-            if children(node).iter().all(|part| part.kind() != "type_parameters") || can_be_overridden(context, node) {
+            if children(node).iter().all(|part| part.kind() != "type_parameters") || can_be_overridden(node) {
                 return;
             }
             let overrides = declared_method(context, node).is_some_and(|(info, method)| !super_methods(context.resolver.index, info, method).is_empty());
@@ -304,7 +304,7 @@ fn skipped_by_outer(context: &Context, node: Node) -> bool {
     while let Some(holder) = current {
         if matches!(holder.kind(), "method_declaration" | "constructor_declaration") {
             let overrides = declared_method(context, holder).is_some_and(|(info, method)| !super_methods(context.resolver.index, info, method).is_empty());
-            if can_be_overridden(context, holder) || overrides || skipped_by_outer(context, holder) {
+            if can_be_overridden(holder) || overrides || skipped_by_outer(context, holder) {
                 return true;
             }
         }

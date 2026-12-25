@@ -92,7 +92,7 @@ struct Uses {
     mutable: bool,
 }
 
-fn use_fix(context: &Context, ident: Node, uses: &mut Uses) {
+fn use_fix(ident: Node, uses: &mut Uses) {
     let Some(holder) = parent(ident) else { return };
     match holder.kind() {
         "array_access" if holder.child_by_field_name("array") == Some(ident) => {
@@ -127,7 +127,7 @@ fn variable_fix(context: &Context, call: Node, argument: Node, declarator: Node)
     let mut uses = Uses { fix: Fix::new(), list: false, mutable: false };
     walk(scope, |part| {
         if part.kind() == "identifier" && context.text(part) == name && part.id() != declarator.child_by_field_name("name").map_or(0, |written| written.id()) && matches!(super::vars::named(context, part), Some(super::vars::Named::Variable(found)) if found.id() == declarator.id()) {
-            use_fix(context, part, &mut uses);
+            use_fix(part, &mut uses);
         }
     });
     let written = declaration.child_by_field_name("type");

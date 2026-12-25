@@ -7,7 +7,7 @@
 //! Not compared: code.
 use crate::engine::source::Up;
 use super::processor_audit::{body_members, body_of, class_file, record_components};
-use super::processor_values::{annotation_nodes, constant_difference, names_match, parameter_difference, surplus, type_surplus, throws_differ, value_difference};
+use super::processor_values::{annotation_nodes, constant_difference, names_match, parameter_difference, type_surplus, throws_differ, value_difference};
 use crate::engine::source::{SourceFile, named_children};
 use crate::java::types::classfile::{descriptor_method, descriptor_type};
 use crate::java::types::compiled::{ACC_PRIVATE, ACC_STATIC, CompiledClass};

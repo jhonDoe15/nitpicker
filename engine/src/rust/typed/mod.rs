@@ -99,7 +99,7 @@ pub fn in_test(file: &SourceFile, node: Node) -> bool {
 }
 
 pub fn module_at(file: &SourceFile, node: Node) -> String {
-    let mut inline: Vec<&str> = std::iter::successors(parent(node), |inner| parent(*inner))
+    let inline: Vec<&str> = std::iter::successors(parent(node), |inner| parent(*inner))
         .filter(|inner| inner.kind() == "mod_item")
         .filter_map(|inner| inner.child_by_field_name("name"))
         .map(|name| file.text_of(name))

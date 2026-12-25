@@ -7,6 +7,7 @@ from external_asserts.nullable import (
     nullable_index,
 )
 from external_asserts.sources import client_source, read_source, unwrapped
+from smells.leaving import always_leaves
 
 RULE = "assert-on-external-state"
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -82,7 +83,7 @@ def source_of(target, assertion, function, context, found):
     return None
 
 
-def has_guard(function, assertion, target):
+def has_guard(function, assertion, target, context):
     name = root_name(target, True)
     for node in own_nodes(function):
         if (
@@ -90,7 +91,7 @@ def has_guard(function, assertion, target):
             and node.lineno < assertion.lineno
             and name is not None
             and name in ast.unparse(node.test)
-            and isinstance(node.body[-1], (ast.Raise, ast.Return, ast.Continue))
+            and always_leaves(node.body, context)
         ):
             return True
     return False
@@ -104,7 +105,7 @@ def assertion_findings(context, function):
             continue
         target = unwrapped(asserted(node.test))
         source = source_of(target, node, function, context, found)
-        if source is not None and not has_guard(function, node, target):
+        if source is not None and not has_guard(function, node, target, context):
             subject = f"{ast.unparse(target)}|{source}"
             results.append(finding(context.path, RULE, subject, node))
     return results

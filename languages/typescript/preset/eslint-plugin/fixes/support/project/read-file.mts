@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { decodedText } from '../../../../../../../shared/source-text/encoding/marked-text.mts';
 
 type Unreadable = { readonly kind: 'unreadable' };
 export type FileText = { readonly kind: 'text'; readonly text: string } | Unreadable;
@@ -6,7 +7,7 @@ export type JsonText = { readonly kind: 'json'; readonly value: unknown } | Unre
 
 export function readFileText(file: string): FileText {
   try {
-    return { kind: 'text', text: readFileSync(file, 'utf8') };
+    return { kind: 'text', text: decodedText(readFileSync(file)) };
   } catch {
     return { kind: 'unreadable' };
   }
