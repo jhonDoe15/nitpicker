@@ -1,0 +1,126 @@
+== SQLite keeps the other writes
+## sqlx = { version = "0.8", features = ["sqlite", "runtime-tokio"] }
+pub async fn place(pool: &SqlitePool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+== MySQL keeps the other writes
+## sqlx = { version = "0.8", features = ["mysql", "runtime-tokio"] }
+pub async fn place(pool: &MySqlPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES (?)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES (?)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+== two databases are compiled in and the type is a name of the project
+## sqlx = { version = "0.8", features = ["postgres", "sqlite", "runtime-tokio"] }
+pub async fn place(pool: &Database, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+== two databases are compiled in and the type is SQLite
+## sqlx = { version = "0.8", features = ["postgres", "sqlite", "runtime-tokio"] }
+pub async fn place(pool: &SqlitePool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+== the database is chosen when the program runs
+## sqlx = { version = "0.8", features = ["any", "postgres", "runtime-tokio"] }
+pub async fn place(pool: &AnyPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+== the manifest names no database
+## sqlx = { version = "0.8", features = ["runtime-tokio"] }
+pub async fn place(pool: &Database, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+== a version that nobody has checked
+## sqlx = { version = "0.10", features = ["postgres", "runtime-tokio"] }
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+== any version may be used
+## sqlx = { version = "*", features = ["postgres", "runtime-tokio"] }
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+== a version that is only partly known
+## sqlx = { version = ">=0.8", features = ["postgres", "runtime-tokio"] }
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+== a copy from a repository has no known version
+## sqlx = { git = "https://example.com/sqlx", features = ["postgres", "runtime-tokio"] }
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+== SQLite in a package that uses PostgreSQL elsewhere
+## rusqlite = "0.32"
+## sqlx = { version = "0.8", features = ["postgres", "runtime-tokio"] }
+use rusqlite::Connection;
+pub fn load(conn: &mut Connection, events: &[Event]) -> rusqlite::Result<()> {
+    let tx = conn.transaction()?;
+    for event in events {
+        if let Err(error) = write_event(&tx, event) {
+            tracing::info!("not written: {error}");
+        }
+    }
+    tx.commit()
+}
+fn write_event(tx: &rusqlite::Transaction, event: &Event) -> rusqlite::Result<usize> {
+    tx.execute("INSERT INTO events VALUES (?1)", [event.id])
+}
+== a transaction that has nothing to do with a database
+pub async fn reword(workspace: &Workspace, names: &[String]) -> anyhow::Result<()> {
+    let mut tx = workspace.transaction().await?;
+    tx.insert("a").await?;
+    let _ = tx.insert("b").await;
+    tx.commit().await?;
+    Ok(())
+}
+== the lock file holds a version that nobody has checked
+## sqlx = { version = ">=0.8", features = ["postgres", "runtime-tokio"] }
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+@@ Cargo.lock
+[[package]]
+name = "sqlx"
+version = "0.10.2"
+== a feature of the crate adds SQLite
+## sqlx = { version = "0.8", features = ["postgres", "runtime-tokio"] }
+## [features]
+## sqlite = ["sqlx/sqlite"]
+pub async fn place(pool: &Database, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}

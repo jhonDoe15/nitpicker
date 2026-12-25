@@ -1,0 +1,26 @@
+{
+  "0d36e42f8e00": {
+    "verdict": "true",
+    "reason": "Registration calls the verification service, which joins the transaction, inside a try that goes on; a failed send lost the new user. The fix moved the call after the commit."
+  },
+  "0a2092c7ad1f": {
+    "verdict": "true",
+    "reason": "Pick generation runs in one transaction; a failed details upsert joins it, is caught and the app is excluded, so the commit of the picks fails."
+  },
+  "39e0f7e6b067": {
+    "verdict": "true",
+    "reason": "Two equal guesses race: the insert of a row with an identity id fails at once, the catch answers as if nothing happened and the commit fails. The fix removed the catch of a doomed transaction."
+  },
+  "c000bccf78a7": {
+    "verdict": "true",
+    "reason": "The distance lookup joins the transaction and can throw; the catch falls back to no distance, so the booking calculation is lost at the commit. The fix made the lookup keep the failure out of the transaction."
+  },
+  "3154d31eab6d": {
+    "verdict": "true",
+    "reason": "Completing the enrollment joins the transaction that saves the credential; a failure is logged as harmless, yet the credential is lost. The fix isolated the call."
+  },
+  "70c9a6527366": {
+    "verdict": "true",
+    "reason": "Revoking the enrollment joins the transaction that deletes the credential; a failure is logged and the delete is lost at the commit."
+  }
+}

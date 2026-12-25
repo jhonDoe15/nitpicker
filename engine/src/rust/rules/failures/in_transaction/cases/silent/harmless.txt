@@ -1,0 +1,216 @@
+== a savepoint around the statement
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let mut step = tx.begin().await?;
+    match sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *step).await {
+        Ok(_) => step.commit().await?,
+        Err(error) => {
+            tracing::warn!(%error, "no note");
+            step.rollback().await?;
+        }
+    }
+    tx.commit().await
+}
+== a savepoint that is dropped without a commit
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    {
+        let mut step = tx.begin().await?;
+        if sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *step).await.is_ok() {
+            step.commit().await?;
+        }
+    }
+    tx.commit().await
+}
+== a savepoint written in SQL
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    sqlx::query("SAVEPOINT note").execute(&mut *tx).await?;
+    if let Err(error) = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await {
+        tracing::warn!(%error, "no note");
+        sqlx::query("ROLLBACK TO SAVEPOINT note").execute(&mut *tx).await?;
+    }
+    tx.commit().await
+}
+== the helper has a savepoint of its own
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = note(&mut tx, id).await;
+    tx.commit().await
+}
+async fn note(tx: &mut Transaction<'_, Postgres>, id: i64) -> sqlx::Result<()> {
+    let mut step = tx.begin().await?;
+    sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *step).await?;
+    step.commit().await
+}
+== the next statement fails and is passed on, so nothing is lost in silence
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    tx.commit().await
+}
+== the next statement is in a helper and is passed on
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await;
+    finish(&mut tx, id).await?;
+    tx.commit().await
+}
+async fn finish(tx: &mut Transaction<'_, Postgres>, id: i64) -> sqlx::Result<()> {
+    sqlx::query("UPDATE orders SET done = true WHERE id = $1").bind(id).execute(&mut **tx).await?;
+    Ok(())
+}
+== the transaction holds nothing else that could be lost
+pub async fn seen(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    let _ = sqlx::query("UPDATE users SET seen = now() WHERE id = $1").bind(id).execute(&mut *tx).await;
+    tx.commit().await
+}
+== a transaction that only reads
+pub async fn sizes(pool: &PgPool) -> sqlx::Result<i64> {
+    let mut tx = pool.begin().await?;
+    if let Err(error) = sqlx::query("SET LOCAL work_mem = '64MB'").execute(&mut *tx).await {
+        tracing::debug!(%error, "the default is used");
+    }
+    let size = sqlx::query_scalar("SELECT count(*) FROM users").fetch_one(&mut *tx).await.unwrap_or(0);
+    tx.commit().await?;
+    Ok(size)
+}
+== the other write is in another branch
+pub async fn finish(pool: &PgPool, job: &Job, done: bool) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    if done {
+        sqlx::query("DELETE FROM jobs WHERE id = $1").bind(job.id).execute(&mut *tx).await?;
+    } else {
+        let _ = sqlx::query("UPDATE jobs SET retries = retries + 1 WHERE id = $1").bind(job.id).execute(&mut *tx).await;
+    }
+    tx.commit().await
+}
+== the transaction is always rolled back
+pub async fn check(pool: &PgPool, id: i64) -> sqlx::Result<bool> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let fits = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(&mut *tx).await.is_ok();
+    tx.rollback().await?;
+    Ok(fits)
+}
+== the dropped failure is of a statement outside the transaction
+pub async fn place(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = sqlx::query("INSERT INTO notes VALUES ($1)").bind(id).execute(pool).await;
+    tx.commit().await
+}
+== it runs after the commit
+pub async fn place(pool: &PgPool, conn: &mut PgConnection, id: i64) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    tx.commit().await?;
+    let _ = sqlx::query("NOTIFY orders").execute(&mut *conn).await;
+    Ok(())
+}
+== a failure that has nothing to do with the database
+pub async fn place(pool: &PgPool, mail: &Mailer, id: i64) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO orders VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    let _ = mail.send(id).await;
+    tx.commit().await?;
+    Ok(())
+}
+== the closure answers with the error
+## diesel = { version = "2.2", features = ["postgres"] }
+pub fn place(conn: &mut PgConnection, order: &NewOrder, note: &NewNote) -> QueryResult<()> {
+    conn.transaction(|conn| {
+        diesel::insert_into(orders::table).values(order).execute(conn)?;
+        diesel::insert_into(notes::table).values(note).execute(conn).map(|_| ())
+    })
+}
+== a test
+#[cfg(test)]
+mod tests {
+    async fn place(pool: &PgPool) -> sqlx::Result<()> {
+        let mut tx = pool.begin().await?;
+        sqlx::query("INSERT INTO orders VALUES (1)").execute(&mut *tx).await?;
+        let _ = sqlx::query("INSERT INTO notes VALUES (1)").execute(&mut *tx).await;
+        tx.commit().await
+    }
+}
+== a helper that stops the program itself has no failure to drop
+pub async fn copy_all(pool: &PgPool) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    copy(&mut tx, "INSERT INTO a SELECT * FROM old_a").await;
+    copy(&mut tx, "INSERT INTO b SELECT * FROM old_b").await;
+    tx.commit().await
+}
+async fn copy(tx: &mut Transaction<'_, Postgres>, sql: &str) {
+    sqlx::query(sql).execute(&mut **tx).await.unwrap();
+}
+== a nested closure is a savepoint in Diesel
+## diesel = { version = "2.2", features = ["postgres"] }
+pub fn place(conn: &mut PgConnection, order: &NewOrder, note: &NewNote) -> QueryResult<()> {
+    conn.transaction(|conn| {
+        diesel::insert_into(orders::table).values(order).execute(conn)?;
+        let noted = conn.transaction(|conn| diesel::insert_into(notes::table).values(note).execute(conn));
+        if let Err(error) = noted {
+            tracing::warn!(%error, "no note");
+        }
+        Ok(())
+    })
+}
+== a named savepoint of tokio-postgres
+## tokio-postgres = "0.7"
+pub async fn place(client: &mut tokio_postgres::Client, id: i64) -> Result<(), tokio_postgres::Error> {
+    let mut tx = client.transaction().await?;
+    tx.execute("INSERT INTO orders VALUES ($1)", &[&id]).await?;
+    let step = tx.savepoint("note").await?;
+    if step.execute("INSERT INTO notes VALUES ($1)", &[&id]).await.is_ok() {
+        step.commit().await?;
+    } else {
+        step.rollback().await?;
+    }
+    tx.commit().await
+}
+== SeaORM says that nothing was inserted
+## sea-orm = { version = "1.1", features = ["sqlx-postgres", "runtime-tokio-rustls"] }
+pub async fn import(db: &DatabaseConnection, rows: Vec<contract::ActiveModel>) -> Result<(), DbErr> {
+    let txn = db.begin().await?;
+    for row in rows {
+        let skip = OnConflict::column(contract::Column::Address).do_nothing().to_owned();
+        match contract::Entity::insert(row).on_conflict(skip).exec(&txn).await {
+            Ok(_) | Err(DbErr::RecordNotInserted) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    txn.commit().await
+}
+== the same helper is only lent a plain connection
+pub async fn rename(pool: &PgPool, id: i64) -> sqlx::Result<()> {
+    let mut conn = pool.acquire().await?;
+    sqlx::query("UPDATE teams SET name = 'x' WHERE id = $1").bind(id).execute(&mut *conn).await?;
+    record(&mut conn, id).await;
+    Ok(())
+}
+async fn record(conn: &mut PgConnection, id: i64) {
+    let _ = sqlx::query("INSERT INTO audit VALUES ($1)").bind(id).execute(&mut *conn).await;
+}
+== the inner result is a refusal and not a failure
+pub async fn save(pool: &PgPool, note: &Note) -> anyhow::Result<Vec<String>> {
+    let mut tx = pool.begin().await?;
+    let mut warnings = Vec::new();
+    sqlx::query("INSERT INTO notes VALUES ($1)").bind(note.id).execute(&mut *tx).await?;
+    if let Err(reason) = check_size(&mut tx, note).await? {
+        warnings.push(reason);
+    }
+    tx.commit().await?;
+    Ok(warnings)
+}
+async fn check_size(tx: &mut Transaction<'_, Postgres>, note: &Note) -> sqlx::Result<Result<(), String>> {
+    let used: i64 = sqlx::query_scalar("SELECT count(*) FROM notes").fetch_one(&mut **tx).await?;
+    Ok(if used > note.limit { Err("almost full".to_string()) } else { Ok(()) })
+}
