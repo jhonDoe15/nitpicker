@@ -1,7 +1,7 @@
 //! Error Prone checks written for the engine: same check name, line and column as Error Prone reports.
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::Up;
-use dispatch::{ANY, BINARY, CALL, CREATION, Dispatch, METHOD};
+use dispatch::{ANY, BINARY, CALL, CREATION, METHOD};
 mod capture;
 mod collection_types;
 mod incompatible_argument;
@@ -382,6 +382,7 @@ mod idents;
 mod idents_found;
 mod pattern_instanceof;
 mod nullness_declared;
+mod plan;
 mod nullness_placement;
 mod flogger_args;
 mod no_allocation;
@@ -594,7 +595,7 @@ impl<'a> Context<'a> {
         self.quiet_generated.as_ref().is_some_and(|errors| !errors.iter().any(|name| name == check))
     }
     fn skipped(&self, check: &str) -> bool {
-        self.test_only() && NOT_ON_TEST_ONLY.contains(&check)
+        skipped_on(self.test_only(), check)
     }
     /// Whether the node or a declaration around it carries `@SuppressWarnings` with the check's name or "all", or
     /// the check is quiet in generated code and the node is in some.
@@ -677,6 +678,10 @@ pub const DECLARATIONS: &[&str] = &[
     "constant_declaration", "local_variable_declaration", "formal_parameter", "spread_parameter", "enum_constant",
     "annotation_type_element_declaration", "catch_formal_parameter", "resource", "enhanced_for_statement", "record_pattern_component",
 ];
+
+fn skipped_on(test_only: bool, check: &str) -> bool {
+    test_only && NOT_ON_TEST_ONLY.contains(&check)
+}
 
 type Check = fn(&Context, Node);
 
@@ -1693,13 +1698,8 @@ impl ErrorProne {
         let resolver = &Resolver::exact(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());
         let context = Context::of(resolver, project, file, selected);
-        let wanted = |names: &[&str]| {
-            !names.iter().all(|name| context.skipped(name))
-                && (context.selected.is_some() || !names.iter().all(|name| ONLY_WHEN_SELECTED.contains(name)))
-                && context.selected.as_ref().is_none_or(|selected| names.iter().any(|name| selected.iter().any(|one| one == name)))
-        };
-        let checks: Vec<_> = CHECKS.iter().filter(|(names, ..)| wanted(names)).collect();
-        let dispatch = Dispatch::of(checks.iter().map(|(.., kinds)| *kinds));
+        let plan = plan::of(context.selected, context.test_only());
+        let (checks, dispatch) = (&plan.checks, &plan.dispatch);
         let mut spent = vec![0u128; checks.len()];
         walk(file.tree.root_node(), |node| {
             if node.is_named() {
@@ -1717,7 +1717,7 @@ impl ErrorProne {
         });
         flow_nullness::dump(&context, file.tree.root_node());
         let mut file_spent = Vec::new();
-        for (names, check) in FILE_CHECKS.iter().filter(|(names, _)| wanted(names)) {
+        for (names, check) in &plan.file_checks {
             let started = std::time::Instant::now();
             check(&context, file.tree.root_node());
             if profiling {
