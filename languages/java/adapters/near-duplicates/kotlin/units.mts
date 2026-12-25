@@ -89,11 +89,18 @@ function isType(node: Node): boolean {
   return node.type.endsWith('_type');
 }
 
+function parameterType(parameter: Node): string {
+  const type = codeChildren(parameter).find(isType);
+  return type === undefined
+    ? parameter.text.slice(parameter.text.indexOf(':') + 1).trim()
+    : textOf(type);
+}
+
 function parameterTypes(source: Node): string {
   const list = codeChildren(source).find((child) => child.type === 'function_value_parameters');
   return codeChildren(present(list))
     .filter((child) => child.type === 'parameter')
-    .map((parameter) => textOf(present(codeChildren(parameter).find(isType))))
+    .map(parameterType)
     .join(',');
 }
 
