@@ -308,6 +308,30 @@ describe('close mode', () => {
     ]);
   });
 
+  it('names every pull request still to reach main that an issue waits on', () => {
+    fixedOnMain([5]);
+    responses.set(merged, [
+      pullRequest(40, '', 'aaa', '2026-12-18'),
+      pullRequest(44, 'Fixes #5', 'ccc', '2026-12-19'),
+      pullRequest(45, 'Fixes #5', 'ddd', '2026-12-19'),
+    ]);
+    history.merges.set('ccc', []);
+    history.merges.set('ddd', []);
+    main(['close', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
+    expect(output[0]).toBe('#5: stays open for #44, #45, not on main yet\n');
+  });
+
+  it('closes through a merged pull request that did not go into integration', () => {
+    stillOpen([5]);
+    responses.set(comments(), commentsOn([5, comment(43)]));
+    responses.set(`GET ${base}/issues/43`, { number: 43, pull_request: {} });
+    const found = pullRequest(43, '', 'aaa', '2026-12-18');
+    responses.set(`GET ${base}/pulls/43`, found);
+    history.main.add('aaa');
+    main(['close', '--apply'], { GITHUB_REPOSITORY: repository }, streams);
+    expect(patches()).toEqual([`PATCH ${base}/issues/5`]);
+  });
+
   it.each([
     ['closed meanwhile', { state: 'closed', labels: [{ name: label }] }],
     ['no longer labelled', { state: 'open', labels: [] }],
@@ -390,6 +414,17 @@ describe('github paging', () => {
     responses.set(`${route}&since=t9999&per_page=100&page=1`, [comment(9999), comment(10_000)]);
     const found = github.commentsByIssue(client);
     expect([...found.values()].flat()).toHaveLength(10_001);
+  });
+
+  it('fails when a full window of comments shares one update time', () => {
+    const client = github.gitHub(repository);
+    const full = Array.from({ length: 100 }, (_, id) => ({ id, updated_at: 'same' }));
+    const route = `GET ${base}/issues/comments?sort=updated&direction=asc`;
+    for (const number of Array.from({ length: 100 }, (_, index) => index + 1)) {
+      responses.set(`${route}&per_page=100&page=${String(number)}`, full);
+      responses.set(`${route}&since=same&per_page=100&page=${String(number)}`, full);
+    }
+    expect(() => github.commentsByIssue(client)).toThrow('updated at same');
   });
 
   it('reads search pages until a short one', () => {

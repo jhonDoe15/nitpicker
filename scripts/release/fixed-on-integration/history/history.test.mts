@@ -39,6 +39,7 @@ beforeAll(() => {
     'rewritten',
   );
   commit('Squashed title (#1) (#8)');
+  commit('Follow-up to it (#8)');
   commits.main = commit('Merge pull request #9 from o/not-a-merge');
   git(origin, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   git(origin, 'checkout', '-q', '-b', 'topic');
