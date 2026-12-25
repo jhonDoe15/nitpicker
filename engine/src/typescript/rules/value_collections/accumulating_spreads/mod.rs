@@ -14,11 +14,13 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::fixes::loop_plan::{loop_plan, spread_write, Rewrite, Write};
 use crate::typescript::rules::collections::fixes::reduce::expression_text;
 use crate::typescript::rules::support::fixes::{Edit, Fixes, Suggestion};
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use loops::{inner, loop_sites, parenthesized};
 use messages::{in_domain, property_text, text_of, Kind};
 use oxc_semantic::SymbolId;
+use std::path::Path;
 use shapes::is_fixed_shape;
 
 const RULE: &str = "no-accumulating-spread";
@@ -68,7 +70,7 @@ fn reduce_kind(call: Node) -> Kind {
     }
 }
 
-fn reduce_report<'v>(scopes: &Scopes<'_, 'v>, text: &str, function: Node<'v>, name: Node<'v>, spread: Node<'v>) -> Option<Kind> {
+fn reduce_report<'v>(module: &Module<'_, '_, 'v>, text: &str, function: Node<'v>, name: Node<'v>, spread: Node<'v>) -> Option<Kind> {
     let parameters: Vec<Node> = function
         .nodes("params")
         .into_iter()
@@ -82,18 +84,18 @@ fn reduce_report<'v>(scopes: &Scopes<'_, 'v>, text: &str, function: Node<'v>, na
     }
     let inline = function.parent().filter(|call| is_reduce_call(*call) && call.nodes("arguments").first() == Some(&function));
     let inline = inline.filter(|_| !function.is("FunctionDeclaration"));
-    if inline.is_none() && !spread.parent().is_some_and(|container| adds_entry(scopes, text, container)) {
+    if inline.is_none() && !spread.parent().is_some_and(|container| adds_entry(module, text, container)) {
         return None;
     }
-    let call = inline.or_else(|| named_reduce_call(scopes, function))?;
-    (function.is("FunctionDeclaration") || !iterates_fixed_list(scopes, function)).then(|| reduce_kind(call))
+    let call = inline.or_else(|| named_reduce_call(module, function))?;
+    (function.is("FunctionDeclaration") || !iterates_fixed_list(module, function)).then(|| reduce_kind(call))
 }
 
-fn parameter_report<'v>(context: &Context, scopes: &Scopes<'_, 'v>, function: Node<'v>, name: Node<'v>, spread: Node<'v>) -> Option<Kind> {
-    reduce_report(scopes, context.file.text, function, name, spread).or_else(|| {
+fn parameter_report<'v>(context: &Context, module: &Module<'_, '_, 'v>, function: Node<'v>, name: Node<'v>, spread: Node<'v>) -> Option<Kind> {
+    reduce_report(module, context.file.text, function, name, spread).or_else(|| {
         let container = spread.parent()?;
         let kind = if container.is("ArrayExpression") { Kind::LoopArray } else { Kind::LoopObject };
-        (FUNCTIONS.contains(&function.kind()) && helped_copy(scopes, context.file.text, spread, function, name)).then_some(kind)
+        (FUNCTIONS.contains(&function.kind()) && helped_copy(module, context.file.text, spread, function, name)).then_some(kind)
     })
 }
 
@@ -103,23 +105,23 @@ struct Site {
     primary: Option<SymbolId>,
 }
 
-fn spread_kind<'v>(context: &Context, scopes: &Scopes<'_, 'v>, spread: Node<'v>) -> Option<Site> {
+fn spread_kind<'v>(context: &Context, module: &Module<'_, '_, 'v>, spread: Node<'v>) -> Option<Site> {
     let argument = spread.node("argument").filter(|argument| argument.is("Identifier"))?;
     if parenthesized(context, argument) || in_discriminant(argument) {
         return None;
     }
-    let symbol = scopes.referenced(argument)?;
-    let mut definitions = scopes.defs(symbol);
+    let symbol = module.referenced(argument)?;
+    let mut definitions = module.defs(symbol);
     definitions.sort_by_key(|definition| (definition.kind != DefKind::Parameter, definition.name.start()));
     let definition = definitions.first()?;
     match definition.kind {
-        DefKind::Parameter => parameter_report(context, scopes, definition.node, definition.name, spread).map(|kind| Site { kind, primary: None }),
+        DefKind::Parameter => parameter_report(context, module, definition.node, definition.name, spread).map(|kind| Site { kind, primary: None }),
         DefKind::Variable => {
             let declaration = definition.node.parent().filter(|declaration| declaration.text("kind").as_deref() == Some("let"))?;
-            let sites = loop_sites(context, scopes, symbol, declaration)?;
+            let sites = loop_sites(context, module, symbol, declaration)?;
             let target = definition.name.name().unwrap_or_default();
             let kept = repeated_region(spread, false).is_some_and(|region| keeps_snapshots(context.file.text, region, &target));
-            if kept || only_fixed_repeats(scopes, spread, definition.name) {
+            if kept || only_fixed_repeats(module, spread, definition.name) {
                 return None;
             }
             let kind = sites.iter().find(|(candidate, _)| *candidate == spread).map(|(_, kind)| *kind)?;
@@ -149,13 +151,14 @@ fn push_fix(context: &Context, scopes: &Scopes, symbol: SymbolId) -> Option<Vec<
 pub fn no_accumulating_spread(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let path = context.file.path.to_string();
+    let module = Module { scopes, path: Path::new(&path), imported: false };
     let mut found = Vec::new();
     for spread in view.nodes().filter(|node| node.is("SpreadElement")) {
-        if let Some(name) = grown_property(scopes, context.file.text, spread).filter(|_| !is_fixed_shape(spread)) {
+        if let Some(name) = grown_property(&module, context.file.text, spread).filter(|_| !is_fixed_shape(spread)) {
             found.push((spread.start(), spread.end(), property_text(&name), Fixes { fix: Vec::new(), suggest: Vec::new() }));
             continue;
         }
-        let Some(site) = spread_kind(context, scopes, spread) else { continue };
+        let Some(site) = spread_kind(context, &module, spread) else { continue };
         if !is_fixed_shape(spread) {
             let symbol = site.primary.filter(|_| site.kind == Kind::LoopArray && !in_domain(&path));
             let edits = symbol.and_then(|symbol| push_fix(context, scopes, symbol)).unwrap_or_default();

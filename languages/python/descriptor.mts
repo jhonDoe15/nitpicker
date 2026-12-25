@@ -19,6 +19,7 @@ import {
 } from './catalog/python-config.mts';
 import { PYTHON_CONVENTIONS } from './catalog/python-conventions.mts';
 import { detectSourceRoots, readFileEntries, requirementFiles } from './catalog/python-project.mts';
+import { pythonSpans } from './catalog/spans/python-spans.mts';
 import { selectedFixers } from './catalog/rules/selected-fixers.mts';
 
 const PYTHON_MARKERS = ['pyproject.toml', 'setup.py', 'setup.cfg'];
@@ -46,6 +47,7 @@ export const descriptor = {
   isTouchedRule: isPythonTouchedRule,
   conventions: (): readonly ConventionDefinition[] => PYTHON_CONVENTIONS,
   fixers: selectedFixers,
+  spanCommands: [{ extensions: ['.py'], read: pythonSpans }],
   layoutRoots,
   settings: {
     topLevelExceptionRules: PYTHON_TOP_LEVEL_EXCEPTION_RULES,

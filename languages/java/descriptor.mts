@@ -1,3 +1,4 @@
+import { treeSpans } from '../../core/tooling/tree-sitter/spans/tree-spans.mts';
 import type { ConventionDefinition } from '../../core/conventions/typed/convention-types.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import { isJavaTouchedRule } from './catalog/touched-rules.mts';
@@ -68,6 +69,7 @@ export const descriptor = {
       extensions: ['.java'],
       input: 'paths' as const,
     },
+    { extensions: ['.kt', '.kts'], read: treeSpans('kotlin') },
   ],
   conventions: (preset: string): readonly ConventionDefinition[] =>
     preset === KOTLIN ? [...JAVA_CONVENTIONS, ...KOTLIN_CONVENTIONS] : JAVA_CONVENTIONS,

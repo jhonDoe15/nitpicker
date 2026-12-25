@@ -818,7 +818,8 @@ pass the attributes along. Those are the attributes of a symbolic link itself, s
 
 Java `FilteredPositionalPairing` (main PMD ruleset, #2129, label bug) reports two lists read with
 one index of a counting `for` loop where one came from `stream().filter(...)` or had `removeIf` and
-the other was not filtered.
+the other was not filtered, or where one is filled by a loop over the other that skips some entries
+(#6619).
 
 Java `ReplacingCollectionMerge` (main PMD ruleset, #2209, label bug) reports `putAll` of the loop
 element (or of anything in a parallel stream callback), or an unguarded `put` of an entry value
@@ -874,7 +875,8 @@ kind is read from it.
 
 `nitpicker/no-filtered-positional-pairing` (production source, in `eslint-lint`) reports a list that
 is filtered and then paired by position (an index callback, a counted loop, `zip`) with a list that
-was not filtered the same way.
+was not filtered the same way, and a list filled by a loop over the other that skips some entries
+(#6619).
 
 `nitpicker/no-pair-generator-per-cell` (production source, in `eslint-lint`) reports a `for...of` that
 destructures each item of a generator function declared in the same file and indexes an array with the

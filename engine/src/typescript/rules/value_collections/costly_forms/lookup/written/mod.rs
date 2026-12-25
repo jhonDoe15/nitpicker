@@ -1,25 +1,24 @@
 //! `short-lists.mts`: a list written out in the file, or a few items cut from one.
-use super::super::runs::{eslint_references, method_call_on, number_value, returned_expression};
+mod growth;
+mod passed;
+mod stated;
+mod ways;
+
+use super::super::runs::{eslint_references, number_value, returned_expression};
+use growth::grows;
+use passed::is_passed_short;
 use super::read_only::{field_name_of, is_assignment_target};
 use crate::typescript::rules::repeated_runs::{called_member, member_name, some_node, unwrapped};
 use crate::typescript::rules::repeated_work::first_def;
 use crate::typescript::rules::security_values::variable_of;
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
 const FEW_ITEMS: f64 = 100.0;
-const GROWING: &[&str] = &["push", "splice", "unshift"];
 const KEEPING_LENGTH: &[&str] = &["entries", "filter", "map", "reverse", "toReversed", "toSorted"];
 const OBJECT_LISTS: &[&str] = &["entries", "keys", "values"];
-
-fn grows(node: Node) -> bool {
-    let Some(method) = method_call_on(node) else { return false };
-    if method.call.is_some() {
-        return method.name.as_deref().is_some_and(|name| GROWING.contains(&name));
-    }
-    method.member.is_some_and(is_assignment_target)
-}
 
 fn is_grown<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> bool {
     let Some(symbol) = variable_of(scopes, identifier) else { return false };
@@ -150,7 +149,7 @@ fn parts_of<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Option<Vec<Node<'v>>
 }
 
 /// `isShortList`.
-pub fn is_short_list<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
+pub fn is_short_list<'v>(module: &Module<'_, '_, 'v>, node: Node<'v>) -> bool {
     let mut queue = vec![node];
     let mut seen = HashSet::new();
     let mut next = 0;
@@ -158,8 +157,11 @@ pub fn is_short_list<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
         let value = unwrapped(queue[next]);
         next += 1;
         if seen.insert((value.start(), value.end())) {
-            let Some(parts) = parts_of(scopes, value) else { return false };
-            queue.extend(parts);
+            match parts_of(module, value) {
+                Some(parts) => queue.extend(parts),
+                None if !is_passed_short(*module, value) => return false,
+                None => {}
+            }
         }
     }
     true

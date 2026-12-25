@@ -13,6 +13,7 @@ use super::runs::eslint_references;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name, outer_of, unwrapped};
 use crate::typescript::rules::repeated_work::{first_def, text_of};
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use read_only::is_dedupe_comparison;
@@ -68,13 +69,13 @@ fn lookup_call<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> Option<(Node<'v>,
 }
 
 /// `keyedLookup`.
-pub fn keyed_lookup<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>) -> Option<Lookup> {
-    let (list, method, comparison) = lookup_call(scopes, call)?;
-    let source = source_of(scopes, text, list)?;
-    if !is_repeated(scopes, call, source.boundary)
-        || is_dedupe(scopes, text, call, list, &comparison.compared)
-        || moves_meanwhile(scopes, text, &Search { node: call, boundary: source.boundary, list, method: &method }, &comparison)
-        || (method == "filter" && !comparison.compared.iter().any(|compared| reads_element(scopes, *compared, call)))
+pub fn keyed_lookup<'v>(module: &Module<'_, '_, 'v>, text: &str, call: Node<'v>) -> Option<Lookup> {
+    let (list, method, comparison) = lookup_call(module, call)?;
+    let source = source_of(module, text, list)?;
+    if !is_repeated(module, call, source.boundary)
+        || is_dedupe(module, text, call, list, &comparison.compared)
+        || moves_meanwhile(module, text, &Search { node: call, boundary: source.boundary, list, method: &method }, &comparison)
+        || (method == "filter" && !comparison.compared.iter().any(|compared| reads_element(module, *compared, call)))
     {
         return None;
     }
