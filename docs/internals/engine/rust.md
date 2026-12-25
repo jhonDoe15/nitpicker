@@ -35,7 +35,8 @@ asks whether something limits the wait.
 - **What limits it** (`limits.rs`): a `timeout` method on the client, its builder, its request or its endpoint; a
   function such as `tokio::time::timeout` or `with_deadline` around the future; a `select!` or `race` with a sleep, also
   a pinned one made before it; a `Timeout` layer around a channel. Not a pool, lock, channel, socket or idle limit, nor `None`.
-- **Which value it is on** (`flow.rs`): the value is followed through `let` and assignments in its function. A limit
+- **Which value it is on** (`flow.rs`): the value is followed through `let` and assignments in its function, until it is
+  awaited, a `ureq` request is sent or `connect_lazy` is called: what comes after is the answer or the channel. A limit
   around an awaited value covers what comes after it, so it does not count for the request before. Backwards, what a
   limit covers is collected once for the file (`Covered`), through variables and through the `spawn`, `push` and `extend`
   calls that fill a collection. Of a `select!` only the futures of the branches are covered, not the code they run after.
