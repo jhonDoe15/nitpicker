@@ -166,6 +166,12 @@ describe('a call that lists the nested types of a class', () => {
   });
 });
 
+it('is not reported beside a class that nothing uses either', () => {
+  const files = { Report: 'class Report {\n  record Page(int at) {}\n}\n' };
+
+  expect(findingsOf(files, []).map(({ symbol }) => symbol)).toEqual(['shop.Report']);
+});
+
 it('never fails the run', () => {
   const files = { Report: 'class Report {\n  record Page(int at) {}\n}\n' };
   const found = findingsOf(files, [['shop.App', 'shop.Report']]);
@@ -175,12 +181,13 @@ it('never fails the run', () => {
   ]);
 });
 
-it('judges a nested type whose file is not among the project texts', () => {
+it('judges a nested type whose file is not among the project texts, which hold no code', () => {
   const root = projectWith({
     [`${SHOP}/Report.java`]: 'package shop;\nclass Report {\n  record Page(int at) {}\n}\n',
   });
   const projects = [module(root, '', { classes: ['shop.Report'], main: [], tests: [] })];
-  const build = { ...wholeBuild(root, readCompleteProjects(projects)), texts: () => [] };
+  const notes = { file: 'notes.xml', named: '<shop/>' };
+  const build = { ...wholeBuild(root, readCompleteProjects(projects)), texts: () => [notes] };
 
   expect(unnamedNested(nestedCandidates(build, build.declarations()), build)).toHaveLength(1);
 });

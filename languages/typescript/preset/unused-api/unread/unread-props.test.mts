@@ -51,7 +51,7 @@ describe('props that callers pass and the component never reads', () => {
   it('are left alone when another platform has its own variant of the module', () => {
     const variants = variantsOf({
       '/ui/Button.tsx': '',
-      '/ui/Button.ios.tsx': '',
+      '/ui/Button.ios.tsx': 'export {};',
       '/ui/Link.tsx': 'export { Button };',
     });
 

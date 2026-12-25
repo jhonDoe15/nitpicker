@@ -128,9 +128,6 @@ export function nestedCandidates(build: WholeBuild, outers: readonly Declaration
 
 export function unnamedNested(candidates: readonly Nested[], build: WholeBuild): Nested[] {
   const texts = build.texts();
-  if (candidates.length === 0) {
-    return [];
-  }
   const outersOf = reachedThrough(texts);
   const isReflected = reachedByReflection(texts);
   const putTogether = outersPutTogether(texts);
