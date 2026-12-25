@@ -23,6 +23,7 @@ const NOT_RECOVERY = new RegExp(
   'u',
 );
 const GETTER = /^get[A-Z]/u;
+const CONDITIONAL_THROW = /^(?:re)?[tT]hrowIf(?:[A-Z]|$)/u;
 const THROWS = /^(?:assertNever|unreachable|(?:re)?[tT]hrow(?:[A-Z]\w*)?)$/u;
 const ENDS: ReadonlySet<string> = new Set(['abort', 'destroy', 'terminate']);
 const SETTER = /^set[A-Z]/u;
@@ -142,14 +143,19 @@ export function recovers(
   return counts(sourceCode, call, returned, waited) && asksSource(sourceCode, call, waited);
 }
 
+function closesAnother(call: TSESTree.CallExpression, name: string): boolean {
+  const receiver = receiverName(call) ?? '';
+  return name === 'close' && call.arguments.length > 0 && !/^(?:[A-Z]|fs$)/u.test(receiver);
+}
+
 export function endsOrThrows(call: TSESTree.CallExpression): boolean {
   const name = lastName(call.callee) ?? '';
   const callee = unwrap(call.callee);
   const another =
     callee.type === AST_NODE_TYPES.MemberExpression &&
     callee.object.type !== AST_NODE_TYPES.ThisExpression;
-  const ends = ENDS.has(name) || (name === 'close' && call.arguments.length > 0);
-  return THROWS.test(name) || (another && ends);
+  const throws = THROWS.test(name) && !CONDITIONAL_THROW.test(name);
+  return throws || (another && (ENDS.has(name) || closesAnother(call, name)));
 }
 
 export function returnsSecondSource(

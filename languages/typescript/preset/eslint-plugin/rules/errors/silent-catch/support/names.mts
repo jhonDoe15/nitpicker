@@ -27,10 +27,27 @@ export function lastName(node: TSESTree.Node): string | undefined {
 
 const FAILING: ReadonlySet<string> = new Set(['fail', 'failed', 'failure', 'error', 'errored']);
 const DENYING: ReadonlySet<string> = new Set(['no', 'not', 'without']);
+const SETTING: ReadonlySet<string> = new Set([
+  'default',
+  'defaults',
+  'fallback',
+  'max',
+  'limit',
+  'ignore',
+  'ignored',
+]);
+
+function wordsOf(text: string): string[] {
+  return (text.match(WORD) ?? []).map((word) => word.toLowerCase());
+}
 
 export function saysFailure(text: string): boolean {
-  const words = (text.match(WORD) ?? []).map((word) => word.toLowerCase());
+  const words = wordsOf(text);
   return words.some((word) => FAILING.has(word)) && !words.some((word) => DENYING.has(word));
+}
+
+export function isFailureName(name: string): boolean {
+  return saysFailure(name) && !wordsOf(name).some((word) => SETTING.has(word));
 }
 
 export function namesLog(receiver: string): boolean {

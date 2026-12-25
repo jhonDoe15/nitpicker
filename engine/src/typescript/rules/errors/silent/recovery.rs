@@ -32,6 +32,8 @@ static GETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^get[A-Z]").expec
 static THROWS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:assertNever|unreachable|(?:re)?[tT]hrow(?:[A-Z]\w*)?)$").expect("throws"));
 const ENDS: [&str; 3] = ["abort", "destroy", "terminate"];
+static CONDITIONAL_THROW: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:re)?[tT]hrowIf(?:[A-Z]|$)").expect("conditional"));
 static SETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^set[A-Z]").expect("setter"));
 static TIMER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^set(?:Timeout|Immediate|Interval)$").expect("timer"));
 static FAILURES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)fail|reject|error|invalid|skip|problem").expect("list"));
@@ -72,7 +74,28 @@ pub fn only_parses_text(handler: Node) -> bool {
     parses && answers && statements.iter().all(|statement| only_parses(*statement))
 }
 
-pub fn retries_until_the_flag_flips(handler: Node) -> bool {
+fn shows_giving_up<'s>(logs: &Logs<'_, '_, 's>, header: Node<'s>, target: Node<'s>, value: bool) -> bool {
+    let flag = target.name();
+    let waits_for = |node: Node| {
+        let negated = node.parent().is_some_and(|parent| {
+            parent.is("UnaryExpression") && parent.text("operator").as_deref() == Some("!")
+        });
+        node.is("Identifier") && node.name() == flag && negated == value
+    };
+    let condition = unwrap(header);
+    let operand = match condition.text("operator").as_deref() {
+        Some("!") if condition.is("UnaryExpression") => condition.node("argument").map(unwrap),
+        _ => Some(condition),
+    };
+    if operand.is_some_and(waits_for) {
+        return true;
+    }
+    let (Some(round), Some(symbol)) = (header.parent(), logs.scopes.variable_named(target)) else { return false };
+    header.subtree().any(waits_for)
+        && logs.scopes.references(symbol).iter().any(|reference| reference.read && reference.identifier.start() > round.end())
+}
+
+pub fn retries_until_the_flag_flips<'s>(logs: &Logs<'_, '_, 's>, handler: Node<'s>) -> bool {
     let Some(attempt) = handler.parent() else { return false };
     let header = attempt.parent().and_then(|block| block.parent()).and_then(|round| match round.kind() {
         "WhileStatement" | "DoWhileStatement" | "ForStatement" => round.node("test"),
@@ -83,16 +106,11 @@ pub fn retries_until_the_flag_flips(handler: Node) -> bool {
     let (Some(header), Some(set)) = (header, set.filter(|set| set.text("operator").as_deref() == Some("="))) else {
         return false;
     };
-    let flag = set.node("left").filter(|left| left.is("Identifier")).and_then(|left| left.name());
+    let target = set.node("left").filter(|left| left.is("Identifier"));
     let value = set.node("right").map(|right| right.get("value"));
-    let (Some(flag), Some(Value::Bool(value))) = (flag, value) else { return false };
-    let flips = |node: Node| node.is("Identifier") && node.name().as_ref() == Some(&flag);
-    let negated = |node: Node| node.parent().is_some_and(|parent| {
-        parent.is("UnaryExpression") && parent.text("operator").as_deref() == Some("!")
-    });
-    let waits = std::iter::once(header).chain(header.subtree()).any(|node| flips(node) && negated(node) == value);
+    let (Some(target), Some(Value::Bool(value))) = (target, value) else { return false };
     let leaves = handler.subtree().any(|node| node.is("BreakStatement") || node.is("ReturnStatement"));
-    waits && !leaves
+    !leaves && shows_giving_up(logs, header, target, value)
 }
 
 fn recovers_by_name<'s>(logs: &Logs<'_, '_, 's>, call: Node<'s>) -> bool {
@@ -140,8 +158,15 @@ pub fn ends_or_throws(call: Node) -> bool {
     let Some(name) = callee_name(call) else { return false };
     let other = call.node("callee").map(unwrap).filter(|callee| callee.is("MemberExpression"));
     let another = other.and_then(|callee| callee.node("object")).is_some_and(|object| !object.is("ThisExpression"));
-    let ends = ENDS.contains(&name.as_str()) || (name == "close" && !call.nodes("arguments").is_empty());
-    THROWS.is_match(&name) || (another && ends)
+    let ends = ENDS.contains(&name.as_str()) || closes_another(call, &name);
+    let throws = THROWS.is_match(&name) && !CONDITIONAL_THROW.is_match(&name);
+    throws || (another && ends)
+}
+
+fn closes_another(call: Node, name: &str) -> bool {
+    let receiver = call.node("callee").map(unwrap).and_then(|callee| callee.node("object")).and_then(last_name);
+    let helper = receiver.is_some_and(|receiver| receiver == "fs" || receiver.starts_with(|letter: char| letter.is_ascii_uppercase()));
+    name == "close" && !call.nodes("arguments").is_empty() && !helper
 }
 
 pub fn returns_a_second_source<'s>(logs: &Logs<'_, '_, 's>, statement: Node<'s>, handler: Node<'s>) -> bool {

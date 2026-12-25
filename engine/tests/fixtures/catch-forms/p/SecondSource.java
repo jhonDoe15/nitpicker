@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 class SecondSource {
+    private static final int DEFAULT_ERROR_LIMIT = 10;
     private static final Logger LOG = LoggerFactory.getLogger(SecondSource.class);
     private final Store store = new Store();
     private final Socket socket = new Socket();
@@ -55,8 +56,24 @@ class SecondSource {
     void checksTheToken(String id) {
         try {
             store.load(id);
-        } catch (Exception e) {
+        } catch (Exception e) { // swallowed
             socket.throwIfCancelled();
+        }
+    }
+
+    int returnsADefaultNamedAfterErrors(String id) {
+        try {
+            return store.load(id).length();
+        } catch (Exception e) { // swallowed
+            return DEFAULT_ERROR_LIMIT;
+        }
+    }
+
+    void closesWithAHelper(String id) {
+        try {
+            store.load(id);
+        } catch (Exception e) { // swallowed
+            Sockets.close(socket);
         }
     }
 
@@ -154,6 +171,11 @@ class SecondSource {
 
         String getFallback() {
             return "none";
+        }
+    }
+
+    static class Sockets {
+        static void close(Socket socket) {
         }
     }
 

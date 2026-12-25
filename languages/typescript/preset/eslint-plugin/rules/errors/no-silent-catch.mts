@@ -181,7 +181,7 @@ export const rule: TSESLint.RuleModule<'silent'> = {
         const entry = open.pop();
         const used =
           onlyParsesText(node) ||
-          retriesUntilFlagFlips(node) ||
+          retriesUntilFlagFlips(sourceCode, node) ||
           isUsed(sourceCode, node, caughtReferences(sourceCode, node));
         if (isSilent(entry, used)) {
           context.report({ node, messageId: 'silent' });

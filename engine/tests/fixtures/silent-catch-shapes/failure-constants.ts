@@ -135,3 +135,30 @@ export function returnsAFieldOfAValue(id: string): unknown {
     return options.failure;
   }
 }
+
+export function returnsADefaultNamedAfterErrors(id: string): unknown {
+  try {
+    return run(id);
+  } catch (error) { // swallowed
+    logger.error(error);
+    return DEFAULT_ERROR_LIMIT;
+  }
+}
+
+export function returnsAnUpperBound(id: string): unknown {
+  try {
+    return run(id);
+  } catch (error) { // swallowed
+    logger.error(error);
+    return Settings.MAX_FAILED;
+  }
+}
+
+export function returnsAFallback(id: string): unknown {
+  try {
+    return run(id);
+  } catch (error) { // swallowed
+    logger.error(error);
+    return BYTES_FAILURE_FALLBACK;
+  }
+}

@@ -62,8 +62,9 @@ export function aborts(id: string): void {
 export function checksTheSignal(event: never): void {
   try {
     run('a');
-  } catch {
+  } catch (error) { // swallowed
     signal.throwIfAborted();
+    logger.error(error);
   }
 }
 
@@ -157,5 +158,26 @@ export async function returnsALocalSetLater(id: string): Promise<string | undefi
   } catch { // swallowed
     let order: string | undefined;
     return order;
+  }
+}
+
+declare const fs: { close(descriptor: number): void };
+declare const IO: { close(target: unknown): void };
+
+export function closesADescriptor(descriptor: number): void {
+  try {
+    run('a');
+  } catch (error) { // swallowed
+    logger.error(error);
+    fs.close(descriptor);
+  }
+}
+
+export function closesWithAHelper(): void {
+  try {
+    run('a');
+  } catch (error) { // swallowed
+    logger.error(error);
+    IO.close(socket);
   }
 }

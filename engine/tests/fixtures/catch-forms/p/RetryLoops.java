@@ -95,6 +95,32 @@ class RetryLoops {
         }
     }
 
+    void runsOutOfTries(String trigger) {
+        boolean done = false;
+        for (int attempt = 0; attempt < 3 && !done; attempt++) {
+            try {
+                store(trigger);
+                done = true;
+            } catch (IllegalStateException e) { // swallowed
+                LOG.warn("not stored", e);
+            }
+        }
+    }
+
+    boolean saysThatItRanOutOfTries(String trigger) {
+        boolean done = false;
+        int attempts = 0;
+        while (!done && attempts++ < 3) {
+            try {
+                store(trigger);
+                done = true;
+            } catch (IllegalStateException e) {
+                LOG.warn("not stored", e);
+            }
+        }
+        return done;
+    }
+
     private void store(String trigger) {
         if (trigger.isEmpty()) {
             throw new IllegalStateException();

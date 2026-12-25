@@ -11,16 +11,24 @@
   [not(CatchParameter//ClassType[pmd-java:typeIs('java.lang.InterruptedException')])]
   [not(empty(Block//(BreakStatement | ReturnStatement))
        and (let $catch := .,
-                $header := parent::TryStatement/parent::Block
-                  /parent::*[self::WhileStatement or self::ForStatement or self::DoStatement]/*[not(self::Block)],
+                $loop := parent::TryStatement/parent::Block
+                  /parent::*[self::WhileStatement or self::ForStatement or self::DoStatement],
+                $header := $loop/*[not(self::Block)],
                 $last := parent::TryStatement/Block/*[last()]/self::ExpressionStatement/AssignmentExpression[@Operator = '=']
             return some $flag in $last/*[1][self::VariableAccess] satisfies
-              empty($catch/Block//AssignmentExpression/*[1][self::VariableAccess][@Name = $flag/@Name])
-              and (exists($last/*[2][self::BooleanLiteral[@True = true()]])
-                   and exists($header/descendant-or-self::UnaryExpression[@Operator = '!']/VariableAccess[@Name = $flag/@Name])
-                   or exists($last/*[2][self::BooleanLiteral[@True = false()]])
-                   and exists($header/descendant-or-self::VariableAccess[@Name = $flag/@Name]
-                                [empty(parent::UnaryExpression[@Operator = '!'])]))))]
+              (let $sets := $flag/@Name,
+                   $later := $loop/ancestor-or-self::*[ancestor::Block]/following-sibling::*/descendant-or-self::VariableAccess
+                               [@Name = $sets][not(parent::AssignmentExpression and empty(preceding-sibling::*))]
+               return empty($catch/Block//AssignmentExpression/*[1][self::VariableAccess][@Name = $sets])
+                 and (exists($last/*[2][self::BooleanLiteral[@True = true()]])
+                      and (exists($header[self::UnaryExpression[@Operator = '!']/VariableAccess[@Name = $sets]])
+                           or exists($later)
+                              and exists($header/descendant-or-self::UnaryExpression[@Operator = '!']/VariableAccess[@Name = $sets]))
+                      or exists($last/*[2][self::BooleanLiteral[@True = false()]])
+                      and (exists($header[self::VariableAccess[@Name = $sets]])
+                           or exists($later)
+                              and exists($header/descendant-or-self::VariableAccess[@Name = $sets]
+                                           [empty(parent::UnaryExpression[@Operator = '!'])]))))))]
   [not(parent::TryStatement
          [parent::Block/parent::*[self::WhileStatement or self::ForStatement or self::DoStatement
                                   or self::ForeachStatement]]
@@ -350,7 +358,8 @@
            /*[2][self::MethodCall][$source(.)])
      and empty(Block//ReturnStatement[ancestor::CatchClause[1] is $catch]/(FieldAccess | VariableAccess)
            [matches(@Name, '^([A-Z0-9]+_)*(FAIL|FAILED|FAILURE|ERROR|ERRORED)(_[A-Z0-9]+)*$')]
-           [not(matches(@Name, '(^|_)(NO|NOT|WITHOUT)_'))])
+           [not(matches(@Name, '(^|_)(NO|NOT|WITHOUT)_'))]
+           [not(matches(@Name, '(^|_)(DEFAULTS?|FALLBACK|MAX|LIMIT|IGNORED?)(_|$)'))])
      and empty(Block//ReturnStatement[ancestor::CatchClause[1] is $catch]/StringLiteral
            [matches(@Image, '(^|[^a-z])(fail|failed|failure|error|errored)($|[^a-z])', 'i')]
            [not(matches(@Image, '(^|[^a-z])(no|not|without)($|[^a-z])', 'i'))])
@@ -359,9 +368,11 @@
              [not(*[1][self::VariableAccess][@Name = $caught])][not($sink(.))][$source(.)]]/VariableId/@Name])
      and empty(Block//MethodCall[ancestor::CatchClause[1] is $catch]
            [matches(@MethodName, '^(unreachable|(re)?[tT]hrow([A-Z][A-Za-z0-9_]*)?)$')
+              and not(matches(@MethodName, '^(re)?[tT]hrowIf([A-Z]|$)'))
             or exists(*[1][not(self::ArgumentList or self::ThisExpression)])
                and (@MethodName = ('abort', 'destroy', 'destroyForcibly', 'terminate')
-                    or @MethodName = 'close' and ArgumentList/@Size > 0)])
+                    or @MethodName = 'close' and ArgumentList/@Size > 0
+                       and empty(*[1][self::TypeExpression or self::AmbiguousName[matches(@Name, '^[A-Z]')]]))])
      and empty(Block//ClassType[@SimpleName = 'ResponseEntity'])
      and empty(Block//AmbiguousName[@Name = 'ResponseEntity'])
      and empty(Block//VariableAccess[@Name = $tainted]

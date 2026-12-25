@@ -101,3 +101,28 @@ export async function setsTheFlagFromACall(key: string): Promise<void> {
 }
 
 declare function isStored(key: string): boolean;
+
+export async function runsOutOfTries(key: string): Promise<void> {
+  let done = false;
+  for (let attempt = 0; attempt < 3 && !done; attempt++) {
+    try {
+      await store(key);
+      done = true;
+    } catch (error) { // swallowed
+      logger.warn('not stored', error);
+    }
+  }
+}
+
+export async function saysThatItRanOutOfTries(key: string): Promise<boolean> {
+  let done = false;
+  for (let attempt = 0; attempt < 3 && !done; attempt++) {
+    try {
+      await store(key);
+      done = true;
+    } catch (error) {
+      logger.warn('not stored', error);
+    }
+  }
+  return done;
+}
