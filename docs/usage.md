@@ -3652,8 +3652,8 @@ new and touched code must comply.
   `declare global` augmentations and global declaration files without imports or exports); no
   `enum` or `namespace`; classes only as `Error` subclasses; named functions use the `function`
   keyword (arrow functions only as callbacks); named exports only (config files and
-  `declare module` blocks may default-export); early returns, no `else` after
-  `return`, no nested ternaries; `switch` over a union handles every case; no `as` (except
+  `declare module` blocks may default-export); early returns, no `else` after a
+  branch that always leaves (report-only after `throw`, `continue` and `break`), no nested ternaries; `switch` over a union handles every case; no `as` (except
   `as const`), `any`, non-null `!`, `<Type>value`, or `null` (except strict comparison and
   as an object field or array element in the data passed to `JSON.stringify`, or its replacer); no comments except doc comments on exported API, no inline lint disables, no `@ts-ignore`,
   `@ts-expect-error` or `@ts-nocheck`; `for...of` is the only loop (no `for(;;)`, `for...in`,

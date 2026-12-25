@@ -15,6 +15,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use tree_sitter::Node;
 
+mod callbacks;
 mod spelling;
 
 use spelling::{Arrays, Variables, declared, named_parts, print_type};
@@ -217,9 +218,10 @@ fn describe_file(file: &SourceFile, root: Node) -> Value {
 
 // ---- the metrics of one body ----
 
-#[derive(Default)]
-struct Body {
+struct Body<'f> {
+    file: &'f SourceFile,
     statements: u64,
+    own_nesting: u64,
     max_nesting: u64,
 }
 
@@ -285,20 +287,30 @@ fn is_unit_boundary(node: Node) -> bool {
     is_class_like(node) || matches!(node.kind(), "lambda_expression" | "class_body")
 }
 
-impl Body {
+impl<'f> Body<'f> {
+    fn new(file: &'f SourceFile, statements: u64) -> Self {
+        Body { file, statements, own_nesting: 0, max_nesting: 0 }
+    }
+
     fn walk(&mut self, node: Node, depth: u64) {
         if is_unit_boundary(node) {
             return;
         }
         self.statements += statements_of(node);
         let next = if is_control(node) { depth + 1 } else { depth };
+        self.own_nesting = self.own_nesting.max(next);
         self.max_nesting = self.max_nesting.max(next);
+        for own in callbacks::list_callbacks(self.file, node).into_iter().map(|lambda| joined_nesting(self.file, lambda)) {
+            if own > 0 {
+                self.max_nesting = self.max_nesting.max(next + 1 + own);
+            }
+        }
         match node.kind() {
             // An `else if` continues the chain of its `if` and opens no level of its own.
             "if_statement" => {
                 let mut current = node;
                 loop {
-                    self.each(current.child_by_field_name("condition"), next);
+                    self.each(current.child_by_field_name("condition"), next - 1);
                     self.each(current.child_by_field_name("consequence"), next);
                     match current.child_by_field_name("alternative") {
                         Some(other) if other.kind() == "if_statement" => {
@@ -314,21 +326,35 @@ impl Body {
             }
             // A `for` header's initializers and updates, a `catch` parameter and a `try` resource are not statements of the body.
             "for_statement" => {
-                self.each(node.child_by_field_name("condition"), next);
+                self.read_aside(node.child_by_field_name("init"), next - 1);
+                self.read_aside(node.child_by_field_name("update"), next - 1);
+                self.each(node.child_by_field_name("condition"), next - 1);
                 self.each(node.child_by_field_name("body"), next);
             }
             "catch_clause" => self.each(node.child_by_field_name("body"), next),
             "try_with_resources_statement" => {
-                for part in children(node).into_iter().filter(|part| part.kind() != "resource_specification") {
-                    self.walk(part, next);
+                for part in children(node) {
+                    if part.kind() == "resource_specification" {
+                        self.read_aside(Some(part), next);
+                    } else {
+                        self.walk(part, next);
+                    }
                 }
             }
             _ => {
+                let header = is_control(node).then(|| node.child_by_field_name("condition").or_else(|| node.child_by_field_name("value"))).flatten();
                 for part in children(node) {
-                    self.walk(part, next);
+                    self.walk(part, if Some(part) == header { next - 1 } else { next });
                 }
             }
         }
+    }
+
+    /// Read for its list callbacks only: what stands here is not a statement of the body.
+    fn read_aside(&mut self, node: Option<Node>, depth: u64) {
+        let statements = self.statements;
+        self.each(node, depth);
+        self.statements = statements;
     }
 
     fn each(&mut self, node: Option<Node>, depth: u64) {
@@ -336,6 +362,14 @@ impl Body {
             self.walk(node, depth);
         }
     }
+}
+
+/// What a list callback adds below where it stands: nothing when its own statements are over the limit, since it
+/// then keeps its own finding.
+fn joined_nesting(file: &SourceFile, lambda: Node) -> u64 {
+    let mut body = Body::new(file, 0);
+    body.each(lambda.child_by_field_name("body"), 0);
+    if body.own_nesting > u64::from(crate::engine::CONTROL_NESTING_LIMIT) { 0 } else { body.max_nesting }
 }
 
 /// `default`, or `case null, default`: the grammar reads the second `default` as a name.
@@ -418,14 +452,14 @@ impl Complexity<'_> {
 struct Metrics<'f> {
     name: String,
     signature: String,
-    body: Body,
+    body: Body<'f>,
     complexity: Complexity<'f>,
     parameters: usize,
     extra: Vec<(&'static str, Value)>,
 }
 
-fn measure<'f>(file: &'f SourceFile, body: Node, statements: u64) -> (Body, Complexity<'f>) {
-    let mut counted = Body { statements, max_nesting: 0 };
+fn measure<'f>(file: &'f SourceFile, body: Node, statements: u64) -> (Body<'f>, Complexity<'f>) {
+    let mut counted = Body::new(file, statements);
     counted.walk(body, 0);
     let mut complexity = Complexity { file, branches: 0 };
     complexity.walk(body);
@@ -563,7 +597,7 @@ impl<'a, 't> Collector<'a, 't> {
     }
 
     fn report(&mut self, node: Node<'t>, body: Option<Node<'t>>, owner: &str, name: &str, own: &[(String, Option<Node<'t>>)]) {
-        let nothing = || (Body::default(), Complexity { file: self.file, branches: 0 });
+        let nothing = || (Body::new(self.file, 0), Complexity { file: self.file, branches: 0 });
         let (counted, complexity) = body.map_or_else(nothing, |body| measure(self.file, body, 0));
         let mut variables: Variables = HashMap::new();
         for (scope_name, bound) in self.scopes.iter().flatten().chain(own.iter()) {
@@ -611,7 +645,7 @@ impl<'a, 't> Collector<'a, 't> {
             self.lambda_unit(lambda, owner, &scope);
             return;
         }
-        let mut counted = Body { statements: 1, max_nesting: 0 };
+        let mut counted = Body::new(self.file, 1);
         let mut complexity = Complexity { file: self.file, branches: 0 };
         for part in &initializer {
             counted.walk(*part, 0);
@@ -655,7 +689,11 @@ impl<'a, 't> Collector<'a, 't> {
 
     fn lambda_unit(&mut self, lambda: Node<'t>, owner: &str, scope: &str) {
         let body = lambda.child_by_field_name("body").expect("lambda body");
-        let (counted, complexity) = measure(self.file, body, u64::from(body.kind() != "block"));
+        let (mut counted, complexity) = measure(self.file, body, u64::from(body.kind() != "block"));
+        // Every lambda stands in a method or an initializer, which judges a list callback with itself.
+        if counted.own_nesting <= u64::from(crate::engine::CONTROL_NESTING_LIMIT) && callbacks::is_list_callback(self.file, lambda) {
+            counted.max_nesting = counted.own_nesting;
+        }
         let metrics = Metrics {
             name: scope.to_string(),
             signature: scope.to_string(),

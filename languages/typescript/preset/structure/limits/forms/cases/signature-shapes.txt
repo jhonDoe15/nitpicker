@@ -1,0 +1,83 @@
+## express-namespace.ts
+import express from 'express';
+
+export function handle(a: unknown, b: unknown, c: unknown, next: express.NextFunction) {
+  next();
+}
+## express-star.ts
+import * as server from 'express';
+
+export function handle(a: unknown, b: unknown, c: unknown, next: server.NextFunction) {
+  next();
+}
+## express-named.ts
+import express, { Router, NextFunction as Next } from 'express';
+
+export function handle(a: unknown, b: unknown, c: unknown, next: Next) {
+  next();
+}
+## next-of-another-library.ts
+import other from 'other-kit';
+import 'express';
+
+export function handle(a: unknown, b: unknown, c: unknown, next: other.NextFunction) { // reported 4
+  next();
+}
+## next-that-is-a-keyword-type.ts
+export function handle(a: unknown, b: unknown, c: unknown, next: string) { // reported 4
+  return next;
+}
+## local-constructor-type.ts
+export const make: new (a: string, b: string, c: string, d: string) => object = function (a, b, c, d) { // reported 4
+  return { a, b, c, d };
+};
+## local-parenthesized-type.ts
+export const join: ((a: string, b: string, c: string, d: string) => string) = (a, b, c, d) => a + b + c + d; // reported 4
+## local-union-type.ts
+type Join = (a: string, b: string, c: string, d: string) => string;
+
+export const join: Join | undefined = (a, b, c, d) => a + b + c + d; // reported 4
+## local-literal-type.ts
+export const join: { (a: string, b: string, c: string, d: string): string } = (a, b, c, d) => a + b + c + d; // reported 4
+## checked-against-a-library-type.ts
+import type { Join } from 'join-kit';
+
+export const join = ((a, b, c, d) => a + b + c + d) satisfies Join;
+export const also = ((a, b, c, d) => a + b + c + d)! as Join;
+## given-to-new.ts
+export const made = new Widget((a, b, c, d) => a + b + c + d);
+## called-at-once.ts
+export const sum = ((a, b, c, d) => a + b + c + d)(1, 2, 3, 4); // reported 4
+## returned.ts
+export function make() {
+  return (a, b, c, d) => a + b + c + d; // reported 4
+}
+## library-type-with-written-parameters.ts
+import type { Join } from 'join-kit';
+
+export const join: Join = (a: string, b: string, c: string, d: string) => a + b + c + d;
+## given-inside-a-fragment.tsx
+export const Names = () => <>{(a, b, c, d) => a + b + c + d}</>;
+## variable-without-a-type.ts
+export const create = (name, size, colour, open) => name; // reported 4
+## property-without-a-type.ts
+export class Maker {
+  create = (name, size, colour, open) => name; // reported 4
+}
+## variable-checked-with-satisfies.ts
+import type { Handler } from 'library';
+export const create = ((name, size, colour, open) => name) satisfies Handler;
+## default-export-checked-with-satisfies.ts
+import type { ErrorRequestHandler } from 'express';
+export default ((error, request, response, next) => { next(error); }) satisfies ErrorRequestHandler;
+## callback-in-an-array-argument.ts
+register([(a, b, c, d) => a]);
+## callback-in-an-array-given-to-new.ts
+new Pipeline([(a, b, c, d) => a]);
+## array-of-callbacks-that-is-kept.ts
+export const steps = [(a, b, c, d) => a]; // reported 4
+## default-export-cast.ts
+import type { ErrorRequestHandler } from 'express';
+export default ((error, request, response, next) => { next(error); }) as ErrorRequestHandler;
+## default-export-without-a-type.ts
+export default (name, size, colour, open) => name; // reported 4

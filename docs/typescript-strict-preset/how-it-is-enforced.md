@@ -119,6 +119,27 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   and coverage rules take an optional `function` (required for `changed-branch-coverage`) that limits the entry to one
   function. The message of each finding prints the entry. See [Exceptions for rules nitpicker
   adds](../usage.md#exceptions-for-rules-nitpicker-adds).
+- `function-parameters-limit` leaves alone a parameter list that somebody else's type fixes. In a TypeScript file this
+  covers an arrow function, function expression or object method given to a call (directly or in an array argument) or
+  to a JSX prop, held by an object, or in a default export checked with `satisfies` or a cast. One assigned to a
+  variable or class property is covered only when the assignment has an annotation, `satisfies` or a cast. It is then
+  not counted when none of its parameters has a type, a default or `...`, or when the variable or property is annotated
+  with a named type (`: ErrorRequestHandler`). An annotation written out in place, or naming a type alias or interface
+  of the same file, is still counted, since it can be changed there. A four-parameter function ending in Express's
+  `NextFunction` is an error handler and is not counted. In a JavaScript file only the four-parameter callbacks of
+  `reduce` and `reduceRight` are left alone.
+- `function-control-nesting-limit` counts a function written in place as the argument of a list call (`forEach`,
+  `map`, `flatMap`, `filter`, `some`, `every`, `find`, `findIndex`, `findLast`, `findLastIndex`, `reduce`,
+  `reduceRight`) as one level, like the loop it replaces, when it holds a control statement. The finding is on the
+  function around it. A callback whose own statements are over the limit keeps its own finding and is left out of that
+  function. In Java the calls are `forEach`, `forEachOrdered`, `map`, `mapToInt`, `mapToLong`, `mapToDouble`,
+  `mapToObj`, `flatMap`, `filter`, `peek`, `anyMatch`, `allMatch`, `noneMatch`, `removeIf`, `replaceAll`, `ifPresent`
+  and `ifPresentOrElse`. Callbacks of other calls, functions stored in a variable first and anonymous classes start
+  again at zero. A callback written in a condition, a loop header or a `switch` subject counts from the depth of that
+  statement.
+- The `else` after a branch that always leaves is reported on the first `else` of an `if` chain only, and not when the
+  `else` block declares a name (`let`, `const`, a class, a function, a type, an interface or an enum). After `return`
+  it fails the run; after `throw`, `continue` or `break` it is report-only.
 - `folder-depth-limit`: code may sit at most one folder below `features/<feature>/<layer>/` (a file in
   `domain/orders/x.ts` is fine, one in `domain/orders/rules/x.ts` is not), so nesting cannot dodge
   the 6-files-per-folder limit. `thresholds.folderDepth` changes the one folder. `__tests__` and `__mocks__` folders do not
