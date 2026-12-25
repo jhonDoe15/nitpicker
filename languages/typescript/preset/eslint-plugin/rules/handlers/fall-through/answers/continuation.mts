@@ -2,13 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isLoop } from '../../../decided/statement-flow.mts';
 import { ancestorsOf, isIdentifierNamed, nameOf } from '../../../typed/node-views.mts';
 import { enclosingFunction, type FunctionNode } from '../../../typed/syntax-views.mts';
-import {
-  enclosingStatement,
-  namedMember,
-  parameterOf,
-  subtree,
-  type File,
-} from '../file-view.mts';
+import { enclosingStatement, namedMember, parameterOf, subtree, type File } from '../file-view.mts';
 import { isError, isPlain } from './errors.mts';
 import type { Weight } from './response.mts';
 
