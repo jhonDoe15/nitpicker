@@ -25,9 +25,6 @@ impl Reads {
     pub fn reads_all(&self) -> bool {
         self.all
     }
-    pub fn names(&self, name: &str) -> bool {
-        self.names.contains(name)
-    }
     pub fn include(&mut self, other: Reads) {
         self.names.extend(other.names);
     }
