@@ -1,5 +1,10 @@
 import { textsOf } from '../../../shared/values/readers.mts';
-import { SCHEMA_KEY, THRESHOLD_KEYS, TYPESCRIPT_ONLY_KEYS } from '../../../shared/config.mts';
+import {
+  SCHEMA_KEY,
+  THRESHOLD_KEYS,
+  TYPESCRIPT_ONLY_KEYS,
+  THRESHOLD_PRESETS,
+} from '../../../shared/config.mts';
 import { factRuleSettings } from '../../../shared/project-rules/fact-rules.mts';
 import { conventionDefinitions } from '../../conventions/definitions.mts';
 import { KEYS, NITPICKER_RULES, SUPPORTED_PRESETS } from '../validate.mts';
@@ -33,7 +38,7 @@ import {
 
 const PYTHON = 'python';
 const TYPESCRIPT = 'typescript';
-import { THRESHOLD_PRESETS, type SchemaTable } from '../views/schema-views.mts';
+import type { SchemaTable } from '../views/schema-views.mts';
 import { keysByTool, tools, toolsByPreset } from './tools-schema.mts';
 import { toolSettingKeysOf } from '../tool-settings.mts';
 import { required } from '../../../shared/values/required.mts';

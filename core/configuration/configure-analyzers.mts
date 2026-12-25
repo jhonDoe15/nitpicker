@@ -4,7 +4,6 @@ import { configError } from '../../shared/config.mts';
 import { applyDisable } from './config.mts';
 import { CUSTOM_RULES_ANALYZER, RULE_PRESETS } from '../../shared/custom-rules/settings.mts';
 import {
-  applyAnalyzerTimeouts,
   applyCompilerVersion,
   applyCustomRules,
   applyLayout,
@@ -12,6 +11,7 @@ import {
   applyTestRunner,
   applyThresholds,
 } from './views/analyzer-views.mts';
+import { applyAnalyzerTimeouts } from '../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { languageEntry } from '../languages/language-table.mts';
 import { fieldOf, objectOf, textOf } from '../../shared/values/readers.mts';
 import type { Analyzer, ProfiledAnalyzer } from '../../shared/values/analyzers.mts';

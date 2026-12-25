@@ -13,9 +13,6 @@ type ScopedFiles = {
   readonly digest: string;
 };
 
-const matcherOf: (glob: string) => { readonly test: (file: string) => boolean } = globMatcher;
-const textOrder: (left: string, right: string) => number = byText;
-
 const FILE_LOCAL_ANALYZERS = new Set([
   'prettier-format',
   'eslint-errors',
@@ -55,7 +52,7 @@ function scopedInvocation(
   invocation: Invocation,
   { projectRoot, paths }: { readonly projectRoot: string; readonly paths: readonly string[] },
 ): Invocation {
-  const matchers = patternsOf(invocation.args).map((pattern) => matcherOf(pattern));
+  const matchers = patternsOf(invocation.args).map((pattern) => globMatcher(pattern));
   const files = paths.filter(
     (file) => matchers.some((matcher) => matcher.test(file)) && existsInside(projectRoot, file),
   );
@@ -118,7 +115,7 @@ export function scopeToTouchedFiles(
   analyzers: readonly unknown[],
   touchedPaths: Iterable<string>,
 ): unknown[] {
-  const paths = [...touchedPaths].sort(textOrder);
+  const paths = [...touchedPaths].sort(byText);
   const digest = createHash('sha256').update(JSON.stringify(paths)).digest('hex');
   return analyzers.map((analyzer) =>
     isFileLocal(analyzer) ? scopedAnalyzer(analyzer, { paths, digest }) : analyzer,

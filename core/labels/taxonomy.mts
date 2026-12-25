@@ -25,9 +25,6 @@ const FRAMEWORKS: readonly string[] = FRAMEWORK_LABELS.map(([label]) => label);
 
 export const LABELS: readonly string[] = [...KINDS, ...FRAMEWORKS];
 
-const suggestion: (argument: string, candidates: readonly string[], quote: string) => string =
-  didYouMean;
-
 export type LabelFilter = {
   readonly kinds: readonly string[];
   readonly frameworks: readonly string[];
@@ -50,7 +47,7 @@ export function labelFilter(labels: readonly string[]): LabelFilter | undefined 
   const unknown = labels.filter((label) => !isLabel(label));
   if (unknown.length > 0) {
     const [first = ''] = unknown;
-    const hint = suggestion(first, LABELS, '') || prefixHint(first);
+    const hint = didYouMean(first, LABELS, '') || prefixHint(first);
     throw new Error(
       `Unknown --label: ${unknown.join(', ')}${hint === '' ? '.' : hint} Known labels: ${LABELS.join(', ')}.`,
     );

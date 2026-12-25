@@ -3,8 +3,6 @@ import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { metricSuffix } from './metric-values.mts';
 import { inPriorityOrder } from '../format/rule-groups/finding-order.mts';
 
-const suffixOf: (finding: ReportEntry) => string = metricSuffix;
-
 export type FindingSection = readonly [heading: string, findings: readonly ReportEntry[]];
 
 export function findingSectionLines(heading: string, findings: readonly ReportEntry[]): string[] {
@@ -18,7 +16,7 @@ export function findingSectionLines(heading: string, findings: readonly ReportEn
       const location =
         finding['location'] === undefined ? '' : `:${textOf(fieldOf(finding['location'], 'line'))}`;
       const rule = `${textOf(finding.tool)}/${textOf(finding.rule)}`;
-      return `${rule} ${textOf(finding.path)}${location} ${textOf(finding.message)}${suffixOf(finding)}`;
+      return `${rule} ${textOf(finding.path)}${location} ${textOf(finding.message)}${metricSuffix(finding)}`;
     }),
   ];
 }

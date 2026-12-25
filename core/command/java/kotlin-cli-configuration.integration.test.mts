@@ -3,11 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
 import { JAVA_TOOLS } from '../../../languages/java/catalog/gradle-presets.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
-import {
-  exceptionHint,
-  kotlinConfig,
-  useGradleFixtures,
-} from './test-support/java-cli-harness.mts';
+import { kotlinConfig, useGradleFixtures } from './test-support/java-cli-harness.mts';
+import { exceptionHint } from '../../../shared/rules/exceptions.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
 

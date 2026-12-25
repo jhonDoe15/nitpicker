@@ -49,13 +49,6 @@ type ViolationSummary = {
   readonly snapshot: boolean;
 };
 
-const oneLine: (value: unknown) => string = singleLine;
-const quickLinesOf: (summary: unknown) => readonly string[] = quickLines;
-const scopeLinesOf: (summary: unknown) => readonly string[] = scopeLine;
-const skippedLinesOf: (summary: unknown) => readonly string[] = skippedLines;
-const unaffected: (summary: unknown, names: unknown) => string = unaffectedLine;
-const analyzerLines: (tools: unknown) => readonly string[] = snapshotToolLines;
-
 const SHORT_SHA_LENGTH = 12;
 const FINDING = 'finding';
 
@@ -87,7 +80,7 @@ export function renderConsoleSummary(report: ReportData, options: ConsoleOptions
   }
   const { requestedBaseRef, mergeBaseSha, skippedAnalyzers } = report.summary;
   const line = skippedAll
-    ? `${unaffected(report.summary, skippedAnalyzers)}\n`
+    ? `${unaffectedLine(report.summary, skippedAnalyzers)}\n`
     : `No changes since ${textOf(requestedBaseRef)} (${textOf(mergeBaseSha).slice(0, SHORT_SHA_LENGTH)}); nothing to check.\n`;
   return report.toolErrors.length === 0
     ? line
@@ -110,7 +103,7 @@ function gateHead(
       hasFailures ? [ANSI.bold, ANSI.red] : [ANSI.bold, ANSI.green],
       { color },
     ),
-    ...scopeLinesOf(report.summary),
+    ...scopeLine(report.summary),
     ...failingTestLines(failingTests, {
       headline: (text) => failing(text, color),
       label: (tool) => style(textOf(tool), [ANSI.yellow], { color }),
@@ -168,11 +161,11 @@ function closingLines(
 ): string[] {
   const footer = [
     ...partialRunLines(report.summary),
-    ...skippedLinesOf(report.summary),
-    ...quickLinesOf(report.summary),
+    ...skippedLines(report.summary),
+    ...quickLines(report.summary),
   ];
   return [
-    ...(snapshot ? analyzerLines(report.summary['tools']) : []),
+    ...(snapshot ? snapshotToolLines(report.summary['tools']) : []),
     ...footer.map((line) => style(line, [ANSI.bold, ANSI.yellow], { color })),
     style(`Full diagnostics: ${diagnosticsPath}`, [ANSI.dim], { color }),
   ];
@@ -246,7 +239,7 @@ function appendViolationSummary(
     const finding = present(group[0]);
     lines.push(
       `  ${style(`${textOf(finding.tool)}/${textOf(finding.rule)}`, [ANSI.yellow], { color })} ${textOf(finding.path)}${describeLocations(group)}`,
-      `    ${oneLine(finding.message)}`,
+      `    ${singleLine(finding.message)}`,
     );
   }
 }

@@ -1,5 +1,5 @@
-import { DUPLICATES_MODE, LANGUAGES, RULES } from '../../policy.mts';
-import { presetTitle, type PresetId } from '../../languages/presets.mts';
+import { DUPLICATES_MODE, RULES } from '../../policy.mts';
+import { presetTitle, type PresetId, PRESET_IDS } from '../../languages/presets.mts';
 import { largest } from '../../lists/lists.mts';
 import type { ColumnedRule } from '../../project-rules/typed/rule-types.mts';
 import { required } from '../../values/required.mts';
@@ -48,13 +48,13 @@ export function renderCustomRulesTable(): string {
     'Rule',
     'Check',
     'Default limit',
-    ...LANGUAGES.map((language) => presetTitle(language)),
+    ...PRESET_IDS.map((language) => presetTitle(language)),
   ];
   const body = RULES.map((rule): string[] => [
     `\`${rule.id}\``,
     `\`${rule.check}\``,
     escapedPipes(rule.limit),
-    ...LANGUAGES.map((language) => escapedPipes(cellText(rule, language))),
+    ...PRESET_IDS.map((language) => escapedPipes(cellText(rule, language))),
   ]);
   const widths = header.map((title, column) =>
     largest([title.length, ...body.map((row) => textOf(row[column]).length)]),

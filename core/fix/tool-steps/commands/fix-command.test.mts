@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkSentence } from '../../test-support/link-sentence.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import { failureText, fixSpawn, fixerError, runFixCommand } from './fix-command.mts';
 
 const BASE = {

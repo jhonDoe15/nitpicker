@@ -116,3 +116,9 @@ fn a_write_in_a_branch_that_leaves_the_loops_runs_once() {
     check("leaving-updates", "SpringDataRowWriteInLoop", &[]);
     check("leaving-batches", "SpringDataBatchOfOne", &[]);
 }
+
+/// A catch is left alone only where the file shows the transaction is not doomed in silence (#5969).
+#[test]
+fn a_catch_that_cannot_touch_the_transaction_is_not_reported() {
+    check("swallowed-transaction", "SpringNoSwallowedTransactionException", &[]);
+}

@@ -12,12 +12,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fixtureGit, useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
-import {
-  createSnapshot,
-  defineRecipes,
-  runRecipes,
-  writeTexts,
-} from '../test-support/engine-views.mts';
+import { defineRecipes, runRecipes } from '../test-support/engine-views.mts';
+import { createSnapshot } from '../engine/edits/snapshot.mts';
+import { writeTexts } from '../engine/write-texts.mts';
 import type { FixWriter } from '../typed/fix-types.mts';
 import type { JournalEntry } from './journal-types.mts';
 import { dryRun } from './dry-run.mts';
