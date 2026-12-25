@@ -1851,7 +1851,10 @@ config, or a `build` script that runs one, and no `main`, `module`, `exports` or
 support next to the code (`setupTests.*`, `test-utils`, `testing/`, `test-support/`, `__mocks__/`, `*.stories.*`,
 `.storybook/`), and reports a `package.json` that is not a JSON object. `nitpicker`,
 `vitest`, `@vitest/coverage-v8`, `typescript`, `@types/node`, `jsdom` and `happy-dom` are never
-reported as unused, because nitpicker or Vitest loads them by name. A tool that loads a package by
+reported as unused, because nitpicker or Vitest loads them by name. A package that the project's own
+code loads by a name it works out (`import(name)`, `require.resolve`, `import.meta.resolve`, a path
+into `node_modules`) counts as used when the name can be followed to its text: through constants,
+name tables, parameters and functions of other files. A tool that loads a package by
 name (a plugin in a config file) needs an `unused-dependency` exception for `package.json` that
 names the package:
 `{ "rule": "unused-dependency", "paths": ["package.json"], "packages": ["prettier-plugin-x"], "reason": "Loaded by .prettierrc" }`.
@@ -3066,13 +3069,13 @@ the formatter. Each one reads the rules it fixes from `--fix --rule`; with no ru
 only what is listed as safe. Every decision is recorded in
 [`skills/nitpicker-typescript/SOURCES.md`](../skills/nitpicker-typescript/SOURCES.md).
 
-| Preset                 | Rule                                                        | Fixer               | What it does                                                                                                                                                                 |
-| ---------------------- | ----------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| typescript, javascript | `eslint-lint/<rule>` of a rule that only offers suggestions | ESLint suggestion   | applies the suggestion when the rule offers exactly one; a rule that offers two or more is left alone                                                                        |
-| typescript, javascript | `typescript-typecheck/TS<code>`                             | TypeScript code fix | applies the language service's fix for an allowlisted error code, such as a missing `override` (safe) or a missing import, an unused declaration, a missing `await` (review) |
-| typescript, javascript | `dead-code/unused-dependency`                               | knip `--fix`        | removes an unused dependency from a changed `package.json`                                                                                                                   |
-| typescript, javascript | `dead-code/exports`, `dead-code/types`                      | knip `--fix`        | removes the `export` keyword of an unused export or type, only when `--rule` selects it; the declaration stays, so it may then be reported as unused                         |
-| typescript, javascript | `dead-code/files`                                           | knip `--fix`        | deletes an unused changed file, only when `--rule dead-code/files` selects it                                                                                                |
+| Preset                 | Rule                                                        | Fixer               | What it does                                                                                                                                                                                                   |
+| ---------------------- | ----------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| typescript, javascript | `eslint-lint/<rule>` of a rule that only offers suggestions | ESLint suggestion   | applies the suggestion when the rule offers exactly one; a rule that offers two or more is left alone                                                                                                          |
+| typescript, javascript | `typescript-typecheck/TS<code>`                             | TypeScript code fix | applies the language service's fix for an allowlisted error code, such as a missing `override` (safe) or a missing import, an unused declaration, a missing `await` (review)                                   |
+| typescript, javascript | `dead-code/unused-dependency`                               | knip `--fix`        | removes an unused dependency from a changed `package.json`. A package that an exception names for one of them, or that code loads by a computed name, stays in all of them; without the engine none is removed |
+| typescript, javascript | `dead-code/exports`, `dead-code/types`                      | knip `--fix`        | removes the `export` keyword of an unused export or type, only when `--rule` selects it; the declaration stays, so it may then be reported as unused                                                           |
+| typescript, javascript | `dead-code/files`                                           | knip `--fix`        | deletes an unused changed file, only when `--rule dead-code/files` selects it                                                                                                                                  |
 
 A fix marked review changes behaviour on purpose, so it runs only when its rule is selected with
 `--rule`. knip runs on a temporary copy of the project, and only edits to changed files are written

@@ -32,3 +32,10 @@ pub fn is_deep(call: &CallExpression) -> bool {
 pub fn listed(call: &CallExpression) -> Text {
     if is_deep(call) { Text::unknown_path() } else { Text::unknown() }
 }
+
+/// `Object.freeze(value)`, which answers with the value.
+pub fn is_frozen(call: &CallExpression) -> bool {
+    let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else { return false };
+    let is_object = matches!(member.object.get_inner_expression(), Expression::Identifier(owner) if owner.name == "Object");
+    is_object && member.property.name == "freeze"
+}
