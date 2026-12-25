@@ -1,5 +1,5 @@
 use super::super::scope::{File, Scope};
-use crate::rust::rules::support::{callee, receiver};
+use crate::rust::rules::support::{LOOPS, callee, receiver};
 use std::collections::HashMap;
 
 const FILLS: &[&str] = &["push", "insert", "push_back", "push_str"];
@@ -33,6 +33,17 @@ fn filled(file: &File, statement: u32) -> Option<u32> {
     }
 }
 
+fn all_filled(file: &File, statement: u32) -> Vec<u32> {
+    let view = &file.view;
+    let inner = view.children(statement).first().copied().filter(|_| view.kind(statement) == "expression_statement");
+    let around = inner.unwrap_or(statement);
+    if !LOOPS.contains(&view.kind(around)) {
+        return filled(file, statement).into_iter().collect();
+    }
+    let body = view.field(around, "body").map(|body| view.children(body)).unwrap_or_default();
+    body.iter().flat_map(|one| all_filled(file, *one)).collect()
+}
+
 fn is_emptied(file: &File, name: u32) -> bool {
     let view = &file.view;
     file.reads_of(name).iter().any(|read| {
@@ -55,7 +66,7 @@ impl<'a, 'f> Known<'a, 'f> {
             if view.kind(outer) == "block" {
                 let beside = view.children(outer).iter().filter(|one| **one != at);
                 for statement in beside.filter(|one| goes_on || file.start(**one) < file.start(call)) {
-                    if let Some(name) = filled(file, *statement).filter(|name| !is_emptied(file, *name)) {
+                    for name in all_filled(file, *statement).into_iter().filter(|name| !is_emptied(file, *name)) {
                         set.entry(name).or_insert(file.start(*statement));
                     }
                 }

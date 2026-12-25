@@ -106,8 +106,11 @@ impl Reading<'_, '_> {
 
     fn is_answered(&self, found: &Followed, commit: Option<u32>) -> bool {
         let Some(commit) = commit else { return false };
-        let is_after = |choice: &u32| self.file.start(*choice) > self.file.view.nodes[commit as usize].end;
-        found.choices.iter().any(|(node, choice)| is_after(node) && answers(self.file, *node, choice))
+        let end = self.file.view.nodes[commit as usize].end;
+        found.choices.iter().any(|(node, choice)| {
+            let mut failed = choice.failed.iter().flatten();
+            failed.any(|branch| self.file.start(*branch) > end) && answers(self.file, *node, choice)
+        })
     }
 
     fn is_asked(&self, call: u32, found: &Followed, walker: &Walker) -> bool {

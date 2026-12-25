@@ -26,6 +26,7 @@ pub struct Flow {
     pub gives_error: bool,
     pub stops: bool,
     pub jump: Option<u32>,
+    pub before_the_jump: Vec<Doubt<u32>>,
     pub unless: Vec<Doubt<u32>>,
 }
 
