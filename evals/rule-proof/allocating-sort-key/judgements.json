@@ -1,0 +1,14 @@
+{
+  "ba9f692206e2": {
+    "verdict": "true",
+    "reason": "The key formats `io` into a new string for every comparison. The closure only reads the item, so one key per item gives the same order."
+  },
+  "c498124911e5": {
+    "verdict": "true",
+    "reason": "`relative_path` is a `PathBuf`, copied for both sides of every comparison. The closure has no effect, and both sorts are stable."
+  },
+  "1fedc8ff8861": {
+    "verdict": "true",
+    "reason": "`t.name` is a `String`, copied into the key for both sides of every comparison. The `match` before it only reads the item."
+  }
+}
