@@ -44,7 +44,9 @@ function comparable(findings: readonly JavaFinding[]): string[] {
     .sort();
 }
 
-afterAll(projects.remove);
+afterAll(() => {
+  projects.remove();
+});
 
 describe.skipIf(!enabled)(
   'Java preset on a build whose plugin adds artifacts in afterEvaluate',

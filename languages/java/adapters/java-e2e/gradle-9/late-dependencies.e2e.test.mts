@@ -34,7 +34,9 @@ function projectOf(): string {
   return withGradle9Wrapper(gradle, root);
 }
 
-afterAll(projects.remove);
+afterAll(() => {
+  projects.remove();
+});
 
 describe.skipIf(!enabled)(
   'Java preset on a build where a plugin adds dependencies by resolving a configuration',
