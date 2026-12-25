@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { type SourceCode } from '../typed/node-views.mts';
+import { type FileContext, type SourceCode } from '../typed/node-views.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 import {
   accumulatingSpreadMessageId,
@@ -30,7 +30,7 @@ type LoopFinding = {
   readonly definition: VariableDefinition;
   readonly variable: Variable;
   readonly spread: TSESTree.SpreadElement;
-  readonly sourceCode: SourceCode;
+  readonly context: FileContext;
 };
 
 const { DefinitionType } = TSESLint.Scope;
@@ -38,25 +38,28 @@ const { DefinitionType } = TSESLint.Scope;
 function parameterReport(
   definition: ParameterDefinition,
   spread: TSESTree.SpreadElement,
-  sourceCode: SourceCode,
+  context: FileContext,
 ): Report | undefined {
-  const reduced = reduceReport(definition, spread, sourceCode);
+  const reduced = reduceReport(definition, spread, context);
   const fn = definition.node;
   if (reduced !== undefined || !isFunction(fn)) {
     return reduced;
   }
-  const helped = helpedCopy(sourceCode, spread, { fn, name: definition.name });
+  const helped = helpedCopy(context, spread, { fn, name: definition.name });
   return helped && { kind: helped.kind, descriptor: { node: spread }, primary: false };
 }
 
-function loopReport({ definition, variable, spread, sourceCode }: LoopFinding): Report | undefined {
+function loopReport({ definition, variable, spread, context }: LoopFinding): Report | undefined {
   const declaration = definition.parent;
   if (declaration.kind !== 'let') {
     return undefined;
   }
-  const sites = loopSites(variable, declaration, { sourceCode, inner: innerExpression });
+  const sites = loopSites(variable, declaration, {
+    sourceCode: context.sourceCode,
+    inner: innerExpression,
+  });
   const site = sites?.find((candidate) => candidate.spread === spread);
-  if (site === undefined || isHarmless(sourceCode, spread, definition.name)) {
+  if (site === undefined || isHarmless(context, spread, definition.name)) {
     return undefined;
   }
   const primary = site === sites?.[0];
@@ -64,7 +67,7 @@ function loopReport({ definition, variable, spread, sourceCode }: LoopFinding): 
 }
 
 function isHarmless(
-  sourceCode: SourceCode,
+  context: FileContext,
   spread: TSESTree.SpreadElement,
   name: TSESTree.BindingName,
 ): boolean {
@@ -72,8 +75,8 @@ function isHarmless(
   const kept =
     region !== undefined &&
     name.type === AST_NODE_TYPES.Identifier &&
-    keepsSnapshots(sourceCode, region, name.name);
-  return kept || onlyFixedRepeats(sourceCode, spread, name);
+    keepsSnapshots(context.sourceCode, region, name.name);
+  return kept || onlyFixedRepeats(context, spread, name);
 }
 
 function resolvedVariable(
@@ -96,18 +99,18 @@ function bareIdentifier(
     : undefined;
 }
 
-function spreadReport(spread: TSESTree.SpreadElement, sourceCode: SourceCode): Report | undefined {
-  const argument = bareIdentifier(spread.argument, sourceCode);
+function spreadReport(spread: TSESTree.SpreadElement, context: FileContext): Report | undefined {
+  const argument = bareIdentifier(spread.argument, context.sourceCode);
   if (argument === undefined) {
     return undefined;
   }
-  const variable = resolvedVariable(sourceCode, argument);
+  const variable = resolvedVariable(context.sourceCode, argument);
   const definition = variable?.defs[0];
   if (definition?.type === DefinitionType.Parameter) {
-    return parameterReport(definition, spread, sourceCode);
+    return parameterReport(definition, spread, context);
   }
   return variable !== undefined && definition?.type === DefinitionType.Variable
-    ? loopReport({ definition, variable, spread, sourceCode })
+    ? loopReport({ definition, variable, spread, context })
     : undefined;
 }
 
@@ -153,15 +156,14 @@ export const rule: TSESLint.RuleModule<RuleMessageId> = {
     },
   },
   create(context) {
-    const { sourceCode } = context;
     return {
       SpreadElement(spread) {
-        const property = grownProperty(sourceCode, spread);
+        const property = grownProperty(context, spread);
         if (property !== undefined && !isFixedShape(spread)) {
           context.report({ node: spread, messageId: 'loopProperty', data: { name: property } });
           return;
         }
-        const report = spreadReport(spread, sourceCode);
+        const report = spreadReport(spread, context);
         if (report !== undefined && !isFixedShape(spread)) {
           const messageId = accumulatingSpreadMessageId(report.kind, context.filename);
           const descriptor = fixable(

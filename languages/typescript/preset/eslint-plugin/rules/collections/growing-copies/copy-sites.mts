@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import type { SourceCode } from '../../typed/node-views.mts';
+import type { FileContext, SourceCode } from '../../typed/node-views.mts';
 import { ancestorsOf, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { calledMember, memberName, methodCallOn } from '../costly-forms/repeated-runs.mts';
 import { isForeignBuffer, readsUntilEnough } from './kept-short.mts';
@@ -60,18 +60,18 @@ function copiedSource(copy: TSESTree.NewExpression): TSESTree.Node | undefined {
 }
 
 export function collectionCopy(
-  sourceCode: SourceCode,
+  context: FileContext,
   copy: TSESTree.NewExpression,
 ): Copied | undefined {
   const source = copiedSource(copy);
-  const site = source && (chainedWrite(copy) ?? localWrite(sourceCode, copy));
+  const site = source && (chainedWrite(copy) ?? localWrite(context.sourceCode, copy));
   if (!(source && site)) {
     return undefined;
   }
-  const name = sourceCode.getText(source);
-  return sourceCode.getText(site.left) === name &&
-    growsEveryPass(sourceCode, { site, listeners: false })
-    ? { name, copy: `new ${sourceCode.getText(copy.callee)}` }
+  const name = context.sourceCode.getText(source);
+  return context.sourceCode.getText(site.left) === name &&
+    growsEveryPass(context, { site, listeners: false })
+    ? { name, copy: `new ${context.sourceCode.getText(copy.callee)}` }
     : undefined;
 }
 
@@ -108,16 +108,16 @@ function keptSite(
 }
 
 export function joinedBytes(
-  sourceCode: SourceCode,
+  context: FileContext,
   call: TSESTree.CallExpression,
 ): string | undefined {
-  const site = keptSite(sourceCode, call);
+  const site = keptSite(context.sourceCode, call);
   const region = site && repeatedRegion(site, true);
-  if (!site || !region || readsUntilEnough(sourceCode, region, site)) {
+  if (!site || !region || readsUntilEnough(context.sourceCode, region, site)) {
     return undefined;
   }
-  return growsEveryPass(sourceCode, { site, listeners: true })
-    ? sourceCode.getText(site.left)
+  return growsEveryPass(context, { site, listeners: true })
+    ? context.sourceCode.getText(site.left)
     : undefined;
 }
 
@@ -147,7 +147,7 @@ function concatenated(site: TSESTree.AssignmentExpression): TSESTree.Node | unde
 }
 
 export function propertyConcat(
-  sourceCode: SourceCode,
+  context: FileContext,
   site: TSESTree.AssignmentExpression,
   isArray: (node: TSESTree.Node, start: TSESTree.Node | undefined) => boolean,
 ): string | undefined {
@@ -156,9 +156,9 @@ export function propertyConcat(
   if (left.type !== AST_NODE_TYPES.MemberExpression || !object) {
     return undefined;
   }
-  const name = sourceCode.getText(left);
-  return sourceCode.getText(object) === name &&
-    growsEveryPass(sourceCode, { site, listeners: false }) &&
+  const name = context.sourceCode.getText(left);
+  return context.sourceCode.getText(object) === name &&
+    growsEveryPass(context, { site, listeners: false }) &&
     isArray(left, fieldStart(left))
     ? name
     : undefined;
