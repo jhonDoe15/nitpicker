@@ -1,0 +1,82 @@
+=== a file that may be missing
+--- src/state.ts
+import { readdir, unlink } from 'node:fs/promises';
+export async function clear(folder: string) {
+  const names = await readdir(folder).catch(() => []);
+  for (const name of names) await unlink(`${folder}/${name}`);
+  return true;
+}
+=== settings in a file have a rule of their own
+--- src/config.ts
+import fs from 'node:fs/promises';
+export async function set(key: string, value: string) {
+  const current = await fs.readFile('config.json', 'utf8').then(JSON.parse).catch(() => ({}));
+  await fs.writeFile('config.json', JSON.stringify({ ...current, [key]: value }));
+}
+=== the body of a request that cannot be parsed
+--- src/routes.ts
+import { createNote } from './notes';
+export async function POST(request: Request) {
+  const note = await request.json().catch(() => null);
+  if (!note) await createNote({ text: '' });
+  return Response.json({ ok: true });
+}
+=== a write whose failure is dropped
+--- src/orders.ts
+import { createOrder, createNote } from './orders-store';
+export async function order(id: string) {
+  await createNote(id).catch(() => null);
+  await createOrder(id);
+  return { ok: true };
+}
+=== an ordinary empty list
+--- src/reset.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = (await listSessions(userId)) ?? [];
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+=== test code
+--- src/reset.test.ts
+import { listSessions, revokeSession } from './sessions';
+export async function signOut(userId: string) {
+  const sessions = await listSessions(userId).catch(() => []);
+  for (const session of sessions) await revokeSession(session.id);
+  return { ok: true };
+}
+=== a broken value in the storage of the browser starts over
+--- src/preferences.ts
+const readPreferences = () => {
+  try {
+    return JSON.parse(localStorage.getItem('preferences') ?? '{}');
+  } catch {
+    return {};
+  }
+};
+const savePreferences = async (value: object) => localStorage.setItem('preferences', JSON.stringify(value));
+export async function setTheme(theme: string) {
+  const preferences = readPreferences();
+  await savePreferences({ ...preferences, theme });
+}
+=== state on the screen is not stored
+--- src/items.tsx
+import { getItems } from './api';
+export async function addDraft(setItems: (items: string[]) => void, draft: string) {
+  const items = await getItems().catch(() => []);
+  setItems([...items, draft]);
+}
+=== a write inside a function that reads or creates
+--- src/customers.ts
+import { stripe } from './stripe';
+export async function getOrCreateCustomer(email: string) {
+  try {
+    return await stripe.customers.create({ email });
+  } catch {
+    return null;
+  }
+}
+export async function subscribe(email: string) {
+  const customer = await getOrCreateCustomer(email);
+  if (!customer) await stripe.customers.create({ email });
+}
