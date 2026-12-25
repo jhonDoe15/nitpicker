@@ -1,5 +1,5 @@
 //! `keys/drizzle-keys.mts`: the columns that name one row of a Drizzle table, as its declaration states them.
-use super::super::tables::{Listing, listed_table, listing};
+use super::super::tables::{Listed, listed_answer};
 use super::{Fact, Tables, column_key, condition_facts};
 use crate::typescript::rules::queries::in_memory::rows::returned_expression;
 use crate::typescript::rules::security_values::{call_name, is_function_node, member_name, static_key, string_value, unwrapped};
@@ -39,7 +39,7 @@ static FILES: LazyLock<Answers<PathBuf, FileKeys>> = LazyLock::new(Answers::defa
 static KEYS: LazyLock<Answers<(PathBuf, String), Vec<UniqueKey>>> = LazyLock::new(Answers::default);
 
 /// The keys of the tables in an object that a file exports.
-static LISTED: LazyLock<Answers<Listing, Option<Vec<UniqueKey>>>> = LazyLock::new(Answers::default);
+static LISTED: LazyLock<Listed<Vec<UniqueKey>>> = LazyLock::new(Listed::default);
 
 fn called_on<'s>(node: &Node<'s>) -> Option<Node<'s>> {
     let callee = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))?;
@@ -147,7 +147,7 @@ fn read_keys(module: Module, table: Node, follow_alias: bool) -> Vec<UniqueKey> 
 
 fn file_keys(file: &Path) -> FileKeys {
     let mut tables = HashMap::new();
-    exported_constants(file, &mut |name, value| {
+    exported_constants(file, &mut |_, name, value| {
         if let Some(made) = Some(unwrapped(value)).filter(|made| made.is("CallExpression")) {
             tables.insert(name, declared_keys(made));
         }
@@ -155,18 +155,9 @@ fn file_keys(file: &Path) -> FileKeys {
     Arc::new(tables)
 }
 
-fn listed_keys(module: Module, table: Node) -> Option<Vec<UniqueKey>> {
-    let mut keys = None;
-    listed_table(module, table, &mut |place, listed| keys = Some(named_keys(place, listed, true)));
-    keys
-}
-
 /// The keys of a table by its name, or by its place in an object that lists tables.
 fn table_keys(module: Module, table: Node, follow_alias: bool) -> Vec<UniqueKey> {
-    let listed = match listing(module, table) {
-        Some(listed) => LISTED.answer(listed, || listed_keys(module, table)),
-        None => listed_keys(module, table),
-    };
+    let listed = listed_answer(&LISTED, module, table, |place, listed| named_keys(place, listed, true));
     listed.unwrap_or_else(|| named_keys(module, table, follow_alias))
 }
 

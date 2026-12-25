@@ -17,11 +17,23 @@ static FILES: LazyLock<Answers<PathBuf, Labels>> = LazyLock::new(Answers::defaul
 /// The labels of the names that a file exports in another way, by the file and the name of the export.
 static LABELS: LazyLock<Answers<(PathBuf, String), Option<String>>> = LazyLock::new(Answers::default);
 
-/// A file, the object it exports, and the name of a table in that object.
-pub type Listing = (PathBuf, String, String);
+type Tables<Answer> = Arc<HashMap<String, Answer>>;
 
-/// The labels of the tables in an object that a file exports.
-static LISTED: LazyLock<Answers<Listing, Option<String>>> = LazyLock::new(Answers::default);
+/// What is known of the tables in the objects that files export. A file is read once for all objects it declares, and
+/// once more for each name it exports in another way.
+pub struct Listed<Answer> {
+    files: Answers<PathBuf, Tables<Tables<Answer>>>,
+    objects: Answers<(PathBuf, String), Tables<Answer>>,
+}
+
+impl<Answer> Default for Listed<Answer> {
+    fn default() -> Self {
+        Listed { files: Answers::default(), objects: Answers::default() }
+    }
+}
+
+/// The labels of the tables in the objects that files export.
+static LISTED: LazyLock<Listed<String>> = LazyLock::new(Listed::default);
 
 const REPOSITORY_CALLS: [&str; 3] = ["getRepository", "getTreeRepository", "withRepository"];
 
@@ -70,7 +82,7 @@ fn label_at(file: &Path, name: Node) -> String {
 
 fn file_labels(file: &Path) -> Labels {
     let mut labels = HashMap::new();
-    exported_constants(file, &mut |name, value| {
+    exported_constants(file, &mut |_, name, value| {
         if let Some(id) = value.parent().and_then(|declarator| declarator.node("id")) {
             labels.insert(name, label_at(file, id));
         }
@@ -90,43 +102,52 @@ fn declared_at(module: Module, node: Node) -> Option<String> {
     label
 }
 
-/// `listing`: the exported object that `schema.users` reads, when it comes from another file.
-pub fn listing(module: Module, node: Node) -> Option<Listing> {
-    let object = node.node("object").filter(|_| node.is("MemberExpression")).map(unwrapped)?;
-    let (file, name) = imported_from(module, object)?;
-    Some((file, name, member_name(node)?))
-}
-
-fn listed_value<'s>(object: Node<'s>, name: &str) -> Option<Node<'s>> {
-    let properties = if object.is("ObjectExpression") { object.nodes("properties") } else { Vec::new() };
-    let last = properties.into_iter().rfind(|property| property.is("SpreadElement") || static_key(*property).as_deref() == Some(name))?;
-    last.node("value").filter(|_| last.is("Property")).map(unwrapped).filter(|value| is_named(*value))
-}
-
-/// `tablePlace`: reads the table that `schema.users` names in the object `schema`.
-pub fn listed_table(module: Module, node: Node, read: &mut dyn FnMut(Module, Node)) {
-    let object = node.node("object").filter(|_| node.is("MemberExpression")).map(unwrapped);
-    let Some((object, name)) = object.zip(member_name(node)) else { return };
-    value_at(module, object, &mut |place, value| {
-        if let Some(listed) = listed_value(unwrapped(value), &name) {
-            read(place, listed);
+/// What `read` gives for each table that an object lists, by its name there.
+fn listed_tables<Answer>(module: Module, value: Node, read: fn(Module, Node) -> Answer) -> Tables<Answer> {
+    let value = unwrapped(value);
+    let mut listed = HashMap::new();
+    for property in if value.is("ObjectExpression") { value.nodes("properties") } else { Vec::new() } {
+        if property.is("SpreadElement") {
+            listed.clear();
+        } else if let Some(name) = static_key(property) {
+            listed.insert(name, property.node("value").filter(|_| property.is("Property")).map(unwrapped).filter(|value| is_named(*value)));
         }
-    });
+    }
+    Arc::new(listed.into_iter().filter_map(|(name, table)| Some((name, read(module, table?)))).collect())
 }
 
-fn listed_label(module: Module, node: Node) -> Option<String> {
-    let mut label = None;
-    listed_table(module, node, &mut |place, listed| label = Some(named_label(place, listed)));
-    label
+fn object_tables<Answer>(module: Module, object: Node, read: fn(Module, Node) -> Answer) -> Tables<Answer> {
+    let mut tables = Tables::default();
+    value_at(module, object, &mut |place, value| tables = listed_tables(place, value, read));
+    tables
+}
+
+fn file_tables<Answer>(file: &Path, read: fn(Module, Node) -> Answer) -> Tables<Tables<Answer>> {
+    let mut objects = HashMap::new();
+    exported_constants(file, &mut |place, name, value| {
+        objects.insert(name, listed_tables(place, value, read));
+    });
+    Arc::new(objects)
+}
+
+/// `tablePlace`: what `read` gives for the table that `schema.users` names in the object `schema`.
+pub fn listed_answer<Answer: Clone>(kept: &Listed<Answer>, module: Module, node: Node, read: fn(Module, Node) -> Answer) -> Option<Answer> {
+    let object = node.node("object").filter(|_| node.is("MemberExpression")).map(unwrapped)?;
+    let name = member_name(node)?;
+    let tables = match imported_from(module, object) {
+        Some((file, exported)) => {
+            let objects = kept.files.answer(file.clone(), || file_tables(&file, read));
+            let known = objects.get(&exported).cloned();
+            known.unwrap_or_else(|| kept.objects.answer((file, exported), || object_tables(module, object, read)))
+        }
+        None => object_tables(module, object, read),
+    };
+    tables.get(&name).cloned()
 }
 
 /// `declaredLabel`: the label of a table by its name, or by its place in an object that lists tables.
 pub fn declared_label(module: Module, node: Node) -> String {
-    let listed = match listing(module, node) {
-        Some(listed) => LISTED.answer(listed, || listed_label(module, node)),
-        None => listed_label(module, node),
-    };
-    listed.unwrap_or_else(|| named_label(module, node))
+    listed_answer(&LISTED, module, node, named_label).unwrap_or_else(|| named_label(module, node))
 }
 
 /// The place where a name is declared, which is one for all files and import names, or else its text.
