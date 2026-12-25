@@ -39,9 +39,10 @@ export function featuresIn(
 ): Features {
   const found = new Map<string, Set<string>>();
   const above: string[] = [];
+  const parents: ReadonlySet<unknown> = selected;
   for (const { depth, name, features } of featureLines(output)) {
     above[depth] = name;
-    if (members.has(name) || selected.has(above[depth - 1] ?? '')) {
+    if (members.has(name) || parents.has(above[depth - 1])) {
       found.set(name, new Set([...(found.get(name) ?? []), ...features]));
     }
   }

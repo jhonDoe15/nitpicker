@@ -54,13 +54,13 @@ export function blocksOf({ name: mine, members, builtOn }: Crate): Blocks {
 }
 
 function compiledFor(workspace: CargoWorkspace, { name: mine, builtOn }: Crate): Compiles {
-  const names = new Map(workspace.packages.map((member) => [member.manifestPath, member.name]));
-  return (manifestPath, targetKinds) => {
-    const name = names.get(manifestPath) ?? '';
-    return (
-      name === mine || (builtOn.has(name) && targetKinds.some((kind) => LINKED_KINDS.has(kind)))
-    );
-  };
+  const manifestsOf = (wanted: (name: string) => boolean): ReadonlySet<string> =>
+    new Set(workspace.packages.filter(({ name }) => wanted(name)).map((each) => each.manifestPath));
+  const own = manifestsOf((name) => name === mine);
+  const linked = manifestsOf((name) => builtOn.has(name));
+  return (manifestPath, targetKinds) =>
+    own.has(manifestPath) ||
+    (linked.has(manifestPath) && targetKinds.some((kind) => LINKED_KINDS.has(kind)));
 }
 
 function canonical(folder: string): string {

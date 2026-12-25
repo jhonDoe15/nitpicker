@@ -140,6 +140,30 @@ describe('what a shared run leaves out', () => {
     expect(clippy(contextOf('app', { environment, replies }).context, workspace)).toEqual([]);
   });
 
+  it('keeps what a library that a crate builds on says, not what its tests say', () => {
+    const fromBase = (kind: string, line: number) =>
+      compilerMessage({
+        level: 'warning',
+        code: 'clippy::todo',
+        text: 'todo',
+        kind,
+        spans: [{ file: 'app/src/shared.rs', line }],
+        manifestPath: path.join(folder('base'), 'Cargo.toml'),
+      });
+    const stdout = [fromBase('lib', 3), fromBase('test', 4)].join('\n');
+    const environment = runProjectsEnvironment(names.map(folder));
+    const tree = (selected: readonly string[]) => {
+      const { stdout: listing } = listed(selected);
+      const below = selected.includes('app') ? '\n1base v0.1.0 (/work/base)\t' : '';
+      return { status: 0, stdout: `${listing}${below}`, stderr: '' };
+    };
+    const replies = { clippy: { status: 0, stdout, stderr: '' }, tree };
+
+    const found = clippy(contextOf('app', { environment, replies }).context, workspace);
+
+    expect(found.map(({ line }) => line)).toEqual([3]);
+  });
+
   it('checks a crate on its own when a package from a registry did not compile', () => {
     const environment = runProjectsEnvironment(names.map(folder));
     const broken = { status: 101, stdout: '', stderr: '' };
