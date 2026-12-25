@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { textOf } from '../../values/readers.mts';
 
 type TreeProcess = {
   readonly script: string;
@@ -13,7 +14,7 @@ const ERROR_LINE = /^\w*Error\b/u;
 
 function reasonIn(stderr: string): string {
   const lines = stderr.trim().split('\n');
-  return lines.findLast((line) => ERROR_LINE.test(line)) ?? lines.at(-1) ?? '';
+  return lines.findLast((line) => ERROR_LINE.test(line)) ?? textOf(lines.at(-1));
 }
 
 export function runTreeProcess({
