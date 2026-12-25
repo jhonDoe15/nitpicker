@@ -34,10 +34,13 @@ function namedCreations(sourceCode: SourceCode, maker: Maker): TSESTree.Node[] {
   });
 }
 
+function isOwnClass(object: TSESTree.Node, { id }: ClassNode): boolean {
+  return (
+    object.type === AST_NODE_TYPES.ThisExpression || (id !== null && nameOf(object) === id.name)
+  );
+}
+
 function methodCreations({ key, parent }: TSESTree.MethodDefinition): TSESTree.Node[] {
-  const isOwner = (object: TSESTree.Node) =>
-    object.type === AST_NODE_TYPES.ThisExpression ||
-    (parent.parent.id !== null && nameOf(object) === parent.parent.id.name);
   return [...depthFirst<TSESTree.Node>(parent, astChildren)].filter(
     (node) =>
       node.type === AST_NODE_TYPES.CallExpression &&
@@ -45,7 +48,7 @@ function methodCreations({ key, parent }: TSESTree.MethodDefinition): TSESTree.N
       !node.callee.computed &&
       node.callee.property.type === key.type &&
       nameOf(node.callee.property) === nameOf(key) &&
-      isOwner(node.callee.object),
+      isOwnClass(node.callee.object, parent.parent),
   );
 }
 
