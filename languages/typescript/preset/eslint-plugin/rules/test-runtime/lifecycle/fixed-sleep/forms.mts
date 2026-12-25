@@ -21,7 +21,7 @@ import {
   rootName,
   waited,
 } from './flow.mts';
-import { isPromiseExecutorSleep, isSetTimeout, isTickFlush } from './waits.mts';
+import { isPromiseExecutorSleep, isSetTimeout, isTickFlush, resolverName } from './waits.mts';
 
 const LIBRARY_SLEEP =
   /^(?:sleep|delay|pause)(?:_?(?:ms|Ms|Millis|Milliseconds|Sec|Secs|Seconds))?$/u;
@@ -47,35 +47,35 @@ function ofLibrary(context: SourceContext, callee: TSESTree.Node): boolean {
   );
 }
 
+function namesASleep(context: SourceContext, callee: TSESTree.Node): boolean {
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    return LIBRARY_SLEEP.test(callee.name);
+  }
+  const name = memberName(callee) ?? '';
+  return LIBRARY_SLEEP.test(name) && !name.startsWith('pause') && ofLibrary(context, callee);
+}
+
 export function isLibrarySleep(context: SourceContext, node: TSESTree.Node): boolean {
   if (node.type !== AST_NODE_TYPES.CallExpression || node.arguments.length !== 1) {
     return false;
   }
   const { callee } = node;
-  const method = callee.type !== AST_NODE_TYPES.Identifier;
-  const name = method ? memberName(callee) : callee.name;
   return (
-    name !== undefined &&
-    LIBRARY_SLEEP.test(name) &&
-    !(method && name.startsWith('pause')) &&
-    (!method || ofLibrary(context, callee)) &&
+    namesASleep(context, callee) &&
     (constantNumber(context, node.arguments[0]) ?? 0) > 0 &&
     resolveFunction(context, callee) === undefined
   );
 }
 
-function isArrowBody(parent: TSESTree.Node, value: TSESTree.Node): boolean {
-  return parent.type === AST_NODE_TYPES.ArrowFunctionExpression && parent.body === value;
+function isArrowBody(value: TSESTree.Node, parent?: TSESTree.Node): boolean {
+  return parent?.type === AST_NODE_TYPES.ArrowFunctionExpression && parent.body === value;
 }
 
 function helperOf(timer: TSESTree.Node): TSESTree.Node | undefined {
   const value = chained(timer);
   const { parent } = value;
-  if (parent === undefined) {
-    return undefined;
-  }
-  const body = isArrowBody(parent, value);
-  if (!body && parent.type !== AST_NODE_TYPES.ReturnStatement) {
+  const body = isArrowBody(value, parent);
+  if (!body && parent?.type !== AST_NODE_TYPES.ReturnStatement) {
     return undefined;
   }
   const fn = body ? parent : enclosingFunction(value);
@@ -97,14 +97,22 @@ function delayParameter(helper: TSESTree.Node, timer: TSESTree.Node): number | u
   return index === -1 ? undefined : index;
 }
 
+function flushesOnly(call: TSESTree.CallExpression, delay?: number): boolean {
+  const value = delay === undefined ? undefined : call.arguments[delay];
+  return value !== undefined && isTickFlush(value);
+}
+
 function waitsForCall(context: SourceContext, reference: TSESTree.Node, delay?: number): boolean {
   const call = reference.parent;
   if (call?.type !== AST_NODE_TYPES.CallExpression || call.callee !== reference) {
     return false;
   }
-  const value = delay === undefined ? undefined : call.arguments[delay];
-  const flush = value !== undefined && isTickFlush(value);
-  return !flush && waited(context, call) && !polled(call) && !handedOver(context, call);
+  return (
+    !flushesOnly(call, delay) &&
+    waited(context, call) &&
+    !polled(call) &&
+    !handedOver(context, call)
+  );
 }
 
 function helperAwaited(
@@ -162,18 +170,22 @@ function failsOrChecks(node: TSESTree.Node, done: string): boolean {
   return name === 'expect' || name === 'assert' || (name === done && node.arguments.length === 0);
 }
 
+function timerCanCheck(node: TSESTree.CallExpression): boolean {
+  if (!isSetTimeout(node.callee) || isTickFlush(node.arguments[1])) {
+    return false;
+  }
+  return !ancestorsOf(node).some((ancestor) => ancestor.type === AST_NODE_TYPES.NewExpression);
+}
+
 function checksInATimer(node: TSESTree.Node): boolean {
-  if (node.type !== AST_NODE_TYPES.CallExpression || !isSetTimeout(node.callee)) {
+  if (node.type !== AST_NODE_TYPES.CallExpression || !timerCanCheck(node)) {
     return false;
   }
-  const [callback, delay] = node.arguments;
   const done = doneParameter(node);
-  const inPromise = ancestorsOf(node).some(
-    (ancestor) => ancestor.type === AST_NODE_TYPES.NewExpression,
-  );
-  if (isTickFlush(delay) || inPromise || done === undefined || !testCallbackAround(node)) {
+  if (done === undefined) {
     return false;
   }
+  const [callback] = node.arguments;
   if (callback !== undefined && nameOf(callback) === done) {
     return true;
   }
@@ -202,7 +214,8 @@ function fakesTimer(node: TSESTree.Node): boolean {
   }
   const name = memberName(node);
   if (name === 'install') {
-    return ['FakeTimers', 'fakeTimers'].includes(nameOf(node.object) ?? '');
+    const object = nameOf(node.object);
+    return ['FakeTimers', 'fakeTimers'].some((timers) => timers === object);
   }
   const enabled = name === 'enable' && node.object.type === AST_NODE_TYPES.MemberExpression;
   const faked = name === 'useFakeTimers' || (enabled && memberName(node.object) === 'timers');
@@ -210,9 +223,7 @@ function fakesTimer(node: TSESTree.Node): boolean {
 }
 
 function resolvesWithValue(timer: TSESTree.NewExpression): boolean {
-  const [executor] = timer.arguments;
-  const first = isFunctionNode(executor) ? executor.params[0] : undefined;
-  const resolve = first === undefined ? undefined : nameOf(first);
+  const resolve = resolverName(timer);
   return descendantsOf(timer).some(
     (node) =>
       node.type === AST_NODE_TYPES.CallExpression &&

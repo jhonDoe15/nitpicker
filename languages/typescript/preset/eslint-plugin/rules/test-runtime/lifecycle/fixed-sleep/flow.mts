@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import {
-  findVariable,
+  referencesOf,
   isFunctionNode,
   type SourceContext,
 } from '../../../analysis/constant-resolution.mts';
@@ -66,18 +66,23 @@ export function rootName(node: TSESTree.Node): string | undefined {
   return nameOf(current);
 }
 
+function isHook(name: string, callee: TSESTree.Node): boolean {
+  if (!HOOKS.has(name)) {
+    return false;
+  }
+  return (
+    callee.type === AST_NODE_TYPES.Identifier ||
+    (callee.type === AST_NODE_TYPES.MemberExpression && nameOf(callee.object) === 't')
+  );
+}
+
 function given(owner: Call): Given {
   if (owner.type === AST_NODE_TYPES.NewExpression) {
     return nameOf(owner.callee) === 'Promise' ? 'flow' : 'away';
   }
   const name = calleeName(owner) ?? '';
   const runner = isTestFunctionChain(owner.callee) && !chainHasProperty(owner.callee, 'extend');
-  const { callee } = owner;
-  const hook =
-    HOOKS.has(name) &&
-    (callee.type === AST_NODE_TYPES.Identifier ||
-      (callee.type === AST_NODE_TYPES.MemberExpression && nameOf(callee.object) === 't'));
-  if (runner || hook) {
+  if (runner || isHook(name, owner.callee)) {
     return 'runner';
   }
   return FLOW_METHODS.has(name) ? 'flow' : 'away';
@@ -116,7 +121,7 @@ export function declaredId(fn: TSESTree.Node): TSESTree.Identifier | undefined {
 }
 
 export function referencesTo(context: SourceContext, id: TSESTree.Identifier): TSESTree.Node[] {
-  return (findVariable(context, id, id.name)?.references ?? [])
+  return referencesOf(context, id, id.name)
     .filter((reference) => reference.isRead())
     .map((reference) => reference.identifier);
 }
@@ -126,7 +131,7 @@ function isValueOfProperty(node: TSESTree.Node): boolean {
   if (parent?.type !== AST_NODE_TYPES.Property || parent.value !== node) {
     return false;
   }
-  const owner = parent.parent === undefined ? undefined : argumentOwner(parent.parent);
+  const owner = argumentOwner(parent.parent);
   return owner === undefined || !chainHasProperty(owner.callee, 'extend');
 }
 
@@ -180,18 +185,34 @@ function givenAway(context: SourceContext, fn: TSESTree.Node): boolean {
   return id !== undefined && referencesTo(context, id).some(passedOn);
 }
 
+function givenTo(owner: Call | undefined): Given | undefined {
+  return owner === undefined ? undefined : given(owner);
+}
+
+function playsSlowWork(
+  context: SourceContext,
+  fn: TSESTree.Node,
+  sleep: TSESTree.Node,
+): boolean | undefined {
+  if (runByOthers(fn)) {
+    return true;
+  }
+  const owner = argumentOwner(fn);
+  const to = givenTo(owner);
+  if (to === 'runner') {
+    return false;
+  }
+  if (to !== 'away' && !(to === undefined && givenAway(context, fn))) {
+    return undefined;
+  }
+  return (owner !== undefined && isMocked(owner)) || !assertsAfter(fn, sleep);
+}
+
 export function handedOver(context: SourceContext, node: TSESTree.Node): boolean {
   for (const fn of ancestorsOf(node).filter((ancestor) => isFunctionNode(ancestor))) {
-    if (runByOthers(fn)) {
-      return true;
-    }
-    const owner = argumentOwner(fn);
-    const to = owner === undefined ? undefined : given(owner);
-    if (to === 'runner') {
-      return false;
-    }
-    if (to === 'away' || (to === undefined && givenAway(context, fn))) {
-      return (owner !== undefined && isMocked(owner)) || !assertsAfter(fn, node);
+    const verdict = playsSlowWork(context, fn, node);
+    if (verdict !== undefined) {
+      return verdict;
     }
   }
   return false;
@@ -224,36 +245,37 @@ function joinedInAll(node: TSESTree.Node): boolean {
   );
 }
 
-function isArrowBody(parent: TSESTree.Node, value: TSESTree.Node): boolean {
-  return parent.type === AST_NODE_TYPES.ArrowFunctionExpression && parent.body === value;
+function isArrowBody(value: TSESTree.Node, parent?: TSESTree.Node): parent is TSESTree.Node {
+  return parent?.type === AST_NODE_TYPES.ArrowFunctionExpression && parent.body === value;
 }
 
-function keptIn(parent: TSESTree.Node, value: TSESTree.Node): TSESTree.Identifier | undefined {
-  return parent.type === AST_NODE_TYPES.VariableDeclarator &&
+function keptIn(value: TSESTree.Node, parent?: TSESTree.Node): TSESTree.Identifier | undefined {
+  return parent?.type === AST_NODE_TYPES.VariableDeclarator &&
     parent.init === value &&
     parent.id.type === AST_NODE_TYPES.Identifier
     ? parent.id
     : undefined;
 }
 
+function handedStraightBack(value: TSESTree.Node, parent?: TSESTree.Node): boolean {
+  return (
+    parent?.type === AST_NODE_TYPES.AwaitExpression ||
+    parent?.type === AST_NODE_TYPES.ReturnStatement ||
+    joinedInAll(value)
+  );
+}
+
 export function waited(context: SourceContext, node: TSESTree.Node, depth = 0): boolean {
   const value = chained(node);
   const { parent } = value;
-  if (parent === undefined) {
-    return false;
-  }
-  if (
-    parent.type === AST_NODE_TYPES.AwaitExpression ||
-    parent.type === AST_NODE_TYPES.ReturnStatement ||
-    joinedInAll(value)
-  ) {
+  if (handedStraightBack(value, parent)) {
     return true;
   }
-  if (isArrowBody(parent, value)) {
+  if (isArrowBody(value, parent)) {
     const owner = argumentOwner(parent);
     return owner !== undefined && given(owner) !== 'away';
   }
-  const id = keptIn(parent, value);
+  const id = keptIn(value, parent);
   return (
     depth < MAX_DEPTH &&
     id !== undefined &&

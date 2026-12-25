@@ -10,7 +10,7 @@ fn assert_marked((rule, folder, mark): (&str, &str, &str), file: &str) {
         .join(folder)
         .join(file);
     let list = std::env::temp_dir().join(format!(
-        "nitpicker-state-review-{}-{file}.tsv",
+        "nitpicker-state-review-{}-{folder}-{file}.tsv",
         std::process::id()
     ));
     std::fs::write(&list, format!("{}\ttest/{file}", path.display())).expect("list");
@@ -76,4 +76,15 @@ fn a_cast_collection_is_still_shared() {
 #[test]
 fn a_property_each_test_sets_before_reading_it_is_not_shared() {
     assert_marked(SHARED, "steered.ts");
+}
+
+#[test]
+fn the_rarer_forms_of_a_sleep_are_told_apart() {
+    assert_marked(SLEEP, "rarer.ts");
+    assert_marked(SLEEP, "faked-rarer.ts");
+}
+
+#[test]
+fn the_rarer_forms_of_a_shared_collection_are_told_apart() {
+    assert_marked(SHARED, "rarer.ts");
 }

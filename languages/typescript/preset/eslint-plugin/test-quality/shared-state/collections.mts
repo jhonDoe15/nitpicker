@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import {
   findVariable,
+  referencesOf,
   isFunctionNode,
   resolveFunction,
   type SourceContext,
@@ -40,14 +41,20 @@ interface Scan {
   readonly callbacks: Callbacks;
 }
 
-function kindOf(init: TSESTree.Node): Kind | undefined {
-  if (
-    init.type === AST_NODE_TYPES.TSAsExpression ||
-    init.type === AST_NODE_TYPES.TSSatisfiesExpression ||
-    init.type === AST_NODE_TYPES.TSNonNullExpression
-  ) {
-    return kindOf(init.expression);
-  }
+const CASTS = new Set<AST_NODE_TYPES>([
+  AST_NODE_TYPES.TSAsExpression,
+  AST_NODE_TYPES.TSSatisfiesExpression,
+  AST_NODE_TYPES.TSNonNullExpression,
+]);
+
+function uncast(node: TSESTree.Node): TSESTree.Node {
+  return CASTS.has(node.type) && 'expression' in node && typeof node.expression === 'object'
+    ? uncast(node.expression as TSESTree.Node)
+    : node;
+}
+
+function kindOf(value: TSESTree.Node): Kind | undefined {
+  const init = uncast(value);
   if (init.type === AST_NODE_TYPES.ArrayExpression) {
     return 'Array';
   }
@@ -95,7 +102,7 @@ function declaredName(fn: TSESTree.Node): TSESTree.Identifier | undefined {
 }
 
 function referencesTo(scan: Scan, id: TSESTree.Identifier): TSESTree.Node[] {
-  return (findVariable(scan.context, id, id.name)?.references ?? [])
+  return referencesOf(scan.context, id, id.name)
     .filter((reference) => reference.isRead())
     .map((reference) => reference.identifier);
 }
@@ -165,15 +172,21 @@ function setsItself(tests: Tests, { test, use, property }: Step): boolean {
   return own.has(property);
 }
 
-function record(tests: Tests, step: Step): void {
-  const { test } = step;
-  if (!tests.used.has(test) && step.whole) {
+function recordEmptying(tests: Tests, { test, last }: Step): void {
+  if (!tests.used.has(test)) {
     tests.ownStart.add(test);
   }
-  tests.used.add(test);
-  if (step.whole && step.last) {
+  if (last) {
     tests.cleaned.add(test);
   }
+}
+
+function record(tests: Tests, step: Step): void {
+  const { test } = step;
+  if (step.whole) {
+    recordEmptying(tests, step);
+  }
+  tests.used.add(test);
   if (step.changes) {
     tests.changing.add(test);
   }
@@ -202,30 +215,42 @@ function depends(steps: readonly Step[]): boolean {
     );
 }
 
+function resets(at: readonly Placed[], assigned: boolean, emptied: boolean, use: Use): boolean {
+  const hooked = at.some(({ place }) => place === 'reset-hook');
+  return hooked && (assigned || (emptied && empties(use)));
+}
+
+function stepsOf(scan: Scan, kind: Kind, reference: TSESTree.Node): Step[] | 'reset' {
+  const use = useOf(reference);
+  const assigned = assignsInto(reference);
+  const changes = assigned || (mutates(kind, use) && !memoizes(reference, use));
+  const emptied = changes && !assigned;
+  const at = places(scan, reference);
+  if (resets(at, assigned, emptied, use)) {
+    return 'reset';
+  }
+  const step = {
+    use,
+    changes,
+    property: propertyOf(reference),
+    whole: emptied && emptiesWhole(use),
+    last: inFinally(reference),
+  };
+  return at.flatMap(({ place, position }) =>
+    typeof place === 'string'
+      ? []
+      : [{ ...step, test: place, order: [position, reference.range[0]] as const }],
+  );
+}
+
 function shared(scan: Scan, id: TSESTree.Identifier, kind: Kind): boolean {
   const steps: Step[] = [];
   for (const reference of referencesTo(scan, id)) {
-    const use = useOf(reference);
-    const assigned = assignsInto(reference);
-    const changes = assigned || (mutates(kind, use) && !memoizes(reference, use));
-    const emptied = changes && !assigned;
-    const at = places(scan, reference);
-    const hooked = at.some(({ place }) => place === 'reset-hook');
-    if (hooked && (assigned || (emptied && empties(use)))) {
+    const found = stepsOf(scan, kind, reference);
+    if (found === 'reset') {
       return false;
     }
-    const step = {
-      use,
-      changes,
-      property: propertyOf(reference),
-      whole: emptied && emptiesWhole(use),
-      last: inFinally(reference),
-    };
-    for (const { place, position } of at) {
-      if (typeof place !== 'string') {
-        steps.push({ ...step, test: place, order: [position, reference.range[0]] });
-      }
-    }
+    steps.push(...found);
   }
   return depends(steps);
 }

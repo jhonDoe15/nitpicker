@@ -22,6 +22,14 @@ export interface Use {
   readonly path: TSESTree.Node;
   readonly members: number;
   readonly method: string | undefined;
+  readonly passed: readonly TSESTree.Node[];
+}
+
+function calledAt(path: TSESTree.Node): TSESTree.CallExpression | undefined {
+  const { parent } = path;
+  return parent?.type === AST_NODE_TYPES.CallExpression && parent.callee === path
+    ? parent
+    : undefined;
 }
 
 export function useOf(reference: TSESTree.Node): Use {
@@ -31,10 +39,12 @@ export function useOf(reference: TSESTree.Node): Use {
     path = path.parent;
     members += 1;
   }
-  const called = path.parent?.type === AST_NODE_TYPES.CallExpression && path.parent.callee === path;
+  const call = calledAt(path);
   const method =
-    called && path.type === AST_NODE_TYPES.MemberExpression ? nameOf(path.property) : undefined;
-  return { path, members, method };
+    call !== undefined && path.type === AST_NODE_TYPES.MemberExpression
+      ? nameOf(path.property)
+      : undefined;
+  return { path, members, method, passed: call?.arguments ?? [] };
 }
 
 export function writesMember({ path, members }: Use): boolean {
@@ -111,23 +121,27 @@ export function inFinally(node: TSESTree.Node): boolean {
   return false;
 }
 
-export function empties(use: Use): boolean {
+function splicesFromStart([first]: Use['passed']): boolean {
+  return first?.type === AST_NODE_TYPES.Literal && first.value === 0;
+}
+
+function replaces(use: Use): boolean {
   const { parent } = use.path;
+  const appends = parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.operator === '+=';
+  return writesMember(use) && !appends;
+}
+
+export function empties(use: Use): boolean {
   if (use.method === 'clear') {
     return true;
   }
   if (use.method === 'pop' || use.method === 'shift') {
     return inLoop(use.path);
   }
-  if (use.method === 'splice' && parent?.type === AST_NODE_TYPES.CallExpression) {
-    const [first] = parent.arguments;
-    return first?.type === AST_NODE_TYPES.Literal && first.value === 0;
+  if (use.method === 'splice') {
+    return splicesFromStart(use.passed);
   }
-  return (
-    use.method === undefined &&
-    writesMember(use) &&
-    !(parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.operator === '+=')
-  );
+  return use.method === undefined && replaces(use);
 }
 
 export function emptiesWhole(use: Use): boolean {

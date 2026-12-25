@@ -69,14 +69,22 @@ function callsResolveTimeout(node: TSESTree.Node, resolveName: string): boolean 
   return false;
 }
 
+export function resolverName(timer: TSESTree.NewExpression): string | undefined {
+  const executor = timer.arguments[0];
+  return isFunctionNode(executor) && executor.params[0]?.type === AST_NODE_TYPES.Identifier
+    ? executor.params[0].name
+    : undefined;
+}
+
 function isTimeoutExecutor(argument: TSESTree.NewExpression): boolean {
-  const executor = argument.arguments[0];
+  const resolve = resolverName(argument);
+  const [executor] = argument.arguments;
   return (
     argument.callee.type === AST_NODE_TYPES.Identifier &&
     argument.callee.name === 'Promise' &&
+    resolve !== undefined &&
     isFunctionNode(executor) &&
-    executor.params[0]?.type === AST_NODE_TYPES.Identifier &&
-    callsResolveTimeout(executor.body, executor.params[0].name)
+    callsResolveTimeout(executor.body, resolve)
   );
 }
 
