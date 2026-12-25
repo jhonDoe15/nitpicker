@@ -4,6 +4,10 @@
 //! type), an interface method that holds one (the interface's name: a lambda implements it without naming it), or a
 //! type the file writes itself. Members and classes whose declarations name such a class count too, to a fixed point.
 //! These are the sources' names; `ClassFileNames` holds the class files' (see `super_wildcards::class_file_names`).
+mod words;
+
+pub use words::has_word;
+
 use super::index::TypeIndex;
 use super::scope::{FileScope, TYPE_DECLARATIONS};
 use super::super_wildcards::{Indexed, harmless_escapes, unsafe_sites};
@@ -11,6 +15,7 @@ use crate::engine::source::{SourceFile, children, parent, walk};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
+use words::Sought;
 
 /// Where an unsafe source site reaches other files from.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -120,12 +125,6 @@ fn mentions(file: &SourceFile, node: Node, names: &HashSet<String>) -> bool {
         }
     }
     found
-}
-
-/// Whether the text spells the word with no identifier character around it.
-pub fn has_word(text: &str, word: &str) -> bool {
-    let part = |character: Option<char>| character.is_some_and(|character| character.is_alphanumeric() || character == '_' || character == '$');
-    text.match_indices(word).any(|(at, _)| !part(text[..at].chars().next_back()) && !part(text[at + word.len()..].chars().next()))
 }
 
 /// One pass over a file: the classes whose headers, and the members whose declarations, spell a name of `dirty`.
@@ -249,22 +248,37 @@ pub(super) fn collect(files: &[SourceFile], scopes: &[FileScope], index: &TypeIn
             }
         }
     }
+    let mut searched = HashSet::new();
     loop {
-        let dirty: HashSet<String> = found.classes.iter().map(|name| name.rsplit('.').next().unwrap_or(name).to_string()).collect();
-        let before = (found.names.len(), found.classes.len());
-        for (file, scope) in files.iter().zip(scopes) {
-            if escapes_matter(file, &dirty) {
-                return None;
-            }
-            if dirty.iter().any(|name| has_word(&file.text, name)) {
-                spelled(file, scope, &dirty, &mut found.names, &mut found.classes);
-            }
-        }
-        if before == (found.names.len(), found.classes.len()) {
-            found.names.extend(dirty);
+        let simple = found.classes.iter().map(|name| name.rsplit('.').next().unwrap_or(name));
+        let dirty: HashSet<String> = simple.filter(|name| !searched.contains(*name)).map(String::from).collect();
+        if dirty.is_empty() {
+            found.names.extend(searched);
             return Some(found);
         }
+        for more in naming(files, scopes, &dirty) {
+            let more = more?;
+            found.names.extend(more.names);
+            found.classes.extend(more.classes);
+        }
+        searched.extend(dirty);
     }
+}
+
+/// What each file declares with a name of `dirty`, or `None` for one whose unicode escapes can change what is read.
+fn naming(files: &[SourceFile], scopes: &[FileScope], dirty: &HashSet<String>) -> Vec<Option<WildcardNames>> {
+    let sought = Sought::of(dirty);
+    let one = |(file, scope): (&SourceFile, &FileScope)| {
+        let mut found = WildcardNames::default();
+        if escapes_matter(file, dirty) {
+            return None;
+        }
+        if sought.any_in(&file.text) {
+            spelled(file, scope, dirty, &mut found.names, &mut found.classes);
+        }
+        Some(found)
+    };
+    files.par_iter().zip(scopes).map(one).collect()
 }
 
 #[cfg(test)]
