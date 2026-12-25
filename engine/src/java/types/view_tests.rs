@@ -58,7 +58,7 @@ fn a_listed_entry_that_does_not_exist_matches_literally_and_others_stay_hidden()
     let mut index = TypeIndex::default();
     index.set_view(&[other.clone()]);
     index.load_binaries(&[other]);
-    assert_eq!(index.binary_classes, 0);
+    assert_eq!(index.binary_classes(), 0);
 }
 
 #[test]

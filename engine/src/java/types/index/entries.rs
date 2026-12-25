@@ -1,28 +1,81 @@
 //! The class path entries a process has listed. A process that answers one Java request lists each entry for it and
 //! drops the listing with the request's index. A process that answers several (a visit of Java lenses, a build
 //! session) keeps each listing, keyed by the entry's canonical path, size and modification time, and so lists, reads,
-//! parses and scans each class file of an entry once for all its requests. Each request still builds its own index over the listings, in the order
-//! of its own class path, so two requests whose class paths hold a class in a different order each find their own.
+//! parses and scans each class file of an entry once for all its requests. Each request still looks names up in the
+//! order of its own class path (`layer`), so two requests whose class paths hold a class in a different order each find
+//! their own.
 //! A build session (`engine::session`) keeps the listings between its units and drops the ones used longest ago,
 //! outside the JDK and not named by a unit running or waiting, when its memory budget runs short (`evict`).
 use super::super::model::ClassInfo;
-use super::super::super_wildcards::Placed;
-use super::{Archived, Origin};
+use super::Origin;
+use super::noted::Noted;
+use super::{anonymous, layer};
+use rustc_hash::FxHashMap;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
+/// What a class path entry holds: its classes, the class files under `META-INF/versions` of a multi-release jar,
+/// and whether its manifest names more entries with `Class-Path`. The index reads neither of the last two.
+#[derive(Default)]
+pub(super) struct Archived {
+    pub(super) classes: Vec<(Arc<str>, Arc<Stored>)>,
+    pub(super) versioned: Vec<Arc<Stored>>,
+    pub(super) manifest_path: bool,
+    names: OnceLock<Names>,
+    /// What the class scan learned from the bytes, for an entry of the class path and for one of the JDK.
+    pub(super) noted: [Mutex<Noted>; 2],
+}
+
+/// The positions of the classes of an entry; anonymous ones are left out, and the first of a name wins.
+#[derive(Default)]
+pub(super) struct Names {
+    pub(super) by_name: FxHashMap<Arc<str>, usize>,
+    /// By the name up to its last dot: the package, or the outer class.
+    pub(super) within: FxHashMap<Arc<str>, Vec<usize>>,
+}
+
+impl Archived {
+    pub(super) fn of(classes: Vec<(Arc<str>, Arc<Stored>)>) -> Archived {
+        Archived {
+            classes,
+            ..Archived::default()
+        }
+    }
+
+    pub(super) fn names(&self) -> &Names {
+        self.names.get_or_init(|| {
+            let mut names = Names::default();
+            names.by_name.reserve(self.classes.len());
+            for (at, (name, _)) in self.classes.iter().enumerate() {
+                if anonymous(name) || names.by_name.contains_key(name) {
+                    continue;
+                }
+                names.by_name.insert(name.clone(), at);
+                let outer = layer::outer(name);
+                match names.within.get_mut(outer) {
+                    Some(within) => within.push(at),
+                    None => {
+                        names.within.insert(outer.into(), vec![at]);
+                    }
+                }
+            }
+            names
+        })
+    }
+
+    pub(super) fn get(&self, name: &str) -> Option<&Arc<Stored>> {
+        Some(&self.classes[*self.names().by_name.get(name)?].1)
+    }
+}
+
 /// A class file of an entry, with what was learned from its bytes. Shared by every request whose class path names
 /// the entry: the class file's bytes do not depend on the request.
 pub(super) struct Stored {
     pub(super) origin: Origin,
     pub(super) parsed: OnceLock<Option<ClassInfo>>,
-    /// Whether the bytes mention a marking annotation and `GuardedBy`; see `class_scan`.
-    pub(super) mentions: OnceLock<(bool, bool)>,
-    /// The `? super` sites of the class file; see `super_wildcards::class_file_placed`.
-    pub(super) placed: OnceLock<Vec<Option<Placed>>>,
     /// The size of the class file once it was parsed, for the bytes the store holds.
     read: AtomicUsize,
 }
@@ -35,8 +88,6 @@ impl Stored {
         Arc::new(Stored {
             origin,
             parsed: OnceLock::new(),
-            mentions: OnceLock::new(),
-            placed: OnceLock::new(),
             read: AtomicUsize::new(0),
         })
     }
@@ -59,8 +110,8 @@ impl Stored {
     }
 }
 
-/// About what a listed class takes before it is parsed, in bytes.
-const SLOT: usize = 160;
+/// About what a listed class takes before it is parsed, in bytes, its places in the look-ups by name included.
+const SLOT: usize = 200;
 /// About how many times its class file a decoded class takes.
 const DECODED: u64 = 4;
 

@@ -378,7 +378,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     });
     eprintln!(
         "type index: {} binary classes from {} entries in {binaries_ms:.0} ms, {} source classes in {:.0} ms",
-        index.binary_classes,
+        index.binary_classes(),
         entries.len(),
         index.source_classes,
         started.elapsed().as_secs_f64() * 1e3 - binaries_ms

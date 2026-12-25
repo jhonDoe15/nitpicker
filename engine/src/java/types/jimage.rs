@@ -189,7 +189,7 @@ mod tests {
         from_jmods.load_jdk(&jmods);
         let mut from_image = TypeIndex::default();
         from_image.load_jdk(&[image]);
-        assert!(from_image.binary_classes >= from_jmods.binary_classes);
+        assert!(from_image.binary_classes() >= from_jmods.binary_classes());
         let mut compared = 0;
         for name in entries.iter().map(|entry| dotted(&entry.name)) {
             let linked = LINKED.iter().any(|prefix| name.starts_with(prefix));
