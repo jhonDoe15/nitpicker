@@ -555,6 +555,11 @@
       "reason": "shared/engine reads the engine's JSON reports through the checked readers in shared/values; shared/values holds plain value helpers that import only shared/lists and shared/file-chunks, so the rise in shared/engine's instability is one edge to more stable code, not a dependency on code that changes often."
     },
     {
+      "rule": "stability-direction",
+      "paths": ["shared/messages"],
+      "reason": "Crash reports in shared/rules and shared/engine now take their troubleshooting links from shared/messages, which made it a little more stable than shared/paths, whose one glob helper it already imported; no new dependency on code that changes often was added."
+    },
+    {
       "rule": "unlisted-dependency",
       "paths": ["vitest.config.mts"],
       "packages": ["@vitest/coverage-custom"],
