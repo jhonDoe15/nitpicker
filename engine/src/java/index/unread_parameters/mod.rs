@@ -22,6 +22,7 @@ struct Unread<'a> {
     signature: Signature<'a>,
     parameters: Vec<usize>,
     written: Vec<Symbol>,
+    implementations: usize,
 }
 
 pub fn unread_parameters(view: &View) -> Vec<Value> {
@@ -64,18 +65,17 @@ fn unread<'a>(view: &View<'a>, bodies: &mut Bodies, owner: &'a Type, member: &'a
     {
         return None;
     }
-    let mut written = Vec::new();
+    let (mut written, mut implementations) = (Vec::new(), 0);
     let mut parameters: Vec<usize> = (0..signature.parameters.len()).collect();
     for method in std::iter::once(member.name).chain(overriders) {
-        match bodies.of(view, method)? {
-            Body::Missing | Body::Placeholder => {}
-            Body::Written { fixed } => {
-                written.push(method);
-                parameters.retain(|parameter| !fixed[*parameter]);
-            }
+        if let Body::Written { fixed, placeholder } = bodies.of(view, method)? {
+            written.push(method);
+            implementations += usize::from(!placeholder);
+            parameters.retain(|parameter| !fixed[*parameter]);
         }
     }
-    (!written.is_empty() && !parameters.is_empty()).then_some(Unread { owner, signature, parameters, written })
+    let is_unread = implementations > 0 && !parameters.is_empty();
+    is_unread.then_some(Unread { owner, signature, parameters, written, implementations })
 }
 
 /// Another interface with the same method needs the parameter too.
@@ -121,7 +121,7 @@ fn shown(view: &View, places: &Places, unread: &Unread, source: &Path) -> Vec<Va
             "values": {
                 "method": unread.signature.name,
                 "parameter": input.name,
-                "implementations": unread.written.len().to_string(),
+                "implementations": unread.implementations.to_string(),
             },
         })
     };

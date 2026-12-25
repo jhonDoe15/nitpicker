@@ -26,7 +26,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - A setting of a `@ConfigurationProperties` type that nothing in the build reads is used where it was meant to
   apply, or deleted (`structure/unread-setting`, report-only).
 - Delete a class when its last use goes (`coupling/unused-class`): a class of an application fails when no code,
-  test, resource or build file names it and no framework or scan may find it.
+  test, resource or build file names it and no framework or scan may find it. Classes that only use each other are
+  listed together (report-only): delete them together.
 - Delete a method when its last call goes (`coupling/unused-method`, report-only): nothing in the whole build calls it,
   or only tests do.
 - A parameter that no implementation of an interface method reads is removed from the interface, the implementations and

@@ -10,8 +10,7 @@ const NATIVE: u32 = 0x0100;
 #[derive(Clone)]
 pub enum Body {
     Missing,
-    Placeholder,
-    Written { fixed: Vec<bool> },
+    Written { fixed: Vec<bool>, placeholder: bool },
 }
 
 #[derive(Default)]
@@ -40,9 +39,6 @@ fn read(file: &Path) -> Option<HashMap<String, Body>> {
 
 fn body(method: &Method) -> Body {
     let Some(code) = &method.code else { return Body::Missing };
-    if is_placeholder(code) {
-        return Body::Placeholder;
-    }
     let annotated = |at: usize| {
         let lists = [&method.visible_parameter_annotations, &method.invisible_parameter_annotations];
         lists.iter().any(|list| list.get(at).is_some_and(|found| !found.is_empty()))
@@ -54,8 +50,9 @@ fn body(method: &Method) -> Body {
             _ => false,
         })
     };
-    let slots = slots(&method.desc);
-    Body::Written { fixed: slots.into_iter().enumerate().map(|(at, slot)| annotated(at) || read(slot)).collect() }
+    let slots = slots(&method.desc).into_iter().enumerate();
+    let fixed = slots.map(|(at, slot)| annotated(at) || read(slot)).collect();
+    Body::Written { fixed, placeholder: is_placeholder(code) }
 }
 
 fn is_placeholder(code: &Code) -> bool {

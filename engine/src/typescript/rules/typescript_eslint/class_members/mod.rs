@@ -4,9 +4,10 @@
 //!
 //! Known differences, all of them reports the original gives and this rule does not: a `private` member read from an
 //! object whose type the walk cannot tell, through a name worked out at run time or as part of the whole object
-//! (`...this`, `JSON.stringify(this)`, `for (key in this)`), one a type names (`Basket['items']`), one a static field reads through `this`, one with a decorator, a `declare`
-//! field, a component the class renders as `<this.name />`, a name that marks the type (`#brand`, `__nominal`), and
-//! one whose value decides whether a call runs (`this.closing ??= close()`).
+//! (`...this`, `JSON.stringify(this)`, `for (key in this)`), one a type names (`Basket['items']`), one a static field
+//! reads through `this`, one with a decorator, a `declare` field, a component the class renders as `<this.name />`, a
+//! name that marks the type (`#brand`, `__nominal`), and one whose value decides whether a call runs
+//! (`this.closing ??= close()`).
 mod held;
 mod keys;
 mod members;

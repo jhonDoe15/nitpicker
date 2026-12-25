@@ -2178,7 +2178,7 @@ remove it. The same rules run on every preset whose column in the
 - `pass-through-module` (Java, TypeScript and JavaScript): a class or module whose 3 or more
   public functions only forward to one other class or module of the project, which other code
   already calls directly. In Java, protected and package-private methods count like public ones when
-  the class behind them is no more open than the wrapper.
+  the methods behind them are at least as open.
 - `caller-protocol`: three or more callers that repeat the same steps on one class, which could
   own the whole operation. Steps are calls that directly follow each other. Outside Rust, only
   calls whose results nothing uses count, and a method named like a setter (`setName`) does not.

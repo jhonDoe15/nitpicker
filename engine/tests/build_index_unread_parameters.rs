@@ -127,6 +127,19 @@ fn an_implementation_that_only_throws_does_not_count_as_reading() {
 }
 
 #[test]
+fn an_implementation_that_throws_with_the_parameter_reads_it() {
+    let refusing = "class Refusing implements Rate { public int quote(int w, String c, String h) { throw new IllegalArgumentException(\"no \" + h); } }";
+    let base = "class Quiet { void send(String text, int times) {} }";
+    let loud = "class Loud extends Quiet { @Override void send(String text, int times) { System.out.println(text); } }";
+    let strict = "class Strict extends Quiet { @Override void send(String text, int times) { throw new IllegalStateException(\"\" + times); } }";
+    let user = "class Desk { void go(Quiet quiet) { quiet.send(\"a\", 1); } }";
+    quiet(&[
+        ("beside other implementations", &[RATE, AIR, SEA, refusing, USER]),
+        ("below an empty method", &[base, loud, strict, user]),
+    ]);
+}
+
+#[test]
 fn a_parameter_another_interface_needs_is_left_alone() {
     let other = "interface Other { int quote(int weight, String country, String channel); }";
     let both = "class AirRate implements Rate, Other { public int quote(int weight, String country, String channel) { return country.length(); } }";

@@ -1882,8 +1882,11 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   `private` (a constructor's `private` parameter included) and that nothing reads
   (`@typescript-eslint/no-unused-private-class-members`; it runs on the Rust engine, which stays silent where
   the original rule is wrong: a member read from an object of an unknown type such as a singleton or a cast,
-  one the whole object is read with, as in `...this` or `JSON.stringify(this)`, one rendered as `<this.Part />`,
-  one whose value decides whether a call runs, as in `this.closing ??= close()`, one with a decorator, a `declare` field, and a mark for the type or a tool such as `#brand` or `__kind`);
+  one the whole object is read with, as in `...this`, `JSON.stringify(this)` or `for (const key in this)`, one read
+  through a name worked out at run time, one a type names, as in `Basket['items']`, one a static field reads through
+  `this`, one rendered as `<this.Part />`, one whose value decides whether a call runs, as in
+  `this.closing ??= close()`, one with a decorator, a `declare` field, and a mark for the type or a tool such as
+  `#brand` or `__kind`);
   `'a' + 'b'` (`no-useless-concat`) and
   `fn.call(undefined, x)` (`no-useless-call`). `no-promise-executor-return` and `no-loop-func` stay
   off: their reports were almost all harmless forms such as an executor that returns

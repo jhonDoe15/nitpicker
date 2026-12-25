@@ -27,7 +27,7 @@ export function classUseEntries(): RuleEntry[] {
       ...SHARED,
       rule: UNUSED_CLASS_RULE,
       summary:
-        'A top-level Java class of an application that no code, test or project file of the build names.',
+        'A top-level Java class of an application that no code, test or project file of the build names, or that only classes of one unused group name.',
       why: 'javac, Error Prone, PMD and SpotBugs read one module at a time and cannot know that nothing uses a class. Dead classes are still read, compiled, changed and tested by accident.',
       allowed: 'Delete the class.',
       exception: exceptionFor(UNUSED_CLASS_RULE),

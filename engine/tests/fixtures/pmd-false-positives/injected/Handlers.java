@@ -54,3 +54,16 @@ final class Chained {
     return host;
   }
 }
+
+final class Warming {
+  private final String host;
+
+  @Inject
+  Warming(String host, StartupEvent started, Lifecycle order) {
+    this.host = host;
+  }
+
+  String host() {
+    return host;
+  }
+}
