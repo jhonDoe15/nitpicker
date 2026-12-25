@@ -46,9 +46,7 @@
         "scripts/process-log/summarize-cli.mts",
         "scripts/release/fixed-on-integration/cli.mts",
         "scripts/rule-cost/**",
-        "scripts/rule-plugins/**",
-        "scripts/shard-weights/**",
-        "evals/flow-model/census/run.mts"
+        "scripts/rule-plugins/**"
       ],
       "none": true,
       "reason": "Maintainer scripts and tool configuration that run by hand or outside the test suite; no test imports or reads them."
