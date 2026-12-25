@@ -1,3 +1,4 @@
+use super::guard::moves_with;
 use super::{Rows, Value};
 use crate::typescript::ignored_falsy::field::shapes::{Type, key_name};
 use crate::typescript::ignored_falsy::field::{Empty, Use, names};
@@ -118,10 +119,11 @@ pub fn expression<'b>(context: &Context<'_, 'b>, rows: &mut Rows, id: NodeId, ki
         return;
     }
     let Some(value) = value else { return };
-    report(context, rows, &Found { span, written, value, field, rest, place, is_converted });
+    report(context, rows, &Found { id, span, written, value, field, rest, place, is_converted });
 }
 
 struct Found<'a, 'b, 'f> {
+    id: NodeId,
     span: oxc_span::Span,
     written: &'b str,
     value: Value<'b>,
@@ -181,6 +183,19 @@ fn report<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &Found<'_, 'b, 
         return;
     }
     let old = found.rest.iter().any(|other| old_value(context, other, &found.field));
+    let record = match context.nodes.above(found.id).1 {
+        AstKind::AssignmentExpression(assignment) => match &assignment.left {
+            AssignmentTarget::StaticMemberExpression(member) => match member.object.without_parentheses() {
+                Expression::Identifier(record) => Some(record.name.as_str()),
+                _ => None,
+            },
+            _ => None,
+        },
+        _ => None,
+    };
+    if empty == Empty::Text && record.is_some_and(|record| moves_with(context, record, found.span)) {
+        return;
+    }
     if !old && is_nothing(last, empty) {
         return;
     }

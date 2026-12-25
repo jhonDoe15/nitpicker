@@ -216,3 +216,38 @@ export async function edit(id: string, status: string, description?: string) {
   if («description») booking.description = description;
   await booking.save();
 }
+
+=== a note in a block beside a fixed payment status
+--- src/a.ts
+import { Booking } from './booking.model';
+import { PaymentStatus } from './status';
+export async function refund(id: string, adminNote?: string) {
+  const booking = await Booking.findById(id);
+  booking.paymentStatus = PaymentStatus.REFUNDED;
+  if (adminNote) {
+    booking.adminNote = adminNote;
+  }
+  await booking.save();
+}
+
+=== a note or the old one beside a fixed status
+--- src/a.ts
+import { Booking } from './booking.model';
+export async function refund(id: string, adminNote?: string) {
+  const booking = await Booking.findById(id);
+  booking.order_status = 'REFUNDED';
+  booking.adminNote = adminNote || booking.adminNote;
+  await booking.save();
+}
+
+=== a note spread beside a fixed order state
+--- src/a.ts
+import { prisma } from './prisma';
+export const ship = (id: string, note?: string) =>
+  prisma.order.update({ where: { id }, data: { orderState: 'shipped', ...(note && { note }) } });
+
+=== a name that only ends like a status
+--- src/a.ts
+import { prisma } from './prisma';
+export const move = (id: string, note?: string) =>
+  prisma.house.update({ where: { id }, data: { estate: 'north', statement: 'x', ...(«note» && { note }) } });

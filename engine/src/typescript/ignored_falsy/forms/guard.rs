@@ -8,6 +8,7 @@ use oxc_ast::ast::{
     AssignmentTarget, Expression, IfStatement, ObjectPropertyKind, SpreadElement, Statement,
 };
 use crate::typescript::support::nodes::Nodes;
+use crate::typescript::support::words::words;
 use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{AssignmentOperator, BinaryOperator, LogicalOperator, UnaryOperator};
@@ -166,7 +167,7 @@ pub fn statement<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &'b IfSt
 }
 
 fn names_a_status(name: &str) -> bool {
-    name == "status" || name == "state"
+    words(name).last().is_some_and(|last| last == "status" || last == "state")
 }
 
 fn is_fixed(value: &Expression) -> bool {
@@ -178,7 +179,7 @@ fn is_fixed(value: &Expression) -> bool {
     }
 }
 
-fn moves_with(context: &Context, record: &str, at: Span) -> bool {
+pub fn moves_with(context: &Context, record: &str, at: Span) -> bool {
     context.nodes.semantic.nodes().iter().any(|node| {
         let AstKind::AssignmentExpression(assignment) = node.kind() else { return false };
         let AssignmentTarget::StaticMemberExpression(member) = &assignment.left else { return false };
