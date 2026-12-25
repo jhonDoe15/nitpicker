@@ -8,7 +8,7 @@ mod decisions;
 mod documented;
 mod names;
 mod sites;
-mod syntax;
+pub mod syntax;
 mod targets;
 mod text;
 mod types;

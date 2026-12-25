@@ -6,6 +6,7 @@ import { isFunctionNode } from '../scope/close-scopes.mts';
 import { cacheBinding, checksIdentity, isGuarded, rejectionClears } from './cache-bindings.mts';
 import { keptFailureOf, type Known } from './keyed/kept-failures.mts';
 import { keptMapsIn } from './keyed/kept-maps.mts';
+import { isMadePerOperation } from './keyed/owners/elsewhere/short-lived.mts';
 
 const EXCEPTION =
   ' An exception fits only when keeping the first failure is intended (a startup-only cache).';
@@ -21,8 +22,12 @@ export const rule = typeCheckedRule({
     keptPerKey:
       '{{name}} keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); {{name}}.set(key, attempt); try { return await attempt; } catch (error) { {{name}}.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.',
   },
-  listeners: ({ context, sourceCode, checker, nodeMap }) => {
-    const known: Known = { reads: new WeakMap(), isKeptMap: keptMapsIn(sourceCode) };
+  listeners: ({ context, sourceCode, program, checker, nodeMap }) => {
+    const known: Known = {
+      reads: new WeakMap(),
+      ownerKeeping: keptMapsIn(sourceCode),
+      isShortLived: (owner) => isMadePerOperation(program, nodeMap.get(owner)),
+    };
     return {
       AssignmentExpression(assignment: TSESTree.AssignmentExpression) {
         const binding = cacheBinding(sourceCode, assignment);

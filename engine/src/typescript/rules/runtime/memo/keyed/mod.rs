@@ -5,17 +5,21 @@ mod hits;
 mod kept_maps;
 mod makers;
 mod owners;
+use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::runtime::lifecycles::close::unwrap_expression;
 use crate::typescript::rules::runtime::lifecycles::scopes::{is_function, source_of};
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
+use crate::typescript::types::tables::kind;
 use failing_values::Failures;
 use function_reads::{FunctionReads, entry_of};
 use hits::Lookup;
 use kept_maps::{KnownMaps, found_map, place_of};
 use makers::{is_stored_after_return, static_method};
+use owners::creations::function_binding;
+use owners::elsewhere::is_made_per_operation;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -38,13 +42,24 @@ impl<'c, 'a, 'v> KeyedCaches<'c, 'a, 'v> {
         Lookup { source, function, entry: entry_of(source, map, key), reads }.is_stored_once_and_served(call)
     }
 
-    fn is_kept(&mut self, call: Node<'v>, receiver: Node<'v>) -> bool {
+    /// `ownerKeeping`: what holds the map, when only this file adds to it and nothing removes its entries.
+    fn owner_keeping(&mut self, call: Node<'v>, receiver: Node<'v>) -> Option<Node<'v>> {
         let (source, scopes) = (self.source, self.scopes);
-        let Some(place) = place_of(scopes, unwrap_expression(receiver)) else {
-            return false;
-        };
+        let place = place_of(scopes, unwrap_expression(receiver))?;
         let found = self.maps.entry((place.container.index, place.name.clone())).or_insert_with(|| found_map(source, scopes, &place));
-        found.kept && is_stored_after_return(call, place.container, &found.handed_out)
+        (found.kept && is_stored_after_return(call, place.container, &found.handed_out)).then_some(place.container)
+    }
+
+    /// `isShortLivedOwner`: asked last, because it reads the other files of the program.
+    fn is_short_lived(&self, container: Node<'v>) -> bool {
+        let owner = if container.is("ClassBody") { container.parent() } else { Some(container) };
+        let Some(name) = owner.and_then(function_binding) else { return false };
+        let mut types = self.types.borrow_mut();
+        let handle = types.handle_at(Some(kind::IDENTIFIER), name.start(), name.end());
+        let declared = handle.and_then(|handle| At::of(&mut types, &handle)).and_then(|name| name.parent());
+        let maker = declared
+            .and_then(|declared| if declared.is(kind::VARIABLE_DECLARATION) { declared.child("initializer") } else { Some(declared) });
+        maker.is_some_and(|maker| is_made_per_operation(&mut types, maker))
     }
 
     /// `keptFailureOf`: the map a call stores a promise in that keeps a rejection.
@@ -56,9 +71,10 @@ impl<'c, 'a, 'v> KeyedCaches<'c, 'a, 'v> {
             return None;
         }
         let function = call.ancestors().find(|ancestor| is_function(*ancestor))?;
-        if !self.is_stored_once_and_served(call, function, (receiver, key)) || !self.is_kept(call, receiver) {
+        if !self.is_stored_once_and_served(call, function, (receiver, key)) {
             return None;
         }
+        let owner = self.owner_keeping(call, receiver)?;
         let value_name = name_of(Some(unwrap_expression(value)));
         let handled = |reads: &FunctionReads| value_name.is_some_and(|name| reads.handled_apart.contains(&name));
         if self.reads.get(&function.index).is_some_and(handled) {
@@ -66,6 +82,7 @@ impl<'c, 'a, 'v> KeyedCaches<'c, 'a, 'v> {
         }
         let map = source_of(self.source, unwrap_expression(receiver));
         let mut failures = Failures::new(self.source, self.scopes, self.types, map);
-        (failures.holds_promise(value) && failures.can_store_failure(value)).then(|| map.to_string())
+        let kept = failures.holds_promise(value) && failures.can_store_failure(value);
+        (kept && !self.is_short_lived(owner)).then(|| map.to_string())
     }
 }

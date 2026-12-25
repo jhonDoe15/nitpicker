@@ -32,7 +32,18 @@ function storeOf(call: TSESTree.CallExpression): Store | undefined {
     : undefined;
 }
 
-export type Known = { readonly reads: KnownReads; readonly isKeptMap: MapReader };
+export type Known = {
+  readonly reads: KnownReads;
+  readonly ownerKeeping: MapReader;
+  readonly isShortLived: (owner: TSESTree.Node) => boolean;
+};
+
+function isShortLivedOwner({ isShortLived }: Known, owner: TSESTree.Node): boolean {
+  return (
+    owner.type !== AST_NODE_TYPES.Program &&
+    isShortLived(owner.type === AST_NODE_TYPES.ClassBody ? owner.parent : owner)
+  );
+}
 
 function readsOf(sourceCode: SourceCode, known: KnownReads, fn: FunctionNode): FunctionReads {
   const reads = known.get(fn) ?? functionReads(sourceCode, fn);
@@ -53,11 +64,13 @@ export function keptFailureOf(
   const map = sourceCode.getText(unwrapExpression(store.receiver));
   const entry = entryName(map, sourceCode.getText(unwrapExpression(store.key)));
   const reads = readsOf(sourceCode, known.reads, fn);
-  return isStoredOnceAndServed({ reads, sourceCode, fn, entry }, call) &&
-    known.isKeptMap(call, store.receiver) &&
+  const isServed = isStoredOnceAndServed({ reads, sourceCode, fn, entry }, call);
+  const owner = isServed ? known.ownerKeeping(call, store.receiver) : undefined;
+  return owner !== undefined &&
     !reads.handledApart.has(String(nameOf(unwrapExpression(store.value)))) &&
     holdsPromise({ ...scope, map }, store.value) &&
-    canStoreFailure({ ...scope, map }, store.value)
+    canStoreFailure({ ...scope, map }, store.value) &&
+    !isShortLivedOwner(known, owner)
     ? map
     : undefined;
 }

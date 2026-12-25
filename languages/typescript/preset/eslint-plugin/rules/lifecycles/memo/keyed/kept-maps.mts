@@ -157,14 +157,14 @@ function keepsFailures(sourceCode: SourceCode, place: Place): boolean {
   );
 }
 
-export type MapReader = (call: TSESTree.Node, receiver: TSESTree.Node) => boolean;
+export type MapReader = (call: TSESTree.Node, receiver: TSESTree.Node) => TSESTree.Node | undefined;
 
 export function keptMapsIn(sourceCode: SourceCode): MapReader {
   const known = new WeakMap<TSESTree.Node, Map<string, FoundMap>>();
   return (call, receiver) => {
     const place = placeOf(sourceCode, unwrapExpression(receiver));
     if (place === undefined) {
-      return false;
+      return undefined;
     }
     const { container, name } = place;
     const maps = known.get(container) ?? new Map<string, FoundMap>();
@@ -173,6 +173,8 @@ export function keptMapsIn(sourceCode: SourceCode): MapReader {
       handedOut: handedOutBy(container),
     };
     known.set(container, maps.set(name, found));
-    return found.kept && isStoredAfterReturn(call, container, found.handedOut);
+    return found.kept && isStoredAfterReturn(call, container, found.handedOut)
+      ? container
+      : undefined;
   };
 }
