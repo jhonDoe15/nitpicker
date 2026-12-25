@@ -5,13 +5,13 @@ import {
   trackTemporaryPath,
   untrackTemporaryPath,
 } from '../../../../core/tooling/temporary-files.mts';
-import { callUntyped, type JavaPolicy } from '../typed/java-values.mts';
-import { textsOf } from '../../../../shared/values/readers.mts';
+import { type JavaPolicy } from '../typed/java-values.mts';
+import { textConventions } from './style/kotlin-style-files.mts';
 import { kotlinFormatAdvice } from './style/kotlin-format-advice.mts';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { kotlinGradleArguments, kotlinStyleFile, resolveKotlinTools } from './kotlin-tools.mts';
 
-type KotlinRun = {
+export type KotlinRun = {
   readonly advice: unknown;
   readonly withArguments: <Result>(run: (args: string[]) => Result) => Result;
 };
@@ -23,7 +23,7 @@ function kotlinOptions(policy: JavaPolicy) {
     formatter: policy['kotlinFormatter'],
     detektConfig: policy['kotlinDetektConfig'],
     snapshot: policy.snapshot,
-    conventions: policy.conventions,
+    conventions: textConventions(policy.conventions),
     policyRoot: policy.policyRoot,
     toolPrecedence: policy['toolPrecedence'],
   };
@@ -54,16 +54,12 @@ export function resolveKotlinRun(
     return undefined;
   }
   const options = kotlinOptions(policy);
-  const tools = callUntyped(resolveKotlinTools, projectRoot, options);
+  const tools = resolveKotlinTools(projectRoot, options);
   return {
-    advice: callUntyped(kotlinFormatAdvice, tools),
+    advice: kotlinFormatAdvice(tools),
     withArguments: (run) =>
-      withStyleFile(callUntyped(kotlinStyleFile, tools, options.conventions ?? {}), (styleFile) =>
-        run(
-          textsOf(
-            callUntyped(kotlinGradleArguments, projectRoot, { ...options, styleFile }, tools),
-          ),
-        ),
+      withStyleFile(kotlinStyleFile(tools, options.conventions), (styleFile) =>
+        run(kotlinGradleArguments(projectRoot, { ...options, styleFile }, tools)),
       ),
   };
 }

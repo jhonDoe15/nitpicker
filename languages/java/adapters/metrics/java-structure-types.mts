@@ -7,10 +7,10 @@ export type CodeEntry = {
 };
 
 export type ProjectManifest = {
-  readonly sourceRoots?: readonly string[];
-  readonly testSourceRoots?: readonly string[];
-  readonly kotlinSourceRoots?: readonly string[];
-  readonly kotlinTestSourceRoots?: readonly string[];
+  readonly sourceRoots?: readonly string[] | undefined;
+  readonly testSourceRoots?: readonly string[] | undefined;
+  readonly kotlinSourceRoots?: readonly string[] | undefined;
+  readonly kotlinTestSourceRoots?: readonly string[] | undefined;
 };
 
 export type MethodEntry = {
@@ -21,10 +21,10 @@ export type MethodEntry = {
 };
 
 type FilePolicy = {
-  readonly exclude?: unknown;
+  readonly exclude?: readonly string[] | undefined;
   readonly baselineRoot?: string | undefined;
-  readonly thresholds?: unknown;
-  readonly exceptions?: unknown;
+  readonly thresholds?: Readonly<Record<string, number>> | undefined;
+  readonly exceptions?: readonly unknown[] | undefined;
   readonly conventions?: unknown;
 };
 

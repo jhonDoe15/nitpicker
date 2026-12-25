@@ -1,3 +1,4 @@
+import { javaPolicyOf } from '../typed/java-values.mts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -95,7 +96,7 @@ describe('"disable": ["mutation"] with the java and kotlin presets', () => {
 
   it('reads the never-returns list only when it is a list', () => {
     expect(readOptions({ neverReturns: ['fail'] })['neverReturns']).toEqual(['fail']);
-    expect(readOptions({ neverReturns: 'fail' })['neverReturns']).toEqual([]);
+    expect(readOptions(javaPolicyOf({ neverReturns: 'fail' }))['neverReturns']).toEqual([]);
   });
 
   it('plans no mutation of the changed code', () => {

@@ -1,3 +1,4 @@
+import type { LimitOptions } from '../../../../shared/rules/file-limits.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { globMatcher } from '../../../../shared/paths/glob.mts';
@@ -15,7 +16,7 @@ import { withoutForwarderLines } from '../size/forwarders/forwarder-counts.mts';
 import { javaLineLengthFindings } from '../size/line-length.mts';
 import { javaLineLength } from '../style/java-style.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
-import { callUntyped, findingsOf, type JavaFinding } from '../typed/java-values.mts';
+import { findingsOf, type JavaFinding } from '../typed/java-values.mts';
 import { textsOf } from '../../../../shared/values/readers.mts';
 import type {
   CodeEntry,
@@ -119,7 +120,7 @@ export function readJavaFileLimitFindings(
   return [
     ...fileLineFindings(projectRoot, entries, options),
     ...findingsOf(
-      callUntyped(collectFileLimitFindings, projectRoot, entries, {
+      collectFileLimitFindings(projectRoot, entries, {
         ...options,
         checks: ['folderFiles'],
       }),
@@ -135,12 +136,10 @@ export function readJavaFileLimitFindings(
 function fileLineFindings(
   projectRoot: string,
   entries: readonly CodeEntry[],
-  options: object,
+  options: LimitOptions,
 ): JavaFinding[] {
   const lineOptions = { ...options, checks: ['fileLines'] };
-  const counted = findingsOf(
-    callUntyped(collectFileLimitFindings, projectRoot, entries, lineOptions),
-  );
+  const counted = findingsOf(collectFileLimitFindings(projectRoot, entries, lineOptions));
   const over = new Set(counted.map((finding) => finding.path));
   const recounted = javaFiles(
     projectRoot,
@@ -149,7 +148,7 @@ function fileLineFindings(
   const java = new Set(recounted.map((file) => file.path));
   return [
     ...counted.filter((finding) => !java.has(finding.path)),
-    ...findingsOf(callUntyped(evaluateFileLimits, recounted, lineOptions)),
+    ...findingsOf(evaluateFileLimits(recounted, lineOptions)),
   ];
 }
 

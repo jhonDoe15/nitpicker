@@ -1,3 +1,4 @@
+import { javaPolicyOf } from '../../../adapters/typed/java-values.mts';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,7 +12,8 @@ import {
   JAVA_ROOT,
 } from '../../../adapters/reuse/test-support/reuse-projects.mts';
 import { mavenReportProjects } from '../../java-modules.mts';
-import { reportModuleProjects, reviewRuleFindings } from '../../project-wide.mts';
+import { reviewRuleFindings } from '../../typed/source-rules.mts';
+import { reportModuleProjects } from '../../project-wide.mts';
 import {
   computeReusePart,
   reviewRulesAhead,
@@ -223,7 +225,7 @@ describe('the review rules started before Gradle from its module plan', () => {
   it('is not planned when the review inputs cannot go to a process', () => {
     const root = largeProject();
 
-    expect(planGradleReview(root, root, { exclude: new Set(['x']) })).toBeUndefined();
+    expect(planGradleReview(root, root, javaPolicyOf({ exclude: new Set(['x']) }))).toBeUndefined();
   });
 });
 

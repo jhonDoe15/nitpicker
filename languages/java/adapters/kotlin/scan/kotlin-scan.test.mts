@@ -191,7 +191,7 @@ describe('withFrameworkAllowances', () => {
         environment('src/main/kotlin/Service.kt'),
         environment('src/main/kotlin/Gone.kt'),
       ],
-      { projectRoot: project },
+      { projectRoot: project, spring: false },
     );
 
     expect(kept.map(({ path: file }) => file)).toEqual([
@@ -207,7 +207,10 @@ describe('withFrameworkAllowances', () => {
     });
 
     expect(
-      withFrameworkAllowances([environment('src/main/kotlin/Cli.kt')], { projectRoot: project }),
+      withFrameworkAllowances([environment('src/main/kotlin/Cli.kt')], {
+        projectRoot: project,
+        spring: false,
+      }),
     ).toEqual([]);
   });
 
@@ -222,7 +225,7 @@ describe('withFrameworkAllowances', () => {
     expect(
       withFrameworkAllowances(
         [environment('src/main/kotlin/Wiring.kt'), environment('src/main/kotlin/Shop.kt')],
-        { projectRoot: project },
+        { projectRoot: project, spring: false },
       ),
     ).toEqual([]);
   });
@@ -236,7 +239,9 @@ describe('withFrameworkAllowances', () => {
         ({ location }) => location.line,
       ),
     ).toEqual([5]);
-    expect(withFrameworkAllowances(findings, { projectRoot: project })).toEqual(findings);
+    expect(withFrameworkAllowances(findings, { projectRoot: project, spring: false })).toEqual(
+      findings,
+    );
   });
 
   it('keeps the forbidden-API calls to main sources', () => {
@@ -259,6 +264,7 @@ describe('withFrameworkAllowances', () => {
     ];
 
     const kept = withFrameworkAllowances(findings, {
+      spring: false,
       projectRoot: root(),
       testRoots: ['src/test/kotlin'],
     });
@@ -287,7 +293,10 @@ describe('withFrameworkAllowances', () => {
       );
 
     expect(
-      withFrameworkAllowances([sleep, forbidden(4), forbidden(9)], { projectRoot: root() }),
+      withFrameworkAllowances([sleep, forbidden(4), forbidden(9)], {
+        projectRoot: root(),
+        spring: false,
+      }),
     ).toEqual([sleep, forbidden(9)]);
   });
 
@@ -305,7 +314,11 @@ describe('withFrameworkAllowances', () => {
     ];
 
     expect(
-      withFrameworkAllowances(findings, { projectRoot: root(), testRoots: ['src/test/kotlin'] }),
+      withFrameworkAllowances(findings, {
+        projectRoot: root(),
+        spring: false,
+        testRoots: ['src/test/kotlin'],
+      }),
     ).toEqual(findings.slice(1));
   });
 });

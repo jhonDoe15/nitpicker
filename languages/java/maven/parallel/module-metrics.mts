@@ -94,7 +94,7 @@ function runStructureWithJdk(
 
 export function runJdeps(options: MetricsOptions): void {
   const module = mavenModuleOf(options['module']);
-  writeJdepsReports({
+  callUntyped(writeJdepsReports, {
     command: textOf(javaCommand('jdeps')),
     cwd: module.basedir,
     mainDirectory: module['outputDirectory'],

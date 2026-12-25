@@ -1,3 +1,4 @@
+import type { SpawnSyncReturns } from 'node:child_process';
 import {
   closeSync,
   cpSync,
@@ -16,8 +17,7 @@ import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-
 import { classEdgesOnEngine } from './class-edges-engine.mts';
 import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
 import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
-import { hostedToolSpawn } from '../host/client/host-tools.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
+import { hostedToolSpawn, type ToolOptions } from '../host/client/host-tools.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 
@@ -28,11 +28,16 @@ type Classes = {
   readonly testClasses: ReadonlySet<string>;
 };
 type Edges = { readonly main: string; readonly test: string };
+type ToolSpawn = (
+  command: string,
+  args: readonly string[],
+  options: ToolOptions,
+) => SpawnSyncReturns<string>;
 type JdepsRun = {
   readonly command: string;
-  readonly cwd: unknown;
+  readonly cwd: string | undefined;
   readonly directories: readonly string[];
-  readonly spawn: unknown;
+  readonly spawn: ToolSpawn;
 };
 type JdepsCommand = JdepsRun & { readonly outputFile: string };
 type JdepsWrite = JdepsRun & {
@@ -42,11 +47,11 @@ type JdepsWrite = JdepsRun & {
 type Targets = { readonly main: number; readonly test: number };
 type JdepsReports = {
   readonly command: string;
-  readonly cwd: unknown;
+  readonly cwd: string | undefined;
   readonly mainDirectory: unknown;
   readonly testDirectory: unknown;
   readonly reportDir: string;
-  readonly spawn?: unknown;
+  readonly spawn?: ToolSpawn | undefined;
   readonly environment?: EngineEnvironment;
 };
 
@@ -92,7 +97,7 @@ export function splitJdepsEdges(text: string, { mainClasses, testClasses }: Clas
 function runJdepsCommand({ command, cwd, directories, outputFile, spawn }: JdepsCommand): void {
   const output = openSync(outputFile, 'w');
   try {
-    const result = callUntyped(spawn, command, ['-verbose:class', '-filter:none', ...directories], {
+    const result = spawn(command, ['-verbose:class', '-filter:none', ...directories], {
       cwd,
       encoding: 'utf8',
       stdio: ['ignore', output, 'pipe'],

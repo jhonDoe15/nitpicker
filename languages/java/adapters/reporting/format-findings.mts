@@ -1,3 +1,4 @@
+import type { JavaFinding } from '../typed/java-values.mts';
 import { readReportWithEngine } from '../../builds/checkstyle/checkstyle-xml.mts';
 import { reviewJavadoc } from './javadoc/checkstyle-javadoc.mts';
 import { reviewStraySemicolon } from './checkstyle/stray-semicolon.mts';
@@ -11,7 +12,6 @@ import { formatAdvice } from '../../../../shared/messages/format/format-advice.m
 import { textOf } from '../../../../shared/values/readers.mts';
 import { JAVA_FORMATTER_TOOLS, NOT_YOUR_JAVA_FORMATTER } from '../style/java-style.mts';
 
-type FormatFinding = { readonly path: string; readonly [field: string]: unknown };
 type FormatRequest = {
   readonly reportRoot: string;
   readonly roots: readonly string[];
@@ -60,11 +60,7 @@ export function unreadFormatLines(
   return unread.length > 0 ? unread : undefined;
 }
 
-function unreadFindings(
-  reportRoot: string,
-  roots: readonly string[],
-  tool: string,
-): FormatFinding[] {
+function unreadFindings(reportRoot: string, roots: readonly string[], tool: string): JavaFinding[] {
   const file = path.join(reportRoot, FORMAT_ERRORS);
   const lines = existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/u) : [];
   return lines.flatMap((line) => {
@@ -92,7 +88,7 @@ export function formatFindings({
   reportRoot,
   roots,
   javaStyle,
-}: FormatRequest): readonly FormatFinding[] {
+}: FormatRequest): readonly JavaFinding[] {
   const formatLines = readFileSync(path.join(reportRoot, 'format.txt'), 'utf8')
     .split(/\r?\n/)
     .map((line) => projectRelative(line.trim(), roots) ?? line);
@@ -118,7 +114,7 @@ export function checkstyleFindings({
   roots,
   projectRoot,
   mainCheckstyle,
-}: CheckstyleRequest): FormatFinding[] {
+}: CheckstyleRequest): JavaFinding[] {
   const sourceSetReports = readdirSync(reportRoot)
     .filter((name) => CHECKSTYLE_SOURCE_SET_REPORT.test(name))
     .sort()

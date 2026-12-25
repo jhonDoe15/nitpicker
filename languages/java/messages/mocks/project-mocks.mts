@@ -1,3 +1,4 @@
+import { textOf } from '../../../../shared/values/readers.mts';
 import { MOCKED_SUBJECT_RULE, STATIC_MOCK_RULE } from '../../catalog/rules/review-rule-names.mts';
 import path from 'node:path';
 import {
@@ -12,8 +13,8 @@ type MockFinding = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
-  readonly message: string;
-  readonly location?: { readonly line: number; readonly column?: number } | undefined;
+  readonly message?: string | undefined;
+  readonly location?: { readonly line?: number; readonly column?: number } | undefined;
 };
 type MockContext = { projectRoot: string; isProject: (qualified: string) => boolean };
 
@@ -118,6 +119,11 @@ export function withProjectTypeMocks<Finding extends MockFinding>(
     const generic = String(GENERIC_TYPES[finding.rule]);
     return type === undefined
       ? []
-      : [{ ...finding, message: finding.message.replace(generic, () => `${type}, ${generic}`) }];
+      : [
+          {
+            ...finding,
+            message: textOf(finding.message).replace(generic, () => `${type}, ${generic}`),
+          },
+        ];
   });
 }

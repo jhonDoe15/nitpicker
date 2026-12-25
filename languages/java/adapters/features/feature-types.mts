@@ -1,3 +1,4 @@
+import type { ExplainedCycle } from '../../../../shared/graph/explained-cycles.mts';
 import type { ClassEntry, ClassProject } from '../domain/domain-types.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 
@@ -47,12 +48,12 @@ export type FeatureFactSet = {
 
 export type FeatureAnalysis = {
   readonly findings: readonly JavaFinding[];
-  readonly explainedCycles: unknown;
+  readonly explainedCycles: readonly ExplainedCycle[];
   readonly featureOf: (file: string) => string | undefined;
 };
 
 export type FeatureCycles = {
-  readonly explainedCycles: unknown;
+  readonly explainedCycles: readonly ExplainedCycle[];
   readonly featureOf: (file: string) => string | undefined;
   readonly generatedFiles: ReadonlySet<string>;
   readonly classes?: readonly ClassEntry[];
