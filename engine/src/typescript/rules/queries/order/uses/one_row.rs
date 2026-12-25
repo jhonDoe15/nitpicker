@@ -117,7 +117,8 @@ fn is_alternative(step: &Step) -> bool {
 pub fn chain_fixes_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, chain: &QueryChain<'s>) -> bool {
     let steps = &chain.steps;
     let takes_entities = steps.iter().any(|step| named(step, &["take"]));
-    let source = |node: Option<Node<'s>>, join| Source { label: tables::table_label(&scope.module, node), node, join };
+    let module = Module { scopes: scope.module.scopes, path, imported: false };
+    let source = |node: Option<Node<'s>>, join| Source { label: tables::table_label(module, node), node, join };
     let joins = steps.iter().filter(|step| !takes_entities && is_join(step)).map(|join| source(first_argument(join.call), Some(join)));
     let sources: Vec<Source> = std::iter::once(source(tables::queried_node(steps, chain.root), None)).chain(joins).collect();
     !steps.iter().any(is_alternative) && sources.iter().skip(1).all(|joined| joined.label.is_some()) && is_one_row(scope, path, steps, sources)

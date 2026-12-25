@@ -1,12 +1,13 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../../../analysis/constant-resolution.mts';
+import { declarationOf } from '../../../analysis/imported/source-modules.mts';
 import {
   callName,
   memberName,
   unwrapped,
   type Context,
 } from '../../../security/security-values.mts';
-import { chainOf, nameOf } from '../../../typed/node-views.mts';
+import { chainOf, nameOf, type FileContext } from '../../../typed/node-views.mts';
 import type { Step } from '../../query-chains.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
@@ -48,16 +49,27 @@ export function queriedTable(steps: readonly Step[], root: MaybeNode): string | 
   return tableName(step.name === 'createQueryBuilder' ? step.object : step.call.arguments[0]);
 }
 
+function isNamed(node: MaybeNode): boolean {
+  return node?.type === AST_NODE_TYPES.Identifier || node?.type === AST_NODE_TYPES.MemberExpression;
+}
+
+/** The place where a name is declared, which is one for all files and import names, or else its text. */
+export function declaredLabel(module: FileContext, node: TSESTree.Node): string {
+  const found = isNamed(node) ? declarationOf(module, node) : undefined;
+  if (found === undefined || 'package' in found) {
+    return module.sourceCode.getText(node);
+  }
+  const declared = 'definition' in found ? found.definition.name : found.node;
+  return `${found.module.filename}:${String(declared.range[0])}`;
+}
+
 export function tableLabel(context: Context, node: MaybeNode): string | undefined {
   const target = unwrapped(node);
   const text = stringValue(target);
   if (text !== undefined) {
     return text.trim().split(/\s+/u).at(-1);
   }
-  return target?.type === AST_NODE_TYPES.Identifier ||
-    target?.type === AST_NODE_TYPES.MemberExpression
-    ? context.sourceCode.getText(target)
-    : undefined;
+  return target !== undefined && isNamed(target) ? declaredLabel(context, target) : undefined;
 }
 
 export function queriedNode(steps: readonly Step[], root: MaybeNode): MaybeNode {

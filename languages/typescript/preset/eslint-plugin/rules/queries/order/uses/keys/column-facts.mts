@@ -22,11 +22,13 @@ export type Passed = {
   readonly isValue: boolean;
   readonly texts: readonly string[];
 };
+export type Part = { readonly tables: Tables; readonly node: TSESTree.Node };
 export type Tables = {
   readonly module: FileContext | undefined;
   readonly passed: ReadonlyMap<string, Passed>;
   readonly depth: number;
-  readonly textOf: (node: TSESTree.Node) => string;
+  readonly labelOf: (node: TSESTree.Node) => string;
+  readonly called: (tables: Tables, call: TSESTree.CallExpression) => Part | undefined;
   readonly resolve: (node: TSESTree.Node) => TSESTree.Node;
   readonly wanted: string | undefined;
   readonly known: readonly (string | undefined)[];
@@ -73,7 +75,7 @@ export function columnOf(tables: Tables, node: MaybeNode): Column | undefined {
     return found && { owner: found['owner'], name: found['name'] };
   }
   return target?.type === AST_NODE_TYPES.MemberExpression
-    ? { owner: tables.textOf(unwrapped(target.object)), name: memberName(target) }
+    ? { owner: tables.labelOf(unwrapped(target.object)), name: memberName(target) }
     : passedAs(tables, target)?.column;
 }
 
@@ -89,47 +91,95 @@ export function ownColumn(tables: Tables, node: MaybeNode): string | undefined {
 }
 
 function isOpen(tables: Tables, node: TSESTree.Node): boolean {
-  const owner = node.type === AST_NODE_TYPES.MemberExpression ? unwrapped(node.object) : undefined;
-  return (
-    passedAs(tables, owner ?? node)?.isValue === false ||
-    (owner !== undefined && tables.known.includes(tables.textOf(owner)))
-  );
+  const isMember = node.type === AST_NODE_TYPES.MemberExpression;
+  const names = isMember ? [node, unwrapped(node.object)] : [node];
+  return names
+    .filter((name) => isMember || name.type === AST_NODE_TYPES.Identifier)
+    .some(
+      (name) =>
+        passedAs(tables, name)?.isValue === false || tables.known.includes(tables.labelOf(name)),
+    );
 }
 
-function valueParts(node: TSESTree.Node): readonly TSESTree.Node[] | undefined {
+function calledPart(tables: Tables, node: TSESTree.Node): Part | undefined {
+  return node.type === AST_NODE_TYPES.CallExpression &&
+    !NO_VALUE_CALLS.has(callName(node)?.toLowerCase())
+    ? tables.called(tables, node)
+    : undefined;
+}
+
+function listedNodes(node: TSESTree.Node): readonly TSESTree.Node[] {
+  switch (node.type) {
+    case AST_NODE_TYPES.ObjectExpression:
+      return node.properties.map((property) =>
+        property.type === AST_NODE_TYPES.Property ? property.value : property.argument,
+      );
+    case AST_NODE_TYPES.ArrayExpression:
+      return node.elements.filter((element) => element !== null);
+    case AST_NODE_TYPES.SpreadElement:
+      return [node.argument];
+    case AST_NODE_TYPES.MemberExpression:
+      return [node.object].filter(({ type }) => type === AST_NODE_TYPES.MemberExpression);
+    default:
+      return [];
+  }
+}
+
+function innerNodes(node: TSESTree.Node): readonly TSESTree.Node[] | undefined {
   if (node.type === AST_NODE_TYPES.CallExpression) {
     return NO_VALUE_CALLS.has(callName(node)?.toLowerCase()) ? undefined : node.arguments;
   }
-  if (node.type === AST_NODE_TYPES.ObjectExpression) {
-    return node.properties.flatMap((property) =>
-      property.type === AST_NODE_TYPES.Property ? [property.value] : [],
-    );
-  }
   if (node.type !== AST_NODE_TYPES.TaggedTemplateExpression) {
-    return [];
+    return listedNodes(node);
   }
   const { quasis, expressions } = node.quasi;
   return quasis.some(({ value }) => SEVERAL_TEXT.test(value.raw)) ? undefined : expressions;
 }
 
-export function isValue(tables: Tables, node: MaybeNode): boolean {
-  const target = node && unwrapped(tables.resolve(node));
-  if (target === undefined || target.type === AST_NODE_TYPES.ArrayExpression) {
-    return false;
+function innerParts({ tables, node }: Part): readonly Part[] | undefined {
+  const target = unwrapped(tables.resolve(node));
+  if (isOpen(tables, unwrapped(node)) || isOpen(tables, target)) {
+    return undefined;
   }
-  const pending: TSESTree.Node[] = [target];
-  for (const current of pending) {
-    const parts = isOpen(tables, current) ? undefined : valueParts(current);
-    if (parts === undefined) {
+  const written = innerNodes(target)?.map((inner) => ({ tables, node: inner }));
+  const returned = calledPart(tables, target);
+  return returned === undefined ? written : written && [...written, returned];
+}
+
+/** Whether none of the parts reads a column of a table that can still give several rows. */
+export function isClosed(parts: readonly Part[]): boolean {
+  const pending = [...parts];
+  for (const part of pending) {
+    const inner = innerParts(part);
+    if (inner === undefined) {
       return false;
     }
-    const resolved = parts.map((part) => unwrapped(tables.resolve(part)));
     appendAll(
       pending,
-      resolved.filter((part) => !pending.includes(part)),
+      inner.filter(
+        ({ tables, node }) => !pending.some((seen) => seen.node === node && seen.tables === tables),
+      ),
     );
   }
   return true;
+}
+
+function isArray(part: Part): boolean {
+  const pending = [part];
+  for (const { tables, node } of pending) {
+    const target = unwrapped(tables.resolve(node));
+    const returned = calledPart(tables, target);
+    if (returned === undefined) {
+      return target.type === AST_NODE_TYPES.ArrayExpression;
+    }
+    pending.push(returned);
+  }
+  return false;
+}
+
+export function isValue(tables: Tables, node: MaybeNode): boolean {
+  const part = node && { tables, node };
+  return part !== undefined && !isArray(part) && isClosed([part]);
 }
 
 function literalText(node: MaybeNode): string | undefined {

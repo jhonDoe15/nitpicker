@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { appendAll } from '../../../../../../../../../shared/lists/lists.mts';
 import {
   isFunctionNode,
   resolveConstant,
@@ -8,78 +9,145 @@ import { functionAt } from '../../../../analysis/imported/source-modules.mts';
 import { staticKey, unwrapped } from '../../../../security/security-values.mts';
 import { nameOf, type FileContext } from '../../../../typed/node-views.mts';
 import { soleReturnedValue } from '../../../../typed/syntax-views.mts';
-import { columnOf, isValue, valueTexts, type Passed, type Tables } from './column-facts.mts';
+import { declaredLabel } from '../table-names.mts';
+import {
+  columnOf,
+  isClosed,
+  isValue,
+  valueTexts,
+  type Column,
+  type Part,
+  type Passed,
+  type Tables,
+} from './column-facts.mts';
 
-type MaybeNode = TSESTree.Node | undefined;
-type Binding = { readonly name: string | undefined; readonly value: MaybeNode };
-export type Part = { readonly tables: Tables; readonly node: TSESTree.Node };
+/** What a call gives to a parameter, or the parts it can come from when that is not known. */
+type Slot = {
+  readonly pattern: TSESTree.Node;
+  readonly value: Part | undefined;
+  readonly column?: Column;
+  readonly sources: readonly Part[];
+};
 
 const MAX_HELPERS = 4;
 
-function propertiesOf(node: TSESTree.Node): TSESTree.Property[] {
-  return node.type === AST_NODE_TYPES.ObjectPattern || node.type === AST_NODE_TYPES.ObjectExpression
-    ? node.properties.filter((property) => property.type === AST_NODE_TYPES.Property)
-    : [];
+function givenSlot(pattern: TSESTree.Node, value: Part | undefined): Slot {
+  return { pattern, value, sources: [] };
 }
 
-function withoutDefault(node: TSESTree.Node): TSESTree.Node {
-  return node.type === AST_NODE_TYPES.AssignmentPattern ? node.left : node;
+function openSlot(pattern: TSESTree.Node, sources: readonly Part[]): Slot {
+  return { pattern, value: undefined, sources };
 }
 
-function patternBindings(pattern: TSESTree.Node, value: TSESTree.Node): Binding[] {
-  const given = propertiesOf(value);
-  return propertiesOf(pattern).map((property) => ({
-    name: nameOf(withoutDefault(property.value)),
-    value: given.find((other) => staticKey(other) === staticKey(property))?.value,
-  }));
+function argumentSlots(
+  parameters: readonly TSESTree.Node[],
+  tables: Tables,
+  call: TSESTree.CallExpression,
+): Slot[] {
+  const given = call.arguments.map((node) => ({ tables, node }));
+  const spread = given.findIndex(({ node }) => node.type === AST_NODE_TYPES.SpreadElement);
+  return parameters.map((parameter, index) => {
+    if (parameter.type === AST_NODE_TYPES.RestElement) {
+      return openSlot(parameter.argument, given.slice(index));
+    }
+    return spread === -1 || spread > index
+      ? givenSlot(parameter, given[index])
+      : openSlot(parameter, given.slice(spread));
+  });
 }
 
-function bindingsOf(parameter: TSESTree.Node, value: MaybeNode): Binding[] {
-  return value === undefined || parameter.type === AST_NODE_TYPES.Identifier
-    ? [{ name: nameOf(parameter), value }]
-    : patternBindings(parameter, unwrapped(value));
+function isPlain(property: TSESTree.Node): property is TSESTree.Property {
+  return staticKey(property) !== undefined;
 }
 
-function passedValue(tables: Tables, node: TSESTree.Node): Passed {
+function writtenSlot(
+  property: TSESTree.Property,
+  tables: Tables,
+  object: TSESTree.ObjectExpression,
+): Slot {
+  const found = object.properties.findLast(
+    (other) => !isPlain(other) || staticKey(other) === staticKey(property),
+  );
+  return found === undefined || isPlain(found)
+    ? givenSlot(property.value, found && { tables, node: found.value })
+    : openSlot(property.value, [{ tables, node: object }]);
+}
+
+function propertySlots(pattern: TSESTree.ObjectPattern, { value, sources }: Slot): Slot[] {
+  const from = value === undefined ? sources : [value];
+  const target = value && unwrapped(value.tables.resolve(value.node));
+  return pattern.properties.map((property) => {
+    if (property.type === AST_NODE_TYPES.RestElement) {
+      return openSlot(property.argument, from);
+    }
+    if (value !== undefined && target?.type === AST_NODE_TYPES.ObjectExpression) {
+      return writtenSlot(property, value.tables, target);
+    }
+    const slot = openSlot(property.value, from);
+    const owner = value && value.tables.labelOf(unwrapped(value.node));
+    return owner === undefined ? slot : { ...slot, column: { owner, name: staticKey(property) } };
+  });
+}
+
+function defaultSlot({ left, right }: TSESTree.AssignmentPattern, own: Tables, slot: Slot): Slot {
+  const other = { tables: own, node: right };
+  if (slot.value !== undefined) {
+    return { ...slot, pattern: left };
+  }
+  return slot.sources.length === 0
+    ? givenSlot(left, other)
+    : { ...slot, pattern: left, sources: [...slot.sources, other] };
+}
+
+function innerSlots(own: Tables, slot: Slot): Slot[] {
+  const { pattern, value, sources } = slot;
+  switch (pattern.type) {
+    case AST_NODE_TYPES.AssignmentPattern:
+      return [defaultSlot(pattern, own, slot)];
+    case AST_NODE_TYPES.ObjectPattern:
+      return propertySlots(pattern, slot);
+    case AST_NODE_TYPES.ArrayPattern: {
+      const from = value === undefined ? sources : [value];
+      return pattern.elements
+        .filter((element) => element !== null)
+        .map((element) => openSlot(element, from));
+    }
+    case AST_NODE_TYPES.RestElement:
+      return [{ ...slot, pattern: pattern.argument }];
+    default:
+      return [];
+  }
+}
+
+function passedValue({ tables, node }: Part): Passed {
   const target = unwrapped(tables.resolve(node));
   return {
-    label: tables.textOf(unwrapped(node)),
+    label: tables.labelOf(unwrapped(node)),
     column: stringValue(target) === undefined ? columnOf(tables, target) : undefined,
-    isValue: isValue(tables, target),
+    isValue: isValue(tables, node),
     texts: valueTexts(tables, target),
   };
 }
 
-function passedValues(
-  tables: Tables,
-  parameters: readonly TSESTree.Node[],
-  call: TSESTree.CallExpression,
-): ReadonlyMap<string, Passed> {
-  const bindings = parameters.flatMap((parameter, index) =>
-    bindingsOf(withoutDefault(parameter), call.arguments[index]),
-  );
-  return new Map(
-    bindings.flatMap(({ name, value }) =>
-      name === undefined || value === undefined ? [] : [[name, passedValue(tables, value)]],
-    ),
-  );
+function passedBy({ pattern, value, column, sources }: Slot): (readonly [string, Passed])[] {
+  const name = nameOf(pattern);
+  if (name === undefined || (value === undefined && sources.length === 0)) {
+    return [];
+  }
+  const open = { label: `(${name})`, column, isValue: isClosed(sources), texts: [] };
+  return [[name, value === undefined ? open : passedValue(value)]];
 }
 
-/** The parts of the tables that depend on the file and the helper function they are read in. */
-export function tablesIn(
-  module: FileContext,
-  passed: ReadonlyMap<string, Passed>,
-): Pick<Tables, 'module' | 'passed' | 'resolve' | 'textOf'> {
-  return {
-    module,
-    passed,
-    resolve: (node) => resolveConstant(module, node),
-    textOf: (node) => passed.get(nameOf(node) ?? '')?.label ?? module.sourceCode.getText(node),
-  };
+function passedValues(own: Tables, given: readonly Slot[]): ReadonlyMap<string, Passed> {
+  const slots = [...given];
+  for (const slot of slots) {
+    appendAll(slots, innerSlots(own, slot));
+  }
+  return new Map(slots.flatMap(passedBy));
 }
 
 /** What a function of the project returns for a call, when returning it is all the function does. */
-export function helperPart(tables: Tables, call: TSESTree.CallExpression): Part | undefined {
+function calledPart(tables: Tables, call: TSESTree.CallExpression): Part | undefined {
   const { module, depth } = tables;
   const place =
     module === undefined || depth >= MAX_HELPERS
@@ -89,8 +157,21 @@ export function helperPart(tables: Tables, call: TSESTree.CallExpression): Part 
     return undefined;
   }
   const node = soleReturnedValue(place.node);
-  const passed = passedValues(tables, place.node.params, call);
-  return (
-    node && { node, tables: { ...tables, ...tablesIn(place.module, passed), depth: depth + 1 } }
-  );
+  const own = { ...tables, ...tablesIn(place.module, new Map()), depth: depth + 1 };
+  const passed = passedValues(own, argumentSlots(place.node.params, tables, call));
+  return node && { node, tables: { ...own, ...tablesIn(place.module, passed) } };
+}
+
+/** The parts of the tables that depend on the file and the helper function they are read in. */
+export function tablesIn(
+  module: FileContext,
+  passed: ReadonlyMap<string, Passed>,
+): Pick<Tables, 'called' | 'labelOf' | 'module' | 'passed' | 'resolve'> {
+  return {
+    module,
+    passed,
+    called: calledPart,
+    resolve: (node) => resolveConstant(module, node),
+    labelOf: (node) => passed.get(nameOf(node) ?? '')?.label ?? declaredLabel(module, node),
+  };
 }

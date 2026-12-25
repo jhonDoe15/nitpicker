@@ -17,9 +17,9 @@ import {
   valueFact,
   valueTexts,
   type Fact,
+  type Part,
   type Tables,
 } from './column-facts.mts';
-import { helperPart, type Part } from './helper-filters.mts';
 import { sqlFacts, textFacts } from './sql-facts.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
@@ -83,8 +83,19 @@ function listFacts(tables: Tables, [column, list]: readonly TSESTree.Node[]): Fa
   return [{ column: name, kind: ONE_OF, texts: allTexts(tables, target) }];
 }
 
+function hasElement(tables: Tables, list: MaybeNode): boolean {
+  const target = list && unwrapped(tables.resolve(list));
+  return (
+    target?.type === AST_NODE_TYPES.ArrayExpression &&
+    target.elements.some((element) => element?.type !== AST_NODE_TYPES.SpreadElement)
+  );
+}
+
 function excludedFacts(tables: Tables, call: TSESTree.CallExpression): Fact[] {
   const [column, excluded] = call.arguments;
+  if (callName(call) !== 'ne' && !hasElement(tables, excluded)) {
+    return [];
+  }
   const facts =
     callName(call) === 'ne'
       ? valueFact(tables, column, excluded)
@@ -166,7 +177,7 @@ function callReading(tables: Tables, call: TSESTree.CallExpression): Reading {
   if (callName(call) === 'and') {
     return ofParts(call.arguments.flatMap(listed));
   }
-  const helper = helperPart(tables, call);
+  const helper = tables.called(tables, call);
   return helper === undefined
     ? ofFacts(namedFacts(tables, call))
     : { ...ofParts([helper.node]), tables: helper.tables };

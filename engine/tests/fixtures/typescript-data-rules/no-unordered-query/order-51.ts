@@ -150,3 +150,6 @@ return db.select().from(invites).where(mine({ code: id })).limit(1); }
 export async function f45(db, id, n, other) {
 function byCode(code) { return eq(invites.code, code); }
 return db.select().from(invites).innerJoin(teams, eq(teams.id, invites.teamId)).where(byCode(teams.name)).limit(1); }
+export async function f46(db, id, n, other) {
+function byCode(code) { return eq(invites.code, code); }
+return db.select().from(invites).innerJoin(rowsOf(teams), eq(1, 1)).where(byCode(id)).limit(1); }

@@ -1,5 +1,5 @@
 //! `keys/filter-facts.mts`: the columns that the conditions of a filter compare with values.
-use super::helper::helper_facts;
+use super::helper::read_helper;
 use super::sql::{sql_facts, text_facts};
 use super::{Fact, Kind, Tables, column_key};
 use crate::typescript::rules::queries::in_memory::rows::returned_expression;
@@ -78,6 +78,12 @@ impl<'s> Tables<'_, '_, 's> {
         Some(Fact { column: name, kind: Kind::Listed, texts: if texts.len() == elements.len() { texts } else { Vec::new() } })
     }
 
+    /// `hasElement`: an empty list leaves nothing out, not even null.
+    fn has_element(&self, arguments: &[Node<'s>]) -> bool {
+        let list = arguments.get(1).map(|list| self.resolved(*list));
+        list.is_some_and(|list| list.nodes("elements").iter().any(|element| !element.is("SpreadElement")))
+    }
+
     fn named_facts(&self, call: Node<'s>) -> Vec<Fact> {
         let name = call_name(call);
         let arguments = call.nodes("arguments");
@@ -87,7 +93,7 @@ impl<'s> Tables<'_, '_, 's> {
             Some("isNull") => nullity(Kind::Null),
             Some("isNotNull") => nullity(Kind::Set),
             Some("inArray") => self.list_fact(&arguments),
-            Some("notInArray") => self.list_fact(&arguments).map(excluded),
+            Some("notInArray") => self.list_fact(&arguments).filter(|_| self.has_element(&arguments)).map(excluded),
             Some("ne") => self.value_fact(arguments.first().copied(), arguments.get(1).copied()).map(excluded),
             _ => comparison_facts(self, &arguments),
         };
@@ -135,7 +141,7 @@ impl<'s> Tables<'_, '_, 's> {
             "TaggedTemplateExpression" => self.template_reading(target),
             "ObjectExpression" => self.object_reading(target),
             "CallExpression" if call_name(target).as_deref() == Some("and") => of_parts(target.nodes("arguments").into_iter().flat_map(listed).collect()),
-            "CallExpression" => match helper_facts(self, target) {
+            "CallExpression" => match read_helper(self, target, |inside, returned| condition_facts(inside, Some(returned))) {
                 Some(Conditions { facts, whole }) => Reading { facts, parts: Vec::new(), whole },
                 None => of_facts(self.named_facts(target)),
             },

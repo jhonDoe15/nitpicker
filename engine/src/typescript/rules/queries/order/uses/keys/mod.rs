@@ -5,8 +5,10 @@ mod helper;
 mod sql;
 
 pub use drizzle::{UniqueKey, id_key, unique_keys};
-pub use filter::{Conditions, comparison_facts, condition_facts};
+use helper::read_helper;
+pub use filter::{comparison_facts, condition_facts};
 
+use super::tables::declared_label;
 use crate::typescript::rules::queries::order::texts::cooked;
 use crate::typescript::rules::security_values::{call_name, member_name, resolve_constant, string_value, unwrapped};
 use crate::typescript::rules::support::declared::Module;
@@ -74,18 +76,29 @@ fn is_owned_by(owner: Option<&str>, wanted: Option<&str>) -> bool {
     owner.is_none() || wanted.is_none() || owner == wanted
 }
 
-/// `valueParts`: what a value is made of, or nothing for a call or SQL text that stands for a column or several values.
-fn value_parts(node: Node) -> Option<Vec<Node>> {
-    if node.is("CallExpression") {
-        let several = call_name(node).is_some_and(|name| NO_VALUE_CALLS.contains(&name.to_ascii_lowercase().as_str()));
-        return if several { None } else { Some(node.nodes("arguments")) };
+/// `innerNodes`: what a value is made of, or nothing for a call or SQL text that stands for a column or several values.
+fn inner_nodes(node: Node) -> Option<Vec<Node>> {
+    match node.kind() {
+        "CallExpression" if names_no_value(node) => None,
+        "CallExpression" => Some(node.nodes("arguments")),
+        "ObjectExpression" => {
+            let properties = node.nodes("properties").into_iter();
+            Some(properties.filter_map(|property| property.node(if property.is("Property") { "value" } else { "argument" })).collect())
+        }
+        "ArrayExpression" => Some(node.nodes("elements")),
+        "SpreadElement" => Some(node.node("argument").into_iter().collect()),
+        "MemberExpression" => Some(node.node("object").filter(|object| object.is("MemberExpression")).into_iter().collect()),
+        "TaggedTemplateExpression" => {
+            let template = node.node("quasi")?;
+            let several = template.nodes("quasis").into_iter().any(|quasi| SEVERAL_TEXT.is_match(&cooked(quasi)));
+            if several { None } else { Some(template.nodes("expressions")) }
+        }
+        _ => Some(Vec::new()),
     }
-    if node.is("ObjectExpression") {
-        return Some(node.nodes("properties").into_iter().filter(|property| property.is("Property")).filter_map(|property| property.node("value")).collect());
-    }
-    let Some(template) = node.node("quasi").filter(|_| node.is("TaggedTemplateExpression")) else { return Some(Vec::new()) };
-    let several = template.nodes("quasis").into_iter().any(|quasi| SEVERAL_TEXT.is_match(&cooked(quasi)));
-    if several { None } else { Some(template.nodes("expressions")) }
+}
+
+fn names_no_value(call: Node) -> bool {
+    call_name(call).is_some_and(|name| NO_VALUE_CALLS.contains(&name.to_ascii_lowercase().as_str()))
 }
 
 impl<'s> Tables<'_, '_, 's> {
@@ -99,10 +112,11 @@ impl<'s> Tables<'_, '_, 's> {
         unwrapped(self.module.and_then(|module| resolve_constant(module.scopes, Some(node))).unwrap_or(node))
     }
 
-    fn source(&self, node: Node) -> Option<String> {
+    /// `labelOf`.
+    fn label_of(&self, node: Node) -> Option<String> {
         let target = unwrapped(node);
-        let written = || self.module.map(|module| module.scopes.source(target).to_string());
-        self.passed_as(target).map(|passed| passed.label.clone()).or_else(written)
+        let declared = || self.module.map(|module| declared_label(module, target));
+        self.passed_as(target).map(|passed| passed.label.clone()).or_else(declared)
     }
 
     pub fn column_of(&self, node: Option<Node>) -> Option<Column> {
@@ -115,7 +129,7 @@ impl<'s> Tables<'_, '_, 's> {
             return passed.column.clone();
         }
         let object = target.node("object").filter(|_| target.is("MemberExpression"))?;
-        Some(Column { owner: self.source(object), name: member_name(target) })
+        Some(Column { owner: self.label_of(object), name: member_name(target) })
     }
 
     pub fn own_column(&self, node: Option<Node>) -> Option<String> {
@@ -125,25 +139,46 @@ impl<'s> Tables<'_, '_, 's> {
 
     fn is_open(&self, node: Node) -> bool {
         let owner = node.node("object").filter(|_| node.is("MemberExpression")).map(unwrapped);
-        let label = owner.and_then(|owner| self.source(owner));
-        self.passed_as(owner.unwrap_or(node)).is_some_and(|passed| !passed.value) || (label.is_some() && self.known.contains(&label))
+        let named = Some(node).filter(|_| owner.is_some() || node.is("Identifier"));
+        named.into_iter().chain(owner).any(|name| {
+            let label = self.label_of(name);
+            self.passed_as(name).is_some_and(|passed| !passed.value) || (label.is_some() && self.known.contains(&label))
+        })
     }
 
-    /// `isValue`: one value, which reads no column of a table that can still give several rows.
-    fn is_value(&self, node: Option<Node<'s>>) -> bool {
-        let Some(target) = node.map(|node| self.resolved(node)).filter(|target| !target.is("ArrayExpression")) else { return false };
-        let mut pending = vec![target];
+    /// `calledPart`.
+    fn read_called<T>(&self, node: Node<'s>, read: impl FnOnce(&Tables<'_, '_, '_>, Node) -> T) -> Option<T> {
+        if node.is("CallExpression") && !names_no_value(node) { read_helper(self, node, read) } else { None }
+    }
+
+    /// `isClosed`: whether a part reads no column of a table that can still give several rows.
+    fn is_closed(&self, node: Node<'s>) -> bool {
+        let mut pending = vec![node];
         let mut next = 0;
         while let Some(current) = pending.get(next).copied() {
             next += 1;
-            let Some(parts) = value_parts(current).filter(|_| !self.is_open(current)) else { return false };
-            for part in parts.into_iter().map(|part| self.resolved(part)) {
+            let target = self.resolved(current);
+            let Some(inner) = inner_nodes(target).filter(|_| !self.is_open(unwrapped(current)) && !self.is_open(target)) else { return false };
+            if self.read_called(target, |inside, returned| inside.is_closed(returned)) == Some(false) {
+                return false;
+            }
+            for part in inner {
                 if !pending.contains(&part) {
                     pending.push(part);
                 }
             }
         }
         true
+    }
+
+    fn is_array(&self, node: Node<'s>) -> bool {
+        let target = self.resolved(node);
+        self.read_called(target, |inside, returned| inside.is_array(returned)).unwrap_or_else(|| target.is("ArrayExpression"))
+    }
+
+    /// `isValue`: one value, which reads no column of a table that can still give several rows.
+    fn is_value(&self, node: Option<Node<'s>>) -> bool {
+        node.is_some_and(|node| !self.is_array(node) && self.is_closed(node))
     }
 
     fn value_texts(&self, node: Option<Node<'s>>) -> Vec<String> {

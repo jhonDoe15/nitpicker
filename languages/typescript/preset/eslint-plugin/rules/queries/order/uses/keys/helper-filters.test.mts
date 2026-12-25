@@ -102,7 +102,80 @@ typescriptRuleTester().run('no-unordered-query: a filter that a function returns
       ] as const
     ).map(helped),
     joined([BY_CODE, 'byCode(teams.name)']),
+    query(
+      `${TABLES}\n${BY_CODE}`,
+      'db.select().from(invites).innerJoin(rowsOf(teams), eq(1, 1)).where(byCode(id)).limit(1)',
+    ),
   ].map((code) => ({ code, errors: page })),
+});
+
+const GIVEN = 'eq(invites.code, code)';
+const LATER = `const wrap = (v) => sql\`any(\${v})\`;
+const emailOf = () => invites.email;
+const same = (v) => v;
+const both = (v) => [v, 1];
+const hash = (v) => makeHash('x').update(v).digest('hex');
+${BY_CODE}`;
+
+typescriptRuleTester().run('no-unordered-query: what a call gives to a function', rule, {
+  valid: (
+    [
+      [`const byCode = (code = 1) => ${GIVEN};`, 'byCode()'],
+      [`const byCode = ({ code = 1 }) => ${GIVEN};`, 'byCode({})'],
+      [`const byCode = ({ code = 1 }) => ${GIVEN};`, 'byCode(other)'],
+      [`const byCode = ({ code = 1 } = {}) => ${GIVEN};`, 'byCode()'],
+      [`const byCode = ({ email }) => eq(invites.code, email);`, 'byCode({ email: 1 })'],
+      [`const byCode = ({ email, code }) => ${GIVEN};`, 'byCode({ ...invites, code: id })'],
+      [`const byCode = ({ input: { code } }) => ${GIVEN};`, 'byCode({ input: { code: id } })'],
+      [`const byCode = ({ input: { code } }) => ${GIVEN};`, 'byCode(other)'],
+      [`const byCode = ({ code: column }) => eq(column, 1);`, 'byCode(invites)'],
+      [`const byCode = ({ a, ...rest }) => eq(invites.code, rest.code);`, 'byCode(other)'],
+      [`const byCode = ([, code]) => ${GIVEN};`, 'byCode([id, n])'],
+      [`const byCode = (first, ...codes) => eq(invites.code, codes[0]);`, 'byCode(invites, id)'],
+      [`const byCode = (code) => ${GIVEN};`, 'byCode(...n)'],
+      [`const byCode = (code, email) => ${GIVEN};`, 'byCode(id, ...[invites.email])'],
+      [`const byCode = ([first, ...codes]) => eq(invites.code, codes[0]);`, 'byCode(other)'],
+      ['const KEY = makeKey(base);', 'eq(invites.code, hash(KEY, KEY))'],
+      [LATER, 'byCode(same(id))'],
+      [LATER, 'byCode(hash(id))'],
+      [LATER, 'eq(invites.code, hash(same(id)))'],
+      [LATER, 'eq(invites.code, unknown(id))'],
+    ] as const
+  ).map(helped),
+  invalid: (
+    [
+      [`const byCode = (code = invites.email) => ${GIVEN};`, 'byCode()'],
+      [`const byCode = ({ code = invites.email }) => ${GIVEN};`, 'byCode({})'],
+      [`const byCode = ({ code = invites.email }) => ${GIVEN};`, 'byCode(other)'],
+      [`const byCode = ({ email }) => eq(invites.code, email);`, 'byCode(invites)'],
+      [`const byCode = ({ email }) => eq(invites.code, email);`, 'byCode({ ...invites })'],
+      [
+        `const byCode = ({ email }) => eq(invites.code, email);`,
+        'byCode({ email: id, [n]: invites.email })',
+      ],
+      [`const byCode = ({ a, ...rest }) => eq(invites.code, rest.email);`, 'byCode(invites)'],
+      [
+        `const byCode = ({ all: { email } }) => eq(invites.code, email);`,
+        'byCode({ all: invites })',
+      ],
+      [`const byCode = ([code]) => ${GIVEN};`, 'byCode([invites.email])'],
+      [`const byCode = (...codes) => eq(invites.code, codes[0]);`, 'byCode(invites.email)'],
+      [`const byCode = (...[code]) => ${GIVEN};`, 'byCode(invites.email)'],
+      [`const byCode = (...all) => eq(invites.code, all[0].email);`, 'byCode(invites)'],
+      [`const byCode = (code) => ${GIVEN};`, 'byCode(...[invites.email])'],
+      [LATER, 'byCode(wrap(id))'],
+      [LATER, 'byCode(emailOf())'],
+      [LATER, 'byCode(same(invites.email))'],
+      [LATER, 'byCode(both(id))'],
+      [LATER, 'byCode(hash(invites.email))'],
+      [LATER, 'eq(invites.code, wrap(id))'],
+      [LATER, 'eq(invites.code, emailOf())'],
+      [LATER, 'eq(invites.code, unknown([invites.email]))'],
+      [LATER, 'eq(invites.code, both(id))'],
+    ] as const
+  )
+    .map(helped)
+    .map((code) => ({ code, errors: page })),
 });
 
 const partial = (condition: string, filter: string) =>
@@ -126,6 +199,7 @@ typescriptRuleTester().run('no-unordered-query: a partial index that leaves valu
     partial("ne(t.kind, 'export')", "notInArray(jobs.kind, ['a', 'export'])"),
     partial("notInArray(t.kind, ['a', 'b'])", "eq(jobs.kind, 'c')"),
     partial('isNotNull(t.kind)', "ne(jobs.kind, 'a')"),
+    partial('isNotNull(t.kind)', "notInArray(jobs.kind, ['a', ...n])"),
   ],
   invalid: [
     partial("sql`${t.kind} <> 'export'`", "eq(jobs.kind, 'export')"),
@@ -141,24 +215,39 @@ typescriptRuleTester().run('no-unordered-query: a partial index that leaves valu
     partial("notInArray(t.kind, ['a', 'b'])", "ne(jobs.kind, 'a')"),
     partial("eq(t.kind, 'a')", "ne(jobs.kind, 'a')"),
     partial("eq(t.kind, 'a')", "ne(jobs.kind, 'b')"),
+    partial('isNotNull(t.kind)', 'notInArray(jobs.kind, [])'),
+    partial('isNotNull(t.kind)', 'notInArray(jobs.kind, [...n])'),
+    partial('isNotNull(t.kind)', 'notInArray(jobs.kind, n)'),
   ].map((code) => ({ code, errors: page })),
 });
 
 const HEAD = `import { and } from 'drizzle-orm';
 import * as filters from './filters';
-import byCode, { hidden, inviteSlot, openInvites, teamOf } from './filters';
-import { invites, teams } from './schema';`;
+import byCode, { bySchema, hidden, inviteSlot, ofTeam, openInvites, teamOf } from './filters';
+import * as schema from './schema';
+import { invites, teams, teams as T } from './schema';`;
+const ofJoined = (team: string) =>
+  `db.select().from(invites).innerJoin(${team}, eq(${team}.slug, invites.code)).where(ofTeam()).limit(1)`;
 typescriptRuleTester().run('no-unordered-query: a filter from another file', rule, {
   valid: importedQueries(HEAD, [
     on('invites', 'inviteSlot(id, n)'),
     on('invites', 'filters.inviteSlot(id, n)'),
     on('invites', 'byCode(id)'),
     on('teams', 'teamOf(teams, id)'),
+    on('teams', 'teamOf(T, id)'),
+    on('invites', 'bySchema(id)'),
+    on('schema.invites', 'byCode(id)'),
+    on('schema.invites', 'eq(invites.code, id)'),
+    on('invites', 'ofTeam()'),
   ]),
   invalid: importedQueries(HEAD, [
     on('invites', 'openInvites(id)'),
     on('invites', 'inviteSlot(id, invites.key)'),
     on('invites', 'teamOf(invites, id)'),
     on('invites', 'hidden(id)'),
+    ofJoined('teams'),
+    ofJoined('T'),
+    ofJoined('schema.teams'),
+    on('invites', 'bySchema(schema.invites.key)'),
   ]).map((form) => ({ ...form, errors: page })),
 });
