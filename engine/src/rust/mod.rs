@@ -156,21 +156,9 @@ pub fn tokens(file: &SourceFile) -> Vec<Token> {
     }
 }
 
-/// The text of the attributes written right before an item, nearest first, comments between them skipped. The
-/// siblings are read in one pass: asking each node for the one before it walks them again every time.
+/// The text of the attributes written right before an item, nearest first, comments between them skipped.
 pub fn attributes<'f>(file: &'f SourceFile, item: Node) -> Vec<&'f str> {
-    let mut found = Vec::new();
-    let Some(holder) = crate::engine::source::parent(item) else { return found };
-    let mut cursor = holder.walk();
-    for node in holder.children(&mut cursor).take_while(|node| node.id() != item.id()) {
-        match node.kind() {
-            "attribute_item" => found.push(file.text_of(node)),
-            "line_comment" | "block_comment" => {}
-            _ => found.clear(),
-        }
-    }
-    found.reverse();
-    found
+    file.attributes_above(item)
 }
 
 /// Whether the attributes mark the item as test code: `#[test]` and test macros like `#[tokio::test]`, or

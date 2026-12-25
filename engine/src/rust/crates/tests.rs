@@ -15,7 +15,7 @@ fn parse(path: &Path) -> SourceFile {
 
 fn source(path: &Path, text: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
-    SourceFile { path: path.to_string_lossy().into_owned(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() }
+    SourceFile { path: path.to_string_lossy().into_owned(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default() }
 }
 
 /// The smallest named node that spans `written`, found at its first place inside the first `context`.

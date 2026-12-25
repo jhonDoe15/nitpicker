@@ -8,6 +8,43 @@ pub struct SourceFile {
     pub names: Names,
     /// Byte offsets in `text` of each `\n` that stands for a lone `\r` of the file as written.
     pub lone_returns: Vec<usize>,
+    pub above: AttributesAbove,
+}
+
+/// For each node with attributes written right before it, comments between them skipped, their byte ranges, nearest
+/// first. Read for the whole tree at once: asking tree-sitter for the siblings of one node after another walks them
+/// again every time.
+#[derive(Default, Clone)]
+pub struct AttributesAbove(std::sync::OnceLock<std::collections::HashMap<usize, Vec<std::ops::Range<usize>>>>);
+
+impl AttributesAbove {
+    fn read(root: Node) -> std::collections::HashMap<usize, Vec<std::ops::Range<usize>>> {
+        let mut found = std::collections::HashMap::new();
+        let mut cursor = root.walk();
+        let mut run = Vec::new();
+        let mut outer = Vec::new();
+        loop {
+            let node = cursor.node();
+            if !run.is_empty() {
+                found.insert(node.id(), run.iter().rev().cloned().collect());
+            }
+            match node.kind() {
+                "attribute_item" => run.push(node.byte_range()),
+                "line_comment" | "block_comment" => {}
+                _ => run.clear(),
+            }
+            if cursor.goto_first_child() {
+                outer.push(std::mem::take(&mut run));
+                continue;
+            }
+            while !cursor.goto_next_sibling() {
+                if !cursor.goto_parent() {
+                    return found;
+                }
+                run = outer.pop().unwrap_or_default();
+            }
+        }
+    }
 }
 
 /// Names that a language reads other than as written, by byte range: a Java identifier with Unicode escapes.
@@ -74,6 +111,10 @@ pub fn normalize(text: &str) -> (String, Vec<usize>) {
 }
 
 impl SourceFile {
+    pub fn attributes_above(&self, node: Node) -> Vec<&str> {
+        let above = self.above.0.get_or_init(|| AttributesAbove::read(self.tree.root_node()));
+        above.get(&node.id()).into_iter().flatten().map(|range| &self.text[range.clone()]).collect()
+    }
     pub fn text_of(&self, node: Node) -> &str {
         if !self.names.0.is_empty() {
             if let Some(name) = self.names.get(node.start_byte(), node.end_byte()) {
