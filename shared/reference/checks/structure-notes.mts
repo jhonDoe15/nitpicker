@@ -232,6 +232,11 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'A field added to one of the two is missing from the other, and an added optional field does not stop the build.',
     'Declare the type from the schema: `type User = z.infer<typeof userSchema>`.',
   ],
+  'repeated-block': [
+    'One to four statements with the same tokens in three or more production files of one package, below the size that `duplicate-clone` reports.',
+    'A short step written in many places has to be fixed in each of them, and one copy is always missed.',
+    'Move the statements into one function and call it from each place.',
+  ],
   'repeated-hook-logic': [
     'State, handlers and effects of a React component that another component of the package writes again under the same or other names.',
     'A fix to the logic reaches one component and not the others.',

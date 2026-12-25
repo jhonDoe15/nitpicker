@@ -24,6 +24,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+type Targets = RefCell<FxHashMap<*const Member, (Arc<Member>, Option<Rc<MethodFlow>>)>>;
+
 pub struct World<'a> {
     pub program: &'a Program,
     pub tables: Tables<'a>,
@@ -34,6 +36,7 @@ pub struct World<'a> {
     pub owners: Owners,
     pub woven: bool,
     pub after: RefCell<FxHashMap<(usize, usize), Rc<Vec<bool>>>>,
+    pub targets: Targets,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -47,7 +50,7 @@ pub(super) struct Frame {
     pub caller: Option<Site>,
     pub this: Value,
     slots: FxHashMap<u32, Value>,
-    values: FxHashMap<u32, Value>,
+    values: Vec<Option<Value>>,
     returned: Vec<Value>,
 }
 
@@ -92,12 +95,19 @@ pub struct Walk<'a> {
     pub found: Vec<Finding>,
     pub written: FxHashSet<String>,
     steps: usize,
+    until: Until,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Until {
+    NothingToFind,
+    TheEnd,
 }
 
 const MOST_STEPS: usize = 60_000;
 
 impl<'a> Walk<'a> {
-    pub fn of(world: &'a World<'a>, root: &Rc<MethodFlow>) -> Walk<'a> {
+    pub fn of(world: &'a World<'a>, root: &Rc<MethodFlow>, until: Until) -> Walk<'a> {
         let mut walk = Walk {
             world,
             frames: Vec::new(),
@@ -121,6 +131,7 @@ impl<'a> Walk<'a> {
             found: Vec::new(),
             written: FxHashSet::default(),
             steps: 0,
+            until,
         };
         let parameters = (0..=root.parameter_slot(usize::MAX)).map(Value::Parameter);
         let slots = parameters.enumerate().map(|(slot, value)| (slot as u32, value)).collect();
@@ -137,6 +148,10 @@ impl<'a> Walk<'a> {
 
     pub(super) fn owner(&self, member: &Member) -> Owner {
         self.world.owners.of(&self.program().index, &member.owner)
+    }
+
+    pub fn has_nothing_to_find(&self) -> bool {
+        self.until == Until::NothingToFind && self.locked && self.found.is_empty()
     }
 
     pub(super) fn guarded(&self) -> bool {
