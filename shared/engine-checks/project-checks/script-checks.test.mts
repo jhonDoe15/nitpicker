@@ -28,6 +28,8 @@ describe('scriptCheckFindings', () => {
     'undefined-client-env',
     'stale-prop-copy',
     'lossy-json-type',
+    'overwritten-optional-spread',
+    'overwritten-merge',
     'skipped-request-validation',
     'no-imported-state-change',
   ])('reports %s', (rule) => {
@@ -73,13 +75,21 @@ describe('scriptCheckFindings', () => {
   it.each([
     [
       ['src/env.js'],
-      ['undefined-client-env', 'no-imported-state-change', 'skipped-request-validation'],
+      [
+        'undefined-client-env',
+        'overwritten-optional-spread',
+        'overwritten-merge',
+        'no-imported-state-change',
+        'skipped-request-validation',
+      ],
     ],
     [
       ['src/api.ts', 'src/api.mts'],
       [
         'undefined-client-env',
         'lossy-json-type',
+        'overwritten-optional-spread',
+        'overwritten-merge',
         'no-imported-state-change',
         'skipped-request-validation',
       ],
@@ -90,6 +100,8 @@ describe('scriptCheckFindings', () => {
         'list-item-fetch',
         'undefined-client-env',
         'stale-prop-copy',
+        'overwritten-optional-spread',
+        'overwritten-merge',
         'no-imported-state-change',
         'skipped-request-validation',
       ],

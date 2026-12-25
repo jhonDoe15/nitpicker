@@ -1,0 +1,172 @@
+{
+  "id": "overwritten-merge",
+  "comparedWith": "every other engine rule that needs no types, and what the gate reports with eslint-lint, typescript-typecheck, structure, duplicates, dead-code, repository-hygiene",
+  "status": "supported-seeded-only",
+  "reasons": [],
+  "counts": {
+    "true": 7,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 4,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "server-fetch-headers",
+      "kind": "seeded",
+      "total": 1,
+      "findings": [
+        {
+          "key": "eafdc757d9df",
+          "rule": "overwritten-merge",
+          "file": "apps/frontend/src/shared/auth.service.ts",
+          "line": 72,
+          "message": "`headers` is made from `options.headers`, but `...options` after it sets `headers` again, so this value is thrown away whenever `options` holds one. Move `headers` after `...options`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [
+        {
+          "key": "b44f2e5f44a9",
+          "rule": "eslint-lint/@typescript-eslint/restrict-template-expressions",
+          "file": "apps/frontend/src/shared/auth.service.ts",
+          "line": 74,
+          "message": "Invalid type used in template literal expression. If this is intended, add {\"rule\":\"@typescript-eslint/restrict-template-expressions\",\"paths\":[\"apps/frontend/src/shared/auth.service.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "87bcb0003b15",
+          "rule": "nitpicker/naming-convention",
+          "file": "apps/frontend/src/shared/auth.service.ts",
+          "line": 74,
+          "message": "Object Literal Property name `Authorization` must match one of the following formats: camelCase",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "43e5a88b1112",
+          "rule": "nitpicker/no-case-mixed-header-merge",
+          "file": "apps/frontend/src/shared/auth.service.ts",
+          "line": 74,
+          "message": "Object keys are case-sensitive but header names are not: a caller header spread next to a literal header name in another case is sent twice and the override does not happen. Merge with `new Headers(headers)` and `merged.set(name, value)`, or lowercase every key first.",
+          "verdict": "unrelated"
+        },
+        {
+          "key": "6b2b337bf9ee",
+          "rule": "eslint-lint/@typescript-eslint/no-misused-spread",
+          "file": "apps/frontend/src/shared/auth.service.ts",
+          "line": 75,
+          "message": "Using the spread operator on an array in an object will result in a list of indices. If this is intended, add {\"rule\":\"@typescript-eslint/no-misused-spread\",\"paths\":[\"apps/frontend/src/shared/auth.service.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+          "verdict": "unrelated"
+        }
+      ],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "shortcut-client",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "3715e9772830",
+          "rule": "overwritten-merge",
+          "file": "src/ShortcutClient.ts",
+          "line": 14,
+          "message": "`headers` is made from `config.headers`, but `...config` after it sets `headers` again, so this value is thrown away whenever `config` holds one. Move `headers` after `...config`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "base-crud-service",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "d2a32c117a02",
+          "rule": "overwritten-merge",
+          "file": "apps/backend/src/commons/base/base-crud.service.ts",
+          "line": 74,
+          "message": "`where` is made from `options.where`, but `...options` after it sets `where` again, so this value is thrown away whenever `options` holds one. Move `where` after `...options`.",
+          "verdict": "true"
+        },
+        {
+          "key": "ac59781176ae",
+          "rule": "overwritten-merge",
+          "file": "apps/backend/src/commons/base/base-crud.service.ts",
+          "line": 97,
+          "message": "`where` is made from `options.where`, but `...options` after it sets `where` again, so this value is thrown away whenever `options` holds one. Move `where` after `...options`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "request-helpers",
+      "kind": "sample",
+      "total": 2,
+      "findings": [
+        {
+          "key": "00390aa42ce1",
+          "rule": "overwritten-merge",
+          "file": "api/src/db/crud.ts",
+          "line": 179,
+          "message": "`where` is made from `params.where`, but `...params` after it sets `where` again, so this value is thrown away whenever `params` holds one. Move `where` after `...params`.",
+          "verdict": "true"
+        },
+        {
+          "key": "efc3bb8af702",
+          "rule": "overwritten-merge",
+          "file": "frontend/src/hooks/fetch.ts",
+          "line": 162,
+          "message": "`headers` is made from `options.headers`, but `...options` after it sets `headers` again, so this value is thrown away whenever `options` holds one. Move `headers` after `...options`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "monitor-client",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "60df25a6c8d9",
+          "rule": "overwritten-merge",
+          "file": "client/src/services/api.ts",
+          "line": 62,
+          "message": "`headers` is made from `options.headers`, but `...options` after it sets `headers` again, so this value is thrown away whenever `options` holds one. Move `headers` after `...options`.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

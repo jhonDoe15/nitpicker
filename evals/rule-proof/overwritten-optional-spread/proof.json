@@ -1,0 +1,75 @@
+{
+  "issue": 6190,
+  "language": "typescript",
+  "gate": [
+    "eslint-lint",
+    "typescript-typecheck",
+    "structure",
+    "duplicates",
+    "dead-code",
+    "repository-hygiene"
+  ],
+  "rules": ["overwritten-optional-spread"],
+  "runner": "command",
+  "command": [
+    "overwritten-optional-spread",
+    "--project",
+    "{dir}",
+    "--files",
+    "{list}",
+    "--out",
+    "{out}"
+  ],
+  "expect": "Reports two optional spreads of which only the last is left, such as the start and the end of a period. No wrong reports.",
+  "cases": [
+    {
+      "name": "export-one-spread-for-each-date",
+      "kind": "seeded",
+      "repo": "https://github.com/mcastill3/prospecttrack",
+      "commit": "5a735acc4455943d8ac985d05ca062875ad6924a",
+      "files": ["src/app/api/export/leads/route.ts"],
+      "patch": "one-spread-for-each-date.patch",
+      "at": [
+        {
+          "file": "src/app/api/export/leads/route.ts",
+          "lines": [44, 45]
+        }
+      ]
+    },
+    {
+      "name": "audit-log",
+      "kind": "sample",
+      "repo": "https://github.com/IhabTag/DayOne",
+      "commit": "5c3055e5f3e826eddacfe6ad247ef70877c130e8",
+      "files": ["src/lib/observability"]
+    },
+    {
+      "name": "dashboard-sums",
+      "kind": "sample",
+      "repo": "https://github.com/jayendrabharti/retail_management_system",
+      "commit": "17a1b4fa89fcaa5ea6b6aa3e2d45eed4097ff62a",
+      "files": ["actions"]
+    },
+    {
+      "name": "fee-services",
+      "kind": "sample",
+      "repo": "https://github.com/modd3/edutrak",
+      "commit": "b9a9da354b0ba8f6140be02d75957bd447259798",
+      "files": ["server/src/services/fee"]
+    },
+    {
+      "name": "bank-transactions",
+      "kind": "sample",
+      "repo": "https://github.com/Nweremizu/helm",
+      "commit": "1d5ce91a8b79e2c3f6254236456cee370d5da30c",
+      "files": ["lib/actions"]
+    },
+    {
+      "name": "shipment-lists",
+      "kind": "sample",
+      "repo": "https://github.com/KhalifaGad/eagles-backend",
+      "commit": "f9cd8906f6da7acd960bc71a27c0412029c54433",
+      "files": ["src/infra/mongoDB/repositories"]
+    }
+  ]
+}

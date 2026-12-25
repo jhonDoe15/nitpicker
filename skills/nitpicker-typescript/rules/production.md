@@ -111,6 +111,11 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - `text.split(separator, limit)` drops everything past `limit` parts: split once at `indexOf(separator)` and `slice`
   both sides, or take `[head, ...rest]` and `rest.join(separator)` when the last field may hold the separator
   (`nitpicker/no-truncating-split-limit`).
+- Two optional spreads never set the two halves of one condition under the same key, because only the last is left:
+  write `...((from || to) && { at: { ...(from && { gte: from }), ...(to && { lte: to }) } })`
+  (`structure/overwritten-optional-spread`, report-only).
+- A value made from `options.headers` or `props.className` goes after `...options` or `{...props}`, or the spread
+  replaces it with the value of the caller alone (`structure/overwritten-merge`, report-only).
 - A value from `.json()` or `JSON.parse` never gets a type with a `Date`, `Map` or `Set` in it: declare the string or
   list that JSON holds and convert it where it is read, `{ ...raw, at: new Date(raw.at) }`
   (`structure/lossy-json-type`, report-only).
