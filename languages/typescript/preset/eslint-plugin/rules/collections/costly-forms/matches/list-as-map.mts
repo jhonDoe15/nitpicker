@@ -111,6 +111,26 @@ function carries(sourceCode: SourceCode, added: TSESTree.Node, comparison: Compa
   );
 }
 
+function mayHold(spread: TSESTree.Node, key: string): boolean {
+  const value = unwrapped(spread);
+  if (value.type === AST_NODE_TYPES.ConditionalExpression) {
+    return mayHold(value.consequent, key) || mayHold(value.alternate, key);
+  }
+  if (value.type === AST_NODE_TYPES.LogicalExpression) {
+    return mayHold(value.right, key);
+  }
+  return (
+    !isObject(value) ||
+    value.properties.some((property) =>
+      property.type === AST_NODE_TYPES.SpreadElement
+        ? mayHold(property.argument, key)
+        : property.computed ||
+          property.key.type !== AST_NODE_TYPES.Identifier ||
+          property.key.name === key,
+    )
+  );
+}
+
 function keeps(
   sourceCode: SourceCode,
   { properties }: TSESTree.ObjectExpression,
@@ -127,7 +147,12 @@ function keeps(
   );
   return (
     at !== -1 &&
-    !properties.slice(at).some((property) => property.type === AST_NODE_TYPES.SpreadElement)
+    !properties
+      .slice(at)
+      .some(
+        (property) =>
+          property.type === AST_NODE_TYPES.SpreadElement && mayHold(property.argument, key),
+      )
   );
 }
 
@@ -210,7 +235,7 @@ export function listAsMap(
   if (
     collected === undefined ||
     !isRepeated(sourceCode, call, collected.boundary) ||
-    isDedupe(sourceCode, call) ||
+    isDedupe(sourceCode, call, { list: receiver, compared: comparison.compared }) ||
     !isCollectedByKey(sourceCode, collected, { call, comparison }) ||
     keyChanges(sourceCode, call, comparison.keys)
   ) {

@@ -1,12 +1,18 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
-import { memberName, outerOf, unwrapped } from './repeated-runs.mts';
+import { isFunction } from '../../typed/syntax-views.mts';
+import { calledMember, memberName, outerOf, unwrapped } from './repeated-runs.mts';
 import { movesMeanwhile } from './scans/moving.mts';
 import { isDedupeComparison } from './receivers/read-only-uses.mts';
 import { sourceOf } from './receivers/sources.mts';
 import { readsElement } from './scans/fixed-repeats.mts';
 import { isRepeated } from './scans/repetition.mts';
-import { callbackComparison, isPlainComparison, type Comparison } from './matches/comparison.mts';
+import {
+  callbackComparison,
+  isPlainComparison,
+  itemOf,
+  type Comparison,
+} from './matches/comparison.mts';
 import { lodashLookup } from './matches/lodash.mts';
 
 type Finding = TSESLint.ReportDescriptor<'lookupInLoop' | 'groupInLoop'> & {
@@ -18,13 +24,39 @@ const { DefinitionType } = TSESLint.Scope;
 const FILTER = 'filter';
 const LOOKUPS = new Set([FILTER, 'find', 'findIndex', 'findLast', 'findLastIndex', 'some']);
 
-export function isDedupe(sourceCode: SourceCode, call: TSESTree.CallExpression): boolean {
+type Searched = { readonly list: TSESTree.Node; readonly compared: readonly TSESTree.Node[] };
+
+function isWalked(
+  sourceCode: SourceCode,
+  fn: TSESTree.Node,
+  { list, compared }: Searched,
+): boolean {
+  const call = fn.parent;
+  if (!isFunction(fn) || call?.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const searched = sourceCode.getText(list);
+  const receiver = calledMember(call)?.object;
+  const [item, , all] = fn.params;
+  const walksSearched =
+    (receiver !== undefined && sourceCode.getText(receiver) === searched) ||
+    (all !== undefined && sourceCode.getText(all) === searched);
+  const read = item === undefined ? undefined : itemOf(item);
+  return walksSearched && read !== undefined && compared.every((value) => read.isUsedBy(value));
+}
+
+export function isDedupe(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  searched: Searched,
+): boolean {
   function isIndexParameter(identifier: TSESTree.Identifier): boolean {
     const definition = variableNamed(sourceCode, identifier)?.defs[0];
     return (
       definition?.type === DefinitionType.Parameter &&
       'params' in definition.node &&
-      definition.node.params[1] === definition.name
+      definition.node.params[1] === definition.name &&
+      isWalked(sourceCode, definition.node, searched)
     );
   }
   return [call, ...readsOfHolder(sourceCode, call)].some((node) =>
@@ -89,7 +121,7 @@ export function keyedLookup(
   if (
     source === undefined ||
     !isRepeated(sourceCode, call, source.boundary) ||
-    isDedupe(sourceCode, call) ||
+    isDedupe(sourceCode, call, { list, compared: comparison.compared }) ||
     movesMeanwhile(
       sourceCode,
       { node: call, boundary: source.boundary, list, method },

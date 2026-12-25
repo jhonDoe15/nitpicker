@@ -77,7 +77,26 @@ fn keeps(text: &str, object: Node, key: &str, compared: Node) -> bool {
             && property.node("key").is_some_and(|name| name.is("Identifier") && name.name().as_deref() == Some(key))
             && property.node("value").is_some_and(|value| text_of(text, value) == text_of(text, compared))
     });
-    at.is_some_and(|at| !properties[at..].iter().any(|property| property.is("SpreadElement")))
+    at.is_some_and(|at| {
+        !properties[at..].iter().any(|property| property.is("SpreadElement") && property.node("argument").is_none_or(|spread| may_hold(spread, key)))
+    })
+}
+
+fn may_hold(spread: Node, key: &str) -> bool {
+    let value = unwrapped(spread);
+    let holds = |side: &str| value.node(side).is_none_or(|side| may_hold(side, key));
+    match value.kind() {
+        "ConditionalExpression" => holds("consequent") || holds("alternate"),
+        "LogicalExpression" => holds("right"),
+        "ObjectExpression" => value.nodes("properties").into_iter().any(|property| {
+            if property.is("SpreadElement") {
+                return property.node("argument").is_none_or(|spread| may_hold(spread, key));
+            }
+            let name = property.node("key").filter(|name| name.is("Identifier")).and_then(|name| name.name());
+            property.flag("computed") || name.is_none_or(|name| name == key)
+        }),
+        _ => true,
+    }
 }
 
 fn carries<'v>(scopes: &Scopes<'_, 'v>, text: &str, added: Node<'v>, comparison: &Comparison<'v>) -> bool {
@@ -144,7 +163,7 @@ pub fn list_as_map<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>) -> O
     let comparison = callback_comparison(*callback)?;
     let collected = receiver.is("Identifier").then(|| collected_list(scopes, receiver)).flatten()?;
     if !is_repeated(scopes, call, collected.boundary)
-        || is_dedupe(scopes, call)
+        || is_dedupe(scopes, text, call, receiver, &comparison.compared)
         || !is_collected_by_key(scopes, text, &collected, call, &comparison)
         || key_changes(call, &comparison.keys)
     {

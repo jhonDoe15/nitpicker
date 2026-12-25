@@ -58,8 +58,10 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
     $matches := function($test, $p) {
       exists($test) and (every $part in $conjuncts($test) satisfies
         (let $s := $sides($part)
-         return count($s) = 2 and not($flags($s[1]) and $flags($s[2]))
+         return count($s) = 2
            and (($isKey($s[1], $p) and $isProbe($s[2], $p)) or ($isKey($s[2], $p) and $isProbe($s[1], $p)))))
+      and (some $part in $conjuncts($test) satisfies
+        (let $s := $sides($part) return not($flags($s[1]) and $flags($s[2]))))
     },
     $keysOf := function($test, $p) {
       for $part in $conjuncts($test)
@@ -123,6 +125,19 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
                           or pmd-java:typeIs('java.lang.Iterable') or pmd-java:typeIs('java.util.Map')]]]]
       | $at/self::MethodReference[parent::ArgumentList/parent::MethodCall[@MethodName = $iterating]]
     },
+    $sameList := function($e, $name, $getter) {
+      if (exists($getter))
+      then exists($e/self::MethodCall[@MethodName = $getter][*[1][self::VariableAccess[@Name = $name]]])
+      else exists($e/self::VariableAccess[@Name = $name] | $e/self::FieldAccess[@Name = $name])
+    },
+    $walks := function($e, $at, $name, $getter) {
+      some $part in $e/descendant-or-self::* satisfies ($part is $at or $sameList($part, $name, $getter))
+    },
+    $isItem := function($e, $at, $found, $name, $getter) {
+      exists($e/self::VariableAccess[@Name = $found])
+      or exists($e/self::MethodCall[@MethodName = 'get'][$sameList(*[1], $name, $getter)])
+      or exists($e/descendant-or-self::*[. is $at])
+    },
     $steady := function($at, $source, $keys) {
       let $name := $nameOf($source),
           $handed := exists($handedOut($source)),
@@ -140,8 +155,13 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
           $getter := $handedOut($source)/@MethodName,
           $aliases := $scope//VariableDeclarator[*[2][self::MethodCall[@MethodName = $getter]
                         [*[1][self::VariableAccess[@Name = $name]]]]]/VariableId/@Name,
-          $changes := ($scope//MethodCall[@MethodName = ('iterator', 'listIterator', 'descendingIterator')]
-                         [*[1][self::VariableAccess[@Name = $name]]]
+          $iterators := $scope//VariableDeclarator[*[2][self::MethodCall
+                          [@MethodName = ('iterator', 'listIterator', 'descendingIterator')]
+                          [*[1][self::VariableAccess[@Name = $name]]]]]/VariableId/@Name,
+          $changes := ($scope//MethodCall[@MethodName = ('remove', 'set', 'add')]
+                         [*[1][self::VariableAccess[@Name = $iterators]
+                               or self::MethodCall[@MethodName = ('iterator', 'listIterator', 'descendingIterator')]
+                                    [*[1][self::VariableAccess[@Name = $name]]]]]
                        | $scope//MethodReference[@MethodName = $mutators]
                            [*[1][self::VariableAccess[@Name = $name] or self::FieldAccess[@Name = $name]]]
                        | $scope//MethodCall[@MethodName = $mutators][*[1][self::VariableAccess[@Name = $aliases]]]
@@ -157,15 +177,25 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
                     else (),
           $runs := $repeatsAround($at),
           $since := if (exists($local)) then $runs[. >> $local] else $runs,
+          $from := if ($handed) then $getter else (),
+          $items := ($scope//ForeachStatement[$walks(*[2], $at, $name, $from)]/LocalVariableDeclaration/VariableDeclarator
+                     | $scope//VariableDeclarator[exists(*[2]/descendant-or-self::*[. is $at])])/VariableId/@Name,
+          $passed := $scope//LambdaExpression[$walks(parent::ArgumentList/parent::MethodCall/*[1], $at, $name, $from)]
+                       /LambdaParameterList/LambdaParameter/VariableId/@Name,
+          $assigned := $scope//AssignmentExpression[exists(*[2]/descendant-or-self::*[. is $at])]/*[1]/@Name,
+          $found := ($items, $passed, $assigned),
           $movedKeys := exists($keys) and exists((
-                          $since/descendant-or-self::MethodCall[@MethodName = (for $k in $keys return $setterOf($k))],
-                          $since/descendant-or-self::AssignmentExpression[*[1][self::FieldAccess[@Name = $keys]]])),
+                          $since/descendant-or-self::MethodCall[@MethodName = (for $k in $keys return $setterOf($k))]
+                            [$isItem(*[1], $at, $found, $name, $from)],
+                          $since/descendant-or-self::AssignmentExpression
+                            [*[1][self::FieldAccess[@Name = $keys][$isItem(*[1], $at, $found, $name, $from)]]])),
           $movedOwner := $handed and exists($since/descendant-or-self::MethodCall
                           [*[1][self::VariableAccess[@Name = $name]]]
                           [not(starts-with(@MethodName, 'get') or starts-with(@MethodName, 'is')
                                or @MethodName = ('equals', 'hashCode', 'toString', 'size', 'stream', 'contains',
                                                  'values'))]
-                          [not(ArgumentList/@Size = 0 and *[1][pmd-java:typeIs('java.lang.Record')])])
+                          [not(ArgumentList/@Size = 0 and *[1][pmd-java:typeIs('java.lang.Record')])]
+                          [not(ArgumentList/@Size = 0 and parent::ForeachStatement)])
       return exists($name) and empty($bound) and empty($changes) and empty($leaks)
         and not($movedKeys) and not($movedOwner)
         and not($shortList($at, $source))
@@ -187,8 +217,13 @@ let $repeats := ('ForeachStatement', 'ForStatement', 'WhileStatement', 'DoStatem
                     /ArgumentList[@Size = 1]/*[1][pmd-java:typeIs('java.util.Collection')][not($literalList(.))]))
     },
     $handedOn := function($at, $source) {
-      exists($at/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
+      let $init := $at/ancestor::Block/LocalVariableDeclaration/VariableDeclarator
+                     [VariableId/@Name = $source/@Name]/*[2],
+          $outer := $repeatsAround($at)[1]
+      return empty($init/self::MethodCall[@MethodName = 'toList'][ArgumentList/@Size = 0])
+        and exists($at/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
                //MethodCall[not(@MethodName = ('size', 'addAll', 'containsAll', 'copyOf', 'of', 'asList', 'join'))]
+                 [not(. >> $outer) or (some $around in ancestor::* satisfies $around is $outer)]
                  /ArgumentList/VariableAccess[@Name = $source/@Name])
     },
     $item := function($side, $list, $at) {

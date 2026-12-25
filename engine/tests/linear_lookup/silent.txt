@@ -348,3 +348,46 @@
             }
         }
     }
+## key of the found one changes (only what reaches the list)
+    void rename(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            for (User user : users) {
+                if (user.getName().equals(order.getUserName())) { user.setName(order.getNewName()); }
+            }
+        }
+    }
+## search then return (only what reaches the list)
+    User one(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            if (order.open()) {
+                return users.stream().filter(u -> u.getId().equals(order.getUserId())).findFirst().orElse(null);
+            }
+        }
+        return null;
+    }
+## search then throw (only what reaches the list)
+    void check(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            if (order.open()) {
+                throw new IllegalStateException(users.stream().filter(u -> u.getId().equals(order.getUserId())).findFirst().get().getName());
+            }
+        }
+    }
+## private list as set for each order grows by toCollection alias (only what reaches the list)
+    void grow(List<Order> orders, List<String> given) {
+        List<String> names = given.stream().map(String::trim).collect(Collectors.toCollection(ArrayList::new));
+        for (Order order : orders) {
+            if (!names.contains(order.getName())) { names.add(order.getName()); }
+        }
+    }
+## iterator removes (only what reaches the list)
+    void drop(List<Order> orders, List<User> users) {
+        for (Order order : orders) {
+            for (User user : users) {
+                if (user.getName().equals(order.getUserName())) { show(user); }
+            }
+            Iterator<User> it = users.iterator();
+            it.next();
+            it.remove();
+        }
+    }

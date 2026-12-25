@@ -3,7 +3,7 @@ use super::super::lookup::receivers::source_of;
 use super::super::runs::number_value;
 use super::super::scans::moving::{moves_meanwhile, Search};
 use super::super::scans::repetition::is_repeated;
-use super::comparison::{comparison_in, is_constant_value, item_of, match_sides, Comparison, Item};
+use super::comparison::{comparison_in, is_constant_value, item_of, sides_comparison, Comparison, Item};
 use crate::typescript::rules::repeated_runs::{is_function, member_name, unwrapped};
 use crate::typescript::rules::repeated_work::{first_def, text_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
@@ -83,8 +83,7 @@ fn matched<'v>(inner: &Inner<'v, '_>) -> Option<Comparison<'v>> {
         if !skips(first.node("consequent")?, inner.skip) {
             return None;
         }
-        let (key, other) = match_sides(&inner.item, test.node("left")?, test.node("right")?)?;
-        return Some(Comparison { keys: vec![key], compared: vec![other] });
+        return sides_comparison(&inner.item, test.node("left")?, test.node("right")?);
     }
     if statements.len() != 1 {
         return None;
@@ -117,6 +116,6 @@ pub fn nested_lookup<'v>(scopes: &Scopes<'_, 'v>, text: &str, node: Node<'v>) ->
     let source = source_of(scopes, text, list)?;
     let found = is_repeated(scopes, node, source.boundary)
         && !comparison.compared.iter().all(|value| is_file_constant(scopes, *value))
-        && !moves_meanwhile(scopes, &Search { node, boundary: source.boundary, list, method: "for" }, &comparison);
+        && !moves_meanwhile(scopes, text, &Search { node, boundary: source.boundary, list, method: "for" }, &comparison);
     found.then(|| (source.name, comparison.keys.join(" and ")))
 }

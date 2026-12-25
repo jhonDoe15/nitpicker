@@ -165,10 +165,7 @@ function matchSides(
   ];
   const [key, other] =
     candidates.find(([found, side]) => found !== undefined && !item.isUsedBy(side)) ?? [];
-  return key === undefined ||
-    other === undefined ||
-    isConstantValue(other) ||
-    comparesFlags(key, other)
+  return key === undefined || other === undefined || isConstantValue(other)
     ? undefined
     : [key, other];
 }
@@ -179,7 +176,7 @@ export function sidesComparison(
   right: TSESTree.Node,
 ): Comparison | undefined {
   const match = matchSides(item, left, right);
-  return match && { keys: [match[0]], compared: [match[1]] };
+  return match && !comparesFlags(...match) ? { keys: [match[0]], compared: [match[1]] } : undefined;
 }
 
 export function comparisonIn(item: Item, expression: TSESTree.Node): Comparison | undefined {
@@ -188,7 +185,7 @@ export function comparisonIn(item: Item, expression: TSESTree.Node): Comparison 
     return sides && matchSides(item, ...sides);
   });
   const found = matches.flatMap((match) => (match ? [match] : []));
-  return found.length === matches.length
+  return found.length === matches.length && !found.every((match) => comparesFlags(...match))
     ? { keys: found.map(([key]) => key), compared: found.map(([, other]) => other) }
     : undefined;
 }

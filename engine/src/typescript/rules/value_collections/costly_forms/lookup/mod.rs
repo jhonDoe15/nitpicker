@@ -4,14 +4,15 @@ pub mod read_only;
 pub mod receivers;
 pub mod written;
 
-use super::matches::comparison::{callback_comparison, Comparison};
+use super::matches::comparison::{callback_comparison, item_of, Comparison};
 use super::matches::lodash::lodash_lookup;
 use super::scans::fixed::{is_index_parameter, reads_element};
 use super::scans::moving::{moves_meanwhile, Search};
 use super::scans::repetition::is_repeated;
 use super::runs::eslint_references;
 use crate::typescript::rules::security_values::variable_of;
-use crate::typescript::rules::repeated_runs::{member_name, outer_of, unwrapped};
+use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name, outer_of, unwrapped};
+use crate::typescript::rules::repeated_work::{first_def, text_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use read_only::is_dedupe_comparison;
@@ -26,10 +27,23 @@ pub struct Lookup {
     pub key: String,
 }
 
-pub fn is_dedupe<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> bool {
-    std::iter::once(call)
-        .chain(reads_of_holder(scopes, call))
-        .any(|node| is_dedupe_comparison(node, &mut |identifier| is_index_parameter(scopes, identifier)))
+fn is_walked<'v>(scopes: &Scopes<'_, 'v>, text: &str, index: Node<'v>, list: Node<'v>, compared: &[Node<'v>]) -> bool {
+    let Some(function) = first_def(scopes, index).map(|definition| definition.node).filter(|node| is_function(*node)) else { return false };
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let searched = text_of(text, list);
+    let params = function.list("params");
+    let receiver = called_member(call).and_then(|callee| callee.node("object"));
+    let walks = receiver.into_iter().chain(params.get(2).copied().flatten()).any(|node| text_of(text, node) == searched);
+    let item = item_of(params.first().copied().flatten());
+    walks && item.is_some_and(|item| compared.iter().all(|value| item.is_used_by(*value)))
+}
+
+pub fn is_dedupe<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>, list: Node<'v>, compared: &[Node<'v>]) -> bool {
+    std::iter::once(call).chain(reads_of_holder(scopes, call)).any(|node| {
+        is_dedupe_comparison(node, &mut |identifier| {
+            is_index_parameter(scopes, identifier) && is_walked(scopes, text, identifier, list, compared)
+        })
+    })
 }
 
 fn reads_of_holder<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> Vec<Node<'v>> {
@@ -58,8 +72,8 @@ pub fn keyed_lookup<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>) -> 
     let (list, method, comparison) = lookup_call(scopes, call)?;
     let source = source_of(scopes, text, list)?;
     if !is_repeated(scopes, call, source.boundary)
-        || is_dedupe(scopes, call)
-        || moves_meanwhile(scopes, &Search { node: call, boundary: source.boundary, list, method: &method }, &comparison)
+        || is_dedupe(scopes, text, call, list, &comparison.compared)
+        || moves_meanwhile(scopes, text, &Search { node: call, boundary: source.boundary, list, method: &method }, &comparison)
         || (method == "filter" && !comparison.compared.iter().any(|compared| reads_element(scopes, *compared, call)))
     {
         return None;

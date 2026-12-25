@@ -78,7 +78,7 @@ impl Item<'_> {
         Some(format!("{}.{step}()", self.key_of(callee.node("object")?)?))
     }
 
-    fn is_used_by(&self, node: Node) -> bool {
+    pub fn is_used_by(&self, node: Node) -> bool {
         match self {
             Item::Named(name) => references_name(node, name),
             Item::Element { counter, .. } => references_name(node, counter),
@@ -133,23 +133,30 @@ fn conjuncts<'v>(node: Node<'v>, found: &mut Vec<Node<'v>>) {
     }
 }
 
-pub fn match_sides<'v>(item: &Item, left: Node<'v>, right: Node<'v>) -> Option<(String, Node<'v>)> {
+fn match_sides<'v>(item: &Item, left: Node<'v>, right: Node<'v>) -> Option<(String, Node<'v>)> {
     let candidates = [(item.key_of(left), right), (item.key_of(right), left)];
     let (key, other) = candidates.into_iter().find(|(key, side)| key.is_some() && !item.is_used_by(*side))?;
-    if is_constant_value(other) || key.as_deref().is_some_and(|key| compares_flags(key, other)) { None } else { key.map(|key| (key, other)) }
+    if is_constant_value(other) { None } else { key.map(|key| (key, other)) }
+}
+
+pub fn sides_comparison<'v>(item: &Item, left: Node<'v>, right: Node<'v>) -> Option<Comparison<'v>> {
+    let (key, other) = match_sides(item, left, right).filter(|(key, other)| !compares_flags(key, *other))?;
+    Some(Comparison { keys: vec![key], compared: vec![other] })
 }
 
 pub fn comparison_in<'v>(item: &Item, expression: Node<'v>) -> Option<Comparison<'v>> {
     let mut parts = Vec::new();
     conjuncts(expression, &mut parts);
     let mut comparison = Comparison { keys: Vec::new(), compared: Vec::new() };
+    let mut only_flags = true;
     for part in parts {
         let (left, right) = equality_sides(Some(part))?;
         let (key, other) = match_sides(item, left, right)?;
+        only_flags &= compares_flags(&key, other);
         comparison.keys.push(key);
         comparison.compared.push(other);
     }
-    Some(comparison)
+    (!only_flags).then_some(comparison)
 }
 
 pub fn callback_comparison(callback: Node) -> Option<Comparison> {

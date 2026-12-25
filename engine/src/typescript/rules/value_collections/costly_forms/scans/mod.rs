@@ -1,5 +1,6 @@
 //! `membershipScan`: `includes` or `indexOf` on a list derived once, repeated for every item.
 pub mod fixed;
+pub mod key_writes;
 pub mod later_reads;
 pub mod moving;
 pub mod repetition;

@@ -15,12 +15,16 @@ import {
   someNode,
   unwrapped,
 } from '../repeated-runs.mts';
-import { isAssignmentTarget } from '../receivers/read-only-uses.mts';
+import { writesKey } from './key-writes.mts';
 import type { Comparison } from '../matches/comparison.mts';
 
 const TAKING = new Set(['next', 'pop', 'shift']);
 const POSITIONS = new Set(['findIndex', 'findLastIndex', 'indexOf']);
-const POLLING = new Set<string>([AST_NODE_TYPES.WhileStatement, AST_NODE_TYPES.DoWhileStatement]);
+const POLLING = new Set<string>([
+  AST_NODE_TYPES.DoWhileStatement,
+  AST_NODE_TYPES.ForStatement,
+  AST_NODE_TYPES.WhileStatement,
+]);
 
 export type Search = {
   readonly node: TSESTree.Node;
@@ -29,16 +33,28 @@ export type Search = {
   readonly method: string;
 };
 
-function takes(node: TSESTree.Node): boolean {
+function takes(
+  sourceCode: SourceCode,
+  node: TSESTree.Node,
+  loop: TSESTree.Node | undefined,
+): boolean {
   const callee = node.type === AST_NODE_TYPES.CallExpression ? calledMember(node) : undefined;
-  return callee !== undefined && TAKING.has(memberName(callee) ?? '');
+  return (
+    callee !== undefined &&
+    TAKING.has(memberName(callee) ?? '') &&
+    !(loop && declaredWithin(sourceCode, loop, callee.object))
+  );
 }
 
-function writesKey(loop: TSESTree.Node, keys: readonly string[]): boolean {
-  const names = new Set(keys.map((key) => key.split('.').findLast((part) => !part.endsWith(')'))));
-  return someNode(loop, (node) => {
-    const name = node.type === AST_NODE_TYPES.MemberExpression ? memberName(node) : undefined;
-    return name !== undefined && names.has(name) && isAssignmentTarget(node);
+function declaredWithin(
+  sourceCode: SourceCode,
+  loop: TSESTree.Node,
+  value: TSESTree.Node,
+): boolean {
+  return someNode(value, (child) => {
+    const variable =
+      child.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, child) : undefined;
+    return variable?.defs.some((definition) => contains(loop, definition.name)) === true;
   });
 }
 
@@ -110,19 +126,19 @@ export function movesMeanwhile(
   search: Search,
   { keys, compared }: Comparison,
 ): boolean {
-  if (compared.some((value) => someNode(value, takes))) {
-    return true;
-  }
   const loops = ancestorsOf(search.node).filter(
     (ancestor) => !contains(ancestor, search.boundary) && repeats(ancestor),
   );
   const [nearest] = loops;
   const outermost = loops.at(-1);
+  if (compared.some((value) => someNode(value, (node) => takes(sourceCode, node, outermost)))) {
+    return true;
+  }
   if (nearest === undefined || outermost === undefined) {
     return false;
   }
   return (
-    writesKey(outermost, keys) ||
+    writesKey(sourceCode, outermost, search, keys) ||
     polls(sourceCode, nearest, search, compared) ||
     positionWaitedOn(nearest, search)
   );

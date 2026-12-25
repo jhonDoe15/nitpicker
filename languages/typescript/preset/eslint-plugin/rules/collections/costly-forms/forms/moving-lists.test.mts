@@ -111,3 +111,96 @@ tester.run('no-costly-collection-form: a list or a key that changes meanwhile', 
     ),
   ],
 });
+
+tester.run('no-costly-collection-form: only a change that reaches the searched list', rule, {
+  valid: [
+    silent(
+      'the found item gets the key',
+      `export function f(orders: O[], users: U[]) { for (const o of orders) { const u = users.find((x) => x.name === o.userName); if (u) u.name = o.newName; } }`,
+    ),
+    silent(
+      'an item gets the key through another walk',
+      `export function f(orders: O[], users: U[]) { for (const o of orders) { const u = users.find((x) => x.rank === o.rank); use(u); for (const v of users) v.rank++; } }`,
+    ),
+    silent(
+      'the found item is assigned a new key',
+      `export function f(orders: O[], users: U[]) { for (const o of orders) { const u = users.find((x) => x.name === o.userName); if (u) Object.assign(u, { name: o.newName }); } }`,
+    ),
+    silent(
+      'the key is taken from a queue',
+      `export function f(queue: string[], files: F[]) { while (queue.length) { const x = files.find((y) => y.name === queue.shift()); use(x); } }`,
+    ),
+    silent(
+      'an endless loop polls',
+      `export async function f(s: S, id: string) { for (;;) { const u = s.users.find((x) => x.id === id); if (u) return u; await sleep(10); } }`,
+    ),
+    silent(
+      'a counted loop polls',
+      `export async function f(s: S, id: string) { for (let i = 0; i < tries(); i++) { const u = s.users.find((x) => x.id === id); if (u) return u; await sleep(10); } }`,
+    ),
+    silent(
+      'only flags are compared',
+      `export function f(rows: R[], us: U[]) { return rows.map((r) => us.filter((u) => u.isActive === r.isActive)); }`,
+    ),
+    silent(
+      'the first of equal items kept in a variable',
+      `export function f(rows: R[]) { return rows.filter((r, i) => { const at = rows.findIndex((u) => u.id === r.id); return at === i; }); }`,
+    ),
+    silent(
+      'the list items are renamed in their own walk',
+      `export function f(rows: R[], us: U[]) { for (const r of rows) { const u = us.find((x) => x.id === r.userId); us.forEach((v) => { v.id = next(v); }); use(u); } }`,
+    ),
+  ],
+  invalid: [
+    {
+      name: 'another object gets a property named like the key',
+      code: `export function f(orders: O[], users: U[]) { const out: any[] = []; for (const o of orders) { const u = users.find((x) => x.id === o.userId); const row: any = {}; row.id = o.id; row.name = u?.name; out.push(row); } return out; }`,
+      errors: 1,
+    },
+    {
+      name: 'the walked item of another list gets the key',
+      code: `export function f(orders: O[], users: U[]) { for (const o of orders) { const u = users.find((x) => x.name === o.userName); o.name = u?.title; } }`,
+      errors: 1,
+    },
+    {
+      name: 'a field of the class has the name of the key',
+      code: `export class A { name = ''; f(orders: O[], users: U[]) { for (const o of orders) { this.name = o.label; const u = users.find((x) => x.name === o.userName); show(u); } } }`,
+      errors: 1,
+    },
+    {
+      name: 'the last path segment is the key',
+      code: `export function f(paths: string[], files: F[]) { return paths.map((p) => files.find((x) => x.name === p.split('/').pop())); }`,
+      errors: 1,
+    },
+    {
+      name: 'a method of the element is called next',
+      code: `export function f(ps: P[], files: F[]) { return ps.map((p) => files.find((y) => y.name === p.next().name)); }`,
+      errors: 1,
+    },
+    {
+      name: 'an id and a flag are compared',
+      code: `export function f(rows: R[], us: U[]) { return rows.map((r) => us.find((u) => u.id === r.userId && u.isActive === r.isActive)); }`,
+      errors: 1,
+    },
+    {
+      name: 'a position in another list',
+      code: `export function f(rows: R[], us: U[]) { return rows.map((r, i) => { const at = us.findIndex((u) => u.id === r.userId); return at !== i; }); }`,
+      errors: 1,
+    },
+    {
+      name: 'a spread that cannot hold the key',
+      code: `export function f(rows: R[]) { const out: any[] = []; for (const r of rows) { const e = out.find((x) => x.id === r.id); if (e) e.n++; else out.push({ id: r.id, ...(r.at ? { at: r.at } : {}) }); } return out; }`,
+      errors: 1,
+    },
+    {
+      name: 'the walked item loses its id',
+      code: `export function f(rows: R[], us: U[]) { for (const r of rows) { const u = us.find((x) => x.id === r.id); r.userId = r.id; delete r.id; use(u, r); } }`,
+      errors: 1,
+    },
+    {
+      name: 'a result object gets the id',
+      code: `export function f(rows: R[], us: U[]) { return rows.map((r) => { const u = us.find((x) => x.id === r.userId); const o = new Row(); o.id = r.id; o.user = u; return o; }); }`,
+      errors: 1,
+    },
+  ],
+});

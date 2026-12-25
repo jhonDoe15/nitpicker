@@ -1,8 +1,8 @@
 //! `moving.mts`: whether what is searched for, or what it is searched by, changes while the search repeats.
-use super::super::lookup::read_only::is_assignment_target;
 use super::super::matches::comparison::Comparison;
 use super::super::runs::{eslint_references, references_name};
 use super::fixed::repeats;
+use super::key_writes::{writes_key, Walked};
 use crate::typescript::rules::repeated_runs::{called_member, member_name, outer_of, some_node, unwrapped};
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
@@ -10,7 +10,7 @@ use crate::typescript::rules::support::view::Node;
 
 const TAKING: &[&str] = &["next", "pop", "shift"];
 const POSITIONS: &[&str] = &["findIndex", "findLastIndex", "indexOf"];
-const POLLING: &[&str] = &["WhileStatement", "DoWhileStatement"];
+const POLLING: &[&str] = &["DoWhileStatement", "ForStatement", "WhileStatement"];
 
 pub struct Search<'v, 'm> {
     pub node: Node<'v>,
@@ -19,14 +19,18 @@ pub struct Search<'v, 'm> {
     pub method: &'m str,
 }
 
-fn takes(node: Node) -> bool {
+fn takes<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, around: Option<Node<'v>>) -> bool {
     let callee = node.is("CallExpression").then(|| called_member(node)).flatten();
-    callee.and_then(member_name).is_some_and(|name| TAKING.contains(&name.as_str()))
+    let Some(callee) = callee.filter(|callee| member_name(*callee).is_some_and(|name| TAKING.contains(&name.as_str()))) else { return false };
+    let inside = around.zip(callee.node("object")).is_some_and(|(around, object)| declared_within(scopes, around, object));
+    !inside
 }
 
-fn writes_key(around: Node, keys: &[String]) -> bool {
-    let names: Vec<&str> = keys.iter().filter_map(|key| key.rsplit('.').find(|part| !part.ends_with(')'))).collect();
-    some_node(around, &mut |node| member_name(node).is_some_and(|name| names.contains(&name.as_str())) && is_assignment_target(node))
+fn declared_within<'v>(scopes: &Scopes<'_, 'v>, around: Node<'v>, value: Node<'v>) -> bool {
+    some_node(value, &mut |child| {
+        let symbol = child.is("Identifier").then(|| variable_of(scopes, child)).flatten();
+        symbol.is_some_and(|symbol| scopes.defs(symbol).iter().any(|definition| around.contains(definition.name)))
+    })
 }
 
 fn awaits(node: Node) -> bool {
@@ -71,11 +75,15 @@ fn position_waited_on(nearest: Node, search: &Search) -> bool {
 }
 
 /// `movesMeanwhile`.
-pub fn moves_meanwhile<'v>(scopes: &Scopes<'_, 'v>, search: &Search<'v, '_>, comparison: &Comparison<'v>) -> bool {
-    if comparison.compared.iter().any(|value| some_node(*value, &mut takes)) {
+pub fn moves_meanwhile<'v>(scopes: &Scopes<'_, 'v>, text: &str, search: &Search<'v, '_>, comparison: &Comparison<'v>) -> bool {
+    let loops: Vec<Node> = search.node.ancestors().filter(|ancestor| !ancestor.contains(search.boundary) && repeats(*ancestor)).collect();
+    let outermost = loops.last().copied();
+    if comparison.compared.iter().any(|value| some_node(*value, &mut |node| takes(scopes, node, outermost))) {
         return true;
     }
-    let loops: Vec<Node> = search.node.ancestors().filter(|ancestor| !ancestor.contains(search.boundary) && repeats(*ancestor)).collect();
-    let (Some(nearest), Some(outermost)) = (loops.first(), loops.last()) else { return false };
-    writes_key(*outermost, &comparison.keys) || polls(scopes, *nearest, search, &comparison.compared) || position_waited_on(*nearest, search)
+    let (Some(nearest), Some(outermost)) = (loops.first(), outermost) else { return false };
+    let walked = Walked { text, node: search.node, list: search.list };
+    writes_key(scopes, outermost, &walked, &comparison.keys)
+        || polls(scopes, *nearest, search, &comparison.compared)
+        || position_waited_on(*nearest, search)
 }

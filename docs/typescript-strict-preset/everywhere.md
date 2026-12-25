@@ -227,10 +227,13 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   a literal loop bound), or when the search runs once because the code right after it returns,
   throws or breaks out of the loop that repeats it. A lookup, group or loop in a loop is also left
   alone when a `Map` built beforehand could answer differently or would not help: the loop writes the
-  compared key; a compared value comes from `next()`, `pop()` or `shift()`; a `while` loop waits and
-  searches a property list for the same value again; a position (`findIndex`) is used in a loop that
-  waits with it or with the list's owner; both sides are flags (`ok`, `isX`, `hasX`); the value is a
-  constant of the file (loop in a loop). The same list under another name (a destructured property or
+  compared key of an item of the searched list (the found one, one from another walk of the list, or
+  by `Object.assign`); a compared value is taken with `next()`, `pop()` or `shift()` from something
+  declared outside the loop; a `while`, `do` or `for` loop waits and searches a property list for the
+  same value again; a position (`findIndex`) is used in a loop that waits with it or with the list's
+  owner; every compared pair is two flags (`ok`, `isX`, `hasX`); the value is a constant of the file
+  (loop in a loop). A search whose position is compared with the index of a walk over the same list,
+  for the walked item's key, finds repeats and is left alone. The same list under another name (a destructured property or
   a shallow copy) counts as changed when that name changes it, and a search in an `on...` handler
   runs per event, not per item. It also reports `sort(...)` or `toSorted(...)` followed by `[0]`, `.at(0)`,
   `.at(-1)`, `.pop()`, `.shift()` or a one-element destructuring (`const [first] = xs.toSorted(cmp)`); `xs.sort()` on a binding read
