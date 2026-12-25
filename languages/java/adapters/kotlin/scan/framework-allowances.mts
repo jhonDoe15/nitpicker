@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathInside } from '../../../../../shared/filesystem.mts';
@@ -13,11 +14,11 @@ import { liesUnderRoot } from '../../../builds/paths/module-path.mts';
 type FrameworkFinding = {
   rule: string;
   path: string;
-  message: string;
+  message?: string | undefined;
   location?: { line?: number };
 };
 
-type AllowanceOptions = { projectRoot: string; testRoots?: string[]; spring?: true };
+type AllowanceOptions = { projectRoot: string; testRoots?: readonly string[]; spring: boolean };
 type SourceOf = (file: string) => Scanned | undefined;
 
 const FORBIDDEN_CALL = 'detekt.style.ForbiddenMethodCall';
@@ -58,19 +59,19 @@ const MAIN_ONLY_RULES = new Set(
 );
 
 function isMainOnly(finding: FrameworkFinding): boolean {
-  const name = NAMED.exec(finding.message)?.[1];
+  const name = NAMED.exec(textOf(finding.message))?.[1];
   return (
     MAIN_ONLY_RULES.has(finding.rule) ||
     (name !== undefined && MAIN_ONLY.get(finding.rule)?.has(name) === true)
   );
 }
 
-function isMainOnlyInTest(finding: FrameworkFinding, testRoots: string[]): boolean {
+function isMainOnlyInTest(finding: FrameworkFinding, testRoots: readonly string[]): boolean {
   return isMainOnly(finding) && testRoots.some((root) => liesUnderRoot(root, finding.path));
 }
 
 function isAllowed(finding: FrameworkFinding, source: SourceOf, spring: boolean): boolean {
-  if (finding.rule === FORBIDDEN_CALL && finding.message.includes(ENVIRONMENT)) {
+  if (finding.rule === FORBIDDEN_CALL && textOf(finding.message).includes(ENVIRONMENT)) {
     const scanned = source(finding.path);
     return scanned !== undefined && isConfigurationRoot(scanned);
   }
@@ -96,7 +97,7 @@ function sleepLinesIn(findings: FrameworkFinding[]): Set<string> {
 function isRepeatedSleep(finding: FrameworkFinding, sleepLines: Set<string>): boolean {
   return (
     finding.rule === FORBIDDEN_CALL &&
-    finding.message.includes(SLEEP_CALL) &&
+    textOf(finding.message).includes(SLEEP_CALL) &&
     sleepLines.has(lineKey(finding))
   );
 }
@@ -111,7 +112,7 @@ export function withFrameworkAllowances<Finding extends FrameworkFinding>(
     (finding) =>
       !(
         isMainOnlyInTest(finding, testRoots) ||
-        isAllowed(finding, source, spring === true) ||
+        isAllowed(finding, source, spring) ||
         isRepeatedSleep(finding, sleepLines)
       ),
   );

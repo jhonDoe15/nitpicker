@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { type JavaEnvironment, callUntyped } from '../../adapters/typed/java-values.mts';
+import { type JavaEnvironment, type JavaSpawn } from '../../adapters/typed/java-values.mts';
 import {
   MAVEN_REPORT_DIRECTORY,
   type Classpaths,
@@ -22,12 +22,13 @@ import {
 } from '../../builds/effects/effects-requests.mts';
 import { type EffectsContext, effectsJava, inputLines, outputOf } from './maven-effects.mts';
 
-type Analyzed = { readonly module: MavenModule; readonly classpaths: Classpaths };
+type EffectsModule = Pick<MavenModule, 'basedir' | 'outputDirectory'>;
+type Analyzed = { readonly module: EffectsModule; readonly classpaths: Classpaths };
 type AnalyzedRun = EffectsModuleRun & { readonly compileClasspath: readonly string[] };
 type BuildContext = Pick<EffectsContext, 'projectRoot' | 'environment'> & {
-  readonly spawn?: unknown;
+  readonly spawn?: JavaSpawn | undefined;
   readonly analyzed: readonly Analyzed[];
-  readonly effectsOptions?: unknown;
+  readonly effectsOptions?: readonly string[] | undefined;
 };
 
 function javaHomeOf(java: string, environment: JavaEnvironment): string {
@@ -36,17 +37,13 @@ function javaHomeOf(java: string, environment: JavaEnvironment): string {
     : jdkHome(environment);
 }
 
-function optionsOf(effectsOptions: unknown): readonly string[] {
-  return Array.isArray(effectsOptions) ? effectsOptions.map(String) : [];
-}
-
 function runsOf(context: BuildContext): AnalyzedRun[] {
-  const options = optionsOf(context.effectsOptions);
+  const options = context.effectsOptions ?? [];
   return context.analyzed.map(({ module, classpaths }) => ({
     id: module.basedir,
     lines: inputLines({
       projectRoot: context.projectRoot,
-      module: { basedir: module.basedir, outputDirectory: textOf(module['outputDirectory']) },
+      module: module,
       classpaths,
       options,
     }),
@@ -55,10 +52,9 @@ function runsOf(context: BuildContext): AnalyzedRun[] {
   }));
 }
 
-function compiledBy(entry: string, { outputDirectory }: MavenModule): boolean {
-  const output = textOf(outputDirectory);
-  const packaged = entry.endsWith('.jar') && path.dirname(entry) === path.dirname(output);
-  return entry === output || packaged;
+function compiledBy(entry: string, { outputDirectory }: EffectsModule): boolean {
+  const packaged = entry.endsWith('.jar') && path.dirname(entry) === path.dirname(outputDirectory);
+  return entry === outputDirectory || packaged;
 }
 
 function neededBy(classpath: readonly string[], context: BuildContext, self: string): string[] {
@@ -93,7 +89,7 @@ function sentToSession(
  */
 export function startMavenEffects(context: BuildContext): EffectsJoin {
   const runs = runsOf(context);
-  const choice = callUntyped(effectsJava, {
+  const choice = effectsJava({
     spawn: context.spawn,
     environment: context.environment,
   });

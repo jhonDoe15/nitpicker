@@ -27,10 +27,10 @@ function ruleKey(finding: unknown): string {
   return `${textOf(fieldOf(finding, 'tool'))}/${textOf(fieldOf(finding, 'rule'))}`;
 }
 
-export function withoutMainMethodFindings(
-  findings: readonly unknown[],
+export function withoutMainMethodFindings<Finding>(
+  findings: readonly Finding[],
   readSource: ReadSource,
-): unknown[] {
+): Finding[] {
   const mains = new Map<string, MainMethods | undefined>();
   function mainsOf(file: string): MainMethods | undefined {
     if (!mains.has(file)) {

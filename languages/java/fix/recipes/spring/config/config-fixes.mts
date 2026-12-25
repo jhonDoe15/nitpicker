@@ -7,7 +7,8 @@ import {
   resolveDefaults,
   secretVariable,
 } from '../../../../adapters/spring/spring-secrets.mts';
-import type { ConfigTarget, Operation, SpringEntry } from './config-types.mts';
+import type { ConfigEntry } from '../../../../adapters/spring/typed/config-types.mts';
+import type { ConfigTarget, Operation } from './config-types.mts';
 
 const DISABLED = 'false';
 const GENERATE_DDL = relaxKey('spring.jpa.generate-ddl');
@@ -175,7 +176,7 @@ function actuatorOperation(key: string): Operation {
   return key.endsWith('.access') ? value('none') : { kind: 'remove' };
 }
 
-function secretOperation(entry: SpringEntry): Operation {
+function secretOperation(entry: ConfigEntry): Operation {
   if (!isLiteralSecret(entry.key, entry.value)) {
     return { skip: 'the credential sits inside a URL; move it into a placeholder by hand' };
   }

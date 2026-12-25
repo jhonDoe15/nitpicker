@@ -10,7 +10,7 @@ import { fieldOf } from '../../../../shared/values/readers.mts';
 import { posix } from '../../builds/javac/lint-staging.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
-type PitScope = {
+export type PitScope = {
   readonly projectRoot: string;
   readonly mutationScope: unknown;
 };

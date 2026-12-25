@@ -146,7 +146,11 @@ describe('writeJdepsReports', () => {
 
 describe('writeJdepsReports with a jdeps that fails', () => {
   const run = (
-    spawn: (command: string, args: string[]) => unknown,
+    answer: (args: readonly string[]) => {
+      readonly status?: number;
+      readonly stderr?: string;
+      readonly error?: Error;
+    },
     files: readonly string[] = ['main/shop/Cart.class'],
   ) => {
     const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-jdeps-'));
@@ -161,7 +165,15 @@ describe('writeJdepsReports with a jdeps that fails', () => {
       mainDirectory: path.join(root, 'main'),
       testDirectory: path.join(root, 'test'),
       reportDir: path.join(root, 'reports'),
-      spawn,
+      spawn: (_command, args) => ({
+        pid: 0,
+        output: [],
+        stdout: '',
+        stderr: '',
+        signal: null,
+        status: null,
+        ...answer(args),
+      }),
       environment: { NITPICKER_ENGINE: 'off' },
     });
     return path.join(root, 'reports');
@@ -176,12 +188,12 @@ describe('writeJdepsReports with a jdeps that fails', () => {
 
   it('hands jdeps copies of the class folders without their module descriptor', () => {
     const listed: string[][] = [];
-    const spawn = (_command: string, args: string[]) => {
+    const answer = (args: readonly string[]) => {
       listed.push(args.slice(2).flatMap((folder) => readdirSync(folder)));
       return { status: 0 };
     };
 
-    run(spawn, ['main/module-info.class', 'main/Cart.class', 'test/CartTest.class']);
+    run(answer, ['main/module-info.class', 'main/Cart.class', 'test/CartTest.class']);
 
     expect(listed).toEqual([['Cart.class', 'CartTest.class']]);
   });

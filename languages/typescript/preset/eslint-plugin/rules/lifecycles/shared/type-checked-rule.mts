@@ -7,6 +7,7 @@ import { typedRuleMeta } from '../../program-rules/typed-program-rule.mts';
 type TypeCheckedEnv<MessageId extends string> = {
   readonly context: Readonly<TSESLint.RuleContext<MessageId, []>>;
   readonly sourceCode: SourceCode;
+  readonly program: TypeScript.Program;
   readonly checker: TypeScript.TypeChecker;
   readonly nodeMap: ParserServicesWithTypeInformation['esTreeNodeToTSNodeMap'];
 };
@@ -31,6 +32,7 @@ export function typeCheckedRule<MessageId extends string>(
       return spec.listeners({
         context,
         sourceCode,
+        program: services.program,
         checker: services.program.getTypeChecker(),
         nodeMap: services.esTreeNodeToTSNodeMap,
       });

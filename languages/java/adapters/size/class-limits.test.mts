@@ -184,17 +184,21 @@ describe('StructureMetrics.java classes report', () => {
 describe('readClassLimitFindings', () => {
   const find = (
     measured: { readonly reportRoot: string },
-    thresholds: unknown,
+    thresholds: Readonly<Record<string, number>>,
     exceptions: unknown[] = [],
   ) =>
-    findingsOf(readClassLimitFindings(measured.reportRoot, { thresholds, exceptions })).map(
-      ({ rule, path: file, identity, message }) => ({
-        rule,
-        file,
-        symbol: textOf(identity).split(':')[1] ?? '',
-        message,
+    findingsOf(
+      readClassLimitFindings(measured.reportRoot, {
+        projectRoot: sample.root,
+        thresholds,
+        exceptions,
       }),
-    );
+    ).map(({ rule, path: file, identity, message }) => ({
+      rule,
+      file,
+      symbol: textOf(identity).split(':')[1] ?? '',
+      message,
+    }));
 
   it('reports a class over each limit by the superclasses it has in the project', () => {
     const found = find(sample, { inheritanceDepth: 3 });
@@ -232,7 +236,7 @@ describe('readClassLimitFindings', () => {
 
   it('fails loudly, naming the step, without a report', () => {
     const missing = path.join(sample.root, 'missing');
-    expect(() => readClassLimitFindings(missing, { thresholds: {} })).toThrow(
+    expect(() => readClassLimitFindings(missing, { projectRoot: missing, thresholds: {} })).toThrow(
       `The classes.json report is missing from ${missing}: the structure step (StructureMetrics.java) did not write it, so the class limits cannot be checked`,
     );
   });

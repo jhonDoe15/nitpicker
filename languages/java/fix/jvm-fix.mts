@@ -26,13 +26,14 @@ import { type PatchEntries, errorProneRecipes } from './errorprone/recipes/error
 import { JVM_RECIPES } from './recipes/jvm-recipes.mts';
 import { SPRING_CONFIG_FILE } from './recipes/spring/config/config-targets.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
-import { formatSteps, namedFormatterFiles } from './format/format-steps.mts';
-import { callUntyped } from '../adapters/typed/java-values.mts';
-import { fieldOf, fieldsOf, listOf, textOf } from '../../../shared/values/readers.mts';
+import { type FormatSettings, formatSteps, namedFormatterFiles } from './format/format-steps.mts';
+import { fieldsOf, listOf, textOf } from '../../../shared/values/readers.mts';
 
 type JvmSettings = FixSettings & { readonly environment?: Environment };
+type JvmFix = Omit<JvmSettings, 'config' | 'headPolicy'> &
+  Pick<FormatSettings, 'config' | 'headPolicy'>;
 type RecipeRequest = {
-  readonly settings: JvmSettings;
+  readonly settings: JvmFix;
   readonly files: readonly FixFile[];
   readonly accepts: (name: string) => boolean;
   readonly patchEntries: PatchEntries;
@@ -44,7 +45,7 @@ const GRADLE_BUILD_FILE = /(?:^|\/)build\.gradle(?:\.kts)?$/u;
 const UNRUN_TESTS_RULE = 'test-runtime/test-not-run';
 
 function patchAttempt(
-  settings: JvmSettings,
+  settings: JvmFix,
   files: readonly FixFile[],
   mergeBaseSha: string | undefined,
 ): FixStep & { readonly entries: PatchEntries } {
@@ -63,7 +64,7 @@ function recipeRun({ settings, files, accepts, patchEntries }: RecipeRequest) {
   const { selectedRules } = settings;
   const shared = sharedInputs({
     projectRoot: settings.projectRoot,
-    headPolicy: fieldsOf(settings.headPolicy),
+    headPolicy: settings.headPolicy,
     selectedRules,
   });
   const recipes =
@@ -74,7 +75,7 @@ function recipeRun({ settings, files, accepts, patchEntries }: RecipeRequest) {
     files,
     recipes: listOf(recipes),
     writer: settings.writer,
-    preset: textOf(fieldOf(settings.config, 'preset')),
+    preset: textOf(settings.config.preset),
     selectedRules,
     accepts,
     inputs: shared.inputs,
@@ -87,13 +88,13 @@ function acceptsOf({
   headPolicy,
   config,
   selectedRules,
-}: JvmSettings): (name: string) => boolean {
-  const excluded = callUntyped(excludedBy, fieldOf(headPolicy, 'exclude'));
-  const withKotlin = fieldOf(config, 'preset') === 'kotlin';
+}: JvmFix): (name: string) => boolean {
+  const excluded = excludedBy(headPolicy.exclude);
+  const withKotlin = config.preset === 'kotlin';
   const withBuildFiles = selectedRules.includes(UNRUN_TESTS_RULE);
   const roots = declaredSourceRoots(projectRoot);
   function isExcluded(name: string): boolean {
-    return callUntyped(excluded, name) === true;
+    return excluded(name);
   }
   return function accepts(name: string): boolean {
     return (
@@ -111,13 +112,13 @@ function notesOf(steps: readonly FixStep[]): string[] {
   return steps.flatMap(({ notes }) => notes);
 }
 
-function fixFilesOf(settings: JvmSettings, accepts: (name: string) => boolean) {
+function fixFilesOf(settings: JvmFix, accepts: (name: string) => boolean) {
   const { repositoryRoot, projectRoot, baseRef, scope, allFiles } = settings;
   return collectFixFiles({ repositoryRoot, projectRoot, baseRef, scope, accepts, allFiles });
 }
 
 function filesToFormat(
-  settings: JvmSettings,
+  settings: JvmFix,
   files: readonly FixFile[],
   before: Bytes,
 ): readonly FixFile[] {
@@ -133,7 +134,12 @@ function filesToFormat(
   return files.filter(({ path: name }) => chosen.has(name));
 }
 
-export function fixJvm(settings: JvmSettings): FixOutcome {
+export function fixJvm(given: JvmSettings): FixOutcome {
+  const settings: JvmFix = {
+    ...given,
+    config: fieldsOf(given.config),
+    headPolicy: fieldsOf(given.headPolicy),
+  };
   const { projectRoot, selectedRules } = settings;
   const accepts = acceptsOf(settings);
   const { comparison, files, links } = fixFilesOf(settings, accepts);

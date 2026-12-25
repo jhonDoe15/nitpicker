@@ -1,8 +1,8 @@
-import type { SpawnSyncReturns } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   writeFileSync,
@@ -18,7 +18,7 @@ import { fakeSessionEngine } from '../../../../shared/engine/module/session/test
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
-import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
+import type { JavaSpawn, SpawnResult } from '../../adapters/typed/java-values.mts';
 import { startMavenEffects } from './maven-effects-engine.mts';
 import { effectsJava } from './maven-effects.mts';
 
@@ -48,7 +48,7 @@ const JAVA_8_NOTE =
   '/Library/Java/JavaVirtualMachines. Install one there; the project keeps compiling for its own release';
 
 function javaSpawn(feature: number, calls: Call[] = []): JavaSpawn {
-  return (command, args): SpawnSyncReturns<string> => {
+  return (command, args): SpawnResult => {
     const argumentFile =
       args[0]?.startsWith('@') === true ? readFileSync(args[0].slice(1), 'utf8') : '';
     const lines = argumentFile.split('\n').map((line) => line.replaceAll('"', ''));
@@ -76,6 +76,23 @@ function analyzedIn(root: string) {
     classpaths: { mainCompile: [library], mainRuntime: [], testCompile: [], testRuntime: [] },
     library,
   };
+}
+
+function consumerIn(root: string, mainCompile: string[]) {
+  const basedir = path.join(root, 'web');
+  mkdirSync(path.join(basedir, 'target', 'nitpicker'), { recursive: true });
+  return {
+    module: { basedir, outputDirectory: path.join(basedir, 'target', 'classes') },
+    classpaths: { mainCompile, mainRuntime: [], testCompile: [], testRuntime: [] },
+  };
+}
+
+function submittedNeeds(sessions: string): number[] {
+  return readdirSync(sessions, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('effects-module.json'))
+    .map((file) => parseJson(readFileSync(path.join(sessions, file), 'utf8')))
+    .map((request) => listOf(fieldOf(request, 'needs')).length)
+    .toSorted((left, right) => left - right);
 }
 
 function jdkIn(root: string) {
@@ -240,6 +257,11 @@ describe('startMavenEffects with an engine session', () => {
     );
     chmodSync(binary, 0o755);
     const sessions = openBuildSessions({})?.directory ?? '';
+    const consumer = consumerIn(root, [
+      module.outputDirectory,
+      path.join(module.basedir, 'target', 'app-1.jar'),
+      path.join(root, 'lib', 'other.jar'),
+    ]);
     vi.stubEnv(SESSIONS_VARIABLE, sessions);
     vi.stubEnv('JAVA_HOME', jdkIn(root));
 
@@ -247,11 +269,13 @@ describe('startMavenEffects with an engine session', () => {
       projectRoot: root,
       environment: { ...environment, NITPICKER_ENGINE: binary },
       spawn: javaSpawn(21),
-      analyzed: [{ module, classpaths }],
+      analyzed: [{ module, classpaths }, consumer],
     });
+    const needs = submittedNeeds(sessions);
     stopSessions(sessions);
     join();
 
+    expect(needs).toEqual([0, 1]);
     expect(
       readFileSync(path.join(module.basedir, 'target', 'nitpicker', 'effects.json'), 'utf8'),
     ).toBe('{}\n');

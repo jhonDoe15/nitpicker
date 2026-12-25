@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { MAVEN_PLUGINS } from '../maven-tools.mts';
-import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import type { MavenModule } from '../typed/maven-values.mts';
 
 const ARCHUNIT_PACKAGE = 'com.tngtech.archunit';
 const TEST_SOURCE = /\.(?:java|kt|groovy)$/u;
@@ -18,7 +18,7 @@ export const PROJECT_CHECKS_OFF: readonly string[] = [
 
 export function dependencyListArguments(work: string): string[] {
   return [
-    `${textOf(fieldOf(MAVEN_PLUGINS, 'dependency'))}:list`,
+    `${MAVEN_PLUGINS.dependency}:list`,
     `-DoutputFile=${path.join(work, 'dependencies', `\${project.groupId}`, `\${project.artifactId}.txt`)}`,
     '-DoutputAbsoluteArtifactFilename=true',
     '-DappendOutput=false',
@@ -42,6 +42,6 @@ function namesArchunit(root: string): boolean {
   );
 }
 
-export function usesArchunit(modules: readonly unknown[]): boolean {
-  return modules.some((module) => textsOf(fieldOf(module, 'testSourceRoots')).some(namesArchunit));
+export function usesArchunit(modules: readonly Pick<MavenModule, 'testSourceRoots'>[]): boolean {
+  return modules.some((module) => module.testSourceRoots.some(namesArchunit));
 }

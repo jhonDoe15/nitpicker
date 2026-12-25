@@ -1,13 +1,16 @@
+import { mavenModule } from '../../test-support/maven-module.mts';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { textOf } from '../../../../../shared/values/readers.mts';
 import { runModuleChecks } from '../module-tasks.mts';
 
 const roots: string[] = [];
 
-function workspace(): { readonly root: string; readonly options: Record<string, unknown> } {
+function workspace(): {
+  readonly root: string;
+  readonly options: Parameters<typeof runModuleChecks>[0];
+} {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-module-tasks-'));
   roots.push(root);
   const home = path.join(root, 'jdk');
@@ -25,21 +28,18 @@ function workspace(): { readonly root: string; readonly options: Record<string, 
   mkdirSync(outputDirectory, { recursive: true });
   mkdirSync(reportDir, { recursive: true });
   writeFileSync(path.join(basedir, 'pom.xml'), '<project><artifactId>app</artifactId></project>');
-  const module = {
-    basedir,
-    buildDirectory: path.join(basedir, 'target'),
-    pomFile: path.join(basedir, 'pom.xml'),
-    outputDirectory,
-    sourceRoots: [],
-    testSourceRoots: [],
-    compiler: { release: undefined, source: undefined, target: undefined, compilerArgs: [] },
-  };
+  const module = mavenModule({ basedir });
   return {
     root,
     options: {
+      engineFamilies: false,
       module,
       coverageModule: module,
       reportDir,
+      configs: {},
+      pinned: {},
+      springArch: false,
+      springRoles: undefined,
       tools: { forbiddenapis: ['/tools/forbiddenapis.jar', '/tools/asm.jar'] },
       classpaths: { mainCompile: [], testCompile: [], dependencies: [] },
       environment: { NITPICKER_ENGINE: 'off' },
@@ -65,7 +65,7 @@ describe.skipIf(process.platform === 'win32')('runModuleChecks', () => {
 
     runModuleChecks({ ...options, engineFamilies: true });
 
-    expect(existsSync(path.join(textOf(options['reportDir']), 'javac-lint.txt'))).toBe(true);
+    expect(existsSync(path.join(options.reportDir, 'javac-lint.txt'))).toBe(true);
   });
 
   it('runs the Spring rules itself when the engine families are not one task', () => {
@@ -73,6 +73,6 @@ describe.skipIf(process.platform === 'win32')('runModuleChecks', () => {
 
     runModuleChecks(options);
 
-    expect(existsSync(path.join(textOf(options['reportDir']), 'javac-lint.txt'))).toBe(true);
+    expect(existsSync(path.join(options.reportDir, 'javac-lint.txt'))).toBe(true);
   });
 });

@@ -1,3 +1,5 @@
+import type { SpawnResult } from '../../adapters/typed/java-values.mts';
+import { mavenModule } from '../../maven/test-support/maven-module.mts';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -23,26 +25,22 @@ function moduleTree() {
   }
   return {
     root,
-    module: {
+    module: mavenModule({
       basedir: root,
       outputDirectory: path.join(root, 'classes'),
       testOutputDirectory: path.join(root, 'test-classes'),
-      sourceRoots: [],
-      testJvmArgs: [],
-    },
+    }),
   };
 }
 
-function runWith(
-  result: Readonly<Record<string, unknown>>,
-  timeoutMs?: number,
-): { root: string; run: () => void } {
+function runWith(result: SpawnResult, timeoutMs?: number): { root: string; run: () => void } {
   const { root, module } = moduleTree();
   const run = () => {
     runPit({
       module,
       reportDir: root,
       tools: { pit: [] },
+      configs: {},
       classpaths: { testRuntime: [] },
       isArchunit: () => false,
       spawn: () => result,
@@ -125,6 +123,7 @@ describe('the time PIT gets on Maven', () => {
       module,
       reportDir: root,
       tools: { pit: [] },
+      configs: {},
       classpaths: { testRuntime: [] },
       isArchunit: () => false,
       spawn: () => {

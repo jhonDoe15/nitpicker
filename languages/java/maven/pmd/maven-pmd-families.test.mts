@@ -1,3 +1,4 @@
+import { mavenModule } from '../test-support/maven-module.mts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -11,17 +12,14 @@ function optionsFor(basedir: string, reportDir: string) {
   return {
     reportDir,
     tools: {},
-    module: {
+    module: mavenModule({
       basedir,
-      outputDirectory: path.join(basedir, 'target/classes'),
-      testOutputDirectory: path.join(basedir, 'target/test-classes'),
       sourceRoots: [path.join(basedir, 'src/main/java')],
-      testSourceRoots: [],
-      compiler: {},
-    },
+    }),
     classpaths: { mainCompile: [], mainRuntime: [], testCompile: [] },
     configs: {},
-    spring: undefined,
+    spring: false,
+    reactor: false,
   };
 }
 

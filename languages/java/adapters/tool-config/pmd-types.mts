@@ -88,11 +88,11 @@ export type RulesetsOptions = {
     readonly testSourceRoots: readonly string[];
   };
   readonly reportDir: string;
-  readonly configs: { readonly pmd?: PmdChoice };
+  readonly configs: { readonly pmd?: PmdChoice | undefined };
   readonly spring: boolean;
   readonly springData: boolean;
-  readonly springRules: string | undefined;
-  readonly reactor?: true;
+  readonly springRules?: string | undefined;
+  readonly reactor: boolean;
 };
 
 export type PropertyDirectories = { readonly directory: string; readonly checkstyleBase: string };

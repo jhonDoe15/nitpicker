@@ -1,3 +1,4 @@
+import { mavenModule } from '../../../languages/java/maven/test-support/maven-module.mts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -205,12 +206,7 @@ describe('Java analyzer', () => {
     const mavenFindings = failedModuleFindings(
       [
         {
-          module: {
-            coordinates: 'demo:ui:1.0',
-            packaging: 'jar',
-            basedir: path.join(repoRoot, 'ui'),
-            buildDirectory: path.join(repoRoot, 'ui', 'target'),
-          },
+          module: mavenModule({ coordinates: 'demo:ui:1.0', basedir: path.join(repoRoot, 'ui') }),
           reason:
             'Failed to execute goal org.apache.maven.plugins:maven-enforcer-plugin:3.5.0:enforce on project ui: failed',
         },

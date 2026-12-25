@@ -10,15 +10,14 @@ import {
 } from '../../../shared/ingest/report-records.mts';
 import { messageOf } from '../../../shared/values/readers.mts';
 import {
-  type JacocoSettings,
-  type ModuleLayout,
   DIRECTORY,
   configured,
   jacocoSettings,
   layoutOf,
   resolvedText,
 } from './configuration/module-layout.mts';
-import type { KotlinRoots } from './typed/kotlin-types.mts';
+import type { CompilerSettings } from './compile-sets/compiler-types.mts';
+import type { MavenModule } from './typed/maven-values.mts';
 import { executionsWithGoal, pluginsOf, textAt } from './configuration/pom-elements.mts';
 import { compilerSettings } from './errorprone/maven-compiler.mts';
 import { kotlinRoots } from './kotlin/kotlin-roots.mts';
@@ -35,24 +34,7 @@ const FAILSAFE = 'org.apache.maven.plugins:maven-failsafe-plugin';
 
 const FAILSAFE_SKIPS = ['skip', 'skipITs', 'skipTests'];
 const SKIP_PROPERTIES = ['skipITs', 'skipTests'];
-type MavenModule = ModuleLayout &
-  JacocoSettings & {
-    readonly basedir: string;
-    readonly pomFile: string;
-    readonly coordinates: string;
-    readonly packaging: string;
-    readonly buildDirectory: string;
-    readonly surefireReports: string;
-    readonly failsafeReports: string;
-    readonly runsFailsafe: boolean;
-    readonly testJvmArgs: string[];
-    readonly integrationTestJvmArgs: string[];
-    readonly published: boolean;
-    readonly archunitIncludes: string | undefined;
-    readonly compiler: unknown;
-    readonly requires: string[];
-  };
-export type ReactorModule = MavenModule & { readonly kotlin: KotlinRoots | undefined };
+type JvmModule = Omit<MavenModule, 'kotlin'>;
 type ModuleFiles = { readonly basedir: string; readonly pomFile: string };
 
 const VERIFY_BUILD = [
@@ -100,7 +82,7 @@ function packagingOf(project: XmlElement): string {
   return textAt(project, 'packaging') ?? 'jar';
 }
 
-function moduleCompiler(project: XmlElement): unknown {
+function moduleCompiler(project: XmlElement): CompilerSettings | undefined {
   if (packagingOf(project) === 'pom') {
     return undefined;
   }
@@ -111,7 +93,7 @@ function moduleCompiler(project: XmlElement): unknown {
   }
 }
 
-function describeModule(project: XmlElement, { basedir, pomFile }: ModuleFiles): MavenModule {
+function describeModule(project: XmlElement, { basedir, pomFile }: ModuleFiles): JvmModule {
   const build = childAt(project, 'build');
   const plugins = pluginsOf(project);
   const buildDirectory = resolvedText(build, basedir, DIRECTORY) ?? path.join(basedir, 'target');
@@ -146,7 +128,7 @@ function describeModule(project: XmlElement, { basedir, pomFile }: ModuleFiles):
   };
 }
 
-function withKotlin(project: XmlElement, module: MavenModule): ReactorModule {
+function withKotlin(project: XmlElement, module: JvmModule): MavenModule {
   return { ...module, kotlin: kotlinRoots(project, module) };
 }
 
@@ -207,10 +189,10 @@ function moduleDirectory(
   return basedir;
 }
 
-export function readReactor(projectRoot: string, effectivePom: string): ReactorModule[] {
+export function readReactor(projectRoot: string, effectivePom: string): MavenModule[] {
   const document = parseXml(effectivePom);
   const candidates = document.name === 'projects' ? childrenNamed(document, 'project') : [document];
-  const modules: ReactorModule[] = [];
+  const modules: MavenModule[] = [];
   const pending = [path.join(projectRoot, 'pom.xml')];
   for (const pomFile of pending) {
     const basedir = moduleDirectory(projectRoot, pomFile, modules);

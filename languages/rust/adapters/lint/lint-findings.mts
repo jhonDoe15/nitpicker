@@ -8,6 +8,7 @@ import {
   RESTRICTION_ON,
   RUSTC_ON,
 } from '../../catalog/clippy-lints.mts';
+import { asksForCertain } from '../rules/certain-results/certain-results.mts';
 import { isTestLine } from '../structure/rust-sources.mts';
 import { projectDenials } from './denied-lints.mts';
 import type { Diagnostic, FindingRow, RustSource } from '../rust-types.mts';
@@ -39,6 +40,7 @@ function shownMessage({ tool, rule, message }: Diagnostic): string {
 type Scope = {
   readonly projectRoot: string;
   readonly sources: ReadonlyMap<string, RustSource>;
+  readonly certain: ReadonlySet<string>;
 };
 
 function isEntryPoint(diagnostic: Diagnostic, projectRoot: string): boolean {
@@ -59,12 +61,15 @@ function inLibrary(diagnostic: Diagnostic): boolean {
   return diagnostic.target?.kinds.some((kind) => LIBRARY_KINDS.has(kind)) === true;
 }
 
-function inScope(diagnostic: Diagnostic, { projectRoot, sources }: Scope): boolean {
+function inScope(diagnostic: Diagnostic, { projectRoot, sources, certain }: Scope): boolean {
   if (LIBRARY_ONLY.includes(diagnostic.rule)) {
     return inLibrary(diagnostic);
   }
   if (diagnostic.tool !== CLIPPY) {
     return true;
+  }
+  if (asksForCertain(diagnostic, certain)) {
+    return false;
   }
   if (OUTSIDE_TESTS.includes(diagnostic.rule) && inTests(diagnostic, sources)) {
     return false;

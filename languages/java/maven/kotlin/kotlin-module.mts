@@ -12,13 +12,13 @@ import type {
   ToolClasspaths,
   ProjectModule,
 } from '../typed/kotlin-types.mts';
-import type { KotlinPinned } from './tools/kotlin-dependencies.mts';
+import type { PinnedTools } from '../../catalog/java-build.mts';
 
 type RuntimeClasspaths = KotlinClasspaths & { readonly mainRuntime: readonly string[] };
-type KotlinAnalysis = {
-  readonly spotbugsModule: ProjectModule;
-  readonly coverageModule: ProjectModule;
-  readonly auxClasspath?: string[];
+export type KotlinAnalysis<M extends ProjectModule> = {
+  readonly spotbugsModule: M;
+  readonly coverageModule: M;
+  readonly auxClasspath?: string[] | undefined;
   readonly manifest: Readonly<Record<string, unknown>>;
 };
 
@@ -27,7 +27,7 @@ const SERIALIZATION_JAR =
 const JAVA_CLASSES = 'java-classes';
 const JAVA_TEST_CLASSES = 'java-test-classes';
 
-export function isKotlinModule(module: ProjectModule): module is KotlinModule {
+function isKotlinModule(module: ProjectModule): module is KotlinModule {
   return module.kotlin !== undefined;
 }
 
@@ -50,7 +50,7 @@ export function kotlinManifest(
   };
 }
 
-export function analyzeKotlinModule({
+export function analyzeKotlinModule<M extends ProjectModule>({
   module,
   reportDir,
   tools,
@@ -58,13 +58,13 @@ export function analyzeKotlinModule({
   pinned,
   options,
 }: {
-  readonly module: ProjectModule;
+  readonly module: M;
   readonly reportDir: string;
   readonly tools: ToolClasspaths;
   readonly classpaths: RuntimeClasspaths;
-  readonly pinned: KotlinPinned;
+  readonly pinned: PinnedTools;
   readonly options: KotlinOptions | undefined;
-}): KotlinAnalysis {
+}): KotlinAnalysis<M> {
   if (options === undefined || !isKotlinModule(module)) {
     return { spotbugsModule: module, coverageModule: module, manifest: {} };
   }

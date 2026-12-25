@@ -59,7 +59,7 @@ export function languageLintTools(): string[] {
 }
 
 export function languageSpanCommands(): SpanCommand[] {
-  return LIST.flatMap(({ spanCommands }) => spanCommands ?? []);
+  return LIST.flatMap(({ spanCommands }) => spanCommands);
 }
 
 /** The rules each language's selected fixers fix. */

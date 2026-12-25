@@ -7,8 +7,8 @@ import {
   childrenNamed,
   parseXml,
 } from '../../../../shared/ingest/report-records.mts';
-import { fieldOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { mavenModuleOf } from '../typed/maven-values.mts';
+import type { MavenDependency } from '../configuration/maven-classpaths.mts';
+import type { MavenModule } from '../typed/maven-values.mts';
 
 type Declared = {
   readonly group: string;
@@ -16,12 +16,16 @@ type Declared = {
   readonly scope: string;
   readonly optional: boolean;
 };
-type Resolved = { readonly groupId: unknown; readonly artifactId: unknown };
-type Usage = { readonly resolved: readonly unknown[]; readonly names: ReadonlySet<string> };
-type DependencyRun = Readonly<Record<string, unknown>> & {
-  readonly module: unknown;
-  readonly resolved: unknown;
-  readonly reactor: unknown;
+type Artifact = { readonly groupId: string | undefined; readonly artifactId: string | undefined };
+type ResolvedJar = Pick<MavenDependency, 'groupId' | 'artifactId' | 'scope' | 'file'>;
+type Usage = {
+  readonly resolved: readonly ResolvedJar[];
+  readonly names: ReadonlySet<string>;
+};
+type DependencyRun = {
+  readonly module: Pick<MavenModule, 'basedir' | 'pomFile' | 'outputDirectory'>;
+  readonly resolved: readonly ResolvedJar[];
+  readonly reactor: readonly string[];
 };
 
 const COMPILE_SCOPE = 'compile';
@@ -44,10 +48,10 @@ export function declaredDependencies(pomText: string): Declared[] {
     .filter((dependency) => dependency.scope === COMPILE_SCOPE && !dependency.optional);
 }
 
-function sameArtifact(declared: Declared, resolved: unknown): boolean {
+function sameArtifact(declared: Declared, resolved: Artifact): boolean {
   return (
-    fieldOf(resolved, 'artifactId') === declared.name &&
-    (declared.group.includes('${') || fieldOf(resolved, GROUP_ID) === declared.group)
+    resolved.artifactId === declared.name &&
+    (declared.group.includes('${') || resolved.groupId === declared.group)
   );
 }
 
@@ -57,54 +61,46 @@ function isArchive(file: string): boolean {
 
 function declaredEntry(declared: Declared, { resolved, names }: Usage): Record<string, unknown> {
   const archives = resolved
-    .filter((entry) => fieldOf(entry, 'scope') === COMPILE_SCOPE && sameArtifact(declared, entry))
-    .map((entry) => textOf(fieldOf(entry, 'file')))
+    .filter((entry) => entry.scope === COMPILE_SCOPE && sameArtifact(declared, entry))
+    .map((entry) => entry.file)
     .filter((file) => isArchive(file));
   const match = resolved.find((entry) => sameArtifact(declared, entry));
   return {
     configuration: COMPILE_SCOPE,
-    group: fieldOf(match, GROUP_ID) ?? declared.group,
+    group: match?.groupId ?? declared.group,
     name: declared.name,
     archives: archives.map((file) => path.basename(file)),
     used: archives.some((archive) => usesArchive(archive, names)),
   };
 }
 
-function splitCoordinates(coordinates: string): Resolved {
+function splitCoordinates(coordinates: string): Artifact {
   const [groupId, artifactId] = coordinates.split(':');
   return { groupId, artifactId };
 }
 
-export function dependencyReport(run: DependencyRun): Record<string, unknown> {
-  const module = mavenModuleOf(run.module);
-  const outputDirectory = textOf(module['outputDirectory']);
-  const pomFile = textOf(module['pomFile']);
+export function dependencyReport({
+  module,
+  resolved,
+  reactor,
+}: DependencyRun): Record<string, unknown> {
+  const { basedir, pomFile, outputDirectory } = module;
   const names = referencedNames([outputDirectory]);
-  const reactor = textsOf(run.reactor);
   const declared = declaredDependencies(readFileSync(pomFile, 'utf8')).filter(
     (dependency) =>
       !reactor.some((coordinates) => sameArtifact(dependency, splitCoordinates(coordinates))),
   );
-  const resolved = listOf(run.resolved);
   return {
     build: 'maven',
-    buildFile: path.relative(module.basedir, pomFile).split(path.sep).join('/'),
-    analyzed: listOf(classFiles(outputDirectory)).length > 0,
+    buildFile: path.relative(basedir, pomFile).split(path.sep).join('/'),
+    analyzed: classFiles(outputDirectory).length > 0,
     declared: declared.map((dependency) => declaredEntry(dependency, { resolved, names })),
   };
 }
 
-export function runDependencies(
-  run: Readonly<Record<string, unknown>> & { readonly reportDir: string },
-): void {
-  writeFileSync(
-    path.join(run.reportDir, 'dependencies.json'),
-    JSON.stringify(
-      dependencyReport({
-        module: run['module'],
-        resolved: fieldOf(run['classpaths'], 'dependencies'),
-        reactor: run['reactor'],
-      }),
-    ),
-  );
+export function runDependencies({
+  reportDir,
+  ...run
+}: DependencyRun & { readonly reportDir: string }): void {
+  writeFileSync(path.join(reportDir, 'dependencies.json'), JSON.stringify(dependencyReport(run)));
 }

@@ -1,3 +1,5 @@
+import type { MavenModule } from '../../maven/typed/maven-values.mts';
+import { mavenModule } from '../../maven/test-support/maven-module.mts';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -177,20 +179,13 @@ describe('startGradleIndex', () => {
 });
 
 describe('startMavenIndex', () => {
-  const moduleIn = (root: string, name: string, extra: Record<string, unknown> = {}) => ({
-    coordinates: `demo:${name}`,
-    packaging: 'jar',
-    basedir: path.join(root, name),
-    buildDirectory: path.join(root, name, 'target'),
-    outputDirectory: path.join(root, name, 'target/classes'),
-    testOutputDirectory: path.join(root, name, 'target/test-classes'),
-    sourceRoots: [path.join(root, name, 'src/main/java')],
-    testSourceRoots: [],
-    resourceRoots: [],
-    requires: [],
-    published: false,
-    ...extra,
-  });
+  const moduleIn = (root: string, name: string, extra: Partial<MavenModule> = {}) =>
+    mavenModule({
+      coordinates: `demo:${name}`,
+      basedir: path.join(root, name),
+      sourceRoots: [path.join(root, name, 'src/main/java')],
+      ...extra,
+    });
 
   it('plans the whole reactor and sends the checked modules with their generated roots', () => {
     const root = projectWith({
@@ -208,7 +203,12 @@ describe('startMavenIndex', () => {
     const app = moduleIn(root, 'app', {
       requires: ['demo:lib', 'demo:app', 'org:other'],
       published: true,
-      kotlin: { sourceRoots: [path.join(root, 'app/src/main/kotlin')], testSourceRoots: [] },
+      kotlin: {
+        sourceRoots: [path.join(root, 'app/src/main/kotlin')],
+        testSourceRoots: [],
+        jdkToolchain: undefined,
+        allOpen: { annotations: [], presets: [] },
+      },
     });
 
     const { awaitBuildIndex } = startMavenIndex(

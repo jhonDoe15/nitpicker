@@ -9,7 +9,7 @@ import {
 import { fieldOf, fieldsOf, textOf } from '../../../../../shared/values/readers.mts';
 
 type CountedRule = { readonly pattern: RegExp; readonly unit: string; readonly remedy: string };
-type Locate = (file: unknown, line: unknown) => unknown;
+type Locate = (file: string, line: number) => unknown;
 
 const LITERAL = 'Use one constant for the literal.';
 const LINES = 'lines';
@@ -107,9 +107,9 @@ export function noUnit(): undefined {
   return undefined;
 }
 
-export function withJavaCountRatchets(
-  findings: readonly unknown[],
+export function withJavaCountRatchets<Found extends object>(
+  findings: readonly Found[],
   locate: Locate = noUnit,
-): unknown {
-  return withCountRatchets(findings, countOf, (finding: unknown) => unitAt(finding, locate));
+): Found[] {
+  return withCountRatchets(findings, countOf, (finding) => unitAt(finding, locate));
 }

@@ -75,7 +75,7 @@ function projectView(context: ReviewContext): ProjectView {
   return { own, projectFiles, javaRoots, projectRoot, build };
 }
 
-function contextRoots(manifest: ReviewManifest, modules: ReviewModule[]): string[] {
+function contextRoots(manifest: ReviewManifest, modules: readonly ReviewModule[]): string[] {
   return [manifest, ...modules.map((module) => module.manifest)].flatMap((entry) => [
     ...(entry?.kotlinSourceRoots ?? []),
     ...(entry?.kotlinTestSourceRoots ?? []),
@@ -94,7 +94,7 @@ function honestyFindings(
   return testHonestyFindings({
     projectRoot,
     assertionNames: assertionHelpers ?? [],
-    testRoots: manifest.kotlinTestSourceRoots ?? [],
+    testRoots: [...(manifest.kotlinTestSourceRoots ?? [])],
     contextRoots: contextRoots(manifest, modules),
     finding,
   });
