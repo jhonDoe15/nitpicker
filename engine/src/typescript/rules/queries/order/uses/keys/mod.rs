@@ -57,6 +57,8 @@ pub struct Passed {
     pub label: String,
     pub column: Option<Column>,
     pub value: bool,
+    /// Whether it can be `undefined` or `null`, which are no value in the filter object of a query.
+    pub optional: bool,
     pub texts: Vec<String>,
 }
 
@@ -93,6 +95,7 @@ fn inner_nodes(node: Node) -> Option<Vec<Node>> {
         }
         "ArrayExpression" => Some(node.nodes("elements")),
         "ConditionalExpression" => Some(["consequent", "alternate"].into_iter().filter_map(|branch| node.node(branch)).collect()),
+        "LogicalExpression" => Some(["left", "right"].into_iter().filter_map(|side| node.node(side)).collect()),
         "SpreadElement" => Some(node.node("argument").into_iter().collect()),
         "MemberExpression" => Some(node.node("object").filter(|object| object.is("MemberExpression")).into_iter().collect()),
         "TaggedTemplateExpression" => {
@@ -201,6 +204,21 @@ impl<'s> Tables<'_, '_, 's> {
     /// `isValue`: one value, which reads no column of a table that can still give several rows.
     fn is_value(&self, node: Option<Node<'s>>) -> bool {
         node.is_some_and(|node| !self.is_array(node) && self.is_closed(node))
+    }
+
+    /// `isOptional`.
+    fn is_optional(&self, node: Node<'s>) -> bool {
+        let target = self.resolved(node);
+        let nothing = target.is("Identifier") && target.name().as_deref() == Some("undefined") || target.is_null_value();
+        if nothing || self.passed_as(target).is_some_and(|passed| passed.optional) {
+            return true;
+        }
+        let ways = match target.kind() {
+            "ConditionalExpression" => ["consequent", "alternate"],
+            "LogicalExpression" => ["left", "right"],
+            _ => return self.read_called(target, |inside, returned| inside.is_optional(returned)) == Some(true),
+        };
+        ways.into_iter().filter_map(|way| target.node(way)).any(|way| self.is_optional(way))
     }
 
     fn value_texts(&self, node: Option<Node<'s>>) -> Vec<String> {

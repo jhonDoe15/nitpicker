@@ -34,7 +34,7 @@ struct Bindings<'t, 'c, 'a, 's, 'd, 'b, 'p> {
 fn passed_value<'s>(tables: &Tables<'_, '_, 's>, node: Node<'s>) -> Passed {
     let target = tables.resolved(node);
     let column = if string_value(Some(target)).is_none() { tables.column_of(Some(target)) } else { None };
-    Passed { label: tables.label_of(node).unwrap_or_default(), column, value: tables.is_value(Some(node)), texts: tables.value_texts(Some(target)) }
+    Passed { label: tables.label_of(node).unwrap_or_default(), column, value: tables.is_value(Some(node)), optional: tables.is_optional(node), texts: tables.value_texts(Some(target)) }
 }
 
 fn is_plain(property: Node) -> bool {
@@ -122,7 +122,7 @@ impl<'s, 'p> Bindings<'_, '_, '_, 's, '_, '_, 'p> {
         if let Some(value) = slot.value {
             return Some((name, passed_value(self.given, value)));
         }
-        let passed = Passed { label: format!("({name})"), column: slot.column, value: slot.closed?, texts: Vec::new() };
+        let passed = Passed { label: format!("({name})"), column: slot.column, value: slot.closed?, optional: false, texts: Vec::new() };
         Some((name, passed))
     }
 }

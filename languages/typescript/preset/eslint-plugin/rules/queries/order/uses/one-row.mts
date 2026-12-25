@@ -142,7 +142,8 @@ function joinSource(context: Context, join: Step): Source {
   return { label: tableLabel(context, node), node, join };
 }
 
-function isSettled(query: Query, sources: readonly Source[], open: readonly Source[]) {
+function isSettled(query: Query, sources: readonly Source[]): (node: TSESTree.Node) => boolean {
+  const open = openSources(query, sources);
   return (node: TSESTree.Node): boolean => {
     const { owner, name } = columnOf(tablesOf(query, undefined, []), node) ?? {};
     const source = sources.find(({ label }) => label !== undefined && label === owner);
@@ -158,10 +159,14 @@ function isSettled(query: Query, sources: readonly Source[], open: readonly Sour
   };
 }
 
-function givesOneRow(query: Query, sources: readonly Source[]): boolean {
-  const open = openSources(query, sources);
+function givesOneGroup(query: Query, sources: readonly Source[]): boolean {
   const groups = query.grouped.flatMap(({ call }) => call.arguments);
-  return open.length === 0 || (groups.length > 0 && groups.every(isSettled(query, sources, open)));
+  const steps = query.steps.filter(({ name }) => WHERE_STEPS.has(name) || INNER_JOINS.has(name));
+  return groups.length > 0 && groups.every(isSettled({ ...query, steps }, sources));
+}
+
+function givesOneRow(query: Query, sources: readonly Source[]): boolean {
+  return openSources(query, sources).length === 0 || givesOneGroup(query, sources);
 }
 
 export function chainFixesRow(context: Context, { steps, root }: Chain): boolean {
@@ -185,12 +190,12 @@ export function chainFixesRow(context: Context, { steps, root }: Chain): boolean
 export function optionsFixRow(
   context: Context,
   where: MaybeNode,
-  { fixed, keys }: RelationKeys = { fixed: [], keys: [] },
+  { fixed, keys }: RelationKeys = { fixed: [], keys: [ID_KEY.columns] },
 ): boolean {
   const given = fixed.map((name): Fact => ({ column: columnKey(name), kind: VALUE, texts: [] }));
   const named = keys.map((key) => ({ ...ID_KEY, columns: key.map(columnKey) }));
   return holdsInEachBranch((pick) => {
     const { facts } = conditionFacts(tablesOf({ context, pick }, undefined, []), where);
-    return [ID_KEY, ...named].some(isFixedBy([...given, ...facts]));
+    return named.some(isFixedBy([...given, ...facts]));
   });
 }

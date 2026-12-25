@@ -20,7 +20,10 @@ static PROVIDER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"provider\s*=\s
 static NATIVE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"@db\.([A-Za-z0-9_]+)").expect("pattern"));
 
 static UNIQUE_KEY: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)^\s*@@(?:id|unique)\s*\(\s*(?:fields\s*:\s*)?\[([^\]]*)\]").expect("pattern"));
+    LazyLock::new(|| Regex::new(r"(?m)^\s*@@(?:id|unique)\s*\((?:[^\[\]\n]*(?-u:\b)fields\s*:)?\s*\[([^\]]*)\][^\n\r\u{2028}\u{2029}]*$").expect("pattern"));
+/// A key that holds for the rows of a condition only.
+static PARTIAL_KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)where\s*:").expect("pattern"));
+static PARTIAL_FIELD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"@unique\([^)]*(?-u:\b)where\s*:").expect("pattern"));
 static RELATION_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"@relation\s*\((?:[^)]*(?-u:\b)name\s*:)?\s*"([^"]*)""#).expect("pattern"));
 static RELATION_FIELDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)fields\s*:\s*\[([^\]]*)\]").expect("pattern"));
@@ -90,7 +93,7 @@ fn field_of(line: &str) -> Option<(String, PrismaField)> {
         optional: suffix == "?",
         list: suffix == "[]",
         id: has_attribute(attributes, "id"),
-        unique: has_attribute(attributes, "unique"),
+        unique: has_attribute(attributes, "unique") && !PARTIAL_FIELD.is_match(attributes),
         native: NATIVE.captures(attributes).map(|native| native[1].to_string()),
         relation: relation_of(attributes),
     };
@@ -111,7 +114,8 @@ pub fn parse_schema(file: &Path) -> Option<PrismaSchema> {
             }
             "datasource" => schema.provider = PROVIDER.captures(body).map(|provider| provider[1].to_string()),
             _ => {
-                schema.unique_keys.insert(name.clone(), UNIQUE_KEY.captures_iter(body).map(|key| field_names(&key[1])).collect());
+                let keys = UNIQUE_KEY.captures_iter(body).filter(|key| !PARTIAL_KEY.is_match(&key[0]));
+                schema.unique_keys.insert(name.clone(), keys.map(|key| field_names(&key[1])).collect());
                 schema.models.insert(name, body.split('\n').filter_map(field_of).collect());
             }
         }

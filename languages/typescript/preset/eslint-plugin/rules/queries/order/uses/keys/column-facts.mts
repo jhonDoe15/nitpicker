@@ -21,6 +21,7 @@ export type Passed = {
   readonly label: string;
   readonly column: Column | undefined;
   readonly isValue: boolean;
+  readonly isOptional: boolean;
   readonly texts: readonly string[];
 };
 export type Part = { readonly tables: Tables; readonly node: TSESTree.Node };
@@ -123,6 +124,13 @@ function calledPart(tables: Tables, node: TSESTree.Node): Part | undefined {
     : undefined;
 }
 
+function waysOf(node: TSESTree.Node): readonly TSESTree.Node[] {
+  if (node.type === AST_NODE_TYPES.ConditionalExpression) {
+    return [node.consequent, node.alternate];
+  }
+  return node.type === AST_NODE_TYPES.LogicalExpression ? [node.left, node.right] : [];
+}
+
 function listedNodes(node: TSESTree.Node): readonly TSESTree.Node[] {
   if (node.type === AST_NODE_TYPES.ObjectExpression) {
     return node.properties.map((property) =>
@@ -132,16 +140,13 @@ function listedNodes(node: TSESTree.Node): readonly TSESTree.Node[] {
   if (node.type === AST_NODE_TYPES.ArrayExpression) {
     return node.elements.filter((element) => element !== null);
   }
-  if (node.type === AST_NODE_TYPES.ConditionalExpression) {
-    return [node.consequent, node.alternate];
-  }
   if (node.type === AST_NODE_TYPES.SpreadElement) {
     return [node.argument];
   }
   return node.type === AST_NODE_TYPES.MemberExpression &&
     node.object.type === AST_NODE_TYPES.MemberExpression
     ? [node.object]
-    : [];
+    : waysOf(node);
 }
 
 function innerNodes(node: TSESTree.Node): readonly TSESTree.Node[] | undefined {
@@ -198,6 +203,30 @@ function isArray(part: Part): boolean {
 export function isValue(tables: Tables, node: MaybeNode): boolean {
   const part = node && { tables, node };
   return part !== undefined && !isArray(part) && isClosed([part]);
+}
+
+function isNothing(node: TSESTree.Node): boolean {
+  return (
+    (node.type === AST_NODE_TYPES.Identifier && node.name === 'undefined') ||
+    (node.type === AST_NODE_TYPES.Literal && node.raw === 'null')
+  );
+}
+
+function wayParts({ tables, node }: Part): readonly Part[] {
+  const returned = calledPart(tables, node);
+  return returned === undefined ? waysOf(node).map((way) => ({ tables, node: way })) : [returned];
+}
+
+export function isOptional(tables: Tables, node: TSESTree.Node): boolean {
+  const pending: Part[] = [{ tables, node }];
+  for (const part of pending) {
+    const target = unwrapped(part.tables.resolve(part.node));
+    if (isNothing(target) || passedAs(part.tables, target)?.isOptional === true) {
+      return true;
+    }
+    appendAll(pending, wayParts({ tables: part.tables, node: target }));
+  }
+  return false;
 }
 
 function literalText(node: MaybeNode): string | undefined {

@@ -105,7 +105,8 @@ impl<'s> Tables<'_, '_, 's> {
         let key = property.node("key").filter(|key| property.flag("computed") || !key.is("Identifier"));
         let column = self.own_column(key).or_else(|| static_key(property).map(|key| column_key(&key)))?;
         let value = property.node("value").and_then(compared_value);
-        if self.is_value(value) { Some(Fact { column, kind: Kind::Value, texts: self.value_texts(value) }) } else { None }
+        let fixed = self.is_value(value) && !value.is_some_and(|value| self.is_optional(value));
+        if fixed { Some(Fact { column, kind: Kind::Value, texts: self.value_texts(value) }) } else { None }
     }
 
     fn object_reading(&self, object: Node<'s>) -> Reading<'s> {

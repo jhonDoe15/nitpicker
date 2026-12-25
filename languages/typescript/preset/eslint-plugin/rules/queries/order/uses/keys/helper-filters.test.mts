@@ -168,6 +168,25 @@ typescriptRuleTester().run('no-unordered-query: what a call gives to a function'
     .map((code) => ({ code, errors: page })),
 });
 
+const owned = ([helper, where]: readonly [string, string]) =>
+  query(`${TABLES}\n${helper}`, `db.query.invites.findMany({ where: ${where}, limit: 1 })`);
+const OWN = 'const own = (id) => ({ id });\nconst orNone = (value) => value ?? undefined;';
+
+typescriptRuleTester().run('no-unordered-query: a filter object without a value', rule, {
+  valid: [
+    [OWN, 'own(id)'],
+    [OWN, 'own(id ?? 1)'],
+    ['', '{ id: n ? id : 1 }'],
+  ].map(([helper = '', where = '']) => owned([helper, where])),
+  invalid: [
+    [OWN, 'own(undefined)'],
+    [OWN, 'own(n ? id : null)'],
+    [OWN, '{ id: orNone(id) }'],
+    ['', '{ id: null }'],
+    ['', '{ id: n && undefined }'],
+  ].map(([helper = '', where = '']) => ({ code: owned([helper, where]), errors: 1 })),
+});
+
 const partial = (condition: string, filter: string) =>
   query(
     `${TABLES}

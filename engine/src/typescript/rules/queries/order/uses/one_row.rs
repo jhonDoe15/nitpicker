@@ -9,6 +9,7 @@ use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::view::Node;
 use std::path::Path;
 
+const INNER_JOINS: [&str; 2] = ["join", "innerJoin"];
 const ALTERNATIVE_STEPS: [&str; 3] = ["union", "intersect", "except"];
 
 /// The queried table, or a joined one with the step that joins it.
@@ -78,7 +79,7 @@ fn step_facts<'s>(tables: &Tables<'_, '_, 's>, step: &Step<'s>, source: &Source<
         return where_facts(tables, step);
     }
     let own = source.join.is_some_and(|join| std::ptr::eq(join, step));
-    if !own && !named(step, &["join", "innerJoin"]) {
+    if !own && !named(step, &INNER_JOINS) {
         return Vec::new();
     }
     let conditions = step.call.nodes("arguments").into_iter().skip(1);
@@ -128,10 +129,17 @@ impl<'s> Query<'_, '_, '_, 's> {
         fixed || self.source_facts(source, open).iter().any(|fact| fact.kind == Kind::Value && fact.column == column_key(&name))
     }
 
-    fn gives_one_row(&self, sources: &[Source<'_, 's>]) -> bool {
-        let open = self.open_sources(sources);
+    /// `givesOneGroup`: an outer join adds rows without a match, so what it compares fixes no group.
+    fn gives_one_group(&self, sources: &[Source<'_, 's>]) -> bool {
         let groups: Vec<Node> = self.steps.iter().filter(|step| named(step, &["groupBy"])).flat_map(|step| step.call.nodes("arguments")).collect();
-        open.is_empty() || (!groups.is_empty() && groups.iter().all(|group| self.is_settled(sources, &open, *group)))
+        let steps: Vec<Step> = self.steps.iter().filter(|step| is_filter(step) || named(step, &INNER_JOINS)).cloned().collect();
+        let certain = Query { module: self.module, steps: &steps, outer: self.outer, branches: self.branches };
+        let open = certain.open_sources(sources);
+        !groups.is_empty() && groups.iter().all(|group| certain.is_settled(sources, &open, *group))
+    }
+
+    fn gives_one_row(&self, sources: &[Source<'_, 's>]) -> bool {
+        self.open_sources(sources).is_empty() || self.gives_one_group(sources)
     }
 }
 
@@ -157,12 +165,12 @@ pub fn chain_fixes_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, chain: &
 }
 
 /// `optionsFixRow`: the `where` option fixes the `id`, or a unique key together with the parent of the list.
-pub fn options_fix_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, filter: Option<Node<'s>>, relation: &RelationKeys) -> bool {
+pub fn options_fix_row<'s>(scope: &QueryScope<'_, '_, 's>, path: &Path, filter: Option<Node<'s>>, relation: Option<&RelationKeys>) -> bool {
     let module = Module { scopes: scope.module.scopes, path, imported: false };
-    let given = relation.fixed.iter().map(|name| Fact { column: column_key(name), kind: Kind::Value, texts: Vec::new() });
+    let given = relation.into_iter().flat_map(|relation| &relation.fixed).map(|name| Fact { column: column_key(name), kind: Kind::Value, texts: Vec::new() });
     let given: Vec<Fact> = given.collect();
-    let named = relation.keys.iter().map(|key| UniqueKey { columns: key.iter().map(|name| column_key(name)).collect(), ..id_key() });
-    let keys: Vec<UniqueKey> = std::iter::once(id_key()).chain(named).collect();
+    let key_of = |key: &Vec<String>| UniqueKey { columns: key.iter().map(|name| column_key(name)).collect(), ..id_key() };
+    let keys: Vec<UniqueKey> = relation.map_or_else(|| vec![id_key()], |relation| relation.keys.iter().map(key_of).collect());
     holds_in_each_branch(|branches| {
         let query = Query { module, steps: &[], outer: false, branches };
         let mut facts = condition_facts(&query.tables(None, Vec::new()), filter).facts;

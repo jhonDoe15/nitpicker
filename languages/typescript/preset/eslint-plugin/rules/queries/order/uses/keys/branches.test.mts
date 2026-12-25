@@ -24,6 +24,7 @@ typescriptRuleTester().run('no-unordered-query: a filter with a condition', rule
       'and(...(n ? [eq(invites.code, id)] : [eq(invites.key, id)]))',
       'and(eq(invites.code, id), ...(n ? [eq(invites.slot, n)] : []))',
       'eq(invites.code, n ? id : other)',
+      'eq(invites.code, id ?? other)',
       `and(eq(invites.code, id), ${TESTS.map((test) => `${test} && eq(invites.slot, 1)`).join()})`,
     ].map(invite),
     helped([EITHER, 'either(n, id)']),
@@ -43,6 +44,7 @@ typescriptRuleTester().run('no-unordered-query: a filter with a condition', rule
       'and(...(n ? [eq(invites.code, id)] : []))',
       'and(...(n && [eq(invites.code, id)]))',
       'eq(invites.code, n ? id : invites.email)',
+      'eq(invites.code, n ?? invites.email)',
       `and(eq(invites.teamId, id), ${TESTS.map((test) => `${test} ? eq(invites.slot, 1) : undefined`).join()})`,
       `and(${TESTS.map((test) => `${test} ? undefined : eq(invites.email, 1)`).join()}, n ? eq(invites.code, id) : eq(invites.key, n))`,
     ].map(invite),
@@ -78,6 +80,8 @@ typescriptRuleTester().run('no-unordered-query: groups of one value', rule, {
     grouped('teams', `${JOINED}.where(eq(teams.id, id)).groupBy(teams.id, teams.name)`),
     grouped('teams', `${JOINED}.where(eq(invites.teamId, id)).groupBy(invites.teamId)`),
     grouped('invites', '.where(eq(invites.teamId, id)).groupBy(invites.teamId)'),
+    grouped('teams', '.innerJoin(invites, eq(invites.email, id)).groupBy(invites.email)'),
+    grouped('teams', '.innerJoin(invites, eq(invites.code, id)).groupBy(invites.code)'),
   ],
   invalid: [
     grouped('teams', `${JOINED}.where(eq(teams.id, id)).groupBy()`),
@@ -87,6 +91,12 @@ typescriptRuleTester().run('no-unordered-query: groups of one value', rule, {
     grouped('teams', `${JOINED}.where(eq(teams.id, id)).groupBy(sql\`1\`)`),
     grouped('invites', '.where(eq(invites.teamId, id)).groupBy(invites.slot)'),
     grouped('invites', '.where(isNull(invites.slot)).groupBy(invites.slot)'),
+    grouped('teams', '.leftJoin(invites, eq(invites.email, id)).groupBy(invites.email)'),
+    grouped('teams', '.leftJoin(invites, eq(invites.code, id)).groupBy(invites.code)'),
+    grouped(
+      'teams',
+      '.leftJoin(invites, and(eq(invites.teamId, teams.id), eq(invites.slot, 1))).groupBy(invites.slot)',
+    ),
   ].map(many),
 });
 

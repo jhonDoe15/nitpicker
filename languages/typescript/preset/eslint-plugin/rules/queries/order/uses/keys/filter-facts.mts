@@ -9,6 +9,7 @@ import { chosen } from './branches.mts';
 import {
   columnKey,
   columnOf,
+  isOptional,
   isValue,
   ONE_OF,
   NULL,
@@ -148,7 +149,7 @@ function propertyFacts(tables: Tables, property: TSESTree.Property): Fact[] {
   const written = isPlain ? undefined : ownColumn(tables, property.key);
   const column = written ?? staticKey(property);
   const value = comparedValue(property.value);
-  return column !== undefined && isValue(tables, value)
+  return column !== undefined && value && isValue(tables, value) && !isOptional(tables, value)
     ? [{ column: columnKey(column), kind: VALUE, texts: valueTexts(tables, value) }]
     : [];
 }

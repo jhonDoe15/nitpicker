@@ -10,6 +10,8 @@ model Folder {
   notes   Note[]
   owners  Person[]
   parts   Part[]
+  pages   Page[]
+  marks   Mark[]
 }
 
 model FolderMember {
@@ -55,6 +57,27 @@ model Note {
   two    Folder @relation(fields: [second], references: [id])
 
   @@unique([first, text])
+}
+
+model Page {
+  id       String
+  version  Int
+  slug     String
+  title    String
+  code     String  @unique(where: { live: true })
+  live     Boolean
+  folderId String
+  folder   Folder  @relation(fields: [folderId], references: [id])
+
+  @@id([id, version])
+  @@unique([folderId, slug], where: { live: true })
+  @@unique(name: "one_title", fields: [folderId, title])
+}
+
+model Mark {
+  text     String
+  folderId String
+  folder   Folder @relation(fields: [folderId], references: [id])
 }
 
 model Person {

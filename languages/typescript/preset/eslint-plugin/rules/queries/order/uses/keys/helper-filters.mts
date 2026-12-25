@@ -14,6 +14,7 @@ import { declaredLabel } from '../table-names.mts';
 import {
   columnOf,
   isClosed,
+  isOptional,
   isValue,
   valueTexts,
   type Column,
@@ -122,6 +123,7 @@ function passedValue({ tables, node }: Part): Passed {
     label: tables.labelOf(unwrapped(node)),
     column: stringValue(target) === undefined ? columnOf(tables, target) : undefined,
     isValue: isValue(tables, node),
+    isOptional: isOptional(tables, node),
     texts: valueTexts(tables, target),
   };
 }
@@ -131,7 +133,13 @@ function passedBy({ pattern, value, column, sources }: Slot): (readonly [string,
   if (name === undefined || (value === undefined && sources.length === 0)) {
     return [];
   }
-  const open = { label: `(${name})`, column, isValue: isClosed(sources), texts: [] };
+  const open = {
+    label: `(${name})`,
+    column,
+    isValue: isClosed(sources),
+    isOptional: false,
+    texts: [],
+  };
   return [[name, value === undefined ? open : passedValue(value)]];
 }
 

@@ -38,7 +38,10 @@ const schemas: StampedCache<PrismaSchema | undefined> = new Map();
 const BLOCK = /^(model|enum|datasource|view|type)\s+(\w+)\s*\{([\s\S]*?)^\}/gmu;
 const FIELD = /^\s*(\w+)\s+(\w+)(\?|\[\])?((?:[^\w\n\r\u2028\u2029].*)?)$/u;
 const PROVIDER = /provider\s*=\s*"([^"]+)"/u;
-const UNIQUE_KEY = /^\s*@@(?:id|unique)\s*\(\s*(?:fields\s*:\s*)?\[(?<fields>[^\]]*)\]/gmu;
+const UNIQUE_KEY =
+  /^\s*@@(?:id|unique)\s*\((?:[^[\]\n]*\bfields\s*:)?\s*\[(?<fields>[^\]]*)\].*$/gmu;
+const PARTIAL_KEY = /\bwhere\s*:/u;
+const UNIQUE_FIELD = /(?<!@)@unique\b(?!\([^)]*\bwhere\s*:)/u;
 const RELATION_NAME = /@relation\s*\((?:[^)]*\bname\s*:)?\s*"(?<name>[^"]*)"/u;
 const RELATION_FIELDS = /\bfields\s*:\s*\[(?<fields>[^\]]*)\]/u;
 const FIELD_OPTIONS = /\([^)]*\)/gu;
@@ -98,7 +101,7 @@ function fieldOf(line: string): [string, PrismaField] | undefined {
       optional: suffix === '?',
       list: suffix === '[]',
       id: /(?<!@)@id\b/u.test(attributes),
-      unique: /(?<!@)@unique\b/u.test(attributes),
+      unique: UNIQUE_FIELD.test(attributes),
       native: NATIVE.exec(attributes)?.[1],
       relation: relationOf(attributes),
     },
@@ -106,10 +109,9 @@ function fieldOf(line: string): [string, PrismaField] | undefined {
 }
 
 function uniqueKeysIn(model: string, body: string): PrismaUniqueKey[] {
-  return [...body.matchAll(UNIQUE_KEY)].map(({ groups }) => ({
-    model,
-    fields: fieldNames(groups?.['fields']),
-  }));
+  return [...body.matchAll(UNIQUE_KEY)]
+    .filter(([key]) => !PARTIAL_KEY.test(key))
+    .map(({ groups }) => ({ model, fields: fieldNames(groups?.['fields']) }));
 }
 
 function schemaText(file: string): string | undefined {

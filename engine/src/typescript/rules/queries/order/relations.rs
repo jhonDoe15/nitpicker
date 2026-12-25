@@ -11,7 +11,6 @@ type ReadSchema = Option<Arc<PrismaSchema>>;
 static SCHEMAS: LazyLock<Answers<PathBuf, ReadSchema>> = LazyLock::new(Answers::default);
 
 /// The fields of a list that its parent row fixes, and the unique keys of the listed model.
-#[derive(Default)]
 pub struct RelationKeys {
     pub fixed: Vec<String>,
     pub keys: Vec<Vec<String>>,
