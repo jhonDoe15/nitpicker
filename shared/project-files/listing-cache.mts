@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { textOf } from '../values/readers.mts';
 import { byText } from '../text-order/by-text.mts';
 import type { TreeListing, TreeSources } from './project-files-types.mts';
@@ -175,24 +174,40 @@ export type Listing = {
   readonly scope?: string;
 };
 
-export function currentListing(
+function lookedAtKnown(
   top: string,
-  { previous, sources, store, scope = WHOLE_TREE }: Listing,
+  entry: StampedListing | undefined,
+  scope: string,
+): Look | undefined {
+  return entry && lookedAt(top, entry, scope);
+}
+
+function untouched(look: Look | undefined): StampedListing | undefined {
+  return look?.touched?.length === 0 ? look.entry : undefined;
+}
+
+function renewed(
+  top: string,
+  look: Look | undefined,
+  { sources, store }: Pick<Listing, 'sources' | 'store'>,
 ): StampedListing | undefined {
-  const own = previous && lookedAt(top, previous, scope);
-  if (own?.touched?.length === 0) {
-    return own.entry;
-  }
-  const latest = latestOf(previous, store.read(top));
-  const look = latest === previous ? own : latest && lookedAt(top, latest, scope);
-  if (look?.touched?.length === 0) {
-    return look.entry;
-  }
   const current = (look && broughtUpToDate({ top, sources }, look)) ?? loaded(top, sources);
   if (current !== undefined) {
     store.write(top, current);
   }
   return current;
+}
+
+export function currentListing(top: string, listing: Listing): StampedListing | undefined {
+  const { previous, store, scope = WHOLE_TREE } = listing;
+  const own = lookedAtKnown(top, previous, scope);
+  const kept = untouched(own);
+  if (kept !== undefined) {
+    return kept;
+  }
+  const latest = latestOf(previous, store.read(top));
+  const look = latest === previous ? own : lookedAtKnown(top, latest, scope);
+  return untouched(look) ?? renewed(top, look, listing);
 }
 
 function remembered(top: string, current: StampedListing | undefined): TreeListing | undefined {

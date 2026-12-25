@@ -19,25 +19,24 @@ function valuesByKey<Value>(
   return new Map(keys.map((key, index) => [key, values[index]]));
 }
 
+const NOTHING_KEPT: KeptStamps = { folders: [], digests: [], paths: [], times: [] };
+
 /** Stamps a listing, taking over the times and digests of `kept` for the paths it still has. */
 export function stamped(top: string, listed: Listed): StampedListing {
-  const { tree, startedAt, rootFolders, kept } = listed;
+  const { tree, startedAt, rootFolders, kept = NOTHING_KEPT } = listed;
   const folders = [...new Set(listed.folders)];
   const { paths, places } = stampedPlaces(top, tree, folders);
-  const knownTimes = valuesByKey(kept?.paths ?? [], kept?.times ?? []);
-  const knownDigests = valuesByKey(kept?.folders ?? [], kept?.digests ?? []);
+  const knownTimes = valuesByKey(kept.paths, kept.times);
+  const knownDigests = valuesByKey(kept.folders, kept.digests);
   const times = paths.map((file) => knownTimes.get(file) ?? timeOf(file));
-  const digests = folders.map((folder, index) => {
+  function newDigest(folder: string, index: number): string {
     const time = numberOr(times[index], -1);
-    return (
-      knownDigests.get(folder) ??
-      stampedDigest({
-        folder: absoluteIn(top, folder),
-        time,
-        isSettled: !isRacy(time, startedAt),
-      })
-    );
-  });
+    const isSettled = !isRacy(time, startedAt);
+    return stampedDigest({ folder: absoluteIn(top, folder), time, isSettled });
+  }
+  const digests = folders.map(
+    (folder, index) => knownDigests.get(folder) ?? newDigest(folder, index),
+  );
   return {
     tree,
     folders,

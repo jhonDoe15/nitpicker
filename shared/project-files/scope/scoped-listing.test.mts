@@ -54,7 +54,7 @@ describe('a listing asked about one folder', () => {
 
     expect(about).toBe(first);
     expect(relist).not.toHaveBeenCalled();
-    expect(ask(about, 'b')?.tree.files).toContain('b/new.ts');
+    expect(ask(about, 'b')?.tree.files).toEqual(['a/x/f.ts', 'a/y/g.ts', 'b/h.ts', 'b/new.ts']);
     expect(relist.mock.calls.map(([, folders]) => folders)).toEqual([['b']]);
   });
 
@@ -80,7 +80,7 @@ describe('a listing asked about one folder', () => {
     writeFileSync(path.join(top, 'a', '.gitignore'), 'f.ts\nnew.ts\n');
     writeFileSync(path.join(top, 'a', 'x', 'new.ts'), '');
 
-    expect(ask(first, 'a/x')?.tree.files).not.toContain('a/x/new.ts');
+    expect(ask(first, 'a/x')?.tree.files).toEqual(['a/.gitignore', 'a/y/g.ts', 'b/h.ts']);
   });
 
   it('sees that the folder above it was replaced', () => {
@@ -98,8 +98,8 @@ describe('the files of git and the ignore files', () => {
     const { top, first, ask } = checkout({ '.gitignore': 'g.ts\n' });
     fixtureGit(top, ['add', '--force', 'a/y/g.ts']);
 
-    expect(first?.tree.files).not.toContain('a/y/g.ts');
-    expect(ask(first, 'a')?.tree.files).toContain('a/y/g.ts');
+    expect(first?.tree.files).toEqual(['.gitignore', 'a/x/f.ts', 'b/h.ts']);
+    expect(ask(first, 'a')?.tree.files).toEqual(['.gitignore', 'a/x/f.ts', 'a/y/g.ts', 'b/h.ts']);
   });
 
   it('leaves the ignore file of another folder for whoever asks about that folder', () => {
@@ -108,7 +108,7 @@ describe('the files of git and the ignore files', () => {
 
     expect(ask(first, 'a')).toBe(first);
     expect(load).not.toHaveBeenCalled();
-    expect(ask(first, 'b')?.tree.files).not.toContain('b/h.ts');
+    expect(ask(first, 'b')?.tree.files).toEqual(['a/x/f.ts', 'a/y/g.ts', 'b/.gitignore']);
   });
 
   it('are asked once for all processes about an ignored folder that appears in the root', () => {
@@ -161,7 +161,7 @@ describe('a folder whose time moved while its entries stayed', () => {
     const current = ask(first, 'b');
     addFile('b/new.ts', LATER_TIME);
 
-    expect(ask(current, 'b')?.tree.files).toContain('b/new.ts');
+    expect(ask(current, 'b')?.tree.files).toEqual(['a/x/f.ts', 'a/y/g.ts', 'b/h.ts', 'b/new.ts']);
   });
 
   it('does not make its process prefer its own listing to one stored later', () => {
@@ -171,7 +171,7 @@ describe('a folder whose time moved while its entries stayed', () => {
     ask(first, 'a');
     relist.mockClear();
 
-    expect(ask(current, 'a')?.tree.files).toContain('a/x/new.ts');
+    expect(ask(current, 'a')?.tree.files).toEqual(['a/x/f.ts', 'a/x/new.ts', 'a/y/g.ts', 'b/h.ts']);
     expect(relist).not.toHaveBeenCalled();
   });
 });
