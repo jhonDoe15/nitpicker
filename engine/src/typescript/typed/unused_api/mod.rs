@@ -2,7 +2,16 @@
 //! what role each has; the engine walks the compiler's trees and asks the compiler for symbols and types. The
 //! result is the registry of targets with their members and the references found, as plain data; the Node
 //! side turns it into findings.
+mod element_types;
+mod given;
+mod holders;
 mod imports;
+mod loads;
+mod markers;
+mod methods;
+mod origins;
+mod outside;
+mod packages;
 mod paths;
 mod placement;
 mod reads;
@@ -79,7 +88,7 @@ pub struct Registry {
     #[serde(skip)]
     names: HashSet<String>,
     #[serde(skip)]
-    outside: reads::OutsideReads,
+    outside: outside::OutsideReads,
 }
 
 pub struct Analysis<'a> {
@@ -137,7 +146,8 @@ pub fn check(session: &mut Session, input: &Input) -> Result<Registry, String> {
     targets::collect(&mut analysis)?;
     targets::register_wrapper_aliases(&mut analysis)?;
     references::collect(&mut analysis)?;
-    reads::settle(&mut analysis);
+    outside::settle_element_reads(&mut analysis)?;
+    outside::settle(&mut analysis)?;
     let written = serde_json::to_string(&analysis.registry).map_err(|error| error.to_string())?;
     if written.contains('\u{FFFD}') {
         return Err("a name is not valid Unicode".to_string());
