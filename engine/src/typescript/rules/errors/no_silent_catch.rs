@@ -1,3 +1,4 @@
+use super::catches::after_try::falls_through_to_a_failure;
 use super::catches::handling::handles_in_body;
 use super::catches::shapes::caught_references;
 use super::silent::flow::Flow;
@@ -14,7 +15,9 @@ pub fn check(context: &mut Context) {
         .filter(|node| node.is("CatchClause"))
         .filter(|handler| {
             let mut flow = Flow { logs: &logs, handler: *handler, seen: Vec::new() };
-            !(handles_in_body(&logs, *handler) || caught_references(scopes, *handler).into_iter().any(|reference| flow.is_used(reference)))
+            !(handles_in_body(&logs, *handler)
+                || falls_through_to_a_failure(&logs, *handler)
+                || caught_references(scopes, *handler).into_iter().any(|reference| flow.is_used(reference)))
         })
         .map(|handler| (handler.start(), handler.end()))
         .collect();

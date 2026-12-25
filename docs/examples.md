@@ -5,6 +5,24 @@ nitpicker's own console renderer for a fixed sample of findings, and a test chec
 (`npm run gen:checks` rewrites them), so they show the current layout. [Using nitpicker](usage.md)
 is the reference for every flag and report.
 
+## What it catches
+
+Each of these looks fine in review. nitpicker reports all of them:
+
+| Code                                                   | What goes wrong                                                     | What to write                                    |
+| ------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------ |
+| `limit \|\| DEFAULT_LIMIT`                             | A limit of `0` becomes the default.                                 | `limit ?? DEFAULT_LIMIT`                         |
+| `template.replace('{name}', name)`                     | A name that contains `$&` is expanded instead of inserted.          | `template.replace('{name}', () => name)`         |
+| `posts.toSorted((a, b) => (a.time > b.time ? -1 : 1))` | Equal times never compare as equal, so their order is not reliable. | `posts.toSorted((a, b) => b.time - a.time)`      |
+| `stored.orElse(http.getForObject(...))` (Java)         | The request is sent even when the value is already there.           | `stored.orElseGet(() -> http.getForObject(...))` |
+| `pool.begin()` with no `commit()` (Rust, sqlx)         | The function returns `Ok`, and the write is rolled back.            | `tx.commit().await?` before `Ok(())`             |
+| `expect(result).toBeDefined()`                         | The test passes for almost any result, including a wrong one.       | `expect(result).toEqual({ id: 1, name: 'Ada' })` |
+
+Depending on the language, nitpicker also checks what a line cannot show: a database call made
+once per item of a loop through two helper functions, a function that has grown too complex, a copy of
+code that already exists, a module that reaches into another one's internals, and changed code that no
+test would notice breaking (mutation testing).
+
 ## Check a change
 
 `npx nitpicker` compares your checkout (committed, staged, unstaged and untracked changes) with the
@@ -57,8 +75,25 @@ Until the package is on npm, put the URL of the release tarball in place of `nit
 
 A failing run lists each violated rule once, with its advice, the places and the `exceptions` entry
 that would accept it, in the order to fix them (format, type check, lint, structure, then tests,
-coverage, CRAP and mutation). This is the sample of the [README](../README.md): one new file with a
-swallowed error, a cast and a test that cannot fail.
+coverage, CRAP and mutation). The sample is one new file with a swallowed error, a cast and a test that cannot
+fail. The file is `src/main/features/greeting/adapters/load-names.ts`, and the only assertion of its test is
+`expect(names.length >= 0).toBe(true)`:
+
+```ts
+import { readFile } from 'node:fs/promises';
+
+export async function loadNames(path: string): Promise<string[]> {
+  try {
+    const text = await readFile(path, 'utf8');
+    const data = JSON.parse(text) as { names: string[] };
+    return data.names;
+  } catch {
+    return [];
+  }
+}
+```
+
+nitpicker fails the change:
 
 <!-- example:typescript-failing -->
 

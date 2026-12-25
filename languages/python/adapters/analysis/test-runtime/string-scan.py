@@ -1,5 +1,6 @@
 import ast
 import json
+import posixpath
 import re
 import sys
 
@@ -24,6 +25,11 @@ PLUGINS = "pytest_plugins"
 MODULE_FLAG = "-m"
 FIXTURE_DECORATORS = {"fixture", "yield_fixture"}
 USEFIXTURES = "usefixtures"
+PATH_ADDITIONS = {"sys.path.insert", "sys.path.append", "site.addsitedir"}
+PATH_JOINS = {"join", "joinpath"}
+SAME_PATH_CALLS = {"abspath", "realpath", "normpath", "Path", "PurePath", "str", "fspath"}
+SAME_PATH_METHODS = {"resolve", "absolute", "as_posix"}
+ROOT = {"", "."}
 IMPLICIT_PARAMETERS = {"self", "cls", "request"}
 
 
@@ -141,7 +147,73 @@ def mark_names(tree):
     return sorted(marks)
 
 
-def literals_of(tree):
+def join_path(*parts):
+    joined = "/".join(part for part in parts if part)
+    return posixpath.normpath(joined) if joined else ""
+
+
+def called_path(call, known, relative):
+    inner = call.func.value if isinstance(call.func, ast.Attribute) else None
+    callee = call.func.attr if inner is not None else dotted_callee(call.func)
+    if callee in SAME_PATH_METHODS and not call.args and inner is not None:
+        return path_of(inner, known, relative)
+    base = [inner] if callee == "joinpath" else []
+    values = [path_of(part, known, relative) for part in [*base, *call.args]]
+    if not values or None in values:
+        return None
+    if callee == "dirname":
+        return posixpath.dirname(values[0])
+    if callee in PATH_JOINS:
+        return join_path(*values)
+    return values[0] if callee in SAME_PATH_CALLS else None
+
+
+def parent_steps(node):
+    if isinstance(node, ast.Attribute) and node.attr == "parent":
+        return node.value, 1
+    if not (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute)):
+        return None
+    index = getattr(node.slice, "value", None)
+    counted = node.value.attr == "parents" and isinstance(index, int)
+    return (node.value.value, index + 1) if counted else None
+
+
+def path_of(node, known, relative):
+    """The path an expression names, from the project root; None when the source does not show it."""
+    text = constant_text(node)
+    if text is not None:
+        return None if text.startswith("/") else text
+    if isinstance(node, ast.Name):
+        return relative if node.id == "__file__" else known.get(node.id)
+    if isinstance(node, ast.Call):
+        return called_path(node, known, relative)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        sides = [path_of(side, known, relative) for side in (node.left, node.right)]
+        return None if None in sides else join_path(*sides)
+    steps = parent_steps(node)
+    path = path_of(steps[0], known, relative) if steps else None
+    for _ in range(steps[1] if path is not None else 0):
+        if path in ROOT:
+            return None
+        path = posixpath.dirname(path)
+    return path
+
+
+def added_paths(tree, relative):
+    """The folders a file puts on sys.path, from the project root."""
+    known = {}
+    paths = set()
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+            known[node.targets[0].id] = path_of(node.value, known, relative)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and dotted_callee(node.func) in PATH_ADDITIONS and node.args:
+            paths.add(path_of(node.args[-1], known, relative))
+    inside = {posixpath.normpath(path) for path in paths if path is not None}
+    return sorted(path for path in inside if not path.startswith(".."))
+
+
+def literals_of(tree, relative):
     strings = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
@@ -153,13 +225,14 @@ def literals_of(tree):
         "fixtures": fixtures,
         "requests": requests,
         "marks": mark_names(tree),
+        "paths": added_paths(tree, relative),
     }
 
 
 def scan_file(root, relative):
     try:
         with open(f"{root}/{relative}", "rb") as handle:
-            return literals_of(ast.parse(handle.read(), relative))
+            return literals_of(ast.parse(handle.read(), relative), relative)
     except (SyntaxError, ValueError, RecursionError, OSError):
         return None
 
