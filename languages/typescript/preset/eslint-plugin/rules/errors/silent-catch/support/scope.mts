@@ -22,13 +22,13 @@ export function variableOf(
   return ASTUtils.findVariable(sourceCode.getScope(identifier), identifier) ?? undefined;
 }
 
-export function declaredWithin(
+export function localVariable(
   sourceCode: SourceCode,
   identifier: TSESTree.Node,
   within: TSESTree.Node,
-): boolean {
+): TSESLint.Scope.Variable | undefined {
   const variable = variableOf(sourceCode, identifier);
-  return variable?.defs.some((def) => contains(within, def.name)) ?? false;
+  return variable?.defs.some((def) => contains(within, def.name)) === true ? variable : undefined;
 }
 
 export function collectsLocally(
