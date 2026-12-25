@@ -79,8 +79,8 @@ The settings that differ between the source sets of one build are values of the 
 (`src/engine/request/`, `PER_REQUEST`): `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-only`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`,
 `--xpath-only`, `--main-roots`, `--main-classpath`, `--checkreturnvalue-packages`, `--nullaway-packages`,
-`--errorprone-quiet-generated`, `--xpath-rules` and `--suppress-marker` (parsed rule files are kept by path, and read
-again when their length or modification time changes), with the group members `--rules` names and the
+`--errorprone-quiet-generated`, `--xpath-rules` and `--suppress-marker` (a rule file is read for every
+request, and parsed only when its text is new), with the group members `--rules` names and the
 custom Java rules (`--custom-rules-root` is an argument of the call, not a setting). The command line fills them from the same flags; they travel in `Options::request` and the
 project keeps them, so one process can answer several Java requests, each with its own values. `settings` refuses
 to answer for them, and a test fails on any source that reads one from it. Caches kept across files on a thread are
@@ -944,7 +944,7 @@ same class in a different order each find their own copy. The JDK's class names 
 looked up after the request's own (`src/java/types/class_names.rs`). The SpotBugs view, the ancestor and nullness caches
 stay per request. An entry is dropped after the last request that names it; the JDK's entries stay until the process
 ends. Each request runs on a worker pool of its own, so nothing a request's workers kept on their threads reaches the
-next request. On stderr, the last line gives the store's totals: entries listed, listings reused, entries dropped and
+next request, except the copies of the prepared XPath rules (`src/java/pmd/rules/prepared.rs`). On stderr, the last line gives the store's totals: entries listed, listings reused, entries dropped and
 kept, and the peak memory. The `custom-stats` debug file is written after each request with the sums of the
 requests so far.
 
@@ -977,10 +977,14 @@ requests so far.
   the long way (`predicates.rs`), and so does a rule whose reads are recorded (`vouched.rs`), so the record stays
   complete. A query that would fail on a node after its first hit no longer fails, and of two predicates that both
   fail another one may be named.
-- A question about all files of a run is answered before the first file is checked, in `FileRule::prepare`, with all
+- Answer a question about all files of a run before the first file is checked, in `FileRule::prepare`, with all
   threads. Asked inside the check of one file, it reads every file on one thread while the others wait. What SpotBugs
   asks about stores into fields is one such pass (`src/java/spotbugs/stored_anywhere.rs`); a question about one other
   file goes through `nulls::Elsewhere::within`, which keeps the files a thread parsed last.
+- XPath rules are prepared once for all requests of a process that ask for the same list and selection; the last two
+  such sets are kept (`src/java/pmd/rules/prepared.rs`). Threads do not share the parsed queries, since they would all count
+  references on the same memory: each borrows a copy, and the copy of a thread that ends goes to the next one. At
+  most one idle copy per core stays, since a copy of a full list takes megabytes.
 
 ## Context facts for XPath rules
 
