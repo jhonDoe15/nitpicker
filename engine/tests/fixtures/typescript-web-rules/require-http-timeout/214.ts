@@ -1,0 +1,2 @@
+import got from "got";
+export const run = (url) => got(url, { timeout: { socket: 1000 } });

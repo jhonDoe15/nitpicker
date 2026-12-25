@@ -16,6 +16,7 @@ import {
   programState,
   referencedFunction,
   typedCallEffects,
+  typedMethodsReached,
   typedReferenceEffects,
 } from './io/summaries.mts';
 import { calleeOrigin as typedCalleeOrigin, type CalleeOrigin } from './io/typed-calls.mts';
@@ -126,6 +127,13 @@ export function referenceEffects(node: TSESTree.Node, context: Context): Effects
   return services === undefined
     ? new Map<string, string[]>()
     : typedReferenceEffects(services.esTreeNodeToTSNodeMap.get(target), services.program);
+}
+
+export function methodsReached(node: TSESTree.Node, context: Context): Set<string | undefined> {
+  const services = typeServices(context);
+  return services === undefined
+    ? new Set<string | undefined>()
+    : typedMethodsReached(services.esTreeNodeToTSNodeMap.get(node), services.program);
 }
 
 export function describePath(path: readonly string[]): string {
