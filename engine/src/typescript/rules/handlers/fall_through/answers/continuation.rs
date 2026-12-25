@@ -1,5 +1,5 @@
 //! Answers through a continuation: `next()`, `done(error)` and callbacks that are the last parameter.
-use super::super::conditions::is_nullish;
+use super::super::conditions::{bare, is_nullish};
 use super::super::run::is_loop;
 use super::super::{File, enclosing_statement};
 use super::{Weight, parameter_place};
@@ -37,6 +37,19 @@ pub fn owner<'s>(file: &File<'_, '_, 's>, identifier: Node<'s>) -> Option<Node<'
     let params = function.nodes("params");
     let gives_back = name == "done" && place > 0 && is_identifier(params.get(place - 1).copied(), "client");
     (place + 1 == params.len() && !gives_back).then_some(function)
+}
+
+/// The call in `callback && callback(error)`, where the condition only asks for the callback.
+pub fn guarded_call(node: Node) -> Option<Node> {
+    let is_guard = node.is("LogicalExpression") && node.text("operator").as_deref() == Some("&&");
+    let call = node.node("right").map(bare).filter(|call| is_guard && call.is("CallExpression"))?;
+    let name = call.node("callee").filter(|callee| callee.is("Identifier"))?.name()?;
+    let left = node.node("left")?;
+    let asks_for_it = std::iter::once(left)
+        .chain(left.subtree())
+        .filter(|inner| inner.is("Identifier"))
+        .all(|inner| inner.name().as_deref() == Some(&name));
+    asks_for_it.then_some(call)
 }
 
 pub fn is_error_name(name: &str) -> bool {

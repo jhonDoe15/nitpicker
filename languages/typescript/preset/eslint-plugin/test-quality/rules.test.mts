@@ -12,6 +12,7 @@ tester.run('no-shared-test-state', noSharedTestState, {
   valid: [
     "registry[name]('./session', () => ({}));",
     'const limit = 3;',
+    'var legacy = 3;',
     'let handle; beforeEach(() => { handle = open(); });',
     'class Suite { run() { registry.#reset(); } #reset() {} }',
     "it('counts', () => { let calls = 0; run(() => { calls += 1; }); expect(calls).toBe(1); });",

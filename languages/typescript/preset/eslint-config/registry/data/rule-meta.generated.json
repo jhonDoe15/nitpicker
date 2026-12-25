@@ -3900,7 +3900,7 @@
           "file": "test-quality/no-shared-test-state.mjs",
           "meta": {
             "type": "problem",
-            "docs": { "description": "Ban initialised let state shared by the tests of a file" },
+            "docs": { "description": "Ban state shared and changed by the tests of a file" },
             "schema": [],
             "messages": {
               "sharedState": "Shared mutable state makes tests depend on their order. Keep `{{name}}` inside the test, or declare it without a value and set it in `beforeEach`."

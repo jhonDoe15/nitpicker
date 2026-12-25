@@ -3859,7 +3859,9 @@
                             "repeated-condition",
                             "structure/repeated-condition",
                             "unused-dependency",
-                            "dead-code/unused-dependency"
+                            "dead-code/unused-dependency",
+                            "package-cycle",
+                            "coupling/package-cycle"
                           ]
                         },
                         { "pattern": "^(?:clippy|rustc)/[\\s\\S]" }

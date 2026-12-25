@@ -158,6 +158,26 @@ export function isOptional(
   return isTooLateCheck(file, branch, answer) || staysInFailure(file, branch, { answer, works });
 }
 
+export function isSettling(
+  file: File,
+  { branch, answer }: { readonly branch: Branch; readonly answer: Answer },
+  expression: TSESTree.Node,
+): boolean {
+  if (
+    answer.channel === 'response' ||
+    branch.node.type !== AST_NODE_TYPES.IfStatement ||
+    expression.type !== AST_NODE_TYPES.AssignmentExpression ||
+    expression.left.type !== AST_NODE_TYPES.MemberExpression
+  ) {
+    return false;
+  }
+  const shown = shownText(file, expression.left);
+  const given = shownText(file, expression.right);
+  return neededParts(branch.node.test).some(
+    ({ flag, value }) => shownText(file, flag) === shown && given === String(!value),
+  );
+}
+
 export function isPosition(file: File, { node }: Branch, expression: TSESTree.Node): boolean {
   return (
     node.type === AST_NODE_TYPES.IfStatement &&

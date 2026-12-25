@@ -1139,7 +1139,7 @@ Not ported:
 The shared design rules (`mutable-state-escape`, `context-threading`, `caller-protocol`,
 `protocol-contract`, `forwarding-chain`, `disjoint-consumer-groups`, `data-clump`,
 `repeated-policy-decision` and `foreign-state-decision`; see the table in
-[internals](../internals.md#design-facts-sharedrulesdesign)) run on the production Kotlin sources,
+[internals](../internals/shared/design-facts.md#design-facts-sharedrulesdesign)) run on the production Kotlin sources,
 from the same syntax-tree pass as the review rules, so they need nothing more under Gradle or Maven.
 All are report-only except `mutable-state-escape` and `protocol-contract`, a call that breaks a
 `protocols` contract. The pass reads names, not types: a call is tied to its
