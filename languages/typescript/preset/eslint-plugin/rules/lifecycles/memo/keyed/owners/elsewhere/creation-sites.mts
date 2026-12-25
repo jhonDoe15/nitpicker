@@ -7,6 +7,15 @@ const TEST_PATH =
   /(?:^|\/)(?:tests?|__tests__|__mocks__|test-support|e2e|fixtures|__fixtures__|bench|benchmarks?)\/|[.-](?:test|spec|perf|bench)\.[^/]+$/u;
 
 const NO_PATH = /[^\s\S]/u;
+const MENTIONING = new Set([
+  ts.SyntaxKind.BindingElement,
+  ts.SyntaxKind.ExportAssignment,
+  ts.SyntaxKind.ExportSpecifier,
+  ts.SyntaxKind.ImportClause,
+  ts.SyntaxKind.ImportSpecifier,
+  ts.SyntaxKind.PropertyAccessExpression,
+  ts.SyntaxKind.QualifiedName,
+]);
 
 function isTestBeside(fileName: string, owner: string): boolean {
   const folders = owner.split('/').slice(0, -1);
@@ -15,7 +24,7 @@ function isTestBeside(fileName: string, owner: string): boolean {
   return TEST_PATH.test(parts.slice(apart).join('/'));
 }
 
-function nameOfMaker(maker: TypeScript.Node): string | undefined {
+export function nameOfMaker(maker: TypeScript.Node): string | undefined {
   if (ts.isClassLike(maker) || ts.isFunctionDeclaration(maker)) {
     return maker.name?.text;
   }
@@ -25,7 +34,7 @@ function nameOfMaker(maker: TypeScript.Node): string | undefined {
     : undefined;
 }
 
-function creationBy(reference: TypeScript.Node): Call | undefined {
+export function creationBy(reference: TypeScript.Node): Call | undefined {
   const { parent } = reference;
   return isCall(parent) && parent.expression === reference ? parent : undefined;
 }
@@ -40,13 +49,7 @@ function isRenamed({ parent }: TypeScript.Node): boolean {
 function isMention({ parent }: TypeScript.Node): boolean {
   return (
     ts.isTypeNode(parent) ||
-    ts.isQualifiedName(parent) ||
-    ts.isImportClause(parent) ||
-    ts.isExportAssignment(parent) ||
-    ts.isImportSpecifier(parent) ||
-    ts.isExportSpecifier(parent) ||
-    ts.isBindingElement(parent) ||
-    ts.isPropertyAccessExpression(parent) ||
+    MENTIONING.has(parent.kind) ||
     (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword)
   );
 }

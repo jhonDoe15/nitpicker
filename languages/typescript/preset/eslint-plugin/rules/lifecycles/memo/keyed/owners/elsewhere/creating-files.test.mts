@@ -158,6 +158,30 @@ const SHORT_LIVED: readonly Case[] = [
     creates:
       'export const show = async (id: string) => { const loader = new Users(); const user = await (async () => loader.load(id))(); return user.id; };',
   },
+  {
+    title: 'a local nobody uses',
+    creates: 'export function show(id: string) { const loader = new Users(); return id; }',
+  },
+  {
+    title: 'a list made by a chain of calls',
+    creates:
+      'export async function show(id: string) { const all = new Set<Users>().add(new Users()); all.add(new Users()); for (const each of all) { await each.load(id); } }',
+  },
+  {
+    title: 'a place in a list',
+    creates:
+      'export function show() { const loader = new Users(); return ids[loader.load.length]; }',
+  },
+  {
+    title: 'an unmarked field of a class made per call',
+    creates:
+      'class Page { loader = new Users(); show(id: string) { return this.loader.load(id); } }\nexport function show(id: string) { return new Page().show(id); }',
+  },
+  {
+    title: 'a method of any value with the same name',
+    creates:
+      "import other from './other/index';\nexport function show(id: string) { (other as any).Users(); return new Users().load(id); }",
+  },
 ];
 
 const LASTING: readonly Case[] = [
@@ -347,6 +371,12 @@ const LASTING: readonly Case[] = [
   },
   { title: 'a wrapper at module level', creates: 'export const page = wrap(new Users());' },
   { title: 'a function at module level that a call gets', creates: 'wrap(() => new Users());' },
+  {
+    title: 'a local object whose method returns it',
+    creates:
+      'export async function show() { const loader = new Users(); const page = { get() { return loader; } }; await run(page); }',
+  },
+  { title: 'a file that returns it', creates: 'return new Users();' },
 ];
 
 const IN_USE = 'export const show = (id: string) => new Users().load(id);';

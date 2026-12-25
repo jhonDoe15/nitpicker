@@ -12,6 +12,7 @@ import {
   takesIn,
   type Call,
 } from './calls.mts';
+import { creationBy, nameOfMaker } from './creation-sites.mts';
 import { boundNames, isClosure, isMadeHere, usesOf } from './local-names.mts';
 
 type Node = TypeScript.Node;
@@ -26,6 +27,20 @@ const PASSING_OPERATORS = new Set([
   ts.SyntaxKind.BarBarToken,
   ts.SyntaxKind.CommaToken,
   ts.SyntaxKind.QuestionQuestionToken,
+]);
+const PASSING = new Set([
+  ts.SyntaxKind.ArrayLiteralExpression,
+  ts.SyntaxKind.AsExpression,
+  ts.SyntaxKind.AwaitExpression,
+  ts.SyntaxKind.NonNullExpression,
+  ts.SyntaxKind.ObjectLiteralExpression,
+  ts.SyntaxKind.ParenthesizedExpression,
+  ts.SyntaxKind.PropertyAssignment,
+  ts.SyntaxKind.SatisfiesExpression,
+  ts.SyntaxKind.ShorthandPropertyAssignment,
+  ts.SyntaxKind.SpreadAssignment,
+  ts.SyntaxKind.SpreadElement,
+  ts.SyntaxKind.TypeAssertionExpression,
 ]);
 const ENDING = new Set([
   ts.SyntaxKind.CaseClause,
@@ -51,22 +66,6 @@ function goesTo(values: readonly Node[]): Step {
 
 function heldBy(holder: Node | undefined): Step {
   return holder && { values: [], holders: [holder] };
-}
-
-function isPassedOn({ parent }: Node): boolean {
-  return (
-    ts.isParenthesizedExpression(parent) ||
-    ts.isAssertionExpression(parent) ||
-    ts.isSatisfiesExpression(parent) ||
-    ts.isNonNullExpression(parent) ||
-    ts.isAwaitExpression(parent) ||
-    ts.isArrayLiteralExpression(parent) ||
-    ts.isObjectLiteralExpression(parent) ||
-    ts.isPropertyAssignment(parent) ||
-    ts.isShorthandPropertyAssignment(parent) ||
-    ts.isSpreadAssignment(parent) ||
-    ts.isSpreadElement(parent)
-  );
 }
 
 function namedStep(name: TypeScript.BindingName, near: Node): Step {
@@ -108,23 +107,28 @@ function receiverOf({ expression }: Call): Node | undefined {
   return ts.isPropertyAccessExpression(expression) ? expression.expression : undefined;
 }
 
-function givenStep(value: Node, call: Call, seen: Seen): Step {
+function takenStep(call: Call): Step {
   const receiver = receiverOf(call);
-  const isListener = isClosure(value);
-  if (isListener && receiver !== undefined && seen.has(receiver)) {
+  const taken = receiver && localStep(receiver);
+  return ts.isExpressionStatement(call.parent) ? taken : goesTo([call, ...(taken?.values ?? [])]);
+}
+
+function closureStep(value: Node, call: Call, seen: Seen): Step {
+  const receiver = receiverOf(call);
+  if (receiver !== undefined && seen.has(receiver)) {
     return ENDS;
   }
-  if (isListener && runsAtOnce(value, call)) {
+  if (runsAtOnce(value, call)) {
     return isInline(value) ? ENDS : goesTo([call]);
   }
-  if (takesIn(call) || (isListener && isKeptOrDropped(call))) {
-    return LEAVES;
+  return takesIn(call) || isKeptOrDropped(call) ? LEAVES : takenStep(call);
+}
+
+function givenStep(value: Node, call: Call, seen: Seen): Step {
+  if (isClosure(value)) {
+    return closureStep(value, call, seen);
   }
-  const taken = receiver && localStep(receiver);
-  if (ts.isExpressionStatement(call.parent)) {
-    return taken;
-  }
-  return goesTo([call, ...(taken?.values ?? [])]);
+  return takesIn(call) ? LEAVES : takenStep(call);
 }
 
 function callStep(value: Node, call: Call, seen: Seen): Step {
@@ -144,7 +148,7 @@ function operandStep(value: Node, parent: Node): Step {
   if (ts.isConditionalExpression(parent)) {
     return parent.condition === value ? ENDS : goesTo([parent]);
   }
-  return isPassedOn(value) ? goesTo([parent]) : LEAVES;
+  return PASSING.has(parent.kind) ? goesTo([parent]) : LEAVES;
 }
 
 function isStatic({ modifiers }: TypeScript.PropertyDeclaration): boolean {
@@ -174,20 +178,9 @@ function resultsOf(fn: Node): Step {
   if (isInline(fn) && isCall(parent)) {
     return goesTo([parent]);
   }
-  const named = ts.isVariableDeclaration(parent) ? parent : fn;
-  const isLocal = ts.isVariableDeclaration(named) || ts.isFunctionDeclaration(named);
-  const uses =
-    isLocal && named.name !== undefined && ts.isIdentifier(named.name)
-      ? usesOf(named.name.text, named)
-      : undefined;
-  return (
-    uses &&
-    goesTo(
-      uses.flatMap((use) =>
-        isCall(use.parent) && use.parent.expression === use ? [use.parent] : [],
-      ),
-    )
-  );
+  const name = nameOfMaker(fn);
+  const uses = name === undefined ? undefined : usesOf(name, fn);
+  return uses && goesTo(uses.map(creationBy).filter((call) => call !== undefined));
 }
 
 function returnedStep(value: Node, seen: Seen): Step {

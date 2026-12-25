@@ -22,13 +22,15 @@ type Store = {
   readonly receiver: TSESTree.Node;
   readonly key: TSESTree.Node;
   readonly value: TSESTree.Node;
+  readonly fn: FunctionNode;
 };
 
 function storeOf(call: TSESTree.CallExpression): Store | undefined {
   const called = staticMethod(call);
   const [key, value] = call.arguments;
-  return called?.name === 'set' && key !== undefined && value !== undefined
-    ? { receiver: called.receiver, key, value }
+  const fn = ancestorsOf(call).find(isFunctionNode);
+  return called?.name === 'set' && key !== undefined && value !== undefined && fn !== undefined
+    ? { receiver: called.receiver, key, value, fn }
     : undefined;
 }
 
@@ -57,10 +59,10 @@ export function keptFailureOf(
 ): string | undefined {
   const { sourceCode, known } = scope;
   const store = storeOf(call);
-  const fn = ancestorsOf(call).find(isFunctionNode);
-  if (store === undefined || fn === undefined) {
+  if (store === undefined) {
     return undefined;
   }
+  const { fn } = store;
   const map = sourceCode.getText(unwrapExpression(store.receiver));
   const entry = entryName(map, sourceCode.getText(unwrapExpression(store.key)));
   const reads = readsOf(sourceCode, known.reads, fn);
