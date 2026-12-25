@@ -1,9 +1,11 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { identifierName, memberRoot, nameOf } from '../../typed/node-views.mts';
 import { calleeName, isFunction, literalValue } from '../../typed/syntax-views.mts';
-import { chainArguments, type Call } from '../builders/chain-execution.mts';
+import { type Call } from '../builders/chain-execution.mts';
 import { pageOffsets, pageSizes, resultTarget } from './page-reads.mts';
-import { isArithmeticSelfUpdate, isCounterStep } from '../paging-calls.mts';
+import { isArithmeticSelfUpdate } from '../paging-calls.mts';
+import { isCountedPage } from './counted/counted-pages.mts';
+import { isPageOffset, isSameAmount, type Pass, picksByNumber } from './counted/page-numbers.mts';
 import { namesIn, patternNames, referencedNames } from '../repeats/loop-names.mts';
 import {
   descendants,
@@ -12,70 +14,8 @@ import {
   type TestedLoop,
   type VisitorKeys,
 } from '../shapes/loop-shapes.mts';
-import { declaredBindings, takesPicked } from '../repeats/picked-items.mts';
 import { startsAfterLastRow } from './last-rows.mts';
 import { passNodes } from '../bounded/pass-changes.mts';
-
-type Pass = {
-  readonly loop: TestedLoop;
-  readonly nodes: readonly TSESTree.Node[];
-  readonly visitorKeys: VisitorKeys;
-};
-
-function raisedName(node: TSESTree.Node): string | undefined {
-  if (node.type === AST_NODE_TYPES.UpdateExpression) {
-    return node.operator === '++' ? identifierName(node.argument) : undefined;
-  }
-  if (!(isIdentifierAssignment(node) && isArithmeticSelfUpdate(node) && isCounterStep(node))) {
-    return undefined;
-  }
-  const raises =
-    node.right.type === AST_NODE_TYPES.BinaryExpression
-      ? node.right.operator === '+'
-      : node.operator === '+=';
-  return raises ? node.left.name : undefined;
-}
-
-function declaredValue(node: TSESTree.Node, { nodes }: Pass): TSESTree.Node {
-  const name = identifierName(node);
-  const declarator = nodes
-    .filter((each) => each.type === AST_NODE_TYPES.VariableDeclarator)
-    .find(({ id }) => name !== undefined && identifierName(id) === name);
-  return declarator?.init ?? node;
-}
-
-function isPageNumber(node: TSESTree.Node, counters: ReadonlySet<string>): boolean {
-  const shifted =
-    node.type === AST_NODE_TYPES.BinaryExpression &&
-    ['+', '-'].includes(node.operator) &&
-    typeof literalValue(node.right) === 'number';
-  return counters.has(identifierName(shifted ? node.left : node) ?? '');
-}
-
-function countersOf({ nodes }: Pass): ReadonlySet<string> {
-  return new Set(nodes.map(raisedName).filter((name) => name !== undefined));
-}
-
-function picksByNumber(call: Call, pass: Pass): boolean {
-  const counters = countersOf(pass);
-  return takesPicked(chainArguments(call), declaredBindings(pass.nodes), {
-    picks: (node) =>
-      node.type === AST_NODE_TYPES.MemberExpression &&
-      node.computed &&
-      isPageNumber(node.property, counters),
-    visitorKeys: pass.visitorKeys,
-  });
-}
-
-function isPageOffset(offset: TSESTree.Node, pass: Pass): boolean {
-  const counters = countersOf(pass);
-  const value = declaredValue(offset, pass);
-  const factors =
-    value.type === AST_NODE_TYPES.BinaryExpression && value.operator === '*'
-      ? [value.left, value.right]
-      : [value];
-  return factors.some((factor) => isPageNumber(factor, counters));
-}
 
 function measuredRoot(length: TSESTree.Node): TSESTree.Node {
   const root = memberRoot(length);
@@ -138,15 +78,49 @@ function sizeEndsLoop(names: ReadonlySet<string>, pass: Pass): boolean {
   );
 }
 
+function advancedBy(
+  node: TSESTree.Node,
+  { rows, sizes }: { readonly rows: ReadonlySet<string>; readonly sizes: readonly TSESTree.Node[] },
+): string | undefined {
+  if (!(isIdentifierAssignment(node) && isArithmeticSelfUpdate(node))) {
+    return undefined;
+  }
+  const { operator, left, right } = node;
+  const sum =
+    right.type === AST_NODE_TYPES.BinaryExpression && right.operator === '+' ? right : undefined;
+  const step =
+    operator === '+=' ? right : identifierName(sum?.left) === left.name ? sum?.right : undefined;
+  if (step === undefined) {
+    return undefined;
+  }
+  const measured =
+    step.type === AST_NODE_TYPES.MemberExpression &&
+    calleeName(step) === 'length' &&
+    rows.has(nameOf(measuredRoot(step)) ?? '');
+  return measured || sizes.some((size) => isSameAmount(size, step)) ? left.name : undefined;
+}
+
+function advancedNames(call: Call, rows: ReadonlySet<string>, pass: Pass): ReadonlySet<string> {
+  const sizes = pageSizes(call, pass.visitorKeys);
+  return new Set(
+    pass.nodes
+      .map((node) => advancedBy(node, { rows, sizes }))
+      .filter((name) => name !== undefined),
+  );
+}
+
 function walksPages(call: Call, rows: ReadonlySet<string>, pass: Pass): boolean {
   const { visitorKeys } = pass;
   const sizes = pageSizes(call, visitorKeys);
   if (sizes.some((size) => literalValue(size) === 1)) {
     return false;
   }
-  const numbered = pageOffsets(call, visitorKeys).some((offset) => isPageOffset(offset, pass));
+  const advanced = advancedNames(call, rows, pass);
+  const numbered = pageOffsets(call, visitorKeys).some(
+    (offset) => isPageOffset(offset, pass) || advanced.has(identifierName(offset) ?? ''),
+  );
   return (
-    (numbered && !picksByNumber(call, pass)) ||
+    (numbered && !picksByNumber(call, pass, advanced)) ||
     (sizes.length > 0 && startsAfterLastRow(call, rows, pass))
   );
 }
@@ -163,5 +137,7 @@ export function numberedPageNames(
   const pass = { loop, nodes: passNodes({ loop, child: loop.body }, visitorKeys), visitorKeys };
   const names = patternNames(target);
   const rows = withParts(names, pass);
-  return walksPages(call, rows, pass) && sizeEndsLoop(rows, pass) ? names : [];
+  return walksPages(call, rows, pass) && (sizeEndsLoop(rows, pass) || isCountedPage(call, pass))
+    ? names
+    : [];
 }

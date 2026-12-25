@@ -1,17 +1,24 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../security/security-values.mts';
-import { hasArrayType } from '../support/checked-types.mts';
+import { hasArrayType, hasOnlyTypeFlags } from '../support/checked-types.mts';
+import { ts } from '../typed/typescript-views.mts';
 import { findVariable } from '../analysis/constant-resolution.mts';
 import { contains, isNode, nameOf } from '../typed/node-views.mts';
-import { isFunction } from '../typed/syntax-views.mts';
+import { calleeName, isFunction, TYPE_WRAPPERS, unwrapOf } from '../typed/syntax-views.mts';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { holdsParts, makesParts } from './parts/part-lists.mts';
 import { isPartSlice } from './parts/part-slices.mts';
-import { isMadeFrom, isText, isWholePart, withMadeValues } from './parts/part-values.mts';
+import { isHeldPart } from './parts/indexed/held-parts.mts';
+import { withMadeParts } from './parts/indexed/made-parts.mts';
+import { isMadeFrom, isText, isWholePart } from './parts/part-values.mts';
 import { passNodes } from './bounded/pass-changes.mts';
 import { inputsSoFar, type Call } from './builders/chain-execution.mts';
 import { intoFunctions } from './repeats/polling-loops.mts';
 import { descendants, type EnclosingLoop } from './shapes/loop-shapes.mts';
+
+const PLAIN_VALUES = ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike;
+const LODASH = new Set(['_', 'lodash']);
+const LODASH_WALKS = new Set(['map', 'forEach']);
 
 type FunctionNode =
   TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
@@ -24,12 +31,36 @@ function isTypedChunk(context: Context, node: TSESTree.Node | undefined): boolea
   return node?.type === AST_NODE_TYPES.Identifier && hasArrayType(context, node, false) === 'yes';
 }
 
+function entryPart(
+  context: Context,
+  { right }: TSESTree.ForOfStatement,
+  item: TSESTree.Node,
+): TSESTree.Node | undefined {
+  const callee = right.type === AST_NODE_TYPES.CallExpression ? right.callee : undefined;
+  if (
+    callee?.type !== AST_NODE_TYPES.MemberExpression ||
+    calleeName(callee) !== 'entries' ||
+    item.type !== AST_NODE_TYPES.ArrayPattern ||
+    !holdsParts(callee.object, context)
+  ) {
+    return undefined;
+  }
+  const part = item.elements[1] ?? undefined;
+  return part === undefined || hasOnlyTypeFlags(context, part, PLAIN_VALUES) ? undefined : part;
+}
+
 function forOfChunks(
   context: Context,
   loop: TSESTree.ForOfStatement,
 ): readonly TSESLint.Scope.Variable[] {
   const { left, right } = loop;
   const item = left.type === AST_NODE_TYPES.VariableDeclaration ? left.declarations[0].id : left;
+  const entry = entryPart(context, loop, item);
+  if (entry !== undefined) {
+    return declaredIn(context, left).filter((variable) =>
+      variable.defs.some((def) => contains(entry, def.name)),
+    );
+  }
   if (!((holdsParts(right, context) && !isText(context, item)) || isTypedChunk(context, item))) {
     return [];
   }
@@ -44,8 +75,11 @@ function forOfChunks(
 function iteratedBy(callback: FunctionNode): TSESTree.Node[] {
   const callee = fieldOf(callback.parent, 'callee');
   const object = fieldOf(callee, 'object');
-  const mapsFrom = nameOf(fieldOf(callee, 'property')) === 'from' && nameOf(object) === 'Array';
-  const iterated = mapsFrom ? fieldOf(fieldOf(callback.parent, 'arguments'), '0') : object;
+  const method = nameOf(fieldOf(callee, 'property')) ?? '';
+  const owner = nameOf(object) ?? '';
+  const takesList =
+    (method === 'from' && owner === 'Array') || (LODASH_WALKS.has(method) && LODASH.has(owner));
+  const iterated = takesList ? fieldOf(fieldOf(callback.parent, 'arguments'), '0') : object;
   return [iterated].filter(isNode);
 }
 
@@ -77,6 +111,9 @@ function holdsSlice(
   if (id.type !== AST_NODE_TYPES.Identifier) {
     return isPartSlice(init, found, context);
   }
+  if (isHeldPart(unwrapOf(init, TYPE_WRAPPERS), found, context)) {
+    return true;
+  }
   return descendants(init, context.sourceCode.visitorKeys, isFunction).some(
     (node) => isMadeFrom(init, node, context) && isPartSlice(node, found, context),
   );
@@ -98,6 +135,26 @@ function partVariables(context: Context, found: EnclosingLoop): readonly TSESLin
   return [...iterated, ...slicedParts(context, found)];
 }
 
+function cutsPart(node: TSESTree.Node, found: EnclosingLoop, context: Context): boolean {
+  return (
+    isPartSlice(node, found, context) ||
+    (isHeldPart(node, found, context) && isWholePart(node, context))
+  );
+}
+
+function takesVariable(
+  inputs: readonly TSESTree.Node[],
+  parts: readonly TSESLint.Scope.Variable[],
+  context: Context,
+): boolean {
+  return parts.some((variable) =>
+    variable.references.some(
+      ({ identifier }) =>
+        isWholePart(identifier, context) && inputs.some((input) => contains(input, identifier)),
+    ),
+  );
+}
+
 function makesPartInline(
   inputs: readonly TSESTree.Node[],
   found: EnclosingLoop,
@@ -105,7 +162,21 @@ function makesPartInline(
 ): boolean {
   return inputs
     .flatMap((input) => descendants(input, context.sourceCode.visitorKeys, intoFunctions))
-    .some((node) => makesParts(node) || isPartSlice(node, found, context));
+    .some((node) => makesParts(node) || cutsPart(node, found, context));
+}
+
+function queriesPart(
+  query: Call,
+  parts: readonly TSESLint.Scope.Variable[],
+  { found, context }: { readonly found: EnclosingLoop; readonly context: Context },
+): boolean {
+  const inputs = inputsSoFar(query);
+  return (
+    takesVariable(inputs, parts, context) ||
+    inputs
+      .flatMap((input) => descendants(input, context.sourceCode.visitorKeys, intoFunctions))
+      .some((node) => cutsPart(node, found, context))
+  );
 }
 
 export function passesChunk(call: Call, found: EnclosingLoop, context: Context): boolean {
@@ -113,10 +184,10 @@ export function passesChunk(call: Call, found: EnclosingLoop, context: Context):
   if (makesPartInline(inputs, found, context)) {
     return true;
   }
-  return withMadeValues(partVariables(context, found), found, context).some((variable) =>
-    variable.references.some(
-      ({ identifier }) =>
-        isWholePart(identifier, context) && inputs.some((input) => contains(input, identifier)),
-    ),
-  );
+  const pass = { found, context };
+  const parts = withMadeParts(partVariables(context, found), {
+    ...pass,
+    takesPart: (query, known) => queriesPart(query, known, pass),
+  });
+  return takesVariable(inputs, parts, context);
 }

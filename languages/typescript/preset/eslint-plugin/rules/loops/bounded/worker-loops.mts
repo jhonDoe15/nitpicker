@@ -6,7 +6,13 @@ import { calleeName, TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mt
 import { chainStart, inputsSoFar, outerCalls, type Call } from '../builders/chain-execution.mts';
 import { isConsumingCall } from '../repeats/loop-names.mts';
 import { intoFunctions } from '../repeats/polling-loops.mts';
-import { descendants, isTestedLoop, type LoopNode } from '../shapes/loop-shapes.mts';
+import {
+  descendants,
+  isTestedLoop,
+  type LoopNode,
+  type TestedLoop,
+} from '../shapes/loop-shapes.mts';
+import { isOpenLoop } from '../paging-calls.mts';
 import { readsChanging, unsteadyNames } from './steady-names.mts';
 
 const wordsOf: (name: string) => string[] = untypedWordsOf;
@@ -42,6 +48,11 @@ const STOPS = new Set([
   'started',
 ]);
 const STOP_SUFFIXES = new Set(['requested', 'down', 'signaled', 'signalled']);
+const LEAVING = new Set<string>([
+  AST_NODE_TYPES.ReturnStatement,
+  AST_NODE_TYPES.BreakStatement,
+  AST_NODE_TYPES.ThrowStatement,
+]);
 const EQUALITY = new Set(['===', '!==', '==', '!=']);
 const TAKING_VERBS = new Set<string | undefined>([
   'next',
@@ -111,11 +122,31 @@ function takesSomethingNew(call: Call, loop: LoopNode, context: Context): boolea
     );
 }
 
-export function isWorkerCall(call: Call, loop: LoopNode | undefined, context: Context): boolean {
+function leaves(statement: TSESTree.Statement): boolean {
+  const last = statement.type === AST_NODE_TYPES.BlockStatement ? statement.body.at(-1) : statement;
+  return last !== undefined && LEAVING.has(last.type);
+}
+
+function stopsFromBody({ body }: TestedLoop): boolean {
   return (
-    isTestedLoop(loop) &&
-    loop.test !== null &&
-    testsOnlyStopFlags(loop.test) &&
-    !takesSomethingNew(call, loop, context)
+    body.type === AST_NODE_TYPES.BlockStatement &&
+    body.body.some(
+      (statement) =>
+        statement.type === AST_NODE_TYPES.IfStatement &&
+        statement.alternate === null &&
+        leaves(statement.consequent) &&
+        testsOnlyStopFlags(statement.test),
+    )
   );
+}
+
+function endsOnStop(loop: TestedLoop): boolean {
+  if (isOpenLoop(loop)) {
+    return stopsFromBody(loop);
+  }
+  return loop.test !== null && testsOnlyStopFlags(loop.test);
+}
+
+export function isWorkerCall(call: Call, loop: LoopNode | undefined, context: Context): boolean {
+  return isTestedLoop(loop) && endsOnStop(loop) && !takesSomethingNew(call, loop, context);
 }
