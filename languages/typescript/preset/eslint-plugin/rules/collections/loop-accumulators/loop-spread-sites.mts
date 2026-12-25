@@ -1,7 +1,10 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, contains, type SourceCode } from '../../typed/node-views.mts';
 import { LOOP_TYPES } from '../spreads/spread-shapes.mts';
+import { isFunction } from '../../typed/syntax-views.mts';
+import { callbackRole } from '../costly-forms/repeated-runs.mts';
 import type { SpreadKind } from '../accumulating-spread-messages.mts';
+import { isCalledAtOnce } from '../growing-copies/regions.mts';
 
 type Variable = TSESLint.Scope.Variable;
 type Reference = TSESLint.Scope.Reference;
@@ -29,6 +32,26 @@ function selfSpreads(
   });
 }
 
+function selfAssignment(reference: Reference): TSESTree.AssignmentExpression | undefined {
+  const assignment = reference.identifier.parent;
+  return assignment.type === AST_NODE_TYPES.AssignmentExpression &&
+    assignment.operator === '=' &&
+    assignment.left === reference.identifier
+    ? assignment
+    : undefined;
+}
+
+function isInLoop(assignment: TSESTree.Node, declaration: TSESTree.Node): boolean {
+  const around = ancestorsOf(assignment).find(
+    (node) => LOOP_TYPES.has(node.type) || (isFunction(node) && !isCalledAtOnce(node)),
+  );
+  return (
+    around !== undefined &&
+    !contains(around, declaration) &&
+    (!isFunction(around) || callbackRole(around) === 'callback')
+  );
+}
+
 function siteOf(
   reference: Reference,
   context: {
@@ -37,21 +60,16 @@ function siteOf(
     readonly inner: Inner;
   },
 ): LoopSite | undefined {
-  const assignment = reference.identifier.parent;
-  if (
-    assignment.type !== AST_NODE_TYPES.AssignmentExpression ||
-    assignment.operator !== '=' ||
-    assignment.left !== reference.identifier
-  ) {
+  const assignment = selfAssignment(reference);
+  if (assignment === undefined) {
     return undefined;
   }
   const value = context.inner(assignment.right);
   const kind = LOOP_KINDS.get(value.type);
   const spread = context.spreads.find((candidate) => contains(value, candidate));
-  const inLoop = ancestorsOf(assignment).some(
-    (node) => LOOP_TYPES.has(node.type) && !contains(node, context.declaration),
-  );
-  return kind === undefined || spread === undefined || !inLoop ? undefined : { spread, kind };
+  return kind === undefined || spread === undefined || !isInLoop(assignment, context.declaration)
+    ? undefined
+    : { spread, kind };
 }
 
 export function loopSites(

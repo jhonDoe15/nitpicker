@@ -48,6 +48,9 @@ An ecosystem needs a lookup before a rule can use its entries. Four have one so 
   this lookup: no TypeScript rule reads Rust code.
 - `jdk`: the Java release a module compiles for, from the report of its build (`javaRelease`). A module without
   compiler settings in the report is unknown.
+- `maven`, for the rules of the effects engine: `by_manifest` in `engine/src/behaviours/` reads
+  `Implementation-Title` and `Implementation-Version` of the jar on the class path that holds a class of the library.
+  A jar without them, or with the title of another artifact, is unknown.
 - `pypi`: `behaviour_answer` in `languages/python/rules/library_versions/` asks the environment the rules run in for
   the installed version. When the library is not installed there, the lock file answers, then the declared range:
   `python-behaviours.mts` compares it with the table before the rules start. A pin in
