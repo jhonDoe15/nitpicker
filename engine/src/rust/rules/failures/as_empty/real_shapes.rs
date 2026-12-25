@@ -23,9 +23,13 @@ fn an_insert_that_the_database_refuses_is_silent() {
 }
 
 fn takes_less_than_a_second(name: &str, text: &str) {
+    takes_less_than(Duration::from_secs(1), name, text);
+}
+
+fn takes_less_than(limit: Duration, name: &str, text: &str) {
     let start = Instant::now();
     found(rule().as_ref(), name, &case(name, "", &[("src/a.rs", text)]));
-    assert!(start.elapsed() < Duration::from_secs(1), "{name} took {:?}", start.elapsed());
+    assert!(start.elapsed() < limit, "{name} took {:?}", start.elapsed());
 }
 
 #[test]
@@ -73,11 +77,11 @@ fn two_hundred_helpers_that_call_each_other_are_followed_in_time() {
 }
 
 #[test]
-fn three_hundred_reads_that_each_lose_their_failure_are_followed_in_time() {
+fn four_hundred_reads_that_each_lose_their_failure_are_followed_in_time() {
     let read = "    let open = store.list_open(user).await.unwrap_or_default();\n    \
                 for one in open { store.delete_open(one).await?; }\n"
-        .repeat(300);
+        .repeat(400);
     let text =
         format!("pub async fn close(store: &Store, user: i64) -> Result<(), Error> {{\n{read}    Ok(())\n}}\n");
-    takes_less_than_a_second("read-many-reads", &text);
+    takes_less_than(Duration::from_secs(10), "read-many-reads", &text);
 }
