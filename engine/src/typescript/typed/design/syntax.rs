@@ -195,6 +195,10 @@ pub fn own_text(t: T, node: u32) -> String {
     t.text(node).map(|text| text.into_owned()).unwrap_or_default()
 }
 
+pub fn is_named(t: T, node: u32, name: &str) -> bool {
+    t.kind(node) == K::IDENTIFIER && own_text(t, node) == name
+}
+
 pub fn static_name(t: T, node: u32) -> Option<String> {
     let kind = t.kind(node);
     (matches!(kind, K::IDENTIFIER | K::PRIVATE_IDENTIFIER | K::NUMERIC_LITERAL) || is_string_literal_like(kind)).then(|| own_text(t, node))

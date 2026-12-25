@@ -6,6 +6,7 @@ mod calls;
 mod collaborators;
 mod decisions;
 mod documented;
+mod documented_names;
 mod names;
 mod refusal;
 mod script_fields;

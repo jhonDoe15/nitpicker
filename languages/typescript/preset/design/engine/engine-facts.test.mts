@@ -112,6 +112,24 @@ const READ_ALIKE = {
     '/** @param {object} o @param {ReturnType<measure>} o.sizes */',
     'export function f({ sizes }) { return sizes.map((one) => one.size); }',
   ].join('\n'),
+  'a rest parameter': [
+    '/** @param {...string} names */\nexport function f(...names) { return names; }',
+    '/** @param {...number} sizes */\nexport const g = (...sizes) => sizes;',
+  ].join('\n'),
+  'a default callback that returns a literal':
+    'export const f = (allow = () => false, { size = () => -1 }) => allow() || size();',
+  'a member read from a prototype':
+    'export class K { m() { return 1; } }\nexport const f = (k) => K.prototype.m.call(k);',
+  'type definitions that name library types': [
+    '/** @typedef {Partial<{ a: number }>} Some */\n/** @typedef {Map<string, number>} Sizes */',
+    '/** @param {Some} some @param {Sizes} sizes */\nexport function f(some, sizes) { return [some, sizes]; }',
+  ].join('\n'),
+  'a member of a namespace that nothing declares':
+    '/** @param {utils.Key} key */\nexport function f(key) { return key; }',
+  'a name of a module that is not there': [
+    "import { Gone } from './gone.js';",
+    '/** @param {Gone} gone */\nexport function f(gone) { return gone; }',
+  ].join('\n'),
   'members with documented modifiers': [
     'export class K {',
     '  /** @private */ parts = [];',
@@ -145,6 +163,9 @@ const PLACES = {
     'export function make() { /** @type {(x: string) => number} */\n  return (x) => x.length; }',
   'an assignment':
     '/** @type {(x: string) => number} */\nmake.size = (x) => x.length;\nexport function make() {}',
+  'a caught error':
+    'export function f() { try { f(); } catch (/** @type {Error} */ error) { return error; } }',
+  'an inline variable': 'export function f() { let /** @type {string} */ a = ""; return a; }',
   'an inline parameter': 'export class K { add(/** @type {string} */ name) { this.name = name; } }',
 };
 
@@ -210,6 +231,14 @@ const READ_DIFFERENTLY = {
     COMMENTS,
     '/** @typedef {(Record<string, string>)} H */\n/** @param {H} h */\nexport function f(h) { return h; }',
   ],
+  'a type definition that names a generic alias of the library': [
+    COMMENTS,
+    '/** @typedef {PromiseSettledResult<string>} R */\n/** @param {R[]} r */\nexport function f(r) { return r; }',
+  ],
+  'more than one value for a parameter that is no rest parameter': [
+    COMMENTS,
+    '/** @param {...string} names */\nexport function f(names) { return names; }',
+  ],
   'a parameter tag without a name': [
     COMMENTS,
     '/** @param {string} */\nexport function f(s) { return s; }',
@@ -226,6 +255,30 @@ const READ_DIFFERENTLY = {
     COMMENTS,
     'function measure() { return { size: 1 }; }\n/** @param {ReturnType<measure>} m */\nexport function f(m) { return m; }',
   ],
+  'the result of a function that returns a function in nested parameter properties': [
+    COMMENTS,
+    'function make() { return { go: () => 1 }; }\n/** @param {object} o @param {ReturnType<make>} o.made */\nexport function f({ made }) { return made.go(); }',
+  ],
+  'an imported value named as a type': [
+    COMMENTS,
+    "import { KEY } from './model.js';\n/** @param {KEY} k */\nexport function f(k) { return k; }",
+  ],
+  'a value of a namespace named as a type': [
+    COMMENTS,
+    "import * as model from './model.js';\n/** @param {model.KEY} k */\nexport function f(k) { return k; }",
+  ],
+  'a static field named as a type': [
+    COMMENTS,
+    'export class K { static size = 1; }\n/** @param {K.size} k */\nexport function f(k) { return k; }',
+  ],
+  'a value of a module named as a type': [
+    COMMENTS,
+    "/** @param {import('./model.js').KEY} k */\nexport function f(k) { return k; }",
+  ],
+  'a number that is no literal named as a type': [
+    COMMENTS,
+    '/** @param {Infinity} n */\nexport function f(n) { return n; }',
+  ],
   'a value of an imported module': [
     COMMENTS,
     "/** @param {import('./model.js')['KEY']} k */\nexport function f(k) { return k; }",
@@ -237,6 +290,10 @@ const READ_DIFFERENTLY = {
   'a default callback that returns a literal': [
     COMMENTS,
     'export const f = ({ allow = () => false } = {}) => allow();',
+  ],
+  'a default callback that returns a negative number': [
+    COMMENTS,
+    'export const f = ({ size = () => -1 } = {}) => size();',
   ],
   'a default callback with a block that returns a literal': [
     COMMENTS,
@@ -261,6 +318,14 @@ const READ_DIFFERENTLY = {
   'a method that assigns an inherited field': [
     FIELDS,
     'class Base { constructor() { this.parts = 1; } }\nexport class K extends Base { m() { this.parts = []; } }',
+  ],
+  'a constructor function': [
+    FIELDS,
+    "import { Cart } from './model.js';\nfunction Store() { this.cart = new Cart(); }\nexport const read = () => new Store().cart.lines();",
+  ],
+  'a prototype that is replaced': [
+    FIELDS,
+    'export function Store() {}\nStore.prototype = { size() { return 1; } };',
   ],
   'a class that extends a constructor function': [
     FIELDS,
@@ -335,14 +400,52 @@ describe.runIf(hasEngine)('scripts that declare types in documentation comments'
     ).toBe(`case.js ${COMMENTS} that the two compilers read differently`);
   });
 
+  it.each(['let cart;', 'let cart = null;', 'let cart = undefined;', 'const cart = [];'])(
+    'hands a variable without a type back to Node where implicit any is allowed: %s',
+    (declaration) => {
+      const root = projectWith(`${declaration}\nexport const read = () => cart;`);
+      vi.stubEnv(SWITCH, 'required');
+      const answer = engineDesignAnswerOf(root, { noImplicitAny: false });
+
+      expect(String(fieldOf(answer, 'handedBack')).split('/').at(-1)).toBe(
+        'case.js has a variable without a type where implicit `any` is allowed',
+      );
+      expect(handedBack(root)).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ['fields', 'export class K { constructor() { this.a = 1; } }', true],
+    ['neither types nor fields', 'export class K { a = 1; }', false],
+  ])('judges a CommonJS module beside a script with %s', (_, source, isHandedBack) => {
+    const files = { 'src/a.js': source, 'src/b.js': 'exports.size = 1;' };
+    const root = createProject({ files });
+    roots.push(root);
+
+    expect(handedBack(root) !== undefined).toBe(isHandedBack);
+  });
+
   it('gives the refusals of a TypeScript class on the engine', () => {
-    const source = 'export class Port { send(): void { throw new Error("not supported"); } }';
+    const source = [
+      'export class Port {',
+      '  send(): void { throw new Error("Not supported"); }',
+      '  read(): void { throw new Error(`${this.name} is not yet implemented`); }',
+      '  open(): void { throw new Error("unsupported"); }',
+      '  close(): void { throw new Error("closed"); }',
+      '  name = "";',
+      '}',
+    ].join('\n');
     const root = createProject({ files: { 'src/port.ts': source } });
     roots.push(root);
     const refusing = (facts: DesignFacts) =>
       facts.callables.filter((callable) => callable.refuses).map(({ id }) => id);
 
     vi.stubEnv(SWITCH, 'required');
-    expect(refusing(factsViaEngine(root))).toEqual(['src/port.ts#Port.send']);
+    expect(refusing(factsViaEngine(root))).toEqual([
+      'src/port.ts#Port.send',
+      'src/port.ts#Port.read',
+      'src/port.ts#Port.open',
+    ]);
+    expect(factsViaEngine(root)).toEqual(withJavascriptOracle(() => factsOf(root)));
   });
 });

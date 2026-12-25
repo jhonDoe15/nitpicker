@@ -2,7 +2,7 @@
 //! `@param` or `@type` and a function's return type from `@returns`; TypeScript 7 puts the same types in the
 //! tree as reparsed nodes. Both compilers read nearly every comment alike. A file is left to the Node check
 //! only when it has one of the few forms they read differently, which this module names.
-use super::syntax::{T, expression, heritage_clauses, is_class_like, own_text, unwrap};
+use super::syntax::{T, expression, heritage_clauses, is_class_like, is_closure, own_text, unwrap};
 use crate::typescript::types::nodes::ROOT;
 use crate::typescript::types::tables::kind as K;
 use std::collections::HashSet;
@@ -11,6 +11,7 @@ use std::collections::HashSet;
 /// the JavaScript compiler takes the function's signature from the tag and TypeScript 7 does not.
 const TYPED_PLACES: &[u32] = &[
     K::VARIABLE_STATEMENT,
+    K::VARIABLE_DECLARATION,
     K::PARAMETER,
     K::PROPERTY_DECLARATION,
     K::PROPERTY_ASSIGNMENT,
@@ -33,21 +34,10 @@ fn is_placed_alike(t: T, tag: u32) -> bool {
     match t.kind(tag) {
         K::JS_DOC_PARAMETER_TAG if t.child(tag, "name").is_none_or(|name| t.node_text(name).is_empty()) => false,
         K::JS_DOC_TYPE_TAG if is_checked() => false,
-        K::JS_DOC_TYPEDEF_TAG => !names_library_alias(t, tag),
         K::JS_DOC_TYPE_TAG => TYPED_PLACES.contains(&t.kind(host)) && !is_shared(t, host),
         K::JS_DOC_PARAMETER_TAG | K::JS_DOC_RETURN_TAG => !is_shared(t, host),
         _ => true,
     }
-}
-
-/// `@typedef {Record<string, number>} Prices`: the JavaScript compiler keeps calling the type `Record`.
-fn names_library_alias(t: T, typedef: u32) -> bool {
-    let mut kind = t.child(typedef, "typeExpression").and_then(|expression| t.children(expression).next());
-    while let Some(inner) = kind.filter(|kind| t.kind(*kind) == K::PARENTHESIZED_TYPE) {
-        kind = t.children(inner).next();
-    }
-    let name = kind.filter(|kind| t.kind(*kind) == K::TYPE_REFERENCE).and_then(|kind| t.child(kind, "typeName"));
-    name.is_some_and(|name| matches!(t.node_text(name), "Record" | "Pick" | "Omit"))
 }
 
 /// `@enum`, which TypeScript 7 does not know, or `@extends {Base}` above a class that extends another name.
@@ -73,13 +63,13 @@ fn is_whole(t: T, expression: u32) -> bool {
 }
 
 /// `function(string): number` and `Object<string, number>` are types of their own in the JavaScript
-/// compiler, which also reads `NaN` as a number. TypeScript 7 takes all three for names.
+/// compiler, which also reads `NaN` and `Infinity` as numbers. TypeScript 7 takes them all for names.
 fn is_renamed(t: T, reference: u32) -> bool {
     let name = t.child(reference, "typeName").filter(|name| t.kind(*name) == K::IDENTIFIER).and_then(|name| t.text(name));
     match name.as_deref() {
         Some("function") => t.source().slice(t.end(reference), t.end(ROOT)).trim_start().starts_with('('),
         Some("Object") => t.has_list(reference, "typeArguments"),
-        Some("NaN") => true,
+        Some("NaN" | "Infinity" | "globalThis") => true,
         _ => false,
     }
 }
@@ -124,6 +114,17 @@ pub fn function_in_options(t: T, reference: u32) -> Option<u32> {
     (ROOT..t.count()).find(|node| t.kind(*node) == K::FUNCTION_DECLARATION && t.child(*node, "name").is_some_and(|declared| t.node_text(declared) == t.node_text(name)))
 }
 
+/// `@param {...string} names` for the parameter `...names`. For any other parameter the JavaScript compiler
+/// makes the type an array.
+fn documents_rest(t: T, variadic: u32) -> bool {
+    let tag = t.parent(variadic).filter(|outer| t.kind(*outer) == K::JS_DOC_TYPE_EXPRESSION).and_then(|expression| t.parent(expression));
+    let Some(name) = tag.filter(|tag| t.kind(*tag) == K::JS_DOC_PARAMETER_TAG).and_then(|tag| t.child(tag, "name")) else { return false };
+    let Some(host) = tag.and_then(|tag| t.parent(tag)).and_then(|comment| t.parent(comment)) else { return false };
+    let function = (host..t.count()).take_while(|node| t.pos(*node) < t.end(host)).find(|node| is_closure(t.kind(*node)));
+    let parameters = function.map(|function| t.listed(function, "parameters")).unwrap_or_default();
+    parameters.into_iter().any(|parameter| t.child(parameter, "dotDotDotToken").is_some() && t.child(parameter, "name").is_some_and(|rest| t.node_text(rest) == t.node_text(name)))
+}
+
 /// What a file's comments are read against.
 struct Reading {
     implicit_any: bool,
@@ -138,7 +139,7 @@ impl Reading {
     fn is_alike(&self, t: T, node: u32) -> bool {
         let alike = match t.kind(node) {
             K::JS_DOC_TYPE_EXPRESSION => is_whole(t, node),
-            K::JS_DOC_VARIADIC_TYPE => false,
+            K::JS_DOC_VARIADIC_TYPE => documents_rest(t, node),
             K::OBJECT_KEYWORD => !self.implicit_any,
             K::TYPE_OPERATOR => !t.node_text(node).starts_with("unique"),
             K::INDEXED_ACCESS_TYPE => !is_member_of_import(t, node),
@@ -149,15 +150,29 @@ impl Reading {
     }
 }
 
-/// `(notify = () => false) => ...`: the JavaScript compiler takes the default for a function that returns any
-/// boolean, TypeScript 7 for one that returns `false`.
+/// `({ notify = () => false } = {}) => ...`: the JavaScript compiler takes the inner default for a function that
+/// returns any boolean, TypeScript 7 for one that returns `false`.
 fn has_literal_callback(t: T, parameter: u32) -> bool {
-    let is_literal = |node: u32| matches!(t.kind(unwrap(t, node)), K::TRUE_KEYWORD | K::FALSE_KEYWORD | K::STRING_LITERAL | K::NUMERIC_LITERAL | K::NO_SUBSTITUTION_TEMPLATE_LITERAL);
+    let is_pattern = t.child(parameter, "name").is_some_and(|name| matches!(t.kind(name), K::OBJECT_BINDING_PATTERN | K::ARRAY_BINDING_PATTERN));
+    if !is_pattern || t.child(parameter, "initializer").is_none() || t.documented_child(parameter, "type").is_some() {
+        return false;
+    }
     (parameter..t.count()).take_while(|node| t.pos(*node) < t.end(parameter)).any(|node| match t.kind(node) {
-        K::ARROW_FUNCTION => t.child(node, "body").is_some_and(is_literal),
-        K::RETURN_STATEMENT => expression(t, node).is_some_and(is_literal),
+        K::ARROW_FUNCTION => t.child(node, "body").is_some_and(|body| is_literal(t, body)),
+        K::RETURN_STATEMENT => expression(t, node).is_some_and(|value| is_literal(t, value)),
         _ => false,
     })
+}
+
+fn is_literal(t: T, node: u32) -> bool {
+    let value = unwrap(t, node);
+    match t.kind(value) {
+        K::PREFIX_UNARY_EXPRESSION => t.child(value, "operand").is_some_and(|operand| is_literal(t, operand)),
+        kind => matches!(
+            kind,
+            K::TRUE_KEYWORD | K::FALSE_KEYWORD | K::STRING_LITERAL | K::NUMERIC_LITERAL | K::BIG_INT_LITERAL | K::NO_SUBSTITUTION_TEMPLATE_LITERAL | K::TEMPLATE_EXPRESSION
+        ),
+    }
 }
 
 /// `@param {() => void} [options.close]`, an optional function in the options of a parameter that has a
