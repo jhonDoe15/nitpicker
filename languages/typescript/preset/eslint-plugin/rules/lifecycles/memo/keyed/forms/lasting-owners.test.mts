@@ -21,6 +21,8 @@ const scoped = (scope: string) =>
   `declare function Injectable(options: object): ClassDecorator;\ndeclare const Scope: { Operation: 1; REQUEST: 2; Singleton: 3 };\n${inClass('private readonly users', 'users').replace('export class', `@Injectable({ scope: ${scope} })\nexport class`)}`;
 const heldBy = (owner: string) =>
   `${inClass('private readonly users', 'users')}\nexport class Page { ${owner} }`;
+const withMethod = (method: string, rest: string) =>
+  `${PRELUDE}export class Api { ${method} { const users = new Map<string, Promise<User>>(); ${LOADER} } ${rest} }`;
 const storing = (value: string, before: string) =>
   inModule(`${HIT} const user = ${value}; users.set(id, user); return user;`, before);
 
@@ -34,6 +36,39 @@ const ONE_OPERATION = [
   scoped('Scope.Operation'),
   scoped('Scope.REQUEST'),
   `${heldBy('private readonly loader = new Users(); show(id: string) { return this.loader.load(id); }')}\nexport function handle(id: string) { return new Page().show(id); }`,
+];
+
+const MADE_BY_A_METHOD = [
+  [
+    'private reader()',
+    'async show(ids: string[]) { const read = this.reader(); return Promise.all(ids.map(read)); }',
+  ],
+  [
+    '#reader()',
+    'async show(ids: string[]) { const read = this.#reader(); return Promise.all(ids.map(read)); }',
+  ],
+  [
+    'private static reader()',
+    'async show(ids: string[]) { return Promise.all(ids.map(Api.reader())); }',
+  ],
+].map(([method = '', caller = '']) => withMethod(method, caller));
+
+const KEPT_FROM_A_METHOD = [
+  withMethod('reader()', ''),
+  withMethod('reader()', 'show(api: { reader(): void }) { api.reader(); }'),
+  withMethod(
+    'private reader()',
+    'private readonly read = this.reader(); show(id: string) { return this.read(id); }',
+  ),
+  withMethod(
+    'private static reader()',
+    'static readonly read = Api.reader(); show(id: string) { return Api.read(id); }',
+  ),
+  withMethod(
+    'private reader()',
+    'private readonly read: (id: string) => Promise<User>; constructor() { this.read = this.reader(); } show(id: string) { return this.read(id); }',
+  ),
+  withMethod('reader()', '').replace('export class Api', 'export default class'),
 ];
 
 const LASTING = [
@@ -126,6 +161,7 @@ tester.run('no-cached-rejection: how long the owner of a map lasts', rule, {
   valid: [
     ...[
       ...ONE_OPERATION,
+      ...MADE_BY_A_METHOD,
       ...CLOSED_ON_FAILURE,
       ...OTHER_MAPS,
       ...AWAITED_SAFELY,
@@ -137,6 +173,6 @@ tester.run('no-cached-rejection: how long the owner of a map lasts', rule, {
   invalid: [
     ...[...LASTING, ...CLOSED_APART].map((code) => typed(code, 'this.users')),
     typed(inFactory(LOADER, '{ names, ...rest }: { names: string[]; size: number }'), 'users'),
-    ...AWAITED_AT_RISK.map((code) => typed(code, 'users')),
+    ...[...KEPT_FROM_A_METHOD, ...AWAITED_AT_RISK].map((code) => typed(code, 'users')),
   ],
 });
