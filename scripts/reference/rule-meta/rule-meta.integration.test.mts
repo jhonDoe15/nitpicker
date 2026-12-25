@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { RULE_META_FILE, ruleMetaSource } from './rule-meta.mts';
+import { RULE_META_FILE, ruleMetaSource, withoutRoots } from './rule-meta.mts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
 
@@ -16,5 +16,11 @@ describe("the lint policy registry's data", () => {
     const generated = await ruleMetaSource(REPOSITORY_ROOT);
 
     expect(generated.includes(REPOSITORY_ROOT)).toBe(false);
+  });
+
+  it('leaves out the folder of a linked install too, also when it holds the checkout', () => {
+    const text = '"/main/node_modules/a.js" "/main/trees/one/b.js"';
+
+    expect(withoutRoots(text, ['/main', '/main/trees/one'])).toBe('"node_modules/a.js" "b.js"');
   });
 });
