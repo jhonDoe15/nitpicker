@@ -4,7 +4,7 @@ use super::Context;
 use super::fixes::Fix;
 use super::fix_helpers::qualify_type;
 use super::values::value_name;
-use crate::engine::source::{named_children, walk};
+use crate::engine::source::named_children;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 

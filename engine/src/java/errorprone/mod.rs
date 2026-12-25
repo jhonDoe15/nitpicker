@@ -1786,4 +1786,6 @@ impl ErrorProne {
 #[cfg(test)]
 mod selection_tests;
 #[cfg(test)]
+mod file_walks_tests;
+#[cfg(test)]
 mod scopes_tests;

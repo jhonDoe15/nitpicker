@@ -1,7 +1,7 @@
 //! Which declaration in the file a plain name stands for.
 use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
-use crate::engine::source::{children, named_children, parent, walk};
+use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::declarators;
 use tree_sitter::Node;
 

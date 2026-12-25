@@ -12,7 +12,7 @@ mod bodies;
 mod bounds;
 mod calls;
 mod declared;
-mod patterns;
+pub(crate) mod patterns;
 mod rejected;
 mod refusals;
 pub use refusals::{Guard, Kept};

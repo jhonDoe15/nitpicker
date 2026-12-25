@@ -109,8 +109,18 @@ impl SourceFile {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many walks over a whole file this thread started, so tests can see that none runs per member.
+    pub static FILE_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Depth-first walk over every node, named or not.
 pub fn walk<'t>(root: Node<'t>, mut visit: impl FnMut(Node<'t>)) {
+    #[cfg(test)]
+    if root.parent().is_none() {
+        FILE_WALKS.with(|walks| walks.set(walks.get() + 1));
+    }
     let mut cursor = root.walk();
     loop {
         visit(cursor.node());

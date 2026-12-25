@@ -122,6 +122,12 @@ fn changes_within(context: &Context, call: Node, visiting: &mut Visiting) -> boo
     other_file_changes(context, &resolved, making, visiting)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many files this thread parsed to judge a method of another class.
+    static PARSED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 fn other_file_changes(context: &Context, resolved: &crate::java::types::expr::Call, making: bool, visiting: &mut Visiting) -> bool {
     let Some(path) = context.project.sources.get(&resolved.declaring) else { return !making };
     let method = (resolved.declaring.clone(), resolved.method.name.to_string(), resolved.method.parameters.len(), making);
@@ -130,6 +136,8 @@ fn other_file_changes(context: &Context, resolved: &crate::java::types::expr::Ca
         return known;
     }
     let outermost = visiting.is_empty();
+    #[cfg(test)]
+    PARSED.with(|parsed| parsed.set(parsed.get() + 1));
     let Some(file) = crate::engine::runner::parse(&path.into(), &Java) else { return !making };
     let scope = FileScope::of(&file);
     let resolver = Resolver::new(&context.project.index, &file, &scope);
@@ -195,3 +203,6 @@ fn local(context: &Context, target: Node) -> bool {
     let target = crate::java::types::expr::unwrap(target);
     target.kind() == "identifier" && matches!(context.resolver.binding(target, context.text(target)), Some(Binding::Local(_)))
 }
+
+#[cfg(test)]
+mod tests;
