@@ -224,4 +224,14 @@ describe.skipIf(engine === undefined)('modules without a cycle', () => {
 
     expect(cycles(files)).toEqual([]);
   });
+
+  it('has no file to report a module written inline at', () => {
+    const files = {
+      'src/lib.rs': `pub mod shell {\n    pub mod orders;\n}\n${lib('customers')}`,
+      'src/shell/orders.rs': `use crate::customers::Customer;\n\npub struct Order(pub Box<Customer>);\n`,
+      'src/customers.rs': CUSTOMER.replace('crate::orders::', 'crate::shell::orders::'),
+    };
+
+    expect(cycles(files)).toEqual([]);
+  });
 });

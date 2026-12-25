@@ -206,7 +206,8 @@ three or more. It is report-only: listed, never fails the run.
 
 - Compared are the modules directly under the crate root, each with its whole folder, and below
   that the modules of one parent that have modules of their own, such as `api/read/` and
-  `api/write/`. A single file inside a module counts as that module.
+  `api/write/`. A single file inside a module counts as that module. A module written inline in another
+  file has no file of its own, so a cycle of it is not reported.
 - Each module gets one finding, at its own file, named from the crate root (`api::read`).
 - Silent: one direction only, a module and its own child module, two files inside one module, the
   crate root (`lib.rs`, `main.rs`), test code, generated files, and a cycle that a reported
