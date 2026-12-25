@@ -100,22 +100,18 @@ function defaultSlot({ left, right }: TSESTree.AssignmentPattern, own: Tables, s
 
 function innerSlots(own: Tables, slot: Slot): Slot[] {
   const { pattern, value, sources } = slot;
-  switch (pattern.type) {
-    case AST_NODE_TYPES.AssignmentPattern:
-      return [defaultSlot(pattern, own, slot)];
-    case AST_NODE_TYPES.ObjectPattern:
-      return propertySlots(pattern, slot);
-    case AST_NODE_TYPES.ArrayPattern: {
-      const from = value === undefined ? sources : [value];
-      return pattern.elements
-        .filter((element) => element !== null)
-        .map((element) => openSlot(element, from));
-    }
-    case AST_NODE_TYPES.RestElement:
-      return [{ ...slot, pattern: pattern.argument }];
-    default:
-      return [];
+  if (pattern.type === AST_NODE_TYPES.AssignmentPattern) {
+    return [defaultSlot(pattern, own, slot)];
   }
+  if (pattern.type === AST_NODE_TYPES.ObjectPattern) {
+    return propertySlots(pattern, slot);
+  }
+  if (pattern.type === AST_NODE_TYPES.RestElement) {
+    return [{ ...slot, pattern: pattern.argument }];
+  }
+  const elements = pattern.type === AST_NODE_TYPES.ArrayPattern ? pattern.elements : [];
+  const from = value === undefined ? sources : [value];
+  return elements.filter((element) => element !== null).map((element) => openSlot(element, from));
 }
 
 function passedValue({ tables, node }: Part): Passed {

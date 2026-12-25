@@ -109,20 +109,21 @@ function calledPart(tables: Tables, node: TSESTree.Node): Part | undefined {
 }
 
 function listedNodes(node: TSESTree.Node): readonly TSESTree.Node[] {
-  switch (node.type) {
-    case AST_NODE_TYPES.ObjectExpression:
-      return node.properties.map((property) =>
-        property.type === AST_NODE_TYPES.Property ? property.value : property.argument,
-      );
-    case AST_NODE_TYPES.ArrayExpression:
-      return node.elements.filter((element) => element !== null);
-    case AST_NODE_TYPES.SpreadElement:
-      return [node.argument];
-    case AST_NODE_TYPES.MemberExpression:
-      return [node.object].filter(({ type }) => type === AST_NODE_TYPES.MemberExpression);
-    default:
-      return [];
+  if (node.type === AST_NODE_TYPES.ObjectExpression) {
+    return node.properties.map((property) =>
+      property.type === AST_NODE_TYPES.Property ? property.value : property.argument,
+    );
   }
+  if (node.type === AST_NODE_TYPES.ArrayExpression) {
+    return node.elements.filter((element) => element !== null);
+  }
+  if (node.type === AST_NODE_TYPES.SpreadElement) {
+    return [node.argument];
+  }
+  return node.type === AST_NODE_TYPES.MemberExpression &&
+    node.object.type === AST_NODE_TYPES.MemberExpression
+    ? [node.object]
+    : [];
 }
 
 function innerNodes(node: TSESTree.Node): readonly TSESTree.Node[] | undefined {
