@@ -145,9 +145,9 @@ export function testRootsOf(
 }
 
 function mainFiles(projectRoot: string, project: TextProject): string[] {
-  const tests = testRootsOf(project);
+  const ownFiles = ownFilesOf(projectRoot, testRootsOf(project));
   return [...project.sourceRoots, ...project.kotlinSourceRoots].flatMap((root) =>
-    filesUnder(pathInside(projectRoot, root)).filter(ownFilesOf(projectRoot, root, tests)),
+    filesUnder(pathInside(projectRoot, root)).filter(ownFiles(root)),
   );
 }
 

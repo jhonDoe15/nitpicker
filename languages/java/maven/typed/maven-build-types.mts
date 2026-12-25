@@ -58,6 +58,7 @@ export type MavenPresetRun = {
   readonly complete: boolean;
   readonly unseenModules: boolean;
   readonly buildIndexReport: string;
+  readonly awaitBuildIndex: () => void;
 };
 export type Prepared = {
   readonly modules: MavenModule[];

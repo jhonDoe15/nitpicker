@@ -1,5 +1,6 @@
 //! `query-key-inputs.mts`: the inputs a `queryFn` reads that its `queryKey` leaves out.
-use super::scope_names::{identifiers_in, is_auth_name, is_bare_callee, is_callee_use, is_function_node, reached_variables, within_function};
+use crate::typescript::rules::support::nodes::{is_called, is_function};
+use super::scope_names::{identifiers_in, is_auth_name, is_callee_use, reached_variables, within_function};
 use crate::typescript::rules::security_values::{static_key, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -43,7 +44,7 @@ pub fn query_parts(object: Node) -> Option<QueryParts> {
     }
     let find = |wanted: &str| properties.iter().find(|(name, _)| name == wanted).map(|(_, value)| *value);
     let key = find("queryKey").filter(|key| key.is("ArrayExpression"))?;
-    let query_fn = find("queryFn").filter(|query_fn| is_function_node(*query_fn) && !query_fn.is("FunctionDeclaration"))?;
+    let query_fn = find("queryFn").filter(|query_fn| is_function(*query_fn) && !query_fn.is("FunctionDeclaration"))?;
     Some(QueryParts { key, query_fn })
 }
 
@@ -75,11 +76,11 @@ fn is_ignored(scopes: &Scopes, symbol: SymbolId, uses: &[Node]) -> bool {
         || defs.len() > 1
         || name == "queryClient"
         || is_auth_name(name)
-        || uses.iter().all(|use_| is_bare_callee(*use_) || is_continuation(*use_))
+        || uses.iter().all(|use_| is_called(*use_) || is_continuation(*use_))
 }
 
 fn is_stable_init(scopes: &Scopes, symbol: SymbolId, init: Node, uses: &[Node]) -> bool {
-    if init.is("Literal") || is_function_node(init) {
+    if init.is("Literal") || is_function(init) {
         return true;
     }
     if !init.is("CallExpression") {

@@ -1,4 +1,5 @@
 //! TypeCompatibility: whether two types can be equal, from the types alone, and how Error Prone prints them.
+use crate::java::helpers::simple_name;
 use super::Context;
 use crate::java::types::model::{flag, Type, OBJECT};
 
@@ -166,15 +167,11 @@ pub fn compatibility(context: &Context, left: &Type, right: &Type, seen_left: &[
     None
 }
 
-fn simple(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
-}
-
 /// `Signatures.prettyType`: simple class names, type arguments kept.
 pub fn pretty(kind: &Type) -> String {
     match kind {
-        Type::Class(name, arguments) if arguments.is_empty() => simple(name).to_string(),
-        Type::Class(name, arguments) => format!("{}<{}>", simple(name), arguments.iter().map(pretty).collect::<Vec<_>>().join(", ")),
+        Type::Class(name, arguments) if arguments.is_empty() => simple_name(name).to_string(),
+        Type::Class(name, arguments) => format!("{}<{}>", simple_name(name), arguments.iter().map(pretty).collect::<Vec<_>>().join(", ")),
         Type::Array(element) => format!("{}[]", pretty(element)),
         Type::Wildcard => "?".to_string(),
         other => other.name(),

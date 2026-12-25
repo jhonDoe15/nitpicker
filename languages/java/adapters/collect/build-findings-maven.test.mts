@@ -22,6 +22,12 @@ const FINISHED_MAVEN_RUN = {
   notAffected: [],
   unseenModules: false,
   buildIndexReport: 'absent.json',
+  awaitBuildIndex: () => undefined,
+};
+
+const IDLE_PARTS = {
+  run: { aside: false },
+  joins: { awaitDuplicates: () => undefined, classUses: () => undefined },
 };
 
 function noticeStep(step: string, unchecked: string) {
@@ -39,7 +45,7 @@ describe('buildFindings project listing of a Maven build', () => {
       {},
       {
         runMavenPreset: () => FINISHED_MAVEN_RUN,
-        runDuplicates: () => undefined,
+        startParts: () => IDLE_PARTS,
         readModuleReport: (checkout) => {
           seen.push(projectFilePaths(checkout));
           writeFileSync(path.join(checkout, 'Late.java'), '');
@@ -62,7 +68,7 @@ describe('buildFindings engine notices of a Maven build', () => {
       {},
       {
         runMavenPreset: () => FINISHED_MAVEN_RUN,
-        runDuplicates: () => undefined,
+        startParts: () => IDLE_PARTS,
         readModuleReport: () => {
           noteMissingEngine(noticeStep('left-out', 'Left-out rows'));
           noteFailedEngine(noticeStep('broken', 'Broken rows'), 'nitpicker-engine', {
@@ -95,6 +101,41 @@ describe('buildFindings engine notices of a Maven build', () => {
   });
 });
 
+describe('buildFindings build index of a Maven build', () => {
+  it('waits for the index before it settles findings by it', () => {
+    const root = project({ 'pom.xml': '<project/>\n', 'A.java': '' });
+    const buildIndexReport = path.join(root, 'build-index.json');
+    const bounded = { source: path.join(root, 'A.java'), line: 4 };
+    const settled = {
+      tool: 'errorprone',
+      rule: 'ThreadLocalUsage',
+      path: 'A.java',
+      message: 'settled',
+      location: { line: 4 },
+    };
+    const joins: unknown[] = [];
+    function awaitBuildIndex(): void {
+      writeFileSync(buildIndexReport, JSON.stringify({ boundedThreadLocals: [bounded] }));
+    }
+
+    const report = buildFindings(
+      root,
+      {},
+      {
+        runMavenPreset: () => ({ ...FINISHED_MAVEN_RUN, buildIndexReport, awaitBuildIndex }),
+        startParts: () => IDLE_PARTS,
+        readModuleReport: (_checkout, _run, options) => {
+          joins.push(options['awaitEngineReports']);
+          return { findings: [settled], imports: undefined };
+        },
+      },
+    );
+
+    expect(report.findings).toEqual([]);
+    expect(joins).toEqual([awaitBuildIndex]);
+  });
+});
+
 describe('buildFindings engine setting', () => {
   it.each([
     ['off', { NITPICKER_ENGINE: 'off' }],
@@ -109,7 +150,7 @@ describe('buildFindings engine setting', () => {
         { environment },
         {
           runMavenPreset: () => FINISHED_MAVEN_RUN,
-          runDuplicates: () => undefined,
+          startParts: () => IDLE_PARTS,
           readModuleReport: (_checkout, _run, options) => {
             seen.push(options['engineSetting']);
             return { findings: [], imports: undefined };

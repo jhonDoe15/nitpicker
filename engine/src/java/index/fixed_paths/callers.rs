@@ -1,5 +1,6 @@
+use crate::java::helpers::arguments;
 use super::constants::{all_fixed, assigned};
-use super::source::{Source, arguments};
+use super::source::Source;
 use crate::java::bytecode::descriptor::argument_count;
 use crate::java::index::query::{Answer, View};
 use crate::java::index::summary::{Kind, Role, Symbol};

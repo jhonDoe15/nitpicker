@@ -47,8 +47,8 @@ describe('quality shard aggregation command', () => {
     expect(output.stdoutText).toEqual(`
 Quality gate summary
 ✖ 1 new enforceable violation
-  only/example: example finding
-    src/main/example.ts
+  src/main/example.ts
+    example finding [only/example]
 Full diagnostics: ${fixture.outputRoot}/report.txt
 `);
     expect(output.stdoutText).not.toContain('Per-tool counts:');

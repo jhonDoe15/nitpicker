@@ -1,4 +1,6 @@
 //! `later-use.mts`, `uses/use-kinds.mts` and `uses/use-text.mts`: the first later use of the key.
+use crate::typescript::rules::support::nodes::is_called;
+use crate::typescript::strings::is_space;
 use super::calls::text_of;
 use super::targets::{collect_nodes, mentions, nodes_within, target_key};
 use crate::typescript::rules::support::clipped_points;
@@ -45,12 +47,8 @@ fn stops_here(node: Node, scan: &UseScan) -> bool {
         && node.nodes("arguments").iter().any(|argument| mentions(*argument, scan.key))
 }
 
-fn is_called_function(node: Node) -> bool {
-    node.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(node))
-}
-
 fn in_order(root: Node) -> Vec<Node> {
-    let mut nodes = collect_nodes(root, is_called_function);
+    let mut nodes = collect_nodes(root, is_called);
     nodes.sort_by(|left, right| left.start().cmp(&right.start()).then(right.end().cmp(&left.end())));
     nodes
 }
@@ -122,10 +120,6 @@ pub fn first_use<'v>(statements: &[Node<'v>], scan: &UseScan) -> Option<Node<'v>
     None
 }
 
-fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
 pub fn use_text(node: Node, source: &str) -> String {
     let parent = node.parent();
     let call = parent.filter(|parent| parent.is("MemberExpression")).and_then(|parent| parent.parent().filter(|grand| grand.is("CallExpression") && grand.node("callee") == Some(parent)));
@@ -136,7 +130,7 @@ pub fn use_text(node: Node, source: &str) -> String {
         let mut out = String::new();
         let mut in_space = false;
         for character in text_of(source, expression).chars() {
-            if is_js_space(character) {
+            if is_space(character) {
                 if !in_space {
                     out.push(' ');
                 }

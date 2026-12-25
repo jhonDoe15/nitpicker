@@ -15,7 +15,6 @@ use super::scripts::{ScriptsOrigin, absolute, text_join};
 use super::table::Plugin;
 pub use plugins::package_from_path;
 use serde_json::{Value, json};
-use std::io::BufRead;
 
 #[derive(Default)]
 pub struct Found {
@@ -80,22 +79,12 @@ fn resolve(
     Some(found)
 }
 
-fn truthy(value: &Value) -> bool {
+pub fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
         Value::Bool(value) => *value,
         Value::Number(number) => number.as_f64().is_some_and(|n| n != 0.0),
         Value::String(text) => !text.is_empty(),
         _ => true,
-    }
-}
-
-/// `typescript-knip-load`: one config file path per stdin line, answered by one line `{"value": ...}` with what knip's
-/// `load` returns for it, or `null` where this port does not know.
-pub fn load_lines() {
-    for line in std::io::stdin().lock().lines() {
-        let path = line.unwrap_or_else(|problem| crate::cli::fail(&format!("typescript-knip-load: cannot read stdin: {problem}")));
-        let answer = load::load(std::path::Path::new(&path));
-        println!("{}", answer.map_or(Value::Null, |value| json!({ "value": value })));
     }
 }

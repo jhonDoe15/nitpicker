@@ -15,7 +15,7 @@ mod package_tests;
 mod tests;
 
 use super::files::paths;
-use super::unused_files::{Analysed, Hand, analysed, hand, ignore_matchers, is_ignored};
+use super::unused_files::{Analysed, Hand, ignore_matchers, is_ignored};
 pub(super) use collect::{Facts, Reading, comments_import, facts};
 use collect::{Kind, Maps, Spot};
 use explore::{Graph, has_strictly_enum_references, has_strictly_ns_references, is_member_referenced, is_referenced};
@@ -26,45 +26,8 @@ use std::path::{Path, PathBuf};
 /// The tags `isAlwaysIgnored` (`util/tag.ts`) skips an export for.
 const ALWAYS_IGNORED: [&str; 3] = ["@public", "@beta", "@alias"];
 
-/// The issue types this command answers.
+/// The issue types this part answers.
 const TYPES: [&str; 5] = ["exports", "types", "enumMembers", "namespaceMembers", "duplicates"];
-
-/// `typescript-knip-unused-exports --dir <workspace> [--config <knip config JSON file>]`: one JSON object,
-/// `{"issues": [{"file", "exports", "types", "enumMembers", "namespaceMembers", "duplicates"}],
-/// "handBack": null}` with knip's issues per workspace-relative file, as its JSON reporter writes them, or
-/// `{"handBack": [reasons]}` when knip has to answer. The `namespace` that knip puts next to an unused export (one of
-/// the namespace imports of its file) is left out: no report shows it.
-pub fn run(args: &[String]) {
-    let mut arguments = crate::cli::Args::new("typescript-knip-unused-exports", args);
-    let mut dir = None;
-    let mut imports = false;
-    let mut config = Value::Object(Default::default());
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--dir" => dir = Some(arguments.value("--dir")),
-            "--imports" => imports = true,
-            "--config" => {
-                let file = arguments.value("--config");
-                config = serde_json::from_str(&crate::cli::args::read(&file)).unwrap_or_else(|problem| {
-                    crate::cli::fail(&format!("typescript-knip-unused-exports: {file} is not JSON: {problem}"))
-                });
-            }
-            other => arguments.unknown(other),
-        }
-    }
-    let dir = arguments.required(dir, "--dir");
-    let answer = if imports { packages(Path::new(&dir), &config) } else { unused_exports(Path::new(&dir), &config) };
-    println!("{answer}");
-}
-
-/// knip's export issues for the workspace `dir` (knip's only workspace) with the knip `config`, or the reasons it
-/// cannot say.
-pub fn unused_exports(dir: &Path, config: &Value) -> Value {
-    match find(dir, config) {
-        Ok(issues) => json!({ "issues": issues, "handBack": null }),
-        Err(reasons) => json!({ "handBack": reasons }),
-    }
-}
 
 /// One issue as the JSON reporter writes it.
 fn issue(spot: &Spot) -> Value {
@@ -73,29 +36,6 @@ fn issue(spot: &Spot) -> Value {
 
 fn member_issue(parent: &str, spot: &Spot) -> Value {
     json!({ "namespace": parent, "name": spot.name, "line": spot.line, "col": spot.col, "pos": spot.pos })
-}
-
-/// `typescript-knip-unused-exports --imports`: knip's `imports.external` and `imports.unresolved` of every project
-/// file, in knip's order.
-pub fn packages(dir: &Path, config: &Value) -> Value {
-    match analysed(dir, config, false) {
-        Ok(analysed) => {
-            let files: Vec<Value> = analysed.facts.iter().map(|(path, found)| {
-                json!({ "file": path.to_string_lossy(), "imports": imports::to_json(&found.packages), "unclassified": found.unclassified })
-            }).collect();
-            json!({ "files": files, "cwd": analysed.cwd, "handBack": null })
-        }
-        Err(reasons) => json!({ "handBack": reasons }),
-    }
-}
-
-fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
-    for key in ["ignoreExportsUsedInFile", "include", "exclude", "tags", "ignoreMembers"] {
-        if config.get(key).is_some() {
-            return hand(format!("config {key}"));
-        }
-    }
-    issues_in(&analysed(dir, config, false)?, config)
 }
 
 /// The export issues of a workspace whose files are read, per file. `IssueCollector` keeps one issue per member name,

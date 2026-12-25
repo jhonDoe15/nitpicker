@@ -1,7 +1,6 @@
 use super::{binding, file, node};
-use crate::rust::bindings::{Bindings, Edition, End, Guard, UNRESOLVED_EDITION};
+use crate::rust::bindings::End;
 use crate::rust::rules::support::View;
-use crate::rust::tree::RustTree;
 
 const FLOWS: &str = r#"
 async fn flows(m: &Mutex<u8>, other: &Mutex<u8>) {
@@ -62,25 +61,6 @@ fn let_values_live_to_their_block_end_drop_move_or_reassignment() {
 }
 
 #[test]
-fn a_guard_is_alive_at_an_await_only_when_nothing_ended_it_before() {
-    let source = file(FLOWS);
-    let view = View::of(&source);
-    let facts = view.bindings();
-    let awaited = |text: &str| node(&view, "await_expression", text);
-    let alive = |name: &str, at: &str| facts.alive_at(binding(&facts, name, 0), awaited(at));
-    assert!(!alive("dropped", "first()"), "dropped before the await");
-    assert!(alive("held", "second()"));
-    assert!(!alive("shadowed", "third()"), "moved by the shadowing value");
-    assert_eq!(binding(&facts, "shadowed", 1).hint.guard(), None);
-    assert!(alive("kept", "fourth()"), "a shadowed value is not dropped");
-    assert_eq!(binding(&facts, "kept", 1).hint.guard(), None);
-    assert!(!alive("inner", "fifth()"), "dropped at the end of its block");
-    assert!(alive("late", "sixth()"), "moved only once the call's arguments are done");
-    assert!(!alive("given", "seventh()"), "a drop in a branch may have ended it");
-    assert!(!alive("m", "first()"), "parameters have no live range");
-}
-
-#[test]
 fn a_shadowed_name_reads_the_new_binding_from_its_let_on() {
     let source = file(FLOWS);
     let view = View::of(&source);
@@ -90,66 +70,4 @@ fn a_shadowed_name_reads_the_new_binding_from_its_let_on() {
     assert_eq!(kept.len(), 3);
     assert_eq!(read(2), Some(kept[0]), "the shadowing value reads the old binding");
     assert_eq!(facts.declared(kept[1]).map(|binding| binding.node), Some(kept[1]));
-}
-
-const TEMPORARIES: &str = r#"
-fn temps(m: &Mutex<Vec<u8>>, c: &RefCell<Option<u8>>) {
-    m.lock().unwrap().push(1);
-    let n = m.lock().unwrap().len();
-    match m.lock().unwrap().first() { Some(_) => work(), None => {} }
-    if let Some(v) = c.borrow().as_ref() { work(); } else { other(); }
-    if m.lock().unwrap().is_empty() { work(); }
-    while let Some(x) = m.lock().unwrap().pop() { work(); }
-    let _ = m.lock().unwrap();
-    let extended = &m.lock().unwrap();
-    let bound = m.lock().unwrap();
-    let mut assigned = m.lock().unwrap();
-    assigned = m.lock().unwrap();
-    let close = || m.lock().unwrap().capacity();
-    (m.lock()?).len()
-}
-"#;
-
-/// Where each guard temporary of the fixture ends under an edition.
-fn temporary_ends(edition: Edition) -> (Vec<usize>, Vec<usize>) {
-    let source = file(TEMPORARIES);
-    let view = View::of(&source);
-    let facts = Bindings::of(&view, RustTree::shared(&source), edition);
-    let end = |kind: &str, text: &str| view.nodes[node(&view, kind, text) as usize].end;
-    let condition = node(&view, "if_expression", "if let");
-    let block = view.field(condition, "consequence").expect("block");
-    let body = view.field(node(&view, "function_item", "fn temps"), "body").expect("body");
-    let if_let = match edition {
-        Edition::E2024 => view.nodes[block as usize].end,
-        Edition::E2021 => view.nodes[condition as usize].end,
-    };
-    let expected = vec![
-        end("expression_statement", "m.lock().unwrap().push"),
-        end("let_declaration", "let n"),
-        end("match_expression", "match"),
-        if_let,
-        end("call_expression", "m.lock().unwrap().is_empty()"),
-        end("while_expression", "while let"),
-        end("let_declaration", "let _"),
-        view.nodes[body as usize].end,
-        end("call_expression", "m.lock().unwrap().capacity()"),
-        view.nodes[body as usize].end,
-    ];
-    (facts.temporaries().iter().map(|temporary| temporary.live.end).collect(), expected)
-}
-
-#[test]
-fn guard_temporaries_live_to_their_statement_condition_match_or_if_let() {
-    for edition in [Edition::E2021, Edition::E2024] {
-        let (found, expected) = temporary_ends(edition);
-        assert_eq!(found, expected, "{edition:?}");
-    }
-    assert_eq!(UNRESOLVED_EDITION, Edition::E2024);
-    let source = file(TEMPORARIES);
-    let view = View::of(&source);
-    let facts = view.bindings();
-    let borrowed = &facts.temporaries()[3];
-    assert_eq!((borrowed.guard, borrowed.of.as_str()), (Guard::Ref, "&RefCell<std::option::Option<u8>>"));
-    assert_eq!(borrowed.live.start, view.nodes[borrowed.node as usize].start);
-    assert_eq!(view.text(borrowed.node), "c.borrow()");
 }

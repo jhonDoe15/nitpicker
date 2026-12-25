@@ -19,6 +19,7 @@ import {
   textOf,
   optionalText,
 } from '../../../../shared/values/readers.mts';
+import { joinedPart } from './after-build/joined-part.mts';
 import { type JavaFinding, callUntyped, findingsOf } from '../typed/java-values.mts';
 
 type ModuleFindings = { readonly findings: JavaFinding[]; readonly imports: unknown };
@@ -98,7 +99,9 @@ export function readModuleReport(
     manifest: merged,
     kotlin: options['preset'] === 'kotlin',
     policy: options,
+    classUses: options['classUses'],
   });
+  joinedPart(options, 'awaitDuplicates');
   const duplicates = callUntyped(
     readProjectDuplicateFindings,
     path.join(projectRoot, options.reportDirectory),

@@ -12,6 +12,11 @@ const RESULTS = `${OUTPUT}/results`;
 const MEASURED = /^(?:core|shared|languages|scripts)\/.*\.[cm]?[jt]s$/u;
 const UNMEASURED = /\.d\.[cm]?ts$|\/fixtures\//u;
 const TEST_FILE = /\.test\.[cm]?[jt]s$/u;
+const GENERATED_FILE_CHECKS = [
+  ['scripts/reference/gen-rules.mjs', '--data'],
+  ['scripts/reference/gen-rules.mjs', '--check'],
+  ['scripts/gen-checks.mts', '--check'],
+];
 const GIT_TIMEOUT_MS = 60_000;
 
 export type CoverageCheckEffects = {
@@ -75,9 +80,16 @@ export function coverageCheckExitCode(
   environment: NodeJS.ProcessEnv,
   { changed, filesIn, clear, passes, stderr }: CoverageCheckEffects,
 ): number {
+  const stale = GENERATED_FILE_CHECKS.filter((args) => !passes(args, environment));
+  if (stale.length > 0) {
+    stderr.write('coverage check failed: generated files are out of date\n');
+    return 1;
+  }
   const files = changed(base).filter((file) => MEASURED.test(file) && !UNMEASURED.test(file));
   if (files.length === 0) {
-    stderr.write('coverage check: no TypeScript or JavaScript code changed, nothing was checked\n');
+    stderr.write(
+      'coverage check: no TypeScript or JavaScript code changed, only the generated files were checked\n',
+    );
     return 0;
   }
   const sources = files.filter((file) => !TEST_FILE.test(file));

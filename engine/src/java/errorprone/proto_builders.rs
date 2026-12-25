@@ -1,5 +1,6 @@
 //! Checks on protocol buffer builders: ProtoTruthMixedDescriptors, SetUnrecognized, RedundantSetterCall.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::consts::{constant, Const};
 use super::fixes::Fix;
 use super::lookup::field_of;
@@ -12,10 +13,6 @@ use std::collections::BTreeSet;
 use std::sync::OnceLock;
 use tree_sitter::Node;
 
-fn method_name<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
-}
-
 /// The class that owns what an expression names: a field, or the method a call resolves to.
 fn owner_class(context: &Context, expression: Node) -> Option<String> {
     match expression.kind() {
@@ -26,13 +23,13 @@ fn owner_class(context: &Context, expression: Node) -> Option<String> {
 
 fn instance_below(context: &Context, call: Node, classes: &[&str], names: &[&str]) -> bool {
     call.kind() == "method_invocation"
-        && names.contains(&method_name(context, call))
+        && names.contains(&name_text(context, call))
         && receiver_name(context, call, false).is_some_and(|owner| is_descendant(context, &owner, classes))
 }
 
 fn is_assert_that(context: &Context, call: Node) -> bool {
     call.kind() == "method_invocation"
-        && method_name(context, call) == "assertThat"
+        && name_text(context, call) == "assertThat"
         && receiver_name(context, call, true).is_some_and(|owner| owner == "com.google.common.truth.extensions.proto.ProtoTruth")
 }
 
@@ -46,7 +43,7 @@ fn is_ignoring(context: &Context, call: Node) -> bool {
 }
 
 pub fn proto_truth_mixed_descriptors(context: &Context, node: Node) {
-    if node.tag() != "method_invocation" || method_name(context, node) != "ignoringFields" || !is_ignoring(context, node) {
+    if node.tag() != "method_invocation" || name_text(context, node) != "ignoringFields" || !is_ignoring(context, node) {
         return;
     }
     let index = context.resolver.index;
@@ -97,7 +94,7 @@ pub fn set_unrecognized(context: &Context, node: Node) {
     if node.tag() != "method_invocation" {
         return;
     }
-    let name = method_name(context, node);
+    let name = name_text(context, node);
     if !(name.starts_with("add") || name.starts_with("set")) || !instance_below(context, node, &["com.google.protobuf.MessageLite.Builder"], &[name]) {
         return;
     }
@@ -131,7 +128,7 @@ fn fluent_setter(context: &Context, call: Node) -> bool {
     if call.kind() != "method_invocation" {
         return false;
     }
-    if instance_below(context, call, &BUILDERS, &[method_name(context, call)]) && setter_name().is_match(method_name(context, call)) {
+    if instance_below(context, call, &BUILDERS, &[name_text(context, call)]) && setter_name().is_match(name_text(context, call)) {
         return true;
     }
     let Some(resolved) = context.resolver.resolve_call(call) else { return false };

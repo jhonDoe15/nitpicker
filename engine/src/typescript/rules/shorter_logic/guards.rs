@@ -1,4 +1,5 @@
 //! `shared/logic/shorter/guards.mts`: whether a condition may be shortened at all, and which leaves must stay.
+use crate::typescript::rules::logic_terms::purity::pure_static;
 use super::candidates::Guard;
 use super::skeleton::{leaves_of, Leaf, Skeleton};
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
@@ -25,19 +26,6 @@ struct Fact {
 fn keys_in(root: &Term, keys: &mut HashSet<String>) {
     keys.insert(key(root));
     root.children.iter().for_each(|child| keys_in(child, keys));
-}
-
-fn pure_static(receiver: &str, method: &str) -> bool {
-    let methods: &[&str] = match receiver {
-        "Number" => &["isNaN", "isFinite", "isInteger", "isSafeInteger"],
-        "Double" => &["isNaN", "isFinite", "isInfinite", "compare"],
-        "Float" => &["isNaN", "isFinite", "isInfinite"],
-        "Integer" | "Long" | "Boolean" => &["compare"],
-        "Objects" => &["isNull", "nonNull", "equals"],
-        "Array" => &["isArray"],
-        _ => &[],
-    };
-    methods.contains(&method)
 }
 
 /// `pureCallKind(callee) === 'static'`.

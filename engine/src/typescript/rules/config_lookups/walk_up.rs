@@ -1,19 +1,14 @@
 //! `walk-up-searches` of the preset: whether code climbs the folder tree, in the lookup's function or any function
 //! that calls it.
+use crate::typescript::rules::support::nodes::enclosing_function;
 use super::name;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
 
-const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
-
 static WALKING_CALLEE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(?:dirname|up|escalade|pkgUp)$|ancestor|nearest|covering|upward|walkUp|findUp|parentDirector").expect("pattern")
 });
-
-pub fn enclosing_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| FUNCTIONS.contains(&ancestor.kind()))
-}
 
 /// `functionBinding`: the name a function is declared or assigned as.
 pub fn function_binding(function: Node) -> Option<String> {

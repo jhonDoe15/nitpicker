@@ -1,5 +1,6 @@
 //! DirectInvocationOnMock: methods called on a mock outside of `when` and `verify`.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::call_match::static_on_class;
 use super::annotation_args::annotation_value;
@@ -21,10 +22,6 @@ const MOCKITO: &str = "org.mockito.Mockito";
 const MOCK: &str = "org.mockito.Mock";
 
 type Symbol = (String, String, Vec<Type>);
-
-fn name_of<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map_or("", |name| context.text(name))
-}
 
 fn is_mock_call(context: &Context, node: Node) -> bool {
     if node.kind() != "method_invocation" || !static_on_class(context, node, MOCKITO, &["mock"]) {
@@ -109,11 +106,11 @@ fn find_mocks(context: &Context) -> Vec<Key> {
 }
 
 fn is_when(context: &Context, node: Node) -> bool {
-    node.kind() == "method_invocation" && matches!(name_of(context, node), "when" | "given") && context.resolver.resolve_call(node).is_some()
+    node.kind() == "method_invocation" && matches!(name_text(context, node), "when" | "given") && context.resolver.resolve_call(node).is_some()
 }
 
 fn on_descendant(context: &Context, call: Node, owner: &str, name: &str) -> bool {
-    name_of(context, call) == name
+    name_text(context, call) == name
         && context.resolver.resolve_call(call).is_some_and(|resolved| !resolved.method.is_static)
         && receiver_class(context, call).is_some_and(|class| context.resolver.index.is_subtype(&class, owner))
 }
