@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 const RULE: &str = "@typescript-eslint/no-unused-private-class-members";
 
 /// Members the original reports although something uses them or may use them.
-const WRONG_IN_THE_ORIGINAL: [(&str, &str); 25] = [
+const WRONG_IN_THE_ORIGINAL: [(&str, &str); 36] = [
     ("decides.ts", "closing"),
     ("decides.ts", "limit"),
     ("decides.ts", "opened"),
@@ -35,6 +35,17 @@ const WRONG_IN_THE_ORIGINAL: [(&str, &str); 25] = [
     ("this.ts", "viaCast"),
     ("this.ts", "viaMoved"),
     ("this.ts", "viaUntyped"),
+    ("whole.tsx", "byCast"),
+    ("whole.tsx", "byHeld"),
+    ("whole.tsx", "either"),
+    ("whole.tsx", "fixed"),
+    ("whole.tsx", "keyed"),
+    ("whole.tsx", "looped"),
+    ("whole.tsx", "onOpen"),
+    ("whole.tsx", "rendered"),
+    ("whole.tsx", "spread"),
+    ("whole.tsx", "taken"),
+    ("whole.tsx", "typed"),
 ];
 
 fn folder() -> PathBuf {

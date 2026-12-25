@@ -1,6 +1,7 @@
 //! What a variable leads to when a class member is read through it.
 use super::Side;
 use super::receivers::annotation_of;
+use super::usage::bare;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
@@ -32,7 +33,7 @@ pub fn held_by(names: &Scopes, variable: SymbolId) -> Held {
         let annotated = annotation_of(first.name).and_then(annotated_class);
         return annotated.map_or(Held::Unknown, |(name, side)| Held::Class(name, side));
     }
-    let holds_this = first.node.node("init").is_some_and(|init| init.is("ThisExpression"));
+    let holds_this = first.node.node("init").is_some_and(|init| bare(init).is("ThisExpression"));
     let declares = |name: Node| definitions.iter().any(|definition| definition.name == name);
     let assigned = || names.references(variable).iter().any(|found| found.write && !declares(found.identifier));
     if holds_this && !assigned() { Held::This } else { Held::Unknown }

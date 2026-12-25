@@ -43,6 +43,17 @@ pub fn is_write(node: Node) -> bool {
         }
 }
 
+const CASTS: [&str; 5] =
+    ["TSAsExpression", "TSTypeAssertion", "TSNonNullExpression", "TSSatisfiesExpression", "ChainExpression"];
+
+/// The expression without the casts around it: `this` of `(this as unknown as Row)`.
+pub fn bare(expression: Node) -> Node {
+    let inside = |node: &Node<'_>| node.node("expression").is_some() && CASTS.contains(&node.kind());
+    std::iter::successors(Some(expression), |node| if inside(node) { node.node("expression") } else { None })
+        .last()
+        .unwrap_or(expression)
+}
+
 const WHOLE_OBJECT_METHODS: [&str; 5] = ["assign", "entries", "getOwnPropertyNames", "keys", "values"];
 
 /// `Object.keys(this)`, `JSON.stringify(this)` and the like, which read every field.

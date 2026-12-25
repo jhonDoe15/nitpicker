@@ -4,7 +4,7 @@
 //!
 //! Known differences, all of them reports the original gives and this rule does not: a `private` member read from an
 //! object whose type the walk cannot tell, through a name worked out at run time or as part of the whole object
-//! (`...this`, `JSON.stringify(this)`), one a static field reads through `this`, one with a decorator, a `declare`
+//! (`...this`, `JSON.stringify(this)`, `for (key in this)`), one a type names (`Basket['items']`), one a static field reads through `this`, one with a decorator, a `declare`
 //! field, a component the class renders as `<this.name />`, a name that marks the type (`#brand`, `__nominal`), and
 //! one whose value decides whether a call runs (`this.closing ??= close()`).
 mod held;
@@ -12,6 +12,7 @@ mod keys;
 mod members;
 mod receivers;
 mod usage;
+mod whole;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
@@ -51,7 +52,7 @@ struct Walk<'r, 'a, 'v> {
     scopes: Vec<Scope>,
     classes: Vec<Class<'v>>,
     held: HashMap<SymbolId, Held>,
-    /// Names in brackets that code outside every class reads or writes, as TypeScript lets it.
+    /// Names in brackets that code outside every class reads or writes, as TypeScript lets it, and those a type takes.
     outside: Vec<(Key, bool)>,
 }
 
@@ -110,8 +111,9 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
 
     /// The class whose members `object.name` reads or writes, with their side.
     fn class_of(&mut self, object: Node<'v>, at: At) -> Option<(At, Side)> {
-        let scope = &self.scopes[at];
+        let object = usage::bare(object);
         if object.is("ThisExpression") {
+            let scope = &self.scopes[at];
             return scope.this.map(|class| (class, scope.side));
         }
         if !object.is("Identifier") {
@@ -122,7 +124,7 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
         }
         let variable = self.names.variable_named(object)?;
         match self.held.entry(variable).or_insert_with(|| held_by(self.names, variable)).clone() {
-            Held::This => self.scopes[at].this.map(|class| (class, self.scopes[at].side)),
+            Held::This => self.outwards(at).find_map(|scope| Some((scope.this?, scope.side))),
             Held::Class(name, side) => self.class_named(at, &name).map(|class| (class, side)),
             Held::Unknown => None,
         }
@@ -145,7 +147,7 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
         let writes = usage::is_write(node);
         if let Some(member) = class.and_then(|class| self.member(class, &name.key)) {
             member.count(writes);
-        } else if object.is("ThisExpression") && class.is_some() {
+        } else if usage::bare(object).is("ThisExpression") && class.is_some() {
             self.count_around(at, &name.key, writes);
         } else if self.classes_around(at).next().is_none() {
             self.outside.extend(node.flag("computed").then_some((name.key, writes)));
@@ -192,39 +194,6 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
         }
     }
 
-    /// `const { name } = this`, and a pattern that takes names from an object that may be of the class.
-    fn pattern(&mut self, pattern: Node<'v>, at: At) {
-        let parent = pattern.parent();
-        let source = parent.and_then(|parent| match parent.kind() {
-            "VariableDeclarator" if parent.node("id") == Some(pattern) => parent.node("init"),
-            "AssignmentExpression" | "AssignmentPattern" if parent.node("left") == Some(pattern) => {
-                parent.node("right")
-            }
-            _ => None,
-        });
-        let from_this = source.is_some_and(|source| source.is("ThisExpression"));
-        if self.classes_around(at).next().is_none()
-            || (!from_this && self.receivers().is_other_source(pattern, &self.names_around(at)))
-        {
-            return;
-        }
-        for property in pattern.nodes("properties") {
-            let key = property.node("key").and_then(|key| keys::member_name(key, property.flag("computed")));
-            match key {
-                Some(name) => self.count_around(at, &name.key, false),
-                None if from_this => self.read_all(at),
-                None => {}
-            }
-        }
-    }
-
-    /// `...this` and a call that reads every field of `this`.
-    fn read_all(&mut self, at: At) {
-        if let Some(class) = self.scopes[at].this {
-            self.classes[class].members.read_all();
-        }
-    }
-
     fn visit(&mut self, node: Node<'v>, at: At) -> At {
         match node.kind() {
             "MemberExpression" => self.member_expression(node, at),
@@ -235,14 +204,10 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
                     self.count_around(at, &name.key, false);
                 }
             }
-            "SpreadElement" if node.node("argument").is_some_and(|spread| spread.is("ThisExpression")) => {
-                self.read_all(at)
-            }
-            "CallExpression" if usage::reads_whole_arguments(node) => {
-                if node.nodes("arguments").iter().any(|argument| argument.is("ThisExpression")) {
-                    self.read_all(at);
-                }
-            }
+            "SpreadElement" | "JSXSpreadAttribute" => self.read_whole(node.node("argument"), at),
+            "ForInStatement" => self.read_whole(node.node("right"), at),
+            "CallExpression" if usage::reads_whole_arguments(node) => self.read_whole(node.nodes("arguments"), at),
+            "TSIndexedAccessType" => self.member_type(node),
             _ if is_class(node) => return self.class_scope(node, at),
             _ if is_function(node) || node.is("StaticBlock") => {
                 let (this, side) = self.rebound(node, at);
