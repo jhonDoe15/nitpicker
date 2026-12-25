@@ -30,9 +30,10 @@ impl Path {
         let mut parts = Vec::new();
         let mut current = expression;
         while let Expression::StaticMemberExpression(member) = current {
-            parts.insert(0, member.property.name.to_string());
+            parts.push(member.property.name.to_string());
             current = &member.object;
         }
+        parts.reverse();
         let Expression::Identifier(root) = current else {
             return None;
         };
@@ -47,9 +48,10 @@ impl Path {
         let mut parts = Vec::new();
         let mut current = name;
         while let TSTypeName::QualifiedName(qualified) = current {
-            parts.insert(0, qualified.right.name.to_string());
+            parts.push(qualified.right.name.to_string());
             current = &qualified.left;
         }
+        parts.reverse();
         let TSTypeName::IdentifierReference(root) = current else {
             return None;
         };
@@ -162,11 +164,10 @@ impl Collector<'_> {
         }
         let is_import = self.locals.contains_key(&path.root);
         for member in members {
-            match is_import {
-                true => self.add_ref(&path.root, format!("{}.{member}", path.root)),
-                false => {
-                    self.member_refs.insert((path.root.clone(), member.clone()));
-                }
+            if is_import {
+                self.add_ref(&path.root, format!("{}.{member}", path.root))
+            } else {
+                self.member_refs.insert((path.root.clone(), member.clone()));
             }
         }
     }
@@ -210,7 +211,7 @@ impl Collector<'_> {
             .iter()
             .flat_map(|(name, keys)| keys.iter().map(move |(key, id)| (name, key, id)));
         let contained = keys
-            .filter(|(name, key, _)| !self.accessed_containers.contains(&(name.to_string(), key.to_string())))
+            .filter(|(name, key, _)| !self.accessed_containers.contains(&((*name).clone(), (*key).clone())))
             .map(|(_, _, id)| id);
         let used: Vec<String> = aliased.chain(contained).cloned().collect();
         for name in used {

@@ -4,6 +4,7 @@
 use super::resolve::{name_of, skipped, static_key};
 use crate::typescript::rules::events::names::bindings::{loaded_module, module_names};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 pub type Valid = fn(Option<Node>) -> bool;
@@ -244,7 +245,7 @@ pub fn client_spec(source: &str) -> Option<ClientSpec> {
 }
 
 fn arguments(creation: Option<Node>) -> Vec<Node> {
-    creation.map(|creation| creation.nodes("arguments")).unwrap_or_default()
+    creation.map_or_default(|creation| creation.nodes("arguments"))
 }
 
 fn has_limit_argument(creation: Option<Node>) -> bool {
@@ -373,7 +374,7 @@ pub fn module_entries(program: Node, spec_of: SpecOf) -> Vec<Entry> {
         .nodes("body")
         .into_iter()
         .filter(|statement| statement.is("ImportDeclaration"))
-        .filter_map(|statement| statement.node("source")?.text("value").map(|text| text.into_owned()));
+        .filter_map(|statement| statement.node("source")?.text("value").map(Cow::into_owned));
     let mut sources: Vec<String> = Vec::new();
     for source in imports.chain(declarators.iter().filter_map(|(_, source)| source.clone())) {
         if spec_of(&source).is_some() && !sources.contains(&source) {
@@ -410,7 +411,7 @@ pub fn type_imports(program: Node, spec_of: SpecOf) -> HashMap<String, Ref> {
         let Some(source) = statement
             .node("source")
             .and_then(|source| source.text("value"))
-            .map(|text| text.into_owned())
+            .map(Cow::into_owned)
         else {
             continue;
         };

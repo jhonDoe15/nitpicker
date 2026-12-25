@@ -4,6 +4,9 @@ use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::fields::Fields;
 use tree_sitter::Node;
 
+mod shapes;
+pub use shapes::*;
+
 /// The declarations that own a method body: methods, constructors and compact record constructors.
 pub const METHODS: &[&str] = &[
     "method_declaration",
@@ -45,7 +48,7 @@ const WITH_MODIFIERS: &[&str] = &[
 
 /// The `modifiers` child of a declaration. Other nodes, such as a class body or a block, are not read child by child,
 /// so a walk up from a node through a class with thousands of members stays linear.
-pub fn modifiers<'t>(declaration: Node<'t>) -> Option<Node<'t>> {
+pub fn modifiers(declaration: Node<'_>) -> Option<Node<'_>> {
     if !WITH_MODIFIERS.contains(&declaration.kind()) {
         return None;
     }
@@ -71,16 +74,14 @@ pub fn in_interface_or_annotation(node: Node) -> bool {
 }
 
 pub fn annotation_names<'f>(file: &'f SourceFile, declaration: Node) -> Vec<&'f str> {
-    modifiers(declaration)
-        .map(|m| {
-            children(m)
-                .into_iter()
-                .filter(|child| matches!(child.kind(), "marker_annotation" | "annotation"))
-                .filter_map(|annotation| annotation.field("name"))
-                .map(|name| file.text_of(name))
-                .collect()
-        })
-        .unwrap_or_default()
+    modifiers(declaration).map_or_default(|m| {
+        children(m)
+            .into_iter()
+            .filter(|child| matches!(child.kind(), "marker_annotation" | "annotation"))
+            .filter_map(|annotation| annotation.field("name"))
+            .map(|name| file.text_of(name))
+            .collect()
+    })
 }
 
 pub fn report(out: &mut Vec<Finding>, file: &SourceFile, at: Node, rule: &str, message: String) {
@@ -97,7 +98,7 @@ pub fn report(out: &mut Vec<Finding>, file: &SourceFile, at: Node, rule: &str, m
     });
 }
 
-pub fn declarators<'t>(declaration: Node<'t>) -> Vec<Node<'t>> {
+pub fn declarators(declaration: Node<'_>) -> Vec<Node<'_>> {
     children(declaration)
         .into_iter()
         .filter(|child| child.kind() == "variable_declarator")
@@ -203,8 +204,7 @@ pub fn call_name<'f>(file: &'f SourceFile, call: Node) -> &'f str {
         return "";
     }
     call.child_by_field_name("name")
-        .map(|name| file.text_of(name))
-        .unwrap_or_default()
+        .map_or_default(|name| file.text_of(name))
 }
 
 /// Whether the node is a method call of one of these names.
@@ -226,11 +226,8 @@ pub fn class_body(class: Node) -> Option<Node> {
 
 /// The arguments of a call, class creation or annotation, without comments. An annotation gives its
 /// `element_value_pair`s, or its one bare value.
-pub fn arguments<'t>(call: Node<'t>) -> Vec<Node<'t>> {
-    let list = call
-        .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default();
+pub fn arguments(call: Node<'_>) -> Vec<Node<'_>> {
+    let list = call.child_by_field_name("arguments").map_or_default(named_children);
     list.into_iter()
         .filter(|part| !part.kind().ends_with("comment"))
         .collect()
@@ -252,4 +249,17 @@ pub fn edit_distance(from: &str, to: &str) -> usize {
         row = next;
     }
     row[to.len()]
+}
+
+/// A whole number as `java.text.MessageFormat` writes it, with grouping separators.
+pub fn grouped(number: usize) -> String {
+    let digits = number.to_string();
+    let mut out = String::new();
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
 }

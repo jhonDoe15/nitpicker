@@ -57,12 +57,11 @@ fn loop_variables(ctx: &Ctx, statement: u32) -> Vec<u32> {
     ctx.kid(statement, "ForInit")
         .and_then(|init| ctx.nth(init, 0))
         .filter(|init| ctx.is(*init, "LocalVariableDeclaration"))
-        .map(|declaration| {
+        .map_or_default(|declaration| {
             ctx.kids_named(declaration, "VariableDeclarator")
                 .filter_map(|declarator| ctx.kid(declarator, "VariableId"))
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 pub fn avoid_reassigning_loop_variables(ctx: &Ctx, out: &mut Vec<Hit>) {

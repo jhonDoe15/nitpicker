@@ -9,7 +9,7 @@ mod lombok;
 mod overrides;
 mod raw;
 mod shown;
-mod unchecked;
+pub(crate) mod unchecked;
 mod uses;
 
 use crate::engine::source::{SourceFile, children, parent};
@@ -199,11 +199,7 @@ impl Lint<'_> {
 
     /// The top-level class a class of the index belongs to.
     pub fn outermost(&self, class: &str) -> String {
-        let package = self
-            .index
-            .get(class)
-            .map(|info| info.package.clone())
-            .unwrap_or_default();
+        let package = self.index.get(class).map_or_default(|info| info.package.clone());
         let rest = if package.is_empty() {
             class
         } else {
@@ -267,7 +263,7 @@ fn import(lint: &Lint, node: Node) {
     else {
         return;
     };
-    let kinds: Vec<&str> = children(node).iter().map(|part| part.kind()).collect();
+    let kinds: Vec<&str> = children(node).iter().map(Node::kind).collect();
     let single = !kinds.contains(&"asterisk") && !kinds.contains(&"static");
     let early = lint.index.source_level < 9;
     let text: String = lint.file.text_of(name).split_whitespace().collect();

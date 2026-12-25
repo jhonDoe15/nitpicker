@@ -125,7 +125,7 @@ mod character_tests {
     }
 }
 
-impl<'c, 'a> Code<'c, 'a> {
+impl<'a> Code<'_, 'a> {
     fn push(&mut self, op: Op) {
         self.ops.push(op);
     }
@@ -278,9 +278,9 @@ impl<'c, 'a> Code<'c, 'a> {
                 let init: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
                 for part in init {
                     if part.kind() == "local_variable_declaration" {
-                        self.statement(part)
+                        self.statement(part);
                     } else {
-                        self.effect(part)
+                        self.effect(part);
                     }
                 }
                 self.value_of(field("value"));
@@ -344,9 +344,9 @@ impl<'c, 'a> Code<'c, 'a> {
                         .filter(|inner| inner.kind() != "switch_label")
                     {
                         if inner.kind().ends_with("statement") || inner.kind() == "block" {
-                            self.statement(inner)
+                            self.statement(inner);
                         } else {
-                            self.effect(inner)
+                            self.effect(inner);
                         }
                     }
                     if part.kind() == "switch_rule" {
@@ -446,15 +446,14 @@ impl<'c, 'a> Code<'c, 'a> {
         };
         let operator = node
             .child_by_field_name("operator")
-            .map(|operator| self.context.text(operator))
-            .unwrap_or("=");
+            .map_or("=", |operator| self.context.text(operator));
         let Some((key, instance)) = self.target(left) else {
             self.value(left);
             self.value(right);
             return self.push(Op::Forget);
         };
         let field_kind = self.field_type(&key);
-        let kind = field_kind.map(|(kind, _)| kind).unwrap_or("int");
+        let kind = field_kind.map_or("int", |(kind, _)| kind);
         if instance {
             self.holder(left);
         }
@@ -537,8 +536,7 @@ impl<'c, 'a> Code<'c, 'a> {
         };
         let arguments: Vec<Node> = call
             .child_by_field_name("arguments")
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
             .into_iter()
             .filter(|part| !part.kind().ends_with("comment"))
             .collect();
@@ -670,7 +668,7 @@ impl<'c, 'a> Code<'c, 'a> {
             }
             "binary_expression" => self.binary(node),
             "unary_expression" => {
-                let operator = node.child(0).map(|operator| self.context.text(operator)).unwrap_or("");
+                let operator = node.child(0).map_or("", |operator| self.context.text(operator));
                 let Some(operand) = node.child_by_field_name("operand") else {
                     return self.push(Op::Forget);
                 };
@@ -738,9 +736,9 @@ impl<'c, 'a> Code<'c, 'a> {
                         continue;
                     }
                     if part.kind() == "block" {
-                        self.statement(part)
+                        self.statement(part);
                     } else if !matches!(part.kind(), "lambda_expression" | "method_reference") {
-                        self.value(part)
+                        self.value(part);
                     }
                 }
                 self.push(Op::Forget);
@@ -754,8 +752,7 @@ impl<'c, 'a> Code<'c, 'a> {
         };
         let operator = node
             .child_by_field_name("operator")
-            .map(|operator| self.context.text(operator))
-            .unwrap_or("");
+            .map_or("", |operator| self.context.text(operator));
         let result = primitive(&self.kind(node));
         let arithmetic = matches!(
             operator,

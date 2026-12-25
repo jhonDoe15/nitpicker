@@ -36,7 +36,7 @@ fn is_static(info: &ClassInfo) -> bool {
 
 /// Where javac says a class is: the class around a member class, else its package.
 pub fn class_location(index: &TypeIndex, class: &str) -> String {
-    let package = index.get(class).map(|info| info.package.clone()).unwrap_or_default();
+    let package = index.get(class).map_or_default(|info| info.package.clone());
     match class
         .rsplit_once('.')
         .map(|(around, _)| around)

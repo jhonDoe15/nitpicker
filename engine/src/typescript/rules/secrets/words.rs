@@ -138,7 +138,7 @@ pub fn words_of(name: &str) -> Vec<String> {
     WORD_SPLIT
         .split(&spaced)
         .filter(|word| !word.is_empty())
-        .map(|word| word.to_ascii_lowercase())
+        .map(str::to_ascii_lowercase)
         .collect()
 }
 

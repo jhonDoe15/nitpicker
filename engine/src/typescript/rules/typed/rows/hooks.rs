@@ -6,6 +6,7 @@ use crate::typescript::rules::typed::versions::trees::{decorator_name, decorator
 use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind as k;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -44,8 +45,7 @@ fn is_option_hooked(table: &NodeTable, property: u32) -> bool {
     }
     let name = table
         .child(property, "name")
-        .map(|name| table.node_text(name).to_string())
-        .unwrap_or_default();
+        .map_or_default(|name| table.node_text(name).to_string());
     let value = table.child(property, "initializer").map(|value| table.kind(value));
     (name == "version" && value == Some(k::TRUE_KEYWORD))
         || (CASCADE_OPTIONS.contains(&name.as_str()) && value != Some(k::FALSE_KEYWORD))
@@ -96,7 +96,7 @@ fn returned_names(table: &NodeTable, method: u32, names: &mut Vec<String>) {
                 items
                     .into_iter()
                     .filter(|item| table.kind(*item) == k::IDENTIFIER)
-                    .filter_map(|item| table.text(item).map(|text| text.into_owned())),
+                    .filter_map(|item| table.text(item).map(Cow::into_owned)),
             );
         }
         if !is_function_like(table.kind(node)) || node == method {
@@ -156,14 +156,13 @@ fn note_call(table: &NodeTable, call: u32, names: &mut HashSet<String>) {
     let method = table
         .child(callee, "name")
         .and_then(|name| table.text(name))
-        .map(|text| text.into_owned())
-        .unwrap_or_default();
+        .map_or_default(Cow::into_owned);
     let configured = method == "init"
         && table.listed(call, "arguments").into_iter().any(|argument| {
             table.kind(argument) == k::OBJECT_LITERAL_EXPRESSION && CONFIGURED.is_match(table.node_text(argument))
         });
     if HOOK_METHODS.is_match(&method) || configured {
-        names.extend(table.text(owner).map(|text| text.into_owned()));
+        names.extend(table.text(owner).map(Cow::into_owned));
     }
 }
 
@@ -233,7 +232,7 @@ impl Types {
             table
                 .child(at, "name")
                 .and_then(|name| table.text(name))
-                .map(|text| text.into_owned())
+                .map(Cow::into_owned)
         });
         let hooked = global || named.is_some_and(|name| names.contains(&name)) || self.class_hooked(&class);
         if hooked { HookStatus::Hooked } else { HookStatus::Clean }

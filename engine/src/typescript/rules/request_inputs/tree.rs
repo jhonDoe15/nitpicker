@@ -4,8 +4,10 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::{Node, Value, View};
 use crate::typescript::rules::urls::values::string_value;
+use crate::typescript::support::numbers::js_number;
 use oxc_ast::AstKind;
 use oxc_span::GetSpan;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 pub struct Tree<'v> {
@@ -209,7 +211,7 @@ pub fn is_boolean(node: Node) -> bool {
 pub fn name_of(t: Option<T>) -> Option<String> {
     let node = t?.bare()?;
     match node.kind() {
-        "Identifier" => node.name().map(|name| name.into_owned()),
+        "Identifier" => node.name().map(Cow::into_owned),
         "PrivateIdentifier" => node.name().map(|name| format!("#{name}")),
         "Literal" if is_number(node) => match node.get("value") {
             Value::Number(number) => Some(js_number(number)),
@@ -226,47 +228,6 @@ pub fn key_name(tree: &Tree, owner: Node) -> Option<String> {
         return None;
     }
     name_of(tree.field(owner, "key"))
-}
-
-/// `String(value)` of a JavaScript number.
-pub fn js_number(number: f64) -> String {
-    if number.is_nan() {
-        return "NaN".to_string();
-    }
-    if number.is_infinite() {
-        return if number > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
-    }
-    if number == 0.0 {
-        return "0".to_string();
-    }
-    let sign = if number < 0.0 { "-" } else { "" };
-    let written = format!("{:e}", number.abs());
-    let (mantissa, exponent) = written.split_once('e').unwrap_or((&written, "0"));
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let exponent: i32 = exponent.parse().unwrap_or(0);
-    let count = digits.len() as i32;
-    let point = exponent + 1;
-    let body = if count <= point && point <= 21 {
-        format!("{digits}{}", "0".repeat((point - count) as usize))
-    } else if 0 < point && point <= 21 {
-        format!("{}.{}", &digits[..point as usize], &digits[point as usize..])
-    } else if -6 < point && point <= 0 {
-        format!("0.{}{digits}", "0".repeat((-point) as usize))
-    } else {
-        let tail = if count > 1 {
-            format!(".{}", &digits[1..])
-        } else {
-            String::new()
-        };
-        let power = point - 1;
-        format!(
-            "{}{tail}e{}{}",
-            &digits[..1],
-            if power >= 0 { "+" } else { "-" },
-            power.abs()
-        )
-    };
-    format!("{sign}{body}")
 }
 
 /// `String(table[name])` for a name a plain object inherits from `Object.prototype`.

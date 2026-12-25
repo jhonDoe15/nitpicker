@@ -112,7 +112,7 @@ impl<'t> Uses<'t> {
             }
             index
         });
-        index.get(name).map(Vec::as_slice).unwrap_or_default()
+        index.get(name).map_or_default(Vec::as_slice)
     }
 
     /// The declared name of the variable or function that `at` names, and the function it is declared in.

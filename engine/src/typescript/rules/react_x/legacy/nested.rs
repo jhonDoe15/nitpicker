@@ -8,6 +8,7 @@ use super::super::{qualified_name, unwrap};
 use super::{class_components, is_api_call};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 pub const RULE: &str = "react-x/no-nested-component-definitions";
 
@@ -87,7 +88,7 @@ fn bound_name(context: &Context, function: Node) -> Option<String> {
         .filter(|parent| parent.is("VariableDeclarator"))?
         .node("id")
         .filter(|id| id.is("Identifier"))?;
-    id.name().map(|name| name.into_owned())
+    id.name().map(Cow::into_owned)
 }
 
 /// `isInsideJSXAttributeValue`.

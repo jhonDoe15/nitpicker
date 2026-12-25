@@ -154,10 +154,10 @@ pub fn repeated_recursion<'s>(
         let second = calls[index + 1..]
             .iter()
             .find(|call| tokens.same(*first, **call) && branch_path(**call, function) == path);
-        if let Some(second) = second {
-            if !is_memoized(body, &argument_names(*first)) {
-                return Some((*first, *second));
-            }
+        if let Some(second) = second
+            && !is_memoized(body, &argument_names(*first))
+        {
+            return Some((*first, *second));
         }
     }
     None

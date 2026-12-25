@@ -1,3 +1,4 @@
+use super::whole;
 const NAMES: &str = include_str!("../../../tests/rules/pmd-node-names.txt");
 
 pub fn kinds() -> impl Iterator<Item = &'static str> {
@@ -79,23 +80,6 @@ pub fn placed(snippet: &str) -> Result<(String, usize, usize), String> {
 pub fn pattern(snippet: &str) -> Result<Option<String>, String> {
     let compiled = crate::custom::java::pattern::compile(snippet)?;
     Ok(compiled.kind().map(str::to_string))
-}
-
-/// Whether the children of `holder` that touch `start..end` all lie inside it, so the snippet is a run of whole
-/// nodes and does not close a node it did not open.
-fn whole(holder: tree_sitter::Node, start: usize, end: usize) -> bool {
-    if holder.start_byte() == start && holder.end_byte() == end {
-        return true;
-    }
-    let mut cursor = holder.walk();
-    let touching: Vec<_> = holder
-        .children(&mut cursor)
-        .filter(|child| child.end_byte() > start && child.start_byte() < end)
-        .collect();
-    !touching.is_empty()
-        && touching
-            .iter()
-            .all(|child| child.start_byte() >= start && child.end_byte() <= end)
 }
 
 /// The element names a query asks for that PMD 7's Java tree does not have.

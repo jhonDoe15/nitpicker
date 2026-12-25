@@ -16,7 +16,9 @@ impl Builder<'_> {
     }
 
     fn top(&self, name: &str) -> Option<usize> {
-        self.scoping.get_root_binding(name.into()).map(|symbol| symbol.index())
+        self.scoping
+            .get_root_binding(name.into())
+            .map(oxc_semantic::SymbolId::index)
     }
 
     pub fn default_export(&mut self, export: &ExportDefaultDeclaration) -> Id {

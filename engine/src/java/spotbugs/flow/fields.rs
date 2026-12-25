@@ -62,8 +62,7 @@ impl Walker<'_, '_, '_> {
         }
         let component = record
             .child_by_field_name("parameters")
-            .map(named_children)
-            .unwrap_or_default()
+            .map_or_default(named_children)
             .into_iter();
         component
             .filter_map(|component| component.child_by_field_name("name"))

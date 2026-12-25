@@ -4,13 +4,7 @@ use tree_sitter::Node;
 
 impl Lower<'_> {
     fn operand(&self, node: Node) -> Value {
-        match self.value(node) {
-            Value::Opaque | Value::Present => {
-                let text = self.text(node).split_whitespace().collect::<Vec<_>>().join(" ");
-                Value::Source { text }
-            }
-            known => known,
-        }
+        self.value(node).or_written(self.text(node))
     }
 
     fn whole(&self, node: Node, holds: bool) -> Vec<Check> {

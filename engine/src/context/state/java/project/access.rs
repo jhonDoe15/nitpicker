@@ -29,7 +29,7 @@ struct Scan<'a> {
     any_imported: bool,
 }
 
-impl<'a> Scan<'a> {
+impl Scan<'_> {
     fn declaring(&self, class: &str, name: &str) -> Option<String> {
         self.index.field(class, name).map(|(info, _)| info.name.clone())
     }

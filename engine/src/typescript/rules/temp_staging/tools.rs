@@ -1,7 +1,8 @@
 //! `resolving-tools`: whether a spawned command runs a tool that resolves modules from its working folder
 //! (`tsc`, `eslint`, `node`, bundlers, test runners), directly or through `npx`.
 use super::resolve_from;
-use crate::typescript::rules::patterns::syntax::{callee_name_of, string_value};
+use crate::typescript::rules::patterns::syntax::string_value;
+use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;
@@ -49,7 +50,7 @@ pub fn runs_resolving_tool(scopes: &Scopes, call: Node) -> bool {
     };
     let shell = call
         .node("callee")
-        .and_then(callee_name_of)
+        .and_then(callee_name)
         .is_some_and(|name| SHELL_CALLS.contains(&name.as_str()));
     let words: Vec<&str> = if shell { words(&text) } else { vec![text.as_str()] };
     let program = program_name(words[0]);
@@ -58,7 +59,7 @@ pub fn runs_resolving_tool(scopes: &Scopes, call: Node) -> bool {
     }
     let next = words
         .get(1)
-        .map(|word| word.to_string())
+        .map(ToString::to_string)
         .or_else(|| first_argument(scopes, arguments.get(1).copied().flatten()));
     next.is_some_and(|next| RESOLVING_TOOLS.contains(&program_name(&next).as_str()))
 }

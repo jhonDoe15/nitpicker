@@ -2,6 +2,7 @@
 use crate::java::pmd::coded::bestpractices::never_used;
 use crate::java::pmd::coded::ctx::{Ctx, Hit, TYPE_DECLARATIONS};
 use crate::java::pmd::coded::hit_with;
+use crate::java::pmd::coded::suppressions::unused::visibility_rank;
 
 const INVALIDATING: &[&str] = &[
     "lombok.Builder",
@@ -31,17 +32,6 @@ const BODY_DECLARATIONS: &[&str] = &[
     "AnnotationTypeDeclaration",
 ];
 
-fn rank(visibility: &str) -> u8 {
-    match visibility {
-        "anonymous" => 0,
-        "local" => 1,
-        "private" => 2,
-        "package" => 3,
-        "protected" => 4,
-        _ => 5,
-    }
-}
-
 /// PMD `getEffectiveVisibility().isAtMost(V_PRIVATE)` and not final.
 fn private_not_final(ctx: &Ctx, field: u32) -> bool {
     let narrowest = std::iter::once(field)
@@ -49,7 +39,7 @@ fn private_not_final(ctx: &Ctx, field: u32) -> bool {
             ctx.ancestors(field)
                 .filter(|at| TYPE_DECLARATIONS.contains(&ctx.name(*at))),
         )
-        .map(|at| rank(&ctx.text(at, "Visibility")))
+        .map(|at| visibility_rank(&ctx.text(at, "Visibility")))
         .min();
     narrowest.is_some_and(|rank| rank <= 2) && !ctx.has_modifier(field, "final")
 }

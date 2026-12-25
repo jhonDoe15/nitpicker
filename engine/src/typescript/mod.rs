@@ -165,7 +165,7 @@ fn parsed_in<'a>(
     });
     let deep = deep || depth::tree_too_deep(&parsed.program);
     let panicked = parsed.fatal_error || html_comment || deep;
-    let mut errors: Vec<String> = parsed.diagnostics.iter().map(|error| error.to_string()).collect();
+    let mut errors: Vec<String> = parsed.diagnostics.iter().map(ToString::to_string).collect();
     if deep {
         errors.insert(0, crate::engine::guard::TOO_DEEP.to_string());
     }

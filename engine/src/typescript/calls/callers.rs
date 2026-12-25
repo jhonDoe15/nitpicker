@@ -72,13 +72,12 @@ pub fn read(project: &Path, file: &str) -> Outside {
                 crate::typescript::with_parsed(file, script, scan)
             }
         });
-        match scanned.and_then(|scanned| scanned) {
-            Ok(scanned) => outside.scripts.push(scanned),
-            Err(_) => {
-                let (_, lost) = outside.lost.get_or_insert_with(|| (file.to_string(), String::new()));
-                lost.push_str(script);
-                lost.push('\n');
-            }
+        if let Ok(scanned) = scanned.and_then(|scanned| scanned) {
+            outside.scripts.push(scanned)
+        } else {
+            let (_, lost) = outside.lost.get_or_insert_with(|| (file.to_string(), String::new()));
+            lost.push_str(script);
+            lost.push('\n');
         }
     }
     outside

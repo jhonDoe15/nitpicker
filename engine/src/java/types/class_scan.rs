@@ -117,12 +117,9 @@ fn visit<'a>(entry: &Entry<'a>, wildcards: bool, found: &mut Found<'a>) {
         return;
     }
     if wildcards {
-        let placed = stored.placed.get_or_init(|| {
-            bytes
-                .as_deref()
-                .map(super_wildcards::class_file_placed)
-                .unwrap_or_default()
-        });
+        let placed = stored
+            .placed
+            .get_or_init(|| bytes.as_deref().map_or_default(super_wildcards::class_file_placed));
         found.placed.extend(placed.iter().cloned());
     }
     let (mentions_marks, mentions_guard) = match bytes.as_deref() {
@@ -211,9 +208,10 @@ impl TypeIndex {
         scan.read = entries.len();
         let groups = grouped(entries, |entry| &entry.stored.origin);
         let read = |group: &Vec<Entry<'a>>| read_group(group, wildcards);
-        let found = match parallel {
-            true => groups.par_iter().map(read).reduce(Found::default, Found::merge),
-            false => groups.iter().map(read).fold(Found::default(), Found::merge),
+        let found = if parallel {
+            groups.par_iter().map(read).reduce(Found::default, Found::merge)
+        } else {
+            groups.iter().map(read).fold(Found::default(), Found::merge)
         };
         for class in found.marked {
             scan.marked.add(class);

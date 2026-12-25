@@ -1,8 +1,10 @@
 //! Ported from `scope/close-scopes.mts` and `closersOf` of `scope/close-owners.mts`: function names, the names of
 //! close functions and the expressions that wrap a value.
 use super::scopes::{all_nodes, is_function};
+use crate::typescript::rules::lifecycles::close_scopes::container_of;
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 const CLOSE_NAMES: &[&str] = &[
     "close",
@@ -20,7 +22,7 @@ const CLOSE_NAMES: &[&str] = &[
 
 fn string_value(node: Node) -> Option<String> {
     match node.get("value") {
-        value @ Value::Text(..) if node.is("Literal") => node.view.text(value).map(|text| text.into_owned()),
+        value @ Value::Text(..) if node.is("Literal") => node.view.text(value).map(Cow::into_owned),
         _ => None,
     }
 }
@@ -68,16 +70,6 @@ pub fn function_name(function: Node) -> Option<String> {
 
 pub fn is_close_name(name: Option<&str>) -> bool {
     name.is_some_and(|name| CLOSE_NAMES.contains(&name))
-}
-
-fn container_of(function: Node) -> Option<Node> {
-    let parent = function.parent()?;
-    if matches!(parent.kind(), "MethodDefinition" | "PropertyDefinition") {
-        return parent.parent();
-    }
-    function
-        .ancestors()
-        .find(|ancestor| is_function(*ancestor) || matches!(ancestor.kind(), "ClassBody" | "Program"))
 }
 
 pub fn closers_of(container: Node) -> Vec<Node> {

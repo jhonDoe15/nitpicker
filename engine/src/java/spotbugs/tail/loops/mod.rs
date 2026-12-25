@@ -27,7 +27,7 @@ fn initialized(context: &Context, statement: Node) -> Option<String> {
     let init = if statement.child_by_field_name("init").is_some() {
         single(statement, "init")?
     } else {
-        let before = std::iter::successors(statement.prev_named_sibling(), |node| node.prev_named_sibling())
+        let before = std::iter::successors(statement.prev_named_sibling(), Node::prev_named_sibling)
             .find(|node| !node.is_extra())?;
         if before.kind() == "expression_statement" {
             named_children(before).into_iter().find(|node| !node.is_extra())?

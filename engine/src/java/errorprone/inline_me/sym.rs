@@ -4,6 +4,7 @@ use super::super::Context;
 use super::super::lookup::field_of;
 use crate::engine::source::parent;
 use crate::java::javac::locals::{Found, Scopes, declaration};
+use crate::java::javac::references::is_local_class;
 use crate::java::types::expr::{Binding, Call, Receiver};
 use crate::java::types::model::{ClassInfo, flag};
 use crate::java::types::scope::type_parameter;
@@ -64,9 +65,8 @@ impl Sym {
 
 /// javac's full name of a class: a local class by its simple name, an anonymous class by none.
 pub fn javac_name(name: &str) -> String {
-    let mut parts = name.split('.').peekable();
     let mut kept: Vec<&str> = Vec::new();
-    while let Some(part) = parts.next() {
+    for part in name.split('.') {
         if part.starts_with(|c: char| c.is_ascii_digit()) {
             kept = vec![part.trim_start_matches(|c: char| c.is_ascii_digit())];
             continue;
@@ -167,7 +167,7 @@ fn field(context: &Context, declaring: &ClassInfo, field: &crate::java::types::m
 }
 
 /// The call a method name belongs to when the name is written without an object.
-fn called_by_name<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn called_by_name(node: Node<'_>) -> Option<Node<'_>> {
     let call = parent(node).filter(|call| call.kind() == "method_invocation")?;
     (call.child_by_field_name("name") == Some(node) && call.child_by_field_name("object").is_none()).then_some(call)
 }
@@ -235,12 +235,6 @@ fn record_component(context: &Context, declared: Node, usage: Node) -> Option<St
     context.resolver.scope.names.get(&record.id()).cloned()
 }
 
-/// A class name of the engine with a local or anonymous class in it (`Outer.1Local`, `Outer.2`).
-fn in_local_class(name: &str) -> bool {
-    name.split('.')
-        .any(|part| part.starts_with(|c: char| c.is_ascii_digit()))
-}
-
 /// The symbol of a javac identifier: a name, a method name written without an object, a simple type name, `this` or
 /// `super`. A local or anonymous class and its members are local to javac (`isDirectlyOrIndirectlyLocal`).
 pub fn ident(context: &Context, scopes: &Scopes, node: Node) -> Option<Sym> {
@@ -249,8 +243,8 @@ pub fn ident(context: &Context, scopes: &Scopes, node: Node) -> Option<Sym> {
         && context
             .resolver
             .class_name(node, context.text(node))
-            .is_some_and(|full| in_local_class(&full));
-    if local_class || found.owner.as_deref().is_some_and(in_local_class) {
+            .is_some_and(|full| is_local_class(&full));
+    if local_class || found.owner.as_deref().is_some_and(is_local_class) {
         found.kind = Kind::Local;
     }
     Some(found)
@@ -329,8 +323,7 @@ pub fn select(context: &Context, node: Node) -> Option<Sym> {
         "field_access" => {
             let name = node
                 .child_by_field_name("field")
-                .map(|part| context.text(part))
-                .unwrap_or_default();
+                .map_or_default(|part| context.text(part));
             if matches!(name, "this" | "super") {
                 return Some(Sym::new(Kind::Special, name));
             }

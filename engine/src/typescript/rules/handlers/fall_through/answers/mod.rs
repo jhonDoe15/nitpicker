@@ -6,6 +6,7 @@ use super::File;
 use super::conditions::bare;
 use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 /// How much an answer says about the work after it: a success or an answer without a status may go on on purpose.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -151,7 +152,7 @@ pub fn answer_of<'s>(file: &File<'_, '_, 's>, expression: Node<'s>) -> Option<An
         .first()
         .copied()
         .filter(|given| given.is("Identifier"));
-    let error = given.and_then(|given| given.name()).map(|name| name.into_owned());
+    let error = given.and_then(|given| given.name()).map(Cow::into_owned);
     if settles(file, callee) == Some(1) {
         return Some(Answer {
             text: format!("{name}()"),

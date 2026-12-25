@@ -80,9 +80,9 @@ pub fn no_unhandled_url_parse(context: &mut Context) {
                     scope: function_of(node),
                 };
                 if parse_guard {
-                    guards.push(guard)
+                    guards.push(guard);
                 } else {
-                    percent_guards.push(guard)
+                    percent_guards.push(guard);
                 }
             }
         }

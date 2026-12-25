@@ -18,6 +18,7 @@ use super::super::idioms::encoding::{reads_null_final, tracked, written_owner};
 use super::super::{Context, names, place};
 use crate::engine::source::{children, named_children, walk};
 use crate::java::helpers::declarators;
+use crate::java::spotbugs::dumb::calls::randoms::call_line;
 use crate::java::types::model::Type;
 use crate::java::types::scope::{TYPE_DECLARATIONS, enclosing_types};
 use std::collections::HashSet;
@@ -49,8 +50,7 @@ fn declares_variable(context: &Context, written: Node) -> bool {
     while let Some(node) = scope {
         let declared = node
             .child_by_field_name("type_parameters")
-            .map(named_children)
-            .unwrap_or_default();
+            .map_or_default(named_children);
         let named = |parameter: &Node| {
             children(*parameter)
                 .into_iter()
@@ -308,11 +308,6 @@ fn arity(node: Node) -> usize {
     })
 }
 
-fn call_line(context: &Context, node: Node) -> usize {
-    node.child_by_field_name("arguments")
-        .map_or_else(|| context.line(node), |arguments| context.line(arguments))
-}
-
 fn on_super(node: Node) -> bool {
     node.child_by_field_name("object")
         .is_some_and(|object| object.kind() == "super")
@@ -359,10 +354,7 @@ fn blocking(context: &Context, node: Node, name: &str) -> Option<String> {
 
 fn relative(context: &Context, node: Node, called: &str) -> String {
     let class = enclosing_types(context.resolver.scope, node).into_iter().next();
-    let shown = class
-        .as_deref()
-        .map(|class| names::binary(context, class))
-        .unwrap_or_default();
+    let shown = class.as_deref().map_or_default(|class| names::binary(context, class));
     format!("function:{called}|{}@{shown}", names::package_of(&shown))
 }
 

@@ -281,15 +281,12 @@ fn written_type(context: &Context, name: Node) -> Option<Type> {
     if declaring.name == owner {
         return Some(field.generic.clone());
     }
-    let own = index
-        .get(&owner)
-        .map(|info| {
-            info.type_parameters
-                .iter()
-                .map(|(name, _)| Type::Variable(name.clone()))
-                .collect()
-        })
-        .unwrap_or_default();
+    let own = index.get(&owner).map_or_default(|info| {
+        info.type_parameters
+            .iter()
+            .map(|(name, _)| Type::Variable(name.clone()))
+            .collect()
+    });
     Some(
         field
             .generic
@@ -339,10 +336,10 @@ fn lambda_parameter(context: &Context, parameter: Node) -> Option<Type> {
     if seen.as_ref().is_some_and(is_captured) {
         return Some(Type::Wildcard);
     }
-    if let Some(Type::Variable(name)) = &seen {
-        if crate::java::types::scope::type_parameter(context.file, parameter, name).is_some() {
-            return seen;
-        }
+    if let Some(Type::Variable(name)) = &seen
+        && crate::java::types::scope::type_parameter(context.file, parameter, name).is_some()
+    {
+        return seen;
     }
     let lambda =
         std::iter::successors(Some(parameter), |each| parent(*each)).find(|each| each.kind() == "lambda_expression")?;
@@ -476,12 +473,11 @@ fn call_site_fixes(context: &Context, call: Node) -> Vec<Fix> {
         }
     }
     let place = statement(call);
-    if let (Some((start, _)), true) = (place, blanket) {
-        if !constant(context, call) {
-            if let Some(name) = unused_name(context, call) {
-                fixes.push(Fix::new().insert(start, format!("var {name} = ")));
-            }
-        }
+    if let (Some((start, _)), true) = (place, blanket)
+        && !constant(context, call)
+        && let Some(name) = unused_name(context, call)
+    {
+        fixes.push(Fix::new().insert(start, format!("var {name} = ")));
     }
     if let (Some((start, end)), true) = (place, blanket) {
         fixes.push(Fix::new().delete(start, end));
@@ -516,7 +512,7 @@ pub fn declaration_fix(context: &Context, class: &str, method: &crate::java::typ
         .chain(scopes.constructors())
         .copied()
         .collect();
-    candidates.sort_by_key(|part| part.start_byte());
+    candidates.sort_by_key(Node::start_byte);
     let same = |part: &tree_sitter::Node| {
         let declared = super::hierarchy::declared_method(context, *part);
         declared.is_some_and(|(origin, own)| {
@@ -533,9 +529,7 @@ pub fn declaration_fix(context: &Context, class: &str, method: &crate::java::typ
         &mut fix,
     );
     fix = fix.insert(declaration.start_byte(), format!("@{name} "));
-    let annotations = crate::java::helpers::modifiers(declaration)
-        .map(children)
-        .unwrap_or_default();
+    let annotations = crate::java::helpers::modifiers(declaration).map_or_default(children);
     for annotation in annotations
         .into_iter()
         .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))

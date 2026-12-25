@@ -3,6 +3,7 @@
 mod durations;
 
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_checks::fixed_sleep::numbers::constant_number;
 use crate::typescript::rules::test_checks::is_expect_call;
@@ -52,17 +53,13 @@ fn both_sides<'v>(node: Node<'v>, left: Node<'v>, right: Node<'v>) -> Vec<Bound<
     ]
 }
 
-fn name(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
-
 fn expect_subject(node: Option<Node>) -> Option<Node> {
     let mut current = node?;
     loop {
         if is_expect_call(Some(current)) {
             return current.list("arguments").first().copied().flatten();
         }
-        if !current.is("MemberExpression") || name(current.node("property")).as_deref() == Some("not") {
+        if !current.is("MemberExpression") || name_of(current.node("property")).as_deref() == Some("not") {
             return None;
         }
         current = current.node("object")?;
@@ -93,7 +90,7 @@ fn matcher_bound(call: Node) -> Vec<Bound> {
     let Some(callee) = call.node("callee").filter(|callee| callee.is("MemberExpression")) else {
         return Vec::new();
     };
-    let matcher = name(callee.node("property")).unwrap_or_default();
+    let matcher = name_of(callee.node("property")).unwrap_or_default();
     let Some(subject) = expect_subject(callee.node("object")) else {
         return Vec::new();
     };
@@ -120,9 +117,9 @@ fn assert_bound(call: Node) -> Vec<Bound> {
         return Vec::new();
     };
     let member = callee.is("MemberExpression");
-    let name_of_call = name(if member { callee.node("property") } else { Some(callee) });
+    let name_of_call = name_of(if member { callee.node("property") } else { Some(callee) });
     let owner = if member {
-        name(callee.node("object"))
+        name_of(callee.node("object"))
     } else {
         Some(ASSERT.to_string())
     };

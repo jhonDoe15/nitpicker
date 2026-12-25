@@ -37,11 +37,10 @@ pub fn meaning(written: &str) -> String {
         .or_else(|| amount(&folded, &TIME))
         .or_else(|| amount(&folded, &SIZE))
         .or_else(|| iso_duration(&folded));
-    match value {
-        Some(value) => value.to_string(),
-        None => {
-            let words = folded.split(',').map(|item| item.trim().replace(['-', '_'], ""));
-            words.collect::<Vec<_>>().join(",")
-        }
+    if let Some(value) = value {
+        value.to_string()
+    } else {
+        let words = folded.split(',').map(|item| item.trim().replace(['-', '_'], ""));
+        words.collect::<Vec<_>>().join(",")
     }
 }

@@ -276,24 +276,23 @@ impl Pairs<'_, '_> {
     pub fn replacement(&self, left: Id, right: Id) -> Option<Option<Found>> {
         let is_quantifier = |id: Id| self.node(id).kind == Kind::Quantifier;
         let keep = |found: Option<Found>| found.filter(|found| !self.ignored(left, right, found));
-        if is_quantifier(left) && is_quantifier(right) {
-            if let Some(found) = keep(self.quantifiers(left, right)?) {
-                return Some(Some(found));
-            }
+        if is_quantifier(left)
+            && is_quantifier(right)
+            && let Some(found) = keep(self.quantifiers(left, right)?)
+        {
+            return Some(Some(found));
         }
-        if is_quantifier(left) {
-            if let Some(repeated) = self.repeated(right) {
-                if let Some(found) = keep(self.with_repeated(left, repeated, true)?) {
-                    return Some(Some(found));
-                }
-            }
+        if is_quantifier(left)
+            && let Some(repeated) = self.repeated(right)
+            && let Some(found) = keep(self.with_repeated(left, repeated, true)?)
+        {
+            return Some(Some(found));
         }
-        if is_quantifier(right) {
-            if let Some(repeated) = self.repeated(left) {
-                if let Some(found) = keep(self.with_repeated(right, repeated, false)?) {
-                    return Some(Some(found));
-                }
-            }
+        if is_quantifier(right)
+            && let Some(repeated) = self.repeated(left)
+            && let Some(found) = keep(self.with_repeated(right, repeated, false)?)
+        {
+            return Some(Some(found));
         }
         for (dominate, other, at_start) in [(left, right, true), (right, left, false)] {
             if !is_quantifier(dominate) || self.node(dominate).max.is_finite() {

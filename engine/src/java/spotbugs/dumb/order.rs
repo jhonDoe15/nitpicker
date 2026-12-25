@@ -17,7 +17,7 @@ pub fn in_bytecode_order(methods: &mut [Compiled]) {
 /// The same nodes, each subtree walked in emit order. A node whose parent is not listed starts a subtree, which
 /// keeps the initializers javac puts before the body of a constructor in front.
 fn reordered(nodes: Vec<Node>) -> Vec<Node> {
-    let listed: HashSet<usize> = nodes.iter().map(|node| node.id()).collect();
+    let listed: HashSet<usize> = nodes.iter().map(Node::id).collect();
     let mut out = Vec::with_capacity(nodes.len());
     for node in &nodes {
         if !crate::engine::source::parent(*node).is_some_and(|parent| listed.contains(&parent.id())) {

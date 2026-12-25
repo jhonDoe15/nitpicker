@@ -1,5 +1,7 @@
 //! `utc-date-texts.mts`: the UTC calendar date of the current instant, cut out of `toISOString()`.
 use crate::typescript::rules::fan_out::resolve::Env;
+use crate::typescript::rules::runtime::memo::keyed::makers::static_method;
+use crate::typescript::rules::support::nodes::literal_value;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -8,16 +10,8 @@ const DATE_LENGTH: f64 = 10.0;
 
 /// The name and receiver of a call of a plain method.
 fn method_call(node: Node) -> Option<(String, Node, Node)> {
-    let callee = node
-        .node("callee")
-        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression") && !callee.flag("computed"))?;
-    let property = callee.node("property").filter(|property| property.is("Identifier"))?;
-    Some((property.name()?.into_owned(), node, callee.node("object")?))
-}
-
-fn literal_value(node: Option<Node>) -> Value {
-    node.filter(|node| node.is("Literal"))
-        .map_or(Value::Null, |node| node.get("value"))
+    let (method, object) = static_method(node)?;
+    Some((method, node, object))
 }
 
 fn is_date_now_call(node: Option<Node>) -> bool {

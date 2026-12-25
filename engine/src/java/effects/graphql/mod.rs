@@ -121,7 +121,7 @@ pub fn run(program: &Program, summaries: &Summaries, list_types: Option<&HashSet
         walker.walk(&entry, Ctx::NONE, &mut first);
         let Some((call, kinds)) = first.hit else { continue };
         let kind = if kinds.contains(DATABASE) { DATABASE } else { REMOTE };
-        let path: Vec<String> = kinds.get(kind).map(|path| path.to_vec()).unwrap_or_default();
+        let path: Vec<String> = kinds.get(kind).map_or_default(|path| path.to_vec());
         let detail = format!("{}|{}", entry.name, path.join(">"));
         let framework = if spring.is_some() { "spring" } else { "dgs" };
         let extra = vec![

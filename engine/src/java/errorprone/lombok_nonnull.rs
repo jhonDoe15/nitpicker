@@ -28,7 +28,7 @@ fn method_of(parameter: Node) -> Option<Node> {
     parent(list).filter(|method| METHODS.contains(&method.kind()))
 }
 
-pub fn placement<'t>(annotation: Node<'t>) -> Placement<'t> {
+pub fn placement(annotation: Node<'_>) -> Placement<'_> {
     let Some(holder) = parent(annotation) else {
         return Placement::Nothing;
     };
@@ -61,25 +61,16 @@ pub fn placement<'t>(annotation: Node<'t>) -> Placement<'t> {
 
 /// Whether a record writes its canonical constructor: a compact one, or one with a parameter per component.
 pub(super) fn writes_canonical(record: Node) -> bool {
-    let components = record
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+    let components = record.child_by_field_name("parameters").map_or_default(named_children);
     let components = components
         .iter()
         .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
         .count();
-    let body = record
-        .child_by_field_name("body")
-        .map(named_children)
-        .unwrap_or_default();
+    let body = record.child_by_field_name("body").map_or_default(named_children);
     body.iter().any(|member| match member.kind() {
         "compact_constructor_declaration" => true,
         "constructor_declaration" => {
-            let list = member
-                .child_by_field_name("parameters")
-                .map(named_children)
-                .unwrap_or_default();
+            let list = member.child_by_field_name("parameters").map_or_default(named_children);
             list.iter()
                 .filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"))
                 .count()
@@ -211,10 +202,7 @@ pub fn guarded_parameters<'t>(context: &Context, method: Node<'t>) -> Vec<Node<'
     let Some(body) = method.child_by_field_name("body") else {
         return Vec::new();
     };
-    let list = method
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default();
+    let list = method.child_by_field_name("parameters").map_or_default(named_children);
     let annotated = list
         .into_iter()
         .filter(|parameter| super::lombok_rewrites::non_null(context, *parameter));

@@ -63,9 +63,12 @@ struct Seen {
 
 fn message(harm: &Harm, drop: &Drop, file: &str, line: impl Fn(u32) -> usize) -> String {
     let read = &drop.read.shown;
-    let place = |start: u32| match drop.file == file {
-        true => format!("line {}", line(start)),
-        false => format!("line {} of `{file}`", line(start)),
+    let place = |start: u32| {
+        if drop.file == file {
+            format!("line {}", line(start))
+        } else {
+            format!("line {} of `{file}`", line(start))
+        }
     };
     let start = format!("When `{read}` fails, this default reads as \"nothing found\"");
     let rest = match harm {

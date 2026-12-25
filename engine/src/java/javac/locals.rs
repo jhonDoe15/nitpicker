@@ -56,7 +56,7 @@ impl<'t> Scopes<'t> {
                 "type_pattern" | "record_pattern_component" => children(node)
                     .into_iter()
                     .filter(|part| part.kind() == "identifier")
-                    .last(),
+                    .next_back(),
                 "local_variable_declaration" => {
                     for declarator in declarators(node) {
                         if let Some(name) = declarator.child_by_field_name("name") {

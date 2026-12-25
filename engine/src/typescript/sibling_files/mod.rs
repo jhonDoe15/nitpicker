@@ -6,7 +6,7 @@
 //! The answer is `{files}`, or `{handBack}` with the reason when only Node can decide; Node then picks them itself.
 mod reach;
 mod scans;
-mod text;
+pub(crate) mod text;
 mod walk;
 
 use reach::{Package, Resolution};

@@ -139,7 +139,7 @@ fn place_reads(
     let holds = |property: &str| table.child(parent, property) == Some(object);
     match table.kind(parent) {
         K::PROPERTY_ACCESS_EXPRESSION if holds("expression") => {
-            reads.add(table.child(parent, "name").map(|name| text(table, name)))
+            reads.add(table.child(parent, "name").map(|name| text(table, name)));
         }
         K::ELEMENT_ACCESS_EXPRESSION if holds("expression") => {
             let key = table

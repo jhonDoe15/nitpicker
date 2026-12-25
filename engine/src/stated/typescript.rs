@@ -107,34 +107,35 @@ impl<'a> Visit<'a> for Reader<'_, 'a, '_> {
                         if named.import_kind == ImportOrExportKind::Type)
                 })
         });
-        if import.import_kind == ImportOrExportKind::Value && !only_types {
-            if let Some(module) = import.source.value.as_str() {
-                self.library(module.to_string(), import.span.start);
-            }
+        if import.import_kind == ImportOrExportKind::Value
+            && !only_types
+            && let Some(module) = import.source.value.as_str()
+        {
+            self.library(module.to_string(), import.span.start);
         }
     }
 
     fn visit_export_from_declaration(&mut self, export: &ExportFromDeclaration<'a>) {
-        if export.export_kind == ImportOrExportKind::Value {
-            if let Some(module) = export.source.value.as_str() {
-                self.library(module.to_string(), export.span.start);
-            }
+        if export.export_kind == ImportOrExportKind::Value
+            && let Some(module) = export.source.value.as_str()
+        {
+            self.library(module.to_string(), export.span.start);
         }
     }
 
     fn visit_export_all_declaration(&mut self, export: &ExportAllDeclaration<'a>) {
-        if export.export_kind == ImportOrExportKind::Value {
-            if let Some(module) = export.source.value.as_str() {
-                self.library(module.to_string(), export.span.start);
-            }
+        if export.export_kind == ImportOrExportKind::Value
+            && let Some(module) = export.source.value.as_str()
+        {
+            self.library(module.to_string(), export.span.start);
         }
     }
 
     fn visit_ts_import_equals_declaration(&mut self, import: &TSImportEqualsDeclaration<'a>) {
-        if let TSModuleReference::ExternalModuleReference(external) = &import.module_reference {
-            if let Some(module) = external.expression.value.as_str() {
-                self.library(module.to_string(), import.span.start);
-            }
+        if let TSModuleReference::ExternalModuleReference(external) = &import.module_reference
+            && let Some(module) = external.expression.value.as_str()
+        {
+            self.library(module.to_string(), import.span.start);
         }
     }
 
@@ -146,10 +147,10 @@ impl<'a> Visit<'a> for Reader<'_, 'a, '_> {
     }
 
     fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
-        if named(&call.callee, "require") {
-            if let Some(module) = call.arguments.first().and_then(Argument::as_expression).and_then(text) {
-                self.library(module, call.span.start);
-            }
+        if named(&call.callee, "require")
+            && let Some(module) = call.arguments.first().and_then(Argument::as_expression).and_then(text)
+        {
+            self.library(module, call.span.start);
         }
         walk::walk_call_expression(self, call);
     }

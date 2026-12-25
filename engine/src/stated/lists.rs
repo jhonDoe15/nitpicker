@@ -1,25 +1,11 @@
 use super::facts::{Family, Listed, Stated};
 use crate::engine::finding::Finding;
+pub use crate::engine::nodes::paths::joined;
 use std::collections::BTreeMap;
 
 pub const RULE: &str = "restated-list";
 
 const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
-
-pub fn joined(from: &str, specifier: &str) -> Option<String> {
-    let mut parts: Vec<&str> = from.split('/').collect();
-    parts.pop();
-    for part in specifier.split('/') {
-        match part {
-            "." | "" => {}
-            ".." => {
-                parts.pop()?;
-            }
-            name => parts.push(name),
-        }
-    }
-    Some(parts.join("/"))
-}
 
 pub fn stem(file: &str) -> &str {
     file.rsplit_once('.')

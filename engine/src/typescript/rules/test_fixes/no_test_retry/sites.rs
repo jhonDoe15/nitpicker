@@ -7,6 +7,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, root_name};
 use crate::typescript::rules::test_quality::test_calls::chain_of;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const MOCHA_REGISTRATIONS: [&str; 16] = [
@@ -48,7 +49,7 @@ fn member_path(callee: Node, bindings: &ModuleBindings) -> String {
     let Some(root) = links.last().filter(|root| root.is("Identifier")) else {
         return String::new();
     };
-    let mut parts: Vec<String> = canonical(bindings, root.name().map(|name| name.into_owned()))
+    let mut parts: Vec<String> = canonical(bindings, root.name().map(Cow::into_owned))
         .into_iter()
         .collect();
     parts.extend(

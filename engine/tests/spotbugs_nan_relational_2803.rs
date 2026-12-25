@@ -37,7 +37,7 @@ fn nan_rows(source: &str) -> BTreeSet<(u64, String, u64)> {
 
 #[test]
 fn relational_comparison_with_nan_is_a_doomed_test() {
-    let src = r#"package p;
+    let src = r"package p;
 class Case implements java.util.Comparator<double[]> {
     public int compare(double[] x, double[] y) {
         double a = x[0];
@@ -47,7 +47,7 @@ class Case implements java.util.Comparator<double[]> {
     }
     boolean plain(double a, double b) { return a < b; }
 }
-"#;
+";
     let expected: BTreeSet<_> = [(
         5,
         "Doomed test for equality to NaN in p.Case.compare(double[], double[])".to_string(),

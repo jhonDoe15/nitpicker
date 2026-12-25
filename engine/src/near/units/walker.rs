@@ -167,8 +167,7 @@ impl Walker<'_> {
             Part::Each(field) => {
                 return node
                     .child_by_field_name(field)
-                    .map(|list| self.kids(list).into_iter().map(|kid| self.expression(kid)).collect())
-                    .unwrap_or_default();
+                    .map_or_default(|list| self.kids(list).into_iter().map(|kid| self.expression(kid)).collect());
             }
         }]
     }

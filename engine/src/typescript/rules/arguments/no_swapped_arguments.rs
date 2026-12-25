@@ -7,6 +7,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::parse_handle;
 use crate::typescript::types::tables::kind;
+use std::borrow::Cow;
 
 const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 const COMPARING: [&str; 8] = ["===", "!==", "==", "!=", "<", "<=", ">", ">="];
@@ -20,7 +21,7 @@ fn message(passed: &str, slot: &str, other: &str, other_slot: &str) -> String {
 
 fn argument_name(node: Node) -> Option<String> {
     if node.is("Identifier") {
-        return node.name().map(|name| name.into_owned());
+        return node.name().map(Cow::into_owned);
     }
     let object = node.node("object")?;
     let property = node.node("property")?;
@@ -28,7 +29,7 @@ fn argument_name(node: Node) -> Option<String> {
         && !node.flag("computed")
         && object.is("ThisExpression")
         && property.is("Identifier");
-    plain.then(|| property.name().map(|name| name.into_owned())).flatten()
+    plain.then(|| property.name().map(Cow::into_owned)).flatten()
 }
 
 fn given_names(call: Node) -> Vec<Option<String>> {
@@ -114,12 +115,7 @@ fn check_call(types: &mut Types, scopes: &Scopes, call: Node, file: &str) -> Vec
     };
     let recursive = is_recursive(types, call, &declaration, file);
     let text = |names: &[Option<String>], at: usize| names.get(at).cloned().flatten().unwrap_or_default();
-    let slot = |at: usize| {
-        parameters
-            .get(at)
-            .map(|parameter| parameter.0.clone())
-            .unwrap_or_default()
-    };
+    let slot = |at: usize| parameters.get(at).map_or_default(|parameter| parameter.0.clone());
     find_swaps(&parameters, &given, recursive)
         .into_iter()
         .filter(|swap| !is_asked_both_ways(scopes, call, &given, *swap))

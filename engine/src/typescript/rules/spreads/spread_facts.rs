@@ -5,6 +5,7 @@ use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::types::tables::type_flags;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -32,9 +33,9 @@ pub fn key_name(property: Node) -> Option<String> {
     }
     let key = property.node("key")?;
     if key.is("Literal") {
-        return key.text("value").map(|value| value.into_owned());
+        return key.text("value").map(Cow::into_owned);
     }
-    key.name().map(|name| name.into_owned())
+    key.name().map(Cow::into_owned)
 }
 
 pub fn is_text_or_number(node: Node) -> bool {

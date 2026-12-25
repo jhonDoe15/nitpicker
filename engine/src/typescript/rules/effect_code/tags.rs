@@ -61,7 +61,7 @@ fn catch_handler_of(check: Node) -> Option<Node> {
         })
 }
 
-fn checks<'s>(program: Node<'s>) -> impl Iterator<Item = Node<'s>> {
+fn checks(program: Node<'_>) -> impl Iterator<Item = Node<'_>> {
     program.subtree().filter(|node| is_tag_check(*node))
 }
 

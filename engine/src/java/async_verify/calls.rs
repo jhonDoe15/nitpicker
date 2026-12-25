@@ -261,7 +261,7 @@ fn read(main: &Main, file: &SourceFile, sites: &mut Sites) {
                     return;
                 };
                 let object = node.field("object");
-                let lambda = std::iter::successors(node.up(), |outer| outer.up())
+                let lambda = std::iter::successors(node.up(), crate::engine::source::Up::up)
                     .any(|outer| outer.kind() == "lambda_expression" && handed_over(&resolver, outer));
                 let proxied = !main.async_names.contains(name) || through_field(file, object);
                 let apart = !inline && runs_apart(&resolver, node, main) && (lambda || proxied);

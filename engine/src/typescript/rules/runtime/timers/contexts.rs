@@ -118,8 +118,7 @@ fn setter_of(node: Node) -> Option<String> {
 pub fn state_setters(component: Node) -> Vec<String> {
     component
         .node("body")
-        .map(all_nodes)
-        .unwrap_or_default()
+        .map_or_default(all_nodes)
         .into_iter()
         .filter_map(setter_of)
         .collect()

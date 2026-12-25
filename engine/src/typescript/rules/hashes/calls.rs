@@ -3,7 +3,7 @@
 use super::sources::{is_hmac_call, is_hmac_options, is_weak};
 use crate::typescript::rules::module_values::{Bindings, imported_function};
 use crate::typescript::rules::security_values::leaves::leaf_values;
-use crate::typescript::rules::security_values::{member_name, property_named, static_key, unwrapped};
+use crate::typescript::rules::security_values::{last_name, member_name, property_named, static_key, unwrapped};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
@@ -62,18 +62,6 @@ pub fn weak_leaves<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Vec<N
         .into_iter()
         .filter(|leaf| string_value(Some(*leaf)).is_some_and(|text| is_weak(&text)))
         .collect()
-}
-
-fn name_of(callee: Node) -> Option<String> {
-    let target = unwrapped(callee);
-    if target.is("Identifier") {
-        return target.name().map(|name| name.into_owned());
-    }
-    if target.is("MemberExpression") {
-        member_name(target)
-    } else {
-        None
-    }
 }
 
 fn is_subtle(callee: Node) -> bool {
@@ -152,7 +140,7 @@ impl<'s> Scope<'_, '_, 's> {
         let callee = call.node("callee")?;
         let direct = imported_function(self.scopes, callee, &self.crypto);
         let crypto_js = imported_function(self.scopes, callee, &self.crypto_js);
-        let name = name_of(callee);
+        let name = last_name(callee);
         if let Some(crypto_js) = crypto_js.filter(|name| CRYPTO_JS_WEAK.contains(&name.as_str())) {
             return Some(Finding {
                 hmac: crypto_js.starts_with("Hmac"),

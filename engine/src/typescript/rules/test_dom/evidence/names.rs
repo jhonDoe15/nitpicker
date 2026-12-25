@@ -1,5 +1,6 @@
 //! The names a file declares, where an identifier is only a name, and the globals only a page has.
 use crate::typescript::rules::support::view::{Node, View};
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -20,7 +21,7 @@ pub fn is_stubbable(name: &str) -> bool {
 
 fn add_binding(pattern: Node, names: &mut HashSet<String>) {
     match pattern.kind() {
-        "Identifier" => names.extend(pattern.name().map(|name| name.into_owned())),
+        "Identifier" => names.extend(pattern.name().map(Cow::into_owned)),
         "AssignmentPattern" => pattern
             .node("left")
             .into_iter()

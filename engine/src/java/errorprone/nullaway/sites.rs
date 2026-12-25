@@ -83,8 +83,7 @@ impl<'t> Flow<'_, 't> {
             if let (None, Some(object)) = (&resolved, node.child_by_field_name("object")) {
                 let name = node
                     .child_by_field_name("name")
-                    .map(|name| self.context.text(name))
-                    .unwrap_or_default();
+                    .map_or_default(|name| self.context.text(name));
                 let owner = resolver.type_of(object);
                 let known = owner.as_ref().map(|owner| {
                     resolver
@@ -358,10 +357,7 @@ impl<'t> Flow<'_, 't> {
         else {
             return;
         };
-        let labels = switch
-            .child_by_field_name("body")
-            .map(named_children)
-            .unwrap_or_default();
+        let labels = switch.child_by_field_name("body").map_or_default(named_children);
         let null_case = labels
             .into_iter()
             .flat_map(|case| children(case))
@@ -392,11 +388,10 @@ impl<'t> Flow<'_, 't> {
                 if let Some(value) = node
                     .child_by_field_name("value")
                     .filter(|value| self.may_be_null(*value))
+                    && reported.insert((node.id(), LOOPED))
                 {
-                    if reported.insert((node.id(), LOOPED)) {
-                        let message = format!("enhanced-for expression '{}' is @Nullable", self.context.text(value));
-                        self.context.report("NullAway", value, position(value), &message);
-                    }
+                    let message = format!("enhanced-for expression '{}' is @Nullable", self.context.text(value));
+                    self.context.report("NullAway", value, position(value), &message);
                 }
             }
             "parenthesized_expression" => self.selected(node, reported),

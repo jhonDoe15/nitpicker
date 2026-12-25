@@ -242,7 +242,7 @@ fn only_on_server(module: &Module, above: AstKind, span: Span) -> bool {
         AstKind::IfStatement(branch) => branches(
             &branch.test,
             branch.consequent.span(),
-            branch.alternate.as_ref().map(|other| other.span()),
+            branch.alternate.as_ref().map(oxc_span::GetSpan::span),
         ),
         AstKind::ConditionalExpression(choice) => {
             branches(&choice.test, choice.consequent.span(), Some(choice.alternate.span()))

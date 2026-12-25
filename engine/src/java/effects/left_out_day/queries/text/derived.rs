@@ -66,7 +66,7 @@ pub fn parts(name: &str, open_between: bool) -> Vec<Vec<Part<'_>>> {
                     property,
                     bound,
                     position,
-                })
+                });
             };
             if let Some((property, _)) = without(part, &["Between"]) {
                 if !property.ends_with("Not") {

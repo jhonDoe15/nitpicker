@@ -1,6 +1,7 @@
 use super::Lower;
 use crate::context::state::facts::{How, Origin, Value};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const COMPARISONS: &[&str] = &["==", "!=", "===", "!==", "<", ">", "<=", ">="];
 
@@ -12,9 +13,9 @@ pub(super) fn member_name(node: Node) -> Option<String> {
     let property = node.node("property").filter(|_| node.is("MemberExpression"))?;
     if node.flag("computed") {
         let text = property.text("value").filter(|_| property.is("Literal"));
-        return text.map(|text| text.into_owned());
+        return text.map(Cow::into_owned);
     }
-    property.text("name").map(|name| name.into_owned())
+    property.text("name").map(Cow::into_owned)
 }
 
 impl Lower<'_> {
@@ -63,8 +64,7 @@ impl Lower<'_> {
         let name = callee
             .and_then(|it| it.node("property").or(Some(it)))
             .and_then(|it| it.text("name"))
-            .map(|it| it.into_owned())
-            .unwrap_or_default();
+            .map_or_default(Cow::into_owned);
         let arguments = node.nodes("arguments");
         let copy = match (object, arguments.as_slice()) {
             (Some(object), []) if name == "slice" => self.derived(object, How::Copy),

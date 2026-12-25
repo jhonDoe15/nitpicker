@@ -183,7 +183,7 @@ impl<'n, 'b> Flow<'n, 'b> {
                         walk.divided = before;
                     }
                     BinaryOperator::Addition | BinaryOperator::Subtraction | BinaryOperator::Multiplication => {
-                        self.up(walk, above_id)
+                        self.up(walk, above_id);
                     }
                     BinaryOperator::BitwiseOR | BinaryOperator::ShiftRight if is_left && is_zero(other) => {
                         self.cut(walk, above_id, Way::Down, above.span(), here);

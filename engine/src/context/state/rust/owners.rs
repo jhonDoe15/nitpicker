@@ -49,7 +49,7 @@ fn fields(item: Node) -> Vec<Node> {
     let body = item
         .child_by_field_name("body")
         .filter(|body| body.kind() == "field_declaration_list");
-    let listed = body.map(children).unwrap_or_default();
+    let listed = body.map_or_default(children);
     listed
         .into_iter()
         .filter(|it| it.kind() == "field_declaration")
@@ -326,11 +326,7 @@ impl Lower<'_> {
         self.method = name.clone();
         let mut receiver = false;
         let mut parameters = 0;
-        for parameter in function
-            .child_by_field_name("parameters")
-            .map(children)
-            .unwrap_or_default()
-        {
+        for parameter in function.child_by_field_name("parameters").map_or_default(children) {
             receiver |= parameter.kind() == "self_parameter";
             if parameter.kind() == "parameter" {
                 parameters += 1;

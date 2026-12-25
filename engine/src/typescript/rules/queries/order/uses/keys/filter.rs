@@ -223,7 +223,7 @@ impl<'s> Tables<'_, '_, 's> {
 
     fn reading(&self, node: Node<'s>) -> Reading<'s> {
         if let Some(argument) = node.node("argument").filter(|_| node.is("SpreadElement")) {
-            return of_parts(chosen(self, argument).map(listed).unwrap_or_default());
+            return of_parts(chosen(self, argument).map_or_default(listed));
         }
         let Some(target) = chosen(self, node) else {
             return of_parts(Vec::new());

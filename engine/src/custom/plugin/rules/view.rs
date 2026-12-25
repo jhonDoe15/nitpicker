@@ -10,10 +10,7 @@ fn line_of(tree: &dyn Tree, lines: &Lines, node: u32, depth: usize) -> Option<(S
         lines,
         captures: &[],
     };
-    let field = tree
-        .field_of(node)?
-        .map(|field| format!("{field}: "))
-        .unwrap_or_default();
+    let field = tree.field_of(node)?.map_or_default(|field| format!("{field}: "));
     let span = offered.span(node)?;
     let mut line = format!(
         "{}{field}{} #{node} {}:{}-{}:{}",

@@ -23,6 +23,7 @@ use keys::Key;
 use members::{Member, Members};
 use oxc_semantic::SymbolId;
 use receivers::{Receivers, annotation_of};
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 pub const RULE: &str = "@typescript-eslint/no-unused-private-class-members";
@@ -87,7 +88,7 @@ impl<'r, 'a, 'v> Walk<'r, 'a, 'v> {
     }
 
     fn class_scope(&mut self, node: Node<'v>, upper: At) -> At {
-        let name = node.node("id").and_then(|id| id.name()).map(|name| name.into_owned());
+        let name = node.node("id").and_then(|id| id.name()).map(Cow::into_owned);
         self.classes.push(Class {
             name,
             members: Members::of(node),

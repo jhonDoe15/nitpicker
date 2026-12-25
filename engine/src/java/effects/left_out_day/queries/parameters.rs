@@ -22,7 +22,7 @@ impl Queries<'_> {
             .position(|kind| *kind == "[Ljava/lang/Object;");
         let origins = Origins::new(flow);
         let made = |value| origins.identity(value).terminals.items().to_vec();
-        let array = place.map(|place| made(flow.argument(call, place))).unwrap_or_default();
+        let array = place.map_or_default(|place| made(flow.argument(call, place)));
         let [array] = array[..] else { return Vec::new() };
         if !flow.is(array as usize, ANEWARRAY) {
             return Vec::new();

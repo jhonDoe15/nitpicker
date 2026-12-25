@@ -50,7 +50,7 @@ fn started(context: &Context, own: &str, call: Node) -> Option<String> {
         return None;
     }
     let found = context.resolver.resolve_call(call)?;
-    if found.method.is_static || !found.method.parameters.is_empty() {
+    if !found.method.takes_only_receiver() {
         return None;
     }
     let owner = written_owner(context, own, call)?;
@@ -139,7 +139,7 @@ fn returns_next(context: &Context, statement: Node, body: Node) -> bool {
                         named_children(block)
                             .into_iter()
                             .filter(|part| part.kind() == "switch_block_statement_group")
-                            .last()
+                            .next_back()
                     }) == Some(up);
                     let defaulted = block.is_some_and(|block| {
                         named_children(block)

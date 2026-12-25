@@ -10,8 +10,7 @@ const ASSERTS: [&str; 3] = ["org.junit.Assert", "junit.framework.Assert", "junit
 
 pub(super) fn called(context: &Context, node: Node) -> String {
     node.child_by_field_name("name")
-        .map(|name| context.text(name).to_string())
-        .unwrap_or_default()
+        .map_or_default(|name| context.text(name).to_string())
 }
 
 pub(super) fn on_asserts(context: &Context, call: Node, name: &str) -> bool {
@@ -77,11 +76,11 @@ pub(super) fn int_value(context: &Context, node: Node) -> Option<i64> {
     }
     let lower = text.to_lowercase();
     let value = if let Some(hex) = lower.strip_prefix("0x") {
-        u32::from_str_radix(hex, 16).ok()? as i32 as i64
+        i64::from(u32::from_str_radix(hex, 16).ok()? as i32)
     } else if let Some(binary) = lower.strip_prefix("0b") {
-        u32::from_str_radix(binary, 2).ok()? as i32 as i64
+        i64::from(u32::from_str_radix(binary, 2).ok()? as i32)
     } else if lower.len() > 1 && lower.starts_with('0') {
-        u32::from_str_radix(&lower[1..], 8).ok()? as i32 as i64
+        i64::from(u32::from_str_radix(&lower[1..], 8).ok()? as i32)
     } else {
         lower.parse::<i64>().ok()?
     };
@@ -95,12 +94,12 @@ pub(super) fn unequal(context: &Context, call: Node) -> bool {
     }
     let mut seen: Vec<i64> = Vec::new();
     for argument in super::positions::arguments(call) {
-        if let Some(value) = int_value(context, argument) {
-            if !seen.contains(&value) {
-                seen.push(value);
-                if seen.len() > 1 {
-                    return true;
-                }
+        if let Some(value) = int_value(context, argument)
+            && !seen.contains(&value)
+        {
+            seen.push(value);
+            if seen.len() > 1 {
+                return true;
             }
         }
     }
@@ -254,10 +253,10 @@ pub(super) fn instance_field(context: &Context, node: Node) -> Option<bool> {
 /// Error Prone's `isInstanceField() || isVariable()`: `isVariable` takes local variables and parameters, not catch
 /// parameters, resources or pattern variables.
 pub(super) fn field_or_variable(context: &Context, node: Node) -> Option<bool> {
-    if node.kind() == "identifier" {
-        if let Some((Binding::Local(_), origin)) = context.resolver.binding_from(node, context.text(node)) {
-            return Some(origin == "local");
-        }
+    if node.kind() == "identifier"
+        && let Some((Binding::Local(_), origin)) = context.resolver.binding_from(node, context.text(node))
+    {
+        return Some(origin == "local");
     }
     instance_field(context, node)
 }

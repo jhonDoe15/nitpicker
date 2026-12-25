@@ -6,6 +6,7 @@ use super::Lint;
 use crate::engine::source::{children, named_children};
 use crate::java::errorprone::nodes::class_position;
 use crate::java::fields::Fields;
+use crate::java::javac::lint::unchecked::casts::line_of;
 use crate::java::types::deprecation::{annotated, tagged};
 use crate::java::types::model::Type;
 use crate::java::types::project::jdk_major;
@@ -95,10 +96,7 @@ fn position_line(declaration: Node) -> usize {
             .child_by_field_name("name")
             .map_or(declaration.start_byte(), |name| name.start_byte())
     };
-    declaration
-        .descendant_for_byte_range(at, at)
-        .map_or(declaration.start_position().row, |found| found.start_position().row)
-        + 1
+    line_of(declaration, at)
 }
 
 fn dep_ann(lint: &Lint, node: Node) {

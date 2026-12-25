@@ -3,7 +3,7 @@
 use super::values::{is_url_constructor, quasi_text, source, string_value};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::{defs, is_function_node, resolve_constant};
-use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, name_of, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_runtime::production_runtime::first_token;
@@ -25,13 +25,9 @@ static ABSOLUTE_CHECK: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"\^https\?|startsWith\(['"]https?|isAbsolute|canParse|URL\.parse"#).expect("pattern")
 });
 
-fn name(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
-}
-
 fn is_location_key(node: Node) -> bool {
     string_value(Some(node))
-        .or_else(|| name(Some(node)))
+        .or_else(|| name_of(Some(node)))
         .is_some_and(|key| key.to_lowercase() == "location")
 }
 
@@ -39,7 +35,7 @@ fn is_headers_object(node: Node) -> bool {
     let value = unwrap(node, NULLISH_WRAPPERS);
     value.is("MemberExpression")
         && !value.flag("computed")
-        && name(value.node("property")).as_deref() == Some("headers")
+        && name_of(value.node("property")).as_deref() == Some("headers")
 }
 
 fn header_read(value: Node) -> bool {
@@ -50,7 +46,7 @@ fn header_read(value: Node) -> bool {
         && if value.flag("computed") {
             is_location_key(property)
         } else {
-            name(Some(property)).is_some_and(|key| key.to_lowercase() == "location")
+            name_of(Some(property)).is_some_and(|key| key.to_lowercase() == "location")
         }
 }
 
@@ -58,7 +54,7 @@ fn header_call(value: Node) -> bool {
     let Some(callee) = value.node("callee").filter(|callee| callee.is("MemberExpression")) else {
         return false;
     };
-    let method = name(callee.node("property")).unwrap_or_default();
+    let method = name_of(callee.node("property")).unwrap_or_default();
     let key = value.nodes("arguments").first().copied();
     (method == "get" || method == "getHeader")
         && key.is_some_and(is_location_key)
@@ -79,13 +75,13 @@ fn binding_step<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Step<'s> {
         return Step::Done(false);
     };
     if id.is("ObjectPattern") {
-        let own = name(Some(node));
+        let own = name_of(Some(node));
         let named = id.nodes("properties").into_iter().any(|property| {
             property.is("Property")
                 && property.node("key").is_some_and(is_location_key)
                 && property
                     .node("value")
-                    .is_some_and(|value| value.is("Identifier") && name(Some(value)) == own)
+                    .is_some_and(|value| value.is("Identifier") && name_of(Some(value)) == own)
         });
         return Step::Done(is_headers_object(init) && named);
     }
@@ -119,11 +115,11 @@ fn is_location_read(scopes: &Scopes, node: Node) -> bool {
 fn enclosing_function_name(node: Node) -> Option<String> {
     for ancestor in node.ancestors() {
         if ancestor.is("FunctionDeclaration") {
-            return name(ancestor.node("id"));
+            return name_of(ancestor.node("id"));
         }
         let declared = ancestor.parent().filter(|parent| parent.is("VariableDeclarator"));
         if (ancestor.is("ArrowFunctionExpression") || ancestor.is("FunctionExpression")) && declared.is_some() {
-            return declared.and_then(|parent| name(parent.node("id")));
+            return declared.and_then(|parent| name_of(parent.node("id")));
         }
     }
     None
@@ -134,7 +130,7 @@ fn is_request_call(node: Node) -> bool {
         return false;
     };
     if callee.is("Identifier") {
-        let called = name(Some(callee));
+        let called = name_of(Some(callee));
         return called
             .as_deref()
             .is_some_and(|called| REQUEST_FUNCTIONS.contains(&called))
@@ -142,8 +138,8 @@ fn is_request_call(node: Node) -> bool {
     }
     callee.is("MemberExpression")
         && !callee.flag("computed")
-        && REQUEST_METHODS.contains(&name(callee.node("property")).unwrap_or_default().as_str())
-        && REQUEST_OWNERS.contains(&name(callee.node("object")).unwrap_or_default().as_str())
+        && REQUEST_METHODS.contains(&name_of(callee.node("property")).unwrap_or_default().as_str())
+        && REQUEST_OWNERS.contains(&name_of(callee.node("object")).unwrap_or_default().as_str())
 }
 
 fn is_relative_text(scopes: &Scopes, node: Node) -> bool {
@@ -151,7 +147,7 @@ fn is_relative_text(scopes: &Scopes, node: Node) -> bool {
     if value.is("TemplateLiteral") {
         let first = value.nodes("expressions").first().copied();
         let pages = first.is_some_and(|first| {
-            first.is("MemberExpression") && name(first.node("object")).as_deref() == Some("pages")
+            first.is("MemberExpression") && name_of(first.node("object")).as_deref() == Some("pages")
         });
         return quasi_text(value, 0).starts_with('/') || (quasi_text(value, 0).is_empty() && pages);
     }
@@ -181,8 +177,8 @@ fn finding<'s>(scopes: &Scopes<'_, 's>, text: &str, node: Node<'s>) -> Option<&'
     let callee = node
         .node("callee")
         .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
-    let redirect = name(callee.node("property")).as_deref() == Some("redirect")
-        && REDIRECT_OWNERS.contains(&name(callee.node("object")).unwrap_or_default().as_str());
+    let redirect = name_of(callee.node("property")).as_deref() == Some("redirect")
+        && REDIRECT_OWNERS.contains(&name_of(callee.node("object")).unwrap_or_default().as_str());
     (redirect && is_relative_text(scopes, argument)).then_some(REDIRECT)
 }
 

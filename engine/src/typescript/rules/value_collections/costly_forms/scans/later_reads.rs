@@ -3,7 +3,7 @@ use super::super::runs::eslint_references;
 use crate::typescript::rules::repeated_work::first_def;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in, is_built_in_value};
 use crate::typescript::rules::security_values::variable_of;
-use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
+use crate::typescript::rules::support::nodes::{enclosing_function, fills, fills_any, is_function, whole_type_name};
 use crate::typescript::rules::support::scope::{Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -101,7 +101,7 @@ pub fn is_read_after_sort<'v>(scopes: &Scopes<'_, 'v>, receiver: Node<'v>, call:
         })
 }
 
-fn global_reference<'v>(identifier: Node<'v>) -> Reference<'v> {
+fn global_reference(identifier: Node<'_>) -> Reference<'_> {
     let parent = identifier.parent();
     let assigned = parent.filter(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(identifier));
     let updated = parent.is_some_and(|parent| parent.is("UpdateExpression"));
@@ -116,18 +116,9 @@ fn global_reference<'v>(identifier: Node<'v>) -> Reference<'v> {
 
 /// A name a type-only library variable answers: a type reference, `implements` or interface `extends`, not `typeof`.
 fn is_type_name(identifier: Node) -> bool {
-    let mut current = identifier;
-    while let Some(parent) = current
-        .parent()
-        .filter(|parent| parent.is("TSQualifiedName") && parent.node("left") == Some(current))
-    {
-        current = parent;
-    }
-    current.parent().is_some_and(|parent| match parent.kind() {
-        "TSTypeReference" => parent.node("typeName") == Some(current),
-        "TSClassImplements" | "TSInterfaceHeritage" => parent.node("expression") == Some(current),
-        _ => false,
-    })
+    let name = whole_type_name(identifier);
+    fills(name, "TSTypeReference", "typeName")
+        || fills_any(name, &["TSClassImplements", "TSInterfaceHeritage"], "expression")
 }
 
 fn is_global_read_after<'v>(scopes: &Scopes<'_, 'v>, receiver: Node<'v>, call: Node<'v>) -> bool {

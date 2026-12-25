@@ -4,7 +4,7 @@ use super::no_dual_write::Check;
 use super::sites::Site;
 use crate::typescript::rules::collections::loops::{Site as Loop, enclosing_loop};
 use crate::typescript::rules::effects::tags::has;
-use crate::typescript::rules::support::scope::DefKind;
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 
@@ -50,17 +50,16 @@ fn pattern_names<'v>(pattern: Node<'v>, found: &mut Vec<Node<'v>>) {
 }
 
 fn awaited(node: Option<Node>) -> Option<Node> {
-    node.map(|node| {
+    node.and_then(|node| {
         if node.is("AwaitExpression") {
             node.node("argument")
         } else {
             Some(node)
         }
     })
-    .unwrap_or(None)
 }
 
-impl<'a, 'v> Check<'a, 'v> {
+impl<'v> Check<'_, 'v> {
     fn variables_of(&self, patterns: impl Iterator<Item = Node<'v>>) -> Vec<SymbolId> {
         let mut identifiers = Vec::new();
         patterns.for_each(|pattern| pattern_names(pattern, &mut identifiers));
@@ -76,8 +75,7 @@ impl<'a, 'v> Check<'a, 'v> {
                 let declarators = lp
                     .node("left")
                     .filter(|left| left.is("VariableDeclaration"))
-                    .map(|left| left.nodes("declarations"))
-                    .unwrap_or_default();
+                    .map_or_default(|left| left.nodes("declarations"));
                 let variables =
                     self.variables_of(declarators.into_iter().filter_map(|declarator| declarator.node("id")));
                 Some(Element {
@@ -105,22 +103,13 @@ impl<'a, 'v> Check<'a, 'v> {
         }
     }
 
-    fn init_of(&self, variable: SymbolId) -> Option<Node<'v>> {
-        let definition = self.scopes.defs(variable).into_iter().next()?;
-        if definition.kind == DefKind::Variable {
-            definition.node.node("init")
-        } else {
-            None
-        }
-    }
-
     fn source_call(&self, iterable: Option<Node<'v>>) -> Option<Node<'v>> {
         let value = awaited(iterable)?;
         if !value.is("Identifier") {
             return Some(value);
         }
         let variable = self.scopes.variable_by_name(&value.name()?, value.start())?;
-        awaited(self.init_of(variable))
+        awaited(initializer_of(self.scopes, variable))
     }
 
     /// `isDatabaseRead`; `None` when the compiler refused.
@@ -164,7 +153,7 @@ impl<'a, 'v> Check<'a, 'v> {
         }
         let mut rows = Vec::new();
         for variable in variables {
-            if self.is_database_read(self.init_of(variable))? {
+            if self.is_database_read(initializer_of(self.scopes, variable))? {
                 rows.push(variable);
             }
         }
@@ -181,12 +170,21 @@ impl<'a, 'v> Check<'a, 'v> {
     pub fn is_relay_publish(&mut self, publish: &Site<'v>, writes: &[Site<'v>]) -> Option<bool> {
         let found = enclosing_loop(publish.call, self.types)?;
         let element = self.loop_element(found);
-        if let Some(element) = element {
-            if self.references(&element.variables, publish.call) && self.is_database_read(Some(element.iterable))? {
-                return Some(self.is_marked_after(&element.variables, element.scope, publish.call, writes));
-            }
+        if let Some(element) = element
+            && self.references(&element.variables, publish.call)
+            && self.is_database_read(Some(element.iterable))?
+        {
+            return Some(self.is_marked_after(&element.variables, element.scope, publish.call, writes));
         }
         let rows = self.read_rows(publish.call)?;
         Some(!rows.is_empty() && self.is_marked_after(&rows, self.program, publish.call, writes))
     }
+}
+
+/// The value a variable is declared with.
+pub fn initializer_of<'v>(scopes: &Scopes<'_, 'v>, variable: SymbolId) -> Option<Node<'v>> {
+    let definition = scopes.defs(variable).into_iter().next()?;
+    (definition.kind == DefKind::Variable)
+        .then(|| definition.node.node("init"))
+        .flatten()
 }

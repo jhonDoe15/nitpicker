@@ -182,14 +182,12 @@ fn function_of(context: &Context, node: Node) -> TreeNode {
         return at("function", node, vec![none(), parameters, block]);
     }
     let parameters = field(node, "parameters");
-    let list: Vec<Node> = parameters
-        .map(|list| {
-            code_children(list)
-                .into_iter()
-                .filter(|child| child.kind() != "receiver_parameter")
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+    let list: Vec<Node> = parameters.map_or_default(|list| {
+        code_children(list)
+            .into_iter()
+            .filter(|child| child.kind() != "receiver_parameter")
+            .collect::<Vec<_>>()
+    });
     let converted = list
         .into_iter()
         .map(|parameter| {

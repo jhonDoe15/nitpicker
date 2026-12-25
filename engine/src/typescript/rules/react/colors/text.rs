@@ -59,7 +59,7 @@ pub fn trimmed(text: Text) -> Text {
 pub fn same_folded(code: u32, expected: char) -> bool {
     let expected = u32::from(expected);
     code == expected
-        || (expected >= 0x61 && expected <= 0x7a && code == expected - 0x20)
+        || ((0x61..=0x7a).contains(&expected) && code == expected - 0x20)
         || (expected == 0x73 && code == 0x17f)
         || (expected == 0x6b && code == 0x212a)
 }

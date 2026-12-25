@@ -66,10 +66,7 @@ fn unwrap(node: Option<Node>) -> Option<Node> {
         current.kind(),
         "TSAsExpression" | "TSNonNullExpression" | "TSSatisfiesExpression"
     ) {
-        match current.node("expression") {
-            Some(inner) => current = inner,
-            None => return None,
-        }
+        current = current.node("expression")?;
     }
     Some(current)
 }

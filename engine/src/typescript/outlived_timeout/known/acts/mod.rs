@@ -88,7 +88,7 @@ impl<'w> World<'w> {
 
     /// The expression that makes a value on each run of a call: a value made before the loop is none.
     fn held(&self, key: At<'w>, call: At<'w>) -> Option<At<'w>> {
-        let made = match key.name().map(|name| name.declaration()) {
+        let made = match key.name().map(super::super::world::at::Name::declaration) {
             Some(declared) => match declared.kind() {
                 AstKind::VariableDeclarator(it) => it.init.as_ref().map(|init| declared.to(init))?,
                 _ => return None,

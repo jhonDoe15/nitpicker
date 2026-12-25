@@ -11,7 +11,7 @@ const LOOPS: [&str; 4] = [
     "enhanced_for_statement",
 ];
 
-fn label(context: &super::super::super::Context, jump: Node) -> Option<String> {
+pub fn label(context: &super::super::super::Context, jump: Node) -> Option<String> {
     named_children(jump)
         .into_iter()
         .find(|part| part.kind() == "identifier")
@@ -76,7 +76,7 @@ pub fn alive(context: &super::super::super::Context, node: Node) -> bool {
         "block" => named_children(node)
             .into_iter()
             .filter(|part| !part.kind().ends_with("comment"))
-            .last()
+            .next_back()
             .is_none_or(|last| alive(context, last)),
         "if_statement" => match (
             node.child_by_field_name("consequence"),

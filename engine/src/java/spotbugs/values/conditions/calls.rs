@@ -89,7 +89,7 @@ fn other_file_changes(
     }
     let method = (
         resolved.declaring.clone(),
-        resolved.method.name.to_string(),
+        resolved.method.name.clone(),
         resolved.method.parameters.len(),
         making,
     );
@@ -128,7 +128,7 @@ fn declared_changes(
         "method_declaration"
     };
     let body = class.child_by_field_name("body");
-    let declared = body.map(named_children).unwrap_or_default().into_iter().find(|member| {
+    let declared = body.map_or_default(named_children).into_iter().find(|member| {
         member.kind() == wanted
             && (making
                 || member

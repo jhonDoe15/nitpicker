@@ -107,7 +107,7 @@ impl<'b> Nodes<'b> {
         self.semantic
             .scoping()
             .get_resolved_references(symbol)
-            .map(|reference| reference.node_id())
+            .map(oxc_semantic::Reference::node_id)
     }
 
     /// The names a piece of code reads.

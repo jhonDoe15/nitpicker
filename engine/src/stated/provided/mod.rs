@@ -66,10 +66,10 @@ fn version(written: &str) -> Option<[u32; 3]> {
 fn declares(manifest: &Value, library: &Library) -> bool {
     let module = library.module.as_str();
     let optional = manifest["peerDependenciesMeta"][module]["optional"] == true;
-    let fields = DECLARED
+    let mut fields = DECLARED
         .iter()
         .filter(|field| !(optional && **field == "peerDependencies"));
-    let written = fields.filter_map(|field| manifest[*field][module].as_str()).next();
+    let written = fields.find_map(|field| manifest[*field][module].as_str());
     let since = library.since.as_deref().and_then(version);
     let recent = |written: &str| written.starts_with("catalog:") || version(written) >= since;
     written.is_some_and(recent)

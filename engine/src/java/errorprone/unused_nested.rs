@@ -40,8 +40,7 @@ fn read_by_spring(context: &Context, class: Node) -> bool {
 fn ignored(context: &Context, class: Node) -> bool {
     let name = class
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let suppressed = context
         .suppress_strings(class)
         .iter()
@@ -74,10 +73,10 @@ fn declared_names<'f>(context: &'f Context, classes: &[Node]) -> HashSet<&'f str
             names.insert(context.text(name));
         }
         walk(*class, |part| {
-            if MEMBERS.contains(&part.kind()) || TYPES.contains(&part.kind()) {
-                if let Some(name) = part.child_by_field_name("name") {
-                    names.insert(context.text(name));
-                }
+            if (MEMBERS.contains(&part.kind()) || TYPES.contains(&part.kind()))
+                && let Some(name) = part.child_by_field_name("name")
+            {
+                names.insert(context.text(name));
             }
         });
     }
@@ -128,11 +127,11 @@ fn scan_use(context: &Context, node: Node, names: &HashSet<&str>, used: &mut Has
             if up.is_some_and(|up| up.kind() == "field_access" && up.child_by_field_name("field") == Some(node)) {
                 return;
             }
-            if node.kind() == "identifier" {
-                if let Some(Binding::Field(_, declaring, _)) = context.resolver.binding(node, text) {
-                    mark(context, node, &declaring.name, used);
-                    return;
-                }
+            if node.kind() == "identifier"
+                && let Some(Binding::Field(_, declaring, _)) = context.resolver.binding(node, text)
+            {
+                mark(context, node, &declaring.name, used);
+                return;
             }
             if let Some(class) = context
                 .resolver
@@ -150,11 +149,11 @@ fn scan_use(context: &Context, node: Node, names: &HashSet<&str>, used: &mut Has
             if !last.is_some_and(|last| names.contains(context.text(last))) {
                 return;
             }
-            if node.kind() == "field_access" {
-                if let Some((declaring, _)) = super::lookup::field_of(context, node) {
-                    mark(context, node, &declaring.name, used);
-                    return;
-                }
+            if node.kind() == "field_access"
+                && let Some((declaring, _)) = super::lookup::field_of(context, node)
+            {
+                mark(context, node, &declaring.name, used);
+                return;
             }
             let written: String = context.text(node).split_whitespace().collect();
             if let Some(class) = context

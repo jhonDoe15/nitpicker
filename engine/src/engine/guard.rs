@@ -52,17 +52,17 @@ pub fn file<R>(pass: &str, file: &str, work: impl FnOnce() -> R) -> Result<R, St
     super::cancel::before_file();
     let started = Instant::now();
     let result = catch_unwind(AssertUnwindSafe(|| {
-        if test_panic().is_some_and(|marker| file.contains(marker)) {
-            panic!("test panic on {file}");
-        }
+        assert!(
+            !test_panic().is_some_and(|marker| file.contains(marker)),
+            "test panic on {file}"
+        );
         work()
     }))
     .map_err(|payload| {
         if super::stop::is_stop(payload.as_ref()) {
             std::panic::resume_unwind(payload)
-        } else {
-            reason(payload.as_ref())
         }
+        reason(payload.as_ref())
     });
     let took = started.elapsed();
     if SLOW.get().copied().flatten().is_some_and(|limit| took > limit) {
@@ -128,7 +128,7 @@ pub fn within_limit(tree: &tree_sitter::Tree) -> bool {
 pub(super) fn reason(payload: &(dyn std::any::Any + Send)) -> String {
     let message = payload
         .downcast_ref::<&str>()
-        .map(|text| text.to_string())
+        .map(ToString::to_string)
         .or_else(|| payload.downcast_ref::<String>().cloned())
         .unwrap_or_else(|| "no message".to_string());
     format!("the engine failed: {message}")

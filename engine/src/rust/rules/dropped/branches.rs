@@ -23,8 +23,7 @@ pub fn empty(view: &View, node: u32) -> bool {
 }
 
 fn compact(view: &View, node: Option<u32>) -> String {
-    node.map(|node| view.text(node).split_whitespace().collect())
-        .unwrap_or_default()
+    node.map_or_default(|node| view.text(node).split_whitespace().collect())
 }
 
 fn pattern_of(view: &View, holder: u32) -> String {

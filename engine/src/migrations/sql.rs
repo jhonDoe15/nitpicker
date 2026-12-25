@@ -98,7 +98,7 @@ impl Reader<'_> {
             match ahead.next() {
                 Some('$') => break,
                 Some(next) if next == '_' || next.is_alphabetic() || (tag.len() > 1 && next.is_numeric()) => {
-                    tag.push(next)
+                    tag.push(next);
                 }
                 _ => return None,
             }

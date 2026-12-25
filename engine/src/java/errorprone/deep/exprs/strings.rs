@@ -5,7 +5,7 @@ use super::operator;
 use crate::engine::source::parent;
 use tree_sitter::Node;
 
-pub fn is_plus<'t>(node: Node<'t>, text: &str) -> bool {
+pub fn is_plus(node: Node<'_>, text: &str) -> bool {
     node.kind() == "binary_expression" && operator(node).is_some_and(|found| &text[found.byte_range()] == "+")
 }
 
@@ -15,7 +15,7 @@ pub enum Operand<'t> {
     Tree(Node<'t>),
 }
 
-impl<'c, 't> Build<'c, 't> {
+impl<'t> Build<'_, 't> {
     /// The operands of the `+` chain a binary expression roots, after folding, when anything folds.
     pub fn folded(&self, node: Node<'t>) -> Option<Vec<Operand<'t>>> {
         let text = &self.context.file.text;

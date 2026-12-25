@@ -431,8 +431,8 @@ impl<'t, 'a> Reader<'t, 'a> {
                 }
                 _ => None,
             };
-            specs.push(match function {
-                Some(tag) => Spec {
+            specs.push(if let Some(tag) = function {
+                Spec {
                     name,
                     kind: "function",
                     tag,
@@ -440,21 +440,20 @@ impl<'t, 'a> Reader<'t, 'a> {
                     literal: false,
                     component: true,
                     top,
-                },
-                None => {
-                    let span = initializer.span();
-                    parts.typed.push((span.start, span.end));
-                    parts.untyped.push((span.start, span.end));
-                    let (literal, component) = (is_literal(initializer), is_component(initializer));
-                    Spec {
-                        name,
-                        kind: "const",
-                        tag: "const".to_string(),
-                        parts,
-                        literal,
-                        component,
-                        top,
-                    }
+                }
+            } else {
+                let span = initializer.span();
+                parts.typed.push((span.start, span.end));
+                parts.untyped.push((span.start, span.end));
+                let (literal, component) = (is_literal(initializer), is_component(initializer));
+                Spec {
+                    name,
+                    kind: "const",
+                    tag: "const".to_string(),
+                    parts,
+                    literal,
+                    component,
+                    top,
                 }
             });
         }
@@ -467,10 +466,10 @@ impl<'t, 'a> Reader<'t, 'a> {
         let mut specs = Vec::new();
         let mut overloads: HashMap<&str, Vec<&Function<'a>>> = HashMap::new();
         for top in tops {
-            if let Declared::Function(function) = &top.declared {
-                if let (None, Some(id)) = (&function.body, &function.id) {
-                    overloads.entry(id.name.as_str()).or_default().push(function);
-                }
+            if let Declared::Function(function) = &top.declared
+                && let (None, Some(id)) = (&function.body, &function.id)
+            {
+                overloads.entry(id.name.as_str()).or_default().push(function);
             }
         }
         for top in tops {

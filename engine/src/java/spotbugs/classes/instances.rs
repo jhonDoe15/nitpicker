@@ -158,7 +158,7 @@ impl<'t> Method<'t> {
                     if node.child_by_field_name("alternative").is_none()
                         && condition.is_some_and(|condition| self.compares(context, shape, field, condition, "!=")) =>
                 {
-                    std::iter::successors(node.next_named_sibling(), |next| next.next_named_sibling()).collect()
+                    std::iter::successors(node.next_named_sibling(), Node::next_named_sibling).collect()
                 }
                 _ => Vec::new(),
             };

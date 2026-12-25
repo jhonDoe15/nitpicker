@@ -262,8 +262,7 @@ pub fn sarif(findings: &[Value], hand_backs: &[HandBack]) -> Value {
             let detail = hand_back
                 .detail
                 .as_deref()
-                .map(|detail| format!(": {detail}"))
-                .unwrap_or_default();
+                .map_or_default(|detail| format!(": {detail}"));
             json!({
                 "level": "note",
                 "descriptor": { "id": hand_back.reason.code() },

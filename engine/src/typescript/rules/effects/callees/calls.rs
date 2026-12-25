@@ -129,12 +129,11 @@ fn project_call(
     view: CallView<At>,
     declaration: &At,
 ) -> Resolved {
-    let found = match function_like(declaration) {
-        Some(function) => vec![function],
-        None => {
-            let index = index(types);
-            implementations_of(types, &index, declaration)
-        }
+    let found = if let Some(function) = function_like(declaration) {
+        vec![function]
+    } else {
+        let index = index(types);
+        implementations_of(types, &index, declaration)
     };
     if found.is_empty() {
         named_effects(types, call, view)

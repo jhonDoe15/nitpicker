@@ -6,6 +6,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::react_x::unwrap;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 pub const RULE: &str = "react-x/purity";
 
@@ -279,7 +280,7 @@ fn builtin_member(scopes: &Scopes, node: Node, seen: &mut Vec<String>) -> Option
     let mut object = resolved.property.unwrap_or(resolved.object);
     let names: Vec<String> = segments
         .iter()
-        .filter_map(|segment| segment.name().map(|name| name.into_owned()))
+        .filter_map(|segment| segment.name().map(Cow::into_owned))
         .collect();
     if is_catalog(&object) {
         for name in &names[..names.len() - 1] {

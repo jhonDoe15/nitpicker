@@ -351,7 +351,7 @@ pub fn can_be_overridden(method: Node) -> bool {
     }
 }
 
-fn field_values<'t>(method: Node<'t>) -> Vec<Node<'t>> {
+fn field_values(method: Node<'_>) -> Vec<Node<'_>> {
     let Some(body) = parent(method) else { return Vec::new() };
     if matches!(body.kind(), "interface_body" | "annotation_type_body") {
         return Vec::new();
@@ -388,20 +388,19 @@ fn implicit_super_throws(context: &Context, constructor: Node, body: Node) -> Op
         .and_then(|owner| owner.child_by_field_name("superclass"))
         .and_then(|clause| clause.named_child(0));
     let mut map = std::collections::HashMap::new();
-    if let Some(Type::Class(name, arguments)) = extended.and_then(|written| context.resolver.type_node(written)) {
-        if let Some(info) = context
+    if let Some(Type::Class(name, arguments)) = extended.and_then(|written| context.resolver.type_node(written))
+        && let Some(info) = context
             .resolver
             .index
             .get(&name)
             .filter(|info| info.type_parameters.len() == arguments.len())
-        {
-            map.extend(
-                info.type_parameters
-                    .iter()
-                    .map(|(variable, _)| variable.clone())
-                    .zip(arguments),
-            );
-        }
+    {
+        map.extend(
+            info.type_parameters
+                .iter()
+                .map(|(variable, _)| variable.clone())
+                .zip(arguments),
+        );
     }
     let thrown = called.method.throws.iter().map(|thrown| thrown.substitute(&map));
     thrown
@@ -454,7 +453,7 @@ pub fn checked_exception_not_thrown(context: &Context, node: Node) {
                     .iter()
                     .any(|thrown| context.resolver.index.is_subtype(thrown, &name)) =>
             {
-                unthrown.push(listed)
+                unthrown.push(listed);
             }
             Some(_) => {}
             None => return,

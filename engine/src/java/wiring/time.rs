@@ -23,8 +23,7 @@ const SPAN_CALLS: &[&str] = &["toMillis", "toNanos", "toSeconds", "toMicros", "g
 
 fn text_of_field<'f>(file: &'f SourceFile, node: Node, field: &str) -> &'f str {
     node.child_by_field_name(field)
-        .map(|part| file.text_of(part))
-        .unwrap_or_default()
+        .map_or_default(|part| file.text_of(part))
 }
 
 fn named(node: Node) -> Vec<Node> {
@@ -152,7 +151,7 @@ pub fn measures(file: &SourceFile, resolver: &Resolver, body: Node) -> bool {
                     .filter(|object| times.holds(file, resolver, *object));
                 object
                     .into_iter()
-                    .chain(node.child_by_field_name("arguments").map(named).unwrap_or_default())
+                    .chain(node.child_by_field_name("arguments").map_or_default(named))
                     .collect()
             }
             _ => return,

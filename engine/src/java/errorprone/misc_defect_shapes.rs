@@ -184,7 +184,7 @@ pub fn incorrect_main_method(context: &Context, method: Node) {
     }
 }
 
-fn increment_operand<'t>(statement: Node<'t>) -> Option<Node<'t>> {
+fn increment_operand(statement: Node<'_>) -> Option<Node<'_>> {
     let expression = if statement.kind() == "expression_statement" {
         statement.named_child(0)?
     } else {
@@ -284,7 +284,7 @@ fn expressions_equal(context: &Context, first: Node, second: Node) -> bool {
     }
 }
 
-fn instance_of_type<'t>(instance_of: Node<'t>) -> Option<Node<'t>> {
+fn instance_of_type(instance_of: Node<'_>) -> Option<Node<'_>> {
     instance_of.child_by_field_name("right").or_else(|| {
         let pattern = instance_of.child_by_field_name("pattern")?;
         if pattern.kind() == "record_pattern" {
@@ -310,21 +310,21 @@ fn relevant_instance_of<'t>(context: &Context, condition: Node<'t>, expression: 
                 .child_by_field_name("operator")
                 .is_some_and(|operator| context.text(operator) == "||") =>
         {
-            not_applicable = true
+            not_applicable = true;
         }
         "unary_expression"
             if part
                 .child_by_field_name("operator")
                 .is_some_and(|operator| context.text(operator) == "!") =>
         {
-            not_applicable = true
+            not_applicable = true;
         }
         "instanceof_expression"
             if part
                 .child_by_field_name("left")
                 .is_some_and(|left| expressions_equal(context, left, expression)) =>
         {
-            relevant = Some(part)
+            relevant = Some(part);
         }
         _ => {}
     });

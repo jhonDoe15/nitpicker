@@ -129,8 +129,7 @@ fn hands_on(view: &View, matched: u32) -> bool {
         .any(|arm| {
             let names = view
                 .field(arm, "pattern")
-                .map(|pattern| bound(view, pattern))
-                .unwrap_or_default();
+                .map_or_default(|pattern| bound(view, pattern));
             let value = view.field(arm, "value").and_then(|value| tail(view, value));
             value.is_some_and(|value| names.iter().any(|name| name == view.text(value)))
         })

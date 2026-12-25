@@ -115,8 +115,7 @@ pub fn comparators<'a>(context: &Context<'a>, class: Node<'a>) {
     {
         let name = method
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         let returns_int = method
             .child_by_field_name("type")
             .is_some_and(|kind| context.text(kind) == "int");

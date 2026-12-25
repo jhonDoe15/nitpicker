@@ -335,11 +335,10 @@ pub fn field_uses(
             let text = crate::engine::source::read_text_in(&path, encoding)
                 .filter(|text| names.iter().any(|name| text.contains(name)));
             let file = text.and_then(|_| crate::engine::runner::parse_in(&path, &crate::java::Java, encoding));
-            file.map(|file| {
+            file.map_or_default(|file| {
                 let scope = FileScope::of(&file);
                 file_uses(&file, &scope, index, targets, &names)
             })
-            .unwrap_or_default()
         })
         .collect();
     for (key, flags) in found {

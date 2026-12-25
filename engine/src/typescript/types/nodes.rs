@@ -216,6 +216,13 @@ impl NodeTable {
             .iter()
             .any(|modifier| self.kind(*modifier) == kind)
     }
+    /// Whether the node has the modifier, written or, in a JavaScript file, from a tag such as `@private`.
+    pub fn has_effective_modifier(&self, index: u32, kind: u32) -> bool {
+        let modifiers = self
+            .entry_named(index, "modifiers")
+            .filter(|entry| self.kind(*entry) == NODE_LIST);
+        modifiers.is_some_and(|entry| self.list(entry).any(|modifier| self.kind(modifier) == kind))
+    }
     /// Bit `bit` of the node's own data: the yes/no properties and token choices the encoder packs there
     /// (`isTypeOnly` and the `implements` of a heritage clause are bit 24).
     pub fn data_bit(&self, index: u32, bit: u32) -> bool {

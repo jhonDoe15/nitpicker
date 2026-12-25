@@ -44,10 +44,9 @@ const COMPONENTS: [&str; 6] = [
 ];
 
 /// The annotations written in the modifiers of a declaration.
-pub fn annotations_of<'t>(declaration: Node<'t>) -> Vec<Node<'t>> {
+pub fn annotations_of(declaration: Node<'_>) -> Vec<Node<'_>> {
     modifiers(declaration)
-        .map(children)
-        .unwrap_or_default()
+        .map_or_default(children)
         .into_iter()
         .filter(|part| matches!(part.kind(), "annotation" | "marker_annotation"))
         .collect()
@@ -168,11 +167,10 @@ const RUNTIME_MESSAGE: &str = "Scoping and qualifier annotations must have runti
 const RETENTION: &str = "java.lang.annotation.Retention";
 
 fn retention_annotation<'t>(context: &Context, declaration: Node<'t>) -> Option<Node<'t>> {
-    let found = annotations_of(declaration)
+    annotations_of(declaration)
         .into_iter()
         .filter(|annotation| annotation_class(context, *annotation).as_deref() == Some(RETENTION))
-        .last();
-    found
+        .last()
 }
 
 fn retention_bits(context: &Context, annotation: Option<Node>) -> u32 {

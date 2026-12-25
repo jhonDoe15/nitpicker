@@ -62,10 +62,7 @@ impl Closing {
             let Some(end) = node.child_by_field_name("body").map(|block| block.end_byte()) else {
                 return;
             };
-            let listed = node
-                .child_by_field_name("resources")
-                .map(named_children)
-                .unwrap_or_default();
+            let listed = node.child_by_field_name("resources").map_or_default(named_children);
             for resource in listed.into_iter().filter(|part| part.kind() == "resource") {
                 let bare = resource.child_by_field_name("type").is_none();
                 resources.push(Resource {

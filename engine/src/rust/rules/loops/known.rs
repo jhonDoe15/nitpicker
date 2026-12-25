@@ -67,7 +67,7 @@ fn facts_of(view: &View, condition: u32, holds: bool, since: usize, facts: &mut 
     match view.kind(condition) {
         "parenthesized_expression" if parts.len() == 1 => facts_of(view, parts[0], holds, since, facts),
         "unary_expression" if parts.len() == 1 && view.text(condition).starts_with('!') => {
-            facts_of(view, parts[0], !holds, since, facts)
+            facts_of(view, parts[0], !holds, since, facts);
         }
         "binary_expression" if parts.len() == 2 && view.marks(condition) == if holds { "&&" } else { "||" } => {
             for part in parts {
@@ -82,8 +82,7 @@ fn facts_of(view: &View, condition: u32, holds: bool, since: usize, facts: &mut 
 fn macro_arguments(text: &str) -> Vec<&str> {
     let inner = text
         .split_once('(')
-        .map(|(_, rest)| rest.strip_suffix(')').unwrap_or(rest))
-        .unwrap_or_default();
+        .map_or_default(|(_, rest)| rest.strip_suffix(')').unwrap_or(rest));
     let mut depth = 0;
     inner
         .split(|letter: char| {

@@ -74,7 +74,7 @@ fn translated(pattern: &str, flags: &str) -> String {
                 }
             }
             '[' if depth > 0 && chars.get(at + 1) != Some(&':') && chars.get(at.wrapping_sub(1)) != Some(&'-') => {
-                out.push_str("\\[")
+                out.push_str("\\[");
             }
             '[' => {
                 depth += 1;
@@ -323,17 +323,16 @@ fn origin_bound(
             .map(|(_, bound)| bound.clone())
     };
     if let Some(object) = expr.child_by_field_name("object") {
-        if let Some(deeper) = origin_bound(resolver, object, target, depth + 1) {
-            if deeper != Type::class("java.lang.Object") {
-                return Some(deeper);
-            }
+        if let Some(deeper) = origin_bound(resolver, object, target, depth + 1)
+            && deeper != Type::class("java.lang.Object")
+        {
+            return Some(deeper);
         }
-        if let Some(Type::Class(name, given)) = resolver.type_of(object) {
-            if let Some(at) = given.iter().position(|arg| arg == target) {
-                if let Some(bound) = parameter_bound(&name, at) {
-                    return Some(bound);
-                }
-            }
+        if let Some(Type::Class(name, given)) = resolver.type_of(object)
+            && let Some(at) = given.iter().position(|arg| arg == target)
+            && let Some(bound) = parameter_bound(&name, at)
+        {
+            return Some(bound);
         }
     }
     let at = resolver
@@ -345,7 +344,7 @@ fn origin_bound(
     parameter_bound(&call.declaring, at)
 }
 
-impl<'a, 't> Machine<'a, 't> {
+impl Machine<'_, '_> {
     /// For a method call (or array element of one) whose result PMD types with a captured wildcard (`list.get(0)` on a
     /// `List<? extends Closeable>`, `s.list().get(0)`, `s.arr()[0]`): the wildcard, and the declared bound of the type
     /// parameter it fills.
@@ -818,10 +817,7 @@ impl<'a, 't> Machine<'a, 't> {
         let name = if created {
             "new"
         } else {
-            source
-                .field("name")
-                .map(|name| self.file.text_of(name))
-                .unwrap_or_default()
+            source.field("name").map_or_default(|name| self.file.text_of(name))
         };
         let (call, formals) = self.resolver.call_formals(source)?;
         let object = if !created && source.field("object").is_some() {
@@ -863,10 +859,10 @@ impl<'a, 't> Machine<'a, 't> {
             return false;
         }
         if wanted.name != "_" {
-            let name = if node.name != "MethodCall" {
-                Some("new")
-            } else {
+            let name = if node.name == "MethodCall" {
                 source.field("name").map(|name| self.file.text_of(name))
+            } else {
+                Some("new")
             };
             if name != Some(wanted.name.as_str()) {
                 return false;
@@ -969,10 +965,10 @@ impl<'a, 't> Machine<'a, 't> {
 
     /// `regex`, after noting on a watched (vouched) rule whether the pattern uses syntax only XPath has.
     fn vetted_regex(&self, pattern: &str, flags: &str) -> Option<Rc<Regex>> {
-        if let Some(seen) = self.seen.borrow_mut().as_mut() {
-            if seen.regex.is_none() {
-                seen.regex = super::vouched::regex_outside(pattern, flags);
-            }
+        if let Some(seen) = self.seen.borrow_mut().as_mut()
+            && seen.regex.is_none()
+        {
+            seen.regex = super::vouched::regex_outside(pattern, flags);
         }
         regex(pattern, flags)
     }
@@ -1171,13 +1167,14 @@ impl<'a, 't> Machine<'a, 't> {
             ),
             ("matches", 2 | 3) => match self.vetted_regex(&text(1), &text(2)) {
                 Some(built) => Seq::flag(built.is_match(&text(0))),
-                None => match super::extra::backtracking_match(&translated(&text(1), &text(2)), &text(0)) {
-                    Some(matched) => Seq::flag(matched),
-                    None => {
+                None => {
+                    if let Some(matched) = super::extra::backtracking_match(&translated(&text(1), &text(2)), &text(0)) {
+                        Seq::flag(matched)
+                    } else {
                         self.unread_regex(&text(1));
                         Seq::flag(false)
                     }
-                },
+                }
             },
             ("replace", 3 | 4) => match pattern(1, 3) {
                 Some(built) => Seq::owned(built.replace_all(&text(0), replacement(&text(2)).as_str()).into_owned()),
@@ -1378,7 +1375,7 @@ impl<'a, 't> Machine<'a, 't> {
                 let (left, right) = (self.atoms(&arguments[0]), self.atoms(&arguments[1]));
                 Seq::flag(left.len() == right.len() && left.iter().zip(&right).all(|(a, b)| self.same(a, b)))
             }
-            ("map:get", 2) | ("map:contains", 2) => {
+            ("map:get" | "map:contains", 2) => {
                 let key = self.atoms(&arguments[1]).into_iter().next();
                 let found = match (arguments[0].items().first(), key) {
                     (Some(Item::Map(entries)), Some(key)) => entries

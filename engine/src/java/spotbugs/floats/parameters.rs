@@ -151,7 +151,7 @@ impl<'a> Stores<'a> {
         }
         let declared = context.classes.contains_key(&key.0);
         let stored = self.stored.get_or_init(|| stored(context));
-        let values = stored.get(&key).map(Vec::as_slice).unwrap_or_default();
+        let values = stored.get(&key).map_or_default(Vec::as_slice);
         declared
             && !values.is_empty()
             && values

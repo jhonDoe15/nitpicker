@@ -99,17 +99,14 @@ fn jdk_container(context: &Context, creation: Node) -> bool {
 fn produced(context: &Context, call: Node, site: Node, depth: usize) -> bool {
     let name = call
         .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .unwrap_or_default();
+        .map_or_default(|name| context.text(name));
     let resolved = context
         .resolver
         .resolve_call(call)
-        .map(|found| found.declaring)
-        .unwrap_or_default();
+        .map_or_default(|found| found.declaring);
     let written = call
         .child_by_field_name("object")
-        .map(|object| context.text(object))
-        .unwrap_or_default();
+        .map_or_default(|object| context.text(object));
     let owner = if resolved.is_empty() {
         written
     } else {
@@ -159,7 +156,7 @@ fn local(context: &Context, usage: Node, site: Node, depth: usize) -> bool {
                 .child_by_field_name("name")
                 .is_some_and(|written| context.text(written) == name) =>
         {
-            declared.push(node)
+            declared.push(node);
         }
         "identifier" if context.text(node) == name && node.id() != usage.id() => uses.push(node),
         _ => {}

@@ -51,10 +51,9 @@ fn calls_with_cause(context: &Context, node: Node) -> bool {
         return true;
     }
     let mut cursor = node.walk();
-    let found = node
-        .named_children(&mut cursor)
-        .any(|child| calls_with_cause(context, child));
-    found
+
+    node.named_children(&mut cursor)
+        .any(|child| calls_with_cause(context, child))
 }
 
 fn with_cause_fix(context: &Context, call: Node, list: &[Node]) -> Option<Fix> {
@@ -165,7 +164,7 @@ fn likely_mistake(context: &Context, call: Node) -> bool {
                 .parameters
                 .iter()
                 .map(Type::name)
-                .eq(types.iter().map(|name| name.to_string()))
+                .eq(types.iter().map(ToString::to_string))
         })
     };
     on_descendant(context, call, "java.io.PrintStream", &["print", "println"], false)

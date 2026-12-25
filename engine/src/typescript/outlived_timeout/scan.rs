@@ -88,7 +88,7 @@ fn helper_names(shelf: &Shelf, path: &Path, index: &Index) -> Vec<String> {
             let function = parameter
                 .function()
                 .filter(|function| world.helper(*function).is_some());
-            found.extend(function.map(|function| world.names_of(function)).unwrap_or_default());
+            found.extend(function.map_or_default(|function| world.names_of(function)));
         }
     }
     found.extend(world.whole(file).all().filter_map(|at| renamed(&world, at)));

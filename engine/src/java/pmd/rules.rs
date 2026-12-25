@@ -81,14 +81,12 @@ fn written(request: &crate::engine::request::Request) -> Option<(&str, std::sync
 
 /// The name and message of each rule of the request's `--xpath-rules` file.
 pub fn listed(request: &crate::engine::request::Request) -> Vec<(String, String)> {
-    written(request)
-        .map(|(_, written)| {
-            written
-                .iter()
-                .map(|rule| (rule.name.clone(), rule.message.clone()))
-                .collect()
-        })
-        .unwrap_or_default()
+    written(request).map_or_default(|(_, written)| {
+        written
+            .iter()
+            .map(|rule| (rule.name.clone(), rule.message.clone()))
+            .collect()
+    })
 }
 
 impl XPathRules {
@@ -143,7 +141,7 @@ impl XPathRules {
 impl Drop for XPathRules {
     fn drop(&mut self) {
         if let Some((path, facts)) = &self.recording {
-            let _ = std::fs::write(path, facts.lock().map(|facts| facts.text()).unwrap_or_default());
+            let _ = std::fs::write(path, facts.lock().map_or_default(|facts| facts.text()));
         }
         let Some(path) = crate::engine::settings::debug_value("xpath-stats") else {
             return;
@@ -152,7 +150,7 @@ impl Drop for XPathRules {
             "types and calls for rules: {} ms (all threads)",
             super::xpath::library::TYPE_NANOS.load(std::sync::atomic::Ordering::Relaxed) / 1_000_000
         );
-        let totals = self.totals.lock().map(|totals| totals.clone()).unwrap_or_default();
+        let totals = self.totals.lock().map_or_default(|totals| totals.clone());
         let rows: Vec<serde_json::Value> = totals
             .iter()
             .map(|(name, (files, nanos, findings, trouble))| {
@@ -232,10 +230,10 @@ impl FileRule for XPathRules {
                     if !quiet.idle() && quiet.hides(&tree, file, &resolver, hit.node, place("BeginLine"), &rule.name) {
                         continue;
                     }
-                    if let Some(Ok(suppress)) = &rule.suppress {
-                        if dropped_by(&machine, suppress, &Item::Node(hit.node), &mut suppress_trouble) {
-                            continue;
-                        }
+                    if let Some(Ok(suppress)) = &rule.suppress
+                        && dropped_by(&machine, suppress, &Item::Node(hit.node), &mut suppress_trouble)
+                    {
+                        continue;
                     }
                     let pattern = hit.message.as_deref().unwrap_or(&rule.message);
                     let message = super::coded::expanded(&ctx, super::coded::formatted(pattern, &hit.args), hit.node);
@@ -295,10 +293,10 @@ impl FileRule for XPathRules {
                         if !quiet.idle() && quiet.hides(&tree, file, &resolver, *id, place("BeginLine"), &rule.name) {
                             continue;
                         }
-                        if let Some(Ok(suppress)) = &rule.suppress {
-                            if dropped_by(&machine, suppress, item, &mut suppress_trouble) {
-                                continue;
-                            }
+                        if let Some(Ok(suppress)) = &rule.suppress
+                            && dropped_by(&machine, suppress, item, &mut suppress_trouble)
+                        {
+                            continue;
                         }
                         if watching && rule.message.contains("{0}") {
                             images.insert(tree.nodes[*id as usize].name.to_string());
@@ -335,11 +333,11 @@ impl FileRule for XPathRules {
                     ));
                     continue;
                 }
-                if let Some((_, facts)) = &self.recording {
-                    if let Ok(mut facts) = facts.lock() {
-                        facts.take(&seen);
-                        facts.images.extend(images);
-                    }
+                if let Some((_, facts)) = &self.recording
+                    && let Ok(mut facts) = facts.lock()
+                {
+                    facts.take(&seen);
+                    facts.images.extend(images);
                 }
             }
             local.push((1, started.elapsed().as_nanos(), found, trouble.or(suppress_trouble)));
@@ -367,8 +365,7 @@ impl FileRule for XPathRules {
                     .iter()
                     .zip(&local)
                     .max_by_key(|(_, (_, nanos, _, _))| *nanos)
-                    .map(|(rule, _)| rule.name.as_str())
-                    .unwrap_or_default();
+                    .map_or_default(|(rule, _)| rule.name.as_str());
                 eprintln!("slow: {spent} ms {} (most in {worst})", file.path);
             }
         }

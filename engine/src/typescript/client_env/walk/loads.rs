@@ -17,9 +17,10 @@ fn load_one(app: &App, memo: &Memo, file: &Path, process: bool, parsed: &ParsedF
     if module.is_server_module() {
         return Default::default();
     }
-    let server = match app.is_page(file, module.has_directive("use client")) {
-        true => load::server::server_symbols(&module),
-        false => HashSet::new(),
+    let server = if app.is_page(file, module.has_directive("use client")) {
+        load::server::server_symbols(&module)
+    } else {
+        HashSet::new()
     };
     let crashes = load::throws(&module, app, memo, file, &server);
     (

@@ -116,8 +116,7 @@ fn measured_before<'a>(context: &Context<'a>, read: Node<'a>) -> bool {
         }
         let name = node
             .child_by_field_name("name")
-            .map(|name| context.text(name))
-            .unwrap_or_default();
+            .map_or_default(|name| context.text(name));
         found = context.resolver.resolve_call(node).is_some_and(|call| match name {
             "available" => index.is_subtype(&call.declaring, INPUT),
             "length" => call.declaring == "java.io.File",
@@ -170,8 +169,7 @@ pub fn reads(context: &Context) {
         let full = format!("{binary}.{}({listed})", call.method.name);
         let caller = crate::java::types::scope::enclosing_types(context.resolver.scope, dropped.node)
             .first()
-            .map(|own| super::super::names::binary(context, own))
-            .unwrap_or_default();
+            .map_or_default(|own| super::super::names::binary(context, own));
         let shown = format!("{}{}({listed})", returns::relative(&caller, &binary), call.method.name);
         for label in &dropped.labels {
             if !seen.insert((label.clone(), full.clone())) {

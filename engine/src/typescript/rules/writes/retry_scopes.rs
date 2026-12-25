@@ -85,7 +85,7 @@ pub fn retry_scope<'v>(
     if !retries {
         return None;
     }
-    let label = call_view(call).map(|view| view.label).unwrap_or_default();
+    let label = call_view(call).map_or_default(|view| view.label);
     Some(RetryScope {
         label: format!("`{label}`"),
         retried: call.nodes("arguments").first().copied(),

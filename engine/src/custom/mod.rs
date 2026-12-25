@@ -206,7 +206,7 @@ fn collect(path: &Path, found: &mut Vec<(PathBuf, bool)>, problems: &mut Vec<Pro
         .filter_entry(|entry| !skipped(entry))
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_file())
-        .map(|entry| entry.into_path())
+        .map(walkdir::DirEntry::into_path)
         .filter(|file| rule_file(file))
         .collect();
     listed.sort();
@@ -249,7 +249,7 @@ pub fn load(paths: &[PathBuf]) -> Loaded {
                 file: file.clone(),
                 at,
                 message,
-            })
+            });
         };
         let text = match std::fs::read_to_string(&path) {
             Ok(text) => text,

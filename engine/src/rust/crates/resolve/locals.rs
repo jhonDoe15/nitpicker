@@ -20,7 +20,7 @@ pub(super) fn bound_locally(file: &SourceFile, node: Node, name: &str) -> bool {
         }
         if let Some(pattern) = pattern_of(holder) {
             walk(pattern, |leaf| {
-                bound |= name != "None" && file.text_of(leaf) == name && binds(leaf, pattern)
+                bound |= name != "None" && file.text_of(leaf) == name && binds(leaf, pattern);
             });
         }
     });

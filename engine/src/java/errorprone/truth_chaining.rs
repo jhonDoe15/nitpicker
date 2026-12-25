@@ -80,11 +80,9 @@ fn check_description(context: &Context, actual: Node) -> Option<String> {
         if !arguments(invocation).is_empty() {
             return None;
         }
-        parts.insert(
-            0,
-            format!("{}()", context.text(invocation.child_by_field_name("name")?)),
-        );
+        parts.push(format!("{}()", context.text(invocation.child_by_field_name("name")?)));
         if is_actual_method(context, object) || refers_to_actual_field(context, object) {
+            parts.reverse();
             return Some(format!("\"{}\"", parts.join(".")));
         }
         invocation = object;
@@ -133,10 +131,10 @@ fn find_factory(context: &Context, call: Node) -> Option<(String, String)> {
     }
     let index = context.resolver.index;
     let mut owners = vec![resolved.declaring.clone()];
-    if let Type::Class(subject, _) = &resolved.method.returns {
-        if *subject != resolved.declaring {
-            owners.push(subject.clone());
-        }
+    if let Type::Class(subject, _) = &resolved.method.returns
+        && *subject != resolved.declaring
+    {
+        owners.push(subject.clone());
     }
     let mut found: Vec<(String, String, bool)> = Vec::new();
     for owner in owners {

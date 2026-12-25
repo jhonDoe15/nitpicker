@@ -1,5 +1,6 @@
 //! The JavaScript values knip's argument parser produces, with the JavaScript readings the script rules rely on:
 //! truthiness, `String(value)`, strict equality with a string and `Number(text)` for the texts it coerces.
+use crate::typescript::support::numbers::js_number;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Js {
@@ -53,7 +54,7 @@ impl Js {
         match self {
             Js::Undefined => Some("undefined".to_string()),
             Js::Bool(value) => Some(value.to_string()),
-            Js::Number(value) => Some(number_text(*value)),
+            Js::Number(value) => Some(js_number(*value)),
             Js::Text(text) => Some(text.clone()),
             Js::List(items) => {
                 let texts: Option<Vec<String>> = items
@@ -113,42 +114,6 @@ fn is_decimal(text: &str) -> bool {
     };
     let exponent_ok = exponent.is_none_or(|part| digits(part.strip_prefix(['-', '+']).unwrap_or(part)));
     mantissa_ok && exponent_ok
-}
-
-/// `Number.prototype.toString()` for a finite or infinite number.
-pub fn number_text(value: f64) -> String {
-    if value.is_nan() {
-        return "NaN".to_string();
-    }
-    if value.is_infinite() {
-        return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
-    }
-    if value == 0.0 {
-        return "0".to_string();
-    }
-    let sign = if value < 0.0 { "-" } else { "" };
-    let scientific = format!("{:e}", value.abs());
-    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let exponent: i32 = exponent.parse().unwrap_or(0);
-    let k = digits.len() as i32;
-    let n = exponent + 1;
-    let body = if k <= n && n <= 21 {
-        format!("{digits}{}", "0".repeat((n - k) as usize))
-    } else if 0 < n && n <= 21 {
-        format!("{}.{}", &digits[..n as usize], &digits[n as usize..])
-    } else if -6 < n && n <= 0 {
-        format!("0.{}{digits}", "0".repeat((-n) as usize))
-    } else {
-        let sign = if n - 1 < 0 { "-" } else { "+" };
-        let rest = if k > 1 {
-            format!(".{}", &digits[1..])
-        } else {
-            String::new()
-        };
-        format!("{}{rest}e{sign}{}", &digits[..1], (n - 1).abs())
-    };
-    format!("{sign}{body}")
 }
 
 /// `path.posix.join`.

@@ -2,6 +2,7 @@
 use super::Context;
 use super::positions::{arguments, preferred};
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::duration_units::enum_name;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -89,15 +90,6 @@ const UNSUPPORTED: &[(&str, &str)] = &[
     ),
 ];
 
-/// The constant's name, from `SECOND_OF_DAY` or `ChronoField.SECOND_OF_DAY`.
-fn constant_name<'t>(context: &'t Context, argument: Node) -> Option<&'t str> {
-    match argument.kind() {
-        "identifier" => Some(context.text(argument)),
-        "field_access" => argument.child_by_field_name("field").map(|field| context.text(field)),
-        _ => None,
-    }
-}
-
 pub fn temporal_accessor_get_chrono_field(context: &Context, call: Node) {
     if call.tag() != "method_invocation" {
         return;
@@ -108,7 +100,7 @@ pub fn temporal_accessor_get_chrono_field(context: &Context, call: Node) {
     }
     let list = arguments(call);
     let [argument] = list.as_slice() else { return };
-    let Some(field) = constant_name(context, *argument) else {
+    let Some(field) = enum_name(context, *argument) else {
         return;
     };
     let Some(resolved) = context.resolver.resolve_call(call) else {

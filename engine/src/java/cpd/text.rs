@@ -33,7 +33,7 @@ fn needs_normalization(units: &[u16]) -> bool {
     while at < units.len() {
         let ending: &[u16] = match (units[at], units.get(at + 1)) {
             (0x0d, Some(0x0a)) => &units[at..at + 2],
-            (0x0d | 0x0a, _) => &units[at..at + 1],
+            (0x0d | 0x0a, _) => &units[at..=at],
             _ => {
                 at += 1;
                 continue;

@@ -183,16 +183,15 @@ impl State {
             self.current_loop().end_of_init = Some(head);
         }
         let context = self.loops.last().expect("loop");
-        let body = match &context.end_of_test {
-            Some(end_of_test) => end_of_test.clone(),
-            None => {
-                let previous = graph.new_fork(fork, false);
-                graph.add(previous, context.end_of_init.clone().unwrap_or_default());
-                if let Some(end_of_update) = &context.end_of_update {
-                    graph.add(previous, end_of_update.clone());
-                }
-                graph.make_next(previous, (0, -1))
+        let body = if let Some(end_of_test) = &context.end_of_test {
+            end_of_test.clone()
+        } else {
+            let previous = graph.new_fork(fork, false);
+            graph.add(previous, context.end_of_init.clone().unwrap_or_default());
+            if let Some(end_of_update) = &context.end_of_update {
+                graph.add(previous, end_of_update.clone());
             }
+            graph.make_next(previous, (0, -1))
         };
         let context = self.current_loop();
         if context.continue_dest.is_none() {

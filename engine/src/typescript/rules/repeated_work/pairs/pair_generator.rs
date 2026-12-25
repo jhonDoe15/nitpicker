@@ -6,6 +6,7 @@ use crate::typescript::rules::repeated_work::{code_nodes, plain};
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const RULE: &str = "no-pair-generator-per-cell";
 const LOOPS: &[&str] = &[
@@ -27,7 +28,7 @@ fn loop_depth(node: Node, boundary: Node) -> usize {
     depth
 }
 
-fn built_pair<'s>(generator: Node<'s>) -> Option<Node<'s>> {
+fn built_pair(generator: Node<'_>) -> Option<Node<'_>> {
     let body = generator.node("body")?;
     code_nodes(body).into_iter().find_map(|node| {
         let argument = node
@@ -64,7 +65,7 @@ fn destructured_names(left: Node) -> Vec<String> {
     let mut names = Vec::new();
     some_node(pattern, &mut |node| {
         if node.is("Identifier") {
-            names.extend(node.name().map(|name| name.into_owned()));
+            names.extend(node.name().map(Cow::into_owned));
         }
         false
     });

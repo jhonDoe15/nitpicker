@@ -64,7 +64,7 @@ pub fn assert_same_incompatible(context: &Context, call: Node) {
     context.report_fixed("AssertSameIncompatible", call, preferred(context, call), &message, &[]);
 }
 
-fn truth_subject(context: &Context, call: Node) -> bool {
+pub fn truth_subject(context: &Context, call: Node) -> bool {
     let Some(resolved) = context.resolver.resolve_call(call) else {
         return false;
     };

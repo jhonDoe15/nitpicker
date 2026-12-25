@@ -138,7 +138,7 @@ impl Sizes<'_> {
             matches!(&*call.name, "createQuery" | "createNativeQuery")
                 && self.program.index.is_subtype_of_any(&call.owner, MANAGERS)
         };
-        if flow.call(root).filter(manager).is_none() {
+        if flow.call(root).as_ref().is_none_or(|called| !manager(called)) {
             return Size::Unknown;
         }
         for at in 0..flow.len() {

@@ -103,10 +103,7 @@ pub fn leaves(view: &View, node: u32) -> Option<Leave> {
         "return_expression" => Some(Leave::Function),
         "break_expression" => broken(view, node),
         "macro_invocation" => {
-            let name = view
-                .field(node, "macro")
-                .map(|name| view.text(name))
-                .unwrap_or_default();
+            let name = view.field(node, "macro").map_or_default(|name| view.text(name));
             STOPS
                 .contains(&name.rsplit("::").next().unwrap_or(name))
                 .then_some(Leave::Function)

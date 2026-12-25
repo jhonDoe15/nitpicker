@@ -13,7 +13,7 @@ static COMPOSITION_ROOT: LazyLock<Regex> = LazyLock::new(|| {
 pub fn is_composition_root(context: &Context, rule: &str) -> bool {
     match context.setting(&format!("{rule}.composition-root")) {
         Some(answer) => answer == "true",
-        None => is_composition_root_path(&context.file.path),
+        None => is_composition_root_path(context.file.path),
     }
 }
 

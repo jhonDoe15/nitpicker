@@ -57,8 +57,7 @@ pub struct Stream<'c, 't> {
 
 fn operator<'a>(context: &'a Context, node: Node) -> &'a str {
     node.child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default()
+        .map_or_default(|operator| context.text(operator))
 }
 
 fn boolean(context: &Context, node: Node) -> bool {

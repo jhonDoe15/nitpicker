@@ -81,10 +81,10 @@ pub fn helper_mutation<'v>(
     if !is_function(helper) || !is_internal_function(helper) || helper.ancestors().any(is_function) {
         return None;
     }
-    if !cache.contains_key(&helper.index) {
+    cache.entry(helper.index).or_insert_with(|| {
         let found = mutated_indexes(scope, helper);
-        cache.insert(helper.index, found);
-    }
+        found
+    });
     let mutated = cache.get(&helper.index)?.clone();
     for (position, argument) in call.list("arguments").into_iter().enumerate() {
         let Some(argument) = argument.filter(|argument| mutated.contains(&position) && !argument.is("SpreadElement"))

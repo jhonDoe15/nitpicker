@@ -1,16 +1,17 @@
 //! Member chains as the ESLint helpers `memberPath` and `calleeNameOf` read them.
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 /// `calleeNameOf`: the name of an identifier, or of the property of a member that is not computed.
 pub fn callee_name_of(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
-        return callee.name().map(|name| name.into_owned());
+        return callee.name().map(Cow::into_owned);
     }
     if callee.is("MemberExpression") && !callee.flag("computed") {
         return callee
             .node("property")
             .and_then(|property| property.name())
-            .map(|name| name.into_owned());
+            .map(Cow::into_owned);
     }
     None
 }

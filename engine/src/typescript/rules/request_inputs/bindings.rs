@@ -2,6 +2,7 @@
 //! (the plugin runs these rules without a type checker).
 use super::tree::{T, Tree, is_pa, member_text, name_of, string_literal};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 const MAX_ALIAS_DEPTH: usize = 4;
 
@@ -17,7 +18,7 @@ pub struct DecoratorCall<'v> {
 }
 
 /// The program's statements as the compiler lists them: an `export` is a modifier there, not a statement.
-pub fn statements<'v>(program: Node<'v>) -> Vec<Node<'v>> {
+pub fn statements(program: Node<'_>) -> Vec<Node<'_>> {
     program
         .nodes("body")
         .into_iter()
@@ -67,7 +68,7 @@ fn imported_name(declaration: Node, name: &str) -> Option<String> {
     Some(
         imported
             .name()
-            .map(|name| name.into_owned())
+            .map(Cow::into_owned)
             .or_else(|| crate::typescript::rules::urls::values::string_value(Some(imported)))
             .unwrap_or_default(),
     )
@@ -152,8 +153,7 @@ fn declared_names(statement: Node) -> Vec<(Option<String>, Node)> {
     if statement.is("ClassDeclaration") || statement.is("TSTypeAliasDeclaration") {
         return statement
             .node("id")
-            .map(|id| vec![(id.name().map(|name| name.into_owned()), statement)])
-            .unwrap_or_default();
+            .map_or_default(|id| vec![(id.name().map(Cow::into_owned), statement)]);
     }
     if !statement.is("VariableDeclaration") {
         return Vec::new();
@@ -163,7 +163,7 @@ fn declared_names(statement: Node) -> Vec<(Option<String>, Node)> {
         .into_iter()
         .map(|entry| {
             let id = entry.node("id").filter(|id| id.is("Identifier"));
-            (id.and_then(|id| id.name().map(|name| name.into_owned())), entry)
+            (id.and_then(|id| id.name().map(Cow::into_owned)), entry)
         })
         .collect()
 }
@@ -211,15 +211,13 @@ pub fn parameters(node: Node) -> Vec<Node> {
         "MethodDefinition" | "TSAbstractMethodDefinition" | "Property" => node.node("value"),
         _ => Some(node),
     };
-    function
-        .map(|function| {
-            if function.has("parameters") {
-                function.nodes("parameters")
-            } else {
-                function.nodes("params")
-            }
-        })
-        .unwrap_or_default()
+    function.map_or_default(|function| {
+        if function.has("parameters") {
+            function.nodes("parameters")
+        } else {
+            function.nodes("params")
+        }
+    })
 }
 
 /// The compiler's `name` of a parameter.
@@ -372,9 +370,7 @@ pub fn decorator_call<'v>(tree: &Tree<'v>, decorator: Node<'v>) -> DecoratorCall
         Some(node) if is_pa(node) => member_text(node),
         _ => exported_name(tree, callee),
     };
-    let arguments = call
-        .map(|call| tree.fields(call, "arguments").into_iter().flatten().collect())
-        .unwrap_or_default();
+    let arguments = call.map_or_default(|call| tree.fields(call, "arguments").into_iter().flatten().collect());
     DecoratorCall {
         name,
         base: base_identifier(tree, callee),

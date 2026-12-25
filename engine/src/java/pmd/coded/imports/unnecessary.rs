@@ -69,9 +69,9 @@ impl State {
             .retain(|entry| !((!only_static || entry.is_static) && entry.simple() == name));
         if self.singles.len() == before {
             if only_static {
-                self.wide_static.clear()
+                self.wide_static.clear();
             } else {
-                self.wide_types.clear()
+                self.wide_types.clear();
             }
         }
     }
@@ -116,11 +116,14 @@ pub fn class_symbol(ctx: &Ctx, class: &str) -> Symbol {
         .map(|(outer, _)| outer.to_string())
         .filter(|outer| index.has(outer));
     Symbol {
-        package: info.map(|info| info.package.clone()).unwrap_or_else(|| {
-            class
-                .rsplit_once('.')
-                .map_or(String::new(), |(package, _)| package.to_string())
-        }),
+        package: info.map_or_else(
+            || {
+                class
+                    .rsplit_once('.')
+                    .map_or(String::new(), |(package, _)| package.to_string())
+            },
+            |info| info.package.clone(),
+        ),
         is_static: info.is_some_and(|info| {
             let implicit = info.flags & (flag::ENUM | flag::RECORD | flag::ANNOTATION) != 0 || info.is_interface;
             info.flags & flag::STATIC != 0 || (outer.is_some() && implicit)
@@ -138,8 +141,7 @@ fn member_symbol(ctx: &Ctx, declaring: &str, is_static: bool) -> Symbol {
         .resolver
         .index
         .get(declaring)
-        .map(|info| info.package.clone())
-        .unwrap_or_default();
+        .map_or_default(|info| info.package.clone());
     Symbol {
         owner: Some(declaring.to_string()),
         package,
@@ -151,8 +153,7 @@ fn collect(ctx: &Ctx, state: &mut State, out: &mut Vec<Hit>) {
     let package = ctx
         .all("CompilationUnit")
         .first()
-        .map(|unit| ctx.text(*unit, "PackageName"))
-        .unwrap_or_default();
+        .map_or_default(|unit| ctx.text(*unit, "PackageName"));
     for &import in ctx.all("ImportDeclaration") {
         let entry = Entry {
             node: import,
@@ -368,7 +369,7 @@ fn method_call(ctx: &Ctx, imports: &Imports, state: &mut State, call: u32) {
         Some(Place::Member) => {}
         Some(Place::Single) => state.used_single(&name, true),
         Some(Place::Wide(declaring, is_static)) => {
-            state.used_wide(ctx, &member_symbol(ctx, &declaring, is_static), true)
+            state.used_wide(ctx, &member_symbol(ctx, &declaring, is_static), true);
         }
     }
 }

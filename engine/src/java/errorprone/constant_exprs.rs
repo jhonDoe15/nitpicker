@@ -6,17 +6,17 @@ use super::nodes::position;
 use super::target::target_type;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::named_children;
+use crate::java::types::expr::widens;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
 fn operator_of<'c>(context: &'c Context, node: Node) -> &'c str {
     node.child_by_field_name("operator")
-        .map(|operator| context.text(operator))
-        .unwrap_or_default()
+        .map_or_default(|operator| context.text(operator))
 }
 
 fn is_zero(value: &Option<Const>) -> bool {
-    matches!(value, Some(Const::Int(0)) | Some(Const::Long(0)))
+    matches!(value, Some(Const::Int(0) | Const::Long(0)))
 }
 
 pub fn attempted_negative_zero(context: &Context, node: Node) {
@@ -140,15 +140,6 @@ pub fn complex_boolean_constant(context: &Context, node: Node) {
     let fix = Fix::replace(node.start_byte(), node.end_byte(), value.to_string());
     let message = format!("This expression always evaluates to `{value}`, prefer a boolean literal for clarity.");
     context.report_fixed("ComplexBooleanConstant", node, position(node), &message, &[fix]);
-}
-
-fn widens(from: &str, to: &str) -> bool {
-    const ORDER: &[&str] = &["byte", "short", "int", "long", "float", "double"];
-    let place = |name: &str| ORDER.iter().position(|known| *known == name);
-    match (if from == "char" { Some(1) } else { place(from) }, place(to)) {
-        (Some(a), Some(b)) => a < b && !(from == "char" && to == "short"),
-        _ => false,
-    }
 }
 
 fn precedence(context: &Context, node: Node) -> Option<u8> {

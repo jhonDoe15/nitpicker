@@ -2,8 +2,9 @@
 use super::{Apis, member_name};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::string_literal;
+use std::borrow::Cow;
 
-fn module_mocks_of(kind: &str) -> &'static [&'static str] {
+pub fn module_mocks_of(kind: &str) -> &'static [&'static str] {
     match kind {
         "vitest" => &["mock", "doMock"],
         "jest" => &["mock", "doMock", "unstable_mockModule", "setMock"],
@@ -14,7 +15,7 @@ fn module_mocks_of(kind: &str) -> &'static [&'static str] {
     }
 }
 
-fn loader_mocks_of(kind: &str) -> Option<&'static [&'static str]> {
+pub fn loader_mocks_of(kind: &str) -> Option<&'static [&'static str]> {
     match kind {
         "proxyquire" => Some(&["load"]),
         "esmock" => Some(&["strict", "strictest", "partial", "p"]),
@@ -37,7 +38,7 @@ fn key_name(property: Node) -> Option<String> {
     }
     let key = property.node("key")?;
     if key.is("Identifier") && !property.flag("computed") {
-        key.name().map(|name| name.into_owned())
+        key.name().map(Cow::into_owned)
     } else {
         mocked_name(Some(key))
     }

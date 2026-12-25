@@ -32,7 +32,7 @@ enum FallThrough {
     Always,
 }
 
-fn has_null(case: Node) -> bool {
+pub fn has_null(case: Node) -> bool {
     labels(case)
         .into_iter()
         .any(|label| named_children(label).iter().any(|part| part.kind() == "null_literal"))

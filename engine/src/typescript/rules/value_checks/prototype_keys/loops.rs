@@ -1,6 +1,7 @@
 //! The loops that visit every key of an input object. Ported from `loop-keys.mts`.
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, is_function, unwrap};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 pub struct KeyLoop<'v> {
     pub key: String,
@@ -31,7 +32,7 @@ fn key_list_call(node: Node) -> Option<Node> {
 fn key_name_of(pattern: Option<Node>) -> Option<String> {
     let pattern = pattern?;
     let first = if pattern.is("Identifier") {
-        return pattern.name().map(|name| name.into_owned());
+        return pattern.name().map(Cow::into_owned);
     } else if pattern.is("ArrayPattern") {
         pattern.list("elements").first().copied().flatten()
     } else {
@@ -40,7 +41,7 @@ fn key_name_of(pattern: Option<Node>) -> Option<String> {
     first
         .filter(|first| first.is("Identifier"))
         .and_then(|first| first.name())
-        .map(|name| name.into_owned())
+        .map(Cow::into_owned)
 }
 
 fn for_each_loop(node: Node) -> Option<KeyLoop> {

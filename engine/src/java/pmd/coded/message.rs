@@ -133,7 +133,7 @@ pub fn signature(ctx: &Ctx, method: u32) -> String {
         let extra = ctx
             .kid(parameter, "VariableId")
             .and_then(|id| ctx.kid(id, "ArrayDimensions"));
-        out.push_str(&"[]".repeat(extra.map(|dims| ctx.kids(dims).len()).unwrap_or(0)));
+        out.push_str(&"[]".repeat(extra.map_or(0, |dims| ctx.kids(dims).len())));
     }
     out.push(')');
     out
@@ -262,15 +262,12 @@ impl<'i> TypePrinter<'i> {
     }
 
     fn variables_of(&self, name: &str) -> Vec<Type> {
-        self.index
-            .get(name)
-            .map(|info| {
-                info.type_parameters
-                    .iter()
-                    .map(|(name, _)| Type::Variable(name.clone()))
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.index.get(name).map_or_default(|info| {
+            info.type_parameters
+                .iter()
+                .map(|(name, _)| Type::Variable(name.clone()))
+                .collect()
+        })
     }
 
     /// A generic class as its declaration writes it: its type variables, and those of the outer classes of an inner class.

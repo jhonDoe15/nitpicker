@@ -142,7 +142,7 @@ pub fn delete_with_leading_whitespace(text: &str, start: usize, end: usize) -> F
 }
 
 /// The members, comments and stray tokens of the body a member sits in; the constants and the declarations of an enum are one list.
-fn body_items<'t>(member: Node<'t>) -> Option<Vec<Node<'t>>> {
+fn body_items(member: Node<'_>) -> Option<Vec<Node<'_>>> {
     let holder = member.up()?;
     let body = match holder.kind() {
         "class_body" | "interface_body" | "annotation_type_body" | "enum_body" => holder,
@@ -178,12 +178,9 @@ pub fn replace_including_comments(context: &Context, member: Node, replacement: 
         .iter()
         .rev()
         .find(|item| is_member(item))
-        .map(|item| item.end_byte());
+        .map(Node::end_byte);
     if boundary.is_none() {
-        boundary = items
-            .iter()
-            .find(|item| item.kind() == "{")
-            .map(|brace| brace.end_byte());
+        boundary = items.iter().find(|item| item.kind() == "{").map(Node::end_byte);
     }
     let boundary = boundary.unwrap_or(member.start_byte());
     let mut tokens: Vec<Node> = items[..at]
@@ -195,7 +192,7 @@ pub fn replace_including_comments(context: &Context, member: Node, replacement: 
     if tokens.first().is_some_and(|token| token.kind() == ";") {
         before = tokens.remove(0).end_byte();
     }
-    let first = tokens.first().map_or(member.start_byte(), |token| token.start_byte());
+    let first = tokens.first().map_or(member.start_byte(), Node::start_byte);
     let mut comments: Vec<Node> = items[..at]
         .iter()
         .filter(|item| is_comment(**item) && item.start_byte() >= before && item.end_byte() <= first)

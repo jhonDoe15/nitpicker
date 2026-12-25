@@ -99,19 +99,19 @@ impl<'a> Source<'_, 'a> {
 
     fn around(&self, id: NodeId) -> String {
         let nodes = self.semantic.nodes();
-        let around = nodes.ancestors(id).map(|above| above.kind()).find(|above| {
+        let around = nodes.ancestors(id).map(oxc_semantic::AstNode::kind).find(|above| {
             matches!(
                 above,
                 AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) | AstKind::Program(_)
             )
         });
-        around.map(|above| self.text(above.span())).unwrap_or_default()
+        around.map_or_default(|above| self.text(above.span()))
     }
 
     /// Whether an `if` or a conditional around the node already looks at the value.
     fn narrowed(&self, id: NodeId, subject: &str) -> bool {
         let nodes = self.semantic.nodes();
-        for above in nodes.ancestors(id).map(|above| above.kind()) {
+        for above in nodes.ancestors(id).map(oxc_semantic::AstNode::kind) {
             let condition = match above {
                 AstKind::IfStatement(outer) => outer.test.span(),
                 AstKind::ConditionalExpression(outer) => outer.test.span(),
@@ -212,12 +212,8 @@ fn statements<'a>(source: &Source<'_, 'a>, id: NodeId, list: &[Statement<'a>], f
         let mut one = source.found(test, subject, span, form);
         one.fallback = chain
             .otherwise
-            .map(|otherwise| source.text(otherwise.span()))
-            .unwrap_or_default();
-        one.after = list
-            .get(at + 1)
-            .map(|next| source.text(next.span()))
-            .unwrap_or_default();
+            .map_or_default(|otherwise| source.text(otherwise.span()));
+        one.after = list.get(at + 1).map_or_default(|next| source.text(next.span()));
         one.around.clone_from(&around);
         found.push(one);
     }

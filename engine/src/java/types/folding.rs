@@ -38,7 +38,7 @@ pub fn fold<'t, V: Clone>(
             Err(operand)
                 if inner(operand) && !folded.borrow().contains_key(&operand.id()) && operand.id() != node.id() =>
             {
-                stack.push(operand)
+                stack.push(operand);
             }
             Err(_) => {
                 folded.borrow_mut().insert(node.id(), None);
@@ -70,7 +70,7 @@ fn binary(node: Node) -> bool {
     node.kind() == "binary_expression"
 }
 
-impl<'a> Resolver<'a> {
+impl Resolver<'_> {
     pub(super) fn folded_number(&self, expression: Node) -> Option<Constant> {
         fold(expression, &self.numbers, binary, |node| {
             let value = |side: &'static str| match node.field(side) {
@@ -84,7 +84,7 @@ impl<'a> Resolver<'a> {
             let Some(right) = value("right")? else { return Ok(None) };
             let Some(left) = value("left")? else { return Ok(None) };
             Ok(match infix(operator, left, right) {
-                Ok(Some(Constant::Bool(_))) | Ok(None) | Err(_) => None,
+                Ok(Some(Constant::Bool(_)) | None) | Err(_) => None,
                 Ok(Some(value)) => Some(value),
             })
         })
@@ -151,12 +151,11 @@ impl<'a> Resolver<'a> {
                 found = Some(true);
                 break;
             }
-            match spine.field("left") {
-                Some(left) => spine = left,
-                None => {
-                    found = None;
-                    break;
-                }
+            if let Some(left) = spine.field("left") {
+                spine = left
+            } else {
+                found = None;
+                break;
             }
         }
         let mut spines = self.spines.borrow_mut();

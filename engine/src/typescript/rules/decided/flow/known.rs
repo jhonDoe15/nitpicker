@@ -11,6 +11,7 @@ use crate::typescript::types::server::Signature;
 use crate::typescript::types::tables::{kind, type_flags};
 use serde::Deserialize;
 use serde_json::json;
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -93,12 +94,7 @@ impl<'s> Scan<'s, '_> {
                 vec![to_built(target, self.file.text), to_built(value, self.file.text)],
             );
             let mut names = HashSet::from([target_name.clone()]);
-            names.extend(
-                value
-                    .name()
-                    .filter(|_| value.is("Identifier"))
-                    .map(|name| name.into_owned()),
-            );
+            names.extend(value.name().filter(|_| value.is("Identifier")).map(Cow::into_owned));
             let reason = format!("`{target_name}` is set to `{text}` on line {}", self.line(node));
             facts.push(Rc::new(Known {
                 term: built.term(),
@@ -116,10 +112,7 @@ impl<'s> Scan<'s, '_> {
         let definition = self.scopes.defs(symbol).into_iter().next()?;
         let declaration = definition.node.parent().filter(|parent| parent.is("ImportDeclaration"));
         (definition.kind == DefKind::ImportBinding).then_some(())?;
-        declaration?
-            .node("source")?
-            .text("value")
-            .map(|value| value.into_owned())
+        declaration?.node("source")?.text("value").map(Cow::into_owned)
     }
 
     fn is_library_assert(&self, callee: Node) -> bool {

@@ -113,11 +113,7 @@ fn with_root_dirs(name: &str, directory: &str, state: &State) -> Option<String> 
 fn with_settings(name: &str, directory: &str, state: &State) -> Option<String> {
     let options = state.options;
     if let Some(mapping) = options.paths.as_ref().filter(|_| !paths::is_relative(name)) {
-        let current = || {
-            std::env::current_dir()
-                .map(|found| paths::slashes(&found.to_string_lossy()))
-                .unwrap_or_default()
-        };
+        let current = || std::env::current_dir().map_or_default(|found| paths::slashes(&found.to_string_lossy()));
         let base = options
             .base_url
             .clone()
@@ -165,15 +161,16 @@ fn tried(name: &str, directory: &str, state: &State) -> Option<(String, bool)> {
         let found = loader(state.extensions, &candidate, false, state)?;
         return Some((found, parts.iter().any(|part| part == "node_modules")));
     }
-    if state.features & IMPORTS != 0 && name.starts_with('#') {
-        if let Some(found) = packages::from_imports(state.extensions, name, directory, state) {
-            return found.map(|found| (found, false));
-        }
+    if state.features & IMPORTS != 0
+        && name.starts_with('#')
+        && let Some(found) = packages::from_imports(state.extensions, name, directory, state)
+    {
+        return found.map(|found| (found, false));
     }
-    if state.features & SELF_NAME != 0 {
-        if let Some(found) = packages::from_self_name(state.extensions, name, directory, state) {
-            return found.map(|found| (found, false));
-        }
+    if state.features & SELF_NAME != 0
+        && let Some(found) = packages::from_self_name(state.extensions, name, directory, state)
+    {
+        return found.map(|found| (found, false));
     }
     if name.contains(':') {
         return None;

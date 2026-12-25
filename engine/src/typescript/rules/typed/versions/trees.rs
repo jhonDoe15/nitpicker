@@ -1,6 +1,7 @@
 //! Reads of the compiler's tree for decorators and their options.
 use crate::typescript::types::nodes::NodeTable;
 use crate::typescript::types::tables::kind;
+use std::borrow::Cow;
 
 pub fn decorators(table: &NodeTable, node: u32) -> Vec<u32> {
     let can_have = matches!(
@@ -31,7 +32,7 @@ pub fn decorator_name(table: &NodeTable, decorator: u32) -> Option<String> {
         expression
     };
     (table.kind(callee) == kind::IDENTIFIER)
-        .then(|| table.text(callee).map(|text| text.into_owned()))
+        .then(|| table.text(callee).map(Cow::into_owned))
         .flatten()
 }
 

@@ -4,7 +4,7 @@ use super::collections::{Use, added_value, collections_of, destructured_from_thi
 use super::pending_values::holds_settlers;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::declared::Module;
-use crate::typescript::rules::support::nodes::{enclosing_function, is_function, name_of};
+use crate::typescript::rules::support::nodes::{enclosing_function, is_declarator_id, is_function, name_of};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::collections::HashSet;
@@ -84,11 +84,6 @@ fn is_removed(uses: &[Node]) -> bool {
     })
 }
 
-fn is_declaration(used: Node) -> bool {
-    used.parent()
-        .is_some_and(|parent| parent.is("VariableDeclarator") && parent.node("id") == Some(used))
-}
-
 fn is_long_lived(container: Node, closers: usize) -> bool {
     if !container.is("ClassBody") {
         return closers > 0;
@@ -116,7 +111,7 @@ pub fn check(context: &mut Context) {
             }
             let uses: Vec<Node> = uses_of(scopes, &binding, container)
                 .into_iter()
-                .filter(|used| !is_declaration(*used))
+                .filter(|used| !is_declarator_id(*used))
                 .collect();
             let adds = growing_adds(&uses, container);
             let settlers: Vec<Option<Node>> = uses

@@ -5,7 +5,8 @@
 use super::super::Context;
 use super::super::observed::field_key;
 use crate::engine::source::{children, parent, walk};
-use crate::java::types::expr::{Binding, unwrap};
+use crate::java::helpers::uncast;
+use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -17,21 +18,8 @@ enum Slot {
     Field(String, String),
 }
 
-fn bare(mut node: Node) -> Node {
-    loop {
-        node = unwrap(node);
-        match node.kind() {
-            "cast_expression" => match node.child_by_field_name("value") {
-                Some(value) => node = value,
-                None => return node,
-            },
-            _ => return node,
-        }
-    }
-}
-
 fn slot(context: &Context, node: Node) -> Option<Slot> {
-    let node = bare(node);
+    let node = uncast(node);
     match node.kind() {
         "identifier" => match context.resolver.binding(node, context.text(node))? {
             Binding::Local(_) => Some(Slot::Local(context.text(node).to_string())),
@@ -50,7 +38,7 @@ fn slot(context: &Context, node: Node) -> Option<Slot> {
 
 /// A call `name()` with the given argument count, and its receiver.
 fn call<'t>(context: &Context, node: Node<'t>, name: &str, arguments: usize) -> Option<Node<'t>> {
-    let node = bare(node);
+    let node = uncast(node);
     if node.kind() != "method_invocation"
         || node
             .child_by_field_name("name")
@@ -151,7 +139,7 @@ fn keys<'t>(context: &Context, member: Node<'t>, nodes: &[Node<'t>]) -> (Vec<Key
                 ) else {
                     continue;
                 };
-                let value = bare(value);
+                let value = uncast(value);
                 let source = match value.kind() {
                     "identifier" => declared_value(context, member, context.text(value)),
                     _ => Some(value),
@@ -214,7 +202,7 @@ pub fn check(context: &Context, member: Node, nodes: &[Node], label: &str) {
         }) else {
             continue;
         };
-        let argument = bare(argument);
+        let argument = uncast(argument);
         let Some(read) = receiver_slot(context, map) else {
             continue;
         };

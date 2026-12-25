@@ -66,8 +66,7 @@ fn empty(context: &Context, node: Node) -> bool {
 fn last_of(context: &Context, holder: Node) -> Option<usize> {
     named_children(holder)
         .into_iter()
-        .filter(|part| !empty(context, *part))
-        .next_back()
+        .rfind(|part| !empty(context, *part))
         .map(|last| last.id())
 }
 
@@ -111,8 +110,7 @@ fn after(context: &Context, node: Node) -> Point {
             let last_group = block.is_some_and(|block| {
                 named_children(block)
                     .into_iter()
-                    .filter(|part| part.kind() == "switch_block_statement_group")
-                    .next_back()
+                    .rfind(|part| part.kind() == "switch_block_statement_group")
                     .is_some_and(|group| group.id() == holder.id())
             });
             match block.and_then(parent) {
@@ -280,8 +278,7 @@ fn exits(node: Node) -> bool {
         "return_statement" | "throw_statement" => true,
         "block" => named_children(node)
             .into_iter()
-            .filter(|part| !part.kind().ends_with("comment"))
-            .next_back()
+            .rfind(|part| !part.kind().ends_with("comment"))
             .is_some_and(exits),
         _ => false,
     }
@@ -351,8 +348,7 @@ fn ends(node: Node) -> bool {
         "break_statement" | "return_statement" | "throw_statement" => true,
         "block" => named_children(node)
             .into_iter()
-            .filter(|part| !part.kind().ends_with("comment"))
-            .next_back()
+            .rfind(|part| !part.kind().ends_with("comment"))
             .is_some_and(ends),
         _ => false,
     }

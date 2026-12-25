@@ -54,7 +54,7 @@ fn run_pmd(files: &[(&str, &str)], rules_file: &str) -> Vec<(String, String, u64
 
 #[test]
 fn confusing_varargs_prints_component_type_annotations_and_type_variables() {
-    let source = r#"package p;
+    let source = r"package p;
 import java.lang.annotation.*;
 import java.util.*;
 @Target(ElementType.TYPE_USE) @interface A {}
@@ -69,7 +69,7 @@ class C<T> {
     public void e(@TU T... x) {}
     static void sub(C<String> c) { c.e(null); }
 }
-"#;
+";
     let findings: Vec<(u64, String)> = run_pmd(&[("p/C.java", source)], "coded.json")
         .into_iter()
         .filter(|(_, rule, _, _)| rule == "ConfusingArgumentToVarargsMethod")
@@ -89,7 +89,7 @@ class C<T> {
 
 #[test]
 fn close_resource_super_captures_intersections_chains_copies_arrays_and_conditionals() {
-    let source = r#"package p;
+    let source = r"package p;
 import java.io.*;
 import java.util.*;
 import java.util.function.*;
@@ -107,7 +107,7 @@ class Captures {
     void unboundedCond(Supplier<? super InputStream> s) { var c = true ? s.get() : null; }
     void unboundedCopy(Supplier<? super InputStream> s) { var c = s.get(); var d = c; }
 }
-"#;
+";
     let findings: Vec<(u64, String)> = run_pmd(&[("p/Captures.java", source)], "coded.json")
         .into_iter()
         .filter(|(_, rule, _, _)| rule == "CloseResource")
@@ -158,7 +158,7 @@ class Captures {
 
 #[test]
 fn type_is_checks_bound_of_type_variable_bounded_by_local_class() {
-    let source = r#"package p;
+    let source = r"package p;
 class LocalBound {
     void m() {
         class L1 {}
@@ -168,7 +168,7 @@ class LocalBound {
         }
     }
 }
-"#;
+";
     let findings: Vec<u64> = run_pmd(&[("p/LocalBound.java", source)], "all.json")
         .into_iter()
         .filter(|(_, rule, _, _)| rule == "CompareObjectsWithEquals")
@@ -179,13 +179,13 @@ class LocalBound {
 
 #[test]
 fn constructor_calls_overridable_marks_unresolved_top_level_parameter_types() {
-    let source = r#"package p;
+    let source = r"package p;
 class UnresParams {
     UnresParams() { a1(null); a2(null); }
     public void a1(Unres x) {}
     public void a2(Unres<String> x) {}
 }
-"#;
+";
     let findings: Vec<(u64, String)> = run_pmd(&[("p/UnresParams.java", source)], "coded.json")
         .into_iter()
         .filter(|(_, rule, _, _)| rule == "ConstructorCallsOverridableMethod")

@@ -190,15 +190,16 @@ impl Streams {
                 .into_iter()
                 .filter_map(|field| arg.child_by_field_name(field))
                 .any(|arm| self.borrowed(context, keys, arm)),
-            "identifier" => match context.resolver.binding(arg, context.text(arg)) {
-                Some(crate::java::types::expr::Binding::Field(_, declaring, field)) => {
+            "identifier" => {
+                if let Some(crate::java::types::expr::Binding::Field(_, declaring, field)) =
+                    context.resolver.binding(arg, context.text(arg))
+                {
                     field.flags & flag::STATIC == 0 || declaring.name == "java.lang.System"
-                }
-                _ => {
+                } else {
                     let key = keys.of(context, arg);
                     key.starts_with("local:") || key.starts_with("field:") || self.quiet.borrow().contains(&key)
                 }
-            },
+            }
             "field_access" => match arg
                 .child_by_field_name("object")
                 .and_then(|object| context.resolver.receiver(object))
@@ -340,25 +341,21 @@ impl Resource for Streams {
             "return_statement" => named_children(step)
                 .into_iter()
                 .find(|part| !part.kind().ends_with("comment"))
-                .map(|value| self.handed(context, keys, value))
-                .unwrap_or_default(),
+                .map_or_default(|value| self.handed(context, keys, value)),
             "resource" => step
                 .child_by_field_name("value")
-                .map(|value| self.handed(context, keys, value))
-                .unwrap_or_default(),
+                .map_or_default(|value| self.handed(context, keys, value)),
             "identifier" if parent(step).is_some_and(|up| up.kind() == "resource") => self.handed(context, keys, step),
             "array_creation_expression" => {
                 let listed = named_children(step)
                     .into_iter()
                     .find(|part| part.kind() == "array_initializer");
-                listed
-                    .map(|listed| {
-                        named_children(listed)
-                            .into_iter()
-                            .flat_map(|element| self.handed(context, keys, element))
-                            .collect()
-                    })
-                    .unwrap_or_default()
+                listed.map_or_default(|listed| {
+                    named_children(listed)
+                        .into_iter()
+                        .flat_map(|element| self.handed(context, keys, element))
+                        .collect()
+                })
             }
             _ => Vec::new(),
         }

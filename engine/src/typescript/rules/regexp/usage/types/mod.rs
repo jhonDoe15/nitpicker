@@ -13,6 +13,7 @@ use crate::typescript::rules::support::view::Node;
 use data::{Return, Thunk, Ty, Typer, fixed, function, has, of_node};
 pub use jsdoc::Comments;
 use nodes::{array_of, literal, object_of, param_path, unknown_function};
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -38,7 +39,7 @@ impl<'v> Typer<'v> for Tracker<'_, '_, 'v> {
     }
 }
 
-fn argument_thunks<'v>(node: Node<'v>) -> Vec<Option<Thunk<'v>>> {
+fn argument_thunks(node: Node<'_>) -> Vec<Option<Thunk<'_>>> {
     node.nodes("arguments")
         .into_iter()
         .map(|argument| (!argument.is("SpreadElement")).then(|| of_node(argument)))
@@ -148,7 +149,7 @@ impl<'t, 'a, 'v> Tracker<'t, 'a, 'v> {
         if !member.flag("computed") {
             return property
                 .is("Identifier")
-                .then(|| property.name().map(|name| name.into_owned()))
+                .then(|| property.name().map(Cow::into_owned))
                 .flatten();
         }
         has(&self.get(property), "Number").then(|| "0".to_string())
@@ -228,7 +229,7 @@ impl<'t, 'a, 'v> Tracker<'t, 'a, 'v> {
 
     fn parameter(&self, function_node: Node<'v>, name: Node<'v>) -> Option<Ty<'v>> {
         if let Some(doc) = self.doc(function_node) {
-            let path = param_path(self.scopes, name.name().map(|text| text.into_owned()), name);
+            let path = param_path(self.scopes, name.name().map(Cow::into_owned), name);
             if let Some(found) = self.read(jsdoc::read(doc.param(&path))) {
                 return Some(found);
             }

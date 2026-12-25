@@ -60,7 +60,7 @@ fn opens_guard(pair: &[Tok]) -> bool {
     pair[0].text == "," && pair[1].text == "if"
 }
 
-impl<'s> Builder<'s> {
+impl Builder<'_> {
     /// The branches of `select!`, after an optional `biased;`.
     pub(super) fn select(&self, tokens: &[Tok]) -> Option<Plan> {
         let biased = opens_biased(tokens);

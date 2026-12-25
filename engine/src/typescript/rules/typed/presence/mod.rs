@@ -17,21 +17,20 @@ struct IndexEntry {
 impl Types {
     /// `getIndexInfoOfType(type, IndexKind.String)?.type`: the key type must be `string` itself.
     pub fn string_index_type(&mut self, kind: &Type) -> Option<Type> {
-        let found: Option<Vec<IndexEntry>> = self.about("getIndexInfosOfType", kind.id, json!({ "type": kind.id }));
-        found
-            .unwrap_or_default()
-            .into_iter()
-            .find(|entry| entry.key_type.flags == type_flags::STRING)
-            .map(|entry| entry.value_type)
+        self.index_type(kind, type_flags::STRING)
     }
 
     /// `getIndexTypeOfType(type, IndexKind.Number)`: the value type of the index signature keyed by `number`.
     pub fn number_index_type(&mut self, kind: &Type) -> Option<Type> {
+        self.index_type(kind, type_flags::NUMBER)
+    }
+
+    fn index_type(&mut self, kind: &Type, key: u32) -> Option<Type> {
         let found: Option<Vec<IndexEntry>> = self.about("getIndexInfosOfType", kind.id, json!({ "type": kind.id }));
         found
             .unwrap_or_default()
             .into_iter()
-            .find(|entry| entry.key_type.flags == type_flags::NUMBER)
+            .find(|entry| entry.key_type.flags == key)
             .map(|entry| entry.value_type)
     }
 

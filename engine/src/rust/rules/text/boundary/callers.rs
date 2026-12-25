@@ -15,8 +15,7 @@ type Slot = (usize, Option<usize>);
 fn parameters(view: &View, function: u32) -> Vec<u32> {
     let list = view
         .field(function, "parameters")
-        .map(|list| view.children(list))
-        .unwrap_or_default();
+        .map_or_default(|list| view.children(list));
     list.iter()
         .copied()
         .filter(|parameter| view.kind(*parameter) == "parameter")

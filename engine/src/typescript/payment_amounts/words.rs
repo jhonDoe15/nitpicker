@@ -163,9 +163,12 @@ pub fn lets_the_buyer_choose(text: &str) -> bool {
     }
     let single = |(at, word): (usize, &String)| CHOSEN.contains(&word.as_str()) && !is_address(&found, at);
     found.iter().enumerate().any(single)
-        || CHOSEN_PAIRS.iter().any(|(first, second)| match second.is_empty() {
-            true => found.iter().any(|word| word == first),
-            false => found.windows(2).any(|pair| pair[0] == *first && pair[1] == *second),
+        || CHOSEN_PAIRS.iter().any(|(first, second)| {
+            if second.is_empty() {
+                found.iter().any(|word| word == first)
+            } else {
+                found.windows(2).any(|pair| pair[0] == *first && pair[1] == *second)
+            }
         })
 }
 

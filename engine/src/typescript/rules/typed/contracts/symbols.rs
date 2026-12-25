@@ -51,9 +51,7 @@ impl Types {
     /// `getExportsOfModule`.
     pub fn module_exports(&mut self, module: &Symbol) -> Vec<Rc<Symbol>> {
         let found = self.session.exports_of(module);
-        self.answered(found.map(Some))
-            .map(|found| found.to_vec())
-            .unwrap_or_default()
+        self.answered(found.map(Some)).map_or_default(|found| found.to_vec())
     }
 
     /// The symbol itself, or what it stands for when it is an alias.

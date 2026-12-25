@@ -11,7 +11,7 @@ use std::collections::HashSet;
 
 const RESIZING_METHODS: [&str; 7] = ["shift", "pop", "splice", "push", "unshift", "next", "dequeue"];
 
-pub fn pass_nodes<'v>(repeated: Node<'v>) -> Vec<Node<'v>> {
+pub fn pass_nodes(repeated: Node<'_>) -> Vec<Node<'_>> {
     pass_roots(repeated)
         .into_iter()
         .flat_map(|root| descendants(root, is_function))
@@ -26,7 +26,7 @@ pub fn target_names(target: Option<Node>) -> Vec<String> {
 }
 
 /// `writtenTarget`: the variable, pattern or property the node assigns, counts up or resizes.
-pub fn written_target<'v>(node: Node<'v>) -> Option<Node<'v>> {
+pub fn written_target(node: Node<'_>) -> Option<Node<'_>> {
     match node.kind() {
         "AssignmentExpression" => node.node("left"),
         "UpdateExpression" => node.node("argument"),

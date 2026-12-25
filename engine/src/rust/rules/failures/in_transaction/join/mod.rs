@@ -59,10 +59,12 @@ impl Join<'_> {
                 Act::Lent(lent) => self.helpers.fails(lent, DEPTH),
                 Act::Opaque => false,
             };
-            if one.fate == Fate::Dropped && drops_it && self.is_sure(statements, &one.failed) {
-                if let (Some(commit), Some(lost)) = (is_inside(&one.failed), &lost) {
-                    self.report(rule, &one.place, message(transaction, commit, lost, &one.place, false));
-                }
+            if one.fate == Fate::Dropped
+                && drops_it
+                && self.is_sure(statements, &one.failed)
+                && let (Some(commit), Some(lost)) = (is_inside(&one.failed), &lost)
+            {
+                self.report(rule, &one.place, message(transaction, commit, lost, &one.place, false));
             }
             let (Act::Lent(lent), Some(commit)) = (&one.act, is_inside(&one.worked)) else {
                 continue;

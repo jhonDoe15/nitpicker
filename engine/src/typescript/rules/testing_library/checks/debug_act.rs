@@ -84,7 +84,7 @@ pub struct Act {
 }
 
 impl Act {
-    fn statement_identifier<'v>(statement: Node<'v>) -> Option<Node<'v>> {
+    fn statement_identifier(statement: Node<'_>) -> Option<Node<'_>> {
         if let Some(call) = statement_call(statement) {
             return deepest_identifier(Some(call));
         }
@@ -103,7 +103,7 @@ impl Act {
     fn is_user_event_instance(&self, found: Node) -> bool {
         let member = found.parent().filter(|parent| parent.is("MemberExpression"));
         let head = member.and_then(|member| property_identifier(Some(member)));
-        self.instances.contains(&head.map(name).unwrap_or_default())
+        self.instances.contains(&head.map_or_default(name))
     }
 
     fn calls_testing_library<'v>(&self, statements: Vec<Node<'v>>, tools: &Tools<'_, '_, 'v>) -> bool {

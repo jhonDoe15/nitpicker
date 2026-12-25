@@ -4,10 +4,10 @@ use super::freshness::{Kind, Want, returned};
 use super::returns::{self, Callable};
 use crate::typescript::ParsedFile;
 use crate::typescript::resolve::{Modules, note_unread, with_side_parsed};
+use crate::typescript::row_fetches::find::export_name;
 use crate::typescript::rules::support::nodes::is_hook_name;
 use oxc_ast::ast::{
-    Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier, ModuleExportName, Program,
-    Statement,
+    Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier, Program, Statement,
 };
 use std::collections::HashSet;
 use std::path::Path;
@@ -21,14 +21,6 @@ type Seen = HashSet<(String, String)>;
 pub struct Module<'b, 'a> {
     path: &'b str,
     program: &'b Program<'a>,
-}
-
-fn export_name<'b>(name: &'b ModuleExportName) -> Option<&'b str> {
-    match name {
-        ModuleExportName::StringLiteral(literal) => literal.value.as_str(),
-        ModuleExportName::IdentifierName(identifier) => Some(identifier.name.as_str()),
-        ModuleExportName::IdentifierReference(identifier) => Some(identifier.name.as_str()),
-    }
 }
 
 fn callable<'b, 'a>(value: &'b Expression<'a>) -> Option<Callable<'b, 'a>> {
@@ -158,10 +150,10 @@ fn exported(module: Module, name: &str, want: &Want, depth: usize, seen: &mut Se
     if depth > MAX_DEPTH {
         return None;
     }
-    if name == "default" {
-        if let Some(found) = default_export(module, want, depth, seen) {
-            return Some(found);
-        }
+    if name == "default"
+        && let Some(found) = default_export(module, want, depth, seen)
+    {
+        return Some(found);
     }
     for statement in &module.program.body {
         match statement {

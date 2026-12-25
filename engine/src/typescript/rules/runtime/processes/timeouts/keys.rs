@@ -1,12 +1,13 @@
 //! The small node readers of `test-code-analysis.mts` and `constant-resolution.mts` the process rules use:
 //! property and member names, null literals and the scope that holds a node's variables.
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 
 /// `propertyKeyName`: the key of a property as text, a plain identifier unless the key is computed.
 pub fn property_key_name(property: Node) -> Option<String> {
     let key = property.node("key")?;
     if key.is("Identifier") && !property.flag("computed") {
-        return key.name().map(|name| name.into_owned());
+        return key.name().map(Cow::into_owned);
     }
     if !key.is("Literal") {
         return None;
@@ -15,11 +16,11 @@ pub fn property_key_name(property: Node) -> Option<String> {
         return Some(bigint.into_owned());
     }
     match key.get("value") {
-        Value::Text(..) => key.text("value").map(|text| text.into_owned()),
+        Value::Text(..) => key.text("value").map(Cow::into_owned),
         Value::Number(number) if number.fract() == 0.0 && number.abs() < 1e21 => Some(format!("{}", number as i128)),
         Value::Number(number) => Some(number.to_string()),
         Value::Bool(flag) => Some(flag.to_string()),
-        Value::Null => key.text("raw").map(|raw| raw.into_owned()),
+        Value::Null => key.text("raw").map(Cow::into_owned),
         _ => None,
     }
 }
@@ -33,12 +34,12 @@ pub fn member_name(member: Node) -> Option<String> {
     if !member.flag("computed") {
         return property
             .is("Identifier")
-            .then(|| property.name().map(|name| name.into_owned()))
+            .then(|| property.name().map(Cow::into_owned))
             .flatten();
     }
     let text = property.is("Literal") && matches!(property.get("value"), Value::Text(..));
     if text {
-        property.text("value").map(|value| value.into_owned())
+        property.text("value").map(Cow::into_owned)
     } else {
         None
     }

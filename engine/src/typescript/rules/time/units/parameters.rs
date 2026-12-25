@@ -5,6 +5,7 @@ use super::names::{Unit, argument_unit_of_call_name, unit_of_name};
 use super::nodes::{callee_text, string_literal, unwrap};
 use crate::typescript::rules::support::scope::{Def, DefKind};
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 
 pub struct ParameterUnit {
     pub index: usize,
@@ -24,10 +25,7 @@ fn import_source(definition: &Def) -> Option<String> {
         .node
         .parent()
         .filter(|parent| parent.is("ImportDeclaration"))?;
-    declaration
-        .node("source")
-        .and_then(string_literal)
-        .map(|source| source.into_owned())
+    declaration.node("source").and_then(string_literal).map(Cow::into_owned)
 }
 
 fn delay(index: usize) -> ParameterUnit {
@@ -38,12 +36,12 @@ fn delay(index: usize) -> ParameterUnit {
     }
 }
 
-fn first_definition<'a, 's>(env: Env<'a, 's>, callee: Node<'s>, name: &str) -> Option<Def<'s>> {
+fn first_definition<'s>(env: Env<'_, 's>, callee: Node<'s>, name: &str) -> Option<Def<'s>> {
     let symbol = env.scopes.variable_by_name(name, callee.start())?;
     env.scopes.defs(symbol).into_iter().next()
 }
 
-fn timer_parameter<'a, 's>(env: Env<'a, 's>, call: Node<'s>, text: &str) -> Option<ParameterUnit> {
+fn timer_parameter<'s>(env: Env<'_, 's>, call: Node<'s>, text: &str) -> Option<ParameterUnit> {
     let mut parts = text.split('.');
     let first = parts.next().unwrap_or("");
     let second = parts.next();
@@ -62,7 +60,7 @@ fn timer_parameter<'a, 's>(env: Env<'a, 's>, call: Node<'s>, text: &str) -> Opti
     PROMISE_TIMERS.contains(&source.as_str()).then(|| delay(0))
 }
 
-fn known_parameters<'a, 's>(env: Env<'a, 's>, call: Node<'s>, text: &str) -> Option<Vec<ParameterUnit>> {
+fn known_parameters<'s>(env: Env<'_, 's>, call: Node<'s>, text: &str) -> Option<Vec<ParameterUnit>> {
     if call.is("NewExpression") {
         let dated = text == "Date" && call.nodes("arguments").len() == 1;
         return dated.then(|| {
@@ -100,10 +98,10 @@ fn parameter_name(parameter: Node) -> String {
         Some(parameter)
     };
     let name = named.filter(|node| node.is("Identifier")).and_then(|node| node.name());
-    name.map(|name| name.into_owned()).unwrap_or_default()
+    name.map_or_default(Cow::into_owned)
 }
 
-pub fn parameter_units<'a, 's>(env: Env<'a, 's>, call: Node<'s>) -> Vec<ParameterUnit> {
+pub fn parameter_units<'s>(env: Env<'_, 's>, call: Node<'s>) -> Vec<ParameterUnit> {
     let Some(callee) = call.node("callee") else {
         return Vec::new();
     };

@@ -90,10 +90,7 @@ impl Reader<'_> {
 
     fn function(&mut self, item: Node, module: Option<&str>) {
         let Some(name) = self.name(item) else { return };
-        let parameters = item
-            .child_by_field_name("parameters")
-            .map(named_children)
-            .unwrap_or_default();
+        let parameters = item.child_by_field_name("parameters").map_or_default(named_children);
         let params = parameters
             .into_iter()
             .filter(|part| part.kind() == "parameter")

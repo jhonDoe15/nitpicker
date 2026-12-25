@@ -65,8 +65,7 @@ fn emitted<'a>(method: &Compiled<'a>, class: Node<'a>) -> Vec<Node<'a>> {
                 .child_by_field_name("body")
                 .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
             let mut roots: Vec<Node> = body
-                .map(super::super::place::members)
-                .unwrap_or_default()
+                .map_or_default(super::super::place::members)
                 .into_iter()
                 .filter(|member| {
                     !member.kind().ends_with("_declaration")
@@ -114,8 +113,7 @@ fn first_line(context: &Context, own: &str, method: &Compiled, class: Node) -> u
                 .or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body"));
             let interface = class.kind() == "interface_declaration";
             let statics = body
-                .map(super::super::place::members)
-                .unwrap_or_default()
+                .map_or_default(super::super::place::members)
                 .into_iter()
                 .filter(|member| {
                     matches!(

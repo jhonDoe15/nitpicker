@@ -80,8 +80,7 @@ fn mutable_fields(context: &Context, binary: &str, class: Node) {
 fn jumps(context: &Context, node: Node) -> bool {
     let operator = |part: Node| {
         part.child_by_field_name("operator")
-            .map(|operator| context.text(operator))
-            .unwrap_or_default()
+            .map_or_default(|operator| context.text(operator))
     };
     let here = match node.kind() {
         "lambda_expression" | "class_body" => return false,
@@ -610,11 +609,7 @@ fn stores_in<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {
 
 fn parameters(context: &Context, method: Node) -> HashMap<String, bool> {
     let mut given = HashMap::new();
-    for parameter in method
-        .child_by_field_name("parameters")
-        .map(named_children)
-        .unwrap_or_default()
-    {
+    for parameter in method.child_by_field_name("parameters").map_or_default(named_children) {
         let name = parameter.child_by_field_name("name").or_else(|| {
             named_children(parameter)
                 .into_iter()

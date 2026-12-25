@@ -96,10 +96,7 @@ pub fn report_sites<'v>(
         } else {
             "calls"
         };
-        let via = found
-            .via
-            .map(|via| format!(" (which {verb} `{via}`)"))
-            .unwrap_or_default();
+        let via = found.via.map_or_default(|via| format!(" (which {verb} `{via}`)"));
         let target = if found.kind == Kind::Message {
             "broker"
         } else {

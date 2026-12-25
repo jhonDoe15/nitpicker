@@ -4,6 +4,7 @@ mod answers;
 
 use crate::typescript::rules::Context;
 use answers::{Answer, Kind, answer_of, catch_around, is_error_body, leaves_status, status_set_around};
+use std::borrow::Cow;
 
 const RULE: &str = "no-error-response-without-status";
 const MESSAGE: &str = "This `catch` answers with an error body but gives no status, so the response is `200 OK`: the caller sees `response.ok`, a scheduler records the run as succeeded and nothing retries. Give the failure its status (`{ status: 500 }`, `res.status(500).json(...)`). When 200 is meant, for example so that a webhook sender stops retrying, write the status out (`{ status: 200 }`). An exception fits only when every caller reads the body and never the status.";
@@ -33,7 +34,7 @@ pub fn check(context: &mut Context) {
             continue;
         };
         let Some(clause) = catch_around(node) else { continue };
-        let name = answer.root.name().map(|name| name.into_owned()).unwrap_or_default();
+        let name = answer.root.name().map_or_default(Cow::into_owned);
         if defaults_to_success(&answer, || status_set_around(clause, &name)) {
             found.push((node.start(), node.end()));
         }

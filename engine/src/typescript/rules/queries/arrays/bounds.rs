@@ -9,6 +9,7 @@ use crate::typescript::rules::security_values::{call_name, defs, is_function_nod
 use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const FLAT_MAP: &str = "flatMap";
@@ -62,9 +63,7 @@ fn has_array_annotation<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> bo
     annotation.is("TSArrayType")
         || has(
             &ARRAY_TYPE_NAMES,
-            reference
-                .and_then(|reference| reference.name())
-                .map(|name| name.into_owned()),
+            reference.and_then(|reference| reference.name()).map(Cow::into_owned),
         )
 }
 

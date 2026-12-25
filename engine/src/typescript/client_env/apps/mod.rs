@@ -58,9 +58,8 @@ fn uses(manifest: &Value, name: &str) -> bool {
 fn app(folder: &Path, bundler: Bundler, config: Option<(PathBuf, String)>, is_served: bool) -> App {
     let mut settings = config
         .as_ref()
-        .map(|(file, text)| config::read(file, text, bundler))
-        .unwrap_or_default();
-    let text = config.map(|(_, text)| text).unwrap_or_default();
+        .map_or_default(|(file, text)| config::read(file, text, bundler));
+    let text = config.map_or_default(|(_, text)| text);
     let has_node = manifest(folder).is_some_and(|manifest| frameworks::has_node(&manifest));
     settings.provides_process |= has_node;
     settings.is_unreadable |= frameworks::is_filled_by_babel(folder, &text) || has_node && bundler != Bundler::Vite;
@@ -90,7 +89,7 @@ fn at(folder: &Path) -> Option<Option<App>> {
         return Some((!other).then(|| app(folder, Bundler::Vite, Some(config), true)));
     }
     let manifest = manifest(folder)?;
-    let scripts = manifest.get("scripts").map(Value::to_string).unwrap_or_default();
+    let scripts = manifest.get("scripts").map_or_default(Value::to_string);
     let is_served = ["next dev", "next build", "next start"]
         .iter()
         .any(|command| scripts.contains(command));

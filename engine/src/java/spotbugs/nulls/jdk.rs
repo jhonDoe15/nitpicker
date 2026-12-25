@@ -49,7 +49,7 @@ fn written(kind: &Type) -> String {
 
 fn owners(index: &TypeIndex, call: &Call) -> Vec<String> {
     let on = match &call.receiver {
-        Type::Class(name, _) if !call.method.is_static && call.method.name != "<init>" => name.clone(),
+        Type::Class(name, _) if call.method.is_instance_method() => name.clone(),
         _ => call.declaring.clone(),
     };
     index.lineage(&on).iter().cloned().collect()

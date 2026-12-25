@@ -29,8 +29,7 @@ fn definitions_of<'v>(
 ) -> Vec<crate::typescript::rules::support::scope::Def<'v>> {
     scopes
         .variable_by_name(name, at.start())
-        .map(|variable| defs_of(scopes, variable))
-        .unwrap_or_default()
+        .map_or_default(|variable| defs_of(scopes, variable))
 }
 
 fn from_library(definition: &crate::typescript::rules::support::scope::Def) -> bool {

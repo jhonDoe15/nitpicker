@@ -193,7 +193,7 @@ fn member_of(context: &Context, class: &str, symbol: &Symbol) -> bool {
 }
 
 /// The nearest block, or the body of the nearest class (`Kind.CLASS`), that holds the call.
-fn container<'t>(call: Node<'t>) -> Option<Node<'t>> {
+fn container(call: Node<'_>) -> Option<Node<'_>> {
     ancestors(call).find(|node| match node.kind() {
         "block" | "constructor_body" => true,
         "class_body" => parent(*node).is_some_and(|owner| {

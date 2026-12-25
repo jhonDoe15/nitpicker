@@ -36,7 +36,7 @@ fn is_annotation(node: Node) -> bool {
 }
 
 /// The declaration an annotation is written on: javac's `getParentPath().getParentPath()` of the annotation.
-fn annotated<'t>(annotation: Node<'t>) -> Option<Node<'t>> {
+fn annotated(annotation: Node<'_>) -> Option<Node<'_>> {
     let holder = parent(annotation).filter(|holder| holder.kind() == "modifiers")?;
     parent(holder)
 }
@@ -68,7 +68,7 @@ pub fn javax_inject_on_final_field(context: &Context, annotation: Node) {
                 annotation,
                 annotation.start_byte(),
                 "@javax.inject.Inject cannot be put on a final field.",
-                &[fix.clone()],
+                std::slice::from_ref(&fix),
             );
         }
     }
@@ -160,11 +160,11 @@ pub fn injected_constructor_annotations(context: &Context, method: Node) {
 
 pub fn scope_annotation_on_interface_or_abstract_class(context: &Context, annotation: Node) {
     if !is_annotation(annotation)
-        || !context
+        || context
             .resolver
             .index
             .get(&annotation_class(context, annotation).unwrap_or_default())
-            .is_some_and(|info| info.flags & flag::SCOPE_ANNOTATION != 0)
+            .is_none_or(|info| info.flags & flag::SCOPE_ANNOTATION == 0)
     {
         return;
     }

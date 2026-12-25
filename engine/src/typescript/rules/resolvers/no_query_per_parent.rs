@@ -16,6 +16,7 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::rules::writes::imports::imported_bindings;
 use regex::Regex;
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::sync::LazyLock;
 
@@ -57,7 +58,7 @@ fn names_of(call: Node) -> Vec<String> {
                 } else {
                     current.node("property").and_then(|property| property.name())
                 };
-                names.push(name.map(|name| name.into_owned()).unwrap_or_default());
+                names.push(name.map_or_default(Cow::into_owned));
                 pending = current.node("object");
             }
             "CallExpression" => pending = current.node("callee"),
@@ -66,8 +67,7 @@ fn names_of(call: Node) -> Vec<String> {
                     current
                         .name()
                         .filter(|_| current.is("Identifier"))
-                        .map(|name| name.into_owned())
-                        .unwrap_or_default(),
+                        .map_or_default(Cow::into_owned),
                 );
                 pending = None;
             }
@@ -78,7 +78,7 @@ fn names_of(call: Node) -> Vec<String> {
 
 fn is_batched(call: Node) -> bool {
     let names = names_of(call);
-    let method = names.first().map(String::as_str).unwrap_or_default();
+    let method = names.first().map_or_default(String::as_str);
     LOADER_METHODS.contains(&method) || names.iter().skip(1).any(|name| LOADER_WORDS.is_match(name))
 }
 

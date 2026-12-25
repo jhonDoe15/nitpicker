@@ -98,9 +98,10 @@ pub fn template_read(module: &Module, app: &App, id: NodeId) -> Option<Read> {
 
 pub fn property_read(module: &Module, app: &App, env: Env, property: &BindingProperty) -> Option<Read> {
     let name = key_text(&property.key).filter(|name| !module.fills(app, name))?;
-    let kind = match app.bundler == Bundler::Next && app.is_public(&name) {
-        true => Kind::Unspelled,
-        false => missing(app, env, &name)?,
+    let kind = if app.bundler == Bundler::Next && app.is_public(&name) {
+        Kind::Unspelled
+    } else {
+        missing(app, env, &name)?
     };
     Some(Read {
         name,

@@ -112,16 +112,15 @@ impl Collector<'_> {
             for (name, at) in declared_names(&export.declaration) {
                 let name = format!("{prefix}{name}");
                 let tags = self.tags.at(export.span.start);
-                match members.iter_mut().find(|member| member.spot.name == name) {
-                    Some(existing) => existing.tags.extend(tags),
-                    None => {
-                        let spot = self.lines.spot(self.text, &name, at);
-                        members.push(Member {
-                            spot,
-                            tags,
-                            refs_in_file: false,
-                        });
-                    }
+                if let Some(existing) = members.iter_mut().find(|member| member.spot.name == name) {
+                    existing.tags.extend(tags)
+                } else {
+                    let spot = self.lines.spot(self.text, &name, at);
+                    members.push(Member {
+                        spot,
+                        tags,
+                        refs_in_file: false,
+                    });
                 }
             }
             if let Declaration::TSNamespaceDeclaration(nested) = &export.declaration

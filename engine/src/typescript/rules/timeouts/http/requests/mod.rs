@@ -71,9 +71,7 @@ impl<'s> OwnFields<'s> {
 
 fn held_uses<'s>(fields: &OwnFields<'s>, scopes: &Scopes<'_, 's>, holder: Node<'s>) -> Vec<Node<'s>> {
     if holder.is("Identifier") {
-        let references = variable_of(scopes, holder)
-            .map(|variable| scopes.references(variable))
-            .unwrap_or_default();
+        let references = variable_of(scopes, holder).map_or_default(|variable| scopes.references(variable));
         return references.into_iter().map(|reference| reference.identifier).collect();
     }
     if is_own_field(holder) {
@@ -89,8 +87,7 @@ pub fn has_other_limit<'s>(fields: &OwnFields<'s>, scopes: &Scopes<'_, 's>, call
     let holder = values.iter().find_map(|value| holder_of(*value));
     values.extend(
         holder
-            .map(|holder| held_uses(fields, scopes, holder))
-            .unwrap_or_default()
+            .map_or_default(|holder| held_uses(fields, scopes, holder))
             .into_iter()
             .flat_map(chain_from),
     );

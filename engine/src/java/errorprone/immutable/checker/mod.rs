@@ -76,7 +76,7 @@ fn suppression(context: &Context, node: Node) {
     while let Some(part) = pending.pop() {
         match part.kind() {
             "annotation_argument_list" | "element_value_array_initializer" => {
-                pending.extend(crate::engine::source::named_children(part))
+                pending.extend(crate::engine::source::named_children(part));
             }
             "element_value_pair" => pending.extend(part.child_by_field_name("value")),
             "string_literal" => {}
@@ -174,8 +174,7 @@ fn trusted(annotation: &Marker) -> bool {
 /// The type parameters the declaration writes, with where each starts.
 fn type_parameters(context: &Context, node: Node) -> Vec<(String, usize)> {
     let list = children(node).into_iter().find(|part| part.kind() == "type_parameters");
-    list.map(children)
-        .unwrap_or_default()
+    list.map_or_default(children)
         .into_iter()
         .filter(|part| part.kind() == "type_parameter")
         .filter_map(|part| {
@@ -192,7 +191,7 @@ fn java_hash_order(entries: &[(String, usize)]) -> Vec<(String, usize)> {
     let hash = |text: &str| {
         let code = text
             .encode_utf16()
-            .fold(0i32, |sum, unit| sum.wrapping_mul(31).wrapping_add(unit as i32)) as u32;
+            .fold(0i32, |sum, unit| sum.wrapping_mul(31).wrapping_add(i32::from(unit))) as u32;
         code ^ (code >> 16)
     };
     let mut size = 16u32;

@@ -15,6 +15,7 @@ use crate::typescript::rules::test_quality::test_calls::enclosing_function;
 use crate::typescript::rules::test_runtime::per_test::subprocess::describe_subprocess;
 use crate::typescript::rules::urls::values::SPACE;
 use regex::Regex;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-wrapper-only-timeout";
@@ -53,7 +54,7 @@ fn static_text<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>, separator: &str
     let value = env.resolve_constant(node)?;
     if value.is("Literal") {
         return if matches!(value.get("value"), Value::Text(..)) {
-            value.text("value").map(|text| text.into_owned())
+            value.text("value").map(Cow::into_owned)
         } else {
             None
         };
@@ -65,12 +66,7 @@ fn static_text<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>, separator: &str
         .nodes("quasis")
         .into_iter()
         .map(|quasi| match quasi.get("value") {
-            Value::Node(index) => quasi
-                .view
-                .at(index)
-                .text("cooked")
-                .map(|text| text.into_owned())
-                .unwrap_or_default(),
+            Value::Node(index) => quasi.view.at(index).text("cooked").map_or_default(Cow::into_owned),
             _ => String::new(),
         })
         .collect();
@@ -101,8 +97,7 @@ fn wrapper_of<'v>(
     let command = subprocess.as_ref().and_then(|subprocess| subprocess.command.as_deref());
     let tokens = subprocess
         .as_ref()
-        .map(|subprocess| subprocess.tokens.as_slice())
-        .unwrap_or_default();
+        .map_or_default(|subprocess| subprocess.tokens.as_slice());
     file_wrapper(command, tokens).or_else(|| shell_option_wrapper(env, call, options))
 }
 
@@ -111,10 +106,7 @@ fn scope_text<'s, 'v>(env: Env<'s, '_, 'v>, scope: Option<Node<'v>>, program: No
     match scope {
         Some(function) => env.text(function),
         None => {
-            let start = program
-                .nodes("body")
-                .first()
-                .map_or(program.start(), |first| first.start());
+            let start = program.nodes("body").first().map_or(program.start(), Node::start);
             env.source
                 .get(start as usize..program.end() as usize)
                 .unwrap_or_default()

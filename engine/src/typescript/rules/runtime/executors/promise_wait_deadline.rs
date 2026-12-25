@@ -7,6 +7,7 @@ use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::resolve::forget_references;
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -23,14 +24,14 @@ static DEADLINE_NAME: LazyLock<Regex> =
 
 fn last_name(node: Node) -> Option<String> {
     if node.is("Identifier") {
-        node.name().map(|name| name.into_owned())
+        node.name().map(Cow::into_owned)
     } else {
         member_name(node)
     }
 }
 
 /// `emitterOf`: the object a chain of listener calls starts from.
-fn emitter_of<'v>(call: Node<'v>) -> Option<Node<'v>> {
+fn emitter_of(call: Node<'_>) -> Option<Node<'_>> {
     let mut last = call.node("callee")?.node("object")?;
     let mut receiver = last;
     while is_listener_call(receiver) {
@@ -75,7 +76,7 @@ fn waited_listeners<'a, 'v>(found: &'a PromiseExecutor<'v>) -> Vec<&'a Source<'v
     }
 }
 
-fn has_deadline<'v>(construction: Node<'v>, cache: &mut HashMap<u32, bool>) -> bool {
+fn has_deadline(construction: Node<'_>, cache: &mut HashMap<u32, bool>) -> bool {
     let scope = construction
         .ancestors()
         .find(|ancestor| FUNCTIONS.contains(&ancestor.kind()))
@@ -113,9 +114,7 @@ pub fn check(context: &mut Context) {
         if !network || has_deadline(construction, &mut cache) {
             continue;
         }
-        let receiver = emitter_of(first.call)
-            .map(|emitter| short_text(env.source, emitter))
-            .unwrap_or_default();
+        let receiver = emitter_of(first.call).map_or_default(|emitter| short_text(env.source, emitter));
         context.report_range(
             RULE,
             first.call.start(),

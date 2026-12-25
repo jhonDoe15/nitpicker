@@ -88,8 +88,7 @@ fn same_structure(ctx: &Ctx, one: u32, two: u32) -> bool {
 
 fn parameter_name(ctx: &Ctx, clause: u32) -> String {
     ctx.kid(clause, "CatchParameter")
-        .map(|parameter| ctx.text(parameter, "Name"))
-        .unwrap_or_default()
+        .map_or_default(|parameter| ctx.text(parameter, "Name"))
 }
 
 fn equivalent(ctx: &Ctx, one: u32, two: u32) -> bool {

@@ -73,7 +73,7 @@ pub fn field_stores<'a>(context: &Context<'a>) -> Rc<Stores<'a>> {
     stored
 }
 
-fn same(all: Vec<Option<Type>>) -> Option<Type> {
+pub fn same_type(all: Vec<Option<Type>>) -> Option<Type> {
     let mut all = all.into_iter();
     let first = all.next()??;
     all.all(|next| next.as_ref().map(Type::name) == Some(first.name()))
@@ -105,7 +105,7 @@ fn field_type_at(context: &Context, key: &(String, String), declared: Type, dept
     if values.is_empty() {
         return stores.get(key).is_none().then_some(declared);
     }
-    same(
+    same_type(
         values
             .into_iter()
             .map(|value| observed_at(context, value, depth + 1))
@@ -283,7 +283,7 @@ fn observed_at(context: &Context, value: Node, depth: usize) -> Option<Type> {
                 .map(unwrap)
                 .filter(|side| side.kind() != "null_literal")
                 .collect();
-            same(
+            same_type(
                 known
                     .into_iter()
                     .map(|side| observed_at(context, side, depth + 1))
@@ -313,7 +313,7 @@ fn observed_at(context: &Context, value: Node, depth: usize) -> Option<Type> {
                     if held.is_empty() {
                         return declared;
                     }
-                    same(
+                    same_type(
                         held.into_iter()
                             .map(unwrap)
                             .filter(|held| held.kind() != "null_literal")

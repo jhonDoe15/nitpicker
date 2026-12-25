@@ -5,9 +5,10 @@ pub(super) use arithmetic::{CAP, FLOOR, bounded};
 
 use super::{Machine, Rules};
 use crate::typescript::value_flow::{Field, Function, Object, Shape, Value, key_name};
-use oxc_ast::ast::ArrayExpressionElement;
-use oxc_ast::ast::{BinaryExpression, BinaryOperator, ChainElement, Expression, LogicalOperator};
-use oxc_ast::ast::{ObjectExpression, ObjectPropertyKind, TemplateLiteral, UnaryOperator};
+use oxc_ast::ast::{
+    ArrayExpressionElement, BinaryExpression, BinaryOperator, ChainElement, Expression, LogicalOperator,
+    ObjectExpression, ObjectPropertyKind, TemplateLiteral, UnaryOperator,
+};
 use oxc_span::GetSpan;
 
 const PRICE_WORDS: [&str; 7] = ["price", "total", "subtotal", "cost", "fare", "fee", "prices"];
@@ -44,7 +45,7 @@ fn is_amount_like(name: &str) -> bool {
 pub(super) fn scaled<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
     let by_record = |one: &Value<'a>, other: &Value<'a>| {
         let mut origins = one.reaching();
-        if other.stored && other.reaching().is_empty() {
+        if other.is_only_stored() {
             origins.retain(|origin| is_price_like(&origin.name) || is_price_like(&origin.path));
         } else if counts(other) {
             origins.retain(|origin| is_amount_like(&origin.name) || is_amount_like(&origin.path));
@@ -65,7 +66,7 @@ pub(super) fn scaled<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
 }
 
 pub(super) fn fallback<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
-    if right.is_empty_default() || (left.reaching().is_empty() && left.stored) {
+    if right.is_empty_default() || left.is_only_stored() {
         left
     } else {
         left.with(&right)
@@ -210,7 +211,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         let mut text = String::new();
         let mut found = Value::plain();
         for (at, part) in template.quasis.iter().enumerate() {
-            text.push_str(part.value.cooked.and_then(|cooked| cooked.as_str()).unwrap_or_default());
+            text.push_str(part.value.cooked.and_then(oxc_str::JSStr::as_str).unwrap_or_default());
             if let Some(expression) = template.expressions.get(at) {
                 let value = self.evaluate(expression);
                 match &value.shape {
@@ -244,7 +245,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                             }
                             built.fields.extend(other.fields.clone());
                         }
-                        _ if value.stored || !value.origins.is_empty() => {
+                        _ if !value.is_unsourced() => {
                             built.fields.clear();
                             built.rest = Some(value);
                         }

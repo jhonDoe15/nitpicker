@@ -171,10 +171,10 @@ pub fn tested_then_used<'s>(scopes: &Scopes<'_, 's>, tokens: &Tokens, node: Node
         let second = spine_calls(Some(usage))
             .into_iter()
             .find(|call| used_as_value(usage, *call) && candidates.iter().any(|first| tokens.same(*first, *call)));
-        if let Some(second) = second {
-            if let Some(first) = candidates.iter().find(|call| tokens.same(**call, second)) {
-                return Some((*first, second));
-            }
+        if let Some(second) = second
+            && let Some(first) = candidates.iter().find(|call| tokens.same(**call, second))
+        {
+            return Some((*first, second));
         }
     }
     None

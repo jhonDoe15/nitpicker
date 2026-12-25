@@ -10,6 +10,7 @@ use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::has_comment_in;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::types::tables::{kind as k, type_flags};
+use std::borrow::Cow;
 
 struct Site<'s, 'v> {
     found: &'s LoopCall<'v>,
@@ -65,7 +66,7 @@ impl<'v> Ask<'_, '_, 'v> {
         } else {
             None
         };
-        let generic = typed.map(|typed| format!("<string, {typed}>")).unwrap_or_default();
+        let generic = typed.map_or_default(|typed| format!("<string, {typed}>"));
         let [map, keys, index, part, values, offset, key_name] = names;
         let list = if direct { iterable } else { keys.as_str() };
         let receiver = self.source(site.orm.receiver);
@@ -109,7 +110,7 @@ impl<'v> Ask<'_, '_, 'v> {
             .node("id")
             .filter(|id| id.is("Identifier"))
             .and_then(|id| id.name())
-            .map_or_else(|| "value".to_string(), |name| name.into_owned());
+            .map_or_else(|| "value".to_string(), Cow::into_owned);
         let names = self.free_names(
             found.hoist_before,
             [

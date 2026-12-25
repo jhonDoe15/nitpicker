@@ -84,13 +84,13 @@ fn awaited_relation(types: &mut Types, schemas: &mut Schemas, function: &At, ind
             let receiver = member
                 .child("expression")
                 .and_then(|receiver| types.symbol_at_handle(&receiver.handle()));
-            if receiver.is_some_and(|receiver| receiver.id == parameter.id) {
-                if let Some(relation) = ts_lazy_relation(types, schemas, &member) {
-                    return Some(HelperRelation {
-                        relation,
-                        access: source_of(&member),
-                    });
-                }
+            if receiver.is_some_and(|receiver| receiver.id == parameter.id)
+                && let Some(relation) = ts_lazy_relation(types, schemas, &member)
+            {
+                return Some(HelperRelation {
+                    relation,
+                    access: source_of(&member),
+                });
             }
         }
         if types.refused.is_some() {

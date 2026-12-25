@@ -8,8 +8,8 @@
 use super::super::Context;
 use super::units::{Unit, Units, unit_of};
 use crate::engine::source::{ancestor, walk};
-use crate::java::helpers::has_modifier;
-use crate::java::types::expr::{Binding, unwrap};
+use crate::java::helpers::{has_modifier, uncast};
+use crate::java::types::expr::Binding;
 use crate::java::types::scope::{TYPE_DECLARATIONS, enclosing_types};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
@@ -28,7 +28,7 @@ pub struct Privates {
 /// How a monitor or the object of an access is named: `this:Class` for an instance of a class around the code,
 /// else the expression's text.
 fn name<'a>(context: &Context<'a>, expression: Node<'a>) -> String {
-    let mut expression = plain(expression);
+    let mut expression = uncast(expression);
     for _ in 0..ALIAS_DEPTH {
         let local = expression.kind() == "identifier"
             && matches!(
@@ -36,7 +36,7 @@ fn name<'a>(context: &Context<'a>, expression: Node<'a>) -> String {
                 Some(Binding::Local(_))
             );
         match local.then(|| assigned_once(context, expression)).flatten() {
-            Some(value) => expression = plain(value),
+            Some(value) => expression = uncast(value),
             None => break,
         }
     }
@@ -52,8 +52,7 @@ fn name<'a>(context: &Context<'a>, expression: Node<'a>) -> String {
         {
             let written = expression
                 .child_by_field_name("object")
-                .map(|object| context.text(object))
-                .unwrap_or_default();
+                .map_or_default(|object| context.text(object));
             let simple = written.rsplit('.').next().unwrap_or(written);
             let found = enclosing_types(context.resolver.scope, expression)
                 .into_iter()
@@ -61,19 +60,6 @@ fn name<'a>(context: &Context<'a>, expression: Node<'a>) -> String {
             found.map_or_else(|| written.to_string(), |class| format!("this:{class}"))
         }
         _ => context.text(expression).replace(char::is_whitespace, ""),
-    }
-}
-
-fn plain(mut node: Node) -> Node {
-    loop {
-        node = unwrap(node);
-        match node.kind() {
-            "cast_expression" => match node.child_by_field_name("value") {
-                Some(value) => node = value,
-                None => return node,
-            },
-            _ => return node,
-        }
     }
 }
 
@@ -109,12 +95,12 @@ fn assigned_once<'a>(context: &Context<'a>, local: Node<'a>) -> Option<Node<'a>>
         "assignment_expression" => {
             changed |= node
                 .child_by_field_name("left")
-                .is_some_and(|left| left.kind() == "identifier" && context.text(left) == wanted)
+                .is_some_and(|left| left.kind() == "identifier" && context.text(left) == wanted);
         }
         "update_expression" => {
             changed |= node
                 .named_child(0)
-                .is_some_and(|operand| operand.kind() == "identifier" && context.text(operand) == wanted)
+                .is_some_and(|operand| operand.kind() == "identifier" && context.text(operand) == wanted);
         }
         _ => {}
     });
@@ -123,17 +109,16 @@ fn assigned_once<'a>(context: &Context<'a>, local: Node<'a>) -> Option<Node<'a>>
 
 /// The object whose field an access reads or writes: the instance around for a bare name.
 fn object<'a>(context: &Context<'a>, access: Node<'a>) -> Option<String> {
-    match access.kind() {
-        "field_access" => access.child_by_field_name("object").map(|object| name(context, object)),
-        _ => {
-            let (declaring, _) = super::super::fields::field_key(context, access)?;
-            let index = context.resolver.index;
-            let around = enclosing_types(context.resolver.scope, access);
-            around
-                .into_iter()
-                .find(|class| index.is_subtype(class, &declaring))
-                .map(|class| format!("this:{class}"))
-        }
+    if access.kind() == "field_access" {
+        access.child_by_field_name("object").map(|object| name(context, object))
+    } else {
+        let (declaring, _) = super::super::fields::field_key(context, access)?;
+        let index = context.resolver.index;
+        let around = enclosing_types(context.resolver.scope, access);
+        around
+            .into_iter()
+            .find(|class| index.is_subtype(class, &declaring))
+            .map(|class| format!("this:{class}"))
     }
 }
 
@@ -144,10 +129,11 @@ fn held<'a>(context: &Context<'a>, units: &Units, unit: &Unit<'a>, monitors: &[N
         .filter_map(|block| block.named_child(0))
         .map(|lock| name(context, lock))
         .collect();
-    if let Unit::Method(method) = unit {
-        if has_modifier(*method, "synchronized") && !has_modifier(*method, "static") {
-            found.extend(units.class_of(*method).map(|class| format!("this:{class}")));
-        }
+    if let Unit::Method(method) = unit
+        && has_modifier(*method, "synchronized")
+        && !has_modifier(*method, "static")
+    {
+        found.extend(units.class_of(*method).map(|class| format!("this:{class}")));
     }
     found
 }
@@ -195,8 +181,7 @@ fn privates<'u>(units: &'u mut Units, class: &str) -> &'u Privates {
             .context
             .classes
             .get(class)
-            .map(|declaration| of_class(units, class, *declaration))
-            .unwrap_or_default();
+            .map_or_default(|declaration| of_class(units, class, *declaration));
         units.privates.insert(class.to_string(), found);
     }
     &units.privates[class]
@@ -220,8 +205,7 @@ fn of_class<'a>(units: &Units<'_, 'a>, class: &str, declaration: Node<'a>) -> Pr
         if own && has_modifier(node, "private") && !has_modifier(node, "static") {
             let name = node
                 .child_by_field_name("name")
-                .map(|name| context.text(name).to_string())
-                .unwrap_or_default();
+                .map_or_default(|name| context.text(name).to_string());
             let arity = node.child_by_field_name("parameters").map_or(0, |list| {
                 crate::engine::source::named_children(list)
                     .iter()

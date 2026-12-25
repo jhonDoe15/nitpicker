@@ -4,24 +4,15 @@ use super::call_match::static_on_class;
 use super::fixes::Fix;
 use super::lookup::field_of;
 use super::method_call_checks::erased_subtype;
-use super::odd_calls::receiver_class;
 use super::shape::{arguments, stripped};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::nodes::sitter::code_children;
+use crate::java::errorprone::assert_order::truth_subject;
 use crate::java::types::model::{OBJECT, Type};
 use tree_sitter::Node;
 
 const NAME: &str = "ImplementAssertionWithChaining";
 const MESSAGE: &str = "Prefer check(...), which usually generates more readable failure messages.";
-const SUBJECT: &str = "com.google.common.truth.Subject";
-
-fn on_subject(context: &Context, call: Node) -> bool {
-    let Some(resolved) = context.resolver.resolve_call(call) else {
-        return false;
-    };
-    !resolved.method.is_static
-        && receiver_class(context, call).is_some_and(|class| context.resolver.index.is_subtype(&class, SUBJECT))
-}
 
 /// A single call of a `fail*` method of the subject, with the braces around it taken off.
 fn is_call_to_fail(context: &Context, statement: Node) -> bool {
@@ -46,7 +37,7 @@ fn is_call_to_fail(context: &Context, statement: Node) -> bool {
     let named = call
         .child_by_field_name("name")
         .is_some_and(|name| context.text(name).starts_with("fail"));
-    call.child_by_field_name("object").is_none() && named && on_subject(context, call)
+    call.child_by_field_name("object").is_none() && named && truth_subject(context, call)
 }
 
 fn equals_like(context: &Context, call: Node) -> bool {
@@ -122,7 +113,7 @@ fn is_actual_method(context: &Context, expression: Node) -> bool {
     let named = expression
         .child_by_field_name("name")
         .is_some_and(|name| matches!(context.text(name), "actual" | "getSubject"));
-    named && on_subject(context, expression)
+    named && truth_subject(context, expression)
 }
 
 fn refers_to_field_named_actual(context: &Context, expression: Node) -> bool {
@@ -141,11 +132,9 @@ fn check_description(context: &Context, actual: Node) -> Option<String> {
         if !arguments(invocation).is_empty() {
             return None;
         }
-        names.insert(
-            0,
-            format!("{}()", context.text(invocation.child_by_field_name("name")?)),
-        );
+        names.push(format!("{}()", context.text(invocation.child_by_field_name("name")?)));
         if is_actual_method(context, expression) || refers_to_field_named_actual(context, expression) {
+            names.reverse();
             return Some(format!("\"{}\"", names.join(".")));
         }
         if expression.kind() != "method_invocation" {

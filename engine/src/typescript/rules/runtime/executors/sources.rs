@@ -6,6 +6,7 @@ use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::catch_names::variable_references;
 use crate::typescript::rules::security_values::{resolve_constant, string_value};
 use crate::typescript::rules::support::view::{Node, Value};
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 const LISTENERS: [&str; 6] = [
@@ -104,17 +105,16 @@ pub fn member_name(node: Node) -> Option<String> {
     if !node.flag("computed") {
         return property
             .is("Identifier")
-            .then(|| property.name().map(|name| name.into_owned()))
+            .then(|| property.name().map(Cow::into_owned))
             .flatten();
     }
     let text = property.is("Literal") && matches!(property.get("value"), Value::Text(..));
-    text.then(|| property.text("value").map(|text| text.into_owned()))
-        .flatten()
+    text.then(|| property.text("value").map(Cow::into_owned)).flatten()
 }
 
 fn callee_name(callee: Node) -> String {
     if callee.is("Identifier") {
-        callee.name().map(|name| name.into_owned()).unwrap_or_default()
+        callee.name().map_or_default(Cow::into_owned)
     } else {
         member_name(callee).unwrap_or_default()
     }

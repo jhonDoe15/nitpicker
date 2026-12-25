@@ -148,7 +148,7 @@ fn character(image: &str) -> String {
         None => char_value(image),
     };
     let unit = value.unwrap_or(0);
-    let text = char::from_u32(unit).map(String::from).unwrap_or_default();
+    let text = char::from_u32(unit).map_or_default(String::from);
     let shown = if text.is_empty() {
         format!("\\u{unit:04x}")
     } else {
@@ -167,7 +167,7 @@ fn folds(node: Node) -> bool {
     }
 }
 
-fn operator<'t>(node: Node<'t>) -> Option<Node<'t>> {
+fn operator(node: Node<'_>) -> Option<Node<'_>> {
     node.child_by_field_name("operator")
 }
 
@@ -424,23 +424,22 @@ impl Printer<'_> {
             if at > 0 {
                 out.push_str(", ");
             }
-            match component.kind() {
-                "record_pattern" => self.record_pattern(component, out),
-                _ => {
-                    let inner = code_children(component);
-                    match inner.as_slice() {
-                        [kind, name] if self.text(*kind) == "var" => {
-                            out.push_str("/*missing*/ ");
-                            out.push_str(self.text(*name));
-                        }
-                        [kind, name] => {
-                            self.expression(*kind, out);
-                            out.push(' ');
-                            out.push_str(self.text(*name));
-                        }
-                        [only] if only.kind() == "record_pattern" => self.record_pattern(*only, out),
-                        _ => out.push_str(&self.collapsed(component)),
+            if component.kind() == "record_pattern" {
+                self.record_pattern(component, out)
+            } else {
+                let inner = code_children(component);
+                match inner.as_slice() {
+                    [kind, name] if self.text(*kind) == "var" => {
+                        out.push_str("/*missing*/ ");
+                        out.push_str(self.text(*name));
                     }
+                    [kind, name] => {
+                        self.expression(*kind, out);
+                        out.push(' ');
+                        out.push_str(self.text(*name));
+                    }
+                    [only] if only.kind() == "record_pattern" => self.record_pattern(*only, out),
+                    _ => out.push_str(&self.collapsed(component)),
                 }
             }
         }
@@ -457,10 +456,7 @@ impl Printer<'_> {
         if let Some(name) = node.child_by_field_name("name") {
             self.expression(name, out);
         }
-        let arguments = node
-            .child_by_field_name("arguments")
-            .map(code_children)
-            .unwrap_or_default();
+        let arguments = node.child_by_field_name("arguments").map_or_default(code_children);
         if !arguments.is_empty() {
             out.push('(');
             self.joined(&arguments, ", ", out);
@@ -498,7 +494,7 @@ impl Printer<'_> {
             | "null_literal"
             | "new" => out.push_str(self.text(node)),
             "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => {
-                out.push_str(&integer(self.text(node)))
+                out.push_str(&integer(self.text(node)));
             }
             "decimal_floating_point_literal" | "hex_floating_point_literal" => out.push_str(&real(self.text(node))),
             "character_literal" => out.push_str(&character(self.text(node))),
@@ -628,9 +624,10 @@ impl Printer<'_> {
             }
             "unary_expression" | "update_expression" => {
                 for part in parts(node) {
-                    match part.is_named() {
-                        true => self.expression(part, out),
-                        false => out.push_str(part.kind()),
+                    if part.is_named() {
+                        self.expression(part, out)
+                    } else {
+                        out.push_str(part.kind())
                     }
                 }
             }

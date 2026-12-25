@@ -121,8 +121,7 @@ pub fn formatted(context: &Context, call: Node) -> Vec<Fix> {
     let given = arguments(call);
     let receiver = call
         .child_by_field_name("object")
-        .map(|object| context.text(object))
-        .unwrap_or_default();
+        .map_or_default(|object| context.text(object));
     each(context, call, &FORMATTING, |fix, text| {
         replaced(
             call,
@@ -150,7 +149,7 @@ pub fn message_format(context: &Context, call: Node) -> Vec<Fix> {
 }
 
 pub fn resource_bundle(context: &Context, call: Node) -> Vec<Fix> {
-    let first = arguments(call).first().map(|first| first.end_byte());
+    let first = arguments(call).first().map(Node::end_byte);
     each(context, call, &PLAIN, |fix, text| {
         first.map_or(fix.clone(), |end| fix.insert(end, format!(", {text}")))
     })
@@ -170,13 +169,12 @@ pub fn date_format(context: &Context, call: Node, name: &str) -> Vec<Fix> {
                 None => fix,
             };
         }
-        match given.last() {
-            Some(last) => fix.insert(last.end_byte(), format!(", {text}")),
-            None => {
-                let default = qualify_static_import(context, call, "java.text.DateFormat.DEFAULT", &mut fix);
-                let styles = vec![default; count].join(", ");
-                fix.and(select_end(call), call.end_byte(), format!("({styles}, {text})"))
-            }
+        if let Some(last) = given.last() {
+            fix.insert(last.end_byte(), format!(", {text}"))
+        } else {
+            let default = qualify_static_import(context, call, "java.text.DateFormat.DEFAULT", &mut fix);
+            let styles = vec![default; count].join(", ");
+            fix.and(select_end(call), call.end_byte(), format!("({styles}, {text})"))
         }
     })
 }
@@ -191,9 +189,10 @@ pub fn decimal_format(context: &Context, call: Node) -> Vec<Fix> {
 
 pub fn simple_date_format(context: &Context, call: Node) -> Vec<Fix> {
     let given = arguments(call);
-    each(context, call, &FORMATTING, |mut fix, text| match given.last() {
-        Some(last) => fix.insert(last.end_byte(), format!(", {text}")),
-        None => {
+    each(context, call, &FORMATTING, |mut fix, text| {
+        if let Some(last) = given.last() {
+            fix.insert(last.end_byte(), format!(", {text}"))
+        } else {
             let short = qualify_static_import(context, call, "java.text.DateFormat.SHORT", &mut fix);
             replaced(
                 call,

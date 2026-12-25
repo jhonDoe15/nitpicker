@@ -8,6 +8,7 @@ use super::java_text::escape_java_chars;
 use super::odd_calls::receiver_class;
 use super::positions::{arguments, preferred};
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::annotation_defects::unescape_quotes;
 use crate::java::errorprone::parts::name_text;
 use crate::java::types::model::Type;
 use regex::Regex;
@@ -182,23 +183,7 @@ fn infer_format_specifier(kind: Option<&Type>) -> char {
 
 /// `VisitorState.getConstantExpression` of a string: quoted, `'` left unescaped.
 fn constant_expression(text: &str) -> String {
-    let escaped: Vec<char> = format!("\"{}\"", escape_java_chars(text)).chars().collect();
-    let mut out = String::new();
-    let mut at = 0;
-    while at < escaped.len() {
-        let c = escaped[at];
-        if c == '\\' && at + 1 < escaped.len() {
-            at += 1;
-            if escaped[at] != '\'' {
-                out.push(c);
-            }
-            out.push(escaped[at]);
-        } else {
-            out.push(c);
-        }
-        at += 1;
-    }
-    out
+    unescape_quotes(&format!("\"{}\"", escape_java_chars(text)))
 }
 
 /// The next printf term that starts exactly at `from`: where it starts and ends, `%` included.
@@ -222,7 +207,7 @@ fn term_at(format: &[char], from: usize) -> Option<(usize, usize)> {
     }
     format
         .get(end)
-        .is_some_and(|letter| letter.is_ascii_alphabetic())
+        .is_some_and(char::is_ascii_alphabetic)
         .then_some((at, end + 1))
 }
 

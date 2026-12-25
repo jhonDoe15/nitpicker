@@ -227,7 +227,7 @@ impl World {
     fn answer_type(&self, module: usize, function: FunctionId) -> Typed {
         let code = self.module(module);
         let function_code = code.function(function);
-        if function_code.waits || function_code.yields {
+        if function_code.is_suspended() {
             return self.unknown();
         }
         if let Some(written) = &function_code.returns {

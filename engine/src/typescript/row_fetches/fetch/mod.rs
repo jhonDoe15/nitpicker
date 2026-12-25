@@ -39,14 +39,14 @@ fn asked(env: &Env, options: &ObjectExpression) -> Value {
     if let Some(key) = property(options, "queryKey") {
         return eval(env, key);
     }
-    let parts = options.properties.iter().filter_map(|each| match each {
+    let mut parts = options.properties.iter().filter_map(|each| match each {
         ObjectPropertyKind::ObjectProperty(found) => {
             let skipped = key_name(&found.key).is_some_and(|name| NOT_ASKED.contains(&name));
             (!skipped).then_some(&found.value)
         }
         ObjectPropertyKind::SpreadProperty(spread) => Some(&spread.argument),
     });
-    let item = parts.filter_map(|part| eval(env, part).item).next();
+    let item = parts.find_map(|part| eval(env, part).item);
     Value {
         item,
         ..Value::default()

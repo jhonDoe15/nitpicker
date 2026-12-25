@@ -119,8 +119,7 @@ fn first_fill(view: &View, target: u32, call: u32) -> bool {
     let empty = made.ends_with("::new()") || made.ends_with("::default()") || made.contains("::with_capacity(");
     let (after, before) = (view.nodes[value as usize].end, view.nodes[call as usize].start);
     let written = outer_function(view, call)
-        .map(|function| calls(view, function))
-        .unwrap_or_default()
+        .map_or_default(|function| calls(view, function))
         .into_iter()
         .any(|other| {
             let start = view.nodes[other as usize].start;

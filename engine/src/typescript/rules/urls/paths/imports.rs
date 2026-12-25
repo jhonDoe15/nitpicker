@@ -3,7 +3,7 @@
 use super::{PATH_CALLS, PATH_OBJECTS};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::resolve_constant;
-use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
+use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, name_or_empty, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{quasi_text, source, string_value};
@@ -40,12 +40,6 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| Patterns {
     path_module: Regex::new(r"^(?:node:)?path(?:/posix|/win32)?$").expect("pattern"),
 });
 
-fn name(node: Option<Node>) -> String {
-    node.and_then(|node| node.name())
-        .map(|name| name.into_owned())
-        .unwrap_or_default()
-}
-
 struct Walk<'c, 'a, 's> {
     scopes: &'c Scopes<'a, 's>,
     text: &'a str,
@@ -54,9 +48,9 @@ struct Walk<'c, 'a, 's> {
 
 fn is_current_directory(node: Node) -> bool {
     if node.is("Identifier") {
-        return CURRENT_DIRECTORY_NAMES.contains(&name(Some(node)).as_str());
+        return CURRENT_DIRECTORY_NAMES.contains(&name_or_empty(Some(node)).as_str());
     }
-    let property = name(node.node("property"));
+    let property = name_or_empty(node.node("property"));
     node.is("MemberExpression")
         && node.node("object").is_some_and(|object| object.is("MetaProperty"))
         && (property == "dirname" || property == "filename")
@@ -83,7 +77,7 @@ fn imported_path_functions(program: Node) -> HashSet<String> {
         {
             let imported = specifier.node("imported").and_then(|imported| imported.name());
             if imported.is_some_and(|imported| PATH_FUNCTIONS.contains(&&*imported)) {
-                names.insert(name(specifier.node("local")));
+                names.insert(name_or_empty(specifier.node("local")));
             }
         }
     }
@@ -96,19 +90,19 @@ impl<'s> Walk<'_, '_, 's> {
             return false;
         };
         if callee.is("Identifier") {
-            let called = name(Some(callee));
+            let called = name_or_empty(Some(callee));
             return PATH_CALLS.contains(&called.as_str()) || called == "cwd" || self.imported.contains(&called);
         }
         if !callee.is("MemberExpression") || callee.flag("computed") {
             return false;
         }
-        let method = name(callee.node("property"));
+        let method = name_or_empty(callee.node("property"));
         let owner = callee.node("object");
         let owner_name = owner.map(|owner| {
             if owner.is("MemberExpression") {
-                name(owner.node("property"))
+                name_or_empty(owner.node("property"))
             } else {
-                name(Some(owner))
+                name_or_empty(Some(owner))
             }
         });
         let owner_name = owner_name.unwrap_or_default();
@@ -132,7 +126,7 @@ impl<'s> Walk<'_, '_, 's> {
             resolve_constant(self.scopes, Some(written)).unwrap_or(written),
             ASSERTION_FORMS,
         );
-        if written.is("Identifier") && PATTERNS.path_name.is_match(&name(Some(written))) {
+        if written.is("Identifier") && PATTERNS.path_name.is_match(&name_or_empty(Some(written))) {
             return self.is_named_path_value(value);
         }
         let deeper = |parts: Vec<Node<'s>>, pending: &mut Vec<(Node<'s>, usize)>| {
@@ -155,7 +149,7 @@ impl<'s> Walk<'_, '_, 's> {
                 deeper(value.nodes("expressions"), pending);
                 false
             }
-            "Identifier" => CURRENT_DIRECTORY_NAMES.contains(&name(Some(value)).as_str()),
+            "Identifier" => CURRENT_DIRECTORY_NAMES.contains(&name_or_empty(Some(value)).as_str()),
             _ => value.is("MemberExpression") && is_current_directory(value),
         }
     }

@@ -23,7 +23,7 @@ pub fn method_name(call: Node) -> Option<String> {
     property.name().map(|name| name.to_string())
 }
 
-fn argument<'v>(call: Node<'v>, position: usize) -> Option<Node<'v>> {
+fn argument(call: Node<'_>, position: usize) -> Option<Node<'_>> {
     call.list("arguments").get(position).copied().flatten()
 }
 
