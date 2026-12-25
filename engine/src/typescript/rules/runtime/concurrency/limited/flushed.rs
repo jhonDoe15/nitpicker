@@ -4,6 +4,7 @@ use crate::typescript::rules::fan_out::resolve::{Env, is_function_node, member_n
 use crate::typescript::rules::lookups::fixed::Fixed;
 use crate::typescript::rules::runtime::walk::walk;
 use crate::typescript::rules::support::view::{Node, Value};
+use std::collections::HashMap;
 
 const COMPARISONS: [&str; 6] = [">", ">=", "<", "<=", "===", "=="];
 const STARTED_WORK: [&str; 5] = ["splice", "map", "slice", "concat", "values"];
@@ -72,9 +73,20 @@ fn is_flush<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>, list: &str) -> bo
     branch.iter().any(|part| waits_for(*part, list)) && branch.iter().any(|part| empties(*part, list))
 }
 
-/// `isFlushedInLoop`: whether the loop around this use of a list keeps the list short.
-pub fn is_flushed_in_loop<'v>(env: &Env<'_, '_, 'v>, name: Node<'v>) -> bool {
-    let (Some(lp), Some(list)) = (enclosing_loop_statement(name), name.name()) else { return false };
-    let fixed = Fixed { env };
-    within(lp).into_iter().any(|node| is_flush(&fixed, node, &list))
+/// `flushCheck`: whether the loop around a use of a list keeps the list short, remembered for each loop.
+pub struct FlushCheck<'e, 's, 'a, 'v> {
+    env: &'e Env<'s, 'a, 'v>,
+    answers: HashMap<u32, bool>,
+}
+
+impl<'e, 's, 'a, 'v> FlushCheck<'e, 's, 'a, 'v> {
+    pub fn of(env: &'e Env<'s, 'a, 'v>) -> FlushCheck<'e, 's, 'a, 'v> {
+        FlushCheck { env, answers: HashMap::new() }
+    }
+
+    pub fn is_flushed(&mut self, name: Node<'v>) -> bool {
+        let (Some(lp), Some(list)) = (enclosing_loop_statement(name), name.name()) else { return false };
+        let fixed = Fixed { env: self.env };
+        *self.answers.entry(lp.start()).or_insert_with(|| within(lp).into_iter().any(|node| is_flush(&fixed, node, &list)))
+    }
 }

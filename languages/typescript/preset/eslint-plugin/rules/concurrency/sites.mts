@@ -8,7 +8,7 @@ import {
 import { memberName, staticKey, type Context } from '../security/security-values.mts';
 import { ancestorsOf, chainOf, isUndeclared } from '../typed/node-views.mts';
 import { descendants, skipped } from './io-origin.mts';
-import { isFlushedInLoop } from './limits/flushed-lists.mts';
+import { flushCheck } from './limits/flushed-lists.mts';
 import type { Invocation } from './origins/origin-types.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
@@ -205,9 +205,6 @@ function pushSite(context: Context, identifier: TSESTree.Node): Site | undefined
   if (call === undefined) {
     return undefined;
   }
-  if (isFlushedInLoop(context, identifier)) {
-    return undefined;
-  }
   const loop = enclosingLoop(context, call);
   const [first] = call.arguments;
   const awaited = first?.type === AST_NODE_TYPES.AwaitExpression;
@@ -219,7 +216,9 @@ function pushSite(context: Context, identifier: TSESTree.Node): Site | undefined
 
 function pushed(context: Context, identifier: TSESTree.Identifier): Site[] {
   const variable = findVariable(context, identifier, identifier.name);
+  const isFlushed = flushCheck(context);
   return (variable?.references ?? [])
+    .filter(({ identifier: name }) => pushCall(name) !== undefined && !isFlushed(name))
     .map(({ identifier: name }) => pushSite(context, name))
     .filter((site) => site !== undefined);
 }

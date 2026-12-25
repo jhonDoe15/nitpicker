@@ -1,6 +1,7 @@
 //! `page-sizes.mts`: the rows of a query that asks for a written number of them.
 use crate::typescript::rules::fan_out::resolve::{member_name, name_of, skipped, static_key};
-use crate::typescript::rules::lookups::fixed::{Fixed, explicit_size};
+use crate::typescript::rules::lookups::fixed::{Fixed, called_name, explicit_size};
+use crate::typescript::rules::secrets::words::words_of;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -13,8 +14,18 @@ fn listed(name: Option<String>, names: &[&str]) -> bool {
     name.is_some_and(|name| names.contains(&name.as_str()))
 }
 
+fn is_count_of_rows(node: &Node) -> bool {
+    node.is("CallExpression") && called_name(*node).is_some_and(|name| words_of(&name).iter().any(|word| word == "count"))
+}
+
+/// `growsWithRows`: a size read from the rows themselves, their `length` or a `count()` query, that nothing caps.
+fn grows_with_rows(value: Node) -> bool {
+    let capped = value.is("CallExpression") && called_name(value).as_deref() == Some("min");
+    !capped && (!explicit_size(value) || value.descendants().iter().any(is_count_of_rows))
+}
+
 fn limits_rows<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Option<Node<'v>>) -> bool {
-    let Some(value) = fixed.resolved_value(node).filter(|value| explicit_size(*value)) else { return false };
+    let Some(value) = fixed.resolved_value(node).filter(|value| !grows_with_rows(*value)) else { return false };
     if value.is("Literal") {
         return matches!(value.get("value"), Value::Number(number) if number > 0.0);
     }

@@ -106,11 +106,16 @@ function isFlush(context: Context, node: TSESTree.Node, list: string): boolean {
   );
 }
 
-export function isFlushedInLoop(context: Context, name: TSESTree.Node): boolean {
-  const loop = enclosingLoopStatement(name);
-  return (
-    loop !== undefined &&
-    name.type === AST_NODE_TYPES.Identifier &&
-    within(loop).some((node) => isFlush(context, node, name.name))
-  );
+export function flushCheck(context: Context): (name: TSESTree.Node) => boolean {
+  const answers = new Map<TSESTree.Node, boolean>();
+  return (name) => {
+    const loop = enclosingLoopStatement(name);
+    if (loop === undefined || name.type !== AST_NODE_TYPES.Identifier) {
+      return false;
+    }
+    const answer =
+      answers.get(loop) ?? within(loop).some((node) => isFlush(context, node, name.name));
+    answers.set(loop, answer);
+    return answer;
+  };
 }

@@ -2,11 +2,13 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable } from '../../analysis/constant-resolution.mts';
 import { memberName, staticKey, type Context } from '../../security/security-values.mts';
 import { chainOf, identifierName } from '../../typed/node-views.mts';
-import { skipped } from '../io-origin.mts';
-import { explicitSize, resolvedValue } from './fixed-collections.mts';
+import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { descendants, skipped } from '../io-origin.mts';
+import { calledName, explicitSize, resolvedValue } from './fixed-collections.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 
+const wordsOf: (name: string) => string[] = untypedWordsOf;
 const { DefinitionType } = TSESLint.Scope;
 const PAGE_KEYS = new Set<string | undefined>(['take', 'limit']);
 const ROWS = new Set<string | undefined>([
@@ -21,9 +23,20 @@ const ROWS = new Set<string | undefined>([
 const GROWS = new Set<string | undefined>(['flatMap', 'flat', 'concat']);
 const NO_LIMIT = new Set<string | undefined>(['undefined', 'Infinity', 'MAX_SAFE_INTEGER']);
 
+function isCountOfRows(node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.CallExpression && wordsOf(calledName(node) ?? '').includes('count')
+  );
+}
+
+function growsWithRows(value: TSESTree.Node): boolean {
+  const capped = value.type === AST_NODE_TYPES.CallExpression && calledName(value) === 'min';
+  return !capped && (!explicitSize(value) || [...descendants(value)].some(isCountOfRows));
+}
+
 function limitsRows(context: Context, node: MaybeNode): boolean {
   const value = resolvedValue(context, node);
-  if (value === undefined || !explicitSize(value)) {
+  if (value === undefined || growsWithRows(value)) {
     return false;
   }
   if (value.type === AST_NODE_TYPES.Literal) {

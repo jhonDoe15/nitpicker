@@ -1,10 +1,21 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { findVariable, isFunctionNode } from '../../analysis/constant-resolution.mts';
+import {
+  findVariable,
+  isFunctionNode,
+  soleDefinition,
+} from '../../analysis/constant-resolution.mts';
+import { annotationOf, functionAt } from '../../analysis/imported/source-modules.mts';
 import { memberName, type Context } from '../../security/security-values.mts';
 import { ancestorsOf, contains } from '../../typed/node-views.mts';
 import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
 import { skipped } from '../io-origin.mts';
-import { calledName, CHUNKERS, countOf, numeric, resolvedValue } from './fixed-collections.mts';
+import {
+  calledName,
+  CHUNKERS,
+  explicitSize,
+  numeric,
+  resolvedValue,
+} from './fixed-collections.mts';
 
 type Part = { readonly parts: TSESTree.Node; readonly loop: TSESTree.Node };
 
@@ -13,6 +24,14 @@ const { DefinitionType } = TSESLint.Scope;
 const PART_WORDS = new Set(['chunk', 'chunks', 'chunked', 'batch', 'batches']);
 const JOINING_WORDS = new Set(['merge', 'join', 'concat', 'combine', 'flatten', 'unchunk']);
 const TAKES_ONE = new Set(['shift', 'pop']);
+const NO_SIZES = new Set<string>([
+  AST_NODE_TYPES.ArrayExpression,
+  AST_NODE_TYPES.ArrowFunctionExpression,
+  AST_NODE_TYPES.FunctionDeclaration,
+  AST_NODE_TYPES.FunctionExpression,
+  AST_NODE_TYPES.NewExpression,
+  AST_NODE_TYPES.TemplateLiteral,
+]);
 const LOOPS = new Set<string>([
   AST_NODE_TYPES.ForStatement,
   AST_NODE_TYPES.ForOfStatement,
@@ -34,19 +53,62 @@ function isPartName(name: string): boolean {
   );
 }
 
+function isNumberType({ type }: TSESTree.TypeNode): boolean {
+  return type === AST_NODE_TYPES.TSNumberKeyword;
+}
+
+function isOtherType(type: TSESTree.TypeNode | undefined): boolean {
+  return type?.type === AST_NODE_TYPES.TSUnionType
+    ? !type.types.some(isNumberType)
+    : type !== undefined && !isNumberType(type);
+}
+
+function isStatedOtherwise(context: Context, node: TSESTree.Node): boolean {
+  const name =
+    node.type === AST_NODE_TYPES.Identifier ? soleDefinition(context, node)?.name : undefined;
+  return isOtherType(name && annotationOf(name));
+}
+
+function takesSize(context: Context, call: TSESTree.CallExpression, index: number): boolean {
+  const helper = functionAt(context, call.callee)?.node;
+  const parameter =
+    isFunctionNode(helper) || helper?.type === AST_NODE_TYPES.TSDeclareFunction
+      ? helper.params[index]
+      : undefined;
+  return !isOtherType(parameter && annotationOf(parameter));
+}
+
+function holdsNumber(context: Context, { properties }: TSESTree.ObjectExpression): boolean {
+  return properties.some(
+    (property) => property.type === AST_NODE_TYPES.Property && numeric(context, property.value),
+  );
+}
+
+function canBeSize(context: Context, value: TSESTree.Node): boolean {
+  if (value.type === AST_NODE_TYPES.Literal) {
+    return typeof value.value === 'number';
+  }
+  return value.type === AST_NODE_TYPES.ObjectExpression
+    ? holdsNumber(context, value)
+    : !NO_SIZES.has(value.type) && !isStatedOtherwise(context, value);
+}
+
 function isSize(context: Context, node: TSESTree.Node): boolean {
   const value = resolvedValue(context, node);
   return (
-    !isFunctionNode(value) &&
-    value?.type !== AST_NODE_TYPES.ArrayExpression &&
-    countOf(context, value)
+    value !== undefined &&
+    canBeSize(context, value) &&
+    !isStatedOtherwise(context, skipped(node)) &&
+    explicitSize(value)
   );
 }
 
 function getsSize(context: Context, call: TSESTree.CallExpression): boolean {
   const [first, ...others] = call.arguments;
   if (others.length > 0) {
-    return others.some((argument) => isSize(context, argument));
+    return others.some(
+      (argument, index) => isSize(context, argument) && takesSize(context, call, index + 1),
+    );
   }
   return (
     first !== undefined &&

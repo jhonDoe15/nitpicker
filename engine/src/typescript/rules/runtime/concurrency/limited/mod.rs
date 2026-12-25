@@ -40,19 +40,22 @@ pub struct Limited<'e, 's, 'a, 'v> {
     pub path: &'e Path,
 }
 
-impl<'v> Limited<'_, '_, '_, 'v> {
+impl<'a, 'v> Limited<'_, '_, 'a, 'v> {
     fn is_closed_parameter(&self, node: Node<'v>) -> bool {
         let definition = Some(node).filter(|node| node.is("Identifier")).and_then(|node| self.env.first_def(node));
         let name = definition.filter(|definition| definition.kind == DefKind::Parameter).map(|definition| definition.name).filter(|name| name.is("Identifier"));
         let stated = name.and_then(|name| name.node("typeAnnotation")).and_then(|stated| stated.node("typeAnnotation"));
-        let module = Module { scopes: self.env.scopes, path: self.path, imported: false };
-        stated.is_some_and(|stated| has_fixed_fields(module, stated))
+        stated.is_some_and(|stated| has_fixed_fields(self.module(), stated))
+    }
+
+    fn module(&self) -> Module<'_, 'a, 'v> {
+        Module { scopes: self.env.scopes, path: self.path, imported: false }
     }
 
     pub fn is_limited(&self, collection: Node<'v>, at: Node<'v>) -> bool {
         let fixed = Fixed { env: self.env };
         fixed.is_fixed_or(collection, &|target| {
-            let known = parts::is_part_of_list(&fixed, target, at)
+            let known = parts::is_part_of_list(&fixed, self.module(), target, at)
                 || pages::is_page_of_rows(&fixed, target)
                 || config::is_config_value(self.env, target)
                 || viewed_object(target).is_some_and(|object| self.is_closed_parameter(object));

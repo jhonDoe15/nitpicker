@@ -1,12 +1,14 @@
 //! `part-variables.mts`: a part of a list that a helper splits by a written size, read one after another in a loop.
 use crate::typescript::rules::fan_out::resolve::{is_function_node, member_name, skipped};
-use crate::typescript::rules::lookups::fixed::{CHUNKERS, Fixed, called_name};
+use crate::typescript::rules::lookups::fixed::{CHUNKERS, Fixed, called_name, explicit_size};
 use crate::typescript::rules::secrets::words::words_of;
+use crate::typescript::rules::support::declared::{Module, annotation_of, declaration_of};
 use crate::typescript::rules::support::scope::DefKind;
-use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::view::{Node, Value};
 
 const PART_WORDS: [&str; 5] = ["chunk", "chunks", "chunked", "batch", "batches"];
 const JOINING_WORDS: [&str; 6] = ["merge", "join", "concat", "combine", "flatten", "unchunk"];
+const NO_SIZES: [&str; 6] = ["ArrayExpression", "ArrowFunctionExpression", "FunctionDeclaration", "FunctionExpression", "NewExpression", "TemplateLiteral"];
 const LOOPS: [&str; 5] = ["ForStatement", "ForOfStatement", "ForInStatement", "WhileStatement", "DoWhileStatement"];
 
 pub fn enclosing_loop_statement(node: Node) -> Option<Node> {
@@ -19,23 +21,55 @@ fn is_part_name(name: &str) -> bool {
     CHUNKERS.contains(&name) || (has(&PART_WORDS) && !has(&JOINING_WORDS))
 }
 
-fn is_size<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>) -> bool {
-    let value = fixed.resolved_value(Some(node));
-    !value.is_some_and(|value| is_function_node(value) || value.is("ArrayExpression")) && fixed.count_of(value)
+fn is_other_type(stated: Option<Node>) -> bool {
+    stated.is_some_and(|stated| match stated.kind() {
+        "TSUnionType" => !stated.nodes("types").iter().any(|part| part.is("TSNumberKeyword")),
+        kind => kind != "TSNumberKeyword",
+    })
 }
 
-fn gets_size<'v>(fixed: &Fixed<'_, '_, '_, 'v>, call: Node<'v>) -> bool {
+fn is_stated_otherwise<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>) -> bool {
+    let definition = Some(node).filter(|node| node.is("Identifier")).and_then(|node| fixed.env.single_def(node));
+    is_other_type(definition.and_then(|definition| annotation_of(definition.name)))
+}
+
+/// `takesSize`: whether the called helper, where it can be read, does not state another type for the argument.
+fn takes_size(module: Module, call: Node, index: usize) -> bool {
+    let mut other = false;
+    if let Some(callee) = call.node("callee") {
+        declaration_of(module, callee, &mut |declared| {
+            let helper = declared.called().filter(|helper| is_function_node(*helper) || helper.is("TSDeclareFunction"));
+            let parameter = helper.and_then(|helper| helper.nodes("params").get(index).copied());
+            other = is_other_type(parameter.and_then(|parameter| parameter.is("Identifier").then(|| annotation_of(parameter)).flatten()));
+        });
+    }
+    !other
+}
+
+fn can_be_size<'v>(fixed: &Fixed<'_, '_, '_, 'v>, value: Node<'v>) -> bool {
+    match value.kind() {
+        "Literal" => matches!(value.get("value"), Value::Number(_)),
+        "ObjectExpression" => value.nodes("properties").into_iter().any(|property| property.is("Property") && property.node("value").is_some_and(|value| fixed.numeric(value))),
+        kind => !NO_SIZES.contains(&kind) && !is_stated_otherwise(fixed, value),
+    }
+}
+
+fn is_size<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>) -> bool {
+    fixed.resolved_value(Some(node)).is_some_and(|value| can_be_size(fixed, value) && !is_stated_otherwise(fixed, skipped(node)) && explicit_size(value))
+}
+
+fn gets_size<'v>(fixed: &Fixed<'_, '_, '_, 'v>, module: Module, call: Node<'v>) -> bool {
     let arguments = call.nodes("arguments");
     if arguments.len() > 1 {
-        return arguments[1..].iter().any(|argument| is_size(fixed, *argument));
+        return arguments.iter().enumerate().skip(1).any(|(index, argument)| is_size(fixed, *argument) && takes_size(module, call, index));
     }
     let of_member = call.node("callee").is_some_and(|callee| callee.is("MemberExpression"));
     of_member && arguments.first().is_some_and(|first| fixed.numeric(*first))
 }
 
-fn makes_parts<'v>(fixed: &Fixed<'_, '_, '_, 'v>, node: Node<'v>) -> bool {
+fn makes_parts<'v>(fixed: &Fixed<'_, '_, '_, 'v>, module: Module, node: Node<'v>) -> bool {
     let target = fixed.resolved_value(Some(node)).filter(|target| target.is("CallExpression"));
-    target.is_some_and(|target| called_name(target).is_some_and(|name| is_part_name(&name)) && gets_size(fixed, target))
+    target.is_some_and(|target| called_name(target).is_some_and(|name| is_part_name(&name)) && gets_size(fixed, module, target))
 }
 
 fn method_owner<'v>(target: Node<'v>, methods: &[&str]) -> Option<Node<'v>> {
@@ -67,7 +101,7 @@ fn read_part(target: Node) -> Option<(Node, Node)> {
 }
 
 /// `isPartOfList`: a part of a list, in the loop that reads it and that holds `at` as well.
-pub fn is_part_of_list<'v>(fixed: &Fixed<'_, '_, '_, 'v>, target: Node<'v>, at: Node<'v>) -> bool {
+pub fn is_part_of_list<'v>(fixed: &Fixed<'_, '_, '_, 'v>, module: Module, target: Node<'v>, at: Node<'v>) -> bool {
     let part = if target.is("Identifier") { loop_part(fixed, target) } else { read_part(target) };
-    part.is_some_and(|(parts, lp)| lp.contains(at) && makes_parts(fixed, parts))
+    part.is_some_and(|(parts, lp)| lp.contains(at) && makes_parts(fixed, module, parts))
 }
