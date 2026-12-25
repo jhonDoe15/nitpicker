@@ -1,17 +1,11 @@
 import ast
+from checks.common import last_name
+from nodes.values import is_none
 
 FUNCTION_TYPES = (ast.FunctionDef, ast.AsyncFunctionDef)
 SCOPE_TYPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 OPTIONAL_NAMES = {"Optional"}
 WRAPPERS = {"NotRequired", "Required", "Annotated", "Final"}
-
-
-def last_segment(node):
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return None
 
 
 def parts_of(subscript):
@@ -22,10 +16,6 @@ def parts_of(subscript):
     return inner.elts if isinstance(inner, ast.Tuple) else [inner]
 
 
-def is_none(node):
-    return isinstance(node, ast.Constant) and node.value is None
-
-
 def without_none(annotation):
     if isinstance(annotation, ast.BinOp) and isinstance(annotation.op, ast.BitOr):
         kept = [
@@ -34,7 +24,7 @@ def without_none(annotation):
         return kept[0] if len(kept) == 1 else annotation
     if (
         isinstance(annotation, ast.Subscript)
-        and last_segment(annotation.value) in OPTIONAL_NAMES
+        and last_name(annotation.value) in OPTIONAL_NAMES
     ):
         return parts_of(annotation)[0]
     return annotation
@@ -53,7 +43,7 @@ def unwrapped(annotation):
     annotation = parsed_annotation(annotation)
     while (
         isinstance(annotation, ast.Subscript)
-        and last_segment(annotation.value) in WRAPPERS
+        and last_name(annotation.value) in WRAPPERS
     ):
         annotation = parsed_annotation(parts_of(annotation)[0])
     return parsed_annotation(without_none(annotation))
@@ -89,16 +79,6 @@ def same_node(left, right):
     if left is None or right is None:
         return left is right
     return ast.dump(left) == ast.dump(right)
-
-
-def body_without_docstring(body):
-    first = body[0] if body else None
-    is_docstring = (
-        isinstance(first, ast.Expr)
-        and isinstance(first.value, ast.Constant)
-        and isinstance(first.value.value, str)
-    )
-    return body[1:] if is_docstring else body
 
 
 def scoped_definitions(tree):

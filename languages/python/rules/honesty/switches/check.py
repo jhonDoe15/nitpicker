@@ -14,14 +14,11 @@ from honesty.skipped import (
 )
 from honesty.switches.marks import expand, imperative, mark_sites
 from honesty.switches.placement import skip_scopes, unconditional
+from nodes.values import is_singleton
 from syntax.folding import UNKNOWN, Folder, module_constants
 
 RULE = "switched-off-test"
 CONDITIONAL_UNITTEST = {"skipIf", "skipUnless"}
-
-
-def is_constant(node, value):
-    return isinstance(node, ast.Constant) and node.value is value
 
 
 def condition_of(call):
@@ -38,7 +35,7 @@ def is_non_strict(call, folder, strict_default):
 
 
 def xfail_subject(call, folder, strict_default):
-    if is_constant(keyword_value(call, {"run"}), False):
+    if is_singleton(keyword_value(call, {"run"}), False):
         return "pytest.mark.xfail(run=False)"
     return "pytest.mark.xfail" if is_non_strict(call, folder, strict_default) else None
 

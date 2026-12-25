@@ -1,13 +1,13 @@
 import ast
 
 from checks.common import dotted_name
+from nodes.enclosing import enclosing_class
 from security.resolve.scopes import (
     FUNCTIONS,
     MAX_HOPS,
     Where,
     base_names,
     definition,
-    enclosing_class,
     lookup,
     module_where,
     scope_of,

@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import last_name
+from nodes.names import mentions
 
 LOADS = ast.Load
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -12,12 +13,6 @@ def attribute_target(statement, element):
     target = statement.targets[0]
     owner = isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name)
     return target.attr if owner and target.value.id == element else None
-
-
-def mentions(node, name):
-    return any(
-        isinstance(item, ast.Name) and item.id == name for item in ast.walk(node)
-    )
 
 
 def is_fixed(value, element):
@@ -50,16 +45,6 @@ def stores(function, name):
         if isinstance(node, ast.Name)
         and node.id == name
         and not isinstance(node.ctx, LOADS)
-    ]
-
-
-def reads(function, name):
-    return [
-        node
-        for node in ast.walk(function)
-        if isinstance(node, ast.Name)
-        and node.id == name
-        and isinstance(node.ctx, LOADS)
     ]
 
 

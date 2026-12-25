@@ -13,7 +13,8 @@ from django_declarations.entries import cleaned, entries
 from django_declarations.known import annotated_names
 from django_models.graph import project_graph
 from django_models.lookups import resolver
-from orm.models import class_assignments, constant, keyword
+from nodes.values import constant_value, keyword_value
+from orm.models import class_assignments
 from query_fields.paths import path_problem
 
 RULE = "unresolved-query-field"
@@ -30,12 +31,12 @@ ADMIN_ATTRIBUTES = ("search_fields", "ordering", "list_filter")
 def filter_names(cls):
     found = []
     for _, call in class_assignments(cls):
-        if not isinstance(call, ast.Call) or keyword(call, "method") is not None:
+        if not isinstance(call, ast.Call) or keyword_value(call, "method") is not None:
             continue
-        node = keyword(call, "field_name")
+        node = keyword_value(call, "field_name")
         text = (
-            cleaned(constant(node), "field_name")
-            if isinstance(constant(node), str)
+            cleaned(constant_value(node), "field_name")
+            if isinstance(constant_value(node), str)
             else None
         )
         if text is not None:
