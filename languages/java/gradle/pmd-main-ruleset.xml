@@ -631,6 +631,7 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
               | $call[@MethodName = 'finish'][*[1][pmd-java:typeIs('io.opentracing.Span')]])
        },
        $returns := Block//ReturnStatement[$own(.)],
+       $probes := ('contains', 'containsKey', 'containsValue', 'containsAll', 'get', 'remove', 'indexOf', 'lastIndexOf'),
        $failed := function($value) as xs:boolean {
          exists($value[self::FieldAccess or self::VariableAccess[not(@Name = $locals)]]
                   [@Name = ('FAILED', 'FAILURE', 'ERROR', 'ERRORED')])
@@ -675,6 +676,18 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
                                       | $try/*[self::Block or self::ResourceList]//MethodCall[starts-with(@MethodName, 'write')
                                                                or contains(@MethodName, 'Output')]))])
          and $lookup)
+     or (empty($types[not(pmd-java:typeIs('java.lang.ClassCastException')
+                          or pmd-java:typeIs('java.lang.NullPointerException'))])
+         and exists($try/CatchClause/CatchParameter//ClassType[pmd-java:typeIs('java.lang.ClassCastException')])
+         and $lookup
+         and exists($try/Block//MethodCall[@MethodName = $probes])
+         and empty($try/Block//MethodCall[not(@MethodName = ($probes, 'equals')
+               or ArgumentList/@Size = 0 and matches(@MethodName, '^(get[A-Z]|keySet$|values$|entrySet$|delegate$)'))])
+         and empty($try/Block//CastExpression[.//MethodCall])
+         and empty($try/Block//ConstructorCall)
+         and count(Block/*) = 1
+         and exists(Block/ReturnStatement/(BooleanLiteral[@True = false()] | NullLiteral
+                                           | UnaryExpression[@Operator = '-']/NumericLiteral)))
      or exists(Block//MethodCall[$own(.)][@MethodName = ('add', 'put', 'addAll')]
            /*[1][self::VariableAccess or self::FieldAccess][matches(@Name, '(fail|reject|error|problem|invalid|skip)', 'i')])
      or exists(Block//MethodCall[$own(.)][not(@MethodName = ('log', 'atLevel', 'isLoggable', 'isEnabledForLevel'))]

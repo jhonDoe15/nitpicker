@@ -60,6 +60,30 @@ describe('catchOnlyLogs', () => {
     expect(found(catchOnlyLogs, guarded(handler, options))).toEqual([]);
   });
 
+  const probed = (tried: string, answer: string, type = 'ClassCastException') =>
+    `fun holds(element: Any?): Any? {\n    return try {\n        ${tried}\n    } catch (e: ${type}) {\n        ${answer}\n    }\n}\n`;
+
+  it.each([
+    ['super.contains(element)', 'false'],
+    ['backing.keys.contains(element as K)', 'false'],
+    ['backing[element]', 'null'],
+    ['items.indexOf(element)', '-1'],
+  ])('passes a collection probe %s that answers for a wrong type', (tried, answer) => {
+    expect(found(catchOnlyLogs, probed(tried, answer))).toEqual([]);
+  });
+
+  it.each([
+    ['store.load(element)', 'false', 'ClassCastException'],
+    ['backing.get(element) as String', 'null', 'ClassCastException'],
+    ['check(backing.get(element))', 'false', 'ClassCastException'],
+    ['backing.contains(element)', 'true', 'ClassCastException'],
+    ['backing.contains(element)', 'false', 'RuntimeException'],
+  ])('flags %s answering %s for %s', (tried, answer, type) => {
+    expect(found(catchOnlyLogs, probed(tried, answer, type))).toEqual([
+      ['CatchOnlyLogsOrReturnsDefault', 4],
+    ]);
+  });
+
   it('passes the catch of a retry loop', () => {
     const source =
       'fun load(): String {\n    repeat(3) {\n        try {\n            return read()\n        } catch (e: IOException) {\n            log.warn("retrying")\n        }\n    }\n    throw IllegalStateException("gave up")\n}\n';

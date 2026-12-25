@@ -55,6 +55,14 @@ const TYPE_KEYWORD = /(?<![\w.:])(?:class|object|interface)\b/g;
 const PACKAGE_OR_IMPORT = /^[ \t]*(?:package|import)\b.*$/gm;
 const CONTINUATION = /^\s*(?:[.?:&|+\-*/%]|else\b|as\b)/;
 const HEADER_START = /[;{}]/g;
+const WRONG_TYPE = /^\s*(?:java\.lang\.|kotlin\.)?ClassCastException\s*$/;
+const ABSENT = /^\s*(?:return(?:@\w+)?\s+)?(?:false|null|-1)\s*$/;
+const PROBES = 'contains|containsKey|containsValue|containsAll|get|remove|indexOf|lastIndexOf';
+const RECEIVERS = String.raw`(?:\w+(?:\(\))?(?:\?|!!)?\.)*`;
+const ARGUMENT = String.raw`\w+(?:\.\w+)*(?:\s+as\??\s+[\w.]+(?:<[\w\s,.*?<>]*>)?\??)?`;
+const PROBE = new RegExp(
+  String.raw`^\s*(?:return\s+)?(?:${RECEIVERS}(?:${PROBES})\(\s*(?:${ARGUMENT})?\s*\)|${RECEIVERS}\w+\[\w+\]|\w+\s+!?in\s+\w+)\s*$`,
+);
 const BOOLEAN_PARAMETER =
   /^\s*(?:vararg\s+)?(?:(?:val|var)\s+)?([A-Za-z_]\w*)\s*:\s*Boolean\s*(?:=.*)?$/s;
 
@@ -87,6 +95,10 @@ function handles(body: string, name: string): boolean {
   return name !== '_' && new RegExp(`(?<![\\w.])${escapeRegExp(name)}\\b`).test(body);
 }
 
+function answersWrongType(tried: string, { type, body }: { type: string; body: string }): boolean {
+  return WRONG_TYPE.test(type) && ABSENT.test(body) && PROBE.test(tried);
+}
+
 function onlyLogs(
   code: string,
   { index, open, close, name, type }: Handler,
@@ -98,7 +110,12 @@ function onlyLogs(
     !(
       code.slice(open + 1, close).trim() === '' ||
       handles(withoutCalls(code, { from: open + 1, to: close }, calls), name.replaceAll('`', '')) ||
-      (tryBlock !== undefined && isRetry(code, tryBlock))
+      (tryBlock !== undefined && isRetry(code, tryBlock)) ||
+      (tryBlock !== undefined &&
+        answersWrongType(code.slice(tryBlock.open + 1, tryBlock.close), {
+          type,
+          body: code.slice(open + 1, close),
+        }))
     )
   );
 }
