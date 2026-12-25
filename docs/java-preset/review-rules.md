@@ -912,7 +912,10 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
 - `unused-method` (`engine/src/java/index/unused_methods/`, Java sources, report-only) asks the build index (see
   "The build index" in `engine/README.md`), so it runs in a Gradle or Maven run of the whole build. It reports a
   method that is not private and that nothing calls, by itself, through a supertype or in an implementation, and
-  says when tests call it. An unused interface method is one finding, at the interface. It is silent when:
+  says when tests call it. An unused interface method is one finding, at the interface. A method that only its own
+  recursion calls is reported, and so are methods that only call each other, one finding each. A call of the same name
+  on another type, or of another overload, hides nothing when the class files show which method it means. A method
+  whose only caller is unused itself is reported once the caller is gone. It is silent when:
   - the index does not know every module, or the module of the method is published;
   - its file lies outside the project folder;
   - only tests of other modules call it and no main code outside its module uses the module (test helpers), or it is

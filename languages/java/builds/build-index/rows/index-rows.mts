@@ -4,7 +4,13 @@ import { isInsideDirectory, realPath } from '../../../../../shared/paths/contain
 import { allowedForm, messageFields } from '../../../../../shared/policy.mts';
 import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { lastOf } from '../../../../../shared/lists/lists.mts';
-import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  listOf,
+  parseJson,
+  textOf,
+  textsOf,
+} from '../../../../../shared/values/readers.mts';
 import type { JavaFinding } from '../../../adapters/typed/java-values.mts';
 import { TEST_ONLY_TOOL, UNUSED_METHOD_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { unnamedMethods } from '../../../adapters/review-rules/unused-method/named-methods.mts';
@@ -43,7 +49,10 @@ function fileOf(row: unknown, projectRoot: string): string {
   return path.relative(realPath(projectRoot), source).replaceAll('\\', '/');
 }
 
-function withoutNamedMethods(rows: readonly unknown[], projectRoot: string): unknown[] {
+function withoutNamedMethods(
+  rows: readonly unknown[],
+  { projectRoot, judged }: { readonly projectRoot: string; readonly judged: ReadonlySet<string> },
+): unknown[] {
   const { true: methods = [], false: others = [] } = Object.groupBy(rows, (row) =>
     String(textOf(fieldOf(row, 'rule')) === UNUSED_METHOD),
   );
@@ -57,7 +66,7 @@ function withoutNamedMethods(rows: readonly unknown[], projectRoot: string): unk
       isTested: valuesOf(row)?.['callers'] === ONLY_TESTS,
     };
   });
-  return [...others, ...unnamedMethods(projectRoot, unused).map(({ row }) => row)];
+  return [...others, ...unnamedMethods(projectRoot, unused, judged).map(({ row }) => row)];
 }
 
 function findingOf(row: unknown, projectRoot: string): JavaFinding[] {
@@ -89,8 +98,16 @@ export function buildIndexFindings({ projectRoot, report }: Place): JavaFinding[
     return [];
   }
   const root = realPath(projectRoot);
-  const rows = listOf(fieldOf(parseJson(readFileSync(report, 'utf8')), 'findings')).filter((row) =>
+  const written = parseJson(readFileSync(report, 'utf8'));
+  const rows = listOf(fieldOf(written, 'findings')).filter((row) =>
     isInsideDirectory(root, realPath(textOf(fieldOf(row, 'source')))),
   );
-  return withoutNamedMethods(rows, projectRoot).flatMap((row) => findingOf(row, projectRoot));
+  const judged = new Set(
+    textsOf(fieldOf(written, 'sources')).map((source) =>
+      path.join(projectRoot, path.relative(root, realPath(source))),
+    ),
+  );
+  return withoutNamedMethods(rows, { projectRoot, judged }).flatMap((row) =>
+    findingOf(row, projectRoot),
+  );
 }

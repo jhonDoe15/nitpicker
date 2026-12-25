@@ -8,6 +8,8 @@ use super::unread_settings::unread_settings;
 use super::unused_methods::unused_methods;
 use crate::engine::report;
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
+use std::path::Path;
 
 pub fn counters(view: &View) -> Value {
     let modules: Vec<Value> = view
@@ -31,6 +33,7 @@ pub fn counters(view: &View) -> Value {
     findings.extend(unused_methods(view));
     let body = json!({
         "findings": findings,
+        "sources": compiled_sources(view),
         "modules": modules,
         "nameBytes": view.index.names.bytes(),
         "boundedThreadLocals": bounded_thread_locals(view),
@@ -39,6 +42,11 @@ pub fn counters(view: &View) -> Value {
         "openBodies": text(view.index, &view.open_bodies()),
     });
     report::facts("build-index", Vec::new(), body)
+}
+
+fn compiled_sources<'a>(view: &View<'a>) -> BTreeSet<&'a Path> {
+    let types = view.index.modules.values().flat_map(|module| &module.types);
+    types.filter_map(|found| found.source.as_deref()).filter(|source| source.extension().is_some_and(|kind| kind == "java")).collect()
 }
 
 fn text<'a>(index: &'a Index, symbols: &[Symbol]) -> Vec<&'a str> {
