@@ -8,6 +8,7 @@ use crate::java::effects::classes::index::{ClassIndex, Header};
 use crate::java::effects::jpa::entities::element_type;
 use rustc_hash::FxHashMap;
 use std::cell::RefCell;
+use std::rc::Rc;
 
 const ACC_TRANSIENT: u32 = 0x0080;
 const ENTITY: &[&str] = &["Ljakarta/persistence/Entity;", "Ljavax/persistence/Entity;"];
@@ -79,9 +80,12 @@ pub struct Relation {
     pub shared: bool,
 }
 
+type Lineage = Rc<[Option<Header>]>;
+
 pub struct Tables<'a> {
     pub index: &'a ClassIndex,
     pub ids: RefCell<FxHashMap<String, Option<String>>>,
+    pub lineages: RefCell<FxHashMap<String, Lineage>>,
 }
 
 struct Property<'h> {
@@ -111,10 +115,15 @@ impl Tables<'_> {
         has(DOCUMENT).then_some(Library::Mongo)
     }
 
-    fn lineage(&self, class: &str) -> Vec<Option<Header>> {
+    fn lineage(&self, class: &str) -> Lineage {
+        if let Some(known) = self.lineages.borrow().get(class) {
+            return known.clone();
+        }
         let ancestors = self.index.ancestors(class);
         let own = ancestors.order.iter().map(|name| &**name).filter(|name| !name.starts_with("java/"));
-        std::iter::once(class).chain(own).map(|name| self.index.library(name)).collect()
+        let found: Lineage = std::iter::once(class).chain(own).map(|name| self.index.library(name)).collect();
+        self.lineages.borrow_mut().insert(class.to_string(), found.clone());
+        found
     }
 
     fn property<T>(&self, class: &str, name: &str, ask: impl Fn(&Property) -> T) -> Option<T> {

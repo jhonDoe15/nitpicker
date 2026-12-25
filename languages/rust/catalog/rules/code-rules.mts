@@ -60,6 +60,15 @@ export const CODE_RULES: readonly RuleText[] = [
       'A `VecDeque` with `pop_front` or `push_front`, `drain(..k)` once after the loop, or push and `reverse()` once.',
   },
   {
+    rule: 'no-allocating-sort-key',
+    summary:
+      'A `sort_by_key` or `sort_unstable_by_key` whose closure builds a new string, path or list, such as `|path| path.to_lowercase()` or `|row| row.name.clone()`.',
+    why: 'The sort calls the closure for both sides of every comparison, so a list of n items builds about 2 n log n keys. clippy has no lint for it.',
+    allowed:
+      '`sort_by_cached_key`, which builds one key per item, or `sort_by` on borrowed fields: `a.name.cmp(&b.name)`. Left alone: a clone whose type is not declared in the file, a closure with a call that is not known to be free of effects, and tests.',
+    reportOnly: true,
+  },
+  {
     rule: 'no-hash-order-output',
     summary:
       'Items of a default-hasher `HashMap` or `HashSet`, in the order the hasher gave them, returned as a `String`, joined, written or compared in an assertion.',

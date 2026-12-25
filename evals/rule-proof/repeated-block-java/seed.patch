@@ -1,0 +1,33 @@
+diff --git a/java/org/apache/catalina/tribes/group/RegisteredHeartbeat.java b/java/org/apache/catalina/tribes/group/RegisteredHeartbeat.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/java/org/apache/catalina/tribes/group/RegisteredHeartbeat.java
+@@ -0,0 +1,27 @@
++package org.apache.catalina.tribes.group;
++
++import javax.management.ObjectName;
++
++import org.apache.catalina.tribes.Channel;
++import org.apache.catalina.tribes.jmx.JmxRegistry;
++
++public class RegisteredHeartbeat {
++    private Channel channel;
++    private ObjectName oname;
++
++    public void start(Channel used) {
++        this.channel = used;
++        this.oname = JmxRegistry.getRegistry(used).registerJmx(",component=Heartbeat", this);
++    }
++
++    public void stop() {
++        if (oname != null) {
++            JmxRegistry jmxRegistry = JmxRegistry.getRegistry(channel);
++            if (jmxRegistry != null) {
++                jmxRegistry.unregisterJmx(oname);
++            }
++            oname = null;
++        }
++        channel = null;
++    }
++}
