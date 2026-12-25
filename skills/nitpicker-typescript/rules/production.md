@@ -111,6 +111,11 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - `text.split(separator, limit)` drops everything past `limit` parts: split once at `indexOf(separator)` and `slice`
   both sides, or take `[head, ...rest]` and `rest.join(separator)` when the last field may hold the separator
   (`nitpicker/no-truncating-split-limit`).
+- Two optional spreads never set the two halves of one condition under the same key, because only the last is left:
+  write `...((from || to) && { at: { ...(from && { gte: from }), ...(to && { lte: to }) } })`
+  (`structure/overwritten-optional-spread`, report-only).
+- A value made from `options.headers` or `props.className` goes after `...options` or `{...props}`, or the spread
+  replaces it with the value of the caller alone (`structure/overwritten-merge`, report-only).
 - A value from `.json()` or `JSON.parse` never gets a type with a `Date`, `Map` or `Set` in it: declare the string or
   list that JSON holds and convert it where it is read, `{ ...raw, at: new Date(raw.at) }`
   (`structure/lossy-json-type`, report-only).
@@ -244,9 +249,12 @@ Date(), 'yyyy-MM-dd')`, not cut out of `new Date().toISOString()`, which is the 
 - A page of rows has an order: `limit`/`offset`/`take`/`skip`, a Prisma `cursor` or SQL `LIMIT` comes with
   `orderBy` on a unique key (or a tie-breaker after a non-unique one), and `json_agg`/`array_agg` or
   Kysely `jsonArrayFrom` lists sort inside (`json_agg(t ORDER BY t.name)`) (`nitpicker/no-unordered-query`).
+  One row by its `id`, rows that are only counted, and a batch that the same function deletes (or updates so
+  that the query no longer finds it) need no order.
 - A runtime array in an SQL `in` list or a multi-row insert gets an empty check and a size bound: return early when
   it is empty, then send it as one parameter (`= any($1::uuid[])`) or split it with the project's chunking
-  helper (`nitpicker/no-unbounded-query-array`).
+  helper (`nitpicker/no-unbounded-query-array`). This holds for
+  `ids.map(() => '?')` and TypeORM's `:...ids` too.
 - Time values carry their unit in the name (`timeoutMs`, `ttlSeconds`) and meet only the same unit: convert
   once where a value enters (`ttlSeconds * 1000`, `Math.floor(Date.now() / 1000)`), compare JWT `exp` with
   `Date.now() / 1000`, pass milliseconds to `setTimeout` and `new Date(...)`, and never cut an epoch time

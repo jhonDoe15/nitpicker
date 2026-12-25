@@ -13,6 +13,7 @@ pub mod knip;
 pub mod lines;
 pub mod lossy_json;
 pub mod nest;
+pub mod overwritten;
 pub mod request_rules;
 pub mod resolve;
 pub mod row_fetches;

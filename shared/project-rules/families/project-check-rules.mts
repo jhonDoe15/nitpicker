@@ -7,6 +7,8 @@ export const PROJECT_CHECK_RULE_IDS = {
   stalePropCopy: 'stale-prop-copy',
   lossyJsonType: 'lossy-json-type',
   skippedRequestValidation: 'skipped-request-validation',
+  overwrittenOptionalSpread: 'overwritten-optional-spread',
+  overwrittenMerge: 'overwritten-merge',
   importedStateChange: 'no-imported-state-change',
   unroundedCents: 'unrounded-cents',
   ignoredFalsyValue: 'ignored-falsy-value',
@@ -57,6 +59,18 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       ...IN_TYPESCRIPT,
       limit:
         'report-only: a value read with `.json()` or `JSON.parse` is given a type in which a member is a `Date`, `Map` or `Set`, which JSON cannot hold; members the same function converts, a reviver, functions that say they revive, and libraries that bring the values back are left alone',
+    },
+    {
+      id: ids.overwrittenOptionalSpread,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: two optional spreads in one object set the same key to two parts of one condition, such as `gte` and `lte` or two `OR` lists, each under its own input, so that only the last one is left when both are given; inputs that the code shows cannot both be given, or whose case it handles, choices between values of one variable, plain values and test files are left alone',
+    },
+    {
+      id: ids.overwrittenMerge,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a key whose value is merged, changed, wrapped or meant to win over `x.key` is followed by a spread of `x` that sets the key again, so the value is thrown away, in objects and JSX elements; fallbacks, copies with nothing added, handlers that only pass the call on, other functions that get the value, keys taken out of `x` or set again, and test files are left alone',
     },
     {
       id: ids.importedStateChange,
