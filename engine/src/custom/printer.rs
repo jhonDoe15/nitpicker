@@ -84,7 +84,7 @@ fn java(path: &str, text: &str) -> Result<String, String> {
     let java = crate::java::Java;
     let tree = crate::engine::runner::parse_text(text, &java).ok_or("the Java grammar cannot read the file")?;
     let names = crate::java::grammar::names::escaped(text, &tree);
-    let file = crate::engine::source::SourceFile { path: path.into(), text: text.to_string(), tree, names, lone_returns: Vec::new(), patterns: Default::default() };
+    let file = crate::engine::source::SourceFile { path: path.into(), text: text.to_string(), tree, names, lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
     let index = crate::java::types::index::TypeIndex::default();
     let scope = crate::java::types::scope::FileScope::of(&file);
     let resolver = crate::java::types::scope::Resolver::new(&index, &file, &scope);
@@ -119,7 +119,7 @@ fn java(path: &str, text: &str) -> Result<String, String> {
 fn rust(path: &str, text: &str) -> Result<String, String> {
     use crate::rust::tree::{ROOT, RustTree};
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).ok_or("the Rust grammar cannot read the file")?;
-    let file = crate::engine::source::SourceFile { path: path.into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), patterns: Default::default() };
+    let file = crate::engine::source::SourceFile { path: path.into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
     let built = RustTree::of(&file);
     let mut out = String::new();
     let mut stack: Vec<(u32, usize)> = built.nodes.iter().enumerate().filter(|(_, node)| node.parent == ROOT).map(|(id, _)| (id as u32, 0)).rev().collect();

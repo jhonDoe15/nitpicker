@@ -61,7 +61,7 @@ fn own(tree: &RustTree, text: &str, id: u32) -> Pat {
 pub fn compile(snippet: &str) -> Result<Pat, String> {
     let (text, start, end) = crate::custom::language::rust::placed(snippet)?;
     let tree = crate::engine::runner::parse_text(&text, &crate::rust::Rust).ok_or("the pattern does not parse")?;
-    let file = crate::engine::source::SourceFile { path: "pattern.rs".into(), text: text.clone(), tree, names: Default::default(), lone_returns: Vec::new(), patterns: Default::default() };
+    let file = crate::engine::source::SourceFile { path: "pattern.rs".into(), text: text.clone(), tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
     let built = RustTree::of(&file);
     let ends = |node_end: usize| node_end == end || (node_end == end + 1 && text[end..].starts_with(';'));
     let fits = |node: &crate::rust::tree::Node| node.start == start && ends(node.end) && node.kind != "source_file";

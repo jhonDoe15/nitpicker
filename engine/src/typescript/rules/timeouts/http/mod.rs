@@ -1,9 +1,13 @@
 //! `require-http-timeout`: an outbound HTTP call with no timeout, its client's defaults and the project's
 //! defaults left aside.
+pub mod address_types;
 pub mod clients;
 mod fix;
+mod requests;
+mod server_code;
 
-use self::clients::{AXIOS, ClientScope, Found, axios_position, created_instance};
+use self::clients::{AXIOS, Checks, ClientScope, Found, axios_position, created_instance};
+use self::server_code::is_server_code;
 use super::config::{Config, config_state, constant_of, is_absent};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::Fixes;
@@ -71,7 +75,10 @@ pub fn check(context: &mut Context) {
     let project = context.setting(&format!("{RULE}.project-defaults")).unwrap_or_default();
     let project: Vec<&str> = project.split(',').collect();
     let mut defaults = Defaults { axios: project.contains(&AXIOS), fetch: project.contains(&"fetch"), owners: HashSet::new() };
-    let scope = ClientScope::of(scopes, view.program(), !off("fetch"), !off("node-fetch-timeout"));
+    let in_server_code = context.setting(&format!("{RULE}.fetch")) == Some("server-code");
+    let check_fetch = if in_server_code { is_server_code(context) } else { !off("fetch") };
+    let checks = Checks { fetch: check_fetch, skip_page_paths: in_server_code, node_fetch_timeout: !off("node-fetch-timeout") };
+    let scope = ClientScope::of(scopes, view, checks);
     let mut pending: Vec<(Node, Found)> = Vec::new();
     for node in view.nodes() {
         if node.is("AssignmentExpression") {

@@ -56,7 +56,7 @@ fn declared(text: &str, place: &Place, found: &mut Found) {
     if !crate::engine::guard::within_limit(&tree) {
         return;
     }
-    let file = SourceFile { path: String::new(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), patterns: Default::default() };
+    let file = SourceFile { path: String::new(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
     let root = file.tree.root_node();
     let test = place.test || super::structure::inner_test(&file, root);
     items(&file, root, &Place { test, ..place.clone() }, found);

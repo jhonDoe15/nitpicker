@@ -4,13 +4,15 @@ import { memberName, type Context } from '../../security/security-values.mts';
 import { nameOf } from '../../typed/node-views.mts';
 import { descendants, skipped } from '../io-origin.mts';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
+import { everyStep, type Step } from '../../analysis/steps/every-step.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
-type Step = boolean | { readonly next: readonly MaybeNode[] };
+type FixedStep = Step<MaybeNode>;
+export type StepBeyond = (target: TSESTree.Node) => FixedStep;
 
 const { DefinitionType } = TSESLint.Scope;
 
-const CHUNKERS = new Set([
+export const CHUNKERS: ReadonlySet<string> = new Set([
   'chunk',
   'chunked',
   'chunks',
@@ -46,7 +48,7 @@ function numericParts(target: TSESTree.Node): readonly TSESTree.Node[] | undefin
   return target.type === AST_NODE_TYPES.BinaryExpression ? [target.left, target.right] : undefined;
 }
 
-function numeric(context: Context, node: TSESTree.Node): boolean {
+export function numeric(context: Context, node: TSESTree.Node): boolean {
   const pending: { node: MaybeNode; depth: number }[] = [{ node, depth: 0 }];
   for (const entry of pending) {
     const target = resolveConstant(context, skipped(entry.node));
@@ -63,13 +65,13 @@ function numeric(context: Context, node: TSESTree.Node): boolean {
   return true;
 }
 
-function explicitSize(node: TSESTree.Node): boolean {
+export function explicitSize(node: TSESTree.Node): boolean {
   return ![...descendants(node)].some(
     (child) => child.type === AST_NODE_TYPES.MemberExpression && SIZES.has(memberName(child) ?? ''),
   );
 }
 
-function resolvedValue(context: Context, node: MaybeNode): MaybeNode {
+export function resolvedValue(context: Context, node: MaybeNode): MaybeNode {
   const seen = [skipped(node)];
   for (const current of seen) {
     const next = skipped(resolveConstant(context, current));
@@ -108,19 +110,19 @@ function sizedByLength(context: Context, object: TSESTree.ObjectExpression): boo
   return value !== undefined && explicitSize(value);
 }
 
-function copiedStep(context: Context, source: MaybeNode): Step {
+function copiedStep(context: Context, source: MaybeNode): FixedStep {
   const object = resolvedValue(context, source);
   return object?.type === AST_NODE_TYPES.ObjectExpression
     ? sizedByLength(context, object)
-    : { next: [source] };
+    : [source];
 }
 
-function countOf(context: Context, node: MaybeNode): boolean {
+export function countOf(context: Context, node: MaybeNode): boolean {
   const value = resolvedValue(context, node);
   return value !== undefined && explicitSize(value);
 }
 
-function calledName(call: TSESTree.CallExpression): string | undefined {
+export function calledName(call: TSESTree.CallExpression): string | undefined {
   const { callee } = call;
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return callee.name;
@@ -148,9 +150,9 @@ function builtStep(
   context: Context,
   call: TSESTree.CallExpression,
   { name, owner }: { readonly name: string; readonly owner: string | undefined },
-): Step | undefined {
+): FixedStep | undefined {
   if (owner === 'Object' && OBJECT_VIEWS.has(name)) {
-    return { next: [call.arguments[0]] };
+    return [call.arguments[0]];
   }
   if (owner === ARRAY && name === 'from') {
     return copiedStep(context, call.arguments[0]);
@@ -160,7 +162,7 @@ function builtStep(
     : undefined;
 }
 
-function fixedCall(context: Context, call: TSESTree.CallExpression): Step {
+function fixedCall(context: Context, call: TSESTree.CallExpression): FixedStep {
   const { callee } = call;
   const member = callee.type === AST_NODE_TYPES.MemberExpression ? callee : undefined;
   const name = calledName(call) ?? '';
@@ -172,10 +174,10 @@ function fixedCall(context: Context, call: TSESTree.CallExpression): Step {
   if (built !== undefined) {
     return built;
   }
-  return KEEPS_SIZE.has(name) && owner !== undefined ? { next: [owner] } : false;
+  return KEEPS_SIZE.has(name) && owner !== undefined ? [owner] : false;
 }
 
-function arrayStep(target: TSESTree.ArrayExpression): Step {
+function arrayStep(target: TSESTree.ArrayExpression): FixedStep {
   if (target.elements.length === 0 || target.elements.some((element) => element === null)) {
     return false;
   }
@@ -185,7 +187,7 @@ function arrayStep(target: TSESTree.ArrayExpression): Step {
         element?.type === AST_NODE_TYPES.SpreadElement,
     )
     .map((element) => element.argument);
-  return spreads.length === 0 || { next: spreads };
+  return spreads.length === 0 || spreads;
 }
 
 function isClosedObject(target: TSESTree.ObjectExpression): boolean {
@@ -203,7 +205,7 @@ function isSizedArray(context: Context, target: TSESTree.NewExpression): boolean
   );
 }
 
-function fixedStep(context: Context, target: TSESTree.Node): Step {
+function fixedStep(context: Context, target: TSESTree.Node): FixedStep {
   if (target.type === AST_NODE_TYPES.ArrayExpression) {
     return arrayStep(target);
   }
@@ -222,21 +224,17 @@ function fixedStep(context: Context, target: TSESTree.Node): Step {
   );
 }
 
-export function isFixedCollection(context: Context, node: TSESTree.Node, start = 0): boolean {
-  const pending: { node: MaybeNode; depth: number }[] = [{ node, depth: start }];
-  for (const entry of pending) {
-    const target = resolvedValue(context, entry.node);
-    const step: Step =
-      target === undefined || entry.depth > MAX_DEPTH ? false : fixedStep(context, target);
-    if (step === false) {
+export function isFixedCollection(
+  context: Context,
+  node: TSESTree.Node,
+  stepBeyond: StepBeyond = () => false,
+): boolean {
+  return everyStep<MaybeNode>(node, MAX_DEPTH, (current) => {
+    const target = resolvedValue(context, current);
+    if (target === undefined) {
       return false;
     }
-    if (step !== true) {
-      appendAll(
-        pending,
-        step.next.map((next) => ({ node: next, depth: entry.depth + 1 })),
-      );
-    }
-  }
-  return true;
+    const step = stepBeyond(target);
+    return step === false ? fixedStep(context, target) : step;
+  });
 }

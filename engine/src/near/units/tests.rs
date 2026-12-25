@@ -39,7 +39,7 @@ fn parse(text: &str) -> SourceFile {
     let mut parser = tree_sitter::Parser::new();
     parser.set_language(&tree_sitter_java::LANGUAGE.into()).expect("grammar");
     let tree = parser.parse(text, None).expect("tree");
-    SourceFile { path: "A.java".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), patterns: Default::default() }
+    SourceFile { path: "A.java".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() }
 }
 
 fn kinds(tree: &TreeNode) -> String {
@@ -83,7 +83,7 @@ fn the_type_a_pattern_matches_is_not_a_name_it_declares() {
     let mut parser = tree_sitter::Parser::new();
     parser.set_language(&tree_sitter_rust::LANGUAGE.into()).expect("grammar");
     let tree = parser.parse(text, None).expect("tree");
-    let file = SourceFile { path: "a.rs".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), patterns: Default::default() };
+    let file = SourceFile { path: "a.rs".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
     let found = kinds(&units(&file, "a.rs", &crate::rust::units::GRAMMAR, &NoHooks)[0].tree);
     assert!(found.contains("expression=tuple_struct_pattern(name=Alpha@free name=item@bound)"), "{found}");
     assert!(found.contains("name=shapes@free name=width@bound"), "{found}");
@@ -95,7 +95,7 @@ fn a_match_arm_keeps_its_pattern_and_its_guard_apart() {
     let mut parser = tree_sitter::Parser::new();
     parser.set_language(&tree_sitter_rust::LANGUAGE.into()).expect("grammar");
     let tree = parser.parse(text, None).expect("tree");
-    let file = SourceFile { path: "a.rs".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), patterns: Default::default() };
+    let file = SourceFile { path: "a.rs".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
     let found = kinds(&crate::rust::units::units(&file, "a.rs")[0].tree);
     let guarded = "expression=match_pattern(expression=tuple_struct_pattern(name=Alpha@free name=item@bound) call(name=check@free name=item@bound))";
     assert!(found.contains(guarded), "{found}");

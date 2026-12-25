@@ -1,0 +1,112 @@
+=== a_rejected_promise_reads_the_missing_result
+export function hash(password, salt) {
+  return new Promise((resolve, reject) => {
+    scrypt(password, salt, 64, (err, key) => {
+      if (err) reject(err); //~ promise reject()
+      resolve(salt + ':' + key.toString('hex'));
+    });
+  });
+}
+=== a_rejected_promise_reads_a_member_of_the_missing_result
+export function upload(file) {
+  return new Promise((resolve, reject) => {
+    client.putObject({ Body: file }, (err, data) => {
+      if (err) {
+        console.error(err);
+        reject(err); //~ promise reject()
+      }
+      resolve(data.Url);
+    });
+  });
+}
+=== a_rejected_promise_goes_on_with_the_next_step
+export function saveFile(file, content) {
+  return new Promise((resolve, reject) => {
+    fs.mkdir(path.dirname(file), { recursive: true }, (error) => {
+      if (error) {
+        reject(error); //~ promise reject()
+      }
+      fs.writeFile(file, content, () => resolve());
+    });
+  });
+}
+=== a_rejected_promise_with_other_names
+export function read(key) {
+  return new Promise((done, fail) => {
+    if (!key) {
+      fail(new Error('No key')); //~ promise fail()
+    }
+    store.read(key, done);
+  });
+}
+=== a_catch_that_rejects_and_goes_on
+export function open(name) {
+  return new Promise(async (resolve, reject) => {
+    let collection;
+    try {
+      collection = await db.createCollection(name);
+    } catch (error) {
+      reject(error); //~ promise-catch reject()
+    }
+    await collection.createIndex({ id: 1 });
+    resolve(collection);
+  });
+}
+=== settling_twice_does_nothing
+export function compare(password, hash) {
+  return new Promise((resolve, reject) => {
+    bcrypt.compare(password, hash, (error, same) => {
+      if (error) {
+        reject(error);
+      }
+      resolve(same);
+    });
+  });
+}
+=== the_result_is_read_with_care
+export function upload(file) {
+  return new Promise((resolve, reject) => {
+    client.putObject({ Body: file }, (err, data) => {
+      if (err) reject(err);
+      resolve(data?.Url);
+    });
+  });
+}
+=== the_connection_is_closed_after_a_rejection
+export function send(message) {
+  return new Promise((resolve, reject) => {
+    socket.write(message, (err) => {
+      if (err) reject(err);
+      socket.destroy();
+      resolve(null);
+    });
+  });
+}
+=== the_queue_goes_on_after_every_task
+export async function runTask(task, resolve, reject) {
+  try {
+    resolve(await task());
+  } catch (error) {
+    reject(error);
+  }
+  running -= 1;
+  startNext();
+}
+=== the_executor_goes_on_after_every_task
+export function enqueue(task) {
+  return new Promise(async (resolve, reject) => {
+    try {
+      resolve(await task());
+    } catch (error) {
+      reject(error);
+    }
+    startNext();
+  });
+}
+=== a_function_named_reject_that_settles_nothing
+export function review(request, reject) {
+  if (!request.reason) {
+    reject(request);
+  }
+  history.add(request);
+}

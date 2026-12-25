@@ -87,7 +87,7 @@ fn spread_dimension(before: &str) -> String {
     }
     let text = format!("class A {{ void a(A {before} [] a) {{}} }}");
     let Some(tree) = parse_text(&text, &Java) else { return dimension("") };
-    let file = SourceFile { path: String::new(), text, tree, names: Names::default(), lone_returns: Vec::new(), patterns: Default::default() };
+    let file = SourceFile { path: String::new(), text, tree, names: Names::default(), lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
     let mut printed = String::new();
     walk(file.tree.root_node(), |node| {
         if node.kind() == "dimensions" && printed.is_empty() {

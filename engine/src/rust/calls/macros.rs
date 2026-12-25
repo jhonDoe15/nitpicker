@@ -94,7 +94,7 @@ fn parsed(path: &str, name: &str, inner: &str) -> Option<SourceFile> {
         tree,
         names: Default::default(),
         lone_returns: Vec::new(),
-        patterns: Default::default(),
+        above: Default::default(), patterns: Default::default(),
     })
 }
 
