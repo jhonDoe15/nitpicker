@@ -139,9 +139,10 @@ object`. Instance methods are left to the duplicates check, as class methods are
   proves which pairs of those trees are copies,
   also when one copy is a loop and the other its stream call, one calls a `private`, `static` or
   `final` helper of the same file that the other spells out, or a solver proves their guards and
-  locals equal (reordered guards; arithmetic is an opaque value, since `int` and `long` overflow). Each pair is reported
-  once, at the copy whose `file#name` sorts last, and keeps its identity while both copies stay, so
-  a pair the base already had is never new. A type-specialized family is left out: copies that
+  locals equal (reordered guards; arithmetic is an opaque value, since `int` and `long` overflow). Functions that
+  one function with at most 4 parameters can replace are reported once, at the copy whose
+  `file#name` sorts last, with every other one named, and copies that share only a run of statements
+  once per pair. A group the base already had is never new, also when one of its copies goes away. A type-specialized family is left out: copies that
   differ only in primitive, boxed or generic types (`int[]`/`long[]`, `Integer`, `Object`, `T`),
   in the own helpers or classes named after those types (`Ints.reverse`/`Longs.reverse`) and in
   number literals next to them, in one file or in sibling files whose names carry the types

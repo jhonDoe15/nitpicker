@@ -11,14 +11,12 @@ function isText({ a, b }: NearHole): boolean {
 function areOfTwoLanguages([here, other]: NearPair): boolean {
   const left = here.file.replace(EXTENSION, '').split('/');
   const right = other.file.replace(EXTENSION, '').split('/');
-  const differing = left.flatMap((part, index) => {
-    const twin = right[index] ?? '';
-    return part === twin ? [] : [part, twin];
-  });
+  const own = left.filter((part, index) => part !== right[index]);
+  const others = right.filter((part, index) => part !== left[index]);
   return (
     left.length === right.length &&
-    differing.length > 0 &&
-    differing.every((part) => LOCALE.test(part))
+    own.length > 0 &&
+    [...own, ...others].every((part) => LOCALE.test(part))
   );
 }
 
@@ -27,6 +25,6 @@ export function areTranslations({ finding, pair }: NearMatch): boolean {
     finding.verdict === 'parameterizable' &&
     pair.every(({ file }) => LOCALE_FOLDER.test(file)) &&
     areOfTwoLanguages(pair) &&
-    (finding.parameters ?? []).every(isText)
+    finding.parameters.every(isText)
   );
 }
