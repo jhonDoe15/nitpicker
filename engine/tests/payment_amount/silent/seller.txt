@@ -1,0 +1,180 @@
+=== the path belongs to the administrators
+--- app/api/admin/payments/route.ts
+import { stripe } from '../../../../lib/stripe';
+export async function POST(request: Request) {
+  const { orderId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  return new Response(null, { status: 204 });
+}
+=== the caller has to be an administrator
+--- app/api/pay/route.ts
+import { auth } from '../../../auth';
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const session = await auth();
+  if (session?.user.role !== 'admin') {
+    return new Response(null, { status: 403 });
+  }
+  const { orderId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  return new Response(null, { status: 204 });
+}
+=== a function lets only staff through
+--- server/pay.ts
+import { requireStaff } from './session';
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  await requireStaff(req);
+  const { orderId, amount } = req.body;
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  res.sendStatus(204);
+}
+=== the route lets only administrators through
+--- server/index.ts
+import express from 'express';
+import { isAdmin } from './session';
+import { stripe } from './stripe';
+const app = express();
+app.post('/payments', isAdmin, async (req, res) => {
+  const { orderId, amount } = req.body;
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  res.sendStatus(204);
+});
+=== a NestJS controller for one role
+--- src/payments.controller.ts
+import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Roles } from './roles.decorator';
+import { RolesGuard } from './roles.guard';
+import { stripe } from './stripe';
+@Controller('payments')
+@UseGuards(RolesGuard)
+@Roles('merchant')
+export class PaymentsController {
+  @Post()
+  create(@Body() body: { orderId: string; amount: number }) {
+    return stripe.paymentIntents.create({ amount: body.amount, currency: 'usd', metadata: { orderId: body.orderId } });
+  }
+}
+=== a tRPC procedure for administrators
+--- src/server/routers/pay.ts
+import { z } from 'zod';
+import { adminProcedure, router } from '../trpc';
+import { stripe } from '../../lib/stripe';
+export const payRouter = router({
+  charge: adminProcedure
+    .input(z.object({ orderId: z.string(), amount: z.number() }))
+    .mutation(({ input }) =>
+      stripe.paymentIntents.create({ amount: input.amount, currency: 'usd', metadata: { orderId: input.orderId } }),
+    ),
+});
+=== another server calls with a secret
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  if (request.headers.get('x-api-key') !== process.env.INTERNAL_API_KEY) {
+    return new Response(null, { status: 401 });
+  }
+  const { orderId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  return new Response(null, { status: 204 });
+}
+=== a signed event of the provider
+--- app/api/webhooks/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const body = await request.text();
+  const event = stripe.webhooks.constructEvent(body, request.headers.get('stripe-signature')!, process.env.SECRET!);
+  const { price, customer } = event.data.object as any;
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd', customer });
+  return new Response(null, { status: 204 });
+}
+=== a price that the server signed before
+--- server/pay.ts
+import jwt from 'jsonwebtoken';
+import { stripe } from './stripe';
+export async function pay(req, res) {
+  const { productId, price } = jwt.verify(req.body.quote, process.env.QUOTE_SECRET) as any;
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { productId } });
+  res.sendStatus(204);
+}
+=== the route in another file lets only administrators through
+--- controllers/payment.ts
+import { stripe } from '../lib/stripe';
+export const charge = async (req, res) => {
+  const { orderId, amount } = req.body;
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  res.sendStatus(204);
+};
+--- routes/payment.ts
+import { Router } from 'express';
+import { charge } from '../controllers/payment';
+import { requireAdmin } from '../middleware/session';
+export const router = Router();
+router.post('/charge', requireAdmin, charge);
+=== the router lets only administrators through
+--- controllers/payment.ts
+import { stripe } from '../lib/stripe';
+export const charge = async (req, res) => {
+  const { orderId, amount } = req.body;
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  res.sendStatus(204);
+};
+--- routes/payment.ts
+import { Router } from 'express';
+import { charge } from '../controllers/payment';
+import { requireAdmin } from '../middleware/session';
+export const router = Router();
+router.use(requireAdmin);
+router.post('/charge', charge);
+=== the router belongs to the administrators
+--- controllers/payment.ts
+import { stripe } from '../lib/stripe';
+export const charge = async (req, res) => {
+  const { orderId, amount } = req.body;
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  res.sendStatus(204);
+};
+--- routes/payment.ts
+import { Router } from 'express';
+import { charge } from '../controllers/payment';
+export const router = Router();
+router.post('/charge', charge);
+--- server/index.ts
+import express from 'express';
+import { router } from '../routes/payment';
+const app = express();
+app.use('/api/admin', router);
+=== the wrapper of the route lets only administrators through
+--- app/api/pay/route.ts
+import { withAdmin } from '../../../lib/session';
+import { stripe } from '../../../lib/stripe';
+export const POST = withAdmin(async (request: Request) => {
+  const { orderId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  return new Response(null, { status: 204 });
+});
+=== another server calls with a bearer secret
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  if (request.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
+    return new Response(null, { status: 401 });
+  }
+  const { orderId, amount } = await request.json();
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  return new Response(null, { status: 204 });
+}
+=== another server signs its body
+--- app/api/pay/route.ts
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const text = await request.text();
+  const sign = createHmac('sha256', process.env.PARTNER_SECRET!).update(text).digest();
+  if (!timingSafeEqual(sign, Buffer.from(request.headers.get('x-signature')!, 'hex'))) {
+    return new Response(null, { status: 401 });
+  }
+  const { orderId, amount } = JSON.parse(text);
+  await stripe.paymentIntents.create({ amount, currency: 'usd', metadata: { orderId } });
+  return new Response(null, { status: 204 });
+}

@@ -133,18 +133,3 @@ export type DetectRequest = {
   readonly accepts: Accepts | undefined;
   readonly sources: Sources;
 };
-
-export type ComparedRequest = {
-  readonly root: string;
-  readonly config: NitpickerConfig;
-  readonly directory?: string | undefined;
-  readonly resolvers: {
-    readonly resolveHeadPolicy: (config: NitpickerConfig, projectRoot: string) => unknown;
-    readonly resolveComparison: (
-      repositoryRoot: string,
-      baseRef: string,
-    ) => { readonly mergeBaseSha: string };
-  };
-};
-
-export type ComparedResult = { readonly conventions: unknown; readonly printed: string };

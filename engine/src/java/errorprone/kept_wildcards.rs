@@ -102,14 +102,24 @@ impl<'t> Walk<'_, 't> {
     /// The type a value of this type has as a receiver: a captured variable stands for its bound, a type variable in
     /// scope for its first bound with wildcards kept.
     fn upper(&self, at: Node, kind: Type) -> Option<Type> {
+        self.upper_past(at, kind, &mut Vec::new())
+    }
+
+    /// `upper`, past the type variables whose bounds were already read: javac refuses bounds that go round, and here
+    /// such a variable stands for `Object`.
+    fn upper_past(&self, at: Node, kind: Type, replaced: &mut Vec<String>) -> Option<Type> {
         match kind {
-            Type::Bounded(false, bound) => self.upper(at, *bound),
+            Type::Bounded(false, bound) => self.upper_past(at, *bound, replaced),
             Type::Bounded(true, _) => self.doubt(),
             Type::Variable(name) if name != CAPTURED => {
+                if replaced.contains(&name) {
+                    return Some(Type::class(crate::java::types::model::OBJECT));
+                }
+                replaced.push(name.clone());
                 let Some(parameter) = crate::java::types::scope::type_parameter(self.context.file, at, &name) else { return Some(Type::Variable(name)) };
                 let bound = children(parameter).into_iter().find(|child| child.kind() == "type_bound").and_then(|bound| bound.named_child(0));
                 match bound {
-                    Some(bound) => self.upper(at, self.context.resolver.wildcards().type_node(bound)?),
+                    Some(bound) => self.upper_past(at, self.context.resolver.wildcards().type_node(bound)?, replaced),
                     None => Some(Type::class(crate::java::types::model::OBJECT)),
                 }
             }

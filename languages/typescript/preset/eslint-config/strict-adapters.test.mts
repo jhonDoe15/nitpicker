@@ -5,7 +5,9 @@ import { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { lintFixture } from '../failure-messages/test-support/typed/lint-fixture.mts';
-import { strictAdaptersConfig, strictAdaptersTypedConfig } from './strict-adapters.mts';
+import { strictAdaptersTypedConfig } from './strict-adapters.mts';
+import { strictSyntaxConfig } from './strict.mts';
+import { strictAdaptersConfig } from './test-support/strict-scopes.mts';
 
 const adapterFile = 'src/main/features/billing/adapters/store.ts';
 
@@ -33,9 +35,6 @@ describe('strict adapters syntactic rules', () => {
     ['while (more()) {}', 'no-restricted-syntax'],
     ['do {} while (more());', 'no-restricted-syntax'],
     ['items.forEach(run);', 'no-restricted-syntax'],
-    ['load().then(use);', 'nitpicker/no-promise-chain'],
-    ['load().catch(use);', 'nitpicker/no-promise-chain'],
-    ['load().finally(use);', 'nitpicker/no-promise-chain'],
     ['function f() { throw new Error("x"); }', 'no-restricted-syntax'],
     ['function f() { throw "x"; }', 'no-restricted-syntax'],
     ['function f() { throw { code: 1 }; }', 'no-restricted-syntax'],
@@ -57,6 +56,14 @@ describe('strict adapters syntactic rules', () => {
   ])('rejects %s', (code, ruleId) => {
     expect(ruleIds(adapterFile, code)).toContain(ruleId);
   });
+
+  it.each(['load().then(use);', 'load().catch(use);', 'load().finally(use);'])(
+    'rejects the promise chain %s through the rule for all production code',
+    (code) => {
+      const messages = lintFixture({ config: strictSyntaxConfig(), filename: adapterFile, code });
+      expect(messages.map(({ ruleId }) => ruleId)).toContain('nitpicker/no-promise-chain');
+    },
+  );
 
   it('does not apply outside adapters', () => {
     expect(ruleIds('src/main/features/billing/domain/x.ts', 'while (more()) {}')).toEqual([]);

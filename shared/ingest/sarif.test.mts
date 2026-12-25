@@ -2,13 +2,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseAnalyzerReport } from '../../core/diff/comparison/finding-schema.mts';
-import { ingestSarif, ingestSarifText, normalizeUri } from './sarif.mts';
+import { ingestSarif, normalizeUri } from './sarif.mts';
 
-function fixture(name: string): string {
-  return readFileSync(
-    path.resolve(import.meta.dirname, '../../languages/java/ingest/fixtures', name),
-    'utf8',
-  );
+function fixture(name: string): unknown {
+  const file = path.resolve(import.meta.dirname, '../../languages/java/ingest/fixtures', name);
+  return JSON.parse(readFileSync(file, 'utf8'));
 }
 const options = { root: '/work/repo' };
 const FINDING_KEYS = new Set([
@@ -39,7 +37,7 @@ function at(
 
 describe('ingestSarif', () => {
   it('produces findings that satisfy the findings schema', () => {
-    const { findings } = ingestSarifText(fixture('sarif-base.json'), options);
+    const { findings } = ingestSarif(fixture('sarif-base.json'), options);
     expect(findings).toHaveLength(4);
     expect(parseAnalyzerReport({ findings }, 'sarif').findings).toEqual(findings);
     expect(
@@ -48,8 +46,8 @@ describe('ingestSarif', () => {
   });
 
   it('keeps identity stable when lines move', () => {
-    const base = ingestSarifText(fixture('sarif-base.json'), options).findings;
-    const head = ingestSarifText(fixture('sarif-head.json'), options).findings;
+    const base = ingestSarif(fixture('sarif-base.json'), options).findings;
+    const head = ingestSarif(fixture('sarif-head.json'), options).findings;
     expect(head.map((finding) => finding.identity)).toEqual(
       base.map((finding) => finding.identity),
     );
@@ -57,7 +55,7 @@ describe('ingestSarif', () => {
   });
 
   it('uses partialFingerprints when present and a rule/path/symbol hash otherwise', () => {
-    const [fingerprinted, symbolic] = ingestSarifText(fixture('sarif-base.json'), options).findings;
+    const [fingerprinted, symbolic] = ingestSarif(fixture('sarif-base.json'), options).findings;
     expect(fingerprinted?.identity).toBe('fp:primaryLocationLineHash=abc123:1');
     expect(symbolic?.identity).toMatch(/^sarif:[0-9a-f]{16}$/);
     expect(symbolic?.symbol).toBe('B.run');
@@ -71,7 +69,7 @@ describe('ingestSarif', () => {
   });
 
   it('numbers results sharing an identity in report order, not by position', () => {
-    const findings = ingestSarifText(fixture('sarif-base.json'), options).findings;
+    const findings = ingestSarif(fixture('sarif-base.json'), options).findings;
     expect(findings[1]?.identity).not.toBe(findings[2]?.identity);
     expect(findings[2]?.identity).toBe(`${findings[1]?.identity ?? ''}#2`);
   });
@@ -97,7 +95,7 @@ describe('ingestSarif', () => {
   });
 
   it('maps levels, rule defaults and kinds to classifications', () => {
-    const findings = ingestSarifText(fixture('sarif-base.json'), options).findings;
+    const findings = ingestSarif(fixture('sarif-base.json'), options).findings;
     expect(findings.map((finding) => finding.classification)).toEqual([
       'enforceable',
       'enforceable',

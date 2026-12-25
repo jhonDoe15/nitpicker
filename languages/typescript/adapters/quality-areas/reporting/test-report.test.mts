@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import path from 'node:path';
-import { testOptions } from '../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import type { TestReport } from '../../test-runners/typed/runner-types.mts';
 import { coverageFailureFindings, formatTestFailures, readTestReport } from './test-report.mts';
 

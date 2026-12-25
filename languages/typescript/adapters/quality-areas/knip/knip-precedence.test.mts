@@ -10,7 +10,7 @@ import {
 } from '../../test-runners/typed/head-policy-views.mts';
 import { withHeadPolicyFileAsync } from '../../../../../shared/head-policy.mts';
 import { runDeadCode } from '../runners/repository.mts';
-import { testOptions } from '../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import type { Finding } from '../../static-checks/shared.mts';
 import type { HeadPolicyFile } from '../../../preset/typed/head-policy-types.mts';
 import { fieldAt } from '../../../../../scripts/json/fields.mts';

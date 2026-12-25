@@ -1,5 +1,6 @@
 //! Constant folding of operator chains without recursion: a chain thousands of operators long is folded once, each
 //! operator kept in a table, however deep the chain and however many of its levels are asked about.
+use super::constant::TEXT_RANGE;
 use crate::java::fields::Fields;
 use super::constant::{Constant, infix};
 use super::expr::unwrap;
@@ -184,6 +185,9 @@ impl<'a> Resolver<'a> {
                     match &buffer {
                         Some(buffer) => {
                             let text = piece.borrow()[start..end].to_string();
+                            if buffer.borrow().len() + text.len() > TEXT_RANGE {
+                                break;
+                            }
                             buffer.borrow_mut().push_str(&text);
                         }
                         None if piece.borrow().len() == end => {

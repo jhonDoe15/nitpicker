@@ -40,13 +40,6 @@ function field(value: unknown, key: string): string {
   return textOf(fieldOf(value, key));
 }
 
-export function renderTextReport(
-  report: ReportData,
-  options: { readonly reference?: ReferenceLinks } = {},
-): string {
-  return `${textReportLines(report, options).join('\n')}\n`;
-}
-
 export function textReportLines(
   report: ReportData,
   { reference = referenceLinks() }: { readonly reference?: ReferenceLinks } = {},

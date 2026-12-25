@@ -2,7 +2,7 @@ import type {
   Convention,
   DetectedEntry,
 } from '../../../../../shared/conventions/convention-types.mts';
-import { detectedFor } from '../../typed/convention-views.mts';
+import { detectedFor } from './convention-lookup.mts';
 
 type Files = Readonly<Record<string, string>>;
 

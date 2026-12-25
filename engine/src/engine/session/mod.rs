@@ -2,7 +2,7 @@
 //! requests, and the modules' effects, as `effects-module` requests) until it is told to finish. Callers drop requests into the inbox folder and read the answers beside them
 //! (`inbox`); a unit is admitted while its estimated footprint fits what is left of the memory budget, and one unit
 //! always runs (`budget`). A unit that waits for others is admitted once they are answered (`order`). Each unit runs on a thread and a worker pool of its own, so nothing a unit's threads keep
-//! reaches another unit; what units share (`Units::keep`, the class path entries for Java) is kept for the whole session
+//! reaches another unit, except the copies of the prepared XPath rules; what units share (`Units::keep`, the class path entries for Java) is kept for the whole session
 //! and what was used longest ago is dropped under pressure. `--debug build-stats=<file>` writes one line per unit (`stats`).
 use crate::cli::args::{self, Args};
 use crate::engine::cancel::{self, Wanted};
