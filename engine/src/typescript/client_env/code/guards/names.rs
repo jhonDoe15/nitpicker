@@ -34,7 +34,8 @@ fn is_flag(module: &Module, symbol: SymbolId) -> bool {
             let init = declarator.init.as_ref().map(Expression::get_inner_expression);
             is_boolean(declarator.type_annotation.as_ref().map(|note| &note.type_annotation))
                 || matches!(init, Some(Expression::BooleanLiteral(_) | Expression::BinaryExpression(_)))
-                || matches!(init, Some(Expression::UnaryExpression(unary)) if unary.operator == UnaryOperator::LogicalNot)
+                || matches!(init, Some(Expression::UnaryExpression(unary))
+                    if unary.operator == UnaryOperator::LogicalNot)
         }
         AstKind::FormalParameter(parameter) => {
             matches!(parameter.pattern, BindingPattern::BindingIdentifier(_))

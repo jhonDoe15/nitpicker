@@ -381,3 +381,18 @@ export const size = 20;
 'use client';
 import { size } from '../lib/a';
 export const View = () => <p>{size}</p>;
+=== only_a_schema_is_known_to_leave_what_it_parses
+--- lib/a.ts
+import { z } from 'zod';
+const schema = z.object({ url: z.string() }).strict();
+const raw = { url: process.env.API_URL }; //~ API_URL
+schema.parse(raw);
+const loader = { parse(target: { url?: string }) { target.url = '/api'; } };
+const settings: { url?: string } = { url: process.env.OTHER_URL };
+loader.parse(settings);
+if (!settings.url) throw new Error('no url');
+export const size = 20;
+--- app/view.tsx
+'use client';
+import { size } from '../lib/a';
+export const View = () => <p>{size}</p>;

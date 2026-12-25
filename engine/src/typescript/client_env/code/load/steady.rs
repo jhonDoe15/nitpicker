@@ -1,6 +1,6 @@
 //! Whether an object or a list still holds what it was made with: only when all code that uses it just reads it.
 use super::super::module::{literal, member};
-use super::eval::Eval;
+use super::eval::{Eval, MAX_DEPTH};
 use super::values::{State, Val};
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
@@ -246,6 +246,19 @@ impl<'m, 'b> Eval<'m, 'b> {
         }
     }
 
+    /// `z.object({...})`, whatever is called on it, or a name for that.
+    fn is_schema(&self, expression: &Expression, left: usize) -> bool {
+        match expression.get_inner_expression() {
+            Expression::Identifier(name) if left > 0 => {
+                self.module.initializer(name).is_some_and(|initial| self.is_schema(initial, left - 1))
+            }
+            Expression::CallExpression(call) => {
+                member(&call.callee).is_some_and(|(object, _)| self.is_zod(object) || self.is_schema(object, left))
+            }
+            _ => false,
+        }
+    }
+
     /// The object is an argument of a call.
     fn handed(&self, call: &CallExpression<'b>, own: Span, value: &Val, seen: &mut HashSet<SymbolId>) -> Kept {
         if let Some((object, name)) = member(&call.callee) {
@@ -257,7 +270,9 @@ impl<'m, 'b> Eval<'m, 'b> {
                 ("JSON" | "console", _) | ("Array", "isArray") => Kept::Same,
                 ("Object", "keys") => Kept::Same,
                 ("Object", "values" | "entries" | "freeze") | ("Array", "from") => inner_kept(value),
-                _ if self.is_zod(object) || CHECKS.contains(&name.as_str()) => Kept::Same,
+                _ if self.is_zod(object) || CHECKS.contains(&name.as_str()) && self.is_schema(object, MAX_DEPTH) => {
+                    Kept::Same
+                }
                 _ => Kept::Changes,
             };
         }

@@ -87,7 +87,8 @@ impl<'m, 'b> Live<'m, 'b> {
         })
     }
 
-    /// `Cart.create().total()` and `Cart.shared.total()`: a static member that gives an object of its own class, and what is called on that.
+    /// `Cart.create().total()` and `Cart.shared.total()`: a static member that gives an object of its own class,
+    /// and what is called on that.
     fn made(&mut self, class: &'b Class<'b>, wanted: &str, want: &Want) {
         if want.members.len() > 1 && self.gives_own(class, wanted, &mut HashSet::new()) {
             self.class(class, &Want { members: want.members[1..].to_vec(), ..want.clone() });

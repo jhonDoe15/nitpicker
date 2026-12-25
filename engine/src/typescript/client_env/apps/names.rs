@@ -7,9 +7,10 @@ const OTHER_PUBLIC: [&str; 6] = ["NEXT_PUBLIC_", "REACT_APP_", "VITE_", "EXPO_PU
 /// Names that a bundler sets itself, that only a test run or a build sets, or that tune logging, where the default
 /// does in the browser.
 static SET_ELSEWHERE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"^(?:NODE_ENV|NEXT_RUNTIME|NEXT_PHASE|NEXT_DEPLOYMENT_ID|TURBOPACK|__.*|(?:.*_)?(?:LOG_LEVEL|DEBUG|VERBOSE)|CI|NODE_TEST.*|VITEST.*|JEST_.*|STORYBOOK.*|CYPRESS.*|PLAYWRIGHT.*|TEST|IS_TEST.*|E2E.*)$",
-    )
+    Regex::new(concat!(
+        r"^(?:NODE_ENV|NEXT_RUNTIME|NEXT_PHASE|NEXT_DEPLOYMENT_ID|TURBOPACK|__.*|(?:.*_)?(?:LOG_LEVEL|DEBUG|VERBOSE)|",
+        r"CI|NODE_TEST.*|VITEST.*|JEST_.*|STORYBOOK.*|CYPRESS.*|PLAYWRIGHT.*|TEST|IS_TEST.*|E2E.*)$",
+    ))
     .expect("pattern")
 });
 /// Tools beside Next.js, such as Nx, that put their own public names into browser code.
