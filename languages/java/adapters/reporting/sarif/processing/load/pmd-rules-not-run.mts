@@ -4,17 +4,17 @@ import { pmdLog, type CrashNote } from '../pmd-rule-crashes.mts';
 type NotRun = { readonly identity: string; readonly message: string };
 
 const RULE_NOT_RUN = 'rule-not-run';
-const CLI_LINE = String.raw`^\[[^\]\n]*\] (?:ERROR|WARN) net\.sourceforge\.pmd\.cli - `;
+const CLI_LINE = /^\[[^\]\n]*\] (?:ERROR|WARN) net\.sourceforge\.pmd\.cli - /u;
 
-function cliLines(message: string): RegExp {
-  return new RegExp(`${CLI_LINE}${message}`, 'gmu');
+function cliLines(message: RegExp): RegExp {
+  return new RegExp(`${CLI_LINE.source}${message.source}`, 'gmu');
 }
 
 const REFUSED = cliLines(
-  String.raw`Exception while initializing rule (?<rule>\S+), the rule will not be run: (?<reason>.+)`,
+  /Exception while initializing rule (?<rule>\S+), the rule will not be run: (?<reason>.+)/u,
 );
-const REMOVED = cliLines(String.raw`Removed misconfigured rule: (?<rule>\S+) cause: (?<reason>.+)`);
-const REJECTED = cliLines(String.raw`Cannot load ruleset (?<file>.+?): (?<reason>.+)`);
+const REMOVED = cliLines(/Removed misconfigured rule: (?<rule>\S+) cause: (?<reason>.+)/u);
+const REJECTED = cliLines(/Cannot load ruleset (?<file>.+?): (?<reason>.+)/u);
 const UNTELLING_REASON =
   /^(?:(?:An|\d+) XML validation errors? occurred$|Error \(XML parsing\) at )/u;
 const MARKED_CAUSE = /^\s*\^+ (?<cause>.+)$/gmu;

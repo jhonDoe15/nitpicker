@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { suggestible } from '../../fixes/support/descriptors.mts';
 import { syncFsFix } from '../../fixes/async/sync-fs-fix.mts';
-import { findVariable } from '../analysis/constant-resolution.mts';
+import { findVariable, isFunctionNode } from '../analysis/constant-resolution.mts';
+import { ancestorsOf } from '../typed/node-views.mts';
 import {
   bindingsOf,
   importedFunction,
@@ -13,11 +14,14 @@ import {
   enclosingContext,
   frameworkNames,
   isDirectlyIn,
+  isRequestHandler,
   isStartupFunction,
   isWorkerBranch,
   routeHandlers,
   type EnclosingContext,
 } from './async-contexts.mts';
+import { isKeptInPlace, reachedFromHandler } from './request-handlers/helper-calls.mts';
+import { frameworkTypes, type FrameworkTypes } from './request-handlers/typed-handlers.mts';
 import {
   FRAMEWORK_MODULES,
   SYNC_FAMILIES,
@@ -32,6 +36,7 @@ type FileScope = {
   readonly frameworks: ReadonlySet<string>;
   readonly nestBindings: ModuleBindings;
   readonly workerBindings: ModuleBindings;
+  readonly types: FrameworkTypes;
 };
 type Candidate = {
   readonly node: TSESTree.CallExpression;
@@ -138,6 +143,7 @@ function fileScope(program: TSESTree.Program, text: string): FileScope | undefin
     frameworks: frameworkNames(program, bindingsOf(program, FRAMEWORK_MODULE_NAMES)),
     nestBindings: bindingsOf(program, NEST_MODULES),
     workerBindings,
+    types: frameworkTypes(program),
   };
 }
 
@@ -145,14 +151,21 @@ type Surroundings = Parameters<typeof enclosingContext>[1] & {
   readonly workerBindings: FileScope['workerBindings'];
 };
 
+function isHandled(node: TSESTree.Node, surroundings: Surroundings): boolean {
+  return ancestorsOf(node)
+    .filter(isFunctionNode)
+    .some((fn) => isRequestHandler(fn, surroundings));
+}
+
 function blockedContext(
   context: Context,
-  node: TSESTree.CallExpression,
+  node: TSESTree.Node,
   surroundings: Surroundings,
 ): EnclosingContext | undefined {
   const found = enclosingContext(node, surroundings);
   if (
     found === undefined ||
+    (isKeptInPlace(node) && isHandled(node, surroundings)) ||
     isWorkerBranch(node, surroundings.workerBindings) ||
     (found.kind === 'async' && isStartupFunction(context, found.fn))
   ) {
@@ -164,10 +177,13 @@ function blockedContext(
 function reportBlocking(
   context: Context,
   { node, name, family }: Candidate,
-  found: EnclosingContext,
+  { found, inHelper }: { readonly found: EnclosingContext; readonly inHelper: boolean },
 ): void {
   const alternative = family.alternative(name);
-  const fix = found.kind === 'async' ? syncFsFix(context, { call: node, fn: found.fn }) : undefined;
+  const fix =
+    found.kind === 'async' && !inHelper
+      ? syncFsFix(context, { call: node, fn: found.fn })
+      : undefined;
   const descriptor: TSESLint.ReportDescriptor<MessageIds> = {
     node,
     messageId: 'blocking',
@@ -199,11 +215,24 @@ function reportCandidates(
     handlers,
     nestBindings: scope.nestBindings,
     workerBindings: scope.workerBindings,
+    types: scope.types,
   };
+  const blocked = (node: TSESTree.Node) => blockedContext(context, node, surroundings);
   for (const candidate of candidates) {
-    const found = blockedContext(context, candidate.node, surroundings);
-    if (found !== undefined) {
-      reportBlocking(context, candidate, found);
+    const direct = blocked(candidate.node);
+    if (direct !== undefined) {
+      reportBlocking(context, candidate, { found: direct, inHelper: false });
+      continue;
+    }
+    const reached = isWorkerBranch(candidate.node, scope.workerBindings)
+      ? undefined
+      : reachedFromHandler(context, candidate.node, {
+          ...surroundings,
+          ignored: (call) => isWorkerBranch(call, scope.workerBindings),
+        });
+    if (reached !== undefined) {
+      const found = { kind: 'handler', fn: reached.helper } as const;
+      reportBlocking(context, candidate, { found, inHelper: true });
     }
   }
 }
