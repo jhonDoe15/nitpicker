@@ -28,3 +28,9 @@ workspace folder serves a group. Its output, like that of `cargo tree`, is kept 
 toolchain file or lies outside the workspace folder, or when the shared run did not say it finished all the crate
 needs: a unit of the crate, the library or build script of a workspace crate it builds on, or any package outside
 the workspace failed. A crate takes only the messages of its own build and of the libraries it builds on.
+
+## Clippy lints that are off (`languages/rust/catalog/clippy-lints.mts`)
+
+A pedantic lint that is off is passed as `-A clippy::<lint>`. A lint in `TOO_NEW_TO_NAME` is not: an older Clippy does
+not know it, and in a project that denies warnings the unknown name alone fails the build with an error that names no
+file. Its reports are dropped after the run instead.
