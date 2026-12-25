@@ -128,9 +128,10 @@ fn handed(context: &Context, call: u32) -> Vec<(Key, Found)> {
     }
     let given = context.arguments(call).into_iter().enumerate();
     let files: Vec<(usize, File)> = given.filter_map(|(at, one)| Some((at, context.file(one)?))).collect();
-    let Some(target) = called_in_file(view, call).or_else(|| called(view, call)).filter(|_| !files.is_empty()) else {
+    if files.is_empty() {
         return Vec::new();
-    };
+    }
+    let Some(target) = called_in_file(view, call).or_else(|| called(view, call)) else { return Vec::new() };
     let found = files.into_iter().map(|(at, file)| {
         let repeated = repeated(context, call, &file);
         let to = (target.clone(), at);
