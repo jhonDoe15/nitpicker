@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveLayoutFor } from '../../layout.mts';
 import { publicEntryGlobs, publicEntryGlobsUnder, workspacePaths } from './entries.mts';
 
@@ -100,5 +100,25 @@ describe('public entry globs', () => {
       path.join(directory, '*/src/index.ts'),
     ]);
     expect(publicEntryGlobsUnder(inner, layout, own.dir)).toEqual([]);
+  });
+});
+
+describe('the excluded globs of the entries', () => {
+  it('compiles a glob only for a file that has its plain text', () => {
+    directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-entries-'));
+    const entry = packageAt('lib', { main: 'lib/main.ts', types: 'vendor/types.ts' }, [
+      'lib/main.ts',
+      'vendor/types.ts',
+    ]);
+    const excluding = { ...layout, excludedGlobs: ['**/vendor/**'] };
+    const compiled = vi.spyOn(path.posix, 'matchesGlob');
+
+    const sources = publicEntryGlobs(entry, excluding);
+
+    expect(sources).toEqual([path.join(entry.dir, 'lib/main.ts')]);
+    expect(compiled.mock.calls.map(([value]) => value)).toEqual([
+      path.join(entry.dir, 'vendor/types.ts'),
+    ]);
+    compiled.mockRestore();
   });
 });

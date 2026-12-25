@@ -200,7 +200,8 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
 - A `CompletableFuture` field returned on later calls is reset when the attempt fails
   (`whenComplete`, or `AtomicReference.compareAndSet(future, null)`), `pmd/CachedFutureKeepsFailure`.
 - A `Map`, `Set` or `List` field of a singleton bean that a method adds to per request is removed from when the
-  request ends, or is a bounded cache (`pmd/UnboundedCollectionField`).
+  request ends, or is a bounded cache. A Caffeine or Guava cache always gets a maximum size or an expiry
+  (`pmd/UnboundedCollectionField`, a hint).
 - Child processes: wait with a deadline and destroy the child when it runs over,
   `if (!process.waitFor(30, TimeUnit.SECONDS)) process.destroyForcibly()`, reading the output on
   another thread first; never `waitFor()` or `getInputStream().readAllBytes()` alone
@@ -223,12 +224,13 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   warnings and notices such as the JVM's `Picked up JAVA_TOOL_OPTIONS` (`pmd/StderrAsFailure`).
 - Waits for other work have a deadline: `future.get(30, TimeUnit.SECONDS)`, `latch.await(30, TimeUnit.SECONDS)`,
   `thread.join(30_000)`, `future.orTimeout(30, TimeUnit.SECONDS).join()`, and `mono.block(Duration.ofSeconds(30))`
-  (also `blockOptional`, `blockFirst`, `blockLast`); never the no-argument form
+  (also `blockOptional`, `blockFirst`, `blockLast`) or `mono.timeout(...).block()`; never without a limit
   (`pmd/UnboundedWait`, `pmd/ReactorBlockWithoutTimeout`; a command's `main` that waits for its work takes an exception).
 - Wait for a future started earlier where its result is first used, not before independent work: start the task,
   do the other work, then `future.get(30, TimeUnit.SECONDS)`; the same for `thread.join()`
   (`pmd/EarlyWaitOnStartedWork`).
-- HTTP calls: every request has a deadline. `HttpRequest.newBuilder(uri).timeout(...)`,
+- HTTP calls: every request has a deadline. `HttpRequest.newBuilder(uri).timeout(...)` (or, for `sendAsync`,
+  `orTimeout(...)` on the answer),
   `setReadTimeout` on an `HttpURLConnection`, `setDefaultRequestConfig(...)` on an Apache client
   builder, `readTimeout` on a JAX-RS `ClientBuilder`; not `URL.openStream()` or
   `HttpClients.createDefault()` (`pmd/HttpWithoutTimeout`).

@@ -1878,8 +1878,16 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   changes (`no-unmodified-loop-condition`, for the loops config files and exceptions allow);
   `${...}` inside a plain string (`no-template-curly-in-string`; an exception fits text another
   tool fills, such as shell, CI or Kotlin source); a constructor that returns a value (`no-constructor-return`); a bare
-  `return;` at the end of a function (`no-useless-return`); a private class member nothing reads
-  (`@typescript-eslint/no-unused-private-class-members`); `'a' + 'b'` (`no-useless-concat`) and
+  `return;` at the end of a function (`no-useless-return`); a class member that is `#private` or marked
+  `private` (a constructor's `private` parameter included) and that nothing reads
+  (`@typescript-eslint/no-unused-private-class-members`; it runs on the Rust engine, which stays silent where
+  the original rule is wrong: a member read from an object of an unknown type such as a singleton or a cast,
+  one the whole object is read with, as in `...this`, `JSON.stringify(this)` or `for (const key in this)`, one read
+  through a name worked out at run time, one a type names, as in `Basket['items']`, one a static field reads through
+  `this`, one rendered as `<this.Part />`, one whose value decides whether a call runs, as in
+  `this.closing ??= close()`, one with a decorator, a `declare` field, and a mark for the type or a tool such as
+  `#brand` or `__kind`);
+  `'a' + 'b'` (`no-useless-concat`) and
   `fn.call(undefined, x)` (`no-useless-call`). `no-promise-executor-return` and `no-loop-func` stay
   off: their reports were almost all harmless forms such as an executor that returns
   `server.listen(...)` and handlers that share a flag on purpose, and `for...of` with `const`
@@ -2928,7 +2936,7 @@ WeakMap()`, `key` reads the loop variable, a `cache.get(...)` with the same key 
 - Classes only for `Error` subclasses.
 - Named exports only; config files and `declare module` blocks (`declare module '*.svg'`) are
   exempt.
-- Early returns; no `else` after a `return`; no nested ternaries.
+- Early returns; no `else` after a branch that always leaves (report-only after `throw`, `continue` and `break`); no nested ternaries.
 - A `switch` over a discriminated union must handle every case.
 - `nitpicker/no-decided-condition` (type-aware, production code and tests of both presets): a
   condition that the guards before it in the same function already decide. Reported: an `if`,

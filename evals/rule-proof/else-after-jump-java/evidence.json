@@ -1,0 +1,53 @@
+{
+  "id": "else-after-jump-java",
+  "comparedWith": "every other engine rule",
+  "status": "not-supported",
+  "reasons": [
+    "no case shows a problem that today's rules miss"
+  ],
+  "counts": {
+    "true": 1,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "gson",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "5e2d5f4347cd",
+          "rule": "ElseAfterJump",
+          "file": "gson/src/main/java/com/google/gson/internal/ConstructorConstructor.java",
+          "line": 377,
+          "message": "This else follows a branch that always leaves. Remove the else and put its code after the if, one level less deep.",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "commons-lang",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

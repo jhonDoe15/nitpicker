@@ -1,0 +1,91 @@
+## plain-function.ts
+export function price(net: number, tax: number, discount: number, shipping: number): number { // reported 4
+  return net + tax - discount + shipping;
+}
+## arrow-in-a-variable.ts
+export const price = (net: number, tax: number, discount: number, shipping: number): number => // reported 4
+  net + tax - discount + shipping;
+## callback-with-its-own-types.ts
+import { useCallback } from 'react';
+
+export const useOpen = (open: (path: string) => void) =>
+  useCallback((id: string, name: string, size: number, isNew: boolean) => { // reported 4
+    open(`${id}/${name}/${size}/${isNew}`);
+  }, [open]);
+## wrapped-function-with-its-own-types.ts
+import { throttle } from 'timing-kit';
+
+export const draw = throttle(
+  (canvas: HTMLCanvasElement, width: number, height: number, scale: number) => { // reported 4
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+  },
+);
+## function-type-written-in-place.ts
+export const total: (a: number, b: number, c: number, d: number) => number = (a, b, c, d) => a + b + c + d; // reported 4
+## type-alias-of-the-same-file.ts
+type Price = (net: number, tax: number, discount: number, shipping: number) => number;
+
+export const price: Price = (net, tax, discount, shipping) => net + tax - discount + shipping; // reported 4
+## interface-of-the-same-file.ts
+interface Price {
+  (net: number, tax: number, discount: number, shipping: number): number;
+}
+
+export const price: Price = (net, tax, discount, shipping) => net + tax - discount + shipping; // reported 4
+## one-parameter-typed-by-the-author.ts
+import { visit } from './tree';
+
+visit((node, depth, parent, extra: string) => { // reported 4
+  console.log(node, depth, parent, extra);
+});
+## one-parameter-with-a-default.ts
+import { visit } from './tree';
+
+visit((node, depth, parent, label = 'root') => { // reported 4
+  console.log(node, depth, parent, label);
+});
+## script-callback.js
+import { visit } from './tree.js';
+
+visit((node, depth, parent, label) => { // reported 4
+  console.log(node, depth, parent, label);
+});
+## script-function.js
+export function price(net, tax, discount, shipping) { // reported 4
+  return net + tax - discount + shipping;
+}
+## five-parameters-that-end-in-next.ts
+import type { NextFunction, Request, Response } from 'express';
+
+export function load(id: string, isNew: boolean, request: Request, response: Response, next: NextFunction): void { // reported 5
+  response.json({ id, isNew, path: request.path });
+  next();
+}
+## next-function-of-another-package.ts
+import type { NextFunction } from './steps';
+
+export function step(id: string, name: string, size: number, next: NextFunction): void { // reported 4
+  next(`${id}${name}${size}`);
+}
+## server-file.ts
+import express, { type NextFunction, type Request, type Response } from 'express';
+
+type Entry = { readonly id: string; readonly size: number };
+
+const app = express();
+
+function entryLine(id: string, name: string, size: number, isNew: boolean): string { // reported 4
+  return `${id} ${name} ${size} ${isNew ? 'new' : 'old'}`;
+}
+
+app.get('/entries', (request, response) => {
+  const entries: Entry[] = request.app.locals['entries'];
+  const total = entries.reduce((sum, entry, index, all) => sum + entry.size / (all.length + index), 0);
+  response.send(entries.map((entry) => entryLine(entry.id, 'entry', total, false)).join('\n'));
+});
+
+app.use((error: Error, request: Request, response: Response, next: NextFunction) => {
+  response.status(500).send(`${request.path}: ${error.message}`);
+  next();
+});
