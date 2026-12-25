@@ -44,3 +44,28 @@ export function jobs(query: { from?: number }) {
   const { from } = query;
   return { ...(from && { at: { gte: from } }), ...(query.from && { at: { lte: query.from } }) };
 }
+=== exactly_one_is_demanded_by_comparing_both
+--- src/jobs.ts
+export function jobs(from?: Date, to?: Date) {
+  if (!!from === !!to) throw new Error('one');
+  return { ...(from && { at: { gte: from } }), ...(to && { at: { lte: to } }) };
+}
+=== both_are_refused_by_an_assertion
+--- src/jobs.ts
+import assert from 'node:assert';
+import invariant from 'tiny-invariant';
+export function first(from?: Date, to?: Date) {
+  invariant(!(from && to), 'one');
+  return { ...(from && { at: { gte: from } }), ...(to && { at: { lte: to } }) };
+}
+export function second(from?: Date, to?: Date) {
+  assert(!from || !to);
+  return { ...(from && { at: { gte: from } }), ...(to && { at: { lte: to } }) };
+}
+=== a_written_type_allows_only_one
+--- src/jobs.ts
+type Range = { from: Date; to?: never } | { to: Date; from?: never };
+export const jobs = (range: Range) => ({
+  ...(range.from && { at: { gte: range.from } }),
+  ...(range.to && { at: { lte: range.to } }),
+});

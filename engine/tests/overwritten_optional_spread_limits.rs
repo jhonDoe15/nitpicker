@@ -12,9 +12,21 @@ overwritten_cases! {
     one_is_set_when_the_other_is_missing
     the_other_input_is_read_by_a_second_condition
     one_input_given_by_two_names
+    exactly_one_is_demanded_by_comparing_both
+    both_are_refused_by_an_assertion
+    a_written_type_allows_only_one
 }
 
 overwritten_cases! {
     crate::COMMAND, reported, "halves/defaults.txt",
     both_are_given_a_default_when_neither_is_given
+    an_assertion_that_asks_for_something_else
+    an_order_by_two_columns
+}
+
+#[test]
+fn an_order_is_put_into_one_list_without_code() {
+    let cases = include_str!("overwritten/halves/defaults.txt");
+    let found = overwritten::only(COMMAND, cases, "an_order_by_two_columns");
+    overwritten::assert_says(&found, &["`orderBy`", "`start`", "into one list, in the order that counts."]);
 }

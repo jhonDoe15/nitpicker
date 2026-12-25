@@ -10,3 +10,15 @@ export function overview(from?: Date, to?: Date) {
     ...(to && { at: { lte: to } }),
   };
 }
+=== an_assertion_that_asks_for_something_else
+--- src/jobs.ts
+export function jobs(ready: boolean, from?: Date, to?: Date) {
+  assert(ready);
+  return { ...(from && { at: { gte: from } }), ...(to && { at: { lte: to } }) }; //~ at
+}
+=== an_order_by_two_columns
+--- src/leave.ts
+export const listed = (start?: string, end?: string) => ({
+  ...(start && { orderBy: { start } }), //~ orderBy
+  ...(end && { orderBy: { end } }),
+});

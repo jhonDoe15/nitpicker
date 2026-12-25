@@ -5,6 +5,9 @@ use crate::typescript::overwritten::inputs::Inputs;
 use oxc_ast::ast::{BinaryOperator, Expression, LogicalOperator, UnaryOperator};
 use oxc_span::GetSpan;
 
+/// Keys whose two values are two places in one order, which no single object may express.
+const ORDERS: [&str; 3] = ["orderBy", "sort", "order"];
+
 fn flat(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -51,6 +54,12 @@ pub fn of(inputs: &Inputs, first: &Setter, second: &Setter, asked: [&Term; 2]) -
     match (&first.half, &second.half) {
         (Half::Operator { name: lost, written: one, .. }, Half::Operator { name: kept, written: other, .. }) => {
             let (a, b) = (condition(inputs, first), condition(inputs, second));
+            if ORDERS.contains(&key) {
+                return format!(
+                    "`{key}` keeps only its last value, so `{lost}` is lost {when} and only `{kept}` counts. Put both \
+                     into one list, in the order that counts."
+                );
+            }
             let (one, other) = (flat(one), flat(other));
             let fix = format!(
                 "...(({a} || {b}) && {{ {}: {{ ...({a} && {{ {one} }}), ...({b} && {{ {other} }}) }} }})",

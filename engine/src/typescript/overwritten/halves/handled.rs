@@ -1,8 +1,9 @@
 //! Whether the code around an object shows that both inputs are not given, or that this case is taken care of.
 use super::terms::{Kind, Term};
-use crate::typescript::overwritten::inputs::{Inputs, Path};
+use crate::typescript::overwritten::inputs::{Inputs, Part, Path};
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Expression, LogicalOperator, ObjectExpression, Statement};
+use oxc_ast::ast::{Argument, BinaryOperator, Expression, LogicalOperator, ObjectExpression, Statement};
+use oxc_ast::ast::{TSSignature, TSType};
 use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 
@@ -13,6 +14,17 @@ fn exits(statement: &Statement) -> bool {
         Statement::BlockStatement(block) => block.body.last().is_some_and(exits),
         _ => false,
     }
+}
+
+/// The member of a written object type that the name has, typed `never`.
+fn never(member: &TSType, name: &str) -> bool {
+    let TSType::TSTypeLiteral(literal) = member else { return false };
+    literal.members.iter().any(|signature| {
+        let TSSignature::TSPropertySignature(property) = signature else { return false };
+        let named = property.key.static_name().is_some_and(|key| key == name);
+        let annotated = property.type_annotation.as_ref().map(|annotation| &annotation.type_annotation);
+        named && matches!(annotated, Some(TSType::TSNeverKeyword(_)))
+    })
 }
 
 fn within(inner: Span, outer: Span) -> bool {
@@ -43,11 +55,57 @@ impl<'b> Guards<'_, '_, 'b> {
     }
 
     fn earlier(&self, statements: &[Statement<'b>], at: Span) -> bool {
-        statements.iter().take_while(|statement| statement.span().end <= at.start).any(|statement| {
-            let Statement::IfStatement(branch) = statement else {
-                return false;
-            };
-            exits(&branch.consequent) && self.only_asks(&branch.test)
+        statements.iter().take_while(|statement| statement.span().end <= at.start).any(|statement| match statement {
+            Statement::IfStatement(branch) => {
+                exits(&branch.consequent) && (self.only_asks(&branch.test) || self.compares_both(&branch.test, true))
+            }
+            Statement::ExpressionStatement(written) => self.asserted(&written.expression),
+            _ => false,
+        })
+    }
+
+    /// `if (!!a === !!b) throw` leaves only the cases where exactly one is given.
+    fn compares_both(&self, test: &Expression<'b>, equal: bool) -> bool {
+        let Expression::BinaryExpression(comparison) = test.get_inner_expression() else { return false };
+        let wanted = if equal {
+            matches!(comparison.operator, BinaryOperator::Equality | BinaryOperator::StrictEquality)
+        } else {
+            matches!(comparison.operator, BinaryOperator::Inequality | BinaryOperator::StrictInequality)
+        };
+        let side = |side: &Expression<'b>| match self.terms(side, true).as_slice() {
+            [Term { kind: Kind::Has(path), .. }] => self.both.iter().position(|input| *input == path),
+            _ => None,
+        };
+        let sides = (side(&comparison.left), side(&comparison.right));
+        wanted && matches!(sides, (Some(first), Some(second)) if first != second)
+    }
+
+    /// `invariant(!(a && b))` and `assert(..)` throw when both are given.
+    fn asserted(&self, expression: &Expression<'b>) -> bool {
+        let Expression::CallExpression(call) = expression.get_inner_expression() else { return false };
+        let callee = self.inputs.nodes.text(call.callee.span());
+        if !matches!(callee, "invariant" | "assert" | "assert.ok") {
+            return false;
+        }
+        let Some(test) = call.arguments.first().and_then(Argument::as_expression) else { return false };
+        let failing = self.terms(test, false);
+        let asks = |term: &Term| matches!(&term.kind, Kind::Has(path) if self.both.contains(&path));
+        failing.iter().all(asks) || self.compares_both(test, false)
+    }
+
+    /// A type written in the file, `{ from: Date; to?: never } | { to: Date; from?: never }`, allows only one.
+    fn one_of_a_union(&self) -> bool {
+        let scoping = self.inputs.nodes.semantic.scoping();
+        let [first, second] = self.both.map(|path| match path.last() {
+            Some(Part::Name(name)) => name.as_str(),
+            Some(Part::Variable(symbol)) => scoping.symbol_name(*symbol),
+            None => "",
+        });
+        self.inputs.nodes.semantic.nodes().iter().any(|node| {
+            let AstKind::TSUnionType(union) = node.kind() else { return false };
+            let refused: Vec<[bool; 2]> =
+                union.types.iter().map(|member| [never(member, first), never(member, second)]).collect();
+            refused.iter().all(|[a, b]| a != b) && [0, 1].iter().all(|side| refused.iter().any(|each| each[*side]))
         })
     }
 
@@ -103,5 +161,5 @@ pub fn handled(inputs: &Inputs, id: NodeId, object: &ObjectExpression, key: &str
     let nodes = inputs.nodes.semantic.nodes();
     let guards = Guards { inputs, both };
     let guarded = nodes.ancestor_ids(id).any(|above| guards.around(nodes.kind(above), object.span));
-    guarded || set_later(inputs, id, object.span.end, key)
+    guarded || guards.one_of_a_union() || set_later(inputs, id, object.span.end, key)
 }
