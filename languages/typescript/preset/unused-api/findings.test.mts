@@ -22,7 +22,7 @@ function target(fileName: string): TargetData {
     name: 'run',
     kind: 'function',
     package: undefined,
-    members: [{ name: 'retries', fileName, line: 1 }],
+    members: [{ name: 'retries', fileName, line: 1, unread: false }],
     refs: [CALL],
   };
 }

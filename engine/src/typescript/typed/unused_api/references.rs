@@ -1,6 +1,7 @@
 //! Where targets are called, rendered or handed on, file by file.
 use super::imports::{ImportedNames, imported_names, symbols_ahead};
 use super::paths;
+use super::reads::{note_element_reads, note_typed_targets};
 use super::resolve::{name_of_declaration, referenced_symbol, target_of, target_of_symbol};
 use super::syntax::{Passes, callee_name, is_string_literal_like, is_wrapper_call, jsx_passes, object_passes, text, unwrap_expression};
 use super::targets::wrapped_reference;
@@ -73,6 +74,15 @@ fn may_be_target(state: &State, node: u32) -> bool {
         }
         _ => false,
     }
+}
+
+/// The same for the name of a type query, `Part` or `parts.Part`.
+fn may_be_typed_target(state: &State, name: u32) -> bool {
+    let named = |node: Option<u32>, names: &HashSet<String>| node.is_some_and(|node| names.contains(&text(state.table, node)));
+    if state.table.kind(name) == K::QUALIFIED_NAME {
+        return named(state.table.child(name, "right"), &state.names) || named(state.table.child(name, "left"), &state.namespaces);
+    }
+    named(Some(name), &state.names)
 }
 
 fn referenced_component(analysis: &mut Analysis, state: &State, node: Option<u32>) -> Result<Option<usize>, String> {
@@ -183,6 +193,7 @@ fn handle_element_call(analysis: &mut Analysis, state: &mut State, call: u32, na
     let Some(target) = referenced_component(analysis, state, kind)? else { return Ok(()) };
     consume(state, kind.expect("referenced"));
     record(analysis, target, state, "call", Some(factory_passes(table, call)));
+    analysis.registry.outside.elements.place_made(target);
     Ok(())
 }
 
@@ -296,6 +307,7 @@ fn visit(analysis: &mut Analysis, state: &mut State, node: u32) -> Result<(), St
             if let Some(target) = referenced_component(analysis, state, tag)? {
                 consume(state, tag.expect("referenced"));
                 record(analysis, target, state, "call", Some(jsx_passes(state.table, node)));
+                analysis.registry.outside.elements.place(target, state.table, node);
             }
             Ok(())
         }
@@ -351,8 +363,12 @@ pub fn collect(analysis: &mut Analysis) -> Result<(), String> {
         let mut state = State { path: &path, table: &table, role, package_dir, names, namespaces, consumed: HashSet::new() };
         let nodes = walked(&table);
         ask_ahead(analysis, &state, &nodes);
-        for node in nodes {
+        for node in nodes.iter().copied() {
             visit(analysis, &mut state, node)?;
+        }
+        if state.role == "production" {
+            note_element_reads(analysis, &table, &nodes);
+            note_typed_targets(analysis, &path, &table, |name| may_be_typed_target(&state, name))?;
         }
     }
     Ok(())

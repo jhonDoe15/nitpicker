@@ -1,4 +1,6 @@
 //! Parser for the XPath 3.1 expressions of PMD rules.
+use super::quick::names::Name;
+use super::quick::predicates::Predicates;
 use super::value::{Literals, Own};
 use std::sync::Arc;
 
@@ -34,7 +36,7 @@ pub enum Test {
     Any,
     /// `*`: an element, or any attribute on the attribute axis.
     Wild,
-    Named(Own<str>),
+    Named(Name),
     /// `text()` and the like: nothing in a PMD tree.
     Nothing,
 }
@@ -99,7 +101,7 @@ pub enum Expr {
     Context,
     Root,
     Path(Box<Expr>, Box<Expr>),
-    Step(Axis, Test, Vec<Expr>),
+    Step(Axis, Test, Predicates),
     Filter(Box<Expr>, Box<Expr>),
     Call(Own<str>, Vec<Expr>),
     Dynamic(Box<Expr>, Vec<Expr>),
@@ -132,20 +134,24 @@ const SYMBOLS: &[&str] = &[
     "*", "@", ".", "$", "?", "#", ":",
 ];
 
+pub fn gives_a_flag(function: &str) -> bool {
+    matches!(
+        function,
+        "not" | "exists" | "empty" | "starts-with" | "ends-with" | "contains" | "matches" | "boolean" | "true" | "false"
+            | "pmd-java:typeIs" | "pmd-java:typeIsExactly" | "pmd-java:matchesSig" | "pmd-java:hasAnnotation" | "pmd-java:nodeIs"
+            | "nitpicker:runsAt" | "nitpicker:writtenOnlyAt" | "nitpicker:changedOnlyAt" | "nitpicker:injected"
+            | "nitpicker:leavesLoops" | "nitpicker:polling" | "nitpicker:inMemoryLock" | "nitpicker:supportClass" | "nitpicker:reflectedInTests"
+            | "nitpicker:comparesIdentity" | "nitpicker:declaresBean" | "nitpicker:runsAsync"
+    )
+}
+
 /// Whether a predicate can only be true or false, never a position.
 fn yes_or_no(predicate: &Expr) -> bool {
     match predicate {
         Expr::Or(left, right) | Expr::And(left, right) => yes_or_no(left) && yes_or_no(right),
         Expr::General(..) | Expr::Single(..) | Expr::Nodes(..) | Expr::Quantified(..) | Expr::Step(..) | Expr::Path(..) | Expr::Sets(..) => true,
         Expr::Filter(base, _) => matches!(base.as_ref(), Expr::Step(..) | Expr::Path(..) | Expr::Sets(..) | Expr::Context),
-        Expr::Call(name, _) => matches!(
-            name.as_ref(),
-            "not" | "exists" | "empty" | "starts-with" | "ends-with" | "contains" | "matches" | "boolean" | "true" | "false"
-                | "pmd-java:typeIs" | "pmd-java:typeIsExactly" | "pmd-java:matchesSig" | "pmd-java:hasAnnotation" | "pmd-java:nodeIs"
-                | "nitpicker:runsAt" | "nitpicker:writtenOnlyAt" | "nitpicker:changedOnlyAt" | "nitpicker:injected"
-                | "nitpicker:leavesLoops" | "nitpicker:polling" | "nitpicker:inMemoryLock" | "nitpicker:supportClass" | "nitpicker:reflectedInTests"
-                | "nitpicker:comparesIdentity" | "nitpicker:declaresBean" | "nitpicker:runsAsync"
-        ),
+        Expr::Call(name, _) => gives_a_flag(name.as_ref()),
         _ => false,
     }
 }
@@ -776,7 +782,7 @@ impl Parser {
         match deepened(step, !positional) {
             Ok(direct) => Ok(Expr::Path(boxed(left), boxed(direct))),
             Err(step) => {
-                let all = Expr::Path(boxed(left), boxed(Expr::Step(Axis::DescendantOrSelf, Test::Any, Vec::new())));
+                let all = Expr::Path(boxed(left), boxed(Expr::Step(Axis::DescendantOrSelf, Test::Any, Vec::new().into())));
                 Ok(Expr::Path(boxed(all), boxed(step)))
             }
         }
@@ -807,18 +813,18 @@ impl Parser {
                 _ => Test::Nothing,
             });
         }
-        Ok(if name == "*:*" { Test::Wild } else { Test::Named(Own(Arc::from(name.as_str()))) })
+        Ok(if name == "*:*" { Test::Wild } else { Test::Named(Name::new(&name)) })
     }
 
     fn step(&mut self) -> Parsed {
         if self.take("..") {
             let predicates = self.predicates()?;
-            return Ok(Expr::Step(Axis::Parent, Test::Any, predicates));
+            return Ok(Expr::Step(Axis::Parent, Test::Any, predicates.into()));
         }
         if self.take("@") {
             let test = self.test()?;
             let predicates = self.predicates()?;
-            return Ok(Expr::Step(Axis::Attribute, test, predicates));
+            return Ok(Expr::Step(Axis::Attribute, test, predicates.into()));
         }
         if let (Tok::Name(axis), Tok::Sym("::")) = (self.peek().clone(), self.ahead(1).clone()) {
             let axis = match axis.as_str() {
@@ -839,7 +845,7 @@ impl Parser {
             self.at += 2;
             let test = self.test()?;
             let predicates = self.predicates()?;
-            return Ok(Expr::Step(axis, test, predicates));
+            return Ok(Expr::Step(axis, test, predicates.into()));
         }
         let primary = match self.peek().clone() {
             Tok::Sym("*") => None,
@@ -855,7 +861,7 @@ impl Parser {
         let Some(mut base) = primary else {
             let test = self.test()?;
             let predicates = self.predicates()?;
-            return Ok(Expr::Step(Axis::Child, test, predicates));
+            return Ok(Expr::Step(Axis::Child, test, predicates.into()));
         };
         loop {
             if self.take("[") {

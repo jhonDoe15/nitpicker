@@ -243,7 +243,7 @@ nitpicker-engine typescript-typed-serve < calls"),
 nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json> [--out <jsonl>]"),
     internal("near-duplicate-search", "nitpicker's near-duplicate search", "\
 nitpicker-engine near-duplicate-search --in <file> --out <file>"),
-    internal("logic-decide", "answer shared/logic decide questions with the engine solver, one JSON line each", "\
+    internal("logic-decide", "answer shared/logic questions with the engine solver, one JSON line each", "\
 nitpicker-engine logic-decide --in <jsonl> --out <jsonl>"),
     internal("checkstyle-javadoc-trees", "Checkstyle's Javadoc trees of listed files", "\
 nitpicker-engine checkstyle-javadoc-trees --files <list> --out <file>"),

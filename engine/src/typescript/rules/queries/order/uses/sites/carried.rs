@@ -127,12 +127,22 @@ pub fn mapping_callback(pipe: Node) -> Option<Node> {
     changing_step(pipe).filter(|step| called_name(*step).as_deref() == Some("map")).and_then(first_argument)
 }
 
-/// `allCall`: `Promise.all([..])` or `Effect.all([..])`.
-fn all_call(call: Node) -> Option<Node> {
+/// `namespaceMember`: the method that a call takes from `owner`.
+fn method_of(call: Node, owner: &str) -> Option<String> {
     let callee = call.node("callee").filter(|_| call.is("CallExpression")).map(unwrapped).filter(|callee| callee.is("MemberExpression"))?;
-    let owner = callee.node("object").map(unwrapped);
-    let parallel = ["Promise", "Effect"].iter().any(|name| is_identifier(owner, name));
-    Some(call).filter(|_| parallel && member_name(callee).as_deref() == Some("all"))
+    Some(callee).filter(|callee| is_identifier(callee.node("object").map(unwrapped), owner)).and_then(member_name)
+}
+
+/// `isSettledList`: the query is in the list of `Promise.allSettled([..])`.
+pub fn is_settled_list(site: Node) -> bool {
+    site.parent().and_then(|list| list.parent()).and_then(|call| method_of(call, "Promise")).as_deref() == Some("allSettled")
+}
+
+/// `allCall`: `Promise.all([..])`, `Promise.allSettled([..])` or `Effect.all([..])`.
+fn all_call(call: Node) -> Option<Node> {
+    let promised = method_of(call, "Promise");
+    let parallel = matches!(promised.as_deref(), Some("all" | "allSettled")) || method_of(call, "Effect").as_deref() == Some("all");
+    Some(call).filter(|_| parallel)
 }
 
 /// `parallelPattern`: the name that `const [a, b] = await Promise.all([...])` gives the query.
