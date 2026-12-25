@@ -5,11 +5,9 @@
 //! and calls such methods (a method that calls itself back counts as such). Making an object forgets the same fields when its constructor
 //! in the run does more than store into its own fields, or for a few JDK classes; a lambda forgets nothing.
 use super::super::super::Context;
-use crate::engine::source::{ancestor, named_children, parent, walk};
+use crate::engine::source::{ancestor, named_children, walk};
 use super::super::super::returns::jdk;
-use crate::java::Java;
 use crate::java::types::expr::Binding;
-use crate::java::types::scope::{FileScope, Resolver};
 use std::collections::HashSet;
 use tree_sitter::Node;
 
@@ -21,71 +19,6 @@ const JDK_MAKING_CHANGES: &[&str] = &[
 
 const JDK_PURE: &[(&str, &str)] =
     &[("java.lang.Math", "abs"), ("java.lang.String", "valueOf"), ("java.lang.String", "length"), ("java.lang.Object", "hashCode")];
-
-const MEMBERS: &[&str] = &[
-    "method_declaration", "constructor_declaration", "compact_constructor_declaration", "lambda_expression", "static_initializer",
-    "field_declaration", "block",
-];
-const BUILDING: &[&str] = &["constructor_declaration", "compact_constructor_declaration", "field_declaration", "block"];
-
-/// The fields the run stores into outside constructors and initializers, by declaring class and name (`?` for a
-/// class the store does not tell), from its files read again the first time a value read from a field meets a call.
-/// One thread reads them: the others of the pool wait for the answer and could not help.
-pub fn rewritten<'a>(context: &Context<'a>) -> &'a HashSet<(String, String)> {
-    let project = context.project;
-    let elsewhere = context.elsewhere;
-    project.rewritten.get_or_init(|| {
-        let mut paths: Vec<&String> = project.sources.values().collect();
-        paths.sort();
-        paths.dedup();
-        paths
-            .iter()
-            .filter_map(|path| crate::engine::runner::parse(&(*path).into(), &Java))
-            .flat_map(|file| {
-                let scope = FileScope::of(&file);
-                let resolver = Resolver::new(&project.index, &file, &scope);
-                let (other, _) = Context::of(&resolver, project, elsewhere, Some(Vec::new()));
-                stored(&other)
-            })
-            .collect()
-    })
-}
-
-fn stored(context: &Context) -> Vec<(String, String)> {
-    let mut found = Vec::new();
-    walk(context.file.tree.root_node(), |node| {
-        let target = match node.kind() {
-            "assignment_expression" => node.child_by_field_name("left"),
-            "update_expression" => named_children(node).into_iter().next(),
-            _ => None,
-        };
-        let Some(target) = target.map(crate::java::types::expr::unwrap) else { return };
-        if member(node).is_none_or(|member| BUILDING.contains(&member.kind())) {
-            return;
-        }
-        match super::super::super::fields::field_key(context, target) {
-            Some(key) => found.push(key),
-            None if target.kind() == "field_access" => {
-                found.extend(target.child_by_field_name("field").map(|field| ("?".to_string(), context.text(field).to_string())));
-            }
-            None => {}
-        }
-    });
-    found
-}
-
-/// The method, constructor, lambda or initializer whose code holds the node.
-fn member(node: Node) -> Option<Node> {
-    let mut at = parent(node);
-    while let Some(holder) = at {
-        let initializer = holder.kind() != "block" || parent(holder).is_some_and(|around| around.kind() == "class_body");
-        if MEMBERS.contains(&holder.kind()) && initializer {
-            return Some(holder);
-        }
-        at = parent(holder);
-    }
-    None
-}
 
 /// Whether a call or the making of an object may change fields.
 pub fn changes(context: &Context, node: Node) -> bool {
@@ -124,12 +57,14 @@ fn changes_within(context: &Context, call: Node, visiting: &mut Visiting) -> boo
 
 #[cfg(test)]
 thread_local! {
-    /// How many files this thread parsed to judge a method of another class.
-    static PARSED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many methods of other files this thread judged.
+    static JUDGED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 fn other_file_changes(context: &Context, resolved: &crate::java::types::expr::Call, making: bool, visiting: &mut Visiting) -> bool {
-    let Some(path) = context.project.sources.get(&resolved.declaring) else { return !making };
+    if !context.project.sources.contains_key(&resolved.declaring) {
+        return !making;
+    }
     let method = (resolved.declaring.clone(), resolved.method.name.to_string(), resolved.method.parameters.len(), making);
     let known = context.project.changing.lock().unwrap().get(&method).copied();
     if let Some(known) = known {
@@ -137,15 +72,12 @@ fn other_file_changes(context: &Context, resolved: &crate::java::types::expr::Ca
     }
     let outermost = visiting.is_empty();
     #[cfg(test)]
-    PARSED.with(|parsed| parsed.set(parsed.get() + 1));
-    let Some(file) = crate::engine::runner::parse(&path.into(), &Java) else { return !making };
-    let scope = FileScope::of(&file);
-    let resolver = Resolver::new(&context.project.index, &file, &scope);
-    let (other, _) = Context::of(&resolver, context.project, context.elsewhere, Some(Vec::new()));
-    let changing = match other.classes.get(&resolved.declaring) {
-        Some(class) => declared_changes(&other, *class, resolved, making, visiting),
+    JUDGED.with(|judged| judged.set(judged.get() + 1));
+    let judged = context.elsewhere.within(context.project, &resolved.declaring, |other| match other.classes.get(&resolved.declaring) {
+        Some(class) => declared_changes(other, *class, resolved, making, visiting),
         None => !making,
-    };
+    });
+    let Some(changing) = judged else { return !making };
     if changing || outermost {
         context.project.changing.lock().unwrap().insert(method, changing);
     }
