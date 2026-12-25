@@ -61,7 +61,7 @@ function isBound(finding: Finding, facts: Facts): boolean {
   return owners.length > 0 && owners.every((owner) => facts.bound.has(owner));
 }
 
-export function withoutBoundFields(findings: readonly unknown[], roots: IndexRoots): unknown[] {
+export function withoutBoundFields<Found>(findings: readonly Found[], roots: IndexRoots): Found[] {
   if (!findings.some((finding) => isUnwrittenField(viewOf(finding)))) {
     return [...findings];
   }

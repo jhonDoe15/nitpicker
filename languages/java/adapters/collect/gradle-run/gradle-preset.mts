@@ -6,11 +6,12 @@ import type { FailedToolRecord } from '../../gradle-wrapper/partial/failed-tool-
 import { runGradleStage } from '../../red-base/gradle-stage.mts';
 import { failingTestsUnlessStopped } from '../../red-base/tests-failed.mts';
 import { type JavaRunOptions, budgetOf } from '../../typed/java-run-options.mts';
+import type { KotlinRun } from '../../kotlin/kotlin-run.mts';
 import { commonArguments, withGradleHosts, withKotlinArguments } from './gradle-arguments.mts';
 
 type PresetRun = JavaRunOptions & {
   readonly reportBase: string;
-  readonly kotlinRun?: unknown;
+  readonly kotlinRun?: Pick<KotlinRun, 'withArguments'> | undefined;
   readonly testsFailedModules?: readonly string[];
   readonly testsSkipped: boolean;
   readonly failedTools?: FailedToolRecord;

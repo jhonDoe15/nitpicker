@@ -1,11 +1,11 @@
 import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { textOf } from '../../../shared/values/readers.mts';
 import { globMatcher } from '../../../shared/paths/glob.mts';
 import { runJava } from './maven-command.mts';
 import { classEntries } from '../builds/class-file/class-file.mts';
 import { failedCaseEntries, freshReports } from '../builds/test-failures.mts';
-import { callUntyped, type JavaSpawn } from '../adapters/typed/java-values.mts';
+import { type JavaSpawn } from '../adapters/typed/java-values.mts';
 import { type ToolClasspaths, resolvedTool } from './typed/kotlin-types.mts';
 
 type ReportModule = { readonly surefireReports: string; readonly failsafeReports: string };
@@ -37,7 +37,7 @@ type JacocoRun = {
   readonly since: number;
   readonly testsRan: boolean;
   readonly spawn?: JavaSpawn | undefined;
-  readonly timeoutMs?: unknown;
+  readonly timeoutMs?: number | undefined;
 };
 
 const DEFAULT_ARCHUNIT_INCLUDES = '**/*ArchTest.class,**/*ArchitectureTest.class';
@@ -129,12 +129,15 @@ export function collectTestResults({
   isArchunit,
   retriesPass,
   moduleName = '.',
-}: ArchunitRun & { readonly retriesPass?: unknown; readonly moduleName?: string }): TestOutcome {
+}: ArchunitRun & {
+  readonly retriesPass: boolean;
+  readonly moduleName?: string;
+}): TestOutcome {
   const reports = freshTestReports(module, since);
   copyArchunitReports(reports, reportDir, isArchunit);
   const failures = reports
     .filter((report) => !isArchunit(suiteNameOf(report)))
-    .flatMap((report) => failedCaseEntries(report, { retriesPass: retriesPass === true }));
+    .flatMap((report) => failedCaseEntries(report, { retriesPass }));
   requireArchunitRun(module, reports, isArchunit);
   return testOutcome({
     moduleName,
@@ -177,7 +180,7 @@ export function runJacocoReport(options: JacocoRun): void {
       `JaCoCo recorded no coverage in ${module.basedir}: the tests ran without its agent. If maven-surefire-plugin sets <argLine>, start it with @{argLine} so the agent stays attached`,
     );
   }
-  callUntyped(runJava, {
+  runJava({
     tool: 'JaCoCo',
     classpath: tools['jacoco'],
     mainClass: 'org.jacoco.cli.internal.Main',
@@ -194,7 +197,7 @@ export function runJacocoReport(options: JacocoRun): void {
       '--quiet',
     ],
     cwd: module.basedir,
-    accept: (result: unknown) => fieldOf(result, 'status') === 0,
+    accept: (result) => result.status === 0,
     spawn,
     timeoutMs,
   });

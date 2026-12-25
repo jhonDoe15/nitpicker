@@ -88,7 +88,7 @@ describe('requests for plugin rules on the engine', () => {
   it('knows the React rules the engine has, typed or not', () => {
     const rules = new URL('../../../../../engine/src/typescript/rules/', import.meta.url);
     const typedSource = readFileSync(new URL('typed/mod.rs', rules), 'utf8');
-    const typedRules = [...typedSource.matchAll(/\("(react-x\/[^"]+)"/gu)].map(
+    const typedRules = [...typedSource.matchAll(/\(\s*"(react-x\/[^"]+)"/gu)].map(
       ([, name]) => name ?? '',
     );
     const plainSource = [
@@ -109,14 +109,14 @@ describe('requests for plugin rules on the engine', () => {
     ]
       .map((file) => readFileSync(new URL(file, rules), 'utf8'))
       .join('\n');
-    const plainRules = [...plainSource.matchAll(/: &str = "(react-(?:x|dom|hooks)\/[^"]+)"/gu)].map(
-      ([, name]) => name ?? '',
-    );
+    const plainRules = [
+      ...plainSource.matchAll(/: &str =\s+"(react-(?:x|dom|hooks)\/[^"]+)"/gu),
+    ].map(([, name]) => name ?? '');
 
     const webApiSource = ['listeners.rs', 'timers.rs', 'observers.rs']
       .map((file) => readFileSync(new URL(`react_web_api/${file}`, rules), 'utf8'))
       .join('\n');
-    const webApiRules = [...webApiSource.matchAll(/: &str = "(react-web-api\/[^"]+)"/gu)].map(
+    const webApiRules = [...webApiSource.matchAll(/: &str =\s+"(react-web-api\/[^"]+)"/gu)].map(
       ([, name]) => name ?? '',
     );
 
@@ -211,7 +211,9 @@ describe('requests for plugin rules on the engine', () => {
       new URL('../../../../../engine/src/typescript/rules/eslint_core/mod.rs', import.meta.url),
       'utf8',
     );
-    const engineRules = [...source.matchAll(/\("eslint\/([^"]+)"/gu)].map(([, name]) => name ?? '');
+    const engineRules = [...source.matchAll(/\(\s*"eslint\/([^"]+)"/gu)].map(
+      ([, name]) => name ?? '',
+    );
 
     expect([...ENGINE_CORE_RULES]).toEqual(engineRules);
   });

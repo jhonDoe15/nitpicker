@@ -51,7 +51,7 @@ export type LanguageDescriptor = {
   readonly isTouchedRule?: (rule: string, finding?: { readonly tool?: string }) => boolean;
   readonly isBroadRule?: (tool: string, rule: string) => boolean;
   readonly lintTools?: readonly string[];
-  readonly spanCommands?: readonly SpanCommand[];
+  readonly spanCommands: readonly SpanCommand[];
   readonly fixers?: readonly PresetRule[];
   readonly layoutRoots?: (head: {
     readonly headPolicy: unknown;

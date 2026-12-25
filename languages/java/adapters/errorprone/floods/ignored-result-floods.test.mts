@@ -1,3 +1,4 @@
+import type { JavaFinding } from '../../typed/java-values.mts';
 import { describe, expect, it } from 'vitest';
 import { IGNORED_RESULT_FLOOD, withGroupedTestCalls } from './ignored-result-floods.mts';
 
@@ -18,7 +19,7 @@ function sites(count: number, file: (index: number) => string, call?: string) {
   return Array.from({ length: count }, (_, index) => ignored(file(index), index + 1, call));
 }
 
-function grouped(findings: readonly Readonly<Record<string, unknown>>[]) {
+function grouped(findings: readonly JavaFinding[]) {
   return withGroupedTestCalls(findings, (file) => file.startsWith(`${TESTS}/`));
 }
 

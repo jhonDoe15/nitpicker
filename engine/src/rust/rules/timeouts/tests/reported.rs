@@ -1,4 +1,4 @@
-use super::{ALL, expect, found};
+use super::{ALL, expect, found, quiet};
 
 #[test]
 fn a_request_with_the_default_client() {
@@ -183,4 +183,32 @@ async fn all() { let a = read(U).await; timeout(LIMIT, save(a)).await }
         ),
     ];
     assert_eq!(found("namesakes", ALL, &namesakes), vec![1]);
+}
+
+#[test]
+fn a_request_in_a_block_that_gives_something_else() {
+    let number = "fn f() { let n = { let r = ureq::get(U); r.call(); 3 }; count(n); }\n";
+    expect("block-number", number, &[1]);
+    let posted = "
+fn f(to: &mut File) {
+    let item = match kind() { A => { let request = ureq::post(U); match request.send_empty() { Ok(_) => 1, Err(_) => 2 } } B => 3 };
+    to_writer(to, item);
+}
+";
+    expect("block-match", posted, &[3]);
+    let connected = "
+async fn f(pool: &mut Pool) {
+    let head = if A { let e = tonic::transport::Endpoint::from_static(U); let c = e.connect().await?; Head::new(c) } else { none() };
+    pool.push(head);
+}
+";
+    expect("block-endpoint", connected, &[3]);
+    quiet(
+        "block-given",
+        "fn f() { let mut r = { log(); ureq::post(U) }; r = tune(r); r.call(); }\n",
+    );
+    quiet(
+        "block-branch",
+        "fn f() { let mut r = if A { ureq::post(U) } else { ureq::get(U) }; r = tune(r); r.call(); }\n",
+    );
 }

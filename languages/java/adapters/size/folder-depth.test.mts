@@ -8,11 +8,7 @@ const source = (packagePath: string, name = 'A.java') => ({
 });
 const findings = (
   entries: ReturnType<typeof source>[],
-  options: {
-    readonly thresholds?: unknown;
-    readonly exceptions?: unknown;
-    readonly rootEntries?: ReturnType<typeof source>[];
-  } = {},
+  options: Partial<Parameters<typeof javaFolderDepthFindings>[1]> = {},
 ) => javaFolderDepthFindings(entries, { analyzerName: 'structure', ...options });
 
 describe('Java folder depth', () => {

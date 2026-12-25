@@ -238,7 +238,7 @@ export function readSpringContextFindings(
     policy = {},
   }: {
     projects: readonly SourceProject[];
-    policy?: { readonly exclude?: readonly string[] };
+    policy?: { readonly exclude?: readonly string[] | undefined };
   },
 ): ReviewFinding[] {
   const finding = findingFactory();

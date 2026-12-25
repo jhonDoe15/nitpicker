@@ -6,7 +6,7 @@ export type ToolchainContext = {
   readonly projectRoot: string;
   readonly home: string;
   readonly environment: JavaEnvironment;
-  readonly maven?: unknown;
+  readonly maven?: string | undefined;
   readonly spawn?: JavaSpawn | undefined;
-  readonly timeoutMs?: unknown;
+  readonly timeoutMs?: number | undefined;
 };

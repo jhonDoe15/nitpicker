@@ -1,6 +1,6 @@
 use super::callers::{Calls, always_limited};
 use super::flow::Flow;
-use super::limits::{Limits, Under, may_limit, named};
+use super::limits::{Limits, Under, may_limit};
 use super::site::{Kind, Sites, built, in_a_browser, in_test_code, may_run_a_request, mentions, message};
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
@@ -38,17 +38,6 @@ struct Found {
 
 #[derive(Default)]
 pub struct ClientWithoutTimeout(Mutex<Found>);
-
-fn limits_time(view: &View) -> bool {
-    view.all().any(|node| match view.kind(node) {
-        "macro_invocation" => {
-            let name = view.field(node, "macro").map_or("", |name| view.text(name));
-            name.ends_with("select") && view.text(node).contains("sleep")
-        }
-        "call_expression" => callee(view, node).is_some_and(named),
-        _ => false,
-    })
-}
 
 fn unlimited(view: &View, limits: &Limits, kind: Kind, call: u32) -> bool {
     let Some(scope) = outer_function(view, call) else {
@@ -112,10 +101,14 @@ fn built_here(view: &View, kind: Kind, call: u32) -> bool {
     kind == Kind::Client || built(view, call)
 }
 
-fn waiting(view: &View, call: u32, message: String) -> impl Iterator<Item = Waiting> {
+fn only_runs_in(view: &View, limits: &Limits, kind: Kind, call: u32) -> Option<u32> {
+    let made = matches!(kind, Kind::Client | Kind::Builder);
+    outer_function(view, call).filter(|scope| !made || !Flow::of(view, limits.values, (*scope, call), &[]).leaves())
+}
+
+fn waiting(view: &View, call: u32, message: String, function: Option<u32>) -> impl Iterator<Item = Waiting> {
     let mut own = Vec::new();
     report(view, call, ID, message, &mut own);
-    let function = outer_function(view, call);
     own.into_iter().map(move |finding| Waiting { finding, function })
 }
 
@@ -129,7 +122,7 @@ fn check(view: &View, under: &LazyCell<Under, impl FnOnce() -> Under>, out: &mut
     if found.is_empty() {
         return Vec::new();
     }
-    if !limits_time(view) {
+    if !may_limit(view) {
         found.retain(|(call, (kind, path))| {
             let whole = matches!(kind, Kind::Client | Kind::Builder) && built_here(view, *kind, *call);
             if whole {
@@ -145,7 +138,14 @@ fn check(view: &View, under: &LazyCell<Under, impl FnOnce() -> Under>, out: &mut
     found.retain(|(call, (kind, _))| !in_a_browser(view, *call) && unlimited(view, &limits, *kind, *call));
     found
         .into_iter()
-        .flat_map(|(call, (kind, path))| waiting(view, call, message(kind, &path)))
+        .flat_map(|(call, (kind, path))| {
+            waiting(
+                view,
+                call,
+                message(kind, &path),
+                only_runs_in(view, &limits, kind, call),
+            )
+        })
         .collect()
 }
 

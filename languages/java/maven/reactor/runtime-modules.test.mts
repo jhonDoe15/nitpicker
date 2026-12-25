@@ -1,16 +1,25 @@
+import { mavenModule } from '../test-support/maven-module.mts';
 import { expect, it } from 'vitest';
-import type { Dependency, MavenModule } from '../typed/maven-values.mts';
+import type { MavenDependency } from '../configuration/maven-classpaths.mts';
+import type { MavenModule } from '../typed/maven-values.mts';
 import { runtimeModules } from './runtime-modules.mts';
 
-function dependency(artifactId: string, options: Partial<Dependency> = {}): Dependency {
+function dependency(artifactId: string, options: Partial<MavenDependency> = {}): MavenDependency {
   const { type = 'jar', scope = 'compile', classifier } = options;
   const { file = `/work/${artifactId}/target/classes` } = options;
-  return { groupId: 'demo', artifactId, type, scope, classifier, file };
+  return {
+    groupId: 'demo',
+    artifactId,
+    type,
+    scope,
+    file,
+    ...(classifier === undefined ? {} : { classifier }),
+  };
 }
 
 function module(name: string): MavenModule {
   const basedir = `/work/${name}`;
-  return { coordinates: `demo:${name}`, packaging: 'jar', basedir, buildDirectory: basedir };
+  return mavenModule({ coordinates: `demo:${name}`, basedir, buildDirectory: basedir });
 }
 
 it('lists the modules whose main classes run, in class path order', () => {

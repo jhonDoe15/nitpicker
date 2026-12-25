@@ -8,6 +8,11 @@ export function isWholeFolder(root: string): boolean {
 const BUILD_OUTPUTS = ['build', 'target', '.gradle'];
 const BUILD_FILES = ['build.gradle', 'build.gradle.kts', 'pom.xml'];
 
+export type GuardModule = {
+  readonly moduleDir?: string | undefined;
+  readonly modulePath?: string | undefined;
+};
+
 export function underRoot(root: string, file: string): string {
   return isWholeFolder(root) ? file : `${root}/${file}`;
 }
@@ -40,7 +45,7 @@ function inProject(modulePath: string, root: string): string | undefined {
 
 export function rootsScope(
   roots: readonly string[],
-  { moduleDir = '', modulePath = '' }: { moduleDir?: string; modulePath?: string } = {},
+  { moduleDir = '', modulePath = '' }: GuardModule = {},
 ): string[] {
   const directories = (roots.length === 0 ? [moduleDir] : roots).map((root) =>
     inProject(modulePath, root),
@@ -52,7 +57,7 @@ export function rootsScope(
 
 export function liesInProject(
   projectPath: string,
-  { modulePath = '' }: { modulePath?: string } = {},
+  { modulePath = '' }: Pick<GuardModule, 'modulePath'> = {},
 ): boolean {
   return inProject(modulePath, projectPath) !== undefined;
 }

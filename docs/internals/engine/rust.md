@@ -72,20 +72,22 @@ asks whether something limits the wait.
   a pinned one made before it; a `Timeout` layer around a channel. Not a pool, lock, channel, socket or idle limit, nor `None`.
 - **Which value it is on** (`flow.rs`): the value is followed through `let` and assignments in its function, until it
   is awaited, a `ureq` request is sent or `connect_lazy` is called: what comes after is the answer or the channel. A
-  limit around an awaited value covers what comes after it, so it does not count for the request before. Backwards,
-  what a limit covers is collected once for the file (`Covered`), through variables and through the `spawn`, `push`
-  and `extend` calls that fill a collection. A limit that is a method, as in `request.timeout(L)`, covers the value it
-  is called on and what that is made from, not what is given to it: a client inside
+  block gives only its last expression, so a request sent in an inner block does not reach the variable that takes the
+  block's value. A limit around an awaited value covers what comes after it, so it does not count for the request
+  before. Backwards, what a limit covers is collected once for the file (`Covered`), through variables and through the
+  `spawn`, `push` and `extend` calls that fill a collection. A limit that is a method, as in `request.timeout(L)`,
+  covers the value it is called on and what that is made from, not what is given to it: a client inside
   `Market::of(client).with_timeout(L)` has no limit. Of a `select!` only the futures of the branches are covered, not
   the code they run after.
 - **A client that is sent from in its function** needs its limit there. One that leaves the function, or an endpoint
   that connects, is accepted when the file limits any request, unless that limit is on another client built in the
   file, or in test code.
 - **A function that runs under a limit** (`callers/`). Findings wait until every file is read. One is dropped when
-  every call of its function outside tests is under a time limit, or in a function for which that holds. A function given
-  by name (`urls.iter().map(load)`) counts as called there. A call goes to every function it may run: a method call to
-  methods, `Type::name(..)` to that type, and with the same number of arguments; the same file or the named module first.
-  Calls are only read in packages that use one of the libraries or depend on another package by its path.
+  every call of its function outside tests is under a time limit, or in a function for which that holds. That does not
+  help a client that the function returns or stores, since its requests run later. A function given by name
+  (`urls.iter().map(load)`) counts as called there. A call goes to every function it may run: a method call to
+  methods, `Type::name(..)` to that type, and with the same number of arguments; the same file or the named module
+  first. Calls are only read in packages that use one of the libraries or depend on another package by its path.
 - **A value given to a function** may get its limit there, so the request, builder or endpoint is accepted, unless that
   function is in the same file, names no limit and does not hand the value on.
 - A file with no time limit at all reports each client where it is built, without these questions.
@@ -151,3 +153,17 @@ Known limits:
 - Unique keys that are only written as attributes of a SeaORM model or in a Diesel `table!` are not read.
 - A saving helper that only inserts, but logs a text that starts with a word such as `update`, counts as one that changes
   the row, so a refused insert through it is reported.
+
+## Results with no failure to answer
+
+`rust/rules/certain/` reports marks, not findings: `_CertainResult`, and `_CertainResult-in-tests` for test code. The
+preset asks for them beside its rules, takes the places out of what clippy reports
+(`languages/rust/adapters/rules/certain-results/`) and never shows them. A mark must have the line and column clippy
+gives: the start of the whole call chain, or of the `let`. Two unwraps in one chain share that place, so such a chain
+gets no mark. The patterns are compiled with the engine's own `regex` and `fancy-regex` crates once every file is read,
+because a constant may be in another file. `dialect.rs` holds what the package's own copy may not read: patterns that
+need Unicode tables it is built without, and syntax newer than its version. A constant is known by the file and the name
+it has there, so the constants of a program and of its library stay apart; a name two constants of a file share, or that
+a `cfg` chooses, has no known text. The items of `lazy_static!` and `thread_local!` are read from a copy of the file with
+the macro's own words blanked, so each item keeps its place. A `write!` into a `String` still fails when a `Display` of
+the project returns an error by itself; `to_string()` and `format!` panic there too, so the mark stays.

@@ -1,3 +1,4 @@
+import type { GradleOptions } from '../gradle-wrapper/gradle-process.mts';
 import { gradleTarget, pinnedGradleVersion } from '../gradle-wrapper/gradle-command.mts';
 import { gradleOptions } from '../gradle-wrapper/gradle-stages.mts';
 import { type GradleResult, runGradle } from '../gradle-wrapper/gradle-process.mts';
@@ -31,7 +32,7 @@ type StageRun = Omit<StageCheck, 'command'> & {
   readonly args: unknown;
   readonly projectRoot: string;
   readonly gradle: string | undefined;
-  readonly spawn: unknown;
+  readonly spawn: GradleOptions['spawn'];
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
 };
 const RATE_LIMIT_ADVICE =

@@ -1,8 +1,8 @@
+import type { JavaSpawn } from '../typed/java-values.mts';
 import { spawnSyncWithOutputFile } from '../../../../core/tooling/output-file/output-file.mts';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf, fieldsOf, textOf, optionalText } from '../../../../shared/values/readers.mts';
-import { callUntyped } from '../typed/java-values.mts';
 
 export type GradleResult = {
   readonly status?: unknown;
@@ -18,7 +18,7 @@ export type GradleOptions = {
   readonly shell: unknown;
   readonly timeout: number | undefined;
   readonly env?: Readonly<Record<string, string | undefined>>;
-  readonly spawn?: unknown;
+  readonly spawn?: JavaSpawn | undefined;
 };
 
 export const SUPERVISOR = fileURLToPath(
@@ -49,7 +49,7 @@ export function runGradle(
   args: readonly string[],
   { spawn = spawnSyncWithOutputFile, ...options }: GradleOptions,
 ): GradleResult {
-  const result = callUntyped(spawn, process.execPath, [SUPERVISOR], {
+  const result = spawn(process.execPath, [SUPERVISOR], {
     input: JSON.stringify({ command, args, options }),
     encoding: 'utf8',
     maxBuffer: options.maxBuffer * JSON_OVERHEAD + ENVELOPE_OVERHEAD_BYTES,

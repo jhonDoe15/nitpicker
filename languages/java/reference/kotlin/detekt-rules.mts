@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { fieldOf, fieldsOf, isPlainObject } from '../../../../shared/values/readers.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
+import { parseYaml } from '../../../../core/tooling/yaml/yaml-documents.mts';
 import { JVM_BUILDS } from '../catalog-rules.mts';
 import { flatText, splitFirstSentence } from '../../../../shared/reference/build/text.mts';
 import { ruleEntry } from '../../../../shared/reference/entry.mts';
@@ -28,10 +27,7 @@ const ONE_WAY_WHY =
   "A one-way rule: nitpicker's detekt file turns it on and pins it, so a project cannot switch it off, lower its severity or exclude paths in detekt.yml. It narrows a spot where Kotlin offers several ways to the one allowed form.";
 
 export function nitpickerDetektRules(): DetektRule[] {
-  const yaml: unknown = createRequire(import.meta.url)('yaml');
-  const config = fieldsOf(
-    callUntyped(fieldOf(yaml, 'parse'), readFileSync(NITPICKER_CONFIG, 'utf8')),
-  );
+  const config = fieldsOf(parseYaml(readFileSync(NITPICKER_CONFIG, 'utf8')));
   return Object.entries(config).flatMap(([ruleset, body]) =>
     Object.entries(fieldsOf(body))
       .filter(([, value]) => isPlainObject(value) && Boolean(fieldOf(value, 'active')))

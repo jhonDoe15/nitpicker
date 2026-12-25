@@ -15,8 +15,12 @@ import { mergeCheckstyleFiles } from './checkstyle/checkstyle-merge.mts';
 import { pmdLayerFiles } from './layer-files.mts';
 import { declaredToolChoices } from './declared/declared-choices.mts';
 
-function isProjectChoice(choice: ProjectChoice | ToolChoice | undefined): choice is ProjectChoice {
-  return choice !== undefined && 'projectWins' in choice;
+function isProjectChoice(choice: unknown): choice is ProjectChoice {
+  return typeof choice === 'object' && choice !== null && 'projectWins' in choice;
+}
+
+export function pmdChoiceOf(configs: unknown): ProjectChoice | undefined {
+  return [fieldOf(configs, 'pmd')].find(isProjectChoice);
 }
 
 function toolChoiceOf(choice: ProjectChoice | ToolChoice | undefined): ToolChoice | undefined {
@@ -101,7 +105,7 @@ export function toolConfigProperties(
   { directory, checkstyleBase }: PropertyDirectories,
 ): string[] {
   const choices = toolConfigChoices(projectRoot, policy);
-  const pmdChoice = [choices['pmd']].find(isProjectChoice);
+  const pmdChoice = pmdChoiceOf(choices);
   const pmd = pmdLayerFiles({
     projectWins: true,
     ...pmdChoice,

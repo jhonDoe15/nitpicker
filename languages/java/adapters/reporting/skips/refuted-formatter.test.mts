@@ -1,3 +1,4 @@
+import type { JavaFinding } from '../../typed/java-values.mts';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
@@ -13,7 +14,7 @@ function moduleChecking(files: string | undefined): { reportRoot: string } {
   return { reportRoot: tree(files === undefined ? {} : { [FORMAT_FILES]: files }) };
 }
 
-function formatFindings(tool: string, count: number): Record<string, string>[] {
+function formatFindings(tool: string, count: number): JavaFinding[] {
   return Array.from({ length: count }, (_, index) => ({
     tool,
     rule: 'format',

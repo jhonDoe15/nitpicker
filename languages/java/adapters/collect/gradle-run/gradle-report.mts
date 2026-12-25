@@ -1,3 +1,4 @@
+import type { KotlinRun } from '../../kotlin/kotlin-run.mts';
 import path from 'node:path';
 import { readOptions } from '../../options/java-read-options.mts';
 import { readJavaFindings } from '../../reporting/java-reports.mts';
@@ -14,7 +15,6 @@ import { findingsOf } from '../../typed/java-values.mts';
 import { startSpringFindings } from '../../reporting/spring-config/spring-config-findings.mts';
 import { startParts } from '../after-build/started-parts.mts';
 import type { JavaReport, JavaRunOptions } from '../../typed/java-run-options.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
 import {
   type FailedToolTasks,
   keptModuleFindings,
@@ -33,7 +33,7 @@ import { javaEngineFailures, javaRunNotes } from '../../../builds/paths/outside-
 export type FinishedGradle = {
   readonly reportBase: string;
   readonly plannedReview: string | undefined;
-  readonly kotlinRun: unknown;
+  readonly kotlinRun: KotlinRun | undefined;
   readonly failedTools: FailedToolTasks;
   readonly testsFailures: ReturnType<typeof failingTestsUnlessStopped>;
 };
@@ -97,7 +97,7 @@ function readGradleReport(
   const read = readJavaFindings(projectRoot, {
     ...readOptions(options.policy),
     ...joins,
-    formatAdvice: fieldOf(kotlinRun, 'advice'),
+    formatAdvice: kotlinRun?.advice,
     reportBase,
     report,
     completeBuild: isWholeBuild(report, failedTools, projectRoot),

@@ -145,9 +145,10 @@ build its per-language objects). Other lists of presets and file extensions are 
 | `entry.mts`, loaded when its preset runs        | `entry: LanguageEntry`           | `LOADERS` in `core/languages/language-table.mts` |
 | `reference-source.mts`, loaded by the generator | `reference: ReferenceSource`     | `core/languages/reference-sources.mts`           |
 
-The descriptor holds static data and cheap functions. All fields are optional: `validate` (checks of the config),
+The descriptor holds static data and cheap functions. `spanCommands` (the engine command, or the reader, that lists the
+functions of the language's files) is required. The other fields are optional: `validate` (checks of the config),
 `conventions`, `labels` (of findings from the language's own tools), `isTouchedRule`, `isBroadRule`, `lintTools`,
-`fixers`, `spanCommands` (the engine command, or the reader, that lists the functions of the language's files) and `layoutRoots`. Existing descriptors also carry named data, such as `settings.exceptionRules`, that core
+`fixers` and `layoutRoots`. Existing descriptors also carry named data, such as `settings.exceptionRules`, that core
 reads as `DESCRIPTORS.<language>`; #4827 tracks replacing that with hooks, so don't add more of it.
 
 The entry holds the code. `analyzers`, `configureAnalyzer` and `fix` are required. `notices`, `conventions`,
@@ -340,7 +341,8 @@ workflow builds it once per run in its `engine` job. Every workflow that needs t
 builds and stores it. Its key hashes those files, so a file that the engine embeds from another folder must be in that
 list; `scripts/ci/engine-key/engine-key.test.mts` fails when one is missing. The `engine` workflow always compiles. The
 shipped binaries are built with the `dist` profile of `engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses
-because fat LTO takes about three times as long.
+because fat LTO takes about three times as long. That workflow compiles each binary twice, the second time with a
+recording of the busy code (see [the engine's speed rules](engine/README.md#speed-rules-for-engine-code)).
 
 `npm run check` first checks the engine for compiler warnings (`cargo check` with the workflow's `-D warnings`),
 then runs the full test suite with coverage, recording its results in

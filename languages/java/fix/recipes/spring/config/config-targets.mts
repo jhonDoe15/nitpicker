@@ -1,50 +1,12 @@
 import { ENTRY_RULES } from '../../../../adapters/spring/config-rules/entry-rules.mts';
-import {
-  flaggedEntries as untypedFlaggedEntries,
-  openInViewSites as untypedOpenInViewSites,
-} from '../../../../adapters/spring/java-spring.mts';
+import { flaggedEntries, openInViewSites } from '../../../../adapters/spring/java-spring.mts';
 import { readSpringDocuments, usesJpa } from '../../../../adapters/spring/spring-config-files.mts';
 import {
   readTestProfiles,
-  withProfileKinds as untypedWithProfileKinds,
+  withProfileKinds,
 } from '../../../../adapters/spring/spring-profiles.mts';
-import { callUntyped } from '../../../../adapters/typed/java-values.mts';
-import { fieldOf, listOf } from '../../../../../../shared/values/readers.mts';
 import type { RecipeSource } from '../../../../../../core/fix/typed/fix-types.mts';
-import type { ConfigTarget, SpringDocument, SpringEntry } from './config-types.mts';
-
-type EntryRule = { readonly rule: string };
-type Flagged = { readonly document: SpringDocument; readonly entry: SpringEntry };
-
-function isFlagged(value: unknown): value is Flagged {
-  return fieldOf(value, 'document') !== undefined && fieldOf(value, 'entry') !== undefined;
-}
-
-function flaggedEntries(documents: readonly SpringDocument[], spec: EntryRule): Flagged[] {
-  return listOf(callUntyped(untypedFlaggedEntries, documents, spec)).filter(isFlagged);
-}
-
-function isSpringDocument(value: unknown): value is SpringDocument {
-  return typeof fieldOf(value, 'path') === 'string' && Array.isArray(fieldOf(value, 'entries'));
-}
-
-function openInViewSites(documents: readonly SpringDocument[]): {
-  readonly enabled: readonly Flagged[];
-  readonly missingIn: SpringDocument | undefined;
-} {
-  const sites = callUntyped(untypedOpenInViewSites, documents);
-  const missingIn = fieldOf(sites, 'missingIn');
-  return {
-    enabled: listOf(fieldOf(sites, 'enabled')).filter(isFlagged),
-    missingIn: isSpringDocument(missingIn) ? missingIn : undefined,
-  };
-}
-function withProfileKinds(
-  documents: readonly SpringDocument[],
-  detected: unknown,
-): readonly SpringDocument[] {
-  return listOf(callUntyped(untypedWithProfileKinds, documents, detected)).filter(isSpringDocument);
-}
+import type { ConfigTarget } from './config-types.mts';
 
 export const SPRING_CONFIG_FILE =
   /(?:^|\/)src\/main\/resources\/(?:config\/)?application(?:-[^/]+)?\.(?:properties|ya?ml)$/u;

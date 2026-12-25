@@ -73,6 +73,31 @@ async fn f() { timeout(LIMIT, async { TcpListener::new() }).await }
 }
 
 #[test]
+fn a_client_that_outlives_the_limited_call() {
+    let kept = "
+struct Api { client: reqwest::Client }
+pub fn open() -> (Api, u8) { let client = reqwest::Client::new(); (Api { client }, 1) }
+pub fn store(api: &mut Api) { api.client = reqwest::Client::builder().build().unwrap(); }
+pub fn early() -> Client { if A { return Client(reqwest::Client::new()); } other() }
+";
+    let limited = "
+use crate::a::{early, open, store};
+async fn all(api: &mut Api) { timeout(LIMIT, async { open(); store(api); early(); }).await }
+";
+    let sources = [
+        ("src/lib.rs", "mod a;\nmod b;\n"),
+        ("src/a.rs", kept),
+        ("src/b.rs", limited),
+    ];
+    assert_eq!(found("outlives", ALL, &sources), vec![3, 4, 5]);
+    let inside = "
+async fn step() { let client = reqwest::Client::new(); run(&client).await }
+async fn all() { timeout(LIMIT, step()).await }
+";
+    quiet("inside", inside);
+}
+
+#[test]
 fn functions_that_call_each_other() {
     let ring = "
 async fn a() { reqwest::get(U).await; b().await }

@@ -1,4 +1,4 @@
-import type { SpawnSyncReturns } from 'node:child_process';
+import type { SpawnResult } from '../../../typed/java-values.mts';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -28,15 +28,12 @@ function probing(
   javacMissing: (javac: string) => boolean = () => false,
 ) {
   const probed: string[] = [];
-  function spawn(command: string): SpawnSyncReturns<string> {
+  function spawn(command: string): SpawnResult {
     probed.push(command);
     const javac = command.endsWith('javac');
     const feature = featureOf(javac ? command.replace(/javac$/u, 'java') : command);
     if (feature === undefined || (javac && javacMissing(command))) {
       return {
-        pid: 0,
-        output: [],
-        signal: null,
         status: null,
         stdout: '',
         stderr: '',
@@ -44,9 +41,6 @@ function probing(
       };
     }
     return {
-      pid: 0,
-      output: [],
-      signal: null,
       status: 0,
       stdout: '',
       stderr: javac ? `javac ${String(feature)}.0.1` : `openjdk version "${String(feature)}.0.1"`,
