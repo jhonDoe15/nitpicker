@@ -137,7 +137,7 @@ export function isPrivateField(classBody: TSESTree.ClassBody, field: string): bo
 }
 
 export function isDedupeComparison(
-  call: TSESTree.CallExpression,
+  call: TSESTree.Node,
   isIndexParameter: (identifier: TSESTree.Identifier) => boolean,
 ): boolean {
   const outer = outerOf(call);

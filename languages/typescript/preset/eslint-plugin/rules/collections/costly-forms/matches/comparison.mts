@@ -22,6 +22,15 @@ export type Item = {
   readonly isUsedBy: (node: TSESTree.Node) => boolean;
 };
 
+const FLAG =
+  /(?:^|\.)(?:(?:is|has)(?=[A-Z])\w+|active|checked|deleted|disabled|done|enabled|ok|selected|visible)$/u;
+
+function comparesFlags(key: string, other: TSESTree.Node): boolean {
+  const value = unwrapped(other);
+  const name = value.type === AST_NODE_TYPES.MemberExpression ? memberName(value) : undefined;
+  return FLAG.test(key) && name !== undefined && FLAG.test(name);
+}
+
 const KEY_STEPS = new Set([
   'getTime',
   'toISOString',
@@ -156,7 +165,10 @@ function matchSides(
   ];
   const [key, other] =
     candidates.find(([found, side]) => found !== undefined && !item.isUsedBy(side)) ?? [];
-  return key === undefined || other === undefined || isConstantValue(other)
+  return key === undefined ||
+    other === undefined ||
+    isConstantValue(other) ||
+    comparesFlags(key, other)
     ? undefined
     : [key, other];
 }

@@ -1,63 +1,13 @@
 //! `fixed-repeats.mts`: whether the repeats around a call run over a fixed list, and whether a value changes per pass.
-use super::super::lookup::read_only::is_assignment_target;
-use super::super::runs::{eslint_references, method_call_on, number_value};
-use crate::typescript::rules::repeated_runs::{callback_role, is_function, member_name, outer_of, some_node, unwrapped, Role};
+use super::super::lookup::written::is_short_list;
+use super::super::runs::eslint_references;
+use crate::typescript::rules::repeated_runs::{callback_role, is_function, outer_of, some_node, unwrapped, Role};
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::repeated_work::first_def;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 
 pub const LOOPS: &[&str] = &["ForOfStatement", "ForInStatement", "ForStatement", "WhileStatement", "DoWhileStatement"];
-
-fn is_literal_list(value: Node) -> bool {
-    value.is("ArrayExpression") && !value.list("elements").is_empty() && value.list("elements").iter().all(|element| element.is_some_and(|element| !element.is("SpreadElement")))
-}
-
-const GROWING: &[&str] = &["push", "splice", "unshift"];
-
-fn is_grown<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> bool {
-    let Some(symbol) = variable_of(scopes, identifier) else { return false };
-    eslint_references(scopes, symbol).into_iter().any(|reference| {
-        let Some(method) = method_call_on(reference.identifier) else { return false };
-        if method.call.is_some() {
-            return method.name.as_deref().is_some_and(|name| GROWING.contains(&name));
-        }
-        method.member.is_some_and(is_assignment_target)
-    })
-}
-
-fn constant_value<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Node<'v> {
-    let value = unwrapped(node);
-    if !value.is("Identifier") {
-        return value;
-    }
-    let definition = first_def(scopes, value).filter(|definition| definition.kind == DefKind::Variable);
-    let constant = definition.filter(|definition| {
-        !is_grown(scopes, value)
-            && definition.node.parent().is_some_and(|declaration| declaration.text("kind").as_deref() == Some("const"))
-            && definition.node.node("id").is_some_and(|id| id.is("Identifier"))
-    });
-    constant.and_then(|definition| definition.node.node("init")).unwrap_or(value)
-}
-
-fn has_literal_bounds(call: Node) -> bool {
-    let bounds: Vec<Option<f64>> = call.list("arguments").into_iter().map(number_value).collect();
-    match bounds.as_slice() {
-        [Some(first)] => *first < 0.0,
-        [Some(_), Some(_), ..] => true,
-        _ => false,
-    }
-}
-
-/// `isShortList`: a list written out in the file, or a few items cut from one.
-pub fn is_short_list<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
-    let value = constant_value(scopes, node);
-    if !value.is("CallExpression") {
-        return is_literal_list(unwrapped(value));
-    }
-    let callee = value.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression"));
-    callee.is_some_and(|callee| member_name(callee).as_deref() == Some("slice") && has_literal_bounds(value))
-}
 
 fn has_literal_bound(node: Node) -> bool {
     let Some(test) = node.node("test").filter(|test| test.is("BinaryExpression")) else { return false };

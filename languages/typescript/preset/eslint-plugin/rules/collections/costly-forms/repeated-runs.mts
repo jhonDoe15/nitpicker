@@ -147,6 +147,21 @@ function isRecursive(fn: FunctionNode): boolean {
   return name !== undefined && referencesName(fn.body, name);
 }
 
+const HANDLER_NAME = /^on[A-Z]/u;
+
+function isHandlerValue(fn: TSESTree.Node): boolean {
+  const { parent } = outerOf(fn);
+  if (parent?.type === AST_NODE_TYPES.JSXExpressionContainer) {
+    const { name } = parent.parent.type === AST_NODE_TYPES.JSXAttribute ? parent.parent : {};
+    return typeof name?.name === 'string' && HANDLER_NAME.test(name.name);
+  }
+  return (
+    parent?.type === AST_NODE_TYPES.Property &&
+    parent.key.type === AST_NODE_TYPES.Identifier &&
+    HANDLER_NAME.test(parent.key.name)
+  );
+}
+
 function roleOf(
   node: TSESTree.Node,
   child: TSESTree.Node | undefined,
@@ -157,6 +172,9 @@ function roleOf(
   }
   if (!isFunction(node)) {
     return undefined;
+  }
+  if (isHandlerValue(node)) {
+    return 'handler';
   }
   return callbackRole(node) ?? (recursion && isRecursive(node) ? 'recursion' : undefined);
 }

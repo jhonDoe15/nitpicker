@@ -69,35 +69,66 @@ function collectedList(
     : undefined;
 }
 
-function propertiesOf(
-  sourceCode: SourceCode,
-  node: TSESTree.Node,
-): TSESTree.ObjectExpression | undefined {
+function isObject(node: TSESTree.Node | null | undefined): node is TSESTree.ObjectExpression {
+  return node?.type === AST_NODE_TYPES.ObjectExpression;
+}
+
+function assignedObjects(variable: TSESLint.Scope.Variable): TSESTree.ObjectExpression[] {
+  return variable.references.flatMap(({ identifier }) => {
+    const { parent } = identifier;
+    const right =
+      parent?.type === AST_NODE_TYPES.AssignmentExpression && parent.left === identifier
+        ? parent.right
+        : undefined;
+    return isObject(right) ? [right] : [];
+  });
+}
+
+function propertiesOf(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.ObjectExpression[] {
   const value = unwrapped(node);
-  if (value.type === AST_NODE_TYPES.ObjectExpression) {
-    return value;
+  if (isObject(value)) {
+    return [value];
   }
-  const definition =
-    value.type === AST_NODE_TYPES.Identifier
-      ? variableNamed(sourceCode, value)?.defs[0]
-      : undefined;
-  const init = definition?.type === DefinitionType.Variable ? definition.node.init : undefined;
-  return init?.type === AST_NODE_TYPES.ObjectExpression ? init : undefined;
+  const variable =
+    value.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, value) : undefined;
+  const definition = variable?.defs[0];
+  if (variable === undefined || definition?.type !== DefinitionType.Variable) {
+    return [];
+  }
+  const { init } = definition.node;
+  return isObject(init) ? [init] : assignedObjects(variable);
 }
 
 function carries(sourceCode: SourceCode, added: TSESTree.Node, comparison: Comparison): boolean {
-  const object = propertiesOf(sourceCode, added);
-  return comparison.keys.every((key, index) => {
-    const compared = comparison.compared[index];
-    return object?.properties.some(
-      (property) =>
-        property.type === AST_NODE_TYPES.Property &&
-        property.key.type === AST_NODE_TYPES.Identifier &&
-        property.key.name === key &&
-        compared !== undefined &&
-        sourceCode.getText(property.value) === sourceCode.getText(compared),
-    );
-  });
+  const objects = propertiesOf(sourceCode, added);
+  return (
+    objects.length > 0 &&
+    objects.every((object) =>
+      comparison.keys.every((key, index) =>
+        keeps(sourceCode, object, key, comparison.compared[index]),
+      ),
+    )
+  );
+}
+
+function keeps(
+  sourceCode: SourceCode,
+  { properties }: TSESTree.ObjectExpression,
+  key: string,
+  compared: TSESTree.Node | undefined,
+): boolean {
+  const at = properties.findIndex(
+    (property) =>
+      property.type === AST_NODE_TYPES.Property &&
+      property.key.type === AST_NODE_TYPES.Identifier &&
+      property.key.name === key &&
+      compared !== undefined &&
+      sourceCode.getText(property.value) === sourceCode.getText(compared),
+  );
+  return (
+    at !== -1 &&
+    !properties.slice(at).some((property) => property.type === AST_NODE_TYPES.SpreadElement)
+  );
 }
 
 const KEEPS = 'keeps';

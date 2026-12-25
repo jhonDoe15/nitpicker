@@ -31,9 +31,12 @@ fn leaves_every_repeat(exit: Node, repeating: &[Node], between: &[Node]) -> bool
 fn runs_once(node: Node, boundary: Node) -> bool {
     let ancestors: Vec<Node> = node.ancestors().collect();
     let repeating: Vec<Node> = ancestors.iter().copied().filter(|ancestor| !ancestor.contains(boundary) && repeats(*ancestor)).collect();
-    let Some(outermost) = repeating.last() else { return false };
-    let end = ancestors.iter().position(|ancestor| ancestor == outermost).unwrap_or(ancestors.len());
+    let Some(nearest) = repeating.first() else { return false };
+    let end = ancestors.iter().position(|ancestor| ancestor == nearest).unwrap_or(ancestors.len());
     let between = &ancestors[..end];
+    if between.iter().any(|ancestor| is_function(*ancestor)) {
+        return false;
+    }
     between.iter().any(|ancestor| exit_of(*ancestor).is_some_and(|exit| leaves_every_repeat(exit, &repeating, between)))
 }
 

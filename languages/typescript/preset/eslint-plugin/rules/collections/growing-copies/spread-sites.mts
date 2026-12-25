@@ -3,7 +3,7 @@ import { ancestorsOf, variableNamed, type SourceCode } from '../../typed/node-vi
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { memberName, outerOf } from '../costly-forms/repeated-runs.mts';
 import { onlyFixedRepeats } from '../costly-forms/scans/fixed-repeats.mts';
-import { isShortList } from '../costly-forms/receivers/uses.mts';
+import { isShortList } from '../costly-forms/receivers/written/short-lists.mts';
 import { assignedFrom, growsEveryPass } from './regions.mts';
 
 export type Helped = { readonly kind: 'loopArray' | 'loopObject' };

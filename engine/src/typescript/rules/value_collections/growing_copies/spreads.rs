@@ -4,7 +4,8 @@ use crate::typescript::rules::repeated_runs::{is_function, member_name, outer_of
 use crate::typescript::rules::repeated_work::{first_def, text_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::value_collections::costly_forms::scans::fixed::{is_short_list, only_fixed_repeats};
+use crate::typescript::rules::value_collections::costly_forms::lookup::written::is_short_list;
+use crate::typescript::rules::value_collections::costly_forms::scans::fixed::only_fixed_repeats;
 
 /// `grownProperty`: `target.name = [...target.name, more]` on every pass.
 pub fn grown_property<'v>(scopes: &Scopes<'_, 'v>, text: &str, spread: Node<'v>) -> Option<String> {

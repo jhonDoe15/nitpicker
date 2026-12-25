@@ -8,7 +8,7 @@ import {
 } from '../../../typed/node-views.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 import { LOOPS, repeats, outerOf, someNode, unwrapped } from '../repeated-runs.mts';
-import { isShortList } from '../receivers/uses.mts';
+import { isShortList } from '../receivers/written/short-lists.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 

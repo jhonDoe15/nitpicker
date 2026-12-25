@@ -1,0 +1,211 @@
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { ancestorsOf, variableNamed, type SourceCode } from '../../../../typed/node-views.mts';
+import {
+  allNodes,
+  calledMember,
+  constDeclarator,
+  memberName,
+  methodCallOn,
+  numberValue,
+  returnedExpression,
+  unwrapped,
+} from '../../repeated-runs.mts';
+import { fieldNameOf, isAssignmentTarget } from '../read-only-uses.mts';
+
+const { DefinitionType } = TSESLint.Scope;
+
+const GROWING = new Set(['push', 'splice', 'unshift']);
+const KEEPING_LENGTH = new Set(['entries', 'filter', 'map', 'reverse', 'toReversed', 'toSorted']);
+const OBJECT_LISTS = new Set(['entries', 'keys', 'values']);
+
+type Parts = readonly TSESTree.Node[] | undefined;
+
+function grows(node: TSESTree.Node): boolean {
+  const method = methodCallOn(node);
+  if (method?.call !== undefined) {
+    return method.name !== undefined && GROWING.has(method.name);
+  }
+  return method !== undefined && isAssignmentTarget(method.member);
+}
+
+function isGrown(sourceCode: SourceCode, identifier: TSESTree.Identifier): boolean {
+  const references = variableNamed(sourceCode, identifier)?.references ?? [];
+  return references.some(({ identifier: use }) => {
+    const { parent } = use;
+    const held = parent?.type === AST_NODE_TYPES.MemberExpression && parent.object === use;
+    return grows(use) || (held && grows(parent));
+  });
+}
+
+function isLiteralList(value: TSESTree.ArrayExpression): boolean {
+  return (
+    value.elements.length > 0 &&
+    value.elements.every(
+      (element) => element !== null && element.type !== AST_NODE_TYPES.SpreadElement,
+    )
+  );
+}
+
+function heldValue(sourceCode: SourceCode, node: TSESTree.Node): TSESTree.Expression | undefined {
+  const value = unwrapped(node);
+  if (value.type !== AST_NODE_TYPES.Identifier || isGrown(sourceCode, value)) {
+    return undefined;
+  }
+  const held = constDeclarator(sourceCode, value);
+  return held?.id.type === AST_NODE_TYPES.Identifier ? (held.init ?? undefined) : undefined;
+}
+
+function writtenObject(sourceCode: SourceCode, node: TSESTree.Node) {
+  const held = heldValue(sourceCode, node);
+  const value = held && unwrapped(held);
+  return value?.type === AST_NODE_TYPES.ObjectExpression &&
+    value.properties.every((property) => property.type === AST_NODE_TYPES.Property)
+    ? (value.properties as readonly TSESTree.Property[])
+    : undefined;
+}
+
+function isEnum(sourceCode: SourceCode, node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.Identifier &&
+    variableNamed(sourceCode, node)?.defs[0]?.type === DefinitionType.TSEnumName
+  );
+}
+
+function fieldValue(member: TSESTree.MemberExpression): Parts {
+  const field = fieldNameOf(member);
+  const body = ancestorsOf(member).find(
+    (node): node is TSESTree.ClassBody => node.type === AST_NODE_TYPES.ClassBody,
+  );
+  const declared = body?.body.find(
+    (element): element is TSESTree.PropertyDefinition =>
+      element.type === AST_NODE_TYPES.PropertyDefinition &&
+      (element.key.type === AST_NODE_TYPES.PrivateIdentifier
+        ? `#${element.key.name}` === field
+        : element.key.type === AST_NODE_TYPES.Identifier && element.key.name === field) &&
+      (element.readonly === true ||
+        element.accessibility === 'private' ||
+        element.key.type === AST_NODE_TYPES.PrivateIdentifier),
+  );
+  if (body === undefined || declared?.value === null || declared?.value === undefined) {
+    return undefined;
+  }
+  const changed = allNodes(body).some(
+    (node) =>
+      node.type === AST_NODE_TYPES.MemberExpression &&
+      unwrapped(node.object).type === AST_NODE_TYPES.ThisExpression &&
+      fieldNameOf(node) === field &&
+      (isAssignmentTarget(node) || grows(node)),
+  );
+  return changed ? undefined : [declared.value];
+}
+
+function memberParts(sourceCode: SourceCode, member: TSESTree.MemberExpression): Parts {
+  if (unwrapped(member.object).type === AST_NODE_TYPES.ThisExpression) {
+    return fieldValue(member);
+  }
+  const name = memberName(member);
+  const property = writtenObject(sourceCode, member.object)?.find(
+    ({ key }) => key.type === AST_NODE_TYPES.Identifier && key.name === name,
+  );
+  return property && [property.value];
+}
+
+function hasLiteralBounds(call: TSESTree.CallExpression): boolean {
+  const bounds = call.arguments.map((argument) => numberValue(argument));
+  const [first, second] = bounds;
+  if (first === undefined) {
+    return false;
+  }
+  return bounds.length === 1 ? first < 0 : second !== undefined;
+}
+
+function hasLiteralLength(node: TSESTree.Node | undefined): boolean {
+  return (
+    node?.type === AST_NODE_TYPES.ObjectExpression &&
+    node.properties.some(
+      (property) =>
+        property.type === AST_NODE_TYPES.Property &&
+        property.key.type === AST_NODE_TYPES.Identifier &&
+        property.key.name === 'length' &&
+        numberValue(property.value) !== undefined,
+    )
+  );
+}
+
+function staticParts(
+  sourceCode: SourceCode,
+  object: string,
+  method: string,
+  argument: TSESTree.Node | undefined,
+): Parts {
+  if (object === 'Array') {
+    return method === 'from' && hasLiteralLength(argument) ? [] : undefined;
+  }
+  const listed =
+    OBJECT_LISTS.has(method) &&
+    argument !== undefined &&
+    (isEnum(sourceCode, argument) || writtenObject(sourceCode, argument) !== undefined);
+  return listed ? [] : undefined;
+}
+
+function memoParts(call: TSESTree.CallExpression): Parts {
+  const callee = unwrapped(call.callee);
+  const name =
+    callee.type === AST_NODE_TYPES.Identifier
+      ? callee.name
+      : callee.type === AST_NODE_TYPES.MemberExpression
+        ? memberName(callee)
+        : undefined;
+  const made = name === 'useMemo' ? returnedExpression(call.arguments[0]) : undefined;
+  return made && [made];
+}
+
+function callParts(sourceCode: SourceCode, call: TSESTree.CallExpression): Parts {
+  const callee = calledMember(call);
+  const method = callee && memberName(callee);
+  if (callee === undefined || method === undefined) {
+    return memoParts(call);
+  }
+  if (method === 'slice' && hasLiteralBounds(call)) {
+    return [];
+  }
+  const object = unwrapped(callee.object);
+  if (object.type === AST_NODE_TYPES.Identifier && ['Array', 'Object'].includes(object.name)) {
+    return staticParts(sourceCode, object.name, method, call.arguments[0]);
+  }
+  return KEEPING_LENGTH.has(method) ? [object] : memoParts(call);
+}
+
+function partsOf(sourceCode: SourceCode, node: TSESTree.Node): Parts {
+  switch (node.type) {
+    case AST_NODE_TYPES.ArrayExpression:
+      return isLiteralList(node) ? [] : undefined;
+    case AST_NODE_TYPES.Identifier: {
+      const held = heldValue(sourceCode, node);
+      return held && [held];
+    }
+    case AST_NODE_TYPES.MemberExpression:
+      return memberParts(sourceCode, node);
+    case AST_NODE_TYPES.ConditionalExpression:
+      return [node.consequent, node.alternate];
+    case AST_NODE_TYPES.CallExpression:
+      return callParts(sourceCode, node);
+    default:
+      return undefined;
+  }
+}
+
+export function isShortList(sourceCode: SourceCode, node: TSESTree.Node): boolean {
+  const queue = [node];
+  const seen = new Set<TSESTree.Node>();
+  for (const current of queue) {
+    const value = unwrapped(current);
+    const parts = seen.has(value) ? [] : partsOf(sourceCode, value);
+    if (parts === undefined) {
+      return false;
+    }
+    seen.add(value);
+    queue.push(...parts);
+  }
+  return true;
+}

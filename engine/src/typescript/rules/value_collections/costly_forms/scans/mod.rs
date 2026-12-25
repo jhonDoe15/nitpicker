@@ -1,6 +1,7 @@
 //! `membershipScan`: `includes` or `indexOf` on a list derived once, repeated for every item.
 pub mod fixed;
 pub mod later_reads;
+pub mod moving;
 pub mod repetition;
 
 use super::lookup::read_only::is_dedupe_comparison;
@@ -10,7 +11,8 @@ use crate::typescript::rules::repeated_runs::{is_function, member_name, some_nod
 use crate::typescript::rules::repeated_work::{first_def, text_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
-use fixed::{is_index_parameter, is_short_list, reads_element, repeats};
+use super::lookup::written::is_short_list;
+use fixed::{is_index_parameter, reads_element, repeats};
 use repetition::is_repeated;
 
 const DERIVING_STEPS: &[&str] = &["filter", "flatMap", "map"];

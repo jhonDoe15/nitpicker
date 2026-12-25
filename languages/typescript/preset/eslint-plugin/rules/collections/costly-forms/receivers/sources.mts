@@ -9,7 +9,8 @@ import {
   unwrapped,
 } from '../repeated-runs.mts';
 import { fieldSource, thisField } from './field.mts';
-import { isMutation, isShortList, KEEPING_METHODS } from './uses.mts';
+import { isMutation, KEEPING_METHODS } from './uses.mts';
+import { isShortList } from './written/short-lists.mts';
 import { isAssignmentTarget, isHookDependency, isReadOnlyUse } from './read-only-uses.mts';
 import { readsAsLodashList } from './lodash-imports.mts';
 
@@ -124,7 +125,75 @@ function changesElsewhere({ member, name }: Step): boolean {
   return isAssignmentTarget(member) ? name === undefined : isCallee(member);
 }
 
+type Held = { readonly reference: TSESTree.Node; readonly path: readonly string[] };
+
+function patternAlias(
+  pattern: TSESTree.ObjectPattern,
+  [name, ...path]: readonly string[],
+): { alias: TSESTree.Node; path: readonly string[] } | undefined {
+  const property = pattern.properties.find(
+    (entry): entry is TSESTree.Property =>
+      entry.type === AST_NODE_TYPES.Property &&
+      entry.key.type === AST_NODE_TYPES.Identifier &&
+      entry.key.name === name,
+  );
+  return property && { alias: property.value, path };
+}
+
+function aliasOf({ reference, path }: Held) {
+  const outer = outerOf(reference);
+  const { parent } = outer;
+  if (parent?.type === AST_NODE_TYPES.VariableDeclarator && parent.init === outer) {
+    return parent.id.type === AST_NODE_TYPES.ObjectPattern
+      ? patternAlias(parent.id, path)
+      : undefined;
+  }
+  const holder = parent?.type === AST_NODE_TYPES.SpreadElement ? parent.parent : undefined;
+  const declarator = holder?.type === AST_NODE_TYPES.ObjectExpression ? holder.parent : undefined;
+  return declarator?.type === AST_NODE_TYPES.VariableDeclarator
+    ? { alias: declarator.id, path }
+    : undefined;
+}
+
+function aliasedReferences(sourceCode: SourceCode, held: Held): Held[] {
+  const found = aliasOf(held);
+  if (found?.alias.type !== AST_NODE_TYPES.Identifier) {
+    return [];
+  }
+  const references = variableNamed(sourceCode, found.alias)?.references ?? [];
+  return references
+    .filter((reference) => !reference.init && !reference.isWrite())
+    .map(({ identifier }) => ({ reference: identifier, path: found.path }));
+}
+
 function changesPath(
+  sourceCode: SourceCode,
+  reference: TSESTree.Node,
+  path: readonly string[],
+): boolean {
+  const queue: Held[] = [{ reference, path }];
+  for (const held of queue) {
+    if (changesThrough(sourceCode, held.reference, held.path)) {
+      return true;
+    }
+    queue.push(...aliasedReferences(sourceCode, stepped(held)));
+  }
+  return false;
+}
+
+function stepped({ reference, path }: Held): Held {
+  let node = reference;
+  for (const [index, name] of path.entries()) {
+    const step = stepAbove(node);
+    if (step?.name !== name) {
+      return { reference: node, path: path.slice(index) };
+    }
+    node = step.member;
+  }
+  return { reference: node, path: [] };
+}
+
+function changesThrough(
   sourceCode: SourceCode,
   reference: TSESTree.Node,
   path: readonly string[],

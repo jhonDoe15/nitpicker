@@ -217,10 +217,19 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   reported, since its size is not known. Allowed form: a `Set` of the items. It reports a list that
   starts empty, is searched by key and gets `push` of an object holding that key (use a `Map`), and a
   loop in a loop whose body is only an `if` without `else` that matches a key, or starts with
-  `if (a.key !== b) continue;`. None of these is reported for a list written out in the file, when
-  every loop around the search has a fixed number of turns (a written-out list, `slice(0, 3)`, a
-  literal loop bound), or when the search runs once because its branch returns, throws or breaks out
-  of the loop. It also reports `sort(...)` or `toSorted(...)` followed by `[0]`, `.at(0)`,
+  `if (a.key !== b) continue;`. None of these is reported for a list written out in the file (also
+  inside a constant object, in a private or `readonly` field, as `Object.values` of a constant
+  object or an enum, mapped or filtered from such a list, or kept by `useMemo`), when every loop
+  around the search has a fixed number of turns (such a list, `slice(0, 3)`, `Array.from({ length: 3 })`,
+  a literal loop bound), or when the search runs once because the code right after it returns,
+  throws or breaks out of the loop that repeats it. A lookup, group or loop in a loop is also left
+  alone when a `Map` built beforehand could answer differently or would not help: the loop writes the
+  compared key; a compared value comes from `next()`, `pop()` or `shift()`; a `while` loop waits and
+  searches a property list for the same value again; a position (`findIndex`) is used in a loop that
+  waits with it or with the list's owner; both sides are flags (`ok`, `isX`, `hasX`); the value is a
+  constant of the file (loop in a loop). The same list under another name (a destructured property or
+  a shallow copy) counts as changed when that name changes it, and a search in an `on...` handler
+  runs per event, not per item. It also reports `sort(...)` or `toSorted(...)` followed by `[0]`, `.at(0)`,
   `.at(-1)`, `.pop()`, `.shift()` or a one-element destructuring (`const [first] = xs.toSorted(cmp)`); `xs.sort()` on a binding read
   again later, or on a property, keeps the sorted array and is left alone. Allowed form: one pass
   with `reduce`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that
@@ -1948,7 +1957,7 @@ row.status = next; return repo.save(row);`). A retry that does not name the conf
   member of it (`this.root`). The check may also sit in a function of the same file that is called with
   the variable in an earlier statement and throws when the path is outside (an `async` one must be
   awaited); a function imported from another file is not followed. `const real =
-realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
+  realpathSync(path.join(base, name))` (also `await realpath(...)`) is accepted when the check on `real`
   comes next, with nothing in between but `const` values derived by `path` or `realpath` calls. The same goes
   for a `let real;` without a value that the last statement of a `try` sets, when there is no `finally` and the
   `catch` leaves. The check leaves when `real` is outside, or it is an `if` that proves it inside and holds every

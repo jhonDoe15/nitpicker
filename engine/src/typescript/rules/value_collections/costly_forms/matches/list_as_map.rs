@@ -45,25 +45,45 @@ fn collected_list<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Option<C
     Some(Collected { symbol, boundary: function.parent()? })
 }
 
-fn properties_of<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Option<Node<'v>> {
-    let value = unwrapped(node);
-    if value.is("ObjectExpression") {
-        return Some(value);
-    }
-    let definition = value.is("Identifier").then(|| first_def(scopes, value)).flatten();
-    let init = definition.filter(|definition| definition.kind == DefKind::Variable).and_then(|definition| definition.node.node("init"));
-    init.filter(|init| init.is("ObjectExpression"))
+fn assigned_objects<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> Vec<Node<'v>> {
+    let Some(symbol) = variable_of(scopes, identifier) else { return Vec::new() };
+    eslint_references(scopes, symbol)
+        .into_iter()
+        .filter_map(|reference| {
+            let used = reference.identifier;
+            let assignment = used.parent().filter(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(used))?;
+            assignment.node("right").filter(|right| right.is("ObjectExpression"))
+        })
+        .collect()
 }
 
-fn carries<'v>(scopes: &Scopes<'_, 'v>, text: &str, added: Node<'v>, comparison: &Comparison) -> bool {
-    let properties = properties_of(scopes, added).map(|object| object.nodes("properties")).unwrap_or_default();
-    comparison.keys.iter().zip(&comparison.compared).all(|(key, compared)| {
-        properties.iter().any(|property| {
-            property.is("Property")
-                && property.node("key").is_some_and(|name| name.is("Identifier") && name.name().as_deref() == Some(key.as_str()))
-                && property.node("value").is_some_and(|value| text_of(text, value) == text_of(text, *compared))
-        })
-    })
+fn objects_of<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Vec<Node<'v>> {
+    let value = unwrapped(node);
+    if value.is("ObjectExpression") {
+        return vec![value];
+    }
+    let definition = value.is("Identifier").then(|| first_def(scopes, value)).flatten();
+    let Some(definition) = definition.filter(|definition| definition.kind == DefKind::Variable) else { return Vec::new() };
+    match definition.node.node("init").filter(|init| init.is("ObjectExpression")) {
+        Some(init) => vec![init],
+        None => assigned_objects(scopes, value),
+    }
+}
+
+fn keeps(text: &str, object: Node, key: &str, compared: Node) -> bool {
+    let properties = object.nodes("properties");
+    let at = properties.iter().position(|property| {
+        property.is("Property")
+            && property.node("key").is_some_and(|name| name.is("Identifier") && name.name().as_deref() == Some(key))
+            && property.node("value").is_some_and(|value| text_of(text, value) == text_of(text, compared))
+    });
+    at.is_some_and(|at| !properties[at..].iter().any(|property| property.is("SpreadElement")))
+}
+
+fn carries<'v>(scopes: &Scopes<'_, 'v>, text: &str, added: Node<'v>, comparison: &Comparison<'v>) -> bool {
+    let objects = objects_of(scopes, added);
+    !objects.is_empty()
+        && objects.iter().all(|object| comparison.keys.iter().zip(&comparison.compared).all(|(key, compared)| keeps(text, *object, key, *compared)))
 }
 
 #[derive(PartialEq)]
@@ -73,7 +93,7 @@ enum Use {
     Other,
 }
 
-fn use_of<'v>(scopes: &Scopes<'_, 'v>, text: &str, node: Node<'v>, comparison: &Comparison) -> Use {
+fn use_of<'v>(scopes: &Scopes<'_, 'v>, text: &str, node: Node<'v>, comparison: &Comparison<'v>) -> Use {
     if node.parent().is_some_and(|parent| parent.is("ReturnStatement")) {
         return Use::Keeps;
     }
@@ -93,7 +113,7 @@ fn use_of<'v>(scopes: &Scopes<'_, 'v>, text: &str, node: Node<'v>, comparison: &
     if is_assignment_target(member) { Use::Other } else { Use::Keeps }
 }
 
-fn is_collected_by_key<'v>(scopes: &Scopes<'_, 'v>, text: &str, collected: &Collected<'v>, call: Node<'v>, comparison: &Comparison) -> bool {
+fn is_collected_by_key<'v>(scopes: &Scopes<'_, 'v>, text: &str, collected: &Collected<'v>, call: Node<'v>, comparison: &Comparison<'v>) -> bool {
     let repeating = call.ancestors().filter(|node| repeats(*node) && !node.contains(collected.boundary)).last();
     let Some(repeating) = repeating else { return false };
     let names: Vec<Node> = scopes.defs(collected.symbol).iter().map(|definition| definition.name).collect();

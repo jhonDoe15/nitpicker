@@ -1,11 +1,13 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { SourceCode } from '../../../typed/node-views.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
-import { memberName, unwrapped } from '../repeated-runs.mts';
+import { constDeclarator, memberName, unwrapped } from '../repeated-runs.mts';
 import { sourceOf } from '../receivers/sources.mts';
+import { movesMeanwhile } from '../scans/moving.mts';
 import { isRepeated } from '../scans/repetition.mts';
 import {
   comparisonIn,
+  isConstantValue,
   itemNamed,
   itemOf,
   sidesComparison,
@@ -111,10 +113,7 @@ function matched({ item, body, skip }: Inner): Comparison | undefined {
     return undefined;
   }
   const test = unwrapped(first.test);
-  if (
-    test.type === AST_NODE_TYPES.BinaryExpression &&
-    (test.operator === '!==' || test.operator === '!=')
-  ) {
+  if (test.type === AST_NODE_TYPES.BinaryExpression && test.operator === '!==') {
     return skips(first.consequent, skip) ? sidesComparison(item, test.left, test.right) : undefined;
   }
   return statements.length === 1 ? comparisonIn(item, test) : undefined;
@@ -130,14 +129,33 @@ function innerOf(sourceCode: SourceCode, node: TSESTree.Node): Inner | undefined
   return node.type === AST_NODE_TYPES.CallExpression ? eachInner(node) : undefined;
 }
 
+function isFileConstant(sourceCode: SourceCode, node: TSESTree.Node): boolean {
+  const value = unwrapped(node);
+  const held =
+    value.type === AST_NODE_TYPES.Identifier ? constDeclarator(sourceCode, value) : undefined;
+  return (
+    held?.parent.parent.type === AST_NODE_TYPES.Program &&
+    held.init !== null &&
+    isConstantValue(held.init)
+  );
+}
+
 export function nestedLookup(sourceCode: SourceCode, node: TSESTree.Node): Finding | undefined {
   const inner = innerOf(sourceCode, node);
   const comparison = inner && matched(inner);
   if (inner === undefined || comparison === undefined) {
     return undefined;
   }
-  const source = sourceOf(sourceCode, unwrapped(inner.list));
-  return source && isRepeated(sourceCode, node, source.boundary)
+  const list = unwrapped(inner.list);
+  const source = sourceOf(sourceCode, list);
+  return source &&
+    isRepeated(sourceCode, node, source.boundary) &&
+    !comparison.compared.every((value) => isFileConstant(sourceCode, value)) &&
+    !movesMeanwhile(
+      sourceCode,
+      { node, boundary: source.boundary, list, method: 'for' },
+      comparison,
+    )
     ? {
         node,
         messageId: 'nestedLookup',

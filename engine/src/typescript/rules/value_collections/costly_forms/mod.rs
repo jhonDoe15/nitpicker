@@ -2,7 +2,7 @@
 //! filter or membership scan in a loop, and a sort to take one end. Of the suggestions only `useSet` is offered without
 //! type information, so only it is ported.
 mod array_membership;
-pub(super) mod lookup;
+pub(crate) mod lookup;
 mod matches;
 pub(super) mod runs;
 pub(crate) mod scans;
@@ -23,7 +23,7 @@ fn array_as_set(name: &str, method: &str) -> String {
 
 fn group_in_loop(name: &str, key: &str) -> String {
     format!(
-        "`{name}.filter` compares `{key}` against every item, once per iteration, item or event. Group the items by `{key}` once, outside the loop (`Map.groupBy({name}, (item) => item.{key})`), and use `get` with `?? []`. {EXCEPTION}"
+        "`{name}.filter` compares `{key}` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. {EXCEPTION}"
     )
 }
 

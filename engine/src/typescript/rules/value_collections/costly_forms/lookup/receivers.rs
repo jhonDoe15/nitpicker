@@ -1,7 +1,7 @@
 //! `sources.mts`: where a searched list comes from, when nothing changes it.
 use super::super::matches::lodash::reads_as_lodash_list;
 use super::super::runs::{eslint_references, method_call_on};
-use super::super::scans::fixed::is_short_list;
+use super::written::is_short_list;
 use super::field::{field_source, this_field};
 use super::read_only::{is_assignment_target, is_hook_dependency, is_read_only_use};
 use crate::typescript::rules::repeated_runs::{member_name, outer_of, unwrapped};
@@ -94,7 +94,60 @@ fn writes_below(node: Node) -> bool {
     writes_below(member)
 }
 
+/// How far the reference follows the path: the node reached, and the names left.
+fn stepped<'v, 'p>(reference: Node<'v>, path: &'p [String]) -> (Node<'v>, &'p [String]) {
+    let mut node = reference;
+    for (at, name) in path.iter().enumerate() {
+        match step_above(node) {
+            Some((member, step)) if step.as_ref() == Some(name) => node = member,
+            _ => return (node, &path[at..]),
+        }
+    }
+    (node, &[])
+}
+
+/// The other name the value goes by, from a destructuring or a shallow copy.
+fn alias_of<'v, 'p>(reference: Node<'v>, path: &'p [String]) -> Option<(Node<'v>, &'p [String])> {
+    let outer = outer_of(reference);
+    let parent = outer.parent()?;
+    if parent.is("VariableDeclarator") && parent.node("init") == Some(outer) {
+        let pattern = parent.node("id").filter(|id| id.is("ObjectPattern"))?;
+        let (name, rest) = path.split_first()?;
+        let property = pattern.nodes("properties").into_iter().find(|property| {
+            property.is("Property")
+                && property.node("key").is_some_and(|key| key.is("Identifier") && key.name().as_deref() == Some(name.as_str()))
+        })?;
+        return Some((property.node("value")?, rest));
+    }
+    let holder = parent.is("SpreadElement").then(|| parent.parent()).flatten().filter(|holder| holder.is("ObjectExpression"))?;
+    let declarator = holder.parent().filter(|declarator| declarator.is("VariableDeclarator"))?;
+    Some((declarator.node("id")?, path))
+}
+
 fn changes_path<'v>(scopes: &Scopes<'_, 'v>, reference: Node<'v>, path: &[String]) -> bool {
+    let mut queue = vec![(reference, path)];
+    let mut next = 0;
+    while next < queue.len() {
+        let (held, rest) = queue[next];
+        next += 1;
+        if changes_through(scopes, held, rest) {
+            return true;
+        }
+        let (node, left) = stepped(held, rest);
+        let Some((alias, left)) = alias_of(node, left).filter(|(alias, _)| alias.is("Identifier")) else { continue };
+        let Some(symbol) = variable_of(scopes, alias) else { continue };
+        let names: Vec<Node> = scopes.defs(symbol).iter().map(|definition| definition.name).collect();
+        queue.extend(
+            eslint_references(scopes, symbol)
+                .into_iter()
+                .filter(|reference| !reference.write && !names.contains(&reference.identifier))
+                .map(|reference| (reference.identifier, left)),
+        );
+    }
+    false
+}
+
+fn changes_through<'v>(scopes: &Scopes<'_, 'v>, reference: Node<'v>, path: &[String]) -> bool {
     if path.is_empty() && reads_as_lodash_list(scopes, reference) {
         return false;
     }

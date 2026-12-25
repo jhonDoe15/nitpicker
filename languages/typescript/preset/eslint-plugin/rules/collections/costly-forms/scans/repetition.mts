@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { ancestorsOf, contains, type Ranged, type SourceCode } from '../../../typed/node-views.mts';
+import { isFunction } from '../../../typed/syntax-views.mts';
 import { LOOPS, repeatedRole, repeats, someNode } from '../repeated-runs.mts';
 import { onlyFixedRepeats } from './fixed-repeats.mts';
 
@@ -54,11 +55,14 @@ function runsOnce(node: TSESTree.Node, boundary: Ranged): boolean {
   const repeating = ancestors.filter(
     (ancestor) => !contains(ancestor, boundary) && repeats(ancestor),
   );
-  const outermost = repeating.at(-1);
-  if (outermost === undefined) {
+  const [nearest] = repeating;
+  if (nearest === undefined) {
     return false;
   }
-  const between = ancestors.slice(0, ancestors.indexOf(outermost));
+  const between = ancestors.slice(0, ancestors.indexOf(nearest));
+  if (between.some((ancestor) => isFunction(ancestor))) {
+    return false;
+  }
   return between.some((ancestor) => {
     const exit = exitOf(ancestor);
     return exit !== undefined && leavesEveryRepeat(exit, { repeating, between });

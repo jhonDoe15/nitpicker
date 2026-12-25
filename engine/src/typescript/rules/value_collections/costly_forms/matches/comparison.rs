@@ -3,6 +3,19 @@ use super::super::runs::{equality_sides, references_name, returned_expression};
 use crate::typescript::rules::repeated_runs::{is_function, member_name, unwrapped};
 use crate::typescript::rules::support::view::Node;
 
+const FLAGS: &[&str] = &["active", "checked", "deleted", "disabled", "done", "enabled", "ok", "selected", "visible"];
+
+fn is_flag(name: &str) -> bool {
+    let named = |prefix: &str| name.strip_prefix(prefix).is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()));
+    FLAGS.contains(&name) || named("is") || named("has")
+}
+
+fn compares_flags(key: &str, other: Node) -> bool {
+    let value = unwrapped(other);
+    let name = value.is("MemberExpression").then(|| member_name(value)).flatten();
+    is_flag(key.rsplit('.').next().unwrap_or(key)) && name.is_some_and(|name| is_flag(&name))
+}
+
 const KEY_STEPS: &[&str] = &["getTime", "toISOString", "toLowerCase", "toString", "toUpperCase", "trim", "valueOf"];
 
 pub struct Comparison<'v> {
@@ -123,7 +136,7 @@ fn conjuncts<'v>(node: Node<'v>, found: &mut Vec<Node<'v>>) {
 pub fn match_sides<'v>(item: &Item, left: Node<'v>, right: Node<'v>) -> Option<(String, Node<'v>)> {
     let candidates = [(item.key_of(left), right), (item.key_of(right), left)];
     let (key, other) = candidates.into_iter().find(|(key, side)| key.is_some() && !item.is_used_by(*side))?;
-    if is_constant_value(other) { None } else { key.map(|key| (key, other)) }
+    if is_constant_value(other) || key.as_deref().is_some_and(|key| compares_flags(key, other)) { None } else { key.map(|key| (key, other)) }
 }
 
 pub fn comparison_in<'v>(item: &Item, expression: Node<'v>) -> Option<Comparison<'v>> {

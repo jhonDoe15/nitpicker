@@ -1,11 +1,12 @@
 //! `nested-lookup.mts`: a loop in a loop that only looks for the items that match.
 use super::super::lookup::receivers::source_of;
 use super::super::runs::number_value;
+use super::super::scans::moving::{moves_meanwhile, Search};
 use super::super::scans::repetition::is_repeated;
-use super::comparison::{comparison_in, item_of, match_sides, Comparison, Item};
+use super::comparison::{comparison_in, is_constant_value, item_of, match_sides, Comparison, Item};
 use crate::typescript::rules::repeated_runs::{is_function, member_name, unwrapped};
-use crate::typescript::rules::repeated_work::text_of;
-use crate::typescript::rules::support::scope::Scopes;
+use crate::typescript::rules::repeated_work::{first_def, text_of};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 struct Inner<'v, 't> {
@@ -78,7 +79,7 @@ fn matched<'v>(inner: &Inner<'v, '_>) -> Option<Comparison<'v>> {
         return None;
     }
     let test = unwrapped(first.node("test")?);
-    if test.is("BinaryExpression") && matches!(test.text("operator").as_deref(), Some("!==" | "!=")) {
+    if test.is("BinaryExpression") && test.text("operator").as_deref() == Some("!==") {
         if !skips(first.node("consequent")?, inner.skip) {
             return None;
         }
@@ -91,6 +92,18 @@ fn matched<'v>(inner: &Inner<'v, '_>) -> Option<Comparison<'v>> {
     comparison_in(&inner.item, test)
 }
 
+fn is_file_constant<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
+    let value = unwrapped(node);
+    let definition = value.is("Identifier").then(|| first_def(scopes, value)).flatten();
+    let Some(declarator) = definition.filter(|definition| definition.kind == DefKind::Variable).map(|definition| definition.node) else {
+        return false;
+    };
+    let Some(declaration) = declarator.parent() else { return false };
+    declaration.text("kind").as_deref() == Some("const")
+        && declaration.parent().is_some_and(|program| program.is("Program"))
+        && declarator.node("init").is_some_and(is_constant_value)
+}
+
 /// The inner list's name and the key, when an inner loop only looks for matching items.
 pub fn nested_lookup<'v>(scopes: &Scopes<'_, 'v>, text: &str, node: Node<'v>) -> Option<(String, String)> {
     let inner = match node.kind() {
@@ -100,6 +113,10 @@ pub fn nested_lookup<'v>(scopes: &Scopes<'_, 'v>, text: &str, node: Node<'v>) ->
         _ => None,
     }?;
     let comparison = matched(&inner)?;
-    let source = source_of(scopes, text, unwrapped(inner.list))?;
-    is_repeated(scopes, node, source.boundary).then(|| (source.name, comparison.keys.join(" and ")))
+    let list = unwrapped(inner.list);
+    let source = source_of(scopes, text, list)?;
+    let found = is_repeated(scopes, node, source.boundary)
+        && !comparison.compared.iter().all(|value| is_file_constant(scopes, *value))
+        && !moves_meanwhile(scopes, &Search { node, boundary: source.boundary, list, method: "for" }, &comparison);
+    found.then(|| (source.name, comparison.keys.join(" and ")))
 }

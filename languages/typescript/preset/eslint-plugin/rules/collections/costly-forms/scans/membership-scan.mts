@@ -9,7 +9,7 @@ import { isFunction } from '../../../typed/syntax-views.mts';
 import { sourceOf, unchangedBoundary, type Source } from '../receivers/sources.mts';
 import { isDedupeComparison } from '../receivers/read-only-uses.mts';
 import { memberName, repeats, returnedExpression, someNode, unwrapped } from '../repeated-runs.mts';
-import { isShortList } from '../receivers/uses.mts';
+import { isShortList } from '../receivers/written/short-lists.mts';
 import { readsElement } from './fixed-repeats.mts';
 import { isRepeated } from './repetition.mts';
 
