@@ -41,6 +41,11 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'The work grows with the square of the length, so one long message blocks the event loop for seconds.',
     'Search only the new chunk for the end of the message, keep the parts in a list and join them once.',
   ],
+  'unchanged-search-in-loop': [
+    'A function that searches a graph or tree, such as everything below a folder, called on every turn of a loop with inputs that the loop never changes.',
+    'Every turn walks the same graph to the same answer, so the time grows with the size of the graph times the length of the loop.',
+    'Call the search once before the loop, keep its answer in a variable and read that in the loop.',
+  ],
   'overwritten-optional-spread': [
     'Two optional spreads in one object that set the same key to two halves of one condition, such as `...(from && { at: { gte: from } })` before `...(to && { at: { lte: to } })`.',
     'An object holds one value for each key, so when both are given the second replaces the first without an error, and the query answers with more than was asked for.',
@@ -55,6 +60,16 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'class-validator rules on a class that a NestJS handler takes, which never run: the field that holds the class has no `@ValidateNested` or no `@Type`, the handler takes a list of the class or a type such as `Partial<Item>` that the compiled code does not keep, or no `ValidationPipe` reaches the handler or the message. A websocket handler is reported only below NestJS 12.',
     'The decorators read as if the input were checked, while a request with wrong values in it reaches the service.',
     'Write `@ValidateNested()` and `@Type(() => Item)` on the field, read a list with `new ParseArrayPipe({ items: Item })`, and register the pipe with `app.useGlobalPipes(new ValidationPipe())`.',
+  ],
+  'unrounded-cents': [
+    'A price multiplied by 100 and cut off with `Math.floor`, `parseInt` or `| 0`, or sent, stored or compared as cents without `Math.round`.',
+    '`19.99 * 100` is `1998.9999999999998`, so the customer pays a cent less, the payment service refuses the request, or a paid order looks unpaid, for some prices only.',
+    'Round the product: `Math.round(price * 100)`, or keep prices in whole cents or a decimal type.',
+  ],
+  'ignored-falsy-value': [
+    'A `0`, `false` or empty text from a caller that `if (body.stock)`, `body.price || row.price` or `body.active || true` treats as not given.',
+    'The request succeeds and the old value or a default stays, so an item cannot be sold out, a flag cannot be switched off and a note cannot be cleared.',
+    'Test whether the value was given, `body.stock !== undefined`, or use `??` in place of `||`.',
   ],
   'library-copy': [
     'A small function written by hand, such as one that escapes text for a regular expression, splits a list into chunks or tests for blank text, that gives the same results as a function of a library the package already imports.',
@@ -172,7 +187,7 @@ export const QUALITY_NOTES: Readonly<Record<string, RuleNote>> = {
     'Add a case for the new member, also when it does what the default does, and let the default throw or call an exhaustiveness helper.',
   ],
   'pass-through-module': [
-    'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, while other production code already calls those functions of the collaborator directly. Left alone: a type with a supertype or a subtype, an annotation or decorator, `@deprecated`, state, static members, wiring or private members of its own, a different generic signature, a module nothing imports, and a layer between a web controller and a repository.',
+    'A class or module whose 3 or more public functions each pass their parameters unchanged to one and the same project collaborator and return the result, while other production code already calls those functions of the collaborator directly. In Java, protected and package-private methods count too. Left alone: a public Java class in front of package-private code, a type with a supertype or a subtype, an annotation or decorator, `@deprecated`, state, static members, wiring or private members of its own, a different generic signature, a module nothing imports, and a layer between a web controller and a repository.',
     'A layer that adds nothing has to be read, followed and changed with what it wraps.',
     'Call the collaborator directly, or give the layer something to own.',
   ],

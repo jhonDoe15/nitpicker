@@ -1,0 +1,1 @@
+const next = (o: Opts, get: boolean) => ({ ...o, redirect: 'manual', ...(get ? { method: 'GET' } : {}) }); export async function go(u: string, o: Opts) { let opts = o; for (;;) { const r = await fetch(u, opts); if (r.ok) return r; opts = next(opts, r.status === 303); } }

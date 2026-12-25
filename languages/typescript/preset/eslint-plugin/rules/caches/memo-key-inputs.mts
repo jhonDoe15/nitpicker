@@ -164,23 +164,26 @@ function returnsCached(
   function isReader(node: TSESTree.Node): boolean {
     return node.type === AST_NODE_TYPES.CallExpression && readers.includes(node);
   }
-  const returned = [...depthFirst<TSESTree.Node>(fn.body, nodeChildren)].filter(
-    (node) => node.type === AST_NODE_TYPES.ReturnStatement && node.argument !== null,
-  );
-  return returned.some((statement) =>
-    [...depthFirst<TSESTree.Node>(statement, nodeChildren)].some((node) => {
-      if (isReader(node)) {
-        return true;
-      }
-      const variable =
-        node.type === AST_NODE_TYPES.Identifier ? variableOf(sourceCode, node) : undefined;
-      return variable?.references.some(
+  function readsCache(node: TSESTree.Node): boolean {
+    if (isReader(node)) {
+      return true;
+    }
+    const variable =
+      node.type === AST_NODE_TYPES.Identifier ? variableOf(sourceCode, node) : undefined;
+    return (
+      variable?.references.some(
         (reference) =>
           reference.writeExpr !== null &&
           reference.writeExpr !== undefined &&
           [...depthFirst<TSESTree.Node>(reference.writeExpr, nodeChildren)].some(isReader),
-      );
-    }),
+      ) === true
+    );
+  }
+  const returned = [...depthFirst<TSESTree.Node>(fn.body, nodeChildren)].filter(
+    (node) => node.type === AST_NODE_TYPES.ReturnStatement && node.argument !== null,
+  );
+  return returned.some((statement) =>
+    [...depthFirst<TSESTree.Node>(statement, nodeChildren)].some(readsCache),
   );
 }
 

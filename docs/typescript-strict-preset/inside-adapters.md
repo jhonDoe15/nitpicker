@@ -26,16 +26,29 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
     not `dialog`), `logger[level]?.()`, `debug.warn`, a function made by the `debug` package or
     `process.stderr.write`.
 
+  A `catch` that is empty, or only logs, also passes when the statement right after the `try` in the same
+  block is a failure answer: a `throw`, `Promise.reject(...)` or `reject(...)`, `process.exit` with a code
+  other than 0, a status of 400 or more, or a returned failure call, constant, `...Error` or
+  `{ ok: false }`. A default, `null`, a success, or a failure that comes later or under an `if` does not count.
+
   A `catch` passes when the value is returned, stored or sent on, or when its body (nested functions and
   classes aside) does one of these:
   - throws, or returns a failure result: an object with a value or `ok: false`, a `new` value other than
-    an empty collection, or a call named `err`, `error`, `fail*`, `failure`, `left` or `reject*`;
+    an empty collection, a constant, enum member or text that says failure (`EXIT_FAILURE`, `ExitCode.Failure`, `'failed'`; not a name with `default`, `fallback`, `max`, `limit` or `ignore`), or a call named `err`, `error`, `fail*`, `failure`, `left` or `reject*`;
   - records the failure by assigning or updating a variable or member declared outside the `catch`,
     passes a `new <Something>Error(...)` on, or answers with an error response (`.status(`,
     `.sendStatus(`, `process.exit(`, `reject(` and the like) or with UI failure state;
-  - recovers with another call: a returned call (`return fromCache(id)`), or a statement call with no
-    receiver or on `this` (`restart()`). Default factories (`defaultText()`, `emptyPage()`,
+  - recovers with another call: a returned call (`return fromCache(id)`), a call awaited into a local
+    that is then returned, or a statement call with no receiver or on `this` (`restart()`). A `get...`
+    call counts when it is awaited or returned, unless it only reads a field or a constant (a helper
+    of the same file that does, or a plain `config.getFallback()`). Default factories (`defaultText()`, `emptyPage()`,
     `Promise.resolve(null)`), formatters, setters and helpers that only log or count don't count;
+  - ends another object's connection or request (`abort`, `destroy`, `terminate`, `close` with
+    arguments, but not on `fs` or a type such as `IO`, which close their argument), or calls what always
+    throws (`assertNever(...)`; not `signal.throwIfAborted()`, which may do nothing);
+  - sits in a retry loop: the last statement of the `try` flips the flag the loop waits for, and the
+    catch neither breaks nor returns, and the
+    flag is the whole loop condition or is read after the loop, so giving up shows;
   - keeps the failure: `push`, `add` or `set` on a collection named for failures (`failed`, `rejected`,
     `errors`, `invalid`, `skipped`) or of an object that says so (`{ id, ok: false }`);
   - tells a listener: a call named `on...Error`, `on...Failure`, `handle...Error` or the like.
@@ -47,7 +60,7 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   read is slop. A deliberately dropped error needs an exception in the config file.
 
 - `nitpicker/no-log-and-rethrow`: a `catch` must not log the failure at `warn`, `error` or `fatal` level
-  (`console.warn|error`, or `.warn|error|fatal(...)` on a logger receiver whose last name contains `log`, awaited or not) and then throw it in a later
+  (`console.warn|error`, or `.warn|error|fatal(...)` on a logger receiver whose last name is `debug` or has `log` as a word (not `dialog` or `catalog`), awaited or not) and then throw it in a later
   statement of the same block. The log must mention the caught value (the value, a member of it, a template
   or an object property holding it), and the throw must be the value itself or a call or `new` that takes it
   as an argument or as `{ cause: error }`. A throw under an `if`, a loop or a nested function is not matched,
@@ -153,9 +166,13 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   no `orderBy`. A Mongoose `Model.find()` (on a model the file makes with `mongoose.model`) with
   `skip` and no `sort` counts too, and options kept in a `const` are read. The order is
   not asked for when it cannot change the result: `limit(1)` (or `LIMIT 1`) on a query that selects
-  only a constant or a count, or that asks for one row by its `id` or by a unique key of a Drizzle
-  table; rows that are only counted or
-  tested for presence (`rows.length`, `if (row)`); and a batch of ids that the same function
+  only a constant or a count; a query that asks for one row by its `id` or by a unique key of a
+  Drizzle table, with any limit and no offset; rows that are only counted or
+  tested for presence (`rows.length`, `if (row)`, or `select({ n: count() }).from(...)` around the
+  page); rows that are used only after a check that fewer came back than the limit asks for, so
+  that they are all there are (`limit(2)` and `rows.length === 1 ? rows[0] : null`, or `limit(MAX + 1)`
+  and `if (rows.length > MAX) throw ...`;
+  not with `selectDistinctOn`, `distinctOn` or Prisma's `distinct`, which keep one row of each group); and a batch of ids that the same function
   uses up, so that the query no longer finds it: it deletes those rows, or updates a column that
   the filter of the query reads. A single row (`limit(1)`) counts as such a batch only inside a
   `while`, `do` or `for` loop, because elsewhere the other matching rows are never reached. The
@@ -163,9 +180,18 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   `.primaryKey()` and `.unique()` on a column, and `primaryKey(...)`, `unique()` and `uniqueIndex()`
   over several. The filter has to compare every column of one key with a value. An index with
   `.where(...)` counts only when the filter repeats that condition (`isNull`, `isNotNull`, `eq` or
-  `inArray` with constants, or the same as SQL text), and each joined table has to give one row too.
+  `inArray` with constants, or the same as SQL text), or when it rules out what the index leaves out
+  (`ne`, `notInArray`, `<>`, `not in`), and each joined table has to give one row too. `isNull` fixes a column only for a key with
+  `nullsNotDistinct()`. A table can be read from an object that lists tables (`schema.users`). A filter that a
+  function builds is read when returning it is all the function does; it can be in another file, and
+  what the call passes to it counts as if it was written there. A value that a function builds is read
+  in the same way. A method is not followed.
+  When the filter has a condition (`a ? b : c`, `a && b`), each way it can go has to give one row.
+  Rows grouped by columns that the filter fixes are one row too.
   `id` counts as a key unless the declaration states another primary key.
-  The unique columns of a Prisma schema or a TypeORM entity are not read. A chain
+  In Prisma, a list of a relation
+  with `take: 1` has one row when its `where` and the parent row fix a unique key; the keys come from
+  the schema in a folder above the file. The unique columns of a TypeORM entity are not read. A chain
   that goes through `$call`, `$if`, `modify` or `$dynamic`, or a builder passed to another
   function, is not checked. Order on a unique key, or add a tie-breaker after a non-unique
   one; a nested list that is a set takes an exception. Same rule as Java and Kotlin

@@ -161,7 +161,7 @@ export function unusedKeys(
   read: readonly ReadProject[],
   resolve: Resolve,
   unused: (usages: Usages) => string[],
-): { readonly keys: string[]; readonly applications: ReadonlySet<string> } {
+): { readonly keys: string[]; readonly usages: Usages } {
   const usages = mainUsages(read, resolve);
   const keys = unused(usages);
   const { metas } =
@@ -169,10 +169,10 @@ export function unusedKeys(
       ? { metas: new Map() }
       : classpathAnnotations(read.flatMap(({ classpath }) => classpath));
   if (metas.size === 0) {
-    return { keys, applications: usages.applications };
+    return { keys, usages };
   }
   const wider = mainUsages(read, resolve, metas);
-  return { keys: unused(wider), applications: wider.applications };
+  return { keys: unused(wider), usages: wider };
 }
 
 function candidates(projectRoot: string, read: readonly ReadProject[]): Candidate[] {
@@ -181,7 +181,10 @@ function candidates(projectRoot: string, read: readonly ReadProject[]): Candidat
   function unused(usages: Usages): string[] {
     return [...tested].filter((key) => !(usages.production.has(key) || usages.wired.has(key)));
   }
-  const { keys, applications } = unusedKeys(read, resolve, unused);
+  const {
+    keys,
+    usages: { applications },
+  } = unusedKeys(read, resolve, unused);
   const involved = new Set(keys.map((key) => key.split('\0')[0]));
   const byQualifier = new Map(
     read

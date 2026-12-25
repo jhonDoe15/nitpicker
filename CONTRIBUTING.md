@@ -1,6 +1,44 @@
 # Contributing
 
-Before adding, loosening or removing a rule, read [docs/mindset.md](docs/mindset.md).
+Thank you for wanting to help! You don't need to write code: if nitpicker complained about code that is
+correct, telling us is one of the most useful things you can do. If you do want to change something, open an
+issue first, so we can agree on the idea before you spend time on it.
+
+## Report a problem
+
+[Open an issue](https://github.com/jhonDoe15/nitpicker/issues/new) with:
+
+- the shortest piece of code that shows the problem, without anything private from your work;
+- the message nitpicker printed, or the one you expected;
+- your nitpicker version and the language.
+
+A mistake that nitpicker missed is worth reporting too.
+
+## Make your first change
+
+You need [Node.js](https://nodejs.org) 22.19 or newer, and Git.
+
+1. Fork the repository, and untick "Copy the `main` branch only" when GitHub asks. Clone your fork, and start a
+   branch from `integration`, which holds the newest work.
+2. Install what the project needs, and check that a small test passes:
+
+   ```sh
+   npm ci
+   npx vitest run --config vitest.config.mts scripts/docs-examples
+   ```
+
+3. Make your change, and run the tests that belong to it in the same way. For documentation, put `docs` at the
+   end of the command instead of `scripts/docs-examples`. For code, build the engine first, as
+   [Running the checks](#running-the-checks) shows, because many tests need it.
+4. Commit with your [GitHub noreply address](https://github.com/settings/emails), so your own address stays
+   private.
+5. Open a pull request, and change its base branch from `main` to `integration`. Name the issue it fixes, such
+   as `Fixes #123`, and say how you checked it.
+
+Fixing a sentence in the documentation is a good way to start, and needs nothing more than this. If you
+want to add, loosen or remove a rule, read [how we choose the rules](docs/mindset.md) first.
+
+The rest of this page is for looking things up. You don't have to read it all before you start.
 
 ## Repository layout
 
@@ -259,7 +297,15 @@ requests start fewer CI runs, and every change still passes the same checks.
   runs `scripts/release/fixed-on-integration/cli.mts` on every push. On
   `integration` it gives each open issue that a merged pull request names with a closing keyword
   the `status: fixed-on-integration` label and a ``Fixed on `integration` by #<PR>.`` comment. On
-  `main` it closes the labelled issues whose fixing pull requests are now on `main`. Without
+  `main` it closes the labelled issues whose fixing pull requests are now on `main`: their merge
+  commit is there, or, where the history was rewritten, a merge of their branch or a commit with
+  their title and number. A run writes at most 400 times, a second apart, and stops at a rate
+  limit; the next run does the rest, so on `main` the workflow also runs every hour. What `label`
+  leaves open waits for the next push to `integration`. An issue stays open while a pull request
+  that is not on `main` yet also names it. It reads
+  commits from the clone and everything else from GitHub in whole lists. Only a pull request that
+  the clone can't answer (not a merge commit of its head, or a commit no longer in the history)
+  costs a call of its own. A run by hand needs a full clone and an up-to-date `origin/main`. Without
   `--apply` the script only prints what it would do. Name every issue a fix covers with its own
   keyword, and label by hand any that a merged pull request fixed without naming. Batches and picks
   skip labelled issues.

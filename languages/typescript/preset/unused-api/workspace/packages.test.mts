@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   nestedCheckout,
   useGitCheckouts,
@@ -95,5 +95,23 @@ describe('workspace discovery', () => {
     ).toEqual(['bare false', 'hidden false', 'lib true', 'root false']);
     expect(info.packageOf(path.join(project, 'pkg/lib/src/a.ts'))?.name).toBe('lib');
     expect(info.packageOf(path.join(project, 'other/a.ts'))?.name).toBe('root');
+  });
+});
+
+describe('the excluded globs of workspace discovery', () => {
+  it('compiles a glob only for a directory that has its plain text', () => {
+    const project = write({
+      'package.json': '{"name":"root","workspaces":["libs/**"]}',
+      'libs/a/package.json': '{"name":"a"}',
+      'libs/vendor/b/package.json': '{"name":"b"}',
+    });
+    const compiled = vi.spyOn(path.posix, 'matchesGlob');
+
+    const found = loadPackages(project, { excludedGlobs: ['**/vendor/**'] }).packages;
+
+    expect(found.map(({ name }) => name).toSorted()).toEqual(['a', 'root']);
+    const asked = compiled.mock.calls.filter(([, glob]) => glob === '**/vendor/**');
+    expect([...new Set(asked.map(([value]) => value))]).toEqual(['libs/vendor/x']);
+    compiled.mockRestore();
   });
 });

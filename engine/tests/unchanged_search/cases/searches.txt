@@ -1,0 +1,195 @@
+=== a_list_of_places_still_to_visit
+--- use.ts
+import { below, type Graph } from './graph';
+export const hidden = (graph: Graph, root: string) =>
+  graph.items.filter((item) => !«below(graph, root).has(item.id)); //~ below
+=== a_set_or_list_that_grows_while_it_is_walked
+--- use.ts
+import type { Graph, Item } from './graph';
+function reached(graph: Graph, start: string) {
+  const found = new Set([start]);
+  for (const id of found) {
+    for (const edge of graph.edges) if (edge.from === id) found.add(edge.to);
+  }
+  return found;
+}
+function subtree(root: Item) {
+  const all = [root];
+  for (let at = 0; at < all.length; at++) all.push(...all[at].children);
+  return all;
+}
+export function marked(graph: Graph, root: Item) {
+  const ids: string[] = [];
+  for (const item of graph.items) {
+    if («reached(graph, root.id).has(item.id)) ids.push(item.id); //~ reached
+    if («subtree(root).includes(item)) ids.push(item.title); //~ subtree
+  }
+  return ids;
+}
+=== a_search_that_calls_itself_for_each_neighbour
+--- use.ts
+function reaches(links: Map<string, string[]>, from: string, to: string, seen: Set<string>): boolean {
+  if (from === to) return true;
+  seen.add(from);
+  return (links.get(from) ?? []).some((next) => !seen.has(next) && reaches(links, next, to, seen));
+}
+export function open(links: Map<string, string[]>, ids: string[], first: string, last: string) {
+  return ids.filter((id) => id !== first && «reaches(links, first, last, new Set())); //~ reaches
+}
+=== a_walk_that_calls_itself_for_each_child
+--- use.ts
+import type { Item } from './graph';
+const depthOf = (item: Item): number => 1 + Math.max(0, ...item.children.map(depthOf));
+function count(item: Item): number {
+  let total = 1;
+  for (const child of item.children) total += count(child);
+  return total;
+}
+export const rows = (root: Item, items: Item[]) =>
+  items.map((item) => ({
+    id: item.id,
+    depth: «depthOf(root), //~ depthOf
+    share: count(item) / «count(root), //~ count
+  }));
+=== an_inner_function_that_calls_itself
+--- use.ts
+import type { Item } from './graph';
+function idsBelow(root: Item): string[] {
+  const ids: string[] = [];
+  const visit = (item: Item) => {
+    ids.push(item.id);
+    item.children.forEach(visit);
+  };
+  visit(root);
+  return ids;
+}
+export const outside = (root: Item, items: Item[]) =>
+  items.filter((item) => !«idsBelow(root).includes(item.id)); //~ idsBelow
+=== two_functions_that_call_each_other
+--- use.ts
+import type { Item } from './graph';
+const leaves = (item: Item): number => (item.children.length === 0 ? 1 : leavesOf(item.children));
+const leavesOf = (items: Item[]): number => items.reduce((sum, item) => sum + leaves(item), 0);
+export function shares(root: Item, sizes: number[]) {
+  const shares: number[] = [];
+  for (const size of sizes) shares.push(size / «leaves(root)); //~ leaves
+  return shares;
+}
+=== a_climb_that_searches_a_list_for_each_parent
+--- use.ts
+import type { Item } from './graph';
+function pathOf(items: Item[], start: Item) {
+  const path = [start.id];
+  let current: Item | undefined = start;
+  while (current?.parentId) {
+    const wanted: string = current.parentId;
+    current = items.find((item) => item.id === wanted);
+    if (current) path.push(current.id);
+  }
+  return path;
+}
+export const isOpen = (items: Item[], selected: Item) =>
+  items.map((item) => «pathOf(items, selected).includes(item.id)); //~ pathOf
+=== a_climb_through_a_map_costs_only_the_depth
+--- use.ts
+import type { Item } from './graph';
+function depthOf(byId: Map<string, Item>, start: Item) {
+  let depth = 0;
+  for (let at = byId.get(start.parentId ?? ''); at; at = byId.get(at.parentId ?? '')) depth++;
+  return depth;
+}
+const rootOf = (byId: Map<string, Item>, item: Item): Item => {
+  const parent = byId.get(item.parentId ?? '');
+  return parent ? rootOf(byId, parent) : item;
+};
+export const rows = (byId: Map<string, Item>, items: Item[], selected: Item) =>
+  items.filter((item) => item.id !== rootOf(byId, selected).id && item.children.length > depthOf(byId, selected));
+=== the_search_is_in_a_function_that_the_loop_calls
+--- counts.ts
+import { below, type Graph } from './graph';
+export const sizeBelow = (graph: Graph, root: string) => below(graph, root).size;
+--- use.ts
+import type { Graph } from './graph';
+import { sizeBelow } from './counts';
+export const share = (graph: Graph, root: string) =>
+  graph.items.map((item) => item.children.length / «sizeBelow(graph, root)); //~ sizeBelow
+=== one_pass_over_a_list_is_no_search_of_a_graph
+--- use.ts
+import type { Graph } from './graph';
+const longest = (graph: Graph) => graph.items.reduce((most, item) => Math.max(most, item.title.length), 0);
+const direct = (graph: Graph, id: string) => graph.edges.filter((edge) => edge.from === id);
+export const rows = (graph: Graph, root: string) =>
+  graph.items.map((item) => item.title.padEnd(longest(graph)) + direct(graph, root).length);
+=== a_pass_inside_a_pass_is_no_search_of_a_graph
+--- use.ts
+import type { Graph } from './graph';
+const joined = (graph: Graph) =>
+  graph.edges.filter((edge) => graph.items.some((item) => item.id === edge.to)).length;
+export const rows = (graph: Graph) => graph.items.map((item) => item.children.length / joined(graph));
+=== a_list_that_is_only_emptied_is_one_pass
+--- use.ts
+function total(sizes: number[]) {
+  const left = [...sizes];
+  let sum = 0;
+  while (left.length > 0) sum += left.pop() ?? 0;
+  return sum;
+}
+export const shares = (sizes: number[]) => sizes.map((size) => size / total(sizes));
+=== a_walk_over_any_value_may_be_over_a_few_settings
+--- use.ts
+import type { Item } from './graph';
+const textOf = (value: unknown): string =>
+  value !== null && typeof value === 'object' ? Object.values(value).map(textOf).join(',') : String(value);
+export const keys = (items: Item[], options: Record<string, unknown>) =>
+  items.map((item) => item.id + textOf(options));
+=== a_function_that_calls_itself_with_a_number_walks_nothing
+--- use.ts
+const power = (base: number, times: number): number => (times === 0 ? 1 : base * power(base, times - 1));
+export const scaled = (sizes: number[], digits: number) => sizes.map((size) => size * power(10, digits));
+=== a_search_from_a_package_cannot_be_read
+--- use.ts
+import { alg, type Graph } from 'graphlib';
+export const near = (graph: Graph, ids: string[], root: string) =>
+  ids.filter((id) => alg.dijkstra(graph, root)[id].distance < 3);
+=== a_binary_tree_has_two_children_to_visit
+--- use.ts
+type Branch = { size: number; left?: Branch; right?: Branch };
+const total = (branch?: Branch): number =>
+  branch ? branch.size + total(branch.left) + total(branch.right) : 0;
+export const shares = (sizes: number[], root: Branch) => sizes.map((size) => size / «total(root)); //~ total
+=== a_chain_of_single_links_costs_only_its_length
+--- use.ts
+type Part = { name: string; parent?: Part; next?: Part };
+const pathOf = (part: Part): string => (part.parent ? `${pathOf(part.parent)}/${part.name}` : part.name);
+const lengthOf = (part?: Part): number => (part ? 1 + lengthOf(part.next) : 0);
+export const names = (names: string[], open: Part) => names.map((name) => pathOf(open) + name + lengthOf(open));
+=== a_helper_that_takes_a_value_or_a_list_is_no_search
+--- list.tsx
+import type { Item } from './graph';
+type Class = string | undefined | Class[];
+const cx = (...parts: Class[]): string =>
+  parts.map((part) => (Array.isArray(part) ? cx(...part) : part ?? '')).join(' ');
+const shown = (value: unknown): string => (Array.isArray(value) ? value.map(shown).join(', ') : String(value));
+export const List = ({ items, className, hint }: { items: Item[]; className?: string; hint: unknown }) => (
+  <ul>
+    {items.map((item) => (
+      <li key={item.id} className={cx('row', className)} title={shown(hint)}>{item.title}</li>
+    ))}
+  </ul>
+);
+=== values_written_over_while_they_are_walked_add_nothing
+--- use.ts
+function shares(counts: Map<string, number>, all: number) {
+  const shares = new Map(counts);
+  for (const [key, count] of shares) shares.set(key, count / all);
+  return shares;
+}
+export const rows = (counts: Map<string, number>, ids: string[]) => ids.map((id) => shares(counts, 100).get(id) ?? 0);
+=== trying_names_until_one_is_free_is_no_climb
+--- use.ts
+function freeName(names: string[], base: string) {
+  let name = base;
+  for (let at = 1; names.includes(name); at++) name = `${base} ${at}`;
+  return name;
+}
+export const labels = (ids: string[], names: string[]) => ids.map((id) => `${id} ${freeName(names, 'Copy')}`);

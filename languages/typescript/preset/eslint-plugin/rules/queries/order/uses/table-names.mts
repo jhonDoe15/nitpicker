@@ -1,12 +1,14 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { stringValue } from '../../../analysis/constant-resolution.mts';
+import { declarationOf, valueAt, type Place } from '../../../analysis/imported/source-modules.mts';
 import {
   callName,
   memberName,
+  staticKey,
   unwrapped,
   type Context,
 } from '../../../security/security-values.mts';
-import { chainOf, nameOf } from '../../../typed/node-views.mts';
+import { chainOf, nameOf, type FileContext } from '../../../typed/node-views.mts';
 import type { Step } from '../../query-chains.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
@@ -48,16 +50,51 @@ export function queriedTable(steps: readonly Step[], root: MaybeNode): string | 
   return tableName(step.name === 'createQueryBuilder' ? step.object : step.call.arguments[0]);
 }
 
+function isNamed(node: MaybeNode): boolean {
+  return node?.type === AST_NODE_TYPES.Identifier || node?.type === AST_NODE_TYPES.MemberExpression;
+}
+
+function listedValue(object: MaybeNode, name: string | undefined): MaybeNode {
+  if (object?.type !== AST_NODE_TYPES.ObjectExpression) {
+    return undefined;
+  }
+  const last = object.properties.findLast(
+    (property) => property.type === AST_NODE_TYPES.SpreadElement || staticKey(property) === name,
+  );
+  return last?.type === AST_NODE_TYPES.Property ? unwrapped(last.value) : undefined;
+}
+
+function listedPlace(module: FileContext, member: TSESTree.MemberExpression): Place | undefined {
+  const owner = valueAt(module, unwrapped(member.object));
+  const listed = listedValue(unwrapped(owner?.node), memberName(member));
+  return owner !== undefined && listed !== undefined && isNamed(listed)
+    ? { module: owner.module, node: listed }
+    : undefined;
+}
+
+export function tablePlace(module: FileContext, node: TSESTree.Node): Place {
+  const listed =
+    node.type === AST_NODE_TYPES.MemberExpression ? listedPlace(module, node) : undefined;
+  return listed ?? { module, node };
+}
+
+export function declaredLabel(module: FileContext, node: TSESTree.Node): string {
+  const place = tablePlace(module, node);
+  const found = isNamed(place.node) ? declarationOf(place.module, place.node) : undefined;
+  if (found === undefined || 'package' in found) {
+    return module.sourceCode.getText(node);
+  }
+  const declared = 'definition' in found ? found.definition.name : found.node;
+  return `${found.module.filename}:${String(declared.range[0])}`;
+}
+
 export function tableLabel(context: Context, node: MaybeNode): string | undefined {
   const target = unwrapped(node);
   const text = stringValue(target);
   if (text !== undefined) {
     return text.trim().split(/\s+/u).at(-1);
   }
-  return target?.type === AST_NODE_TYPES.Identifier ||
-    target?.type === AST_NODE_TYPES.MemberExpression
-    ? context.sourceCode.getText(target)
-    : undefined;
+  return target !== undefined && isNamed(target) ? declaredLabel(context, target) : undefined;
 }
 
 export function queriedNode(steps: readonly Step[], root: MaybeNode): MaybeNode {

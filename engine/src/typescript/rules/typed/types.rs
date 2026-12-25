@@ -191,6 +191,11 @@ impl Types {
         found.unwrap_or_default().iter().any(|info| !info.readonly)
     }
 
+    pub fn has_index(&mut self, kind: &Type) -> bool {
+        let found: Option<Vec<IndexInfo>> = self.about("getIndexInfosOfType", kind.id, json!({ "type": kind.id }));
+        found.is_some_and(|infos| !infos.is_empty())
+    }
+
     pub fn signature_count(&mut self, kind: &Type, construct: bool) -> usize {
         let method = if construct { "getSignaturesOfType:construct" } else { "getSignaturesOfType" };
         let found: Option<Vec<serde_json::Value>> = self.about(method, kind.id, json!({ "type": kind.id, "kind": u8::from(construct) }));

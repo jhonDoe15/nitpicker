@@ -87,7 +87,17 @@ impl Walk<'_> {
         method.is_none_or(|method| method.access & ACC_ABSTRACT != 0)
     }
 
-    fn body(&self, member: &Member, arguments: &[Value], opcode: u8) -> Option<Rc<MethodFlow>> {
+    fn target(&self, member: &Arc<Member>) -> Option<Rc<MethodFlow>> {
+        let key = Arc::as_ptr(member);
+        if let Some((_, known)) = self.world.targets.borrow().get(&key) {
+            return known.clone();
+        }
+        let found = target(self.program(), member);
+        self.world.targets.borrow_mut().insert(key, (member.clone(), found.clone()));
+        found
+    }
+
+    fn body(&self, member: &Arc<Member>, arguments: &[Value], opcode: u8) -> Option<Rc<MethodFlow>> {
         let program = self.program();
         let declared = |class: &str| {
             let (owner, method) = program.declaration(class, &member.name, &member.desc)?;
@@ -98,7 +108,7 @@ impl Walk<'_> {
             return declared(&member.owner);
         }
         let made = arguments.first().and_then(|this| self.class_made(this));
-        made.and_then(|class| declared(&class)).or_else(|| target(program, member))
+        made.and_then(|class| declared(&class)).or_else(|| self.target(member))
     }
 
     pub(super) fn inside(&mut self, at: Site, body: &Rc<MethodFlow>, arguments: &[Value]) -> Value {
@@ -123,7 +133,7 @@ impl Walk<'_> {
         }
         let before = self.context.clone();
         let frame = self.frames.len();
-        let (values, returned) = (FxHashMap::default(), Vec::new());
+        let (values, returned) = (Vec::new(), Vec::new());
         self.frames.push(Frame { flow: flow.clone(), caller, this, slots, values, returned });
         let opened = self.transactional(flow, proxied);
         let lock = flow.def().access & ACC_SYNCHRONIZED != 0
@@ -145,8 +155,8 @@ impl Walk<'_> {
         self.context = Context { hidden: self.context.hidden && !apart && opened.is_none(), ..before.clone() };
         self.context.hidden |= before.hidden;
         let done = &mut self.frames[frame];
-        done.values.clear();
-        done.slots.clear();
+        done.values = Vec::new();
+        done.slots = FxHashMap::default();
         let value = Value::any(std::mem::take(&mut done.returned));
         if apart { self.make(None) } else { value }
     }

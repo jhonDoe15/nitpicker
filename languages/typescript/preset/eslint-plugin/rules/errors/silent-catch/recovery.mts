@@ -2,8 +2,12 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { chainEnd } from '../../lifecycles/scope/close-scopes.mts';
 import { awaited } from './support/awaited.mts';
 import { isLog } from './logs.mts';
-import { lastName, memberName, unwrap } from './support/names.mts';
 import type { SourceCode } from '../../typed/node-views.mts';
+import { variableOf } from './support/scope.mts';
+import type { FunctionNode } from '../../typed/syntax-views.mts';
+import { contains } from '../../analysis/ancestry/ancestry.mts';
+import { localFunction } from './support/local-functions.mts';
+import { lastName, memberName, subtree, unwrap } from './support/names.mts';
 
 const NOT_RECOVERY = new RegExp(
   [
@@ -12,12 +16,16 @@ const NOT_RECOVERY = new RegExp(
     '|singletonMap|asList|copyOf|none|absent|format|toString|equals|hashCode|name|ordinal',
     '|size|length|success|ok|just|completedFuture|noContent|fail|map|filter|slice|join',
     '|split|trim|concat|from|stringify|keys|values|entries|freeze|assign|String|Number',
-    '|Boolean|Array|Object)$|^(?:get|is|has|to|empty|format)[A-Z]|[Dd]efault',
+    '|Boolean|Array|Object)$|^(?:is|has|to|empty|format)[A-Z]|[Dd]efault',
     '|^(?:assert|print|log|warn|info|debug|trace|error|report|record|ignore|swallow|track',
     '|count|increment|metric|audit|alert|notify|emit|dispatch)',
   ].join(''),
   'u',
 );
+const GETTER = /^get[A-Z]/u;
+const CONDITIONAL_THROW = /^(?:re)?[tT]hrowIf(?:[A-Z]|$)/u;
+const THROWS = /^(?:assertNever|unreachable|(?:re)?[tT]hrow(?:[A-Z]\w*)?)$/u;
+const ENDS: ReadonlySet<string> = new Set(['abort', 'destroy', 'terminate']);
 const SETTER = /^set[A-Z]/u;
 const TIMER = /^set(?:Timeout|Immediate|Interval)$/u;
 const FAILURES = /fail|reject|error|invalid|skip|problem/iu;
@@ -49,17 +57,26 @@ function promisedCall(call: TSESTree.CallExpression): TSESTree.CallExpression | 
   return value.type === AST_NODE_TYPES.CallExpression ? value : undefined;
 }
 
-function recoversByName(sourceCode: SourceCode, outer: TSESTree.CallExpression): boolean {
-  const call = chainEnd(outer, promisedCall);
-  const name = lastName(call.callee);
+function calledName(call: TSESTree.CallExpression): string | undefined {
   const callee = unwrap(call.callee);
   const direct = callee.type === AST_NODE_TYPES.Identifier || memberName(callee) !== undefined;
   const receiver = receiverName(call) ?? '';
-  if (name === undefined || !direct || receiver === 'Promise' || PLAIN_RECEIVERS.has(receiver)) {
+  const plain = receiver === 'Promise' || PLAIN_RECEIVERS.has(receiver);
+  return direct && !plain ? lastName(call.callee) : undefined;
+}
+
+function recoversByName(sourceCode: SourceCode, outer: TSESTree.CallExpression): boolean {
+  const call = chainEnd(outer, promisedCall);
+  const name = calledName(call);
+  if (name === undefined) {
     return false;
   }
   const setter = SETTER.test(name) && !TIMER.test(name);
   return !(NOT_RECOVERY.test(name) || setter || isLog(sourceCode, call));
+}
+
+function isCall(node: TSESTree.Node): boolean {
+  return node.type === AST_NODE_TYPES.CallExpression || node.type === AST_NODE_TYPES.NewExpression;
 }
 
 function ownCall(call: TSESTree.CallExpression): boolean {
@@ -71,6 +88,48 @@ function ownCall(call: TSESTree.CallExpression): boolean {
   );
 }
 
+function isGetter(call: TSESTree.CallExpression): boolean {
+  return GETTER.test(lastName(call.callee) ?? '');
+}
+
+function onlyReads(found: FunctionNode): boolean {
+  const { body } = found;
+  if (body.type !== AST_NODE_TYPES.BlockStatement) {
+    return subtree(body).every((node) => !isCall(node));
+  }
+  const [first, ...rest] = body.body;
+  return (
+    first?.type === AST_NODE_TYPES.ReturnStatement &&
+    rest.length === 0 &&
+    subtree(first).every((node) => !isCall(node))
+  );
+}
+
+function asksSource(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  waited: boolean,
+): boolean {
+  if (!isGetter(call)) {
+    return true;
+  }
+  const local = localFunction(sourceCode, call);
+  return local === undefined
+    ? waited || ownCall(call) || call.arguments.length > 0
+    : !onlyReads(local);
+}
+
+type Answer = { readonly returned: boolean; readonly waited: boolean };
+
+function counts(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  { returned, waited }: Answer,
+): boolean {
+  const discarded = !returned && !waited && isGetter(call);
+  return !discarded && (returned || ownCall(call)) && recoversByName(sourceCode, call);
+}
+
 export function recovers(
   sourceCode: SourceCode,
   statement: TSESTree.ReturnStatement | TSESTree.ExpressionStatement,
@@ -78,11 +137,47 @@ export function recovers(
   const returned = statement.type === AST_NODE_TYPES.ReturnStatement;
   const value = returned ? statement.argument : statement.expression;
   const call = value === null ? undefined : awaited(value);
-  return (
-    call?.type === AST_NODE_TYPES.CallExpression &&
-    (returned || ownCall(call)) &&
-    recoversByName(sourceCode, call)
-  );
+  if (value === null || call?.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const waited = unwrap(value).type === AST_NODE_TYPES.AwaitExpression;
+  return counts(sourceCode, call, { returned, waited }) && asksSource(sourceCode, call, waited);
+}
+
+function closesAnother(call: TSESTree.CallExpression, name: string): boolean {
+  const receiver = receiverName(call) ?? '';
+  return name === 'close' && call.arguments.length > 0 && !/^(?:[A-Z]|fs$)/u.test(receiver);
+}
+
+export function endsOrThrows(call: TSESTree.CallExpression): boolean {
+  const name = lastName(call.callee) ?? '';
+  const callee = unwrap(call.callee);
+  const another =
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    callee.object.type !== AST_NODE_TYPES.ThisExpression;
+  const throws = THROWS.test(name) && !CONDITIONAL_THROW.test(name);
+  return throws || (another && (ENDS.has(name) || closesAnother(call, name)));
+}
+
+export function returnsSecondSource(
+  sourceCode: SourceCode,
+  statement: TSESTree.ReturnStatement,
+  handler: TSESTree.Node,
+): boolean {
+  const returned = statement.argument === null ? undefined : unwrap(statement.argument);
+  const variable = returned === undefined ? undefined : variableOf(sourceCode, returned);
+  return (variable?.defs ?? []).some((def) => {
+    if (def.node.type !== AST_NODE_TYPES.VariableDeclarator || !contains(handler, def.name)) {
+      return false;
+    }
+    const init = def.node.init === null ? undefined : unwrap(def.node.init);
+    const call = init?.type === AST_NODE_TYPES.AwaitExpression ? awaited(init) : undefined;
+    return (
+      call?.type === AST_NODE_TYPES.CallExpression &&
+      recoversByName(sourceCode, call) &&
+      asksSource(sourceCode, call, true)
+    );
+  });
 }
 
 function keyName(property: TSESTree.ObjectLiteralElement): string {
@@ -145,7 +240,7 @@ function isEmptyLiteral(literal: TSESTree.Literal): boolean {
   );
 }
 
-function isEmptyValue(node: TSESTree.Node): boolean {
+export function isEmptyValue(node: TSESTree.Node): boolean {
   const value = unwrap(node);
   if (value.type === AST_NODE_TYPES.ArrayExpression) {
     return value.elements.length === 0;

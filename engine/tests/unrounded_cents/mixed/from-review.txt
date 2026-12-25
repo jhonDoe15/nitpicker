@@ -1,0 +1,423 @@
+=== length of a list
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (guests: string[]) => {
+  return stripe.paymentIntents.create({ amount: guests.length * 100, currency: 'usd' });
+};
+=== size of a set
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (seats: Set<string>) => {
+  return stripe.paymentIntents.create({ amount: 100 * seats.size, currency: 'usd' });
+};
+=== imported whole constant
+--- src/config.ts
+export const PRICE = 20;
+--- src/a.ts
+import { PRICE } from './config';
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async () => {
+  return stripe.paymentIntents.create({ amount: PRICE * 100, currency: 'usd' });
+};
+=== imported fractional constant
+--- src/config.ts
+export const PRICE = 19.99;
+--- src/a.ts
+import { PRICE } from './config';
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async () => {
+  return stripe.paymentIntents.create({ amount: «PRICE * 100», currency: 'usd' });
+};
+=== metadata
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (total: number) => {
+  return stripe.paymentIntents.create({ amount: Math.round(total * 100), currency: 'usd', metadata: { amount: total * 100 } });
+};
+=== ceil minus a half
+--- src/a.ts
+export const f = (price: number) => Math.ceil(price * 100 - 0.5);
+=== named epsilon
+--- src/a.ts
+const EPSILON = 1e-6;
+export const f = (price: number) => Math.floor(price * 100 + EPSILON);
+=== ceil minus tiny
+--- src/a.ts
+export const f = (price: number) => Math.ceil(price * 100 - 1e-9);
+=== minor version
+--- src/a.ts
+export const f = (value: number) => {
+  const minorVersion = value * 100;
+  return minorVersion;
+};
+=== minor grid
+--- src/a.ts
+export const grid = (total: number) => ({ minorStep: total * 100, majorStep: total * 1000 });
+=== pitch in cents
+--- src/a.ts
+export const tune = (osc: OscillatorNode, value: number) => {
+  const cents = value * 100;
+  osc.detune.value = cents;
+};
+=== sum in a let
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (items: { price: number; quantity: number }[]) => {
+  let total = 0;
+  for (const item of items) total += item.price * item.quantity;
+  return stripe.paymentIntents.create({ amount: «total * 100», currency: 'usd' });
+};
+=== sum with forEach
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (items: any[]) => {
+  let sum = 0;
+  items.forEach((item) => { sum += item.price; });
+  return stripe.paymentIntents.create({ amount: «sum * 100», currency: 'usd' });
+};
+=== rounded let
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (total: number) => {
+  let cents = total * 100;
+  cents = Math.round(cents);
+  return stripe.paymentIntents.create({ amount: cents, currency: 'usd' });
+};
+=== rounded assignment to same
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (total: number) => {
+  let amount = total;
+  amount = Math.round(amount * 100);
+  return stripe.paymentIntents.create({ amount: amount, currency: 'usd' });
+};
+=== log beside the rounding
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (total: number) => {
+  const cents = «total * 100»;
+  console.log(Math.round(cents));
+  return stripe.paymentIntents.create({ amount: cents, currency: 'usd' });
+};
+=== one rounds and another only logs
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (total: number) => {
+  const cents = total * 100;
+  console.log(cents);
+  return stripe.paymentIntents.create({ amount: Math.round(cents), currency: 'usd' });
+};
+=== Math round of price before
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (price: number) => {
+  return stripe.paymentIntents.create({ amount: Math.round(price) * 100, currency: 'usd' });
+};
+=== currency.js
+--- src/a.ts
+import currency from 'currency.js';
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (price: number) => {
+  return stripe.paymentIntents.create({ amount: currency(price).intValue, currency: 'usd' });
+};
+=== big js times number
+--- src/a.ts
+import Big from 'big.js';
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (price: string) => {
+  return stripe.paymentIntents.create({ amount: Number(new Big(price).times(100)), currency: 'usd' });
+};
+=== percent of progress
+--- src/a.ts
+export const f = (order: { paid: number; total: number }) => Math.floor((order.paid / order.total) * 100);
+=== percent via variable
+--- src/a.ts
+export const f = (order: { paid: number; total: number }) => {
+  const part = order.paid / order.total;
+  return Math.floor(part * 100);
+};
+=== discount percent of price
+--- src/a.ts
+export const off = (price: number, sale: number) => Math.floor(((price - sale) / price) * 100);
+=== discount percent one minus
+--- src/a.ts
+export const off = (price: number, oldPrice: number) => Math.floor((1 - price / oldPrice) * 100);
+=== discount through a ratio
+--- src/a.ts
+export const off = (product: { price: number; oldPrice: number }) => {
+  const saved = 1 - product.price / product.oldPrice;
+  return Math.floor(saved * 100) + '%';
+};
+=== template percent
+--- src/a.ts
+export const off = (total: number, order: { amount: number }) => `${Math.floor(order.amount / total * 100)}%`;
+=== test of integers
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (amount: number) => {
+  if (!Number.isInteger(amount * 100)) throw new Error('too fine');
+  return stripe.paymentIntents.create({ amount: Math.round(amount * 100), currency: 'usd' });
+};
+=== paypal
+--- src/a.ts
+import { paypal } from './paypal';
+export const pay = (total: number) => paypal.orders.create({ amount: total * 100 });
+=== analytics beside stripe
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+import { analytics } from './analytics';
+export const pay = (total: number) => analytics.track('paid', { amount: total * 100 });
+=== a mock of a name with stripe
+--- src/a.ts
+export const stripeWidth = (o: object) => o;
+export const draw = (amount: number) => stripeWidth({ amount: amount * 100 });
+=== striped pattern
+--- src/a.ts
+export const useStripePattern = (o: object) => o;
+export const draw = (total: number) => useStripePattern({ amount: total * 100 });
+=== own round helper
+--- src/a.ts
+const toWhole = (n: number) => Math.round(n);
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (total: number) => {
+  return stripe.paymentIntents.create({ amount: toWhole(total * 100), currency: 'usd' });
+};
+=== own helper floor plus half
+--- src/a.ts
+const nearest = (n: number) => Math.floor(n + 0.5);
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (total: number) => {
+  return stripe.paymentIntents.create({ amount: nearest(total * 100), currency: 'usd' });
+};
+=== own helper method
+--- src/a.ts
+class M {
+  static whole(n: number) { return Math.round(n); }
+}
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (total: number) => {
+  return stripe.paymentIntents.create({ amount: M.whole(total * 100), currency: 'usd' });
+};
+=== integer checked by modulo
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (dollars: number) => {
+  if (dollars % 1 !== 0) throw new Error('whole dollars only');
+  return stripe.paymentIntents.create({ amount: dollars * 100, currency: 'usd' });
+};
+=== whole plans through find
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+const PLANS = [{ id: 'a', price: 10 }, { id: 'b', price: 25 }];
+export const pay = (id: string) => {
+  const plan = PLANS.find((p) => p.id === id)!;
+  return stripe.paymentIntents.create({ amount: plan.price * 100, currency: 'usd' });
+};
+=== whole plans by key
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+const PLANS = { basic: { price: 10 }, pro: { price: 25 } };
+export const pay = (id: 'basic' | 'pro') => {
+  return stripe.paymentIntents.create({ amount: PLANS[id].price * 100, currency: 'usd' });
+};
+=== whole amounts by key
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+const AMOUNTS: Record<string, number> = { basic: 10, pro: 25 };
+export const pay = (id: string) => {
+  return stripe.paymentIntents.create({ amount: AMOUNTS[id] * 100, currency: 'usd' });
+};
+=== fractional plans by key
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+const PLANS = { basic: { price: 19.99 }, pro: { price: 25 } };
+export const pay = (id: 'basic' | 'pro') => {
+  return stripe.paymentIntents.create({ amount: «PLANS[id].price * 100», currency: 'usd' });
+};
+=== weight in hundredths
+--- src/a.ts
+export const f = (product: { weight: number }) => Math.floor(product.weight * 100) / 100;
+=== latitude value
+--- src/a.ts
+export const f = (value: number) => Math.floor(value * 100) / 100;
+=== score of an order
+--- src/a.ts
+export const f = (order: { score: number }) => Math.floor(order.score * 100);
+=== price floor cents
+--- src/a.ts
+export const f = (price: number) => «Math.floor(price * 100)» / 100;
+=== template string to Number
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (price: string) => {
+  return stripe.paymentIntents.create({ amount: «Number(price) * 100», currency: 'usd' });
+};
+=== destructured body
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export async function POST(req: Request) {
+  const { amount } = await req.json();
+  const intent = await stripe.paymentIntents.create({ amount: «amount * 100», currency: 'usd' });
+  return Response.json(intent);
+}
+=== checkout line items
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const co = (items: any[]) => stripe.checkout.sessions.create({ mode: 'payment', line_items: items.map((item) => ({ price_data: { currency: 'usd', unit_amount: «item.price * 100», product_data: { name: item.name } }, quantity: item.quantity })) });
+=== refund
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const back = (id: string, amount: number) => stripe.refunds.create({ payment_intent: id, amount: «amount * 100» });
+=== razorpay in js
+--- src/pay.js
+const Razorpay = require('razorpay');
+const instance = new Razorpay({ key_id: 'a', key_secret: 'b' });
+exports.order = async (req, res) => {
+  const options = { amount: «req.body.amount * 100», currency: 'INR' };
+  res.json(await instance.orders.create(options));
+};
+=== prisma int course
+--- prisma/schema.prisma
+model Course {
+  id String @id
+  price Int
+}
+--- src/a.ts
+import { prisma } from './db';
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const pay = async (id: string) => {
+  const course = await prisma.course.findUniqueOrThrow({ where: { id } });
+  return stripe.paymentIntents.create({ amount: course.price * 100, currency: 'usd' });
+};
+--- src/db.ts
+export const prisma: any = {};
+=== string of cents joined
+--- src/a.ts
+export const f = (price: string) => {
+  const [whole, part] = price.split('.');
+  return Number(whole) * 100 + Number(part);
+};
+=== bigint of a whole
+--- src/a.ts
+export const f = (amount: number) => BigInt(Math.round(amount * 100));
+=== bigint parsed
+--- src/a.ts
+export const toCents = (amount: string) => BigInt(amount) * 100n;
+=== token price basis
+--- src/a.ts
+export const f = (tokenPrice: number) => Math.floor(tokenPrice * 100);
+=== a chart scale
+--- src/a.ts
+export const y = (value: number, total: number) => Math.floor(value * 100 / total);
+=== css alpha
+--- src/a.ts
+export const f = (value: number) => ({ width: `${Math.floor(value * 100)}%` });
+=== rounded by intl
+--- src/a.ts
+export const show = (price: number) => new Intl.NumberFormat('en').format(price * 100);
+=== amount paid compare
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const ok = (order: { total: number }, session: Stripe.Checkout.Session) => session.amount_total === «order.total * 100»;
+=== compare rounded
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe(process.env.KEY!);
+export const ok = (order: { total: number }, session: Stripe.Checkout.Session) => session.amount_total === Math.round(order.total * 100);
+=== a value that comes out at another caller
+--- src/a.ts
+const CENTS_PER_EURO = 100;
+const back = (value: number) => {
+  const result = value / CENTS_PER_EURO;
+  return result;
+};
+const months = (term: number) => {
+  const kept = back(term);
+  return BigInt(kept);
+};
+export const shown = (maxPrice: number) => {
+  const limit = maxPrice * CENTS_PER_EURO;
+  return back(limit);
+};
+export { months };
+=== divided by a named hundred
+--- src/a.ts
+const CENTS_PER_EURO = 100;
+export const f = (price: number) => {
+  const cents = price * CENTS_PER_EURO;
+  return BigInt(Math.round(cents)) + BigInt(cents / CENTS_PER_EURO);
+};
+=== presets in a named list
+--- src/a.tsx
+const presets = [20, 50, 100, 500];
+export const A = ({ cents }: { cents: number }) => <div>{presets.map((value) => <b aria-pressed={cents === value * 100}>{value}</b>)}</div>;
+=== number list imported
+--- src/presets.ts
+export const PRESETS = [20, 50, 100];
+--- src/a.ts
+import { PRESETS } from './presets';
+export const list = PRESETS.map((price) => ({ price, priceCents: price * 100 }));
+=== cut in a payment of a general name is still a payment
+--- src/a.ts
+import Stripe from 'stripe';
+const stripe = new Stripe('k');
+export const pay = (grandTotal: number) => stripe.paymentIntents.create({ amount: «parseInt(String(grandTotal * 100))», currency: 'usd' });
+=== razorpay options with a cut
+--- src/a.js
+export function open(total) {
+  var options = { key: 'k', amount: «parseInt(total * 100)», currency: 'INR' };
+  const pay = new window.Razorpay(options);
+  pay.open();
+}
+=== plan of an imported table of whole prices
+--- src/plans.js
+const PLANS = { free: { price: 0 }, pro: { price: 499 } };
+module.exports = { PLANS };
+--- src/a.js
+const { PLANS } = require('./plans');
+const Razorpay = require('razorpay');
+const instance = new Razorpay({ key_id: 'a', key_secret: 'b' });
+exports.order = (plan) => instance.orders.create({ amount: PLANS[plan].price * 100, currency: 'INR' });
+=== a floor from underscore-like library
+--- src/a.ts
+import _ from 'lodash';
+export const f = (invoice: { total: number }) => ({ amountInCents: «_.floor(invoice.total * 100)» });
+=== two calls of the step before, 12 deep, stays fast
+--- src/a.ts
+const a = (price: number) => { return price * 100; };
+const b = (p: number) => { return a(p) + a(p); };
+export const c = (p: number) => { return b(p) + b(p); };
+=== named epsilon that helps
+--- src/a.ts
+const TINY = 1e-6;
+export const f = (price: number) => Math.floor(price * 100 + TINY);

@@ -63,6 +63,32 @@ fn a_failure_that_is_recovered_or_collected_is_silent() {
     assert_marked("recovered.ts");
 }
 
+/// Computed members, debuggers, lists a catch makes and helpers of many shapes are judged alike in both linters.
+#[test]
+fn rarer_shapes_are_judged_like_the_common_ones() {
+    assert_marked("branches.ts");
+}
+
+/// A `get...` call that is returned or awaited asks a second source, unless it only reads a field or a constant. Ending
+/// another object's connection or request, and calling what throws, handle the failure too.
+#[test]
+fn a_getter_that_asks_again_and_a_recovery_on_another_object_are_silent() {
+    assert_marked("second-source.ts");
+}
+
+/// A loop that runs until the last statement of the `try` flips its flag tries again. A loop that serves on, one the
+/// catch leaves and one whose flag never flips lose the failure.
+#[test]
+fn a_loop_that_tries_again_until_it_succeeds_is_silent() {
+    assert_marked("retry-loops.ts");
+}
+
+/// A constant named for a failure is a failure result. One that says there was none is a default.
+#[test]
+fn a_returned_failure_constant_is_silent() {
+    assert_marked("failure-constants.ts");
+}
+
 /// The caught value may go through locals, conversions and checks of its shape: when all of it ends in a log, it is
 /// swallowed. Returned, stored, sent on or told apart by kind, it is not.
 #[test]
@@ -92,4 +118,11 @@ fn a_default_in_disguise_is_reported() {
 #[test]
 fn what_a_catch_does_not_own_is_not_a_log() {
     assert_marked("fetched-and-flags.ts");
+}
+
+/// A failure answer right after the `try` tells the caller, so an empty or log-only catch before it is not silent. A
+/// default, a success and a failure that comes only later or only sometimes are still swallowed.
+#[test]
+fn a_failure_answer_after_the_try_is_silent() {
+    assert_marked("failure-after.ts");
 }

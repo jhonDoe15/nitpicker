@@ -1,0 +1,62 @@
+{
+  "ef2a308024dc": {
+    "verdict": "true",
+    "reason": "The members below one node are collected again for every node of the graph, while graph and node stay the same. The project's own code calls it once before this loop."
+  },
+  "5224d07b239d": {
+    "verdict": "true",
+    "reason": "The members of `item` are collected again for every `child`, and each collection goes over all edges."
+  },
+  "92c4de21c2c8": {
+    "verdict": "true",
+    "reason": "The depth of the target component is worked out again, by recursion through all components, for every option of the list."
+  },
+  "094745f09986": {
+    "verdict": "true",
+    "reason": "All rows below `data` are collected again for every selected key; the row does not change while the keys are filtered."
+  },
+  "492fec266c76": {
+    "verdict": "true",
+    "reason": "The scope of the selected node is searched through all nested workflows again for every edge."
+  },
+  "b55754991902": {
+    "verdict": "unrelated",
+    "reason": "A missing type, because the case has no packages."
+  },
+  "24fd3293dcec": {
+    "verdict": "unrelated",
+    "reason": "A missing type, because the case has no packages."
+  },
+  "c8dafe36841f": {
+    "verdict": "unrelated",
+    "reason": "A missing type, because the case has no packages."
+  },
+  "882923f4975f": {
+    "verdict": "unrelated",
+    "reason": "A style rule about blank lines."
+  },
+  "e470e27c26f3": {
+    "verdict": "unrelated",
+    "reason": "A style rule about blank lines."
+  },
+  "88f759da7e86": {
+    "verdict": "unrelated",
+    "reason": "A style rule about braces."
+  },
+  "2a3fa559651a": {
+    "verdict": "unrelated",
+    "reason": "A size limit of the callback, not what it repeats."
+  },
+  "4b9a51864f0b": {
+    "verdict": "unrelated",
+    "reason": "A size limit of the callback, not what it repeats."
+  },
+  "507d87335fdd": {
+    "verdict": "unrelated",
+    "reason": "A size limit of the callback, not what it repeats."
+  },
+  "e98c0276c57c": {
+    "verdict": "unrelated",
+    "reason": "A size limit of the callback, not what it repeats."
+  }
+}

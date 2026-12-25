@@ -1,0 +1,58 @@
+=== numbers that are no money
+--- src/numbers.ts
+export const score = (value: number) => Math.floor(value * 100);
+export const blend = (amount: number) => Math.floor(amount * 100);
+export const centimetres = (height: number) => Math.floor(height * 100);
+export const hundredths = (total: number) => Math.floor(total * 100) / 100;
+export const random = () => Math.floor(Math.random() * 100);
+=== a word that only contains another word
+--- src/words.ts
+export const recentItems = (days: number) => days * 100;
+export const centered = (width: number) => ({ center: width * 100, percent: width * 100 });
+export const coffee = (coffee: number) => Math.floor(coffee * 100);
+export const priceless = (pricelessness: number) => Math.floor(pricelessness * 100);
+=== the path of a request with pages of a hundred
+--- src/pages.ts
+export const payments = (page: number) => fetch(`https://api.stripe.com/v1/charges?limit=100&skip=${page * 100}`);
+=== a price for a small unit may have parts of a cent
+--- src/energy.ts
+export const centsPerKwh = (spotPrice: number) => spotPrice * 100;
+export const toView = (hour: { price: number }) => ({ centsPerKwh: hour.price * 100 });
+export const tokenCents = (costPerToken: number) => costPerToken * 100;
+=== cents that are only compared by size or shown
+--- src/view.tsx
+export function View({ price, limitCents }: { price: number; limitCents: number }) {
+  const cents = price * 100;
+  return <p>{cents > limitCents ? 'too much' : `${cents.toFixed(1)} ct`}</p>;
+}
+=== an amount that is already in cents, made longer
+--- src/round.ts
+export const wholeDollars = (cents: number) => ({ totalCents: Math.floor(cents / 100) * 100 });
+=== other factors
+--- src/units.ts
+export const toMillis = (price: number) => Math.floor(price * 1000);
+export const units = (price: number, decimals: number) => Math.floor(price * 10 ** decimals);
+=== currencies whose names are ordinary words
+--- src/games.ts
+export const chance = (rand: number) => Math.floor(rand * 100);
+export const games = (won: number) => Math.floor(won * 100);
+export const weight = (pounds: number) => Math.trunc(pounds * 100);
+export const real = (real: number, imaginary: number) => [Math.floor(real * 100), Math.floor(imaginary * 100)];
+=== payment services whose names are ordinary words
+--- src/draw.ts
+export const squareSize = (n: number) => n * 100;
+export const stripeOffset = (index: number) => index * 100;
+export const field = (area: number) => ({ squareMeters: area * 100 });
+=== cents between two notes
+--- src/tuning.ts
+export const intervalToCents = (semitones: number) => semitones * 100;
+export const voice = (semitones: number) => ({ detuneCents: semitones * 100 });
+export const tuned = (ratio: number) => ({ cents: ratio * 100 });
+=== a price with many decimals that is cut to be shown
+--- src/rates.ts
+export const averages = (avgPrice: number) => Math.floor(avgPrice * 100) / 100;
+export const coins = (ethPrice: number, coinPrice: number) => [
+  Math.floor(ethPrice * 100) / 100,
+  Math.floor(coinPrice * 100) / 100,
+];
+export const shares = (stockPrice: number) => Math.trunc(stockPrice * 100) / 100;

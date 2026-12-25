@@ -65,7 +65,7 @@ fn calls<'a>(node: Node<'a>, out: &mut Vec<Node<'a>>) {
 fn parsed(path: &str, source: &str) -> SourceFile {
     let tree = crate::engine::runner::parse_text(source, &crate::java::Java).expect("parses");
     let names = crate::java::grammar::names::escaped(source, &tree);
-    SourceFile { path: path.to_string(), text: source.to_string(), tree, names, lone_returns: Vec::new(), above: Default::default() }
+    SourceFile { path: path.to_string(), text: source.to_string(), tree, names, lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() }
 }
 
 /// Each call of the file with the class that declares the method picked and that method's first parameter.
@@ -278,5 +278,39 @@ fn a_static_import_brings_in_a_member_type_the_named_class_inherits() {
     assert_eq!(named("import static q.Holder.Nullable;", "Nullable").as_deref(), Some("q.Holder.Nullable"));
     for name in ["Hidden", "Near"] {
         assert_eq!(named(&format!("import static q.Sub.{name};"), name), Some(format!("w.{name}")));
+    }
+}
+
+const SELF_BOUNDED: &str = "abstract class Scanner<E, I extends Scanner<E, I>.Base, J extends @Named Comparable<J>> {
+  abstract class Base { E entry; }
+  I iterator;
+  J other;
+  void read() {
+    iterator.entry.hashCode();
+    other.hashCode();
+  }
+}
+@interface Named {}
+";
+
+#[test]
+fn a_bound_that_names_its_own_variable_through_an_inner_class_or_an_annotation_ends() {
+    for symbolic in [false, true] {
+        assert_eq!(picked(SELF_BOUNDED, symbolic).len(), 2, "symbolic: {symbolic}");
+    }
+}
+
+const CIRCULAR: &str = "class One<T extends T> { T value; void read() { value.hashCode(); } }
+class Two<A extends B, B extends A> { A value; void read() { value.hashCode(); } }
+class Three<A extends B, B extends C, C extends A> { A value; void read() { value.hashCode(); } }
+class Marked<T extends @Named T> { T value; void read() { value.hashCode(); } }
+class Several<A extends B & Runnable, B extends A & Runnable> { A value; void read() { value.hashCode(); } }
+@interface Named {}
+";
+
+#[test]
+fn bounds_that_go_round_in_a_circle_end() {
+    for symbolic in [false, true] {
+        assert_eq!(picked(CIRCULAR, symbolic).len(), 5, "symbolic: {symbolic}");
     }
 }

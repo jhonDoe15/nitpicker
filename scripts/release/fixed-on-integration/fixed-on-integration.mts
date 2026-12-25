@@ -1,150 +1,135 @@
 import { fieldOf, listOf } from '../../../shared/values/readers.mts';
+import { close } from './close/close.mts';
 import {
-  type GitHub,
   call,
-  comments,
-  commitMessages,
+  commentsByIssue,
   gitHub,
   mainMergeOpenTimes,
-  mergedIntoIntegrationSince,
-  numberAt,
-  onMain,
-  pages,
+  mergedIntoIntegration,
+  openIssues,
   repo,
   textAt,
 } from './github.mts';
-import {
-  COMMENT_PREFIX,
-  LABEL,
-  closingReferences,
-  fixedComment,
-  fixingPullRequests,
-  windowStart,
-} from './issue-text.mts';
+import type { History } from './history/history.mts';
+import { LABEL, fixedComment, fixingPullRequests, windowStart } from './issue-text.mts';
+import { type Fix, pendingFixes } from './pending/pending.mts';
+import { type Run, type Streams, attempt, dryRunNote, say, sayDeferred } from './run/run.mts';
+import { pacedWrites } from './writes/writes.mts';
 
 const USAGE_EXIT_CODE = 2;
 
-type Writer = { write(text: string): unknown };
-
-type Streams = { readonly out: Writer; readonly err: Writer };
-
-type Run = { readonly github: GitHub; readonly apply: boolean; readonly streams: Streams };
-
-function say(run: Run, line: string): void {
-  run.streams.out.write(`${line}\n`);
-}
-
-function dryRunNote(run: Run): string {
-  return run.apply ? '' : ' (dry run)';
-}
-
-function attempt(run: Run, issue: number, step: () => void): void {
-  try {
-    step();
-  } catch (error) {
-    run.streams.err.write(`#${String(issue)} failed: ${String(error)}\n`);
-    process.exitCode = 1;
-  }
-}
-
-function pendingFixes(github: GitHub): [number, number][] {
-  const since = windowStart(mainMergeOpenTimes(github), new Date());
-  const pending = mergedIntoIntegrationSince(github, since).filter(
-    (pullRequest) => !onMain(github, pullRequest.number),
-  );
-  return pending.flatMap((pullRequest) => {
-    const text = [pullRequest.text, ...commitMessages(github, pullRequest.number)].join('\n');
-    return closingReferences(text).map((issue): [number, number] => [issue, pullRequest.number]);
-  });
-}
-
-function isOpenIssue(issue: unknown): boolean {
-  return fieldOf(issue, 'pull_request') === undefined && textAt(issue, 'state') === 'open';
-}
+type Context = Streams & {
+  readonly history: () => History;
+  readonly pause: (milliseconds: number) => void;
+};
 
 function hasLabel(issue: unknown): boolean {
   return listOf(fieldOf(issue, 'labels')).some((entry) => textAt(entry, 'name') === LABEL);
 }
 
-function labelIssue(run: Run, number: number, pullRequest: number): void {
-  const route = repo(run.github, `issues/${String(number)}`);
-  const issue = call(run.github, route);
-  if (!isOpenIssue(issue)) {
-    return;
+type Tracked = { labelled: boolean; readonly fixedBy: Set<number> };
+
+function addLabel(run: Run, number: number): void {
+  const route = repo(run.github, `issues/${String(number)}/labels`);
+  call(run.github, route, ['-X', 'POST', '-f', `labels[]=${LABEL}`]);
+}
+
+function addComment(run: Run, number: number, pullRequest: number): void {
+  const route = repo(run.github, `issues/${String(number)}/comments`);
+  call(run.github, route, ['-X', 'POST', '-f', `body=${fixedComment(pullRequest)}`]);
+}
+
+function writeLabel(run: Run, number: number, issue: Tracked): boolean {
+  if (issue.labelled) {
+    return true;
   }
-  const labelled = hasLabel(issue);
-  const commented = fixingPullRequests(comments(run.github, number)).includes(pullRequest);
-  if (labelled && commented) {
-    return;
+  issue.labelled = run.writes.send(() => {
+    addLabel(run, number);
+  });
+  return issue.labelled;
+}
+
+function writeComment(run: Run, [number, pullRequest]: Fix, issue: Tracked): boolean {
+  if (issue.fixedBy.has(pullRequest)) {
+    return true;
+  }
+  const sent = run.writes.send(() => {
+    addComment(run, number, pullRequest);
+  });
+  if (sent) {
+    issue.fixedBy.add(pullRequest);
+  }
+  return sent;
+}
+
+function labelIssue(run: Run, fix: Fix, issue: Tracked): boolean {
+  const [number, pullRequest] = fix;
+  if (issue.labelled && issue.fixedBy.has(pullRequest)) {
+    return true;
+  }
+  if (run.apply && !(writeLabel(run, number, issue) && writeComment(run, fix, issue))) {
+    return false;
   }
   say(run, `#${String(number)}: fixed by #${String(pullRequest)}${dryRunNote(run)}`);
-  if (run.apply && !labelled) {
-    call(run.github, `${route}/labels`, ['-X', 'POST', '-f', `labels[]=${LABEL}`]);
-  }
-  if (run.apply && !commented) {
-    call(run.github, `${route}/comments`, [
-      '-X',
-      'POST',
-      '-f',
-      `body=${fixedComment(pullRequest)}`,
-    ]);
-  }
+  return true;
 }
 
 function label(run: Run): void {
-  for (const [issue, pullRequest] of pendingFixes(run.github)) {
-    attempt(run, issue, () => {
-      labelIssue(run, issue, pullRequest);
-    });
+  const since = windowStart(mainMergeOpenTimes(run.github), new Date());
+  const fixes = pendingFixes(run, mergedIntoIntegration(run.github, since));
+  const open = openIssues(run.github);
+  const comments = commentsByIssue(run.github, `${since}T00:00:00Z`);
+  const tracked = new Map<number, Tracked>(
+    [...open].map(([number, issue]) => [
+      number,
+      {
+        labelled: hasLabel(issue),
+        fixedBy: new Set(fixingPullRequests(comments.get(number) ?? [])),
+      },
+    ]),
+  );
+  const deferred = new Set<number>();
+  for (const fix of fixes) {
+    const [number] = fix;
+    const issue = tracked.get(number);
+    if (issue !== undefined) {
+      attempt(run, number, () => {
+        if (!labelIssue(run, fix, issue)) {
+          deferred.add(number);
+        }
+      });
+    }
   }
+  sayDeferred(run, deferred);
 }
 
-function closeIssue(run: Run, number: number): void {
-  const fixedBy = fixingPullRequests(comments(run.github, number));
-  if (fixedBy.length === 0) {
-    say(run, `#${String(number)}: labelled without a "${COMMENT_PREFIX}N" comment, check by hand`);
-    return;
-  }
-  if (!fixedBy.every((pullRequest) => onMain(run.github, pullRequest))) {
-    return;
-  }
-  say(run, `#${String(number)}: on main through #${fixedBy.join(', #')}${dryRunNote(run)}`);
-  if (!run.apply) {
-    return;
-  }
-  const route = repo(run.github, `issues/${String(number)}`);
-  call(run.github, route, ['-X', 'PATCH', '-f', 'state=closed', '-f', 'state_reason=completed']);
-  call(run.github, `${route}/labels/${encodeURIComponent(LABEL)}`, ['-X', 'DELETE']);
-}
-
-function close(run: Run): void {
-  const route = repo(run.github, `issues?state=open&labels=${encodeURIComponent(LABEL)}`);
-  const labelled = pages(run.github, route).filter(isOpenIssue);
-  for (const issue of labelled) {
-    const number = numberAt(issue, 'number');
-    attempt(run, number, () => {
-      closeIssue(run, number);
-    });
-  }
+function once(history: () => History): () => History {
+  let read: History | undefined;
+  return () => {
+    read ??= history();
+    return read;
+  };
 }
 
 export function main(
   argv: readonly string[],
   environment: NodeJS.ProcessEnv,
-  streams: Streams,
+  context: Context,
 ): void {
   const [mode] = argv;
   const run = {
     github: gitHub(environment['GITHUB_REPOSITORY'] || 'jhonDoe15/nitpicker'),
     apply: argv.includes('--apply'),
-    streams,
+    streams: context,
+    history: once(context.history),
+    writes: pacedWrites(context.pause),
   };
   if (mode === 'label') {
     label(run);
   } else if (mode === 'close') {
     close(run);
   } else {
-    streams.err.write(
+    context.err.write(
       'Usage: node scripts/release/fixed-on-integration/cli.mts label|close [--apply]\n',
     );
     process.exitCode = USAGE_EXIT_CODE;

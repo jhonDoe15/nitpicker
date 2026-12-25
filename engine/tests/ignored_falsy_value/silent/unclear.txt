@@ -1,0 +1,65 @@
+=== options of a library
+--- src/column.js
+export class Column {
+  constructor(options) {
+    this.width = 10;
+    if (options.unsigned) this.unsigned = options.unsigned;
+    if (options.length) this.length = options.length;
+    if (options.comment) this.comment = options.comment;
+  }
+}
+=== the description of a schema that is copied into another
+--- src/openapi.ts
+export function convert(schema: { description?: string; deprecated?: boolean }) {
+  const result: { description?: string; deprecated?: boolean } = {};
+  if (schema.description) result.description = schema.description;
+  if (schema.deprecated) result.deprecated = schema.deprecated;
+  return result;
+}
+=== a field whose meaning is not known
+--- src/things.js
+const Thing = require('./thing.model');
+exports.update = async (req, res) => {
+  const thing = await Thing.findById(req.params.id);
+  if (req.body.value) thing.value = req.body.value;
+  if (req.body.data) thing.data = req.body.data;
+  if (req.body.level) thing.level = req.body.level;
+  res.json(await thing.save());
+};
+=== all fields of a body that is not known
+--- src/things.js
+import pickBy from 'lodash/pickBy';
+import { Thing } from './thing.model.js';
+export const update = (req) => Thing.findByIdAndUpdate(req.params.id, pickBy(req.body));
+=== a value of the server
+--- src/sync.js
+const Product = require('./product.model');
+exports.sync = async (feed) => {
+  const product = await Product.findById(feed.id);
+  const settings = await req.app.settings();
+  if (settings.discount) product.discount = settings.discount;
+  return product.save();
+};
+=== coordinates and ages at zero are not plausible
+--- src/places.js
+exports.create = async (req, res) => {
+  const { latitude, longitude, age } = req.body;
+  if (!latitude || !longitude || !age) return res.status(400).json({ message: 'Fields are missing' });
+  res.json(await req.db.places.insertOne({ latitude, longitude, age }));
+};
+=== a consent that must be true
+--- src/signup.js
+exports.signUp = async (req, res) => {
+  const { email, termsAccepted, hasAgreed } = req.body;
+  if (!email || !termsAccepted || !hasAgreed) {
+    return res.status(400).json({ message: 'Accept the terms first' });
+  }
+  res.json(await req.db.users.insertOne({ email, termsAccepted, hasAgreed }));
+};
+=== a price or an amount that must not be zero
+--- src/payments.js
+exports.pay = async (req, res) => {
+  const { amount, price } = req.body;
+  if (!amount || !price) return res.status(400).json({ message: 'Nothing to pay' });
+  res.json(await req.payments.charge(amount));
+};

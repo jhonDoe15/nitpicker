@@ -124,14 +124,14 @@ pub fn imported_from(module: Module, node: Node) -> Option<(PathBuf, String)> {
 }
 
 /// The constants that a file declares with `export const`, each with its value.
-pub fn exported_constants(file: &Path, read: &mut dyn FnMut(String, Node)) {
-    read_module(file, |_, view| {
+pub fn exported_constants(file: &Path, read: &mut dyn FnMut(Module, String, Node)) {
+    read_module(file, |module, view| {
         let exported = view.program().nodes("body").into_iter().filter(|statement| statement.is("ExportNamedDeclaration"));
         let lists = exported.filter_map(|statement| statement.node("declaration")).filter(|list| list.text("kind").as_deref() == Some("const"));
         for declarator in lists.flat_map(|list| list.nodes("declarations")) {
             let name = declarator.node("id").filter(|id| id.is("Identifier") && id.node("typeAnnotation").is_none());
             if let Some((name, value)) = name.and_then(|id| name_of(Some(id))).zip(declarator.node("init")) {
-                read(name, value);
+                read(module, name, value);
             }
         }
     });
@@ -261,7 +261,15 @@ pub fn constant_value<'s>(definition: &Def<'s>) -> Option<Node<'s>> {
     definition.node.node("init").filter(|_| definition.kind == DefKind::Variable && constant && named)
 }
 
-impl<'s> Declared<'_, '_, '_, 's> {
+impl<'c, 'a, 's> Declared<'_, 'c, 'a, 's> {
+    /// The file that holds the declaration.
+    pub fn place(&self) -> Option<Module<'c, 'a, 's>> {
+        match self {
+            Declared::Here(place, _) | Declared::Default(place, _) => Some(*place),
+            _ => None,
+        }
+    }
+
     /// `valueAt`: the type a name is stated with or the value it is set to.
     fn value(&self) -> Option<Node<'s>> {
         match self {
