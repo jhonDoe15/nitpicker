@@ -120,7 +120,8 @@ counts code of another workspace package.
   name, a class member or a generator) plays slow work and is silent, unless an assertion follows it
   in that function and the function is no `vi.fn` or mock; callbacks of the runner and of `act`
   still count as the test. The forms without `await new Promise` or `await sleep()` are silent in a
-  file that uses fake timers. Wait on a condition with `vi.waitFor` or `expect.poll` (a Jest project is
+  file that uses fake timers that replace `setTimeout`. An awaited sleep in a polling loop (`while`,
+  `do`, or a `for` that tests more than its counter or leaves early) is silent too. Wait on a condition with `vi.waitFor` or `expect.poll` (a Jest project is
   pointed at Testing Library's `waitFor` or `jest.advanceTimersByTimeAsync`, a `node:test` project
   at an awaited event or `mock.timers.tick`, a Mocha project at a fake clock). It also flags waits
   on wall-clock time. A timeout-based negative assertion, `expect(waitFor(...)).rejects`,
@@ -348,7 +349,8 @@ counts code of another workspace package.
   callback. Keep the state in the test, or declare it without a value and set it in `beforeEach`. A `const` array, object, `Map` or `Set` declared there is reported too when one test changes it
   (a mutating method, a property or element write, `delete`, also through a function of the file)
   and another test reads it, unless a `beforeEach` or `afterEach` empties or writes it, or the tests empty it themselves, first or
-  in a `finally`.
+  in a `finally`. A memo cache that a helper fills (it looks the key up and returns what it finds) is
+  not reported.
 - `nitpicker/no-copy-pasted-tests`: three `it`/`test` calls in one block whose callbacks are the same
   once literals are ignored are reported from the third on. Write one `it.each` table (on
   `node:test` and Mocha, one `for...of` over the cases with an `it` per case).
