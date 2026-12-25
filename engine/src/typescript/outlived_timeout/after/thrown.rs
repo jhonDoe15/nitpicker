@@ -68,7 +68,7 @@ impl<'w> Follow<'_, 'w> {
         for value in exits.values.iter().take(3) {
             let is_awaited = matches!(value.kind(), AstKind::AwaitExpression(_));
             if self.is_same_again(*value, function) {
-                self.after.again.get_or_insert(*value);
+                self.after.again = self.after.again.or((!exits.is_unsure).then_some(*value));
             } else if !is_awaited {
                 self.ended(function, State::Gives(Some(*value)));
             }

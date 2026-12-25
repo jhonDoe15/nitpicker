@@ -151,3 +151,30 @@ const copy = (ids: string[]) =>
     resolve(ids.length);
   });
 export const run = (ids: string[]) => pTimeout(copy(ids), { milliseconds: 5_000 });
+=== a_function_that_calls_itself_after_some_errors
+--- src/app.ts
+import nodemailer from 'nodemailer';
+import { withTimeout } from './timeout';
+const transport = nodemailer.createTransport(process.env.SMTP_URL);
+type Failed = { code?: string };
+const isDropped = (error: Failed) => error.code === 'ECONNECTION' || error.code === 'ESOCKET';
+export async function send(text: string, retry = true): Promise<boolean> {
+  try {
+    await withTimeout(transport.sendMail({ to: 'a@example.org', text }), 9_000);
+    return true;
+  } catch (caught) {
+    const error = caught as Failed;
+    if (retry && isDropped(error)) return send(text, false);
+    return false;
+  }
+}
+export async function sendAgain(text: string, retry = true): Promise<boolean> {
+  try {
+    await withTimeout(transport.sendMail({ to: 'a@example.org', text }), 9_000); //~ done-twice transport.sendMail
+    return true;
+  } catch (error) {
+    console.warn(error);
+    if (retry) return sendAgain(text, false);
+    return false;
+  }
+}

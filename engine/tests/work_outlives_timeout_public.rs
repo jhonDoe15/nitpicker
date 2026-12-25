@@ -83,6 +83,7 @@ cases! {
     the_result_of_the_late_work_is_taken_care_of
     the_helper_calls_back_to_stop_the_work
     p_timeout_cancels_work_that_can_be_cancelled
+    a_function_that_calls_itself_after_some_errors
 }
 
 cases! {
