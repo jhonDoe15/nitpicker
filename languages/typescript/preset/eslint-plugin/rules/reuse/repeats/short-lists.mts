@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { holdsForAll } from '../../analysis/ancestry/holds-for-all.mts';
 import { resolveConstant, type SourceContext } from '../../analysis/constant-resolution.mts';
 import { memberName } from '../../security/security-values.mts';
 import { firstDeclarator } from '../../typed/syntax-views.mts';
@@ -146,17 +147,7 @@ function neededLists(context: SourceContext, list: TSESTree.Node): Needed {
 }
 
 export function isShortList(context: SourceContext, list: TSESTree.Node): boolean {
-  const pending = new Set([list]);
-  for (const current of pending) {
-    const needed = neededLists(context, current);
-    if (needed === undefined) {
-      return false;
-    }
-    for (const each of needed) {
-      pending.add(each);
-    }
-  }
-  return true;
+  return holdsForAll(list, (current) => neededLists(context, current));
 }
 
 function boundsOf(
