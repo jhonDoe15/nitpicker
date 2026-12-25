@@ -2,7 +2,7 @@ import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import { readRustSources } from '../../structure/rust-sources.mts';
-import type { RustPolicy } from '../../rust-types.mts';
+import type { FindingRow, RustPolicy } from '../../rust-types.mts';
 import { rustRuleFindings } from '../engine-rules.mts';
 
 type Files = Readonly<Record<string, string>>;
@@ -23,7 +23,7 @@ function manifestsOf(files: Files): Files {
   );
 }
 
-export function engineRuleFindings(files: Files, policy: RustPolicy = {}) {
+export function engineRuleFindings(files: Files, policy: RustPolicy = {}): FindingRow[] {
   const root = tree({ ...manifestsOf(files), ...files });
   return rustRuleFindings(
     {

@@ -95,9 +95,18 @@ function addEdge(groups: Map<string, Group>, tree: Tree, row: unknown): void {
   if (source === undefined || target === undefined) {
     return;
   }
-  const parent = keyOf(crate, own.slice(0, depth));
+  record(groups, keyOf(crate, own.slice(0, depth)), { source, target, files: `${from}\0${to}` });
+}
+
+type SiblingEdge = { readonly source: Sibling; readonly target: Sibling; readonly files: string };
+
+function record(
+  groups: Map<string, Group>,
+  parent: string,
+  { source, target, files }: SiblingEdge,
+): void {
   const group = groups.get(parent) ?? { edges: [], anchor: new Map<string, string>() };
-  group.edges.push({ source: source.name, target: target.name, files: `${from}\0${to}` });
+  group.edges.push({ source: source.name, target: target.name, files });
   group.anchor.set(source.name, source.file).set(target.name, target.file);
   groups.set(parent, group);
 }

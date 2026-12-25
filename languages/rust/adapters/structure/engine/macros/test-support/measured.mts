@@ -21,7 +21,14 @@ function functionsOf(code: string) {
   return { context, functions: engineFunctions(context, readRustSources(root)) ?? [] };
 }
 
-export function measured(code: string) {
+type Measured = {
+  readonly name: string;
+  readonly statements: number;
+  readonly nesting: number;
+  readonly complexity: number;
+};
+
+export function measured(code: string): Measured[] {
   return functionsOf(code).functions.map(({ name, statements, maxControlNesting, complexity }) => ({
     name,
     statements,

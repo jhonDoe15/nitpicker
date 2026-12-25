@@ -1,11 +1,11 @@
-import type { RustPolicy } from '../../../rust-types.mts';
+import type { FindingRow, RustPolicy } from '../../../rust-types.mts';
 import { engineRuleFindings } from '../../test-support/engine-report.mts';
 
 const CYCLE_RULES = ['package-cycle', 'feature-cycle'];
 
 type Files = Readonly<Record<string, string>>;
 
-export function cycleFindings(files: Files, policy: RustPolicy = {}) {
+export function cycleFindings(files: Files, policy: RustPolicy = {}): FindingRow[] {
   return engineRuleFindings(files, policy).filter(({ rule }) => CYCLE_RULES.includes(rule));
 }
 

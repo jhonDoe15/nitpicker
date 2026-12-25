@@ -1,9 +1,10 @@
 import { engineRuleFindings } from '../../test-support/engine-report.mts';
+import type { FindingRow } from '../../../rust-types.mts';
 
 const RULE = 'no-silent-error-drop';
 const HEADER = 'use std::{fs, io, path::Path};\n\n';
 
-export function droppedErrors(code: string) {
+export function droppedErrors(code: string): FindingRow[] {
   return engineRuleFindings({ 'src/lib.rs': `${HEADER}${code}` }).filter(
     ({ rule }) => rule === RULE,
   );
