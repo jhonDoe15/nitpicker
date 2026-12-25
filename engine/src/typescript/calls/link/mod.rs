@@ -1,4 +1,5 @@
 pub(in crate::typescript) mod exports;
+mod installed;
 mod outside;
 mod patterns;
 mod settle;

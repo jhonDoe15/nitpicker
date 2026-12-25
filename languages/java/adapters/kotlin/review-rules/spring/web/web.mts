@@ -150,21 +150,20 @@ function mappings(view: SpringView): Reported[] {
 }
 
 function requestBodies(view: SpringView): Reported[] {
-  return view.file.functions.flatMap((fn) =>
-    fn.parameters
-      .filter((parameter) => has(view, parameter, REQUEST_BODY))
-      .flatMap((parameter) => {
-        const symbol = `${fn.owner}.${fn.name}.${parameter.name}`;
-        if (untyped(view, parameter.type)) {
-          return [report('SpringTypedRequestBody', parameter, symbol)];
-        }
-        return has(view, parameter, VALID) ||
-          plainBody(parameter.type) ||
-          bodyConstraints(view, parameter.type) === BODY_STATUS.unconstrained
-          ? []
-          : [report('SpringValidRequestBody', parameter, symbol)];
-      }),
-  );
+  return view.file.functions
+    .flatMap((fn) => fn.parameters.map((parameter) => ({ fn, parameter })))
+    .filter(({ parameter }) => has(view, parameter, REQUEST_BODY))
+    .flatMap(({ fn, parameter }) => {
+      const symbol = `${fn.owner}.${fn.name}.${parameter.name}`;
+      if (untyped(view, parameter.type)) {
+        return [report('SpringTypedRequestBody', parameter, symbol)];
+      }
+      return has(view, parameter, VALID) ||
+        plainBody(parameter.type) ||
+        bodyConstraints(view, parameter.type) === BODY_STATUS.unconstrained
+        ? []
+        : [report('SpringValidRequestBody', parameter, symbol)];
+    });
 }
 
 function responses(view: SpringView): Reported[] {

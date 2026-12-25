@@ -199,20 +199,20 @@ export function joinPaths(
   paths: readonly (readonly string[])[],
 ): Map<string, boolean> {
   const joined = new Map<string, boolean>();
+  function join(owner: JoinOwner | undefined, segment: string): JoinOwner | undefined {
+    const relation = owner === undefined ? undefined : relationNamed(types, owner.type, segment);
+    if (owner === undefined || relation === undefined) {
+      return undefined;
+    }
+    const key = keyUnder(owner.key, segment);
+    joined.set(key, relation.many);
+    return { key, type: relation.target };
+  }
   for (const segments of paths) {
-    segments.reduce<JoinOwner | undefined>(
-      (owner, segment) => {
-        const relation =
-          owner === undefined ? undefined : relationNamed(types, owner.type, segment);
-        if (owner === undefined || relation === undefined) {
-          return undefined;
-        }
-        const key = keyUnder(owner.key, segment);
-        joined.set(key, relation.many);
-        return { key, type: relation.target };
-      },
-      { key: '', type: root },
-    );
+    segments.reduce<JoinOwner | undefined>((owner, segment) => join(owner, segment), {
+      key: '',
+      type: root,
+    });
   }
   return joined;
 }

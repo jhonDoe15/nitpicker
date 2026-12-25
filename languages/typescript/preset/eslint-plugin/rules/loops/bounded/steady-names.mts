@@ -11,6 +11,7 @@ type Write = { readonly target: TSESTree.Node; readonly value: TSESTree.Node | u
 type Changing = { readonly names: ReadonlySet<string>; readonly properties: ReadonlySet<string> };
 
 const CLOCKS = new Set(['Date.now', 'performance.now']);
+const CONVERSIONS = new Set(['String', 'Number', 'BigInt', 'parseInt', 'parseFloat']);
 
 function isClock(node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.NewExpression) {
@@ -38,7 +39,26 @@ function awaitedCalls(value: TSESTree.Node): ReadonlySet<TSESTree.Node> {
   return new Set([awaited, ...innerCalls(awaited).filter((call) => !isConsumingCall(call))]);
 }
 
+function isConversion(node: TSESTree.Node): boolean {
+  if (node.type !== AST_NODE_TYPES.CallExpression) {
+    return false;
+  }
+  const { callee } = node;
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    return CONVERSIONS.has(callee.name);
+  }
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    callee.object.type === AST_NODE_TYPES.MemberExpression &&
+    calleeName(callee) === 'toString' &&
+    node.arguments.length === 0
+  );
+}
+
 function isWork(node: TSESTree.Node): boolean {
+  if (isConversion(node)) {
+    return false;
+  }
   return (
     node.type === AST_NODE_TYPES.CallExpression ||
     node.type === AST_NODE_TYPES.NewExpression ||

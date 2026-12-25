@@ -20,6 +20,9 @@ impl<'b> Reader<'_, 'b> {
         if self.module.imported_symbol(symbol).is_some_and(|(source, name)| is_separator(&source, &name)) {
             return vec![Text::fixed("/")];
         }
+        if let Some(found) = self.of_import(symbol, |reader, value| reader.read(value, depth + 1)) {
+            return found;
+        }
         let Some(assigned) = self.module.assignments(symbol) else {
             return unknown();
         };
@@ -27,6 +30,9 @@ impl<'b> Reader<'_, 'b> {
         match self.module.kind(id) {
             AstKind::VariableDeclarator(declarator) => {
                 let looped = self.looped(id);
+                if let Some(texts) = looped.and_then(|list| self.of_pair(&declarator.id, symbol, list, depth)) {
+                    return texts;
+                }
                 if declarator.id.get_binding_identifier().is_none() {
                     return match (self.key_of(&declarator.id, symbol), looped, &declarator.init) {
                         (Some(key), Some(list), _) if assigned.is_empty() => self.entry(list, &key, depth),
@@ -76,12 +82,16 @@ impl<'b> Reader<'_, 'b> {
         let Some((function, index)) = self.position(id, parameter) else {
             return unknown();
         };
+        let list = self.entries(function, index);
+        if let Some(texts) = list.and_then(|list| self.of_pair(&parameter.pattern, symbol, list, depth)) {
+            return texts;
+        }
         let is_plain = parameter.pattern.get_binding_identifier().is_some();
         let key = self.key_of(&parameter.pattern, symbol);
         if !is_plain && key.is_none() {
             return unknown();
         }
-        if let Some(entries) = self.entries(function, index) {
+        if let Some(entries) = list {
             return match &key {
                 Some(key) => self.entry(entries, key, depth),
                 None => self.read(entries, depth),
