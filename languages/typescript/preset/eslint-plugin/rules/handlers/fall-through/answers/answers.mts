@@ -1,8 +1,13 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isIdentifierNamed, nameOf } from '../../../typed/node-views.mts';
 import type { FunctionNode } from '../../../typed/syntax-views.mts';
-import { isResponse, subtree, type File } from '../file-view.mts';
-import { continuationOwner, continuationWeight, parameterPlace } from './continuation.mts';
+import { bare, isResponse, subtree, type File } from '../file-view.mts';
+import {
+  continuationOwner,
+  continuationWeight,
+  guardedCall,
+  parameterPlace,
+} from './continuation.mts';
 import {
   callOf,
   prepares,
@@ -115,7 +120,7 @@ function answerByFunction(
 }
 
 export function answerOf(file: File, expression: TSESTree.Node): Answer | undefined {
-  const call = callOf(expression);
+  const call = guardedCall(bare(expression)) ?? callOf(expression);
   if (call === undefined) {
     return undefined;
   }

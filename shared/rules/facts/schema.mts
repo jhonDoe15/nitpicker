@@ -27,7 +27,7 @@ const ROLES = ['production', 'test'];
 const PERSISTENCE_KINDS = ['entity', 'data-access'];
 const KINDS = ['function', 'class', 'const', 'type', 'interface', 'enum'];
 const DOC_COMMENT_KINDS = ['type', 'member'];
-const SCHEMA_DOCS = 'see "Facts schema" in docs/internals.md';
+const SCHEMA_DOCS = 'see "Facts schema" in docs/internals/shared/facts.md';
 const PATH_RULE =
   'paths are project-relative with "/" separators, without "./", ".." or a trailing "/"';
 

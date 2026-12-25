@@ -1,7 +1,7 @@
 //! What evaluating an expression does to the answer of a run: it may answer, or hand the response to a function that
 //! may answer.
 use super::super::File;
-use super::super::answers::{hands_on, is_any_answer, response};
+use super::super::answers::{continuation, hands_on, is_any_answer, response};
 use super::state::Stage;
 use crate::typescript::rules::handlers::walk::{is_function, named_member};
 use crate::typescript::rules::support::view::Node;
@@ -41,6 +41,9 @@ fn through<'s>(file: &File<'_, '_, 's>, node: Node<'s>, stages: &[Stage]) -> Vec
         return stages.to_vec();
     }
     let first = |field: &str| node.node(field).map_or_else(|| stages.to_vec(), |child| through(file, child, stages));
+    if continuation::guarded_call(node).is_some_and(|call| is_any_answer(file, call)) {
+        return vec![Stage::Answered];
+    }
     if node.is("LogicalExpression") {
         let left = first("left");
         let right = node.node("right").map(|right| through(file, right, &left)).unwrap_or_default();
@@ -55,7 +58,7 @@ fn through<'s>(file: &File<'_, '_, 's>, node: Node<'s>, stages: &[Stage]) -> Vec
     if !node.is("CallExpression") && !node.is("NewExpression") {
         return below;
     }
-    if is_any_answer(file, node) || response::breaks_off(file, node) {
+    if is_any_answer(file, node) || response::breaks_off(file, node) || response::settles_deferred(node) {
         return vec![Stage::Answered];
     }
     let hands = arguments_without_failure(node).into_iter().any(|argument| hands_on(file, argument));

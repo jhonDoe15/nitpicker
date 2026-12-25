@@ -1,7 +1,7 @@
 //! Conditions that say whether to answer at all: a flag that remembers that the answer was given, a flag that a listener
 //! switches once the moment is over, and an option to pass a failure on.
 use super::File;
-use super::answers::{Answer, Weight, answer_of};
+use super::answers::{Answer, Channel, Weight, answer_of};
 use super::branches::{Branch, Kind};
 use super::conditions::{Conditions, bare, is_nullish, plain_text};
 use crate::typescript::rules::handlers::walk::{is_function, named_member};
@@ -65,7 +65,7 @@ pub fn is_answered_flag<'s>(file: &File<'_, '_, 's>, node: Node<'s>, answer: &An
 }
 
 /// The parts of a condition that all have to hold, each with the value it needs: `!ready && first`.
-fn needed<'s>(test: Node<'s>, value: bool) -> Vec<(Node<'s>, bool)> {
+pub fn needed<'s>(test: Node<'s>, value: bool) -> Vec<(Node<'s>, bool)> {
     let test = bare(test);
     match test.text("operator").as_deref() {
         Some("!") if test.is("UnaryExpression") => {
@@ -183,6 +183,22 @@ pub fn stays_in_failure<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, answer:
         link = parent;
     }
     false
+}
+
+/// Whether the expression switches the member that the branch asks for, so that the callback is called once:
+/// `if (!self.settled) reject(error); self.settled = true;`.
+pub fn is_settling<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, answer: &Answer, expression: Node<'s>) -> bool {
+    let target = expression.node("left").filter(|left| {
+        expression.is("AssignmentExpression") && left.is("MemberExpression") && answer.channel != Channel::Response
+    });
+    let test = branch.node.node("test").filter(|_| branch.kind == Kind::If);
+    let value = expression.node("right").map(|right| plain_text(file.text, right)).unwrap_or_default();
+    target.zip(test).is_some_and(|(target, test)| {
+        let shown = plain_text(file.text, target);
+        needed(test, true)
+            .into_iter()
+            .any(|(part, holds)| plain_text(file.text, part) == shown && value == if holds { "false" } else { "true" })
+    })
 }
 
 /// Whether the expression moves on the count that the branch asks for: `if (done === total) callback(); done++;`.
