@@ -185,18 +185,28 @@ function isJsxValue(node: TypeScript.Node): boolean {
   );
 }
 
+function isCallLike(
+  node: TypeScript.Node,
+): node is TypeScript.CallExpression | TypeScript.NewExpression {
+  return ts.isCallExpression(node) || ts.isNewExpression(node);
+}
+
+function isCheckedDefaultExport(node: TypeScript.Node): boolean {
+  return ts.isExportAssignment(node) && writtenOn(node.expression).length > 0;
+}
+
 function handedOver(parent: TypeScript.Node, top: TypeScript.Node): boolean {
-  if (ts.isCallExpression(parent) || ts.isNewExpression(parent)) {
+  if (isCallLike(parent)) {
     return parent.expression !== top;
   }
   if (ts.isArrayLiteralExpression(parent)) {
-    const holder = parent.parent;
-    return ts.isCallExpression(holder) || ts.isNewExpression(holder);
+    return isCallLike(parent.parent);
   }
-  if (ts.isExportAssignment(parent)) {
-    return ts.isSatisfiesExpression(parent.expression) || ts.isAsExpression(parent.expression);
-  }
-  return isJsxValue(parent) || (ts.isPropertyAssignment(parent) && parent.initializer === top);
+  return (
+    isCheckedDefaultExport(parent) ||
+    isJsxValue(parent) ||
+    (ts.isPropertyAssignment(parent) && parent.initializer === top)
+  );
 }
 
 function holds(
