@@ -17,6 +17,26 @@ the failure from everyone. With one allowed form, the reader knows the answer be
 A rule earns its place when it blocks a pattern that makes code wrong, slow, fragile or hard to change,
 and when the allowed alternative is clear.
 
+## The ideas behind it
+
+- **One way leaves no room for slop.** An agent copies what it finds. Where a codebase holds five forms, it
+  adds to all five, and a wrong one looks like one more variation. Where it holds one, the agent copies that
+  one, and anything else stands out.
+- **Rules, not taste.** "I would have written it differently" is not a reason to block a change. A rule names
+  the problem it prevents. It then applies to everyone, so a review is not spent on preferences. Where both
+  ways are equally right, nitpicker
+  [follows the project](#follow-the-project-where-both-ways-are-right).
+- **Verified, not trusted.** An instruction in a prompt or a guide can be forgotten; a check runs on every
+  change. That covers the code, and also the tests: whether they run the changed code, and whether they would
+  notice it breaking.
+- **A correction is made once.** When the same review comment comes up again, it becomes a rule instead of
+  another reminder.
+
+These follow Lauren Tan's talk
+[All Code Is Slop (Except Mine)](https://aiengineerguide.com/til/all-code-is-slop-except-mine-by-lauren-tan/) and
+the Dune framework it describes, whose constraints and lint rules play this part for one team's app. nitpicker
+applies the idea to ordinary projects in several languages. No code is reused. The part about taste is our own.
+
 ## What we strive for
 
 The first goal wins when another one pulls the other way:
