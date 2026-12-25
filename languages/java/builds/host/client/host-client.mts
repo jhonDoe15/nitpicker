@@ -24,7 +24,8 @@ import {
 import { hostEnvironment } from '../config/host-environment.config.mts';
 import { stopHost, takeLease } from '../config/host-files.mts';
 import { traceHosting } from '../config/host-trace.mts';
-import { inFreeSlot, pooledSlots } from './host-polling.mts';
+import { affordableSlots } from './host-eviction.mts';
+import { inFreeSlot } from './host-polling.mts';
 import type { ExchangeJob } from './host-exchange-worker.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
 
@@ -222,7 +223,7 @@ export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefi
     maxHosts: config.maxHosts,
     cwd: job.launchIn ?? dir,
   };
-  const slots = job.pooled ? pooledSlots(config.maxHosts) : 1;
+  const slots = job.pooled ? affordableSlots(config.maxHosts) : 1;
   const reply = inFreeSlot(slots, (slot, waits) =>
     exchange(
       {
@@ -231,7 +232,7 @@ export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefi
         launch,
         request: job.request,
         timeoutMs,
-        waitWhenBusy: waits && (job.waitWhenBusy || slots > 1),
+        waitWhenBusy: waits && (job.waitWhenBusy || job.pooled),
       },
       job.java,
     ),

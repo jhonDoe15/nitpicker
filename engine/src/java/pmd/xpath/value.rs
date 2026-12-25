@@ -32,7 +32,7 @@ pub struct Later {
 
 pub enum Function {
     Inline(Arc<Lambda>, Env),
-    Named(Arc<str>, usize),
+    Named(Arc<str>),
 }
 
 #[derive(Clone)]

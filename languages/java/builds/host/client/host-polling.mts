@@ -5,7 +5,7 @@ import { toolSlots } from '../../../maven/parallel/slots/tool-slots.mts';
 
 export const POLL_MS = 25;
 
-function rounds(windowMs: number): readonly number[] {
+export function rounds(windowMs: number): readonly number[] {
   return Array.from(
     { length: Math.max(1, Math.ceil(windowMs / POLL_MS)) + 1 },
     (_, index) => index,
