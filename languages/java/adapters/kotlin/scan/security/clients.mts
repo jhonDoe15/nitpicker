@@ -4,6 +4,7 @@ import {
 } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, enclosingOpen, inImport } from '../kotlin-source.mts';
+import { onlyLimitedAnswers } from '../limits/request-answers.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 import { present } from '../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
@@ -93,7 +94,7 @@ function copiesRequest(code: string, match: RegExpExecArray): boolean {
 
 function requestsWithoutTimeout(code: string): number[] {
   return untimedBuilds(code, REQUEST_BUILDER, ['timeout'])
-    .filter((match) => !copiesRequest(code, match))
+    .filter((match) => !copiesRequest(code, match) && !onlyLimitedAnswers(code, match.index))
     .map(({ index }) => index);
 }
 

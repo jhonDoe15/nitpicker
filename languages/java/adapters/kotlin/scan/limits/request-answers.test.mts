@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { type Check, type Ruled, lineOf, scanKotlinSource } from '../typed/typed-scan.mts';
+import { httpWithoutTimeout as untypedHttpWithoutTimeout } from '../security/clients.mts';
+
+const httpWithoutTimeout: Check<Ruled> = untypedHttpWithoutTimeout;
+const REQUEST = '    val request = HttpRequest.newBuilder(uri).build()';
+
+function lines(source: string[]): number[] {
+  const text = `${source.join('\n')}\n`;
+  const scanned = scanKotlinSource(text);
+  return httpWithoutTimeout(scanned).map(({ offset }) => lineOf(scanned, offset));
+}
+
+function inFunction(...body: string[]): string[] {
+  return ['fun quote(uri: URI): String {', ...body, '}'];
+}
+
+describe('a request without a timeout and the wait for its answer', () => {
+  it.each([
+    [
+      'a limit on the answer',
+      inFunction(
+        REQUEST,
+        '    return http.sendAsync(request, ofString()).orTimeout(5, SECONDS).join().body()',
+      ),
+    ],
+    [
+      'a limit after a lambda',
+      inFunction(
+        REQUEST,
+        '    return http.sendAsync(request, ofString())',
+        '        .thenApply { it.body() }',
+        '        .handle(executor) { body, _ -> body }',
+        '        .completeOnTimeout("", 5, SECONDS)',
+        '        .join()',
+      ),
+    ],
+    [
+      'a wait of five seconds',
+      inFunction(
+        '    return http.sendAsync(HttpRequest.newBuilder(uri).build(), ofString()).get(5, SECONDS).body()',
+      ),
+    ],
+    [
+      'a wait of five seconds on a variable',
+      inFunction(
+        REQUEST,
+        '    val answer = http.sendAsync(request, ofString())',
+        '    return answer.get(5, SECONDS).body()',
+      ),
+    ],
+    [
+      'an answer returned to the caller',
+      [
+        'fun quote(uri: URI): CompletableFuture<HttpResponse<String>> {',
+        REQUEST,
+        '    return http.sendAsync(request, ofString())',
+        '}',
+      ],
+    ],
+    [
+      'an answer returned by an expression body',
+      [
+        'fun quote(uri: URI): CompletableFuture<HttpResponse<String>> =',
+        '    http.sendAsync(HttpRequest.newBuilder(uri).build(), ofString())',
+      ],
+    ],
+    [
+      'an answer awaited inside withTimeout',
+      inFunction(
+        REQUEST,
+        '    return withTimeout(5_000) {',
+        '        http.sendAsync(request, ofString()).await().body()',
+        '    }',
+      ),
+    ],
+  ])('passes %s', (_name, source) => {
+    expect(lines(source)).toEqual([]);
+  });
+
+  it.each([
+    ['a blocking send', inFunction(REQUEST, '    return http.send(request, ofString()).body()')],
+    [
+      'a join without a limit',
+      inFunction(REQUEST, '    return http.sendAsync(request, ofString()).join().body()'),
+    ],
+    [
+      'a get without a limit on a variable',
+      inFunction(
+        REQUEST,
+        '    val answer = http.sendAsync(request, ofString())',
+        '    return answer.get().body()',
+      ),
+    ],
+    [
+      'a limited answer beside a blocking send',
+      inFunction(
+        REQUEST,
+        '    http.sendAsync(request, ofString()).orTimeout(5, SECONDS)',
+        '    return http.send(request, ofString()).body()',
+      ),
+    ],
+    [
+      'an answer awaited without a limit',
+      inFunction(REQUEST, '    return http.sendAsync(request, ofString()).await().body()'),
+    ],
+    ['a request handed to a helper', inFunction(REQUEST, '    return load(request)')],
+    ['a request that is never sent', inFunction(REQUEST, '    return ""')],
+  ])('reports %s', (_name, source) => {
+    expect(lines(source)).toEqual([2]);
+  });
+
+  it('answers quickly for a long chain and many uses', () => {
+    const steps = '.thenApply { it }'.repeat(200);
+    const sends = Array.from(
+      { length: 40 },
+      () => `    if (again) http.sendAsync(request, ofString())${steps}.orTimeout(5, SECONDS)`,
+    );
+    const started = performance.now();
+
+    expect(lines(inFunction(REQUEST, ...sends))).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});

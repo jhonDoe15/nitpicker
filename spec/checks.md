@@ -648,7 +648,8 @@ allowed form loads the member's package.
 Unbounded waits: `pmd/UnboundedWait` (Java, main sources) reports `get()` or `join()` without a timeout on a
 `Future` or `CompletableFuture`, `Thread.join()` and `CountDownLatch.await()`, and
 `pmd/ReactorBlockWithoutTimeout` (with `reactor-core` on the compile classpath) reports `block()`,
-`blockOptional()`, `blockFirst()` and `blockLast()` without a `Duration`, on Gradle and Maven alike.
+`blockOptional()`, `blockFirst()` and `blockLast()` without a `Duration` and without a `timeout` in the
+chain, on Gradle and Maven alike.
 `kotlin-source/UnboundedWait` and `kotlin-source/ReactorBlockWithoutTimeout` run the same checks in the
 Kotlin preset, and `unbounded-wait` runs them in the Python preset for `concurrent.futures` futures,
 `concurrent.futures.wait` and `as_completed`, and `threading.Thread.join()`. The TypeScript and
@@ -1636,7 +1637,8 @@ rule runs as `http-without-timeout` in the Python preset, `pmd/HttpWithoutTimeou
 sources, with or without Spring; the clients Spring builds stay with `pmd/SpringHttpClientTimeouts` and
 `pmd/SpringHttpClientPerCall`), `kotlin-source/HttpWithoutTimeout` in the Kotlin preset and
 `go-rules/http-without-timeout` in the Go preset; each preset's
-document lists the clients it knows.
+document lists the clients it knows. In the Java and Kotlin presets a limit on the answer of an
+asynchronous request counts too.
 
 Configuration reads: the process environment and system properties are read once, in the composition root,
 and passed in. The TypeScript presets report `process.env` outside it
