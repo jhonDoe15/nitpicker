@@ -3,8 +3,6 @@ import { findVariable } from '../../analysis/constant-resolution.mts';
 import { nameOf, type SourceCode } from '../../typed/node-views.mts';
 
 type MethodCall = TSESTree.CallExpression & { readonly callee: TSESTree.MemberExpression };
-type FunctionNode =
-  TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
 
 const CONCURRENT_COMBINATORS = new Set(['all', 'allSettled', 'any', 'race']);
 
@@ -76,8 +74,10 @@ function mappedConstant(sourceCode: SourceCode, call: TSESTree.Node): boolean {
   return onlyCombined(boundArray(sourceCode, declarator), () => false);
 }
 
-export function isConcurrentBatch(callback: FunctionNode, sourceCode: SourceCode): boolean {
-  const call = callback.parent;
+export function isConcurrentBatch(
+  { parent: call }: { readonly parent: TSESTree.Node },
+  sourceCode: SourceCode,
+): boolean {
   return (
     isCombinatorCall(call.parent) || (isMethodCall(call, 'map') && mappedConstant(sourceCode, call))
   );

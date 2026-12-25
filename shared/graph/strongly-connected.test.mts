@@ -28,4 +28,22 @@ describe('strongly connected components', () => {
       ),
     ).toEqual([['a', 'b', 'c']]);
   });
+
+  it('orders the groups by their first node, whatever order they are found in', () => {
+    expect(
+      stronglyConnected(
+        ['d', 'c', 'b', 'a'],
+        [
+          { source: 'd', target: 'c' },
+          { source: 'c', target: 'd' },
+          { source: 'b', target: 'a' },
+          { source: 'a', target: 'b' },
+          { source: 'c', target: 'b' },
+        ],
+      ),
+    ).toEqual([
+      ['a', 'b'],
+      ['c', 'd'],
+    ]);
+  });
 });
