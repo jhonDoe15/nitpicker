@@ -17,6 +17,22 @@ pub fn after(flow: &MethodFlow, index: usize, once: bool) -> Vec<bool> {
     reach_from(flow, index + 1, &|_| None, false, &|from, to| !once || to > from)
 }
 
+/// The nodes that can run after the node at `start`, that node included.
+pub fn from(flow: &MethodFlow, start: usize) -> Vec<bool> {
+    reach_from(flow, start, &|_| None, false, &|_, _| true)
+}
+
+/// The nodes that can run from the node at `start` on, before the one at `end` runs.
+pub fn until(flow: &MethodFlow, start: usize, end: usize) -> Vec<bool> {
+    reach_from(flow, start, &|_| None, false, &|_, to| to != end)
+}
+
+/// The nodes that can run while the local in `slot` still holds what the caller gave: no store to it ran before.
+pub fn before_a_store(flow: &MethodFlow, slot: u32) -> Vec<bool> {
+    let stores = |at: usize| flow.var(at) == Some(slot) && !super::origins::is_load(flow, at);
+    reach_from(flow, 0, &|_| None, true, &|from, _| !stores(from))
+}
+
 /// Whether the method runs the node at `then` whenever it goes on from the one at `index` to a return.
 pub fn always(flow: &MethodFlow, index: usize, then: usize) -> bool {
     let around = reach_from(flow, index + 1, &|_| None, false, &|_, to| to != then);

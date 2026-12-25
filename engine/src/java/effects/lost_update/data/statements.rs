@@ -73,7 +73,7 @@ pub fn locks_otherwise(text: &str) -> bool {
     OTHER_LOCKS.is_match(text)
 }
 
-fn numbered(text: &str) -> String {
+pub fn numbered(text: &str) -> String {
     let named = MYBATIS.replace_all(text, ":$1");
     let (mut out, mut count, mut quoted) = (String::new(), 0, false);
     let mut letters = named.chars().peekable();

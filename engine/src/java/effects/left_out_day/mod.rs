@@ -1,0 +1,55 @@
+mod columns;
+mod eval;
+mod exprs;
+mod judge;
+mod queries;
+
+use crate::java::bytecode::code::Operand;
+use super::flow::program::Program;
+use super::report::Report;
+use columns::holds::Holds;
+use eval::Eval;
+use judge::Judge;
+use queries::Queries;
+
+pub const RULE: &str = "LastDayLeftOut";
+const DAY: &str = "java/time/LocalDate";
+const CONVERSIONS: &[&str] = &["atStartOfDay", "atTime"];
+
+fn converts_a_day(program: &Program) -> bool {
+    program.index.project_classes().iter().flat_map(|class| &class.class.methods).any(|method| {
+        let nodes = method.code.as_ref().map_or(&[][..], |code| &code.nodes);
+        nodes.iter().filter_map(|node| node.insn()).any(|insn| match &insn.operand {
+            Operand::Method(call) => {
+                &*call.owner == DAY && CONVERSIONS.contains(&&*call.name)
+                    || &*call.name == "of" && call.desc.starts_with("(Ljava/time/LocalDate;Ljava/time/LocalTime;")
+            }
+            _ => false,
+        })
+    })
+}
+
+pub fn run(program: &Program, report: &mut Report, shared: bool) {
+    if !converts_a_day(program) {
+        return;
+    }
+    let eval = Eval::new(program);
+    let queries = Queries::new(&eval);
+    let holds = Holds::default();
+    let mut judge = Judge::new(&eval, shared);
+    let mut found = Vec::new();
+    for flow in eval.flows.iter().filter(|flow| flow.analyzed()) {
+        for range in queries.ranges(flow) {
+            let places = judge.judge(&range);
+            if !places.is_empty() && holds.is_a_moment(&eval, &range.column) {
+                found.extend(places.into_iter().map(|place| (place, range.column.shown.clone())));
+            }
+        }
+    }
+    for (one, value) in found.iter().filter(|(one, _)| !judge.is_read_elsewhere(one)) {
+        let Some(flow) = eval.flows.iter().find(|flow| flow.id == one.place.flow) else { continue };
+        let detail = format!("{}|{value}", flow.name);
+        let facts = vec![("value", value.clone().into()), ("reason", one.reason.text().into())];
+        report.add(RULE, flow, one.place.index, detail, facts);
+    }
+}

@@ -1,5 +1,5 @@
 mod annotated;
-mod data;
+pub mod data;
 mod judge;
 mod roots;
 mod values;
