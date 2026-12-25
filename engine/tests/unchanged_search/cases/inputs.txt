@@ -1,0 +1,299 @@
+=== inputs_that_stay_the_same
+--- use.ts
+import { below, type Graph } from './graph';
+type Request = { graph: Graph; rootId: string };
+export function sizes(request: Request, ids: string[]) {
+  let start = '';
+  start = request.rootId;
+  const first = request.graph.items[0].id;
+  return ids.filter(
+    (id) =>
+      «below(request.graph, request.rootId).has(id) || //~ below
+      «below(request.graph, start).has(id) || //~ below
+      «below({ items: [], edges: request.graph.edges }, first).has(id), //~ below
+  );
+}
+=== an_input_made_by_a_function_of_the_project
+--- use.ts
+import { below, type Edge, type Graph, type Item } from './graph';
+const graphOf = (items: Item[], edges: Edge[]): Graph => ({ items, edges: edges.filter((edge) => edge.to !== '') });
+export const inside = (items: Item[], edges: Edge[], root: string) =>
+  items.filter((item) => «below(graphOf(items, edges), root).has(item.id)); //~ below
+=== each_element_needs_its_own_answer
+--- use.ts
+import { below, type Graph } from './graph';
+export const sizes = (graph: Graph, root: string) =>
+  graph.items.map((item) => below(graph, item.id).size + (below(graph, item.parentId ?? root).has(root) ? 1 : 0));
+export function reaching(graph: Graph, root: string) {
+  const ids: string[] = [];
+  for (const { id } of graph.items) if (below(graph, id).has(root)) ids.push(id);
+  for (let at = 0; at < graph.items.length; at++) if (below(graph, graph.items[at].id).size > 0) ids.push('');
+  return ids;
+}
+=== the_start_moves_on_every_turn
+--- use.ts
+import { below, type Graph } from './graph';
+export function chain(graph: Graph, root: string) {
+  const sizes: number[] = [];
+  let current: string | undefined = root;
+  while (current) {
+    sizes.push(below(graph, current).size);
+    current = graph.items.find((item) => item.id === current)?.parentId;
+  }
+  return sizes;
+}
+=== the_graph_is_replaced_or_grows_in_the_loop
+--- use.ts
+import { below, type Edge, type Graph } from './graph';
+export function withoutCycles(graph: Graph, wanted: Edge[], root: string) {
+  let current = graph;
+  for (const edge of wanted) {
+    if (!below(current, root).has(edge.from)) current = { ...current, edges: [...current.edges, edge] };
+  }
+  return current;
+}
+export function add(graph: Graph, wanted: Edge[], root: string) {
+  for (const edge of wanted) if (!below(graph, root).has(edge.from)) graph.edges.push(edge);
+}
+export function cut(graph: Graph, root: string) {
+  for (let at = graph.edges.length - 1; at >= 0; at--) {
+    if (!below(graph, root).has(graph.edges[at].to)) graph.edges.splice(at, 1);
+  }
+}
+=== the_graph_changes_under_another_name
+--- use.ts
+import { below, type Edge, type Graph } from './graph';
+export function add(graph: Graph, wanted: Edge[], root: string) {
+  const { edges } = graph;
+  for (const edge of wanted) if (!below(graph, root).has(edge.from)) edges.push(edge);
+}
+export function copy(edges: Edge[], wanted: Edge[], root: string) {
+  const graph: Graph = { items: [], edges };
+  wanted.forEach((edge) => {
+    if (!below(graph, root).has(edge.from)) edges.push(edge);
+  });
+}
+=== an_element_of_the_graph_is_changed
+--- use.ts
+import { below, type Edge, type Graph } from './graph';
+export function redirect(graph: Graph, root: string, target: string) {
+  for (const edge of graph.edges) if (!below(graph, root).has(edge.to)) edge.to = target;
+}
+export function assign(graph: Graph, root: string, patch: Partial<Edge>) {
+  graph.edges.forEach((edge) => {
+    if (!below(graph, root).has(edge.to)) Object.assign(edge, patch);
+  });
+}
+=== a_function_that_the_loop_calls_changes_the_graph
+--- use.ts
+import { below, type Edge, type Graph } from './graph';
+const link = (graph: Graph, edge: Edge) => {
+  graph.edges.push(edge);
+};
+export function add(graph: Graph, wanted: Edge[], root: string) {
+  for (const edge of wanted) if (!below(graph, root).has(edge.from)) link(graph, edge);
+}
+export function addAll(graph: Graph, wanted: Edge[], root: string) {
+  const put = (edge: Edge) => graph.edges.push(edge);
+  for (const edge of wanted) if (!below(graph, root).has(edge.from)) put(edge);
+}
+=== a_function_we_cannot_read_gets_the_graph_or_a_part_of_it
+--- use.ts
+import { layout } from 'some-layout';
+import { below, type Edge, type Graph, type Item } from './graph';
+export function place(graph: Graph, root: string) {
+  for (const item of graph.items) if (below(graph, root).has(item.id)) layout(graph, item.id);
+}
+export function visit(graph: Graph, root: string, onItem: (item: Item) => void) {
+  for (const item of graph.items) if (below(graph, root).has(item.id)) onItem(item);
+}
+export function links(graph: Graph, root: string, onEdge: (edge: Edge) => void) {
+  graph.edges.forEach((edge) => {
+    if (below(graph, root).has(edge.to)) onEdge(edge);
+  });
+}
+=== a_function_that_only_reads_the_graph_leaves_it_alone
+--- use.ts
+import { below, type Graph, type Item } from './graph';
+const labelOf = (graph: Graph, item: Item) => `${item.title} of ${graph.items.length}`;
+export function labels(graph: Graph, root: string) {
+  const labels: string[] = [];
+  for (const item of graph.items) {
+    if («below(graph, root).has(item.id)) labels.push(labelOf(graph, item)); //~ below
+  }
+  return labels;
+}
+=== writes_to_something_else_leave_the_graph_alone
+--- use.ts
+import { below, type Graph } from './graph';
+export function summary(graph: Graph, root: string) {
+  const count = { inside: 0, outside: 0 };
+  const byKind = new Map<string, number>();
+  let last = '';
+  for (const item of graph.items) {
+    const row = { ...item, title: item.title.trim() };
+    row.title = row.title.toUpperCase();
+    if («below(graph, root).has(item.id)) count.inside++; //~ below
+    else count.outside += 1;
+    byKind.set(item.kind, (byKind.get(item.kind) ?? 0) + 1);
+    last = row.title;
+    console.log(item.id);
+  }
+  return { count, byKind, last };
+}
+=== a_graph_that_changes_only_before_and_after_the_loop
+--- use.ts
+import { below, type Edge, type Graph } from './graph';
+export function insert(graph: Graph, edge: Edge, root: string) {
+  graph.edges.push(edge);
+  const ids = graph.items.filter((item) => «below(graph, root).has(item.id)).map((item) => item.id); //~ below
+  graph.edges.pop();
+  return ids;
+}
+=== the_seen_set_is_shared_by_all_turns
+--- use.ts
+function reaches(links: Map<string, string[]>, from: string, to: string, seen: Set<string>): boolean {
+  if (from === to) return true;
+  seen.add(from);
+  return (links.get(from) ?? []).some((next) => !seen.has(next) && reaches(links, next, to, seen));
+}
+export function parts(links: Map<string, string[]>, ids: string[], first: string, last: string) {
+  const seen = new Set<string>();
+  return ids.filter((id) => id !== first && reaches(links, first, last, seen));
+}
+=== other_code_may_run_between_two_turns
+--- use.ts
+import { below, type Graph } from './graph';
+type Save = (id: string) => Promise<void>;
+export async function saveEach(graph: Graph, root: string, save: Save) {
+  for (const item of graph.items) if (below(graph, root).has(item.id)) await save(item.id);
+}
+export const saveAll = (graph: Graph, root: string, save: Save) =>
+  Promise.all(
+    graph.items.map(async (item) => {
+      await save(item.id);
+      return below(graph, root).size;
+    }),
+  );
+export function* inside(graph: Graph, root: string) {
+  for (const item of graph.items) if (below(graph, root).has(item.id)) yield item.id;
+}
+export async function events(graph: Graph, root: string, ids: AsyncIterable<string>) {
+  const found: string[] = [];
+  for await (const id of ids) if (below(graph, root).has(id)) found.push(id);
+  return found;
+}
+=== waiting_outside_the_loop_changes_nothing
+--- use.ts
+import { below, type Graph } from './graph';
+export async function report(load: () => Promise<Graph>, root: string, send: (ids: string[]) => Promise<void>) {
+  const graph = await load();
+  await send(graph.items.map((item) => item.id).filter((id) => «below(graph, root).has(id))); //~ below
+}
+=== an_input_that_is_asked_for_on_every_turn
+--- use.ts
+import { useStore } from 'some-store';
+import { below, type Graph } from './graph';
+export const inside = (ids: string[], current: () => Graph, root: string) =>
+  ids.filter((id) => below(current(), root).has(id) || below(useStore.getState().graph, root).has(id));
+=== a_function_we_cannot_read_may_change_the_graph_without_getting_it
+--- use.ts
+import { track } from 'some-metrics';
+import { below, type Graph } from './graph';
+type Editor = { graph: Graph; remove(id: string): void };
+type Action = { type: string; id: string };
+export function prune(graph: Graph, root: string, ids: string[], onRemove: (id: string) => void) {
+  for (const id of ids) if (below(graph, root).has(id)) onRemove(id);
+}
+export function clean(editor: Editor, root: string, ids: string[]) {
+  const { graph } = editor;
+  for (const id of ids) if (!below(graph, root).has(id)) editor.remove(id);
+}
+export function send(graph: Graph, root: string, ids: string[], dispatch: (action: Action) => void) {
+  ids.forEach((id) => {
+    if (below(graph, root).has(id)) dispatch({ type: 'remove', id });
+  });
+}
+export function count(graph: Graph, root: string, ids: string[]) {
+  for (const id of ids) if (below(graph, root).has(id)) track(id);
+}
+=== a_function_made_in_the_loop_changes_the_graph
+--- use.ts
+import { transaction } from 'some-store';
+import { below, type Edge, type Graph } from './graph';
+export function addAll(graph: Graph, wanted: Edge[], root: string) {
+  for (const edge of wanted) {
+    if (below(graph, root).has(edge.from)) continue;
+    transaction(() => {
+      graph.edges.push(edge);
+    });
+  }
+}
+export function attachAll(graph: Graph, wanted: Edge[], root: string) {
+  for (const edge of wanted) {
+    const attach = () => graph.edges.push(edge);
+    if (!below(graph, root).has(edge.from)) attach();
+  }
+}
+=== a_copy_still_holds_the_old_parts
+--- use.ts
+import { below, type Edge, type Graph, type Item } from './graph';
+const depthOf = (item: Item): number => 1 + Math.max(0, ...item.children.map(depthOf));
+export function spread(graph: Graph, wanted: Edge[], root: string) {
+  const next = { ...graph };
+  for (const edge of wanted) if (!below(graph, root).has(edge.from)) next.edges.push(edge);
+  return next;
+}
+export function nest(items: Item[], root: Item) {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  for (const item of items) if (depthOf(root) < 5) byId.get(item.parentId ?? '')?.children.push(item);
+}
+export function flatten(items: Item[], root: Item) {
+  const depths: number[] = [];
+  for (const task of items.filter((item) => item.kind === 'task')) {
+    depths.push(depthOf(root));
+    task.children = [];
+  }
+  return depths;
+}
+=== an_outside_list_may_be_a_part_of_the_graph
+--- use.ts
+import { below, type Edge, type Graph } from './graph';
+export function add(graph: Graph, edges: Edge[], wanted: Edge[], root: string) {
+  for (const edge of wanted) if (!below(graph, root).has(edge.from)) edges.push(edge);
+}
+=== other_ways_to_write_to_the_graph
+--- use.ts
+import { below, type Edge, type Graph } from './graph';
+export function replace(graph: Graph, wanted: Edge[], root: string) {
+  for (const edge of wanted) if (!below(graph, root).has(edge.from)) graph.edges = [...graph.edges, edge];
+}
+export function empty(graph: Graph, ids: string[], root: string) {
+  for (const id of ids) if (below(graph, root).has(id)) graph.edges.length = 0;
+}
+export function swap(graph: Graph, ids: string[], root: string) {
+  for (const id of ids) {
+    if (below(graph, root).has(id)) [graph.edges[0], graph.edges[1]] = [graph.edges[1], graph.edges[0]];
+  }
+}
+export function drop(links: Record<string, string>, root: string) {
+  const view = links;
+  for (const id of Object.keys(links)) if (!textBelow(links, root).includes(id)) delete view[id];
+}
+function textBelow(links: Record<string, string>, start: string) {
+  const found = [start];
+  for (const id of found) if (links[id] && !found.includes(links[id])) found.push(links[id]);
+  return found;
+}
+=== an_input_that_reads_the_clock_or_chance
+--- use.ts
+import type { Item } from './graph';
+const older = (item: Item, than: number | string): number =>
+  item.children.reduce((sum, child) => sum + older(child, than), item.id < `${than}` ? 1 : 0);
+export const rows = (ids: string[], root: Item) =>
+  ids.map((id) => ({
+    id,
+    byTime: older(root, Date.now()),
+    byChance: older(root, Math.random()),
+    byName: older(root, crypto.randomUUID()),
+  }));

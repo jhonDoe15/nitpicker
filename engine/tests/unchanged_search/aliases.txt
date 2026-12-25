@@ -1,0 +1,278 @@
+=== a_method_gives_the_list_that_the_loop_fills
+--- use.ts
+export class T {
+  private readonly links = new Map<string, string[]>();
+  private all() { return this.links; }
+  run(ids: string[], root: string) {
+    const g = this.all();
+    for (const id of ids) if (!below(g, root).has(id)) this.links.set(id, [root]);
+  }
+}
+function below(links: Map<string, string[]>, start: string) {
+  const found = new Set([start]);
+  for (const id of found) for (const next of links.get(id) ?? []) found.add(next);
+  return found;
+}
+=== a_list_taken_out_of_this
+--- use.ts
+export class T {
+  private readonly links = new Map<string, string[]>();
+  run(ids: string[], root: string) {
+    const { links } = this;
+    for (const id of ids) if (!below(links, root).has(id)) this.links.set(root, [id]);
+  }
+}
+function below(links: Map<string, string[]>, start: string) {
+  const found = new Set([start]);
+  for (const id of found) for (const next of links.get(id) ?? []) found.add(next);
+  return found;
+}
+=== a_list_or_the_one_that_was_handed_over
+--- use.ts
+export class T {
+  private readonly links = new Map<string, string[]>();
+  run(ids: string[], root: string, other?: Map<string, string[]>) {
+    const g = other ?? this.links;
+    for (const id of ids) if (!below(g, root).has(id)) this.links.set(root, [id]);
+  }
+}
+function below(links: Map<string, string[]>, start: string) {
+  const found = new Set([start]);
+  for (const id of found) for (const next of links.get(id) ?? []) found.add(next);
+  return found;
+}
+=== a_getter_read_into_a_variable
+--- use.ts
+export class T {
+  private readonly links = new Map<string, string[]>();
+  get all() { return this.links; }
+  run(ids: string[], root: string) {
+    const g = this.all;
+    for (const id of ids) if (!below(g, root).has(id)) this.links.set(root, [id]);
+  }
+}
+function below(links: Map<string, string[]>, start: string) {
+  const found = new Set([start]);
+  for (const id of found) for (const next of links.get(id) ?? []) found.add(next);
+  return found;
+}
+=== a_list_taken_out_of_a_new_object
+--- use.ts
+class Net {
+  links = new Map<string, string[]>();
+  join(a: string, b: string) { this.links.set(a, [b]); }
+}
+function below(links: Map<string, string[]>, start: string) {
+  const found = new Set([start]);
+  for (const id of found) for (const next of links.get(id) ?? []) found.add(next);
+  return found;
+}
+export function run(ids: string[], root: string) {
+  const net = new Net();
+  const links = net.links;
+  return ids.filter((id) => { const known = below(links, root).has(id); net.join(root, id); return known; });
+}
+=== a_new_object_shares_its_list_with_the_graph
+--- use.ts
+import { below, type Edge, type Graph } from './graph';
+class Net { edges: Edge[] = []; items = []; join(a: string, b: string) { this.edges.push({ from: a, to: b }); } }
+export function run(ids: string[], root: string) {
+  const net = new Net();
+  const graph = { items: [], edges: net.edges };
+  for (const id of ids) if (!below(graph, root).has(id)) net.join(root, id);
+}
+=== a_generator_changes_the_graph_between_turns
+--- use.ts
+import { below, type Graph } from './graph';
+function* added(graph: Graph, ids: string[]) {
+  for (const id of ids) { graph.edges.push({ from: 'root', to: id }); yield id; }
+}
+export function run(graph: Graph, ids: string[], root: string) {
+  let count = 0;
+  for (const id of added(graph, ids)) if (below(graph, root).has(id)) count++;
+  return count;
+}
+=== a_generator_method_changes_the_graph_between_turns
+--- use.ts
+export class T {
+  private readonly edges: { from: string; to: string }[] = [];
+  private *fresh(ids: string[]) { for (const id of ids) { this.edges.push({ from: 'a', to: id }); yield id; } }
+  private below(start: string) {
+    const found = new Set([start]);
+    for (const id of found) for (const e of this.edges) if (e.from === id) found.add(e.to);
+    return found;
+  }
+  run(ids: string[], root: string) {
+    let n = 0;
+    for (const id of this.fresh(ids)) if (this.below(root).has(id)) n++;
+    return n;
+  }
+}
+=== a_generator_takes_edges_out_between_turns
+--- use.ts
+import { below, type Graph } from './graph';
+function* drain(graph: Graph) { while (graph.edges.length > 0) yield graph.edges.pop()!; }
+export function run(graph: Graph, root: string) {
+  const left: number[] = [];
+  for (const edge of drain(graph)) left.push(below(graph, root).size + edge.to.length);
+  return left;
+}
+=== a_setter_changes_the_graph
+--- use.ts
+import { below, type Graph } from './graph';
+class Cursor {
+  constructor(private graph: Graph) {}
+  set at(id: string) { this.graph.edges.push({ from: 'root', to: id }); }
+}
+export function run(graph: Graph, ids: string[], root: string) {
+  const cursor = new Cursor(graph);
+  return ids.filter((id) => { cursor.at = id; return below(graph, root).has(id); });
+}
+=== a_getter_changes_the_graph
+--- use.ts
+import { below, type Graph } from './graph';
+class Cursor {
+  constructor(private graph: Graph) {}
+  get next() { this.graph.edges.pop(); return this.graph.edges.length; }
+}
+export function run(graph: Graph, ids: string[], root: string) {
+  const cursor = new Cursor(graph);
+  return ids.filter((id) => cursor.next > 0 && below(graph, root).has(id));
+}
+=== a_class_that_extends_this_one_changes_the_graph
+--- use.ts
+import { below, type Graph } from './graph';
+export class Base {
+  constructor(protected graph: Graph) {}
+  protected note(id: string) { return id; }
+  run(ids: string[], root: string) { for (const id of ids) if (!below(this.graph, root).has(id)) this.note(id); }
+}
+export class Tree extends Base {
+  protected override note(id: string) { this.graph.edges.push({ from: 'root', to: id }); return id; }
+}
+=== a_parameter_may_be_of_a_class_that_changes_the_graph
+--- use.ts
+import { below, type Graph } from './graph';
+export class Visitor { visit(_graph: Graph, _id: string) {} }
+export class Linker extends Visitor {
+  override visit(graph: Graph, id: string) { graph.edges.push({ from: 'root', to: id }); }
+}
+export function run(graph: Graph, visitor: Visitor, ids: string[], root: string) {
+  return ids.filter((id) => { visitor.visit(graph, id); return below(graph, root).has(id); });
+}
+=== a_store_of_a_package_has_a_get_of_its_own
+--- use.ts
+import { createStore } from 'some-store';
+import { below, type Graph } from './graph';
+export function run(graph: Graph, ids: string[], root: string) {
+  const store = createStore(graph);
+  return ids.filter((id) => store.get(id) && below(graph, root).has(id));
+}
+=== an_answer_compared_by_identity
+--- use.ts
+import { below, type Graph } from './graph';
+export const run = (graph: Graph, root: string, kept: Set<string>) =>
+  graph.items.filter((item) => below(graph, root) === kept && item.id);
+=== a_flag_made_from_itself
+--- use.js
+import { below } from './graph';
+export function run(graph, ids, root) {
+  let n = 0;
+  for (const id of ids) { var on = !on; if (on) n += below(graph, root).size; }
+  return n;
+}
+=== a_variable_that_falls_back_to_itself
+--- use.js
+import { below } from './graph';
+export function run(graph, ids, root) {
+  let n = 0;
+  ids.forEach(function (id) { var ns = ns || {}; if (ns) n += «below(graph, root).size; }); //~ below
+  return n;
+}
+=== a_choice_of_itself
+--- use.js
+import { below } from './graph';
+export function run(graph, ids, root) {
+  let n = 0;
+  for (const id of ids) {
+    var cfg = typeof cfg === 'undefined' ? {} : cfg;
+    if (cfg) n += «below(graph, root).size; //~ below
+  }
+  return n;
+}
+=== a_list_filtered_from_itself
+--- use.js
+import { below } from './graph';
+export function run(graph, root) {
+  let n = 0;
+  var ids = ids.filter((id) => id !== root);
+  for (const id of ids) n += below(graph, root).size;
+  return n;
+}
+=== rows_made_before_the_loop_get_a_mark
+--- use.ts
+import { below, type Graph } from './graph';
+export function run(graph: Graph, root: string) {
+  const marks = graph.items.map(({ title }) => ({ title, hit: false }));
+  for (const mark of marks) mark.hit = «below(graph, root).has(mark.title); //~ below
+  return marks;
+}
+=== rows_of_text_get_a_mark
+--- use.ts
+import { below, type Graph } from './graph';
+export function run(graph: Graph, titles: string[], root: string) {
+  const marks = titles.map((title) => ({ title, hit: false }));
+  for (const mark of marks) mark.hit = «below(graph, root).has(mark.title); //~ below
+  return marks;
+}
+=== a_copy_of_the_graph_grows
+--- use.ts
+import { below, type Graph } from './graph';
+export function run(graph: Graph, ids: string[], root: string) {
+  const copy: Graph = structuredClone(graph);
+  for (const id of ids) if (!below(copy, root).has(id)) copy.edges.push({ from: root, to: id });
+}
+=== a_generator_that_only_reads
+--- use.ts
+import { below, type Graph } from './graph';
+function* fresh(graph: Graph) { for (const item of graph.items) yield item.id; }
+export function run(graph: Graph, root: string) {
+  let count = 0;
+  for (const id of fresh(graph)) if («below(graph, root).has(id)) count++; //~ below
+  return count;
+}
+=== a_generator_kept_in_a_variable_changes_the_graph
+--- use.ts
+import { below, type Graph } from './graph';
+function* drain(graph: Graph) { while (graph.edges.length > 0) yield graph.edges.pop()!; }
+export function run(graph: Graph, root: string) {
+  const edges = drain(graph);
+  const left: number[] = [];
+  for (const edge of edges) left.push(below(graph, root).size + edge.to.length);
+  return left;
+}
+=== a_field_that_a_public_method_gives_out
+--- use.ts
+import { below, type Graph } from './graph';
+export class Names {
+  private readonly found: string[] = [];
+  constructor(private readonly graph: Graph) {}
+  all() { return this.found; }
+  run(root: string) {
+    for (const item of this.graph.items) if («below(this.graph, root).has(item.id)) this.found.push(item.id); //~ below
+  }
+}
+=== a_class_beside_this_one_has_the_same_method
+--- use.ts
+import { below, type Graph } from './graph';
+class Base {}
+export class Reader extends Base {
+  note(id: string) { return id.length; }
+  run(graph: Graph, root: string) {
+    return graph.items.filter((item) => this.note(item.id) > 3 && «below(graph, root).has(item.id)); //~ below
+  }
+}
+export class Writer extends Base {
+  constructor(private readonly graph: Graph) { super(); }
+  note(id: string) { return this.graph.edges.push({ from: 'root', to: id }); }
+}

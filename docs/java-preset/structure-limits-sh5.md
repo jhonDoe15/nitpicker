@@ -52,7 +52,9 @@ Part of the [Java preset guide](../java-preset.md).
   lambdas and initializer blocks are separate units and do not count towards the method that
   contains them: the statements, control nesting and complexity of a lambda are its own, as in
   TypeScript (`lines` is the physical span, so the lines of a nested unit still count towards the one
-  around it). A lambda with an expression body has 1 statement. A field initializer unit has 1 statement.
+  around it). A lambda written as the argument of a list or stream call is the exception for nesting: it
+  counts as one level of the method around it, as
+  [the TypeScript preset describes](../typescript-strict-preset/how-it-is-enforced.md). A lambda with an expression body has 1 statement. A field initializer unit has 1 statement.
 - **Source of the metrics.** Maven and Gradle runs both take them from the engine's `java-structure` when its
   binary is present, and fall back to `StructureMetrics.java` on a JVM only when the engine declines a module. With no
   binary, the engine off or failing, the reports stay empty and the run carries an engine notice.

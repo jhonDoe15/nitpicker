@@ -1,0 +1,117 @@
+## in the else part
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    String size(int total) {
+        return total > 100 ? "large" : total > 10 ? "medium" : "small"; // reported
+    }
+}
+## in the first part
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    String size(int total, boolean known) {
+        return known ? total > 10 ? "large" : "small" : "unknown"; // reported
+    }
+}
+## in parentheses
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    String size(int total) {
+        String size = total > 100 ? "large" : (total > 10 ? "medium" : "small"); // reported
+        return size;
+    }
+}
+## in the condition
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    String size(int total, boolean strict) {
+        return (strict ? total > 100 : total > 10) ? "large" : "small"; // reported
+    }
+}
+## behind a cast
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    long size(int total) {
+        return total > 100 ? 3L : (long) (total > 10 ? 2 : 1); // reported
+    }
+}
+## three deep gives one finding
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    String size(int total) {
+        return total > 1000 // reported
+            ? "huge"
+            : total > 100
+                ? "large"
+                : total > 10 ? "medium" : "small";
+    }
+}
+## as an argument
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    void print(int total) {
+        System.out.println(total > 100 ? "large" : total > 10 ? "medium" : "small"); // reported
+    }
+}
+## in a lambda
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    Function<Integer, String> label() {
+        return total -> total > 100 ? "large" : total > 10 ? "medium" : "small"; // reported
+    }
+}
+## in a larger class
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    private static final int LIMIT = 100;
+    private final List<Integer> totals = new ArrayList<>();
+
+    void add(Integer total) {
+        totals.add(total == null ? 0 : total);
+    }
+
+    String summary() {
+        int sum = 0;
+        for (int total : totals) {
+            sum += total;
+        }
+        String size = sum > LIMIT ? "large" : "small";
+        String mood = totals.isEmpty() ? "none" : sum > LIMIT ? "good" : "bad"; // reported
+        return size + mood;
+    }
+}

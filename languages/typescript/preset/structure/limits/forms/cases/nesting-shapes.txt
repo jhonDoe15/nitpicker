@@ -1,0 +1,137 @@
+## list-callback-outside-any-function.ts
+[1, 2].forEach((value) => { // reported 3
+  if (value) {
+    if (value) {
+      if (value) {
+        console.log(value);
+      }
+    }
+  }
+});
+## shallow-list-callback-outside-any-function.ts
+[1, 2].forEach((value) => {
+  if (value) {
+    console.log(value);
+  }
+});
+## loop-header-callback.ts
+export function run(items) {
+  for (const each of items.filter((x) => { if (x) { return false; } return true; })) {
+    send(each);
+  }
+}
+## if-condition-callback.ts
+export function run(items) {
+  if (items.some((x) => { if (x) { return false; } return true; })) {
+    send(items);
+  }
+}
+## while-condition-callback.ts
+export function run(items) {
+  while (items["some"]((x) => { if (x) { return false; } return true; })) {
+    send(items);
+  }
+}
+## switch-subject-callback.ts
+export function run(items) {
+  switch (items.map((x) => { if (x) { return 1; } return 2; })[0]) {
+    default: send(items);
+  }
+}
+## element-access-callback.ts
+export function run(items, ready) { // reported 4
+  if (ready) {
+    items['forEach']((x) => {
+      if (x) {
+        send(x);
+      }
+    });
+    if (items) {
+      items['forEach']((x) => {
+        if (x) {
+          send(x);
+        }
+      });
+    }
+  }
+}
+## tangle-in-a-method.ts
+export class A {
+  f(l) { // reported 4
+    return l.map((x) => {
+      if (x.a) {
+        return x.b.map((y) => {
+          if (y) {
+            return 1;
+          }
+          return 2;
+        });
+      }
+      return [];
+    });
+  }
+}
+## tangle-in-an-object-method.ts
+export const a = {
+  f(l) { // reported 4
+    return l.map((x) => {
+      if (x.a) {
+        return x.b.map((y) => {
+          if (y) {
+            return 1;
+          }
+          return 2;
+        });
+      }
+      return [];
+    });
+  },
+};
+## tangle-in-a-getter.ts
+export class A {
+  get f() { // reported 4
+    return l.map((x) => {
+      if (x.a) {
+        return x.b.map((y) => {
+          if (y) {
+            return 1;
+          }
+          return 2;
+        });
+      }
+      return [];
+    });
+  }
+}
+## tangle-in-a-constructor.ts
+export class A {
+  constructor(l) { // reported 4
+    return l.map((x) => {
+      if (x.a) {
+        return x.b.map((y) => {
+          if (y) {
+            return 1;
+          }
+          return 2;
+        });
+      }
+      return [];
+    });
+  }
+}
+## tangle-in-a-method-parameter-default.ts
+export class A {
+  f(l, m = l.map((x) => { // reported 3
+    if (x.a) {
+      return x.b.map((y) => {
+        if (y) {
+          return 1;
+        }
+        return 2;
+      });
+    }
+    return [];
+  })) {
+    return m;
+  }
+}

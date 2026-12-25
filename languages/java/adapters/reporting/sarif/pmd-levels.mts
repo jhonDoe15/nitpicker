@@ -3,6 +3,8 @@ import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.
 
 const HINT_RULES: ReadonlySet<unknown> = new Set([
   'ConfiguredRegexDelimiter',
+  'ElseAfterJump',
+  'NestedTernary',
   'QueueSearchedInLoop',
   'UnboundedCollectionField',
 ]);

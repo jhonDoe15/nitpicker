@@ -1,0 +1,122 @@
+=== the_search_writes_marks_into_the_graph
+--- use.ts
+type Spot = { id: string; seen: boolean; next: Spot[] };
+function visit(spot: Spot): number {
+  if (spot.seen) return 0;
+  spot.seen = true;
+  return spot.next.reduce((sum, next) => sum + visit(next), 1);
+}
+export const sizes = (ids: string[], start: Spot) => ids.map((id) => id.length + visit(start));
+=== the_search_counts_logs_or_calls_back
+--- use.ts
+import { report } from 'some-metrics';
+import type { Item } from './graph';
+let calls = 0;
+function counted(item: Item): number {
+  calls++;
+  return item.children.reduce((sum, child) => sum + counted(child), 1);
+}
+function logged(item: Item): number {
+  console.log(item.id);
+  return item.children.reduce((sum, child) => sum + logged(child), 1);
+}
+function reported(item: Item): number {
+  report(item.id);
+  return item.children.reduce((sum, child) => sum + reported(child), 1);
+}
+function visit(item: Item, onItem: (item: Item) => void) {
+  onItem(item);
+  item.children.forEach((child) => visit(child, onItem));
+}
+export function sizes(ids: string[], root: Item) {
+  const seen: Item[] = [];
+  for (const id of ids) visit(root, (item) => seen.push(item));
+  return { calls, seen, sizes: ids.map((id) => id.length + counted(root) + logged(root) + reported(root)) };
+}
+=== a_test_handed_to_the_search
+--- use.ts
+import type { Item } from './graph';
+function first(item: Item, matches: (item: Item) => boolean): Item | undefined {
+  if (matches(item)) return item;
+  for (const child of item.children) {
+    const found = first(child, matches);
+    if (found) return found;
+  }
+  return undefined;
+}
+export const same = (ids: string[], root: Item) =>
+  ids.filter((id) => «first(root, (item) => item.kind === 'task')?.id === id); //~ first
+export const own = (ids: string[], root: Item) => ids.map((id) => first(root, (item) => item.id === id)?.title);
+export const unread = (ids: string[], root: Item, matches: (item: Item) => boolean) =>
+  ids.filter((id) => first(root, matches)?.id === id);
+=== the_answer_depends_on_the_time_or_on_chance
+--- use.ts
+import type { Item } from './graph';
+const due = (item: Item): number =>
+  item.children.reduce((sum, child) => sum + due(child), item.title < new Date().toISOString() ? 1 : 0);
+const sample = (item: Item): Item =>
+  item.children.length === 0 ? item : sample(item.children[Math.floor(Math.random() * item.children.length)]);
+const any = (item: Item): number => item.children.reduce((sum, child) => sum + any(child), Math.random());
+export const rows = (ids: string[], root: Item) =>
+  ids.map((id) => id.length + due(root) + any(root) + sample(root).title.length);
+=== a_search_that_waits_or_gives_its_answer_bit_by_bit
+--- use.ts
+import type { Item } from './graph';
+async function load(item: Item): Promise<number> {
+  const below = await Promise.all(item.children.map(load));
+  return below.length;
+}
+function* walk(item: Item): Generator<Item> {
+  yield item;
+  for (const child of item.children) yield* walk(child);
+}
+export const loads = (ids: string[], root: Item) => ids.map((id) => ({ id, size: load(root) }));
+export const starts = (ids: string[], root: Item) => ids.filter((id) => walk(root).next().value?.id === id);
+=== a_search_that_remembers_its_answers
+--- use.ts
+import memoize from 'memoize';
+import { below, type Graph, type Item } from './graph';
+const sizes = new WeakMap<Item, number>();
+function sizeOf(item: Item): number {
+  const known = sizes.get(item);
+  if (known !== undefined) return known;
+  const size = item.children.reduce((sum, child) => sum + sizeOf(child), 1);
+  sizes.set(item, size);
+  return size;
+}
+const sizeBelow = memoize((graph: Graph) => below(graph, 'root').size);
+export const rows = (graph: Graph, root: Item) =>
+  graph.items.map((item) => item.children.length / sizeOf(root) / sizeBelow(graph));
+=== the_search_reads_a_variable_that_the_loop_changes
+--- use.ts
+import type { Item } from './graph';
+let hidden: string[] = [];
+const shown = (item: Item): number =>
+  item.children.reduce((sum, child) => sum + shown(child), hidden.includes(item.id) ? 0 : 1);
+const hide = (id: string) => {
+  hidden = [...hidden, id];
+};
+export function counts(ids: string[], root: Item) {
+  const counts: number[] = [];
+  for (const id of ids) {
+    hide(id);
+    counts.push(shown(root));
+  }
+  return counts;
+}
+=== the_search_reads_a_constant_beside_it
+--- use.ts
+import type { Item } from './graph';
+const HIDDEN = new Set(['draft', 'deleted']);
+const shown = (item: Item): number =>
+  item.children.reduce((sum, child) => sum + shown(child), HIDDEN.has(item.kind) ? 0 : 1);
+export const shares = (sizes: number[], root: Item) => sizes.map((size) => size / «shown(root)); //~ shown
+=== a_search_that_throws_gives_the_same_error_on_the_first_turn
+--- use.ts
+import type { Item } from './graph';
+function depthOf(item: Item, above: string[] = []): number {
+  if (above.includes(item.id)) throw new Error(`${item.id} is below itself`);
+  return 1 + Math.max(0, ...item.children.map((child) => depthOf(child, [...above, item.id])));
+}
+export const tooDeep = (items: Item[], root: Item) =>
+  items.filter((item) => item.children.length > «depthOf(root)); //~ depthOf

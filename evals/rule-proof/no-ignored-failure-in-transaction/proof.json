@@ -1,0 +1,98 @@
+{
+  "issue": 6001,
+  "language": "rust",
+  "rules": ["no-ignored-failure-in-transaction"],
+  "expect": "Reports a statement whose failure is dropped or only logged in a PostgreSQL transaction that then commits, where the other rules report nothing. Silent after the fix. No wrong reports on the samples.",
+  "cases": [
+    {
+      "name": "batch-create-parts",
+      "kind": "fix",
+      "repo": "https://github.com/kurisu-004/hsh-erp-rust",
+      "commit": "47cde550f0ebb2843e62f4916e575ecd8bdabb2b",
+      "fixed": "33c3b26bd7abd8aca5e93ef30ec9b17cc483ac6d",
+      "files": ["src", "Cargo.toml", "Cargo.lock"],
+      "at": [
+        {
+          "file": "src/modules/part/service/crud.rs",
+          "lines": [138, 138]
+        }
+      ]
+    },
+    {
+      "name": "event-tags",
+      "kind": "sample",
+      "repo": "https://github.com/BitcreditProtocol/nostr-postgres-db",
+      "commit": "50dbc89cf9b4a4f21e43dea1a11947c6612ef041",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "import-notes",
+      "kind": "sample",
+      "repo": "https://github.com/aseemsavio/linq",
+      "commit": "47fb3c3048d829f55b47a1211199166c12d62208",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "mention-replies",
+      "kind": "sample",
+      "repo": "https://github.com/MirrorGroup/SincyAI",
+      "commit": "d142fe6354dfa2a022c75c149f31a36b90b6c182",
+      "files": ["apps/cloud-api/src", "apps/cloud-api/Cargo.toml", "Cargo.toml"]
+    },
+    {
+      "name": "endpoint-cleanup",
+      "kind": "sample",
+      "repo": "https://github.com/biplabku/webhooksmith",
+      "commit": "b942259653adf254c4def93783ce61fc9f0e1179",
+      "files": ["webhooksmith/src", "webhooksmith/Cargo.toml", "Cargo.toml"]
+    },
+    {
+      "name": "backup-restore",
+      "kind": "sample",
+      "repo": "https://github.com/kubuno/core",
+      "commit": "eb00df4de08cf7701a6bebe1385d8f0fd4e3a3ff",
+      "files": ["server/src", "server/Cargo.toml"]
+    },
+    {
+      "name": "release-covers",
+      "kind": "sample",
+      "repo": "https://github.com/own-audio/server",
+      "commit": "17b0e9a83b444c2f9b0c11b4a5801b70652a5aea",
+      "files": ["backend/src", "backend/Cargo.toml"]
+    },
+    {
+      "name": "token-cleanup",
+      "kind": "sample",
+      "repo": "https://github.com/qotofey/auth-rs",
+      "commit": "9a9854d7e992dfab38a0092104d5be0cef734ce7",
+      "files": ["src", "Cargo.toml"]
+    },
+    {
+      "name": "linked-projects",
+      "kind": "sample",
+      "repo": "https://github.com/davidrudduck/vk-swarm",
+      "commit": "1f2caaeacae121045eb61188e8f1a6c4e76d8f6b",
+      "files": ["crates/remote/src", "crates/remote/Cargo.toml", "Cargo.toml"]
+    },
+    {
+      "name": "event-log",
+      "kind": "sample",
+      "repo": "https://github.com/epigraph-io/epigraph",
+      "commit": "290ae8b33ed08dedf688df117b0d173f3f67cc02",
+      "files": [
+        "crates/epigraph-db/src",
+        "crates/epigraph-db/Cargo.toml",
+        "crates/epigraph-api/src",
+        "crates/epigraph-api/Cargo.toml",
+        "Cargo.toml"
+      ]
+    },
+    {
+      "name": "notebook-order",
+      "kind": "sample",
+      "repo": "https://github.com/tramleit/virtues",
+      "commit": "955f16f2f45e0a3293c88b8f99b55a954f0c35c6",
+      "files": ["virtues-core/src", "virtues-core/Cargo.toml"]
+    }
+  ]
+}

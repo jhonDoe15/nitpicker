@@ -26,6 +26,7 @@ export type AnalysisFunction = Span &
     readonly source: string;
     readonly function: string | undefined;
     readonly parameters: number;
+    readonly fixedByType?: true;
   };
 
 export type AnalysisClass = Span & {
