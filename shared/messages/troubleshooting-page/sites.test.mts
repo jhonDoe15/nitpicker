@@ -30,6 +30,7 @@ const MESSAGES_BUILT_ELSEWHERE = [
   'languages/java/adapters/red-base/tests-failed.mts',
   'languages/java/builds/pit-failure/pit-failure.mts',
   'languages/typescript/preset/notices/empty-sources.mts',
+  'shared/rules/crashes/rule-crashes.mts',
 ];
 const symptoms = new Map(pageEntries().map(({ slug, symptom }) => [slug, symptom]));
 

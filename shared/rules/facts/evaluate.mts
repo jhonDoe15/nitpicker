@@ -39,7 +39,12 @@ import { duplicateBranchFindings } from '../branches/duplicate-branches.mts';
 import { shorterConditionFindings } from '../shorter/shorter-conditions.mts';
 import { testOnlyFactFindings } from '../test-only/test-only-uses.mts';
 import { baselineFromFacts, baselinePathsOf } from './baseline.mts';
-import { FACT_RULE_LISTS, registeredFactRules } from '../../project-rules/fact-rules.mts';
+import {
+  FACT_RULE_LISTS,
+  NEAR_DUPLICATE_UNITS,
+  registeredFactRules,
+} from '../../project-rules/fact-rules.mts';
+import { wholeRule } from '../crashes/rule-crashes.mts';
 import { reuseModules, withImportRoles } from './graph/reuse-modules.mts';
 import { validateFacts } from './schema.mts';
 import { DESIGN_EVALUATORS } from '../design/design-findings.mts';
@@ -247,7 +252,10 @@ function evaluated({ rules, facts, context, options }: PreparedFacts): Finding[]
   return rules.flatMap((rule) => {
     const evaluator = required(EVALUATORS[rule], `evaluator of the fact rule ${rule}`);
     const input: EvaluatorInput = { facts, modules, context, options };
-    return evaluator(input);
+    if (!present(FACT_RULE_LISTS[rule]).includes(NEAR_DUPLICATE_UNITS)) {
+      return evaluator(input);
+    }
+    return wholeRule({ rule, analyzerName: context.analyzerName }, () => evaluator(input));
   });
 }
 
