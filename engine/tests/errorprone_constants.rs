@@ -16,7 +16,6 @@ fn run_engine(files: &[(&str, &str)], classpath: Option<&Path>, only: &str) -> V
     }
     let out = std::env::temp_dir().join(format!("nitpicker-engine-consts-{tag}.json"));
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    cmd.args(["--format", "legacy"]);
     cmd.arg(&dir).args(["--rules", "_ErrorProne", "--out"]).arg(&out).arg("--errorprone-only").arg(only);
     if let Some(cp) = classpath {
         cmd.arg("--classpath").arg(cp);
@@ -31,7 +30,6 @@ fn run_engine(files: &[(&str, &str)], classpath: Option<&Path>, only: &str) -> V
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| finding["rule"] != "_HandBack")
         .map(|finding| {
             let file = finding["file"].as_str().expect("file");
             (

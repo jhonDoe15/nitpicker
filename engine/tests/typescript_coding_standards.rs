@@ -2,6 +2,7 @@
 //! (`parity/typescript-lint-expected.mts` with the rule names). Findings that wait on a policy question of the
 //! caller are left out (side-effect imports among them): the fixtures are not under a source root, so the JavaScript
 //! side answers no to all of them.
+mod lint_rows;
 use std::path::Path;
 use std::process::Command;
 
@@ -34,10 +35,10 @@ fn coding_standards_findings_match_the_plugin() {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-coding-standards-{}.tsv", std::process::id()));
     let lines: Vec<String> = names.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let rows: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
+    let rows: Vec<Row> = lint_rows::rows(&output.stdout);
     let is_asked = |row: &Row| row.get(7).is_some_and(|conditions| !conditions.is_null());
     let asked = rows.iter().filter(|row| is_asked(row)).count();
     let found = sorted(rows.into_iter().filter(|row| !is_asked(row)).map(trimmed).collect());
@@ -60,7 +61,7 @@ fn one_very_large_catch_block_stays_linear() {
     std::fs::write(&list, format!("{}\tlarge.ts", source.display())).expect("list");
     let found = directory.join("found.json");
     let mut child = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", "preserve-error-cause,structured-catch-logging", "--files"])
+        .args(["typescript-lint", "--rules", "preserve-error-cause,structured-catch-logging", "--files"])
         .arg(&list)
         .stdout(std::fs::File::create(&found).expect("output file"))
         .spawn()
@@ -77,7 +78,7 @@ fn one_very_large_catch_block_stays_linear() {
         std::thread::sleep(std::time::Duration::from_millis(50));
     };
     assert!(finished, "{STATEMENTS} statements in one catch took longer than 20 s");
-    let rows: Vec<Row> = serde_json::from_slice(&std::fs::read(&found).expect("output")).expect("json");
+    let rows: Vec<Row> = lint_rows::rows(std::fs::read(&found).expect("output"));
     let _ = std::fs::remove_dir_all(&directory);
     assert_eq!(rows.len(), STATEMENTS, "each logger.error(e.message) is reported once");
 }

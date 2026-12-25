@@ -13,7 +13,6 @@ fn fixtures() -> PathBuf {
 
 fn reported_lines(project: &Path, out: &Path) -> Vec<u64> {
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(project)
         .args(["--rules", "LiveScheduledJobInTest", "--main-roots"])
         .arg(project.join("src/main/java"))

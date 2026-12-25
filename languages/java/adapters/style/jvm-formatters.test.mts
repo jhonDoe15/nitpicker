@@ -2,11 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { JAVA_FORMATTERS, KOTLIN_FORMATTERS, formatterOptionFlags } from './jvm-formatters.mts';
-import { callUntyped } from '../typed/java-values.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
 
 function flags(name: string, options: Readonly<Record<string, unknown>>): unknown {
-  return callUntyped(formatterOptionFlags, name, options);
+  return formatterOptionFlags(name, options);
 }
 
 const INIT_SCRIPT = ['nitpicker.init.gradle', 'kotlin/kotlin-format.gradle']

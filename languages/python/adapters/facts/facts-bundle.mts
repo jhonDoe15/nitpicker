@@ -8,6 +8,7 @@ import {
   type Binding,
   type BundleInput,
   type Definition,
+  type DefinitionFact,
   type FactsBundle,
   type FactsContext,
   type FactsImport,
@@ -161,10 +162,7 @@ function bindingText(
   return binding.kind === 'module' ? `module:${source}` : `${source}#${binding.name}`;
 }
 
-function definitionFacts(
-  { file, facts }: ScannedEntry,
-  context: FactsContext,
-): Record<string, unknown>[] {
+function definitionFacts({ file, facts }: ScannedEntry, context: FactsContext): DefinitionFact[] {
   if (context.referenceOnly.has(file)) {
     return [];
   }

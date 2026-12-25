@@ -6,12 +6,9 @@ import { fixWorkingTree } from '../../../core/fix/run-fix.mts';
 import { loadLanguages } from '../../../core/languages/language-table.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import { metadataJson } from '../adapters/test-support/cargo-messages.mts';
-import {
-  fixtureGit,
-  useGitFixtures,
-  writeFiles,
-} from '../../../core/fix/test-support/git-fixtures.mts';
-import type { GitRepository } from '../../../core/fix/test-support/git-fixtures.mts';
+import { fixtureGit, useGitFixtures } from '../../../core/diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mts';
+import type { GitRepository } from '../../../core/diff/git/test-support/git-repository.mts';
 
 await loadLanguages(['rust']);
 

@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect } from 'vitest';
-import { callUntyped, findingsOf, type JavaFinding } from '../../../typed/java-values.mts';
+import { callUntyped, type JavaFinding } from '../../../typed/java-values.mts';
 import { ingestSarif } from '../../../../../../shared/ingest/sarif.mts';
 import { withPmdLevels } from '../../../reporting/sarif/pmd-levels.mts';
 import { applyRuleMessages } from '../../../../messages/rule-messages.mts';
@@ -74,9 +74,7 @@ export function runPmdProbe(root: string, gradle: string): void {
 export function readPmdProbeFindings(root: string): JavaFinding[] {
   const report = readFileSync(path.join(root, 'pmd.sarif'), 'utf8');
   const levelled = callUntyped(withPmdLevels, parseJson(report));
-  return findingsOf(
-    callUntyped(applyRuleMessages, ingestSarif(levelled, { tool: 'pmd', root }).findings),
-  );
+  return applyRuleMessages(ingestSarif(levelled, { tool: 'pmd', root }).findings);
 }
 
 export function usePmdProbe(

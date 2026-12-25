@@ -13,7 +13,7 @@ fn run_range_array_index(name: &str, java: &str) -> Vec<(u64, String)> {
     let source = dir.join("A.java");
     std::fs::write(&source, java).expect("write java");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
@@ -130,7 +130,7 @@ fn run_rule(name: &str, rule: &str, java: &str) -> Vec<(u64, String)> {
     std::fs::create_dir_all(&dir).expect("temp dir");
     std::fs::write(dir.join("A.java"), java).expect("write java");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
@@ -144,7 +144,7 @@ fn run_rule(name: &str, rule: &str, java: &str) -> Vec<(u64, String)> {
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"].as_str() == Some(rule))
-        .map(|finding| (finding["line"].as_u64().expect("line"), finding["symbol"].as_str().expect("symbol").to_string()))
+        .map(|finding| (finding["line"].as_u64().expect("line"), finding["data"]["symbol"].as_str().expect("symbol").to_string()))
         .collect()
 }
 

@@ -1,4 +1,5 @@
 //! RestrictedApi reads `@RestrictedApi` from class files, and leaves a file to Error Prone where the engine cannot tell.
+mod handed;
 use std::path::Path;
 use std::process::Command;
 
@@ -23,7 +24,7 @@ fn restricted_api_reads_class_files_and_hands_back_what_it_cannot_tell() {
     assert!(Command::new(javac).arg("-d").arg(&classes).args(&library).env_remove("JAVA_TOOL_OPTIONS").status().expect("javac runs").success());
     let sources = base.join("sources");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-restricted-{}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&sources)
         .args(["--rules", "_ErrorProne", "--classpath"])
         .arg(&classes)
@@ -57,4 +58,6 @@ fn restricted_api_reads_class_files_and_hands_back_what_it_cannot_tell() {
     let mut expected: Vec<Row> = serde_json::from_str(&listed).expect("rows");
     expected.sort();
     assert_eq!(found, expected);
+    let handed: Vec<(String, String)> = handed::handed_back(&report, &prefix).into_iter().collect();
+    assert_eq!(handed, [("ruse/letters/Letters.java".to_string(), "RestrictedApi".to_string())]);
 }

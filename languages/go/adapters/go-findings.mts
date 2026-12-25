@@ -18,7 +18,7 @@ import { readDeadcodeFindings } from './dead-code/go-deadcode.mts';
 import { readFormatReport } from './go-steps.mts';
 import { readGoDuplicateFindings } from './duplicates/go-duplicates.mts';
 import { readTidyFindings } from './dead-code/go-mod-tidy.mts';
-import { sharedRouteRule } from './typed/runner-readers.mts';
+import { sharedRouteRule } from '../../../shared/exceptions/routes.mts';
 import type { FindingRow, GoContext, GoFacts, GoPolicy } from './go-types.mts';
 
 const UNUSED_LINT_RULE = 'U1000';

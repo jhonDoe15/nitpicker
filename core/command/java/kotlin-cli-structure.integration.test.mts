@@ -81,6 +81,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
         symbol: 'sum',
         anchor: { key: stringMatching(/^function:parameters:text:/u) },
         location: { line: 3 },
+        enclosingFunction: { name: 'sum', startLine: 3, endLine: 3 },
         ratchet: {
           key: 'function:sum:occurrence:1:parameters',
           declarationKey: stringMatching(/^function:\w+:declaration:\w+:parameters$/u),
@@ -127,6 +128,7 @@ describe('nitpicker with "preset": "kotlin" and function structure', () => {
         symbol: 'product',
         anchor: { key: stringMatching(/^function:parameters:text:/u) },
         location: { line: 5 },
+        enclosingFunction: { name: 'product', startLine: 5, endLine: 5 },
         ratchet: {
           key: 'function:product:occurrence:1:parameters',
           declarationKey: stringMatching(/^function:\w+:declaration:\w+:parameters$/u),

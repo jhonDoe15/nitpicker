@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ruleCases } from './test-support/python-rule-cases.mts';
 import { createRuleChecker } from './test-support/python-rule-harness.mts';
-import { hintFor } from './typed/rule-hint-views.mts';
+import { hintFor } from './rule-hints.mts';
 
 const RULE_CASES = ruleCases();
 

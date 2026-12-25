@@ -42,13 +42,13 @@ pub fn findings(code: &str) -> Vec<Finding> {
     std::fs::write(&file, code).expect("code");
     std::fs::write(&list, format!("{}\thandler.ts", file.display())).expect("list");
     let output = Command::new(Path::new(env!("CARGO_BIN_EXE_nitpicker-engine")))
-        .args(["typescript-lint", "--format", "legacy", "--rules", "no-send-without-return", "--files"])
+        .args(["typescript-lint", "--rules", "no-send-without-return", "--files"])
         .arg(&list)
         .output()
         .expect("engine runs");
     let _ = std::fs::remove_dir_all(&root);
     assert!(output.status.success());
-    let rows: Vec<Vec<serde_json::Value>> = serde_json::from_slice(&output.stdout).expect("json");
+    let rows = crate::lint_rows::rows(&output.stdout);
     let number = |row: &[serde_json::Value], cell: usize| row[cell].as_u64().expect("number");
     let mut found: Vec<Finding> = rows
         .iter()

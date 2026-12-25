@@ -123,7 +123,7 @@ function defectFindings(
   }
   const defects = listOf(
     fieldOf(
-      callUntyped(patternDefects, site.pattern, {
+      patternDefects(site.pattern, {
         flags: site.flags,
         dialect: REGEX_DIALECTS.java,
       }),

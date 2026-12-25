@@ -5,8 +5,8 @@ import type { FixInvocation } from '../../../../core/fix/typed/fix-types.mts';
 import {
   fixtureGit,
   useGitFixtures,
-  writeFiles,
-} from '../../../../core/fix/test-support/git-fixtures.mts';
+} from '../../../../core/diff/git/test-support/git-repository.mts';
+import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { directWriter } from '../../../../core/fix/engine/writer.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 import { fixPython } from '../python-fix.mts';

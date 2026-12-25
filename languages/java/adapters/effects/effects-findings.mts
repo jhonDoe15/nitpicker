@@ -12,7 +12,7 @@ import {
   textsOf,
 } from '../../../../shared/values/readers.mts';
 import { callUntyped, type JavaFinding } from '../typed/java-values.mts';
-import { LOST_UPDATE } from '../../catalog/rules/effects-rule-names.mts';
+import { LAST_DAY_LEFT_OUT, LOST_UPDATE } from '../../catalog/rules/effects-rule-names.mts';
 import { EFFECTS_MESSAGES } from './effects-messages.mts';
 import { EFFECTS_TOOL, noticesOf } from './effects-notices.mts';
 import { reportOf, type EffectsReport, type LocatedFact } from './effects-types.mts';
@@ -33,8 +33,9 @@ type EffectsContext = {
 const messageFor: Readonly<Record<string, unknown>> = EFFECTS_MESSAGES;
 
 const EFFECTS_REPORT = 'effects.json';
-const REPORT_ONLY_RULES: ReadonlySet<string> = new Set([LOST_UPDATE]);
+const REPORT_ONLY_RULES: ReadonlySet<string> = new Set([LOST_UPDATE, LAST_DAY_LEFT_OUT]);
 const LOOP_RULE = 'IoCallInLoop';
+const CATCH_RULE = 'SpringNoSwallowedTransactionException';
 const REACTIVE_RULE = 'ReactiveLookupPerElement';
 const REACTIVE_FAN_OUT_RULES = new Set(['UnboundedReactiveFanOut']);
 const LOOP_RULES = new Set([
@@ -164,6 +165,14 @@ function coveredByOtherTool(finding: JavaFinding, lines: Map<string, number[]>):
   return (lines.get(finding.path) ?? []).some((line) => first <= line && line <= last);
 }
 
+function inQuietCatch(finding: JavaFinding, quiet: readonly LocatedFact[]): boolean {
+  const { rule, path: file, location } = finding;
+  return (
+    rule === CATCH_RULE &&
+    quiet.some((fact) => fact.path === file && fact['line'] === location?.line)
+  );
+}
+
 export function withoutCoveredLines(
   findings: readonly JavaFinding[],
   covered: readonly LocatedFact[] = [],
@@ -173,7 +182,10 @@ export function withoutCoveredLines(
     (finding) => finding.tool === EFFECTS_TOOL && finding.rule === LOOP_RULE,
   );
   const reactiveLines = linesOf(findings, REACTIVE_FAN_OUT_RULES);
-  const exempt = spansBy(covered.filter(({ verdict }) => verdict === 'exempt'));
+  const quiet = covered.filter((fact) => fact['rule'] === CATCH_RULE);
+  const exempt = spansBy(
+    covered.filter((fact) => fact['rule'] !== CATCH_RULE && fact.verdict === 'exempt'),
+  );
   const kept = spansBy([...covered.filter(({ verdict }) => verdict === 'owned'), ...effects]);
   return findings
     .filter((finding) => {
@@ -182,6 +194,9 @@ export function withoutCoveredLines(
       }
       if (finding.tool === EFFECTS_TOOL) {
         return finding.rule !== LOOP_RULE || !coveredByOtherTool(finding, loopLines);
+      }
+      if (inQuietCatch(finding, quiet)) {
+        return false;
       }
       const line = finding.location?.line;
       return (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeRuleFinding } from '../../typed/rule-hint-views.mts';
+import { describeRuleFinding } from '../../rule-hints.mts';
 import { allowedForm } from './test-support/allowed-form.mts';
 
 const lookedUpTwice = (call: string) =>

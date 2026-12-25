@@ -1,0 +1,117 @@
+{
+  "id": "last-day-left-out-java",
+  "comparedWith": "the other effects rules",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 6,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "last-day-of-each-month",
+      "kind": "fix",
+      "total": 4,
+      "findings": [
+        {
+          "key": "f79a83db8b3b",
+          "rule": "LastDayLeftOut",
+          "file": "src/main/java/com/rooms/rooms/transaction/service/impl/TransactionServiceImpl.java",
+          "line": 255,
+          "message": "TransactionServiceImpl.getTransactionByPropertyId|Transaction.createdAt",
+          "verdict": "true"
+        },
+        {
+          "key": "55aca880ad62",
+          "rule": "LastDayLeftOut",
+          "file": "src/main/java/com/rooms/rooms/transaction/service/impl/TransactionServiceImpl.java",
+          "line": 278,
+          "message": "TransactionServiceImpl.getTotalRevenueByPropertyId|Transaction.createdAt",
+          "verdict": "true"
+        },
+        {
+          "key": "fbf15c26eb8c",
+          "rule": "LastDayLeftOut",
+          "file": "src/main/java/com/rooms/rooms/transaction/service/impl/TransactionServiceImpl.java",
+          "line": 286,
+          "message": "TransactionServiceImpl.getTotalTransactionsByPropertyId|Transaction.createdAt",
+          "verdict": "true"
+        },
+        {
+          "key": "4362e5cf907c",
+          "rule": "LastDayLeftOut",
+          "file": "src/main/java/com/rooms/rooms/transaction/service/impl/TransactionServiceImpl.java",
+          "line": 300,
+          "message": "TransactionServiceImpl.getMonthlyTransactionsByPropertyId|Transaction.createdAt",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "month-filter-in-code",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "5b3b333f8e8f",
+          "rule": "LastDayLeftOut",
+          "file": "src/main/java/com/compass/ecommerce/services/SaleService.java",
+          "line": 182,
+          "message": "SaleService.monthlyReport|Sale.timestamp",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "picked-days",
+      "kind": "sample",
+      "total": 1,
+      "findings": [
+        {
+          "key": "758621e1f5c3",
+          "rule": "LastDayLeftOut",
+          "file": "src/main/java/com/example/spring_dblab/service/EventService.java",
+          "line": 54,
+          "message": "EventService.findEventByDate|Event.createdAt",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    },
+    {
+      "name": "conditions-on-two-rows",
+      "kind": "sample",
+      "total": 0,
+      "findings": [],
+      "after": [],
+      "today": [],
+      "caught": "not-asked",
+      "newVsToday": "not-asked",
+      "silentAfterFix": "not-asked",
+      "unread": []
+    }
+  ]
+}

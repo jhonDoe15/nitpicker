@@ -55,7 +55,7 @@ function runForbiddenApis(context: GuardContext): void {
   if (forbiddenApisOnEngine(plan, environment)) {
     return;
   }
-  const command = callUntyped(toolCommand, FORBIDDEN_APIS, {
+  const command = toolCommand(FORBIDDEN_APIS, {
     classDirectories: [outputOf(module)],
     libraries,
     signatures,
@@ -134,8 +134,8 @@ export function runGuards(context: GuardContext, project: unknown): void {
   });
   runForbiddenApis(context);
   if (context['engineFamilies'] !== true) {
-    callUntyped(runCpd, context);
+    runCpd(context);
   }
-  callUntyped(runDependencies, { ...context, reactor: fieldOf(project, 'reactor') });
+  runDependencies({ ...context, reactor: fieldOf(project, 'reactor') });
   runPermits({ classDirectories: [fieldOf(context['module'], 'outputDirectory')], reportDir });
 }

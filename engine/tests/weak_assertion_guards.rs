@@ -18,7 +18,6 @@ fn judged(file: &str) -> (Vec<u64>, Vec<u64>) {
         file.replace('/', "-")
     ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&folder)
         .arg(
             tests()

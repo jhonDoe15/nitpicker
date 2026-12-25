@@ -6,7 +6,6 @@ fn lines(files: &[&str]) -> Vec<(String, u64)> {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/nestedvalidation");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-nested-{}-{}.json", std::process::id(), files.len()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .args(files.iter().map(|file| fixtures.join(file)))
         .args(["--rules", "NestedConstraintsNotCascaded", "--out"])
         .arg(&out)

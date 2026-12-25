@@ -7,7 +7,6 @@ import { kotlinFiles, lintedRoots } from './kotlin-files.mts';
 import { relativeRoots } from '../../paths/module-paths.mts';
 import { type JavaSpawn, callUntyped } from '../../../adapters/typed/java-values.mts';
 import { succeeded } from '../../../adapters/design/producer/design-program.mts';
-import { textOf } from '../../../../../shared/values/readers.mts';
 import type { KotlinPinned } from './kotlin-dependencies.mts';
 import { type KotlinModule, type ToolClasspaths, resolvedTool } from '../../typed/kotlin-types.mts';
 
@@ -59,7 +58,7 @@ function compilePsi({ classes, tools, spawn, timeoutMs }: PsiRun): void {
   if (!existsSync(marker)) {
     mkdirSync(classes, { recursive: true });
     callUntyped(runJava, {
-      java: textOf(callUntyped(javaCommand, 'javac')),
+      java: javaCommand('javac'),
       tool: 'javac',
       classpath: tools['kotlin-compiler'],
       args: ['-proc:none', '-d', classes, ...psiSources()],
