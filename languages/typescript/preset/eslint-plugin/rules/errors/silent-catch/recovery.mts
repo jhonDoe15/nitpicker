@@ -49,13 +49,18 @@ function promisedCall(call: TSESTree.CallExpression): TSESTree.CallExpression | 
   return value.type === AST_NODE_TYPES.CallExpression ? value : undefined;
 }
 
-function recoversByName(sourceCode: SourceCode, outer: TSESTree.CallExpression): boolean {
-  const call = chainEnd(outer, promisedCall);
-  const name = lastName(call.callee);
+function calledName(call: TSESTree.CallExpression): string | undefined {
   const callee = unwrap(call.callee);
   const direct = callee.type === AST_NODE_TYPES.Identifier || memberName(callee) !== undefined;
   const receiver = receiverName(call) ?? '';
-  if (name === undefined || !direct || receiver === 'Promise' || PLAIN_RECEIVERS.has(receiver)) {
+  const plain = receiver === 'Promise' || PLAIN_RECEIVERS.has(receiver);
+  return direct && !plain ? lastName(call.callee) : undefined;
+}
+
+function recoversByName(sourceCode: SourceCode, outer: TSESTree.CallExpression): boolean {
+  const call = chainEnd(outer, promisedCall);
+  const name = calledName(call);
+  if (name === undefined) {
     return false;
   }
   const setter = SETTER.test(name) && !TIMER.test(name);
