@@ -3,15 +3,12 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { collectJavaFindings } from '../../java-diff.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
-import {
-  gradle,
-  projectCopy,
-  removeProjectCopies,
-  withGradle9Wrapper,
-} from '../test-support/views/gradle-9.mts';
+import { projectCopies, withGradle9Wrapper } from '../test-support/views/gradle-9.mts';
 import { type Runs, ranOf } from '../test-support/views/runs.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
+const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
+const projects = projectCopies();
 const LATE_ARTIFACT = `
 def notice = tasks.register('generateNotice') {
     def file = layout.buildDirectory.file('notice/NOTICE.txt')
@@ -35,7 +32,7 @@ afterEvaluate {
 }
 `;
 function projectOf(): string {
-  const root = projectCopy('nitpicker-late-artifacts-');
+  const root = projects.copy('nitpicker-late-artifacts-');
   appendFileSync(path.join(root, 'build.gradle'), LATE_ARTIFACT);
   return root;
 }
@@ -47,14 +44,14 @@ function comparable(findings: readonly JavaFinding[]): string[] {
     .sort();
 }
 
-afterAll(removeProjectCopies);
+afterAll(projects.remove);
 
 describe.skipIf(!enabled)(
   'Java preset on a build whose plugin adds artifacts in afterEvaluate',
   () => {
     const runs: Runs<'gradle9' | 'pinned', readonly JavaFinding[]> = {};
     beforeAll(() => {
-      runs.gradle9 = collectJavaFindings(withGradle9Wrapper(projectOf()), { policy: {} });
+      runs.gradle9 = collectJavaFindings(withGradle9Wrapper(gradle, projectOf()), { policy: {} });
     }, 300_000);
     beforeAll(() => {
       runs.pinned = collectJavaFindings(projectOf(), { gradle, policy: {} });

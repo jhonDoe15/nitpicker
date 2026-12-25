@@ -11,7 +11,7 @@ import {
   git,
 } from './__tests__/kotlin-e2e-project.mts';
 
-const BUILD_TIMEOUT_MS = 600_000;
+const BUILD_TIMEOUT_MS = 300_000;
 const BROKEN = 'src/main/kotlin/broken';
 const CRASHES_DETEKT = {
   [`${BROKEN}/Config.kt`]: 'package probe\n\nclass Config<S : Any, P : Any>\n',
@@ -70,13 +70,11 @@ describe.skipIf(!kotlinE2eEnabled)('Kotlin preset when a detekt rule crashes', (
       ({ tool }) => tool === 'detekt',
     );
 
+    const crashed = detekt.filter(({ rule }) => rule === 'rule-crashed');
+
     expect(result.failed).toBe(true);
-    expect(
-      detekt.filter(({ rule }) => rule === 'rule-crashed').map(({ message }) => message),
-    ).toEqual([
-      expect.stringContaining(
-        "In module first, detekt's IgnoredReturnValue rule crashed on Use.kt",
-      ),
+    expect(crashed.map(({ message }) => message.split(' at ')[0])).toEqual([
+      "In module first, detekt's IgnoredReturnValue rule crashed on Use.kt",
     ]);
     expect(detekt.map(({ path }) => path)).toContain('first/src/main/kotlin/first/Kept.kt');
   });
