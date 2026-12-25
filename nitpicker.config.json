@@ -1389,26 +1389,8 @@
     },
     {
       "rule": "nitpicker/no-costly-collection-form",
-      "paths": [
-        "core/reference/generate.mts",
-        "languages/java/adapters/kotlin/review-rules/main/generated-members/generated-members.mts",
-        "languages/java/adapters/near-duplicates/extract/cross/group.mts",
-        "languages/java/messages/generated-members/lombok-members.mts",
-        "languages/typescript/preset/eslint-plugin/rules/signatures/aliases/shallow-copies.mts"
-      ],
-      "reason": "One side is a constant table, a pair or the parameters of one function, so a Map or Set saves nothing. Remove this when the rule knows lists that are short by construction (#6594)."
-    },
-    {
-      "rule": "nitpicker/no-costly-collection-form",
       "paths": ["core/fix/lines/edit-lines.mts", "core/reference/render.mts"],
-      "reason": "The lists hold the few findings one fix solves and the few facts the rules of one page share, which their types cannot show (#6594)."
-    },
-    {
-      "rule": "nitpicker/no-accumulating-spread",
-      "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/wrapped/require-atomic-updates.mts"
-      ],
-      "reason": "The copied list has one key per level of a destructuring pattern. Remove this when the rule knows lists that grow only with nesting depth (#6594)."
+      "reason": "The lists hold the few findings one fix solves and the few facts the rules of one page share. Neither the code nor its types say so, which is what an exception is for."
     }
   ],
   "analyzerTimeoutMinutes": {

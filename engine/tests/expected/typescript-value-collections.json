@@ -5514,6 +5514,564 @@
   62
  ],
  [
+  "passed-lists/climbs-02.ts",
+  "nitpicker/no-accumulating-spread",
+  2,
+  68,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  2,
+  75
+ ],
+ [
+  "passed-lists/climbs-03.ts",
+  "nitpicker/no-accumulating-spread",
+  2,
+  68,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  2,
+  75
+ ],
+ [
+  "passed-lists/climbs-04.ts",
+  "nitpicker/no-accumulating-spread",
+  2,
+  68,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  2,
+  75
+ ],
+ [
+  "passed-lists/climbs-05.ts",
+  "nitpicker/no-accumulating-spread",
+  2,
+  68,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  2,
+  75
+ ],
+ [
+  "passed-lists/climbs-06.ts",
+  "nitpicker/no-accumulating-spread",
+  2,
+  68,
+  "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+  2,
+  75
+ ],
+ [
+  "passed-lists/reported-00.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-01.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  102,
+  "`STORE.rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  2,
+  141
+ ],
+ [
+  "passed-lists/reported-02.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  102,
+  "`(STORE.rows ?? []).some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  2,
+  149
+ ],
+ [
+  "passed-lists/reported-03.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  102,
+  "`Object.values(STORE.rows).some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  2,
+  156
+ ],
+ [
+  "passed-lists/reported-04.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  102,
+  "`held.rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  2,
+  140
+ ],
+ [
+  "passed-lists/reported-05.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  102,
+  "`group.rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  3,
+  141
+ ],
+ [
+  "passed-lists/reported-06.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  136,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  176
+ ],
+ [
+  "passed-lists/reported-07.ts",
+  "nitpicker/no-costly-collection-form",
+  3,
+  72,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  3,
+  107
+ ],
+ [
+  "passed-lists/reported-08.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-09.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-10.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-11.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-12.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-13.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-14.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-15.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-16.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  66,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  101
+ ],
+ [
+  "passed-lists/reported-17.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  72,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  107
+ ],
+ [
+  "passed-lists/reported-18.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  67,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  102
+ ],
+ [
+  "passed-lists/reported-19.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  68,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  103
+ ],
+ [
+  "passed-lists/reported-20.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  66,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  101
+ ],
+ [
+  "passed-lists/reported-21.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-22.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-23.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-24.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-25.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-26.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-27.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  107,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  140
+ ],
+ [
+  "passed-lists/reported-28.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  57,
+  "`all.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  1,
+  91
+ ],
+ [
+  "passed-lists/reported-29.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  92,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  125
+ ],
+ [
+  "passed-lists/reported-30.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-31.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-32.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-33.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-34.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  90,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  130
+ ],
+ [
+  "passed-lists/reported-35.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  77,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  117
+ ],
+ [
+  "passed-lists/reported-36.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  89,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  129
+ ],
+ [
+  "passed-lists/reported-37.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  83,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  123
+ ],
+ [
+  "passed-lists/reported-38.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  90,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  130
+ ],
+ [
+  "passed-lists/reported-39.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  83,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  123
+ ],
+ [
+  "passed-lists/reported-40.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  84,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  124
+ ],
+ [
+  "passed-lists/reported-41.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  84,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  124
+ ],
+ [
+  "passed-lists/reported-42.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  82,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  122
+ ],
+ [
+  "passed-lists/reported-43.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  82,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  122
+ ],
+ [
+  "passed-lists/reported-44.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-45.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-46.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-47.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-48.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-49.ts",
+  "nitpicker/no-costly-collection-form",
+  1,
+  85,
+  "`rows.some` compares `id` against every item, once per iteration, item or event. Build a `Map` keyed by `id` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+  1,
+  118
+ ],
+ [
+  "passed-lists/reported-50.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  79,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  119
+ ],
+ [
+  "passed-lists/reported-51.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  89,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  129
+ ],
+ [
+  "passed-lists/reported-52.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  80,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  120
+ ],
+ [
+  "passed-lists/reported-53.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  79,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  119
+ ],
+ [
+  "passed-lists/reported-54.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  103,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  143
+ ],
+ [
+  "passed-lists/reported-55.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  91,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  131
+ ],
+ [
+  "passed-lists/reported-56.ts",
+  "nitpicker/no-costly-collection-form",
+  2,
+  86,
+  "`rows.filter` compares `id` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+  2,
+  126
+ ],
+ [
   "r/built-in-receivers.ts",
   "nitpicker/no-costly-collection-form",
   1,

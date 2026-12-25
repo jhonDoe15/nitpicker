@@ -501,6 +501,11 @@ fn lists_whose_sizes_were_compared_first_may_be_paired() {
 }
 
 #[test]
+fn a_list_with_an_entry_for_each_of_the_other_may_be_paired_and_one_with_fewer_may_not() {
+    assert_eq!(lines_of("FilteredPositionalPairing", "filled-pairs"), [301, 316, 332, 348, 364, 380, 396, 411, 427, 442, 458, 491, 503]);
+}
+
+#[test]
 fn a_container_image_with_no_fixed_version_is_reported() {
     let mut expected = [5, 6, 8, 9, 12, 13, 14, 15, 17, 22].map(|line| format!("Moving.java:{line}")).to_vec();
     expected.sort_unstable();

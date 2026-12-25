@@ -3,6 +3,7 @@ use super::kept::{is_foreign_buffer, reads_until_enough};
 use super::{assigned_from, grows_every_pass, repeated_region};
 use crate::typescript::rules::repeated_runs::member_name;
 use crate::typescript::rules::repeated_work::text_of;
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_collections::costly_forms::runs::method_call_on;
@@ -44,40 +45,40 @@ fn local_write<'v>(scopes: &Scopes<'_, 'v>, copy: Node<'v>) -> Option<Node<'v>> 
 }
 
 /// `collectionCopy`: the name of the collection and how it is copied.
-pub fn collection_copy<'v>(scopes: &Scopes<'_, 'v>, text: &str, copy: Node<'v>) -> Option<(String, String)> {
+pub fn collection_copy<'v>(module: &Module<'_, '_, 'v>, text: &str, copy: Node<'v>) -> Option<(String, String)> {
     let callee = copy.node("callee").filter(|callee| callee.is("Identifier"))?.name()?;
     let arguments = copy.nodes("arguments");
     let [source] = arguments.as_slice() else { return None };
     if callee != "Map" && callee != "Set" {
         return None;
     }
-    let site = chained_write(copy).or_else(|| local_write(scopes, copy))?;
+    let site = chained_write(copy).or_else(|| local_write(module, copy))?;
     let name = text_of(text, *source);
-    let grows = site.node("left").is_some_and(|left| text_of(text, left) == name) && grows_every_pass(scopes, text, site, false);
+    let grows = site.node("left").is_some_and(|left| text_of(text, left) == name) && grows_every_pass(module, text, site, false);
     grows.then(|| (name.to_string(), format!("new {callee}")))
 }
 
 /// `joinedBytes`: the buffer that `Buffer.concat` joins to itself for every chunk.
-pub fn joined_bytes<'v>(scopes: &Scopes<'_, 'v>, text: &str, call: Node<'v>) -> Option<String> {
+pub fn joined_bytes<'v>(module: &Module<'_, '_, 'v>, text: &str, call: Node<'v>) -> Option<String> {
     let callee = call.node("callee").filter(|callee| member_name(*callee).as_deref() == Some("concat"))?;
     let buffer = callee.node("object").filter(|object| object.is("Identifier") && object.name().as_deref() == Some("Buffer"))?;
     let parts = call.nodes("arguments").first().copied().filter(|parts| parts.is("ArrayExpression"))?;
     let site = assigned_from(call)?;
     let name = text_of(text, site.node("left")?);
     let keeps = parts.list("elements").into_iter().flatten().any(|part| text_of(text, part) == name);
-    if !keeps || is_foreign_buffer(scopes, buffer) {
+    if !keeps || is_foreign_buffer(module, buffer) {
         return None;
     }
     let region = repeated_region(site, true)?;
-    (!reads_until_enough(text, region, site) && grows_every_pass(scopes, text, site, true)).then(|| name.to_string())
+    (!reads_until_enough(text, region, site) && grows_every_pass(module, text, site, true)).then(|| name.to_string())
 }
 
 /// `propertyConcat` without its array test: `this.items = this.items.concat(more)` on every pass.
-pub fn property_concat<'v>(scopes: &Scopes<'_, 'v>, text: &str, site: Node<'v>) -> Option<Node<'v>> {
+pub fn property_concat<'v>(module: &Module<'_, '_, 'v>, text: &str, site: Node<'v>) -> Option<Node<'v>> {
     let left = site.node("left").filter(|left| left.is("MemberExpression"))?;
     let right = site.node("right").filter(|right| right.is("CallExpression"))?;
     let callee = right.node("callee").filter(|callee| member_name(*callee).as_deref() == Some("concat"))?;
     let same = callee.node("object").is_some_and(|object| text_of(text, object) == text_of(text, left));
     let plain = site.text("operator").as_deref() == Some("=");
-    (plain && same && grows_every_pass(scopes, text, site, false)).then_some(left)
+    (plain && same && grows_every_pass(module, text, site, false)).then_some(left)
 }
