@@ -19,6 +19,7 @@ import {
   typeNode,
 } from './nodes.mts';
 import { chainOf } from '../../../../../shared/near-duplicates/tree-sitter/shape-views.mts';
+import { chainEnd } from '../../../../../shared/traversal.mts';
 import { parametersOf } from './signature.mts';
 
 const NAME = 'name';
@@ -90,7 +91,7 @@ function dereferenced({ kind, children: [operand, pointer] }: ShapeNode): ShapeN
 
 function convertedType(callee: ShapeNode, context: GoContext): string | undefined {
   const pointed = chainOf(callee, dereferenced);
-  const named = pointed.at(-1) ?? callee;
+  const named = chainEnd(callee, dereferenced);
   const [owner = NONE] = named.children;
   const stars = '*'.repeat(pointed.length - 1);
   if (isBasicTypeName(named) || context.isPackageType(named)) {
