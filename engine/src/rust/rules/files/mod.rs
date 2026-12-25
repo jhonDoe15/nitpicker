@@ -11,11 +11,9 @@ use crate::engine::source::SourceFile;
 use crate::rust::rules::per_item::graph::{called, called_in_file, declared_twice};
 use crate::rust::rules::per_item::shape::deferred::{skipped_file, test_tooling};
 use crate::rust::rules::support::{View, in_test};
-use crate::rust::test_modules::TestModules;
 use helper::{Does, Takes};
 use ops::Op;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use value::{Context, File, Key, Kind};
 
@@ -177,9 +175,7 @@ impl FileRule for UnbufferedFileIo {
         let twice = declared_twice(files.values().flat_map(|file| file.helpers.iter().map(|((name, _), _)| name)));
         let helpers: HashMap<&(String, usize), Takes> =
             files.values().flat_map(|file| &file.helpers).map(|(at, takes)| (at, *takes)).collect();
-        let paths: Vec<PathBuf> = files.keys().map(PathBuf::from).collect();
-        let tests = TestModules::of(&paths);
-        for (path, file) in files.iter().filter(|(path, _)| !tests.holds(Path::new(path))) {
+        for (path, file) in &files {
             let mut reported = HashSet::new();
             for candidate in &file.candidates {
                 let message = match &candidate.found {
