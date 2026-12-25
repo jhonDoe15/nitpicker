@@ -1,4 +1,7 @@
 //! Language-neutral core: a language plugs in a grammar, file rules and project passes.
+/// The limit of `function-control-nesting-limit`, as `FUNCTION_STRUCTURE_LIMITS` of the shared policy sets it.
+pub const CONTROL_NESTING_LIMIT: u32 = 2;
+
 pub mod cancel;
 pub mod encoding;
 pub mod finding;

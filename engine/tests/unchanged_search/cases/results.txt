@@ -1,0 +1,110 @@
+=== the_answer_is_only_read
+--- use.ts
+import { below, type Graph, type Item } from './graph';
+const isIn = (ids: Set<string>, item: Item) => ids.has(item.id);
+export function read(graph: Graph, root: string) {
+  const all: string[] = [];
+  for (const item of graph.items) {
+    const inside = «below(graph, root); //~ below
+    if (inside.has(item.id)) all.push(item.id);
+    if (isIn(«below(graph, root), item)) all.push(item.title); //~ below
+    all.push(...«below(graph, root)); //~ below
+    for (const id of «below(graph, root)) all.push(id + item.id); //~ below
+  }
+  return all;
+}
+=== a_number_or_text_can_be_kept_by_every_element
+--- use.ts
+import type { Item } from './graph';
+const count = (item: Item): number => item.children.reduce((sum, child) => sum + count(child), 1);
+const outline = (item: Item): string => `${item.title}(${item.children.map(outline).join()})`;
+export const rows = (ids: string[], root: Item) =>
+  ids.map((id) => ({
+    id,
+    total: «count(root), //~ count
+    outline: «outline(root), //~ outline
+  }));
+=== a_new_object_that_lasts_one_turn_may_hold_the_answer
+--- use.ts
+import { below, type Graph, type Item } from './graph';
+type View = { inside: Set<string>; title: string };
+const labelOf = (view: View, item: Item) => (view.inside.has(item.id) ? view.title : item.title);
+export function labels(graph: Graph, root: string, title: string) {
+  const labels: string[] = [];
+  for (const item of graph.items) {
+    const inside = «below(graph, root); //~ below
+    const view = { inside, title };
+    labels.push(labelOf(view, item));
+  }
+  return labels;
+}
+=== each_element_changes_its_own_answer
+--- use.ts
+import { below, type Graph } from './graph';
+export const others = (graph: Graph, root: string) =>
+  graph.items.map((item) => {
+    const rest = below(graph, root);
+    rest.delete(item.id);
+    return rest.size;
+  });
+=== each_element_keeps_its_own_answer
+--- use.ts
+import { below, type Graph } from './graph';
+export const rows = (graph: Graph, root: string) =>
+  graph.items.map((item) => ({ id: item.id, inside: below(graph, root) }));
+export const sets = (graph: Graph, root: string) => graph.items.map(() => below(graph, root));
+export function byId(graph: Graph, root: string) {
+  const byId = new Map<string, Set<string>>();
+  const all: Set<string>[] = [];
+  for (const item of graph.items) {
+    byId.set(item.id, below(graph, root));
+    const inside = below(graph, root);
+    all.push(inside);
+  }
+  return { byId, all };
+}
+=== a_function_we_cannot_read_gets_the_answer
+--- use.ts
+import { mark } from 'some-marker';
+import { below, type Graph } from './graph';
+export function markAll(graph: Graph, root: string) {
+  for (const item of graph.items) mark(item.id, below(graph, root));
+}
+=== the_answer_is_changed_right_after_the_call
+--- use.ts
+import { below, type Graph, type Item } from './graph';
+const listBelow = (graph: Graph, root: string) => [...below(graph, root)];
+const copyOf = (item: Item): Item => ({ ...item, children: item.children.map(copyOf) });
+function find(item: Item, id: string): Item | undefined {
+  return item.id === id ? item : item.children.map((child) => find(child, id)).find(Boolean);
+}
+const without = (ids: Set<string>, id: string) => {
+  ids.delete(id);
+  return ids.size;
+};
+export function change(graph: Graph, root: Item, start: string) {
+  const texts: string[] = [];
+  for (const item of graph.items) {
+    texts.push(item.id + listBelow(graph, start).reverse().join());
+    texts.push(`${listBelow(graph, start).shift()}${listBelow(graph, start).sort()[0]}`);
+    texts.push(`${without(below(graph, start), item.id)}`);
+    const copy = copyOf(root);
+    copy.children[0].title = item.title;
+    texts.push(copy.children[0].title);
+  }
+  return texts;
+}
+export function nest(items: Item[], root: Item, start: string) {
+  for (const item of items) find(root, start)?.children.push(item);
+}
+=== an_answer_handed_to_a_component
+--- tree.tsx
+import { below, type Graph, type Item } from './graph';
+declare const Row: (props: { item: Item; inside?: Set<string>; size?: number }) => null;
+type Props = { graph: Graph; root: string };
+export const Kept = ({ graph, root }: Props) => (
+  <ul>{graph.items.map((item) => <Row key={item.id} item={item} inside={below(graph, root)} />)}</ul>
+);
+export const Read = ({ graph, root }: Props) => (
+  <ul>{graph.items.map((item) => <Row key={item.id} item={item} size={«below(graph, root).size} />)}</ul> //~ below
+);

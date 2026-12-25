@@ -1,0 +1,101 @@
+## one choice
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    String size(int total) {
+        return total > 100 ? "large" : "small";
+    }
+}
+## two choices next to each other
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    String size(int total, boolean loud) {
+        String size = total > 100 ? "large" : "small";
+        return size + (loud ? "!" : "");
+    }
+}
+## argument of a call in a branch
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    String size(int total, boolean loud) {
+        return total > 100 ? String.valueOf(loud ? 'L' : 'l') : "small";
+    }
+}
+## part of a text in a branch
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    String size(int total, boolean loud) {
+        return total > 100 ? "large" + (loud ? "!" : "") : "small";
+    }
+}
+## inside a lambda in a branch
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    Supplier<String> size(int total, boolean loud) {
+        return total > 100 ? () -> loud ? "LARGE" : "large" : () -> "small";
+    }
+}
+## inside an anonymous class in a branch
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    Object size(int total, boolean loud) {
+        return total > 100
+            ? new Object() {
+                @Override
+                public String toString() {
+                    return loud ? "LARGE" : "large";
+                }
+            }
+            : "small";
+    }
+}
+## switch expression in a branch
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    String size(int total, String kind, boolean loud) {
+        return total > 100
+            ? switch (kind) {
+                case "box" -> loud ? "BOX" : "box";
+                default -> "large";
+            }
+            : "small";
+    }
+}
+## index of an array in a branch
+package shop;
+
+import java.util.*;
+import java.util.function.*;
+
+class Case {
+    int size(int[] sizes, boolean known, boolean first) {
+        return known ? sizes[first ? 0 : 1] : 0;
+    }
+}
