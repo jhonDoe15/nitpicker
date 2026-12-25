@@ -1,6 +1,8 @@
 mod days;
+mod measured;
 mod names;
 mod refused;
+mod walked;
 
 use super::eval::Eval;
 use super::exprs::rewrite::Rewrite;
@@ -101,7 +103,8 @@ impl<'a> Judge<'a> {
             let (starts, lasts) = (exprs.days(state.start), exprs.days(state.end));
             self.begins.extend(starts.iter().filter(|day| !lasts.contains(day)).map(|day| (state.flow.id, *day)));
             ends.extend(lasts.iter().map(|day| (state.flow.id, *day)));
-            let refused = self.refusals.one_day(&state.flow, state.at, &starts, &lasts);
+            let refused = self.refusals.one_day(&state.flow, state.at, &starts, &lasts)
+                || walked::stops_before(self.eval, &state.flow, &lasts);
             if refused || *done {
                 self.finish(range, state, refused, &mut places);
             }

@@ -2,6 +2,7 @@ use super::written::Compared;
 use regex::Regex;
 use std::sync::LazyLock;
 
+const MOST: usize = 60;
 static MARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)[()]|\bor\b|\bunion\b").expect("pattern"));
 
 fn row(column: &str) -> Option<String> {
@@ -26,7 +27,10 @@ fn both_hold(text: &str, first: usize, second: usize) -> bool {
     !either
 }
 
-pub fn group(text: &str, found: &mut [Compared]) {
+pub fn group(text: &str, found: &mut Vec<Compared>) {
+    if found.len() > MOST {
+        found.clear();
+    }
     for at in 0..found.len() {
         let (known, rest) = found.split_at_mut(at);
         let own = &mut rest[0];

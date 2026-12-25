@@ -1,6 +1,7 @@
 use super::super::exprs::Id;
 use super::Eval;
 use super::calls::slots;
+use crate::java::bytecode::class::Method;
 use crate::java::bytecode::code::opcodes::{INVOKESPECIAL, INVOKESTATIC};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::annotations::Annotated;
@@ -19,6 +20,10 @@ pub struct Caller {
 }
 
 pub type Callers = FxHashMap<usize, Vec<Caller>>;
+
+pub fn is_made_by_the_compiler(method: &Method) -> bool {
+    &*method.name == "$deserializeLambda$"
+}
 
 fn bodies(program: &Program, member: &Member, fixed: bool) -> Vec<Rc<MethodFlow>> {
     let declared = |class: &str| {
@@ -55,6 +60,9 @@ fn find(program: &Program, flows: &[Rc<MethodFlow>]) -> Callers {
     let mut functions: Vec<_> = program.functions().values().flatten().collect();
     functions.sort_by_key(|one| (one.class.class.name.clone(), one.method, one.index));
     for function in functions {
+        if is_made_by_the_compiler(function.class.method(function.method)) {
+            continue;
+        }
         let flow = program.flow(&function.class, function.method);
         add(&function.runs, true, &Caller { flow, index: function.index });
     }

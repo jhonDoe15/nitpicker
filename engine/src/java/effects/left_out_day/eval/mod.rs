@@ -48,7 +48,7 @@ impl<'a> Eval<'a> {
         Eval {
             program,
             exprs: Exprs::default(),
-            flows: program.all(),
+            flows: program.all().into_iter().filter(|flow| !callers::is_made_by_the_compiler(flow.def())).collect(),
             nodes: RefCell::default(),
             returned: RefCell::default(),
             given: RefCell::default(),
@@ -104,6 +104,7 @@ impl<'a> Eval<'a> {
                 let field = Expr::Field { of: self.top(flow, index), class, name: member.name.clone() };
                 return self.named(self.exprs.add(field), &member.name);
             }
+            Operand::Method(_) if self.is_changed_later(flow, index) => call(&self.operands(flow, index)),
             Operand::Method(member) => return self.call(flow, index, member),
             Operand::Dynamic(_) => call(&self.operands(flow, index)),
             _ => match insn.opcode {
@@ -126,7 +127,8 @@ impl<'a> Eval<'a> {
         let Some(sources) = flow.local(index) else { return UNKNOWN };
         let mut ways: Vec<Id> = sources.iter().map(|source| self.node(flow, *source as usize)).collect();
         if slot < flow.parameter_slot(usize::MAX) && self.is_given(flow, index, slot) {
-            ways.push(self.exprs.add(Expr::Parameter(slot)));
+            let changed = self.changes_parameter(flow, slot, 0);
+            ways.push(if changed { UNKNOWN } else { self.exprs.add(Expr::Parameter(slot)) });
         }
         let value = self.exprs.any(ways);
         flow.local_name(slot, index).map_or(value, |name| self.named(value, name))

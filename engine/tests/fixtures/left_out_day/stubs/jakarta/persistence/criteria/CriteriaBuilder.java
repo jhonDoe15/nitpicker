@@ -11,5 +11,9 @@ public interface CriteriaBuilder {
 
     Predicate and(Predicate... parts);
 
-    Predicate or(Predicate first, Predicate second);
+    Predicate or(Expression<Boolean> first, Expression<Boolean> second);
+
+    Predicate or(Predicate... parts);
+
+    Predicate not(Expression<Boolean> part);
 }

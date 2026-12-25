@@ -1,5 +1,5 @@
 use super::{Expr, Exprs, Id, Place};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 pub struct Rewrite<'r> {
     pub slots: &'r FxHashMap<u32, Id>,
@@ -54,10 +54,17 @@ impl Exprs {
     }
 
     fn is_given(&self, day: Id) -> bool {
-        match self.get(day) {
-            Expr::Parameter(_) => true,
-            Expr::Field { .. } => false,
-            other => other.inner().into_iter().any(|inner| self.is_given(inner)),
+        let (mut open, mut seen) = (vec![day], FxHashSet::default());
+        while let Some(next) = open.pop() {
+            if !seen.insert(next) {
+                continue;
+            }
+            match self.get(next) {
+                Expr::Parameter(_) => return true,
+                Expr::Field { .. } => {}
+                other => open.extend(other.inner()),
+            }
         }
+        false
     }
 }

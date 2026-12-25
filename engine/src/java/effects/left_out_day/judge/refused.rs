@@ -3,6 +3,7 @@ use super::super::eval::calls::slots;
 use super::super::exprs::Id;
 use super::super::exprs::rewrite::Rewrite;
 use super::super::queries::compared::{next, only, ways};
+use super::measured::SameDay;
 use crate::java::bytecode::code::opcodes::*;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::reach;
@@ -11,9 +12,11 @@ use std::rc::Rc;
 
 const COMPARISONS: &[&str] = &["isBefore", "isAfter", "isEqual", "equals", "compareTo"];
 
-struct Test {
-    equal: usize,
-    otherwise: usize,
+pub type Outside<'a> = &'a dyn Fn(Id) -> Id;
+
+pub struct Test {
+    pub equal: usize,
+    pub otherwise: usize,
 }
 
 fn when_equal(flow: &MethodFlow, index: usize) -> Option<Test> {
@@ -46,7 +49,9 @@ impl Refusals<'_> {
             let one = |id: Id, days: &[Id]| self.eval.exprs.ways(id).iter().any(|way| days.contains(way));
             one(left, days.0) && one(right, days.1) || one(left, days.1) && one(right, days.0)
         };
-        comparisons.filter(both).filter_map(|index| when_equal(flow, index)).collect()
+        let named = comparisons.filter(both).filter_map(|index| when_equal(flow, index));
+        let counted = SameDay { eval: self.eval, days, outside: &outside }.tests(flow);
+        named.chain(counted).collect()
     }
 
     pub fn one_day(&self, flow: &Rc<MethodFlow>, at: usize, starts: &[Id], ends: &[Id]) -> bool {

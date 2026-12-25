@@ -82,7 +82,7 @@ fn way(flow: &MethodFlow, start: usize, other: usize, head: Option<usize>) -> Wa
     }
 }
 
-fn loop_around(flow: &MethodFlow, index: usize) -> Option<usize> {
+pub fn loop_around(flow: &MethodFlow, index: usize) -> Option<usize> {
     let back = (index..flow.len()).filter_map(|at| flow.jump(at));
     back.filter(|target| *target <= index).max()
 }

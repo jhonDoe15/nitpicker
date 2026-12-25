@@ -1,3 +1,5 @@
+pub mod changed;
+
 use super::super::exprs::{Expr, Id, NOTHING, NOW, Place, TODAY, UNKNOWN};
 use super::Eval;
 use crate::java::bytecode::descriptor;
@@ -115,7 +117,7 @@ impl Eval<'_> {
     pub(super) fn object(&self, flow: &Rc<MethodFlow>, index: usize, class: &str) -> Id {
         let place = Place { flow: flow.id, index };
         let other = || self.exprs.add(Expr::Call { place, of: [].into() });
-        if !DATES.contains(&class) {
+        if !DATES.contains(&class) || self.is_changed_later(flow, index) {
             return other();
         }
         let origins = Origins::new(flow);

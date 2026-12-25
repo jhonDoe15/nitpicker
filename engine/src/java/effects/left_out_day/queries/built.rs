@@ -10,7 +10,7 @@ use regex::Regex;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
-pub(super) const DSL: &str = "com/querydsl/core/types/dsl/";
+const DSL: &str = "com/querydsl/core/types/dsl/";
 pub(super) const WRAPPERS: &str = "com/baomidou/mybatisplus/";
 static ARGUMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<L([^;<>]+);>").expect("pattern"));
 

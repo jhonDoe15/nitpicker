@@ -68,6 +68,10 @@ impl<'a> Queries<'a> {
             let of_the_last = |one: &&Limit| one.group == last.group && one.column.same(&last.column);
             let starts = limits.iter().filter(|one| one.bound == Bound::First).filter(of_the_last);
             let Some(first) = starts.min_by_key(|one| one.index.abs_diff(last.index)) else { continue };
+            let goes_on = |one: &Limit| one.bound == Bound::First && one.group != last.group && one.value == last.value;
+            if limits.iter().any(|one| goes_on(one) && one.column.same(&last.column)) {
+                continue;
+            }
             let (index, column) = (last.index, last.column.clone());
             found.push(Range { flow: flow.clone(), index, column, start: first.value, end: last.value, included });
         }
