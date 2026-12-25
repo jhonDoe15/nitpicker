@@ -2,7 +2,8 @@ import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { useProjectFixtures } from '../../core/diff/git/test-support/projects/project-fixtures.mts';
-import { cachedTree, withFrozenListings } from './listing-cache.mts';
+import { cachedTree } from './listing-cache.mts';
+import { withFrozenListings } from './scope/frozen-checks.mts';
 import type { ListedEntry, TreeListing } from './project-files-types.mts';
 
 const { temporaryRoot } = useProjectFixtures();
