@@ -44,6 +44,35 @@ tester.run('no-io-in-loop leaves parts picked from their list alone', ioInLoop, 
   ],
   invalid: [
     reported(
+      'the entries read without their parts',
+      "const parts = chunk(ids, 500); for (const [index] of parts.entries()) { await db('users').where({ id: index }).del(); }",
+    ),
+    reported(
+      'the entries read as one pair',
+      "const parts = chunk(ids, 500); for (const entry of parts.entries()) { await db('users').where({ id: entry[0] }).del(); }",
+    ),
+    reported(
+      'the index counts down',
+      "const parts = chunk(ids, 500); for (let i = 0; i < parts.length; i -= 1) { await db('users').where({ id: parts[i] }).del(); }",
+    ),
+    reported(
+      'the index is raised in the body',
+      "const parts = chunk(ids, 500); for (let i = 0; i < parts.length; ) { await db('users').where({ id: parts[i] }).del(); i += 2; }",
+    ),
+    reported(
+      'the index does not start at the first part',
+      "const parts = chunk(ids, 500); for (let i = 2; i < parts.length; i++) { await db('users').where({ id: parts[i] }).del(); }",
+    ),
+    reported(
+      'the index is declared outside the loop',
+      "const parts = chunk(ids, 500); let i = 0; for (; i < parts.length; i++) { await db('users').where({ id: parts[i] }).del(); }",
+    ),
+    reported(
+      'a list shifted inside a loop over other values',
+      "const batches = chunk(ids, 500); for (const id of ids) { use(id); await db('users').whereIn('id', batches.shift()).del(); }",
+      'setQuery',
+    ),
+    reported(
       'the rows of a matrix picked by index are single rows',
       "declare const csv: string[][]; for (let i = 0; i < csv.length; i += 1) { await db('t').insert(csv[i]); }",
     ),

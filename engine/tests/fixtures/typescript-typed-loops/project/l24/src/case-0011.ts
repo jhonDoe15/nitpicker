@@ -9,4 +9,4 @@ declare const rows: { id: string }[];
 declare const total: number;
 declare const signal: AbortSignal;
 declare function use(value: unknown): void;
-export async function run() { declare const csv: string[][]; while (csv.length > 0) { const row = csv.shift(); await db('t').insert(row); } }
+export async function run() { const parts = chunk(ids, 500); for (const entry of parts.entries()) { await db('users').where({ id: entry[0] }).del(); } }

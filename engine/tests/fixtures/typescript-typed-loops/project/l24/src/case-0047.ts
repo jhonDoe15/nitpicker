@@ -9,4 +9,4 @@ declare const rows: { id: string }[];
 declare const total: number;
 declare const signal: AbortSignal;
 declare function use(value: unknown): void;
-export async function run() { while (true) { if (signal.aborted) return; await claimNext(db); } }
+export async function run() { declare function left(): number; for (let page = 0; page < left(); page += 1) { await prisma.user.findMany({ skip: page * 500, take: 500 }); } }

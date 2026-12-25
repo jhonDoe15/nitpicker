@@ -9,4 +9,4 @@ declare const rows: { id: string }[];
 declare const total: number;
 declare const signal: AbortSignal;
 declare function use(value: unknown): void;
-export async function run() { const parts = chunk(ids, 500); for (let i = 0; i <= parts.length; i += 1) { await db('users').whereIn('id', parts[i]).del(); } }
+export async function run() { const parts = chunk(ids, 500); for (let i = 0; i < parts.length; i -= 1) { await db('users').where({ id: parts[i] }).del(); } }

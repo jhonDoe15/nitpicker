@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../../../security/security-values.mts';
 import { identifierName } from '../../../typed/node-views.mts';
 import { calleeName, isFunction, literalValue } from '../../../typed/syntax-views.mts';
-import { descendants, type EnclosingLoop } from '../../shapes/loop-shapes.mts';
+import { descendants, type EnclosingLoop, type LoopNode } from '../../shapes/loop-shapes.mts';
 import { holdsParts } from '../part-lists.mts';
 import { isText } from '../part-values.mts';
 
@@ -24,29 +24,63 @@ function readsLength(value: TSESTree.Node, { list, keys }: Held): boolean {
   );
 }
 
-function countsOver(index: string, loop: TSESTree.ForStatement, held: Held): boolean {
-  const { init, test, update } = loop;
-  const declared =
+function startsAtZero(init: TSESTree.ForStatement['init'], index: string): boolean {
+  return (
     init?.type === AST_NODE_TYPES.VariableDeclaration &&
     init.declarations.some(
-      (each) => identifierName(each.id) === index && literalValue(each.init ?? each.id) === 0,
-    );
-  const raised =
-    (update?.type === AST_NODE_TYPES.UpdateExpression &&
-      update.operator === '++' &&
-      identifierName(update.argument) === index) ||
-    (update?.type === AST_NODE_TYPES.AssignmentExpression &&
-      update.operator === '+=' &&
-      literalValue(update.right) === 1 &&
-      identifierName(update.left) === index);
+      ({ id, init: start }) =>
+        identifierName(id) === index && start?.type === AST_NODE_TYPES.Literal && start.value === 0,
+    )
+  );
+}
+
+function raisesByOne(update: TSESTree.ForStatement['update'], index: string): boolean {
+  if (update?.type === AST_NODE_TYPES.UpdateExpression) {
+    return update.operator === '++' && identifierName(update.argument) === index;
+  }
   return (
-    declared &&
-    raised &&
+    update?.type === AST_NODE_TYPES.AssignmentExpression &&
+    update.operator === '+=' &&
+    literalValue(update.right) === 1 &&
+    identifierName(update.left) === index
+  );
+}
+
+function testsBelowLength(test: TSESTree.ForStatement['test'], index: string, held: Held): boolean {
+  return (
     test?.type === AST_NODE_TYPES.BinaryExpression &&
     test.operator === '<' &&
     identifierName(test.left) === index &&
     readsLength(test.right, held)
   );
+}
+
+function indexedList(
+  node: TSESTree.MemberExpression,
+  loop: LoopNode,
+  keys: Held['keys'],
+): TSESTree.Expression | undefined {
+  const index = node.computed ? identifierName(node.property) : undefined;
+  const counted =
+    index !== undefined &&
+    loop.type === AST_NODE_TYPES.ForStatement &&
+    startsAtZero(loop.init, index) &&
+    raisesByOne(loop.update, index) &&
+    testsBelowLength(loop.test, index, { list: node.object, keys });
+  return counted ? node.object : undefined;
+}
+
+function takenList(
+  node: TSESTree.Node,
+  loop: LoopNode,
+  keys: Held['keys'],
+): TSESTree.Expression | undefined {
+  const callee = node.type === AST_NODE_TYPES.CallExpression ? node.callee : undefined;
+  if (callee?.type !== AST_NODE_TYPES.MemberExpression || !TAKERS.has(calleeName(callee))) {
+    return undefined;
+  }
+  const test = 'test' in loop ? loop.test : null;
+  return test && readsLength(test, { list: callee.object, keys }) ? callee.object : undefined;
 }
 
 function pickedList(
@@ -57,28 +91,12 @@ function pickedList(
   if (loop === undefined) {
     return undefined;
   }
-  if (node.type === AST_NODE_TYPES.MemberExpression) {
-    const index = node.computed ? identifierName(node.property) : undefined;
-    const counted =
-      index !== undefined &&
-      loop.type === AST_NODE_TYPES.ForStatement &&
-      countsOver(index, loop, { list: node.object, keys });
-    return counted ? node.object : undefined;
-  }
-  const callee = node.type === AST_NODE_TYPES.CallExpression ? node.callee : undefined;
-  if (callee?.type !== AST_NODE_TYPES.MemberExpression || !TAKERS.has(calleeName(callee))) {
-    return undefined;
-  }
-  const test = 'test' in loop ? (loop.test ?? undefined) : undefined;
-  return test !== undefined && readsLength(test, { list: callee.object, keys })
-    ? callee.object
-    : undefined;
+  return node.type === AST_NODE_TYPES.MemberExpression
+    ? indexedList(node, loop, keys)
+    : takenList(node, loop, keys);
 }
 
 export function isHeldPart(node: TSESTree.Node, found: EnclosingLoop, context: Context): boolean {
-  if (found.callback !== undefined) {
-    return false;
-  }
   const list = pickedList(node, found, context.sourceCode.visitorKeys);
   return list !== undefined && holdsParts(list, context) && !isText(context, node);
 }

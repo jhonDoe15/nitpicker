@@ -9,4 +9,4 @@ declare const rows: { id: string }[];
 declare const total: number;
 declare const signal: AbortSignal;
 declare function use(value: unknown): void;
-export async function run() { while (true) { if (signal.aborted) { return; } else { use(1); } await db('users').where({ active: true }).del(); } }
+export async function run() { let offset = 0; while (true) { const { list } = await fetchRemote(db, { offset, limit: 100 }); if (list.length === 0) break; await db('users').insert(list); offset += list.length; } }

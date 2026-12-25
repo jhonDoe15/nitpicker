@@ -81,6 +81,14 @@ tester.run('no-io-in-loop leaves a page written whole alone', ioInLoop, {
   ],
   invalid: [
     reported(
+      'the offset is doubled',
+      `${SHIFTED} ${UNTIL_EMPTY} await db('users').insert(list); offset *= 2; }`,
+    ),
+    reported(
+      'the offset rises by another amount',
+      `${SHIFTED} ${UNTIL_EMPTY} await db('users').insert(list); offset = offset + 7; }`,
+    ),
+    reported(
       'the page written whole was read for one picked item',
       "declare const tenants: string[]; let offset = 0; while (true) { const found = await prisma.user.findMany({ where: { tenant: tenants[offset] }, skip: offset, take: 100 }); if (found.length === 0) break; await db('users').insert(found); offset += 100; }",
     ),

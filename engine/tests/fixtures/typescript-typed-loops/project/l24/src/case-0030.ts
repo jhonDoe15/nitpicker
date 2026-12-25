@@ -9,4 +9,4 @@ declare const rows: { id: string }[];
 declare const total: number;
 declare const signal: AbortSignal;
 declare function use(value: unknown): void;
-export async function run() { const pages = Math.ceil(total / 500); for (let page = 0; page < pages; page += 1) { const found = await prisma.user.findMany({ skip: page * 500, take: 500 }); use(found); } }
+export async function run() { for (const part of chunk(ids, 500)) { const found = await db('users').whereIn('id', part).select('id'); await db('orders').whereIn('userId', found.map((row) => row.id)).del(); } }

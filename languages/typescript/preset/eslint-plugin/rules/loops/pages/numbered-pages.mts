@@ -11,6 +11,7 @@ import {
   descendants,
   exitsLoop,
   isIdentifierAssignment,
+  type IdentifierAssignment,
   type TestedLoop,
   type VisitorKeys,
 } from '../shapes/loop-shapes.mts';
@@ -78,6 +79,23 @@ function sizeEndsLoop(names: ReadonlySet<string>, pass: Pass): boolean {
   );
 }
 
+function addedTo({ operator, left, right }: IdentifierAssignment): TSESTree.Node | undefined {
+  if (operator === '+=') {
+    return right;
+  }
+  const sum =
+    right.type === AST_NODE_TYPES.BinaryExpression && right.operator === '+' ? right : undefined;
+  return identifierName(sum?.left) === left.name ? sum?.right : undefined;
+}
+
+function isLengthOf(step: TSESTree.Node, rows: ReadonlySet<string>): boolean {
+  return (
+    step.type === AST_NODE_TYPES.MemberExpression &&
+    calleeName(step) === 'length' &&
+    rows.has(calleeName(measuredRoot(step)))
+  );
+}
+
 function advancedBy(
   node: TSESTree.Node,
   { rows, sizes }: { readonly rows: ReadonlySet<string>; readonly sizes: readonly TSESTree.Node[] },
@@ -85,19 +103,11 @@ function advancedBy(
   if (!(isIdentifierAssignment(node) && isArithmeticSelfUpdate(node))) {
     return undefined;
   }
-  const { operator, left, right } = node;
-  const sum =
-    right.type === AST_NODE_TYPES.BinaryExpression && right.operator === '+' ? right : undefined;
-  const added = identifierName(sum?.left) === left.name ? sum?.right : undefined;
-  const step = operator === '+=' ? right : added;
-  if (step === undefined) {
-    return undefined;
-  }
-  const measured =
-    step.type === AST_NODE_TYPES.MemberExpression &&
-    calleeName(step) === 'length' &&
-    rows.has(nameOf(measuredRoot(step)) ?? '');
-  return measured || sizes.some((size) => isSameAmount(size, step)) ? left.name : undefined;
+  const step = addedTo(node);
+  const byPage =
+    step !== undefined &&
+    (isLengthOf(step, rows) || sizes.some((size) => isSameAmount(size, step)));
+  return byPage ? node.left.name : undefined;
 }
 
 function advancedNames(call: Call, rows: ReadonlySet<string>, pass: Pass): ReadonlySet<string> {

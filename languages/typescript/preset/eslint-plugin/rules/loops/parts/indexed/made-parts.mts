@@ -20,12 +20,7 @@ type Walk = {
   readonly body: TSESTree.Node;
 };
 
-function walkOf(node: TSESTree.Node): Walk | undefined {
-  if (node.type === AST_NODE_TYPES.ForOfStatement) {
-    const { left, right, body } = node;
-    const item = left.type === AST_NODE_TYPES.VariableDeclaration ? left.declarations[0].id : left;
-    return { list: right, item, body };
-  }
+function forEachWalk(node: TSESTree.Node): Walk | undefined {
   if (
     node.type !== AST_NODE_TYPES.CallExpression ||
     node.callee.type !== AST_NODE_TYPES.MemberExpression ||
@@ -39,6 +34,15 @@ function walkOf(node: TSESTree.Node): Walk | undefined {
   }
   const [item] = callback.params;
   return item === undefined ? undefined : { list: node.callee.object, item, body: callback.body };
+}
+
+function walkOf(node: TSESTree.Node): Walk | undefined {
+  if (node.type !== AST_NODE_TYPES.ForOfStatement) {
+    return forEachWalk(node);
+  }
+  const { left, right, body } = node;
+  const item = left.type === AST_NODE_TYPES.VariableDeclaration ? left.declarations[0].id : left;
+  return { list: right, item, body };
 }
 
 function emptyLists(nodes: readonly TSESTree.Node[]): ReadonlySet<TSESTree.Node> {
@@ -72,7 +76,7 @@ function filledBy(walk: Walk, empty: ReadonlySet<TSESTree.Node>, context: Contex
         : undefined,
     )
     .filter((variable) => variable !== undefined)
-    .filter((variable) => empty.has(variable.defs[0]?.node ?? walk.body));
+    .filter((variable) => variable.defs.some((def) => empty.has(def.node)));
 }
 
 function filledLists(parts: readonly Variable[], { found, context }: Pass): Variable[] {

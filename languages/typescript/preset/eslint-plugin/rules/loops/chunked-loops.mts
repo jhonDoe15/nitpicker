@@ -17,8 +17,8 @@ import { intoFunctions } from './repeats/polling-loops.mts';
 import { descendants, type EnclosingLoop } from './shapes/loop-shapes.mts';
 
 const PLAIN_VALUES = ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike;
-const LODASH = new Set(['_', 'lodash']);
-const LODASH_WALKS = new Set(['map', 'forEach']);
+const LODASH = new Set<string | undefined>(['_', 'lodash']);
+const LODASH_WALKS = new Set<string | undefined>(['map', 'forEach']);
 
 type FunctionNode =
   TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression;
@@ -31,22 +31,36 @@ function isTypedChunk(context: Context, node: TSESTree.Node | undefined): boolea
   return node?.type === AST_NODE_TYPES.Identifier && hasArrayType(context, node, false) === 'yes';
 }
 
+function entriesList(node: TSESTree.Node): TSESTree.Node | undefined {
+  const callee = node.type === AST_NODE_TYPES.CallExpression ? node.callee : undefined;
+  return callee?.type === AST_NODE_TYPES.MemberExpression && calleeName(callee) === 'entries'
+    ? callee.object
+    : undefined;
+}
+
 function entryPart(
   context: Context,
   { right }: TSESTree.ForOfStatement,
   item: TSESTree.Node,
 ): TSESTree.Node | undefined {
-  const callee = right.type === AST_NODE_TYPES.CallExpression ? right.callee : undefined;
-  if (
-    callee?.type !== AST_NODE_TYPES.MemberExpression ||
-    calleeName(callee) !== 'entries' ||
-    item.type !== AST_NODE_TYPES.ArrayPattern ||
-    !holdsParts(callee.object, context)
-  ) {
+  const list = entriesList(right);
+  const part = item.type === AST_NODE_TYPES.ArrayPattern ? item.elements[1] : undefined;
+  if (!(list && part && holdsParts(list, context))) {
     return undefined;
   }
-  const part = item.elements[1] ?? undefined;
-  return part === undefined || hasOnlyTypeFlags(context, part, PLAIN_VALUES) ? undefined : part;
+  return hasOnlyTypeFlags(context, part, PLAIN_VALUES) ? undefined : part;
+}
+
+function loopVariables(
+  context: Context,
+  left: TSESTree.ForOfStatement['left'],
+): readonly TSESLint.Scope.Variable[] {
+  if (left.type === AST_NODE_TYPES.VariableDeclaration) {
+    return declaredIn(context, left);
+  }
+  const variable =
+    left.type === AST_NODE_TYPES.Identifier ? findVariable(context, left, left.name) : undefined;
+  return variable === undefined ? [] : [variable];
 }
 
 function forOfChunks(
@@ -64,19 +78,14 @@ function forOfChunks(
   if (!((holdsParts(right, context) && !isText(context, item)) || isTypedChunk(context, item))) {
     return [];
   }
-  if (left.type === AST_NODE_TYPES.VariableDeclaration) {
-    return declaredIn(context, left);
-  }
-  const variable =
-    left.type === AST_NODE_TYPES.Identifier ? findVariable(context, left, left.name) : undefined;
-  return variable === undefined ? [] : [variable];
+  return loopVariables(context, left);
 }
 
 function iteratedBy(callback: FunctionNode): TSESTree.Node[] {
   const callee = fieldOf(callback.parent, 'callee');
   const object = fieldOf(callee, 'object');
-  const method = nameOf(fieldOf(callee, 'property')) ?? '';
-  const owner = nameOf(object) ?? '';
+  const method = nameOf(fieldOf(callee, 'property'));
+  const owner = nameOf(object);
   const takesList =
     (method === 'from' && owner === 'Array') || (LODASH_WALKS.has(method) && LODASH.has(owner));
   const iterated = takesList ? fieldOf(fieldOf(callback.parent, 'arguments'), '0') : object;
