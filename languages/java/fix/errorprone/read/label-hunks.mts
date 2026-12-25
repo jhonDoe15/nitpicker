@@ -119,17 +119,6 @@ function nearestDiagnostic(
     );
 }
 
-export function labelOf(
-  hunk: Hunk,
-  diagnostics: readonly Diagnostic[],
-  checks: readonly string[],
-): string | undefined {
-  return (
-    nearestDiagnostic(hunk, diagnostics, checks)?.check ??
-    (checks.length === 1 ? checks[0] : undefined)
-  );
-}
-
 function spanFor(hunk: Hunk, scope: Scope, nearest: Placed | undefined): Diagnostic | undefined {
   const span = spanning(
     hunk,

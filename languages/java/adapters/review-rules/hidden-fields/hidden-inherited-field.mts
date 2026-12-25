@@ -1,6 +1,5 @@
 import { HIDDEN_INHERITED_FIELD_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
-import { mainSourceTypes } from '../type-declarations/declarations.mts';
 import { indexOf } from '../type-declarations/type-index.mts';
 import { hidingsIn } from './hidings.mts';
 import { inheritedFields } from './inherited-fields.mts';
@@ -8,7 +7,6 @@ import { lineAt } from './own-regions.mts';
 import type { HidingKind } from './hidings.mts';
 import type { ParsedTypes } from '../type-declarations/declarations.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
-import type { MainSourceOptions } from '../java-sources.mts';
 
 function hideMessage(kind: HidingKind, name: string, owner: string): string {
   return (
@@ -41,13 +39,6 @@ export function hiddenInheritedFieldsIn(parsed: readonly ParsedTypes[]): ReviewF
             );
       }),
   );
-}
-
-export function readHiddenInheritedFieldFindings(
-  projectRoot: string,
-  options: MainSourceOptions,
-): ReviewFinding[] {
-  return hiddenInheritedFieldsIn(mainSourceTypes(projectRoot, options));
 }
 
 export const HIDDEN_INHERITED_FIELD_ALLOWED = hideMessage('variable', '<name>', '<Superclass>');

@@ -199,18 +199,8 @@ pub fn on(flag: &str) -> bool {
     text(flag).is_some()
 }
 
-/// The comma-separated names of a setting, every time it was given.
-pub fn names(flag: &str) -> Option<Vec<String>> {
-    split_names(build_wide(flag)?)
-}
-
 pub(super) fn split_names(values: &[String]) -> Option<Vec<String>> {
     Some(values.iter().flat_map(|value| value.split(',')).map(str::trim).filter(|name| !name.is_empty()).map(String::from).collect())
-}
-
-/// The paths of a setting, split like a class path, every time it was given.
-pub fn paths(flag: &str) -> Vec<PathBuf> {
-    build_wide(flag).map(|values| split_paths(values)).unwrap_or_default()
 }
 
 pub(super) fn split_paths(values: &[String]) -> Vec<PathBuf> {

@@ -99,13 +99,7 @@ Quality gate summary
 Full diagnostics: ${outputRoot}/report.txt
 `);
     expect(output.stderrText).toBe('');
-    const fixOrder = [
-      'knip-fix',
-      'eslint-fix',
-      'eslint-fix',
-      'prettier-fix',
-      'prettier-base-check',
-    ];
+    const fixOrder = ['eslint-fix', 'eslint-fix', 'prettier-fix', 'prettier-base-check'];
     expect(observer.operationsAtInvocations).toEqual([fixOrder, fixOrder]);
   });
   it('formats new and base-clean changes but not edited legacy formatting', async () => {

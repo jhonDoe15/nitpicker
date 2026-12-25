@@ -34,7 +34,6 @@ pub struct Summaries {
 /// A call of a method of the run found while looking for sinks: what it hands over.
 pub struct Site {
     pub callee: Key,
-    pub this: Value,
     pub arguments: Vec<Value>,
 }
 
@@ -161,7 +160,7 @@ pub fn invoke<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, stat
             }
         }
         if flow.mode == Mode::Report {
-            flow.sites.push(Site { callee: key(&call), this, arguments: values.clone() });
+            flow.sites.push(Site { callee: key(&call), arguments: values.clone() });
         }
         return summary.result.at(this, &values);
     }
@@ -201,7 +200,7 @@ pub fn create<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, stat
 fn constructed(flow: &mut Flow, call: &Call, given: &[Node], copy: usize) {
     if flow.mode == Mode::Report {
         let arguments = handed(flow, call, given, copy);
-        flow.sites.push(Site { callee: constructor(call), this: Value::SAFE, arguments });
+        flow.sites.push(Site { callee: constructor(call), arguments });
     }
 }
 

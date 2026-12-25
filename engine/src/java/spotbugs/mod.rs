@@ -169,10 +169,6 @@ impl<'a> Context<'a> {
         self.compiled.get_or_init(|| crate::java::javac::Names::of(self.resolver, self.file.tree.root_node()))
     }
 
-    /// Reports a pattern on a line unless an enclosing declaration suppresses it.
-    pub fn report(&self, pattern: &'static str, at: Node, line: usize, message: String) {
-        self.out.borrow_mut().extend(self.finding(pattern, at, line, message));
-    }
     /// Reports a pattern with the name SpotBugs gives its place, such as the variable a method stores.
     pub fn report_named(&self, pattern: &'static str, at: Node, line: usize, message: String, symbol: String) {
         let found = self.finding(pattern, at, line, message).map(|finding| Finding { symbol: Some(symbol), ..finding });

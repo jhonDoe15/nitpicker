@@ -1,5 +1,5 @@
 //! The `spring-arch` subcommand against ArchUnit. `expected/spring-arch.json` is what the real ArchRules (ArchUnit
-//! 1.5.1, `languages/java/gradle/archunit`) wrote for the class files of `fixtures/spring-arch-classes/main`, `unit` and
+//! 1.5.1, `engine/parity/spring-arch/archunit`) wrote for the class files of `fixtures/spring-arch-classes/main`, `unit` and
 //! `other` (the test directories), with the stubs of `fixtures/spring-arch-classes/stubs` on the class path and the role markers of
 //! `fixtures/spring-arch/roles.txt`; both come from
 //! `parity/spring-arch/archrules-expected.py`. Only the rules the engine ports so far are compared (`PORTED`): the

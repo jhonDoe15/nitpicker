@@ -7,7 +7,7 @@ use super::owners::{self, Found, Reach, Target};
 use super::structs;
 use crate::context::state::facts::Declared;
 use crate::engine::report::{self, Reason};
-use crate::engine::source::{ParentTable, SourceFile, parent};
+use crate::engine::source::{ParentTable, SourceFile};
 use index::Index;
 use modules::Modules;
 use rayon::prelude::*;

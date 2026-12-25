@@ -8,7 +8,7 @@ import { useTempProjects } from '../../../../../shared/test-support/temp-project
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import {
   EFFECTS_ENGINE_REQUEST,
-  finishGradleEffects,
+  startGradleEffects,
 } from '../../../builds/effects/gradle-effects.mts';
 import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { startMavenEffects } from '../../../maven/effects/maven-effects-engine.mts';
@@ -150,7 +150,7 @@ function gradleRun(project: string, mode: 'off' | 'on' | 'killed') {
     }
     sessions?.stop();
     const beforeRead = roots.filter((root) => existsSync(path.join(root, 'effects.json'))).length;
-    finishGradleEffects(roots, { environment: process.env });
+    startGradleEffects(roots, { environment: process.env })();
     return { sent, beforeRead, found: reports(roots) };
   } finally {
     sessions?.stop();

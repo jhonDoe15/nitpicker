@@ -37,6 +37,5 @@ Each topic has its own page, so two changes to different topics never edit the s
 - [Runner parity](python-preset/runner-parity.md)
 - [Design rules](python-preset/design-rules.md)
 - [Feature folders](python-preset/feature-folders.md)
-- [Slices](python-preset/slices.md)
 - [Tests](python-preset/tests.md)
 - [Troubleshooting](python-preset/troubleshooting.md)

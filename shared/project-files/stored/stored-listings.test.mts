@@ -46,8 +46,10 @@ function stampedListing(top: string): StampedListing {
     digests: ['', '', ''],
     rootFolders: ['d1:a', 'd2:b'],
     paths: [top, path.join(top, 'a'), path.join(top, 'b')],
+    places: ['.', 'a', 'b'],
     times: [1, 2, 3],
     stampedAt: 4,
+    listedAt: 4,
   };
 }
 
@@ -230,7 +232,7 @@ describe('a listing shared by the processes of a run', () => {
       store,
     });
 
-    expect([current?.tree.files, current?.folders, ignored.mock.calls.at(-1)]).toEqual([
+    expect([current?.tree.files, current?.folders.toSorted(), ignored.mock.calls.at(-1)]).toEqual([
       ['a/new.txt', 'b/g.txt'],
       ['.', 'a', 'b'],
       [top, ['a']],

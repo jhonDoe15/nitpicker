@@ -30,7 +30,7 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   apply, or deleted (`structure/unread-setting`, report-only).
 - Delete a class when its last use goes (`coupling/unused-class`): a class of an application fails when no code,
   test, resource or build file names it and no framework or scan may find it. Classes that only use each other are
-  listed together (report-only): delete them together.
+  listed together (report-only): delete them together. A nested type that nothing names is reported too (report-only).
 - Delete a method when its last call goes (`coupling/unused-method`, report-only): nothing in the whole build calls it,
   or only tests do.
 - A parameter that no implementation of an interface method reads is removed from the interface, the implementations and

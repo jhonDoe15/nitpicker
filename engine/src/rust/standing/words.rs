@@ -49,7 +49,7 @@ type Bindings<'f> = HashMap<usize, Rc<Vec<(Range<usize>, &'f str)>>>;
 pub struct Reader<'f> {
     pub file: &'f SourceFile,
     pub model: Model<'f>,
-    pub sites: RefCell<Sites>,
+    pub(in crate::rust) sites: RefCell<Sites>,
     places: RefCell<Places>,
     bindings: RefCell<Bindings<'f>>,
 }
@@ -208,7 +208,7 @@ impl<'f> Reader<'f> {
         items.into_iter().find(|item| item.kind() == "type_item" && named(item))?.child_by_field_name("type")
     }
 
-    pub fn is_around(&self, node: Node<'f>, site: Option<&Site>) -> bool {
+    pub(in crate::rust) fn is_around(&self, node: Node<'f>, site: Option<&Site>) -> bool {
         let Some(function) = site.and_then(|site| self.enclosing(node, &site.name)) else { return false };
         let modules = self.model.modules_around(function);
         let method = ancestor(function, &["impl_item", "trait_item", "mod_item"]).filter(|block| block.kind() == "impl_item");

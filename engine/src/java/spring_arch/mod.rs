@@ -1,13 +1,13 @@
 //! `spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] [--classpath <file>]`: the Spring
-//! architecture rules of `languages/java/gradle/archunit` (`ArchRules.java`) on the class files, without a JVM per
+//! architecture rules of `engine/parity/spring-arch/archunit` (`ArchRules.java`) on the class files, without a JVM per
 //! module. It takes ArchRules' arguments (directory lists joined with the platform's path separator) and writes its
 //! `{root, violations}` JSON. The class path file lists one entry (or a separator-joined list) per line.
 //!
 //! Every ArchRules rule is here: the layout rules (`layout.rs`), the layer rules (`layers.rs`, with the role markers
 //! of `--roles`), the jMolecules aggregate rules (`ddd.rs`), the contract rule (`contracts/`), the request rules
 //! (`web/`), the bean scope rule (`beans/`), the request-state rule (`state/`) and the test rules (`tests.rs`, on the
-//! classes of the test directories). The Gradle and Maven steps run it when the engine is there and fall back to
-//! ArchRules on ArchUnit when it is off or fails (`languages/java/builds/spring-arch/spring-arch-engine.mts`).
+//! classes of the test directories). The Gradle and Maven steps run it when the engine is there and write
+//! an empty report with a notice when it is off or fails (`languages/java/builds/spring-arch/spring-arch-engine.mts`).
 //!
 //! Main classes come from `compiled::read`; library lookups (meta-annotations, supertypes) go through the type index
 //! over the main and test directories, the class path and the JDK's modules, the way ArchUnit resolves them from its

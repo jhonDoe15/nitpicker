@@ -5,7 +5,7 @@ import {
   type Subjected,
   scanKotlinSource,
 } from '../typed/typed-scan.mts';
-import { foundRuleSubjectLines as found } from '../typed/scan-found.mts';
+import { foundRuleSubjectLines as found } from '../typed/test-support/scan-found.mts';
 import {
   genericNames as untypedGenericNames,
   mutableModuleState as untypedMutableModuleState,
