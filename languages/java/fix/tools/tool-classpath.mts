@@ -1,7 +1,12 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
-import { fixSpawn, runFixCommand } from '../../../../core/fix/tool-steps/commands/fix-command.mts';
+import {
+  type ExecuteFixCommand,
+  failureText,
+  fixSpawn,
+  runFixCommand,
+} from '../../../../core/fix/tool-steps/commands/fix-command.mts';
 import { gradleTarget } from '../../adapters/gradle-wrapper/gradle-command.mts';
 import { detectJavaBuild } from '../../catalog/java-build.mts';
 import {
@@ -13,11 +18,8 @@ import {
   resolveToolSet,
   toolsKey,
 } from '../../maven/maven-tools.mts';
-import { failureOf } from './failure-of.mts';
 import { resolutionSettings } from './project-repositories.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
-import { fieldOf, textListsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
 const GRADLE_PROPERTIES = 'gradle.properties';
 
@@ -28,7 +30,7 @@ type Resolution = {
   readonly projectRoot: string;
   readonly tools: Tools;
   readonly environment: Environment;
-  readonly executeFixCommand: unknown;
+  readonly executeFixCommand: ExecuteFixCommand;
 };
 type ToolResolution = Omit<Resolution, 'environment'> & {
   readonly environment?: Environment | undefined;
@@ -76,7 +78,7 @@ function writeResolutionBuild(projectRoot: string, directory: string): string[] 
   }
   writeFileSync(containedPath(directory, settings.file), settings.text);
   copyFileSync(FIX_TOOLS_BUILD, containedPath(directory, 'build.gradle'));
-  const properties: string = containedPath(projectRoot, GRADLE_PROPERTIES);
+  const properties = containedPath(projectRoot, GRADLE_PROPERTIES);
   rmSync(containedPath(directory, GRADLE_PROPERTIES), { force: true });
   if (existsSync(properties)) {
     copyFileSync(properties, containedPath(directory, GRADLE_PROPERTIES));
@@ -94,7 +96,7 @@ function resolutionHint(directory: string, sources: readonly string[]): string {
 
 function storeClasspaths(directory: string, classpaths: Classpaths): void {
   for (const [name, jars] of Object.entries(classpaths)) {
-    const toolDirectory: string = containedPath(directory, name);
+    const toolDirectory = containedPath(directory, name);
     mkdirSync(toolDirectory, { recursive: true });
     writeFileSync(containedPath(toolDirectory, 'classpath.txt'), jars.join(path.delimiter));
   }
@@ -106,9 +108,9 @@ export function configuredTool(environment: Environment, name: string): string |
 }
 
 function resolveWithGradle({ projectRoot, tools, environment, executeFixCommand }: Resolution) {
-  const directory = textOf(cacheDirectory(`gradle-tools-${textOf(toolsKey(tools))}`, environment));
-  const cached = textListsOf(readClasspaths(directory, Object.keys(tools)));
-  if (textsOf(missing(cached)).length === 0) {
+  const directory = cacheDirectory(`gradle-tools-${toolsKey(tools)}`, environment);
+  const cached = readClasspaths(directory, Object.keys(tools));
+  if (missing(cached).length === 0) {
     return cached;
   }
   const staging = mkdtempSync(`${directory}.staging-`);
@@ -120,18 +122,18 @@ function resolveWithGradle({ projectRoot, tools, environment, executeFixCommand 
       args: gradleToolArguments(tools, staging),
       environment,
     });
-    const result = callUntyped(runFixCommand, {
+    const result = runFixCommand({
       operation: 'fix-tools',
-      command: fieldOf(target, 'command'),
-      args: fieldOf(target, 'args'),
+      command: target.command,
+      args: target.args,
       cwd: staging,
       acceptedStatuses: [0],
-      shell: fieldOf(target, 'shell'),
+      shell: target.shell,
       timeout: TOOL_RESOLUTION_TIMEOUT_MS,
       executeFixCommand,
-      describe: (failed: unknown) => `${failureOf(failed)} (${resolutionHint(directory, sources)})`,
+      describe: (failed) => `${failureText(failed)} (${resolutionHint(directory, sources)})`,
     });
-    const classpaths = parseToolClasspaths(textOf(fieldOf(result, 'stdout')));
+    const classpaths = parseToolClasspaths(result.stdout);
     storeClasspaths(staging, classpaths);
     rmSync(directory, { recursive: true, force: true });
     publishDirectory(staging, directory);
@@ -153,15 +155,13 @@ function resolveWithMaven({
       [dependency(coordinates, transitive ? [] : ['*'])],
     ]),
   );
-  return textListsOf(
-    callUntyped(resolveToolSet, {
-      projectRoot,
-      maven: configuredTool(environment, 'NITPICKER_MAVEN'),
-      tools: dependencies,
-      spawn: callUntyped(fixSpawn, { operation: 'fix-tools', executeFixCommand }),
-      environment,
-    }),
-  );
+  return resolveToolSet({
+    projectRoot,
+    maven: configuredTool(environment, 'NITPICKER_MAVEN'),
+    tools: dependencies,
+    spawn: fixSpawn({ operation: 'fix-tools', executeFixCommand }),
+    environment,
+  });
 }
 
 export function resolveToolClasspaths({

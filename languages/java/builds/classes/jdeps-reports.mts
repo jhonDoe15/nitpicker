@@ -1,4 +1,4 @@
-import type { SpawnSyncReturns } from 'node:child_process';
+import type { SpawnResult } from '../../adapters/typed/java-values.mts';
 import {
   closeSync,
   cpSync,
@@ -28,11 +28,7 @@ type Classes = {
   readonly testClasses: ReadonlySet<string>;
 };
 type Edges = { readonly main: string; readonly test: string };
-type ToolSpawn = (
-  command: string,
-  args: readonly string[],
-  options: ToolOptions,
-) => SpawnSyncReturns<string>;
+type ToolSpawn = (command: string, args: readonly string[], options: ToolOptions) => SpawnResult;
 type JdepsRun = {
   readonly command: string;
   readonly cwd: string | undefined;

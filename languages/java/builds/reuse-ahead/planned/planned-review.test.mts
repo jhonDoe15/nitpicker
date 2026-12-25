@@ -1,3 +1,4 @@
+import { mavenModule } from '../../../maven/test-support/maven-module.mts';
 import { javaPolicyOf } from '../../../adapters/typed/java-values.mts';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -232,16 +233,14 @@ describe('the review rules started before Gradle from its module plan', () => {
 describe('the review rules started when Maven lists the modules', () => {
   function module(root: string, name: string): MavenModule {
     const basedir = path.join(root, name);
-    return {
+    return mavenModule({
       coordinates: `shop:${name || 'root'}:1`,
-      packaging: 'jar',
       basedir,
-      buildDirectory: path.join(basedir, 'target'),
       sourceRoots: [path.join(basedir, JAVA_ROOT)],
       testSourceRoots: [path.join(basedir, TEST_ROOT)],
       resourceRoots: [path.join(basedir, 'src/main/resources')],
       published: name === 'shop-a',
-    };
+    });
   }
 
   function kotlinModule(root: string): MavenModule {
@@ -251,6 +250,8 @@ describe('the review rules started when Maven lists the modules', () => {
       kotlin: {
         sourceRoots: [path.join(entry.basedir, 'src/main/kotlin')],
         testSourceRoots: [path.join(entry.basedir, 'src/test/kotlin')],
+        jdkToolchain: undefined,
+        allOpen: { annotations: [], presets: [] },
       },
     };
   }
@@ -258,7 +259,7 @@ describe('the review rules started when Maven lists the modules', () => {
   function writeManifest(entry: MavenModule): void {
     const directory = path.join(entry.basedir, MAVEN_REPORT_DIRECTORY);
     mkdirSync(directory, { recursive: true });
-    const manifest = { ...moduleReviewRoots(entry), build: 'maven', published: entry['published'] };
+    const manifest = { ...moduleReviewRoots(entry), build: 'maven', published: entry.published };
     writeFileSync(path.join(directory, 'manifest.json'), JSON.stringify(manifest));
   }
 

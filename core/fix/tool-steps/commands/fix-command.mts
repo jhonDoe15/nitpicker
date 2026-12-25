@@ -21,11 +21,11 @@ type CommandInput = {
   readonly acceptedStatuses: readonly number[];
   readonly environment?: NodeJS.ProcessEnv | undefined;
   readonly input?: string | undefined;
-  readonly shell?: true | undefined;
+  readonly shell?: boolean | string | undefined;
   readonly timeout?: number | undefined;
 };
 
-type ExecuteFixCommand = (invocation: FixInvocation) => unknown;
+export type ExecuteFixCommand = (invocation: FixInvocation) => unknown;
 
 export function failureText(result: FailedResult): string {
   const detail = withoutJvmNoise(result.stderr ?? '').trim();

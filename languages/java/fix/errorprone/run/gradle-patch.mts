@@ -1,10 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { runFixCommand } from '../../../../../core/fix/tool-steps/commands/fix-command.mts';
+import {
+  type ExecuteFixCommand,
+  runFixCommand,
+} from '../../../../../core/fix/tool-steps/commands/fix-command.mts';
 import { gradleTarget } from '../../../adapters/gradle-wrapper/gradle-command.mts';
 import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
-import { callUntyped } from '../../../adapters/typed/java-values.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { configuredTool } from '../../tools/tool-classpath.mts';
 import { enablingFlags } from '../checks/error-prone-checks.mts';
@@ -13,7 +14,7 @@ import { OWN_CHECKS_DIRECTORY, usesOwnChecks } from '../own/own-checks.mts';
 export type PatchRun = {
   readonly projectRoot: string;
   readonly environment?: Environment | undefined;
-  readonly executeFixCommand: unknown;
+  readonly executeFixCommand: ExecuteFixCommand;
   readonly work: string;
   readonly flags: readonly string[];
   readonly checks: readonly string[];
@@ -74,13 +75,13 @@ export function runGradlePatch({
     args: gradleArguments({ settingsFile, reportRoot }),
     environment,
   });
-  callUntyped(runFixCommand, {
+  runFixCommand({
     operation: 'error-prone-patch',
-    command: fieldOf(target, 'command'),
-    args: fieldOf(target, 'args'),
+    command: target.command,
+    args: target.args,
     cwd: projectRoot,
     acceptedStatuses: [0],
-    shell: fieldOf(target, 'shell'),
+    shell: target.shell,
     executeFixCommand,
   });
   return { patchRoot, reportRoot };

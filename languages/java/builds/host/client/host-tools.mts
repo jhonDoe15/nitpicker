@@ -1,7 +1,7 @@
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { JavaSpawn } from '../../../adapters/typed/java-values.mts';
+import type { JavaSpawn, SpawnResult } from '../../../adapters/typed/java-values.mts';
 import { locateBinary } from '../../../maven/programs/probe/java-probe-cache.mts';
 import { hostsDirectory } from '../config/host-config.mts';
 import { dispatchToHost, onlyPlainOptions } from './host-client.mts';
@@ -118,7 +118,7 @@ function hostedProvider(
   command: string,
   args: readonly string[],
   options: ToolOptions,
-): SpawnSyncReturns<string> | undefined {
+): SpawnResult | undefined {
   const provider = providerOf(command);
   const fileTokens = argumentFileTokens(args);
   if (
@@ -148,7 +148,7 @@ export function hostedToolRun(
   command: string,
   args: readonly string[],
   options: ToolOptions,
-): SpawnSyncReturns<string> | undefined {
+): SpawnResult | undefined {
   return hostsDirectory() === undefined ? undefined : hostedProvider(command, args, options);
 }
 
@@ -156,6 +156,6 @@ export function hostedToolSpawn(
   command: string,
   args: readonly string[],
   options: ToolOptions,
-): SpawnSyncReturns<string> {
+): SpawnResult {
   return hostedToolRun(command, args, options) ?? spawnSync(command, [...args], options);
 }

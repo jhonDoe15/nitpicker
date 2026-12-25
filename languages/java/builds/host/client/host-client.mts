@@ -1,4 +1,4 @@
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -8,7 +8,7 @@ import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.m
 import { workerBridge } from '../../../../../shared/processes/workers/worker-bridge.mts';
 import { removeQuietly } from '../../../../../shared/values/cleanup/remove-quietly.mts';
 import { fieldOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
-import type { JavaSpawn } from '../../../adapters/typed/java-values.mts';
+import type { JavaSpawn, SpawnResult } from '../../../adapters/typed/java-values.mts';
 import { toolHeapFlags } from '../../../maven/parallel/slots/tool-slots.mts';
 import { probeJava } from '../../../maven/programs/probe/java-probe-cache.mts';
 import {
@@ -103,29 +103,21 @@ function nothing() {
   return value;
 }
 
-function reply(
-  stdout: string,
-  stderr: string,
-  fields: Partial<SpawnSyncReturns<string>>,
-): SpawnSyncReturns<string> {
-  const absent = nothing();
+function reply(stdout: string, stderr: string, fields: Partial<SpawnResult>): SpawnResult {
   return {
-    pid: 0,
-    output: [absent, stdout, stderr],
     stdout,
     stderr,
-    status: absent,
-    signal: absent,
+    status: nothing(),
     ...fields,
   };
 }
 
-function timedOut(command: string): SpawnSyncReturns<string> {
+function timedOut(command: string): SpawnResult {
   const error = Object.assign(new Error(`spawnSync ${command} ETIMEDOUT`), { code: 'ETIMEDOUT' });
   return reply('', '', { signal: 'SIGTERM', error });
 }
 
-function outcomeReply(outcome: unknown, command: string): SpawnSyncReturns<string> | undefined {
+function outcomeReply(outcome: unknown, command: string): SpawnResult | undefined {
   const kind = fieldOf(outcome, 'kind');
   if (kind === 'result') {
     return reply(textOf(fieldOf(outcome, 'stdout')), textOf(fieldOf(outcome, 'stderr')), {
@@ -140,7 +132,7 @@ function outcomeReply(outcome: unknown, command: string): SpawnSyncReturns<strin
     : undefined;
 }
 
-type Exchanged = SpawnSyncReturns<string> | 'busy' | undefined;
+type Exchanged = SpawnResult | 'busy' | undefined;
 
 function exchange(job: ExchangeJob, command: string): Exchanged {
   const lease = attempt(() => takeLease(job.dir, job.key));
@@ -207,7 +199,7 @@ function targetOf(job: Dispatch): Target | undefined {
     : undefined;
 }
 
-export function dispatchToHost(job: Dispatch): SpawnSyncReturns<string> | undefined {
+export function dispatchToHost(job: Dispatch): SpawnResult | undefined {
   const target = targetOf(job);
   if (target === undefined) {
     return undefined;
@@ -251,7 +243,7 @@ export function hostedRun(
   run: HostedRun,
   timeout?: number,
   allowed: Readonly<Record<string, HostedTool>> = HOSTED_TOOLS,
-): SpawnSyncReturns<string> | undefined {
+): SpawnResult | undefined {
   const tool = hostedTool(run.mainClass, allowed);
   if (tool === undefined || run.java === undefined || run.mainClass === undefined) {
     return undefined;

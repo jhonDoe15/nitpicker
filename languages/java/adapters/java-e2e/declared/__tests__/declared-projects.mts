@@ -68,6 +68,8 @@ export function pinnedTools(extraTools: readonly unknown[] = []): Tools {
     resolved.set(
       key,
       resolveTools({
+        quick: false,
+        mutationOff: false,
         projectRoot,
         maven,
         pinned: readPinnedTools(),

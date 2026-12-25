@@ -262,18 +262,15 @@ export function resolveTools({
   readonly extraTools?: readonly unknown[] | undefined;
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
-  readonly quick?: true | undefined;
-  readonly mutationOff?: true | undefined;
+  readonly quick: boolean;
+  readonly mutationOff: boolean;
   readonly environment?: JavaEnvironment | undefined;
 }): ToolClasspathLists {
   const all = toolDependencies(pinned, launcherVersions, extraTools);
   return resolveToolSet({
     projectRoot,
     maven,
-    tools:
-      quick === true
-        ? withoutTestTools(all)
-        : withoutPitTools(all, { mutationOff: mutationOff === true }),
+    tools: quick ? withoutTestTools(all) : withoutPitTools(all, { mutationOff }),
     spawn,
     timeoutMs,
     environment,

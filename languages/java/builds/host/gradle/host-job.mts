@@ -1,4 +1,4 @@
-import type { SpawnSyncReturns } from 'node:child_process';
+import type { SpawnResult } from '../../../adapters/typed/java-values.mts';
 import { realpathSync } from 'node:fs';
 import { text } from 'node:stream/consumers';
 import { fieldOf, optionalText, textOf, textsOf } from '../../../../../shared/values/readers.mts';
@@ -18,7 +18,7 @@ type Reply =
 
 const NOT_HOSTED: Reply = { hosted: false };
 
-function replyOf(result: SpawnSyncReturns<string> | undefined): Reply {
+function replyOf(result: SpawnResult | undefined): Reply {
   return typeof result?.status === 'number'
     ? { hosted: true, status: result.status, stdout: result.stdout, stderr: result.stderr }
     : NOT_HOSTED;

@@ -7,86 +7,94 @@ import { moduleManifest, usesReactor, writeManifest } from '../manifest/maven-ma
 import { ownSourceRoots } from '../../adapters/red-base/tests-failed.mts';
 import { runErrorProne } from '../errorprone/maven-errorprone.mts';
 import { parserJava, sourceLevel } from '../jdk/maven-jdk.mts';
-import { analyzeKotlinModule } from '../kotlin/kotlin-module.mts';
+import { type KotlinAnalysis, analyzeKotlinModule } from '../kotlin/kotlin-module.mts';
 import { KOTLIN_REASON } from '../../builds/spotbugs/results/spotbugs-engine-notice.mts';
-import { runToolsConcurrently } from '../parallel/concurrent-tools.mts';
+import { type ToolTask, runToolsConcurrently } from '../parallel/concurrent-tools.mts';
 import { runJdeps, runStructure } from '../parallel/module-metrics.mts';
 import { runModuleChecks, runModuleCoverage } from '../parallel/module-tasks.mts';
 import {
-  ENGINE_FAMILIES,
+  type EngineFamiliesOptions,
   engineFamiliesOn,
   runEngineFamilies,
 } from '../parallel/families/engine-families.mts';
-import { jacocoExecFiles, readTestRuns } from '../quick/maven-test-phase.mts';
+import { type CoverageRun, jacocoExecFiles, readTestRuns } from '../quick/maven-test-phase.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
-import {
-  fieldOf,
-  fieldsOf,
-  optionalText,
-  textOf,
-  textsOf,
-} from '../../../../shared/values/readers.mts';
-import { callUntyped } from '../../adapters/typed/java-values.mts';
 import {
   MAVEN_REPORT_DIRECTORY,
   type Classpaths,
   type MavenModule,
+  type ResolvedClasspaths,
 } from '../typed/maven-values.mts';
-import type { SpotbugsEngineInput } from '../security/spotbugs-engine-plan.mts';
+import type { GuardProject, JavaStyle, ModuleTools, SpawnSettings } from '../typed/module-run.mts';
+import type { KotlinOptions, ToolClasspaths } from '../typed/kotlin-types.mts';
+import type { PinnedTools } from '../../catalog/java-build.mts';
+import type { PitHistory } from '../../builds/pit-history/pit-history.mts';
+import type { JavaEnvironment } from '../../adapters/typed/java-values.mts';
 
-type ModuleOptions = Readonly<Record<string, unknown>>;
-type ModuleRequest = ModuleOptions & {
+type ModuleRequest = SpawnSettings & {
+  readonly projectRoot: string;
   readonly module: MavenModule;
-  readonly classpaths: Classpaths;
-  readonly pinned: unknown;
+  readonly classpaths: ResolvedClasspaths;
+  readonly tools: ToolClasspaths;
+  readonly configs: unknown;
+  readonly pinned: PinnedTools;
+  readonly environment: JavaEnvironment;
+  readonly style: JavaStyle;
+  readonly project: GuardProject;
+  readonly kotlinOptions: KotlinOptions | undefined;
+  readonly spring: unknown;
+  readonly featureFolders: unknown;
+  readonly springRoles: string | undefined;
+  readonly springRules: string | undefined;
+  readonly since: number;
+  readonly retriesPass: boolean;
+  readonly quick: boolean;
+  readonly testsSkipped: boolean;
+  readonly mutationOff: boolean;
+  readonly mutationScope: unknown;
+  readonly pitHistory: PitHistory;
+  readonly pitDeadline: number | undefined;
 };
-type SourceTask = {
-  readonly run: unknown;
-  readonly url: string;
-  readonly name: string;
-  readonly options: ModuleOptions;
+type SourceRun = ModuleRequest & {
+  readonly reportDir: string;
+  readonly springArch: boolean;
+  readonly coverage: Pick<CoverageRun, 'testsRan'> | undefined;
+};
+type Kotlin = Omit<KotlinAnalysis<MavenModule>, 'manifest'>;
+type FamilyTasks = Omit<EngineFamiliesOptions, 'spawn'> & { readonly together: boolean };
+type SpotbugsRun = Pick<ModuleTools, 'reportDir' | 'tools' | 'configs' | 'timeoutMs'> & {
+  readonly kotlin: Pick<Kotlin, 'spotbugsModule' | 'auxClasspath'>;
+  readonly classpaths: Pick<Classpaths, 'mainCompile'>;
+  readonly projectRoot: string;
+  readonly environment: JavaEnvironment;
 };
 
-const LINT_URL = textOf(checkoutModuleUrl(new URL('../maven-lint.mjs', import.meta.url)).href);
-const FORMAT_URL = textOf(
-  checkoutModuleUrl(new URL('../format/maven-format.mjs', import.meta.url)).href,
-);
-const ERRORPRONE_URL = textOf(
-  checkoutModuleUrl(new URL('../errorprone/maven-errorprone.mjs', import.meta.url)).href,
-);
-const METRICS_URL = textOf(
-  checkoutModuleUrl(new URL('../parallel/module-metrics.mjs', import.meta.url)).href,
-);
-const FAMILIES_URL = textOf(
-  checkoutModuleUrl(new URL('../parallel/families/engine-families.mjs', import.meta.url)).href,
-);
-const TASKS_URL = textOf(
-  checkoutModuleUrl(new URL('../parallel/module-tasks.mjs', import.meta.url)).href,
-);
+const LINT_URL = checkoutModuleUrl(new URL('../maven-lint.mjs', import.meta.url)).href;
+const FORMAT_URL = checkoutModuleUrl(new URL('../format/maven-format.mjs', import.meta.url)).href;
+const ERRORPRONE_URL = checkoutModuleUrl(
+  new URL('../errorprone/maven-errorprone.mjs', import.meta.url),
+).href;
+const METRICS_URL = checkoutModuleUrl(
+  new URL('../parallel/module-metrics.mjs', import.meta.url),
+).href;
+const FAMILIES_URL = checkoutModuleUrl(
+  new URL('../parallel/families/engine-families.mjs', import.meta.url),
+).href;
+const TASKS_URL = checkoutModuleUrl(new URL('../parallel/module-tasks.mjs', import.meta.url)).href;
 
-function sourceTask(
-  tool: { readonly name: string },
+function sourceTask<Options extends SpawnSettings>(
+  tool: (options: Options) => void,
   url: string,
-  options: ModuleOptions,
-): SourceTask {
-  return { run: tool, url, name: tool.name, options };
-}
-
-function withoutFunctions(options: ModuleOptions): ModuleOptions {
-  return Object.fromEntries(
-    Object.entries(options).filter(
-      ([name, value]) => name === 'spawn' || typeof value !== 'function',
-    ),
-  );
-}
-
-function coverageTasks(options: ModuleOptions, coverageModule: unknown): SourceTask[] {
-  const coverage = options['coverage'];
-  if (coverage === undefined) {
-    return [];
-  }
-  const task = withoutFunctions({ ...options, ...fieldsOf(coverage), module: coverageModule });
-  return [sourceTask(runModuleCoverage, TASKS_URL, task)];
+  options: Options,
+): ToolTask {
+  return {
+    run: ({ spawn }) => {
+      tool({ ...options, spawn });
+    },
+    url,
+    name: tool.name,
+    options: { ...options },
+  };
 }
 
 function insideBuild(entries: readonly string[], root: string): string[] {
@@ -94,124 +102,88 @@ function insideBuild(entries: readonly string[], root: string): string[] {
   return entries.filter((entry) => path.resolve(entry).startsWith(`${base}${path.sep}`));
 }
 
-function besideKotlin(kotlin: unknown): boolean {
-  return fieldOf(kotlin, 'auxClasspath') !== undefined;
-}
-
-function spotbugsEngineInput(
-  options: ModuleOptions,
-  kotlin: unknown,
-): SpotbugsEngineInput | undefined {
-  const environment = options['environment'];
-  if (besideKotlin(kotlin) || typeof environment !== 'object' || environment === null) {
-    return undefined;
-  }
-  return {
-    compileClasspath: textsOf(fieldOf(options['classpaths'], 'mainCompile')),
-    environment: Object.fromEntries(
-      Object.entries(environment).map(([name, value]) => [name, optionalText(value)]),
-    ),
-  };
-}
-
-export function familyTasks(request: {
-  readonly together: boolean;
-  readonly structure: ModuleOptions;
-  readonly checkstyle: ModuleOptions;
-  readonly checks: ModuleOptions;
-  readonly errorProne: ModuleOptions;
-  readonly pmd: ModuleOptions;
-}): SourceTask[] {
-  const { together, structure, checkstyle, checks, errorProne, pmd } = request;
+export function familyTasks({ together, ...families }: FamilyTasks): ToolTask[] {
   return together
-    ? [
-        sourceTask(runEngineFamilies, FAMILIES_URL, {
-          structure,
-          checkstyle,
-          checks,
-          errorProne,
-          pmd,
-        }),
-      ]
+    ? [sourceTask(runEngineFamilies, FAMILIES_URL, families)]
     : [
-        sourceTask(runErrorProne, ERRORPRONE_URL, errorProne),
-        sourceTask(runPmd, LINT_URL, pmd),
-        sourceTask(runCheckstyle, LINT_URL, checkstyle),
-        sourceTask(runStructure, METRICS_URL, structure),
+        sourceTask(runErrorProne, ERRORPRONE_URL, families.errorProne),
+        sourceTask(runPmd, LINT_URL, families.pmd),
+        sourceTask(runCheckstyle, LINT_URL, families.checkstyle),
+        sourceTask(runStructure, METRICS_URL, families.structure),
       ];
 }
 
-export function spotbugsTask(base: object, options: ModuleOptions): SourceTask {
-  const { kotlin, classpaths } = options;
-  return sourceTask(runSpotbugs, LINT_URL, {
-    ...base,
-    module: fieldOf(kotlin, 'spotbugsModule'),
-    auxClasspath:
-      fieldOf(kotlin, 'auxClasspath') ??
-      insideBuild(textsOf(fieldOf(classpaths, 'mainCompile')), textOf(options['projectRoot'])),
-    engine: spotbugsEngineInput(options, kotlin),
-    ...(besideKotlin(kotlin) ? { leftBecause: KOTLIN_REASON } : {}),
-  });
+export function spotbugsTask({
+  kotlin: { spotbugsModule, auxClasspath },
+  classpaths,
+  projectRoot,
+  environment,
+  ...run
+}: SpotbugsRun): ToolTask {
+  const beside =
+    auxClasspath === undefined
+      ? {
+          auxClasspath: insideBuild(classpaths.mainCompile, projectRoot),
+          engine: { compileClasspath: classpaths.mainCompile, environment },
+        }
+      : { auxClasspath, leftBecause: KOTLIN_REASON };
+  return sourceTask(runSpotbugs, LINT_URL, { ...run, module: spotbugsModule, ...beside });
 }
 
-function runSourceTools(options: ModuleOptions): void {
-  const { module, reportDir, tools, classpaths, configs, pinned, kotlin, style } = options;
-  const base = {
-    module,
-    reportDir,
-    tools,
-    configs,
-    timeoutMs: options['timeoutMs'],
-    environment: options['environment'],
+function coverageTasks(run: SourceRun, base: ModuleTools, module: MavenModule): ToolTask[] {
+  const { coverage, classpaths, since, projectRoot, mutationScope, mutationOff } = run;
+  return coverage === undefined
+    ? []
+    : [
+        sourceTask(runModuleCoverage, TASKS_URL, {
+          ...{ ...base, module, classpaths, since, ...coverage },
+          ...{ projectRoot, mutationScope, mutationOff },
+          history: run.pitHistory,
+          pitDeadline: run.pitDeadline,
+          archunitIncludes: run.module.archunitIncludes,
+        }),
+      ];
+}
+
+function runSourceTools(run: SourceRun, { coverageModule, ...kotlin }: Kotlin): void {
+  const { module, reportDir, tools, configs, timeoutMs, environment, classpaths, pinned } = run;
+  const { style, projectRoot, project, springArch, springRoles, springRules } = run;
+  const base = { module, reportDir, tools, configs, timeoutMs, environment };
+  const checks = {
+    ...{ ...base, classpaths, pinned, project },
+    ...{ springArch, springRoles, coverageModule },
   };
-  const coverageModule = fieldOf(kotlin, 'coverageModule');
-  const checks = withoutFunctions({ ...options, coverageModule });
-  const checkstyle = { ...base, pinned, style };
-  const together = engineFamiliesOn(options['environment']);
+  const together = engineFamiliesOn(environment);
   const families = familyTasks({
     together,
     structure: base,
-    checkstyle,
+    checkstyle: { ...base, pinned, style },
     checks,
     errorProne: { ...base, classpaths },
     pmd: {
-      ...base,
-      classpaths,
-      spring: fieldOf(kotlin, 'spring'),
-      springRules: options['springRules'],
-      reactor: options['reactor'],
+      ...{ ...base, classpaths, springRules },
+      spring: run.spring === true,
+      reactor: usesReactor(classpaths),
     },
   });
   const tasks = [
-    ...coverageTasks(options, coverageModule),
+    ...coverageTasks(run, base, coverageModule),
     ...families,
-    spotbugsTask(base, { ...options, kotlin }),
-    sourceTask(runModuleChecks, TASKS_URL, { ...checks, [ENGINE_FAMILIES]: together }),
+    spotbugsTask({ ...base, kotlin, classpaths, projectRoot }),
+    sourceTask(runModuleChecks, TASKS_URL, { ...checks, engineFamilies: together }),
     sourceTask(runFormat, FORMAT_URL, {
       ...base,
-      javaStyle: fieldOf(style, 'javaStyle'),
-      formatterFlags: fieldOf(style, 'formatterFlags'),
+      javaStyle: style.javaStyle,
+      formatterFlags: style.formatterFlags,
     }),
     sourceTask(runJdeps, METRICS_URL, base),
   ];
-  callUntyped(runToolsConcurrently, tasks, { spawn: options['spawn'] });
+  runToolsConcurrently(tasks, { spawn: run.spawn });
 }
 
-function analyzeSources(options: ModuleOptions): unknown {
-  const kotlin = callUntyped(analyzeKotlinModule, {
-    ...options,
-    options: options['kotlinOptions'],
-  });
-  runSourceTools({ ...options, kotlin: { ...fieldsOf(kotlin), spring: options['spring'] } });
-  return kotlin;
-}
-
-function moduleManifestOf({ module, classpaths, pinned, ...options }: ModuleRequest): unknown {
-  return withFeatureFolders(
-    withDeclaredSpring(moduleManifest({ module, classpaths, pinned }), options['spring']),
-    options['featureFolders'],
-  );
-}
+type ModuleFailure = NonNullable<ReturnType<typeof readTestRuns>['failure']> & {
+  readonly roots: string[];
+};
 
 export function staleOutputs(module: MavenModule): string[] {
   return [
@@ -222,41 +194,37 @@ export function staleOutputs(module: MavenModule): string[] {
   ];
 }
 
-export function analyzeModule(options: ModuleRequest): unknown {
-  const { module, classpaths } = options;
+export function analyzeModule(request: ModuleRequest): ModuleFailure | undefined {
+  const { module, classpaths, pinned, quick, testsSkipped, environment } = request;
   const reportDir = path.join(module.basedir, MAVEN_REPORT_DIRECTORY);
-  const isArchunit = callUntyped(archunitMatcher, module['archunitIncludes']);
-  const manifest = moduleManifestOf(options);
-  const runs = readTestRuns({
-    ...options,
+  const isArchunit = archunitMatcher(module.archunitIncludes);
+  const manifest = withFeatureFolders(
+    withDeclaredSpring(moduleManifest({ module, classpaths, pinned }), request.spring),
+    request.featureFolders,
+  );
+  const { failure, testsRan } = readTestRuns({
+    ...request,
     reportDir,
     isArchunit,
     testRuntime: classpaths.testRuntime,
   });
-  const failure = fieldOf(runs, 'failure');
-  const testsSkipped = options['testsSkipped'] === true;
-  const kotlin = analyzeSources({
-    ...options,
-    reportDir,
-    spring: fieldOf(manifest, 'spring'),
-    springArch: fieldOf(manifest, 'springArch'),
-    reactor: usesReactor(classpaths),
-    coverage:
-      failure === undefined && !testsSkipped && options['quick'] !== true
-        ? { testsRan: fieldOf(runs, 'testsRan'), archunitIncludes: module['archunitIncludes'] }
-        : undefined,
-  });
-  const sourceJava = callUntyped(parserJava, {
-    level: sourceLevel(module['compiler']),
-    environment: options['environment'],
-  });
-  const written = { ...fieldsOf(manifest), ...fieldsOf(fieldOf(kotlin, 'manifest')), sourceJava };
+  const kotlin = analyzeKotlinModule({ ...request, reportDir, options: request.kotlinOptions });
+  runSourceTools(
+    {
+      ...request,
+      reportDir,
+      spring: manifest['spring'],
+      springArch: manifest['springArch'] === true,
+      coverage: failure === undefined && !testsSkipped && !quick ? { testsRan } : undefined,
+    },
+    kotlin,
+  );
+  const sourceJava = parserJava({ level: sourceLevel(module.compiler), environment });
+  const written = { ...manifest, ...kotlin.manifest, sourceJava };
   writeManifest({
     reportDir,
     manifest: written,
     testsFailed: failure !== undefined || testsSkipped,
   });
-  return failure === undefined
-    ? undefined
-    : { ...fieldsOf(failure), roots: ownSourceRoots(written) };
+  return failure === undefined ? undefined : { ...failure, roots: ownSourceRoots(written) };
 }

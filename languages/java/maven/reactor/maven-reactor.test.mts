@@ -106,8 +106,12 @@ describe('the modules a Maven run reports', () => {
 describe('the Maven build of a project folder that is a module of a reactor', () => {
   function buildCall(projectDirectory: string, policy: Readonly<Record<string, unknown>>) {
     const { root, effective } = reactorOn(MODULES);
-    const calls: { args: string[]; cwd: string | undefined }[] = [];
-    const spawn = (_command: string, args: string[], options: { cwd?: string }) => {
+    const calls: { args: readonly string[]; cwd: string | undefined }[] = [];
+    const spawn = (
+      _command: string,
+      args: readonly string[],
+      options: { readonly cwd?: string | undefined },
+    ) => {
       const output = args.find((argument: string) => argument.startsWith('-Doutput='));
       if (output !== undefined) {
         writeFileSync(output.slice('-Doutput='.length), effective);
@@ -225,7 +229,7 @@ describe('the modules a change reaches', () => {
 });
 
 describe('a build the Maven preset refuses', () => {
-  const effectiveOnly = (effective: string) => (_command: string, args: string[]) => {
+  const effectiveOnly = (effective: string) => (_command: string, args: readonly string[]) => {
     const output = args.find((argument) => argument.startsWith('-Doutput='));
     writeFileSync(String(output).slice('-Doutput='.length), effective);
     return { status: 0, stdout: '', stderr: '' };

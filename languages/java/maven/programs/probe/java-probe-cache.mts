@@ -1,4 +1,4 @@
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   mkdirSync,
@@ -11,7 +11,7 @@ import {
 import path from 'node:path';
 import { hostEnvironment } from '../../../builds/host/config/host-environment.config.mts';
 import { cacheDirectory } from '../../maven-tools.mts';
-import type { JavaSpawn } from '../../../adapters/typed/java-values.mts';
+import type { JavaSpawn, SpawnResult } from '../../../adapters/typed/java-values.mts';
 import { attempt, valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 
 const PROBE_CACHE = 'java-probes';
@@ -72,11 +72,7 @@ function writeProbe(file: string, output: Output): void {
   });
 }
 
-export function probeJava(
-  java: string,
-  args: readonly string[],
-  spawn: JavaSpawn | typeof spawnSync,
-): Pick<SpawnSyncReturns<string>, 'status' | 'stdout' | 'stderr'> & { readonly error?: Error } {
+export function probeJava(java: string, args: readonly string[], spawn: JavaSpawn): SpawnResult {
   const file = spawn === spawnSync ? probeFile(java, args) : undefined;
   const cached = file === undefined ? undefined : readProbe(file);
   if (cached !== undefined) {

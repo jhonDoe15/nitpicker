@@ -85,12 +85,9 @@ describe('the reply of a hosted run', () => {
   it('carries the status and output of the tool, from one host and without a Node process', () => {
     const stdout = requested('warm', 'probe.Probe', 'echo');
     const expected = {
-      pid: 0,
-      output: [null, stdout, 'err'],
       stdout,
       stderr: 'err',
       status: 3,
-      signal: null,
     };
 
     expect([call('echo'), call('echo')]).toEqual([expected, expected]);

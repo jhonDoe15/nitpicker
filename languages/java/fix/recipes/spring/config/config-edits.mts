@@ -7,7 +7,8 @@ import { propertyAt } from '../locate/properties-locate.mts';
 import { bareKeyAt, flowTokens, parentLine, yamlAt } from '../locate/yaml-locate.mts';
 import { withEmptiedParents } from '../locate/yaml-prune.mts';
 import { narrowedFlow, narrowedValue } from './config-fixes.mts';
-import type { ConfigFile, ConfigItem, SpringEntry } from './config-types.mts';
+import type { ConfigEntry } from '../../../../adapters/spring/typed/config-types.mts';
+import type { ConfigFile, ConfigItem } from './config-types.mts';
 
 type PlanState = {
   readonly edits: Map<ConfigItem, RecipeEdit[]>;
@@ -31,7 +32,7 @@ export function configFile({
   return { path: name, text, kind, table: lineTable(text) };
 }
 
-function locate(file: ConfigFile, entry: SpringEntry): Located | undefined {
+function locate(file: ConfigFile, entry: ConfigEntry): Located | undefined {
   const found =
     file.kind === 'properties'
       ? propertyAt(file.table, entry.line, entry)
@@ -53,7 +54,7 @@ function quoted(span: Span, text: string): string {
 
 function valueEdits(
   file: ConfigFile,
-  entry: SpringEntry,
+  entry: ConfigEntry,
   to: (old: string) => string,
 ): RecipeEdit[] | undefined {
   const found = locate(file, entry);
@@ -62,7 +63,7 @@ function valueEdits(
     : [replace(file, found.value, quoted(found.value, to(entry.value)))];
 }
 
-function narrowEdits(file: ConfigFile, entry: SpringEntry): RecipeEdit[] | undefined {
+function narrowEdits(file: ConfigFile, entry: ConfigEntry): RecipeEdit[] | undefined {
   const found = locate(file, entry);
   if (found === undefined) {
     return undefined;
@@ -88,7 +89,7 @@ function keyRange(file: ConfigFile, found: Located) {
 
 function renameEdits(
   file: ConfigFile,
-  entry: SpringEntry,
+  entry: ConfigEntry,
   seen: Set<number>,
 ): RecipeEdit[] | undefined {
   const found = locate(file, entry);
@@ -108,7 +109,7 @@ function renameEdits(
   return [replace(file, { start, end: start + 'active'.length }, 'default')];
 }
 
-function isListItem(file: ConfigFile, entry: SpringEntry, found: Located): boolean {
+function isListItem(file: ConfigFile, entry: ConfigEntry, found: Located): boolean {
   return file.kind === 'properties' ? INDEXED.test(entry.key) : found.key === undefined;
 }
 
@@ -162,7 +163,7 @@ function insertEdits(file: ConfigFile, target: ConfigItem['target']): RecipeEdit
 
 type Listed = {
   readonly item: ConfigItem;
-  readonly entry: SpringEntry;
+  readonly entry: ConfigEntry;
   readonly found: Located;
 };
 
@@ -226,7 +227,7 @@ function planGroups(
 
 function removeLines(
   file: ConfigFile,
-  { item, entry }: { readonly item: ConfigItem; readonly entry: SpringEntry },
+  { item, entry }: { readonly item: ConfigItem; readonly entry: ConfigEntry },
   state: PlanState,
 ): RecipeEdit[] | undefined {
   const found = locate(file, entry);

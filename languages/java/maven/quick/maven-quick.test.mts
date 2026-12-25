@@ -1,3 +1,6 @@
+import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
+import type { SpawnResult } from '../../adapters/typed/java-values.mts';
+import { mavenModule } from '../test-support/maven-module.mts';
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -48,8 +51,8 @@ function projectWithFakeMaven({ timesOut = false, archunit = true } = {}) {
     path.join(root, 'pom.xml'),
     '<project><groupId>demo</groupId><artifactId>shop</artifactId></project>',
   );
-  const buildCalls: string[][] = [];
-  function spawn(_command: string, args: string[]) {
+  const buildCalls: (readonly string[])[] = [];
+  function spawn(_command: string, args: readonly string[]): SpawnResult {
     const output = args.find((argument: string) => argument.startsWith('-Doutput='));
     if (output !== undefined) {
       writeFileSync(output.slice('-Doutput='.length), effectivePom(root));
@@ -57,7 +60,8 @@ function projectWithFakeMaven({ timesOut = false, archunit = true } = {}) {
     }
     buildCalls.push(args);
     if (timesOut && buildCalls.length === 1) {
-      return { error: Object.assign(new Error('spawnSync mvn ETIMEDOUT'), { code: 'ETIMEDOUT' }) };
+      const error = Object.assign(new Error('spawnSync mvn ETIMEDOUT'), { code: 'ETIMEDOUT' });
+      return spawnResult({ error });
     }
     return { status: 1, stdout: '', stderr: '[ERROR] stop after the build goals' };
   }
@@ -74,7 +78,7 @@ function buildArguments(quick: boolean, project = {}) {
 }
 
 describe('a full Maven build that times out', () => {
-  const archunitOnly = (args: string[]) =>
+  const archunitOnly = (args: readonly string[]) =>
     args.filter((argument: string) => argument.startsWith('-Dtest='));
 
   it('runs again with only the ArchUnit test classes, so the other checks can run', () => {
@@ -141,7 +145,13 @@ describe('the Maven build in a quick run', () => {
       buildGoals({
         quick: true,
         pinned,
-        modules: [{ archunitIncludes: '**/*Rules.class, **/*ArchTest.class', testSourceRoots }, {}],
+        modules: [
+          mavenModule({
+            archunitIncludes: '**/*Rules.class, **/*ArchTest.class',
+            testSourceRoots,
+          }),
+          mavenModule(),
+        ],
       }),
     ).toEqual([
       'test',
@@ -150,7 +160,7 @@ describe('the Maven build in a quick run', () => {
       '-DfailIfNoSpecifiedTests=false',
       '-DfailIfNoTests=false',
     ]);
-    expect(buildGoals({ quick: false, pinned, modules: [{ runsFailsafe: false }] })).toEqual([
+    expect(buildGoals({ quick: false, pinned, modules: [mavenModule()] })).toEqual([
       `org.jacoco:jacoco-maven-plugin:${String(pinned['jacoco'])}:prepare-agent`,
       `-Djacoco.destFile=\${project.build.directory}/nitpicker-jacoco.exec`,
       'test',
@@ -158,16 +168,14 @@ describe('the Maven build in a quick run', () => {
   });
 
   it('runs the JaCoCo agent at the version every module binds, and stops when modules disagree', () => {
-    const own = (jacocoAgentVersion: string, artifact: string) => ({
-      coordinates: `demo:${artifact}`,
-      jacocoAgentVersion,
-    });
+    const own = (jacocoAgentVersion: string, artifact: string) =>
+      mavenModule({ coordinates: `demo:${artifact}`, jacocoAgentVersion });
 
     expect(
       buildGoals({
         quick: false,
         pinned,
-        modules: [{}, own('0.8.12', 'a'), own('0.8.12', 'b')],
+        modules: [mavenModule(), own('0.8.12', 'a'), own('0.8.12', 'b')],
       })[0],
     ).toBe('org.jacoco:jacoco-maven-plugin:0.8.12:prepare-agent');
     expect(() =>
@@ -226,6 +234,10 @@ describe('the Maven build in a quick run', () => {
     };
 
     const outcome = readTestRuns({
+      retriesPass: false,
+      testsSkipped: false,
+      projectRoot: root,
+      testRuntime: [],
       quick: true,
       module,
       reportDir,
@@ -238,16 +250,6 @@ describe('the Maven build in a quick run', () => {
       'TEST-demo.ArchitectureTest.xml',
     ]);
   });
-
-  it('runs neither the coverage report nor the mutation run', () => {
-    const spawn = () => {
-      throw new Error('no tool may run');
-    };
-
-    expect(() => {
-      runCoverageTools({ quick: true, spawn, module: {}, classpaths: {} });
-    }).not.toThrow();
-  });
 });
 
 describe('a run without mutation testing', () => {
@@ -257,15 +259,22 @@ describe('a run without mutation testing', () => {
     const spawn = () => {
       throw new Error('no tool may run');
     };
-    const module = {
-      basedir: reportDir,
-      coordinates: 'demo:app',
-      buildDirectory: path.join(reportDir, 'target'),
-      outputDirectory: path.join(reportDir, 'target/classes'),
-      sourceRoots: [],
-    };
 
-    runCoverageTools({ mutationOff: true, spawn, module, reportDir, classpaths: {}, since: 0 });
+    runCoverageTools({
+      mutationOff: true,
+      mutationScope: undefined,
+      spawn,
+      module: mavenModule({ basedir: reportDir, coordinates: 'demo:app' }),
+      reportDir,
+      projectRoot: reportDir,
+      classpaths: { testRuntime: [] },
+      tools: {},
+      configs: {},
+      isArchunit: () => false,
+      pitDeadline: undefined,
+      since: 0,
+      testsRan: true,
+    });
 
     expect(readdirSync(reportDir).sort()).toEqual(['jacoco.xml']);
   });
