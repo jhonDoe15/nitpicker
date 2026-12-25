@@ -6273,7 +6273,7 @@ return //FieldDeclaration[count(VariableDeclarator) = 1]
         or $isSingleton(parent::ClassBody/parent::ClassDeclaration))]
   [pmd-java:modifiers() = 'static' or not($scoped(parent::*/parent::*))]
   [not($closedKey(ClassType/TypeArguments/*[1]))]
-  [let $field := .,
+  /self::FieldDeclaration[let $field := .,
        $unit := ancestor::CompilationUnit,
        $static := pmd-java:modifiers() = 'static',
        $cache := $isCache(ClassType),
