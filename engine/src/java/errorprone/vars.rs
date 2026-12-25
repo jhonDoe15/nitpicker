@@ -31,25 +31,18 @@ fn parameter<'t>(context: &Context, list: Option<Node<'t>>, name: &str) -> Optio
     })
 }
 
-fn pattern<'t>(context: &Context, scope: Node<'t>, usage: Node, name: &str) -> Option<Node<'t>> {
-    let mut found = None;
-    walk(scope, |node| {
-        let binds = match node.tag() {
-            "instanceof_expression" => is_named(context, node, name),
-            "type_pattern" | "record_pattern_component" => {
-                named_children(node).last().is_some_and(|last| last.kind() == "identifier" && context.text(*last) == name)
-            }
-            _ => false,
-        };
-        if binds && node.start_byte() < usage.start_byte() {
-            found = Some(node);
-        }
-    });
-    found
+fn pattern<'t>(context: &Context<'t>, scope: Node, usage: Node, name: &str) -> Option<Node<'t>> {
+    let inside = |node: &Node| node.start_byte() >= scope.start_byte() && node.end_byte() <= scope.end_byte();
+    let binds = |node: &Node| match node.tag() {
+        "instanceof_expression" => is_named(context, *node, name),
+        _ => named_children(*node).last().is_some_and(|last| last.kind() == "identifier" && context.text(*last) == name),
+    };
+    let listed = context.scopes.patterns(name).iter().rev().copied();
+    listed.filter(inside).find(|node| node.start_byte() < usage.start_byte() && binds(node))
 }
 
 /// The declaration a plain name reads, when the file holds it.
-pub fn named<'t>(context: &Context, usage: Node<'t>) -> Option<Named<'t>> {
+pub fn named<'t>(context: &Context<'t>, usage: Node<'t>) -> Option<Named<'t>> {
     let name = context.text(usage);
     let mut inner = usage;
     while let Some(scope) = parent(inner) {
@@ -101,10 +94,8 @@ pub fn named<'t>(context: &Context, usage: Node<'t>) -> Option<Named<'t>> {
                 }
             }
             "class_body" | "interface_body" | "enum_body_declarations" | "annotation_type_body" => {
-                for member in children(scope).into_iter().filter(|member| matches!(member.tag(), "field_declaration" | "constant_declaration")) {
-                    if let Some(found) = declarators(member).into_iter().find(|declarator| is_named(context, *declarator, name)) {
-                        return Some(Named::Variable(found));
-                    }
+                if let Some(found) = context.scopes.field(scope, name) {
+                    return Some(Named::Variable(found));
                 }
             }
             "enum_body" => {

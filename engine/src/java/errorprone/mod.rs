@@ -448,6 +448,8 @@ pub struct Context<'a> {
     /// Per class, where each of its methods sits by name and parameter count: checks look up the declaration of every
     /// method, which must not scan all methods of a class with thousands of them each time.
     method_slots: std::cell::RefCell<std::collections::HashMap<String, std::rc::Rc<MethodSlots>>>,
+    /// The initializers of the constant fields written in this file, by class and field name.
+    constants: std::collections::HashMap<(String, String), Node<'a>>,
 }
 
 /// The positions in `ClassInfo::methods` of the methods with each name and parameter count, in their order there.
@@ -458,7 +460,9 @@ impl<'a> Context<'a> {
     pub fn of(resolver: &'a Resolver<'a>, project: &'a JavaProject, file: &'a SourceFile, selected: Option<&'a [String]>) -> Self {
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
-        Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(&project.request), nullaway_packages: project.request.names("--nullaway-packages").unwrap_or_default(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default(), scopes: crate::java::javac::locals::Scopes::of(file, file.tree.root_node()), method_slots: Default::default() }
+        let scopes = crate::java::javac::locals::Scopes::of(file, file.tree.root_node());
+        let constants = consts::in_file(resolver, file, scopes.field_declarations());
+        Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(&project.request), nullaway_packages: project.request.names("--nullaway-packages").unwrap_or_default(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default(), scopes, method_slots: Default::default(), constants }
     }
 
     /// Where the methods of the class sit by name and parameter count, worked out once per class and file.
