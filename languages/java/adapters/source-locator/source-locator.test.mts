@@ -111,6 +111,18 @@ describe('sourceLocator', () => {
   );
 });
 
+describe('sourceLocator with the build output of a module', () => {
+  it('finds the written file before a generated copy, and the copy when there is no other', () => {
+    source('module/build/generated/App.java', 'package demo.app;');
+    source('module/target/generated/Made.java', 'package demo.app;');
+    source('src/odd/App.java', 'package demo.app;');
+    const locate = sourceLocator(root, ['']);
+
+    expect(locate('demo/app', 'App.java')).toBe('src/odd/App.java');
+    expect(locate('demo/app', 'Made.java')).toBe('module/target/generated/Made.java');
+  });
+});
+
 describe('classFile', () => {
   it('names the file that declares a class, or the one it would have in the first root', () => {
     source('tools/App.java', 'package demo.app;');

@@ -10,6 +10,7 @@ export type Locate = (packageDirectory: string, fileName: string) => string | un
 type SourceFile = { readonly path: string; readonly full: string };
 type DeclaredLookup = (packageName: string, fileName: string) => string | undefined;
 
+const BUILD_OUTPUT = /(?:^|\/)(?:build|target)\//u;
 const SOURCE_FILE = /\.(?:java|kt)$/u;
 
 export function sourceLocator(projectRoot: string, sourceRoots: readonly string[]): Locate {
@@ -62,9 +63,11 @@ function declaredLookup(projectRoot: string, sourceRoots: readonly string[]): De
 
 function projectSources(projectRoot: string): SourceFile[] {
   const isOwn = ownFilesOf(projectRoot, [])('');
-  return projectFilePaths(projectRoot, { keepFile: (file) => SOURCE_FILE.test(file) })
-    .filter(isOwn)
-    .map((file) => ({ path: file, full: path.join(projectRoot, file) }));
+  const files = projectFilePaths(projectRoot, { keepFile: (file) => SOURCE_FILE.test(file) });
+  const [written = [], built = []] = [false, true].map((isBuilt) =>
+    files.filter((file) => isOwn(file) && BUILD_OUTPUT.test(file) === isBuilt),
+  );
+  return [...written, ...built].map((file) => ({ path: file, full: path.join(projectRoot, file) }));
 }
 
 function sourceFiles(projectRoot: string, sourceRoots: readonly string[]): SourceFile[] {

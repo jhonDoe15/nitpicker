@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { resolveInside } from '../../conventions/read-inside.mts';
 import { fieldOf, fieldsOf, listOf } from '../../values/readers.mts';
 import type { PrepareOptions, RelocateOptions } from '../typed/sarif-types.mts';
 import { normalizeUri } from './uri.mts';
@@ -78,7 +79,8 @@ function resolveUri(uri: string, places: RelocateOptions): string {
   if (owner !== undefined) {
     return path.posix.join(owner, relative);
   }
-  const isPlaced = locate === undefined || existsSync(path.resolve(base, relative));
+  const placed = resolveInside(projectRoot, relative);
+  const isPlaced = locate === undefined || (placed !== undefined && existsSync(placed));
   const { dir, base: fileName } = path.posix.parse(relative);
   return isPlaced ? relative : (locate(dir, fileName) ?? relative);
 }
