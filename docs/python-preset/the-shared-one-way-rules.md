@@ -592,7 +592,8 @@ ssl._create_unverified_context`; `check_hostname = False` and `verify_mode = ssl
   `ssl_assert_hostname=False`, kafka `ssl_check_hostname=False`, ldap3 `Tls(validate=CERT_NONE)`, docker
   `TLSConfig(verify=False)` and minio `cert_check=False`; Playwright `ignore_https_errors=True`, Selenium
   `acceptInsecureCerts` (a capability or `accept_insecure_certs = True`) and the browser flag
-  `--ignore-certificate-errors`; MongoDB `tlsAllowInvalidCertificates`, `tlsAllowInvalidHostnames`,
+  `--ignore-certificate-errors` where it can reach a program (an argument list, a call, an attribute, also through a name, a property or a function that returns it; a flag that is only compared, printed, logged, raised, declared as an option
+  of this program or returned as the name of a problem passes); MongoDB `tlsAllowInvalidCertificates`, `tlsAllowInvalidHostnames`,
   `tlsInsecure` set to a value that can be `True`, also in a connection URI, including one built with an
   f-string or `+`; and environment switches set in code or for child processes (`PYTHONHTTPSVERIFY=0`, an
   empty `CURL_CA_BUNDLE` or `REQUESTS_CA_BUNDLE`, `NODE_TLS_REJECT_UNAUTHORIZED=0`, `GIT_SSL_NO_VERIFY`). A
@@ -1065,7 +1066,10 @@ self.items.append(item)`), also through a package `__init__` that re-exports it 
   unknown call, an unannotated parameter, a number or a string is not reported. `acc += [x]` and `acc |= {k: v}` change the object in place and are fine. `sum(lists, [])` is
   ruff's `RUF017`, which the preset already selects, so the script does not report it twice. Ruff's
   `RUF005` suggests `[*acc, x]` for `acc + [x]`, which is still a copy, so it is dropped on the lines
-  where `accumulator-copy` reports.
+  where `accumulator-copy` reports. A loop that keeps the value of each pass needs a copy per pass and is not
+  reported: the name, alone or inside a container or a new object, is appended, added, put or yielded in the loop, or stored under a key or on an object of that pass. It is still
+  reported when a comparison picks the pass that keeps the value (`if i == last:`), or when what keeps it is made or
+  emptied in the loop.
 - `lazy-relation-in-loop` reports a relationship read for each row of a query the same function runs,
   when the query does not fetch it, so each row runs one more query. Django: the models of the project
   give the forward `ForeignKey`, `OneToOneField` and `ManyToManyField` accessors and the reverse ones
