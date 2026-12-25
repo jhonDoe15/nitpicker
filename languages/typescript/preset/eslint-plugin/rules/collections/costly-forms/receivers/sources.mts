@@ -8,7 +8,7 @@ import {
   outerOf,
   unwrapped,
 } from '../repeated-runs.mts';
-import { aliasedReferences, stepAbove, type Held, type Step } from './aliases.mts';
+import { aliasedReferences, stepAbove, type Held, type Step } from './aliasing/aliases.mts';
 import { fieldSource, thisField } from './field.mts';
 import { isMutation, KEEPING_METHODS } from './uses.mts';
 import { isShortList } from './written/short-lists.mts';

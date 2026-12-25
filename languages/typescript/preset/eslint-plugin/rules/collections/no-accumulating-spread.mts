@@ -12,7 +12,7 @@ import {
 } from './accumulating-spread-messages.mts';
 import { loopSites } from './loop-accumulators/loop-spread-sites.mts';
 import { isFixedShape } from './spreads/spread-shapes.mts';
-import { innerExpression, reduceReport, type Report } from './spreads/reducer-spreads.mts';
+import { innerExpression, reduceReport, type Report } from './reducer-spreads.mts';
 import { onlyFixedRepeats } from './costly-forms/scans/fixed-repeats.mts';
 import { keepsSnapshots } from './growing-copies/kept-short.mts';
 import { repeatedRegion } from './growing-copies/regions.mts';

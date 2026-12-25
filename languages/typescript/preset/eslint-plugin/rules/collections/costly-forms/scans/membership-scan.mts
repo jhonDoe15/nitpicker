@@ -7,7 +7,7 @@ import {
 } from '../../../typed/node-views.mts';
 import { isFunction } from '../../../typed/syntax-views.mts';
 import { sourceOf, unchangedBoundary, type Source } from '../receivers/sources.mts';
-import { isDedupeComparison } from '../receivers/read-only-uses.mts';
+import { indexParameterOf, isDedupeComparison } from '../receivers/read-only-uses.mts';
 import {
   calledMember,
   memberName,
@@ -44,15 +44,6 @@ function isDerivedList(init: TSESTree.Node): boolean {
     DERIVING_STEPS.has(memberName(callee) ?? '') &&
     callback !== undefined &&
     isFunction(callback)
-  );
-}
-
-function isIndexParameter(sourceCode: SourceCode, identifier: TSESTree.Identifier): boolean {
-  const definition = variableNamed(sourceCode, identifier)?.defs[0];
-  return (
-    definition?.type === DefinitionType.Parameter &&
-    'params' in definition.node &&
-    definition.node.params[1] === definition.name
   );
 }
 
@@ -168,7 +159,7 @@ export function membershipScan(
     source === undefined ||
     !isRepeated(sourceCode, call, source.boundary) ||
     !readsElement(sourceCode, scan.value, call) ||
-    isDedupeComparison(call, (identifier) => isIndexParameter(sourceCode, identifier))
+    isDedupeComparison(call, (identifier) => indexParameterOf(sourceCode, identifier) !== undefined)
   ) {
     return undefined;
   }

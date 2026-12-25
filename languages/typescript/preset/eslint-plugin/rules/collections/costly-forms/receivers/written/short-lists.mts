@@ -143,8 +143,7 @@ function isListedObject(sourceCode: SourceCode, method: string, argument: TSESTr
 
 function staticParts(
   sourceCode: SourceCode,
-  object: string,
-  method: string,
+  { object, method }: { object: string; method: string },
   [argument, mapper]: readonly TSESTree.Node[],
 ): Parts {
   if (object === 'Array') {
@@ -171,7 +170,7 @@ function methodParts(
   { method, object }: { method: string; object: TSESTree.Node },
 ): Parts {
   if (object.type === AST_NODE_TYPES.Identifier && ['Array', 'Object'].includes(object.name)) {
-    return staticParts(sourceCode, object.name, method, call.arguments);
+    return staticParts(sourceCode, { object: object.name, method }, call.arguments);
   }
   return KEEPING_LENGTH.has(method) ? [object] : memoParts(call);
 }

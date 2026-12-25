@@ -1,4 +1,5 @@
-import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { variableNamed, type SourceCode } from '../../../typed/node-views.mts';
 import { memberName, methodCallOn, outerOf, unwrapped } from '../repeated-runs.mts';
 
 const READ_METHODS = new Set([
@@ -157,4 +158,16 @@ export function fieldNameOf(member: TSESTree.MemberExpression): string | undefin
     return `#${member.property.name}`;
   }
   return memberName(member);
+}
+
+export function indexParameterOf(
+  sourceCode: SourceCode,
+  identifier: TSESTree.Identifier,
+): TSESTree.Node | undefined {
+  const definition = variableNamed(sourceCode, identifier)?.defs[0];
+  return definition?.type === TSESLint.Scope.DefinitionType.Parameter &&
+    'params' in definition.node &&
+    definition.node.params[1] === definition.name
+    ? definition.node
+    : undefined;
 }

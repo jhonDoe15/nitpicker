@@ -13,7 +13,7 @@ import { onlyFixedRepeats } from '../costly-forms/scans/fixed-repeats.mts';
 import { runsOnce } from '../costly-forms/scans/repetition.mts';
 import { addsNothingNew, rewrites, staysShort } from './kept-short.mts';
 
-export type Held = {
+type Held = {
   readonly region: TSESTree.Node;
   readonly boundary: TSESTree.Node;
   readonly listeners: boolean;
@@ -121,7 +121,7 @@ function rewrittenElsewhere(
   site: TSESTree.AssignmentExpression,
   { boundary, listening }: { boundary: TSESTree.Node; listening: TSESTree.Node },
 ): boolean {
-  return rewrites(sourceCode, sourceCode.ast, site, (node) => {
+  return rewrites(sourceCode, { region: sourceCode.ast, site }, (node) => {
     const root = targetRoot(node);
     return (
       root !== undefined && boundaryOf(sourceCode, root) === boundary && !setsUp(node, listening)
@@ -134,7 +134,7 @@ function isStartedAgain(
   site: TSESTree.AssignmentExpression,
   { region, boundary, listeners }: Held,
 ): boolean {
-  if (contains(region, boundary) || rewrites(sourceCode, region, site)) {
+  if (contains(region, boundary) || rewrites(sourceCode, { region, site })) {
     return true;
   }
   const listening = listeners && isDataListener(region) ? region : undefined;

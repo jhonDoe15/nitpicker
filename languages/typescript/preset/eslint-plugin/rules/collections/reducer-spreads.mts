@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, type SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, type SourceCode } from '../typed/node-views.mts';
 import {
   isCallback,
   isFunction,
@@ -7,11 +7,11 @@ import {
   unwrapOf,
   type Callback,
   type FunctionNode,
-} from '../../typed/syntax-views.mts';
-import type { SpreadKind } from '../accumulating-spread-messages.mts';
-import { iteratesFixedList } from '../costly-forms/scans/fixed-repeats.mts';
-import { addsEntry } from '../growing-copies/kept-short.mts';
-import { namedReduceCall } from '../growing-copies/spread-sites.mts';
+} from '../typed/syntax-views.mts';
+import type { SpreadKind } from './accumulating-spread-messages.mts';
+import { iteratesFixedList } from './costly-forms/scans/fixed-repeats.mts';
+import { addsEntry } from './growing-copies/kept-short.mts';
+import { namedReduceCall } from './growing-copies/spread-sites.mts';
 
 type Variable = TSESLint.Scope.Variable;
 type ParameterDefinition = TSESLint.Scope.Definitions.ParameterDefinition;

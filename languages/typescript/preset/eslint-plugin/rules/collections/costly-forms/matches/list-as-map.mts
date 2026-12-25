@@ -109,7 +109,7 @@ function carries(sourceCode: SourceCode, added: TSESTree.Node, comparison: Compa
     objects.length > 0 &&
     objects.every((object) =>
       comparison.keys.every((key, index) =>
-        keeps(sourceCode, object, key, comparison.compared[index]),
+        keeps(sourceCode, object, { key, compared: comparison.compared[index] }),
       ),
     )
   );
@@ -138,8 +138,7 @@ function mayHold(spread: TSESTree.Node, key: string): boolean {
 function keeps(
   sourceCode: SourceCode,
   { properties }: TSESTree.ObjectExpression,
-  key: string,
-  compared: TSESTree.Node | undefined,
+  { key, compared }: { key: string; compared: TSESTree.Node | undefined },
 ): boolean {
   const at = properties.findIndex(
     (property) =>

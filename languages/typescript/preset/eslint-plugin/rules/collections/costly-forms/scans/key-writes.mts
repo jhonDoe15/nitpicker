@@ -89,8 +89,7 @@ function assignedInto(node: TSESTree.Node, names: ReadonlySet<string>): TSESTree
 export function writesKey(
   sourceCode: SourceCode,
   loop: TSESTree.Node,
-  walked: Walked,
-  keys: readonly string[],
+  { keys, ...walked }: Walked & { readonly keys: readonly string[] },
 ): boolean {
   const names = new Set(
     keys.map((key) => key.split('.').findLast((part) => !part.endsWith(')')) as string),

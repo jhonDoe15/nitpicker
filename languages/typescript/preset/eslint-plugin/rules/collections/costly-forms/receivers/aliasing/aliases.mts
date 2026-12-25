@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { variableNamed, type SourceCode } from '../../../typed/node-views.mts';
-import { memberName, outerOf } from '../repeated-runs.mts';
+import { variableNamed, type SourceCode } from '../../../../typed/node-views.mts';
+import { memberName, outerOf } from '../../repeated-runs.mts';
 
 export type Step = {
   readonly member: TSESTree.MemberExpression;

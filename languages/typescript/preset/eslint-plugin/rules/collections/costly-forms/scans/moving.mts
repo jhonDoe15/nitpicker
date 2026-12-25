@@ -46,16 +46,26 @@ function takes(
   );
 }
 
+function someVariable(
+  sourceCode: SourceCode,
+  value: TSESTree.Node,
+  matches: (variable: TSESLint.Scope.Variable) => boolean,
+): boolean {
+  return someNode(value, (child) => {
+    const variable =
+      child.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, child) : undefined;
+    return variable !== undefined && matches(variable);
+  });
+}
+
 function declaredWithin(
   sourceCode: SourceCode,
   loop: TSESTree.Node,
   value: TSESTree.Node,
 ): boolean {
-  return someNode(value, (child) => {
-    const variable =
-      child.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, child) : undefined;
-    return variable?.defs.some((definition) => contains(loop, definition.name)) === true;
-  });
+  return someVariable(sourceCode, value, (variable) =>
+    variable.defs.some((definition) => contains(loop, definition.name)),
+  );
 }
 
 function awaits(node: TSESTree.Node): boolean {
@@ -67,27 +77,21 @@ function changesEachTurn(
   loop: TSESTree.Node,
   value: TSESTree.Node,
 ): boolean {
-  return someNode(value, (child) => {
-    const variable =
-      child.type === AST_NODE_TYPES.Identifier ? variableNamed(sourceCode, child) : undefined;
-    return (
-      variable !== undefined &&
-      variable.defs.some(
-        (definition: TSESLint.Scope.Definition) =>
-          contains(loop, definition.name) ||
-          variable.references.some(
-            (reference) => reference.isWrite() && contains(loop, reference.identifier),
-          ),
-      )
-    );
-  });
+  return someVariable(sourceCode, value, (variable) =>
+    variable.defs.some(
+      (definition: TSESLint.Scope.Definition) =>
+        contains(loop, definition.name) ||
+        variable.references.some(
+          (reference) => reference.isWrite() && contains(loop, reference.identifier),
+        ),
+    ),
+  );
 }
 
 function polls(
   sourceCode: SourceCode,
   loop: TSESTree.Node,
-  { list }: Search,
-  compared: readonly TSESTree.Node[],
+  { list, compared }: Search & { readonly compared: readonly TSESTree.Node[] },
 ): boolean {
   return (
     POLLING.has(loop.type) &&
@@ -135,8 +139,8 @@ export function movesMeanwhile(
     return true;
   }
   return (
-    writesKey(sourceCode, outermost, search, keys) ||
-    polls(sourceCode, nearest, search, compared) ||
+    writesKey(sourceCode, outermost, { ...search, keys }) ||
+    polls(sourceCode, nearest, { ...search, compared }) ||
     positionWaitedOn(nearest, search)
   );
 }

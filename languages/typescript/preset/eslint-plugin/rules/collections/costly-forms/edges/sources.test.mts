@@ -8,19 +8,23 @@ tester.run('no-costly-collection-form: edge sources', rule, {
   valid: [
     {
       name: 'a list handed to a constructor',
-      code: `function f(rows: R[], s: S) { new W(s.users); return rows.map((r) => s.users.find((u) => u.id === r.id)); }`,
+      code: `function f(rows: R[], s: S) { new W(s.users); return rows.map((r) => s.users.find((u)
+=> u.id === r.id)); }`,
     },
     {
       name: 'a list handed to a computed Object method',
-      code: `function f(rows: R[], s: S) { Object[k](s.users); return rows.map((r) => s.users.find((u) => u.id === r.id)); }`,
+      code: `function f(rows: R[], s: S) { Object[k](s.users); return rows.map((r) => s.users.find((u)
+=> u.id === r.id)); }`,
     },
     {
       name: 'a list put into an array that is handed on',
-      code: `function f(rows: R[], s: S) { use([s.users]); return rows.map((r) => s.users.find((u) => u.id === r.id)); }`,
+      code: `function f(rows: R[], s: S) { use([s.users]); return rows.map((r) => s.users.find((u)
+=> u.id === r.id)); }`,
     },
     {
       name: 'a list put into an object that is handed on',
-      code: `function f(rows: R[], s: S) { use({ list: s.users }); return rows.map((r) => s.users.find((u) => u.id === r.id)); }`,
+      code: `function f(rows: R[], s: S) { use({ list: s.users }); return rows.map((r) => s.users.find((u)
+=> u.id === r.id)); }`,
     },
     {
       name: 'a computed method of the list',
@@ -32,27 +36,32 @@ tester.run('no-costly-collection-form: edge sources', rule, {
     },
     {
       name: 'another name reads another property',
-      code: `function f(rows: R[], s: S) { const copy = s; use(copy.other); return rows.map((r) => s.users.find((u) => u.id === r.id)); }`,
+      code: `function f(rows: R[], s: S) { const copy = s; use(copy.other); return rows.map((r) => s.users.find((u)
+=> u.id === r.id)); }`,
     },
     {
       name: 'a shallow copy adds to the list',
-      code: `function f(rows: R[], s: S) { const all = { ...s }; all.users.push(x); return rows.map((r) => s.users.find((u) => u.id === r.id)); }`,
+      code: `function f(rows: R[], s: S) { const all = { ...s }; all.users.push(x); return rows.map((r)
+=> s.users.find((u) => u.id === r.id)); }`,
     },
   ],
   invalid: [
     {
       name: 'a list named as a hook dependency',
-      code: `function f(rows: R[], s: S) { useMemo(() => 1, [s.users]); return rows.map((r) => s.users.find((u) => u.id === r.id)); }`,
+      code: `function f(rows: R[], s: S) { useMemo(() => 1, [s.users]); return rows.map((r) => s.users.find((u)
+=> u.id === r.id)); }`,
       errors: [{ messageId: 'lookupInLoop' }],
     },
     {
       name: 'a list used as a computed key',
-      code: `function f(rows: R[], s: S) { const o = { [s.users]: 1 }; return rows.map((r) => s.users.find((u) => u.id === r.id)); }`,
+      code: `function f(rows: R[], s: S) { const o = { [s.users]: 1 }; return rows.map((r) => s.users.find((u)
+=> u.id === r.id)); }`,
       errors: [{ messageId: 'lookupInLoop' }],
     },
     {
       name: 'a list read deeply',
-      code: `function f(rows: R[], s: S) { use(s.users[0].name.length); return rows.map((r) => s.users.find((u) => u.id === r.id)); }`,
+      code: `function f(rows: R[], s: S) { use(s.users[0].name.length); return rows.map((r) => s.users.find((u)
+=> u.id === r.id)); }`,
       errors: [{ messageId: 'lookupInLoop' }],
     },
   ],
@@ -63,7 +72,8 @@ tester.run('no-costly-collection-form: lists written out in the file', rule, {
     silent(
       'the values of a constant object',
       `const STATES = { open: { id: 'o', label: 'Open' }, paid: { id: 'p', label: 'Paid' } } as const;
-export const labels = (orders: Order[]) => orders.map((o) => Object.values(STATES).find((s) => s.id === o.state)?.label);`,
+export const labels = (orders: Order[]) => orders.map((o) => Object.values(STATES).find((s)
+=> s.id === o.state)?.label);`,
     ),
     silent(
       'a list inside a constant object',
@@ -72,7 +82,8 @@ export const widths = (cells: Cell[]) => cells.map((c) => CONFIG.columns.find((k
     ),
     silent(
       'a private field',
-      `export class Wizard { private readonly steps = [{ id: 'a' }, { id: 'b' }]; names(xs: X[]) { return xs.map((x) => this.steps.find((s) => s.id === x.step)); } }`,
+      `export class Wizard { private readonly steps = [{ id: 'a' }, { id: 'b' }]; names(xs: X[])
+{ return xs.map((x) => this.steps.find((s) => s.id === x.step)); } }`,
     ),
     silent(
       'keys mapped from a written out list',
@@ -81,7 +92,8 @@ export const known = (orders: Order[]) => orders.filter((o) => KEYS.includes(o.s
     ),
     silent(
       'a filtered written out list',
-      `const STATUSES = [{ key: 'open', on: true }, { key: 'paid', on: false }]; const ACTIVE = STATUSES.filter((s) => s.on);
+      `const STATUSES = [{ key: 'open', on: true }, { key: 'paid', on: false }]; const ACTIVE = STATUSES.filter((s)
+=> s.on);
 export const known = (orders: Order[]) => orders.map((o) => ACTIVE.find((s) => s.key === o.status));`,
     ),
     silent(
@@ -93,7 +105,8 @@ export const known = (orders: Order[]) => orders.filter((o) => KINDS.includes(o.
     silent(
       'a loop over the values of a constant object',
       `const MAP = { a: 1, b: 2 };
-export function f(rows: Row[]) { for (const row of rows) for (const e of Object.values(MAP)) { if (e.id === row.id) use(e); } }`,
+export function f(rows: Row[]) { for (const row of rows) for (const e of Object.values(MAP)) { if (e.id === row.id)
+use(e); } }`,
     ),
     silent(
       'a loop over the keys of a constant object',
@@ -116,15 +129,18 @@ export function f(rows: Row[]) { for (const [i, t] of TABS.entries()) use(i, row
     ),
     silent(
       'either of two written out lists',
-      `export const f = (xs: X[], big: boolean) => { const cols = big ? [{ id: 'a' }, { id: 'b' }] : [{ id: 'a' }]; return xs.map((x) => cols.find((c) => c.id === x.id)); };`,
+      `export const f = (xs: X[], big: boolean) => { const cols = big ? [{ id: 'a' }, { id: 'b' }] : [{ id: 'a' }];
+return xs.map((x) => cols.find((c) => c.id === x.id)); };`,
     ),
     silent(
       'a written out list kept by useMemo',
-      `export function M({ keys }: P) { const ITEMS = useMemo(() => [{ key: 'a', run: go }, { key: 'b', run: stop }], []); return keys.map((k) => ITEMS.find((i) => i.key === k)); }`,
+      `export function M({ keys }: P) { const ITEMS = useMemo(()
+=> [{ key: 'a', run: go }, { key: 'b', run: stop }], []); return keys.map((k) => ITEMS.find((i) => i.key === k)); }`,
     ),
     silent(
       'a hash private field',
-      `class A { #kinds = [{ id: 'a' }, { id: 'b' }]; f(xs: X[]) { for (const x of xs) for (const k of this.#kinds) { if (k.id === x.id) use(k); } } }`,
+      `class A { #kinds = [{ id: 'a' }, { id: 'b' }]; f(xs: X[]) { for (const x of xs) for (const k of this.#kinds)
+{ if (k.id === x.id) use(k); } } }`,
     ),
   ],
   invalid: [],

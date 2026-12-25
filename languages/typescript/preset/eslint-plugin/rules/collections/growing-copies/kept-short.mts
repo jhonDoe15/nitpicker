@@ -25,8 +25,7 @@ function written(sourceCode: SourceCode, node: TSESTree.Node, target: string): b
 
 export function rewrites(
   sourceCode: SourceCode,
-  region: TSESTree.Node,
-  site: Site,
+  { region, site }: { region: TSESTree.Node; site: Site },
   holds: (node: TSESTree.Node) => boolean = () => true,
 ): boolean {
   const target = sourceCode.getText(site.left);
@@ -100,7 +99,7 @@ function ownMethodWrites(sourceCode: SourceCode, node: TSESTree.Node, site: Site
       element.key.type === AST_NODE_TYPES.Identifier &&
       element.key.name === name,
   );
-  return method !== undefined && rewrites(sourceCode, method, site);
+  return method !== undefined && rewrites(sourceCode, { region: method, site });
 }
 
 export function staysShort(sourceCode: SourceCode, region: TSESTree.Node, site: Site): boolean {

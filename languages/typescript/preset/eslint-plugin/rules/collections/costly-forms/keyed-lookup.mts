@@ -3,7 +3,7 @@ import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 import { calledMember, memberName, outerOf, unwrapped } from './repeated-runs.mts';
 import { movesMeanwhile } from './scans/moving.mts';
-import { isDedupeComparison } from './receivers/read-only-uses.mts';
+import { indexParameterOf, isDedupeComparison } from './receivers/read-only-uses.mts';
 import { sourceOf } from './receivers/sources.mts';
 import { readsElement } from './scans/fixed-repeats.mts';
 import { isRepeated } from './scans/repetition.mts';
@@ -50,13 +50,8 @@ export function isDedupe(
   searched: Searched,
 ): boolean {
   function isIndexParameter(identifier: TSESTree.Identifier): boolean {
-    const definition = variableNamed(sourceCode, identifier)?.defs[0];
-    return (
-      definition?.type === DefinitionType.Parameter &&
-      'params' in definition.node &&
-      definition.node.params[1] === definition.name &&
-      isWalked(sourceCode, definition.node, searched)
-    );
+    const fn = indexParameterOf(sourceCode, identifier);
+    return fn !== undefined && isWalked(sourceCode, fn, searched);
   }
   return [call, ...readsOfHolder(sourceCode, call)].some((node) =>
     isDedupeComparison(node, isIndexParameter),
