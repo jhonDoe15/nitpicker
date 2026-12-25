@@ -4,9 +4,12 @@
 //! side turns it into findings.
 mod imports;
 mod paths;
+mod reads;
 mod references;
 mod resolve;
+mod sites;
 mod syntax;
+mod taken;
 mod targets;
 
 use crate::typescript::typed::sources::is_declaration_file;
@@ -51,6 +54,8 @@ pub struct Member {
     #[serde(rename = "fileName")]
     pub file_name: String,
     pub line: u32,
+    /// A prop that no code reads, neither the component nor what is around it.
+    pub unread: bool,
     #[serde(skip)]
     pub declaration: String,
 }
@@ -74,6 +79,8 @@ pub struct Registry {
     by_declaration: HashMap<String, usize>,
     #[serde(skip)]
     names: HashSet<String>,
+    #[serde(skip)]
+    outside: reads::OutsideReads,
 }
 
 pub struct Analysis<'a> {
@@ -117,6 +124,7 @@ pub fn check(session: &mut Session, input: &Input) -> Result<Registry, String> {
     targets::collect(&mut analysis)?;
     targets::register_wrapper_aliases(&mut analysis)?;
     references::collect(&mut analysis)?;
+    reads::settle(&mut analysis);
     let written = serde_json::to_string(&analysis.registry).map_err(|error| error.to_string())?;
     if written.contains('\u{FFFD}') {
         return Err("a name is not valid Unicode".to_string());

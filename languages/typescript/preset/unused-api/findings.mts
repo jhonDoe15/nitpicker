@@ -14,6 +14,7 @@ import {
   messageFields,
   occurrenceCounter,
 } from './typed/finding-views.mts';
+import { platformModules, unreadMembers } from './unread/unread-props.mts';
 
 type IsExcepted = (rule: string, ...candidates: readonly unknown[]) => boolean;
 type FindingContext = {
@@ -22,13 +23,33 @@ type FindingContext = {
   readonly isExcepted: IsExcepted;
 };
 type State = FindingContext & {
+  readonly modules: ReadonlySet<string>;
   readonly cloned: readonly Reference[];
   readonly nextOccurrence: (key: string) => number;
 };
 
-const RULES = {
-  component: { rule: UNUSED_API_RULE_IDS.unusedProp, message: MESSAGES.unusedProp },
-  function: { rule: UNUSED_API_RULE_IDS.unusedOption, message: MESSAGES.unusedOption },
+type Rule = {
+  readonly rule: string;
+  readonly message: unknown;
+  readonly classification: Finding['classification'];
+};
+
+const UNPASSED: Readonly<Record<TargetData['kind'], Rule>> = {
+  component: {
+    rule: UNUSED_API_RULE_IDS.unusedProp,
+    message: MESSAGES.unusedProp,
+    classification: 'enforceable',
+  },
+  function: {
+    rule: UNUSED_API_RULE_IDS.unusedOption,
+    message: MESSAGES.unusedOption,
+    classification: 'enforceable',
+  },
+};
+const UNREAD: Rule = {
+  rule: UNUSED_API_RULE_IDS.unusedProp,
+  message: MESSAGES.unreadProp,
+  classification: 'descriptive',
 };
 
 function countsFor(target: TargetData): (reference: Reference) => boolean {
@@ -59,12 +80,13 @@ function memberFinding({
   target,
   member,
   context,
+  as: { rule, message, classification },
 }: {
   readonly target: TargetData;
   readonly member: MemberSite;
   readonly context: State;
+  readonly as: Rule;
 }): Finding {
-  const { rule, message } = RULES[target.kind];
   const file = context.owned.get(member.fileName);
   if (file === undefined) {
     throw new TypeError(`Unowned declaration of ${target.name}.${member.name}`);
@@ -80,10 +102,12 @@ function memberFinding({
     identity: occurrence === 1 ? symbol : `${symbol}#${String(occurrence)}`,
     ...messageFields(message, {
       name: symbol,
+      component: target.name,
+      prop: member.name,
       scope,
       exception: exceptionText(rule, file.path),
     }),
-    classification: 'enforceable',
+    classification,
     symbol,
     location: { line: member.line },
   };
@@ -91,17 +115,25 @@ function memberFinding({
 
 function targetFindings(target: TargetData, context: State): Finding[] {
   const passed = passedNames(target, context.cloned);
-  if (passed === undefined) {
-    return [];
-  }
-  return target.members
-    .filter(({ name }) => !passed.has(name))
-    .map((member) => memberFinding({ target, member, context }))
+  const unpassed =
+    passed === undefined ? [] : target.members.filter(({ name }) => !passed.has(name));
+  const references = target.refs.filter(countsFor(target));
+  const unread = unreadMembers(target, { references, modules: context.modules });
+  return [
+    ...unpassed.map((member) => ({ member, as: UNPASSED[target.kind] })),
+    ...unread.map((member) => ({ member, as: UNREAD })),
+  ]
+    .map((found) => memberFinding({ target, context, ...found }))
     .filter((finding) => !context.isExcepted(finding.rule, finding.path));
 }
 
 export function registryDataFindings(registry: RegistryData, context: FindingContext): Finding[] {
-  const state = { ...context, cloned: registry.cloned, nextOccurrence: occurrenceCounter() };
+  const state = {
+    ...context,
+    cloned: registry.cloned,
+    modules: platformModules(context.owned),
+    nextOccurrence: occurrenceCounter(),
+  };
   return registry.targets
     .flatMap((target) => targetFindings(target, state))
     .toSorted(
