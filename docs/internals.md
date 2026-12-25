@@ -626,6 +626,44 @@ It does not read generic types, classes, mapped types, namespaces and the types 
 inside a function, nor values that reach their type through a library's type argument, such as `useSWR<Event>`. A
 function that converts what another one returns does not silence the other one: its declared type is still wrong.
 
+## Messages read again for every chunk (`engine/src/typescript/rescanned_stream/`)
+
+`nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>` reads one TypeScript or JavaScript
+file at a time, without types. It reports the assignment that adds a chunk to text or bytes which live longer than the
+chunk (`+=`, `a + b`, a template, `Buffer.concat`, `concat`, a copy into a new array of both sizes), where all of it is
+then read again for every chunk and the message can be long:
+
+- its length comes from the data: a field of 32 bits or more, or `Content-Length`, compared with what has arrived;
+- whole lines of it go to `JSON.parse`, and the stream is visibly a child process, standard input, a `node:net` or
+  `node:tls` socket or a file stream, or a `stdout` or `stderr` that a type in the file declares as a stream; a line
+  whose parsed value the code types as numbers and booleans only is short;
+- all of it goes to `JSON.parse` for every chunk, for the body of a Node request or response, or for a local stream
+  where it is emptied afterwards.
+
+Names are resolved by symbol: a variable that holds a length, or a function of the file that returns or is handed
+one, says nothing about another of the same name. A member of another object than `this` is
+matched by the name of the object and its own, so `header.size` says nothing about `options.size`. A
+number read with `Number`, `parseInt` or unary plus is a length only where the code that reads it names
+`Content-Length` or runs only for it. A mask, a shift of 8 bits or more or `Math.min` with a small number leaves it
+short. For text, functions of the file that the handler calls are read too, two calls deep.
+
+It stays silent:
+
+- where the chunk is tested first: `includes`, `indexOf`, `lastIndexOf`, `endsWith`, a pattern's `test`, its last
+  element, or a count of bytes;
+- where the length is remembered: the search stands behind a test of it, or in a branch or `case` that stores it and
+  moves the state that chose the branch;
+- where a limit of at most 1 MiB, or one the file does not show, stops, leaves or cuts: an `if` in either direction, a
+  conditional, an assertion, a count that runs down, keeping the last part, or a function of the file that checks the
+  text it is handed or answers whether it is too long;
+- where one answer is waited for: a listener added with `once`, one that takes itself off, or one that leaves on a flag
+  it sets or clears after reading, and a handler that reads one line and then empties the rest or closes the source.
+  A listener taken off only where something fails does not count;
+- where bytes are only collected: nothing cuts them, resets them or takes a part;
+- in test files.
+
+A stream handed on through another file is not followed.
+
 ## Changes to what another module exports (`engine/src/typescript/imported_state/`)
 
 `nitpicker-engine no-imported-state-change --out <file> --project <folder> --files <list>` reports, once per object in a
