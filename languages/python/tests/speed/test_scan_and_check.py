@@ -8,7 +8,7 @@ from unittest import mock
 
 
 import_scan = importlib.import_module("adapters.import-scan")
-nitpicker_rules = importlib.import_module("nitpicker_rules")
+nitpicker_rules = importlib.import_module("rules.nitpicker_rules")
 
 FILES = {
     "shop/__init__.py": "from shop.tax import rate\n__all__ = ['rate', 1]\n",

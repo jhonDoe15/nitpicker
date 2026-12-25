@@ -2,15 +2,6 @@
   "preset": "python",
   "disable": ["mutation"],
   "exclude": ["**/fixtures/**"],
-  "python": {
-    "sourceRoots": ["."],
-    "exceptions": [
-      {
-        "rule": "no-production-runtime",
-        "paths": ["tests/speed/*.py"],
-        "reason": "The tests import the modules as the scripts do, with rules and facts/trees on the path, which the gate does not resolve."
-      }
-    ]
-  },
+  "python": { "sourceRoots": ["."] },
   "tools": { "mypy": { "precedence": ["project", "nitpicker"] } }
 }

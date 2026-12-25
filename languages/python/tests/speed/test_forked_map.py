@@ -1,14 +1,16 @@
+import importlib
 import unittest
 from unittest import mock
 
-from workers import forked
+forked = importlib.import_module("rules.workers.forked")
+Checked = tuple[list[object], list[object]]
 
 
-def tripled(item: str) -> forked.Checked:
+def tripled(item: str) -> Checked:
     return [item * 3], []
 
 
-def refused(item: str) -> forked.Checked:
+def refused(item: str) -> Checked:
     return [int(item)], []
 
 
@@ -42,7 +44,7 @@ class WorkerCountTest(unittest.TestCase):
 class ForkedMapTest(unittest.TestCase):
     def test_results_keep_the_order_of_the_items_in_one_or_two_processes(self) -> None:
         items = [str(number) for number in range(20)]
-        expected: list[forked.Checked] = [([item * 3], []) for item in items]
+        expected: list[Checked] = [([item * 3], []) for item in items]
         alone = forked.forked_map(tripled, items, "1")
         shared = forked.forked_map(tripled, items, "2")
         self.assertEqual([alone, shared], [expected, expected])

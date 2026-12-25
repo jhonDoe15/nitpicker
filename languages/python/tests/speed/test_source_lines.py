@@ -1,8 +1,9 @@
 import ast
+import importlib
 import unittest
 from types import SimpleNamespace
 
-from source_lines import SourceLines
+source_lines = importlib.import_module("adapters.facts.trees.source_lines")
 
 SOURCES = (
     "total = price * quantity + tax\n",
@@ -22,7 +23,7 @@ class SourceLinesTest(unittest.TestCase):
             for node in ast.walk(ast.parse(source))
             if isinstance(node, POSITIONED)
         ]
-        cut = [SourceLines(source).segment(node) for source, node in nodes]
+        cut = [source_lines.SourceLines(source).segment(node) for source, node in nodes]
         standard = [ast.get_source_segment(source, node) for source, node in nodes]
         self.assertEqual(cut, standard)
 
@@ -30,10 +31,12 @@ class SourceLinesTest(unittest.TestCase):
         node = SimpleNamespace(
             lineno=1, col_offset=0, end_lineno=None, end_col_offset=None
         )
-        self.assertIsNone(SourceLines("a\n").segment(node))
+        self.assertIsNone(source_lines.SourceLines("a\n").segment(node))
 
     def test_token_lines_also_break_at_a_form_feed(self) -> None:
-        self.assertEqual(SourceLines("a\x0cb\n").all_boundaries, ["a\x0c", "b\n"])
+        self.assertEqual(
+            source_lines.SourceLines("a\x0cb\n").all_boundaries, ["a\x0c", "b\n"]
+        )
 
 
 if __name__ == "__main__":
