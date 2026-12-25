@@ -19,14 +19,15 @@ pub struct Circuit<'a> {
     pub free: HashMap<usize, Bits>,
     truths: HashMap<*const Bool, Lit>,
     pub flags: HashMap<usize, Lit>,
-    pub(super) reach: usize,
+    pub(super) reach: Option<usize>,
     /// An unknown without limits of its own was held between limits, so "cannot hold" is no proof.
     pub is_narrowed: bool,
 }
 
 impl<'a> Circuit<'a> {
-    /// `reach`: how many bits an unknown without limits may have.
-    pub fn new(encoding: &'a Encoding, reach: usize) -> Circuit<'a> {
+    /// `reach`: how many bits an unknown without limits may have. Without it a comparison that reads such an unknown, or
+    /// a number that is not whole, may turn out either way, so "cannot hold" is a proof and "can hold" is none.
+    pub fn new(encoding: &'a Encoding, reach: Option<usize>) -> Circuit<'a> {
         let mut circuit = Circuit {
             gates: Gates::new(),
             encoding,
@@ -191,7 +192,11 @@ impl<'a> Circuit<'a> {
                 let (test, first, second) = (self.truth(test)?, self.truth(when_true)?, self.truth(when_false)?);
                 self.gates.choice(test, first, second)
             }
-            Bool::Compared(compare, left, right) => self.compared(*compare, left, right)?,
+            Bool::Compared(compare, left, right) => match self.compared(*compare, left, right) {
+                Some(literal) => literal,
+                None if self.reach.is_none() => self.gates.sat.variable(),
+                None => return None,
+            },
         };
         self.truths.insert(Rc::as_ptr(formula), made);
         Some(made)

@@ -54,45 +54,60 @@ fn model_of(circuit: &Circuit, encoding: &Encoding) -> Option<Model> {
     Some(Model { numbers, flags })
 }
 
-/// Whether the facts and the query (or its negation, when `holds` is false) can all hold; unknown after `steps`.
-pub fn answered(
+type Answer = (Outcome, Option<Model>);
+
+/// The facts and the query (or its negation, when `holds` is false) as bits; nothing when some number in them cannot be.
+fn required(
+    circuit: &mut Circuit,
     encoding: &Encoding,
     facts: &[Rc<Bool>],
     asked: &Rc<Bool>,
     holds: bool,
-    steps: u64,
-) -> (Outcome, Option<Model>) {
-    let unknown = (Outcome::Unknown, None);
+) -> Option<()> {
     let implied = encoding
         .following
         .iter()
         .flat_map(|range| &encoding.facts[range.clone()]);
     let following: HashSet<*const Bool> = implied.map(Rc::as_ptr).collect();
-    let mut circuit = Circuit::new(encoding, REACH);
-    if circuit.wired().is_none() {
-        return unknown;
-    }
+    circuit.wired()?;
     for fact in facts.iter().filter(|fact| !following.contains(&Rc::as_ptr(fact))) {
-        let Some(literal) = circuit.truth(fact) else {
-            return unknown;
-        };
+        let literal = circuit.truth(fact)?;
         circuit.gates.sat.require(&[literal]);
     }
-    let Some(literal) = circuit.truth(asked) else {
-        return unknown;
-    };
+    let literal = circuit.truth(asked)?;
     circuit.gates.sat.require(&[if holds { literal } else { !literal }]);
-    if circuit.gates.is_too_large() {
-        return unknown;
+    Some(())
+}
+
+/// Whether the facts and the query can all hold whatever the comparisons that bits cannot say come to.
+fn ruled_out(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, steps: u64) -> Outcome {
+    let mut circuit = Circuit::new(encoding, None);
+    let is_read = required(&mut circuit, encoding, facts, asked, holds).is_some() && !circuit.gates.is_too_large();
+    if is_read && circuit.gates.sat.solved(steps) == Some(false) {
+        Outcome::Unsatisfiable
+    } else {
+        Outcome::Unknown
     }
-    match circuit.gates.sat.solved(steps) {
-        Some(false) if !circuit.is_narrowed => (Outcome::Unsatisfiable, None),
-        Some(true) => match model_of(&circuit, encoding).filter(|model| meets(model, facts, asked, holds)) {
-            Some(model) => (Outcome::Satisfiable, Some(model)),
-            None => unknown,
-        },
-        _ => unknown,
+}
+
+/// Whether the facts and the query (or its negation, when `holds` is false) can all hold; unknown after `steps`.
+pub fn answered(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, steps: u64) -> Answer {
+    let mut circuit = Circuit::new(encoding, Some(REACH));
+    let is_whole = required(&mut circuit, encoding, facts, asked, holds).is_some();
+    if is_whole && !circuit.gates.is_too_large() {
+        let solved = circuit.gates.sat.solved(steps);
+        if solved == Some(false) && !circuit.is_narrowed {
+            return (Outcome::Unsatisfiable, None);
+        }
+        let model = model_of(&circuit, encoding).filter(|_| solved == Some(true));
+        if let Some(model) = model.filter(|model| meets(model, facts, asked, holds)) {
+            return (Outcome::Satisfiable, Some(model));
+        }
     }
+    if is_whole && !circuit.is_narrowed {
+        return (Outcome::Unknown, None);
+    }
+    (ruled_out(encoding, facts, asked, holds, steps), None)
 }
 
 #[cfg(test)]
