@@ -1,3 +1,5 @@
+pub mod built;
+mod limits;
 pub mod names;
 pub mod shapes;
 
@@ -8,8 +10,8 @@ use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, Expression, ExportDefaultDeclarationKind, Program, Statement};
 use shapes::{Decl, Shape, Shapes, Type};
 use std::cell::LazyCell;
-use std::collections::HashMap;
-use std::path::Path;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 
 pub type Lazy<'n> = LazyCell<Fields, Box<dyn FnOnce() -> Fields + 'n>>;
 
@@ -17,6 +19,7 @@ pub type Lazy<'n> = LazyCell<Fields, Box<dyn FnOnce() -> Fields + 'n>>;
 pub struct Fields {
     pub shapes: Shapes,
     models: HashMap<String, Shape>,
+    followed: HashSet<PathBuf>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -104,8 +107,18 @@ fn models_of(nodes: &Nodes, shapes: &Shapes, models: &mut HashMap<String, Shape>
 impl Fields {
     pub fn of(nodes: &Nodes, parsed: &ParsedFile) -> Fields {
         let mut fields = Fields::default();
-        for (local, source) in imports(parsed.program) {
-            let Some(file) = Modules::shared().followed(source, Path::new(parsed.path)) else { continue };
+        fields.follow(parsed.program, parsed.path, 0);
+        fields.shapes.read(nodes);
+        models_of(nodes, &fields.shapes, &mut fields.models);
+        fields
+    }
+
+    fn follow(&mut self, program: &Program, from: &str, depth: usize) {
+        for (local, source) in imports(program) {
+            let Some(file) = Modules::shared().followed(source, Path::new(from)) else { continue };
+            if depth > 0 && !self.followed.insert(file.clone()) {
+                continue;
+            }
             let Ok(text) = std::fs::read_to_string(&file) else { continue };
             let path = file.to_string_lossy().into_owned();
             with_side_parsed(&path, &text, |side| {
@@ -113,21 +126,21 @@ impl Fields {
                 let side_nodes = Nodes::of(side.program);
                 read.read(&side_nodes);
                 if let Some(shape) = default_model(&read, side.program) {
-                    fields.models.insert(local.clone(), shape);
+                    self.models.insert(local.clone(), shape);
                 }
-                models_of(&side_nodes, &read, &mut fields.models);
-                fields.shapes.named.extend(read.named);
-                fields.shapes.aliases.extend(read.aliases);
+                models_of(&side_nodes, &read, &mut self.models);
+                if read.is_built() && depth < 2 {
+                    self.follow(side.program, &path, depth + 1);
+                }
+                self.shapes.named.extend(read.named);
+                self.shapes.aliases.extend(read.aliases);
+                self.shapes.bases.extend(read.bases);
             });
         }
-        fields.shapes.read(nodes);
-        models_of(nodes, &fields.shapes, &mut fields.models);
-        fields
     }
 
-    pub fn shape(&self, name: &str) -> Option<&Shape> {
-        let name = self.shapes.aliases.get(name).map_or(name, String::as_str);
-        self.shapes.named.get(name)
+    pub fn shape(&self, name: &str) -> Option<Shape> {
+        self.shapes.whole(name)
     }
 
     pub fn model(&self, name: &str) -> Option<&Shape> {

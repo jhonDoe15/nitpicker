@@ -7,14 +7,14 @@ pub use call::callee;
 use super::known::Known;
 use super::known::schema::key_name;
 use super::product::Product;
-use super::value::names;
+use super::value::{Values, names};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{AssignmentTarget, Expression};
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{AssignmentOperator, BinaryOperator, UnaryOperator};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 #[derive(PartialEq)]
 pub enum Way {
@@ -39,6 +39,8 @@ pub struct Walk {
     pub sinks: Vec<Sink>,
     pub rounded: bool,
     divided: bool,
+    entered: HashMap<NodeId, NodeId>,
+    given: HashSet<NodeId>,
     seen: HashSet<NodeId>,
     followed: HashSet<SymbolId>,
 }
@@ -53,11 +55,6 @@ impl Walk {
 pub struct Flow<'n, 'b> {
     pub nodes: &'n Nodes<'b>,
     pub known: &'n Known,
-}
-
-fn is_small(expression: &Expression) -> bool {
-    let below_one = |value: f64| value > 0.0 && value < 1.0;
-    matches!(expression.without_parentheses(), Expression::NumericLiteral(number) if below_one(number.value))
 }
 
 fn is_zero(expression: &Expression) -> bool {
@@ -83,12 +80,27 @@ impl<'b> Flow<'_, 'b> {
         if !walk.followed.insert(symbol) {
             return;
         }
-        for used in self.nodes.uses(symbol).collect::<Vec<_>>() {
+        let uses: Vec<NodeId> = self.nodes.uses(symbol).collect();
+        let rounded = uses.iter().filter_map(|used| self.rounded_back(*used, symbol)).min();
+        for used in uses {
             let span = self.nodes.semantic.nodes().kind(used).span();
-            if after.is_none_or(|end| span.start >= end) {
+            if rounded.is_some_and(|at| span.start >= at) {
+                walk.rounded = true;
+            } else if after.is_none_or(|end| span.start >= end) {
                 self.up(walk, used);
             }
         }
+    }
+
+    fn rounded_back(&self, used: NodeId, symbol: SymbolId) -> Option<u32> {
+        let (call, above) = self.nodes.above(used);
+        let AstKind::CallExpression(found) = above else { return None };
+        if call::callee(&found.callee) != Some((Some("Math"), "round")) {
+            return None;
+        }
+        let (_, AstKind::AssignmentExpression(assignment)) = self.nodes.above(call) else { return None };
+        let AssignmentTarget::AssignmentTargetIdentifier(name) = &assignment.left else { return None };
+        (self.nodes.symbol(name) == Some(symbol)).then_some(found.span.start)
     }
 
     fn assigned(&self, walk: &mut Walk, id: NodeId, target: &AssignmentTarget<'b>) {
@@ -123,7 +135,10 @@ impl<'b> Flow<'_, 'b> {
                 let is_left = binary.left.span().start <= here.start && here.end <= binary.left.span().end;
                 let other = if is_left { &binary.right } else { &binary.left };
                 match binary.operator {
-                    BinaryOperator::Addition if is_small(other) => walk.rounded = true,
+                    BinaryOperator::Addition if self.is_small(other) => walk.rounded = true,
+                    BinaryOperator::Subtraction if is_left && self.is_small(other) && self.is_ceiled(above_id) => {
+                        walk.rounded = true;
+                    }
                     BinaryOperator::Division if is_left && !self.is_back(other) => {
                         let before = std::mem::replace(&mut walk.divided, true);
                         self.up(walk, above_id);
@@ -185,8 +200,21 @@ impl<'b> Flow<'_, 'b> {
         }
     }
 
+    fn is_small(&self, expression: &Expression) -> bool {
+        let written = match expression.without_parentheses() {
+            Expression::Identifier(name) => self.nodes.initializer(name),
+            other => Some(other),
+        };
+        matches!(written, Some(Expression::NumericLiteral(number)) if number.value > 0.0 && number.value < 1.0)
+    }
+
+    fn is_ceiled(&self, id: NodeId) -> bool {
+        matches!(self.nodes.above(id).1, AstKind::CallExpression(call)
+            if call::callee(&call.callee) == Some((Some("Math"), "ceil")))
+    }
+
     fn is_back(&self, divisor: &Expression) -> bool {
-        let hundred = matches!(divisor.without_parentheses(), Expression::NumericLiteral(n) if n.value == 100.0);
+        let hundred = Values { nodes: self.nodes, known: self.known }.is_hundred(divisor);
         let name = match divisor.without_parentheses() {
             Expression::Identifier(name) => Some(name.name.as_str()),
             Expression::StaticMemberExpression(member) => Some(member.property.name.as_str()),

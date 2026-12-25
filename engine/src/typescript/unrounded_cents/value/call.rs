@@ -1,11 +1,9 @@
-use crate::typescript::unrounded_cents::known::schema::key_name;
 use super::names::{self, Kind};
 use super::{Value, Values};
 use crate::typescript::unrounded_cents::flow::callee;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
-    Argument, ArrayExpressionElement, CallExpression, Expression, IdentifierReference, ObjectPropertyKind,
-    StaticMemberExpression, TSType,
+    Argument, CallExpression, Expression, IdentifierReference, StaticMemberExpression, TSType,
 };
 use oxc_span::GetSpan;
 
@@ -64,13 +62,10 @@ impl<'b> Values<'_, 'b> {
         value.named(name);
         value.owned = owner.is_some_and(names::is_owner);
         value.silent |= owner.is_some_and(|owner| matches!(names::kind(owner), Kind::Small));
+        value.whole |= matches!(name, "length" | "size");
         value.whole |= self.known.is_whole(owner, name);
         if let Expression::Identifier(owner) = object {
             value.whole |= self.is_stripe(owner);
-            value.whole |= self.entry(owner, Some(name)).is_some_and(|all| {
-                value.constants = Some(all);
-                false
-            });
         }
         if let Expression::CallExpression(call) = object {
             value.silent |= self.called(call, depth + 1).whole;
@@ -80,9 +75,6 @@ impl<'b> Values<'_, 'b> {
 
     pub fn element(&self, object: &'b Expression<'b>, depth: usize) -> Value {
         let mut value = self.of(object, depth + 1);
-        if let Expression::Identifier(object) = object.without_parentheses() {
-            value.constants = self.entry(object, None);
-        }
         value.whole = false;
         value
     }
@@ -98,48 +90,4 @@ impl<'b> Values<'_, 'b> {
                 if self.nodes.text(found.type_name.span()).starts_with("Stripe."))
         })
     }
-
-    fn entry(&self, name: &'b IdentifierReference<'b>, key: Option<&str>) -> Option<Vec<f64>> {
-        match self.nodes.initializer(name)?.get_inner_expression() {
-            Expression::ObjectExpression(object) => object
-                .properties
-                .iter()
-                .filter_map(|property| match property {
-                    ObjectPropertyKind::ObjectProperty(property) => {
-                        let wanted = key.is_none_or(|key| key_name(&property.key).is_some_and(|n| n == key));
-                        wanted.then(|| number(&property.value))
-                    }
-                    ObjectPropertyKind::SpreadProperty(_) => Some(None),
-                })
-                .collect(),
-            Expression::ArrayExpression(array) if key.is_none() => numbers(&array.elements),
-            _ => None,
-        }
-    }
-
-    pub fn listed(&self, name: &IdentifierReference) -> Option<Vec<f64>> {
-        let symbol = self.nodes.symbol(name)?;
-        let declaration = self.nodes.semantic.scoping().symbol_declaration(symbol);
-        if !matches!(self.nodes.declaration(symbol), AstKind::FormalParameter(_)) {
-            return None;
-        }
-        let function = self.nodes.function(declaration)?;
-        let (_, AstKind::CallExpression(call)) = self.nodes.above(function) else { return None };
-        let Expression::StaticMemberExpression(member) = &call.callee else { return None };
-        match member.object.without_parentheses() {
-            Expression::ArrayExpression(array) => numbers(&array.elements),
-            _ => None,
-        }
-    }
-}
-
-fn number(expression: &Expression) -> Option<f64> {
-    match expression.without_parentheses() {
-        Expression::NumericLiteral(number) => Some(number.value),
-        _ => None,
-    }
-}
-
-fn numbers(elements: &[ArrayExpressionElement]) -> Option<Vec<f64>> {
-    elements.iter().map(|element| element.as_expression().and_then(number)).collect()
 }

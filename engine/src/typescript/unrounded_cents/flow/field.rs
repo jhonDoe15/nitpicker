@@ -12,6 +12,9 @@ const DEPTH: usize = 40;
 impl<'b> Flow<'_, 'b> {
     pub fn property(&self, walk: &mut Walk, id: NodeId, name: &str, object: Option<SymbolId>) {
         let parent = self.parent_field(id);
+        if parent.as_deref() == Some("metadata") {
+            return;
+        }
         let mut services = Vec::new();
         match object {
             Some(symbol) => self.used_by(symbol, &mut services, 0),

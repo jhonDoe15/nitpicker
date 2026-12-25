@@ -1,15 +1,18 @@
 use crate::typescript::support::words::words;
 
-const FLAG_FIRST: [&str; 5] = ["is", "has", "can", "should", "in"];
+const FLAG_FIRST: [&str; 4] = ["is", "has", "can", "should"];
+const WHEN: [&str; 2] = ["last", "date"];
 const FLAGS: [&str; 17] = [
     "completed", "published", "active", "enabled", "disabled", "archived", "visible", "featured", "pinned",
     "available", "reached", "anonymous", "blocked", "public", "done", "hidden", "verified",
 ];
 const AMOUNTS: [&str; 5] = ["price", "discount", "stock", "quantity", "position"];
-const REQUIRED_AMOUNTS: [&str; 3] = ["discount", "stock", "position"];
-const NEVER_ZERO: [&str; 13] =
-    ["id", "ids", "limit", "port", "timeout", "year", "age", "size", "take", "duration", "days", "months", "type"];
-const NEVER_ZERO_ANYWHERE: [&str; 3] = ["page", "attempt", "skip"];
+const REQUIRED_AMOUNTS: [&str; 2] = ["discount", "stock"];
+const NEVER_ZERO: [&str; 17] = [
+    "id", "ids", "limit", "port", "timeout", "year", "age", "size", "take", "duration", "days", "months", "type",
+    "phone", "mobile", "zip", "version",
+];
+const NEVER_ZERO_ANYWHERE: [&str; 5] = ["page", "attempt", "skip", "phone", "zip"];
 const PLACES: [&str; 4] = ["latitude", "longitude", "lat", "lng"];
 const TEXTS: [&str; 6] = ["description", "note", "notes", "bio", "comment", "comments"];
 const CONSENT: [&str; 7] = ["terms", "accept", "accepted", "agree", "agreed", "consent", "policy"];
@@ -21,8 +24,8 @@ fn any(words: &[String], known: &[&str]) -> bool {
 pub fn is_flag(name: &str) -> bool {
     let words = words(name);
     let first = words.first().is_some_and(|first| words.len() > 1 && FLAG_FIRST.contains(&first.as_str()));
-    first || words.last().is_some_and(|last| FLAGS.contains(&last.as_str()))
-        || words.first().is_some_and(|first| words.len() == 2 && first == "include")
+    let when = words.first().is_some_and(|first| WHEN.contains(&first.as_str()));
+    first || !when && words.last().is_some_and(|last| FLAGS.contains(&last.as_str()))
 }
 
 fn ends_in(name: &str, known: &[&str]) -> bool {

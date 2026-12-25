@@ -1,7 +1,9 @@
+use super::built;
+use super::limits::{decorated, schema_fields};
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
-    Argument, Decorator, Expression, ObjectExpression, ObjectPropertyKind, PropertyKey, TSSignature, TSType,
+    Argument, Expression, ObjectExpression, PropertyKey, TSSignature, TSType,
 };
 use oxc_span::GetSpan;
 use std::collections::HashMap;
@@ -29,35 +31,12 @@ pub type Shape = HashMap<String, Decl>;
 pub struct Shapes {
     pub named: HashMap<String, Shape>,
     pub aliases: HashMap<String, String>,
+    pub bases: HashMap<String, Vec<String>>,
     enums: HashMap<String, Type>,
 }
 
 pub fn key_name(key: &PropertyKey) -> Option<String> {
     key.static_name().and_then(|name| name.as_str().map(String::from))
-}
-
-fn limit(decl: &mut Decl, name: &str, value: Option<f64>) {
-    match name {
-        "positive" | "IsPositive" => decl.refuses_zero = true,
-        "nonnegative" => decl.allows_zero = true,
-        "min" | "Min" => match value {
-            Some(value) if value >= 1.0 => {
-                decl.refuses_zero = true;
-                decl.refuses_empty = true;
-            }
-            Some(0.0) => decl.allows_zero = true,
-            _ => {}
-        },
-        "IsNotEmpty" => decl.refuses_empty = true,
-        _ => {}
-    }
-}
-
-fn number(expression: Option<&Expression>) -> Option<f64> {
-    match expression?.without_parentheses() {
-        Expression::NumericLiteral(literal) => Some(literal.value),
-        _ => None,
-    }
 }
 
 impl Shapes {
@@ -84,11 +63,11 @@ impl Shapes {
                         _ => None,
                     });
                     let shape = fields.collect();
-                    self.named.insert(id.name.to_string(), shape);
+                    self.built(&id.name, &built::of_class(class), shape);
                 }
                 AstKind::TSInterfaceDeclaration(found) => {
                     let shape = self.members(&found.body.body);
-                    self.named.insert(found.id.name.to_string(), shape);
+                    self.built(&found.id.name, &built::of_interface(found), shape);
                 }
                 AstKind::TSTypeAliasDeclaration(found) => self.alias(nodes, found),
                 AstKind::VariableDeclarator(declarator) => {
@@ -109,6 +88,8 @@ impl Shapes {
             self.named.insert(name, shape);
         } else if let Some(schema) = inferred(nodes.text(found.type_annotation.span())) {
             self.aliases.insert(name, schema);
+        } else if let Some(base) = built::referred(&found.type_annotation) {
+            self.built(&name, &[base], Shape::new());
         }
     }
 
@@ -124,6 +105,18 @@ impl Shapes {
     }
 
     fn typed(&self, annotation: Option<&TSType>) -> Decl {
+        let annotation = annotation.map(|annotation| match annotation {
+            TSType::TSUnionType(union) => {
+                let mut given = union.types.iter().filter(|each| {
+                    !matches!(each, TSType::TSNullKeyword(_) | TSType::TSUndefinedKeyword(_))
+                });
+                match (given.next(), given.next()) {
+                    (Some(only), None) => only,
+                    _ => annotation,
+                }
+            }
+            other => other,
+        });
         let kind = annotation.map(|annotation| match annotation {
             TSType::TSBooleanKeyword(_) => Type::Flag,
             TSType::TSNumberKeyword(_) => Type::Number,
@@ -141,6 +134,15 @@ impl Shapes {
 
     fn value(&mut self, name: &str, init: &Expression) {
         let init = init.get_inner_expression();
+        if let Some((base, added)) = built::chained(init) {
+            let own = added.iter().filter_map(|argument| argument.as_expression()).filter_map(|argument| {
+                match argument.without_parentheses() {
+                    Expression::ObjectExpression(object) => Some(schema_fields(object)),
+                    _ => None,
+                }
+            });
+            self.built(name, &[base], own.flatten().collect());
+        }
         if let Some(object) = object_of(init) {
             let shape = schema_fields(object);
             self.named.insert(name.to_string(), shape);
@@ -190,82 +192,4 @@ pub fn schema_shape(shapes: &Shapes, schema: &Expression) -> Option<Shape> {
 
 pub fn model_shape(shapes: &Shapes, expression: &Expression) -> Option<Shape> {
     schema_shape(shapes, exported_model(expression)?)
-}
-
-fn schema_fields(object: &ObjectExpression) -> Shape {
-    let found = object.properties.iter().filter_map(|property| match property {
-        ObjectPropertyKind::ObjectProperty(property) => {
-            Some((key_name(&property.key)?, schema_field(&property.value)))
-        }
-        ObjectPropertyKind::SpreadProperty(_) => None,
-    });
-    found.collect()
-}
-
-fn mongoose_type(name: &str) -> Type {
-    match name {
-        "Boolean" => Type::Flag,
-        "Number" => Type::Number,
-        "String" => Type::Text,
-        _ => Type::Other,
-    }
-}
-
-fn schema_field(value: &Expression) -> Decl {
-    let mut decl = Decl::default();
-    match value.without_parentheses() {
-        Expression::Identifier(name) => decl.kind = Some(mongoose_type(&name.name)),
-        Expression::ObjectExpression(object) => mongoose_field(&mut decl, object),
-        other => zod_field(&mut decl, other),
-    }
-    decl
-}
-
-fn mongoose_field(decl: &mut Decl, object: &ObjectExpression) {
-    for property in &object.properties {
-        let ObjectPropertyKind::ObjectProperty(property) = property else { continue };
-        let value = property.value.without_parentheses();
-        match key_name(&property.key).as_deref() {
-            Some("type") => {
-                if let Expression::Identifier(name) = value {
-                    decl.kind = Some(mongoose_type(&name.name));
-                }
-            }
-            Some("min") => limit(decl, "min", number(Some(value))),
-            Some("required") if matches!(value, Expression::BooleanLiteral(found) if found.value) => {
-                decl.refuses_empty = true;
-            }
-            Some("default") => {
-                decl.default = match value {
-                    Expression::BooleanLiteral(found) => Some(found.value.to_string()),
-                    Expression::NumericLiteral(found) => Some(found.value.to_string()),
-                    Expression::StringLiteral(found) => found.value.as_str().map(String::from),
-                    _ => None,
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
-fn zod_field(decl: &mut Decl, expression: &Expression) {
-    let Expression::CallExpression(call) = expression.without_parentheses() else { return };
-    let Expression::StaticMemberExpression(member) = call.callee.without_parentheses() else { return };
-    let name = member.property.name.as_str();
-    match name {
-        "boolean" => decl.kind = Some(Type::Flag),
-        "number" | "int" => decl.kind = decl.kind.or(Some(Type::Number)),
-        "string" => decl.kind = Some(Type::Text),
-        "array" | "object" | "date" | "enum" | "union" | "record" => decl.kind = Some(Type::Other),
-        _ => limit(decl, name, number(call.arguments.first().and_then(Argument::as_expression))),
-    }
-    zod_field(decl, &member.object);
-}
-
-fn decorated(decl: &mut Decl, decorators: &[Decorator]) {
-    for decorator in decorators {
-        let Expression::CallExpression(call) = &decorator.expression else { continue };
-        let Expression::Identifier(name) = &call.callee else { continue };
-        limit(decl, &name.name, number(call.arguments.first().and_then(Argument::as_expression)));
-    }
 }

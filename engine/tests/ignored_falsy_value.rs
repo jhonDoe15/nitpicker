@@ -29,6 +29,8 @@ cases!(a_shape_seen_in_applications_that_is_right_is_silent, "silent/from-applic
 
 cases!(right_and_wrong_places_of_an_express_shop_are_told_apart, "mixed/express-shop");
 cases!(right_and_wrong_places_of_a_nest_app_are_told_apart, "mixed/nest-tasks");
+cases!(shapes_found_by_review_are_told_apart, "mixed/seen-in-review");
+cases!(more_shapes_found_by_review_are_told_apart, "mixed/seen-in-review-2");
 
 fn said(group: &str, code: &str) -> String {
     let text = format!(

@@ -1,5 +1,6 @@
 mod call;
 pub mod names;
+mod table;
 mod whole;
 
 use super::known::Known;
@@ -125,8 +126,12 @@ impl<'b> Values<'_, 'b> {
             Expression::Identifier(name) => value = self.identifier(name, depth),
             Expression::StaticMemberExpression(member) => {
                 value = self.member(member, depth);
+                value.constants = self.numbers(expression);
             }
-            Expression::ComputedMemberExpression(member) => value = self.element(&member.object, depth),
+            Expression::ComputedMemberExpression(member) => {
+                value = self.element(&member.object, depth);
+                value.constants = self.numbers(expression);
+            }
             Expression::CallExpression(call) => value = self.called(call, depth),
             Expression::UnaryExpression(unary) => match unary.operator {
                 UnaryOperator::UnaryNegation | UnaryOperator::UnaryPlus => value = self.of(&unary.argument, depth + 1),
@@ -170,7 +175,7 @@ impl<'b> Values<'_, 'b> {
         };
         value.named(name.name.as_str());
         if value.constants.is_none() {
-            value.constants = self.listed(name);
+            value.constants = self.numbers_of(name);
         }
         value.whole |= self.known.is_whole(None, name.name.as_str());
         value

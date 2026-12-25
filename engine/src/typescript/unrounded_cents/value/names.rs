@@ -24,8 +24,7 @@ const PERIODS: [&str; 9] = ["hourly", "daily", "nightly", "weekly", "monthly", "
 const SMALL: [&str; 12] =
     ["kwh", "kilowatt", "token", "tokens", "call", "avg", "average", "coin", "eth", "btc", "crypto", "stock"];
 const ELSE: [&str; 7] = ["semitone", "semitones", "interval", "detune", "limit", "ceiling", "threshold"];
-const CENTS: [&str; 10] =
-    ["cents", "cent", "paise", "paisa", "kobo", "pence", "minor", "centavos", "centimes", "pesewas"];
+const CENTS: [&str; 9] = ["cents", "cent", "paise", "paisa", "kobo", "pence", "centavos", "centimes", "pesewas"];
 const COUNTS: [&str; 10] =
     ["credits", "quantity", "qty", "count", "seats", "tickets", "units", "nights", "items", "people"];
 const OWNERS: [&str; 10] =
@@ -53,6 +52,12 @@ fn any(words: &[String], known: &[&str]) -> bool {
     words.iter().any(|word| known.contains(&word.as_str()))
 }
 
+fn cents_at(words: &[String]) -> Option<usize> {
+    let unit = |word: &str| matches!(word, "unit" | "units");
+    let minor_units = words.windows(2).position(|pair| pair[0] == "minor" && unit(&pair[1]));
+    words.iter().position(|word| CENTS.contains(&word.as_str())).or(minor_units)
+}
+
 pub fn kind(name: &str) -> Kind {
     let words = words(name);
     let priced_rate = words.windows(2).any(|pair| PERIODS.contains(&pair[0].as_str()) && pair[1] == "rate");
@@ -64,7 +69,7 @@ pub fn kind(name: &str) -> Kind {
         Kind::Else
     } else if any(&words, &PERCENT) {
         Kind::Percent
-    } else if any(&words, &CENTS) {
+    } else if cents_at(&words).is_some() {
         Kind::Cents
     } else if words.last().is_some_and(|last| COUNTS.contains(&last.as_str())) {
         Kind::Count
@@ -92,12 +97,12 @@ pub fn says_cents(name: &str) -> bool {
     let for_service = words.windows(2).any(|pair| matches!(pair[0].as_str(), "for" | "to"))
         && (any(&words, &SERVICES) || words.ends_with(&["square".to_string()]));
     let other = any(&words, &SMALL) || any(&words, &ELSE) || any(&words, &PERCENT);
-    let cents = words.iter().position(|word| CENTS.contains(&word.as_str()));
+    let cents = cents_at(&words);
     let from = words.iter().position(|word| word == "from");
     let out_of_cents = from.is_some_and(|from| cents.is_some_and(|at| from < at));
     !other && !out_of_cents && (cents.is_some() || for_service)
 }
 
 pub fn is_paid(name: &str) -> bool {
-    PAID.contains(&name) || any(&words(name), &CENTS)
+    PAID.contains(&name) || cents_at(&words(name)).is_some()
 }

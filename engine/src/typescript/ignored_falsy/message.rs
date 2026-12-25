@@ -36,7 +36,12 @@ pub fn refused(value: &str, empty: Empty) -> String {
 }
 
 pub fn always(written: &str, value: &str) -> String {
-    format!("`{written}` is always `true`, so a given `false` is ignored. Write `{value} ?? true`.")
+    let start = format!("`{written}` is always `true`, so a given `false` is ignored.");
+    if written == format!("{value} || true") && !value.starts_with('!') && !value.contains(['=', '<', '>']) {
+        format!("{start} Write `{value} ?? true`.")
+    } else {
+        format!("{start} Drop the `|| true`, or test what was meant.")
+    }
 }
 
 pub fn left_out(written: &str, value: &str, empty: Empty) -> String {

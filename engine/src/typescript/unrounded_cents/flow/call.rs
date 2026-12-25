@@ -41,10 +41,13 @@ impl<'b> Flow<'_, 'b> {
         if walk.divided && way != Way::Big {
             return;
         }
+        let mut after = Walk::default();
+        self.up(&mut after, id);
         walk.add(way, span);
         if let Some(sink) = walk.sinks.last_mut() {
             sink.inner = Some(inner);
             sink.cents = self.goes_to_cents(id);
+            sink.paid = after.sinks.iter().any(|found| matches!(found.way, Way::Sent(_)));
         }
     }
 
@@ -62,17 +65,19 @@ impl<'b> Flow<'_, 'b> {
             (Some("Math"), "round") => walk.rounded = true,
             (Some("Math"), "floor" | "trunc") => self.cut(walk, id, Way::Down, call.span, inner),
             (Some("Math"), "ceil") => self.cut(walk, id, Way::Up, call.span, inner),
+            (Some("_" | "lodash"), "floor") => self.cut(walk, id, Way::Down, call.span, inner),
+            (Some("_" | "lodash"), "ceil") => self.cut(walk, id, Way::Up, call.span, inner),
             (None | Some("Number"), "parseInt") if at == 0 => self.cut(walk, id, Way::Down, call.span, inner),
             (None, "BigInt") => self.cut(walk, id, Way::Big, call.span, inner),
             (Some("JSON"), "stringify") => self.up(walk, id),
             (Some("Math") | None, _) if SAME.contains(&name) => self.up(walk, id),
             _ if words(name).iter().any(|word| word.starts_with("round")) => walk.rounded = true,
-            (None, _) => self.local(walk, call, name, at),
+            (None, _) => self.local(walk, id, call, name, at),
             _ => {}
         }
     }
 
-    fn local(&self, walk: &mut Walk, call: &'b CallExpression<'b>, name: &str, at: usize) {
+    fn local(&self, walk: &mut Walk, id: NodeId, call: &'b CallExpression<'b>, name: &str, at: usize) {
         if self.known.rounds(name) {
             walk.rounded = true;
             return;
@@ -91,6 +96,10 @@ impl<'b> Flow<'_, 'b> {
         let parameter = parameters.and_then(|parameters| parameters.items.get(at));
         let bound = parameter.and_then(|parameter| parameter.pattern.get_binding_identifier());
         if let Some(symbol) = bound.and_then(|bound| bound.symbol_id.get()) {
+            let declared = self.nodes.semantic.scoping().symbol_declaration(symbol);
+            if let Some(function) = self.nodes.function(declared) {
+                walk.entered.insert(function, id);
+            }
             self.variable(walk, symbol, None);
         }
     }

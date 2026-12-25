@@ -1,12 +1,13 @@
 pub mod uploads;
 
 use crate::typescript::ParsedFile;
+use crate::typescript::ignored_falsy::field::built;
 use crate::typescript::ignored_falsy::field::shapes::{Shape, key_name};
 use crate::typescript::ignored_falsy::field::Lazy;
 use crate::typescript::support::nodes::Nodes;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{
-    Argument, BindingPattern, Expression, FormalParameter, IdentifierReference, TSType, TSTypeName,
+    Argument, BindingPattern, Expression, FormalParameter, IdentifierReference, TSType,
 };
 use oxc_semantic::{NodeId, SymbolId};
 use oxc_span::{GetSpan, Span};
@@ -100,7 +101,8 @@ impl<'n, 'b> Origins<'n, 'b> {
     pub fn of(nodes: &'n Nodes<'b>, parsed: &ParsedFile) -> Origins<'n, 'b> {
         let text = parsed.text;
         let only_forms = text.contains(".urlencoded(") && !text.contains(".json(") && !text.contains("bodyParser.json");
-        let forms = only_forms || uploads::handles(parsed.path);
+        let takes_files = ["multer(", "req.file", "request.file"].iter().any(|sign| text.contains(sign));
+        let forms = only_forms || takes_files || uploads::handles(parsed.path);
         let server = parsed.program.directives.iter().any(|directive| directive.directive == "use server");
         Origins { nodes, forms, server, uploads: uploaded(nodes) }
     }
@@ -176,7 +178,7 @@ impl<'n, 'b> Origins<'n, 'b> {
                     "parse" | "safeParse" | "parseAsync" => {
                         let mut origin = self.of_source(fields, first?, &[], depth + 1)?;
                         if let Expression::Identifier(schema) = &member.object {
-                            origin.shape = fields.shape(&schema.name).cloned();
+                            origin.shape = fields.shape(&schema.name);
                         }
                         Some(origin)
                     }
@@ -213,11 +215,7 @@ impl<'n, 'b> Origins<'n, 'b> {
     fn annotated(&self, fields: &Lazy, parameter: &FormalParameter) -> Option<Shape> {
         match &parameter.type_annotation.as_ref()?.type_annotation {
             TSType::TSTypeLiteral(literal) => Some(fields.shapes.members(&literal.members)),
-            TSType::TSTypeReference(found) => match &found.type_name {
-                TSTypeName::IdentifierReference(name) => fields.shape(&name.name).cloned(),
-                _ => None,
-            },
-            _ => None,
+            other => fields.shape(built::referred(other)?),
         }
     }
 
@@ -237,7 +235,7 @@ impl<'n, 'b> Origins<'n, 'b> {
             return Some(Origin { sent: Sent::Address, shape });
         }
         if let Some(schema) = self.procedure_input(function, parameter) {
-            return Some(Origin { sent: Sent::Body, shape: fields.shape(schema).cloned() });
+            return Some(Origin { sent: Sent::Body, shape: fields.shape(schema) });
         }
         if self.is_resolver(function, parameter) {
             return Some(Origin { sent: Sent::Body, shape });

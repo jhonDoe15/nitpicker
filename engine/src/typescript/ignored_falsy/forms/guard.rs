@@ -12,6 +12,8 @@ use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::operator::{AssignmentOperator, BinaryOperator, LogicalOperator, UnaryOperator};
 
+const NO_FILTERS: [&str; 5] = ["orderBy", "sort", "order", "select", "include"];
+
 fn operands<'b>(test: &'b Expression<'b>, into: &mut Vec<&'b Expression<'b>>) {
     match test.without_parentheses() {
         Expression::LogicalExpression(logical) if logical.operator == LogicalOperator::And => {
@@ -102,7 +104,7 @@ fn assigned<'b, 'f>(context: &'f Context<'_, 'b>, statement: &'b Statement<'b>) 
     }
     let AssignmentTarget::StaticMemberExpression(member) = &assignment.left else { return None };
     let Expression::Identifier(record) = member.object.without_parentheses() else { return None };
-    let target = destination::of_record(context.nodes, &context.fields, record)?;
+    let target = destination::of_record(context.nodes, &context.fields, record, 0)?;
     Some(Saved { field: member.property.name.to_string(), target, value: &assignment.right })
 }
 
@@ -176,7 +178,7 @@ pub fn spread<'b>(context: &Context<'_, 'b>, rows: &mut Rows, id: NodeId, spread
     let Expression::ObjectExpression(object) = object.without_parentheses() else { return };
     let sorts = context.nodes.semantic.nodes().ancestor_kinds(id).any(|kind| {
         matches!(kind, AstKind::ObjectProperty(property)
-            if key_name(&property.key).is_some_and(|key| matches!(&*key, "orderBy" | "sort" | "order")))
+            if key_name(&property.key).is_some_and(|key| NO_FILTERS.contains(&&*key)))
     });
     if sorts {
         return;
@@ -192,7 +194,8 @@ pub fn spread<'b>(context: &Context<'_, 'b>, rows: &mut Rows, id: NodeId, spread
         let Some(field) = field else { continue };
         let Some(target) = destination::of_object(context.nodes, &context.fields, id, 0) else { continue };
         let Some(empty) = context.empty(&value, &field, target.shape, target.usage) else { continue };
-        if target.new {
+        let default = target.shape.and_then(|shape| shape.get(&field)?.default.as_deref());
+        if target.new && !default.is_some_and(|default| !is_empty_value(default, empty) && default != "0") {
             continue;
         }
         let message = if target.usage == Use::Search {

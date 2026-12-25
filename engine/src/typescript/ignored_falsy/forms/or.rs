@@ -63,7 +63,7 @@ fn place<'f>(context: &'f Context, id: NodeId) -> Place<'f> {
         AstKind::AssignmentExpression(assignment) => match &assignment.left {
             AssignmentTarget::StaticMemberExpression(member) => {
                 let target = match member.object.without_parentheses() {
-                    Expression::Identifier(record) => destination::of_record(context.nodes, &context.fields, record),
+                    Expression::Identifier(record) => destination::of_record(context.nodes, &context.fields, record, 0),
                     _ => None,
                 };
                 Place { field: Some(member.property.name.to_string()), target }
@@ -135,7 +135,7 @@ fn old_value<'b>(context: &Context<'_, 'b>, expression: &'b Expression<'b>, fiel
     let Expression::StaticMemberExpression(member) = expression.without_parentheses() else { return false };
     let Expression::Identifier(record) = member.object.without_parentheses() else { return false };
     member.property.name.as_str() == field
-        && destination::of_record(context.nodes, &context.fields, record).is_some_and(|target| !target.new)
+        && destination::of_record(context.nodes, &context.fields, record, 0).is_some_and(|target| !target.new)
 }
 
 fn report<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &Found<'_, 'b, '_>) {
@@ -155,8 +155,13 @@ fn report<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &Found<'_, 'b, 
     if empty == Empty::Text && (target.new || usage != Use::Change) {
         return;
     }
-    let other_type = matches!(last.without_parentheses(), Expression::StringLiteral(_) | Expression::NumericLiteral(_));
-    if empty == Empty::False && other_type {
+    let other_type = match last.without_parentheses() {
+        Expression::StringLiteral(_) => empty != Empty::Text,
+        Expression::NumericLiteral(_) => empty != Empty::Zero,
+        Expression::BooleanLiteral(_) => empty != Empty::False,
+        _ => false,
+    };
+    if other_type {
         return;
     }
     let tested = context.text(value.expression);

@@ -1,5 +1,5 @@
 use super::Rows;
-use crate::typescript::ignored_falsy::field::Use;
+use crate::typescript::ignored_falsy::field::{Empty, Use};
 use crate::typescript::ignored_falsy::origin::Sent;
 use crate::typescript::ignored_falsy::{Context, message};
 use oxc_ast::ast::{Expression, IfStatement, Statement};
@@ -26,12 +26,25 @@ fn refuses(context: &Context, statement: &Statement) -> bool {
             let text = context.text(&found.argument);
             !["Forbidden", "Unauthorized", "NotFound", "403", "401", "404"].iter().any(|sign| text.contains(sign))
         }
-        Some(Statement::ReturnStatement(found)) => {
-            let text = found.argument.as_ref().map(|argument| context.text(argument)).unwrap_or_default();
+        Some(Statement::ReturnStatement(_)) => {
+            let text = context.nodes.text(statement.span());
             text.contains("400") || text.contains("422") || text.contains("BadRequest")
         }
         _ => false,
     }
+}
+
+fn asks_for_it(context: &Context, value: &Expression, answer: &Statement) -> bool {
+    let top = match value.without_parentheses() {
+        Expression::StaticMemberExpression(member) => {
+            let owner = context.text(&member.object);
+            ["req.body", "request.body", "body", "input", "dto", "data", "args"].contains(&owner)
+        }
+        _ => true,
+    };
+    let text = context.nodes.text(answer.span()).to_ascii_lowercase();
+    top && ["required", "missing", "provide", "badrequest", "bad request"].iter().any(|sign| text.contains(sign))
+        && !["switched", "disabled", "confirm", "accept", "agree", "must be"].iter().any(|sign| text.contains(sign))
 }
 
 pub fn statement<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &'b IfStatement<'b>) {
@@ -50,6 +63,9 @@ pub fn statement<'b>(context: &Context<'_, 'b>, rows: &mut Rows, found: &'b IfSt
             continue;
         }
         let Some(empty) = context.empty(&value, value.name, None, Use::Refusal) else { continue };
+        if empty == Empty::False && !asks_for_it(context, value.expression, &found.consequent) {
+            continue;
+        }
         let message = message::refused(context.text(value.expression), empty);
         rows.entry(operand.span().start).or_insert(message);
     }

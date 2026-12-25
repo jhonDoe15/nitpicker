@@ -1,13 +1,15 @@
 pub mod client;
+pub mod data;
 pub mod schema;
 
 use crate::typescript::ParsedFile;
 use crate::typescript::resolve::{Modules, with_side_parsed};
 use crate::typescript::support::nodes::Nodes;
+use data::Data;
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Expression, ImportDeclarationSpecifier};
+use oxc_ast::ast::{Argument, BindingPattern, Expression, ImportDeclarationSpecifier};
 use oxc_span::GetSpan;
-use schema::Whole;
+use schema::{Whole, key_name};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -16,6 +18,7 @@ pub struct Exports {
     clients: HashMap<String, &'static str>,
     rounding: HashSet<String>,
     hundreds: HashSet<String>,
+    constants: HashMap<String, Data>,
     whole: Whole,
 }
 
@@ -26,6 +29,7 @@ pub struct Known {
     packages: client::Imported,
     rounding: HashSet<String>,
     hundreds: HashSet<String>,
+    constants: HashMap<String, Data>,
     whole: Whole,
 }
 
@@ -46,6 +50,10 @@ fn exports(nodes: &Nodes) -> Exports {
             continue;
         };
         let name = name.name.to_string();
+        let value = data::data(init);
+        if nodes.function(node.id()).is_none() && !matches!(value, Data::Other) {
+            found.constants.insert(name.clone(), value);
+        }
         match init.get_inner_expression() {
             Expression::NumericLiteral(number) if number.value == 100.0 => {
                 found.hundreds.insert(name);
@@ -73,8 +81,7 @@ impl Known {
         let packages = client::packages(nodes);
         let mut known = Known { whole: own.whole, packages, ..Known::default() };
         known.whole.add(schema::prisma(Path::new(parsed.path)));
-        for statement in &parsed.program.body {
-            let Some((source, specifiers)) = import_of(statement) else { continue };
+        for (source, specifiers) in parsed.program.body.iter().filter_map(import_of) {
             for (service, local) in
                 specifiers.iter().filter_map(|(local, _)| Some((client::service_of(source)?, local)))
             {
@@ -92,6 +99,9 @@ impl Known {
                 }
                 if found.rounding.contains(name) {
                     known.rounding.insert(local.clone());
+                }
+                if let Some(constant) = found.constants.get(name) {
+                    known.constants.insert(local.clone(), constant.clone());
                 }
                 if found.hundreds.contains(name) {
                     known.hundreds.insert(local.clone());
@@ -118,6 +128,10 @@ impl Known {
         self.rounding.contains(name)
     }
 
+    pub fn constant(&self, name: &str) -> Option<&Data> {
+        self.constants.get(name)
+    }
+
     pub fn is_hundred(&self, name: &str) -> bool {
         self.hundreds.contains(name)
     }
@@ -129,8 +143,26 @@ impl Known {
 
 type Named = Vec<(String, String)>;
 
+fn required<'b>(statement: &'b oxc_ast::ast::Statement) -> Option<(&'b str, Named)> {
+    let oxc_ast::ast::Statement::VariableDeclaration(declaration) = statement else { return None };
+    let declarator = declaration.declarations.first()?;
+    let BindingPattern::ObjectPattern(pattern) = &declarator.id else { return None };
+    let Some(Expression::CallExpression(call)) = declarator.init.as_ref() else { return None };
+    if !matches!(&call.callee, Expression::Identifier(called) if called.name == "require") {
+        return None;
+    }
+    let Some(Expression::StringLiteral(source)) = call.arguments.first().and_then(Argument::as_expression) else {
+        return None;
+    };
+    let names = pattern.properties.iter().filter_map(|property| {
+        let local = property.value.get_binding_identifier()?;
+        Some((local.name.to_string(), key_name(&property.key)?))
+    });
+    Some((source.value.as_str()?, names.collect()))
+}
+
 fn import_of<'b>(statement: &'b oxc_ast::ast::Statement) -> Option<(&'b str, Named)> {
-    let oxc_ast::ast::Statement::ImportDeclaration(import) = statement else { return None };
+    let oxc_ast::ast::Statement::ImportDeclaration(import) = statement else { return required(statement) };
     let source = import.source.value.as_str()?;
     let names = import.specifiers.iter().flatten().filter_map(|specifier| match specifier {
         ImportDeclarationSpecifier::ImportSpecifier(each) => {

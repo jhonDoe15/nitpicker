@@ -20,6 +20,12 @@ impl<'b> Values<'_, 'b> {
         let region = self.nodes.semantic.nodes().kind(region).span();
         let texts: Vec<&str> = product.factors.iter().map(|factor| self.nodes.text(factor.span())).collect();
         self.nodes.within(region).any(|(_, kind)| {
+            if let AstKind::BinaryExpression(rest) = kind
+                && rest.operator == BinaryOperator::Remainder
+                && matches!(rest.right.without_parentheses(), Expression::NumericLiteral(one) if one.value == 1.0)
+            {
+                return texts.contains(&self.nodes.text(rest.left.span()));
+            }
             let AstKind::CallExpression(call) = kind else { return false };
             let checks = callee(&call.callee).is_some_and(|(_, name)| {
                 words(name).iter().any(|word| word == "integer" || word == "whole")

@@ -77,6 +77,13 @@ impl<'b> Flow<'_, 'b> {
             }
             return;
         }
+        if let Some(entered) = walk.entered.remove(&function) {
+            self.up(walk, entered);
+            return;
+        }
+        if !walk.given.insert(function) {
+            return;
+        }
         let (name, symbol) = self.name_of(function);
         let kept = name.as_deref().is_some_and(names::says_cents);
         let calls: Vec<NodeId> = symbol
@@ -91,8 +98,10 @@ impl<'b> Flow<'_, 'b> {
             .collect();
         let mut every_caller_rounds = !calls.is_empty();
         for call in calls {
-            let mut caller = Walk { seen: walk.seen.clone(), ..Walk::default() };
+            let given = std::mem::take(&mut walk.given);
+            let mut caller = Walk { seen: walk.seen.clone(), given, ..Walk::default() };
             self.up(&mut caller, call);
+            walk.given = std::mem::take(&mut caller.given);
             every_caller_rounds &= caller.rounded && caller.sinks.is_empty();
             for mut sink in caller.sinks {
                 sink.cents |= kept;

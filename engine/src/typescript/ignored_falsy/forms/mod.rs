@@ -4,6 +4,7 @@ mod or;
 mod refused;
 
 use super::Context;
+use super::field::built::UNREAD;
 use super::field::shapes::{Decl, Shape};
 use super::field::{Empty, Use, empty, names};
 use super::origin::{Origin, Sent, path};
@@ -41,6 +42,20 @@ impl<'b> Context<'_, 'b> {
             || ["toUpperCase", "toLowerCase"].iter().any(|call| source.contains(&format!("{written}.{call}(")))
     }
 
+    fn is_a_job(&self, field: &str) -> bool {
+        let source = self.nodes.semantic.source_text().to_ascii_lowercase();
+        field == "position"
+            && ["company", "salary", "department", "employee", "jobtitle"].iter().any(|sign| source.contains(sign))
+    }
+
+    fn is_used_as_list(&self, value: &Value) -> bool {
+        let source = self.nodes.semantic.source_text();
+        let written = self.text(value.expression);
+        ["push", "map", "forEach", "filter"].iter().any(|call| {
+            source.contains(&format!(".{}.{call}(", value.name)) || source.contains(&format!("{written}.{call}("))
+        })
+    }
+
     pub fn value(&self, expression: &'b Expression<'b>) -> Option<Value<'b>> {
         let (root, steps) = path(expression)?;
         let name = steps.last().copied().unwrap_or(root.name.as_str());
@@ -59,9 +74,19 @@ impl<'b> Context<'_, 'b> {
         .cloned()
         .collect();
         let empty = empty(field, &declared, usage)?;
+        let shapes = [value.origin.shape.as_ref(), target];
+        let unread = shapes.into_iter().flatten().any(|shape| shape.contains_key(UNREAD));
+        if unread && declared.is_empty() {
+            return None;
+        }
+        if empty == Empty::Text && self.is_used_as_list(value) {
+            return None;
+        }
         if empty == Empty::Zero
             && !declared.iter().any(|decl| decl.allows_zero)
-            && (names::is_never_zero(value.name) || self.is_used_as_text(value.expression))
+            && (names::is_never_zero(value.name)
+                || self.is_used_as_text(value.expression)
+                || declared.is_empty() && self.is_a_job(field))
         {
             return None;
         }
