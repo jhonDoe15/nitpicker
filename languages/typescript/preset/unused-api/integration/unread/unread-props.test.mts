@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeFiles } from '../test-support/project.mts';
+import { analyzeFiles } from '../../test-support/project.mts';
 
 type Files = Readonly<Record<string, string>>;
 
