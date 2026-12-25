@@ -31,10 +31,17 @@ pub fn member_name(member: Node) -> Option<String> {
     }
     let property = member.node("property")?;
     if !member.flag("computed") {
-        return property.is("Identifier").then(|| property.name().map(|name| name.into_owned())).flatten();
+        return property
+            .is("Identifier")
+            .then(|| property.name().map(|name| name.into_owned()))
+            .flatten();
     }
     let text = property.is("Literal") && matches!(property.get("value"), Value::Text(..));
-    if text { property.text("value").map(|value| value.into_owned()) } else { None }
+    if text {
+        property.text("value").map(|value| value.into_owned())
+    } else {
+        None
+    }
 }
 
 /// Whether a node's value is `null`.
@@ -46,10 +53,16 @@ pub fn is_null_literal(node: Node) -> bool {
 pub fn variable_scope(node: Node) -> Option<Node> {
     let mut child = node;
     for ancestor in node.ancestors() {
-        let field = (ancestor.is("PropertyDefinition") || ancestor.is("AccessorProperty")) && ancestor.node("value") == Some(child);
+        let field = (ancestor.is("PropertyDefinition") || ancestor.is("AccessorProperty"))
+            && ancestor.node("value") == Some(child);
         let holds = matches!(
             ancestor.kind(),
-            "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression" | "StaticBlock" | "TSModuleDeclaration" | "Program"
+            "FunctionDeclaration"
+                | "FunctionExpression"
+                | "ArrowFunctionExpression"
+                | "StaticBlock"
+                | "TSModuleDeclaration"
+                | "Program"
         );
         if field || holds {
             return Some(ancestor);

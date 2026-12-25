@@ -37,12 +37,7 @@ fn on_slot_zero(context: &Context, method: Node, target: Node) -> bool {
     }
 }
 
-fn value_is_slot_zero(
-    context: &Context,
-    is_static: bool,
-    node: Node,
-    held: &BTreeSet<String>,
-) -> bool {
+fn value_is_slot_zero(context: &Context, is_static: bool, node: Node, held: &BTreeSet<String>) -> bool {
     let node = unwrap(node);
     match node.kind() {
         "this" => !is_static,
@@ -54,8 +49,7 @@ fn value_is_slot_zero(
                 )
         }
         "assignment_expression" => {
-            node.child_by_field_name("operator")
-                .is_some_and(|op| op.kind() == "=")
+            node.child_by_field_name("operator").is_some_and(|op| op.kind() == "=")
                 && node
                     .child_by_field_name("right")
                     .is_some_and(|right| value_is_slot_zero(context, is_static, right, held))
@@ -93,9 +87,7 @@ fn apply_slot_zero(context: &Context, is_static: bool, step: Node, held: &mut BT
                 return;
             }
             let key = context.text(left);
-            let plain = step
-                .child_by_field_name("operator")
-                .is_some_and(|op| op.kind() == "=");
+            let plain = step.child_by_field_name("operator").is_some_and(|op| op.kind() == "=");
             if plain
                 && step
                     .child_by_field_name("right")
@@ -142,15 +134,13 @@ fn holds_slot_zero(context: &Context, method: Node, local: Node) -> bool {
     let is_static = crate::java::helpers::has_modifier(method, "static");
     let mut start = BTreeSet::new();
     if is_static {
-        let first = method
-            .child_by_field_name("parameters")
-            .and_then(|parameters| {
-                let mut cursor = parameters.walk();
-                let found = parameters
-                    .named_children(&mut cursor)
-                    .find(|part| part.kind().ends_with("parameter"));
-                found
-            });
+        let first = method.child_by_field_name("parameters").and_then(|parameters| {
+            let mut cursor = parameters.walk();
+            let found = parameters
+                .named_children(&mut cursor)
+                .find(|part| part.kind().ends_with("parameter"));
+            found
+        });
         if let Some(name) = first.and_then(|first| first.child_by_field_name("name")) {
             start.insert(context.text(name).to_string());
         }
@@ -175,9 +165,7 @@ fn holds_slot_zero(context: &Context, method: Node, local: Node) -> bool {
             match &graph.blocks[block].exit {
                 Exit::End => {}
                 Exit::Jump(to) => next.push((*to, held.clone())),
-                Exit::Branch(_, holds, fails) => {
-                    next.extend([(*holds, held.clone()), (*fails, held.clone())])
-                }
+                Exit::Branch(_, holds, fails) => next.extend([(*holds, held.clone()), (*fails, held.clone())]),
                 Exit::Any(all) => next.extend(all.iter().map(|to| (*to, held.clone()))),
             }
             next.extend(
@@ -300,10 +288,7 @@ pub fn report<'a>(
                 }
                 continue;
             }
-            if !matches!(node.kind(), "identifier" | "field_access")
-                || not_a_value(*node)
-                || plain_target(*node)
-            {
+            if !matches!(node.kind(), "identifier" | "field_access") || not_a_value(*node) || plain_target(*node) {
                 continue;
             }
             if node.kind() == "identifier"
@@ -331,9 +316,11 @@ pub fn report<'a>(
         .unwrap_or(own)
         .to_string();
     for write in writes {
-        let read_elsewhere = readers
-            .get(&write.key)
-            .is_some_and(|readers| readers.iter().any(|reader| *reader != write.method && !entries.one_thread(*reader, write.method, &write.key)));
+        let read_elsewhere = readers.get(&write.key).is_some_and(|readers| {
+            readers
+                .iter()
+                .any(|reader| *reader != write.method && !entries.one_thread(*reader, write.method, &write.key))
+        });
         if !read_elsewhere {
             continue;
         }
@@ -375,11 +362,7 @@ pub fn report<'a>(
                     "Shared primitive variable \"{}\" in one thread may not yield the value of the most recent write from another thread",
                     write.key.1
                 );
-                (
-                    "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
-                    message,
-                    vec![write.key.1.clone()],
-                )
+                ("AT_STALE_THREAD_WRITE_OF_PRIMITIVE", message, vec![write.key.1.clone()])
             }
         } else {
             continue;
@@ -458,8 +441,5 @@ fn write_line(context: &Context, node: Node) -> usize {
     }
     let mut lines = Vec::new();
     marks(context, node, &mut lines);
-    lines
-        .last()
-        .copied()
-        .unwrap_or_else(|| context.line(statement))
+    lines.last().copied().unwrap_or_else(|| context.line(statement))
 }

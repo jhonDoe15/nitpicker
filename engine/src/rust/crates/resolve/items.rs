@@ -58,17 +58,32 @@ fn library_path(path: &[String]) -> String {
 fn declared_at(home: &Home, path: &[String]) -> Option<Standing> {
     let root = home.package.crates.get(home.root)?;
     let prefix = folded(&root.root);
-    let depth = (0..=path.len()).rev().find(|depth| root.module(&path[..*depth]).is_some())?;
+    let depth = (0..=path.len())
+        .rev()
+        .find(|depth| root.module(&path[..*depth]).is_some())?;
     let Some((name, rest)) = path[depth..].split_first() else {
-        return Some(Standing { id: format!("{prefix}{}", joined(path)), rest: Vec::new(), site: None });
+        return Some(Standing {
+            id: format!("{prefix}{}", joined(path)),
+            rest: Vec::new(),
+            site: None,
+        });
     };
     let module = root.module(&path[..depth])?;
     let file = module.file.clone();
     let mark = mark(&module.scope, name);
     let holds = |depth: &usize| root.module(&path[..*depth]).is_some_and(|module| module.file == file);
     let outermost = (0..=depth).rev().take_while(holds).last().unwrap_or(depth);
-    let site = Site { file, within: path[outermost..depth].to_vec(), owner: None, name: name.clone() };
-    Some(Standing { id: format!("{prefix}{}{mark}", joined(&path[..=depth])), rest: rest.to_vec(), site: Some(site) })
+    let site = Site {
+        file,
+        within: path[outermost..depth].to_vec(),
+        owner: None,
+        name: name.clone(),
+    };
+    Some(Standing {
+        id: format!("{prefix}{}{mark}", joined(&path[..=depth])),
+        rest: rest.to_vec(),
+        site: Some(site),
+    })
 }
 
 impl<'f> Model<'f> {
@@ -82,9 +97,11 @@ impl<'f> Model<'f> {
         let path = segments(written)?;
         match self.looked_up(node, &path, &[])? {
             Lookup::Found(Place { home: Some(home), path }) => declared_at(&home, &path),
-            Lookup::Found(Place { home: None, path }) => {
-                Some(Standing { id: library_path(&path), rest: Vec::new(), site: None })
-            }
+            Lookup::Found(Place { home: None, path }) => Some(Standing {
+                id: library_path(&path),
+                rest: Vec::new(),
+                site: None,
+            }),
             Lookup::Absent => None,
             Lookup::Unknown => self.outside_the_tree(node, &path),
         }
@@ -92,7 +109,9 @@ impl<'f> Model<'f> {
 
     pub(in crate::rust) fn scope_around(&self, node: Node<'f>, written: &str) -> Option<Node<'f>> {
         let path = segments(written)?;
-        let first = path.first().filter(|first| !["Self", "$crate"].contains(&first.as_str()))?;
+        let first = path
+            .first()
+            .filter(|first| !["Self", "$crate"].contains(&first.as_str()))?;
         let mut block = holder(node)?;
         while !module_holder(block) {
             let scope = self.lexical(block);
@@ -131,6 +150,15 @@ impl<'f> Model<'f> {
         }
         let file = normal(Path::new(&self.file.path));
         let id = format!("{}{}{PATH_SEPARATOR}{name}", folded(&file), joined(&within));
-        Some(Standing { id, rest: rest.to_vec(), site: Some(Site { file, within, owner: None, name: name.clone() }) })
+        Some(Standing {
+            id,
+            rest: rest.to_vec(),
+            site: Some(Site {
+                file,
+                within,
+                owner: None,
+                name: name.clone(),
+            }),
+        })
     }
 }

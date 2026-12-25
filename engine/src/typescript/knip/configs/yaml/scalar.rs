@@ -24,9 +24,12 @@ pub fn entry(text: &str) -> Option<Entry<'_>> {
         return Some(Entry::Scalar);
     }
     let body = text.find(" #").map_or(text, |at| &text[..at]);
-    let colon =
-        body.char_indices().find(|&(at, c)| c == ':' && matches!(body[at + 1..].chars().next(), None | Some(' ')));
-    let Some((at, _)) = colon else { return Some(Entry::Scalar) };
+    let colon = body
+        .char_indices()
+        .find(|&(at, c)| c == ':' && matches!(body[at + 1..].chars().next(), None | Some(' ')));
+    let Some((at, _)) = colon else {
+        return Some(Entry::Scalar);
+    };
     let key = body[..at].trim_end_matches(' ');
     if key.is_empty() || key.len() > 1000 || key.contains('#') || !plain_start(key) {
         return None;
@@ -65,7 +68,10 @@ fn plain_start(text: &str) -> bool {
     if matches!(first, '-' | '?' | ':') {
         return matches!(chars.next(), Some(next) if next != ' ');
     }
-    !matches!(first, ',' | '[' | ']' | '{' | '}' | '#' | '&' | '*' | '!' | '|' | '>' | '\'' | '"' | '%' | '@' | '`')
+    !matches!(
+        first,
+        ',' | '[' | ']' | '{' | '}' | '#' | '&' | '*' | '!' | '|' | '>' | '\'' | '"' | '%' | '@' | '`'
+    )
 }
 
 fn quoted(text: &str) -> Option<(String, &str)> {
@@ -114,7 +120,14 @@ pub fn flow(text: &str) -> Option<(Value, &str)> {
     let mut entries: Vec<(String, Value)> = Vec::new();
     loop {
         if let Some(after) = rest.strip_prefix(close) {
-            return Some((if close == ']' { Value::Array(items) } else { js_object(entries) }, after));
+            return Some((
+                if close == ']' {
+                    Value::Array(items)
+                } else {
+                    js_object(entries)
+                },
+                after,
+            ));
         }
         if close == '}' {
             let quoted_key = rest.starts_with('"') || rest.starts_with('\'');
@@ -123,7 +136,11 @@ pub fn flow(text: &str) -> Option<(Value, &str)> {
             if key.len() > 1000 {
                 return None;
             }
-            let after = if quoted_key { after.trim_start_matches(' ') } else { after };
+            let after = if quoted_key {
+                after.trim_start_matches(' ')
+            } else {
+                after
+            };
             let after = after.strip_prefix(':')?;
             let spaced = after.starts_with([' ', '\n']);
             if (!quoted_key && !spaced)
@@ -162,10 +179,16 @@ fn flow_node(text: &str, key: bool) -> Option<(Value, &str)> {
         _ => {
             let ends = |at: usize, c: char| match c {
                 ',' | '[' | ']' | '{' | '}' | '#' | '\n' => true,
-                ':' => matches!(text[at + 1..].chars().next(), None | Some(' ' | '\n' | ',' | '[' | ']' | '{' | '}')),
+                ':' => matches!(
+                    text[at + 1..].chars().next(),
+                    None | Some(' ' | '\n' | ',' | '[' | ']' | '{' | '}')
+                ),
                 _ => false,
             };
-            let end = text.char_indices().find(|&(at, c)| ends(at, c)).map_or(text.len(), |(at, _)| at);
+            let end = text
+                .char_indices()
+                .find(|&(at, c)| ends(at, c))
+                .map_or(text.len(), |(at, _)| at);
             let body = text[..end].trim_end_matches(' ');
             let after = &text[end..];
             if !plain_start(body) || after.starts_with(['#', '[', '{']) || (after.starts_with(':') && !key) {
@@ -199,8 +222,9 @@ pub fn resolve(text: &str) -> Option<Value> {
         return js_number(number);
     }
     let hex = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_ascii_hexdigit());
-    let octal =
-        text.strip_prefix("0o").is_some_and(|part| !part.is_empty() && part.chars().all(|c| matches!(c, '0'..='7')));
+    let octal = text
+        .strip_prefix("0o")
+        .is_some_and(|part| !part.is_empty() && part.chars().all(|c| matches!(c, '0'..='7')));
     let special = matches!(unsigned, ".inf" | ".Inf" | ".INF") || matches!(text, ".nan" | ".NaN" | ".NAN");
     let exponent = unsigned.split_once(['e', 'E']).is_some_and(|(mantissa, power)| {
         let power = power.strip_prefix(['-', '+']).unwrap_or(power);
@@ -237,7 +261,11 @@ fn js_number(number: f64) -> Option<Value> {
     }
     let value = Number::from_f64(number)?;
     let text = value.to_string();
-    let digits = text.trim_start_matches(['-', '0', '.']).chars().filter(char::is_ascii_digit).count();
+    let digits = text
+        .trim_start_matches(['-', '0', '.'])
+        .chars()
+        .filter(char::is_ascii_digit)
+        .count();
     (!text.contains('e') && number.abs() >= 1e-6 && digits <= 15).then_some(Value::Number(value))
 }
 
@@ -246,9 +274,12 @@ fn js_number(number: f64) -> Option<Value> {
 pub fn js_order(value: Value) -> Option<Value> {
     Some(match value {
         Value::Array(items) => Value::Array(items.into_iter().map(js_order).collect::<Option<_>>()?),
-        Value::Object(fields) => {
-            js_object(fields.into_iter().map(|(key, value)| Some((key, js_order(value)?))).collect::<Option<_>>()?)
-        }
+        Value::Object(fields) => js_object(
+            fields
+                .into_iter()
+                .map(|(key, value)| Some((key, js_order(value)?)))
+                .collect::<Option<_>>()?,
+        ),
         Value::Number(number) => js_number(number.as_f64()?)?,
         other => other,
     })

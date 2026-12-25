@@ -1,10 +1,10 @@
 //! What a call resolves to while the rounds run: the live summary of a method with a body, the summary another
 //! module worked out, or what all implementations of an abstract method share.
 use super::{Sum, Summaries};
-use crate::java::effects::kinds::imports::Which;
-use crate::java::effects::starts;
 use crate::java::effects::flow::program::{self, Program};
+use crate::java::effects::kinds::imports::Which;
 use crate::java::effects::kinds::targets::{Body, Function, Target};
+use crate::java::effects::starts;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -67,7 +67,9 @@ impl Summaries {
         }
         let key = program::key(owner, name, desc);
         let target = self.targets.get(program, &key, owner, name, desc);
-        let Target::Implementations(bodies, functions) = &*target else { return false };
+        let Target::Implementations(bodies, functions) = &*target else {
+            return false;
+        };
         let sum = |body: &Option<Body>| body.as_ref().map(|body| self.sum_of(body).sum()).unwrap_or_default();
         !functions.is_empty() && !common(bodies.iter().map(sum)).0.is_empty()
     }
@@ -75,7 +77,12 @@ impl Summaries {
     fn sum_of(&self, body: &Body) -> Known {
         match &body.home {
             Some(_) => Known::Fixed(self.shown(self.import(body))),
-            None => self.sums.borrow().get(&body.key).cloned().map_or_else(|| Known::Fixed(Rc::default()), Known::Live),
+            None => self
+                .sums
+                .borrow()
+                .get(&body.key)
+                .cloned()
+                .map_or_else(|| Known::Fixed(Rc::default()), Known::Live),
         }
     }
 
@@ -84,17 +91,31 @@ impl Summaries {
         if let Some(known) = self.imports.borrow().get(&body.key) {
             return known.clone();
         }
-        let sum = Rc::new(body.home.as_ref().map(|home| home.sum(self.which, &body.key)).unwrap_or_default());
+        let sum = Rc::new(
+            body.home
+                .as_ref()
+                .map(|home| home.sum(self.which, &body.key))
+                .unwrap_or_default(),
+        );
         self.imports.borrow_mut().insert(body.key.clone(), sum.clone());
         sum
     }
 
     /// What the current round reads of another module's summary: all of it once the rounds are over.
     fn shown(&self, sum: Rc<Sum>) -> Rc<Sum> {
-        let Some(depth) = self.depth.get().filter(|depth| sum.0.iter().any(|(_, path)| path.len() > *depth)) else {
+        let Some(depth) = self
+            .depth
+            .get()
+            .filter(|depth| sum.0.iter().any(|(_, path)| path.len() > *depth))
+        else {
             return sum;
         };
         self.held.set(true);
-        Rc::new(Sum(sum.0.iter().filter(|(_, path)| path.len() <= depth).cloned().collect()))
+        Rc::new(Sum(sum
+            .0
+            .iter()
+            .filter(|(_, path)| path.len() <= depth)
+            .cloned()
+            .collect()))
     }
 }

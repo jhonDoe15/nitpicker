@@ -20,7 +20,15 @@ const AROUND: [&str; 11] = [
 /// Marks that check nothing about the value.
 const NO_RULE: [&str; 4] = ["IsOptional", "Allow", "ValidateIf", "ValidateNested"];
 /// Rules that a GraphQL schema enforces already through the type of the field.
-const IN_SCHEMA: [&str; 7] = ["IsString", "IsInt", "IsNumber", "IsBoolean", "IsArray", "IsEnum", "IsDefined"];
+const IN_SCHEMA: [&str; 7] = [
+    "IsString",
+    "IsInt",
+    "IsNumber",
+    "IsBoolean",
+    "IsArray",
+    "IsEnum",
+    "IsDefined",
+];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Role {

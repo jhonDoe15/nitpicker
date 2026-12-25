@@ -16,14 +16,90 @@ pub const DECLARE: Kind = 138;
 const OTHER_KEYWORD: Kind = 83;
 
 const KEYWORDS: [&str; 84] = [
-    "abstract", "accessor", "any", "as", "asserts", "assert", "bigint", "boolean", "break", "case", "catch", "class",
-    "continue", "const", "constructor", "debugger", "declare", "default", "defer", "delete", "do", "else", "enum",
-    "export", "extends", "false", "finally", "for", "from", "function", "get", "if", "implements", "import", "in",
-    "infer", "instanceof", "interface", "intrinsic", "is", "keyof", "let", "module", "namespace", "never", "new",
-    "null", "number", "object", "package", "private", "protected", "public", "override", "out", "readonly",
-    "require", "global", "return", "satisfies", "set", "static", "string", "super", "switch", "symbol", "this",
-    "throw", "true", "try", "type", "typeof", "undefined", "unique", "unknown", "using", "var", "void", "while",
-    "with", "yield", "async", "await", "of",
+    "abstract",
+    "accessor",
+    "any",
+    "as",
+    "asserts",
+    "assert",
+    "bigint",
+    "boolean",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "continue",
+    "const",
+    "constructor",
+    "debugger",
+    "declare",
+    "default",
+    "defer",
+    "delete",
+    "do",
+    "else",
+    "enum",
+    "export",
+    "extends",
+    "false",
+    "finally",
+    "for",
+    "from",
+    "function",
+    "get",
+    "if",
+    "implements",
+    "import",
+    "in",
+    "infer",
+    "instanceof",
+    "interface",
+    "intrinsic",
+    "is",
+    "keyof",
+    "let",
+    "module",
+    "namespace",
+    "never",
+    "new",
+    "null",
+    "number",
+    "object",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "override",
+    "out",
+    "readonly",
+    "require",
+    "global",
+    "return",
+    "satisfies",
+    "set",
+    "static",
+    "string",
+    "super",
+    "switch",
+    "symbol",
+    "this",
+    "throw",
+    "true",
+    "try",
+    "type",
+    "typeof",
+    "undefined",
+    "unique",
+    "unknown",
+    "using",
+    "var",
+    "void",
+    "while",
+    "with",
+    "yield",
+    "async",
+    "await",
+    "of",
 ];
 
 struct Tables {
@@ -34,11 +110,21 @@ struct Tables {
 static TABLES: LazyLock<Tables> = LazyLock::new(|| {
     let line = |name: &str| -> Vec<(i32, i32)> {
         let text = include_str!("identifiers.tsv");
-        let ranges = text.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix('\t')).expect("listed");
+        let ranges = text
+            .lines()
+            .find_map(|line| line.strip_prefix(name)?.strip_prefix('\t'))
+            .expect("listed");
         let bound = |hex: &str| i32::from_str_radix(hex, 16).expect("hex code point");
-        ranges.split(',').filter_map(|run| run.split_once('-')).map(|(low, high)| (bound(low), bound(high))).collect()
+        ranges
+            .split(',')
+            .filter_map(|run| run.split_once('-'))
+            .map(|(low, high)| (bound(low), bound(high)))
+            .collect()
     };
-    Tables { start: line("start"), part: line("part") }
+    Tables {
+        start: line("start"),
+        part: line("part"),
+    }
 });
 
 fn listed(ranges: &[(i32, i32)], code: i32) -> bool {

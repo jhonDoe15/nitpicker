@@ -1,6 +1,6 @@
 //! Checks on the characters of a source file: MisleadingEscapedSpace and UnicodeInCode.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{parent, walk};
 use tree_sitter::Node;
 
@@ -17,7 +17,10 @@ fn string_pieces<'t>(node: Node<'t>, pieces: &mut Vec<Node<'t>>) {
 }
 
 fn plus(node: Node) -> bool {
-    node.kind() == "binary_expression" && node.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "+")
+    node.kind() == "binary_expression"
+        && node
+            .child_by_field_name("operator")
+            .is_some_and(|operator| operator.kind() == "+")
 }
 
 /// Whether the `+` chain under a node is folded into one string; the largest folded parts of a chain that is not
@@ -29,7 +32,9 @@ fn folded_tops<'t>(node: Node<'t>, tops: &mut Vec<Node<'t>>) -> bool {
     if !plus(node) {
         return false;
     }
-    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return false };
+    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+        return false;
+    };
     let sides = [(left, folded_tops(left, tops)), (right, folded_tops(right, tops))];
     if sides.iter().all(|(_, folded)| *folded) {
         return true;
@@ -42,7 +47,9 @@ fn folded_tops<'t>(node: Node<'t>, tops: &mut Vec<Node<'t>>) -> bool {
 fn misleading(literal: &str) -> bool {
     let block = literal.starts_with("\"\"\"");
     let quotes = if block { 3 } else { 1 };
-    let Some(inner) = literal.get(quotes..literal.len().saturating_sub(quotes)) else { return false };
+    let Some(inner) = literal.get(quotes..literal.len().saturating_sub(quotes)) else {
+        return false;
+    };
     let chars: Vec<char> = inner.chars().collect();
     let mut seen = false;
     let mut at = 0;
@@ -86,7 +93,10 @@ pub fn misleading_escaped_space(context: &Context, node: Node) {
             for top in tops {
                 let mut pieces = Vec::new();
                 string_pieces(top, &mut pieces);
-                let values: Option<Vec<String>> = pieces.iter().map(|piece| crate::java::types::expr::literal_text(context.file, *piece)).collect();
+                let values: Option<Vec<String>> = pieces
+                    .iter()
+                    .map(|piece| crate::java::types::expr::literal_text(context.file, *piece))
+                    .collect();
                 let spaced = values.is_some_and(|parts| parts.concat().contains(' '));
                 if spaced && pieces.iter().any(|piece| misleading(context.text(*piece))) {
                     context.report_fixed("MisleadingEscapedSpace", top, top.start_byte(), message, &[]);
@@ -118,7 +128,11 @@ fn escaped(unit: u16) -> String {
 
 pub fn unicode_in_code(context: &Context, root: Node) {
     let text = &context.file.text;
-    if text.is_ascii() && !text.bytes().any(|byte| byte < 0x20 && !matches!(byte, b'\n' | b'\r' | b'\t') || byte == 0x7f) {
+    if text.is_ascii()
+        && !text
+            .bytes()
+            .any(|byte| byte < 0x20 && !matches!(byte, b'\n' | b'\r' | b'\t') || byte == 0x7f)
+    {
         return;
     }
     let mut starts = Vec::new();
@@ -130,7 +144,9 @@ pub fn unicode_in_code(context: &Context, root: Node) {
             starts.push(offset);
         }
     }
-    let violations: Vec<usize> = (0..units.len()).filter(|at| !is_acceptable(units[*at], *at + 1 == units.len())).collect();
+    let violations: Vec<usize> = (0..units.len())
+        .filter(|at| !is_acceptable(units[*at], *at + 1 == units.len()))
+        .collect();
     if violations.is_empty() {
         return;
     }
@@ -140,7 +156,9 @@ pub fn unicode_in_code(context: &Context, root: Node) {
         let range = |node: Node| (unit_at(node.start_byte()), unit_at(node.end_byte()));
         match node.kind() {
             "string_literal" | "character_literal" | "line_comment" | "block_comment" => regions.push(range(node)),
-            kind if super::DECLARATIONS.contains(&kind) && context.suppressed("UnicodeInCode", node) => regions.push(range(node)),
+            kind if super::DECLARATIONS.contains(&kind) && context.suppressed("UnicodeInCode", node) => {
+                regions.push(range(node))
+            }
             _ => {}
         }
     });
@@ -164,7 +182,9 @@ pub fn unicode_in_code(context: &Context, root: Node) {
             continue;
         }
         let shown: String = units[from..to].iter().map(|unit| escaped(*unit)).collect();
-        let message = format!("Avoid using non-ASCII Unicode character ({shown}) outside of comments and literals, as they can be confusing.");
+        let message = format!(
+            "Avoid using non-ASCII Unicode character ({shown}) outside of comments and literals, as they can be confusing."
+        );
         context.report_always("UnicodeInCode", starts[from], &message);
     }
 }

@@ -13,7 +13,10 @@ static LISTS: AtomicUsize = AtomicUsize::new(0);
 type Row = Vec<serde_json::Value>;
 
 const OPTIONS: [(&str, &str); 5] = [
-    ("jest/expect-expect", r#"[{"assertFunctionNames":["expect","assert","expectTypeOf","assertType"]}]"#),
+    (
+        "jest/expect-expect",
+        r#"[{"assertFunctionNames":["expect","assert","expectTypeOf","assertType"]}]"#,
+    ),
     ("jest/no-conditional-expect", "[]"),
     ("jest/no-conditional-in-test", "[]"),
     ("jest/no-identical-title", "[]"),
@@ -25,16 +28,35 @@ fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
     rows
 }
 
-const TEST_RULES: [&str; 4] = ["jest/no-commented-out-tests", "jest/no-disabled-tests", "jest/no-focused-tests", "jest/no-mocks-import"];
+const TEST_RULES: [&str; 4] = [
+    "jest/no-commented-out-tests",
+    "jest/no-disabled-tests",
+    "jest/no-focused-tests",
+    "jest/no-mocks-import",
+];
 
-const BLOCK_RULES: [&str; 4] = ["jest/no-standalone-expect", "jest/valid-describe-callback", "jest/valid-expect-in-promise", "jest/valid-title"];
+const BLOCK_RULES: [&str; 4] = [
+    "jest/no-standalone-expect",
+    "jest/valid-describe-callback",
+    "jest/valid-expect-in-promise",
+    "jest/valid-title",
+];
 
 fn engine_rows(fixtures: &Path, rules: &[&str], settings: &[String]) -> Vec<Row> {
-    let mut names: Vec<String> =
-        std::fs::read_dir(fixtures).expect("fixtures").map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned()).collect();
+    let mut names: Vec<String> = std::fs::read_dir(fixtures)
+        .expect("fixtures")
+        .map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned())
+        .collect();
     names.sort();
-    let lines: Vec<String> = names.iter().map(|name| format!("{}\t{name}\t{}", fixtures.join(name).display(), settings.join("\t"))).collect();
-    let list = std::env::temp_dir().join(format!("nitpicker-engine-jest-{}-{}.tsv", std::process::id(), LISTS.fetch_add(1, Ordering::Relaxed)));
+    let lines: Vec<String> = names
+        .iter()
+        .map(|name| format!("{}\t{name}\t{}", fixtures.join(name).display(), settings.join("\t")))
+        .collect();
+    let list = std::env::temp_dir().join(format!(
+        "nitpicker-engine-jest-{}-{}.tsv",
+        std::process::id(),
+        LISTS.fetch_add(1, Ordering::Relaxed)
+    ));
     std::fs::write(&list, lines.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["typescript-lint", "--rules", &rules.join(","), "--files"])
@@ -49,13 +71,18 @@ fn engine_rows(fixtures: &Path, rules: &[&str], settings: &[String]) -> Vec<Row>
 #[test]
 fn jest_rules_report_what_the_plugin_reports() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let settings: Vec<String> = OPTIONS.iter().map(|(rule, given)| format!("{rule}.options={given}")).collect();
+    let settings: Vec<String> = OPTIONS
+        .iter()
+        .map(|(rule, given)| format!("{rule}.options={given}"))
+        .collect();
     let rules: Vec<&str> = OPTIONS.iter().map(|(rule, _)| *rule).collect();
     let found = engine_rows(&root.join("fixtures").join("typescript-jest"), &rules, &settings);
     let text = std::fs::read_to_string(root.join("expected").join("typescript-jest.json")).expect("expected");
     let expected: Vec<Row> = serde_json::from_str(&text).expect("json");
-    let reporting: std::collections::BTreeSet<String> =
-        expected.iter().filter_map(|row| row[1].as_str().map(str::to_owned)).collect();
+    let reporting: std::collections::BTreeSet<String> = expected
+        .iter()
+        .filter_map(|row| row[1].as_str().map(str::to_owned))
+        .collect();
     assert_eq!(sorted(found), sorted(expected));
     assert_eq!(reporting.len(), OPTIONS.len(), "every rule reports in the fixtures");
 }
@@ -101,7 +128,10 @@ fn expected_rows(fixtures: &str) -> Vec<Row> {
 #[test]
 fn node_test_and_mocha_report_what_jest_reports_on_global_tests() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let sets: [(&str, &[&str]); 2] = [("typescript-jest-tests", &TEST_RULES[..3]), ("typescript-jest-blocks", &BLOCK_RULES)];
+    let sets: [(&str, &[&str]); 2] = [
+        ("typescript-jest-tests", &TEST_RULES[..3]),
+        ("typescript-jest-blocks", &BLOCK_RULES),
+    ];
     for namespace in ["node-test", "mocha"] {
         for (fixtures, rules) in sets {
             let renamed = |rule: &str| rule.replacen("jest", namespace, 1);
@@ -128,8 +158,16 @@ fn node_test_and_mocha_report_what_jest_reports_on_global_tests() {
 #[test]
 fn each_runner_resolves_imports_from_its_own_package() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let rules = ["jest/no-focused-tests", "node-test/no-focused-tests", "mocha/no-focused-tests"];
+    let rules = [
+        "jest/no-focused-tests",
+        "node-test/no-focused-tests",
+        "mocha/no-focused-tests",
+    ];
     let settings: Vec<String> = rules.iter().map(|rule| format!("{rule}.options=[]")).collect();
-    let found = engine_rows(&root.join("fixtures").join("typescript-runner-imports"), &rules, &settings);
+    let found = engine_rows(
+        &root.join("fixtures").join("typescript-runner-imports"),
+        &rules,
+        &settings,
+    );
     assert_eq!(sorted(found), sorted(expected_rows("typescript-runner-imports")));
 }

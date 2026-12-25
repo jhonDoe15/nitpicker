@@ -43,7 +43,15 @@ const ACCESSES: &[&str] = &[
     "copy_from_nonoverlapping",
 ];
 
-const MOVES: &[&str] = &["add", "sub", "offset", "wrapping_add", "wrapping_sub", "wrapping_offset", "cast"];
+const MOVES: &[&str] = &[
+    "add",
+    "sub",
+    "offset",
+    "wrapping_add",
+    "wrapping_sub",
+    "wrapping_offset",
+    "cast",
+];
 
 const TAKERS: &[&str] = &[
     "from_raw_parts",
@@ -77,10 +85,18 @@ impl FileRule for DanglingRawPointer {
         let view = View::of(file);
         let bindings = view.bindings();
         for pointer in bindings.all() {
-            let Some(owner) = owner_of(&view, &bindings, pointer) else { continue };
-            let Some(body) = bindings.body(pointer.holder) else { continue };
-            let Some(spoiled) = spoiled(&view, &bindings, pointer, owner, body.node) else { continue };
-            let Some(used) = used_after(&view, &bindings, pointer, &spoiled, body.node) else { continue };
+            let Some(owner) = owner_of(&view, &bindings, pointer) else {
+                continue;
+            };
+            let Some(body) = bindings.body(pointer.holder) else {
+                continue;
+            };
+            let Some(spoiled) = spoiled(&view, &bindings, pointer, owner, body.node) else {
+                continue;
+            };
+            let Some(used) = used_after(&view, &bindings, pointer, &spoiled, body.node) else {
+                continue;
+            };
             let line = view.place(&view.file.text, view.nodes[spoiled.at as usize].start).0;
             let message = format!(
                 "`{}` points into `{}`, and `{}` on line {line} frees or may move that buffer, so this use reads freed \
@@ -104,7 +120,9 @@ fn owner_of<'b>(view: &View, bindings: &'b Bindings, pointer: &Binding) -> Optio
         return None;
     }
     let owner = bindings.resolve(receiver(view, value)?)?;
-    let Hint::Written(written) = &owner.hint else { return None };
+    let Hint::Written(written) = &owner.hint else {
+        return None;
+    };
     (OWNERS.contains(&base(written)) && !reserved(view, bindings, owner, value)).then_some(owner)
 }
 
@@ -121,39 +139,56 @@ fn behind(view: &View, value: u32) -> Option<u32> {
 }
 
 fn reserved(view: &View, bindings: &Bindings, owner: &Binding, taken: u32) -> bool {
-    let made = view.field(owner.holder, "value").is_some_and(|value| view.text(value).contains("with_capacity"));
+    let made = view
+        .field(owner.holder, "value")
+        .is_some_and(|value| view.text(value).contains("with_capacity"));
     let before = view.nodes[taken as usize].start;
-    made || view.all().take_while(|node| view.nodes[*node as usize].start < before).any(|node| {
-        view.kind(node) == "call_expression"
-            && callee(view, node).is_some_and(|name| name.starts_with("reserve"))
-            && receiver(view, node).and_then(|on| bindings.resolve(on)).is_some_and(|on| on.node == owner.node)
-    })
+    made || view
+        .all()
+        .take_while(|node| view.nodes[*node as usize].start < before)
+        .any(|node| {
+            view.kind(node) == "call_expression"
+                && callee(view, node).is_some_and(|name| name.starts_with("reserve"))
+                && receiver(view, node)
+                    .and_then(|on| bindings.resolve(on))
+                    .is_some_and(|on| on.node == owner.node)
+        })
 }
 
 fn spoiled(view: &View, bindings: &Bindings, pointer: &Binding, owner: &Binding, body: u32) -> Option<Spoiled> {
     let taken = view.nodes[pointer.holder as usize].end;
     let held = matches!(&owner.hint, Hint::Written(written) if !written.starts_with('&'));
-    view.below(body).filter(|node| view.nodes[*node as usize].start >= taken).find_map(|node| {
-        if bindings.body(node).is_none_or(|around| around.node != body) {
-            return None;
-        }
-        if view.kind(node) == "assignment_expression" {
-            let left = view.field(node, "left")?;
-            let reassigned = held && bindings.resolve(left).is_some_and(|read| read.node == owner.node);
-            return reassigned.then(|| Spoiled { at: node, how: format!("{} = ..", owner.name) });
-        }
-        if view.kind(node) != "call_expression" {
-            return None;
-        }
-        let name = callee(view, node)?;
-        let ends = owner.live.as_ref().is_some_and(|live| live.by == End::Dropped(node));
-        if ends && held {
-            return Some(Spoiled { at: node, how: format!("drop({})", owner.name) });
-        }
-        let on = bindings.resolve(receiver(view, node)?)?;
-        (on.node == owner.node && GROWS.contains(&name))
-            .then(|| Spoiled { at: node, how: format!("{}.{name}(..)", owner.name) })
-    })
+    view.below(body)
+        .filter(|node| view.nodes[*node as usize].start >= taken)
+        .find_map(|node| {
+            if bindings.body(node).is_none_or(|around| around.node != body) {
+                return None;
+            }
+            if view.kind(node) == "assignment_expression" {
+                let left = view.field(node, "left")?;
+                let reassigned = held && bindings.resolve(left).is_some_and(|read| read.node == owner.node);
+                return reassigned.then(|| Spoiled {
+                    at: node,
+                    how: format!("{} = ..", owner.name),
+                });
+            }
+            if view.kind(node) != "call_expression" {
+                return None;
+            }
+            let name = callee(view, node)?;
+            let ends = owner.live.as_ref().is_some_and(|live| live.by == End::Dropped(node));
+            if ends && held {
+                return Some(Spoiled {
+                    at: node,
+                    how: format!("drop({})", owner.name),
+                });
+            }
+            let on = bindings.resolve(receiver(view, node)?)?;
+            (on.node == owner.node && GROWS.contains(&name)).then(|| Spoiled {
+                at: node,
+                how: format!("{}.{name}(..)", owner.name),
+            })
+        })
 }
 
 fn used_after(view: &View, bindings: &Bindings, pointer: &Binding, spoiled: &Spoiled, body: u32) -> Option<u32> {
@@ -203,9 +238,12 @@ fn accesses(view: &View, node: u32) -> bool {
 }
 
 fn foreign(view: &View, name: &str) -> bool {
-    view.all().filter(|node| view.kind(*node) == "foreign_mod_item").any(|block| {
-        view.below(block).any(|item| view.field(item, "name").is_some_and(|found| view.text(found) == name))
-    })
+    view.all()
+        .filter(|node| view.kind(*node) == "foreign_mod_item")
+        .any(|block| {
+            view.below(block)
+                .any(|item| view.field(item, "name").is_some_and(|found| view.text(found) == name))
+        })
 }
 
 fn on_one_path(view: &View, change: u32, used: u32, body: u32) -> bool {
@@ -222,7 +260,9 @@ fn on_one_path(view: &View, change: u32, used: u32, body: u32) -> bool {
         if view.kind(outer) == "block" {
             let leaves = view.children(outer).iter().any(|statement| {
                 let text = view.text(*statement);
-                ["return", "break", "continue", "panic!"].iter().any(|word| text.starts_with(word))
+                ["return", "break", "continue", "panic!"]
+                    .iter()
+                    .any(|word| text.starts_with(word))
             });
             if leaves {
                 return false;

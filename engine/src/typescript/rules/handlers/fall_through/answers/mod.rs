@@ -58,7 +58,10 @@ fn is_value_name(node: Node) -> bool {
 fn parameter_place<'s>(file: &File<'_, '_, 's>, identifier: Node<'s>) -> Option<(Node<'s>, usize)> {
     let function = file.parameter_of(identifier)?;
     let name = identifier.name()?;
-    let place = function.nodes("params").iter().position(|param| is_identifier(Some(*param), &name))?;
+    let place = function
+        .nodes("params")
+        .iter()
+        .position(|param| is_identifier(Some(*param), &name))?;
     Some((function, place))
 }
 
@@ -82,7 +85,9 @@ fn is_answering<'s>(file: &File<'_, '_, 's>, identifier: Node<'s>) -> bool {
 
 /// Whether a call answers in the wide sense that keeps later work silent: any status, a download, `resolve(..)`.
 pub fn is_any_answer<'s>(file: &File<'_, '_, 's>, call: Node<'s>) -> bool {
-    let Some(callee) = call.node("callee").filter(|_| call.is("CallExpression")) else { return false };
+    let Some(callee) = call.node("callee").filter(|_| call.is("CallExpression")) else {
+        return false;
+    };
     if callee.is("Identifier") {
         return continuation::owner(file, callee).is_some() || settles(file, callee).is_some();
     }
@@ -91,11 +96,22 @@ pub fn is_any_answer<'s>(file: &File<'_, '_, 's>, call: Node<'s>) -> bool {
 
 /// Whether a `try` block does nothing before its answer: its `catch` only runs when the answer itself failed.
 pub fn tries_to_answer<'s>(file: &File<'_, '_, 's>, block: Node<'s>) -> bool {
-    let given = |statement: &Node<'s>| statement.node("expression").filter(|_| statement.is("ExpressionStatement"));
-    let answers =
-        |statement: &Node<'s>| given(statement).and_then(call_of).is_some_and(|call| is_any_answer(file, call));
+    let given = |statement: &Node<'s>| {
+        statement
+            .node("expression")
+            .filter(|_| statement.is("ExpressionStatement"))
+    };
+    let answers = |statement: &Node<'s>| {
+        given(statement)
+            .and_then(call_of)
+            .is_some_and(|call| is_any_answer(file, call))
+    };
     let prepares = |statement: &Node<'s>| given(statement).is_some_and(|given| response::prepares(file, given));
-    block.nodes("body").iter().find(|statement| answers(statement) || !prepares(statement)).is_some_and(answers)
+    block
+        .nodes("body")
+        .iter()
+        .find(|statement| answers(statement) || !prepares(statement))
+        .is_some_and(answers)
 }
 
 /// Whether the name is a context that carries the response: `ctx` where the file uses `ctx.response`.
@@ -107,8 +123,9 @@ fn carries_response(file: &File, identifier: Node) -> bool {
 /// Whether an argument passes on what can answer: the response itself, or a function that answers with it.
 pub fn hands_on<'s>(file: &File<'_, '_, 's>, argument: Node<'s>) -> bool {
     std::iter::once(argument).chain(argument.subtree()).any(|node| {
-        let is_object =
-            node.parent().is_some_and(|parent| parent.is("MemberExpression") && parent.node("object") == Some(node));
+        let is_object = node
+            .parent()
+            .is_some_and(|parent| parent.is("MemberExpression") && parent.node("object") == Some(node));
         (is_answering(file, node) && !is_object) || is_any_answer(file, node)
     })
 }
@@ -129,7 +146,11 @@ pub fn answer_of<'s>(file: &File<'_, '_, 's>, expression: Node<'s>) -> Option<An
     }
     let callee = call.node("callee").filter(|callee| callee.is("Identifier"))?;
     let name = callee.name()?.into_owned();
-    let given = call.nodes("arguments").first().copied().filter(|given| given.is("Identifier"));
+    let given = call
+        .nodes("arguments")
+        .first()
+        .copied()
+        .filter(|given| given.is("Identifier"));
     let error = given.and_then(|given| given.name()).map(|name| name.into_owned());
     if settles(file, callee) == Some(1) {
         return Some(Answer {
@@ -141,5 +162,11 @@ pub fn answer_of<'s>(file: &File<'_, '_, 's>, expression: Node<'s>) -> Option<An
         });
     }
     let weight = continuation::weight(file, call, callee)?;
-    Some(Answer { text: format!("{name}()"), name, channel: Channel::Continuation, weight, error })
+    Some(Answer {
+        text: format!("{name}()"),
+        name,
+        channel: Channel::Continuation,
+        weight,
+        error,
+    })
 }

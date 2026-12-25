@@ -43,7 +43,11 @@ impl Header {
 
     pub fn annotated(&self, desc: &str) -> bool {
         let Some(class) = self.class() else { return false };
-        class.visible_annotations.iter().chain(&class.invisible_annotations).any(|annotation| &*annotation.desc == desc)
+        class
+            .visible_annotations
+            .iter()
+            .chain(&class.invisible_annotations)
+            .any(|annotation| &*annotation.desc == desc)
     }
 
     /// `ClassIndex.parents`: the superclass, then the interfaces.
@@ -111,7 +115,9 @@ impl ClassIndex {
     /// `addProject`: a later class of the same name replaces the earlier one.
     pub fn add_project(&mut self, loaded: Arc<Loaded>) {
         let name = loaded.class.name.clone();
-        self.headers.get_mut().insert(name.to_string(), Header::Project(loaded.clone()));
+        self.headers
+            .get_mut()
+            .insert(name.to_string(), Header::Project(loaded.clone()));
         self.project.insert(name, loaded);
     }
 
@@ -247,7 +253,11 @@ impl ClassIndex {
                 }
             }
         }
-        let missing = wanted.order.iter().filter(|parent| matches!(self.header(parent), Header::Missing)).count();
+        let missing = wanted
+            .order
+            .iter()
+            .filter(|parent| matches!(self.header(parent), Header::Missing))
+            .count();
         (missing, wanted.order.len())
     }
 
@@ -258,7 +268,11 @@ impl ClassIndex {
     /// The position of the method a project class declares with this name and descriptor.
     pub fn declared(&self, owner: &str, name: &str, desc: &str) -> Option<(Arc<Loaded>, usize)> {
         let loaded = self.project.get(owner)?;
-        let at = loaded.class.methods.iter().position(|method| &*method.name == name && &*method.desc == desc)?;
+        let at = loaded
+            .class
+            .methods
+            .iter()
+            .position(|method| &*method.name == name && &*method.desc == desc)?;
         Some((loaded.clone(), at))
     }
 }

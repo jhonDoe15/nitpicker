@@ -47,7 +47,12 @@ impl Collector<'_> {
                 let name = id.name.as_str();
                 self.add_import(specifier, Some(DEFAULT), Some(name), None, How::Plain, site);
                 if let Some(target) = self.target(specifier) {
-                    let local = Local { imported: STAR.to_string(), target, namespace: true, dynamic: true };
+                    let local = Local {
+                        imported: STAR.to_string(),
+                        target,
+                        namespace: true,
+                        dynamic: true,
+                    };
                     self.locals.insert(name.to_string(), local);
                 }
             }
@@ -89,19 +94,37 @@ impl Collector<'_> {
     /// `const [a, { b }] = await Promise.all([import('./a'), import('./b')])`.
     fn imported_together(&mut self, bindings: &ArrayPattern, imports: &ArrayExpression) {
         for (index, element) in imports.elements.iter().enumerate() {
-            let Some(Expression::ImportExpression(import)) = element.as_expression() else { continue };
-            let Some(specifier) = string_value(&import.source) else { continue };
+            let Some(Expression::ImportExpression(import)) = element.as_expression() else {
+                continue;
+            };
+            let Some(specifier) = string_value(&import.source) else {
+                continue;
+            };
             self.handled_imports.insert(import.span.start);
             let site = Site::new(import.source.span().start, false, Phase::Walk);
             match bindings.elements.get(index).and_then(Option::as_ref) {
                 Some(BindingPattern::ObjectPattern(pattern)) => {
                     for property in &pattern.properties {
                         let site = Site::new(property.key.span().start, false, Phase::Walk);
-                        self.add_import(&specifier, member_name(property).as_deref(), None, None, How::Plain, site);
+                        self.add_import(
+                            &specifier,
+                            member_name(property).as_deref(),
+                            None,
+                            None,
+                            How::Plain,
+                            site,
+                        );
                     }
                 }
                 Some(BindingPattern::BindingIdentifier(id)) => {
-                    self.add_import(&specifier, Some(DEFAULT), Some(id.name.as_str()), None, How::Plain, site);
+                    self.add_import(
+                        &specifier,
+                        Some(DEFAULT),
+                        Some(id.name.as_str()),
+                        None,
+                        How::Plain,
+                        site,
+                    );
                 }
                 _ => self.add_import(&specifier, None, None, None, How::Plain, site),
             }
@@ -146,7 +169,10 @@ impl Collector<'_> {
         let name = value.name.to_string();
         let Some(local) = self.locals.get(&name) else { return };
         let (target, namespace) = (local.target.clone(), local.namespace);
-        self.aliases.entry(alias.to_string()).or_default().push((name.clone(), target));
+        self.aliases
+            .entry(alias.to_string())
+            .or_default()
+            .push((name.clone(), target));
         if namespace {
             self.add_ref(&name, name.clone());
         }
@@ -159,10 +185,19 @@ impl Collector<'_> {
             && let Some(found) = self.locals.get(&name)
         {
             let (namespace, dynamic) = (found.namespace, found.dynamic);
-            let first = if namespace { name.clone() } else { found.imported.clone() };
-            let prefix = std::iter::once(first).chain(parts.iter().cloned()).collect::<Vec<_>>().join(".");
+            let first = if namespace {
+                name.clone()
+            } else {
+                found.imported.clone()
+            };
+            let prefix = std::iter::once(first)
+                .chain(parts.iter().cloned())
+                .collect::<Vec<_>>()
+                .join(".");
             for property in &pattern.properties {
-                let Some(key) = identifier_key(&property.key) else { continue };
+                let Some(key) = identifier_key(&property.key) else {
+                    continue;
+                };
                 match dynamic {
                     true if parts.is_empty() => self.add_used(&name, &key),
                     true => {}
@@ -174,16 +209,25 @@ impl Collector<'_> {
             }
         }
         for property in &pattern.properties {
-            let BindingPattern::AssignmentPattern(assigned) = &property.value else { continue };
-            let Expression::Identifier(default) = &assigned.right else { continue };
+            let BindingPattern::AssignmentPattern(assigned) = &property.value else {
+                continue;
+            };
+            let Expression::Identifier(default) = &assigned.right else {
+                continue;
+            };
             let name = default.name.to_string();
-            let Some(target) = self.locals.get(&name).map(|local| local.target.clone()) else { continue };
+            let Some(target) = self.locals.get(&name).map(|local| local.target.clone()) else {
+                continue;
+            };
             match self.is_namespace(&name) {
                 true => self.add_opaque(&name),
                 false => self.add_ref(&name, name.clone()),
             }
             if let BindingPattern::BindingIdentifier(left) = &assigned.left {
-                self.aliases.entry(left.name.to_string()).or_default().push((name, target));
+                self.aliases
+                    .entry(left.name.to_string())
+                    .or_default()
+                    .push((name, target));
             }
         }
     }
@@ -191,13 +235,19 @@ impl Collector<'_> {
 
 /// `require('./x')` with exactly one argument: the module and where its name is written.
 pub(super) fn required(expression: &Expression) -> Option<(String, u32)> {
-    let Expression::CallExpression(call) = expression else { return None };
+    let Expression::CallExpression(call) = expression else {
+        return None;
+    };
     required_by(call)
 }
 
 pub(super) fn required_by(call: &CallExpression) -> Option<(String, u32)> {
-    let Expression::Identifier(callee) = &call.callee else { return None };
-    let [argument] = call.arguments.as_slice() else { return None };
+    let Expression::Identifier(callee) = &call.callee else {
+        return None;
+    };
+    let [argument] = call.arguments.as_slice() else {
+        return None;
+    };
     if callee.name != "require" {
         return None;
     }
@@ -207,8 +257,12 @@ pub(super) fn required_by(call: &CallExpression) -> Option<(String, u32)> {
 
 /// The list in `Promise.all([...])`.
 fn promise_all<'b, 'a>(value: &'b Expression<'a>) -> Option<&'b ArrayExpression<'a>> {
-    let Expression::CallExpression(call) = value else { return None };
-    let Expression::StaticMemberExpression(member) = &call.callee else { return None };
+    let Expression::CallExpression(call) = value else {
+        return None;
+    };
+    let Expression::StaticMemberExpression(member) = &call.callee else {
+        return None;
+    };
     let is_promise = matches!(&member.object, Expression::Identifier(object) if object.name == "Promise");
     match call.arguments.first() {
         Some(Argument::ArrayExpression(list)) if is_promise && member.property.name == "all" => Some(list),

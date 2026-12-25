@@ -90,7 +90,11 @@ class Bank {
 #[test]
 fn names_outside_java_sources_and_published_types_stay_open() {
     let strings = "class Names { String field = \"balance\"; }";
-    let files = [("Account.java", ACCOUNT), ("Names.java", strings), ("View.kt", "account.name = 1")];
+    let files = [
+        ("Account.java", ACCOUNT),
+        ("Names.java", strings),
+        ("View.kt", "account.name = 1"),
+    ];
     let found = java(&files, &["--other=View.kt", "--published=Account.java"]);
     assert_eq!(found.field("Account", "name")["open"], json!("visible"));
     assert_eq!(found.field("Account", "shown")["open"], json!("visible"));
@@ -120,8 +124,11 @@ class Outer {
     }
 }";
     let found = java(&[("Account.java", ACCOUNT), ("Outer.java", near)], &[]);
-    let lines: Vec<u64> =
-        found.writes("Account", "balance").iter().map(|write| write["line"].as_u64().expect("line")).collect();
+    let lines: Vec<u64> = found
+        .writes("Account", "balance")
+        .iter()
+        .map(|write| write["line"].as_u64().expect("line"))
+        .collect();
     assert_eq!(lines, [7]);
 }
 

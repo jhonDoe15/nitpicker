@@ -16,7 +16,8 @@ fn messages(source: &str) -> Vec<String> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     report["findings"]
         .as_array()
@@ -36,6 +37,9 @@ fn field_with_class_type_variable_prints_its_type_arguments() {
         found.iter().all(|m| !m.contains("List<java.lang.Object>")),
         "bound printed instead of the variable: {found:?}"
     );
-    let casts: Vec<_> = found.iter().filter(|m| m.contains("from java.util.List<T> to")).collect();
+    let casts: Vec<_> = found
+        .iter()
+        .filter(|m| m.contains("from java.util.List<T> to"))
+        .collect();
     assert_eq!(casts.len(), 2, "field and parameter both print List<T>: {found:?}");
 }

@@ -15,8 +15,19 @@ use starts::{drops_missing, is_hole_write, is_presence_test, makes_holes, starts
 use std::collections::HashSet;
 
 /// Methods whose result has a hole, or an element that can be missing, where the list has one.
-const KEEPERS: [&str; 11] =
-    ["concat", "filter", "map", "reverse", "slice", "sort", "splice", "toReversed", "toSorted", "toSpliced", "with"];
+const KEEPERS: [&str; 11] = [
+    "concat",
+    "filter",
+    "map",
+    "reverse",
+    "slice",
+    "sort",
+    "splice",
+    "toReversed",
+    "toSorted",
+    "toSpliced",
+    "with",
+];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Question {
@@ -88,11 +99,13 @@ impl<'a> Search<'a> {
 
     /// Whether one of these values makes the answer yes for a list when it becomes an element or is spread into it.
     fn is_any_put(&mut self, question: Question, values: Vec<Node<'a>>) -> bool {
-        values.into_iter().any(|value| match value.node("argument").filter(|_| value.is("SpreadElement")) {
-            Some(spread) => self.is(question, spread),
-            None if question == Question::Inner => self.is(Question::Elements, value),
-            None => self.is_given(value),
-        })
+        values.into_iter().any(
+            |value| match value.node("argument").filter(|_| value.is("SpreadElement")) {
+                Some(spread) => self.is(question, spread),
+                None if question == Question::Inner => self.is(Question::Elements, value),
+                None => self.is_given(value),
+            },
+        )
     }
 
     /// Whether a value makes the answer yes when it is joined to a list, which takes its elements if it is a list.
@@ -114,14 +127,18 @@ impl<'a> Search<'a> {
 
     fn is_in_name(&mut self, question: Question, name: Node<'a>) -> bool {
         let facts = self.facts;
-        let Some(symbol) = variable_of(facts.scopes, name) else { return false };
+        let Some(symbol) = variable_of(facts.scopes, name) else {
+            return false;
+        };
         let definitions = facts.scopes.defs(symbol);
         let Some(first) = definitions.first() else { return false };
         if !self.enters(question, format!("name {}", first.name.start())) {
             return false;
         }
         let references = facts.scopes.references(symbol);
-        definitions.iter().any(|definition| self.is_in_start(question, definition.name, definition.node))
+        definitions
+            .iter()
+            .any(|definition| self.is_in_start(question, definition.name, definition.node))
             || self.any(question, written_values(facts, symbol))
             || references.iter().any(|reference| {
                 (reference.write && question == Question::Missing && takes_element(reference.identifier))
@@ -137,9 +154,13 @@ impl<'a> Search<'a> {
             Question::Holes | Question::Inner => None,
         };
         let is_in_element = of_list.is_some_and(|question| self.is_in_element(question, name, declared));
-        let whole = declared.node("init").filter(|_| is_missing || declared.node("id") == Some(name));
-        let default =
-            name.parent().filter(|parent| parent.is("AssignmentPattern")).and_then(|parent| parent.node("right"));
+        let whole = declared
+            .node("init")
+            .filter(|_| is_missing || declared.node("id") == Some(name));
+        let default = name
+            .parent()
+            .filter(|parent| parent.is("AssignmentPattern"))
+            .and_then(|parent| parent.node("right"));
         is_in_element
             || (is_missing && (takes_element(name) || starts_empty(declared)))
             || self.any(question, whole.into_iter().chain(default))
@@ -183,7 +204,9 @@ impl<'a> Search<'a> {
     }
 
     fn is_in_call(&mut self, question: Question, call: Node<'a>) -> bool {
-        let Some(callee) = call.node("callee") else { return false };
+        let Some(callee) = call.node("callee") else {
+            return false;
+        };
         let functions = if callee.is("Identifier") {
             declared_function(self.facts, callee).into_iter().collect()
         } else {
@@ -195,7 +218,9 @@ impl<'a> Search<'a> {
                 None => question == Question::Missing && callee.is("Identifier"),
             };
         }
-        functions.into_iter().any(|function| self.is_in_result(question, function))
+        functions
+            .into_iter()
+            .any(|function| self.is_in_result(question, function))
     }
 
     fn is_in_result(&mut self, question: Question, function: Node<'a>) -> bool {
@@ -203,7 +228,9 @@ impl<'a> Search<'a> {
     }
 
     fn is_kept(&mut self, question: Question, call: Node<'a>, member: Node<'a>) -> bool {
-        let (Some(object), Some(method)) = (member.node("object"), member_name(member)) else { return false };
+        let (Some(object), Some(method)) = (member.node("object"), member_name(member)) else {
+            return false;
+        };
         let arguments = call.nodes("arguments");
         let of_global = object.is("Identifier") && is_global(self.facts.scopes, object);
         if question == Question::Holes {
@@ -242,7 +269,11 @@ impl<'a> Search<'a> {
     }
 
     fn enters_callback(&mut self, question: Question, use_as: &str, callback: Node<'a>) -> Vec<Node<'a>> {
-        let function = if is_function(callback) { Some(callback) } else { declared_function(self.facts, callback) };
+        let function = if is_function(callback) {
+            Some(callback)
+        } else {
+            declared_function(self.facts, callback)
+        };
         let entered = function.filter(|function| self.enters(question, format!("{use_as} {}", function.start())));
         entered.map(returns_of).unwrap_or_default()
     }
@@ -255,12 +286,19 @@ impl<'a> Search<'a> {
 
     /// Whether the callback of `flatMap` or `reduce` gives a list that makes the answer yes.
     fn is_joined_by(&mut self, question: Question, callback: Node<'a>) -> bool {
-        self.enters_callback(question, "join", callback).into_iter().any(|value| self.is_joined(question, value))
+        self.enters_callback(question, "join", callback)
+            .into_iter()
+            .any(|value| self.is_joined(question, value))
     }
 }
 
 fn search<'a>(facts: Facts<'a>, question: Question, node: Node<'a>) -> bool {
-    Search { facts, seen: HashSet::new(), is_trusting: false }.is(question, node)
+    Search {
+        facts,
+        seen: HashSet::new(),
+        is_trusting: false,
+    }
+    .is(question, node)
 }
 
 /// Whether the type of a value hides that it can be missing: an element read, an assertion, a declaration that promises

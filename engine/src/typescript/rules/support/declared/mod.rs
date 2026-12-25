@@ -1,7 +1,7 @@
 //! `analysis/imported/source-modules.mts`: the declaration a name stands for, followed through imports and
 //! re-exports into other files of the project.
-pub mod arrays;
 mod answers;
+pub mod arrays;
 pub mod closed;
 mod exports;
 mod members;
@@ -70,16 +70,25 @@ enum Hop {
 
 fn module_name(node: Option<Node>) -> Option<String> {
     let node = node?;
-    if node.is("Literal") { node.text("value").map(|text| text.into_owned()) } else { name_of(Some(node)) }
+    if node.is("Literal") {
+        node.text("value").map(|text| text.into_owned())
+    } else {
+        name_of(Some(node))
+    }
 }
 
 fn import_source(definition: &Def) -> Option<String> {
-    let declaration = definition.node.parent().filter(|parent| parent.is("ImportDeclaration"))?;
+    let declaration = definition
+        .node
+        .parent()
+        .filter(|parent| parent.is("ImportDeclaration"))?;
     module_name(declaration.node("source"))
 }
 
 fn side_of(name: Node) -> Side {
-    let typed = name.parent().is_some_and(|parent| parent.is("TSTypeReference") || parent.is("TSInterfaceHeritage"));
+    let typed = name
+        .parent()
+        .is_some_and(|parent| parent.is("TSTypeReference") || parent.is("TSInterfaceHeritage"));
     if typed { Side::Type } else { Side::Value }
 }
 
@@ -88,7 +97,9 @@ fn definition_on<'d, 's>(found: &'d [Def<'s>], side: Side) -> Option<&'d Def<'s>
     if let [definition] = found {
         return Some(definition);
     }
-    let mut wanted = found.iter().filter(|definition| (definition.kind == DefKind::Type) == (side == Side::Type));
+    let mut wanted = found
+        .iter()
+        .filter(|definition| (definition.kind == DefKind::Type) == (side == Side::Type));
     wanted.next().filter(|_| wanted.next().is_none())
 }
 
@@ -98,7 +109,11 @@ fn import_of(definition: &Def, side: Side) -> Option<Import> {
         "ImportSpecifier" => module_name(definition.node.node("imported"))?,
         _ => return None,
     };
-    Some(Import { specifier: import_source(definition)?, name, side })
+    Some(Import {
+        specifier: import_source(definition)?,
+        name,
+        side,
+    })
 }
 
 /// `namespaceImport`: the import that `all.name` stands for after `import * as all`.
@@ -111,7 +126,11 @@ fn namespace_import(module: Module, node: Node) -> Option<Import> {
     let found = defs(module.scopes, Some(owner).filter(|owner| owner.is("Identifier"))?);
     let [definition] = found.as_slice() else { return None };
     let all = Some(definition).filter(|definition| definition.node.is("ImportNamespaceSpecifier"))?;
-    Some(Import { specifier: import_source(all)?, name: name_of(Some(name).filter(|name| name.is("Identifier")))?, side: side_of(node) })
+    Some(Import {
+        specifier: import_source(all)?,
+        name: name_of(Some(name).filter(|name| name.is("Identifier")))?,
+        side: side_of(node),
+    })
 }
 
 /// The import a name or a member of a namespace stands for in this file.
@@ -133,10 +152,18 @@ pub fn imported_from(module: Module, node: Node) -> Option<(PathBuf, String)> {
 /// The constants that a file declares with `export const`, each with its value.
 pub fn exported_constants(file: &Path, read: &mut dyn FnMut(Module, String, Node)) {
     read_module(file, |module, view| {
-        let exported = view.program().nodes("body").into_iter().filter(|statement| statement.is("ExportNamedDeclaration"));
-        let lists = exported.filter_map(|statement| statement.node("declaration")).filter(|list| list.text("kind").as_deref() == Some("const"));
+        let exported = view
+            .program()
+            .nodes("body")
+            .into_iter()
+            .filter(|statement| statement.is("ExportNamedDeclaration"));
+        let lists = exported
+            .filter_map(|statement| statement.node("declaration"))
+            .filter(|list| list.text("kind").as_deref() == Some("const"));
         for declarator in lists.flat_map(|list| list.nodes("declarations")) {
-            let name = declarator.node("id").filter(|id| id.is("Identifier") && id.node("typeAnnotation").is_none());
+            let name = declarator
+                .node("id")
+                .filter(|id| id.is("Identifier") && id.node("typeAnnotation").is_none());
             if let Some((name, value)) = name.and_then(|id| name_of(Some(id))).zip(declarator.node("init")) {
                 read(module, name, value);
             }
@@ -163,7 +190,14 @@ fn settled(module: Module, (found, side): (&[Def], Side), read: Reader) -> Optio
 
 fn local(module: Module, (name, side): (&str, Side), read: Reader) -> Option<Hop> {
     let symbol = module.scopes.variable_by_name(name, u32::MAX);
-    settled(module, (&symbol.map(|symbol| module.scopes.defs(symbol)).unwrap_or_default(), side), read)
+    settled(
+        module,
+        (
+            &symbol.map(|symbol| module.scopes.defs(symbol)).unwrap_or_default(),
+            side,
+        ),
+        read,
+    )
 }
 
 fn exported(module: Module, view: &View, (name, side): (&str, Side), read: Reader) -> Option<Hop> {
@@ -180,7 +214,13 @@ fn exported(module: Module, view: &View, (name, side): (&str, Side), read: Reade
         return local(module, (name, side), read);
     }
     let value = default_export(view);
-    let named = value.and_then(|value| if value.is("Identifier") { name_of(Some(value)) } else { name_of(value.node("id")) });
+    let named = value.and_then(|value| {
+        if value.is("Identifier") {
+            name_of(Some(value))
+        } else {
+            name_of(value.node("id"))
+        }
+    });
     if let Some(name) = named {
         return local(module, (&name, side), read);
     }
@@ -190,12 +230,24 @@ fn exported(module: Module, view: &View, (name, side): (&str, Side), read: Reade
 
 /// Reads an imported file, or notes that it cannot be read.
 fn read_module<T>(file: &Path, read: impl FnOnce(Module, &View) -> T) -> Option<T> {
-    let text = std::fs::read(file).map(|bytes| crate::engine::encoding::typescript_lossy(&bytes)).ok()?;
+    let text = std::fs::read(file)
+        .map(|bytes| crate::engine::encoding::typescript_lossy(&bytes))
+        .ok()?;
     let answer = with_side_parsed(&file.to_string_lossy(), &text, |parsed| {
-        let semantic = SemanticBuilder::new().with_build_nodes(true).build(parsed.program).semantic;
+        let semantic = SemanticBuilder::new()
+            .with_build_nodes(true)
+            .build(parsed.program)
+            .semantic;
         let view = View::of(parsed.program, parsed.halves);
         let scopes = Scopes::of(&semantic, &view);
-        read(Module { scopes: &scopes, path: file, imported: true }, &view)
+        read(
+            Module {
+                scopes: &scopes,
+                path: file,
+                imported: true,
+            },
+            &view,
+        )
     });
     if answer.is_none() {
         note_unread(file);
@@ -211,7 +263,11 @@ fn followed(hop: Hop, from: &mut PathBuf, read: Reader) -> Option<Hop> {
             let file = modules.followed(&specifier, from);
             if file.is_none() {
                 let library = modules.names_library(&specifier, from);
-                read(if library { Declared::Library(&specifier) } else { Declared::Unknown });
+                read(if library {
+                    Declared::Library(&specifier)
+                } else {
+                    Declared::Unknown
+                });
                 return None;
             }
             (file, name, side)
@@ -249,7 +305,9 @@ pub fn declaration_of(module: Module, node: Node, read: Reader) {
 /// `valueAt`: reads the type a name is stated with or the value it is set to, with the file that holds it.
 pub fn value_at(module: Module, node: Node, read: &mut dyn FnMut(Module, Node)) {
     declaration_of(module, node, &mut |declared| {
-        let (Declared::Here(place, _) | Declared::Default(place, _)) = declared else { return };
+        let (Declared::Here(place, _) | Declared::Default(place, _)) = declared else {
+            return;
+        };
         if let Some(value) = declared.value() {
             read(place, value);
         }
@@ -258,14 +316,18 @@ pub fn value_at(module: Module, node: Node, read: &mut dyn FnMut(Module, Node)) 
 
 /// `annotationOf`: the type written behind a name or a pattern.
 pub fn annotation_of(name: Node) -> Option<Node> {
-    name.node("typeAnnotation").and_then(|stated| stated.node("typeAnnotation"))
+    name.node("typeAnnotation")
+        .and_then(|stated| stated.node("typeAnnotation"))
 }
 
 /// `constantValue`: what a `const` name is set to.
 pub fn constant_value<'s>(definition: &Def<'s>) -> Option<Node<'s>> {
     let constant = definition.node.parent().and_then(|list| list.text("kind")).as_deref() == Some("const");
     let named = definition.node.node("id").is_some_and(|id| id.is("Identifier"));
-    definition.node.node("init").filter(|_| definition.kind == DefKind::Variable && constant && named)
+    definition
+        .node
+        .node("init")
+        .filter(|_| definition.kind == DefKind::Variable && constant && named)
 }
 
 impl<'c, 'a, 's> Declared<'_, 'c, 'a, 's> {

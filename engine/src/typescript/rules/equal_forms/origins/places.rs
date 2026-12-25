@@ -5,14 +5,19 @@ use oxc_semantic::SymbolId;
 /// The right side of an assignment that hands it on, which `+=` and the like do not.
 pub fn assigned_value(assignment: Node) -> Option<Node> {
     let operator = assignment.text("operator")?;
-    assignment.node("right").filter(|_| matches!(operator.as_ref(), "=" | "??=" | "||=" | "&&="))
+    assignment
+        .node("right")
+        .filter(|_| matches!(operator.as_ref(), "=" | "??=" | "||=" | "&&="))
 }
 
 /// The values given to a name by `name = value`.
 pub fn written_values<'a>(facts: Facts<'a>, symbol: SymbolId) -> Vec<Node<'a>> {
     let references = facts.scopes.references(symbol);
     let assigned = references.iter().filter_map(|reference| {
-        let assignment = reference.identifier.parent().filter(|parent| parent.is("AssignmentExpression"))?;
+        let assignment = reference
+            .identifier
+            .parent()
+            .filter(|parent| parent.is("AssignmentExpression"))?;
         assigned_value(assignment).filter(|_| assignment.node("left") == Some(reference.identifier))
     });
     assigned.collect()
@@ -20,10 +25,15 @@ pub fn written_values<'a>(facts: Facts<'a>, symbol: SymbolId) -> Vec<Node<'a>> {
 
 /// The values the file gives a name, at its declaration and later, or the expression itself when it is no name.
 pub fn values_of<'a>(facts: Facts<'a>, node: Node<'a>) -> Vec<Node<'a>> {
-    let Some(symbol) = variable_of(facts.scopes, node).filter(|_| node.is("Identifier")) else { return vec![node] };
+    let Some(symbol) = variable_of(facts.scopes, node).filter(|_| node.is("Identifier")) else {
+        return vec![node];
+    };
     let definitions = facts.scopes.defs(symbol);
     let started = definitions.iter().filter_map(|definition| {
-        definition.node.node("init").filter(|_| definition.node.node("id") == Some(definition.name))
+        definition
+            .node
+            .node("init")
+            .filter(|_| definition.node.node("id") == Some(definition.name))
     });
     started.chain(written_values(facts, symbol)).collect()
 }
@@ -41,7 +51,8 @@ pub fn field_values<'a>(near: Node<'a>, name: &str) -> Vec<Node<'a>> {
         }
         "AssignmentExpression" => {
             let left = node.node("left").filter(|left| left.is("MemberExpression"));
-            node.node("right").filter(|_| is_named(left.and_then(|left| left.node("property")), name))
+            node.node("right")
+                .filter(|_| is_named(left.and_then(|left| left.node("property")), name))
         }
         _ => None,
     };
@@ -50,8 +61,13 @@ pub fn field_values<'a>(near: Node<'a>, name: &str) -> Vec<Node<'a>> {
 
 /// The field a name takes out of an object: `cells` in `const { cells } = this` and in `const { cells: shown } = this`.
 pub fn field_taken(name: Node) -> Option<String> {
-    let bound = name.parent().filter(|parent| parent.is("AssignmentPattern")).unwrap_or(name);
-    let property = bound.parent().filter(|parent| parent.is("Property") && !parent.flag("computed"))?;
+    let bound = name
+        .parent()
+        .filter(|parent| parent.is("AssignmentPattern"))
+        .unwrap_or(name);
+    let property = bound
+        .parent()
+        .filter(|parent| parent.is("Property") && !parent.flag("computed"))?;
     property.parent().filter(|pattern| pattern.is("ObjectPattern"))?;
     property.node("key")?.name().map(|key| key.into_owned())
 }
@@ -59,15 +75,25 @@ pub fn field_taken(name: Node) -> Option<String> {
 /// The functions `this.name(...)` can call: those the file declares under this name in a class or an object.
 pub fn method_functions<'a>(callee: Node<'a>) -> Vec<Node<'a>> {
     let own = callee.is("MemberExpression") && callee.node("object").is_some_and(|object| object.is("ThisExpression"));
-    let Some(name) = member_name(callee).filter(|_| own) else { return Vec::new() };
-    let methods = callee.view.nodes().filter(|node| node.is("MethodDefinition") && is_named(node.node("key"), &name));
+    let Some(name) = member_name(callee).filter(|_| own) else {
+        return Vec::new();
+    };
+    let methods = callee
+        .view
+        .nodes()
+        .filter(|node| node.is("MethodDefinition") && is_named(node.node("key"), &name));
     let methods = methods.filter_map(|method| method.node("value"));
-    methods.chain(field_values(callee, &name)).filter(|value| is_function(*value)).collect()
+    methods
+        .chain(field_values(callee, &name))
+        .filter(|value| is_function(*value))
+        .collect()
 }
 
 /// The values a function returns.
 pub fn returns_of(function: Node) -> Vec<Node> {
-    let Some(body) = function.node("body") else { return Vec::new() };
+    let Some(body) = function.node("body") else {
+        return Vec::new();
+    };
     if !body.is("BlockStatement") {
         return vec![body];
     }
@@ -95,7 +121,10 @@ pub fn list_of_parameter(name: Node) -> Option<Node> {
     let callback = name.parent().filter(|parent| is_function(*parent))?;
     let method = callback.parent().and_then(called_member).and_then(member_name);
     let place = usize::from(matches!(method.as_deref(), Some("reduce" | "reduceRight")));
-    callback.nodes("params").get(place).filter(|parameter| **parameter == name)?;
+    callback
+        .nodes("params")
+        .get(place)
+        .filter(|parameter| **parameter == name)?;
     list_of_callback(callback)
 }
 
@@ -113,7 +142,9 @@ pub fn put_by<'a>(method: &str, arguments: Vec<Node<'a>>) -> Vec<Node<'a>> {
 
 /// The values put into a list in place: by `list.push(value)` and the like, and by `list[at] = value`.
 pub fn added(list: Node) -> Vec<Node> {
-    let member = list.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(list));
+    let member = list
+        .parent()
+        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(list));
     let Some((member, user)) = member.and_then(|member| member.parent().map(|user| (member, user))) else {
         return Vec::new();
     };
@@ -121,5 +152,7 @@ pub fn added(list: Node) -> Vec<Node> {
         return user.node("right").into_iter().collect();
     }
     let method = member_name(member).filter(|_| called_member(user) == Some(member));
-    method.map(|method| put_by(&method, user.nodes("arguments"))).unwrap_or_default()
+    method
+        .map(|method| put_by(&method, user.nodes("arguments")))
+        .unwrap_or_default()
 }

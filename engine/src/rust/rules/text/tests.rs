@@ -292,5 +292,8 @@ fn shadowed(text: &str, n: usize) {
 
 #[test]
 fn offsets_that_can_fall_inside_a_character_stay_reported() {
-    assert_eq!(lines(&UncheckedByteSlice, "src/a.rs", UNSOUND), [4, 9, 13, 17, 22, 26, 32, 36]);
+    assert_eq!(
+        lines(&UncheckedByteSlice, "src/a.rs", UNSOUND),
+        [4, 9, 13, 17, 22, 26, 32, 36]
+    );
 }

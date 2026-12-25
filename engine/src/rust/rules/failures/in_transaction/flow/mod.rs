@@ -59,6 +59,10 @@ impl Flow {
 
     fn then(mut self, next: Flow) -> Flow {
         self.unless.extend(next.unless);
-        Flow { unless: self.unless, tells: self.tells || next.tells, ..next }
+        Flow {
+            unless: self.unless,
+            tells: self.tells || next.tells,
+            ..next
+        }
     }
 }

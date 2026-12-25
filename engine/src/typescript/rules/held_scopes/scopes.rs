@@ -3,10 +3,10 @@
 //! the call that ends it in the same body (`startTransaction()` ... `commitTransaction()`).
 use super::estree_calls::{call_view, calls_within, is_function, runs_with_caller};
 use super::owners::{Opener, is_owned};
+use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
-use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};
 use regex::Regex;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -44,7 +44,10 @@ pub struct Held<'a, 'v> {
 
 impl<'a, 'v> Held<'a, 'v> {
     pub fn of(scopes: &'v Scopes<'a, 'v>) -> Held<'a, 'v> {
-        Held { scopes, bodies: HashMap::new() }
+        Held {
+            scopes,
+            bodies: HashMap::new(),
+        }
     }
 }
 
@@ -89,9 +92,16 @@ impl ScopeKind {
 pub fn callee_method(call: Node) -> Option<String> {
     let callee = call.node("callee")?;
     if callee.is("MemberExpression") {
-        return if callee.flag("computed") { None } else { callee.node("property")?.name().map(|name| name.into_owned()) };
+        return if callee.flag("computed") {
+            None
+        } else {
+            callee.node("property")?.name().map(|name| name.into_owned())
+        };
     }
-    callee.is("Identifier").then(|| callee.name().map(|name| name.into_owned())).flatten()
+    callee
+        .is("Identifier")
+        .then(|| callee.name().map(|name| name.into_owned()))
+        .flatten()
 }
 
 fn has(list: &[&str], name: Option<&str>) -> bool {
@@ -99,10 +109,14 @@ fn has(list: &[&str], name: Option<&str>) -> bool {
 }
 
 fn statement_text(kind: ScopeKind, call: Node) -> String {
-    let Some(view) = call_view(call) else { return String::new() };
+    let Some(view) = call_view(call) else {
+        return String::new();
+    };
     let sql = kind == ScopeKind::Transaction && has(&SQL_METHODS, view.method.as_deref());
     match view.args.first() {
-        Some(crate::typescript::rules::effects::views::Argument::Literal(crate::typescript::rules::effects::views::Literal::Text(text))) if sql => text.clone(),
+        Some(crate::typescript::rules::effects::views::Argument::Literal(
+            crate::typescript::rules::effects::views::Literal::Text(text),
+        )) if sql => text.clone(),
         _ => String::new(),
     }
 }
@@ -112,7 +126,9 @@ fn marker_role(types: Option<&mut Types>, scopes: &Scopes, kind: ScopeKind, call
         return None;
     }
     let method = callee_method(call);
-    let candidate = has(kind.ends(), method.as_deref()) || has(kind.begins(), method.as_deref()) || (kind == ScopeKind::Transaction && has(&SQL_METHODS, method.as_deref()));
+    let candidate = has(kind.ends(), method.as_deref())
+        || has(kind.begins(), method.as_deref())
+        || (kind == ScopeKind::Transaction && has(&SQL_METHODS, method.as_deref()));
     if !candidate {
         return None;
     }
@@ -122,11 +138,25 @@ fn marker_role(types: Option<&mut Types>, scopes: &Scopes, kind: ScopeKind, call
         return Some(Role::Ends);
     }
     let begins = has(kind.begins(), view.method.as_deref()) || is_js_match(&BEGIN_TEXT, &text);
-    (begins && is_owned(types, scopes, kind, &Opener { call, view: &view, callbacks: false })).then_some(Role::Begins)
+    (begins
+        && is_owned(
+            types,
+            scopes,
+            kind,
+            &Opener {
+                call,
+                view: &view,
+                callbacks: false,
+            },
+        ))
+    .then_some(Role::Begins)
 }
 
 fn is_branch(node: Node) -> bool {
-    matches!(node.kind(), "IfStatement" | "CatchClause" | "SwitchCase" | "ConditionalExpression")
+    matches!(
+        node.kind(),
+        "IfStatement" | "CatchClause" | "SwitchCase" | "ConditionalExpression"
+    )
 }
 
 fn in_test(branch: Node, node: Node) -> bool {
@@ -134,7 +164,9 @@ fn in_test(branch: Node, node: Node) -> bool {
 }
 
 fn branch_of<'v>(node: Node<'v>, body: Node<'v>) -> Option<Node<'v>> {
-    node.ancestors().filter(|ancestor| body.contains(*ancestor)).find(|ancestor| is_branch(*ancestor) && !in_test(*ancestor, node))
+    node.ancestors()
+        .filter(|ancestor| body.contains(*ancestor))
+        .find(|ancestor| is_branch(*ancestor) && !in_test(*ancestor, node))
 }
 
 pub fn closes(marker: &Marker, node: Node) -> bool {
@@ -157,7 +189,10 @@ fn construct_of(branch: Node) -> Option<Node> {
         return branch.parent();
     }
     let mut current = branch;
-    while let Some(parent) = current.parent().filter(|parent| parent.is("IfStatement") && parent.node("alternate") == Some(current)) {
+    while let Some(parent) = current
+        .parent()
+        .filter(|parent| parent.is("IfStatement") && parent.node("alternate") == Some(current))
+    {
         current = parent;
     }
     Some(current)
@@ -167,7 +202,15 @@ fn alternatives(construct: Node) -> Vec<Option<Node>> {
     if construct.is("SwitchStatement") {
         let cases = construct.nodes("cases");
         let has_default = cases.iter().any(|case| case.node("test").is_none());
-        return if has_default { cases.into_iter().filter(|case| !case.nodes("consequent").is_empty()).map(Some).collect() } else { vec![None] };
+        return if has_default {
+            cases
+                .into_iter()
+                .filter(|case| !case.nodes("consequent").is_empty())
+                .map(Some)
+                .collect()
+        } else {
+            vec![None]
+        };
     }
     if !construct.is("IfStatement") {
         return vec![construct.node("consequent"), construct.node("alternate")];
@@ -189,15 +232,29 @@ fn alternatives(construct: Node) -> Vec<Option<Node>> {
 
 fn ends_alternative(markers: &[Marker], part: Option<Node>) -> bool {
     let Some(part) = part else { return false };
-    exits(part) || markers.iter().any(|marker| marker.role == Role::Ends && part.contains(marker.call))
+    exits(part)
+        || markers
+            .iter()
+            .any(|marker| marker.role == Role::Ends && part.contains(marker.call))
 }
 
 fn ends_after(markers: &[Marker], marker: &Marker, node: Node) -> bool {
-    let Some(construct) = marker.branch.and_then(construct_of) else { return false };
-    !construct.is("CatchClause") && construct.end() <= node.start() && alternatives(construct).into_iter().all(|part| ends_alternative(markers, part))
+    let Some(construct) = marker.branch.and_then(construct_of) else {
+        return false;
+    };
+    !construct.is("CatchClause")
+        && construct.end() <= node.start()
+        && alternatives(construct)
+            .into_iter()
+            .all(|part| ends_alternative(markers, part))
 }
 
-pub fn body_index<'v>(mut types: Option<&mut Types>, held: &mut Held<'_, 'v>, kind: ScopeKind, body: Node<'v>) -> Rc<BodyIndex<'v>> {
+pub fn body_index<'v>(
+    mut types: Option<&mut Types>,
+    held: &mut Held<'_, 'v>,
+    kind: ScopeKind,
+    body: Node<'v>,
+) -> Rc<BodyIndex<'v>> {
     let key = (body.start(), body.end(), kind == ScopeKind::Lock);
     if let Some(known) = held.bodies.get(&key) {
         return Rc::clone(known);
@@ -206,7 +263,11 @@ pub fn body_index<'v>(mut types: Option<&mut Types>, held: &mut Held<'_, 'v>, ki
     let mut markers = Vec::new();
     for call in &calls {
         if let Some(role) = marker_role(types.as_deref_mut(), held.scopes, kind, *call) {
-            markers.push(Marker { call: *call, role, branch: branch_of(*call, body) });
+            markers.push(Marker {
+                call: *call,
+                role,
+                branch: branch_of(*call, body),
+            });
         }
     }
     let index = Rc::new(BodyIndex { calls, markers });
@@ -214,7 +275,13 @@ pub fn body_index<'v>(mut types: Option<&mut Types>, held: &mut Held<'_, 'v>, ki
     index
 }
 
-fn range_scope<'v>(types: Option<&mut Types>, held: &mut Held<'_, 'v>, kind: ScopeKind, body: Node<'v>, node: Node) -> Option<HeldScope<'v>> {
+fn range_scope<'v>(
+    types: Option<&mut Types>,
+    held: &mut Held<'_, 'v>,
+    kind: ScopeKind,
+    body: Node<'v>,
+    node: Node,
+) -> Option<HeldScope<'v>> {
     let index = body_index(types, held, kind, body);
     let markers = &index.markers;
     let last = markers
@@ -226,27 +293,61 @@ fn range_scope<'v>(types: Option<&mut Types>, held: &mut Held<'_, 'v>, kind: Sco
         return None;
     }
     let begin = last.call;
-    let end = markers.iter().find(|marker| marker.role == Role::Ends && marker.call.start() >= begin.end() && closes(marker, begin)).map(|marker| marker.call);
-    let calls = index.calls.iter().copied().filter(|call| call.start() >= begin.end() && end.is_none_or(|end| call.end() <= end.start())).collect();
+    let end = markers
+        .iter()
+        .find(|marker| marker.role == Role::Ends && marker.call.start() >= begin.end() && closes(marker, begin))
+        .map(|marker| marker.call);
+    let calls = index
+        .calls
+        .iter()
+        .copied()
+        .filter(|call| call.start() >= begin.end() && end.is_none_or(|end| call.end() <= end.start()))
+        .collect();
     let param = call_view(begin).and_then(|view| view.root);
-    Some(HeldScope { opener: begin, param, calls, root: body })
+    Some(HeldScope {
+        opener: begin,
+        param,
+        calls,
+        root: body,
+    })
 }
 
 fn is_callback_opener(types: Option<&mut Types>, scopes: &Scopes, kind: ScopeKind, function: Node) -> bool {
-    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
     if !(call.nodes("arguments").contains(&function) && has(kind.callbacks(), callee_method(call).as_deref())) {
         return false;
     }
     let Some(view) = call_view(call) else { return false };
-    is_owned(types, scopes, kind, &Opener { call, view: &view, callbacks: true })
+    is_owned(
+        types,
+        scopes,
+        kind,
+        &Opener {
+            call,
+            view: &view,
+            callbacks: true,
+        },
+    )
 }
 
-fn callback_scope<'v>(mut types: Option<&mut Types>, scopes: &Scopes, kind: ScopeKind, node: Node<'v>) -> Option<HeldScope<'v>> {
+fn callback_scope<'v>(
+    mut types: Option<&mut Types>,
+    scopes: &Scopes,
+    kind: ScopeKind,
+    node: Node<'v>,
+) -> Option<HeldScope<'v>> {
     for function in node.ancestors().filter(|ancestor| is_function(*ancestor)) {
         if is_callback_opener(types.as_deref_mut(), scopes, kind, function) {
             let body = function.node("body")?;
             let param = function.nodes("params").first().copied();
-            return Some(HeldScope { opener: function.parent()?, param, calls: calls_within(body), root: body });
+            return Some(HeldScope {
+                opener: function.parent()?,
+                param,
+                calls: calls_within(body),
+                root: body,
+            });
         }
         if !runs_with_caller(function) {
             return None;
@@ -256,11 +357,20 @@ fn callback_scope<'v>(mut types: Option<&mut Types>, scopes: &Scopes, kind: Scop
 }
 
 /// `heldScope`.
-pub fn held_scope<'v>(mut types: Option<&mut Types>, held: &mut Held<'_, 'v>, kind: ScopeKind, node: Node<'v>, program: Node<'v>) -> Option<HeldScope<'v>> {
+pub fn held_scope<'v>(
+    mut types: Option<&mut Types>,
+    held: &mut Held<'_, 'v>,
+    kind: ScopeKind,
+    node: Node<'v>,
+    program: Node<'v>,
+) -> Option<HeldScope<'v>> {
     if let Some(callback) = callback_scope(types.as_deref_mut(), held.scopes, kind, node) {
         return Some(callback);
     }
-    let unit = node.ancestors().filter(|ancestor| is_function(*ancestor)).find(|function| !runs_with_caller(*function));
+    let unit = node
+        .ancestors()
+        .filter(|ancestor| is_function(*ancestor))
+        .find(|function| !runs_with_caller(*function));
     let body = match unit {
         Some(function) => function.node("body")?,
         None => program,

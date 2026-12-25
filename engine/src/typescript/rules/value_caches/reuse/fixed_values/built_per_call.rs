@@ -1,13 +1,13 @@
 //! `fixed-values/built-per-call.mts`: a schema or a template built from fixed parts on every call.
-use crate::typescript::rules::support::nodes::is_called;
-use super::fixed_expression::is_fixed_schema;
 use super::super::constants::constant_arguments;
 use super::super::per_call::{enclosing_function, in_catch, runs_once};
+use super::fixed_expression::is_fixed_schema;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::module_values::{Bindings, bindings_of};
 use crate::typescript::rules::react::is_function;
 use crate::typescript::rules::runtime::sync_apis::contexts::is_startup_function;
 use crate::typescript::rules::security_values::member_name;
+use crate::typescript::rules::support::nodes::is_called;
 use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use std::collections::{HashMap, HashSet};
@@ -16,7 +16,12 @@ const SCHEMAS: [&str; 3] = ["object", "strictObject", "looseObject"];
 const PARSES: [&str; 5] = ["parse", "safeParse", "parseAsync", "safeParseAsync", "spa"];
 const RENDERS: [&str; 4] = ["render", "renderInline", "parse", "parseInline"];
 const SETUPS: [&str; 4] = ["use", "enable", "disable", "set"];
-const LIBRARY_FUNCTIONS: [(&str, &str, &str); 4] = [("handlebars", "compile", "Handlebars.compile"), ("ejs", "compile", "ejs.compile"), ("lodash", "template", "_.template"), ("lodash-es", "template", "_.template")];
+const LIBRARY_FUNCTIONS: [(&str, &str, &str); 4] = [
+    ("handlebars", "compile", "Handlebars.compile"),
+    ("ejs", "compile", "ejs.compile"),
+    ("lodash", "template", "_.template"),
+    ("lodash-es", "template", "_.template"),
+];
 const DEFAULT_TEMPLATES: [&str; 3] = ["lodash/template", "lodash.template", "lodash-es/template"];
 
 pub struct Libraries {
@@ -31,12 +36,28 @@ pub struct Libraries {
 fn templates_of(program: Node) -> HashMap<String, &'static str> {
     let mut found = HashMap::new();
     for statement in program.nodes("body") {
-        let Some(module) = statement.node("source").filter(|_| statement.is("ImportDeclaration")).and_then(|source| source.text("value")) else { continue };
+        let Some(module) = statement
+            .node("source")
+            .filter(|_| statement.is("ImportDeclaration"))
+            .and_then(|source| source.text("value"))
+        else {
+            continue;
+        };
         for specifier in statement.nodes("specifiers") {
-            let imported = specifier.node("imported").filter(|_| specifier.is("ImportSpecifier")).and_then(|imported| imported.name());
-            let named = imported.and_then(|imported| LIBRARY_FUNCTIONS.iter().find(|(from, name, _)| *from == module.as_ref() && *name == imported.as_ref()).map(|(_, _, kind)| *kind));
-            let whole = (specifier.is("ImportDefaultSpecifier") && DEFAULT_TEMPLATES.contains(&module.as_ref())).then_some("_.template");
-            if let (Some(kind), Some(local)) = (named.or(whole), specifier.node("local").and_then(|local| local.name())) {
+            let imported = specifier
+                .node("imported")
+                .filter(|_| specifier.is("ImportSpecifier"))
+                .and_then(|imported| imported.name());
+            let named = imported.and_then(|imported| {
+                LIBRARY_FUNCTIONS
+                    .iter()
+                    .find(|(from, name, _)| *from == module.as_ref() && *name == imported.as_ref())
+                    .map(|(_, _, kind)| *kind)
+            });
+            let whole = (specifier.is("ImportDefaultSpecifier") && DEFAULT_TEMPLATES.contains(&module.as_ref()))
+                .then_some("_.template");
+            if let (Some(kind), Some(local)) = (named.or(whole), specifier.node("local").and_then(|local| local.name()))
+            {
                 found.insert(local.into_owned(), kind);
             }
         }
@@ -47,7 +68,12 @@ fn templates_of(program: Node) -> HashMap<String, &'static str> {
 pub fn libraries_of(program: Node) -> Libraries {
     let zod = bindings_of(program, &["zod", "zod/v3", "zod/v4"]);
     let mut names: HashSet<String> = zod.namespaces.iter().cloned().collect();
-    names.extend(zod.named.iter().filter(|(_, imported)| *imported == "z").map(|(local, _)| local.clone()));
+    names.extend(
+        zod.named
+            .iter()
+            .filter(|(_, imported)| *imported == "z")
+            .map(|(local, _)| local.clone()),
+    );
     Libraries {
         zod: names,
         templates: templates_of(program),
@@ -59,7 +85,11 @@ pub fn libraries_of(program: Node) -> Libraries {
 }
 
 fn owned_by(scopes: &Scopes, callee: Option<Node>, names: &HashSet<String>) -> bool {
-    let Some(callee) = callee.filter(|callee| callee.is("Identifier") && callee.name().is_some_and(|name| names.contains(name.as_ref()))) else { return false };
+    let Some(callee) = callee
+        .filter(|callee| callee.is("Identifier") && callee.name().is_some_and(|name| names.contains(name.as_ref())))
+    else {
+        return false;
+    };
     scopes
         .declared_named(callee)
         .and_then(|symbol| scopes.scope_of(symbol))
@@ -104,8 +134,12 @@ fn is_schema(scopes: &Scopes, zod: &HashSet<String>, node: Node) -> bool {
 }
 
 fn method_call(node: Node) -> Option<(String, Node)> {
-    let member = node.parent().filter(|member| member.is("MemberExpression") && member.node("object") == Some(node))?;
-    let call = member.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(member))?;
+    let member = node
+        .parent()
+        .filter(|member| member.is("MemberExpression") && member.node("object") == Some(node))?;
+    let call = member
+        .parent()
+        .filter(|call| call.is("CallExpression") && call.node("callee") == Some(member))?;
     Some((member_name(member)?, call))
 }
 
@@ -117,11 +151,26 @@ fn chain_top(node: Node) -> Node {
 }
 
 fn every_use<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, allowed: impl Fn(Node<'v>) -> bool) -> bool {
-    let Some(parent) = node.parent().filter(|parent| parent.is("VariableDeclarator")) else { return false };
-    let is_const = parent.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const");
-    let Some(id) = parent.node("id").filter(|id| is_const && id.is("Identifier")) else { return false };
-    let Some(symbol) = scopes.declared_named(id) else { return false };
-    let uses: Vec<Node> = scopes.references(symbol).into_iter().map(|reference| reference.identifier).filter(|identifier| *identifier != id && !identifier.parent().is_some_and(|parent| parent.is("TSTypeQuery"))).collect();
+    let Some(parent) = node.parent().filter(|parent| parent.is("VariableDeclarator")) else {
+        return false;
+    };
+    let is_const = parent
+        .parent()
+        .and_then(|declaration| declaration.text("kind"))
+        .as_deref()
+        == Some("const");
+    let Some(id) = parent.node("id").filter(|id| is_const && id.is("Identifier")) else {
+        return false;
+    };
+    let Some(symbol) = scopes.declared_named(id) else {
+        return false;
+    };
+    let uses: Vec<Node> = scopes
+        .references(symbol)
+        .into_iter()
+        .map(|reference| reference.identifier)
+        .filter(|identifier| *identifier != id && !identifier.parent().is_some_and(|parent| parent.is("TSTypeQuery")))
+        .collect();
     !uses.is_empty() && uses.into_iter().all(allowed)
 }
 
@@ -131,30 +180,53 @@ fn parsed_at_once<'v>(scopes: &Scopes<'_, 'v>, top: Node<'v>) -> bool {
 }
 
 fn fixed_setup(scopes: &Scopes, node: Node) -> bool {
-    let Some((name, call)) = method_call(node) else { return false };
+    let Some((name, call)) = method_call(node) else {
+        return false;
+    };
     RENDERS.contains(&name.as_str()) || SETUPS.contains(&name.as_str()) && constant_arguments(scopes, call)
 }
 
 fn rendered_at_once(scopes: &Scopes, node: Node) -> bool {
     match method_call(node) {
-        Some((name, call)) if SETUPS.contains(&name.as_str()) => constant_arguments(scopes, call) && rendered_at_once(scopes, call),
+        Some((name, call)) if SETUPS.contains(&name.as_str()) => {
+            constant_arguments(scopes, call) && rendered_at_once(scopes, call)
+        }
         Some((name, _)) if RENDERS.contains(&name.as_str()) => true,
         _ => every_use(scopes, node, |reference| fixed_setup(scopes, reference)),
     }
 }
 
 fn per_call<'v>(env: Env<'_, '_, 'v>, node: Node<'v>) -> bool {
-    let hosted = node.ancestors().filter(|ancestor| is_function(*ancestor)).any(|function| function.parent().is_some_and(|parent| parent.is("CallExpression")) && runs_once(function) || runs_on_mount_only(function));
-    enclosing_function(node).is_some_and(|function| !hosted && !runs_once(function) && !in_catch(node, function) && !is_startup_function(env, function))
+    let hosted = node
+        .ancestors()
+        .filter(|ancestor| is_function(*ancestor))
+        .any(|function| {
+            function.parent().is_some_and(|parent| parent.is("CallExpression")) && runs_once(function)
+                || runs_on_mount_only(function)
+        });
+    enclosing_function(node).is_some_and(|function| {
+        !hosted && !runs_once(function) && !in_catch(node, function) && !is_startup_function(env, function)
+    })
 }
 
 fn runs_on_mount_only(function: Node) -> bool {
-    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else { return false };
-    let effect = call.node("callee").is_some_and(|callee| callee.is("Identifier") && callee.name().is_some_and(|name| name == "useEffect" || name == "useLayoutEffect"));
+    let Some(call) = function.parent().filter(|call| call.is("CallExpression")) else {
+        return false;
+    };
+    let effect = call.node("callee").is_some_and(|callee| {
+        callee.is("Identifier")
+            && callee
+                .name()
+                .is_some_and(|name| name == "useEffect" || name == "useLayoutEffect")
+    });
     let arguments = call.list("arguments");
     effect
         && arguments.first().copied().flatten() == Some(function)
-        && arguments.get(1).copied().flatten().is_some_and(|dependencies| dependencies.is("ArrayExpression") && dependencies.list("elements").is_empty())
+        && arguments
+            .get(1)
+            .copied()
+            .flatten()
+            .is_some_and(|dependencies| dependencies.is("ArrayExpression") && dependencies.list("elements").is_empty())
 }
 
 pub fn built_per_call<'v>(env: Env<'_, '_, 'v>, libraries: &Libraries, node: Node<'v>) -> Option<&'static str> {
@@ -168,6 +240,10 @@ pub fn built_per_call<'v>(env: Env<'_, '_, 'v>, libraries: &Libraries, node: Nod
     if !constant_arguments(scopes, node) || !per_call(env, node) {
         return None;
     }
-    let used = if kind == "MarkdownIt" { rendered_at_once(scopes, node) } else { is_called(node) || every_use(scopes, node, is_called) };
+    let used = if kind == "MarkdownIt" {
+        rendered_at_once(scopes, node)
+    } else {
+        is_called(node) || every_use(scopes, node, is_called)
+    };
     used.then_some(kind)
 }

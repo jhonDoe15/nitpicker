@@ -19,7 +19,8 @@ fn a_whole_symbol_gets_its_number_and_is_sent_back_whole() {
 #[test]
 fn a_short_symbol_becomes_its_number_and_borrows_the_file_of_another() {
     let mut references = References::default();
-    let mut answer = json!({ "reference": { "kind": 0, "file": file("12"), "id": 7 }, "parent": { "id": 9, "file": "12" } });
+    let mut answer =
+        json!({ "reference": { "kind": 0, "file": file("12"), "id": 7 }, "parent": { "id": 9, "file": "12" } });
     references.read(&mut answer);
     assert_eq!(answer["parent"], 9);
     let mut types = json!([{ "id": 4, "flags": 1, "symbol": { "id": 11 }, "aliasSymbol": { "id": 9, "file": "12" } }]);
@@ -27,8 +28,14 @@ fn a_short_symbol_becomes_its_number_and_borrows_the_file_of_another() {
     assert_eq!(types, json!([{ "id": 4, "flags": 1, "symbol": 11, "aliasSymbol": 9 }]));
     let mut question = json!({ "symbols": [9, 11] });
     references.write(&mut question, 5, 6).expect("known");
-    assert_eq!(question["symbols"][0], json!({ "kind": 0, "file": file("12"), "id": 9 }));
-    assert_eq!(question["symbols"][1], json!({ "kind": 1, "snapshot": 5, "project": 6, "id": 11 }));
+    assert_eq!(
+        question["symbols"][0],
+        json!({ "kind": 0, "file": file("12"), "id": 9 })
+    );
+    assert_eq!(
+        question["symbols"][1],
+        json!({ "kind": 1, "snapshot": 5, "project": 6, "id": 11 })
+    );
 }
 
 #[test]
@@ -47,7 +54,10 @@ fn other_objects_and_texts_stay_as_they_are() {
     assert_eq!(answer, before);
     let mut question = json!({ "name": "1.2.#3.x", "type": 3, "locations": ["1.2.#3.x", "4.5.#3.x"] });
     references.write(&mut question, 1, 1).expect("nothing to change");
-    assert_eq!(question, json!({ "name": "1.2.#3.x", "type": 3, "locations": ["1.#3", "4.#3"] }));
+    assert_eq!(
+        question,
+        json!({ "name": "1.2.#3.x", "type": 3, "locations": ["1.#3", "4.#3"] })
+    );
 }
 
 #[test]

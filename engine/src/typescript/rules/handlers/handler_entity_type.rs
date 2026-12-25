@@ -1,10 +1,10 @@
 //! `handler-entity-type`: an ORM entity in the signature of a route handler (a Nest controller method, an exported
 //! `GET`/`POST`/... of a Next `route` file) or in a response being sent (`response.json(entity)`,
 //! `response.body = entity`).
-use crate::typescript::rules::contracts::infrastructure::interpolate;
 use super::orm_entities::entities_in;
 use super::routes::{is_body_target, is_send, nest_route, signature_types};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::contracts::infrastructure::interpolate;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::Type;
@@ -28,7 +28,9 @@ struct Scope<'t> {
 
 fn is_route_file(path: &str) -> bool {
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
-    let Some(rest) = name.strip_prefix("route.") else { return false };
+    let Some(rest) = name.strip_prefix("route.") else {
+        return false;
+    };
     let extension = rest.strip_prefix(['c', 'm']).unwrap_or(rest);
     matches!(extension, "ts" | "tsx" | "js" | "jsx")
 }
@@ -39,7 +41,10 @@ fn describe(types: &mut Types, site: &str, kinds: &[Type]) -> Vec<String> {
     for kind in kinds {
         for entity in entities_in(types, kind) {
             if reported.insert(entity.name.clone()) {
-                messages.push(interpolate(MESSAGE, &[("site", site), ("entity", &entity.name), ("orm", entity.orm)]));
+                messages.push(interpolate(
+                    MESSAGE,
+                    &[("site", site), ("entity", &entity.name), ("orm", entity.orm)],
+                ));
             }
         }
     }
@@ -49,7 +54,10 @@ fn describe(types: &mut Types, site: &str, kinds: &[Type]) -> Vec<String> {
 impl Scope<'_> {
     fn report(&mut self, node: Node, site: &str, kinds: &[Type]) {
         let messages = describe(&mut self.types.borrow_mut(), site, kinds);
-        self.found.push(Found { node: (node.start(), node.end()), messages });
+        self.found.push(Found {
+            node: (node.start(), node.end()),
+            messages,
+        });
     }
 
     fn method(&mut self, node: Node) {
@@ -65,15 +73,23 @@ impl Scope<'_> {
             types.refuse("no compiler node for a method");
             return;
         };
-        let Some(site) = nest_route(&mut types, &handle) else { return };
+        let Some(site) = nest_route(&mut types, &handle) else {
+            return;
+        };
         let kinds = signature_types(&mut types, &handle);
         drop(types);
         self.report(key, &site, &kinds);
     }
 
     fn route_handler(&mut self, node: Node, id: Option<Node>, declaration: (u32, u32, u32)) {
-        let exported = |node: Node| node.ancestors().take(2).any(|ancestor| ancestor.is("ExportNamedDeclaration"));
-        let Some(id) = id.filter(|id| id.is("Identifier")) else { return };
+        let exported = |node: Node| {
+            node.ancestors()
+                .take(2)
+                .any(|ancestor| ancestor.is("ExportNamedDeclaration"))
+        };
+        let Some(id) = id.filter(|id| id.is("Identifier")) else {
+            return;
+        };
         let name = id.name().unwrap_or_default();
         if !(self.route_file && exported(node) && HTTP_VERBS.contains(&name.as_ref())) {
             return;
@@ -99,26 +115,34 @@ impl Scope<'_> {
     }
 
     fn call(&mut self, node: Node) {
-        let Some(first) = node.nodes("arguments").first().copied() else { return };
+        let Some(first) = node.nodes("arguments").first().copied() else {
+            return;
+        };
         let mut types = self.types.borrow_mut();
         let Some(handle) = types.handle_at(Some(k::CALL_EXPRESSION), node.start(), node.end()) else {
             types.refuse("no compiler node for a call");
             return;
         };
-        let Some(callee) = is_send(&mut types, &handle) else { return };
+        let Some(callee) = is_send(&mut types, &handle) else {
+            return;
+        };
         let kinds: Vec<Type> = types.type_at(first.start(), first.end()).into_iter().collect();
         drop(types);
         self.report(first, &format!("{callee}(...)"), &kinds);
     }
 
     fn assignment(&mut self, node: Node) {
-        let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else { return };
+        let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else {
+            return;
+        };
         let mut types = self.types.borrow_mut();
         let Some(target) = types.handle_at(None, left.start(), left.end()) else {
             types.refuse("no compiler node for an assignment target");
             return;
         };
-        let Some(text) = is_body_target(&mut types, &target) else { return };
+        let Some(text) = is_body_target(&mut types, &target) else {
+            return;
+        };
         let kinds: Vec<Type> = types.type_at(right.start(), right.end()).into_iter().collect();
         drop(types);
         self.report(right, &format!("{text} ="), &kinds);
@@ -126,12 +150,22 @@ impl Scope<'_> {
 }
 
 pub fn check(context: &mut Context) {
-    let (Some((view, _)), Some(types)) = (context.estree, context.types) else { return };
-    let mut scope = Scope { types, route_file: is_route_file(context.file.path), found: Vec::new() };
+    let (Some((view, _)), Some(types)) = (context.estree, context.types) else {
+        return;
+    };
+    let mut scope = Scope {
+        types,
+        route_file: is_route_file(context.file.path),
+        found: Vec::new(),
+    };
     for node in view.nodes() {
         match node.kind() {
             "MethodDefinition" => scope.method(node),
-            "FunctionDeclaration" => scope.route_handler(node, node.node("id"), (k::FUNCTION_DECLARATION, node.start(), node.end())),
+            "FunctionDeclaration" => scope.route_handler(
+                node,
+                node.node("id"),
+                (k::FUNCTION_DECLARATION, node.start(), node.end()),
+            ),
             "VariableDeclarator" => scope.variable(node),
             "CallExpression" => scope.call(node),
             "AssignmentExpression" => scope.assignment(node),

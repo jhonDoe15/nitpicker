@@ -31,16 +31,24 @@ fn annotation<'t>(file: &SourceFile, declaration: Node<'t>) -> Option<Node<'t>> 
     let holder = modifiers(declaration)?;
     children(holder).into_iter().find(|part| {
         matches!(part.kind(), "marker_annotation" | "annotation")
-            && part.child_by_field_name("name").is_some_and(|name| matches!(file.text_of(name), "Deprecated" | "java.lang.Deprecated"))
+            && part
+                .child_by_field_name("name")
+                .is_some_and(|name| matches!(file.text_of(name), "Deprecated" | "java.lang.Deprecated"))
     })
 }
 
 fn for_removal(file: &SourceFile, declaration: Node) -> bool {
-    let Some(arguments) = annotation(file, declaration).and_then(|found| found.child_by_field_name("arguments")) else { return false };
+    let Some(arguments) = annotation(file, declaration).and_then(|found| found.child_by_field_name("arguments")) else {
+        return false;
+    };
     children(arguments).into_iter().any(|pair| {
         pair.kind() == "element_value_pair"
-            && pair.child_by_field_name("key").is_some_and(|key| file.text_of(key) == "forRemoval")
-            && pair.child_by_field_name("value").is_some_and(|value| file.text_of(value) == "true")
+            && pair
+                .child_by_field_name("key")
+                .is_some_and(|key| file.text_of(key) == "forRemoval")
+            && pair
+                .child_by_field_name("value")
+                .is_some_and(|value| file.text_of(value) == "true")
     })
 }
 
@@ -64,7 +72,10 @@ fn has_tag(text: &str) -> bool {
     let body = &text[3..text.len().saturating_sub(2).max(3)];
     let ended = |rest: &str| rest.is_empty() || rest.starts_with(char::is_whitespace);
     body.split(['\n', '\r']).any(|line| {
-        let line = line.trim_start_matches([' ', '\t', '\u{c}']).trim_start_matches('*').trim_start_matches([' ', '\t', '\u{c}']);
+        let line = line
+            .trim_start_matches([' ', '\t', '\u{c}'])
+            .trim_start_matches('*')
+            .trim_start_matches([' ', '\t', '\u{c}']);
         line.strip_prefix("@deprecated").is_some_and(ended)
     })
 }

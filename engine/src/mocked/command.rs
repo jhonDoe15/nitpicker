@@ -10,10 +10,7 @@ const RULE: &str = "test-asserts-a-mock";
 
 fn findings(root: &Path, listed: &[String]) -> Vec<Value> {
     let mut found = Vec::new();
-    for name in listed
-        .iter()
-        .filter(|name| name.ends_with(".java") && in_tests(name))
-    {
+    for name in listed.iter().filter(|name| name.ends_with(".java") && in_tests(name)) {
         let Ok(bytes) = std::fs::read(root.join(name)) else {
             continue;
         };
@@ -22,14 +19,7 @@ fn findings(root: &Path, listed: &[String]) -> Vec<Value> {
                 "This asserts what the mock {mock} returns, so it passes whatever the code under \
                  test does. Assert what production code returned or changed."
             );
-            found.push(report::finding(
-                name,
-                RULE,
-                (line, 1),
-                None,
-                &message,
-                Map::new(),
-            ));
+            found.push(report::finding(name, RULE, (line, 1), None, &message, Map::new()));
         }
     }
     found

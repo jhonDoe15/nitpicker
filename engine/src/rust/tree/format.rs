@@ -19,14 +19,12 @@ pub(super) enum Format {
 /// arguments or fields.
 pub(super) fn family(name: &str) -> Option<Format> {
     match name {
-        "format" | "format_args" | "print" | "println" | "eprint" | "eprintln" | "panic"
-        | "unreachable" | "todo" | "unimplemented" => Some(Format::At(0)),
+        "format" | "format_args" | "print" | "println" | "eprint" | "eprintln" | "panic" | "unreachable" | "todo"
+        | "unimplemented" => Some(Format::At(0)),
         "write" | "writeln" | "assert" | "debug_assert" => Some(Format::At(1)),
         "assert_eq" | "assert_ne" | "debug_assert_eq" | "debug_assert_ne" => Some(Format::At(2)),
         "trace" | "debug" | "info" | "warn" | "error" | "event" | "log" => Some(Format::First),
-        "span" | "trace_span" | "debug_span" | "info_span" | "warn_span" | "error_span" => {
-            Some(Format::Off)
-        }
+        "span" | "trace_span" | "debug_span" | "info_span" | "warn_span" | "error_span" => Some(Format::Off),
         _ => None,
     }
 }
@@ -38,7 +36,10 @@ fn letter(letter: char) -> bool {
 
 /// Whether a word is a name a format string can capture.
 fn identifier(word: &str) -> bool {
-    let first = word.chars().next().is_some_and(|first| first == '_' || first.is_alphabetic());
+    let first = word
+        .chars()
+        .next()
+        .is_some_and(|first| first == '_' || first.is_alphabetic());
     first && word != "_" && word.chars().all(letter)
 }
 
@@ -60,7 +61,9 @@ fn names(text: &str) -> Vec<(usize, &str)> {
             rest = open + 2;
             continue;
         }
-        let Some(close) = text[open..].find('}').map(|at| open + at) else { break };
+        let Some(close) = text[open..].find('}').map(|at| open + at) else {
+            break;
+        };
         let inner = &text[open + 1..close];
         let (argument, spec) = inner.split_once(':').unwrap_or((inner, ""));
         found.extend(identifier(argument).then_some((open + 1, argument)));

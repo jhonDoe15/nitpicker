@@ -16,7 +16,11 @@ impl Sat {
                 }
                 seen[variable] = true;
                 met.push(variable);
-                if self.levels[variable] == self.starts.len() { open += 1 } else { lesson.push(*literal) }
+                if self.levels[variable] == self.starts.len() {
+                    open += 1
+                } else {
+                    lesson.push(*literal)
+                }
             }
             let implied = loop {
                 place -= 1;

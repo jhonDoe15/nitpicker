@@ -184,7 +184,9 @@ impl Copy for C {}
 
 #[test]
 fn a_trait_is_known_through_a_nested_use_list() {
-    let plain = NESTED.replace("Hash as Digest", "Hash").replace("impl Digest", "impl Hash");
+    let plain = NESTED
+        .replace("Hash as Digest", "Hash")
+        .replace("impl Digest", "impl Hash");
     assert_eq!(lines(&HandwrittenDerive, "src/a.rs", &plain), vec![6, 11, 14]);
     assert_eq!(lines(&HandwrittenDerive, "src/a.rs", NESTED), vec![14]);
 }

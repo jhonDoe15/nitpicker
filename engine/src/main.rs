@@ -12,8 +12,8 @@ mod members;
 mod migrations;
 mod mirrored;
 mod mocked;
-mod persisted;
 mod near;
+mod persisted;
 mod repeated;
 mod rust;
 mod solver;
@@ -55,14 +55,27 @@ pub fn release_freed_memory() {
     }
 }
 
-const SESSION_KINDS: engine::session::Kinds = &[&java::module::unit::UNITS, &java::effects::SESSION_UNITS, &java::index::SESSION_UNITS];
+const SESSION_KINDS: engine::session::Kinds = &[
+    &java::module::unit::UNITS,
+    &java::effects::SESSION_UNITS,
+    &java::index::SESSION_UNITS,
+];
 
 fn main() {
     let (command, rest) = cli::command(std::env::args().skip(1).collect());
     engine::guard::start().unwrap_or_else(|problem| cli::fail(&problem));
-    let work = std::thread::Builder::new().stack_size(engine::guard::STACK).spawn(move || run(command, &rest));
-    if let Err(payload) = work.map_err(|problem| cli::fail(&format!("no work thread: {problem}"))).and_then(|work| work.join()) {
-        std::process::exit(payload.downcast::<engine::stop::Stop>().map_or(engine::stop::PANICKED, |stopped| stopped.status));
+    let work = std::thread::Builder::new()
+        .stack_size(engine::guard::STACK)
+        .spawn(move || run(command, &rest));
+    if let Err(payload) = work
+        .map_err(|problem| cli::fail(&format!("no work thread: {problem}")))
+        .and_then(|work| work.join())
+    {
+        std::process::exit(
+            payload
+                .downcast::<engine::stop::Stop>()
+                .map_or(engine::stop::PANICKED, |stopped| stopped.status),
+        );
     }
 }
 

@@ -1,15 +1,31 @@
 //! The name helpers of the affix rules: `nameText`, `wordsOf` and the word sets, plus the small node helpers they share.
+use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::strings::is_space;
 use std::collections::HashSet;
 use std::sync::LazyLock;
-use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, unwrap};
 
-const DIRECTORY: &[&str] = &["path", "pathname", "dir", "dirname", "directory", "folder", "root", "base", "route", "pkg", "cwd", "home", "homedir", "tmpdir"];
+const DIRECTORY: &[&str] = &[
+    "path",
+    "pathname",
+    "dir",
+    "dirname",
+    "directory",
+    "folder",
+    "root",
+    "base",
+    "route",
+    "pkg",
+    "cwd",
+    "home",
+    "homedir",
+    "tmpdir",
+];
 const HOST: &[&str] = &["domain", "host", "hostname", "origin"];
 const LOCATION_EXTRA: &[&str] = &["url", "href", "uri", "specifier", "importer", "filename"];
 
-static LOCATION: LazyLock<HashSet<&str>> = LazyLock::new(|| DIRECTORY.iter().chain(HOST).chain(LOCATION_EXTRA).copied().collect());
+static LOCATION: LazyLock<HashSet<&str>> =
+    LazyLock::new(|| DIRECTORY.iter().chain(HOST).chain(LOCATION_EXTRA).copied().collect());
 
 /// `unwrapped` of syntax-views: through optional chains, `!` and `as`.
 pub fn unwrapped(node: Node) -> Node {
@@ -44,7 +60,8 @@ pub fn words_of(name: &str) -> Vec<String> {
         if index > 0 && !current.is_empty() {
             let previous = chars[index - 1];
             let next_lower = chars.get(index + 1).is_some_and(|next| next.is_ascii_lowercase());
-            let split = (is_lower_digit(previous) && c.is_ascii_uppercase()) || (previous.is_ascii_uppercase() && c.is_ascii_uppercase() && next_lower);
+            let split = (is_lower_digit(previous) && c.is_ascii_uppercase())
+                || (previous.is_ascii_uppercase() && c.is_ascii_uppercase() && next_lower);
             if split {
                 words.push(std::mem::take(&mut current));
             }
@@ -52,7 +69,11 @@ pub fn words_of(name: &str) -> Vec<String> {
         current.push(c);
     }
     words.push(current);
-    words.into_iter().filter(|word| !word.is_empty()).map(|word| word.to_lowercase()).collect()
+    words
+        .into_iter()
+        .filter(|word| !word.is_empty())
+        .map(|word| word.to_lowercase())
+        .collect()
 }
 
 /// `nameText`: the name a node ends in, through calls, chains, `!` and `as`.

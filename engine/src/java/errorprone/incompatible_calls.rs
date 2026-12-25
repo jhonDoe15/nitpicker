@@ -1,19 +1,23 @@
 //! PeriodTimeMath, ArrayFillIncompatibleType, IsInstanceOfClass, FuturesGetCheckedIllegalExceptionType and MixedDescriptors:
 //! calls whose arguments cannot work for the method they are passed to.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::compat::{pretty, qualified};
 use super::fixes::Fix;
 use super::positions::{arguments, preferred};
+use crate::engine::nodes::java_kinds::Tag;
 use crate::java::types::model::{OBJECT, Type, flag};
 use tree_sitter::Node;
 
 pub fn period_time_math(context: &Context, call: Node) {
-    if call.tag() != "method_invocation" || !instance_on_exact_class(context, call, "java.time.Period", &["plus", "minus"]) {
+    if call.tag() != "method_invocation"
+        || !instance_on_exact_class(context, call, "java.time.Period", &["plus", "minus"])
+    {
         return;
     }
-    let Some(first) = arguments(call).first().copied() else { return };
+    let Some(first) = arguments(call).first().copied() else {
+        return;
+    };
     if matches!(context.resolver.type_of(first), Some(Type::Class(name, _)) if name == "java.time.Duration") {
         let message = "When adding or subtracting from a Period, Duration is incompatible.";
         context.report_fixed("PeriodTimeMath", call, preferred(context, call), message, &[]);
@@ -23,7 +27,8 @@ pub fn period_time_math(context: &Context, call: Node) {
 /// The class a type variable stands for when it is erased: its first bound, or `Object`.
 pub(super) fn erased_at(context: &Context, at: Node, kind: &Type) -> Type {
     match kind {
-        Type::Variable(name) => super::array_calls::variable_bound(context, at, name).map_or(Type::class(OBJECT), |bound| erased_at(context, at, &bound)),
+        Type::Variable(name) => super::array_calls::variable_bound(context, at, name)
+            .map_or(Type::class(OBJECT), |bound| erased_at(context, at, &bound)),
         Type::Array(element) => Type::Array(Box::new(erased_at(context, at, element))),
         other => other.erased(),
     }
@@ -42,7 +47,9 @@ fn erased_subtype(context: &Context, at: Node, from: &Type, to: &Type) -> bool {
             (Type::Primitive(_), _) | (_, Type::Primitive(_)) => false,
             _ => erased_subtype(context, at, a, b),
         },
-        (Type::Array(_), Type::Class(name, _)) => matches!(name.as_str(), OBJECT | "java.lang.Cloneable" | "java.io.Serializable"),
+        (Type::Array(_), Type::Class(name, _)) => {
+            matches!(name.as_str(), OBJECT | "java.lang.Cloneable" | "java.io.Serializable")
+        }
         _ => false,
     }
 }
@@ -67,7 +74,9 @@ pub fn array_fill_incompatible_type(context: &Context, call: Node) {
     if !static_on_class(context, call, "java.util.Arrays", &["fill"]) {
         return;
     }
-    let Some(resolved) = context.resolver.resolve_call(call) else { return };
+    let Some(resolved) = context.resolver.resolve_call(call) else {
+        return;
+    };
     let object_array = Type::Array(Box::new(Type::class(OBJECT)));
     let int = Type::Primitive("int");
     let object = Type::class(OBJECT);
@@ -78,7 +87,9 @@ pub fn array_fill_incompatible_type(context: &Context, call: Node) {
         return;
     }
     let list = arguments(call);
-    let (Some(first), Some(last)) = (list.first().copied(), list.last().copied()) else { return };
+    let (Some(first), Some(last)) = (list.first().copied(), list.last().copied()) else {
+        return;
+    };
     let component = match context.resolver.type_of(first) {
         Some(Type::Array(element)) => Some(*element),
         _ => None,
@@ -96,11 +107,19 @@ pub fn array_fill_incompatible_type(context: &Context, call: Node) {
                 None => return,
             },
         };
-        context.report_fixed("ArrayFillIncompatibleType", call, preferred(context, call), &fill_message(filling, &shown), &[]);
+        context.report_fixed(
+            "ArrayFillIncompatibleType",
+            call,
+            preferred(context, call),
+            &fill_message(filling, &shown),
+            &[],
+        );
     };
     if last.kind() == "ternary_expression" {
         for field in ["consequence", "alternative"] {
-            let branch = last.child_by_field_name(field).and_then(|part| context.resolver.type_of(part));
+            let branch = last
+                .child_by_field_name(field)
+                .and_then(|part| context.resolver.type_of(part));
             if !valid_fill(context, call, &component, &branch) {
                 if let Some(branch) = branch {
                     return report(&branch);
@@ -146,7 +165,11 @@ fn replacement(context: &Context, receiver: Node, argument: Node) -> String {
     let (right, right_value, right_source) = classify(context, argument);
     match (&left, &right) {
         (Operand::GetClass, Operand::Literal) | (Operand::Literal, Operand::GetClass) => {
-            let (value, class) = if left == Operand::GetClass { (left_value, right_value) } else { (right_value, left_value) };
+            let (value, class) = if left == Operand::GetClass {
+                (left_value, right_value)
+            } else {
+                (right_value, left_value)
+            };
             format!("{value} instanceof {class}")
         }
         (Operand::GetClass, Operand::GetClass) => format!("{right_value}.getClass().isInstance({left_value})"),
@@ -158,16 +181,24 @@ fn replacement(context: &Context, receiver: Node, argument: Node) -> String {
 }
 
 pub fn is_instance_of_class(context: &Context, call: Node) {
-    if call.tag() != "method_invocation" || !instance_on_exact_class(context, call, "java.lang.Class", &["isInstance"]) {
+    if call.tag() != "method_invocation" || !instance_on_exact_class(context, call, "java.lang.Class", &["isInstance"])
+    {
         return;
     }
     let list = arguments(call);
-    let (Some(argument), Some(receiver)) = (list.first().copied(), call.child_by_field_name("object")) else { return };
-    let class_argument = matches!(context.resolver.type_of(argument), Some(Type::Class(name, _)) if name == "java.lang.Class");
+    let (Some(argument), Some(receiver)) = (list.first().copied(), call.child_by_field_name("object")) else {
+        return;
+    };
+    let class_argument =
+        matches!(context.resolver.type_of(argument), Some(Type::Class(name, _)) if name == "java.lang.Class");
     if !class_argument {
         return;
     }
-    let fix = Fix::replace(call.start_byte(), call.end_byte(), replacement(context, receiver, argument));
+    let fix = Fix::replace(
+        call.start_byte(),
+        call.end_byte(),
+        replacement(context, receiver, argument),
+    );
     let message = "The argument to Class#isInstance(Object) should not be a Class";
     context.report_fixed("IsInstanceOfClass", call, preferred(context, call), message, &[fix]);
 }
@@ -185,22 +216,35 @@ fn usable_constructor(context: &Context, class: &str) -> bool {
 fn inner_class(context: &Context, class: &str) -> bool {
     let index = context.resolver.index;
     let Some(info) = index.get(class) else { return false };
-    let nested = class.strip_prefix(&info.package).map(|rest| rest.trim_start_matches('.')).is_some_and(|rest| rest.contains('.')) && !info.package.is_empty()
+    let nested = class
+        .strip_prefix(&info.package)
+        .map(|rest| rest.trim_start_matches('.'))
+        .is_some_and(|rest| rest.contains('.'))
+        && !info.package.is_empty()
         || (info.package.is_empty() && class.contains('.'));
     if !nested || info.flags & (flag::STATIC | flag::ENUM | flag::RECORD | flag::ANNOTATION) != 0 || info.is_interface {
         return false;
     }
     let outer = class.rsplit_once('.').map(|(outer, _)| outer);
-    !outer.and_then(|outer| index.get(outer)).is_some_and(|outer| outer.is_interface)
+    !outer
+        .and_then(|outer| index.get(outer))
+        .is_some_and(|outer| outer.is_interface)
 }
 
 pub fn futures_get_checked_illegal_exception_type(context: &Context, call: Node) {
-    if !static_on_class(context, call, "com.google.common.util.concurrent.Futures", &["getChecked"]) {
+    if !static_on_class(
+        context,
+        call,
+        "com.google.common.util.concurrent.Futures",
+        &["getChecked"],
+    ) {
         return;
     }
     let list = arguments(call);
     let Some(second) = list.get(1).copied() else { return };
-    let message = if let Some(Type::Class(name, given)) = context.resolver.type_of(second).filter(|kind| kind.name() != "null") {
+    let message = if let Some(Type::Class(name, given)) =
+        context.resolver.type_of(second).filter(|kind| kind.name() != "null")
+    {
         let class = context.resolver.index.is_subtype(&name, "java.lang.Class");
         let runtime = given.first().is_some_and(|first| matches!(first, Type::Class(argument, _) if context.resolver.index.is_subtype(argument, "java.lang.RuntimeException")));
         (class && runtime).then_some(true)
@@ -211,16 +255,30 @@ pub fn futures_get_checked_illegal_exception_type(context: &Context, call: Node)
         let first = context.text(list[0]);
         let fix = Fix::replace(call.start_byte(), call.end_byte(), format!("getUnchecked({first})")).with_imports();
         let text = "The exception class passed to getChecked must be a checked exception, not a RuntimeException.";
-        context.report_fixed("FuturesGetCheckedIllegalExceptionType", call, preferred(context, call), text, &[fix]);
+        context.report_fixed(
+            "FuturesGetCheckedIllegalExceptionType",
+            call,
+            preferred(context, call),
+            text,
+            &[fix],
+        );
         return;
     }
     if second.kind() != "class_literal" {
         return;
     }
     let Some(written) = second.named_child(0) else { return };
-    let Some(Type::Class(class, _)) = context.resolver.type_node(written) else { return };
+    let Some(Type::Class(class, _)) = context.resolver.type_node(written) else {
+        return;
+    };
     if inner_class(context, &class) || !usable_constructor(context, &class) {
         let text = "The exception class passed to getChecked must declare a public constructor whose only parameters are of type String or Throwable.";
-        context.report_fixed("FuturesGetCheckedIllegalExceptionType", call, preferred(context, call), text, &[]);
+        context.report_fixed(
+            "FuturesGetCheckedIllegalExceptionType",
+            call,
+            preferred(context, call),
+            text,
+            &[],
+        );
     }
 }

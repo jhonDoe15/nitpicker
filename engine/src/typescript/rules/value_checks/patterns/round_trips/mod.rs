@@ -3,9 +3,9 @@
 //! caller's question (`untested-pair`), asked with the project root and both names.
 mod words;
 
-use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
-use words::{round_trip_pairs, Member, Pair};
+use crate::typescript::rules::support::view::Node;
+use words::{Member, Pair, round_trip_pairs};
 
 const RULE: &str = "untested-round-trip";
 const ROOT: &str = "untested-round-trip.root";
@@ -25,12 +25,20 @@ fn unwrapped(mut node: Node) -> Node {
 }
 
 fn member<'v>(context: &Context, node: Node<'v>, is_static: bool) -> Option<Member<Found<'v>>> {
-    Some(Member { name: node.name()?.into_owned(), line: context.file.lines.line(node.start()), value: Found { node, is_static } })
+    Some(Member {
+        name: node.name()?.into_owned(),
+        line: context.file.lines.line(node.start()),
+        value: Found { node, is_static },
+    })
 }
 
 fn functions_of<'v>(context: &Context, statement: Node<'v>) -> Vec<Member<Found<'v>>> {
     if statement.is("FunctionDeclaration") {
-        return statement.node("id").and_then(|id| member(context, id, true)).into_iter().collect();
+        return statement
+            .node("id")
+            .and_then(|id| member(context, id, true))
+            .into_iter()
+            .collect();
     }
     if !statement.is("VariableDeclaration") {
         return Vec::new();
@@ -40,7 +48,9 @@ fn functions_of<'v>(context: &Context, statement: Node<'v>) -> Vec<Member<Found<
         .into_iter()
         .filter(|declarator| {
             declarator.node("id").is_some_and(|id| id.is("Identifier"))
-                && declarator.node("init").is_some_and(|init| matches!(unwrapped(init).kind(), "ArrowFunctionExpression" | "FunctionExpression"))
+                && declarator.node("init").is_some_and(|init| {
+                    matches!(unwrapped(init).kind(), "ArrowFunctionExpression" | "FunctionExpression")
+                })
         })
         .filter_map(|declarator| declarator.node("id").and_then(|id| member(context, id, true)))
         .collect()
@@ -70,7 +80,12 @@ fn listed_names(program: Node) -> Vec<String> {
         .into_iter()
         .filter(|statement| statement.is("ExportNamedDeclaration") && statement.node("source").is_none())
         .flat_map(|statement| statement.nodes("specifiers"))
-        .filter_map(|specifier| specifier.node("local").and_then(|local| local.name()).map(|name| name.into_owned()))
+        .filter_map(|specifier| {
+            specifier
+                .node("local")
+                .and_then(|local| local.name())
+                .map(|name| name.into_owned())
+        })
         .collect()
 }
 
@@ -100,7 +115,10 @@ fn shown(owner: Option<&str>, member: &Member<Found>) -> String {
 }
 
 fn message(owner: Option<&str>, pair: &Pair<Found>) -> String {
-    let example = format!("expect({}).toEqual(value)", call(owner, pair.outer, &call(owner, pair.inner, "value")));
+    let example = format!(
+        "expect({}).toEqual(value)",
+        call(owner, pair.outer, &call(owner, pair.inner, "value"))
+    );
     format!(
         "{} and {} turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: {example}, with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
         shown(owner, pair.earlier),
@@ -116,7 +134,11 @@ pub fn untested_round_trip(context: &mut Context) {
     let entries = exported_declarations(program);
     let functions: Vec<Member<Found>> = entries
         .iter()
-        .flat_map(|(declaration, exported)| functions_of(context, *declaration).into_iter().filter(move |found| keep(&found.name, *exported)))
+        .flat_map(|(declaration, exported)| {
+            functions_of(context, *declaration)
+                .into_iter()
+                .filter(move |found| keep(&found.name, *exported))
+        })
         .collect();
     let classes: Vec<(Node, String)> = entries
         .iter()
@@ -126,19 +148,38 @@ pub fn untested_round_trip(context: &mut Context) {
             keep(&name, *exported).then_some((*declaration, name))
         })
         .collect();
-    let class_members: Vec<(String, Vec<Member<Found>>)> = classes.into_iter().map(|(class, owner)| (owner, methods_of(context, class))).collect();
+    let class_members: Vec<(String, Vec<Member<Found>>)> = classes
+        .into_iter()
+        .map(|(class, owner)| (owner, methods_of(context, class)))
+        .collect();
     let mut reports = Vec::new();
     for pair in round_trip_pairs(&functions) {
-        reports.push((pair.later.value.node, message(None, &pair), pair.earlier.name.clone(), pair.later.name.clone()));
+        reports.push((
+            pair.later.value.node,
+            message(None, &pair),
+            pair.earlier.name.clone(),
+            pair.later.name.clone(),
+        ));
     }
     for (owner, members) in &class_members {
         for pair in round_trip_pairs(members) {
-            reports.push((pair.later.value.node, message(Some(owner), &pair), pair.earlier.name.clone(), pair.later.name.clone()));
+            reports.push((
+                pair.later.value.node,
+                message(Some(owner), &pair),
+                pair.earlier.name.clone(),
+                pair.later.name.clone(),
+            ));
         }
     }
     let root = context.setting(ROOT).unwrap_or(".").to_string();
     for (node, text, earlier, later) in reports {
         let question = serde_json::json!([root, earlier, later]).to_string();
-        context.report_when(RULE, node.start(), Some(node.end()), text, vec![("untested-pair".to_string(), question)]);
+        context.report_when(
+            RULE,
+            node.start(),
+            Some(node.end()),
+            text,
+            vec![("untested-pair".to_string(), question)],
+        );
     }
 }

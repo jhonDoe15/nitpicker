@@ -33,7 +33,10 @@ impl<'a, 't> Machine<'a, 't> {
     }
 
     fn attribute_against(&self, cmp: Cmp, left: &Expr, right: &Expr, focus: &Focus) -> Option<bool> {
-        let (Expr::Step(Axis::Attribute, Test::Named(name), predicates), Some(Item::Node(id))) = (left, focus.item) else { return None };
+        let (Expr::Step(Axis::Attribute, Test::Named(name), predicates), Some(Item::Node(id))) = (left, focus.item)
+        else {
+            return None;
+        };
         if !predicates.is_empty() || self.seen.borrow().is_some() {
             return None;
         }
@@ -55,7 +58,11 @@ impl<'a, 't> Machine<'a, 't> {
             _ => return None,
         };
         let name: &str = name;
-        match self.tree.nodes[*id as usize].attributes.iter().find(|(key, _)| *key == name) {
+        match self.tree.nodes[*id as usize]
+            .attributes
+            .iter()
+            .find(|(key, _)| *key == name)
+        {
             Some((_, value)) => self.against(cmp, value, literals),
             None if PmdTree::works_out(name) => None,
             None => Some(false),
@@ -64,7 +71,11 @@ impl<'a, 't> Machine<'a, 't> {
 
     fn atomic<'s>(&self, seq: &'s Seq) -> Cow<'s, [Item]> {
         let plain = |item: &Item| matches!(item, Item::Text(_) | Item::Flag(_) | Item::Whole(_) | Item::Real(_));
-        if seq.items().iter().all(plain) { Cow::Borrowed(seq.items()) } else { Cow::Owned(self.atoms(seq)) }
+        if seq.items().iter().all(plain) {
+            Cow::Borrowed(seq.items())
+        } else {
+            Cow::Owned(self.atoms(seq))
+        }
     }
 
     pub fn general(&self, cmp: Cmp, left: &Expr, right: &Expr, focus: &Focus, env: &mut Env) -> bool {

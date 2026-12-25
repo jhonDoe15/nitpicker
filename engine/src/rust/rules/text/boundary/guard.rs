@@ -6,9 +6,16 @@ fn split<'f>(view: &View<'f>, offset: u32) -> Option<(&'f str, usize)> {
         "identifier" => Some((view.text(offset), 0)),
         "binary_expression" if view.marks(offset) == "+" => {
             let (left, right) = (view.field(offset, "left")?, view.field(offset, "right")?);
-            let (name, step) = if view.kind(left) == "integer_literal" { (right, left) } else { (left, right) };
+            let (name, step) = if view.kind(left) == "integer_literal" {
+                (right, left)
+            } else {
+                (left, right)
+            };
             let named = view.kind(name) == "identifier";
-            named.then(|| view.text(step).parse().ok()).flatten().map(|step| (view.text(name), step))
+            named
+                .then(|| view.text(step).parse().ok())
+                .flatten()
+                .map(|step| (view.text(name), step))
         }
         _ => None,
     }
@@ -19,7 +26,9 @@ fn pair_of(view: &View, pattern: u32) -> Option<u32> {
     match view.kind(pattern) {
         "tuple_pattern" => Some(pattern),
         "tuple_struct_pattern" => {
-            let [constructor, pair] = view.children(pattern)[..] else { return None };
+            let [constructor, pair] = view.children(pattern)[..] else {
+                return None;
+            };
             (view.text(constructor) == "Some" && view.kind(pair) == "tuple_pattern").then_some(pair)
         }
         _ => None,
@@ -30,19 +39,24 @@ fn pair_of(view: &View, pattern: u32) -> Option<u32> {
 pub fn element_of<'f>(view: &View<'f>, at: u32, name: &str, base: &str) -> Option<&'f str> {
     let holder = declaration(view, at, name)?;
     let pattern = pair_of(view, view.field(holder, "pattern")?)?;
-    let [offset, element] = names(view, pattern)[..] else { return None };
+    let [offset, element] = names(view, pattern)[..] else {
+        return None;
+    };
     let mut chain = view.field(holder, "value")?;
     let mut enumerated = false;
     loop {
         if view.kind(chain) == "identifier" {
-            chain = bound_value(view, chain, view.text(chain)).filter(|value| view.kind(*value) == "call_expression")?;
+            chain =
+                bound_value(view, chain, view.text(chain)).filter(|value| view.kind(*value) == "call_expression")?;
         }
         if view.kind(chain) != "call_expression" {
             return None;
         }
         let (method, on) = (callee(view, chain)?, receiver(view, chain)?);
         match method {
-            "char_indices" => return (view.text(offset) == name && is_base(view, on, base)).then(|| view.text(element)),
+            "char_indices" => {
+                return (view.text(offset) == name && is_base(view, on, base)).then(|| view.text(element));
+            }
             "enumerate" => enumerated = true,
             "bytes" if enumerated && is_base(view, on, base) => return Some(view.text(element)),
             "iter" if enumerated && is_bytes_of(view, on, base) => return Some(view.text(element)),
@@ -54,18 +68,24 @@ pub fn element_of<'f>(view: &View<'f>, at: u32, name: &str, base: &str) -> Optio
 }
 
 fn indexes(view: &View, condition: u32, base: &str, name: &str, step: usize) -> bool {
-    view.below(condition).filter(|node| view.kind(*node) == "index_expression").any(|index| {
-        let [bytes, offset] = view.children(index)[..] else { return false };
-        let near = split(view, offset).is_some_and(|(found, at)| found == name && step.checked_sub(at) <= Some(1));
-        near && step >= split(view, offset).map_or(0, |(_, at)| at)
-            && is_bytes_of(view, bytes, base)
-            && ascii::tests(view, condition, view.text(index))
-    })
+    view.below(condition)
+        .filter(|node| view.kind(*node) == "index_expression")
+        .any(|index| {
+            let [bytes, offset] = view.children(index)[..] else {
+                return false;
+            };
+            let near = split(view, offset).is_some_and(|(found, at)| found == name && step.checked_sub(at) <= Some(1));
+            near && step >= split(view, offset).map_or(0, |(_, at)| at)
+                && is_bytes_of(view, bytes, base)
+                && ascii::tests(view, condition, view.text(index))
+        })
 }
 
 /// Whether `value` is `bytes[at]`, the byte of `base` right before `at + 1`.
 fn is_byte_before(view: &View, value: u32, base: &str, name: &str, step: usize) -> bool {
-    let [bytes, offset] = view.children(value)[..] else { return false };
+    let [bytes, offset] = view.children(value)[..] else {
+        return false;
+    };
     view.kind(value) == "index_expression"
         && split(view, offset).is_some_and(|(found, at)| found == name && at + 1 == step)
         && is_bytes_of(view, bytes, base)
@@ -94,7 +114,9 @@ pub fn guarded_step(view: &View, slice: u32, offset: u32, (name, step): (&str, u
                     element.is_some_and(|element| view.text(value).trim_start_matches('*') == element)
                         || is_byte_before(view, value, base, name, step)
                 });
-                let pattern = view.field(outer, "pattern").map(|pattern| ascii::unguarded(view, pattern));
+                let pattern = view
+                    .field(outer, "pattern")
+                    .map(|pattern| ascii::unguarded(view, pattern));
                 on_element && pattern.is_some_and(ascii::alternatives)
             }
             _ => false,

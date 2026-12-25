@@ -68,12 +68,26 @@ pub(super) fn tokenize(context: &Context, from: usize, to: usize) -> Vec<Token> 
     let mut pending: Vec<Comment> = Vec::new();
     for leaf in leaves {
         if leaf.kind().ends_with("comment") {
-            pending.push(Comment { pos: leaf.start_byte(), end: leaf.end_byte(), text: context.text(leaf).to_string() });
+            pending.push(Comment {
+                pos: leaf.start_byte(),
+                end: leaf.end_byte(),
+                text: context.text(leaf).to_string(),
+            });
         } else {
-            tokens.push(Token { pos: leaf.start_byte(), end: leaf.end_byte(), comma: leaf.kind() == ",", comments: std::mem::take(&mut pending) });
+            tokens.push(Token {
+                pos: leaf.start_byte(),
+                end: leaf.end_byte(),
+                comma: leaf.kind() == ",",
+                comments: std::mem::take(&mut pending),
+            });
         }
     }
-    tokens.push(Token { pos: to, end: to, comma: false, comments: pending });
+    tokens.push(Token {
+        pos: to,
+        end: to,
+        comma: false,
+        comments: pending,
+    });
     tokens
 }
 
@@ -81,21 +95,46 @@ fn next_node_end(context: &Context, call: Node) -> Option<usize> {
     let mut predecessor = call;
     let mut at = Some(call);
     while let Some(node) = at {
-        if matches!(node.kind(), "block" | "constructor_body" | "class_body" | "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
+        if matches!(
+            node.kind(),
+            "block"
+                | "constructor_body"
+                | "class_body"
+                | "class_declaration"
+                | "interface_declaration"
+                | "enum_declaration"
+                | "record_declaration"
+        ) {
             break;
         }
         predecessor = node;
         at = parent(node);
     }
-    let Some(enclosing) = at else { return parent(call).map(|up| up.end_byte()) };
+    let Some(enclosing) = at else {
+        return parent(call).map(|up| up.end_byte());
+    };
     let members: Vec<Node> = if enclosing.kind() == "block" || enclosing.kind() == "constructor_body" {
-        named_children(enclosing).into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
+        named_children(enclosing)
+            .into_iter()
+            .filter(|part| !part.kind().ends_with("comment"))
+            .collect()
     } else {
-        let body = if enclosing.kind() == "class_body" { enclosing } else { enclosing.child_by_field_name("body").unwrap_or(enclosing) };
+        let body = if enclosing.kind() == "class_body" {
+            enclosing
+        } else {
+            enclosing.child_by_field_name("body").unwrap_or(enclosing)
+        };
         let mut list = Vec::new();
-        for part in named_children(body).into_iter().filter(|part| !part.kind().ends_with("comment")) {
+        for part in named_children(body)
+            .into_iter()
+            .filter(|part| !part.kind().ends_with("comment"))
+        {
             if part.kind() == "enum_body_declarations" {
-                list.extend(named_children(part).into_iter().filter(|inner| !inner.kind().ends_with("comment")));
+                list.extend(
+                    named_children(part)
+                        .into_iter()
+                        .filter(|inner| !inner.kind().ends_with("comment")),
+                );
             } else {
                 list.push(part);
             }
@@ -113,11 +152,15 @@ fn next_node_end(context: &Context, call: Node) -> Option<usize> {
 fn compute_end(context: &Context, call: Node) -> usize {
     let end = call.end_byte();
     let text = &context.file.text;
-    let Some(newline) = text[end..].find('\n').map(|at| end + at) else { return end };
+    let Some(newline) = text[end..].find('\n').map(|at| end + at) else {
+        return end;
+    };
     if !text[end..newline].contains('/') {
         return end;
     }
-    let Some(next_end) = next_node_end(context, call) else { return end };
+    let Some(next_end) = next_node_end(context, call) else {
+        return end;
+    };
     let Some(holder) = parent(call) else { return next_end };
     let mut start_of_next: Option<usize> = None;
     crate::engine::source::walk(holder, |part| {
@@ -159,10 +202,20 @@ pub fn find_comments(context: &Context, call: Node, arguments: &[Node], start: u
         return results;
     }
     let invocation_end = call.end_byte();
-    let exclude: Vec<(usize, usize)> = arguments.iter().map(|argument| (argument.start_byte(), argument.end_byte())).collect();
+    let exclude: Vec<(usize, usize)> = arguments
+        .iter()
+        .map(|argument| (argument.start_byte(), argument.end_byte()))
+        .collect();
     let tokens = tokenize(context, start, end);
     let line = |at: usize| context.line_of(at) as i64;
-    let mut track = Tracker { next: 0, current: None, previous: None, current_start: usize::MAX, current_end: 0, previous_start: usize::MAX };
+    let mut track = Tracker {
+        next: 0,
+        current: None,
+        previous: None,
+        current_start: usize::MAX,
+        current_end: 0,
+        previous_start: usize::MAX,
+    };
     track.advance(arguments);
     let (mut on_line, mut current_line, mut previous_empty) = (0usize, -1i64, true);
     for token in &tokens {
@@ -176,11 +229,15 @@ pub fn find_comments(context: &Context, call: Node, arguments: &[Node], start: u
         }
         if on_line == 0 && !previous_empty {
             for comment in &token.comments {
-                if exclude.iter().any(|(from, to)| comment.pos <= *to && comment.end > *from) {
+                if exclude
+                    .iter()
+                    .any(|(from, to)| comment.pos <= *to && comment.end > *from)
+                {
                     continue;
                 }
                 let previous_line = line(comment.pos) == current_line - 1;
-                let previous_on_previous_line = track.previous_start != usize::MAX && line(track.previous_start) == line(track.current_start) - 1;
+                let previous_on_previous_line =
+                    track.previous_start != usize::MAX && line(track.previous_start) == line(track.current_start) - 1;
                 if previous_line && token.pos <= track.current_start && previous_on_previous_line {
                     if let Some(index) = track.previous {
                         add(&mut results[index], comment, track.previous_start, Position::Any);

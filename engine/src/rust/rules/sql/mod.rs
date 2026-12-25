@@ -1,6 +1,6 @@
+pub mod formatted;
 #[cfg(test)]
 mod tests;
-pub mod formatted;
 mod uncommitted;
 mod writes;
 

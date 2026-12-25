@@ -127,9 +127,27 @@ fn hints_stay_unknown_where_the_source_does_not_say() {
     let view = View::of(&source);
     let facts = view.bindings();
     let unknown = [
-        "unknown", "opened", "borrowed", "left", "right", "lowered", "typed", "nothing", "deep",
-        "positional", "unstructured", "count", "free_unwrap", "expanded", "pending", "raw",
-        "awaited", "polled", "twins", "parsed", "selfless",
+        "unknown",
+        "opened",
+        "borrowed",
+        "left",
+        "right",
+        "lowered",
+        "typed",
+        "nothing",
+        "deep",
+        "positional",
+        "unstructured",
+        "count",
+        "free_unwrap",
+        "expanded",
+        "pending",
+        "raw",
+        "awaited",
+        "polled",
+        "twins",
+        "parsed",
+        "selfless",
     ];
     for name in unknown {
         assert_eq!(binding(&facts, name, 0).hint, Hint::Unknown, "{name}");

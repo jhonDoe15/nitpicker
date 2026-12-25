@@ -33,7 +33,10 @@ pub fn package_of(source: &str) -> String {
 }
 
 fn own_names(project: &Path, files: &[Scanned]) -> HashMap<String, String> {
-    let folders: HashSet<&Path> = files.iter().flat_map(|file| Path::new(&file.file).ancestors().skip(1)).collect();
+    let folders: HashSet<&Path> = files
+        .iter()
+        .flat_map(|file| Path::new(&file.file).ancestors().skip(1))
+        .collect();
     let named = folders.into_iter().filter_map(|folder| {
         let manifest = project.join(folder).join("package.json");
         let manifest: Value = serde_json::from_str(&crate::engine::encoding::read_typescript(manifest).ok()?).ok()?;
@@ -43,8 +46,14 @@ fn own_names(project: &Path, files: &[Scanned]) -> HashMap<String, String> {
 }
 
 fn implementations(path: &str) -> impl Iterator<Item = String> + '_ {
-    let stem = [".d.ts", ".d.mts", ".d.cts"].iter().find_map(|ending| path.strip_suffix(ending));
-    stem.into_iter().flat_map(|stem| ["js", "mjs", "cjs", "jsx"].iter().map(move |end| format!("{stem}.{end}")))
+    let stem = [".d.ts", ".d.mts", ".d.cts"]
+        .iter()
+        .find_map(|ending| path.strip_suffix(ending));
+    stem.into_iter().flat_map(|stem| {
+        ["js", "mjs", "cjs", "jsx"]
+            .iter()
+            .map(move |end| format!("{stem}.{end}"))
+    })
 }
 
 impl<'p> Project<'p> {
@@ -52,7 +61,11 @@ impl<'p> Project<'p> {
         let mut project = Project {
             request,
             files,
-            at: files.iter().enumerate().map(|(at, file)| (file.file.as_str(), at)).collect(),
+            at: files
+                .iter()
+                .enumerate()
+                .map(|(at, file)| (file.file.as_str(), at))
+                .collect(),
             targets: RefCell::new(HashMap::new()),
             installed: Installed::default(),
             exports: vec![BTreeMap::new(); files.len()],
@@ -67,7 +80,9 @@ impl<'p> Project<'p> {
     pub fn followed(&self, containing: &Path, source: &str) -> Option<Vec<usize>> {
         let found = Modules::shared().followed(source, containing)?;
         let relative = found.strip_prefix(self.request.project).ok();
-        let relative = relative.map(|path| path.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+        let relative = relative
+            .map(|path| path.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_default();
         let listed = std::iter::once(relative.clone()).chain(implementations(&relative));
         Some(listed.filter_map(|path| self.at.get(path.as_str()).copied()).collect())
     }
@@ -75,16 +90,31 @@ impl<'p> Project<'p> {
     fn resolve(&self, from: usize, source: &str) -> Target {
         let containing = self.request.project.join(&self.files[from].file);
         if let Some(found) = self.followed(&containing, source) {
-            return if found.is_empty() { Target::Unknown } else { Target::Project(found) };
+            return if found.is_empty() {
+                Target::Unknown
+            } else {
+                Target::Project(found)
+            };
         }
         let name = package_of(source);
         if let Some(package) = self.request.packages.iter().find(|package| package.name == name) {
-            let entries: Vec<usize> =
-                package.entries.iter().filter_map(|entry| self.at.get(entry.as_str()).copied()).collect();
-            return if source == name && !entries.is_empty() { Target::Project(entries) } else { Target::Unknown };
+            let entries: Vec<usize> = package
+                .entries
+                .iter()
+                .filter_map(|entry| self.at.get(entry.as_str()).copied())
+                .collect();
+            return if source == name && !entries.is_empty() {
+                Target::Project(entries)
+            } else {
+                Target::Unknown
+            };
         }
         let local = source.starts_with('.') || source.starts_with('/');
-        if !local && !self.own.contains_key(&name) && self.installed.holds(source, &containing) { Target::Library } else { Target::Unknown }
+        if !local && !self.own.contains_key(&name) && self.installed.holds(source, &containing) {
+            Target::Library
+        } else {
+            Target::Unknown
+        }
     }
 
     pub fn target(&self, from: usize, source: &str) -> Target {
@@ -104,10 +134,18 @@ impl<'p> Project<'p> {
             for export in &file.exports {
                 match export {
                     Export::Local { exported, local } => {
-                        self.exports[at].entry(exported.clone()).or_insert_with(|| (at, local.clone()));
+                        self.exports[at]
+                            .entry(exported.clone())
+                            .or_insert_with(|| (at, local.clone()));
                     }
-                    Export::From { exported, imported, source } => {
-                        let Target::Project(targets) = self.target(at, source) else { continue };
+                    Export::From {
+                        exported,
+                        imported,
+                        source,
+                    } => {
+                        let Target::Project(targets) = self.target(at, source) else {
+                            continue;
+                        };
                         match (exported, imported) {
                             (Some(exported), Some(imported)) => {
                                 named.push((at, exported.clone(), imported.clone(), targets));
@@ -132,7 +170,10 @@ impl<'p> Project<'p> {
                     self.exports[*at].insert(exported.clone(), found);
                     changed = true;
                 }
-                let space = targets.iter().find_map(|target| self.spaces[*target].get(imported)).cloned();
+                let space = targets
+                    .iter()
+                    .find_map(|target| self.spaces[*target].get(imported))
+                    .cloned();
                 if let Some(space) = space.filter(|_| !self.spaces[*at].contains_key(exported)) {
                     self.spaces[*at].insert(exported.clone(), space);
                     changed = true;

@@ -71,7 +71,12 @@ fn jar_homes(jar: &Jar, compiled: &Compiled) -> Option<Home> {
         let same = jar.size(name) == Some(*size) && jar.read(name)? == std::fs::read(file).ok()?;
         same.then(|| (name.clone(), *module))
     };
-    let homes: HashMap<String, usize> = jar.names.iter().filter(|name| class_file(name)).filter_map(home).collect();
+    let homes: HashMap<String, usize> = jar
+        .names
+        .iter()
+        .filter(|name| class_file(name))
+        .filter_map(home)
+        .collect();
     (!homes.is_empty()).then(|| Home::Classes(Arc::new(homes)))
 }
 
@@ -97,8 +102,13 @@ fn homes(store: &Store, modules: &[&Module], wanted: &[&Module]) -> Vec<HashMap<
         }
         Entry::Neither => None,
     };
-    let of =
-        |module: &&Module| module.dependency.iter().filter_map(|entry| Some((entry.clone(), home(entry)?))).collect();
+    let of = |module: &&Module| {
+        module
+            .dependency
+            .iter()
+            .filter_map(|entry| Some((entry.clone(), home(entry)?)))
+            .collect()
+    };
     wanted.iter().map(of).collect()
 }
 
@@ -109,7 +119,11 @@ fn lookup(module: &Module) -> Vec<Arc<str>> {
 }
 
 fn named(homes: &HashMap<String, Home>, module: &Module, at: usize) -> Vec<usize> {
-    let named = module.dependency.iter().filter_map(|entry| homes.get(entry)).flat_map(modules_of);
+    let named = module
+        .dependency
+        .iter()
+        .filter_map(|entry| homes.get(entry))
+        .flat_map(modules_of);
     unique(named.filter(|home| *home != at))
 }
 
@@ -140,7 +154,12 @@ impl Build {
     /// Every module on its own, as the Java pass sees it: no homes, any order.
     pub fn apart(modules: usize) -> Build {
         let homes = (0..modules).map(|_| HashMap::new()).collect();
-        Build { homes, needs: vec![Vec::new(); modules], behind: vec![Vec::new(); modules], used: vec![false; modules] }
+        Build {
+            homes,
+            needs: vec![Vec::new(); modules],
+            behind: vec![Vec::new(); modules],
+            used: vec![false; modules],
+        }
     }
 
     pub fn of(store: &Store, modules: &[Module]) -> Build {
@@ -153,11 +172,18 @@ impl Build {
         let mut behind: Vec<Vec<Arc<str>>> = vec![Vec::new(); modules.len()];
         let mut used = vec![false; modules.len()];
         for at in order {
-            let further = needs[at].iter().flat_map(|home| lookups[*home].iter().chain(&behind[*home]));
+            let further = needs[at]
+                .iter()
+                .flat_map(|home| lookups[*home].iter().chain(&behind[*home]));
             behind[at] = lacking(&lookups[at], further);
             needs[at].iter().for_each(|home| used[*home] = true);
         }
-        Build { homes, needs, behind, used }
+        Build {
+            homes,
+            needs,
+            behind,
+            used,
+        }
     }
 
     /// The build as the last of `modules` sees it, when the others are already analysed: `behind` holds what each
@@ -167,7 +193,9 @@ impl Build {
         let module = modules[at];
         let mut homes_of = homes(store, modules, &[module]);
         let needs = named(&homes_of[0], module, at);
-        let further = needs.iter().flat_map(|home| lookup(modules[*home]).into_iter().chain(behind[*home].to_vec()));
+        let further = needs
+            .iter()
+            .flat_map(|home| lookup(modules[*home]).into_iter().chain(behind[*home].to_vec()));
         let further: Vec<Arc<str>> = further.collect();
         let mut build = Build::apart(modules.len());
         build.behind[at] = lacking(&lookup(module), further.iter());
@@ -211,7 +239,12 @@ mod tests {
         let folder = |name: &str| root.join(name).to_string_lossy().into_owned();
         std::fs::create_dir_all(root.join(name)).expect("folder");
         let dependency: Vec<String> = dependency.iter().map(|name| folder(name)).collect();
-        Module { main: vec![folder(name)], classpath: dependency.clone(), dependency, ..Module::default() }
+        Module {
+            main: vec![folder(name)],
+            classpath: dependency.clone(),
+            dependency,
+            ..Module::default()
+        }
     }
 
     #[test]

@@ -53,7 +53,11 @@ fn timing_optional_and_self_built_collaborators_are_left_alone() {
     let own = "pub struct A { client: reqwest::Client }\nimpl A {\n    fn new() -> Self {\n        A { client: reqwest::Client::new() }\n    }\n    fn get(&self) {\n        reqwest::get(\"a\");\n    }\n}\n";
     let optional = "pub struct A { clock: Option<Arc<dyn Clock>> }\nimpl A {\n    fn at(&self) -> SystemTime {\n        SystemTime::now()\n    }\n}\n";
     for text in [timed, own, optional] {
-        assert_eq!(lines(&BypassedCollaborator, "src/a.rs", text), Vec::<usize>::new(), "{text}");
+        assert_eq!(
+            lines(&BypassedCollaborator, "src/a.rs", text),
+            Vec::<usize>::new(),
+            "{text}"
+        );
     }
 }
 
@@ -73,7 +77,11 @@ fn look_alikes_are_left_alone() {
     let millis = "pub struct A { clock: Arc<dyn Clock> }\nimpl A {\n    fn took(&self) {\n        let start = Utc::now().timestamp_millis();\n        let end = Utc::now().timestamp_millis();\n        record(end - start);\n    }\n}\n";
     let nested = "pub struct A { clock: Arc<dyn Clock> }\nimpl A {\n    fn run(&self) {\n        fn stamp() {\n            Utc::now();\n        }\n    }\n}\n";
     for text in [other_client, other_module, ticks, monotonic, kept, millis, nested] {
-        assert_eq!(lines(&BypassedCollaborator, "src/a.rs", text), Vec::<usize>::new(), "{text}");
+        assert_eq!(
+            lines(&BypassedCollaborator, "src/a.rs", text),
+            Vec::<usize>::new(),
+            "{text}"
+        );
     }
 }
 

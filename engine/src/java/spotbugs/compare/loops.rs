@@ -12,11 +12,26 @@ fn stored(context: &super::super::Context, node: Node, names: &mut HashSet<Strin
         "synchronized_statement" => *monitor = true,
         "assignment_expression" => {
             let target = node.child_by_field_name("left");
-            let named = target.and_then(|target| if target.kind() == "field_access" { target.child_by_field_name("field") } else { Some(target) });
-            names.extend(named.filter(|named| named.kind() == "identifier").map(|named| context.text(named).to_string()));
+            let named = target.and_then(|target| {
+                if target.kind() == "field_access" {
+                    target.child_by_field_name("field")
+                } else {
+                    Some(target)
+                }
+            });
+            names.extend(
+                named
+                    .filter(|named| named.kind() == "identifier")
+                    .map(|named| context.text(named).to_string()),
+            );
         }
         "update_expression" => {
-            names.extend(named_children(node).into_iter().filter(|part| part.kind() == "identifier").map(|part| context.text(part).to_string()));
+            names.extend(
+                named_children(node)
+                    .into_iter()
+                    .filter(|part| part.kind() == "identifier")
+                    .map(|part| context.text(part).to_string()),
+            );
         }
         _ => {}
     }
@@ -63,10 +78,20 @@ impl<'c, 'a> Walk<'c, 'a> {
         self.equals.truncate(calls);
         self.frame = frame;
         for (name, entry, fresh) in kinded {
-            let left = end.locals.iter().rev().find(|local| local.name == *name).map_or(*fresh, |local| local.value);
+            let left = end
+                .locals
+                .iter()
+                .rev()
+                .find(|local| local.name == *name)
+                .map_or(*fresh, |local| local.value);
             let came = self.kinds.get(entry).copied();
-            let kept = matches!(came, Some(Kind::Literal | Kind::Dynamic | Kind::Static)) && !matches!(self.kinds.get(&left), Some(Kind::Parameter | Kind::Blocked));
-            let kind = if left == *fresh || kept { came } else { self.met(*entry, left) };
+            let kept = matches!(came, Some(Kind::Literal | Kind::Dynamic | Kind::Static))
+                && !matches!(self.kinds.get(&left), Some(Kind::Parameter | Kind::Blocked));
+            let kind = if left == *fresh || kept {
+                came
+            } else {
+                self.met(*entry, left)
+            };
             match kind {
                 Some(kind) => self.kinds.insert(*fresh, kind),
                 None => self.kinds.remove(fresh),

@@ -81,8 +81,16 @@ pub(in super::super) fn assignment(text: &str, at: usize) -> Option<Assignment> 
     if at >= 1 && chars[at - 1] == '+' {
         name_end = at - 1;
     }
-    if let Some(bracket) = chars.iter().position(|&c| c == '[').filter(|&bracket| bracket > 0 && bracket < name_end) {
-        if chars[..=at].iter().rposition(|&c| c == ']').is_some_and(|close| close > bracket) {
+    if let Some(bracket) = chars
+        .iter()
+        .position(|&c| c == '[')
+        .filter(|&bracket| bracket > 0 && bracket < name_end)
+    {
+        if chars[..=at]
+            .iter()
+            .rposition(|&c| c == ']')
+            .is_some_and(|close| close > bracket)
+        {
             name_end = bracket;
         }
     }
@@ -95,5 +103,8 @@ pub(in super::super) fn assignment(text: &str, at: usize) -> Option<Assignment> 
         return None;
     }
     let (value, end) = super::word(rest, 0)?;
-    (end == rest.len()).then_some(Assignment { name, value: Some(value) })
+    (end == rest.len()).then_some(Assignment {
+        name,
+        value: Some(value),
+    })
 }

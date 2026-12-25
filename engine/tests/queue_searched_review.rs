@@ -34,5 +34,10 @@ class Case {
 
 #[test]
 fn hidden_names_short_queues_and_removed_heads_are_not_reported() {
-    own_java_rules::check("QueueSearchedInLoop", HEAD, "reviewed", include_str!("queue_searched/reviewed.txt"));
+    own_java_rules::check(
+        "QueueSearchedInLoop",
+        HEAD,
+        "reviewed",
+        include_str!("queue_searched/reviewed.txt"),
+    );
 }

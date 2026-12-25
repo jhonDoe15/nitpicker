@@ -62,19 +62,37 @@ struct LazyRelation<'a> {
 pub fn run(program: &Program, entities: &Entities, report: &mut Report) {
     let queries = Queries::new(program, entities);
     let walker = Walker::new(program, false);
-    let mut rule =
-        LazyRelation { program, entities, queries, walker, report, outers: HashMap::new(), touches: HashMap::new() };
-    let flows = if entities.any_relation() { program.all() } else { Vec::new() };
+    let mut rule = LazyRelation {
+        program,
+        entities,
+        queries,
+        walker,
+        report,
+        outers: HashMap::new(),
+        touches: HashMap::new(),
+    };
+    let flows = if entities.any_relation() {
+        program.all()
+    } else {
+        Vec::new()
+    };
     for flow in &flows {
         let uses = program.lambdas(flow);
         for (at, lambda) in uses.iter().enumerate() {
             for body in &lambda.bodies {
-                rule.outers.entry(body.id).or_insert_with(|| Outer { flow: flow.clone(), uses: uses.clone(), at });
+                rule.outers.entry(body.id).or_insert_with(|| Outer {
+                    flow: flow.clone(),
+                    uses: uses.clone(),
+                    at,
+                });
             }
         }
     }
     for _ in 0..3 {
-        flows.iter().filter(|flow| flow.analyzed()).for_each(|flow| rule.summarize(flow));
+        flows
+            .iter()
+            .filter(|flow| flow.analyzed())
+            .for_each(|flow| rule.summarize(flow));
     }
     for flow in flows.iter().filter(|flow| !program.imported(flow) && flow.analyzed()) {
         rule.check(flow);
@@ -83,7 +101,11 @@ pub fn run(program: &Program, entities: &Entities, report: &mut Report) {
 }
 
 fn receiver_of(flow: &MethodFlow, index: usize) -> Option<Sources<'_>> {
-    if flow.is(index, INVOKESTATIC) { flow.argument(index, 0) } else { flow.receiver(index) }
+    if flow.is(index, INVOKESTATIC) {
+        flow.argument(index, 0)
+    } else {
+        flow.receiver(index)
+    }
 }
 
 fn parameter(flow: &MethodFlow, origins: &Origins, value: Option<Sources<'_>>) -> Option<usize> {
@@ -114,7 +136,9 @@ impl LazyRelation<'_> {
             }
             for (position, relations) in self.touched(&call.owner, &call.name, &call.desc) {
                 let parameter = parameter(flow, &origins, flow.argument(index, position));
-                relations.into_iter().for_each(|found| self.touch(&key, parameter, found));
+                relations
+                    .into_iter()
+                    .for_each(|found| self.touch(&key, parameter, found));
             }
         }
     }
@@ -139,7 +163,9 @@ impl LazyRelation<'_> {
         if self.touches.is_empty() || !self.program.index.is_project(owner) {
             return Vec::new();
         }
-        let Some((declaring, method)) = self.program.declaration(owner, name, desc) else { return Vec::new() };
+        let Some((declaring, method)) = self.program.declaration(owner, name, desc) else {
+            return Vec::new();
+        };
         let def = declaring.method(method);
         let key = program::key(&declaring.class.name, &def.name, &def.desc);
         self.touches.get(&key).cloned().map(jdk::by_number).unwrap_or_default()
@@ -161,7 +187,9 @@ impl LazyRelation<'_> {
                 _ => 0,
             };
             let unbound = tag != H_INVOKESTATIC && lambda.captured == 0;
-            let Some(consumer) = lambda.consumer.filter(|_| !unbound) else { continue };
+            let Some(consumer) = lambda.consumer.filter(|_| !unbound) else {
+                continue;
+            };
             if !flow.call(consumer).is_some_and(|call| self.walker.iterating(call)) {
                 continue;
             }
@@ -182,7 +210,10 @@ impl LazyRelation<'_> {
         via: Option<&Member>,
     ) {
         let Some(origin) = origin else { return };
-        let Some(relation) = relations.iter().find(|candidate| !origin.fetched.contains(&candidate.name)) else {
+        let Some(relation) = relations
+            .iter()
+            .find(|candidate| !origin.fetched.contains(&candidate.name))
+        else {
             return;
         };
         let entity = simple(&relation.entity);
@@ -202,8 +233,12 @@ impl LazyRelation<'_> {
     fn check(&mut self, flow: &MethodFlow) {
         let origins = Origins::new(flow);
         for index in 0..flow.len() {
-            let Some(call) = flow.call(index).filter(|_| !flow.is(index, INVOKESTATIC)) else { continue };
-            let Some(relation) = self.entities.relation(&call.owner, &call.name, &call.desc) else { continue };
+            let Some(call) = flow.call(index).filter(|_| !flow.is(index, INVOKESTATIC)) else {
+                continue;
+            };
+            let Some(relation) = self.entities.relation(&call.owner, &call.name, &call.desc) else {
+                continue;
+            };
             if relation.batched || !self.initialized(flow, &origins, index, relation) {
                 continue;
             }
@@ -215,17 +250,26 @@ impl LazyRelation<'_> {
     /// Whether the relation the getter returns is used for more than its identifier.
     fn initialized(&self, flow: &MethodFlow, origins: &Origins, getter: usize, relation: &Relation) -> bool {
         for index in getter + 1..flow.len() {
-            let Some(call) = flow.call(index).filter(|call| &*call.name != "<init>") else { continue };
+            let Some(call) = flow.call(index).filter(|call| &*call.name != "<init>") else {
+                continue;
+            };
             let statical = flow.is(index, INVOKESTATIC);
             if statical && !call.owner.starts_with("kotlin/collections/") {
                 continue;
             }
-            let value = if statical { flow.argument(index, 0) } else { flow.receiver(index) };
+            let value = if statical {
+                flow.argument(index, 0)
+            } else {
+                flow.receiver(index)
+            };
             if value.is_none() || !origins.identity(value).terminals.contains(getter as u32) {
                 continue;
             }
             let identifier = !relation.collection
-                && relation.target.as_deref().is_some_and(|target| self.entities.identifier(target, &call.name));
+                && relation
+                    .target
+                    .as_deref()
+                    .is_some_and(|target| self.entities.identifier(target, &call.name));
             if !identifier {
                 return true;
             }
@@ -268,7 +312,11 @@ impl LazyRelation<'_> {
         terminals.items().iter().find_map(|terminal| {
             let terminal = *terminal as usize;
             let made = flow.call(terminal).is_some_and(|call| &*call.name == "iterator");
-            if made { self.source(flow, origins, receiver_of(flow, terminal), 0) } else { None }
+            if made {
+                self.source(flow, origins, receiver_of(flow, terminal), 0)
+            } else {
+                None
+            }
         })
     }
 

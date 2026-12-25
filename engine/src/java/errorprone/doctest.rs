@@ -41,7 +41,11 @@ fn kind_name(tree: &Tree) -> String {
             }
             out.extend(character.to_uppercase());
         }
-        if out == "LINKPLAIN" { "LINK_PLAIN".to_string() } else { out }
+        if out == "LINKPLAIN" {
+            "LINK_PLAIN".to_string()
+        } else {
+            out
+        }
     };
     match tree.kind {
         Kind::Text => "TEXT".to_string(),
@@ -81,7 +85,11 @@ fn rows_of(tree: &Tree, depth: usize, comment: &Comment, units: &dyn Fn(usize) -
         kind: kind_name(tree),
         start: place(tree.pos),
         end: place(tree.end),
-        trimmed: place(if tree.end > comment.text.len() { tree.end } else { trimmed }),
+        trimmed: place(if tree.end > comment.text.len() {
+            tree.end
+        } else {
+            trimmed
+        }),
         label: label(tree),
         blank: tree.kind == Kind::Text && trimmed == tree.pos,
     });
@@ -92,7 +100,15 @@ fn rows_of(tree: &Tree, depth: usize, comment: &Comment, units: &dyn Fn(usize) -
 
 fn ours(comment: &Comment, doc: &DocComment, units: &dyn Fn(usize) -> i64) -> Vec<Row> {
     let start = doc.start.map_or(-1, units);
-    let mut out = vec![Row { depth: 0, kind: "DOC_COMMENT".to_string(), start, end: -1, trimmed: -1, label: String::new(), blank: false }];
+    let mut out = vec![Row {
+        depth: 0,
+        kind: "DOC_COMMENT".to_string(),
+        start,
+        end: -1,
+        trimmed: -1,
+        label: String::new(),
+        blank: false,
+    }];
     for tree in doc.body.iter().chain(&doc.tags) {
         rows_of(tree, 1, comment, units, &mut out);
     }
@@ -106,13 +122,28 @@ fn theirs(line: &str) -> Row {
     let start = parts.next().and_then(|part| part.parse().ok()).expect("start");
     let end = parts.next().and_then(|part| part.parse().ok()).expect("end");
     let rest = parts.next().unwrap_or("");
-    let blank = kind == "TEXT" && rest.trim_matches('"').replace("\\n", "").replace("\\t", "").replace("\\r", "").trim().is_empty();
+    let blank = kind == "TEXT"
+        && rest
+            .trim_matches('"')
+            .replace("\\n", "")
+            .replace("\\t", "")
+            .replace("\\r", "")
+            .trim()
+            .is_empty();
     let label = match kind.as_str() {
         "TEXT" | "COMMENT" | "DOC_TYPE" | "ESCAPE" | "DOC_COMMENT" => String::new(),
         "ERRONEOUS" | "REFERENCE" => rest.to_string(),
         _ => rest.split(' ').next().unwrap_or("").to_string(),
     };
-    Row { depth, kind, start, end, trimmed: end, label, blank }
+    Row {
+        depth,
+        kind,
+        start,
+        end,
+        trimmed: end,
+        label,
+        blank,
+    }
 }
 
 /// The sentence break javac applies to the main description splits and trims its text: there, blank text is left
@@ -124,7 +155,10 @@ fn joined(rows: Vec<Row>) -> Vec<Row> {
         if top && row.blank {
             continue;
         }
-        match out.last_mut().filter(|last| top && last.depth == 1 && last.kind == "TEXT") {
+        match out
+            .last_mut()
+            .filter(|last| top && last.depth == 1 && last.kind == "TEXT")
+        {
             Some(last) => {
                 last.end = row.end;
                 last.trimmed = row.trimmed;
@@ -171,7 +205,9 @@ impl Source {
         Some(Source { text, units })
     }
     fn unit(&self, byte: usize) -> i64 {
-        self.units.as_ref().map_or(byte as i64, |table| table[byte.min(table.len() - 1)])
+        self.units
+            .as_ref()
+            .map_or(byte as i64, |table| table[byte.min(table.len() - 1)])
     }
     fn byte(&self, unit: i64) -> usize {
         match &self.units {
@@ -201,35 +237,65 @@ fn compare(source: &Source, declaration: i64, expected: Vec<Row>) -> Option<Opti
         (Some(mine), Some(javac)) => differ(mine, javac),
         _ => true,
     });
-    Some(at.map(|at| format!("{}\n  javac {:?}\n  ours  {:?}", &source.text[from..to], javac.get(at), mine.get(at))))
+    Some(at.map(|at| {
+        format!(
+            "{}\n  javac {:?}\n  ours  {:?}",
+            &source.text[from..to],
+            javac.get(at),
+            mine.get(at)
+        )
+    }))
 }
 
 #[test]
 fn doc_comments_parse_as_javac_parses_them() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let outside = std::env::var("NP_DOC_TREES").ok();
-    let dump = std::fs::read_to_string(outside.clone().map_or(root.join("expected/doctrees.txt"), Into::into)).expect("dump");
+    let dump =
+        std::fs::read_to_string(outside.clone().map_or(root.join("expected/doctrees.txt"), Into::into)).expect("dump");
     let (mut compared, mut skipped, mut failures) = (0usize, 0usize, Vec::new());
     let mut source: Option<(String, Option<Source>)> = None;
     for block in dump.split("#C ").skip(1) {
         let mut lines = block.lines();
         let (declaration, path) = lines.next().and_then(|head| head.split_once(' ')).expect("head");
         if source.as_ref().is_none_or(|(known, _)| known != path) {
-            let file = if outside.is_some() { Path::new(path).to_path_buf() } else { root.join("fixtures/doctrees").join(path) };
+            let file = if outside.is_some() {
+                Path::new(path).to_path_buf()
+            } else {
+                root.join("fixtures/doctrees").join(path)
+            };
             source = Some((path.to_string(), Source::read(&file)));
         }
         let Some((_, Some(text))) = &source else {
             skipped += 1;
             continue;
         };
-        match compare(text, declaration.parse().expect("position"), lines.map(theirs).collect()) {
+        match compare(
+            text,
+            declaration.parse().expect("position"),
+            lines.map(theirs).collect(),
+        ) {
             None => skipped += 1,
             Some(None) => compared += 1,
             Some(Some(failure)) => failures.push(format!("{path}: {failure}")),
         }
     }
-    let shown: Vec<&String> = failures.iter().take(std::env::var("NP_DOC_SHOW").ok().and_then(|show| show.parse().ok()).unwrap_or(10)).collect();
+    let shown: Vec<&String> = failures
+        .iter()
+        .take(
+            std::env::var("NP_DOC_SHOW")
+                .ok()
+                .and_then(|show| show.parse().ok())
+                .unwrap_or(10),
+        )
+        .collect();
     println!("{compared} same, {} differ, {skipped} not found", failures.len());
-    assert!(failures.is_empty(), "{} of {} comments differ:\n{}", failures.len(), compared + failures.len(), shown.iter().map(|one| one.as_str()).collect::<Vec<_>>().join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} of {} comments differ:\n{}",
+        failures.len(),
+        compared + failures.len(),
+        shown.iter().map(|one| one.as_str()).collect::<Vec<_>>().join("\n")
+    );
     assert!(compared > 0);
 }

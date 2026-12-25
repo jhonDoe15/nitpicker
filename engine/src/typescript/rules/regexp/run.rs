@@ -86,9 +86,25 @@ impl Run<'_, '_, '_, '_, '_> {
         }
         let (low, high) = self.source.range(self.context.file.text, start, end);
         let (line, column) = self.place(low);
-        let finding = Finding { file: self.context.display().to_string(), line, column, rule: rule.to_string(), message, symbol: None, priority: None, arguments: None, end: None };
+        let finding = Finding {
+            file: self.context.display().to_string(),
+            line,
+            column,
+            rule: rule.to_string(),
+            message,
+            symbol: None,
+            priority: None,
+            arguments: None,
+            end: None,
+        };
         let end = Some(self.place(high));
-        self.context.findings.push(Reported { finding, end, conditions: Vec::new(), offered: Default::default(), halves: None });
+        self.context.findings.push(Reported {
+            finding,
+            end,
+            conditions: Vec::new(),
+            offered: Default::default(),
+            halves: None,
+        });
     }
 
     /// Reports over two nodes: from whichever starts first to whichever ends last, as places in the file.
@@ -106,9 +122,24 @@ impl Run<'_, '_, '_, '_, '_> {
         let end = one_end.max(other_end);
         let file = self.context.display().to_string();
         let (line, column, rule) = (start.0, start.1, rule.to_string());
-        let finding =
-            Finding { file, line, column, rule, message, symbol: None, priority: None, arguments: None, end: None };
-        let reported = Reported { finding, end: Some(end), conditions: Vec::new(), offered: Default::default(), halves: None };
+        let finding = Finding {
+            file,
+            line,
+            column,
+            rule,
+            message,
+            symbol: None,
+            priority: None,
+            arguments: None,
+            end: None,
+        };
+        let reported = Reported {
+            finding,
+            end: Some(end),
+            conditions: Vec::new(),
+            offered: Default::default(),
+            halves: None,
+        };
         self.context.findings.push(reported);
     }
 
@@ -132,7 +163,10 @@ impl Run<'_, '_, '_, '_, '_> {
         match kind {
             super::ast::Kind::Character => format!("{quoted} ({})", code(value)),
             super::ast::Kind::CharacterClassRange => {
-                let (low, high) = (self.pattern.node(children[0]).value, self.pattern.node(children[1]).value);
+                let (low, high) = (
+                    self.pattern.node(children[0]).value,
+                    self.pattern.node(children[1]).value,
+                );
                 format!("{quoted} ({} - {})", code(low), code(high))
             }
             _ => quoted,

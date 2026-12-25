@@ -1,9 +1,9 @@
 //! A walk over counted pages: `for (page = 0; page < pages; page++)` whose counter only numbers the page it asks for,
 //! `findAll(PageRequest.of(page, 500))`, with everything else the same on every pass.
 use super::Repeat;
-use crate::java::bytecode::code::{Node, Operand};
 use crate::java::bytecode::code::opcodes::{ACONST_NULL, ALOAD, ASTORE, GETFIELD, GETSTATIC, ILOAD, ISTORE, LDC};
 use crate::java::bytecode::code::opcodes::{PUTFIELD, PUTSTATIC};
+use crate::java::bytecode::code::{Node, Operand};
 use crate::java::bytecode::descriptor;
 use crate::java::effects::flow::fixed::int_constant;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
@@ -12,8 +12,19 @@ const PAGE_REQUEST: &str = "org/springframework/data/domain/PageRequest";
 const PAGEABLE: &str = "org/springframework/data/domain/Pageable";
 /// The parameter types a call may take besides its page: values that cannot change under the loop.
 const IMMUTABLE: &[&str] = &[
-    "Z", "B", "C", "S", "I", "J", "F", "D", "Ljava/lang/String;", "Ljava/lang/Long;", "Ljava/lang/Integer;",
-    "Ljava/lang/Boolean;", "Ljava/util/UUID;",
+    "Z",
+    "B",
+    "C",
+    "S",
+    "I",
+    "J",
+    "F",
+    "D",
+    "Ljava/lang/String;",
+    "Ljava/lang/Long;",
+    "Ljava/lang/Integer;",
+    "Ljava/lang/Boolean;",
+    "Ljava/util/UUID;",
 ];
 
 /// Whether a method of the class other than a constructor or initializer stores into the field.
@@ -24,7 +35,12 @@ fn reassigned(flow: &MethodFlow, name: &str) -> bool {
             _ => false,
         })
     };
-    let mut methods = flow.owner.class.methods.iter().filter(|method| !method.name.starts_with('<'));
+    let mut methods = flow
+        .owner
+        .class
+        .methods
+        .iter()
+        .filter(|method| !method.name.starts_with('<'));
     methods.any(|method| method.code.as_ref().is_some_and(|code| code.nodes.iter().any(stores)))
 }
 
@@ -34,7 +50,11 @@ impl Repeat<'_> {
         let Some(call) = self.flow.call(index) else {
             return false;
         };
-        if self.flow.receiver(index).is_some_and(|receiver| !self.unchanged(Some(receiver), 0)) {
+        if self
+            .flow
+            .receiver(index)
+            .is_some_and(|receiver| !self.unchanged(Some(receiver), 0))
+        {
             return false;
         }
         let mut paged = None;
@@ -55,7 +75,9 @@ impl Repeat<'_> {
         let call = self.flow.call(at)?;
         let owned = |owner: &str| owner == PAGE_REQUEST || owner == PAGEABLE;
         let size = |value: Option<Sources<'_>>| {
-            self.one(value).and_then(|size| int_constant(self.flow, size)).is_some_and(|size| size > 1)
+            self.one(value)
+                .and_then(|size| int_constant(self.flow, size))
+                .is_some_and(|size| size > 1)
         };
         let counter = |value: Option<Sources<'_>>| match value {
             Some([load]) => self.page_number(*load as usize),
@@ -67,7 +89,10 @@ impl Repeat<'_> {
             }
             "withPage" if owned(&call.owner) => {
                 let made = self.one(self.flow.receiver(at))?;
-                let sized = self.flow.call(made).is_some_and(|made| &*made.name == "ofSize" && owned(&made.owner));
+                let sized = self
+                    .flow
+                    .call(made)
+                    .is_some_and(|made| &*made.name == "ofSize" && owned(&made.owner));
                 (sized && size(self.flow.argument(made, 0))).then(|| counter(self.flow.argument(at, 0)))?
             }
             _ => None,
@@ -80,7 +105,9 @@ impl Repeat<'_> {
         let written = |at: usize| flow.var(at).is_some_and(|slot| self.written(slot));
         let loads = |at: usize| (ILOAD..=ALOAD).any(|opcode| flow.is(at, opcode));
         let changed = |value| self.origins.depends_on(value, |at| loads(at) && written(at));
-        let takes = flow.call(request).map_or(0, |call| descriptor::argument_count(&call.desc));
+        let takes = flow
+            .call(request)
+            .map_or(0, |call| descriptor::argument_count(&call.desc));
         (2..takes).all(|position| !changed(flow.argument(request, position)))
     }
 
@@ -88,7 +115,11 @@ impl Repeat<'_> {
     fn page_number(&self, at: usize) -> Option<u32> {
         let slot = self.flow.var(at).filter(|_| self.flow.is(at, ILOAD))?;
         let step = self.step(slot)?;
-        matches!(self.flow.insn(step).map(|insn| &insn.operand), Some(Operand::Iinc { by: 1, .. })).then_some(slot)
+        matches!(
+            self.flow.insn(step).map(|insn| &insn.operand),
+            Some(Operand::Iinc { by: 1, .. })
+        )
+        .then_some(slot)
     }
 
     /// Whether the loop compares the counter with a value that does not change in it.
@@ -98,9 +129,8 @@ impl Repeat<'_> {
             let [left, right] = operands.as_slice() else {
                 return false;
             };
-            let counts = |value: &Sources<'_>| {
-                matches!(value, [load] if self.page_number(*load as usize) == Some(counter))
-            };
+            let counts =
+                |value: &Sources<'_>| matches!(value, [load] if self.page_number(*load as usize) == Some(counter));
             self.flow.jump(at).is_some()
                 && ((counts(left) && self.unchanged(Some(right), 0))
                     || (counts(right) && self.unchanged(Some(left), 0)))
@@ -113,7 +143,11 @@ impl Repeat<'_> {
         let reads = |at: &usize| self.flow.is(*at, ILOAD) && self.flow.var(*at) == Some(counter);
         range().filter(reads).all(|load| {
             range().all(|at| {
-                let taken = self.flow.operands(at).iter().any(|operand| operand.contains(&(load as u32)));
+                let taken = self
+                    .flow
+                    .operands(at)
+                    .iter()
+                    .any(|operand| operand.contains(&(load as u32)));
                 !taken || self.flow.jump(at).is_some() || self.requested(at) == Some(counter)
             })
         })
@@ -138,13 +172,16 @@ impl Repeat<'_> {
             }
             let read = flow.is(at, GETFIELD) || flow.is(at, GETSTATIC);
             let stored = |name: &str| {
-                (self.found.start..=self.found.end).any(|put| {
-                    flow.is(put, PUTFIELD) && flow.field(put).is_some_and(|field| &*field.name == name)
-                }) || reassigned(flow, name)
+                (self.found.start..=self.found.end)
+                    .any(|put| flow.is(put, PUTFIELD) && flow.field(put).is_some_and(|field| &*field.name == name))
+                    || reassigned(flow, name)
             };
             read && depth < 3
                 && flow.field(at).is_some_and(|field| !stored(&field.name))
-                && flow.operands(at).iter().all(|receiver| self.unchanged(Some(receiver), depth + 1))
+                && flow
+                    .operands(at)
+                    .iter()
+                    .all(|receiver| self.unchanged(Some(receiver), depth + 1))
         })
     }
 

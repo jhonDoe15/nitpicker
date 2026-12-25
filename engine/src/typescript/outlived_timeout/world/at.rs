@@ -71,7 +71,11 @@ impl<'w> Name<'w> {
     }
 
     pub fn uses(self) -> Vec<At<'w>> {
-        self.file.nodes.uses(self.symbol).map(|id| At { file: self.file, id }).collect()
+        self.file
+            .nodes
+            .uses(self.symbol)
+            .map(|id| At { file: self.file, id })
+            .collect()
     }
 }
 
@@ -85,7 +89,10 @@ impl<'w> At<'w> {
     }
 
     pub fn to(self, node: &impl GetNodeId) -> At<'w> {
-        At { file: self.file, id: node.node_id() }
+        At {
+            file: self.file,
+            id: node.node_id(),
+        }
     }
 
     pub fn span(self) -> Span {
@@ -101,16 +108,27 @@ impl<'w> At<'w> {
     }
 
     pub fn parent(self) -> At<'w> {
-        At { file: self.file, id: self.file.nodes.semantic.nodes().parent_id(self.id) }
+        At {
+            file: self.file,
+            id: self.file.nodes.semantic.nodes().parent_id(self.id),
+        }
     }
 
     pub fn ancestors(self) -> impl Iterator<Item = At<'w>> {
-        self.file.nodes.semantic.nodes().ancestor_ids(self.id).map(move |id| At { file: self.file, id })
+        self.file
+            .nodes
+            .semantic
+            .nodes()
+            .ancestor_ids(self.id)
+            .map(move |id| At { file: self.file, id })
     }
 
     /// The parent, past parentheses, type assertions and optional chains.
     pub fn up(self) -> At<'w> {
-        At { file: self.file, id: self.file.nodes.above(self.id).0 }
+        At {
+            file: self.file,
+            id: self.file.nodes.above(self.id).0,
+        }
     }
 
     /// The function around this place, not itself.
@@ -141,7 +159,10 @@ impl<'w> At<'w> {
 
     /// This node and every node in it, in source order.
     pub fn all(self) -> impl Iterator<Item = At<'w>> {
-        self.file.nodes.within(self.span()).map(move |(id, _)| At { file: self.file, id })
+        self.file
+            .nodes
+            .within(self.span())
+            .map(move |(id, _)| At { file: self.file, id })
     }
 
     /// The nodes in it that no other function runs. For a function, the nodes of its body.
@@ -169,12 +190,18 @@ impl<'w> At<'w> {
             AstKind::BindingIdentifier(it) => it.symbol_id.get(),
             _ => None,
         };
-        symbol.map(|symbol| Name { file: self.file, symbol })
+        symbol.map(|symbol| Name {
+            file: self.file,
+            symbol,
+        })
     }
 
     /// The variables that a piece of code reads.
     pub fn names(self) -> Vec<Name<'w>> {
-        self.all().filter(|inner| inner.is_name()).filter_map(At::name).collect()
+        self.all()
+            .filter(|inner| inner.is_name())
+            .filter_map(At::name)
+            .collect()
     }
 
     pub fn reads(self, name: Name) -> bool {

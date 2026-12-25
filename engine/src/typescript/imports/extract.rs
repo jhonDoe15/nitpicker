@@ -27,19 +27,27 @@ pub(super) fn dependencies(parsed: &ParsedFile) -> Result<Vec<Value>, String> {
     }
     for statement in body {
         if let Statement::ImportDeclaration(import) = statement {
-            let kind = if is_type_only_import(import, parsed) { "import-type-only" } else { "import" };
+            let kind = if is_type_only_import(import, parsed) {
+                "import-type-only"
+            } else {
+                "import"
+            };
             found.push((text(import.source.value.as_str())?, kind));
         }
     }
     for statement in body {
         let (source, type_only) = match statement {
-            Statement::ExportFromDeclaration(export) => {
-                (&export.source, export.export_kind.is_type() || export.specifiers.iter().all(|it| it.export_kind.is_type()))
-            }
+            Statement::ExportFromDeclaration(export) => (
+                &export.source,
+                export.export_kind.is_type() || export.specifiers.iter().all(|it| it.export_kind.is_type()),
+            ),
             Statement::ExportAllDeclaration(export) => (&export.source, export.export_kind.is_type()),
             _ => continue,
         };
-        found.push((text(source.value.as_str())?, if type_only { "export-type-only" } else { "export" }));
+        found.push((
+            text(source.value.as_str())?,
+            if type_only { "export-type-only" } else { "export" },
+        ));
     }
     for statement in body {
         let equals = match statement {
@@ -55,7 +63,11 @@ pub(super) fn dependencies(parsed: &ParsedFile) -> Result<Vec<Value>, String> {
         }
     }
     found.extend(directives::of(parsed.text)?);
-    let mut nested = Nested { found: Vec::new(), failed: false, phased: false };
+    let mut nested = Nested {
+        found: Vec::new(),
+        failed: false,
+        phased: false,
+    };
     nested.visit_program(parsed.program);
     if nested.phased {
         return Err(PHASED.to_string());
@@ -63,7 +75,9 @@ pub(super) fn dependencies(parsed: &ParsedFile) -> Result<Vec<Value>, String> {
     if nested.failed {
         return Err("a module name the engine cannot carry".to_string());
     }
-    nested.found.sort_by_key(|(start, end, _)| (*start, std::cmp::Reverse(*end)));
+    nested
+        .found
+        .sort_by_key(|(start, end, _)| (*start, std::cmp::Reverse(*end)));
     found.extend(nested.found.into_iter().map(|(_, _, found)| found));
     Ok(found.into_iter().map(|(module, kind)| json!([module, kind])).collect())
 }
@@ -71,10 +85,13 @@ pub(super) fn dependencies(parsed: &ParsedFile) -> Result<Vec<Value>, String> {
 fn has_string_names(statement: &Statement) -> bool {
     let named = |name: &ModuleExportName| matches!(name, ModuleExportName::StringLiteral(_));
     match statement {
-        Statement::ImportDeclaration(import) => import.specifiers.iter().flatten().any(|specifier| {
-            matches!(specifier, ImportDeclarationSpecifier::ImportSpecifier(it) if named(&it.imported))
-        }),
-        Statement::ExportFromDeclaration(export) => export.specifiers.iter().any(|it| named(&it.local) || named(&it.exported)),
+        Statement::ImportDeclaration(import) => import.specifiers.iter().flatten().any(
+            |specifier| matches!(specifier, ImportDeclarationSpecifier::ImportSpecifier(it) if named(&it.imported)),
+        ),
+        Statement::ExportFromDeclaration(export) => export
+            .specifiers
+            .iter()
+            .any(|it| named(&it.local) || named(&it.exported)),
         Statement::ExportNamedDeclaration(export) => export.specifiers.iter().any(|it| named(&it.exported)),
         Statement::ExportAllDeclaration(export) => export.exported.as_ref().is_some_and(named),
         _ => false,
@@ -82,11 +99,15 @@ fn has_string_names(statement: &Statement) -> bool {
 }
 
 fn text(value: Option<&str>) -> Result<String, String> {
-    value.map(String::from).ok_or_else(|| "a module name the engine cannot carry".to_string())
+    value
+        .map(String::from)
+        .ok_or_else(|| "a module name the engine cannot carry".to_string())
 }
 
 fn required_module(equals: &TSImportEqualsDeclaration) -> Result<Option<String>, String> {
-    let TSModuleReference::ExternalModuleReference(reference) = &equals.module_reference else { return Ok(None) };
+    let TSModuleReference::ExternalModuleReference(reference) = &equals.module_reference else {
+        return Ok(None);
+    };
     let module = text(reference.expression.value.as_str())?;
     Ok((!module.is_empty()).then_some(module))
 }
@@ -97,12 +118,17 @@ fn is_type_only_import(import: &ImportDeclaration, parsed: &ParsedFile) -> bool 
     if import.import_kind.is_type() {
         return true;
     }
-    let Some(specifiers) = &import.specifiers else { return false };
+    let Some(specifiers) = &import.specifiers else {
+        return false;
+    };
     let mut named = specifiers.iter().filter_map(|specifier| match specifier {
         ImportDeclarationSpecifier::ImportSpecifier(named) => Some(named.import_kind),
         _ => None,
     });
-    if specifiers.iter().any(|specifier| matches!(specifier, ImportDeclarationSpecifier::ImportNamespaceSpecifier(_))) {
+    if specifiers
+        .iter()
+        .any(|specifier| matches!(specifier, ImportDeclarationSpecifier::ImportNamespaceSpecifier(_)))
+    {
         return false;
     }
     let first = named.next();
@@ -127,7 +153,9 @@ impl Nested {
     fn push(&mut self, node: &impl GetSpan, module: Option<Option<&str>>, kind: &'static str) {
         let Some(module) = module else { return };
         match module {
-            Some(module) => self.found.push((node.span().start, node.span().end, (module.to_string(), kind))),
+            Some(module) => self
+                .found
+                .push((node.span().start, node.span().end, (module.to_string(), kind))),
             None => self.failed = true,
         }
     }

@@ -22,9 +22,20 @@ fn guard_rows() {
     std::fs::remove_file(out).unwrap();
     let mut actual = Vec::new();
     for row in report["findings"].as_array().unwrap() {
-        let file = Path::new(row["file"].as_str().unwrap()).file_name().unwrap().to_str().unwrap();
+        let file = Path::new(row["file"].as_str().unwrap())
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap();
         let data = &row["data"];
-        actual.push(json!([file, row["line"], row["rule"], data["priority"], row["message"], data["arguments"]]));
+        actual.push(json!([
+            file,
+            row["line"],
+            row["rule"],
+            data["priority"],
+            row["message"],
+            data["arguments"]
+        ]));
     }
     let wait = |line, label: &str| {
         let message = format!("Unconditional wait in {label}");

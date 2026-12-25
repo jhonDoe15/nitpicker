@@ -44,7 +44,10 @@ impl<'m, 'b> Eval<'m, 'b> {
     fn declared(&mut self, declaration: &'b VariableDeclaration<'b>, server: &HashSet<SymbolId>) -> Result<(), Thrown> {
         for each in &declaration.declarations {
             let ids = each.id.get_binding_identifiers();
-            if ids.iter().any(|id| id.symbol_id.get().is_some_and(|symbol| server.contains(&symbol))) {
+            if ids
+                .iter()
+                .any(|id| id.symbol_id.get().is_some_and(|symbol| server.contains(&symbol)))
+            {
                 continue;
             }
             let Some(init) = &each.init else { continue };
@@ -60,7 +63,9 @@ impl<'m, 'b> Eval<'m, 'b> {
 
     /// The code can leave the function from here.
     fn returns(&self, span: Span) -> bool {
-        self.module.within(span).any(|(_, kind)| matches!(kind, AstKind::ReturnStatement(_)))
+        self.module
+            .within(span)
+            .any(|(_, kind)| matches!(kind, AstKind::ReturnStatement(_)))
     }
 
     /// The code can leave the function or a loop from here.
@@ -103,7 +108,9 @@ impl<'m, 'b> Eval<'m, 'b> {
             ForStatementLeft::VariableDeclaration(declared) => declared.declarations.first(),
             _ => None,
         };
-        let symbol = holder.and_then(|holder| holder.id.get_binding_identifier()).and_then(|id| id.symbol_id.get());
+        let symbol = holder
+            .and_then(|holder| holder.id.get_binding_identifier())
+            .and_then(|id| id.symbol_id.get());
         let (State::List(entries), Some(symbol)) = (list.state, symbol) else {
             return Ok(after);
         };
@@ -149,7 +156,11 @@ impl<'m, 'b> Eval<'m, 'b> {
             Statement::BlockStatement(block) => return self.statements(&block.body, server),
             Statement::IfStatement(branch) => return self.branch(branch, server),
             Statement::ForOfStatement(each) => {
-                let after = if self.leaves_more(statement) { Flow::Unsure } else { Flow::Next };
+                let after = if self.leaves_more(statement) {
+                    Flow::Unsure
+                } else {
+                    Flow::Next
+                };
                 return self.each(each, after, server);
             }
             Statement::TryStatement(attempt) => {

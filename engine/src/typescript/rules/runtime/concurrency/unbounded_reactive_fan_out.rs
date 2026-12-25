@@ -1,13 +1,13 @@
 //! `unbounded-reactive-fan-out`: `mergeMap`, `mergeAll`, `merge` or `forkJoin` that subscribe to a remote call for
 //! every element of a collection at once. Ported from `unbounded-reactive-fan-out.mts`, `merge-limit.mts` and the
 //! untyped path of `rxjs-calls.mts`; the suggestions of the rule are not carried.
-use super::report::{report_sites, Group, Scope};
-use super::sites::{mappings, Site};
+use super::report::{Group, Scope, report_sites};
+use super::sites::{Site, mappings};
+use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::io::worker_of;
-use crate::typescript::rules::fan_out::resolve::{member_name, skipped, Env};
+use crate::typescript::rules::fan_out::resolve::{Env, member_name, skipped};
 use crate::typescript::rules::lookups::rxjs::Rxjs;
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::Context;
 
 const RULE: &str = "unbounded-reactive-fan-out";
 const OPERATOR: &str = "`{{operator}}` without a concurrency argument subscribes to {{operation}}{{via}} for every element of `{{collection}}` at once, so a large collection exhausts the {{target}}'s connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.";
@@ -44,10 +44,23 @@ impl<'v> Check<'_, '_, '_, 'v> {
     }
 
     fn mapped_before(&self, call: Node<'v>, collection: Node<'v>) -> Vec<Site<'v>> {
-        let Some(pipe) = call.parent().filter(|pipe| pipe.is("CallExpression")) else { return Vec::new() };
+        let Some(pipe) = call.parent().filter(|pipe| pipe.is("CallExpression")) else {
+            return Vec::new();
+        };
         let operators = pipe.nodes("arguments");
-        let previous = operators.iter().position(|operator| *operator == call).and_then(|at| at.checked_sub(1)).map(|at| operators[at]);
-        let map = previous.filter(|previous| previous.is("CallExpression") && previous.node("callee").and_then(|callee| self.rxjs.name(callee)).as_deref() == Some("map"));
+        let previous = operators
+            .iter()
+            .position(|operator| *operator == call)
+            .and_then(|at| at.checked_sub(1))
+            .map(|at| operators[at]);
+        let map = previous.filter(|previous| {
+            previous.is("CallExpression")
+                && previous
+                    .node("callee")
+                    .and_then(|callee| self.rxjs.name(callee))
+                    .as_deref()
+                    == Some("map")
+        });
         let worker = map.and_then(|map| worker_of(self.env, map.nodes("arguments").first().copied()));
         worker.map(|worker| Site { collection, worker }).into_iter().collect()
     }
@@ -62,15 +75,29 @@ impl<'v> Check<'_, '_, '_, 'v> {
 
     fn operator_sites(&self, call: Node<'v>, name: &str) -> Vec<Site<'v>> {
         if name == "mergeAll" {
-            let source = if self.has_no_limit(call) { self.rxjs.pipe_source(call) } else { None };
+            let source = if self.has_no_limit(call) {
+                self.rxjs.pipe_source(call)
+            } else {
+                None
+            };
             return match source {
                 None => Vec::new(),
-                Some(source) => mappings(self.env, source).into_iter().chain(self.mapped_before(call, source)).collect(),
+                Some(source) => mappings(self.env, source)
+                    .into_iter()
+                    .chain(self.mapped_before(call, source))
+                    .collect(),
             };
         }
         let arguments = call.nodes("arguments");
-        let limit = arguments.iter().skip(1).find(|argument| !self.rxjs.is_unlimited(**argument));
-        let worker = if limit.is_none() { worker_of(self.env, arguments.first().copied()) } else { None };
+        let limit = arguments
+            .iter()
+            .skip(1)
+            .find(|argument| !self.rxjs.is_unlimited(**argument));
+        let worker = if limit.is_none() {
+            worker_of(self.env, arguments.first().copied())
+        } else {
+            None
+        };
         let collection = worker.and_then(|_| self.rxjs.pipe_source(call));
         match (worker, collection) {
             (Some(worker), Some(collection)) => vec![Site { collection, worker }],
@@ -88,12 +115,25 @@ impl<'v> Check<'_, '_, '_, 'v> {
         if self.last_limits(name, &arguments) {
             return Vec::new();
         }
-        let target = |argument: Node<'v>| if argument.is("SpreadElement") { argument.node("argument") } else { Some(argument) };
-        arguments.into_iter().filter_map(target).flat_map(|argument| mappings(self.env, argument)).collect()
+        let target = |argument: Node<'v>| {
+            if argument.is("SpreadElement") {
+                argument.node("argument")
+            } else {
+                Some(argument)
+            }
+        };
+        arguments
+            .into_iter()
+            .filter_map(target)
+            .flat_map(|argument| mappings(self.env, argument))
+            .collect()
     }
 
     fn group(&self, call: Node<'v>) -> Option<(&'static str, String, Vec<Site<'v>>)> {
-        let name = call.node("callee").and_then(|callee| self.rxjs.name(callee)).unwrap_or_default();
+        let name = call
+            .node("callee")
+            .and_then(|callee| self.rxjs.name(callee))
+            .unwrap_or_default();
         if OPERATORS.contains(&name.as_str()) || name == "mergeAll" {
             let sites = self.operator_sites(call, &name);
             return Some((OPERATOR, name, sites));
@@ -116,13 +156,29 @@ pub fn check(context: &mut Context) {
     }
     let env = Env { scopes, source };
     let scope = Scope::new(env, view.program());
-    let check = Check { env: &env, rxjs: Rxjs { env: &env, types: None } };
+    let check = Check {
+        env: &env,
+        rxjs: Rxjs { env: &env, types: None },
+    };
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some((message, operator, sites)) = check.group(node) else { continue };
+        let Some((message, operator, sites)) = check.group(node) else {
+            continue;
+        };
         if sites.is_empty() {
             continue;
         }
-        let group = Group { node, message, data: ("operator", operator), sites };
-        report_sites(context, &scope, &group, (&|collection| env.text(skipped(collection)).to_string(), RULE), None);
+        let group = Group {
+            node,
+            message,
+            data: ("operator", operator),
+            sites,
+        };
+        report_sites(
+            context,
+            &scope,
+            &group,
+            (&|collection| env.text(skipped(collection)).to_string(), RULE),
+            None,
+        );
     }
 }

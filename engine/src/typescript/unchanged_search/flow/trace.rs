@@ -39,7 +39,13 @@ fn one(origin: Origin) -> Trails {
 }
 
 pub fn after(trails: Trails, steps: u8) -> Trails {
-    trails.into_iter().map(|trail| Trail { steps: trail.steps | steps, ..trail }).collect()
+    trails
+        .into_iter()
+        .map(|trail| Trail {
+            steps: trail.steps | steps,
+            ..trail
+        })
+        .collect()
 }
 
 fn joined(mut first: Trails, second: Trails) -> Trails {
@@ -72,7 +78,10 @@ impl Flow {
                 after(object.clone(), self.key_step(module, &object, *key))
             }
             Kind::Array(items) => self.item_trails(module, items),
-            Kind::Object(entries) => entries.iter().flat_map(|(_, value)| self.trace(module, *value)).collect(),
+            Kind::Object(entries) => entries
+                .iter()
+                .flat_map(|(_, value)| self.trace(module, *value))
+                .collect(),
             Kind::Choice { yes, no, .. } => joined(self.trace(module, *yes), self.trace(module, *no)),
             Kind::Logic { left, right, .. } => joined(self.trace(module, *left), self.trace(module, *right)),
             Kind::Assign { value, .. } | Kind::Await(value) => self.trace(module, *value),
@@ -124,13 +133,19 @@ impl Flow {
 
     fn parameter_trails(&self, module: usize, function: FunctionId, index: usize) -> Trails {
         let own = || one(Origin::Parameter(module, function, index));
-        let Some((call, place)) = self.world.handed_to(module, function) else { return own() };
+        let Some((call, place)) = self.world.handed_to(module, function) else {
+            return own();
+        };
         let code = self.world.module(module);
-        let Kind::Call { given, .. } = code.kind(call) else { return own() };
+        let Kind::Call { given, .. } = code.kind(call) else {
+            return own();
+        };
         match self.world.called(module, call) {
             Called::Method { object, name } if place == 0 && runs_for_each(&name) => match (name.as_str(), index) {
                 ("reduce" | "reduceRight", 0) => {
-                    let start = given.get(1).map_or_else(Trails::new, |start| self.trace(module, start.value));
+                    let start = given
+                        .get(1)
+                        .map_or_else(Trails::new, |start| self.trace(module, start.value));
                     joined(start, self.answer_trails(module, function))
                 }
                 ("reduce" | "reduceRight", 1) | ("sort" | "toSorted", 0 | 1) | (_, 0) => {
@@ -148,7 +163,10 @@ impl Flow {
     fn answer_trails(&self, module: usize, function: FunctionId) -> Trails {
         self.given_back.answer(self, (module, function), || {
             let answers = self.world.module(module).answers(function);
-            answers.into_iter().flat_map(|answer| self.trace(module, answer)).collect()
+            answers
+                .into_iter()
+                .flat_map(|answer| self.trace(module, answer))
+                .collect()
         })
     }
 
@@ -161,7 +179,13 @@ impl Flow {
         let foreign = |trail: &Trail| matches!(trail.origin, Origin::Parameter(_, of, _) if of == function);
         answer
             .into_iter()
-            .flat_map(|trail| if foreign(&trail) { after(element.clone(), trail.steps) } else { Trails::from([trail]) })
+            .flat_map(|trail| {
+                if foreign(&trail) {
+                    after(element.clone(), trail.steps)
+                } else {
+                    Trails::from([trail])
+                }
+            })
             .collect()
     }
 
@@ -190,7 +214,9 @@ impl Flow {
                     "concat" | "union" => joined(list(), self.item_trails(module, given)),
                     "map" | "flatMap" => self.callback_trails(module, given.first(), after(list(), EACH)),
                     "reduce" | "reduceRight" => {
-                        let start = given.get(1).map_or_else(Trails::new, |start| self.trace(module, start.value));
+                        let start = given
+                            .get(1)
+                            .map_or_else(Trails::new, |start| self.trace(module, start.value));
                         joined(start, self.callback_trails(module, given.first(), after(list(), EACH)))
                     }
                     name if SAME.contains(&format!(" {name} ")) => list(),
@@ -208,14 +234,19 @@ impl Flow {
                 _ => Trails::new(),
             },
             Called::Class { .. } => self.item_trails(module, given),
-            Called::Project { module: home, function, receiver } => {
+            Called::Project {
+                module: home,
+                function,
+                receiver,
+            } => {
                 let answer = self.answer_trails(home, function);
                 let from = |trail: Trail| self.seen_from(module, id, (home, function), receiver, trail);
                 answer.into_iter().flat_map(from).collect()
             }
-            Called::Parameter(..) | Called::Unread => {
-                joined(one(Origin::Given(module, id)), after(self.item_trails(module, given), LOOKED_UP))
-            }
+            Called::Parameter(..) | Called::Unread => joined(
+                one(Origin::Given(module, id)),
+                after(self.item_trails(module, given), LOOKED_UP),
+            ),
         }
     }
 
@@ -229,14 +260,20 @@ impl Flow {
         trail: Trail,
     ) -> Trails {
         let code = self.world.module(module);
-        let Kind::Call { given, .. } = code.kind(call) else { return Trails::new() };
+        let Kind::Call { given, .. } = code.kind(call) else {
+            return Trails::new();
+        };
         let from = match trail.origin {
             Origin::Parameter(home, function, index) if (home, function) == to => {
-                match given.get(index).filter(|_| given.iter().take(index + 1).all(|item| !item.spread)) {
+                match given
+                    .get(index)
+                    .filter(|_| given.iter().take(index + 1).all(|item| !item.spread))
+                {
                     Some(item) => self.trails(module, item.value),
-                    None => {
-                        self.item_trails(module, &given.iter().filter(|item| item.spread).copied().collect::<Vec<_>>())
-                    }
+                    None => self.item_trails(
+                        module,
+                        &given.iter().filter(|item| item.spread).copied().collect::<Vec<_>>(),
+                    ),
                 }
             }
             Origin::This => receiver.map_or_else(Trails::new, |object| self.trails(module, object)),

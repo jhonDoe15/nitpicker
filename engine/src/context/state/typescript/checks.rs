@@ -19,10 +19,14 @@ impl Lower<'_> {
 
     fn binary(&self, node: Node, holds: bool) -> Vec<Check> {
         let parts = (node.node("left"), node.node("right"), node.text("operator"));
-        let (Some(left), Some(right), Some(operator)) = parts else { return self.whole(node, holds) };
+        let (Some(left), Some(right), Some(operator)) = parts else {
+            return self.whole(node, holds);
+        };
         if operator == "instanceof" {
             let operator = if holds { "instanceof" } else { "not-instanceof" };
-            let kind = Value::Source { text: self.source(right).to_string() };
+            let kind = Value::Source {
+                text: self.source(right).to_string(),
+            };
             return Check::of(self.operand(left), operator, Some(kind));
         }
         let loose = if operator.len() == 3 { &operator[..2] } else { &operator };
@@ -35,14 +39,16 @@ impl Lower<'_> {
 
     pub(super) fn checks(&self, node: Node, holds: bool) -> Vec<Check> {
         match node.kind() {
-            "ParenthesizedExpression" => {
-                node.node("expression").map_or_else(Vec::new, |inner| self.checks(inner, holds))
-            }
-            "UnaryExpression" if node.text("operator").is_some_and(|it| it == "!") => {
-                node.node("argument").map_or_else(Vec::new, |inner| self.checks(inner, !holds))
-            }
+            "ParenthesizedExpression" => node
+                .node("expression")
+                .map_or_else(Vec::new, |inner| self.checks(inner, holds)),
+            "UnaryExpression" if node.text("operator").is_some_and(|it| it == "!") => node
+                .node("argument")
+                .map_or_else(Vec::new, |inner| self.checks(inner, !holds)),
             "LogicalExpression" => {
-                let both = node.text("operator").is_some_and(|it| (it == "&&" && holds) || (it == "||" && !holds));
+                let both = node
+                    .text("operator")
+                    .is_some_and(|it| (it == "&&" && holds) || (it == "||" && !holds));
                 match (node.node("left"), node.node("right")) {
                     (Some(left), Some(right)) if both => [self.checks(left, holds), self.checks(right, holds)].concat(),
                     _ => self.whole(node, holds),

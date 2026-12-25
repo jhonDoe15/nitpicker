@@ -29,7 +29,10 @@ pub fn enclosing_loop(view: &View, node: u32) -> Option<u32> {
 
 fn label<'f>(view: &View<'f>, node: u32) -> Option<&'f str> {
     let parts = view.children(node).iter();
-    parts.copied().find(|part| view.kind(*part) == "label").map(|label| view.text(label).trim_end_matches(':'))
+    parts
+        .copied()
+        .find(|part| view.kind(*part) == "label")
+        .map(|label| view.text(label).trim_end_matches(':'))
 }
 
 /// The loop that a `break` or `continue` is about: the one with the label, or the innermost.
@@ -69,10 +72,16 @@ fn never_returns(view: &View, call: u32) -> bool {
         return false;
     }
     EXITS.contains(&name)
-        || view.file.text.contains("-> !") && view.all().filter(|node| view.kind(*node) == "function_item").any(|item| {
-            view.field(item, "name").is_some_and(|other| view.text(other) == name)
-                && view.field(item, "return_type").is_some_and(|written| view.text(written) == "!")
-        })
+        || view.file.text.contains("-> !")
+            && view
+                .all()
+                .filter(|node| view.kind(*node) == "function_item")
+                .any(|item| {
+                    view.field(item, "name").is_some_and(|other| view.text(other) == name)
+                        && view
+                            .field(item, "return_type")
+                            .is_some_and(|written| view.text(written) == "!")
+                })
 }
 
 /// How a statement or expression leaves on every path through it; nothing when a path goes on.
@@ -81,15 +90,28 @@ pub fn leaves(view: &View, node: u32) -> Option<Leave> {
         "return_expression" => Some(Leave::Function),
         "break_expression" => broken(view, node),
         "macro_invocation" => {
-            let name = view.field(node, "macro").map(|name| view.text(name)).unwrap_or_default();
-            STOPS.contains(&name.rsplit("::").next().unwrap_or(name)).then_some(Leave::Function)
+            let name = view
+                .field(node, "macro")
+                .map(|name| view.text(name))
+                .unwrap_or_default();
+            STOPS
+                .contains(&name.rsplit("::").next().unwrap_or(name))
+                .then_some(Leave::Function)
         }
         "call_expression" => never_returns(view, node).then_some(Leave::Function),
         "expression_statement" | "else_clause" => leaves(view, *view.children(node).first()?),
         "block" => after(view, view.children(node)),
-        "if_expression" => all(view, ["consequence", "alternative"].into_iter().map(|part| view.field(node, part))),
+        "if_expression" => all(
+            view,
+            ["consequence", "alternative"]
+                .into_iter()
+                .map(|part| view.field(node, part)),
+        ),
         "match_expression" => {
-            let arms = view.children(view.field(node, "body")?).iter().filter(|arm| view.kind(**arm) == "match_arm");
+            let arms = view
+                .children(view.field(node, "body")?)
+                .iter()
+                .filter(|arm| view.kind(**arm) == "match_arm");
             all(view, arms.map(|arm| view.field(*arm, "value")))
         }
         _ => None,
@@ -98,7 +120,8 @@ pub fn leaves(view: &View, node: u32) -> Option<Leave> {
 
 /// Whether the statement can start the next pass of a loop.
 pub fn goes_on(view: &View, statement: u32) -> bool {
-    view.below(statement).any(|node| view.kind(node) == "continue_expression")
+    view.below(statement)
+        .any(|node| view.kind(node) == "continue_expression")
 }
 
 /// How the statements leave, when none of them can start the next pass before.
@@ -136,7 +159,13 @@ fn exit_after(view: &View, node: u32, pass: u32) -> Option<Leave> {
             "return_expression" => return Some(Leave::Function),
             "break_expression" => return broken(view, outer),
             "block" => {
-                let later: Vec<u32> = view.children(outer).iter().copied().skip_while(|part| *part != at).skip(1).collect();
+                let later: Vec<u32> = view
+                    .children(outer)
+                    .iter()
+                    .copied()
+                    .skip_while(|part| *part != at)
+                    .skip(1)
+                    .collect();
                 if let Some(leave) = after(view, &later) {
                     return Some(leave);
                 }

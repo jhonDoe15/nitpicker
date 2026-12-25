@@ -21,24 +21,42 @@ fn file(row: &Row) -> &str {
 }
 
 fn left(rows: &[Row]) -> Vec<String> {
-    let handed = |row: &&Row| row[1].as_str().is_some_and(|rule| rule.starts_with('!') || rule == "_HandBack");
+    let handed = |row: &&Row| {
+        row[1]
+            .as_str()
+            .is_some_and(|rule| rule.starts_with('!') || rule == "_HandBack")
+    };
     rows.iter().filter(handed).map(|row| file(row).to_string()).collect()
 }
 
 fn sorted(rows: &[Row], skip: &[String]) -> Vec<String> {
     let kept_row = |row: &&Row| !skip.iter().any(|name| name == file(row));
-    let mut kept: Vec<String> = rows.iter().filter(kept_row).map(|row| serde_json::to_string(row).expect("text")).collect();
+    let mut kept: Vec<String> = rows
+        .iter()
+        .filter(kept_row)
+        .map(|row| serde_json::to_string(row).expect("text"))
+        .collect();
     kept.sort();
     kept
 }
 
 fn engine_rows() -> Vec<Row> {
     let fixtures = tests().join("fixtures").join("typescript-regexp-backtracking");
-    let list = std::env::temp_dir().join(format!("nitpicker-engine-regexp-backtracking-{}.tsv", std::process::id()));
-    let lines: Vec<String> = FILES.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
+    let list = std::env::temp_dir().join(format!(
+        "nitpicker-engine-regexp-backtracking-{}.tsv",
+        std::process::id()
+    ));
+    let lines: Vec<String> = FILES
+        .iter()
+        .map(|name| format!("{}\t{name}", fixtures.join(name).display()))
+        .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let arguments = ["typescript-lint", "--rules", RULE, "--files"];
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(arguments).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(arguments)
+        .arg(&list)
+        .output()
+        .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     lint_rows::rows(&output.stdout)

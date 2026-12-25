@@ -23,11 +23,16 @@ fn constant(value: &Const) -> Value {
 impl Walk<'_> {
     fn value(&self, frame: usize, sources: Sources<'_>) -> Value {
         let values = &self.frames[frame].values;
-        Value::any(sources.iter().filter_map(|source| values.get(*source as usize).cloned().flatten()))
+        Value::any(
+            sources
+                .iter()
+                .filter_map(|source| values.get(*source as usize).cloned().flatten()),
+        )
     }
 
     fn top(&self, frame: usize, flow: &MethodFlow, index: usize) -> Value {
-        flow.top(index).map_or(Value::Unknown, |sources| self.value(frame, sources))
+        flow.top(index)
+            .map_or(Value::Unknown, |sources| self.value(frame, sources))
     }
 
     fn local(&self, frame: usize, flow: &MethodFlow, index: usize, slot: u32) -> Value {
@@ -120,7 +125,9 @@ impl Walk<'_> {
     fn plain(&mut self, at: Site, flow: &MethodFlow, opcode: u8) -> Option<Value> {
         let math = |walk: &Self, step: Step| {
             let operands = walk.operands(at, flow);
-            let [left, right] = &operands[..] else { return Value::Unknown };
+            let [left, right] = &operands[..] else {
+                return Value::Unknown;
+            };
             Value::math(step, left.clone(), right.clone(), at.frame)
         };
         Some(match opcode {
@@ -161,10 +168,18 @@ impl Walk<'_> {
     fn dynamic(&mut self, at: Site, flow: &MethodFlow) -> Value {
         let captured = self.operands(at, flow);
         let uses = self.program().lambdas(flow);
-        let Some(made) = uses.iter().find(|made| made.index == at.index) else { return Value::Unknown };
+        let Some(made) = uses.iter().find(|made| made.index == at.index) else {
+            return Value::Unknown;
+        };
         match (&made.reference, &made.bodies[..]) {
-            (Some(member), _) => self.add_function(Function::Reference { member: member.clone(), captured }),
-            (None, [body]) => self.add_function(Function::Body { flow: body.clone(), captured }),
+            (Some(member), _) => self.add_function(Function::Reference {
+                member: member.clone(),
+                captured,
+            }),
+            (None, [body]) => self.add_function(Function::Body {
+                flow: body.clone(),
+                captured,
+            }),
             _ => Value::Unknown,
         }
     }

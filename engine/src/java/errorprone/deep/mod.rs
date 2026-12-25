@@ -7,8 +7,8 @@ mod exprs;
 mod tree;
 mod types;
 
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use tree_sitter::Node;
 
 const CHECK: &str = "DeeplyNested";
@@ -47,7 +47,9 @@ enum Hit {
 }
 
 fn max_depth() -> usize {
-    crate::engine::settings::text("--deeply-nested-max-depth").and_then(|value| value.parse().ok()).unwrap_or(MAX_DEPTH)
+    crate::engine::settings::text("--deeply-nested-max-depth")
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(MAX_DEPTH)
 }
 
 /// The tree the scan reports, by the rule above: the slot at depth `max + 2` makes its parent the hit.
@@ -88,7 +90,11 @@ fn brackets(node: Node) -> usize {
             "dimensions" => child.child_count() as usize,
             "variable_declarator" => {
                 let mut inner = child.walk();
-                child.children(&mut inner).filter(|part| part.kind() == "dimensions").map(|part| part.child_count() as usize).sum()
+                child
+                    .children(&mut inner)
+                    .filter(|part| part.kind() == "dimensions")
+                    .map(|part| part.child_count() as usize)
+                    .sum()
             }
             _ => 0,
         })
@@ -131,7 +137,10 @@ fn path_of(slots: &[Slot], index: usize) -> Vec<usize> {
 fn lombok_reaches(context: &Context, slots: &[Slot], max: usize) -> bool {
     context.project.index.lombok
         && context.file.text.contains("lombok")
-        && slots.iter().filter(|slot| slot.kind == "CLASS" || slot.kind == "ENUM").any(|slot| slot.level + 40 >= max)
+        && slots
+            .iter()
+            .filter(|slot| slot.kind == "CLASS" || slot.kind == "ENUM")
+            .any(|slot| slot.level + 40 >= max)
 }
 
 pub fn deeply_nested(context: &Context, root: Node) {
@@ -155,7 +164,12 @@ pub fn deeply_nested(context: &Context, root: Node) {
         return;
     }
     let (hit, at) = last_hit(&slots, max);
-    let chained = at.is_some_and(|index| path_of(&slots, index).into_iter().find_map(|above| slots[above].node).is_some_and(|node| in_builder_chain(context, node)));
+    let chained = at.is_some_and(|index| {
+        path_of(&slots, index)
+            .into_iter()
+            .find_map(|above| slots[above].node)
+            .is_some_and(|node| in_builder_chain(context, node))
+    });
     match hit {
         Hit::None => {}
         Hit::Unsure => context.hand_back(CHECK, root),
@@ -176,9 +190,14 @@ fn in_builder_chain(context: &Context, node: Node) -> bool {
     let mut current = Some(node);
     while let Some(at) = current {
         if at.kind() == "method_invocation" {
-            let named = at.child_by_field_name("name").is_some_and(|name| context.text(name).starts_with("build"));
+            let named = at
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name).starts_with("build"));
             let holder = crate::engine::source::parent(at).map(|up| up.kind());
-            if named && at.child_by_field_name("object").is_some() && matches!(holder, Some("return_statement" | "variable_declarator")) {
+            if named
+                && at.child_by_field_name("object").is_some()
+                && matches!(holder, Some("return_statement" | "variable_declarator"))
+            {
                 return true;
             }
         }
@@ -204,9 +223,21 @@ fn dump(context: &Context, root: Node, folder: &str) {
         Ok(found) => {
             for slot in found {
                 match slot.kind {
-                    "?" => out.push_str(&format!("{} ? {} {} {}\n", slot.level, place(slot.pos), slot.span.0, slot.span.1)),
+                    "?" => out.push_str(&format!(
+                        "{} ? {} {} {}\n",
+                        slot.level,
+                        place(slot.pos),
+                        slot.span.0,
+                        slot.span.1
+                    )),
                     "NULL" => out.push_str(&format!("{} NULL\n", slot.level)),
-                    kind => out.push_str(&format!("{} {}{} {}\n", slot.level, kind, if slot.cut { "!" } else { "" }, place(slot.pos))),
+                    kind => out.push_str(&format!(
+                        "{} {}{} {}\n",
+                        slot.level,
+                        kind,
+                        if slot.cut { "!" } else { "" },
+                        place(slot.pos)
+                    )),
                 }
             }
         }

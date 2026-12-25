@@ -20,11 +20,24 @@ fn default_value(declared: &str) -> Value {
 fn field_list(lower: &mut Lower, declaration: Node, names: &Names, project: bool) -> (Vec<Field>, Body) {
     let mut fields = Vec::new();
     let line = lower.file.line(declaration);
-    let mut initial = Body { name: "<fields>".to_string(), line, construction: true, ..Body::default() };
-    for item in members(declaration).into_iter().filter(|item| item.kind() == "field_declaration") {
-        let declared = item.child_by_field_name("type").map_or("", |it| lower.text(it)).to_string();
+    let mut initial = Body {
+        name: "<fields>".to_string(),
+        line,
+        construction: true,
+        ..Body::default()
+    };
+    for item in members(declaration)
+        .into_iter()
+        .filter(|item| item.kind() == "field_declaration")
+    {
+        let declared = item
+            .child_by_field_name("type")
+            .map_or("", |it| lower.text(it))
+            .to_string();
         for declarator in declarators(item) {
-            let Some(name) = declarator.child_by_field_name("name") else { continue };
+            let Some(name) = declarator.child_by_field_name("name") else {
+                continue;
+            };
             let name = lower.text(name).to_string();
             let value = declarator.child_by_field_name("value");
             let fixed = has_modifier(item, "final");
@@ -41,12 +54,24 @@ fn field_list(lower: &mut Lower, declaration: Node, names: &Names, project: bool
                 lower.expression(value, &mut initial.steps);
                 let line = lower.file.line(declarator);
                 let value = start.clone();
-                initial.steps.push(Step::Write { field: name.clone(), line, value, other_instance: false });
+                initial.steps.push(Step::Write {
+                    field: name.clone(),
+                    line,
+                    value,
+                    other_instance: false,
+                });
                 lower.written.insert(name.clone());
             }
             let open = openness::declared(lower.file, declaration, item, project);
             let line = lower.file.line(declarator);
-            fields.push(Field { name, line, declared: declared.clone(), initial: start, open, shared: false });
+            fields.push(Field {
+                name,
+                line,
+                declared: declared.clone(),
+                initial: start,
+                open,
+                shared: false,
+            });
         }
     }
     (fields, initial)
@@ -56,7 +81,9 @@ fn nested(lower: &mut Lower, declaration: Node, prefix: &str, out: &mut Vec<Body
     for item in members(declaration) {
         if kind(item).is_some() {
             let file = lower.file;
-            let name = item.child_by_field_name("name").map_or("", |it| &file.text[it.byte_range()]);
+            let name = item
+                .child_by_field_name("name")
+                .map_or("", |it| &file.text[it.byte_range()]);
             let hidden: Vec<String> = members(item)
                 .into_iter()
                 .filter(|member| member.kind() == "field_declaration")
@@ -111,7 +138,9 @@ fn outside(lower: &mut Lower, owner: Node, out: &mut Vec<Body>) {
         let before = lower.deferred.len();
         let body = lower.callable(item, &prefix).filter(|body| writes(&body.steps));
         let lambdas = lower.deferred.split_off(before);
-        lower.deferred.extend(lambdas.into_iter().filter(|body| writes(&body.steps)));
+        lower
+            .deferred
+            .extend(lambdas.into_iter().filter(|body| writes(&body.steps)));
         out.extend(body.map(|body| Body { deferred: true, ..body }));
     }
 }
@@ -129,7 +158,14 @@ pub(super) struct Lowered {
 
 impl Lowered {
     pub fn finish(self) -> Declared {
-        let Lowered { mut declared, opened, shared, written, immutable, .. } = self;
+        let Lowered {
+            mut declared,
+            opened,
+            shared,
+            written,
+            immutable,
+            ..
+        } = self;
         for field in &mut declared.fields {
             let found = opened.get(&field.name).copied();
             let silent = field.initial.is_some() && !written.contains(&field.name);
@@ -153,7 +189,10 @@ fn one<'f>(
     scope: &FileScope,
     project: Option<&Project<'f>>,
 ) -> Lowered {
-    let name = declaration.child_by_field_name("name").map_or("", |it| &file.text[it.byte_range()]).to_string();
+    let name = declaration
+        .child_by_field_name("name")
+        .map_or("", |it| &file.text[it.byte_range()])
+        .to_string();
     let fields: HashSet<String> = members(declaration)
         .into_iter()
         .filter(|item| item.kind() == "field_declaration")
@@ -165,12 +204,22 @@ fn one<'f>(
     let mut lower = Lower::new(file, name.clone(), fields);
     lower.targets = project.map(|project| project.targets);
     lower.full_name = full_name.clone();
-    let names = Names { scope, project: project.map(|project| project.index) };
+    let names = Names {
+        scope,
+        project: project.map(|project| project.index),
+    };
     let (fields, initial) = field_list(&mut lower, declaration, &names, project.is_some());
-    let immutable =
-        fields.iter().filter(|field| names.immutable(&field.declared)).map(|field| field.name.clone()).collect();
+    let immutable = fields
+        .iter()
+        .filter(|field| names.immutable(&field.declared))
+        .map(|field| field.name.clone())
+        .collect();
     let mut bodies = vec![initial];
-    let own = ["method_declaration", "constructor_declaration", "compact_constructor_declaration"];
+    let own = [
+        "method_declaration",
+        "constructor_declaration",
+        "compact_constructor_declaration",
+    ];
     for item in members(declaration) {
         if own.contains(&item.kind()) || matches!(item.kind(), "static_initializer" | "block") {
             bodies.extend(lower.callable(item, ""));
@@ -186,19 +235,46 @@ fn one<'f>(
             lower.opened.insert(name, Open::Unrecognised);
         }
     }
-    let extends = declaration
-        .child_by_field_name("superclass")
-        .map(|clause| file.text[clause.byte_range()].trim_start_matches("extends").trim().to_string());
-    let declared = Declared { name, kind, line: file.line(declaration), extends, fields, bodies };
-    let Lower { opened, shared, written, accounted, .. } = lower;
+    let extends = declaration.child_by_field_name("superclass").map(|clause| {
+        file.text[clause.byte_range()]
+            .trim_start_matches("extends")
+            .trim()
+            .to_string()
+    });
+    let declared = Declared {
+        name,
+        kind,
+        line: file.line(declaration),
+        extends,
+        fields,
+        bodies,
+    };
+    let Lower {
+        opened,
+        shared,
+        written,
+        accounted,
+        ..
+    } = lower;
     let range = (declaration.start_byte(), declaration.end_byte());
-    Lowered { declared, full_name, range, opened, shared, written, accounted, immutable }
+    Lowered {
+        declared,
+        full_name,
+        range,
+        opened,
+        shared,
+        written,
+        accounted,
+        immutable,
+    }
 }
 
 pub(super) fn lowered<'f>(file: &'f SourceFile, project: Option<&Project<'f>>) -> Vec<Lowered> {
     let _parents = ParentTable::of(file.tree.root_node());
     let own = project.is_none().then(|| FileScope::of(file));
-    let Some(scope) = project.map(|project| project.scope).or(own.as_ref()) else { return Vec::new() };
+    let Some(scope) = project.map(|project| project.scope).or(own.as_ref()) else {
+        return Vec::new();
+    };
     let mut found = Vec::new();
     walk(file.tree.root_node(), |node| {
         if let Some(kind) = kind(node) {

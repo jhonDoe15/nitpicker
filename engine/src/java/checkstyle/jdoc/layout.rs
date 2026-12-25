@@ -51,9 +51,7 @@ fn leading_asterisks(doc: &Doc, report: &mut Report) {
         if trimmed.starts_with('*') {
             let level = expanded(full, line.len() - trimmed.len()) + 1;
             if level != expected {
-                let text = format!(
-                    "Leading asterisk has incorrect indentation level {level}, expected is {expected}."
-                );
+                let text = format!("Leading asterisk has incorrect indentation level {level}, expected is {expected}.");
                 report.at(
                     number,
                     Some(line.len() - trimmed.len()),
@@ -65,9 +63,7 @@ fn leading_asterisks(doc: &Doc, report: &mut Report) {
             let full_trimmed = full.trim_start_matches([' ', '\t', '\u{c}']);
             let level = expanded(full, full.len() - full_trimmed.len()) + 1;
             if level != expected {
-                let text = format!(
-                    "Leading asterisk has incorrect indentation level {level}, expected is {expected}."
-                );
+                let text = format!("Leading asterisk has incorrect indentation level {level}, expected is {expected}.");
                 report.at(
                     number,
                     Some(full.len() - full_trimmed.len()),

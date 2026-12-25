@@ -94,7 +94,10 @@ fn all(conn: &mut PgConnection, ids: &[i64]) {
 }
 ";
     let sources = [("src/lib.rs", "mod a;\n"), ("src/a.rs", text)];
-    assert_eq!(run(&IoInLoop::default(), "examples/demo", "diesel = \"2\"\n", &sources).len(), 1);
+    assert_eq!(
+        run(&IoInLoop::default(), "examples/demo", "diesel = \"2\"\n", &sources).len(),
+        1
+    );
 }
 
 #[test]

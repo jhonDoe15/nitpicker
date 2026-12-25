@@ -46,18 +46,34 @@ impl Judge<'_, '_, '_> {
         }
         let info = index.get(to)?;
         if up {
-            return self.any_open(info, wanted, &index.declared_arguments_as(&self.unchecked.resolver.captured(source), to)?.into_iter().map(Some).collect::<Vec<_>>());
+            return self.any_open(
+                info,
+                wanted,
+                &index
+                    .declared_arguments_as(&self.unchecked.resolver.captured(source), to)?
+                    .into_iter()
+                    .map(Some)
+                    .collect::<Vec<_>>(),
+            );
         }
         if !down {
             return (self.plain(from) || !self.shares_generic(from, to)).then_some(true);
         }
-        let own: Vec<Type> = info.type_parameters.iter().map(|(name, _)| Type::Variable(name.clone())).collect();
+        let own: Vec<Type> = info
+            .type_parameters
+            .iter()
+            .map(|(name, _)| Type::Variable(name.clone()))
+            .collect();
         let formals = index.declared_arguments_as(&Type::Class(to.to_string(), own), from)?;
         let mut found = HashMap::new();
         for (formal, argument) in formals.iter().zip(given) {
             decide(formal, argument, &mut found)?;
         }
-        let decided: Vec<Option<Type>> = info.type_parameters.iter().map(|(name, _)| found.get(name).cloned()).collect();
+        let decided: Vec<Option<Type>> = info
+            .type_parameters
+            .iter()
+            .map(|(name, _)| found.get(name).cloned())
+            .collect();
         self.any_open(info, wanted, &decided)
     }
 
@@ -87,7 +103,9 @@ impl Judge<'_, '_, '_> {
             return (unlimited || !matches!(asked, Type::Bounded(false, _))).then_some(false);
         };
         match (asked, given) {
-            (Type::Bounded(false, limit), Type::Bounded(false, bound)) => self.below(bound, limit).filter(|below| *below || unlimited),
+            (Type::Bounded(false, limit), Type::Bounded(false, bound)) => {
+                self.below(bound, limit).filter(|below| *below || unlimited)
+            }
             (Type::Bounded(false, _), Type::Wildcard | Type::Bounded(true, _)) => unlimited.then_some(false),
             (Type::Bounded(false, limit), _) => self.below(given, limit),
             (Type::Bounded(true, limit), Type::Bounded(true, bound)) => self.below(limit, bound),
@@ -107,7 +125,9 @@ impl Judge<'_, '_, '_> {
             (Type::Variable(from), Type::Variable(to)) => self.extends(from, to, 0),
             (Type::Variable(name), Type::Class(..)) => self.below(&self.bound(name)?, to),
             (Type::Class(..), Type::Variable(_)) => Some(false),
-            (Type::Class(from, _), Type::Class(to, wanted)) if wanted.is_empty() && !self.unchecked.lint.index.generic(to) => {
+            (Type::Class(from, _), Type::Class(to, wanted))
+                if wanted.is_empty() && !self.unchecked.lint.index.generic(to) =>
+            {
                 let index = self.unchecked.lint.index;
                 (index.is_subtype(from, to) || index.complete(from)).then(|| index.is_subtype(from, to))
             }
@@ -120,7 +140,11 @@ impl Judge<'_, '_, '_> {
         if from == to {
             return Some(true);
         }
-        let written = self.unchecked.resolver.written_bounds(self.at, from).filter(|_| depth < CHAIN)?;
+        let written = self
+            .unchecked
+            .resolver
+            .written_bounds(self.at, from)
+            .filter(|_| depth < CHAIN)?;
         match written.as_slice() {
             [Type::Variable(next)] => self.extends(next, to, depth + 1),
             _ => Some(false),
@@ -146,13 +170,18 @@ impl Judge<'_, '_, '_> {
     fn shares_generic(&self, one: &str, other: &str) -> bool {
         let index = self.unchecked.lint.index;
         let family = self.generic_family(other);
-        !index.complete(one) || !index.complete(other) || self.generic_family(one).iter().any(|name| family.contains(name))
+        !index.complete(one)
+            || !index.complete(other)
+            || self.generic_family(one).iter().any(|name| family.contains(name))
     }
 
     /// The generic classes among a class and its supertypes.
     fn generic_family(&self, class: &str) -> Vec<String> {
         let index = self.unchecked.lint.index;
-        std::iter::once(class.to_string()).chain(index.lineage(class).iter().cloned()).filter(|name| index.generic(name)).collect()
+        std::iter::once(class.to_string())
+            .chain(index.lineage(class).iter().cloned())
+            .filter(|name| index.generic(name))
+            .collect()
     }
 }
 
@@ -167,11 +196,16 @@ fn decide(formal: &Type, given: &Type, found: &mut HashMap<String, Type>) -> Opt
         _ if !formal.mentions_variable() => Some(()),
         (Type::Array(formal), Type::Array(given)) => decide(formal, given, found),
         (Type::Class(name, formals), Type::Class(of, arguments)) if name == of && formals.len() == arguments.len() => {
-            formals.iter().zip(arguments).try_for_each(|(formal, given)| match (formal, given) {
-                (Type::Bounded(lower, formal), Type::Bounded(other, given)) if lower == other => decide(formal, given, found),
-                (_, Type::Wildcard | Type::Bounded(..)) => None,
-                _ => decide(formal, given, found),
-            })
+            formals
+                .iter()
+                .zip(arguments)
+                .try_for_each(|(formal, given)| match (formal, given) {
+                    (Type::Bounded(lower, formal), Type::Bounded(other, given)) if lower == other => {
+                        decide(formal, given, found)
+                    }
+                    (_, Type::Wildcard | Type::Bounded(..)) => None,
+                    _ => decide(formal, given, found),
+                })
         }
         _ => None,
     }

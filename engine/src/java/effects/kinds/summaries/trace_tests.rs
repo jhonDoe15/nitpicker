@@ -2,7 +2,6 @@
 //! next step (`tests/fixtures/effects/src/walks`): keeping every read repeated a step's reads once per path to it,
 //! the product of the calls on the way, which ran a large code base out of memory.
 use super::{Read, Seen, Summaries, Trace, each};
-use std::borrow::Cow;
 use crate::java::effects::build::Build;
 use crate::java::effects::classes::store::Store;
 use crate::java::effects::flow::method::Budget;
@@ -10,6 +9,7 @@ use crate::java::effects::flow::program::Program;
 use crate::java::effects::report::Report;
 use crate::java::effects::request::Module;
 use crate::java::effects::{View, index_of, prepare};
+use std::borrow::Cow;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -18,9 +18,17 @@ use std::sync::Arc;
 fn program(main: &str) -> Program {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/effects/classes");
     let folder = |name: &str| root.join(name).to_string_lossy().into_owned();
-    let module = Module { main: vec![folder(main)], classpath: vec![folder("stubs")], ..Module::default() };
+    let module = Module {
+        main: vec![folder(main)],
+        classpath: vec![folder("stubs")],
+        ..Module::default()
+    };
     let (store, build) = (Arc::new(Store::default()), Build::apart(1));
-    let view = View { build: &build, at: 0, summaries: &|_| None };
+    let view = View {
+        build: &build,
+        at: 0,
+        summaries: &|_| None,
+    };
     let index = Rc::new(index_of(&store, &module, &view, &mut Report::default()));
     prepare(&index);
     Program::new(index, Rc::new(Budget::begin(0)))
@@ -38,7 +46,11 @@ fn a_site_reads_each_summary_once() {
 
 /// A read of the summary of `key` at `len`.
 fn seen(key: &str, len: usize) -> Seen {
-    Seen { key: key.into(), target: (key.into(), "run".into(), "()V".into()), len }
+    Seen {
+        key: key.into(),
+        target: (key.into(), "run".into(), "()V".into()),
+        len,
+    }
 }
 
 /// The key and length of each summary a trace holds, in the order it read them.

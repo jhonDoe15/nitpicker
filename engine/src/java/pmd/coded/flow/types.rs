@@ -18,7 +18,11 @@ const BODY_DECLARATIONS: &[&str] = &[
 impl Pass<'_, '_, '_, '_> {
     fn body_declarations(&self, class: u32) -> Vec<u32> {
         let ctx = self.ctx;
-        let body = ctx.kids(class).iter().copied().find(|kid| ctx.name(*kid).ends_with("Body"));
+        let body = ctx
+            .kids(class)
+            .iter()
+            .copied()
+            .find(|kid| ctx.name(*kid).ends_with("Body"));
         body.map(|body| ctx.kids(body).to_vec()).unwrap_or_default()
     }
 
@@ -37,14 +41,19 @@ impl Pass<'_, '_, '_, '_> {
         for member in self.body_declarations(class) {
             match ctx.name(member) {
                 "FieldDeclaration" => fields.extend(
-                    ctx.kids_named(member, "VariableDeclarator").filter_map(|at| ctx.kid(at, "VariableId")),
+                    ctx.kids_named(member, "VariableDeclarator")
+                        .filter_map(|at| ctx.kid(at, "VariableId")),
                 ),
                 "EnumConstant" => fields.extend(ctx.kid(member, "VariableId")),
                 _ => {}
             }
         }
-        let fields: Rc<Vec<(u32, bool)>> =
-            Rc::new(fields.into_iter().map(|field| (field, super::field_static(ctx, super::plain(field)))).collect());
+        let fields: Rc<Vec<(u32, bool)>> = Rc::new(
+            fields
+                .into_iter()
+                .map(|field| (field, super::field_static(ctx, super::plain(field))))
+                .collect(),
+        );
         self.fields.insert(class, fields.clone());
         fields
     }
@@ -176,7 +185,9 @@ impl Pass<'_, '_, '_, '_> {
                 data
             }
             "VariableDeclarator" => {
-                let Some(variable) = ctx.kid(node, "VariableId") else { return data };
+                let Some(variable) = ctx.kid(node, "VariableId") else {
+                    return data;
+                };
                 if let Some(rhs) = super::initializer(ctx, variable) {
                     self.visit(rhs, data);
                     self.assign(data, super::plain(variable), rhs, None);
@@ -189,7 +200,11 @@ impl Pass<'_, '_, '_, '_> {
                 let record = ctx.enclosing(node, &["RecordDeclaration"]);
                 let components: Vec<u32> = record
                     .and_then(|record| ctx.kid(record, "RecordComponentList"))
-                    .map(|list| ctx.kids_named(list, "RecordComponent").filter_map(|at| ctx.kid(at, "VariableId")).collect())
+                    .map(|list| {
+                        ctx.kids_named(list, "RecordComponent")
+                            .filter_map(|at| ctx.kid(at, "VariableId"))
+                            .collect()
+                    })
                     .unwrap_or_default();
                 for component in &components {
                     self.assign(data, super::formal(*component), *component, None);
@@ -228,9 +243,9 @@ impl Pass<'_, '_, '_, '_> {
                 data
             }
             "ThisExpression" => {
-                let allowed = ctx.parent(node).is_some_and(|parent| {
-                    matches!(ctx.name(parent), "FieldAccess" | "SynchronizedStatement")
-                });
+                let allowed = ctx
+                    .parent(node)
+                    .is_some_and(|parent| matches!(ctx.name(parent), "FieldAccess" | "SynchronizedStatement"));
                 if !self.in_static && !allowed {
                     self.record_this_leak(data, node);
                 }
@@ -249,7 +264,9 @@ impl Pass<'_, '_, '_, '_> {
             }
             "ArrayAllocation" => {
                 let data = self.visit_opt(ctx.kid(node, "ArrayInitializer"), data);
-                let dimensions = ctx.kid(node, "ArrayType").and_then(|kind| ctx.kid(kind, "ArrayDimensions"));
+                let dimensions = ctx
+                    .kid(node, "ArrayType")
+                    .and_then(|kind| ctx.kid(kind, "ArrayDimensions"));
                 let data = self.visit_opt(dimensions, data);
                 self.abrupt_by_throw(data, true);
                 data
@@ -280,10 +297,16 @@ impl Pass<'_, '_, '_, '_> {
     fn call_on_this(&self, call: u32) -> bool {
         let ctx = self.ctx;
         if let Some(qualifier) = ctx.qualifier(call) {
-            return matches!(ctx.name(qualifier), "ThisExpression" | "SuperExpression") && ctx.kids(qualifier).is_empty();
+            return matches!(ctx.name(qualifier), "ThisExpression" | "SuperExpression")
+                && ctx.kids(qualifier).is_empty();
         }
-        let Some((resolved, _)) = ctx.resolved(call) else { return true };
-        let own = ctx.enclosing_type(call).and_then(|owner| ctx.class_name(owner)).unwrap_or_default();
+        let Some((resolved, _)) = ctx.resolved(call) else {
+            return true;
+        };
+        let own = ctx
+            .enclosing_type(call)
+            .and_then(|owner| ctx.class_name(owner))
+            .unwrap_or_default();
         !resolved.method.is_static && resolved.declaring.replace('$', ".") == own.replace('$', ".")
     }
 
@@ -292,7 +315,9 @@ impl Pass<'_, '_, '_, '_> {
         let Some(lhs) = lhs.filter(|lhs| matches!(ctx.name(*lhs), "VariableAccess" | "FieldAccess")) else {
             return result;
         };
-        let Some(var) = super::sym_of(ctx, lhs) else { return result };
+        let Some(var) = super::sym_of(ctx, lhs) else {
+            return result;
+        };
         if super::is_field(ctx, var) && !self.relevant_field(lhs, var) {
             return result;
         }
@@ -311,7 +336,9 @@ impl Pass<'_, '_, '_, '_> {
         let this_access = !fixed
             && declaring == ctx.enclosing_type(lhs)
             && (ctx.is(lhs, "VariableAccess")
-                || ctx.nth(lhs, 0).is_some_and(|on| ctx.is(on, "ThisExpression") && ctx.kids(on).is_empty()));
+                || ctx
+                    .nth(lhs, 0)
+                    .is_some_and(|on| ctx.is(on, "ThisExpression") && ctx.kids(on).is_empty()));
         (!self.in_static && this_access) || (fixed && declaring == Some(self.class))
     }
 }

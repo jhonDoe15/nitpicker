@@ -1,9 +1,9 @@
 //! Checks on casts: FloatCast and UnsafeReflectiveConstructionCast.
-use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::call_match::{instance_on_exact_class, static_on_class};
 use super::fix_helpers::qualify_type;
 use super::fixes::Fix;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{named_children, parent};
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
@@ -24,7 +24,10 @@ fn math_call(context: &Context, expression: Node, names: &[&str]) -> bool {
 }
 
 fn integral_arguments(context: &Context, pow: Node) -> bool {
-    let arguments = pow.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+    let arguments = pow
+        .child_by_field_name("arguments")
+        .map(named_children)
+        .unwrap_or_default();
     arguments
         .into_iter()
         .filter(|argument| !argument.kind().ends_with("comment"))
@@ -36,15 +39,22 @@ pub fn float_cast(context: &Context, node: Node) {
     if node.tag() != "cast_expression" {
         return;
     }
-    let Some(binary) = parent(node).filter(|holder| holder.kind() == "binary_expression") else { return };
-    let multiply = binary.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "*");
+    let Some(binary) = parent(node).filter(|holder| holder.kind() == "binary_expression") else {
+        return;
+    };
+    let multiply = binary
+        .child_by_field_name("operator")
+        .is_some_and(|operator| context.text(operator) == "*");
     if binary.child_by_field_name("left") != Some(node) || !multiply {
         return;
     }
-    let (Some(target), Some(value)) = (node.child_by_field_name("type"), node.child_by_field_name("value")) else { return };
+    let (Some(target), Some(value)) = (node.child_by_field_name("type"), node.child_by_field_name("value")) else {
+        return;
+    };
     let cast = primitive(context.resolver.type_node(target));
     let operand = primitive(context.resolver.type_of(value));
-    if !matches!(cast, Some("long" | "int" | "short" | "char" | "byte")) || !matches!(operand, Some("float" | "double")) {
+    if !matches!(cast, Some("long" | "int" | "short" | "char" | "byte")) || !matches!(operand, Some("float" | "double"))
+    {
         return;
     }
     if math_call(context, value, &["floor", "ceil", "signum", "rint"]) {
@@ -60,7 +70,9 @@ pub fn float_cast(context: &Context, node: Node) {
         }
         enclosing = outer;
     }
-    let first = Fix::new().insert(value.start_byte(), "(").insert(enclosing.end_byte(), ")");
+    let first = Fix::new()
+        .insert(value.start_byte(), "(")
+        .insert(enclosing.end_byte(), ")");
     let second = Fix::new().insert(node.start_byte(), "(").insert(node.end_byte(), ")");
     context.report_fixed("FloatCast", node, node.start_byte(), FLOAT_CAST, &[first, second]);
 }
@@ -69,20 +81,38 @@ pub fn unsafe_reflective_construction_cast(context: &Context, node: Node) {
     if node.tag() != "cast_expression" {
         return;
     }
-    let (Some(target), Some(value)) = (node.child_by_field_name("type"), node.child_by_field_name("value")) else { return };
+    let (Some(target), Some(value)) = (node.child_by_field_name("type"), node.child_by_field_name("value")) else {
+        return;
+    };
     let created = unwrap(value);
     if !instance_on_exact_class(context, created, "java.lang.reflect.Constructor", &["newInstance"]) {
         return;
     }
-    let Some(constructor) = created.child_by_field_name("object") else { return };
-    if !instance_on_exact_class(context, constructor, "java.lang.Class", &["getDeclaredConstructor", "getConstructor"]) {
+    let Some(constructor) = created.child_by_field_name("object") else {
+        return;
+    };
+    if !instance_on_exact_class(
+        context,
+        constructor,
+        "java.lang.Class",
+        &["getDeclaredConstructor", "getConstructor"],
+    ) {
         return;
     }
-    let Some(class_for_name) = constructor.child_by_field_name("object") else { return };
-    if !static_on_class(context, class_for_name, "java.lang.Class", &["forName"]) || !matches!(target.kind(), "type_identifier" | "scoped_type_identifier" | "generic_type") {
+    let Some(class_for_name) = constructor.child_by_field_name("object") else {
+        return;
+    };
+    if !static_on_class(context, class_for_name, "java.lang.Class", &["forName"])
+        || !matches!(
+            target.kind(),
+            "type_identifier" | "scoped_type_identifier" | "generic_type"
+        )
+    {
         return;
     }
-    let Some(written) = context.resolver.type_node(target) else { return };
+    let Some(written) = context.resolver.type_node(target) else {
+        return;
+    };
     let Type::Class(..) = written else { return };
     let erased = written.erased().name();
     if erased == "java.lang.Object" {
@@ -94,6 +124,14 @@ pub fn unsafe_reflective_construction_cast(context: &Context, node: Node) {
     if target.kind() != "generic_type" {
         fix = fix.and(node.start_byte(), value.start_byte(), "");
     }
-    let at = class_for_name.child_by_field_name("arguments").map_or(class_for_name.start_byte(), |list| list.start_byte());
-    context.report_fixed("UnsafeReflectiveConstructionCast", class_for_name, at, UNSAFE_CAST, &[fix]);
+    let at = class_for_name
+        .child_by_field_name("arguments")
+        .map_or(class_for_name.start_byte(), |list| list.start_byte());
+    context.report_fixed(
+        "UnsafeReflectiveConstructionCast",
+        class_for_name,
+        at,
+        UNSAFE_CAST,
+        &[fix],
+    );
 }

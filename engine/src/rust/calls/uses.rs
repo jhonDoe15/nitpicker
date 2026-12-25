@@ -13,13 +13,18 @@ struct Walk {
 }
 
 pub fn of(site: &Site, call: Node) -> (Vec<Use>, bool) {
-    let mut walk = Walk { uses: Vec::new(), followed: Vec::new(), awaited: false };
+    let mut walk = Walk {
+        uses: Vec::new(),
+        followed: Vec::new(),
+        awaited: false,
+    };
     walk.value(site, call);
     (walk.uses, walk.awaited)
 }
 
 fn is(node: Node, field: &str, child: Node) -> bool {
-    node.child_by_field_name(field).is_some_and(|found| found.id() == child.id())
+    node.child_by_field_name(field)
+        .is_some_and(|found| found.id() == child.id())
 }
 
 fn text<'a>(site: &'a Site, node: Node) -> &'a str {
@@ -39,7 +44,11 @@ fn passed(site: &Site, list: Node, child: Node) -> Use {
         let at = *site.table.at(&resolved, site.unit.root.as_deref()).first()?;
         Some(site.table.list[at].function.file.clone())
     });
-    let others = all.iter().enumerate().filter(|(at, _)| *at != position).map(|(_, it)| values::constant(site, *it));
+    let others = all
+        .iter()
+        .enumerate()
+        .filter(|(at, _)| *at != position)
+        .map(|(_, it)| values::constant(site, *it));
     Use::Passed {
         into: into.map_or_else(String::new, |it| text(site, it).to_string()),
         file,
@@ -86,7 +95,10 @@ impl Walk {
             | "unsafe_block"
             | "async_block" => self.value(site, above),
             "try_expression" => {
-                self.uses.push(Use::Method { name: "?".to_string(), constants: Vec::new() });
+                self.uses.push(Use::Method {
+                    name: "?".to_string(),
+                    constants: Vec::new(),
+                });
                 self.value(site, above);
             }
             "expression_statement" => {
@@ -107,7 +119,9 @@ impl Walk {
             "if_expression" => self.value(site, above),
             "while_expression" if is(above, "condition", child) => self.check(None),
             "match_expression" if is(above, "value", child) => {
-                let binding = arm_patterns(above).into_iter().any(|it| values::binds_any(site.file, it));
+                let binding = arm_patterns(above)
+                    .into_iter()
+                    .any(|it| values::binds_any(site.file, it));
                 self.matched(binding);
             }
             "let_condition" => {
@@ -125,11 +139,16 @@ impl Walk {
     }
 
     fn member(&mut self, site: &Site, access: Node) {
-        let name = access.child_by_field_name("field").map_or_else(String::new, |it| text(site, it).to_string());
+        let name = access
+            .child_by_field_name("field")
+            .map_or_else(String::new, |it| text(site, it).to_string());
         let call = super::sites::callee(access);
         match call {
             Some(call) => {
-                let arguments = call.child_by_field_name("arguments").map(values::listed).unwrap_or_default();
+                let arguments = call
+                    .child_by_field_name("arguments")
+                    .map(values::listed)
+                    .unwrap_or_default();
                 let constants = arguments.into_iter().map(|it| values::constant(site, it)).collect();
                 self.uses.push(Use::Method { name, constants });
             }
@@ -151,7 +170,9 @@ impl Walk {
     }
 
     fn binding(&mut self, site: &Site, declaration: Node) {
-        let Some(pattern) = declaration.child_by_field_name("pattern") else { return };
+        let Some(pattern) = declaration.child_by_field_name("pattern") else {
+            return;
+        };
         if text(site, pattern) == "_" {
             return;
         }
@@ -186,8 +207,13 @@ fn is_last(node: Node) -> bool {
 }
 
 fn arm_patterns(matched: Node) -> Vec<Node> {
-    let arms = matched.child_by_field_name("body").map(named_children).unwrap_or_default();
-    arms.into_iter().filter_map(|arm| arm.child_by_field_name("pattern")).collect()
+    let arms = matched
+        .child_by_field_name("body")
+        .map(named_children)
+        .unwrap_or_default();
+    arms.into_iter()
+        .filter_map(|arm| arm.child_by_field_name("pattern"))
+        .collect()
 }
 
 fn word(letter: Option<char>) -> bool {
@@ -199,7 +225,9 @@ fn mentions<'t>(site: &Site, scope: Node<'t>, declaration: Node, name: &str) -> 
     let from = declaration.end_byte();
     let mut cursor = scope.walk();
     let rebound = scope.named_children(&mut cursor).find(|it| {
-        let pattern = it.child_by_field_name("pattern").filter(|_| it.kind() == "let_declaration");
+        let pattern = it
+            .child_by_field_name("pattern")
+            .filter(|_| it.kind() == "let_declaration");
         it.start_byte() >= from && pattern.is_some_and(|it| it.kind() == "identifier" && text(site, it) == name)
     });
     let rest = &site.file.text[from..rebound.unwrap_or(scope).end_byte()];
@@ -208,7 +236,9 @@ fn mentions<'t>(site: &Site, scope: Node<'t>, declaration: Node, name: &str) -> 
             continue;
         }
         let start = from + offset;
-        let Some(node) = scope.descendant_for_byte_range(start, start + name.len()) else { continue };
+        let Some(node) = scope.descendant_for_byte_range(start, start + name.len()) else {
+            continue;
+        };
         let inside = std::iter::successors(Some(node), |at| parent(*at).filter(|it| it.id() != scope.id()));
         let mut kinds = inside.map(|it| it.kind());
         hidden |= kinds.any(|kind| matches!(kind, "token_tree" | "string_literal" | "shorthand_field_initializer"));

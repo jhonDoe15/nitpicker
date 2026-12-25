@@ -7,9 +7,9 @@
 //! sit on that kind of element (or has no `@Target`), a type one when it lists `TYPE_USE`. On an array a type
 //! annotation among the modifiers is on the element type; only one written before the first `[]` of the type (or before
 //! the `...` of a varargs parameter) is on the array itself.
-use crate::java::helpers::{modifiers, simple_name};
 use super::null_check_gate::{Gate, non_null, nullable};
 use crate::engine::source::{children, named_children};
+use crate::java::helpers::{modifiers, simple_name};
 use crate::java::types::model::target;
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
@@ -46,7 +46,9 @@ fn is_annotation(node: Node) -> bool {
 /// The `@Target` of widely used nullness annotations, for a run whose class path lacks them: `Some(None)` for one
 /// without `@Target`.
 fn known_targets(name: &str) -> Option<Option<u16>> {
-    let declarations = ["FIELD", "METHOD", "PARAMETER", "LOCAL_VARIABLE"].iter().fold(0, |bits, name| bits | target::bit(name));
+    let declarations = ["FIELD", "METHOD", "PARAMETER", "LOCAL_VARIABLE"]
+        .iter()
+        .fold(0, |bits, name| bits | target::bit(name));
     match name {
         "lombok.NonNull" => Some(Some(declarations | target::bit("TYPE_USE"))),
         "org.jspecify.annotations.Nullable" | "org.jspecify.annotations.NonNull" => Some(Some(target::bit("TYPE_USE"))),
@@ -74,18 +76,36 @@ impl<'a> Gate<'a> {
     /// `annotated`, for a declaration that javac copies to an element of another kind (a record component to its
     /// field, accessor and constructor parameter): only annotations whose `@Target` allows that kind, or `TYPE_USE`,
     /// are copied.
-    pub(super) fn annotated_as(&self, declaration: Node, declarator: Option<Node>, element: u16, copied: bool) -> Option<bool> {
-        let mut leading: Vec<Node> = modifiers(declaration).map(children).unwrap_or_default().into_iter().filter(|part| is_annotation(*part)).collect();
+    pub(super) fn annotated_as(
+        &self,
+        declaration: Node,
+        declarator: Option<Node>,
+        element: u16,
+        copied: bool,
+    ) -> Option<bool> {
+        let mut leading: Vec<Node> = modifiers(declaration)
+            .map(children)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|part| is_annotation(*part))
+            .collect();
         let mut written = match declaration.kind() {
             "enum_constant" => None,
             "instanceof_expression" => declaration.child_by_field_name("right"),
-            "type_pattern" | "record_pattern_component" => named_children(declaration).into_iter().find(|part| part.kind() != "modifiers"),
+            "type_pattern" | "record_pattern_component" => named_children(declaration)
+                .into_iter()
+                .find(|part| part.kind() != "modifiers"),
             // A union type has no top level to annotate; one alternative is the type itself.
-            "catch_formal_parameter" => children(declaration).into_iter().find(|part| part.kind() == "catch_type").map(|types| match named_children(types).as_slice() {
-                [only] => *only,
-                _ => types,
-            }),
-            "spread_parameter" => children(declaration).into_iter().find(|part| part.is_named() && !matches!(part.kind(), "modifiers" | "variable_declarator")),
+            "catch_formal_parameter" => children(declaration)
+                .into_iter()
+                .find(|part| part.kind() == "catch_type")
+                .map(|types| match named_children(types).as_slice() {
+                    [only] => *only,
+                    _ => types,
+                }),
+            "spread_parameter" => children(declaration)
+                .into_iter()
+                .find(|part| part.is_named() && !matches!(part.kind(), "modifiers" | "variable_declarator")),
             _ => declaration.child_by_field_name("type"),
         };
         // Annotations after a method's type parameters, or in front of a pattern's type, stand where modifiers do.
@@ -94,25 +114,41 @@ impl<'a> Gate<'a> {
         }
         if let Some(annotated) = written.filter(|written| written.kind() == "annotated_type") {
             leading.extend(children(annotated).into_iter().filter(|part| is_annotation(*part)));
-            written = named_children(annotated).into_iter().rev().find(|part| !is_annotation(*part));
+            written = named_children(annotated)
+                .into_iter()
+                .rev()
+                .find(|part| !is_annotation(*part));
         }
         let spread = declaration.kind() == "spread_parameter";
-        let dimensions = declaration.child_by_field_name("dimensions").or_else(|| declarator.and_then(|part| part.child_by_field_name("dimensions")));
+        let dimensions = declaration
+            .child_by_field_name("dimensions")
+            .or_else(|| declarator.and_then(|part| part.child_by_field_name("dimensions")));
         let array = spread || dimensions.is_some() || written.is_some_and(|written| written.kind() == "array_type");
-        let variable = written.is_some_and(|written| written.kind() == "type_identifier" && type_parameter(self.file(), written, self.text(written)).is_some());
+        let variable = written.is_some_and(|written| {
+            written.kind() == "type_identifier" && type_parameter(self.file(), written, self.text(written)).is_some()
+        });
         // javac puts a type annotation written among the modifiers on the top level only of a simple (or generic) name;
         // a qualified type takes it on its first part, and an enum constant has no type to put it on.
         let simple_type = !array && declaration.kind() != "enum_constant" && written.is_some_and(is_simply_named);
         let (mut on_type, mut on_declaration) = (Said::default(), Said::default());
         let mut unknown = false;
         for annotation in leading {
-            let Some(name) = annotation.child_by_field_name("name") else { continue };
+            let Some(name) = annotation.child_by_field_name("name") else {
+                continue;
+            };
             let written_name = self.text(name);
             if !non_null(simple_name(written_name)) && !nullable(simple_name(written_name)) {
                 continue;
             }
-            let full = self.resolver().class_name(declaration, written_name).unwrap_or_else(|| written_name.to_string());
-            let known = self.index().get(&full).filter(|info| info.flags & crate::java::types::model::flag::ANNOTATION != 0).map(|info| info.targets);
+            let full = self
+                .resolver()
+                .class_name(declaration, written_name)
+                .unwrap_or_else(|| written_name.to_string());
+            let known = self
+                .index()
+                .get(&full)
+                .filter(|info| info.flags & crate::java::types::model::flag::ANNOTATION != 0)
+                .map(|info| info.targets);
             let Some(targets) = known.or_else(|| known_targets(&full)) else {
                 // A class the engine does not read: where it applies matters on an array, a copied component, a
                 // qualified type, or next to another annotation.
@@ -140,8 +176,12 @@ impl<'a> Gate<'a> {
         if unknown && on_declaration.non_null && on_declaration.nullable {
             self.guess();
         }
-        let Some(written) = written else { return on_type.answer().or(on_declaration.answer()) };
-        if dimensions.is_some() && (self.text(written).contains('@') || dimensions.is_some_and(|part| self.text(part).contains('@'))) {
+        let Some(written) = written else {
+            return on_type.answer().or(on_declaration.answer());
+        };
+        if dimensions.is_some()
+            && (self.text(written).contains('@') || dimensions.is_some_and(|part| self.text(part).contains('@')))
+        {
             // Brackets after the name come first in the type: not modelled.
             self.guess();
         }
@@ -149,12 +189,21 @@ impl<'a> Gate<'a> {
             let at = written.end_byte();
             let before = self.file_text()[at..].split("...").next().unwrap_or_default();
             for word in before.split('@').skip(1) {
-                let name: String = word.trim_start().chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '.').collect();
+                let name: String = word
+                    .trim_start()
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '.')
+                    .collect();
                 on_type.add(simple_name(&name));
             }
         } else if written.kind() == "array_type" {
             let outer = written.child_by_field_name("dimensions");
-            for part in outer.map(children).unwrap_or_default().into_iter().take_while(|part| part.kind() != "[") {
+            for part in outer
+                .map(children)
+                .unwrap_or_default()
+                .into_iter()
+                .take_while(|part| part.kind() != "[")
+            {
                 if let Some(name) = is_annotation(part).then(|| part.child_by_field_name("name")).flatten() {
                     on_type.add(simple_name(self.text(name)));
                 }
@@ -173,7 +222,10 @@ impl<'a> Gate<'a> {
 /// A type written as a simple name, with or without type arguments.
 fn is_simply_named(written: Node) -> bool {
     match written.kind() {
-        "generic_type" => named_children(written).into_iter().next().is_some_and(|name| name.kind() == "type_identifier"),
+        "generic_type" => named_children(written)
+            .into_iter()
+            .next()
+            .is_some_and(|name| name.kind() == "type_identifier"),
         "type_identifier" | "integral_type" | "floating_point_type" | "boolean_type" => true,
         _ => false,
     }
@@ -182,8 +234,15 @@ fn is_simply_named(written: Node) -> bool {
 /// The annotations written inside a type on its top level: before the last name of a qualified type.
 fn top_annotations(written: Node) -> Vec<Node> {
     match written.kind() {
-        "generic_type" => named_children(written).into_iter().next().map(top_annotations).unwrap_or_default(),
-        "scoped_type_identifier" | "annotated_type" => children(written).into_iter().filter(|part| is_annotation(*part)).collect(),
+        "generic_type" => named_children(written)
+            .into_iter()
+            .next()
+            .map(top_annotations)
+            .unwrap_or_default(),
+        "scoped_type_identifier" | "annotated_type" => children(written)
+            .into_iter()
+            .filter(|part| is_annotation(*part))
+            .collect(),
         _ => Vec::new(),
     }
 }

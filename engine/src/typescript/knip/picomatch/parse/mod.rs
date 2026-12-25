@@ -35,7 +35,12 @@ pub struct Token {
 
 impl Token {
     pub fn new(kind: &'static str, value: &str, output: Option<&str>) -> Token {
-        Token { kind, value: value.to_string(), output: output.map(str::to_string), ..Token::default() }
+        Token {
+            kind,
+            value: value.to_string(),
+            output: output.map(str::to_string),
+            ..Token::default()
+        }
     }
 
     fn text(&self) -> &str {
@@ -117,7 +122,11 @@ impl Parser {
 
     pub fn peek(&self, n: isize) -> Option<char> {
         let at = self.index + n;
-        if at < 0 { None } else { self.input.get(at as usize).copied() }
+        if at < 0 {
+            None
+        } else {
+            self.input.get(at as usize).copied()
+        }
     }
 
     pub fn advance(&mut self) -> Option<char> {
@@ -127,7 +136,10 @@ impl Parser {
 
     pub fn remaining(&self) -> String {
         let from = (self.index + 1).max(0) as usize;
-        self.input.get(from..).map(|rest| rest.iter().collect()).unwrap_or_default()
+        self.input
+            .get(from..)
+            .map(|rest| rest.iter().collect())
+            .unwrap_or_default()
     }
 
     pub fn prev(&self) -> &Token {

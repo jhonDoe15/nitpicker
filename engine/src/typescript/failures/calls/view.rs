@@ -56,7 +56,10 @@ pub fn literal(expression: &Expression) -> Option<String> {
     match expression.get_inner_expression() {
         Expression::StringLiteral(text) => text.value.as_str().map(str::to_string),
         Expression::TemplateLiteral(template) => {
-            let parts = template.quasis.iter().filter_map(|part| part.value.cooked.as_ref()?.as_str());
+            let parts = template
+                .quasis
+                .iter()
+                .filter_map(|part| part.value.cooked.as_ref()?.as_str());
             Some(parts.collect::<Vec<_>>().join(" "))
         }
         Expression::TaggedTemplateExpression(tagged) => {
@@ -78,8 +81,10 @@ pub fn property<'b>(object: &'b ObjectExpression<'b>, name: &str) -> Option<&'b 
 
 /// The object a call is given at some place.
 pub fn options<'b>(call: &'b CallExpression<'b>) -> impl Iterator<Item = &'b ObjectExpression<'b>> {
-    call.arguments.iter().filter_map(|argument| match argument.as_expression()?.get_inner_expression() {
-        Expression::ObjectExpression(object) => Some(&**object),
-        _ => None,
-    })
+    call.arguments
+        .iter()
+        .filter_map(|argument| match argument.as_expression()?.get_inner_expression() {
+            Expression::ObjectExpression(object) => Some(&**object),
+            _ => None,
+        })
 }

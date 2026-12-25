@@ -8,7 +8,9 @@ use tree_sitter::Node;
 
 fn inner(mut node: Node) -> Node {
     while node.kind() == "parenthesized_expression" {
-        let Some(within) = children(node).into_iter().next() else { break };
+        let Some(within) = children(node).into_iter().next() else {
+            break;
+        };
         node = within;
     }
     node
@@ -16,16 +18,17 @@ fn inner(mut node: Node) -> Node {
 
 /// `OPEN` of `Status.OPEN` or of a constant taken in by name, with the type written before it.
 fn constant(source: &Source, node: Node) -> Option<(String, Option<String>)> {
-    let shouted = |name: &str| {
-        name.starts_with(char::is_uppercase) && !name.chars().any(char::is_lowercase) && name.len() > 1
-    };
+    let shouted =
+        |name: &str| name.starts_with(char::is_uppercase) && !name.chars().any(char::is_lowercase) && name.len() > 1;
     let text = source.of(node);
     match node.kind() {
         "identifier" if shouted(text) => Some((text.to_string(), None)),
         "field_access" => {
             let owner = source.of(node.child_by_field_name("object")?);
             let name = source.of(node.child_by_field_name("field")?);
-            last(owner).starts_with(char::is_uppercase).then(|| (name.to_string(), Some(owner.to_string())))
+            last(owner)
+                .starts_with(char::is_uppercase)
+                .then(|| (name.to_string(), Some(owner.to_string())))
         }
         _ => None,
     }
@@ -40,10 +43,17 @@ fn pair<'t>(source: &Source, left: Node<'t>, right: Node<'t>) -> Option<Compared
     let (left, right) = (inner(left), inner(right));
     for (subject, other) in [(left, right), (right, left)] {
         if other.kind() == "null_literal" {
-            return Some(Compared { test: Test::absent(source.of(subject).to_string()), subject });
+            return Some(Compared {
+                test: Test::absent(source.of(subject).to_string()),
+                subject,
+            });
         }
         if let Some((name, owner)) = constant(source, other).filter(|_| constant(source, subject).is_none()) {
-            let test = Test { subject: source.of(subject).to_string(), named: vec![name], owner };
+            let test = Test {
+                subject: source.of(subject).to_string(),
+                named: vec![name],
+                owner,
+            };
             return Some(Compared { test, subject });
         }
     }
@@ -59,7 +69,10 @@ fn compared<'t>(source: &Source, condition: Node<'t>) -> Option<Compared<'t>> {
                 "==" => pair(source, left, right),
                 "||" => {
                     let (first, second) = (compared(source, left)?, compared(source, right)?);
-                    Some(Compared { test: first.test.or(second.test)?, subject: first.subject })
+                    Some(Compared {
+                        test: first.test.or(second.test)?,
+                        subject: first.subject,
+                    })
                 }
                 _ => None,
             }
@@ -79,7 +92,11 @@ fn compared<'t>(source: &Source, condition: Node<'t>) -> Option<Compared<'t>> {
                 children(pattern).into_iter().next()
             })?;
             let named = last(source.of(target)).split('<').next()?.to_string();
-            let test = Test { subject: source.of(subject).to_string(), named: vec![named], owner: None };
+            let test = Test {
+                subject: source.of(subject).to_string(),
+                named: vec![named],
+                owner: None,
+            };
             Some(Compared { test, subject })
         }
         _ => None,
@@ -121,13 +138,23 @@ fn chain<'t>(source: &Source, first: Node<'t>) -> Chain<'t> {
     }
     let arms = tests.len();
     let leaves = all_leave && otherwise.is_none();
-    Chain { test: joined(tests), subject, arms, leaves, otherwise, conditions: conditions.join(" ") }
+    Chain {
+        test: joined(tests),
+        subject,
+        arms,
+        leaves,
+        otherwise,
+        conditions: conditions.join(" "),
+    }
 }
 
 fn around(source: &Source, mut node: Node) -> String {
     while let Some(parent) = node.up() {
         node = parent;
-        if matches!(parent.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression") {
+        if matches!(
+            parent.kind(),
+            "method_declaration" | "constructor_declaration" | "lambda_expression"
+        ) {
             break;
         }
     }
@@ -163,10 +190,15 @@ impl Place<'_, '_> {
 /// Whether an `if` or a conditional around the node already looks at the value.
 fn narrowed(source: &Source, mut node: Node, subject: &str) -> bool {
     while let Some(parent) = node.up() {
-        if matches!(parent.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression") {
+        if matches!(
+            parent.kind(),
+            "method_declaration" | "constructor_declaration" | "lambda_expression"
+        ) {
             break;
         }
-        let condition = parent.child_by_field_name("condition").filter(|condition| *condition != node);
+        let condition = parent
+            .child_by_field_name("condition")
+            .filter(|condition| *condition != node);
         let decides = matches!(parent.kind(), "if_statement" | "ternary_expression");
         if decides && condition.is_some_and(|condition| mentions(source.of(condition), subject)) {
             return true;
@@ -177,17 +209,25 @@ fn narrowed(source: &Source, mut node: Node, subject: &str) -> bool {
 }
 
 fn following(source: &Source, node: Node) -> String {
-    node.next_named_sibling().map(|next| source.of(next).to_string()).unwrap_or_default()
+    node.next_named_sibling()
+        .map(|next| source.of(next).to_string())
+        .unwrap_or_default()
 }
 
 /// The decisions in one list of statements.
 fn statements(place: &Place, list: &[Node], found: &mut Vec<Switch>) {
     let source = place.source;
-    let chains: Vec<Option<Chain>> =
-        list.iter().map(|node| (node.kind() == "if_statement").then(|| chain(source, *node))).collect();
+    let chains: Vec<Option<Chain>> = list
+        .iter()
+        .map(|node| (node.kind() == "if_statement").then(|| chain(source, *node)))
+        .collect();
     for (node, chain) in list.iter().zip(&chains) {
-        let Some(chain) = chain.as_ref().filter(|chain| !chain.leaves) else { continue };
-        let (Some(test), Some(subject)) = (chain.test.clone(), chain.subject) else { continue };
+        let Some(chain) = chain.as_ref().filter(|chain| !chain.leaves) else {
+            continue;
+        };
+        let (Some(test), Some(subject)) = (chain.test.clone(), chain.subject) else {
+            continue;
+        };
         let alone = chain.otherwise.is_none() && chain.arms < 2;
         if alone || node.up().is_some_and(|block| narrowed(source, block, &test.subject)) {
             continue;
@@ -197,7 +237,10 @@ fn statements(place: &Place, list: &[Node], found: &mut Vec<Switch>) {
             None => (*node, Form::NoBranch),
         };
         let mut one = place.found(test, subject, at, form);
-        one.fallback = chain.otherwise.map(|otherwise| source.of(otherwise).to_string()).unwrap_or_default();
+        one.fallback = chain
+            .otherwise
+            .map(|otherwise| source.of(otherwise).to_string())
+            .unwrap_or_default();
         one.after = following(source, *node);
         found.push(one);
     }
@@ -212,8 +255,13 @@ fn statements(place: &Place, list: &[Node], found: &mut Vec<Switch>) {
         })
         .collect();
     for (first, end, test) in runs(&arms) {
-        let Some(subject) = chains[first].as_ref().and_then(|chain| chain.subject) else { continue };
-        if list[first].up().is_some_and(|block| narrowed(source, block, &test.subject)) {
+        let Some(subject) = chains[first].as_ref().and_then(|chain| chain.subject) else {
+            continue;
+        };
+        if list[first]
+            .up()
+            .is_some_and(|block| narrowed(source, block, &test.subject))
+        {
             continue;
         }
         let (at, form) = match list.get(end) {
@@ -241,10 +289,14 @@ fn conditional(place: &Place, node: Node, found: &mut Vec<Switch>) {
     }
     let (mut tests, mut subject, mut current) = (Vec::new(), None, node);
     while current.kind() == "ternary_expression" {
-        let compared = current.child_by_field_name("condition").and_then(|condition| compared(source, condition));
+        let compared = current
+            .child_by_field_name("condition")
+            .and_then(|condition| compared(source, condition));
         subject = subject.or(compared.as_ref().map(|compared| compared.subject));
         tests.push(compared.map(|compared| compared.test));
-        let Some(next) = current.child_by_field_name("alternative") else { return };
+        let Some(next) = current.child_by_field_name("alternative") else {
+            return;
+        };
         current = inner(next);
     }
     if let (Some(test), Some(subject)) = (joined(tests), subject)
@@ -260,9 +312,7 @@ fn conditional(place: &Place, node: Node, found: &mut Vec<Switch>) {
 pub fn of(source: &Source, lines: &LineTable, node: Node, found: &mut Vec<Switch>) {
     let place = Place { source, lines };
     match node.kind() {
-        "block" | "constructor_body" | "switch_block_statement_group" => {
-            statements(&place, &children(node), found)
-        }
+        "block" | "constructor_body" | "switch_block_statement_group" => statements(&place, &children(node), found),
         "ternary_expression" => conditional(&place, node, found),
         _ => {}
     }

@@ -48,10 +48,18 @@ pub fn resolve(name: &str, containing: &str, options: &Options) -> Option<(Strin
         Some(false) => features &= !IMPORTS,
         None => {}
     }
-    let conditions =
-        ["import", "types"].into_iter().map(String::from).chain(options.custom_conditions.iter().cloned()).collect();
+    let conditions = ["import", "types"]
+        .into_iter()
+        .map(String::from)
+        .chain(options.custom_conditions.iter().cloned())
+        .collect();
     let extensions = TYPESCRIPT | JAVASCRIPT | DECLARATION | JSON;
-    let state = State { options, features, conditions, extensions };
+    let state = State {
+        options,
+        features,
+        conditions,
+        extensions,
+    };
     resolved_from(name, &paths::directory(&paths::slashes(containing)), &state)
 }
 
@@ -77,7 +85,9 @@ fn with_root_dirs(name: &str, directory: &str, state: &State) -> Option<String> 
     let mut matched: Option<(&String, String)> = None;
     for root in roots {
         let normalized = paths::with_trailing_separator(&paths::normalize(root));
-        let longer = matched.as_ref().is_none_or(|(_, prefix)| prefix.len() < normalized.len());
+        let longer = matched
+            .as_ref()
+            .is_none_or(|(_, prefix)| prefix.len() < normalized.len());
         if candidate.starts_with(&normalized) && longer {
             matched = Some((root, normalized));
         }
@@ -89,7 +99,12 @@ fn with_root_dirs(name: &str, directory: &str, state: &State) -> Option<String> 
     let suffix = &candidate[prefix.len()..];
     roots.iter().filter(|root| *root != matched_root).find_map(|root| {
         let other = paths::combine(&paths::normalize(root), suffix);
-        loader(state.extensions, &other, !paths::directory_exists(&paths::directory(&other)), state)
+        loader(
+            state.extensions,
+            &other,
+            !paths::directory_exists(&paths::directory(&other)),
+            state,
+        )
     })
 }
 
@@ -98,9 +113,16 @@ fn with_root_dirs(name: &str, directory: &str, state: &State) -> Option<String> 
 fn with_settings(name: &str, directory: &str, state: &State) -> Option<String> {
     let options = state.options;
     if let Some(mapping) = options.paths.as_ref().filter(|_| !paths::is_relative(name)) {
-        let current =
-            || std::env::current_dir().map(|found| paths::slashes(&found.to_string_lossy())).unwrap_or_default();
-        let base = options.base_url.clone().or_else(|| options.paths_base_path.clone()).unwrap_or_else(current);
+        let current = || {
+            std::env::current_dir()
+                .map(|found| paths::slashes(&found.to_string_lossy()))
+                .unwrap_or_default()
+        };
+        let base = options
+            .base_url
+            .clone()
+            .or_else(|| options.paths_base_path.clone())
+            .unwrap_or_else(current);
         if let Some(found) = files::with_paths(state.extensions, name, &base, mapping, false, state, &loader) {
             return found;
         }
@@ -110,7 +132,12 @@ fn with_settings(name: &str, directory: &str, state: &State) -> Option<String> {
     }
     let base = options.base_url.as_ref()?;
     let candidate = paths::normalize(&paths::combine(base, name));
-    loader(state.extensions, &candidate, !paths::directory_exists(&paths::directory(&candidate)), state)
+    loader(
+        state.extensions,
+        &candidate,
+        !paths::directory_exists(&paths::directory(&candidate)),
+        state,
+    )
 }
 
 /// `nodeModuleNameResolverWorker` from a folder, with the real path of an external library.
@@ -130,7 +157,11 @@ fn tried(name: &str, directory: &str, state: &State) -> Option<(String, bool)> {
         let parts = paths::components(&combined);
         let last_is_dots = parts.last().is_some_and(|last| last == "." || last == "..");
         let normalized = paths::normalize(&combined);
-        let candidate = if last_is_dots { paths::with_trailing_separator(&normalized) } else { normalized };
+        let candidate = if last_is_dots {
+            paths::with_trailing_separator(&normalized)
+        } else {
+            normalized
+        };
         let found = loader(state.extensions, &candidate, false, state)?;
         return Some((found, parts.iter().any(|part| part == "node_modules")));
     }

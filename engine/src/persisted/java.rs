@@ -119,9 +119,7 @@ impl<'a> Source<'a> {
     fn modifier(&self, declaration: Node, keyword: &str) -> bool {
         child(declaration, "modifiers").is_some_and(|modifiers| {
             let mut cursor = modifiers.walk();
-            modifiers
-                .children(&mut cursor)
-                .any(|part| part.kind() == keyword)
+            modifiers.children(&mut cursor).any(|part| part.kind() == keyword)
         })
     }
 
@@ -173,9 +171,7 @@ impl<'a> Source<'a> {
 
     fn entity(&self, declaration: Node, name: &str) -> Option<Entity> {
         let annotations = self.annotations(declaration);
-        let marked = annotations
-            .iter()
-            .any(|annotation| ENTITY.contains(&annotation.name));
+        let marked = annotations.iter().any(|annotation| ENTITY.contains(&annotation.name));
         if !marked || !self.persistence {
             return None;
         }
@@ -213,9 +209,10 @@ impl<'a> Source<'a> {
     }
 
     fn converted(&self, declaration: Node) -> Vec<String> {
-        let applies = self.annotations(declaration).iter().any(|annotation| {
-            annotation.name == "Converter" && annotation.arguments.contains("true")
-        });
+        let applies = self
+            .annotations(declaration)
+            .iter()
+            .any(|annotation| annotation.name == "Converter" && annotation.arguments.contains("true"));
         if !applies {
             return Vec::new();
         }
@@ -266,9 +263,7 @@ impl<'a> Source<'a> {
 
 pub fn read(path: &str, text: &str) -> Option<File> {
     let mut parser = Parser::new();
-    parser
-        .set_language(&tree_sitter_java::LANGUAGE.into())
-        .ok()?;
+    parser.set_language(&tree_sitter_java::LANGUAGE.into()).ok()?;
     let tree = parser.parse(text, None)?;
     let root = tree.root_node();
     let source = Source {

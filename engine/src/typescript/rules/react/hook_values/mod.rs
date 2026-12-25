@@ -23,7 +23,10 @@ fn wanted(pattern: Node, identifier: Node) -> Option<Want> {
         return Some(Want::Whole);
     }
     if pattern.is("ArrayPattern") {
-        let index = pattern.list("elements").iter().position(|element| *element == Some(identifier))?;
+        let index = pattern
+            .list("elements")
+            .iter()
+            .position(|element| *element == Some(identifier))?;
         return Some(Want::Index(index));
     }
     if !pattern.is("ObjectPattern") {
@@ -44,17 +47,24 @@ struct Fresh {
 fn at_module_level(scopes: &Scopes, identifier: Node) -> bool {
     let top = |node: Node| {
         let mut around = node.ancestors().skip_while(|each| each.is("VariableDeclaration"));
-        around.next().is_some_and(|each| each.is("Program") || each.is("ExportNamedDeclaration") || each.is("ExportDefaultDeclaration"))
+        around.next().is_some_and(|each| {
+            each.is("Program") || each.is("ExportNamedDeclaration") || each.is("ExportDefaultDeclaration")
+        })
     };
-    defs_of(scopes, identifier).unwrap_or_default().iter().all(|definition| {
-        let declared = matches!(definition.kind, DefKind::Variable | DefKind::FunctionName) && top(definition.node);
-        definition.kind == DefKind::ImportBinding || declared
-    })
+    defs_of(scopes, identifier)
+        .unwrap_or_default()
+        .iter()
+        .all(|definition| {
+            let declared = matches!(definition.kind, DefKind::Variable | DefKind::FunctionName) && top(definition.node);
+            definition.kind == DefKind::ImportBinding || declared
+        })
 }
 
 fn built_each_render(context: &Context, scopes: &Scopes, dependency: Node) -> Option<Fresh> {
     let definitions = defs_of(scopes, dependency)?;
-    let [definition] = definitions.as_slice() else { return None };
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
     if definition.kind != DefKind::Variable {
         return None;
     }
@@ -82,12 +92,27 @@ pub fn check(context: &mut Context) {
             continue;
         }
         let arguments = call.list("arguments");
-        let callback = arguments.first().copied().flatten().filter(|callback| is_function(*callback));
-        let listed = arguments.get(1).copied().flatten().filter(|listed| listed.is("ArrayExpression"));
-        let (Some(callback), Some(listed)) = (callback, listed) else { continue };
+        let callback = arguments
+            .first()
+            .copied()
+            .flatten()
+            .filter(|callback| is_function(*callback));
+        let listed = arguments
+            .get(1)
+            .copied()
+            .flatten()
+            .filter(|listed| listed.is("ArrayExpression"));
+        let (Some(callback), Some(listed)) = (callback, listed) else {
+            continue;
+        };
         let acting = acting::action(scopes, callback).filter(|_| !latch::latched(scopes, callback));
         let Some(action) = acting else { continue };
-        for dependency in listed.list("elements").into_iter().flatten().filter(|each| each.is("Identifier")) {
+        for dependency in listed
+            .list("elements")
+            .into_iter()
+            .flatten()
+            .filter(|each| each.is("Identifier"))
+        {
             if let Some(fresh) = built_each_render(context, scopes, dependency) {
                 let name = name_of(Some(dependency)).unwrap_or_default();
                 let message = format!(
@@ -104,6 +129,12 @@ pub fn check(context: &mut Context) {
         }
     }
     for (start, end, message) in found {
-        context.report_when(RULE, start, Some(end), message, vec![(WITHOUT_COMPILER.to_string(), String::new())]);
+        context.report_when(
+            RULE,
+            start,
+            Some(end),
+            message,
+            vec![(WITHOUT_COMPILER.to_string(), String::new())],
+        );
     }
 }

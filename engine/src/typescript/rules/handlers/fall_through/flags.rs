@@ -11,14 +11,21 @@ use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
 /// Methods that call the function they get before they return.
-pub const AT_ONCE: [&str; 9] = ["forEach", "map", "filter", "some", "every", "find", "reduce", "flatMap", "each"];
+pub const AT_ONCE: [&str; 9] = [
+    "forEach", "map", "filter", "some", "every", "find", "reduce", "flatMap", "each",
+];
 
 /// Whether the block only runs while the variable holds something: `if (pending) { pending = null; done(); }`.
 fn is_asked_by<'s>(file: &File<'_, '_, 's>, block: Node<'s>, variable: &Def<'s>) -> bool {
-    let holder = block.parent().filter(|parent| parent.is("IfStatement") && parent.node("consequent") == Some(block));
+    let holder = block
+        .parent()
+        .filter(|parent| parent.is("IfStatement") && parent.node("consequent") == Some(block));
     holder.and_then(|holder| holder.node("test")).is_some_and(|test| {
         needed(test, true).into_iter().any(|(part, value)| {
-            value && file.definition(part).is_some_and(|asked| asked.node.index == variable.node.index)
+            value
+                && file
+                    .definition(part)
+                    .is_some_and(|asked| asked.node.index == variable.node.index)
         })
     })
 }
@@ -30,9 +37,14 @@ fn flags<'s>(file: &File<'_, '_, 's>, root: Node<'s>) -> HashSet<(u32, String)> 
         let is_switch = node.node("right").is_some_and(|right| {
             matches!(plain_text(file.text, right).as_str(), "true" | "false") || is_nullish(right)
         });
-        let block =
-            node.parent().and_then(|parent| parent.parent()).filter(|block| is_switch && block.is("BlockStatement"));
-        let variable = node.node("left").filter(|left| left.is("Identifier")).and_then(|left| file.definition(left));
+        let block = node
+            .parent()
+            .and_then(|parent| parent.parent())
+            .filter(|block| is_switch && block.is("BlockStatement"));
+        let variable = node
+            .node("left")
+            .filter(|left| left.is("Identifier"))
+            .and_then(|left| file.definition(left));
         let (Some(block), Some(variable)) = (block, variable.filter(|variable| variable.kind == DefKind::Variable))
         else {
             continue;
@@ -47,7 +59,9 @@ fn flags<'s>(file: &File<'_, '_, 's>, root: Node<'s>) -> HashSet<(u32, String)> 
                 _ => None,
             };
             found.extend(
-                given.and_then(|given| answer_of(file, given)).map(|answer| (variable.node.index, answer.name)),
+                given
+                    .and_then(|given| answer_of(file, given))
+                    .map(|answer| (variable.node.index, answer.name)),
             );
         }
     }
@@ -56,32 +70,46 @@ fn flags<'s>(file: &File<'_, '_, 's>, root: Node<'s>) -> HashSet<(u32, String)> 
 
 /// Whether the identifier is a flag that remembers that the answer was given.
 pub fn is_answered_flag<'s>(file: &File<'_, '_, 's>, node: Node<'s>, answer: &Answer) -> bool {
-    let variable = Some(node).filter(|node| node.is("Identifier")).and_then(|node| file.definition(node));
-    variable.filter(|variable| variable.kind == DefKind::Variable).is_some_and(|variable| {
-        let root = node.ancestors().last().unwrap_or(node);
-        let flags = file.memory.flags.get_or_init(|| flags(file, root));
-        flags.contains(&(variable.node.index, answer.name.clone()))
-    })
+    let variable = Some(node)
+        .filter(|node| node.is("Identifier"))
+        .and_then(|node| file.definition(node));
+    variable
+        .filter(|variable| variable.kind == DefKind::Variable)
+        .is_some_and(|variable| {
+            let root = node.ancestors().last().unwrap_or(node);
+            let flags = file.memory.flags.get_or_init(|| flags(file, root));
+            flags.contains(&(variable.node.index, answer.name.clone()))
+        })
 }
 
 /// The parts of a condition that all have to hold, each with the value it needs: `!ready && first`.
 pub fn needed<'s>(test: Node<'s>, value: bool) -> Vec<(Node<'s>, bool)> {
     let test = bare(test);
     match test.text("operator").as_deref() {
-        Some("!") if test.is("UnaryExpression") => {
-            test.node("argument").map(|inner| needed(inner, !value)).unwrap_or_default()
-        }
+        Some("!") if test.is("UnaryExpression") => test
+            .node("argument")
+            .map(|inner| needed(inner, !value))
+            .unwrap_or_default(),
         Some("&&") if value && test.is("LogicalExpression") => {
             let sides = [test.node("left"), test.node("right")];
-            sides.into_iter().flatten().flat_map(|side| needed(side, value)).collect()
+            sides
+                .into_iter()
+                .flatten()
+                .flat_map(|side| needed(side, value))
+                .collect()
         }
         _ => vec![(test, value)],
     }
 }
 
 fn runs_at_once(function: Node) -> bool {
-    let callee = function.parent().filter(|parent| parent.is("CallExpression")).and_then(|call| call.node("callee"));
-    callee.and_then(named_member).is_some_and(|name| AT_ONCE.contains(&name.as_str()))
+    let callee = function
+        .parent()
+        .filter(|parent| parent.is("CallExpression"))
+        .and_then(|call| call.node("callee"));
+    callee
+        .and_then(named_member)
+        .is_some_and(|name| AT_ONCE.contains(&name.as_str()))
 }
 
 /// Whether a function that runs at another time gives the flag the other value.
@@ -91,21 +119,29 @@ fn is_switched_elsewhere<'s>(file: &File<'_, '_, 's>, flag: Node<'s>, value: boo
     let definition = |node: Node<'s>| file.definition(node).map(|definition| definition.name.index);
     let reader = file.function_around(flag);
     let root = flag.ancestors().last().unwrap_or(flag);
-    root.subtree().filter(|node| node.is("AssignmentExpression")).any(|write| {
-        let writer = file.function_around(write);
-        let is_other = write.node("right").is_some_and(|right| plain_text(file.text, right) == other);
-        is_other
-            && writer != reader
-            && writer.is_some_and(|writer| !runs_at_once(writer))
-            && write.node("left").is_some_and(|left| {
-                plain_text(file.text, left) == shown && (!flag.is("Identifier") || definition(left) == definition(flag))
-            })
-    })
+    root.subtree()
+        .filter(|node| node.is("AssignmentExpression"))
+        .any(|write| {
+            let writer = file.function_around(write);
+            let is_other = write
+                .node("right")
+                .is_some_and(|right| plain_text(file.text, right) == other);
+            is_other
+                && writer != reader
+                && writer.is_some_and(|writer| !runs_at_once(writer))
+                && write.node("left").is_some_and(|left| {
+                    plain_text(file.text, left) == shown
+                        && (!flag.is("Identifier") || definition(left) == definition(flag))
+                })
+        })
 }
 
 /// Whether a flag of an outer function still has the value it was made with.
 fn is_unswitched<'s>(file: &File<'_, '_, 's>, flag: Node<'s>, value: bool) -> bool {
-    let Some(variable) = file.definition(flag).filter(|definition| definition.kind == DefKind::Variable) else {
+    let Some(variable) = file
+        .definition(flag)
+        .filter(|definition| definition.kind == DefKind::Variable)
+    else {
         return false;
     };
     let init = variable.node.node("init").map(|init| plain_text(file.text, init));
@@ -127,7 +163,10 @@ fn is_read_after<'s>(file: &File<'_, '_, 's>, statement: Node<'s>, flag: Node<'s
 pub fn is_too_late_check<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, answer: &Answer) -> bool {
     let test = branch.node.node("test").filter(|_| branch.kind == Kind::If);
     let is_own = file.function_around(branch.node).is_some_and(|function| {
-        function.nodes("params").into_iter().any(|param| is_identifier(Some(param), &answer.name))
+        function
+            .nodes("params")
+            .into_iter()
+            .any(|param| is_identifier(Some(param), &answer.name))
     });
     let refuses_its_own = is_own && answer.weight == Weight::Refusal;
     let is_flag = |(flag, value): (Node<'s>, bool)| {
@@ -147,10 +186,14 @@ pub fn is_too_late_check<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, answer
 /// `if (error) { if (options.report) done(error); connection.end(); return; }`. What is worked out from the failure is
 /// no option.
 pub fn stays_in_failure<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, answer: &Answer, works: &[u32]) -> bool {
-    let Some(error) = answer.error.as_deref().filter(|_| branch.kind == Kind::If) else { return false };
+    let Some(error) = answer.error.as_deref().filter(|_| branch.kind == Kind::If) else {
+        return false;
+    };
     let mentions = |node: Option<Node<'s>>| {
         node.is_some_and(|node| {
-            std::iter::once(node).chain(node.subtree()).any(|inner| is_identifier(Some(inner), error))
+            std::iter::once(node)
+                .chain(node.subtree())
+                .any(|inner| is_identifier(Some(inner), error))
         })
     };
     let test = branch.node.node("test").map(bare);
@@ -192,7 +235,10 @@ pub fn is_settling<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, answer: &Ans
         expression.is("AssignmentExpression") && left.is("MemberExpression") && answer.channel != Channel::Response
     });
     let test = branch.node.node("test").filter(|_| branch.kind == Kind::If);
-    let value = expression.node("right").map(|right| plain_text(file.text, right)).unwrap_or_default();
+    let value = expression
+        .node("right")
+        .map(|right| plain_text(file.text, right))
+        .unwrap_or_default();
     target.zip(test).is_some_and(|(target, test)| {
         let shown = plain_text(file.text, target);
         needed(test, true)
@@ -203,9 +249,13 @@ pub fn is_settling<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, answer: &Ans
 
 /// Whether the expression moves on the count that the branch asks for: `if (done === total) callback(); done++;`.
 pub fn is_position<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, expression: Node<'s>) -> bool {
-    let counted = expression.node("argument").filter(|_| expression.is("UpdateExpression"));
+    let counted = expression
+        .node("argument")
+        .filter(|_| expression.is("UpdateExpression"));
     let test = branch.node.node("test").filter(|_| branch.kind == Kind::If);
-    counted
-        .zip(test)
-        .is_some_and(|(counted, test)| Conditions { file }.reads(test).contains(&plain_text(file.text, counted)))
+    counted.zip(test).is_some_and(|(counted, test)| {
+        Conditions { file }
+            .reads(test)
+            .contains(&plain_text(file.text, counted))
+    })
 }

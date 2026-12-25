@@ -13,11 +13,31 @@ pub struct Concat {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Element {
-    Alternation { alternatives: Vec<Concat>, source: Span },
-    Quantifier { alternatives: Vec<Concat>, min: f64, max: f64, lazy: bool, source: Span },
-    Class { chars: CharSet, source: Span },
-    Assertion { alternatives: Vec<Concat>, behind: bool, negate: bool, source: Span },
-    Unknown { id: String, source: Span },
+    Alternation {
+        alternatives: Vec<Concat>,
+        source: Span,
+    },
+    Quantifier {
+        alternatives: Vec<Concat>,
+        min: f64,
+        max: f64,
+        lazy: bool,
+        source: Span,
+    },
+    Class {
+        chars: CharSet,
+        source: Span,
+    },
+    Assertion {
+        alternatives: Vec<Concat>,
+        behind: bool,
+        negate: bool,
+        source: Span,
+    },
+    Unknown {
+        id: String,
+        source: Span,
+    },
 }
 
 /// An `Expression`: the alternatives of the parsed element.
@@ -29,13 +49,17 @@ pub struct Expression {
 
 /// `isPotentiallyEmpty` of refa's ast-analysis.
 pub fn is_potentially_empty(alternatives: &[Concat]) -> bool {
-    alternatives.iter().any(|concat| concat.elements.iter().all(element_is_potentially_empty))
+    alternatives
+        .iter()
+        .any(|concat| concat.elements.iter().all(element_is_potentially_empty))
 }
 
 fn element_is_potentially_empty(element: &Element) -> bool {
     match element {
         Element::Alternation { alternatives, .. } => is_potentially_empty(alternatives),
-        Element::Assertion { alternatives, negate, .. } => {
+        Element::Assertion {
+            alternatives, negate, ..
+        } => {
             if *negate {
                 alternatives.is_empty()
             } else {
@@ -48,8 +72,19 @@ fn element_is_potentially_empty(element: &Element) -> bool {
 }
 
 fn look(negate: bool, behind: bool, chars: &CharSet, source: Span) -> Element {
-    let class = Element::Class { chars: chars.clone(), source };
-    Element::Assertion { alternatives: vec![Concat { elements: vec![class], source }], behind, negate, source }
+    let class = Element::Class {
+        chars: chars.clone(),
+        source,
+    };
+    Element::Assertion {
+        alternatives: vec![Concat {
+            elements: vec![class],
+            source,
+        }],
+        behind,
+        negate,
+        source,
+    }
 }
 
 /// `createAssertion` of a `^`, `$`, `\b` or `\B`: lookarounds on the characters around the position.
@@ -61,10 +96,16 @@ pub fn boundary(kind: Boundary, multiline: bool, env: &Env, source: Span) -> Ele
         }
         Boundary::Word { negate } => {
             let pair = |first: bool, second: bool| Concat {
-                elements: vec![look(first, true, &env.word, source), look(second, false, &env.word, source)],
+                elements: vec![
+                    look(first, true, &env.word, source),
+                    look(second, false, &env.word, source),
+                ],
                 source,
             };
-            Element::Alternation { alternatives: vec![pair(!negate, false), pair(negate, true)], source }
+            Element::Alternation {
+                alternatives: vec![pair(!negate, false), pair(negate, true)],
+                source,
+            }
         }
     }
 }

@@ -1,8 +1,9 @@
 use crate::near::tree::{Node, Text, Tree, pre_order};
 use std::collections::HashSet;
 
-const PURE_BINARY: [&str; 20] =
-    ["+", "-", "*", "<", "<=", ">", ">=", "==", "!=", "===", "!==", "&&", "||", "??", "&", "|", "^", "<<", ">>", ">>>"];
+const PURE_BINARY: [&str; 20] = [
+    "+", "-", "*", "<", "<=", ">", ">=", "==", "!=", "===", "!==", "&&", "||", "??", "&", "|", "^", "<<", ">>", ">>>",
+];
 const PURE_UNARY: [&str; 5] = ["!", "-", "+", "~", "typeof"];
 const FLOAT_TESTS: [&str; 3] = ["isNaN", "isFinite", "isInfinite"];
 
@@ -63,8 +64,7 @@ pub fn is_pure(node: &Node) -> bool {
 pub fn is_stable(node: &Node, escaping: &HashSet<Option<Text>>) -> bool {
     node.is("none")
         || every_part(node, &|node| {
-            !node.is("this")
-                && (!node.is("name") || (node.is_bound() && !escaping.contains(&node.value)))
+            !node.is("this") && (!node.is("name") || (node.is_bound() && !escaping.contains(&node.value)))
         })
 }
 
@@ -75,7 +75,12 @@ pub fn escaping_names(tree: &Tree) -> HashSet<Option<Text>> {
     for lambda in nodes.into_iter().filter(|node| node.is("lambda")) {
         let mut inner = Vec::new();
         pre_order(lambda, &mut inner);
-        names.extend(inner.into_iter().filter(|node| node.is_bound()).map(|node| node.value.clone()));
+        names.extend(
+            inner
+                .into_iter()
+                .filter(|node| node.is_bound())
+                .map(|node| node.value.clone()),
+        );
     }
     names
 }
@@ -106,7 +111,10 @@ fn target_role(node: &Node, index: usize, role: Role) -> Role {
 }
 
 pub fn accesses_of(root: &Tree) -> Access {
-    let mut access = Access { reads: HashSet::new(), writes: HashSet::new() };
+    let mut access = Access {
+        reads: HashSet::new(),
+        writes: HashSet::new(),
+    };
     let mut pending: Vec<(&Tree, Role)> = vec![(root, Role::Read)];
     let mut at = 0;
     while let Some(&(node, role)) = pending.get(at) {
@@ -139,5 +147,7 @@ fn leaves(node: &Node, loops: usize, switches: usize, exits: &dyn Fn(&Node, usiz
 }
 
 pub fn continues_loop(body: &Node) -> bool {
-    leaves(body, 0, 0, &|node, loops, _| node.is("continue") && (node.value.is_some() || loops == 0))
+    leaves(body, 0, 0, &|node, loops, _| {
+        node.is("continue") && (node.value.is_some() || loops == 0)
+    })
 }

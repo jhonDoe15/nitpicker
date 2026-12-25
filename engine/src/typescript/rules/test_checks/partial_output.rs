@@ -15,7 +15,9 @@ const PARTIAL_ASYMMETRIC_MATCHERS: [&str; 3] = ["objectContaining", "stringConta
 
 fn is_positive_expectation(callee: Node) -> bool {
     let chain = member_links(callee);
-    let negated = chain.iter().any(|link| link.is("MemberExpression") && property_name(Some(*link)).as_deref() == Some("not"));
+    let negated = chain
+        .iter()
+        .any(|link| link.is("MemberExpression") && property_name(Some(*link)).as_deref() == Some("not"));
     is_expect_call(chain.last().copied()) && !negated
 }
 
@@ -28,7 +30,10 @@ fn expected_subject<'s>(callee: Node<'s>) -> Option<Node<'s>> {
 }
 
 fn is_partial_assertion<'s>(call: Node<'s>, callee: Node<'s>, is_array: &IsArray<'_, 's>) -> bool {
-    let Some(matcher) = property_name(Some(callee)).filter(|matcher| PARTIAL_MATCHERS.contains(&matcher.as_str())) else { return false };
+    let Some(matcher) = property_name(Some(callee)).filter(|matcher| PARTIAL_MATCHERS.contains(&matcher.as_str()))
+    else {
+        return false;
+    };
     if matcher == "toContain" && (!is_text_argument(first_argument(call)) || is_array(expected_subject(callee))) {
         return false;
     }
@@ -39,7 +44,12 @@ fn is_partial_assertion<'s>(call: Node<'s>, callee: Node<'s>, is_array: &IsArray
 }
 
 fn is_partial_asymmetric_matcher(node: Node) -> bool {
-    let Some(callee) = node.node("callee").filter(|callee| node.is("CallExpression") && callee.is("MemberExpression")) else { return false };
+    let Some(callee) = node
+        .node("callee")
+        .filter(|callee| node.is("CallExpression") && callee.is("MemberExpression"))
+    else {
+        return false;
+    };
     let object = callee.node("object").filter(|object| object.is("Identifier"));
     object.is_some_and(|object| object.name().as_deref() == Some("expect"))
         && property_name(Some(callee)).is_some_and(|name| PARTIAL_ASYMMETRIC_MATCHERS.contains(&name.as_str()))
@@ -50,7 +60,13 @@ fn expected_value_parts(node: Node) -> Vec<Node> {
         "ObjectExpression" => node
             .nodes("properties")
             .into_iter()
-            .filter_map(|property| if property.is("Property") { property.node("value") } else { Some(property) })
+            .filter_map(|property| {
+                if property.is("Property") {
+                    property.node("value")
+                } else {
+                    Some(property)
+                }
+            })
             .collect(),
         "ArrayExpression" => node.nodes("elements"),
         "SpreadElement" => node.node("argument").into_iter().collect(),
@@ -80,7 +96,8 @@ fn is_partial_matcher_assertion(call: Node, callee: Node) -> bool {
     if matcher.as_deref() == Some("toMatchObject") {
         return true;
     }
-    matcher.is_some_and(|matcher| WHOLE_VALUE_MATCHERS.contains(&matcher.as_str())) && call.nodes("arguments").into_iter().any(contains_partial_matcher)
+    matcher.is_some_and(|matcher| WHOLE_VALUE_MATCHERS.contains(&matcher.as_str()))
+        && call.nodes("arguments").into_iter().any(contains_partial_matcher)
 }
 
 fn verdict_of<'s>(call: Node<'s>, is_array: &IsArray<'_, 's>) -> Option<Verdict> {
@@ -98,12 +115,20 @@ fn verdict_of<'s>(call: Node<'s>, is_array: &IsArray<'_, 's>) -> Option<Verdict>
 
 fn reported_node(call: Node) -> Option<Node> {
     let callee = call.node("callee")?;
-    if callee.is("MemberExpression") { callee.node("property") } else { Some(callee) }
+    if callee.is("MemberExpression") {
+        callee.node("property")
+    } else {
+        Some(callee)
+    }
 }
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    let module = Module { scopes, path: Path::new(context.file.path), imported: false };
+    let module = Module {
+        scopes,
+        path: Path::new(context.file.path),
+        imported: false,
+    };
     let is_array = |node| is_known_array(scopes, node) || is_declared_array(module, node);
     let found: Vec<(Verdict, u32, u32)> = view
         .nodes()
@@ -127,7 +152,11 @@ pub fn check(context: &mut Context) {
         word("varied-field"),
     );
     for (verdict, start, end) in found {
-        let message = if verdict == Verdict::PartialOutput { output.clone() } else { matcher.clone() };
+        let message = if verdict == Verdict::PartialOutput {
+            output.clone()
+        } else {
+            matcher.clone()
+        };
         context.report_range(RULE, start, Some(end), message);
     }
 }

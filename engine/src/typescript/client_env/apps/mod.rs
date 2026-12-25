@@ -35,7 +35,9 @@ pub struct App {
 fn config_file(folder: &Path, stem: &str) -> Option<(PathBuf, String)> {
     CONFIG_ENDINGS.iter().find_map(|ending| {
         let file = folder.join(format!("{stem}.{ending}"));
-        crate::engine::encoding::read_typescript(&file).ok().map(|text| (file, text))
+        crate::engine::encoding::read_typescript(&file)
+            .ok()
+            .map(|text| (file, text))
     })
 }
 
@@ -48,16 +50,28 @@ fn lists(manifest: &Value, section: &str, name: &str) -> bool {
 }
 
 fn uses(manifest: &Value, name: &str) -> bool {
-    ["dependencies", "devDependencies"].iter().any(|section| lists(manifest, section, name))
+    ["dependencies", "devDependencies"]
+        .iter()
+        .any(|section| lists(manifest, section, name))
 }
 
 fn app(folder: &Path, bundler: Bundler, config: Option<(PathBuf, String)>, is_served: bool) -> App {
-    let mut settings = config.as_ref().map(|(file, text)| config::read(file, text, bundler)).unwrap_or_default();
+    let mut settings = config
+        .as_ref()
+        .map(|(file, text)| config::read(file, text, bundler))
+        .unwrap_or_default();
     let text = config.map(|(_, text)| text).unwrap_or_default();
     let has_node = manifest(folder).is_some_and(|manifest| frameworks::has_node(&manifest));
     settings.provides_process |= has_node;
     settings.is_unreadable |= frameworks::is_filled_by_babel(folder, &text) || has_node && bundler != Bundler::Vite;
-    App { root: folder.to_path_buf(), bundler, text, settings, is_served, writes: OnceLock::new() }
+    App {
+        root: folder.to_path_buf(),
+        bundler,
+        text,
+        settings,
+        is_served,
+        writes: OnceLock::new(),
+    }
 }
 
 fn react_scripts(folder: &Path) -> App {
@@ -77,7 +91,9 @@ fn at(folder: &Path) -> Option<Option<App>> {
     }
     let manifest = manifest(folder)?;
     let scripts = manifest.get("scripts").map(Value::to_string).unwrap_or_default();
-    let is_served = ["next dev", "next build", "next start"].iter().any(|command| scripts.contains(command));
+    let is_served = ["next dev", "next build", "next start"]
+        .iter()
+        .any(|command| scripts.contains(command));
     if lists(&manifest, "dependencies", "next") {
         return Some(Some(app(folder, Bundler::Next, None, is_served)));
     }
@@ -87,7 +103,10 @@ fn at(folder: &Path) -> Option<Option<App>> {
 impl App {
     /// The app of the nearest folder with a bundler config or a `package.json`.
     pub fn of(file: &Path, project: &Path) -> Option<App> {
-        let folders = file.ancestors().skip(1).take_while(|folder| folder.starts_with(project));
+        let folders = file
+            .ancestors()
+            .skip(1)
+            .take_while(|folder| folder.starts_with(project));
         folders.into_iter().find_map(at).flatten()
     }
 
@@ -157,6 +176,8 @@ impl App {
         let Some(listed) = found.get(1) else {
             return false;
         };
-        QUOTED.captures_iter(listed.as_str()).any(|each| page.ends_with(&format!(".{}", &each[1])))
+        QUOTED
+            .captures_iter(listed.as_str())
+            .any(|each| page.ends_with(&format!(".{}", &each[1])))
     }
 }

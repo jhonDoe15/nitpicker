@@ -5,7 +5,14 @@ use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
-const STATEMENTS: &[&str] = &["block", "switch_block", "local_variable_declaration", "expression_statement", "return_statement", "throw_statement"];
+const STATEMENTS: &[&str] = &[
+    "block",
+    "switch_block",
+    "local_variable_declaration",
+    "expression_statement",
+    "return_statement",
+    "throw_statement",
+];
 
 impl<'c, 'a> Walk<'c, 'a> {
     pub fn kind_of(&self, node: Node) -> Option<Type> {
@@ -14,30 +21,47 @@ impl<'c, 'a> Walk<'c, 'a> {
 
     pub fn eval(&mut self, node: Node<'a>) -> Value {
         let context = self.context;
-        if matches!(node.kind(), "identifier" | "field_access" | "binary_expression") && context.resolver.constant_string(node).is_some() {
-            return (self.kinded(Origin::Literal, Some(super::kinds::Kind::Literal)), Some(Type::class(super::values::STRING)));
+        if matches!(node.kind(), "identifier" | "field_access" | "binary_expression")
+            && context.resolver.constant_string(node).is_some()
+        {
+            return (
+                self.kinded(Origin::Literal, Some(super::kinds::Kind::Literal)),
+                Some(Type::class(super::values::STRING)),
+            );
         }
         match node.kind() {
-            "parenthesized_expression" => match named_children(node).into_iter().find(|part| !part.kind().ends_with("comment")) {
+            "parenthesized_expression" => match named_children(node)
+                .into_iter()
+                .find(|part| !part.kind().ends_with("comment"))
+            {
                 Some(inner) => self.eval(inner),
                 None => self.plain(None),
             },
             "cast_expression" => {
-                let Some(inner) = node.child_by_field_name("value") else { return self.plain(None) };
+                let Some(inner) = node.child_by_field_name("value") else {
+                    return self.plain(None);
+                };
                 let value = self.eval(inner);
                 let target = node.child_by_field_name("type").and_then(|_| self.kind_of(node));
                 if matches!(value.1, Some(Type::Primitive(_))) || matches!(target, Some(Type::Primitive(_))) {
                     return self.boxed(value, target.as_ref());
                 }
                 let upcast = match (&value.1, &target) {
-                    (Some(Type::Class(from, _)), Some(Type::Class(to, _))) => from == to || context.resolver.index.is_subtype(from, to),
-                    (Some(Type::Array(_)), Some(Type::Class(to, _))) => super::pairs::ARRAY_SUPERS.contains(&to.as_str()),
+                    (Some(Type::Class(from, _)), Some(Type::Class(to, _))) => {
+                        from == to || context.resolver.index.is_subtype(from, to)
+                    }
+                    (Some(Type::Array(_)), Some(Type::Class(to, _))) => {
+                        super::pairs::ARRAY_SUPERS.contains(&to.as_str())
+                    }
                     _ => false,
                 };
                 if upcast { value } else { (value.0, target) }
             }
             "null_literal" => (self.fresh(Origin::Null), Some(Type::Null)),
-            "string_literal" => (self.kinded(Origin::Literal, Some(super::kinds::Kind::Literal)), self.kind_of(node)),
+            "string_literal" => (
+                self.kinded(Origin::Literal, Some(super::kinds::Kind::Literal)),
+                self.kind_of(node),
+            ),
             "this" => (0, self.kind_of(node)),
             "identifier" => self.name(node),
             "field_access" => self.field_access(node),
@@ -56,10 +80,19 @@ impl<'c, 'a> Walk<'c, 'a> {
             "instanceof_expression" => {
                 let value = node.child_by_field_name("left").map(|left| self.eval(left));
                 let named = node.child_by_field_name("name").or_else(|| {
-                    named_children(node).into_iter().find(|part| part.kind() == "type_pattern").and_then(|pattern| named_children(pattern).into_iter().find(|part| part.kind() == "identifier"))
+                    named_children(node)
+                        .into_iter()
+                        .find(|part| part.kind() == "type_pattern")
+                        .and_then(|pattern| {
+                            named_children(pattern)
+                                .into_iter()
+                                .find(|part| part.kind() == "identifier")
+                        })
                 });
                 if let (Some(name), Some(value)) = (named, value) {
-                    let kind = node.child_by_field_name("right").and_then(|kind| context.resolver.type_node(kind));
+                    let kind = node
+                        .child_by_field_name("right")
+                        .and_then(|kind| context.resolver.type_node(kind));
                     self.declare(context.text(name), (value.0, kind.clone()), kind);
                 }
                 self.plain(Some(Type::Primitive("boolean")))
@@ -76,7 +109,11 @@ impl<'c, 'a> Walk<'c, 'a> {
                         _ => {}
                     }
                 }
-                let created = self.context.resolver.resolve_constructor(node).and_then(|found| super::created(self.context, &found));
+                let created = self
+                    .context
+                    .resolver
+                    .resolve_constructor(node)
+                    .and_then(|found| super::created(self.context, &found));
                 match created {
                     Some(label) => (self.fresh(Origin::Call(label)), self.kind_of(node)),
                     None => self.plain(self.kind_of(node)),
@@ -139,12 +176,24 @@ impl<'c, 'a> Walk<'c, 'a> {
         if matches!(self.frame, Frame::Lambda(_)) {
             return None;
         }
-        let record = crate::engine::source::ancestor(node, &["record_declaration", "class_body", "lambda_expression", "compact_constructor_declaration"])?;
+        let record = crate::engine::source::ancestor(
+            node,
+            &[
+                "record_declaration",
+                "class_body",
+                "lambda_expression",
+                "compact_constructor_declaration",
+            ],
+        )?;
         if record.kind() == "class_body" && parent_is_record(record) {
             let holder = crate::engine::source::parent(record)?;
             let declaring = self.context.resolver.scope.names.get(&holder.id())?.clone();
             let listed = holder.child_by_field_name("parameters").is_some_and(|parameters| {
-                named_children(parameters).iter().any(|component| component.child_by_field_name("name").is_some_and(|named| self.context.text(named) == name))
+                named_children(parameters).iter().any(|component| {
+                    component
+                        .child_by_field_name("name")
+                        .is_some_and(|named| self.context.text(named) == name)
+                })
             });
             let (_, field) = self.context.resolver.index.field(&declaring, name).filter(|_| listed)?;
             return Some(self.field(Some(0), &declaring, field, kind.clone()));
@@ -154,7 +203,9 @@ impl<'c, 'a> Walk<'c, 'a> {
 
     fn field_access(&mut self, node: Node<'a>) -> Value {
         let context = self.context;
-        let Some(object) = node.child_by_field_name("object") else { return self.plain(None) };
+        let Some(object) = node.child_by_field_name("object") else {
+            return self.plain(None);
+        };
         let named = node.child_by_field_name("field");
         if named.is_none_or(|field| field.kind() == "this") {
             return (0, self.kind_of(node));
@@ -166,18 +217,29 @@ impl<'c, 'a> Walk<'c, 'a> {
                 _ => Some(self.eval(object).0),
             },
         };
-        let Some((declaring, name)) = super::super::fields::field_key(context, node) else { return self.plain(self.kind_of(node)) };
-        let Some((_, field)) = context.resolver.index.field(&declaring, &name) else { return self.plain(self.kind_of(node)) };
+        let Some((declaring, name)) = super::super::fields::field_key(context, node) else {
+            return self.plain(self.kind_of(node));
+        };
+        let Some((_, field)) = context.resolver.index.field(&declaring, &name) else {
+            return self.plain(self.kind_of(node));
+        };
         let kind = super::super::observed::observed(context, node).or_else(|| Some(field.kind.clone()));
         self.field(holder, &declaring, field, kind)
     }
 
     fn assign(&mut self, node: Node<'a>) -> Value {
         let context = self.context;
-        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return self.plain(None) };
-        let plain = node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=");
+        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+            return self.plain(None);
+        };
+        let plain = node
+            .child_by_field_name("operator")
+            .is_some_and(|operator| context.text(operator) == "=");
         if left.kind() == "field_access" {
-            if let Some(object) = left.child_by_field_name("object").filter(|object| !matches!(object.kind(), "this" | "super")) {
+            if let Some(object) = left
+                .child_by_field_name("object")
+                .filter(|object| !matches!(object.kind(), "this" | "super"))
+            {
                 if !matches!(context.resolver.receiver(object), Some(Receiver::Static(_))) {
                     self.eval(object);
                 }
@@ -189,7 +251,11 @@ impl<'c, 'a> Walk<'c, 'a> {
         }
         let value = self.eval(right);
         let target = self.kind_of(left);
-        let value = if plain { self.boxed(value, target.as_ref()) } else { self.plain(target) };
+        let value = if plain {
+            self.boxed(value, target.as_ref())
+        } else {
+            self.plain(target)
+        };
         match left.kind() {
             "identifier" => match context.resolver.binding(left, context.text(left)) {
                 Some(Binding::Local(_)) => self.set_local(context.text(left), value.clone()),
@@ -213,7 +279,10 @@ impl<'c, 'a> Walk<'c, 'a> {
 
     fn ternary(&mut self, node: Node<'a>) -> Value {
         let condition = node.child_by_field_name("condition");
-        let (Some(consequence), Some(alternative)) = (node.child_by_field_name("consequence"), node.child_by_field_name("alternative")) else {
+        let (Some(consequence), Some(alternative)) = (
+            node.child_by_field_name("consequence"),
+            node.child_by_field_name("alternative"),
+        ) else {
             return self.plain(None);
         };
         if let Some(test) = super::super::folds::fixed(self.context, condition) {
@@ -227,12 +296,20 @@ impl<'c, 'a> Walk<'c, 'a> {
         let after = std::mem::replace(&mut self.env, before);
         let second = self.eval(alternative);
         self.merge(after);
-        let literal = |walk: &Self, value: &Value| if walk.origins[value.0 as usize] == Origin::Literal { Some(Type::class("java.lang.Object")) } else { value.1.clone() };
+        let literal = |walk: &Self, value: &Value| {
+            if walk.origins[value.0 as usize] == Origin::Literal {
+                Some(Type::class("java.lang.Object"))
+            } else {
+                value.1.clone()
+            }
+        };
         if let Some(numeric) = super::pairs::numeric_conditional(&first.1, &second.1) {
             return self.plain(Some(numeric));
         }
         let kind = match (&first.1, &second.1) {
-            (Some(Type::Class(one, _)), Some(Type::Class(two, _))) if (one == super::values::STRING) != (two == super::values::STRING) => {
+            (Some(Type::Class(one, _)), Some(Type::Class(two, _)))
+                if (one == super::values::STRING) != (two == super::values::STRING) =>
+            {
                 super::pairs::common_superclass(self.context, one, two).map(|name| Type::class(&name))
             }
             _ => super::merged(self.context, &literal(self, &first), &literal(self, &second)),
@@ -245,8 +322,13 @@ impl<'c, 'a> Walk<'c, 'a> {
     }
 
     fn binary(&mut self, node: Node<'a>) -> Value {
-        let operator = node.child_by_field_name("operator").map(|operator| operator.kind()).unwrap_or_default();
-        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return self.plain(None) };
+        let operator = node
+            .child_by_field_name("operator")
+            .map(|operator| operator.kind())
+            .unwrap_or_default();
+        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+            return self.plain(None);
+        };
         let first = self.eval(left);
         if matches!(operator, "&&" | "||") {
             let before = self.env.clone();
@@ -260,7 +342,6 @@ impl<'c, 'a> Walk<'c, 'a> {
         }
         self.plain(self.kind_of(node))
     }
-
 }
 
 fn parent_is_record(body: Node) -> bool {

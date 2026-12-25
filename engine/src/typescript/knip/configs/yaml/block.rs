@@ -15,7 +15,10 @@ impl Reader<'_> {
             return None;
         }
         self.at += 1;
-        let content = self.lines[self.at..].iter().find(|line| !line.text.is_empty()).map_or(0, |line| line.indent);
+        let content = self.lines[self.at..]
+            .iter()
+            .find(|line| !line.text.is_empty())
+            .map_or(0, |line| line.indent);
         let leading = self.lines[self.at..].iter().take_while(|line| line.text.is_empty());
         if leading.clone().any(|line| line.indent > content.max(parent)) {
             return None;
@@ -37,16 +40,27 @@ impl Reader<'_> {
         while lines.last().is_some_and(Option::is_none) {
             lines.pop();
         }
-        if lines.last().is_some_and(|line| line.as_deref().is_some_and(|text| text.trim().is_empty())) {
+        if lines
+            .last()
+            .is_some_and(|line| line.as_deref().is_some_and(|text| text.trim().is_empty()))
+        {
             return None;
         }
-        let text = if literal { literal_text(&lines) } else { folded_text(&lines)? };
+        let text = if literal {
+            literal_text(&lines)
+        } else {
+            folded_text(&lines)?
+        };
         Some(Value::from(if strip || lines.is_empty() { text } else { text + "\n" }))
     }
 }
 
 fn literal_text(lines: &[Option<String>]) -> String {
-    lines.iter().map(|line| line.as_deref().unwrap_or("")).collect::<Vec<_>>().join("\n")
+    lines
+        .iter()
+        .map(|line| line.as_deref().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Line breaks between two lines that do not start with a space fold to a space (or, after empty lines, to one

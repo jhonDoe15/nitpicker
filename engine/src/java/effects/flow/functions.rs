@@ -32,7 +32,14 @@ pub(super) fn of(program: &Program) -> Functions {
                 if let Some(Operand::Dynamic(call)) = node.insn().map(|insn| &insn.operand)
                     && let Some((interface, desc, runs)) = made(call)
                 {
-                    let function = Function { interface, desc, runs, class: class.clone(), method, index };
+                    let function = Function {
+                        interface,
+                        desc,
+                        runs,
+                        class: class.clone(),
+                        method,
+                        index,
+                    };
                     found.entry(call.name.clone()).or_default().push(function);
                 }
             }

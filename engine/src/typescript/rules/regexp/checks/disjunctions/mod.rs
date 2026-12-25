@@ -70,7 +70,11 @@ fn nothing_after(run: &Run, node: Id) -> bool {
                     return false;
                 }
             } else {
-                let last = if backward { holder.children.first() } else { holder.children.last() };
+                let last = if backward {
+                    holder.children.first()
+                } else {
+                    holder.children.last()
+                };
                 if last != Some(&at) {
                     return false;
                 }
@@ -96,7 +100,11 @@ fn info(run: &Run, node: Id, usage: Usage) -> Info {
     } else {
         Maybe::True
     };
-    Info { stared, report_exp: stared != Maybe::False, report_prefix: after == Maybe::True }
+    Info {
+        stared,
+        report_exp: stared != Maybe::False,
+        report_prefix: after == Maybe::True,
+    }
 }
 
 /// `filterResults` for `report: "trivial"`, then `deduplicateResults`.
@@ -140,7 +148,9 @@ pub fn check(run: &mut Run) {
     }
     let Some((_, scopes)) = run.context.estree else { return };
     let usage = usage_of_pattern(scopes, run.regexp);
-    let parents: Vec<Id> = (0..run.pattern.nodes.len()).filter(|id| is_parent(run.pattern.node(*id).kind)).collect();
+    let parents: Vec<Id> = (0..run.pattern.nodes.len())
+        .filter(|id| is_parent(run.pattern.node(*id).kind))
+        .collect();
     let mut all = Vec::new();
     {
         let mut parser = Parser::new(run.pattern, run.flags);

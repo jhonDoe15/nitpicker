@@ -31,7 +31,10 @@ fn interchangeable(first: &str, second: &str) -> bool {
     if is_single_letter(&one) && is_single_letter(&two) {
         return true;
     }
-    if PAIRS.iter().any(|(left, right)| (one == *left && two == *right) || (one == *right && two == *left)) {
+    if PAIRS
+        .iter()
+        .any(|(left, right)| (one == *left && two == *right) || (one == *right && two == *left))
+    {
         return true;
     }
     let stem = stem_of(first);
@@ -61,7 +64,9 @@ fn swap_at(call: &SwapCall, index: usize) -> Option<Swap> {
         && !call.recursive
         && !CONSTANT_NAME.is_match(name)
         && annotation(index) != annotation(other);
-    let swapped = call.names.get(other) != Some(&slot) && (exchange || moved) && !interchangeable(parameter(index), parameter(other));
+    let swapped = call.names.get(other) != Some(&slot)
+        && (exchange || moved)
+        && !interchangeable(parameter(index), parameter(other));
     swapped.then_some(Swap { index, other })
 }
 
@@ -71,11 +76,20 @@ pub fn find_swaps(parameters: &[(String, String)], given: &[Option<String>], rec
     if names[..count].iter().collect::<HashSet<_>>().len() != count {
         return Vec::new();
     }
-    let call = SwapCall { parameters, names, given, count, recursive };
+    let call = SwapCall {
+        parameters,
+        names,
+        given,
+        count,
+        recursive,
+    };
     let mut swaps: Vec<Swap> = Vec::new();
     for index in 0..count {
         let Some(swap) = swap_at(&call, index) else { continue };
-        if !swaps.iter().any(|found| found.index == swap.other && found.other == swap.index) {
+        if !swaps
+            .iter()
+            .any(|found| found.index == swap.other && found.other == swap.index)
+        {
             swaps.push(swap);
         }
     }

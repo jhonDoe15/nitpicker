@@ -44,7 +44,10 @@ fn message(view: &View, pair: &Pair<Condition>, env: &Env) -> String {
 }
 
 fn finding(view: &View, call: u32) -> Option<String> {
-    let compare = Compare { tree: view, text: &view.file.text };
+    let compare = Compare {
+        tree: view,
+        text: &view.file.text,
+    };
     SLOWER.with(|slower| {
         slower.iter().find_map(|(pair, pattern)| {
             let mut env = Env::new();

@@ -4,12 +4,12 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::generated_code::plain_name;
 use crate::typescript::rules::security_values::{defs, member_name, unwrapped};
+use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::SPACE;
 use regex::Regex;
 use std::sync::LazyLock;
-use crate::typescript::rules::support::nodes::unparenthesized_type;
 
 const RULE: &str = "no-string-length-as-byte-count";
 const MESSAGE: &str = "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.";
@@ -27,7 +27,9 @@ fn is_byte_name(name: Option<String>) -> bool {
         return false;
     }
     let spaced = CAMEL.replace_all(&name, "$1 $2");
-    SEPARATORS.split(&spaced).any(|word| matches!(word.to_lowercase().as_str(), "byte" | "bytes"))
+    SEPARATORS
+        .split(&spaced)
+        .any(|word| matches!(word.to_lowercase().as_str(), "byte" | "bytes"))
 }
 
 /// The terms of a `+`, `-` and `*` expression.
@@ -57,9 +59,15 @@ fn is_text_literal(node: Node) -> bool {
 
 fn annotated_as_string<'v>(scopes: &Scopes<'_, 'v>, identifier: Node<'v>) -> bool {
     let definitions = defs(scopes, identifier);
-    let Some(definition) = definitions.first() else { return false };
+    let Some(definition) = definitions.first() else {
+        return false;
+    };
     let name = definition.name;
-    let annotation = name.node("typeAnnotation").filter(|_| name.is("Identifier")).and_then(|annotation| annotation.node("typeAnnotation")).map(unparenthesized_type);
+    let annotation = name
+        .node("typeAnnotation")
+        .filter(|_| name.is("Identifier"))
+        .and_then(|annotation| annotation.node("typeAnnotation"))
+        .map(unparenthesized_type);
     if let Some(annotation) = annotation {
         return annotation.is("TSStringKeyword");
     }
@@ -81,31 +89,58 @@ fn is_text<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
 
 fn has_text_length<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
     leaves(node).into_iter().any(|leaf| {
-        leaf.is("MemberExpression") && member_name(leaf).as_deref() == Some("length") && leaf.node("object").is_some_and(|object| is_text(scopes, object))
+        leaf.is("MemberExpression")
+            && member_name(leaf).as_deref() == Some("length")
+            && leaf.node("object").is_some_and(|object| is_text(scopes, object))
     })
 }
 
 fn is_comparison(node: Node) -> bool {
-    node.is("BinaryExpression") && node.text("operator").is_some_and(|operator| COMPARISONS.contains(&operator.as_ref()))
+    node.is("BinaryExpression")
+        && node
+            .text("operator")
+            .is_some_and(|operator| COMPARISONS.contains(&operator.as_ref()))
 }
 
 fn compares_length_to_bytes<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
-    let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else { return false };
-    is_comparison(node) && ((has_text_length(scopes, left) && has_byte_name(right)) || (has_text_length(scopes, right) && has_byte_name(left)))
+    let (Some(left), Some(right)) = (node.node("left"), node.node("right")) else {
+        return false;
+    };
+    is_comparison(node)
+        && ((has_text_length(scopes, left) && has_byte_name(right))
+            || (has_text_length(scopes, right) && has_byte_name(left)))
 }
 
 fn steps_by_bytes<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
-    let update = node.node("update").filter(|update| update.is("AssignmentExpression") && update.text("operator").as_deref() == Some("+="));
-    let Some(test) = node.node("test").filter(|test| is_comparison(*test)) else { return false };
-    update.and_then(|update| update.node("right")).is_some_and(has_byte_name)
-        && [test.node("left"), test.node("right")].into_iter().flatten().any(|side| has_text_length(scopes, side))
+    let update = node
+        .node("update")
+        .filter(|update| update.is("AssignmentExpression") && update.text("operator").as_deref() == Some("+="));
+    let Some(test) = node.node("test").filter(|test| is_comparison(*test)) else {
+        return false;
+    };
+    update
+        .and_then(|update| update.node("right"))
+        .is_some_and(has_byte_name)
+        && [test.node("left"), test.node("right")]
+            .into_iter()
+            .flatten()
+            .any(|side| has_text_length(scopes, side))
 }
 
 fn slices_by_bytes<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
-    let Some(callee) = node.node("callee").map(unwrapped).filter(|callee| callee.is("MemberExpression")) else { return false };
+    let Some(callee) = node
+        .node("callee")
+        .map(unwrapped)
+        .filter(|callee| callee.is("MemberExpression"))
+    else {
+        return false;
+    };
     member_name(callee).is_some_and(|name| SLICES.contains(&name.as_str()))
         && callee.node("object").is_some_and(|object| is_text(scopes, object))
-        && node.nodes("arguments").into_iter().any(|argument| !argument.is("SpreadElement") && has_byte_name(argument))
+        && node
+            .nodes("arguments")
+            .into_iter()
+            .any(|argument| !argument.is("SpreadElement") && has_byte_name(argument))
 }
 
 pub fn check(context: &mut Context) {

@@ -11,8 +11,14 @@ struct Prefix {
     complete: bool,
 }
 
-const EMPTY_COMPLETE: Prefix = Prefix { chars: Vec::new(), complete: true };
-const EMPTY_INCOMPLETE: Prefix = Prefix { chars: Vec::new(), complete: false };
+const EMPTY_COMPLETE: Prefix = Prefix {
+    chars: Vec::new(),
+    complete: true,
+};
+const EMPTY_INCOMPLETE: Prefix = Prefix {
+    chars: Vec::new(),
+    complete: false,
+};
 
 /// The plugin throws where a quantifier that must consume has an inner prefix of no characters.
 pub struct Thrown;
@@ -54,13 +60,23 @@ impl Analysis<'_> {
             Kind::Character | Kind::CharacterClass | Kind::CharacterSet(_) | Kind::ExpressionCharacterClass => {
                 let set = self.set(id);
                 if set.words.is_empty() {
-                    return Ok(Prefix { chars: vec![set.chars.clone()], complete: true });
+                    return Ok(Prefix {
+                        chars: vec![set.chars.clone()],
+                        complete: true,
+                    });
                 }
                 let mut prefixes = Vec::new();
                 if !set.chars.is_empty() {
-                    prefixes.push(Prefix { chars: vec![set.chars.clone()], complete: true });
+                    prefixes.push(Prefix {
+                        chars: vec![set.chars.clone()],
+                        complete: true,
+                    });
                 }
-                prefixes.extend(set.word_sets().into_iter().map(|chars| Prefix { chars, complete: true }));
+                prefixes.extend(
+                    set.word_sets()
+                        .into_iter()
+                        .map(|chars| Prefix { chars, complete: true }),
+                );
                 self.alternation_prefix(id, prefixes, backward, after)
             }
             Kind::CapturingGroup | Kind::Group => {
@@ -81,7 +97,10 @@ impl Analysis<'_> {
                 if !after {
                     return Ok(EMPTY_INCOMPLETE);
                 }
-                Prefix { chars: vec![self.consumed_plus_after(id, backward).to_look().char], complete: false }
+                Prefix {
+                    chars: vec![self.consumed_plus_after(id, backward).to_look().char],
+                    complete: false,
+                }
             }
             _ => EMPTY_COMPLETE,
         })
@@ -135,7 +154,10 @@ impl Analysis<'_> {
                 return Ok(EMPTY_INCOMPLETE);
             }
             let look = self.consumed_plus_after(id, backward).to_look();
-            return Ok(Prefix { chars: vec![look.char], complete: false });
+            return Ok(Prefix {
+                chars: vec![look.char],
+                complete: false,
+            });
         }
         let inner = self.element_prefix(node.children[0], backward, after)?;
         if !inner.complete {

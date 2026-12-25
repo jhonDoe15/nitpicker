@@ -29,7 +29,13 @@ pub struct References<'a, 's> {
     globals: Vec<String>,
 }
 
-const FUNCTIONS: [&str; 5] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "TSDeclareFunction", "TSEmptyBodyFunctionExpression"];
+const FUNCTIONS: [&str; 5] = [
+    "FunctionDeclaration",
+    "FunctionExpression",
+    "ArrowFunctionExpression",
+    "TSDeclareFunction",
+    "TSEmptyBodyFunctionExpression",
+];
 
 /// `getWriteExpr`: the write's own expression, else the right side of an assignment the name is the object of.
 fn write_expr_of<'v>(identifier: Node<'v>, written: Option<Node<'v>>) -> Option<Node<'v>> {
@@ -68,7 +74,11 @@ pub fn variable_scope_of(node: Node) -> Option<Node> {
             _ => false,
         };
         if owns {
-            return Some(if kind.ends_with("Property") || kind == "PropertyDefinition" { child } else { parent });
+            return Some(if kind.ends_with("Property") || kind == "PropertyDefinition" {
+                child
+            } else {
+                parent
+            });
         }
         child = parent;
     }
@@ -76,26 +86,50 @@ pub fn variable_scope_of(node: Node) -> Option<Node> {
 }
 
 impl<'a, 's> References<'a, 's> {
-    pub fn of(semantic: &'s Semantic<'a>, scopes: &'s Scopes<'a, 's>, view: &'s View, configured: &[String]) -> References<'a, 's> {
+    pub fn of(
+        semantic: &'s Semantic<'a>,
+        scopes: &'s Scopes<'a, 's>,
+        view: &'s View,
+        configured: &[String],
+    ) -> References<'a, 's> {
         let mut entries = HashMap::new();
         for symbol in semantic.scoping().symbol_ids() {
             for reference in scopes.references(symbol) {
                 if scopes.referenced(reference.identifier) != Some(symbol) {
                     continue;
                 }
-                let written = if reference.write { last_write(&reference_writes(reference.identifier)) } else { None };
-                let entry = Entry { var: Var::Symbol(symbol), read: reference.read || reference.as_type, write_expr: write_expr_of(reference.identifier, written) };
+                let written = if reference.write {
+                    last_write(&reference_writes(reference.identifier))
+                } else {
+                    None
+                };
+                let entry = Entry {
+                    var: Var::Symbol(symbol),
+                    read: reference.read || reference.as_type,
+                    write_expr: write_expr_of(reference.identifier, written),
+                };
                 entries.insert(reference.identifier.index, entry);
             }
             for definition in scopes.defs(symbol) {
                 if let Some(written) = last_write(&binding_writes(definition.name)) {
-                    entries.insert(definition.name.index, Entry { var: Var::Symbol(symbol), read: false, write_expr: Some(written) });
+                    entries.insert(
+                        definition.name.index,
+                        Entry {
+                            var: Var::Symbol(symbol),
+                            read: false,
+                            write_expr: Some(written),
+                        },
+                    );
                 }
             }
         }
         let mut globals: Vec<String> = super::globals::BUILT_IN.iter().map(|name| name.to_string()).collect();
         globals.extend(configured.iter().cloned());
-        let mut references = References { scopes, entries, globals };
+        let mut references = References {
+            scopes,
+            entries,
+            globals,
+        };
         references.add_globals(semantic, view);
         references
     }
@@ -109,13 +143,25 @@ impl<'a, 's> References<'a, 's> {
         let scoping = semantic.scoping();
         let nodes = semantic.nodes();
         for (name, ids) in scoping.root_unresolved_references() {
-            let Some(at) = self.globals.iter().position(|global| global == name.as_str()) else { continue };
+            let Some(at) = self.globals.iter().position(|global| global == name.as_str()) else {
+                continue;
+            };
             for id in ids {
                 let reference = scoping.get_reference(*id);
                 let start = oxc_span::GetSpan::span(&nodes.kind(reference.node_id())).start;
-                let Some(identifier) = identifiers.get(&start).copied() else { continue };
-                let written = if reference.is_write() { last_write(&reference_writes(identifier)) } else { None };
-                let entry = Entry { var: Var::Global(at as u32), read: reference.is_read(), write_expr: write_expr_of(identifier, written) };
+                let Some(identifier) = identifiers.get(&start).copied() else {
+                    continue;
+                };
+                let written = if reference.is_write() {
+                    last_write(&reference_writes(identifier))
+                } else {
+                    None
+                };
+                let entry = Entry {
+                    var: Var::Global(at as u32),
+                    read: reference.is_read(),
+                    write_expr: write_expr_of(identifier, written),
+                };
                 self.entries.insert(identifier.index, entry);
             }
         }
@@ -136,10 +182,12 @@ impl<'a, 's> References<'a, 's> {
     pub fn variable_scope(&self, symbol: SymbolId) -> Option<Node<'s>> {
         match self.scopes.defs(symbol).first() {
             Some(definition) => variable_scope_of(definition.name),
-            None => self.scopes.scope_of(symbol).and_then(|(_, block)| std::iter::once(block).chain(block.ancestors()).find_map(|node| {
-                let owner = node.node("body").and_then(variable_scope_of);
-                (owner == Some(node) || node.is("Program")).then_some(node)
-            })),
+            None => self.scopes.scope_of(symbol).and_then(|(_, block)| {
+                std::iter::once(block).chain(block.ancestors()).find_map(|node| {
+                    let owner = node.node("body").and_then(variable_scope_of);
+                    (owner == Some(node) || node.is("Program")).then_some(node)
+                })
+            }),
         }
     }
 
@@ -148,12 +196,26 @@ impl<'a, 's> References<'a, 's> {
     pub fn is_local_without_escape(&self, var: Var, member_access: bool) -> bool {
         let Var::Symbol(symbol) = var else { return false };
         let definitions = self.scopes.defs(symbol);
-        if member_access && definitions.iter().any(|definition| definition.kind == DefKind::Parameter) {
+        if member_access
+            && definitions
+                .iter()
+                .any(|definition| definition.kind == DefKind::Parameter)
+        {
             return false;
         }
         let home = self.variable_scope(symbol);
-        let mut places: Vec<Node> = self.scopes.references_with_types(symbol).into_iter().map(|reference| reference.identifier).collect();
-        places.extend(definitions.iter().filter(|definition| !binding_writes(definition.name).is_empty()).map(|definition| definition.name));
+        let mut places: Vec<Node> = self
+            .scopes
+            .references_with_types(symbol)
+            .into_iter()
+            .map(|reference| reference.identifier)
+            .collect();
+        places.extend(
+            definitions
+                .iter()
+                .filter(|definition| !binding_writes(definition.name).is_empty())
+                .map(|definition| definition.name),
+        );
         places.into_iter().all(|place| variable_scope_of(place) == home)
     }
 }

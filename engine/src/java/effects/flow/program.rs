@@ -5,7 +5,9 @@ use super::loops::{self, Loop};
 use super::method::{Budget, MethodFlow};
 use crate::java::bytecode::class::{ACC_STATIC, Method};
 use crate::java::bytecode::code::opcodes::{IALOAD, SALOAD};
-use crate::java::effects::classes::index::{ACC_ABSTRACT, ACC_BRIDGE, ACC_FINAL, ACC_PRIVATE, ACC_SYNTHETIC, ClassIndex};
+use crate::java::effects::classes::index::{
+    ACC_ABSTRACT, ACC_BRIDGE, ACC_FINAL, ACC_PRIVATE, ACC_SYNTHETIC, ClassIndex,
+};
 use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::kinds::Kinds;
 use crate::java::effects::kinds::sites::CallSites;
@@ -57,7 +59,16 @@ impl Program {
         let kinds = Kinds::new(index.clone());
         let io: Io = Rc::new(|_, _, _| false);
         let (flows, uses, summary_sites) = (RefCell::default(), RefCell::default(), OnceCell::new());
-        Program { index, kinds, budget, flows, uses, io: RefCell::new(io), summary_sites, functions: OnceCell::new() }
+        Program {
+            index,
+            kinds,
+            budget,
+            flows,
+            uses,
+            io: RefCell::new(io),
+            summary_sites,
+            functions: OnceCell::new(),
+        }
     }
 
     /// The lambdas and method references of the view, by the name of the interface method they implement.
@@ -76,9 +87,19 @@ impl Program {
         if let Some(known) = self.flows.borrow().get(&key) {
             return known.clone();
         }
-        let (name, external) = (self.display_name(owner, &def.name), self.index.is_external(&owner.class.name));
+        let (name, external) = (
+            self.display_name(owner, &def.name),
+            self.index.is_external(&owner.class.name),
+        );
         let id = self.flows.borrow().len();
-        let flow = Rc::new(MethodFlow::new(id, owner.clone(), method, name, external, self.budget.clone()));
+        let flow = Rc::new(MethodFlow::new(
+            id,
+            owner.clone(),
+            method,
+            name,
+            external,
+            self.budget.clone(),
+        ));
         self.flows.borrow_mut().insert(key, flow.clone());
         flow
     }
@@ -88,12 +109,18 @@ impl Program {
         let mut kind = owner.class.name.to_string();
         let mut node = Some(owner);
         for _ in 0..12 {
-            let Some(class) = node.map(|loaded| &loaded.class).filter(|class| self.anonymous(&class.name)) else {
+            let Some(class) = node
+                .map(|loaded| &loaded.class)
+                .filter(|class| self.anonymous(&class.name))
+            else {
                 break;
             };
             name = class.outer_method.as_deref().map_or(name, String::from);
-            let enclosing =
-                class.name.rfind('$').filter(|dollar| *dollar > 0).map_or(&*class.name, |dollar| &class.name[..dollar]);
+            let enclosing = class
+                .name
+                .rfind('$')
+                .filter(|dollar| *dollar > 0)
+                .map_or(&*class.name, |dollar| &class.name[..dollar]);
             kind = class.outer_class.as_deref().unwrap_or(enclosing).to_string();
             node = self.index.node(&kind);
         }
@@ -106,7 +133,10 @@ impl Program {
                 name.truncate(at);
             }
         }
-        format!("{}.{name}", kind[kind.rfind('/').map_or(0, |slash| slash + 1)..].replace('$', "."))
+        format!(
+            "{}.{name}",
+            kind[kind.rfind('/').map_or(0, |slash| slash + 1)..].replace('$', ".")
+        )
     }
 
     pub fn flow_by_key(&self, key: &str) -> Option<Rc<MethodFlow>> {
@@ -144,7 +174,12 @@ impl Program {
     pub fn all(&self) -> Vec<Rc<MethodFlow>> {
         let mut found = Vec::new();
         for node in self.index.project_classes() {
-            let with_code = node.class.methods.iter().enumerate().filter(|(_, method)| has_code(method));
+            let with_code = node
+                .class
+                .methods
+                .iter()
+                .enumerate()
+                .filter(|(_, method)| has_code(method));
             found.extend(with_code.map(|(at, _)| self.flow(node, at)));
         }
         found
@@ -158,7 +193,12 @@ impl Program {
             if self.index.imported(&node.class.name).is_some() {
                 continue;
             }
-            let with_code = node.class.methods.iter().enumerate().filter(|(_, method)| has_code(method));
+            let with_code = node
+                .class
+                .methods
+                .iter()
+                .enumerate()
+                .filter(|(_, method)| has_code(method));
             found.extend(with_code.map(|(at, _)| self.flow(node, at)));
         }
         found
@@ -171,7 +211,9 @@ impl Program {
 
     /// Whether a project class is anonymous: its own entry of the `InnerClasses` attribute has no name.
     pub fn anonymous(&self, kind: &str) -> bool {
-        let Some(node) = self.index.node(kind) else { return false };
+        let Some(node) = self.index.node(kind) else {
+            return false;
+        };
         let own = node.class.inner_classes.iter().find(|inner| &*inner.name == kind);
         own.is_some_and(|inner| inner.inner_name.is_none())
     }
@@ -181,7 +223,13 @@ impl Program {
             let special = method.name.starts_with('<') || method.access & ACC_BRIDGE != 0;
             !special && has_code(method)
         };
-        node.class.methods.iter().enumerate().filter(body).map(|(at, _)| self.flow(node, at)).collect()
+        node.class
+            .methods
+            .iter()
+            .enumerate()
+            .filter(body)
+            .map(|(at, _)| self.flow(node, at))
+            .collect()
     }
 
     pub fn lambdas(&self, flow: &MethodFlow) -> Rc<Vec<Use>> {
@@ -200,7 +248,10 @@ impl Program {
         let io = self.io.borrow().clone();
         let found: Vec<Loop> = match flow.analyzed() {
             true => {
-                let (element, fixed) = (|at: usize| self.element(flow, at), |at: usize| self.from_fixed(flow, at));
+                let (element, fixed) = (
+                    |at: usize| self.element(flow, at),
+                    |at: usize| self.from_fixed(flow, at),
+                );
                 let bound = |at: usize| self.fixed_exit(flow, at);
                 loops::find(flow, [&|index| io(self, flow, index), &element, &fixed, &bound])
             }
@@ -248,7 +299,9 @@ impl Program {
         if self.sealed(owner, name, desc) {
             return false;
         }
-        let Some((declaring, _)) = self.declaration(owner, name, desc) else { return false };
+        let Some((declaring, _)) = self.declaration(owner, name, desc) else {
+            return false;
+        };
         self.index.implementations(owner).iter().any(|class| {
             let run = self.declaration(&class.class.name, name, desc);
             run.is_some_and(|(other, _)| other.class.name != declaring.class.name)
@@ -259,7 +312,9 @@ impl Program {
     /// `static`, `private`, `final` or a constructor, or its class is `final`. Any other method may be overridden
     /// by a class this view does not see.
     pub fn sealed(&self, owner: &str, name: &str, desc: &str) -> bool {
-        let Some((declaring, method)) = self.declaration(owner, name, desc) else { return false };
+        let Some((declaring, method)) = self.declaration(owner, name, desc) else {
+            return false;
+        };
         let closed = declaring.method(method).access & (ACC_STATIC | ACC_PRIVATE | ACC_FINAL) != 0;
         name == "<init>" || closed || declaring.class.access & ACC_FINAL != 0
     }

@@ -21,30 +21,50 @@ static TAKEN_PORT_TITLE: LazyLock<BacktrackingRegex> = LazyLock::new(|| {
     BacktrackingRegex::new(&pattern).expect("pattern")
 });
 static LISTEN_DOUBLE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(&format!("(?i)^(?:listen|(?:spy|stub|mock){WORD}*Listen|listen(?:Spy|Stub|Mock))$")).expect("pattern")
+    Regex::new(&format!(
+        "(?i)^(?:listen|(?:spy|stub|mock){WORD}*Listen|listen(?:Spy|Stub|Mock))$"
+    ))
+    .expect("pattern")
 });
 
 /// `ownerName`.
 fn owner_name(node: Node) -> String {
-    let owner = if node.is("MemberExpression") { node.node("property") } else { Some(node) };
-    node.name().or_else(|| owner.and_then(|owner| owner.name())).map(|name| name.into_owned()).unwrap_or_default()
+    let owner = if node.is("MemberExpression") {
+        node.node("property")
+    } else {
+        Some(node)
+    };
+    node.name()
+        .or_else(|| owner.and_then(|owner| owner.name()))
+        .map(|name| name.into_owned())
+        .unwrap_or_default()
 }
 
 fn is_fail_call(node: Node) -> bool {
-    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else { return false };
+    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else {
+        return false;
+    };
     if callee.is("Identifier") {
         return callee.name().as_deref() == Some("fail");
     }
     callee.is("MemberExpression")
         && callee.node("property").and_then(|property| property.name()).as_deref() == Some("fail")
-        && callee.node("object").is_some_and(|object| FAIL_OWNERS.contains(&owner_name(object).as_str()))
+        && callee
+            .node("object")
+            .is_some_and(|object| FAIL_OWNERS.contains(&owner_name(object).as_str()))
 }
 
 fn expects_failure(node: Node) -> bool {
     node.ancestors().any(|ancestor| {
-        let asserted = is_expect_call(Some(ancestor)) && ancestor.nodes("arguments").iter().any(|argument| argument.contains(node));
+        let asserted = is_expect_call(Some(ancestor))
+            && ancestor
+                .nodes("arguments")
+                .iter()
+                .any(|argument| argument.contains(node));
         let tried = ancestor.is("TryStatement")
-            && ancestor.node("block").is_some_and(|block| block.contains(node) && all_nodes(Some(block)).into_iter().any(is_fail_call));
+            && ancestor
+                .node("block")
+                .is_some_and(|block| block.contains(node) && all_nodes(Some(block)).into_iter().any(is_fail_call));
         asserted || tried
     })
 }
@@ -53,7 +73,11 @@ fn expects_failure(node: Node) -> bool {
 fn literal_text(literal: Node) -> String {
     if let Value::Node(at) = literal.get("regex") {
         let regex = literal.view.at(at);
-        return format!("/{}/{}", regex.text("pattern").unwrap_or_default(), regex.text("flags").unwrap_or_default());
+        return format!(
+            "/{}/{}",
+            regex.text("pattern").unwrap_or_default(),
+            regex.text("flags").unwrap_or_default()
+        );
     }
     match literal.get("value") {
         Value::Text(..) => literal.text("value").map(|text| text.into_owned()).unwrap_or_default(),
@@ -62,7 +86,9 @@ fn literal_text(literal: Node) -> String {
 }
 
 fn title_of(call: Node) -> String {
-    let Some(first) = call.list("arguments").first().copied().flatten() else { return String::new() };
+    let Some(first) = call.list("arguments").first().copied().flatten() else {
+        return String::new();
+    };
     if first.is("Literal") {
         return literal_text(first);
     }
@@ -70,7 +96,12 @@ fn title_of(call: Node) -> String {
         return String::new();
     }
     let cooked = first.nodes("quasis").into_iter().map(|quasi| match quasi.get("value") {
-        Value::Node(at) => quasi.view.at(at).text("cooked").map(|text| text.into_owned()).unwrap_or_default(),
+        Value::Node(at) => quasi
+            .view
+            .at(at)
+            .text("cooked")
+            .map(|text| text.into_owned())
+            .unwrap_or_default(),
         _ => String::new(),
     });
     cooked.collect::<Vec<_>>().join(" ")
@@ -81,7 +112,9 @@ fn doubles_listen(owner: Node) -> bool {
         if node.is("Literal") {
             return matches!(node.get("value"), Value::Text(..)) && node.text("value").as_deref() == Some("listen");
         }
-        let is_property = node.parent().is_some_and(|parent| parent.is("MemberExpression") && parent.node("property") == Some(node));
+        let is_property = node
+            .parent()
+            .is_some_and(|parent| parent.is("MemberExpression") && parent.node("property") == Some(node));
         node.is("Identifier") && !is_property && node.name().is_some_and(|name| LISTEN_DOUBLE.is_match(&name))
     })
 }
@@ -90,6 +123,8 @@ fn doubles_listen(owner: Node) -> bool {
 pub fn is_exempt(call: Node, port: f64, owners: &[Node]) -> bool {
     port > MAX_PORT
         || expects_failure(call)
-        || owners.iter().any(|owner| TAKEN_PORT_TITLE.is_match(&title_of(*owner)).unwrap_or(false))
+        || owners
+            .iter()
+            .any(|owner| TAKEN_PORT_TITLE.is_match(&title_of(*owner)).unwrap_or(false))
         || owners.first().is_some_and(|nearest| doubles_listen(*nearest))
 }

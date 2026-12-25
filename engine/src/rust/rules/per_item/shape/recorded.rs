@@ -7,12 +7,16 @@ const HELPERS: &[&str] = &["mark", "record", "set", "update", "save", "insert", 
 const DATABASES: &[&str] = &["pool", "db", "conn"];
 
 fn starts_with_word(name: &str, words: &[&str]) -> bool {
-    words.iter().any(|word| name == *word || name.strip_prefix(word).is_some_and(|rest| rest.starts_with('_')))
+    words
+        .iter()
+        .any(|word| name == *word || name.strip_prefix(word).is_some_and(|rest| rest.starts_with('_')))
 }
 
 fn sends_outside(view: &View, call: u32) -> bool {
     let Some(name) = callee(view, call) else { return false };
-    let named = view.field(call, "function").map_or(String::new(), |function| view.text(function).to_ascii_lowercase());
+    let named = view
+        .field(call, "function")
+        .map_or(String::new(), |function| view.text(function).to_ascii_lowercase());
     starts_with_word(name, SENDING) && OUTSIDE.iter().any(|target| named.contains(target))
 }
 
@@ -21,7 +25,8 @@ fn writes(view: &View, call: u32, direct: bool) -> bool {
         return callee(view, call).is_some_and(|name| starts_with_word(name, HELPERS));
     }
     let text = view.text(call).to_ascii_lowercase();
-    text.split(|letter: char| !letter.is_ascii_alphabetic()).any(|word| STATEMENTS.contains(&word))
+    text.split(|letter: char| !letter.is_ascii_alphabetic())
+        .any(|word| STATEMENTS.contains(&word))
 }
 
 fn runs_before(view: &View, earlier: u32, call: u32) -> bool {
@@ -30,13 +35,19 @@ fn runs_before(view: &View, earlier: u32, call: u32) -> bool {
         block = view.parent(node);
     }
     let Some(block) = block else { return false };
-    let (block, earlier, call) = (&view.nodes[block as usize], &view.nodes[earlier as usize], &view.nodes[call as usize]);
+    let (block, earlier, call) = (
+        &view.nodes[block as usize],
+        &view.nodes[earlier as usize],
+        &view.nodes[call as usize],
+    );
     earlier.end < call.start && block.start <= call.start && call.end <= block.end
 }
 
 pub fn records_a_send(view: &View, around: u32, call: u32, direct: bool) -> bool {
     writes(view, call, direct)
-        && calls(view, around).into_iter().any(|earlier| sends_outside(view, earlier) && runs_before(view, earlier, call))
+        && calls(view, around)
+            .into_iter()
+            .any(|earlier| sends_outside(view, earlier) && runs_before(view, earlier, call))
 }
 
 fn begins_on_a_database(view: &View, call: u32) -> bool {

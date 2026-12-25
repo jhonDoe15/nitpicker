@@ -33,15 +33,25 @@ fn queried(ty: &TSType) -> Option<String> {
 }
 
 fn inferred(written: &TSTypeReference) -> Option<Ty> {
-    let TSTypeName::QualifiedName(name) = &written.type_name else { return None };
+    let TSTypeName::QualifiedName(name) = &written.type_name else {
+        return None;
+    };
     let held = matches!(name.right.name.as_str(), "infer" | "output" | "TypeOf");
-    let only = written.type_arguments.as_ref().filter(|arguments| held && arguments.params.len() == 1)?;
+    let only = written
+        .type_arguments
+        .as_ref()
+        .filter(|arguments| held && arguments.params.len() == 1)?;
     queried(&only.params[0]).map(Ty::Inferred)
 }
 
 fn referenced(written: &TSTypeReference) -> Option<Ty> {
-    let Some(name) = reference(written) else { return inferred(written) };
-    let arguments = written.type_arguments.as_ref().map_or(&[][..], |held| held.params.as_slice());
+    let Some(name) = reference(written) else {
+        return inferred(written);
+    };
+    let arguments = written
+        .type_arguments
+        .as_ref()
+        .map_or(&[][..], |held| held.params.as_slice());
     match (name, arguments) {
         ("Array", [item]) => Some(Ty::Array(Box::new(of(item)?))),
         ("Record", [TSType::TSStringKeyword(_), value]) => Some(Ty::Record(Box::new(of(value)?))),
@@ -115,15 +125,23 @@ impl<'a> Visit<'a> for Checked<'_> {
 }
 
 fn imports(statement: &Statement, shapes: &mut Shapes) {
-    let Statement::ImportDeclaration(import) = statement else { return };
-    let Some(module) = import.source.value.as_str() else { return };
+    let Statement::ImportDeclaration(import) = statement else {
+        return;
+    };
+    let Some(module) = import.source.value.as_str() else {
+        return;
+    };
     for specifier in import.specifiers.iter().flatten() {
         let name = match specifier {
             ImportDeclarationSpecifier::ImportSpecifier(named) => named.imported.name().to_string(),
             _ => "*".to_string(),
         };
         let local = specifier.local().name.to_string();
-        shapes.imports.push(Imported { local, module: module.to_string(), name });
+        shapes.imports.push(Imported {
+            local,
+            module: module.to_string(),
+            name,
+        });
     }
 }
 
@@ -160,7 +178,13 @@ pub fn read(file: &ParsedFile, place: &dyn Fn(u32) -> (usize, usize), shapes: &m
         shapes.locals.extend(locals(declaration));
         let mut declare = |name: &str, at: u32, written: Vec<Field>| {
             let (line, column) = place(at);
-            shapes.types.push(Declared { name: name.to_string(), fields: written, line, column, exported: false });
+            shapes.types.push(Declared {
+                name: name.to_string(),
+                fields: written,
+                line,
+                column,
+                exported: false,
+            });
         };
         match declaration {
             Declaration::TSTypeAliasDeclaration(alias) if alias.type_parameters.is_none() => {

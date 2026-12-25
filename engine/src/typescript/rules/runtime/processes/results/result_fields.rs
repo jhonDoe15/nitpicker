@@ -12,27 +12,56 @@ pub struct FieldUse<'v> {
 }
 
 fn member_field(node: Node) -> Option<FieldUse> {
-    let parent = node.parent().filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(node))?;
-    let field = if parent.flag("computed") { None } else { name_of(parent.node("property")) }?;
-    Some(FieldUse { field, node: outer_value(parent) })
+    let parent = node
+        .parent()
+        .filter(|parent| parent.is("MemberExpression") && parent.node("object") == Some(node))?;
+    let field = if parent.flag("computed") {
+        None
+    } else {
+        name_of(parent.node("property"))
+    }?;
+    Some(FieldUse {
+        field,
+        node: outer_value(parent),
+    })
 }
 
 fn reads_of<'v>(env: Env<'_, '_, 'v>, id: Node<'v>) -> Vec<Node<'v>> {
     let Some(name) = id.name() else { return Vec::new() };
-    let reads = references_of(env, id, &name).into_iter().filter(|reference| reference.read || reference.as_type);
+    let reads = references_of(env, id, &name)
+        .into_iter()
+        .filter(|reference| reference.read || reference.as_type);
     reads.map(|reference| outer_value(reference.identifier)).collect()
 }
 
 fn pattern_fields<'v>(env: Env<'_, '_, 'v>, pattern: Node<'v>) -> Option<Vec<FieldUse<'v>>> {
     let mut uses = Vec::new();
     for property in pattern.nodes("properties") {
-        let field = if property.is("Property") { name_of(property.node("key")) } else { None };
+        let field = if property.is("Property") {
+            name_of(property.node("key"))
+        } else {
+            None
+        };
         let field = field.filter(|_| !property.flag("computed"))?;
         let value = property.node("value")?;
-        let target = if value.is("AssignmentPattern") { value.node("left")? } else { value };
-        let reads = if target.is("Identifier") { reads_of(env, target) } else { Vec::new() };
-        uses.push(FieldUse { field: field.clone(), node: property });
-        uses.extend(reads.into_iter().map(|node| FieldUse { field: field.clone(), node }));
+        let target = if value.is("AssignmentPattern") {
+            value.node("left")?
+        } else {
+            value
+        };
+        let reads = if target.is("Identifier") {
+            reads_of(env, target)
+        } else {
+            Vec::new()
+        };
+        uses.push(FieldUse {
+            field: field.clone(),
+            node: property,
+        });
+        uses.extend(reads.into_iter().map(|node| FieldUse {
+            field: field.clone(),
+            node,
+        }));
     }
     Some(uses)
 }
@@ -43,7 +72,9 @@ pub fn result_field_uses<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> Option<Vec
     if let Some(direct) = member_field(value) {
         return Some(vec![direct]);
     }
-    let declarator = value.parent().filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(value))?;
+    let declarator = value
+        .parent()
+        .filter(|parent| parent.is("VariableDeclarator") && parent.node("init") == Some(value))?;
     let id = declarator.node("id")?;
     if id.is("ObjectPattern") {
         return pattern_fields(env, id);

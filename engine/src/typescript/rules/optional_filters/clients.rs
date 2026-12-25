@@ -38,7 +38,9 @@ fn drops_in_typeorm(types: &mut Types, file: &str) -> bool {
 }
 
 fn drops_in_prisma(types: &mut Types, model: &At, client: &At, file: Option<&str>) -> bool {
-    let Some(kind) = types.type_at_handle(&client.handle()) else { return false };
+    let Some(kind) = types.type_at_handle(&client.handle()) else {
+        return false;
+    };
     let unresolved = kind.flags & type_flags::ANY != 0;
     let generated = file.and_then(package_of).as_deref() == Some(PRISMA_CLIENT);
     let delegate = member_name(model).is_some_and(|name| name.starts_with(|first: char| first.is_ascii_lowercase()));
@@ -58,11 +60,22 @@ fn declaration_file(types: &mut Types, name: &At) -> Option<String> {
 
 /// `droppingClient`.
 pub fn dropping_client(types: &mut Types, site: &Site) -> Option<Client> {
-    let file = site.callee.child("name").and_then(|name| declaration_file(types, &name));
-    if let Some(file) = file.as_deref().filter(|file| package_of(file).as_deref() == Some(TYPEORM)) {
+    let file = site
+        .callee
+        .child("name")
+        .and_then(|name| declaration_file(types, &name));
+    if let Some(file) = file
+        .as_deref()
+        .filter(|file| package_of(file).as_deref() == Some(TYPEORM))
+    {
         return (site.clients.contains(&Client::Typeorm) && drops_in_typeorm(types, file)).then_some(Client::Typeorm);
     }
-    let model = site.callee.child("expression").filter(|model| model.is(k::PROPERTY_ACCESS_EXPRESSION))?;
-    let client = model.child("expression").filter(|_| site.clients.contains(&Client::Prisma))?;
+    let model = site
+        .callee
+        .child("expression")
+        .filter(|model| model.is(k::PROPERTY_ACCESS_EXPRESSION))?;
+    let client = model
+        .child("expression")
+        .filter(|_| site.clients.contains(&Client::Prisma))?;
     drops_in_prisma(types, &model, &client, file.as_deref()).then_some(Client::Prisma)
 }

@@ -4,10 +4,20 @@ use crate::rust::rules::crates::resolved;
 use crate::rust::rules::support::{View, callee, holder_value, receiver};
 
 const LARGEST_RECORD: u64 = 512;
-const NUMBERS: &[&str] =
-    &["u8", "i8", "u16", "i16", "u24", "i24", "u32", "i32", "u48", "i48", "u64", "i64", "u128", "i128", "f32", "f64"];
+const NUMBERS: &[&str] = &[
+    "u8", "i8", "u16", "i16", "u24", "i24", "u32", "i32", "u48", "i48", "u64", "i64", "u128", "i128", "f32", "f64",
+];
 const BYTES_OF_A_NUMBER: &[&str] = &["to_le_bytes", "to_be_bytes", "to_ne_bytes"];
-const VIEWS: &[&str] = &["as_bytes", "into_bytes", "as_ref", "as_str", "as_slice", "trim", "trim_end", "trim_start"];
+const VIEWS: &[&str] = &[
+    "as_bytes",
+    "into_bytes",
+    "as_ref",
+    "as_str",
+    "as_slice",
+    "trim",
+    "trim_end",
+    "trim_start",
+];
 
 pub enum Op {
     Write(String),
@@ -34,8 +44,15 @@ fn record(view: &View, array: u32) -> bool {
     let text = view.text(array).trim_end_matches(']');
     match text.rsplit_once(';') {
         Some((_, length)) => {
-            let digits: String = length.trim().chars().take_while(|c| c.is_ascii_digit() || *c == '_').collect();
-            digits.replace('_', "").parse::<u64>().is_ok_and(|length| length <= LARGEST_RECORD)
+            let digits: String = length
+                .trim()
+                .chars()
+                .take_while(|c| c.is_ascii_digit() || *c == '_')
+                .collect();
+            digits
+                .replace('_', "")
+                .parse::<u64>()
+                .is_ok_and(|length| length <= LARGEST_RECORD)
         }
         None => view.children(array).len() as u64 <= LARGEST_RECORD,
     }
@@ -43,8 +60,12 @@ fn record(view: &View, array: u32) -> bool {
 
 fn a_line(context: &Context, name: u32) -> bool {
     let view = context.view;
-    let Some(binding) = context.bindings.resolve(name) else { return false };
-    let Some(value) = holder_value(view, binding.holder) else { return false };
+    let Some(binding) = context.bindings.resolve(name) else {
+        return false;
+    };
+    let Some(value) = holder_value(view, binding.holder) else {
+        return false;
+    };
     match view.kind(binding.holder) {
         "let_declaration" => small_piece(context, value),
         "for_expression" | "closure_parameters" => view.text(value).contains(".lines()"),
@@ -61,7 +82,9 @@ fn small_piece(context: &Context, written: u32) -> bool {
             view.marks(at) == "+" && view.children(at).iter().any(|side| small_piece(context, *side))
         }
         "array_expression" => record(view, at),
-        "macro_invocation" => view.field(at, "macro").is_some_and(|name| view.text(name).ends_with("format")),
+        "macro_invocation" => view
+            .field(at, "macro")
+            .is_some_and(|name| view.text(name).ends_with("format")),
         "identifier" => a_line(context, at),
         "call_expression" => {
             let method = callee(view, at).unwrap_or_default();
@@ -77,8 +100,12 @@ fn small_piece(context: &Context, written: u32) -> bool {
 fn small_record(context: &Context, buffer: u32) -> bool {
     let view = context.view;
     let at = bare(view, buffer);
-    let Some(binding) = context.bindings.resolve(at) else { return false };
-    let value = view.field(binding.holder, "value").filter(|_| view.kind(binding.holder) == "let_declaration");
+    let Some(binding) = context.bindings.resolve(at) else {
+        return false;
+    };
+    let value = view
+        .field(binding.holder, "value")
+        .filter(|_| view.kind(binding.holder) == "let_declaration");
     value.is_some_and(|value| view.kind(value) == "array_expression" && record(view, value))
 }
 
@@ -99,8 +126,9 @@ fn method(context: &Context, call: u32, on: u32) -> Option<(u32, Op)> {
     Some((on, op))
 }
 
-const PRIMITIVES: &[&str] =
-    &["u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64", "u128", "i128", "usize", "isize", "f32", "f64", "bool"];
+const PRIMITIVES: &[&str] = &[
+    "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64", "u128", "i128", "usize", "isize", "f32", "f64", "bool",
+];
 
 fn a_single_value(context: &Context, value: u32) -> bool {
     let view = context.view;

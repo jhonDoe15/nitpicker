@@ -7,7 +7,13 @@ use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
 fn uses(file: &SourceFile, node: Node, prefix: &str, source: &mut Source) {
-    let joined = |part: &str| if prefix.is_empty() { part.to_string() } else { format!("{prefix}::{part}") };
+    let joined = |part: &str| {
+        if prefix.is_empty() {
+            part.to_string()
+        } else {
+            format!("{prefix}::{part}")
+        }
+    };
     match node.kind() {
         "use_declaration" => {
             if let Some(argument) = node.child_by_field_name("argument") {
@@ -15,16 +21,24 @@ fn uses(file: &SourceFile, node: Node, prefix: &str, source: &mut Source) {
             }
         }
         "scoped_use_list" => {
-            let path = node.child_by_field_name("path").map_or_else(String::new, |path| joined(file.text_of(path)));
+            let path = node
+                .child_by_field_name("path")
+                .map_or_else(String::new, |path| joined(file.text_of(path)));
             if let Some(list) = node.child_by_field_name("list") {
-                named_children(list).into_iter().for_each(|item| uses(file, item, &path, source));
+                named_children(list)
+                    .into_iter()
+                    .for_each(|item| uses(file, item, &path, source));
             }
         }
-        "use_list" => named_children(node).into_iter().for_each(|item| uses(file, item, prefix, source)),
+        "use_list" => named_children(node)
+            .into_iter()
+            .for_each(|item| uses(file, item, prefix, source)),
         "use_wildcard" => source.unresolved = true,
         "use_as_clause" => {
             let path = node.child_by_field_name("path").map(|path| joined(file.text_of(path)));
-            let alias = node.child_by_field_name("alias").map(|alias| file.text_of(alias).to_string());
+            let alias = node
+                .child_by_field_name("alias")
+                .map(|alias| file.text_of(alias).to_string());
             if let (Some(path), Some(alias)) = (path, alias) {
                 source.origins.insert(alias, path);
             }
@@ -52,7 +66,9 @@ fn absolute(path: &str, module: &str) -> String {
 }
 
 fn public(file: &SourceFile, item: Node) -> Option<Visibility> {
-    let written = named_children(item).into_iter().find(|child| child.kind() == "visibility_modifier");
+    let written = named_children(item)
+        .into_iter()
+        .find(|child| child.kind() == "visibility_modifier");
     written.map(|node| match file.text_of(node) {
         "pub" => Visibility::Public,
         "pub(crate)" => Visibility::Package,
@@ -98,7 +114,9 @@ fn declared(file: &SourceFile, item: Node, unit: String, seen: &Seen) -> Option<
         visibility = Visibility::Restricted;
     }
     let parameters = item.child_by_field_name("parameters")?;
-    instance |= named_children(parameters).iter().any(|child| child.kind() == "self_parameter");
+    instance |= named_children(parameters)
+        .iter()
+        .any(|child| child.kind() == "self_parameter");
     owner.reverse();
     let head = &file.text[item.start_byte()..parameters.start_byte()];
     let traits = Traits {
@@ -121,18 +139,33 @@ fn declared(file: &SourceFile, item: Node, unit: String, seen: &Seen) -> Option<
     let owner = (!owner.is_empty()).then(|| owner.join("::"));
     let line = item.start_position().row as u32 + 1;
     let extra = signature(file, item);
-    Some(Declared { unit, line, name, visibility, exported_as: Vec::new(), owner, traits, extra })
+    Some(Declared {
+        unit,
+        line,
+        name,
+        visibility,
+        exported_as: Vec::new(),
+        owner,
+        traits,
+        extra,
+    })
 }
 
 fn signature(file: &SourceFile, item: Node) -> String {
-    let own = named_children(item).into_iter().filter(|part| matches!(part.kind(), "type_parameters" | "where_clause"));
+    let own = named_children(item)
+        .into_iter()
+        .filter(|part| matches!(part.kind(), "type_parameters" | "where_clause"));
     let mut found: Vec<&str> = own.map(|part| file.text_of(part)).collect();
     let written = file.text_of(item);
-    let itself = written.split(|letter: char| !letter.is_alphanumeric() && letter != '_').any(|word| word == "Self");
+    let itself = written
+        .split(|letter: char| !letter.is_alphanumeric() && letter != '_')
+        .any(|word| word == "Self");
     let mut at = crate::engine::source::parent(item);
     while let Some(node) = at {
         if node.kind() == "impl_item" {
-            let bounds = named_children(node).into_iter().filter(|part| part.kind() == "where_clause");
+            let bounds = named_children(node)
+                .into_iter()
+                .filter(|part| part.kind() == "where_clause");
             let fields = ["type_parameters", "type", "trait"].into_iter();
             let fields = fields.filter(|field| itself || *field == "type_parameters");
             let parts = fields.filter_map(|field| node.child_by_field_name(field)).chain(bounds);
@@ -157,17 +190,33 @@ struct Seen {
 fn private_methods(file: &SourceFile, item: Node) -> Vec<String> {
     let private = |named: &str| {
         let traits = |node: &Node| node.kind() == "trait_item" && public(file, *node) != Some(Visibility::Public);
-        let mut siblings = crate::engine::source::parent(item).map(named_children).unwrap_or_default().into_iter();
-        siblings
-            .any(|node| traits(&node) && node.child_by_field_name("name").is_some_and(|it| file.text_of(it) == named))
+        let mut siblings = crate::engine::source::parent(item)
+            .map(named_children)
+            .unwrap_or_default()
+            .into_iter();
+        siblings.any(|node| {
+            traits(&node)
+                && node
+                    .child_by_field_name("name")
+                    .is_some_and(|it| file.text_of(it) == named)
+        })
     };
     let hidden = match item.kind() {
         "trait_item" => public(file, item) != Some(Visibility::Public),
-        _ => item.child_by_field_name("trait").is_some_and(|found| private(file.text_of(found))),
+        _ => item
+            .child_by_field_name("trait")
+            .is_some_and(|found| private(file.text_of(found))),
     };
-    let Some(body) = item.child_by_field_name("body").filter(|_| hidden) else { return Vec::new() };
-    let methods = named_children(body).into_iter().filter(|child| child.kind().starts_with("function"));
-    methods.filter_map(|method| method.child_by_field_name("name")).map(|name| file.text_of(name).to_string()).collect()
+    let Some(body) = item.child_by_field_name("body").filter(|_| hidden) else {
+        return Vec::new();
+    };
+    let methods = named_children(body)
+        .into_iter()
+        .filter(|child| child.kind().starts_with("function"));
+    methods
+        .filter_map(|method| method.child_by_field_name("name"))
+        .map(|name| file.text_of(name).to_string())
+        .collect()
 }
 
 pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String> {
@@ -186,7 +235,10 @@ pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String>
         test: test_file,
         ..Source::default()
     };
-    let mut seen = Seen { test_file, public_types: HashSet::new() };
+    let mut seen = Seen {
+        test_file,
+        public_types: HashSet::new(),
+    };
     let mut functions = Vec::new();
     walk(file.tree.root_node(), |node| match node.kind() {
         "mod_item" => {
@@ -207,8 +259,11 @@ pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String>
         }
         "struct_item" | "enum_item" | "union_item" => {
             declare(&file, node, &module, &mut source);
-            let found = node.child_by_field_name("name").filter(|_| public(&file, node) == Some(Visibility::Public));
-            seen.public_types.extend(found.map(|found| file.text_of(found).to_string()));
+            let found = node
+                .child_by_field_name("name")
+                .filter(|_| public(&file, node) == Some(Visibility::Public));
+            seen.public_types
+                .extend(found.map(|found| file.text_of(found).to_string()));
         }
         "impl_item" => source.members.extend(private_methods(&file, node)),
         _ => {}
@@ -216,8 +271,10 @@ pub fn read(listing: &Listing, name: &str, text: &str) -> Result<Source, String>
     for origin in source.origins.values_mut() {
         *origin = absolute(origin, &module);
     }
-    let starts: HashMap<u32, Node> =
-        functions.into_iter().map(|function| (function.start_position().row as u32 + 1, function)).collect();
+    let starts: HashMap<u32, Node> = functions
+        .into_iter()
+        .map(|function| (function.start_position().row as u32 + 1, function))
+        .collect();
     for unit in crate::rust::units::units(&file, name) {
         let found = unit.start.and_then(|start| starts.get(&start));
         match found.and_then(|function| declared(&file, *function, unit.name.clone(), &seen)) {

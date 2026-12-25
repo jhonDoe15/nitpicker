@@ -23,13 +23,16 @@ type Next<'k> = &'k mut dyn FnMut(usize, &mut State) -> bool;
 
 impl Matcher<'_> {
     fn word_at(&self, at: Option<usize>, flags: Flags) -> bool {
-        at.and_then(|at| self.input.get(at)).is_some_and(|code| is_word(*code, self.sets.unicode && flags.ignore_case))
+        at.and_then(|at| self.input.get(at))
+            .is_some_and(|code| is_word(*code, self.sets.unicode && flags.ignore_case))
     }
 
     fn asserts(&self, assertion: Assertion, at: usize, flags: Flags) -> bool {
         let before = at.checked_sub(1);
         match assertion {
-            Assertion::Start => at == 0 || (flags.multiline && before.is_some_and(|before| is_line_terminator(self.input[before]))),
+            Assertion::Start => {
+                at == 0 || (flags.multiline && before.is_some_and(|before| is_line_terminator(self.input[before])))
+            }
             Assertion::End => at == self.input.len() || (flags.multiline && is_line_terminator(self.input[at])),
             Assertion::Boundary => self.word_at(before, flags) != self.word_at(Some(at), flags),
             Assertion::NotBoundary => self.word_at(before, flags) == self.word_at(Some(at), flags),
@@ -37,7 +40,8 @@ impl Matcher<'_> {
     }
 
     fn same(&self, left: u32, right: u32, flags: Flags) -> bool {
-        left == right || (flags.ignore_case && canonical(left, self.sets.unicode) == canonical(right, self.sets.unicode))
+        left == right
+            || (flags.ignore_case && canonical(left, self.sets.unicode) == canonical(right, self.sets.unicode))
     }
 
     fn unit(&self, at: usize, backward: bool) -> Option<(u32, usize)> {
@@ -49,11 +53,26 @@ impl Matcher<'_> {
         }
     }
 
-    fn back(&self, (indices, flags): (&[usize], Flags), at: usize, backward: bool, state: &mut State, next: Next) -> bool {
-        let captured = indices.iter().find_map(|index| state.captures.get(*index).copied().flatten());
-        let Some((start, end)) = captured else { return next(at, state) };
+    fn back(
+        &self,
+        (indices, flags): (&[usize], Flags),
+        at: usize,
+        backward: bool,
+        state: &mut State,
+        next: Next,
+    ) -> bool {
+        let captured = indices
+            .iter()
+            .find_map(|index| state.captures.get(*index).copied().flatten());
+        let Some((start, end)) = captured else {
+            return next(at, state);
+        };
         let length = end - start;
-        let from = if backward { at.checked_sub(length) } else { Some(at).filter(|at| at + length <= self.input.len()) };
+        let from = if backward {
+            at.checked_sub(length)
+        } else {
+            Some(at).filter(|at| at + length <= self.input.len())
+        };
         let Some(from) = from else { return false };
         if (0..length).all(|offset| self.same(self.input[start + offset], self.input[from + offset], flags)) {
             next(if backward { from } else { at + length }, state)
@@ -63,37 +82,78 @@ impl Matcher<'_> {
     }
 
     fn seq(&self, items: &[Re], at: usize, backward: bool, state: &mut State, next: Next) -> bool {
-        let split = if backward { items.split_last() } else { items.split_first() };
+        let split = if backward {
+            items.split_last()
+        } else {
+            items.split_first()
+        };
         match split {
             None => next(at, state),
-            Some((first, rest)) => self.run(first, at, backward, state, &mut |after, state| self.seq(rest, after, backward, state, next)),
+            Some((first, rest)) => self.run(first, at, backward, state, &mut |after, state| {
+                self.seq(rest, after, backward, state, next)
+            }),
         }
     }
 
     fn look(&self, behind: bool, body: &Re, at: usize, state: &mut State) -> Option<Vec<Capture>> {
-        let mut inner = State { captures: state.captures.clone(), steps: state.steps };
+        let mut inner = State {
+            captures: state.captures.clone(),
+            steps: state.steps,
+        };
         let found = self.run(body, at, behind, &mut inner, &mut |_, _| true);
         state.steps = inner.steps;
         found.then_some(inner.captures)
     }
 
-    fn again(&self, re: &Re, count: u64, (at, after): (usize, usize), backward: bool, state: &mut State, next: Next) -> bool {
+    fn again(
+        &self,
+        re: &Re,
+        count: u64,
+        (at, after): (usize, usize),
+        backward: bool,
+        state: &mut State,
+        next: Next,
+    ) -> bool {
         let Re::Repeat { min, .. } = re else { return false };
         (count < *min || after != at) && self.repeat(re, count + 1, after, backward, state, next)
     }
 
-    fn iterate(&self, re: &Re, body: &Re, count: u64, at: usize, backward: bool, state: &mut State, next: Next) -> bool {
-        self.run(body, at, backward, state, &mut |after, state| self.again(re, count, (at, after), backward, state, next))
+    fn iterate(
+        &self,
+        re: &Re,
+        body: &Re,
+        count: u64,
+        at: usize,
+        backward: bool,
+        state: &mut State,
+        next: Next,
+    ) -> bool {
+        self.run(body, at, backward, state, &mut |after, state| {
+            self.again(re, count, (at, after), backward, state, next)
+        })
     }
 
     fn repeat(&self, re: &Re, count: u64, at: usize, backward: bool, state: &mut State, next: Next) -> bool {
-        let Re::Repeat { min, max, greedy, body, groups } = re else { return false };
+        let Re::Repeat {
+            min,
+            max,
+            greedy,
+            body,
+            groups,
+        } = re
+        else {
+            return false;
+        };
         if max.is_some_and(|max| count >= max) {
             return next(at, state);
         }
         let range = groups.0..groups.1;
         let saved: Vec<Capture> = state.captures[range.clone()].to_vec();
-        let clear = |state: &mut State| state.captures[range.clone()].iter_mut().for_each(|capture| *capture = None);
+        let clear = |state: &mut State| {
+            state.captures[range.clone()]
+                .iter_mut()
+                .for_each(|capture| *capture = None)
+        };
         let restore = |state: &mut State| state.captures[range.clone()].clone_from_slice(&saved);
         clear(state);
         let found = if count < *min {
@@ -158,11 +218,13 @@ impl Matcher<'_> {
     }
 }
 
-
 /// Whether the terms match anywhere in the input, `None` when the search ran out of steps.
 pub fn test(root: &Re, groups: usize, sets: Sets, input: &[u32]) -> Option<bool> {
     let matcher = Matcher { input, sets };
-    let mut state = State { captures: vec![None; groups + 1], steps: 0 };
+    let mut state = State {
+        captures: vec![None; groups + 1],
+        steps: 0,
+    };
     for start in 0..=input.len() {
         state.captures.iter_mut().for_each(|capture| *capture = None);
         if matcher.run(root, start, false, &mut state, &mut |_, _| true) {

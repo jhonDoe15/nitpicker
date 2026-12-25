@@ -38,8 +38,13 @@ static TABLE: LazyLock<HashMap<Key, Row>> = LazyLock::new(|| {
     let mut table = HashMap::new();
     for line in include_str!("jdk-checked.tsv").lines() {
         let parts: Vec<&'static str> = line.split('\t').collect();
-        let [priority, class, method, parameters, shown, rest @ ..] = parts.as_slice() else { continue };
-        table.insert((*class, *method, *parameters), (priority.parse().unwrap_or(3), *shown, rest.first().copied()));
+        let [priority, class, method, parameters, shown, rest @ ..] = parts.as_slice() else {
+            continue;
+        };
+        table.insert(
+            (*class, *method, *parameters),
+            (priority.parse().unwrap_or(3), *shown, rest.first().copied()),
+        );
     }
     table
 });
@@ -54,15 +59,22 @@ fn table_row(context: &Context, call: &Call) -> Option<Row> {
     if index.from_source(lookup) {
         return None;
     }
-    TABLE.get(&(lookup.as_str(), call.method.name.as_str(), parameters.as_str())).copied()
+    TABLE
+        .get(&(lookup.as_str(), call.method.name.as_str(), parameters.as_str()))
+        .copied()
 }
 
 fn filled(part: &Node) -> bool {
-    part.kind() == "finally_clause" && part.named_child(0).is_some_and(|block| statements(block).next().is_some())
+    part.kind() == "finally_clause"
+        && part
+            .named_child(0)
+            .is_some_and(|block| statements(block).next().is_some())
 }
 
 fn statements(block: Node) -> impl Iterator<Item = Node> {
-    named_children(block).into_iter().filter(|part| !part.kind().ends_with("comment"))
+    named_children(block)
+        .into_iter()
+        .filter(|part| !part.kind().ends_with("comment"))
 }
 
 /// The first statement of a `try` statement's `finally` block with code.
@@ -74,7 +86,10 @@ fn finally_start(tried: Node) -> Option<Node> {
 /// The line the code after a covered block starts on, or `None` when it is on the call's line whatever the source.
 fn after_covered(context: &Context, holder: Node) -> Option<usize> {
     match holder.kind() {
-        "try_statement" => Some(finally_start(holder).map_or_else(|| context.line_at(holder.end_byte().saturating_sub(1)), |first| context.line(first))),
+        "try_statement" => Some(finally_start(holder).map_or_else(
+            || context.line_at(holder.end_byte().saturating_sub(1)),
+            |first| context.line(first),
+        )),
         "catch_clause" => parent(holder).and_then(finally_start).map(|first| context.line(first)),
         _ => None,
     }
@@ -87,7 +102,10 @@ fn resources_holder(node: Node) -> Option<Node> {
         match holder.kind() {
             "try_statement" | "catch_clause" => return None,
             "try_with_resources_statement" | "synchronized_statement" => {
-                return holder.child_by_field_name("body").filter(|body| body.id() == inner.id()).map(|_| holder);
+                return holder
+                    .child_by_field_name("body")
+                    .filter(|body| body.id() == inner.id())
+                    .map(|_| holder);
             }
             kind if super::BOUNDARIES.contains(&kind) => return None,
             _ => inner = holder,
@@ -102,7 +120,9 @@ fn resources_holder(node: Node) -> Option<Node> {
 fn resourced(context: &Context, node: Node) -> Option<u8> {
     let holder = resources_holder(node)?;
     let body = holder.child_by_field_name("body")?;
-    let head = holder.child_by_field_name("resources").or_else(|| holder.named_child(0))?;
+    let head = holder
+        .child_by_field_name("resources")
+        .or_else(|| holder.named_child(0))?;
     let lead = context.line_at(head.end_byte().saturating_sub(1));
     let line = context.line(node);
     let lines: Vec<usize> = statements(body)
@@ -127,18 +147,28 @@ fn handled(context: &Context, node: Node) -> u8 {
     let line = context.line(node);
     let mut inner = node;
     while let Some(holder) = parent(inner) {
-        let body = holder.child_by_field_name("body").filter(|body| body.id() == inner.id());
+        let body = holder
+            .child_by_field_name("body")
+            .filter(|body| body.id() == inner.id());
         let tried = |tried: Node| children(tried).iter().any(filled);
         let ranged = match holder.kind() {
-            "try_statement" if tried(holder) || children(holder).iter().any(|part| part.kind() == "catch_clause") => body,
+            "try_statement" if tried(holder) || children(holder).iter().any(|part| part.kind() == "catch_clause") => {
+                body
+            }
             "catch_clause" if parent(holder).is_some_and(tried) => body,
             "synchronized_statement" | "method_declaration" => body,
             "try_with_resources_statement" => Some(inner),
             _ => None,
         };
         if let Some(block) = ranged {
-            let next = statements(block).skip_while(|statement| statement.end_byte() <= node.start_byte()).nth(1);
-            let after = if next.is_some() { None } else { after_covered(context, holder) };
+            let next = statements(block)
+                .skip_while(|statement| statement.end_byte() <= node.start_byte())
+                .nth(1);
+            let after = if next.is_some() {
+                None
+            } else {
+                after_covered(context, holder)
+            };
             return if after.is_none_or(|after| after == line) { 2 } else { 1 };
         }
         inner = holder;
@@ -159,10 +189,19 @@ fn marked(context: &Context, call: &Call) -> Option<u8> {
     if call.method.flags & flag::CHECK_RESULT != 0 {
         return Some(2);
     }
-    let package = index.get(&call.declaring).map(|info| format!("{}.package-info", info.package)).unwrap_or_default();
-    let overrides = index.lineage(&call.declaring).iter().filter(|above| **above != call.declaring).any(|above| {
-        index.methods(above, &call.method.name).iter().any(|(_, method)| method.flags & flag::CHECK_RESULT != 0 && jdk::parameters(&method.parameters) == parameters)
-    });
+    let package = index
+        .get(&call.declaring)
+        .map(|info| format!("{}.package-info", info.package))
+        .unwrap_or_default();
+    let overrides = index
+        .lineage(&call.declaring)
+        .iter()
+        .filter(|above| **above != call.declaring)
+        .any(|above| {
+            index.methods(above, &call.method.name).iter().any(|(_, method)| {
+                method.flags & flag::CHECK_RESULT != 0 && jdk::parameters(&method.parameters) == parameters
+            })
+        });
     ((flags(&call.declaring) | flags(&package)) & flag::CHECK_RESULT != 0 || overrides).then_some(3)
 }
 
@@ -194,7 +233,13 @@ fn judged(context: &Context, dropped: &Dropped, caller: &str) -> Option<Judged> 
     let priority = marked(context, call)?;
     let (full, shown) = named(context, call, &call.declaring, caller, dropped.node);
     let place = if from_source { full } else { shown.clone() };
-    Some((IGNORED, priority, shown, place.strip_prefix("java.lang.").map(str::to_string).unwrap_or(place), None))
+    Some((
+        IGNORED,
+        priority,
+        shown,
+        place.strip_prefix("java.lang.").map(str::to_string).unwrap_or(place),
+        None,
+    ))
 }
 
 /// Reports the two patterns; a finding SpotBugs makes only when it reads another JDK class waits for the run.
@@ -205,8 +250,13 @@ pub fn checked(context: &Context, all: &[Dropped], waiting: &mut Vec<(Wait, Find
     let package = context.resolver.scope.package.clone();
     let mut seen = HashSet::new();
     for dropped in all {
-        let caller = crate::java::types::scope::enclosing_types(context.resolver.scope, dropped.node).first().map(|own| super::names::binary(context, own)).unwrap_or_default();
-        let Some((pattern, base, shown, place, needs)) = judged(context, dropped, &caller) else { continue };
+        let caller = crate::java::types::scope::enclosing_types(context.resolver.scope, dropped.node)
+            .first()
+            .map(|own| super::names::binary(context, own))
+            .unwrap_or_default();
+        let Some((pattern, base, shown, place, needs)) = judged(context, dropped, &caller) else {
+            continue;
+        };
         let priority = base + handled(context, dropped.node);
         if priority > 2 {
             continue;
@@ -215,11 +265,21 @@ pub fn checked(context: &Context, all: &[Dropped], waiting: &mut Vec<(Wait, Find
             if !context.wants(&[pattern]) || !seen.insert((pattern, label.clone(), place.clone(), priority)) {
                 continue;
             }
-            let message = if pattern == NOT_THROWN { format!("{shown} not thrown in {label}") } else { format!("Return value of {shown} ignored in {label}") };
+            let message = if pattern == NOT_THROWN {
+                format!("{shown} not thrown in {label}")
+            } else {
+                format!("Return value of {shown} ignored in {label}")
+            };
             let place = format!("function:{place}|{package}@{shown}");
             let arguments = vec![shown.clone(), label.clone()];
-            let Some(finding) = context.finding_listed(pattern, dropped.node, dropped.line, message, place, arguments) else { continue };
-            let finding = Finding { priority: Some(priority), ..finding };
+            let Some(finding) = context.finding_listed(pattern, dropped.node, dropped.line, message, place, arguments)
+            else {
+                continue;
+            };
+            let finding = Finding {
+                priority: Some(priority),
+                ..finding
+            };
             match needs {
                 Some(class) => waiting.push((Wait::Referenced(class.to_string()), finding)),
                 None => context.push(finding),

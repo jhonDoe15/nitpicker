@@ -15,7 +15,12 @@ class Case {
 
 #[test]
 fn text_that_is_copied_on_every_step_is_reported() {
-    own_java_rules::check(RULE, HEAD, "reported", include_str!("text_copied_per_step/reported.txt"));
+    own_java_rules::check(
+        RULE,
+        HEAD,
+        "reported",
+        include_str!("text_copied_per_step/reported.txt"),
+    );
 }
 
 #[test]

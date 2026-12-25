@@ -33,8 +33,7 @@ pub fn parts(tokens: &[Token]) -> Vec<&[Token]> {
     let mut start = 0;
     let mut found = Vec::new();
     for (at, token) in tokens.iter().enumerate() {
-        depth +=
-            i32::from(token.is("(") || token.is("[")) - i32::from(token.is(")") || token.is("]"));
+        depth += i32::from(token.is("(") || token.is("[")) - i32::from(token.is(")") || token.is("]"));
         if depth == 0 && token.is(",") {
             found.push(&tokens[start..at]);
             start = at + 1;

@@ -17,8 +17,11 @@ pub const PAYMENT: &str = "payment";
 pub const INSERT: &str = "insert";
 pub const MESSAGE: &str = "message";
 const IDEMPOTENCY_KEYS: &[&str] = &["setIdempotencyKey"];
-const DEDUPLICATION_IDS: &[&str] =
-    &["messageDeduplicationId", "withMessageDeduplicationId", "setMessageDeduplicationId"];
+const DEDUPLICATION_IDS: &[&str] = &[
+    "messageDeduplicationId",
+    "withMessageDeduplicationId",
+    "setMessageDeduplicationId",
+];
 const CARRIERS: &[&str] = &[
     "com/stripe/net/RequestOptions",
     "software/amazon/awssdk/services/sqs/model/SendMessageRequest",
@@ -46,7 +49,10 @@ pub fn space(unit: char) -> bool {
 /// `INSERT_TEXT`: SQL that starts with `insert`.
 fn insert_text(text: &str) -> bool {
     let lower = text.trim_start_matches(space).to_ascii_lowercase();
-    lower.strip_prefix("insert").and_then(|rest| rest.chars().next()).is_some_and(space)
+    lower
+        .strip_prefix("insert")
+        .and_then(|rest| rest.chars().next())
+        .is_some_and(space)
 }
 
 fn one(kind: &str, label: String) -> Sum {
@@ -61,10 +67,18 @@ pub fn direct(program: &Program, _summaries: &Summaries, call: &Call) -> Option<
     let payment = &*target.name == "create"
         && (target.owner.starts_with("com/stripe/model/") || target.owner.starts_with("com/stripe/service/"));
     if payment {
-        return Some(if passes(program, call, IDEMPOTENCY_KEYS) { Sum::default() } else { one(PAYMENT, label()) });
+        return Some(if passes(program, call, IDEMPOTENCY_KEYS) {
+            Sum::default()
+        } else {
+            one(PAYMENT, label())
+        });
     }
     if kind == Some(MESSAGE_KIND) {
-        return Some(if passes(program, call, DEDUPLICATION_IDS) { Sum::default() } else { one(MESSAGE, label()) });
+        return Some(if passes(program, call, DEDUPLICATION_IDS) {
+            Sum::default()
+        } else {
+            one(MESSAGE, label())
+        });
     }
     let sql = kind == Some(DATABASE) || program.index.is_subtype_of_any(&target.owner, SQL_OWNERS);
     if sql && plain_insert(call) {
@@ -80,7 +94,10 @@ fn passes(program: &Program, call: &Call, markers: &[&str]) -> bool {
     }
     let origins = Origins::new(flow);
     let operands = flow.operands(call.index);
-    if operands.iter().any(|operand| origins.depends_on(Some(operand), |index| flow.calls_one_of(index, markers))) {
+    if operands
+        .iter()
+        .any(|operand| origins.depends_on(Some(operand), |index| flow.calls_one_of(index, markers)))
+    {
         return true;
     }
     for (position, argument) in descriptor::arguments(&call.target.desc).iter().enumerate() {
@@ -110,14 +127,22 @@ fn carried(program: &Program, identity: &Identity, flow: &MethodFlow, markers: &
 }
 
 fn returns_marked(program: &Program, owner: &str, name: &str, desc: &str, markers: &[&str]) -> bool {
-    let Some((declaring, method)) = program.declaration(owner, name, desc) else { return false };
-    let Some(body) = program.body(&declaring, method) else { return false };
+    let Some((declaring, method)) = program.declaration(owner, name, desc) else {
+        return false;
+    };
+    let Some(body) = program.body(&declaring, method) else {
+        return false;
+    };
     if !body.analyzed() {
         return false;
     }
     let origins = Origins::new(&body);
     (0..body.len()).any(|index| {
-        let operand = body.operands(index).first().copied().filter(|_| body.is(index, ARETURN));
+        let operand = body
+            .operands(index)
+            .first()
+            .copied()
+            .filter(|_| body.is(index, ARETURN));
         operand.is_some_and(|operand| origins.depends_on(Some(operand), |at| body.calls_one_of(at, markers)))
     })
 }

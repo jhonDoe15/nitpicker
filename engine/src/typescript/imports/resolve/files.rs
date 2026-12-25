@@ -37,7 +37,10 @@ impl Resolver {
             return found.clone();
         }
         let found = read_description(dir);
-        self.descriptions.lock().expect("descriptions").insert(dir.to_path_buf(), found.clone());
+        self.descriptions
+            .lock()
+            .expect("descriptions")
+            .insert(dir.to_path_buf(), found.clone());
         found
     }
 
@@ -61,7 +64,11 @@ impl Resolver {
         if target.is_file() {
             return Ok(Some(target.to_path_buf()));
         }
-        Ok(self.extensions.iter().map(|extension| with_extension(target, extension)).find(|file| file.is_file()))
+        Ok(self
+            .extensions
+            .iter()
+            .map(|extension| with_extension(target, extension))
+            .find(|file| file.is_file()))
     }
 
     /// `target` as a file, else as a folder. `tried` is the `package.json` whose `main` led here, which is not used
@@ -96,7 +103,11 @@ impl Resolver {
             return Err(());
         }
         let explicit = main.starts_with("./") || main.starts_with("../");
-        let relative = if explicit { main.to_string() } else { format!("./{main}") };
+        let relative = if explicit {
+            main.to_string()
+        } else {
+            format!("./{main}")
+        };
         let target: PathBuf = normalized(&dir.join(relative));
         if !main.ends_with('/') && target == dir {
             return Err(());
@@ -104,6 +115,10 @@ impl Resolver {
         if !main.ends_with('/') {
             return self.file_or_directory(&target, Some(own), depth + 1);
         }
-        if target.is_dir() { self.directory(&target, Some(own), depth + 1) } else { Ok(None) }
+        if target.is_dir() {
+            self.directory(&target, Some(own), depth + 1)
+        } else {
+            Ok(None)
+        }
     }
 }

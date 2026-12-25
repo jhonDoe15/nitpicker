@@ -1,10 +1,10 @@
 //! Constant folding of operator chains without recursion: a chain thousands of operators long is folded once, each
 //! operator kept in a table, however deep the chain and however many of its levels are asked about.
 use super::constant::TEXT_RANGE;
-use crate::java::fields::Fields;
 use super::constant::{Constant, infix};
 use super::expr::unwrap;
 use super::scope::Resolver;
+use crate::java::fields::Fields;
 use std::cell::RefCell;
 use std::rc::Rc;
 use tree_sitter::Node;
@@ -18,7 +18,12 @@ pub type Piece = (Rc<RefCell<String>>, usize, usize);
 /// Folds `top` and the operators under it that `step` asks about, deepest first, with a stack instead of recursion.
 /// `step` folds one node from the values of its operands; when an operand is a node of the chain not yet folded,
 /// `step` hands it back, it is folded, and `step` runs again for the node. `inner` tells the nodes of the chain.
-pub fn fold<'t, V: Clone>(top: Node<'t>, folded: &Folded<V>, inner: impl Fn(Node<'t>) -> bool, step: impl Fn(Node<'t>) -> Result<Option<V>, Node<'t>>) -> Option<V> {
+pub fn fold<'t, V: Clone>(
+    top: Node<'t>,
+    folded: &Folded<V>,
+    inner: impl Fn(Node<'t>) -> bool,
+    step: impl Fn(Node<'t>) -> Result<Option<V>, Node<'t>>,
+) -> Option<V> {
     let mut stack = vec![top];
     while let Some(&node) = stack.last() {
         if folded.borrow().contains_key(&node.id()) {
@@ -30,7 +35,11 @@ pub fn fold<'t, V: Clone>(top: Node<'t>, folded: &Folded<V>, inner: impl Fn(Node
                 folded.borrow_mut().insert(node.id(), value);
                 stack.pop();
             }
-            Err(operand) if inner(operand) && !folded.borrow().contains_key(&operand.id()) && operand.id() != node.id() => stack.push(operand),
+            Err(operand)
+                if inner(operand) && !folded.borrow().contains_key(&operand.id()) && operand.id() != node.id() =>
+            {
+                stack.push(operand)
+            }
             Err(_) => {
                 folded.borrow_mut().insert(node.id(), None);
                 stack.pop();
@@ -42,7 +51,12 @@ pub fn fold<'t, V: Clone>(top: Node<'t>, folded: &Folded<V>, inner: impl Fn(Node
 
 /// The value of `operand` when it is folded already or is not a node of the chain (then `outside` gives it), or
 /// the node to fold first.
-pub fn operand<'t, V: Clone>(operand: Node<'t>, folded: &Folded<V>, inner: impl Fn(Node<'t>) -> bool, outside: impl FnOnce(Node<'t>) -> Option<V>) -> Result<Option<V>, Node<'t>> {
+pub fn operand<'t, V: Clone>(
+    operand: Node<'t>,
+    folded: &Folded<V>,
+    inner: impl Fn(Node<'t>) -> bool,
+    outside: impl FnOnce(Node<'t>) -> Option<V>,
+) -> Result<Option<V>, Node<'t>> {
     if !inner(operand) {
         return Ok(outside(operand));
     }
@@ -63,7 +77,9 @@ impl<'a> Resolver<'a> {
                 Some(side) => operand(unwrap(side), &self.numbers, binary, |side| self.constant_number(side)),
                 None => Ok(None),
             };
-            let Some(operator) = node.field("operator") else { return Ok(None) };
+            let Some(operator) = node.field("operator") else {
+                return Ok(None);
+            };
             let operator = self.file.text_of(operator);
             let Some(right) = value("right")? else { return Ok(None) };
             let Some(left) = value("left")? else { return Ok(None) };
@@ -76,13 +92,21 @@ impl<'a> Resolver<'a> {
 
     pub(super) fn folded_boolean<'t>(&self, expression: Node<'t>) -> Option<bool> {
         fold(expression, &self.booleans, binary, |node| {
-            let Some(operator) = node.field("operator") else { return Ok(None) };
+            let Some(operator) = node.field("operator") else {
+                return Ok(None);
+            };
             let operator = self.file.text_of(operator);
-            if !matches!(operator, "&&" | "&" | "||" | "|" | "^" | "!=" | "==" | "<" | "<=" | ">" | ">=") {
+            if !matches!(
+                operator,
+                "&&" | "&" | "||" | "|" | "^" | "!=" | "==" | "<" | "<=" | ">" | ">="
+            ) {
                 return Ok(None);
             }
-            let (Some(left), Some(right)) = (node.field("left"), node.field("right")) else { return Ok(None) };
-            let truth = |side: Node<'t>| operand(unwrap(side), &self.booleans, binary, |side| self.constant_boolean(side));
+            let (Some(left), Some(right)) = (node.field("left"), node.field("right")) else {
+                return Ok(None);
+            };
+            let truth =
+                |side: Node<'t>| operand(unwrap(side), &self.booleans, binary, |side| self.constant_boolean(side));
             if let (Some(left), Some(right)) = (truth(left)?, truth(right)?) {
                 return Ok(match operator {
                     "&&" | "&" => Some(left && right),
@@ -95,8 +119,12 @@ impl<'a> Resolver<'a> {
             if !matches!(operator, "<" | "<=" | ">" | ">=" | "==" | "!=") {
                 return Ok(None);
             }
-            let Some(left) = self.constant_number(left) else { return Ok(None) };
-            let Some(right) = self.constant_number(right) else { return Ok(None) };
+            let Some(left) = self.constant_number(left) else {
+                return Ok(None);
+            };
+            let Some(right) = self.constant_number(right) else {
+                return Ok(None);
+            };
             Ok(match infix(operator, left, right) {
                 Ok(Some(Constant::Bool(value))) => Some(value),
                 _ => None,
@@ -116,7 +144,10 @@ impl<'a> Resolver<'a> {
                 break;
             }
             walked.push(spine);
-            if spine.field("right").is_some_and(|right| right.kind() == "string_literal") {
+            if spine
+                .field("right")
+                .is_some_and(|right| right.kind() == "string_literal")
+            {
                 found = Some(true);
                 break;
             }
@@ -137,7 +168,10 @@ impl<'a> Resolver<'a> {
 
     /// Whether `node` is a `+` of a string chain.
     fn plus(&self, node: Node) -> bool {
-        binary(node) && node.field("operator").is_some_and(|operator| self.file.text_of(operator) == "+")
+        binary(node)
+            && node
+                .field("operator")
+                .is_some_and(|operator| self.file.text_of(operator) == "+")
     }
 
     /// The value of a `+` chain of strings. The leaves of the chain under `top` are read left to right until one is
@@ -201,7 +235,9 @@ impl<'a> Resolver<'a> {
                 Step::Leave(node, start) => {
                     let buffer = buffer.clone().expect("a + has read its operands");
                     let end = buffer.borrow().len();
-                    self.strings.borrow_mut().insert(node.id(), Some((buffer, start.unwrap_or(first), end)));
+                    self.strings
+                        .borrow_mut()
+                        .insert(node.id(), Some((buffer, start.unwrap_or(first), end)));
                 }
             }
         }

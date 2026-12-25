@@ -79,7 +79,11 @@ impl Walk<'_, '_, '_, '_> {
 
     fn bind(&mut self, access: u32, variable: u32) {
         if let Some(earlier) = self.found.declared.insert(access, variable) {
-            self.found.of.entry(earlier).or_default().retain(|known| *known != access);
+            self.found
+                .of
+                .entry(earlier)
+                .or_default()
+                .retain(|known| *known != access);
         }
         self.found.of.entry(variable).or_default().push(access);
     }
@@ -120,8 +124,13 @@ impl Walk<'_, '_, '_, '_> {
             "SwitchStatement" | "SwitchExpression" => self.switch(id),
             "ForeachStatement" => self.scoped(|walk| {
                 kids.get(1).into_iter().for_each(|iterable| walk.node(*iterable));
-                let variable = kids.first().and_then(|declaration| ctx.kid(*declaration, "VariableDeclarator"));
-                variable.and_then(|declarator| ctx.kid(declarator, "VariableId")).into_iter().for_each(|at| walk.declare(at));
+                let variable = kids
+                    .first()
+                    .and_then(|declaration| ctx.kid(*declaration, "VariableDeclarator"));
+                variable
+                    .and_then(|declarator| ctx.kid(declarator, "VariableId"))
+                    .into_iter()
+                    .for_each(|at| walk.declare(at));
                 kids.iter().skip(2).for_each(|body| walk.node(*body));
             }),
             "TryStatement" => {
@@ -129,14 +138,18 @@ impl Walk<'_, '_, '_, '_> {
                 self.scoped(|walk| {
                     for resource in resources.map(|list| ctx.kids(list).to_vec()).unwrap_or_default() {
                         match ctx.nth(resource, 0) {
-                            Some(declaration) if ctx.is(declaration, "LocalVariableDeclaration") => walk.declaration_statement(declaration),
+                            Some(declaration) if ctx.is(declaration, "LocalVariableDeclaration") => {
+                                walk.declaration_statement(declaration)
+                            }
                             Some(concise) => walk.node(concise),
                             None => {}
                         }
                     }
                     ctx.kid(id, "Block").into_iter().for_each(|body| walk.node(body));
                 });
-                let rest = kids.iter().filter(|kid| !matches!(ctx.name(**kid), "ResourceList" | "Block"));
+                let rest = kids
+                    .iter()
+                    .filter(|kid| !matches!(ctx.name(**kid), "ResourceList" | "Block"));
                 rest.for_each(|kid| self.node(*kid));
             }
             "InfixExpression" => {
@@ -155,7 +168,10 @@ impl Walk<'_, '_, '_, '_> {
             }
             "ConditionalExpression" => {
                 kids.first().into_iter().for_each(|condition| self.node(*condition));
-                let bindings = kids.first().map(|condition| self.binders(*condition)).unwrap_or_default();
+                let bindings = kids
+                    .first()
+                    .map(|condition| self.binders(*condition))
+                    .unwrap_or_default();
                 for (branch, bound) in kids.iter().skip(1).zip([bindings.when_true, bindings.when_false]) {
                     self.scoped(|walk| {
                         walk.declare_all(&bound);
@@ -164,30 +180,48 @@ impl Walk<'_, '_, '_, '_> {
                 }
             }
             "VariableId" => {
-                let parameter = ctx
-                    .parent(id)
-                    .is_some_and(|parent| matches!(ctx.name(parent), "FormalParameter" | "LambdaParameter" | "CatchParameter"));
+                let parameter = ctx.parent(id).is_some_and(|parent| {
+                    matches!(
+                        ctx.name(parent),
+                        "FormalParameter" | "LambdaParameter" | "CatchParameter"
+                    )
+                });
                 if parameter {
                     self.declare(id);
                 }
                 self.kids_of(id);
             }
             "AnonymousClassDeclaration" if self.again.is_some() => {}
-            "VariableAccess" if self.again.is_some_and(|declaration| !self.restamped(id, declaration)) => self.kids_of(id),
+            "VariableAccess" if self.again.is_some_and(|declaration| !self.restamped(id, declaration)) => {
+                self.kids_of(id)
+            }
             "VariableAccess" => {
                 let name = ctx.text(id, "Name");
-                let found = self.names.iter().rev().find(|(known, _)| *known == name).map(|(_, at)| *at);
+                let found = self
+                    .names
+                    .iter()
+                    .rev()
+                    .find(|(known, _)| *known == name)
+                    .map(|(_, at)| *at);
                 match self.inherited(id, found, &name) {
                     Some(inherited) => inherited.into_iter().for_each(|variable| self.bind(id, variable)),
-                    None => found.or_else(|| self.imported(&name)).into_iter().for_each(|variable| self.bind(id, variable)),
+                    None => found
+                        .or_else(|| self.imported(&name))
+                        .into_iter()
+                        .for_each(|variable| self.bind(id, variable)),
                 }
                 self.kids_of(id);
             }
             "FieldAccess" => {
-                let on_this = kids.first().is_some_and(|first| ctx.is(*first, "ThisExpression") && ctx.kids(*first).is_empty());
+                let on_this = kids
+                    .first()
+                    .is_some_and(|first| ctx.is(*first, "ThisExpression") && ctx.kids(*first).is_empty());
                 if on_this {
                     let name = ctx.text(id, "Name");
-                    let field = self.fields.last().and_then(|fields| fields.iter().find(|(known, _)| *known == name));
+                    let field = self
+                        .fields
+                        .last()
+                        .and_then(|fields| fields.iter().find(|(known, _)| *known == name));
                     if let Some(&(_, variable)) = field {
                         self.bind(id, variable);
                     }

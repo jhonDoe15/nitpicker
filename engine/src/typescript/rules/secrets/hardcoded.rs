@@ -37,11 +37,21 @@ fn named_value(node: Node) -> Option<(Option<String>, Option<Node>)> {
         "VariableDeclarator" => (node.node("id").and_then(binding_name), node.node("init")),
         "AssignmentPattern" => (node.node("left").and_then(binding_name), node.node("right")),
         "PropertyDefinition" => (property_key(node), node.node("value")),
-        "Property" if node.parent().is_some_and(|parent| parent.is("ObjectExpression")) => (property_key(node), node.node("value")),
-        "AssignmentExpression" if operator.as_deref().is_some_and(|operator| ASSIGNMENTS.contains(&operator)) => {
+        "Property" if node.parent().is_some_and(|parent| parent.is("ObjectExpression")) => {
+            (property_key(node), node.node("value"))
+        }
+        "AssignmentExpression"
+            if operator
+                .as_deref()
+                .is_some_and(|operator| ASSIGNMENTS.contains(&operator)) =>
+        {
             (node.node("left").and_then(binding_name), node.node("right"))
         }
-        "LogicalExpression" if operator.as_deref().is_some_and(|operator| FALLBACKS.contains(&operator)) => {
+        "LogicalExpression"
+            if operator
+                .as_deref()
+                .is_some_and(|operator| FALLBACKS.contains(&operator)) =>
+        {
             (node.node("left").and_then(env_key), node.node("right"))
         }
         _ => return None,
@@ -77,11 +87,17 @@ impl<'v> Reports<'v> {
 
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
-    let mut reports = Reports { reported: Vec::new(), found: Vec::new() };
+    let mut reports = Reports {
+        reported: Vec::new(),
+        found: Vec::new(),
+    };
     for node in view.nodes() {
         if let Some((Some(name), Some(value))) = named_value(node) {
             if is_secret_name(&name) {
-                for part in literal_parts(value).into_iter().filter(|part| is_hardcoded_secret(&part.text, &name)) {
+                for part in literal_parts(value)
+                    .into_iter()
+                    .filter(|part| is_hardcoded_secret(&part.text, &name))
+                {
                     reports.report(part.node, hardcoded(&name));
                 }
             }

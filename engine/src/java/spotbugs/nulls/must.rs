@@ -1,7 +1,7 @@
 //! Backward over a body: at each point, the paths whose current value is dereferenced on every way out of the
 //! body that does not go through an exception handler. A `throw` statement and a `return` are ways out.
-use super::effects::{Effect, Unit};
 use super::effects::Mode;
+use super::effects::{Effect, Unit};
 use super::redundant::{first_doing, joins};
 use crate::engine::source::{ancestor, named_children};
 use crate::java::flow::cfg::Exit;
@@ -15,7 +15,8 @@ const CATCHING_NULL: &[&str] = &["NullPointerException", "RuntimeException", "Ex
 /// nor one in a `finally` body.
 fn caught(unit: &Unit, block: usize, at: Node) -> bool {
     let handled = handled(unit, block, true);
-    let within = |kinds: &[&str]| ancestor(at, kinds).is_some_and(|around| around.start_byte() >= unit.body.start_byte());
+    let within =
+        |kinds: &[&str]| ancestor(at, kinds).is_some_and(|around| around.start_byte() >= unit.body.start_byte());
     handled || within(&["synchronized_statement"]) || within(&["finally_clause"])
 }
 
@@ -24,16 +25,33 @@ fn caught(unit: &Unit, block: usize, at: Node) -> bool {
 fn handled(unit: &Unit, block: usize, finally: bool) -> bool {
     let context = unit.finder.context;
     let named = |kind: &Node| CATCHING_NULL.contains(&context.text(*kind).rsplit('.').next().unwrap_or_default());
-    unit.cfg.blocks[block].catches.iter().flatten().any(|handler| (finally && handler.types.is_empty()) || handler.types.iter().any(named))
+    unit.cfg.blocks[block]
+        .catches
+        .iter()
+        .flatten()
+        .any(|handler| (finally && handler.types.is_empty()) || handler.types.iter().any(named))
 }
 
 /// The paths a tested local copies on the way back: each taken once from a plain read of the one before.
 fn copied(assigned: &HashMap<usize, Vec<&Effect>>, path: usize) -> Vec<usize> {
     let mut found = Vec::new();
     let mut at = path;
-    while let Some([Effect::Assign { from: Some(from), sources, .. }]) = assigned.get(&at).map(Vec::as_slice) {
+    while let Some(
+        [
+            Effect::Assign {
+                from: Some(from),
+                sources,
+                ..
+            },
+        ],
+    ) = assigned.get(&at).map(Vec::as_slice)
+    {
         match sources.as_slice() {
-            [source] if from.kind() == "identifier" && !found.contains(source) && assigned.get(source).is_none_or(|all| all.len() <= 1) => {
+            [source]
+                if from.kind() == "identifier"
+                    && !found.contains(source)
+                    && assigned.get(source).is_none_or(|all| all.len() <= 1) =>
+            {
                 found.push(*source);
                 at = *source;
             }
@@ -101,24 +119,41 @@ pub fn run(unit: &Unit) -> (Vec<Bits>, Vec<Bits>) {
     let mut changed = true;
     while changed {
         changed = false;
-        for block in (0..blocks.len()).rev().filter(|block| leaves[*block] && !thrown.contains(block)) {
+        for block in (0..blocks.len())
+            .rev()
+            .filter(|block| leaves[*block] && !thrown.contains(block))
+        {
             let mut now = match &blocks[block].exit {
                 Exit::End => vec![0; words],
                 Exit::Jump(to) => starts[*to].clone(),
                 Exit::Branch(_, holds, fails) => both(&starts[*holds], &starts[*fails]),
-                Exit::Any(all) => all.iter().fold(vec![if all.is_empty() { 0 } else { u64::MAX }; words], |kept, to| both(&kept, &starts[*to])),
+                Exit::Any(all) => all
+                    .iter()
+                    .fold(vec![if all.is_empty() { 0 } else { u64::MAX }; words], |kept, to| {
+                        both(&kept, &starts[*to])
+                    }),
             };
             let meet = |holds: usize, fails: usize| first_doing(&unit.cfg, holds) == first_doing(&unit.cfg, fails);
             if let Some(test) = &unit.tests[block] {
                 let null_way = match (&blocks[block].exit, test.null_holds) {
-                    (Exit::Branch(_, holds, fails), held) if unit.equals_rules() && !(test.compared && meet(*holds, *fails)) => Some(if held == Some(true) { *holds } else { *fails }),
+                    (Exit::Branch(_, holds, fails), held)
+                        if unit.equals_rules() && !(test.compared && meet(*holds, *fails)) =>
+                    {
+                        Some(if held == Some(true) { *holds } else { *fails })
+                    }
                     // An `instanceof` keeps what may be null on its false way: dereferenced there, it counts (not
                     // under `!`, as measured).
                     (Exit::Branch(node, _, fails), None) if !negated(*node) => Some(*fails),
-                    (Exit::Branch(_, holds, _), Some(true)) if thrown.contains(&first_doing(&unit.cfg, *holds)) => Some(*holds),
+                    (Exit::Branch(_, holds, _), Some(true)) if thrown.contains(&first_doing(&unit.cfg, *holds)) => {
+                        Some(*holds)
+                    }
                     _ => None,
                 };
-                set(&mut now, test.path, null_way.is_some_and(|way| has(&starts[way], test.path)));
+                set(
+                    &mut now,
+                    test.path,
+                    null_way.is_some_and(|way| has(&starts[way], test.path)),
+                );
                 if let Some(way) = null_way {
                     for alias in copied(&assigned, test.path) {
                         set(&mut now, alias, has(&starts[way], alias));
@@ -129,8 +164,14 @@ pub fn run(unit: &Unit) -> (Vec<Bits>, Vec<Bits>) {
             for effects in unit.effects[block].iter().rev() {
                 for effect in effects.iter().rev() {
                     match effect {
-                        Effect::Deref { path: Some(path), at, .. } => {
-                            let counted = if unit.equals_rules() { !caught(unit, block, *at) } else { !(unit.catching && handled(unit, block, false)) };
+                        Effect::Deref {
+                            path: Some(path), at, ..
+                        } => {
+                            let counted = if unit.equals_rules() {
+                                !caught(unit, block, *at)
+                            } else {
+                                !(unit.catching && handled(unit, block, false))
+                            };
                             if counted {
                                 set(&mut now, *path, true);
                             }
@@ -208,14 +249,23 @@ pub fn null_throws(unit: &Unit, handled: bool) -> Vec<(usize, usize)> {
         let Some(step) = cfg.blocks[target].steps.first() else {
             continue;
         };
-        let statement = if step.kind() == "throw_statement" { Some(*step) } else { ancestor(*step, &["throw_statement"]) };
+        let statement = if step.kind() == "throw_statement" {
+            Some(*step)
+        } else {
+            ancestor(*step, &["throw_statement"])
+        };
         let created = statement
             .filter(|statement| statement.start_byte() >= unit.body.start_byte())
             .and_then(|statement| statement.named_child(0))
             .filter(|thrown| thrown.kind() == "object_creation_expression")
             .filter(|thrown| !named_children(*thrown).iter().any(|part| part.kind() == "class_body"))
             .and_then(|thrown| thrown.child_by_field_name("type"));
-        let named = created.is_some_and(|kind| matches!(context.text(kind), "NullPointerException" | "java.lang.NullPointerException"));
+        let named = created.is_some_and(|kind| {
+            matches!(
+                context.text(kind),
+                "NullPointerException" | "java.lang.NullPointerException"
+            )
+        });
         if named && !joins(cfg, target) && !(handled && caught(unit, target, *step)) {
             found.push((block, target));
         }

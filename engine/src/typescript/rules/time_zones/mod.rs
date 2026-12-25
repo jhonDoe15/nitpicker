@@ -19,7 +19,9 @@ pub struct Env<'c, 'a, 's> {
 impl<'s> Env<'_, '_, 's> {
     /// Whether the name an identifier stands for is declared in the file (`variableOf(...)?.defs.length > 0`).
     pub fn has_variable(&self, identifier: Node<'s>) -> bool {
-        identifier.name().is_some_and(|name| self.scopes.variable_by_name(&name, identifier.start()).is_some())
+        identifier
+            .name()
+            .is_some_and(|name| self.scopes.variable_by_name(&name, identifier.start()).is_some())
     }
 }
 
@@ -112,6 +114,9 @@ impl Problem {
                 "",
             ),
         };
-        template.replace("{effect}", EFFECT).replace("{name}", name).replace("{utc}", utc)
+        template
+            .replace("{effect}", EFFECT)
+            .replace("{name}", name)
+            .replace("{utc}", utc)
     }
 }

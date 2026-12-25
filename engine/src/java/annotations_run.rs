@@ -13,9 +13,15 @@ fn trivia(bytes: &[u8], mut at: usize) -> usize {
         if at < bytes.len() && bytes[at].is_ascii_whitespace() {
             at += 1;
         } else if bytes[at..].starts_with(b"/*") {
-            at = bytes[at + 2..].windows(2).position(|pair| pair == b"*/").map_or(bytes.len(), |found| at + 2 + found + 2);
+            at = bytes[at + 2..]
+                .windows(2)
+                .position(|pair| pair == b"*/")
+                .map_or(bytes.len(), |found| at + 2 + found + 2);
         } else if bytes[at..].starts_with(b"//") {
-            at = bytes[at..].iter().position(|byte| *byte == b'\n').map_or(bytes.len(), |found| at + found);
+            at = bytes[at..]
+                .iter()
+                .position(|byte| *byte == b'\n')
+                .map_or(bytes.len(), |found| at + found);
         } else {
             return at;
         }
@@ -56,7 +62,11 @@ fn annotation(bytes: &[u8], start: usize) -> Option<Written> {
     }
     let from = trivia(bytes, start + 1);
     let mut at = from;
-    while at < bytes.len() && (bytes[at].is_ascii_alphanumeric() || matches!(bytes[at], b'_' | b'$') || (bytes[at] == b'.' && bytes.get(at + 1) != Some(&b'.'))) {
+    while at < bytes.len()
+        && (bytes[at].is_ascii_alphanumeric()
+            || matches!(bytes[at], b'_' | b'$')
+            || (bytes[at] == b'.' && bytes.get(at + 1) != Some(&b'.')))
+    {
         at += 1;
     }
     if at == from || bytes[from].is_ascii_digit() || &bytes[from..at] == b"interface" {
@@ -64,7 +74,11 @@ fn annotation(bytes: &[u8], start: usize) -> Option<Written> {
     }
     let name = (from, at);
     let after = trivia(bytes, at);
-    let end = if bytes.get(after) == Some(&b'(') { arguments(bytes, after)? } else { at };
+    let end = if bytes.get(after) == Some(&b'(') {
+        arguments(bytes, after)?
+    } else {
+        at
+    };
     Some(Written { start, end, name })
 }
 

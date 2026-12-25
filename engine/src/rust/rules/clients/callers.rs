@@ -63,17 +63,19 @@ impl Project<'_> {
 
     fn caller(&self, site: &Site) -> Option<String> {
         let calls = site.within.keys.iter().flat_map(|key| self.calls.get(key)).flatten();
-        let mut reasons = calls.filter(|call| site.fate == Fate::Used || call.used).filter_map(|call| {
-            let by = match call.repeat {
-                Some(_) => Some("a loop".to_string()),
-                None if self.handles(&call.from) => Some(format!("the handler `{}`", call.from.name)),
-                None => {
-                    let serves = call.from.method && !runs_rarely(&call.from.name);
-                    serves.then(|| format!("the method `{}`", call.from.name))
-                }
-            };
-            by.map(|by| format!("on every call of `{}`, which {by} calls", site.within.name))
-        });
+        let mut reasons = calls
+            .filter(|call| site.fate == Fate::Used || call.used)
+            .filter_map(|call| {
+                let by = match call.repeat {
+                    Some(_) => Some("a loop".to_string()),
+                    None if self.handles(&call.from) => Some(format!("the handler `{}`", call.from.name)),
+                    None => {
+                        let serves = call.from.method && !runs_rarely(&call.from.name);
+                        serves.then(|| format!("the method `{}`", call.from.name))
+                    }
+                };
+                by.map(|by| format!("on every call of `{}`, which {by} calls", site.within.name))
+            });
         reasons.next()
     }
 
@@ -85,8 +87,15 @@ impl Project<'_> {
         let seen = self.methods.get(name).filter(|_| !self.shared_names.contains(name));
         let seen = seen.map(Vec::as_slice).unwrap_or_default();
         let repeating = seen.iter().find_map(|call| {
-            let handler = || self.handles(&call.from).then(|| format!("the handler `{}`", call.from.name));
-            if call.repeats { Some("a loop".to_string()) } else { handler() }
+            let handler = || {
+                self.handles(&call.from)
+                    .then(|| format!("the handler `{}`", call.from.name))
+            };
+            if call.repeats {
+                Some("a loop".to_string())
+            } else {
+                handler()
+            }
         });
         if repeating.is_none() && !seen.is_empty() && seen.iter().all(|call| runs_rarely(&call.from.name)) {
             return None;
@@ -118,6 +127,7 @@ impl Project<'_> {
                 return self.method(site);
             }
         }
-        self.caller(site).filter(|_| site.within.plain || site.fate == Fate::Returned)
+        self.caller(site)
+            .filter(|_| site.within.plain || site.fate == Fate::Returned)
     }
 }

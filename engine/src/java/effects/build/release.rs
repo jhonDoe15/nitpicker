@@ -35,19 +35,33 @@ impl<'a> Held<'a> {
             *readers[*home].get_mut() += 1;
         }
         let summaries = modules.iter().map(|_| Mutex::new(None)).collect();
-        Held { modules, build, loaders, readers, summaries, finished: Mutex::default() }
+        Held {
+            modules,
+            build,
+            loaders,
+            readers,
+            summaries,
+            finished: Mutex::default(),
+        }
     }
 
     pub fn keep(&self, module: usize, found: Exported) {
-        *self.summaries[module].lock().expect("no thread panics while it holds a summary") = Some(Arc::new(found));
+        *self.summaries[module]
+            .lock()
+            .expect("no thread panics while it holds a summary") = Some(Arc::new(found));
     }
 
     pub fn summary(&self, module: usize) -> Option<Arc<Exported>> {
-        self.summaries[module].lock().expect("no thread panics while it holds a summary").clone()
+        self.summaries[module]
+            .lock()
+            .expect("no thread panics while it holds a summary")
+            .clone()
     }
 
     fn kept(&self) -> usize {
-        (0..self.summaries.len()).filter(|module| self.summary(*module).is_some()).count()
+        (0..self.summaries.len())
+            .filter(|module| self.summary(*module).is_some())
+            .count()
     }
 
     pub fn done(&self, store: &Store, module: usize) -> bool {
@@ -59,7 +73,10 @@ impl<'a> Held<'a> {
         }
         for home in &self.build.needs[module] {
             if last(&self.readers[*home]) {
-                let summary = self.summaries[*home].lock().expect("no thread panics while it holds a summary").take();
+                let summary = self.summaries[*home]
+                    .lock()
+                    .expect("no thread panics while it holds a summary")
+                    .take();
                 dropped |= summary.is_some();
             }
         }
@@ -69,11 +86,18 @@ impl<'a> Held<'a> {
     pub fn record(&self, store: &Store, module: usize) {
         let output = &self.modules[module].output;
         let now = json!({ "output": output, "classes": store.decoded(), "summaries": self.kept() });
-        self.finished.lock().expect("no thread panics while it holds the list").push(now);
+        self.finished
+            .lock()
+            .expect("no thread panics while it holds the list")
+            .push(now);
     }
 
     pub fn stats(&self, store: &Store) -> Value {
-        let finished = self.finished.lock().expect("no thread panics while it holds the list").clone();
+        let finished = self
+            .finished
+            .lock()
+            .expect("no thread panics while it holds the list")
+            .clone();
         json!({ "modules": finished, "decodedAgain": store.decoded_again() })
     }
 }

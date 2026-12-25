@@ -30,11 +30,7 @@ fn analyze(name: &str, source: &str) -> BTreeSet<Row> {
         .as_array()
         .expect("findings")
         .iter()
-        .filter(|finding| {
-            finding["rule"]
-                .as_str()
-                .is_some_and(|rule| rule.starts_with("UG_"))
-        })
+        .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.starts_with("UG_")))
         .map(|finding| {
             (
                 finding["rule"].as_str().expect("rule").to_string(),

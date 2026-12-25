@@ -6,7 +6,13 @@ use super::{command_option, expand_script, is_script, packages, stripped};
 use serde_json::json;
 
 pub fn npm(words: &[Arg], context: &Context) -> Option<Inputs> {
-    let parsed = parse_args(&values(words), &Options { double_dash: true, ..Options::default() })?;
+    let parsed = parse_args(
+        &values(words),
+        &Options {
+            double_dash: true,
+            ..Options::default()
+        },
+    )?;
     let positionals = parsed.get("_").flat();
     let command = positionals.first().cloned().unwrap_or(super::Js::Undefined);
     let script = positionals.get(1).cloned().unwrap_or(super::Js::Undefined);
@@ -25,16 +31,35 @@ pub fn child_args(parsed: &super::Js, words: &[Arg], context: &Context) -> Optio
     if !matches!(parsed.get("--"), super::Js::List(items) if !items.is_empty()) {
         return Some(Vec::new());
     }
-    from_args(&args_after(words, "--"), context, Overrides { known_bins_only: Some(true), ..Overrides::default() })
+    from_args(
+        &args_after(words, "--"),
+        context,
+        Overrides {
+            known_bins_only: Some(true),
+            ..Overrides::default()
+        },
+    )
 }
 
 pub fn npx(words: &[Arg], context: &Context) -> Option<Inputs> {
-    let aliases: &[(&str, &[&str])] =
-        &[("yes", &["y"]), ("no", &["no-install"]), ("package", &["p"]), ("call", &["c"])];
-    let options = Options { boolean: &["yes", "no", "quiet"], alias: aliases, ..Options::default() };
+    let aliases: &[(&str, &[&str])] = &[
+        ("yes", &["y"]),
+        ("no", &["no-install"]),
+        ("package", &["p"]),
+        ("call", &["c"]),
+    ];
+    let options = Options {
+        boolean: &["yes", "no", "quiet"],
+        alias: aliases,
+        ..Options::default()
+    };
     let parsed = parse_args(&values(words), &options)?;
     let package = parsed.get("_").flat().first().cloned().unwrap_or(super::Js::Undefined);
-    let specifier = if package.truthy() { stripped(&package)? } else { String::new() };
+    let specifier = if package.truthy() {
+        stripped(&package)?
+    } else {
+        String::new()
+    };
     let packages = packages(&parsed)?;
     let command = command_option(&parsed.get("call"), context)?;
     let is_binary = !specifier.is_empty() && !package.text()?.contains('@') && !is_internal(&specifier);

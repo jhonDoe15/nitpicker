@@ -58,11 +58,19 @@ impl Tables {
     fn of(view: &View, name: &str) -> Option<Tables> {
         let model = model_of(view.file);
         let Some(found) = model.dependency(name) else {
-            return Some(Tables { all: true, classes: true, letters: true });
+            return Some(Tables {
+                all: true,
+                classes: true,
+                letters: true,
+            });
         };
         let has = |feature: &str| found.features.iter().any(|given| given == feature);
         let all = found.default_features || has("unicode") || has("default");
-        (!found.elsewhere).then(|| Tables { all, classes: has("unicode-perl"), letters: has("unicode-case") })
+        (!found.elsewhere).then(|| Tables {
+            all,
+            classes: has("unicode-perl"),
+            letters: has("unicode-case"),
+        })
     }
 
     fn hold(self, text: &str, options: &[(String, bool)]) -> bool {
@@ -76,7 +84,8 @@ impl Tables {
         let property = escaped.iter().any(|letter| matches!(letter, 'p' | 'P'));
         let class = escaped.iter().any(|letter| "wWdDsSbB".contains(*letter));
         let flagged = |group: &str| group.split([':', ')']).next().is_some_and(|flags| flags.contains('i'));
-        let either_case = text.split("(?").skip(1).any(flagged) || options.iter().any(|(name, _)| name == "case_insensitive");
+        let either_case =
+            text.split("(?").skip(1).any(flagged) || options.iter().any(|(name, _)| name == "case_insensitive");
         self.all || !(property || class && !self.classes || either_case && !self.letters)
     }
 }
@@ -92,7 +101,10 @@ impl Pattern {
             root = receiver(view, made)?;
         }
         while let Some(inner) = receiver(view, root) {
-            let on = arguments(view, root).first().map(|given| view.text(*given)).filter(|_| root != made)?;
+            let on = arguments(view, root)
+                .first()
+                .map(|given| view.text(*given))
+                .filter(|_| root != made)?;
             options.push((callee(view, root)?.to_string(), on.parse().ok()?));
             root = inner;
         }
@@ -113,7 +125,12 @@ impl Pattern {
             _ if SET_BYTES.contains(&path) => (Engine::Bytes, listed(view, &reader, given)),
             _ => return None,
         };
-        Some(Pattern { engine, tables, texts: texts?, options })
+        Some(Pattern {
+            engine,
+            tables,
+            texts: texts?,
+            options,
+        })
     }
 
     pub fn compiles(&self, constants: &Constants) -> bool {
@@ -130,14 +147,25 @@ impl Pattern {
 
 /// The patterns of a list written out where the set is made.
 fn listed(view: &View, reader: &Reader, given: u32) -> Option<Vec<Text>> {
-    let inner = if view.kind(given) == "reference_expression" { *view.children(given).last()? } else { given };
+    let inner = if view.kind(given) == "reference_expression" {
+        *view.children(given).last()?
+    } else {
+        given
+    };
     let list = match view.kind(inner) {
         "array_expression" => inner,
         "macro_invocation" if view.text(view.field(inner, "macro")?) == "vec" => {
-            view.children(inner).iter().copied().find(|part| view.kind(*part) == "token_tree")?
+            view.children(inner)
+                .iter()
+                .copied()
+                .find(|part| view.kind(*part) == "token_tree")?
         }
         _ => return None,
     };
     let repeats = view.marks(list).contains("repeat") || view.marks(list).contains(';');
-    view.children(list).iter().map(|part| reader.read(*part)).collect::<Option<_>>().filter(|_| !repeats)
+    view.children(list)
+        .iter()
+        .map(|part| reader.read(*part))
+        .collect::<Option<_>>()
+        .filter(|_| !repeats)
 }

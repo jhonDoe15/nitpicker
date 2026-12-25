@@ -8,8 +8,22 @@ use std::collections::{HashMap, HashSet};
 
 const ASSERTION_ROOTS: &[&str] = &["expect", "assert", "should"];
 const NOT_ASSERTIONS: &[&str] = &[
-    "any", "anything", "objectContaining", "arrayContaining", "stringContaining", "stringMatching", "closeTo", "extend",
-    "addSnapshotSerializer", "addEqualityTesters", "getState", "setState", "assertions", "hasAssertions", "use", "should",
+    "any",
+    "anything",
+    "objectContaining",
+    "arrayContaining",
+    "stringContaining",
+    "stringMatching",
+    "closeTo",
+    "extend",
+    "addSnapshotSerializer",
+    "addEqualityTesters",
+    "getState",
+    "setState",
+    "assertions",
+    "hasAssertions",
+    "use",
+    "should",
 ];
 const CHAINED_ASSERTION_PROPERTIES: &[&str] = &["assert", "should", "expect"];
 
@@ -41,7 +55,11 @@ pub fn name(node: Option<Node>) -> Option<String> {
 
 fn imported_name(specifier: Node) -> Option<String> {
     let imported = specifier.node("imported")?;
-    if imported.is("Identifier") { name(Some(imported)) } else { imported.text("value").map(|value| value.into_owned()) }
+    if imported.is("Identifier") {
+        name(Some(imported))
+    } else {
+        imported.text("value").map(|value| value.into_owned())
+    }
 }
 
 fn add_import(statement: Node, bindings: &mut ModuleBindings) {
@@ -49,7 +67,9 @@ fn add_import(statement: Node, bindings: &mut ModuleBindings) {
         return;
     }
     for specifier in statement.nodes("specifiers") {
-        let Some(local) = name(specifier.node("local")) else { continue };
+        let Some(local) = name(specifier.node("local")) else {
+            continue;
+        };
         if specifier.is("ImportSpecifier") {
             if let Some(imported) = imported_name(specifier) {
                 bindings.named.insert(local, imported);
@@ -61,10 +81,13 @@ fn add_import(statement: Node, bindings: &mut ModuleBindings) {
 }
 
 fn is_require_of(init: Option<Node>, modules: &[&str]) -> bool {
-    let Some(init) = init.filter(|init| init.is("CallExpression")) else { return false };
+    let Some(init) = init.filter(|init| init.is("CallExpression")) else {
+        return false;
+    };
     let callee = init.node("callee").filter(|callee| callee.is("Identifier"));
     let source = string_value(init.list("arguments").first().copied().flatten());
-    callee.is_some_and(|callee| callee.name().as_deref() == Some("require")) && source.is_some_and(|source| modules.contains(&source.as_str()))
+    callee.is_some_and(|callee| callee.name().as_deref() == Some("require"))
+        && source.is_some_and(|source| modules.contains(&source.as_str()))
 }
 
 fn add_require(pattern: Node, bindings: &mut ModuleBindings) {
@@ -74,7 +97,11 @@ fn add_require(pattern: Node, bindings: &mut ModuleBindings) {
     if !pattern.is("ObjectPattern") {
         return;
     }
-    for property in pattern.nodes("properties").into_iter().filter(|property| property.is("Property")) {
+    for property in pattern
+        .nodes("properties")
+        .into_iter()
+        .filter(|property| property.is("Property"))
+    {
         let key = property.node("key").filter(|key| key.is("Identifier"));
         let value = property.node("value").filter(|value| value.is("Identifier"));
         if let (Some(key), Some(value)) = (name(key), name(value)) {
@@ -112,7 +139,8 @@ pub fn imported_callee_name(callee: Node, bindings: &ModuleBindings) -> Option<S
     }
     let object = callee.node("object").filter(|object| object.is("Identifier"))?;
     let property = callee.node("property").filter(|property| property.is("Identifier"))?;
-    let namespaced = callee.is("MemberExpression") && !callee.flag("computed") && bindings.namespaces.contains(&name(Some(object))?);
+    let namespaced =
+        callee.is("MemberExpression") && !callee.flag("computed") && bindings.namespaces.contains(&name(Some(object))?);
     if namespaced { name(Some(property)) } else { None }
 }
 
@@ -125,10 +153,18 @@ pub fn property_name(node: Option<Node>) -> Option<String> {
     let node = node.filter(|node| node.is("MemberExpression"))?;
     let property = node.node("property")?;
     if !node.flag("computed") {
-        return if property.is("Identifier") { name(Some(property)) } else { None };
+        return if property.is("Identifier") {
+            name(Some(property))
+        } else {
+            None
+        };
     }
     let text = property.is("Literal") && matches!(property.get("value"), Value::Text(..));
-    if text { property.text("value").map(|value| value.into_owned()) } else { None }
+    if text {
+        property.text("value").map(|value| value.into_owned())
+    } else {
+        None
+    }
 }
 
 fn callee_links(callee: Node) -> Vec<Node> {
@@ -158,7 +194,11 @@ fn direct_members(links: &[Node]) -> Vec<Option<String>> {
 
 fn is_assert_root(name: &str, bindings: &FileBindings) -> bool {
     ASSERTION_ROOTS.contains(&name)
-        || bindings.expects.named.get(name).is_some_and(|imported| ASSERTION_ROOTS.contains(&imported.as_str()))
+        || bindings
+            .expects
+            .named
+            .get(name)
+            .is_some_and(|imported| ASSERTION_ROOTS.contains(&imported.as_str()))
         || bindings.assertion_names.contains(name)
         || bindings.asserts.named.contains_key(name)
         || bindings.asserts.namespaces.contains(name)
@@ -169,23 +209,35 @@ pub fn is_assertion(node: Node, bindings: &FileBindings) -> bool {
     if !node.is("CallExpression") {
         return false;
     }
-    let Some(callee) = node.node("callee") else { return false };
+    let Some(callee) = node.node("callee") else {
+        return false;
+    };
     let links = callee_links(callee);
-    let Some(root) = links.last().copied().filter(|root| root.is("Identifier")) else { return false };
+    let Some(root) = links.last().copied().filter(|root| root.is("Identifier")) else {
+        return false;
+    };
     let root_name = name(Some(root)).unwrap_or_default();
     if root_name == "console" {
         return false;
     }
     if is_assert_root(&root_name, bindings) {
-        return !direct_members(&links).iter().any(|member| in_set(NOT_ASSERTIONS, member.as_deref()));
+        return !direct_members(&links)
+            .iter()
+            .any(|member| in_set(NOT_ASSERTIONS, member.as_deref()));
     }
-    links.iter().any(|link| in_set(CHAINED_ASSERTION_PROPERTIES, property_name(Some(*link)).as_deref()))
+    links
+        .iter()
+        .any(|link| in_set(CHAINED_ASSERTION_PROPERTIES, property_name(Some(*link)).as_deref()))
 }
 
 /// `countsAsAssertion`: an assertion that is not the callee chain of another one.
 pub fn counts_as_assertion(node: Node, bindings: &FileBindings) -> bool {
     is_assertion(node, bindings)
-        && !node.node("callee").is_some_and(|callee| callee_links(callee).iter().any(|link| link.is("CallExpression") && is_assertion(*link, bindings)))
+        && !node.node("callee").is_some_and(|callee| {
+            callee_links(callee)
+                .iter()
+                .any(|link| link.is("CallExpression") && is_assertion(*link, bindings))
+        })
 }
 
 /// `nodesIn`: the root and every node under it that `enter` lets in, breadth first.
@@ -206,13 +258,29 @@ pub fn all_nodes(root: Option<Node>) -> Vec<Node> {
 
 /// `variable.references` without the initializing write, as identifiers.
 pub fn uses<'s>(scopes: &Scopes<'_, 's>, symbol: oxc_semantic::SymbolId) -> Vec<Node<'s>> {
-    let names: Vec<Node> = scopes.defs(symbol).iter().map(|definition: &Def| definition.name).collect();
-    scopes.references(symbol).into_iter().filter(|reference| !(reference.write && !reference.read && names.contains(&reference.identifier))).map(|reference| reference.identifier).collect()
+    let names: Vec<Node> = scopes
+        .defs(symbol)
+        .iter()
+        .map(|definition: &Def| definition.name)
+        .collect();
+    scopes
+        .references(symbol)
+        .into_iter()
+        .filter(|reference| !(reference.write && !reference.read && names.contains(&reference.identifier)))
+        .map(|reference| reference.identifier)
+        .collect()
 }
 
 /// `findVariable` then its uses.
 pub fn uses_of<'s>(scopes: &Scopes<'_, 's>, identifier: Option<Node<'s>>) -> Vec<Node<'s>> {
-    let Some(identifier) = identifier.filter(|identifier| identifier.is("Identifier")) else { return Vec::new() };
-    let Some(name) = identifier.name() else { return Vec::new() };
-    scopes.variable_by_name(&name, identifier.start()).map(|symbol| uses(scopes, symbol)).unwrap_or_default()
+    let Some(identifier) = identifier.filter(|identifier| identifier.is("Identifier")) else {
+        return Vec::new();
+    };
+    let Some(name) = identifier.name() else {
+        return Vec::new();
+    };
+    scopes
+        .variable_by_name(&name, identifier.start())
+        .map(|symbol| uses(scopes, symbol))
+        .unwrap_or_default()
 }

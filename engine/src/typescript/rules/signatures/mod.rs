@@ -5,10 +5,10 @@ mod mutations;
 pub mod no_parameter_mutation;
 mod owners;
 
-pub use crate::typescript::rules::support::nodes::{is_function, name_of};
 use super::support::scope::Scopes;
 use super::support::view::Node;
 use super::typed::types::Types;
+pub use crate::typescript::rules::support::nodes::{is_function, name_of};
 use regex::Regex;
 use std::cell::RefCell;
 use std::sync::LazyLock;
@@ -38,7 +38,9 @@ pub fn callee_name(call: Node) -> Option<String> {
     if callee.is("Identifier") {
         return name_of(Some(callee));
     }
-    (callee.is("MemberExpression") && !callee.flag("computed")).then(|| name_of(callee.node("property"))).flatten()
+    (callee.is("MemberExpression") && !callee.flag("computed"))
+        .then(|| name_of(callee.node("property")))
+        .flatten()
 }
 
 /// `staticMemberName`: `method` of `Object.method(…)` for a call on the named object.
@@ -46,6 +48,11 @@ pub fn static_member_name(call: Node, object: &str) -> Option<String> {
     let callee = call.node("callee")?;
     let owner = callee.node("object")?;
     let property = callee.node("property")?;
-    let plain = callee.is("MemberExpression") && !callee.flag("computed") && owner.is("Identifier") && property.is("Identifier");
-    (plain && owner.name().as_deref() == Some(object)).then(|| name_of(Some(property))).flatten()
+    let plain = callee.is("MemberExpression")
+        && !callee.flag("computed")
+        && owner.is("Identifier")
+        && property.is("Identifier");
+    (plain && owner.name().as_deref() == Some(object))
+        .then(|| name_of(Some(property)))
+        .flatten()
 }

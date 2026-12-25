@@ -47,7 +47,9 @@ impl<'f> Model<'f> {
         let mut pending = vec![self.file.tree.root_node()];
         while let Some(node) = pending.pop() {
             let holds_items = matches!(node.kind(), "source_file" | "declaration_list");
-            if crate::rust::is_test(&crate::rust::attributes(self.file, node)) || holds_items && inner_test(self.file, node) {
+            if crate::rust::is_test(&crate::rust::attributes(self.file, node))
+                || holds_items && inner_test(self.file, node)
+            {
                 continue;
             }
             match node.kind() {
@@ -69,17 +71,37 @@ impl<'f> Model<'f> {
             .iter()
             .any(|child| child.kind() == "visibility_modifier" && PUBLIC.contains(&self.file.text_of(*child)));
         for used in scope::used(self.file.text_of(declaration)) {
-            let Some(Reached { to, whole, module }) = self.module_file(declaration, &used.path, true) else { continue };
-            let name = if used.glob && whole { GLOB.to_string() } else { used.path.last().cloned().unwrap_or_default() };
-            found.insert(Import { to, name, reexport, module });
+            let Some(Reached { to, whole, module }) = self.module_file(declaration, &used.path, true) else {
+                continue;
+            };
+            let name = if used.glob && whole {
+                GLOB.to_string()
+            } else {
+                used.path.last().cloned().unwrap_or_default()
+            };
+            found.insert(Import {
+                to,
+                name,
+                reexport,
+                module,
+            });
         }
     }
 
     fn written_path(&self, node: Node<'f>, found: &mut BTreeSet<Import>) {
-        let Some(path) = segments(self.file.text_of(node)) else { return };
-        let Some(Reached { to, module, .. }) = self.module_file(node, &path, false) else { return };
+        let Some(path) = segments(self.file.text_of(node)) else {
+            return;
+        };
+        let Some(Reached { to, module, .. }) = self.module_file(node, &path, false) else {
+            return;
+        };
         let name = path.last().cloned().unwrap_or_default();
-        found.insert(Import { to, name, reexport: false, module });
+        found.insert(Import {
+            to,
+            name,
+            reexport: false,
+            module,
+        });
     }
 
     /// The file of the deepest module a path walks through, when the module tree places all of it.
@@ -103,7 +125,10 @@ impl<'f> Model<'f> {
             whole = false;
             let holds = tree.module(&module).is_some_and(|outer| {
                 let scope = &outer.scope;
-                scope.items.contains(segment) || scope.imports.contains_key(segment) || !scope.globs.is_empty() || scope.open
+                scope.items.contains(segment)
+                    || scope.imports.contains_key(segment)
+                    || !scope.globs.is_empty()
+                    || scope.open
             });
             if !holds {
                 return None;
@@ -113,19 +138,37 @@ impl<'f> Model<'f> {
         }
         let to = tree.module(&module)?.file.clone();
         let own = self.home.as_ref().is_some_and(|(own, _)| own.same(&home));
-        let module = own.then(|| if module.is_empty() { self.handed_on(&home, &beyond) } else { module });
+        let module = own.then(|| {
+            if module.is_empty() {
+                self.handed_on(&home, &beyond)
+            } else {
+                module
+            }
+        });
         Some(Reached { to, whole, module })
     }
 
     /// The module that a path past the crate root means, through the names the root hands on with `use`; the root
     /// itself for its own items.
     fn handed_on(&self, home: &Home, path: &[String]) -> Vec<String> {
-        let Some((name, rest)) = path.split_first() else { return Vec::new() };
+        let Some((name, rest)) = path.split_first() else {
+            return Vec::new();
+        };
         let root = Position::Module(home.clone(), Vec::new());
-        let Lookup::Found(base) = self.in_scope(&root, name, 0) else { return Vec::new() };
-        let Lookup::Found(place) = self.walk(base, rest, 0) else { return Vec::new() };
-        let Some(tree) = home.package.crates.get(home.root) else { return Vec::new() };
-        let mut module = if place.home.is_some_and(|reached| reached.same(home)) { place.path } else { Vec::new() };
+        let Lookup::Found(base) = self.in_scope(&root, name, 0) else {
+            return Vec::new();
+        };
+        let Lookup::Found(place) = self.walk(base, rest, 0) else {
+            return Vec::new();
+        };
+        let Some(tree) = home.package.crates.get(home.root) else {
+            return Vec::new();
+        };
+        let mut module = if place.home.is_some_and(|reached| reached.same(home)) {
+            place.path
+        } else {
+            Vec::new()
+        };
         while !module.is_empty() && tree.module(&module).is_none() {
             module.pop();
         }
@@ -134,7 +177,13 @@ impl<'f> Model<'f> {
 
     /// Where the first segments of a path lead, as written: a crate of the workspace, a module path in it, and the
     /// segments still to walk.
-    fn start(&self, here: &Position<'f>, path: &[String], in_use: bool, depth: usize) -> Option<(Home, Vec<String>, Vec<String>)> {
+    fn start(
+        &self,
+        here: &Position<'f>,
+        path: &[String],
+        in_use: bool,
+        depth: usize,
+    ) -> Option<(Home, Vec<String>, Vec<String>)> {
         let first = path.first()?.as_str();
         let at = |count: usize, found: Lookup| match found {
             Lookup::Found(place) => Some((place.home?, place.path, path[count..].to_vec())),
@@ -142,7 +191,10 @@ impl<'f> Model<'f> {
         };
         if matches!(first, CRATE | SELF | SUPER) {
             let count = 1 + path[1..].iter().take_while(|segment| *segment == SUPER).count();
-            return at(count, self.path_from(here, &path[..count], 0, in_use.then_some(GLOB_IMPORT)));
+            return at(
+                count,
+                self.path_from(here, &path[..count], 0, in_use.then_some(GLOB_IMPORT)),
+            );
         }
         if first == EXTERN {
             return at(2.min(path.len()), Lookup::Found(self.external(here, path.get(1)?)));
@@ -154,9 +206,15 @@ impl<'f> Model<'f> {
                 let (home, module) = self.module_path(&inner)?;
                 return Some((home, module, path.to_vec()));
             }
-            if let Some(imported) = known.imports.get(first).filter(|imported| imported.as_slice() != [first]) {
+            if let Some(imported) = known
+                .imports
+                .get(first)
+                .filter(|imported| imported.as_slice() != [first])
+            {
                 let longer: Vec<String> = imported.iter().chain(&path[1..]).cloned().collect();
-                return (depth < DEPTH).then(|| self.start(&inner, &longer, true, depth + 1)).flatten();
+                return (depth < DEPTH)
+                    .then(|| self.start(&inner, &longer, true, depth + 1))
+                    .flatten();
             }
             position = self.outer(&inner);
         }

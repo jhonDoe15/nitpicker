@@ -32,8 +32,22 @@ pub type Env<'p> = Vec<(&'p str, Bound)>;
 
 /// Attributes that the code writes, as against those PMD works out from where the node sits.
 pub(crate) const WRITTEN: &[&str] = &[
-    "Name", "MethodName", "SimpleName", "Operator", "Image", "Kind", "ImportedName", "ImportOnDemand", "Label", "prefix", "Diamond",
-    "Varargs", "ArrayDepth", "True", "LowerBound", "Default",
+    "Name",
+    "MethodName",
+    "SimpleName",
+    "Operator",
+    "Image",
+    "Kind",
+    "ImportedName",
+    "ImportOnDemand",
+    "Label",
+    "prefix",
+    "Diamond",
+    "Varargs",
+    "ArrayDepth",
+    "True",
+    "LowerBound",
+    "Default",
 ];
 
 /// Kinds a dotted name can take depending on what the type resolver knows of it; they match by their text.
@@ -48,8 +62,16 @@ pub fn meta_name(text: &str) -> Option<Meta> {
         None => (text.strip_prefix('$')?, false),
     };
     let valid = rest.starts_with(|first: char| first.is_ascii_uppercase() || first == '_')
-        && rest.chars().all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_');
-    valid.then(|| if many { Meta::Many(rest.to_string()) } else { Meta::One(rest.to_string()) })
+        && rest
+            .chars()
+            .all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_');
+    valid.then(|| {
+        if many {
+            Meta::Many(rest.to_string())
+        } else {
+            Meta::One(rest.to_string())
+        }
+    })
 }
 
 /// Text with whitespace dropped, except one space between two letters, digits or names.
@@ -72,7 +94,11 @@ pub fn evened(text: &str) -> String {
 }
 
 fn stored<'v>(tree: &'v PmdTree, id: u32, key: &str) -> Option<&'v Value> {
-    tree.nodes[id as usize].attributes.iter().find(|(known, _)| *known == key).map(|(_, value)| value)
+    tree.nodes[id as usize]
+        .attributes
+        .iter()
+        .find(|(known, _)| *known == key)
+        .map(|(_, value)| value)
 }
 
 fn written<'v>(tree: &'v PmdTree<'_>, id: u32) -> impl Iterator<Item = (&'static str, &'v Value)> + 'v {
@@ -107,14 +133,29 @@ fn own(tree: &PmdTree, text: &str, id: u32) -> Pat {
         _ => None,
     };
     let attrs: Vec<(&'static str, Value)> = written(tree, id).map(|(key, value)| (key, value.clone())).collect();
-    let texts_meta = attrs.iter().any(|(_, value)| matches!(value, Value::Text(text) if meta_name(text).is_some()));
+    let texts_meta = attrs
+        .iter()
+        .any(|(_, value)| matches!(value, Value::Text(text) if meta_name(text).is_some()));
     let plain = meta.is_none() && !texts_meta && kids.iter().all(|kid| kid.plain);
-    let attrs = if node.name == "ModifierList" { stored_list(tree, id) } else { attrs };
-    Pat { name: node.name, attrs, text: evened(source(text, tree, id)), meta, plain, kids }
+    let attrs = if node.name == "ModifierList" {
+        stored_list(tree, id)
+    } else {
+        attrs
+    };
+    Pat {
+        name: node.name,
+        attrs,
+        text: evened(source(text, tree, id)),
+        meta,
+        plain,
+        kids,
+    }
 }
 
 fn stored_list(tree: &PmdTree, id: u32) -> Vec<(&'static str, Value)> {
-    stored(tree, id, "ExplicitModifiers").map(|value| vec![("ExplicitModifiers", value.clone())]).unwrap_or_default()
+    stored(tree, id, "ExplicitModifiers")
+        .map(|value| vec![("ExplicitModifiers", value.clone())])
+        .unwrap_or_default()
 }
 
 /// Reads a snippet into a pattern, or says why it cannot be one: it must be one whole node.
@@ -123,13 +164,31 @@ pub fn compile(snippet: &str) -> Result<Pat, String> {
     let java = crate::java::Java;
     let tree = crate::engine::runner::parse_text(&text, &java).ok_or("the pattern does not parse")?;
     let names = crate::java::grammar::names::escaped(&text, &tree);
-    let file = crate::engine::source::SourceFile { path: "Pattern.java".into(), text: text.clone(), tree, names, lone_returns: Vec::new(), above: Default::default(), patterns: Default::default() };
+    let file = crate::engine::source::SourceFile {
+        path: "Pattern.java".into(),
+        text: text.clone(),
+        tree,
+        names,
+        lone_returns: Vec::new(),
+        above: Default::default(),
+        patterns: Default::default(),
+    };
     let index = crate::java::types::index::TypeIndex::default();
     let scope = crate::java::types::scope::FileScope::of(&file);
     let resolver = crate::java::types::scope::Resolver::new(&index, &file, &scope);
     let built = PmdTree::build(&file, file.tree.root_node(), &resolver);
-    let trivia = |from: usize, to: usize| text.get(from.min(to)..to.max(from)).is_some_and(|between| between.chars().all(|letter| letter.is_whitespace() || "();".contains(letter)));
-    let fits = |node: &crate::java::pmd::tree::PNode| trivia(node.start, start) && trivia(end, node.end) && !matches!(node.name, "CompilationUnit" | "ModifierList" | "LocalClassStatement");
+    let trivia = |from: usize, to: usize| {
+        text.get(from.min(to)..to.max(from)).is_some_and(|between| {
+            between
+                .chars()
+                .all(|letter| letter.is_whitespace() || "();".contains(letter))
+        })
+    };
+    let fits = |node: &crate::java::pmd::tree::PNode| {
+        trivia(node.start, start)
+            && trivia(end, node.end)
+            && !matches!(node.name, "CompilationUnit" | "ModifierList" | "LocalClassStatement")
+    };
     let Some(root) = built.nodes.iter().position(fits) else {
         return Err("it is more than one Java node; write one expression, statement, member or declaration".into());
     };
@@ -172,9 +231,20 @@ impl<'p> Compare<'_, '_> {
         if let Some((_, earlier)) = env.iter().find(|(seen, _)| *seen == name) {
             return match (&earlier.text, &taken.text) {
                 (Some(left), Some(right)) => left == right,
-                (None, None) => earlier.nodes.len() == taken.nodes.len() && earlier.nodes.iter().zip(&taken.nodes).all(|(left, right)| self.same(*left, *right)),
+                (None, None) => {
+                    earlier.nodes.len() == taken.nodes.len()
+                        && earlier
+                            .nodes
+                            .iter()
+                            .zip(&taken.nodes)
+                            .all(|(left, right)| self.same(*left, *right))
+                }
                 (Some(name), None) | (None, Some(name)) => {
-                    let nodes = if earlier.text.is_none() { &earlier.nodes } else { &taken.nodes };
+                    let nodes = if earlier.text.is_none() {
+                        &earlier.nodes
+                    } else {
+                        &taken.nodes
+                    };
                     matches!(nodes.as_slice(), [only] if evened(source(self.text, self.tree, *only)) == evened(name))
                 }
             };
@@ -185,7 +255,14 @@ impl<'p> Compare<'_, '_> {
 
     pub fn node(&self, pattern: &'p Pat, id: u32, env: &mut Env<'p>) -> bool {
         if let Some(Meta::One(name) | Meta::Many(name)) = &pattern.meta {
-            return self.bind(name, Bound { nodes: vec![id], text: None }, env);
+            return self.bind(
+                name,
+                Bound {
+                    nodes: vec![id],
+                    text: None,
+                },
+                env,
+            );
         }
         let node = &self.tree.nodes[id as usize];
         if pattern.plain && NAMES.contains(&pattern.name) && NAMES.contains(&node.name) {
@@ -201,7 +278,14 @@ impl<'p> Compare<'_, '_> {
             let found = stored(self.tree, id, key);
             let fits = match (value, found) {
                 (Value::Text(text), Some(Value::Text(name))) => match meta_name(text) {
-                    Some(_) => self.bind(text.trim_start_matches('$'), Bound { nodes: vec![id], text: Some(name.clone()) }, env),
+                    Some(_) => self.bind(
+                        text.trim_start_matches('$'),
+                        Bound {
+                            nodes: vec![id],
+                            text: Some(name.clone()),
+                        },
+                        env,
+                    ),
                     None => text == name,
                 },
                 (value, Some(found)) => value == found,
@@ -211,10 +295,15 @@ impl<'p> Compare<'_, '_> {
                 return false;
             }
         }
-        let kids: Vec<u32> = node.children.iter().copied().filter(|kid| {
-            let name = self.tree.nodes[*kid as usize].name;
-            !UNWRITTEN.contains(&name) || pattern.kids.iter().any(|written| written.name == name)
-        }).collect();
+        let kids: Vec<u32> = node
+            .children
+            .iter()
+            .copied()
+            .filter(|kid| {
+                let name = self.tree.nodes[*kid as usize].name;
+                !UNWRITTEN.contains(&name) || pattern.kids.iter().any(|written| written.name == name)
+            })
+            .collect();
         self.list(&pattern.kids, &kids, env)
     }
 
@@ -230,33 +319,57 @@ impl<'p> Compare<'_, '_> {
             return false;
         }
         let annotations = &self.tree.nodes[id as usize].children;
-        pattern.kids.iter().all(|written| annotations.iter().any(|kid| {
-            let mark = env.len();
-            let fits = self.node(written, *kid, env);
-            if !fits {
-                env.truncate(mark);
-            }
-            fits
-        }))
+        pattern.kids.iter().all(|written| {
+            annotations.iter().any(|kid| {
+                let mark = env.len();
+                let fits = self.node(written, *kid, env);
+                if !fits {
+                    env.truncate(mark);
+                }
+                fits
+            })
+        })
     }
 
     fn list(&self, written: &'p [Pat], found: &[u32], env: &mut Env<'p>) -> bool {
-        let Some((first, rest)) = written.split_first() else { return found.is_empty() };
+        let Some((first, rest)) = written.split_first() else {
+            return found.is_empty();
+        };
         if let Some(Meta::Many(name)) = &first.meta {
             if rest.is_empty() {
-                return self.bind(name, Bound { nodes: found.to_vec(), text: None }, env);
+                return self.bind(
+                    name,
+                    Bound {
+                        nodes: found.to_vec(),
+                        text: None,
+                    },
+                    env,
+                );
             }
-            let fixed = rest.iter().filter(|item| !matches!(item.meta, Some(Meta::Many(_)))).count();
+            let fixed = rest
+                .iter()
+                .filter(|item| !matches!(item.meta, Some(Meta::Many(_))))
+                .count();
             for split in 0..=found.len().saturating_sub(fixed) {
                 let mark = env.len();
-                if self.bind(name, Bound { nodes: found[..split].to_vec(), text: None }, env) && self.list(rest, &found[split..], env) {
+                if self.bind(
+                    name,
+                    Bound {
+                        nodes: found[..split].to_vec(),
+                        text: None,
+                    },
+                    env,
+                ) && self.list(rest, &found[split..], env)
+                {
                     return true;
                 }
                 env.truncate(mark);
             }
             return false;
         }
-        let Some((head, tail)) = found.split_first() else { return false };
+        let Some((head, tail)) = found.split_first() else {
+            return false;
+        };
         let mark = env.len();
         if self.node(first, *head, env) && self.list(rest, tail, env) {
             return true;
@@ -274,6 +387,10 @@ impl<'p> Compare<'_, '_> {
         one.name == other.name
             && written(self.tree, left).eq(written(self.tree, right))
             && one.children.len() == other.children.len()
-            && one.children.iter().zip(&other.children).all(|(one, other)| self.same(*one, *other))
+            && one
+                .children
+                .iter()
+                .zip(&other.children)
+                .all(|(one, other)| self.same(*one, *other))
     }
 }

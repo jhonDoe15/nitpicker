@@ -44,7 +44,11 @@ impl<'m> Deputy<'m> {
     pub(super) fn new(dir: &Path, manifest: &'m Manifest) -> Result<Deputy<'m>, Hand> {
         let names = installed::package_names(&manifest.json).map_err(|reason| vec![reason])?;
         let installed = installed::read(dir, &names).map_err(|reason| vec![reason])?;
-        Ok(Deputy { manifest, installed, referenced: BTreeSet::new() })
+        Ok(Deputy {
+            manifest,
+            installed,
+            referenced: BTreeSet::new(),
+        })
     }
 
     /// `addReferencedDependency`.
@@ -81,7 +85,12 @@ impl<'m> Deputy<'m> {
     /// `maybeAddReferencedBinary`: the packages that install `binary` are referenced; `false` when none does and it is
     /// no command knip expects on every machine.
     pub(super) fn has_binary(&mut self, binary: &str) -> bool {
-        match self.installed.binaries.get(binary).filter(|packages| !packages.is_empty()) {
+        match self
+            .installed
+            .binaries
+            .get(binary)
+            .filter(|packages| !packages.is_empty())
+        {
             Some(packages) => {
                 self.referenced.extend(packages.iter().cloned());
                 true
@@ -92,7 +101,13 @@ impl<'m> Deputy<'m> {
 
     /// `getHostDependenciesFor`: the listed packages that name `package` as a peer.
     fn hosts(&self, package: &str) -> Vec<&str> {
-        self.installed.hosts.get(package).into_iter().flatten().map(|host| host.name.as_str()).collect()
+        self.installed
+            .hosts
+            .get(package)
+            .into_iter()
+            .flatten()
+            .map(|host| host.name.as_str())
+            .collect()
     }
 
     /// `settleDependencyIssues`.
@@ -100,9 +115,17 @@ impl<'m> Deputy<'m> {
         let used = |name: &String| self.is_referenced(name, &mut HashSet::new());
         let production = |name: &String| self.manifest.has("dependencies", name);
         let mut found = Vec::new();
-        let unused = self.manifest.names("dependencies").into_iter().filter(|name| !used(name));
+        let unused = self
+            .manifest
+            .names("dependencies")
+            .into_iter()
+            .filter(|name| !used(name));
         found.extend(unused.map(|name| (Kind::Dependencies, name)));
-        let unused = self.manifest.names("devDependencies").into_iter().filter(|name| production(name) || !used(name));
+        let unused = self
+            .manifest
+            .names("devDependencies")
+            .into_iter()
+            .filter(|name| production(name) || !used(name));
         found.extend(unused.map(|name| (Kind::DevDependencies, name)));
         let peers = self.manifest.optional_peers().into_iter().filter(|name| {
             self.referenced.contains(name) && !production(name) && !self.manifest.has("devDependencies", name)
@@ -139,7 +162,9 @@ fn types_package(package: &str) -> Option<String> {
     if is_definitely_typed(package) {
         return None;
     }
-    let name = package.strip_prefix('@').map_or_else(|| package.to_string(), |scoped| scoped.replacen('/', "__", 1));
+    let name = package
+        .strip_prefix('@')
+        .map_or_else(|| package.to_string(), |scoped| scoped.replacen('/', "__", 1));
     Some(format!("@types/{name}"))
 }
 

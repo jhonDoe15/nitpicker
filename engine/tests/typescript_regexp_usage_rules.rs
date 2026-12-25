@@ -16,7 +16,14 @@ const RULES: [&str; 5] = [
     "regexp/no-useless-non-capturing-group",
 ];
 
-const FILES: [&str; 6] = ["flags.js", "groups.js", "handback.js", "jsdoc.js", "strings.js", "typed.ts"];
+const FILES: [&str; 6] = [
+    "flags.js",
+    "groups.js",
+    "handback.js",
+    "jsdoc.js",
+    "strings.js",
+    "typed.ts",
+];
 
 fn tests() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
@@ -27,11 +34,22 @@ fn file(row: &Row) -> &str {
 }
 
 fn left(rows: &[Row]) -> Vec<String> {
-    rows.iter().filter(|row| row[1].as_str().is_some_and(|rule| rule.starts_with('!') || rule == "_HandBack")).map(|row| file(row).to_string()).collect()
+    rows.iter()
+        .filter(|row| {
+            row[1]
+                .as_str()
+                .is_some_and(|rule| rule.starts_with('!') || rule == "_HandBack")
+        })
+        .map(|row| file(row).to_string())
+        .collect()
 }
 
 fn sorted(rows: &[Row], skip: &[String]) -> Vec<String> {
-    let mut kept: Vec<String> = rows.iter().filter(|row| !skip.iter().any(|name| name == file(row))).map(|row| serde_json::to_string(row).expect("text")).collect();
+    let mut kept: Vec<String> = rows
+        .iter()
+        .filter(|row| !skip.iter().any(|name| name == file(row)))
+        .map(|row| serde_json::to_string(row).expect("text"))
+        .collect();
     kept.sort();
     kept
 }
@@ -39,9 +57,16 @@ fn sorted(rows: &[Row], skip: &[String]) -> Vec<String> {
 fn engine_rows() -> Vec<Row> {
     let fixtures = tests().join("fixtures").join("typescript-regexp-usage");
     let list = std::env::temp_dir().join(format!("nitpicker-engine-regexp-usage-{}.tsv", std::process::id()));
-    let lines: Vec<String> = FILES.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
+    let lines: Vec<String> = FILES
+        .iter()
+        .map(|name| format!("{}\t{name}", fixtures.join(name).display()))
+        .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-lint", "--rules", &RULES.join(","), "--files"])
+        .arg(&list)
+        .output()
+        .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     lint_rows::rows(&output.stdout)

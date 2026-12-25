@@ -1,5 +1,5 @@
-use crate::engine::source::Up;
 use super::CODING;
+use crate::engine::source::Up;
 use crate::engine::source::children;
 use crate::java::checkstyle::report::Report;
 use tree_sitter::Node;
@@ -49,10 +49,7 @@ fn counted(node: Node) -> Option<Node> {
     {
         return None;
     }
-    let end = children(node)
-        .into_iter()
-        .last()
-        .filter(|last| last.kind() == ";")?;
+    let end = children(node).into_iter().last().filter(|last| last.kind() == ";")?;
     Some(end)
 }
 
@@ -76,11 +73,7 @@ fn visit(node: Node, last: &mut Option<usize>, report: &mut Report) {
     if let Some(end) = counted(node) {
         if *last == Some(line(node)) && !has_lambda(node) {
             let source = format!("{CODING}OneStatementPerLineCheck");
-            report.node(
-                end,
-                &source,
-                "Only one statement per line allowed.".to_string(),
-            );
+            report.node(end, &source, "Only one statement per line allowed.".to_string());
         }
         *last = Some(line(end));
     }

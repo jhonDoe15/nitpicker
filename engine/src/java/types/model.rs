@@ -56,9 +56,10 @@ impl Type {
     pub fn substitute(&self, map: &HashMap<String, Type>) -> Type {
         match self {
             Type::Variable(name) => map.get(name).cloned().unwrap_or_else(|| self.clone()),
-            Type::Class(name, arguments) => {
-                Type::Class(name.clone(), arguments.iter().map(|argument| argument.substitute(map)).collect())
-            }
+            Type::Class(name, arguments) => Type::Class(
+                name.clone(),
+                arguments.iter().map(|argument| argument.substitute(map)).collect(),
+            ),
             Type::Array(element) => Type::Array(Box::new(element.substitute(map))),
             Type::Bounded(lower, bound) => Type::Bounded(*lower, Box::new(bound.substitute(map))),
             other => other.clone(),
@@ -193,8 +194,12 @@ pub mod flag {
         match name {
             "com.google.auto.value.AutoValue" => return AUTO_VALUE,
             "com.google.auto.value.AutoValue.Builder" | "com.google.auto.value.AutoBuilder" => return AUTO_BUILDER,
-            "javax.inject.Scope" | "jakarta.inject.Scope" | "com.google.inject.ScopeAnnotation" => return SCOPE_ANNOTATION,
-            "javax.inject.Qualifier" | "jakarta.inject.Qualifier" | "com.google.inject.BindingAnnotation" => return QUALIFIER_ANNOTATION,
+            "javax.inject.Scope" | "jakarta.inject.Scope" | "com.google.inject.ScopeAnnotation" => {
+                return SCOPE_ANNOTATION;
+            }
+            "javax.inject.Qualifier" | "jakarta.inject.Qualifier" | "com.google.inject.BindingAnnotation" => {
+                return QUALIFIER_ANNOTATION;
+            }
             "dagger.Component.Builder"
             | "dagger.Subcomponent.Builder"
             | "dagger.producers.ProductionComponent.Builder"
@@ -207,14 +212,15 @@ pub mod flag {
             "com.google.errorprone.annotations.CompileTimeConstant" => COMPILE_TIME_CONSTANT,
             _ => 0,
         };
-        exact | match name.rsplit('.').next().unwrap_or(name) {
-            "CheckReturnValue" | "MustUseReturnValues" => CHECK_RESULT,
-            "CanIgnoreReturnValue" | "IgnorableReturnValue" => IGNORE_RESULT,
-            "Keep" | "UsedReflectively" => KEPT,
-            "NullMarked" => NULL_MARKED,
-            "NullUnmarked" => NULL_UNMARKED,
-            _ => 0,
-        }
+        exact
+            | match name.rsplit('.').next().unwrap_or(name) {
+                "CheckReturnValue" | "MustUseReturnValues" => CHECK_RESULT,
+                "CanIgnoreReturnValue" | "IgnorableReturnValue" => IGNORE_RESULT,
+                "Keep" | "UsedReflectively" => KEPT,
+                "NullMarked" => NULL_MARKED,
+                "NullUnmarked" => NULL_UNMARKED,
+                _ => 0,
+            }
     }
 }
 
@@ -340,7 +346,17 @@ pub const DEFAULT_RESULTS: &str = "javax.annotation.meta.TypeQualifierDefault#ME
 /// Where an annotation type may be used, as bits of `ClassInfo::targets`, from its `@Target`.
 pub mod target {
     pub const NAMES: &[&str] = &[
-        "TYPE", "FIELD", "METHOD", "PARAMETER", "CONSTRUCTOR", "LOCAL_VARIABLE", "ANNOTATION_TYPE", "PACKAGE", "TYPE_PARAMETER", "TYPE_USE", "MODULE",
+        "TYPE",
+        "FIELD",
+        "METHOD",
+        "PARAMETER",
+        "CONSTRUCTOR",
+        "LOCAL_VARIABLE",
+        "ANNOTATION_TYPE",
+        "PACKAGE",
+        "TYPE_PARAMETER",
+        "TYPE_USE",
+        "MODULE",
         "RECORD_COMPONENT",
     ];
     pub fn bit(name: &str) -> u16 {
@@ -425,17 +441,27 @@ pub struct BoundedMember {
 impl ClassInfo {
     /// The direct supertypes, with bounded wildcards in their type arguments when asked for.
     pub fn supers(&self, bounded: bool) -> &[Type] {
-        if bounded && !self.bounded_supers.is_empty() { &self.bounded_supers } else { &self.generic_supers }
+        if bounded && !self.bounded_supers.is_empty() {
+            &self.bounded_supers
+        } else {
+            &self.generic_supers
+        }
     }
 
     /// The declared type of a field, or the result of a method, with its bounded wildcards kept.
     pub fn bounded_member(&self, name: &str, parameters: Option<&[Type]>) -> Option<&Type> {
-        self.bounded_members.iter().find(|member| member.name == name && member.parameters.as_deref() == parameters).map(|member| &member.kind)
+        self.bounded_members
+            .iter()
+            .find(|member| member.name == name && member.parameters.as_deref() == parameters)
+            .map(|member| &member.kind)
     }
 
     /// The generic parameter types of a method with their bounded wildcards kept, when one of them holds one.
     pub fn bounded_formals(&self, name: &str, parameters: &[Type]) -> Option<&[Type]> {
-        let member = self.bounded_members.iter().find(|member| member.name == name && member.parameters.as_deref() == Some(parameters))?;
+        let member = self
+            .bounded_members
+            .iter()
+            .find(|member| member.name == name && member.parameters.as_deref() == Some(parameters))?;
         (!member.formals.is_empty()).then_some(member.formals.as_slice())
     }
 }
@@ -452,8 +478,10 @@ pub struct Hidden {
     pub before: usize,
 }
 
-const SETTER_STARTS: &[&str] =
-    &["set", "put", "add", "insert", "delete", "remove", "erase", "clear", "push", "pop", "enqueue", "dequeue", "write", "append", "replace"];
+const SETTER_STARTS: &[&str] = &[
+    "set", "put", "add", "insert", "delete", "remove", "erase", "clear", "push", "pop", "enqueue", "dequeue", "write",
+    "append", "replace",
+];
 
 pub fn setter_name(name: &str) -> bool {
     SETTER_STARTS.iter().any(|start| name.starts_with(start))

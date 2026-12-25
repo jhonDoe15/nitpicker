@@ -17,7 +17,11 @@ fn each_node_belongs_to_its_innermost_function_closure_or_async_block() {
     let source = file(BODIES);
     let view = View::of(&source);
     let facts = view.bindings();
-    let around = |text: &str| facts.body(node(&view, "call_expression", text)).map(|body| (view.kind(body.node), body.is_async, body.is_async_function));
+    let around = |text: &str| {
+        facts
+            .body(node(&view, "call_expression", text))
+            .map(|body| (view.kind(body.node), body.is_async, body.is_async_function))
+    };
     assert_eq!(around("own()"), Some(("function_item", true, true)));
     assert_eq!(around("nested()"), Some(("async_block", true, false)));
     assert_eq!(around("in_helper()"), Some(("function_item", false, false)));

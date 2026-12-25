@@ -17,7 +17,8 @@ impl Resolver<'_> {
         let erased = match &owner {
             Type::Variable(_) => true,
             Type::Class(class, arguments) => {
-                class.contains('&') || (arguments.iter().all(|argument| *argument == Type::Wildcard) && self.index.generic(class))
+                class.contains('&')
+                    || (arguments.iter().all(|argument| *argument == Type::Wildcard) && self.index.generic(class))
             }
             _ => false,
         };
@@ -34,9 +35,16 @@ impl Resolver<'_> {
         if !self.bounds_of(object, &variable, 0, &mut bounds) {
             return owner;
         }
-        let declaring: Vec<&Type> = bounds.iter().filter(|bound| self.declares(&bound.name(), name, method)).collect();
+        let declaring: Vec<&Type> = bounds
+            .iter()
+            .filter(|bound| self.declares(&bound.name(), name, method))
+            .collect();
         // A bound that extends every other one declaring the name has all of their members.
-        let under = |low: &&&Type| declaring.iter().all(|other| self.index.is_subtype(&low.name(), &other.name()));
+        let under = |low: &&&Type| {
+            declaring
+                .iter()
+                .all(|other| self.index.is_subtype(&low.name(), &other.name()))
+        };
         let lowest = declaring.iter().find(under);
         match lowest {
             Some(lowest) => (*lowest).clone(),
@@ -51,7 +59,10 @@ impl Resolver<'_> {
 
     fn declares(&self, class: &str, name: &str, method: bool) -> bool {
         if method {
-            self.index.methods(class, name).iter().any(|(declaring, _)| declaring.name != OBJECT)
+            self.index
+                .methods(class, name)
+                .iter()
+                .any(|(declaring, _)| declaring.name != OBJECT)
         } else {
             self.index.field(class, name).is_some()
         }
@@ -63,7 +74,12 @@ impl Resolver<'_> {
         let object = super::unwrap(object);
         let (kind, own) = if object.kind() == "method_invocation" {
             let call = self.resolve_call(object)?;
-            (call.method.generic_returns.substitute(&self.call_map(&call, object, true)), call.method.type_parameters)
+            (
+                call.method
+                    .generic_returns
+                    .substitute(&self.call_map(&call, object, true)),
+                call.method.type_parameters,
+            )
         } else {
             (self.type_of(object)?, Vec::new())
         };
@@ -75,18 +91,31 @@ impl Resolver<'_> {
 
     /// Collects the bounds of the variable, and tells whether all of them could be read.
     pub(super) fn bounds_of(&self, usage: Node, variable: &str, depth: usize, found: &mut Vec<Type>) -> bool {
-        let Some(parameter) = type_parameter(self.file, usage, variable).filter(|_| depth < CHAIN) else { return false };
-        let list = children(parameter).into_iter().find(|child| child.kind() == "type_bound");
-        list.map(named_children).unwrap_or_default().into_iter().all(|part| match self.generic_type_node(part) {
-            Some(Type::Variable(next)) => self.bounds_of(parameter, &next, depth + 1, found),
-            Some(Type::Class(name, arguments)) => {
-                let erases = !self.symbolic;
-                let kept = |argument: Type| if erases && argument.mentions_variable() { Type::Wildcard } else { argument };
-                found.push(Type::Class(name, arguments.into_iter().map(kept).collect()));
-                true
-            }
-            _ => false,
-        })
+        let Some(parameter) = type_parameter(self.file, usage, variable).filter(|_| depth < CHAIN) else {
+            return false;
+        };
+        let list = children(parameter)
+            .into_iter()
+            .find(|child| child.kind() == "type_bound");
+        list.map(named_children)
+            .unwrap_or_default()
+            .into_iter()
+            .all(|part| match self.generic_type_node(part) {
+                Some(Type::Variable(next)) => self.bounds_of(parameter, &next, depth + 1, found),
+                Some(Type::Class(name, arguments)) => {
+                    let erases = !self.symbolic;
+                    let kept = |argument: Type| {
+                        if erases && argument.mentions_variable() {
+                            Type::Wildcard
+                        } else {
+                            argument
+                        }
+                    };
+                    found.push(Type::Class(name, arguments.into_iter().map(kept).collect()));
+                    true
+                }
+                _ => false,
+            })
     }
 }
 
@@ -94,12 +123,19 @@ impl Resolver<'_> {
     /// The bounds a type variable in scope is written with, as they stand; nothing when it is not in scope or one of
     /// them is not known.
     pub fn written_bounds(&self, usage: Node, variable: &str) -> Option<Vec<Type>> {
-        let list = children(type_parameter(self.file, usage, variable)?).into_iter().find(|child| child.kind() == "type_bound");
-        list.map(named_children).unwrap_or_default().into_iter().map(|part| self.generic_type_node(part)).collect()
+        let list = children(type_parameter(self.file, usage, variable)?)
+            .into_iter()
+            .find(|child| child.kind() == "type_bound");
+        list.map(named_children)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|part| self.generic_type_node(part))
+            .collect()
     }
 }
 
 /// Whether a declaration around the node has type parameters: without one, no type variable is in scope there.
 fn in_generic_code(node: Node) -> bool {
-    std::iter::successors(Some(node), |at| crate::engine::source::parent(*at)).any(|at| at.child_by_field_name("type_parameters").is_some())
+    std::iter::successors(Some(node), |at| crate::engine::source::parent(*at))
+        .any(|at| at.child_by_field_name("type_parameters").is_some())
 }

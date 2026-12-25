@@ -1,10 +1,10 @@
 //! NullNeedsCastForVarargs: a bare `null` passed as the whole varargs array.
-use crate::engine::nodes::java_kinds::Tag;
+use super::Context;
 use super::fixes::Fix;
 use super::owners::{is_descendant, receiver_name};
 use super::parts::arguments;
 use super::shape::qualify_type;
-use super::Context;
+use crate::engine::nodes::java_kinds::Tag;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -20,8 +20,18 @@ fn object_array() -> Type {
     Type::Array(Box::new(Type::class("java.lang.Object")))
 }
 
-fn static_named(context: &Context, call: Node, classes: &[&str], names: &[&str], parameters: Option<&[Type]>, found: &[Type]) -> bool {
-    let name = call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+fn static_named(
+    context: &Context,
+    call: Node,
+    classes: &[&str],
+    names: &[&str],
+    parameters: Option<&[Type]>,
+    found: &[Type],
+) -> bool {
+    let name = call
+        .child_by_field_name("name")
+        .map(|name| context.text(name))
+        .unwrap_or_default();
     names.contains(&name)
         && parameters.is_none_or(|wanted| wanted == found)
         && receiver_name(context, call, true).is_some_and(|owner| classes.contains(&owner.as_str()))
@@ -39,10 +49,19 @@ fn place(context: &Context, call: Node) -> Option<Place> {
         if below(SUBJECT) && name == "containsExactly" && found == &array {
             return Some(Place::Object(0));
         }
-        if below("com.google.common.reflect.Invokable") && name == "invoke" && found == &[objects.clone(), object_array()] {
+        if below("com.google.common.reflect.Invokable")
+            && name == "invoke"
+            && found == &[objects.clone(), object_array()]
+        {
             return Some(Place::Object(1));
         }
-        if below(SUBJECT) && matches!(name, "containsAnyOf" | "containsAtLeast" | "containsNoneOf" | "isAnyOf" | "isNoneOf") && found == &[objects.clone(), objects, object_array()] {
+        if below(SUBJECT)
+            && matches!(
+                name,
+                "containsAnyOf" | "containsAtLeast" | "containsNoneOf" | "isAnyOf" | "isNoneOf"
+            )
+            && found == &[objects.clone(), objects, object_array()]
+        {
             return Some(Place::Object(2));
         }
         if below(CORRESPONDENCE) && name == "containsExactly" {
@@ -54,12 +73,48 @@ fn place(context: &Context, call: Node) -> Option<Place> {
         return None;
     }
     let one = Some(&array[..]);
-    let hit = static_named(context, call, &["com.google.common.collect.AndroidAccessToCompactDataStructures"], &["newCompactHashSet", "newCompactLinkedHashSet"], one, found)
-        || static_named(context, call, &["com.google.common.collect.CompactHashSet", "com.google.common.collect.CompactLinkedHashSet"], &["create"], one, found)
-        || static_named(context, call, &["com.google.common.collect.Iterables", "com.google.common.collect.Iterators"], &["cycle", "forArray"], one, found)
-        || static_named(context, call, &["com.google.common.collect.Lists"], &["newArrayList", "newLinkedList"], one, found)
-        || static_named(context, call, &["com.google.common.collect.Sets"], &["newHashSet", "newLinkedHashSet"], one, found)
-        || static_named(context, call, &["java.util.Arrays"], &["asList"], None, found)
+    let hit = static_named(
+        context,
+        call,
+        &["com.google.common.collect.AndroidAccessToCompactDataStructures"],
+        &["newCompactHashSet", "newCompactLinkedHashSet"],
+        one,
+        found,
+    ) || static_named(
+        context,
+        call,
+        &[
+            "com.google.common.collect.CompactHashSet",
+            "com.google.common.collect.CompactLinkedHashSet",
+        ],
+        &["create"],
+        one,
+        found,
+    ) || static_named(
+        context,
+        call,
+        &[
+            "com.google.common.collect.Iterables",
+            "com.google.common.collect.Iterators",
+        ],
+        &["cycle", "forArray"],
+        one,
+        found,
+    ) || static_named(
+        context,
+        call,
+        &["com.google.common.collect.Lists"],
+        &["newArrayList", "newLinkedList"],
+        one,
+        found,
+    ) || static_named(
+        context,
+        call,
+        &["com.google.common.collect.Sets"],
+        &["newHashSet", "newLinkedHashSet"],
+        one,
+        found,
+    ) || static_named(context, call, &["java.util.Arrays"], &["asList"], None, found)
         || static_named(context, call, &["java.util.stream.Stream"], &["of"], one, found);
     hit.then_some(Place::Generic(0))
 }
@@ -79,9 +134,15 @@ fn subtype(context: &Context, sub: &Type, sup: &Type) -> bool {
     match (sub, sup) {
         (Type::Primitive(a), Type::Primitive(b)) => a == b,
         (Type::Array(a), Type::Array(b)) => subtype(context, a, b),
-        (Type::Array(_), Type::Class(name, _)) => matches!(name.as_str(), "java.lang.Object" | "java.lang.Cloneable" | "java.io.Serializable"),
+        (Type::Array(_), Type::Class(name, _)) => matches!(
+            name.as_str(),
+            "java.lang.Object" | "java.lang.Cloneable" | "java.io.Serializable"
+        ),
         (Type::Class(a, args), Type::Class(b, wanted)) => {
-            index.is_subtype(a, b) && (wanted.is_empty() || args.is_empty() || index.arguments_as(sub, b).is_none_or(|given| given == *wanted))
+            index.is_subtype(a, b)
+                && (wanted.is_empty()
+                    || args.is_empty()
+                    || index.arguments_as(sub, b).is_none_or(|given| given == *wanted))
         }
         _ => false,
     }
@@ -102,9 +163,22 @@ fn written(context: &Context, at: Node, kind: &Type) -> String {
 }
 
 /// What the type the call is expected to give says about the method's own type variables: javac takes them from there first.
-fn from_target(context: &Context, call: Node, resolved: &crate::java::types::expr::Call, map: &mut std::collections::HashMap<String, Type>) {
-    let Some(Type::Class(wanted, given)) = context.resolver.expected(call) else { return };
-    let Some(shown) = context.resolver.index.arguments_as(&resolved.method.generic_returns, &wanted) else { return };
+fn from_target(
+    context: &Context,
+    call: Node,
+    resolved: &crate::java::types::expr::Call,
+    map: &mut std::collections::HashMap<String, Type>,
+) {
+    let Some(Type::Class(wanted, given)) = context.resolver.expected(call) else {
+        return;
+    };
+    let Some(shown) = context
+        .resolver
+        .index
+        .arguments_as(&resolved.method.generic_returns, &wanted)
+    else {
+        return;
+    };
     if shown.len() != given.len() {
         return;
     }
@@ -137,11 +211,24 @@ pub fn null_needs_cast_for_varargs(context: &Context, node: Node) {
             "(Object) null".to_string()
         }
         Place::Generic(_) => {
-            let Some(resolved) = context.resolver.resolve_call(node) else { return };
+            let Some(resolved) = context.resolver.resolve_call(node) else {
+                return;
+            };
             let mut map = context.resolver.call_map(&resolved, node, true);
             from_target(context, node, &resolved, &mut map);
-            let Some(Type::Array(element)) = resolved.method.generic_parameters.last().map(|last| last.substitute(&map)) else { return };
-            if last.kind() != "null_literal" && !is_cast_of_null_to_array(context, last).is_some_and(|cast| matches!(cast, Type::Array(component) if subtype(context, &component, &element))) {
+            let Some(Type::Array(element)) = resolved
+                .method
+                .generic_parameters
+                .last()
+                .map(|last| last.substitute(&map))
+            else {
+                return;
+            };
+            if last.kind() != "null_literal"
+                && !is_cast_of_null_to_array(context, last).is_some_and(
+                    |cast| matches!(cast, Type::Array(component) if subtype(context, &component, &element)),
+                )
+            {
                 return;
             }
             format!("({}) null", written(context, node, &element))

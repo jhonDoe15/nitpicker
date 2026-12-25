@@ -1,5 +1,5 @@
 //! `process-options.mts`: what an options object of a child process call gives for a key.
-use crate::typescript::rules::fan_out::resolve::{static_key, Env};
+use crate::typescript::rules::fan_out::resolve::{Env, static_key};
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -16,7 +16,11 @@ pub enum OptionLookup<'v> {
 /// `propertyKeyName` of `test-code-analysis.mts`: the name of an identifier key or the text of a literal key.
 pub fn property_key_name(property: Node) -> Option<String> {
     let key = property.node("key")?;
-    if key.is("Identifier") || key.is("Literal") { static_key(property) } else { None }
+    if key.is("Identifier") || key.is("Literal") {
+        static_key(property)
+    } else {
+        None
+    }
 }
 
 /// Whether a literal's value is `null`.
@@ -34,7 +38,9 @@ pub fn resolved_through<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> Opt
 }
 
 fn is_nothing(node: Option<Node>) -> bool {
-    node.is_none_or(|node| is_null_literal(node) || (node.is("Identifier") && node.name().as_deref() == Some("undefined")))
+    node.is_none_or(|node| {
+        is_null_literal(node) || (node.is("Identifier") && node.name().as_deref() == Some("undefined"))
+    })
 }
 
 /// `optionValue`.
@@ -43,7 +49,9 @@ pub fn option_value<'v>(env: Env<'_, '_, 'v>, options: Option<Node<'v>>, key: &s
     if is_nothing(resolved) {
         return OptionLookup::Known(None);
     }
-    let Some(object) = resolved.filter(|resolved| resolved.is("ObjectExpression")) else { return OptionLookup::Unknown };
+    let Some(object) = resolved.filter(|resolved| resolved.is("ObjectExpression")) else {
+        return OptionLookup::Unknown;
+    };
     let mut found = OptionLookup::Known(None);
     for property in object.nodes("properties") {
         if property.is("SpreadElement") {
@@ -63,21 +71,36 @@ pub fn option_value<'v>(env: Env<'_, '_, 'v>, options: Option<Node<'v>>, key: &s
 fn literal_text<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> Option<String> {
     let value = env.resolve_constant(node)?;
     let text = value.is("Literal") && matches!(value.get("value"), Value::Text(..));
-    if text { value.text("value").map(|text| text.into_owned()) } else { None }
+    if text {
+        value.text("value").map(|text| text.into_owned())
+    } else {
+        None
+    }
 }
 
 /// `outputIgnored`: whether the options leave the output of the child unread.
 pub fn output_ignored<'v>(env: Env<'_, '_, 'v>, options: Option<Node<'v>>) -> bool {
-    let OptionLookup::Known(stdio) = option_value(env, options, "stdio") else { return true };
-    let Some(value) = env.resolve_constant(stdio) else { return false };
+    let OptionLookup::Known(stdio) = option_value(env, options, "stdio") else {
+        return true;
+    };
+    let Some(value) = env.resolve_constant(stdio) else {
+        return false;
+    };
     if value.is("ArrayExpression") {
-        return value.list("elements").get(1).copied().flatten().is_some_and(|out| literal_text(env, Some(out)).as_deref() != Some("pipe"));
+        return value
+            .list("elements")
+            .get(1)
+            .copied()
+            .flatten()
+            .is_some_and(|out| literal_text(env, Some(out)).as_deref() != Some("pipe"));
     }
     literal_text(env, Some(value)).is_none_or(|text| IGNORED_OUTPUT.contains(&text.as_str()))
 }
 
 /// `literalOption`: the literal an option resolves to.
 pub fn literal_option<'v>(env: Env<'_, '_, 'v>, options: Option<Node<'v>>, key: &str) -> Option<Node<'v>> {
-    let OptionLookup::Known(value) = option_value(env, options, key) else { return None };
+    let OptionLookup::Known(value) = option_value(env, options, key) else {
+        return None;
+    };
     env.resolve_constant(value).filter(|value| value.is("Literal"))
 }

@@ -13,7 +13,10 @@ const MEMO_HOOKS: [&str; 2] = ["useCallback", "useEvent"];
 
 fn unwrapped(node: Node) -> Node {
     let mut current = node;
-    while let Some(inner) = current.node("expression").filter(|_| current.is("ChainExpression") || current.is("TSNonNullExpression")) {
+    while let Some(inner) = current
+        .node("expression")
+        .filter(|_| current.is("ChainExpression") || current.is("TSNonNullExpression"))
+    {
         current = inner;
     }
     current
@@ -21,12 +24,15 @@ fn unwrapped(node: Node) -> Node {
 
 fn method_of(call: Node) -> Option<(Node, String)> {
     let callee = unwrapped(call.node("callee")?);
-    let property = callee.node("property").filter(|_| callee.is("MemberExpression") && !callee.flag("computed"))?;
+    let property = callee
+        .node("property")
+        .filter(|_| callee.is("MemberExpression") && !callee.flag("computed"))?;
     Some((unwrapped(callee.node("object")?), property.name()?.into_owned()))
 }
 
 fn is_ref_element(object: Node) -> bool {
-    object.is("MemberExpression") && object.node("property").and_then(|property| property.name()).as_deref() == Some("current")
+    object.is("MemberExpression")
+        && object.node("property").and_then(|property| property.name()).as_deref() == Some("current")
 }
 
 /// One statement's call: an event stop, or a focus moved through a ref.
@@ -50,7 +56,14 @@ fn step(expression: Node) -> Option<Step> {
 /// A body that only stops the event, with at most one focus move.
 fn is_inert_body(body: Node) -> bool {
     let expressions: Vec<Option<Node>> = if body.is("BlockStatement") {
-        body.nodes("body").into_iter().map(|statement| statement.node("expression").filter(|_| statement.is("ExpressionStatement"))).collect()
+        body.nodes("body")
+            .into_iter()
+            .map(|statement| {
+                statement
+                    .node("expression")
+                    .filter(|_| statement.is("ExpressionStatement"))
+            })
+            .collect()
     } else {
         vec![Some(body)]
     };
@@ -79,11 +92,16 @@ fn function_of<'s>(scopes: &Scopes<'_, 's>, value: Node<'s>) -> Option<Node<'s>>
         return None;
     }
     let definitions = defs(scopes, value);
-    let [definition] = definitions.as_slice() else { return None };
+    let [definition] = definitions.as_slice() else {
+        return None;
+    };
     match definition.kind {
         DefKind::FunctionName => Some(definition.node).filter(|node| node.is("FunctionDeclaration")),
         DefKind::Variable => {
-            let declaration = definition.node.parent().filter(|parent| parent.is("VariableDeclaration"))?;
+            let declaration = definition
+                .node
+                .parent()
+                .filter(|parent| parent.is("VariableDeclaration"))?;
             if declaration.text("kind").as_deref() != Some("const") {
                 return None;
             }
@@ -102,7 +120,13 @@ fn function_of<'s>(scopes: &Scopes<'_, 's>, value: Node<'s>) -> Option<Node<'s>>
 
 /// Whether the prop is a handler that only stops the event or moves focus through a ref.
 pub fn is_inert_handler(scopes: Option<&Scopes>, prop: Option<Prop>) -> bool {
-    let (Some(scopes), Some(Prop::Attribute(_))) = (scopes, prop) else { return false };
-    let Some(expression) = prop.and_then(|prop| prop.container_expression()) else { return false };
-    function_of(scopes, expression).and_then(|function| function.node("body")).is_some_and(is_inert_body)
+    let (Some(scopes), Some(Prop::Attribute(_))) = (scopes, prop) else {
+        return false;
+    };
+    let Some(expression) = prop.and_then(|prop| prop.container_expression()) else {
+        return false;
+    };
+    function_of(scopes, expression)
+        .and_then(|function| function.node("body"))
+        .is_some_and(is_inert_body)
 }

@@ -18,7 +18,10 @@ pub struct Value {
     pub due: bool,
 }
 
-pub const OTHER: Value = Value { what: What::Other, due: false };
+pub const OTHER: Value = Value {
+    what: What::Other,
+    due: false,
+};
 
 impl Value {
     pub fn due(what: What) -> Value {
@@ -40,7 +43,10 @@ impl Value {
             What::Unsure => What::Unsure,
             _ => What::Other,
         };
-        Value { what, due: self.due && what != What::Other }
+        Value {
+            what,
+            due: self.due && what != What::Other,
+        }
     }
 
     pub fn merged(self, other: Value) -> Value {

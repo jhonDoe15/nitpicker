@@ -1,10 +1,16 @@
 //! The syntax helpers the write and retry rules share: unwrapping, string values, member and property names,
 //! constant initializers.
+use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
-use crate::typescript::rules::support::nodes::unwrap;
 
-const TYPE_WRAPPERS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ChainExpression"];
+const TYPE_WRAPPERS: &[&str] = &[
+    "TSAsExpression",
+    "TSSatisfiesExpression",
+    "TSNonNullExpression",
+    "TSTypeAssertion",
+    "ChainExpression",
+];
 
 /// `unwrapped`: the expression under type assertions and optional chains.
 pub fn unwrapped(node: Node) -> Node {
@@ -86,7 +92,11 @@ pub fn js_number(number: f64) -> String {
     let point = exponent.parse::<i32>().unwrap_or(0) + 1;
     let count = digits.len() as i32;
     let text = if !(-5..=21).contains(&point) {
-        let rest = if digits.len() > 1 { format!(".{}", &digits[1..]) } else { String::new() };
+        let rest = if digits.len() > 1 {
+            format!(".{}", &digits[1..])
+        } else {
+            String::new()
+        };
         let power = point - 1;
         format!("{}{rest}e{}{power}", &digits[..1], if power < 0 { "" } else { "+" })
     } else if point <= 0 {

@@ -34,8 +34,16 @@ fn runs(name: &str, body: &str) -> Vec<String> {
         target["name"].as_str().expect("name").to_string()
     };
     let mut found: Vec<(String, String)> = Vec::new();
-    for call in callables.iter().filter_map(|callable| callable["calls"].as_array()).flatten() {
-        let run = format!("{} {}", call["receiver"].as_str().expect("receiver"), call["run"].as_str().expect("run"));
+    for call in callables
+        .iter()
+        .filter_map(|callable| callable["calls"].as_array())
+        .flatten()
+    {
+        let run = format!(
+            "{} {}",
+            call["receiver"].as_str().expect("receiver"),
+            call["run"].as_str().expect("run")
+        );
         match found.iter_mut().find(|(known, _)| *known == run) {
             Some((_, steps)) => steps.push_str(&format!(" {}", named(&call["target"]))),
             None => found.push((run, named(&call["target"]))),
@@ -72,7 +80,11 @@ fn statements_that_change_one_value_in_a_row_are_its_steps() {
     each("builder-inside", &[plain[1]], &[]);
     let no_semicolon = ["stats.add(1); if on { stats.add(9) } stats.add(2); let n = stats.close(); Ok(n)"];
     each("no-semicolon", &no_semicolon, &["stats: add add close"]);
-    each("split", &["held\n.stats.add(1); held.stats.add(2); held.stats.add(3); Ok(0)"], &["held.stats: add add add"]);
+    each(
+        "split",
+        &["held\n.stats.add(1); held.stats.add(2); held.stats.add(3); Ok(0)"],
+        &["held.stats: add add add"],
+    );
     each("steps", &[bodies[0], bodies[2], bodies[3]], &["stats: add mark close"]);
     each("read-within", &[bodies[1]], &[]);
     let count = "held.count = 1; if held.count > 1 { held.stats.mark(); }";

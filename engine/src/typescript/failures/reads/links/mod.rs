@@ -43,7 +43,10 @@ impl Files {
             let read = || with_side_parsed(&name, &text, |parsed| Arc::new(Outline::of(parsed)));
             crate::engine::guard::file(super::COMMAND, &name, read).ok().flatten()
         });
-        self.known.lock().expect("lock").insert(file.to_path_buf(), read.clone());
+        self.known
+            .lock()
+            .expect("lock")
+            .insert(file.to_path_buf(), read.clone());
         read
     }
 
@@ -54,7 +57,10 @@ impl Files {
             let target = Modules::shared().followed(&import.source, file)?;
             return self.exported(&target, &import.name, passes);
         }
-        Some(Key { file: file.to_path_buf(), name: name.to_string() })
+        Some(Key {
+            file: file.to_path_buf(),
+            name: name.to_string(),
+        })
     }
 
     fn exported(&self, file: &Path, name: &str, passes: usize) -> Option<Key> {
@@ -67,13 +73,18 @@ impl Files {
             return self.exported(&followed(&passed.source)?, &passed.name, passes + 1);
         }
         let stars = outline.links.stars.iter().filter(|_| name != "default");
-        stars.filter_map(|source| followed(source)).find_map(|target| self.exported(&target, name, passes + 1))
+        stars
+            .filter_map(|source| followed(source))
+            .find_map(|target| self.exported(&target, name, passes + 1))
     }
 
     fn method(&self, class: &Key, method: &str) -> Option<Key> {
         let name = format!("{}.{method}", class.name);
         let is_known = self.outline(&class.file)?.functions.contains_key(&name);
-        is_known.then(|| Key { file: class.file.clone(), name })
+        is_known.then(|| Key {
+            file: class.file.clone(),
+            name,
+        })
     }
 
     /// The text of a function, to see what it says about files, random values and duplicates.
@@ -87,7 +98,10 @@ impl Files {
     pub fn name_at(&self, file: &Path, span: Span) -> Option<Key> {
         let outline = self.outline(file)?;
         let found = outline.functions.iter().find(|(_, at)| **at == span)?;
-        Some(Key { file: file.to_path_buf(), name: found.0.clone() })
+        Some(Key {
+            file: file.to_path_buf(),
+            name: found.0.clone(),
+        })
     }
 }
 
@@ -109,19 +123,29 @@ impl<'b> Scope<'_, 'b> {
 
     /// The call throws or ends the program, so nothing after it runs.
     pub fn stops(&self, call: &'b CallExpression<'b>) -> bool {
-        let is_known = |key: Key| self.files.outline(&key.file).is_some_and(|file| file.stopping.contains(&key.name));
+        let is_known = |key: Key| {
+            self.files
+                .outline(&key.file)
+                .is_some_and(|file| file.stopping.contains(&key.name))
+        };
         let is_plain = || {
-            let View::Name(name) = view(&call.callee) else { return false };
+            let View::Name(name) = view(&call.callee) else {
+                return false;
+            };
             let outline = self.files.outline(self.file);
             outline.is_some_and(|file| file.links.imports.get(name.name.as_str()).is_some_and(is_thrown_by_kit))
         };
-        self.target(&call.callee)
-            .map_or_else(|| is_end(call) || is_plain() || is_throwing(&Called::named(&call.callee).name), is_known)
+        self.target(&call.callee).map_or_else(
+            || is_end(call) || is_plain() || is_throwing(&Called::named(&call.callee).name),
+            is_known,
+        )
     }
 
     /// The function of the project throws when it is given nothing, or an empty list.
     pub fn refuses(&self, call: &'b CallExpression<'b>, is_list: bool) -> bool {
-        self.target(&call.callee).and_then(|key| self.files.text(&key)).is_some_and(|(text, _)| refuses(&text, is_list))
+        self.target(&call.callee)
+            .and_then(|key| self.files.text(&key))
+            .is_some_and(|(text, _)| refuses(&text, is_list))
     }
 
     fn is_top_level(&self, symbol: SymbolId) -> bool {
@@ -149,7 +173,10 @@ impl<'b> Scope<'_, 'b> {
 
     /// A function inside another one, which only this file can call.
     fn nested(&self, span: Span) -> Key {
-        Key { file: self.file.to_path_buf(), name: format!("@{}", span.start) }
+        Key {
+            file: self.file.to_path_buf(),
+            name: format!("@{}", span.start),
+        }
     }
 
     pub fn key_of(&self, function: NodeId) -> Key {
@@ -186,7 +213,12 @@ impl<'b> Scope<'_, 'b> {
         if let Some(import) = outline.links.imports.get(name).filter(|import| import.name == "*") {
             let target = Modules::shared().followed(&import.source, self.file)?;
             let key = self.files.exported(&target, method, 0)?;
-            return self.files.outline(&key.file)?.functions.contains_key(&key.name).then_some(key);
+            return self
+                .files
+                .outline(&key.file)?
+                .functions
+                .contains_key(&key.name)
+                .then_some(key);
         }
         let key = self.files.declared(self.file, name, 0)?;
         let there = self.files.outline(&key.file)?;
@@ -199,9 +231,11 @@ impl<'b> Scope<'_, 'b> {
 
     fn class_of(&self, symbol: SymbolId) -> Option<String> {
         match self.nodes.declaration(symbol) {
-            AstKind::VariableDeclarator(variable) => {
-                variable.init.as_ref().and_then(class_made).or_else(|| named(variable.type_annotation.as_deref()))
-            }
+            AstKind::VariableDeclarator(variable) => variable
+                .init
+                .as_ref()
+                .and_then(class_made)
+                .or_else(|| named(variable.type_annotation.as_deref())),
             AstKind::FormalParameter(parameter) => named(parameter.type_annotation.as_deref()),
             _ => None,
         }
@@ -213,15 +247,21 @@ impl<'b> Scope<'_, 'b> {
             MemberExpression::ComputedMemberExpression(member) => member.node_id.get(),
             MemberExpression::PrivateFieldExpression(member) => member.node_id.get(),
         };
-        self.nodes.semantic.nodes().ancestors(id).find_map(|above| match above.kind() {
-            AstKind::Class(class) => Some(class),
-            _ => None,
-        })
+        self.nodes
+            .semantic
+            .nodes()
+            .ancestors(id)
+            .find_map(|above| match above.kind() {
+                AstKind::Class(class) => Some(class),
+                _ => None,
+            })
     }
 }
 
 fn named(annotation: Option<&TSTypeAnnotation>) -> Option<String> {
-    let TSType::TSTypeReference(reference) = &annotation?.type_annotation else { return None };
+    let TSType::TSTypeReference(reference) = &annotation?.type_annotation else {
+        return None;
+    };
     match &reference.type_name {
         TSTypeName::IdentifierReference(name) => Some(name.name.to_string()),
         _ => None,
@@ -235,7 +275,12 @@ fn field_type(class: &Class, field: &str) -> Option<String> {
             named(property.type_annotation.as_deref()).or_else(|| property.value.as_ref().and_then(class_made))
         }
         ClassElement::MethodDefinition(method) if method.kind.is_constructor() => {
-            let own = method.value.params.items.iter().filter(|each| each.accessibility.is_some() || each.readonly);
+            let own = method
+                .value
+                .params
+                .items
+                .iter()
+                .filter(|each| each.accessibility.is_some() || each.readonly);
             let mut own = own.filter(|each| each.pattern.get_identifier_name().is_some_and(|name| name == field));
             own.find_map(|each| named(each.type_annotation.as_deref()))
         }

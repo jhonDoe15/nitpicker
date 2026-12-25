@@ -37,7 +37,12 @@ impl Owners {
     fn of(&self, absolute: &str) -> Option<&str> {
         self.longest_first
             .iter()
-            .find(|directory| absolute == directory.as_str() || absolute.strip_prefix(directory.as_str()).is_some_and(|rest| rest.starts_with('/')))
+            .find(|directory| {
+                absolute == directory.as_str()
+                    || absolute
+                        .strip_prefix(directory.as_str())
+                        .is_some_and(|rest| rest.starts_with('/'))
+            })
             .map(String::as_str)
     }
 }
@@ -48,10 +53,18 @@ fn alias_targets(aliases: &[(String, Vec<String>)], specifier: &str) -> Option<V
         let mut pieces = pattern.split('*');
         let prefix: Vec<u16> = pieces.next().unwrap_or_default().encode_utf16().collect();
         let suffix: Vec<u16> = pieces.next().unwrap_or_default().encode_utf16().collect();
-        let matches = if pattern.contains('*') { name.starts_with(&prefix) && name.ends_with(&suffix) } else { specifier == pattern };
+        let matches = if pattern.contains('*') {
+            name.starts_with(&prefix) && name.ends_with(&suffix)
+        } else {
+            specifier == pattern
+        };
         if matches {
             let end = name.len().saturating_sub(suffix.len());
-            let middle: &[u16] = if prefix.len() < end { &name[prefix.len()..end] } else { &[] };
+            let middle: &[u16] = if prefix.len() < end {
+                &name[prefix.len()..end]
+            } else {
+                &[]
+            };
             let replaced = targets.iter().map(|target| {
                 let target: Vec<u16> = target.encode_utf16().collect();
                 String::from_utf16_lossy(&replace_first_star(&target, middle))
@@ -71,10 +84,16 @@ struct Targets<'a> {
 
 impl<'a> Targets<'a> {
     fn new(resolution: &'a Resolution<'a>) -> Targets<'a> {
-        let directories = std::iter::once(resolution.project_root).chain(resolution.packages.iter().map(|it| it.dir.as_str()));
+        let directories =
+            std::iter::once(resolution.project_root).chain(resolution.packages.iter().map(|it| it.dir.as_str()));
         let mut by_name: Vec<&Package> = resolution.packages.iter().collect();
         by_name.sort_by_key(|package| std::cmp::Reverse(package.name.encode_utf16().count()));
-        Targets { resolution, owners: Owners::new(directories.collect()), by_name, known: HashMap::new() }
+        Targets {
+            resolution,
+            owners: Owners::new(directories.collect()),
+            by_name,
+            known: HashMap::new(),
+        }
     }
 
     fn owner(&self, absolute: &str) -> Option<String> {
@@ -85,19 +104,36 @@ impl<'a> Targets<'a> {
         if specifier.starts_with('.') {
             return self.owner(&resolve(dirname(file), specifier)).into_iter().collect();
         }
-        let named = self.by_name.iter().find(|it| specifier == it.name || specifier.strip_prefix(it.name.as_str()).is_some_and(|rest| rest.starts_with('/')));
+        let named = self.by_name.iter().find(|it| {
+            specifier == it.name
+                || specifier
+                    .strip_prefix(it.name.as_str())
+                    .is_some_and(|rest| rest.starts_with('/'))
+        });
         if let Some(package) = named {
             return vec![package.dir.clone()];
         }
         let candidates = match alias_targets(self.resolution.aliases, specifier) {
             Some(aliased) => aliased,
-            None => self.resolution.base_url.map(|base| resolve(base, specifier)).into_iter().collect(),
+            None => self
+                .resolution
+                .base_url
+                .map(|base| resolve(base, specifier))
+                .into_iter()
+                .collect(),
         };
-        candidates.iter().filter_map(|candidate| self.owner(candidate)).collect()
+        candidates
+            .iter()
+            .filter_map(|candidate| self.owner(candidate))
+            .collect()
     }
 
     fn of(&mut self, file: &str, specifier: &str) -> Vec<String> {
-        let key = if specifier.starts_with('.') { format!("{}\0{specifier}", dirname(file)) } else { specifier.to_string() };
+        let key = if specifier.starts_with('.') {
+            format!("{}\0{specifier}", dirname(file))
+        } else {
+            specifier.to_string()
+        };
         if let Some(found) = self.known.get(&key) {
             return found.clone();
         }
@@ -121,8 +157,12 @@ pub fn relevant_files(resolution: &Resolution, files: &[String], scans: &HashMap
             names.iter().flat_map(|specifier| targets.of(file, specifier)).collect()
         })
         .collect();
-    let directories = std::iter::once(resolution.project_root).chain(resolution.packages.iter().map(|it| it.dir.as_str()));
-    let mut reached: HashSet<String> = directories.filter(|dir| is_within(dir, resolution.project_root)).map(String::from).collect();
+    let directories =
+        std::iter::once(resolution.project_root).chain(resolution.packages.iter().map(|it| it.dir.as_str()));
+    let mut reached: HashSet<String> = directories
+        .filter(|dir| is_within(dir, resolution.project_root))
+        .map(String::from)
+        .collect();
     let reexporting: Vec<(usize, String)> = files
         .iter()
         .enumerate()
@@ -132,7 +172,9 @@ pub fn relevant_files(resolution: &Resolution, files: &[String], scans: &HashMap
     loop {
         let grown: Vec<&String> = reexporting
             .iter()
-            .filter(|(index, owner)| !reached.contains(owner) && imported[*index].iter().any(|dir| reached.contains(dir)))
+            .filter(|(index, owner)| {
+                !reached.contains(owner) && imported[*index].iter().any(|dir| reached.contains(dir))
+            })
             .map(|(_, owner)| owner)
             .collect();
         if grown.is_empty() {
@@ -142,5 +184,10 @@ pub fn relevant_files(resolution: &Resolution, files: &[String], scans: &HashMap
         reached.extend(grown);
     }
     let reaches = |index: usize| imported[index].iter().any(|dir| reached.contains(dir));
-    files.iter().enumerate().filter(|(index, _)| reaches(*index)).map(|(_, file)| file.clone()).collect()
+    files
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| reaches(*index))
+        .map(|(_, file)| file.clone())
+        .collect()
 }

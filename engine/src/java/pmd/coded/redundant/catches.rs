@@ -8,7 +8,12 @@ struct Token<'a> {
     text: &'a str,
 }
 
-const INVOCATIONS: &[&str] = &["MethodCall", "ConstructorCall", "ExplicitConstructorInvocation", "EnumConstant"];
+const INVOCATIONS: &[&str] = &[
+    "MethodCall",
+    "ConstructorCall",
+    "ExplicitConstructorInvocation",
+    "EnumConstant",
+];
 
 /// The tokens of a node's source, comments left out, as PMD's token chain has them.
 fn tokens<'a>(ctx: &'a Ctx, id: u32) -> Vec<Token<'a>> {
@@ -17,12 +22,21 @@ fn tokens<'a>(ctx: &'a Ctx, id: u32) -> Vec<Token<'a>> {
     let text = &ctx.file.text;
     let mut out = Vec::new();
     let root = ctx.file.tree.root_node();
-    let Some(top) = root.descendant_for_byte_range(start, end) else { return out };
+    let Some(top) = root.descendant_for_byte_range(start, end) else {
+        return out;
+    };
     crate::engine::source::walk(top, |leaf| {
         let inside = leaf.start_byte() >= start && leaf.end_byte() <= end && leaf.end_byte() > leaf.start_byte();
         if leaf.child_count() == 0 && inside && !leaf.kind().ends_with("comment") {
-            let kind = if leaf.kind() == "type_identifier" { "identifier" } else { leaf.kind() };
-            out.push(Token { kind, text: &text[leaf.start_byte()..leaf.end_byte()] });
+            let kind = if leaf.kind() == "type_identifier" {
+                "identifier"
+            } else {
+                leaf.kind()
+            };
+            out.push(Token {
+                kind,
+                text: &text[leaf.start_byte()..leaf.end_byte()],
+            });
         }
     });
     out
@@ -55,7 +69,8 @@ fn token_equals(ctx: &Ctx, first: u32, other: u32, from: &str, to: &str) -> bool
 
 fn same_target(ctx: &Ctx, one: u32, two: u32) -> bool {
     let target = |call: u32| {
-        ctx.resolved(call).map(|(resolved, _)| (resolved.declaring, resolved.method.name, resolved.method.parameters))
+        ctx.resolved(call)
+            .map(|(resolved, _)| (resolved.declaring, resolved.method.name, resolved.method.parameters))
     };
     target(one) == target(two)
 }
@@ -72,12 +87,17 @@ fn same_structure(ctx: &Ctx, one: u32, two: u32) -> bool {
 }
 
 fn parameter_name(ctx: &Ctx, clause: u32) -> String {
-    ctx.kid(clause, "CatchParameter").map(|parameter| ctx.text(parameter, "Name")).unwrap_or_default()
+    ctx.kid(clause, "CatchParameter")
+        .map(|parameter| ctx.text(parameter, "Name"))
+        .unwrap_or_default()
 }
 
 fn equivalent(ctx: &Ctx, one: u32, two: u32) -> bool {
-    let (Some(first), Some(second)) = (ctx.kid(one, "Block"), ctx.kid(two, "Block")) else { return false };
-    token_equals(ctx, first, second, &parameter_name(ctx, one), &parameter_name(ctx, two)) && same_structure(ctx, first, second)
+    let (Some(first), Some(second)) = (ctx.kid(one, "Block"), ctx.kid(two, "Block")) else {
+        return false;
+    };
+    token_equals(ctx, first, second, &parameter_name(ctx, one), &parameter_name(ctx, two))
+        && same_structure(ctx, first, second)
 }
 
 pub fn identical_catch_branches(ctx: &Ctx, out: &mut Vec<Hit>) {
@@ -91,9 +111,9 @@ pub fn identical_catch_branches(ctx: &Ctx, out: &mut Vec<Hit>) {
         }
         for class in classes.iter().filter(|class| class.len() > 1) {
             let mut caught = String::new();
-            let written = ctx.kid(class[0], "CatchParameter").and_then(|parameter| {
-                ctx.kids(parameter).iter().copied().find(|kid| ctx.type_node(*kid))
-            });
+            let written = ctx
+                .kid(class[0], "CatchParameter")
+                .and_then(|parameter| ctx.kids(parameter).iter().copied().find(|kid| ctx.type_node(*kid)));
             if let Some(written) = written {
                 written_type(ctx, written, &mut caught);
             }

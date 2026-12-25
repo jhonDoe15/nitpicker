@@ -16,19 +16,32 @@ impl Types {
             return false;
         };
         let found = self.session.symbol_at(&handle);
-        let Some(symbol) = self.answered(found) else { return false };
+        let Some(symbol) = self.answered(found) else {
+            return false;
+        };
         if symbol.declarations.is_empty() {
             return false;
         }
-        symbol.declarations.iter().all(|declaration| self.is_date_member(declaration))
+        symbol
+            .declarations
+            .iter()
+            .all(|declaration| self.is_date_member(declaration))
     }
 
     fn is_date_member(&mut self, declaration: &str) -> bool {
-        let Some((index, _, path)) = parse_handle(declaration) else { return false };
+        let Some((index, _, path)) = parse_handle(declaration) else {
+            return false;
+        };
         let table = self.session.table(path);
-        let Some(table) = self.answered(table.map(Some)) else { return false };
-        let owner = table.parent(index).filter(|parent| table.kind(*parent) == kind::INTERFACE_DECLARATION);
-        let named = owner.and_then(|owner| table.child(owner, "name")).and_then(|name| table.text(name).map(|text| text == "Date"));
+        let Some(table) = self.answered(table.map(Some)) else {
+            return false;
+        };
+        let owner = table
+            .parent(index)
+            .filter(|parent| table.kind(*parent) == kind::INTERFACE_DECLARATION);
+        let named = owner
+            .and_then(|owner| table.child(owner, "name"))
+            .and_then(|name| table.text(name).map(|text| text == "Date"));
         named == Some(true) && self.file_kind(declaration).default_library
     }
 
@@ -41,7 +54,9 @@ impl Types {
         if alias.as_deref() != Some("Readonly") {
             return kind.clone();
         }
-        let found: Result<Option<Vec<Type>>, String> = self.session.ask("getAliasTypeArgumentsOfType", json!({ "objectId": kind.id }));
+        let found: Result<Option<Vec<Type>>, String> = self
+            .session
+            .ask("getAliasTypeArgumentsOfType", json!({ "objectId": kind.id }));
         match self.answered(found).as_deref() {
             Some([only]) => only.clone(),
             _ => kind.clone(),
@@ -55,7 +70,11 @@ impl Types {
             return Vec::new();
         };
         let whole = self.without_readonly(&found);
-        let parts = if whole.flags & type_flags::UNION != 0 { self.parts(&whole).to_vec() } else { vec![whole] };
+        let parts = if whole.flags & type_flags::UNION != 0 {
+            self.parts(&whole).to_vec()
+        } else {
+            vec![whole]
+        };
         let mut names = Vec::new();
         for part in parts.iter().filter(|part| part.flags & NULLISH == 0) {
             let plain = self.without_readonly(part);

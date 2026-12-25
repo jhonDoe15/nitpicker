@@ -37,7 +37,11 @@ impl Watch {
                 }
             }
         });
-        Watch { state, limit, _watching: watching }
+        Watch {
+            state,
+            limit,
+            _watching: watching,
+        }
     }
 
     /// A question was written, or an answer came while others still wait.
@@ -54,7 +58,10 @@ impl Watch {
             state.stopped
         });
         match outcome {
-            Err(_) if stopped.unwrap_or(false) => Err(std::io::Error::other(format!("the compiler has not answered for {} seconds", self.limit.as_secs_f64()))),
+            Err(_) if stopped.unwrap_or(false) => Err(std::io::Error::other(format!(
+                "the compiler has not answered for {} seconds",
+                self.limit.as_secs_f64()
+            ))),
             outcome => outcome,
         }
     }

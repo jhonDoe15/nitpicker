@@ -12,7 +12,10 @@ const RULE: &str = "no-repeated-keyed-scan";
 const SCANS: &[&str] = &["every", "filter", "find", "findIndex", "findLast", "some"];
 
 fn names_in(node: Node) -> Vec<Node> {
-    code_nodes(node).into_iter().filter(|child| child.is("Identifier")).collect()
+    code_nodes(node)
+        .into_iter()
+        .filter(|child| child.is("Identifier"))
+        .collect()
 }
 
 pub fn check(context: &mut Context) {
@@ -20,11 +23,25 @@ pub fn check(context: &mut Context) {
     let text = context.file.text;
     let mut found = Vec::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some(member) = called_member(call).filter(|member| SCANS.contains(&member_name(*member).unwrap_or_default().as_str())) else { continue };
-        let Some(predicate) = call.list("arguments").first().copied().flatten().filter(|predicate| is_function(*predicate)) else { continue };
+        let Some(member) =
+            called_member(call).filter(|member| SCANS.contains(&member_name(*member).unwrap_or_default().as_str()))
+        else {
+            continue;
+        };
+        let Some(predicate) = call
+            .list("arguments")
+            .first()
+            .copied()
+            .flatten()
+            .filter(|predicate| is_function(*predicate))
+        else {
+            continue;
+        };
         let Some(repeat) = open_repeat(call) else { continue };
         let Some(object) = member.node("object") else { continue };
-        let Some(read) = keyed_read(scopes, object) else { continue };
+        let Some(read) = keyed_read(scopes, object) else {
+            continue;
+        };
         let mut receivers = vec![read.map, object];
         receivers.extend(names_in(predicate));
         if is_repeating_key(scopes, &read, repeat.node)

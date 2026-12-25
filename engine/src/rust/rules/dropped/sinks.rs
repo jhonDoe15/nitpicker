@@ -205,8 +205,13 @@ pub fn terminal(view: &View, types: &Types, node: u32, depth: usize) -> bool {
 /// Whether a value is a `String` or a reference to one.
 pub fn is_string(view: &View, types: &Types, target: u32) -> bool {
     let mut value = target;
-    while matches!(view.kind(value), "reference_expression" | "unary_expression" | "parenthesized_expression") {
-        let Some(inner) = view.children(value).last() else { return false };
+    while matches!(
+        view.kind(value),
+        "reference_expression" | "unary_expression" | "parenthesized_expression"
+    ) {
+        let Some(inner) = view.children(value).last() else {
+            return false;
+        };
         value = *inner;
     }
     types
@@ -221,8 +226,7 @@ pub fn is_wildcard(view: &View, node: u32) -> bool {
 
 fn loses_nothing(view: &View, types: &Types, value: u32) -> bool {
     if let Some(target) = writer(view, value) {
-        return terminal(view, types, target, 0)
-            || is_string(view, types, target);
+        return terminal(view, types, target, 0) || is_string(view, types, target);
     }
     match view.kind(value) {
         "await_expression" => view

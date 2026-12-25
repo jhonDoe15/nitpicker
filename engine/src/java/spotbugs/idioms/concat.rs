@@ -28,8 +28,15 @@ fn is_string(kind: Option<Type>) -> bool {
 /// The operands javac collects from a string `+` chain, left to right.
 fn operands<'a>(context: &Context<'a>, node: Node<'a>, out: &mut Vec<Node<'a>>) {
     let node = unwrap(node);
-    let plus = node.kind() == "binary_expression" && node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "+");
-    if let (true, Some(left), Some(right)) = (plus && is_string(observed(context, node)), node.child_by_field_name("left"), node.child_by_field_name("right")) {
+    let plus = node.kind() == "binary_expression"
+        && node
+            .child_by_field_name("operator")
+            .is_some_and(|operator| context.text(operator) == "+");
+    if let (true, Some(left), Some(right)) = (
+        plus && is_string(observed(context, node)),
+        node.child_by_field_name("left"),
+        node.child_by_field_name("right"),
+    ) {
         operands(context, left, out);
         operands(context, right, out);
     } else {
@@ -39,8 +46,19 @@ fn operands<'a>(context: &Context<'a>, node: Node<'a>, out: &mut Vec<Node<'a>>) 
 
 /// Whether javac folds the operand into the constant part of the concatenation.
 fn constant(context: &Context, node: Node) -> bool {
-    matches!(node.kind(), "string_literal" | "character_literal" | "true" | "false" | "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" | "decimal_floating_point_literal" | "hex_floating_point_literal")
-        || context.resolver.constant_string(node).is_some()
+    matches!(
+        node.kind(),
+        "string_literal"
+            | "character_literal"
+            | "true"
+            | "false"
+            | "decimal_integer_literal"
+            | "hex_integer_literal"
+            | "octal_integer_literal"
+            | "binary_integer_literal"
+            | "decimal_floating_point_literal"
+            | "hex_floating_point_literal"
+    ) || context.resolver.constant_string(node).is_some()
         || context.resolver.constant_field(node)
 }
 
@@ -55,7 +73,13 @@ fn in_loop(node: Node, member: Node) -> bool {
         }
         match at.kind() {
             "while_statement" | "do_statement" | "enhanced_for_statement" => return true,
-            "for_statement" if !at.children_by_field_name("init", &mut at.walk()).any(|init| init.id() == below.id()) => return true,
+            "for_statement"
+                if !at
+                    .children_by_field_name("init", &mut at.walk())
+                    .any(|init| init.id() == below.id()) =>
+            {
+                return true;
+            }
             _ => {}
         }
         below = at;
@@ -69,13 +93,21 @@ fn appends<'a>(context: &Context<'a>, node: Node<'a>, indy: bool) -> bool {
     if node.kind() != "assignment_expression" {
         return false;
     }
-    let (Some(left), Some(right), Some(operator)) = (node.child_by_field_name("left"), node.child_by_field_name("right"), node.child_by_field_name("operator")) else { return false };
+    let (Some(left), Some(right), Some(operator)) = (
+        node.child_by_field_name("left"),
+        node.child_by_field_name("right"),
+        node.child_by_field_name("operator"),
+    ) else {
+        return false;
+    };
     let compound = match context.text(operator) {
         "+=" => true,
         "=" => false,
         _ => return false,
     };
-    if left.kind() != "identifier" || !matches!(context.resolver.binding(left, context.text(left)), Some(Binding::Local(Some(kind))) if is_string(Some(kind.clone()))) {
+    if left.kind() != "identifier"
+        || !matches!(context.resolver.binding(left, context.text(left)), Some(Binding::Local(Some(kind))) if is_string(Some(kind.clone())))
+    {
         return false;
     }
     if !compound && written_out(context, right, context.text(left)) {
@@ -86,7 +118,15 @@ fn appends<'a>(context: &Context<'a>, node: Node<'a>, indy: bool) -> bool {
     if compound {
         parts.insert(0, left);
     }
-    let first_is_local = parts.first().is_some_and(|first| first.kind() == "identifier" && context.text(*first) == context.text(left) && (compound || context.resolver.binding(*first, context.text(*first)).is_some_and(|bound| matches!(bound, Binding::Local(_)))));
+    let first_is_local = parts.first().is_some_and(|first| {
+        first.kind() == "identifier"
+            && context.text(*first) == context.text(left)
+            && (compound
+                || context
+                    .resolver
+                    .binding(*first, context.text(*first))
+                    .is_some_and(|bound| matches!(bound, Binding::Local(_))))
+    });
     parts.len() >= 2 && first_is_local && !(indy && parts.iter().any(|part| constant(context, *part)))
 }
 
@@ -95,10 +135,17 @@ fn appends<'a>(context: &Context<'a>, node: Node<'a>, indy: bool) -> bool {
 /// anywhere in the chain does not change that, as SpotBugs 4.9.8 reports; `insert` is not an append to it.
 fn written_out(context: &Context, right: Node, name: &str) -> bool {
     fn arguments(node: Node) -> Vec<Node> {
-        node.child_by_field_name("arguments").map(crate::engine::source::named_children).unwrap_or_default()
+        node.child_by_field_name("arguments")
+            .map(crate::engine::source::named_children)
+            .unwrap_or_default()
     }
     let call = unwrap(right);
-    let named = |call: Node, wanted: &str| call.kind() == "method_invocation" && call.child_by_field_name("name").is_some_and(|called| context.text(called) == wanted);
+    let named = |call: Node, wanted: &str| {
+        call.kind() == "method_invocation"
+            && call
+                .child_by_field_name("name")
+                .is_some_and(|called| context.text(called) == wanted)
+    };
     if !named(call, "toString") || !arguments(call).is_empty() {
         return false;
     }
@@ -112,7 +159,9 @@ fn written_out(context: &Context, right: Node, name: &str) -> bool {
         }
         at = inner.child_by_field_name("object").map(unwrap);
     }
-    let Some(creation) = at.filter(|creation| creation.kind() == "object_creation_expression") else { return false };
+    let Some(creation) = at.filter(|creation| creation.kind() == "object_creation_expression") else {
+        return false;
+    };
     let builder = matches!(context.resolver.type_of(creation).map(|kind| kind.erased()), Some(Type::Class(class, _)) if class == "java.lang.StringBuilder" || class == "java.lang.StringBuffer");
     appended.reverse();
     let seed = arguments(creation);
@@ -131,10 +180,24 @@ pub fn check<'a>(context: &Context<'a>, methods: &[Compiled<'a>]) {
     }
     let indy = context.resolver.index.source_level >= INDY;
     for method in methods {
-        let mut found = method.nodes.iter().copied().filter(|node| appends(context, *node, indy) && in_loop(*node, method.member));
-        let Some(chosen) = (if indy { found.next() } else { found.last() }) else { continue };
+        let mut found = method
+            .nodes
+            .iter()
+            .copied()
+            .filter(|node| appends(context, *node, indy) && in_loop(*node, method.member));
+        let Some(chosen) = (if indy { found.next() } else { found.last() }) else {
+            continue;
+        };
         let line = context.line(chosen);
         let message = format!("{} concatenates strings using + in a loop", method.label);
-        context.report_listed(PATTERN, chosen, line, message, place::function(&method.label), 2, vec![method.label.clone()]);
+        context.report_listed(
+            PATTERN,
+            chosen,
+            line,
+            message,
+            place::function(&method.label),
+            2,
+            vec![method.label.clone()],
+        );
     }
 }

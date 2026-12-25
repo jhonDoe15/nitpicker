@@ -51,8 +51,13 @@ pub fn values(pieces: &[Piece]) -> Vec<u32> {
 }
 
 fn json_path(before: &str) -> bool {
-    let Some((sql, text)) = before.rsplit_once('\'') else { return false };
-    text.starts_with('$') || ["->", "->>", "#>", "#>>"].iter().any(|arrow| sql.trim_end().ends_with(arrow))
+    let Some((sql, text)) = before.rsplit_once('\'') else {
+        return false;
+    };
+    text.starts_with('$')
+        || ["->", "->>", "#>", "#>>"]
+            .iter()
+            .any(|arrow| sql.trim_end().ends_with(arrow))
 }
 
 fn asks_the_catalog(piece: &Piece) -> bool {
@@ -60,7 +65,10 @@ fn asks_the_catalog(piece: &Piece) -> bool {
     let text = literal.text.to_ascii_lowercase();
     let system = text.match_indices("pg_").any(|(at, _)| {
         let named = !text[..at].ends_with(|letter: char| letter.is_alphanumeric() || letter == '_');
-        named && !["notify", "advisory", "try_"].iter().any(|act| text[at + 3..].starts_with(act))
+        named
+            && !["notify", "advisory", "try_"]
+                .iter()
+                .any(|act| text[at + 3..].starts_with(act))
     });
     system || CATALOGS.iter().any(|name| text.contains(name))
 }
@@ -71,7 +79,11 @@ pub fn opens(pieces: &[Piece]) -> bool {
         Piece::Value(_) => Some(String::new()),
     });
     let text = first.unwrap_or_default();
-    let word: String = text.trim_start().chars().take_while(|letter| letter.is_ascii_alphabetic()).collect();
+    let word: String = text
+        .trim_start()
+        .chars()
+        .take_while(|letter| letter.is_ascii_alphabetic())
+        .collect();
     OPENS.contains(&word.to_ascii_lowercase().as_str())
 }
 

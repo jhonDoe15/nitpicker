@@ -39,15 +39,22 @@ pub struct SilentErrorDrop(Mutex<Facts>);
 
 /// Whether a statement is a `let _ =` that drops the result of removing a file or a folder.
 pub fn removal(view: &View, node: u32) -> bool {
-    sinks::is_wildcard(view, node) && view.field(node, "value").is_some_and(|value| project::removes(view, value))
+    sinks::is_wildcard(view, node)
+        && view
+            .field(node, "value")
+            .is_some_and(|value| project::removes(view, value))
 }
 
 /// The calls `wanted` picks whose receiver is a `write!` or `writeln!` into a `String`.
 pub fn into_string(view: &View, wanted: impl Fn(u32) -> bool) -> Vec<u32> {
     let types = types::Types::of(view);
     let written = |call: &u32| receiver(view, *call).and_then(|made| sinks::writer(view, made));
-    let calls = view.all().filter(|node| view.kind(*node) == "call_expression" && wanted(*node));
-    calls.filter(|call| written(call).is_some_and(|target| sinks::is_string(view, &types, target))).collect()
+    let calls = view
+        .all()
+        .filter(|node| view.kind(*node) == "call_expression" && wanted(*node));
+    calls
+        .filter(|call| written(call).is_some_and(|target| sinks::is_string(view, &types, target)))
+        .collect()
 }
 
 /// Fuzz code calls a parser for what it does to the input, as a test does.

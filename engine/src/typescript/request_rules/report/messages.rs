@@ -77,7 +77,10 @@ fn erased(names: &[&str], fix: &str) -> String {
 
 pub fn mapped(helper: &str, class: &str) -> String {
     let keys = if helper == "PartialType" { "" } else { ", [...]" };
-    erased(&[class], &format!("Take a class that extends `{helper}({class}{keys})`."))
+    erased(
+        &[class],
+        &format!("Take a class that extends `{helper}({class}{keys})`."),
+    )
 }
 
 pub fn extended(class: &str) -> String {
@@ -85,16 +88,26 @@ pub fn extended(class: &str) -> String {
 }
 
 pub fn union(classes: &[&str]) -> String {
-    erased(classes, "Take one class, or a pipe on the parameter that picks the class.")
+    erased(
+        classes,
+        "Take one class, or a pipe on the parameter that picks the class.",
+    )
 }
 
 pub fn nullish(class: &str) -> String {
-    erased(&[class], "Write the parameter with `?` instead, after the required ones.")
+    erased(
+        &[class],
+        "Write the parameter with `?` instead, after the required ones.",
+    )
 }
 
 pub fn unnested(field: &str, class: &str, is_list: bool, is_typed: bool, import: &str) -> String {
     let each = if is_list { "{ each: true }" } else { "" };
-    let typed = if is_typed { String::new() } else { format!(" and `@Type(() => {class})`{import}") };
+    let typed = if is_typed {
+        String::new()
+    } else {
+        format!(" and `@Type(() => {class})`{import}")
+    };
     format!(
         "The rules of `{class}` never run for `{field}`: validation goes into a nested object only where \
          `@ValidateNested` is written, so a request with wrong values in it gets through. Add \

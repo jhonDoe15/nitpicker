@@ -7,7 +7,9 @@
 use std::process::Command;
 
 const SOURCES: &[(&str, &str)] = &[
-    ("app/own/RequestParam.java", "package app.own;
+    (
+        "app/own/RequestParam.java",
+        "package app.own;
 
 import java.lang.annotation.*;
 
@@ -16,8 +18,11 @@ import java.lang.annotation.*;
 public @interface RequestParam {
     String value() default \"\";
 }
-"),
-    ("app/web/Files.java", "package app.web;
+",
+    ),
+    (
+        "app/web/Files.java",
+        "package app.web;
 
 import java.io.File;
 import java.io.IOException;
@@ -57,8 +62,11 @@ public class Files extends Controller {
         renderText(new File(name).length());
     }
 }
-"),
-    ("app/web/Mixed.java", "package app.web;
+",
+    ),
+    (
+        "app/web/Mixed.java",
+        "package app.web;
 
 import java.io.File;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -90,8 +98,11 @@ public class Mixed {
         return new File(name).length();
     }
 }
-"),
-    ("app/web/Plain.java", "package app.web;
+",
+    ),
+    (
+        "app/web/Plain.java",
+        "package app.web;
 
 import java.io.File;
 import java.io.IOException;
@@ -106,8 +117,11 @@ public class Plain {
         return new URL(address).openConnection().getContentType();
     }
 }
-"),
-    ("jakarta/ws/rs/QueryParam.java", "package jakarta.ws.rs;
+",
+    ),
+    (
+        "jakarta/ws/rs/QueryParam.java",
+        "package jakarta.ws.rs;
 
 import java.lang.annotation.*;
 
@@ -116,8 +130,11 @@ import java.lang.annotation.*;
 public @interface QueryParam {
     String value() default \"\";
 }
-"),
-    ("javax/ws/rs/HeaderParam.java", "package javax.ws.rs;
+",
+    ),
+    (
+        "javax/ws/rs/HeaderParam.java",
+        "package javax.ws.rs;
 
 import java.lang.annotation.*;
 
@@ -126,8 +143,11 @@ import java.lang.annotation.*;
 public @interface HeaderParam {
     String value() default \"\";
 }
-"),
-    ("org/springframework/web/bind/annotation/CookieValue.java", "package org.springframework.web.bind.annotation;
+",
+    ),
+    (
+        "org/springframework/web/bind/annotation/CookieValue.java",
+        "package org.springframework.web.bind.annotation;
 
 import java.lang.annotation.*;
 
@@ -136,8 +156,11 @@ import java.lang.annotation.*;
 public @interface CookieValue {
     String value() default \"\";
 }
-"),
-    ("org/springframework/web/bind/annotation/ModelAttribute.java", "package org.springframework.web.bind.annotation;
+",
+    ),
+    (
+        "org/springframework/web/bind/annotation/ModelAttribute.java",
+        "package org.springframework.web.bind.annotation;
 
 import java.lang.annotation.*;
 
@@ -146,8 +169,11 @@ import java.lang.annotation.*;
 public @interface ModelAttribute {
     String value() default \"\";
 }
-"),
-    ("org/springframework/web/bind/annotation/RequestHeader.java", "package org.springframework.web.bind.annotation;
+",
+    ),
+    (
+        "org/springframework/web/bind/annotation/RequestHeader.java",
+        "package org.springframework.web.bind.annotation;
 
 import java.lang.annotation.*;
 
@@ -156,18 +182,26 @@ import java.lang.annotation.*;
 public @interface RequestHeader {
     String value() default \"\";
 }
-"),
-    ("play/mvc/Controller.java", "package play.mvc;
+",
+    ),
+    (
+        "play/mvc/Controller.java",
+        "package play.mvc;
 
 public class Controller {
     protected static void renderText(Object text) {
     }
 }
-"),
+",
+    ),
 ];
 
 fn findings(flags: &[&str]) -> Vec<String> {
-    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-request-inputs-{}-{}", flags.len(), std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "nitpicker-spotbugs-request-inputs-{}-{}",
+        flags.len(),
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     for (file, source) in SOURCES {
         let path = dir.join(file);
@@ -183,17 +217,32 @@ fn findings(flags: &[&str]) -> Vec<String> {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<String> = report["runs"][0]["results"]
         .as_array()
         .expect("results")
         .iter()
-        .filter(|result| matches!(result["ruleId"].as_str(), Some("PATH_TRAVERSAL_IN" | "URLCONNECTION_SSRF_FD")))
+        .filter(|result| {
+            matches!(
+                result["ruleId"].as_str(),
+                Some("PATH_TRAVERSAL_IN" | "URLCONNECTION_SSRF_FD")
+            )
+        })
         .map(|result| {
             let place = &result["locations"][0]["physicalLocation"];
-            let file = place["artifactLocation"]["uri"].as_str().expect("uri").rsplit('/').next().expect("file").to_string();
-            format!("{file}:{}:p{}", place["region"]["startLine"], result["properties"]["priority"])
+            let file = place["artifactLocation"]["uri"]
+                .as_str()
+                .expect("uri")
+                .rsplit('/')
+                .next()
+                .expect("file")
+                .to_string();
+            format!(
+                "{file}:{}:p{}",
+                place["region"]["startLine"], result["properties"]["priority"]
+            )
         })
         .collect();
     found.sort();
@@ -205,8 +254,19 @@ fn findings(flags: &[&str]) -> Vec<String> {
 #[test]
 fn exact_run_takes_request_annotations_by_full_name() {
     let expected = [
-        "Files.java:13:p2", "Files.java:17:p2", "Files.java:26:p2", "Files.java:34:p2", "Files.java:38:p2", "Mixed.java:10:p1", "Mixed.java:14:p1",
-        "Mixed.java:18:p2", "Mixed.java:22:p2", "Mixed.java:26:p2", "Mixed.java:30:p2", "Plain.java:13:p2", "Plain.java:9:p2",
+        "Files.java:13:p2",
+        "Files.java:17:p2",
+        "Files.java:26:p2",
+        "Files.java:34:p2",
+        "Files.java:38:p2",
+        "Mixed.java:10:p1",
+        "Mixed.java:14:p1",
+        "Mixed.java:18:p2",
+        "Mixed.java:22:p2",
+        "Mixed.java:26:p2",
+        "Mixed.java:30:p2",
+        "Plain.java:13:p2",
+        "Plain.java:9:p2",
     ];
     assert_eq!(findings(&["--spotbugs-exact"]), expected);
 }
@@ -217,6 +277,14 @@ fn exact_run_takes_request_annotations_by_full_name() {
 /// and an annotation of another package with a FindSecBugs name (30).
 #[test]
 fn hardened_run_keeps_request_input_it_recognises() {
-    let expected = ["Files.java:13:p2", "Files.java:17:p2", "Files.java:26:p2", "Mixed.java:10:p1", "Mixed.java:14:p1", "Mixed.java:18:p2", "Mixed.java:22:p2"];
+    let expected = [
+        "Files.java:13:p2",
+        "Files.java:17:p2",
+        "Files.java:26:p2",
+        "Mixed.java:10:p1",
+        "Mixed.java:14:p1",
+        "Mixed.java:18:p2",
+        "Mixed.java:22:p2",
+    ];
     assert_eq!(findings(&[]), expected);
 }

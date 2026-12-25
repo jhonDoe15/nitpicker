@@ -11,12 +11,22 @@ fn results_that_feed_each_other_are_followed_quickly() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("effects-feeds");
     std::fs::create_dir_all(&folder).expect("work folder");
     let (input, output) = (folder.join("input.txt"), folder.join("effects.json"));
-    let text = format!("main {}\nclasspath {}\n", root.join("feeds").display(), root.join("stubs").display());
+    let text = format!(
+        "main {}\nclasspath {}\n",
+        root.join("feeds").display(),
+        root.join("stubs").display()
+    );
     std::fs::write(&input, text).expect("input");
     let _ = std::fs::remove_file(&output);
     let start = Instant::now();
     let mut run = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["effects", "--input", input.to_str().expect("path"), "--output", output.to_str().expect("path")])
+        .args([
+            "effects",
+            "--input",
+            input.to_str().expect("path"),
+            "--output",
+            output.to_str().expect("path"),
+        ])
         .spawn()
         .expect("engine runs");
     while run.try_wait().expect("wait").is_none() {

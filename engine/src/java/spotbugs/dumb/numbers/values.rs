@@ -7,12 +7,12 @@
 //!   holding only such values; widening to `long` forgets it;
 //! - nonnegative: anything typed `char`, an array length, an `int` and with a constant of 0 or more, and an
 //!   `int` local holding only such values.
-use crate::java::types::constant::joined;
 use super::super::super::Context;
 use super::super::super::observed::BODIES;
 pub use super::stores::{held, local, reaching, reaching_from, stores, writes};
 use crate::engine::source::{ancestor, walk};
 use crate::java::types::constant::Constant;
+use crate::java::types::constant::joined;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -53,11 +53,23 @@ fn source_initializer(context: &Context, node: Node, depth: usize, final_only: b
     let (class, name) = super::super::super::fields::field_key(context, node)?;
     let declaration = *context.classes.get(&class)?;
     let body = declaration.child_by_field_name("body")?;
-    for member in crate::engine::source::children(body).into_iter().filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration")) {
-        let fixed = !final_only || member.kind() == "constant_declaration" || crate::java::helpers::has_modifier(member, "final");
-        let kind = member.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or_default();
+    for member in crate::engine::source::children(body)
+        .into_iter()
+        .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"))
+    {
+        let fixed = !final_only
+            || member.kind() == "constant_declaration"
+            || crate::java::helpers::has_modifier(member, "final");
+        let kind = member
+            .child_by_field_name("type")
+            .map(|kind| context.text(kind))
+            .unwrap_or_default();
         for declarator in crate::java::helpers::declarators(member) {
-            if fixed && declarator.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name) {
+            if fixed
+                && declarator
+                    .child_by_field_name("name")
+                    .is_some_and(|declared| context.text(declared) == name)
+            {
                 let value = folded_at(context, declarator.child_by_field_name("value")?, depth + 1)?;
                 return crate::java::types::constant::cast(kind, value);
             }
@@ -89,7 +101,10 @@ fn folded_at(context: &Context, node: Node, depth: usize) -> Option<Constant> {
 pub fn constant_condition(context: &Context, node: Node) -> Option<bool> {
     let node = unwrap(node);
     if node.kind() == "binary_expression" {
-        let nan = |side: &str| node.child_by_field_name(side).is_some_and(|side| matches!(context.text(unwrap(side)), "Double.NaN" | "Float.NaN"));
+        let nan = |side: &str| {
+            node.child_by_field_name(side)
+                .is_some_and(|side| matches!(context.text(unwrap(side)), "Double.NaN" | "Float.NaN"))
+        };
         match operator(context, node) {
             "<" | "<=" | ">" | ">=" | "==" if nan("left") || nan("right") => return Some(false),
             "!=" if nan("left") || nan("right") => return Some(true),
@@ -102,9 +117,18 @@ pub fn constant_condition(context: &Context, node: Node) -> Option<bool> {
 /// A ternary whose condition javac folds, as the arm it picks promoted to the wider type of its two arms.
 fn folded_ternary(context: &Context, node: Node, depth: usize) -> Option<Constant> {
     let holds = constant_condition(context, node.child_by_field_name("condition")?)?;
-    let (picked, other) = if holds { ("consequence", "alternative") } else { ("alternative", "consequence") };
+    let (picked, other) = if holds {
+        ("consequence", "alternative")
+    } else {
+        ("alternative", "consequence")
+    };
     let value = folded_at(context, node.child_by_field_name(picked)?, depth + 1)?;
-    let wider = ["double", "float", "long"].into_iter().find(|kind| [picked, other].iter().any(|side| node.child_by_field_name(side).is_some_and(|side| primitive(context, side) == Some(kind))));
+    let wider = ["double", "float", "long"].into_iter().find(|kind| {
+        [picked, other].iter().any(|side| {
+            node.child_by_field_name(side)
+                .is_some_and(|side| primitive(context, side) == Some(kind))
+        })
+    });
     match wider {
         Some(kind) => crate::java::types::constant::cast(kind, value),
         None => Some(value),
@@ -116,7 +140,9 @@ pub fn local_value<'t>(context: &Context, node: Node<'t>) -> Option<Node<'t>> {
     if !local(context, node) {
         return None;
     }
-    let [store] = stores(context, node, context.text(node))[..] else { return None };
+    let [store] = stores(context, node, context.text(node))[..] else {
+        return None;
+    };
     match store.kind() {
         "variable_declarator" => store.child_by_field_name("value"),
         "assignment_expression" if operator(context, store) == "=" => store.child_by_field_name("right"),
@@ -151,11 +177,15 @@ fn text_paths(context: &Context, node: Node, depth: usize) -> Option<String> {
     match node.kind() {
         "ternary_expression" => {
             let consequence = text_paths(context, node.child_by_field_name("consequence")?, depth + 1)?;
-            (text_paths(context, node.child_by_field_name("alternative")?, depth + 1)? == consequence).then_some(consequence)
+            (text_paths(context, node.child_by_field_name("alternative")?, depth + 1)? == consequence)
+                .then_some(consequence)
         }
         "binary_expression" if operator(context, node) == "+" => {
             let (left, right) = (node.child_by_field_name("left")?, node.child_by_field_name("right")?);
-            let (left_text, right_text) = (text_paths(context, left, depth + 1), text_paths(context, right, depth + 1));
+            let (left_text, right_text) = (
+                text_paths(context, left, depth + 1),
+                text_paths(context, right, depth + 1),
+            );
             // A sum of two numbers is not a string; one side must be text.
             let number = |side: Node| match folded(context, side)? {
                 Constant::Int(value) => Some(value.to_string()),
@@ -205,7 +235,9 @@ pub fn whole(context: &Context, node: Node) -> Option<i64> {
 }
 
 pub fn operator<'a>(context: &'a Context, node: Node) -> &'a str {
-    node.child_by_field_name("operator").map(|operator| context.text(operator)).unwrap_or_default()
+    node.child_by_field_name("operator")
+        .map(|operator| context.text(operator))
+        .unwrap_or_default()
 }
 
 fn int_local(context: &Context, node: Node) -> bool {
@@ -213,17 +245,32 @@ fn int_local(context: &Context, node: Node) -> bool {
 }
 
 fn assigned<'t>(node: Node<'t>) -> Option<Node<'t>> {
-    (node.kind() == "assignment_expression" && node.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "=")).then(|| node.child_by_field_name("right")).flatten()
+    (node.kind() == "assignment_expression"
+        && node
+            .child_by_field_name("operator")
+            .is_some_and(|operator| operator.kind() == "="))
+    .then(|| node.child_by_field_name("right"))
+    .flatten()
 }
 
 /// Whether a field is written in the code around a use before it: SpotBugs then knows the value stored.
 fn stored_before(context: &Context, node: Node) -> bool {
-    let Some(key) = super::super::super::fields::field_key(context, node) else { return false };
-    let Some(body) = ancestor(node, BODIES) else { return false };
+    let Some(key) = super::super::super::fields::field_key(context, node) else {
+        return false;
+    };
+    let Some(body) = ancestor(node, BODIES) else {
+        return false;
+    };
     let mut found = false;
     walk(body, |store| {
-        let target = (store.kind() == "assignment_expression").then(|| store.child_by_field_name("left")).flatten();
-        if !found && store.end_byte() <= node.start_byte() && target.is_some_and(|target| super::super::super::fields::field_key(context, target).as_ref() == Some(&key)) {
+        let target = (store.kind() == "assignment_expression")
+            .then(|| store.child_by_field_name("left"))
+            .flatten();
+        if !found
+            && store.end_byte() <= node.start_byte()
+            && target
+                .is_some_and(|target| super::super::super::fields::field_key(context, target).as_ref() == Some(&key))
+        {
             found = true;
         }
     });
@@ -234,12 +281,21 @@ fn stored_before(context: &Context, node: Node) -> bool {
 /// written before; a local only when each value it holds is one; a constant never.
 fn typed(context: &Context, node: Node, kind: &str, depth: usize, test: &dyn Fn(Node, usize) -> bool) -> Option<bool> {
     match node.kind() {
-        "ternary_expression" => Some(["consequence", "alternative"].iter().all(|side| node.child_by_field_name(side).is_some_and(|side| test(side, depth + 1)))),
+        "ternary_expression" => Some(
+            ["consequence", "alternative"]
+                .iter()
+                .all(|side| node.child_by_field_name(side).is_some_and(|side| test(side, depth + 1))),
+        ),
         "identifier" if local(context, node) && primitive(context, node) == Some(kind) => {
             let written = !stores(context, node, context.text(node)).is_empty();
             Some(!written || held(context, node, depth, test))
         }
-        "identifier" | "field_access" if primitive(context, node) == Some(kind) && (stored_before(context, node) || super::stores::initialized(context, node)) => Some(false),
+        "identifier" | "field_access"
+            if primitive(context, node) == Some(kind)
+                && (stored_before(context, node) || super::stores::initialized(context, node)) =>
+        {
+            Some(false)
+        }
         _ => (primitive(context, node) == Some(kind)).then_some(true),
     }
 }
@@ -249,22 +305,42 @@ pub fn signed_byte(context: &Context, node: Node, depth: usize) -> bool {
     if depth > DEPTH || whole(context, node).is_some() {
         return false;
     }
-    if let Some(known) = typed(context, node, "byte", depth, &|value, depth| signed_byte(context, value, depth)) {
+    if let Some(known) = typed(context, node, "byte", depth, &|value, depth| {
+        signed_byte(context, value, depth)
+    }) {
         return known;
     }
     if let Some(right) = assigned(node) {
         return signed_byte(context, right, depth + 1);
     }
     match node.kind() {
-        "binary_expression" if operator(context, node) == "<<" && node.child_by_field_name("right").and_then(|right| whole(context, right)) == Some(0) => {
-            node.child_by_field_name("left").is_some_and(|left| signed_byte(context, left, depth + 1))
+        "binary_expression"
+            if operator(context, node) == "<<"
+                && node
+                    .child_by_field_name("right")
+                    .and_then(|right| whole(context, right))
+                    == Some(0) =>
+        {
+            node.child_by_field_name("left")
+                .is_some_and(|left| signed_byte(context, left, depth + 1))
         }
         "cast_expression" => {
-            let to = node.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or_default();
-            matches!(to, "int" | "short" | "long") && node.child_by_field_name("value").is_some_and(|value| signed_byte(context, value, depth + 1))
+            let to = node
+                .child_by_field_name("type")
+                .map(|kind| context.text(kind))
+                .unwrap_or_default();
+            matches!(to, "int" | "short" | "long")
+                && node
+                    .child_by_field_name("value")
+                    .is_some_and(|value| signed_byte(context, value, depth + 1))
         }
-        "ternary_expression" => ["consequence", "alternative"].iter().all(|side| node.child_by_field_name(side).is_some_and(|side| signed_byte(context, side, depth + 1))),
-        "identifier" if int_local(context, node) || primitive(context, node) == Some("long") => held(context, node, depth, &|value, depth| signed_byte(context, value, depth)),
+        "ternary_expression" => ["consequence", "alternative"].iter().all(|side| {
+            node.child_by_field_name(side)
+                .is_some_and(|side| signed_byte(context, side, depth + 1))
+        }),
+        "identifier" if int_local(context, node) || primitive(context, node) == Some("long") => {
+            held(context, node, depth, &|value, depth| signed_byte(context, value, depth))
+        }
         _ => false,
     }
 }
@@ -281,7 +357,11 @@ pub fn operands<'t>(node: Node<'t>) -> Option<(Node<'t>, Node<'t>)> {
 /// The operator of a binary operation or compound assignment, without `=`.
 pub fn binary_operator<'a>(context: &'a Context, node: Node) -> &'a str {
     let written = operator(context, node);
-    if node.kind() == "assignment_expression" { written.strip_suffix('=').unwrap_or_default() } else { written }
+    if node.kind() == "assignment_expression" {
+        written.strip_suffix('=').unwrap_or_default()
+    } else {
+        written
+    }
 }
 
 pub fn low_clear(context: &Context, node: Node, depth: usize) -> bool {
@@ -296,8 +376,12 @@ pub fn low_clear(context: &Context, node: Node, depth: usize) -> bool {
         return low_clear(context, right, depth + 1);
     }
     match node.kind() {
-        "binary_expression" | "assignment_expression" if node.kind() == "binary_expression" || operator(context, node) != "=" => {
-            let Some((left, right)) = operands(node) else { return false };
+        "binary_expression" | "assignment_expression"
+            if node.kind() == "binary_expression" || operator(context, node) != "=" =>
+        {
+            let Some((left, right)) = operands(node) else {
+                return false;
+            };
             let long = primitive(context, node) == Some("long");
             match binary_operator(context, node) {
                 "<<" => match whole(context, right) {
@@ -306,7 +390,11 @@ pub fn low_clear(context: &Context, node: Node, depth: usize) -> bool {
                     Some(shift) => (shift & 31) >= 8 || ((shift & 31) == 0 && low_clear(context, left, depth + 1)),
                     None => false,
                 },
-                ">>" | ">>>" => !long && whole(context, right).is_some_and(|shift| shift & 31 == 0) && low_clear(context, left, depth + 1),
+                ">>" | ">>>" => {
+                    !long
+                        && whole(context, right).is_some_and(|shift| shift & 31 == 0)
+                        && low_clear(context, left, depth + 1)
+                }
                 "&" => {
                     let masked = |side: Node| whole(context, side).is_some_and(|mask| mask & 0xff == 0);
                     masked(right) || (node.kind() == "binary_expression" && masked(left))
@@ -315,12 +403,23 @@ pub fn low_clear(context: &Context, node: Node, depth: usize) -> bool {
             }
         }
         "cast_expression" => {
-            let to = node.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or_default();
+            let to = node
+                .child_by_field_name("type")
+                .map(|kind| context.text(kind))
+                .unwrap_or_default();
             let value = node.child_by_field_name("value");
-            matches!(to, "int" | "short") && value.is_some_and(|value| primitive(context, value) == Some("int") && low_clear(context, value, depth + 1))
+            matches!(to, "int" | "short")
+                && value.is_some_and(|value| {
+                    primitive(context, value) == Some("int") && low_clear(context, value, depth + 1)
+                })
         }
-        "ternary_expression" => ["consequence", "alternative"].iter().all(|side| node.child_by_field_name(side).is_some_and(|side| low_clear(context, side, depth + 1))),
-        "identifier" if int_local(context, node) || primitive(context, node) == Some("long") => held(context, node, depth, &|value, depth| low_clear(context, value, depth)),
+        "ternary_expression" => ["consequence", "alternative"].iter().all(|side| {
+            node.child_by_field_name(side)
+                .is_some_and(|side| low_clear(context, side, depth + 1))
+        }),
+        "identifier" if int_local(context, node) || primitive(context, node) == Some("long") => {
+            held(context, node, depth, &|value, depth| low_clear(context, value, depth))
+        }
         _ => false,
     }
 }
@@ -330,7 +429,9 @@ pub fn nonnegative(context: &Context, node: Node, depth: usize) -> bool {
     if depth > DEPTH || whole(context, node).is_some() {
         return false;
     }
-    if let Some(known) = typed(context, node, "char", depth, &|value, depth| nonnegative(context, value, depth)) {
+    if let Some(known) = typed(context, node, "char", depth, &|value, depth| {
+        nonnegative(context, value, depth)
+    }) {
         return known;
     }
     if let Some(right) = assigned(node) {
@@ -338,25 +439,58 @@ pub fn nonnegative(context: &Context, node: Node, depth: usize) -> bool {
     }
     match node.kind() {
         "method_invocation" => {
-            let sized = node.child_by_field_name("name").is_some_and(|name| context.text(name) == "size") && node.child_by_field_name("arguments").is_some_and(|list| list.named_child_count() == 0);
-            sized && context.resolver.resolve_call(node).is_some_and(|call| context.resolver.index.is_subtype(&call.declaring, "java.util.Collection"))
+            let sized = node
+                .child_by_field_name("name")
+                .is_some_and(|name| context.text(name) == "size")
+                && node
+                    .child_by_field_name("arguments")
+                    .is_some_and(|list| list.named_child_count() == 0);
+            sized
+                && context.resolver.resolve_call(node).is_some_and(|call| {
+                    context
+                        .resolver
+                        .index
+                        .is_subtype(&call.declaring, "java.util.Collection")
+                })
         }
-        "assignment_expression" if operator(context, node) == "&=" => {
-            node.child_by_field_name("right").and_then(|right| whole(context, right)).is_some_and(|mask| mask >= 0)
-        }
+        "assignment_expression" if operator(context, node) == "&=" => node
+            .child_by_field_name("right")
+            .and_then(|right| whole(context, right))
+            .is_some_and(|mask| mask >= 0),
         "field_access" => {
-            let length = node.child_by_field_name("field").is_some_and(|field| context.text(field) == "length");
-            length && node.child_by_field_name("object").and_then(|object| context.resolver.type_of(object)).is_some_and(|kind| matches!(kind, Type::Array(_)))
+            let length = node
+                .child_by_field_name("field")
+                .is_some_and(|field| context.text(field) == "length");
+            length
+                && node
+                    .child_by_field_name("object")
+                    .and_then(|object| context.resolver.type_of(object))
+                    .is_some_and(|kind| matches!(kind, Type::Array(_)))
         }
         "binary_expression" if operator(context, node) == "&" && primitive(context, node) == Some("int") => {
-            ["left", "right"].iter().any(|side| node.child_by_field_name(side).and_then(|side| whole(context, side)).is_some_and(|mask| mask >= 0))
+            ["left", "right"].iter().any(|side| {
+                node.child_by_field_name(side)
+                    .and_then(|side| whole(context, side))
+                    .is_some_and(|mask| mask >= 0)
+            })
         }
         "cast_expression" => {
-            let to = node.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or_default();
-            to == "int" && node.child_by_field_name("value").is_some_and(|value| nonnegative(context, value, depth + 1))
+            let to = node
+                .child_by_field_name("type")
+                .map(|kind| context.text(kind))
+                .unwrap_or_default();
+            to == "int"
+                && node
+                    .child_by_field_name("value")
+                    .is_some_and(|value| nonnegative(context, value, depth + 1))
         }
-        "ternary_expression" => ["consequence", "alternative"].iter().all(|side| node.child_by_field_name(side).is_some_and(|side| nonnegative(context, side, depth + 1))),
-        "identifier" if int_local(context, node) => held(context, node, depth, &|value, depth| nonnegative(context, value, depth)),
+        "ternary_expression" => ["consequence", "alternative"].iter().all(|side| {
+            node.child_by_field_name(side)
+                .is_some_and(|side| nonnegative(context, side, depth + 1))
+        }),
+        "identifier" if int_local(context, node) => {
+            held(context, node, depth, &|value, depth| nonnegative(context, value, depth))
+        }
         _ => false,
     }
 }

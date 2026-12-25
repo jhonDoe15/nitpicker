@@ -46,12 +46,18 @@ pub struct Scopes<'a> {
 
 impl<'a> Scopes<'a> {
     pub fn new(classes: &'a Classes) -> Self {
-        Scopes { classes, defaults: RefCell::default() }
+        Scopes {
+            classes,
+            defaults: RefCell::default(),
+        }
     }
 
     /// `JavaAnnotation.get`: the element as written, else its type's default.
     pub fn get(&self, annotation: &Annotation, element: &str) -> Option<Value> {
-        self.properties(annotation).into_iter().find(|(name, _)| name == element).map(|(_, value)| value)
+        self.properties(annotation)
+            .into_iter()
+            .find(|(name, _)| name == element)
+            .map(|(_, value)| value)
     }
 
     /// `JavaAnnotation.getProperties`: the elements as written, then the defaults of the others.
@@ -70,12 +76,20 @@ impl<'a> Scopes<'a> {
             return known.clone();
         }
         let bytes = self.classes.index.class_bytes(&annotation.replace('$', "."));
-        let options = Options { skip_code: true, skip_debug: true, skip_frames: true };
-        let read = bytes.and_then(|bytes| ClassFile::read(&bytes, options).ok()).filter(|class| class.name.replace('/', ".") == annotation);
+        let options = Options {
+            skip_code: true,
+            skip_debug: true,
+            skip_frames: true,
+        };
+        let read = bytes
+            .and_then(|bytes| ClassFile::read(&bytes, options).ok())
+            .filter(|class| class.name.replace('/', ".") == annotation);
         let found: Vec<(String, Value)> = read
             .map(|class| {
                 let declared = class.methods.iter();
-                declared.filter_map(|method| Some((method.name.to_string(), value_of(method.annotation_default.as_ref()?)))).collect()
+                declared
+                    .filter_map(|method| Some((method.name.to_string(), value_of(method.annotation_default.as_ref()?))))
+                    .collect()
             })
             .unwrap_or_default();
         self.defaults.borrow_mut().insert(annotation.to_string(), found.clone());
@@ -84,22 +98,40 @@ impl<'a> Scopes<'a> {
 
     /// `BeanScope.of`: the scope of the first annotation that is `@Scope` or carries one, else singleton.
     pub fn of(&self, annotations: &[Annotation], default_proxy: &str) -> BeanScope {
-        let singleton = BeanScope { name: "singleton".to_string(), lifetime: Lifetime::Container };
-        self.find(annotations, default_proxy, &mut HashSet::new()).unwrap_or(singleton)
+        let singleton = BeanScope {
+            name: "singleton".to_string(),
+            lifetime: Lifetime::Container,
+        };
+        self.find(annotations, default_proxy, &mut HashSet::new())
+            .unwrap_or(singleton)
     }
 
-    fn find(&self, annotations: &[Annotation], default_proxy: &str, visited: &mut HashSet<String>) -> Option<BeanScope> {
+    fn find(
+        &self,
+        annotations: &[Annotation],
+        default_proxy: &str,
+        visited: &mut HashSet<String>,
+    ) -> Option<BeanScope> {
         for annotation in annotations {
             if annotation.name == SCOPE {
-                return Some(resolve(&self.scope_name(annotation), &proxy_mode(self.get(annotation, "proxyMode").as_ref(), default_proxy)));
+                return Some(resolve(
+                    &self.scope_name(annotation),
+                    &proxy_mode(self.get(annotation, "proxyMode").as_ref(), default_proxy),
+                ));
             }
             if !visited.insert(annotation.name.clone()) {
                 continue;
             }
-            let carried = self.classes.class(&annotation.name).map(|class| class.annotation_values.clone()).unwrap_or_default();
+            let carried = self
+                .classes
+                .class(&annotation.name)
+                .map(|class| class.annotation_values.clone())
+                .unwrap_or_default();
             if let Some(meta) = self.find(&carried, default_proxy, visited) {
                 let values = self.properties(annotation).into_iter().map(|(_, value)| value);
-                let composed = values.into_iter().find(|value| matches!(value, Value::Enum(kind, _) if kind == PROXY_MODE));
+                let composed = values
+                    .into_iter()
+                    .find(|value| matches!(value, Value::Enum(kind, _) if kind == PROXY_MODE));
                 return Some(match composed {
                     Some(mode) => resolve(&meta.name, &proxy_mode(Some(&mode), default_proxy)),
                     None => meta,
@@ -115,11 +147,7 @@ impl<'a> Scopes<'a> {
             _ => String::new(),
         };
         let value = text("value");
-        if value.is_empty() {
-            text("scopeName")
-        } else {
-            value
-        }
+        if value.is_empty() { text("scopeName") } else { value }
     }
 }
 
@@ -149,12 +177,21 @@ fn resolve(name: &str, proxy_mode: &str) -> BeanScope {
         Lifetime::Short
     };
     let name = if name.is_empty() { "singleton" } else { name };
-    BeanScope { name: name.to_string(), lifetime }
+    BeanScope {
+        name: name.to_string(),
+        lifetime,
+    }
 }
 
 /// An `AnnotationDefault` value in the shape the class reader of `types::compiled` gives element values.
 fn value_of(element: &Element) -> Value {
-    let class_name = |descriptor: &str| descriptor.strip_prefix('L').and_then(|rest| rest.strip_suffix(';')).unwrap_or(descriptor).replace('/', ".");
+    let class_name = |descriptor: &str| {
+        descriptor
+            .strip_prefix('L')
+            .and_then(|rest| rest.strip_suffix(';'))
+            .unwrap_or(descriptor)
+            .replace('/', ".")
+    };
     match element {
         Element::Boolean(value) => Value::Boolean(*value),
         Element::Byte(value) => Value::Int(i64::from(*value)),
@@ -169,7 +206,11 @@ fn value_of(element: &Element) -> Value {
         Element::Enum(descriptor, name) => Value::Enum(class_name(descriptor), name.to_string()),
         Element::Annotation(nested) => Value::Annotation(Box::new(Annotation {
             name: class_name(&nested.desc),
-            elements: nested.values.iter().map(|(name, value)| (name.to_string(), value_of(value))).collect(),
+            elements: nested
+                .values
+                .iter()
+                .map(|(name, value)| (name.to_string(), value_of(value)))
+                .collect(),
         })),
         Element::Array(values) => Value::Array(values.iter().map(value_of).collect()),
     }

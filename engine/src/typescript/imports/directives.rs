@@ -16,9 +16,24 @@ pub(super) fn of(text: &str) -> Result<Vec<(String, &'static str)>, String> {
         directives.extend(directive(comment)?);
     }
     let mut found: Vec<(String, &'static str)> = Vec::new();
-    found.extend(directives.iter().filter_map(|it| it.path.clone()).map(|module| (module, "tsd-file")));
-    found.extend(directives.iter().filter_map(|it| it.types.clone()).map(|module| (module, "tsd-type")));
-    found.extend(directives.iter().filter_map(|it| it.amd.clone()).map(|module| (module, "tsd-amd")));
+    found.extend(
+        directives
+            .iter()
+            .filter_map(|it| it.path.clone())
+            .map(|module| (module, "tsd-file")),
+    );
+    found.extend(
+        directives
+            .iter()
+            .filter_map(|it| it.types.clone())
+            .map(|module| (module, "tsd-type")),
+    );
+    found.extend(
+        directives
+            .iter()
+            .filter_map(|it| it.amd.clone())
+            .map(|module| (module, "tsd-amd")),
+    );
     Ok(found)
 }
 
@@ -30,35 +45,58 @@ fn start_pattern() -> &'static Regex {
 fn argument(comment: &str, name: &str) -> Option<String> {
     let pattern = Regex::new(&format!(r#"(?i)(\s{name}\s*=\s*)(?:'([^']*)'|"([^"]*)")"#)).expect("pattern");
     let found = pattern.captures(comment)?;
-    let value = found.get(2).or_else(|| found.get(3)).map(|value| value.as_str()).unwrap_or_default();
+    let value = found
+        .get(2)
+        .or_else(|| found.get(3))
+        .map(|value| value.as_str())
+        .unwrap_or_default();
     Some(value.to_string())
 }
 
 fn named(value: String) -> Result<String, String> {
-    if value.is_empty() { Err("an empty triple-slash directive".to_string()) } else { Ok(value) }
+    if value.is_empty() {
+        Err("an empty triple-slash directive".to_string())
+    } else {
+        Ok(value)
+    }
 }
 
 fn directive(comment: &str) -> Result<Option<Directive>, String> {
-    let Some(name) = start_pattern().captures(comment).and_then(|found| found.get(1)) else { return Ok(None) };
-    let none = Directive { path: None, types: None, amd: None };
+    let Some(name) = start_pattern().captures(comment).and_then(|found| found.get(1)) else {
+        return Ok(None);
+    };
+    let none = Directive {
+        path: None,
+        types: None,
+        amd: None,
+    };
     match name.as_str().to_lowercase().as_str() {
         "reference" => {
             if argument(comment, "no-default-lib").as_deref() == Some("true") {
                 return Ok(None);
             }
             if let Some(types) = argument(comment, "types") {
-                return Ok(Some(Directive { types: Some(named(types)?), ..none }));
+                return Ok(Some(Directive {
+                    types: Some(named(types)?),
+                    ..none
+                }));
             }
             if argument(comment, "lib").is_some() {
                 return Ok(None);
             }
             match argument(comment, "path") {
-                Some(path) => Ok(Some(Directive { path: Some(named(path)?), ..none })),
+                Some(path) => Ok(Some(Directive {
+                    path: Some(named(path)?),
+                    ..none
+                })),
                 None => Ok(None),
             }
         }
         "amd-dependency" => match argument(comment, "path") {
-            Some(path) => Ok(Some(Directive { amd: Some(named(path)?), ..none })),
+            Some(path) => Ok(Some(Directive {
+                amd: Some(named(path)?),
+                ..none
+            })),
             None => Ok(None),
         },
         _ => Ok(None),
@@ -66,8 +104,10 @@ fn directive(comment: &str) -> Result<Option<Directive>, String> {
 }
 
 fn is_space(character: char) -> bool {
-    matches!(character, '\t' | '\u{b}' | '\u{c}' | ' ' | '\u{a0}' | '\u{feff}' | '\u{85}' | '\u{1680}' | '\u{2000}'..='\u{200b}')
-        || matches!(character, '\u{202f}' | '\u{205f}' | '\u{3000}')
+    matches!(
+        character,
+        '\t' | '\u{b}' | '\u{c}' | ' ' | '\u{a0}' | '\u{feff}' | '\u{85}' | '\u{1680}' | '\u{2000}'..='\u{200b}'
+    ) || matches!(character, '\u{202f}' | '\u{205f}' | '\u{3000}')
 }
 
 /// The single-line comments among the comments that come before the first token, after a `#!` line.

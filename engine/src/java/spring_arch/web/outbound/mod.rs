@@ -14,7 +14,11 @@ const CLIENTS: [&str; 7] = [
     "org.springframework.web.reactive.function.client.ExchangeFunction",
     "org.springframework.web.service.invoker.HttpExchangeAdapter",
 ];
-const ENTITIES: [&str; 3] = ["org/springframework/http/ResponseEntity", "org/springframework/http/HttpEntity", "org/springframework/http/RequestEntity"];
+const ENTITIES: [&str; 3] = [
+    "org/springframework/http/ResponseEntity",
+    "org/springframework/http/HttpEntity",
+    "org/springframework/http/RequestEntity",
+];
 const KOTLIN_EXTENSIONS: &str = "ExtensionsKt";
 const FALLBACK: &str = "fallbackMethod";
 const RECOVER: &str = "org.springframework.retry.annotation.Recover";
@@ -31,12 +35,17 @@ pub enum Sends {
 fn is_client(classes: &Classes, owner: &str) -> bool {
     let outer = owner.split_once('$').map_or(owner, |(outer, _)| outer);
     let extended = outer.strip_suffix(KOTLIN_EXTENSIONS).unwrap_or(outer);
-    CLIENTS.iter().any(|client| extended == *client || classes.assignable(outer, client))
+    CLIENTS
+        .iter()
+        .any(|client| extended == *client || classes.assignable(outer, client))
 }
 
 fn handles_entity(call: &Call) -> bool {
     let name = call.name.strip_prefix("await").unwrap_or(&call.name);
-    name.contains("Entity") || name.to_ascii_lowercase().starts_with("exchange") || name == "execute" || call.descriptor.contains("Lorg/springframework/http/ResponseEntity;")
+    name.contains("Entity")
+        || name.to_ascii_lowercase().starts_with("exchange")
+        || name == "execute"
+        || call.descriptor.contains("Lorg/springframework/http/ResponseEntity;")
 }
 
 fn targets(method: &CompiledMethod) -> impl Iterator<Item = &Call> {
@@ -49,21 +58,29 @@ fn sends(classes: &Classes, method: &CompiledMethod, kind: Sends) -> bool {
 
 /// Whether a method makes an object of another class of the same file that sends, as an anonymous callback does.
 fn hands_over(classes: &Classes, name: &str, method: &CompiledMethod, kind: Sends) -> bool {
-    targets(method).filter(|call| call.name == "<init>" && call.owner != name).any(|call| {
-        classes.main.get(&call.owner).is_some_and(|made| {
-            classes.outermost(&call.owner) == classes.outermost(name) && world::code_units(made).any(|inner| sends(classes, inner, kind))
+    targets(method)
+        .filter(|call| call.name == "<init>" && call.owner != name)
+        .any(|call| {
+            classes.main.get(&call.owner).is_some_and(|made| {
+                classes.outermost(&call.owner) == classes.outermost(name)
+                    && world::code_units(made).any(|inner| sends(classes, inner, kind))
+            })
         })
-    })
 }
 
 /// Whether a method calls one that a superclass of the build declares and that sends there.
 fn sends_above(classes: &Classes, name: &str, method: &CompiledMethod, kind: Sends) -> bool {
     let mut above = classes.main.get(name).and_then(|class| class.superclass.as_deref());
-    let mut calls: Vec<&Call> = targets(method).filter(|call| call.owner == name || Some(call.owner.as_str()) == above).collect();
+    let mut calls: Vec<&Call> = targets(method)
+        .filter(|call| call.owner == name || Some(call.owner.as_str()) == above)
+        .collect();
     if let Some(class) = classes.main.get(name) {
         calls.retain(|call| !world::code_units(class).any(|own| is_target(call, own)));
     }
-    while let Some((owner, class)) = above.and_then(|owner| Some((owner, classes.main.get(owner)?))).filter(|_| !calls.is_empty()) {
+    while let Some((owner, class)) = above
+        .and_then(|owner| Some((owner, classes.main.get(owner)?)))
+        .filter(|_| !calls.is_empty())
+    {
         let sent = outbound(classes, owner, class, kind);
         if calls.iter().any(|call| sent.iter().any(|found| is_target(call, found))) {
             return true;
@@ -78,7 +95,10 @@ fn is_target(call: &Call, method: &CompiledMethod) -> bool {
 }
 
 fn names_fallback(from: &CompiledMethod, to: &CompiledMethod) -> bool {
-    from.annotation_values.iter().flat_map(|annotation| &annotation.elements).any(|(element, value)| element == FALLBACK && *value == Value::Text(to.name.clone()))
+    from.annotation_values
+        .iter()
+        .flat_map(|annotation| &annotation.elements)
+        .any(|(element, value)| element == FALLBACK && *value == Value::Text(to.name.clone()))
 }
 
 fn runs(name: &str, from: &CompiledMethod, to: &CompiledMethod) -> bool {
@@ -111,16 +131,25 @@ fn passes_entity(method: &CompiledMethod) -> bool {
 pub fn outbound<'c>(classes: &Classes, name: &str, class: &'c CompiledClass, kind: Sends) -> Vec<&'c CompiledMethod> {
     let methods: Vec<&CompiledMethod> = world::code_units(class).collect();
     let starts = |method: &CompiledMethod| {
-        sends(classes, method, kind) || hands_over(classes, name, method, kind) || sends_above(classes, name, method, kind)
+        sends(classes, method, kind)
+            || hands_over(classes, name, method, kind)
+            || sends_above(classes, name, method, kind)
     };
     let senders: HashSet<usize> = (0..methods.len()).filter(|at| starts(methods[*at])).collect();
     if senders.is_empty() {
         return Vec::new();
     }
-    let callers = closure(methods.len(), &senders, |at, other| passes_entity(methods[at]) && runs(name, methods[other], methods[at]));
-    let called = closure(methods.len(), &callers, |at, other| runs(name, methods[at], methods[other]));
+    let callers = closure(methods.len(), &senders, |at, other| {
+        passes_entity(methods[at]) && runs(name, methods[other], methods[at])
+    });
+    let called = closure(methods.len(), &callers, |at, other| {
+        runs(name, methods[at], methods[other])
+    });
     let recovers = |at: usize| methods[at].annotations.iter().any(|annotation| annotation == RECOVER);
-    (0..methods.len()).filter(|at| called.contains(at) || recovers(*at)).map(|at| methods[at]).collect()
+    (0..methods.len())
+        .filter(|at| called.contains(at) || recovers(*at))
+        .map(|at| methods[at])
+        .collect()
 }
 
 /// What `outbound` answers, kept for each class since every method of a contract asks.
@@ -131,8 +160,14 @@ impl Outbound {
     pub fn has(&self, classes: &Classes, name: &str, method: &CompiledMethod, kind: Sends) -> bool {
         let mut known = self.0.borrow_mut();
         let found = known.entry((name.to_string(), kind)).or_insert_with(|| {
-            let sent = classes.main.get(name).map(|class| outbound(classes, name, class, kind)).unwrap_or_default();
-            sent.into_iter().map(|method| (method.name.clone(), method.descriptor.clone())).collect()
+            let sent = classes
+                .main
+                .get(name)
+                .map(|class| outbound(classes, name, class, kind))
+                .unwrap_or_default();
+            sent.into_iter()
+                .map(|method| (method.name.clone(), method.descriptor.clone()))
+                .collect()
         });
         found.contains(&(method.name.clone(), method.descriptor.clone()))
     }

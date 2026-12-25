@@ -23,7 +23,10 @@ fn under(node: &str, branch: &[&str], separator: char) -> bool {
 
 fn parts<'r>(reach: &'r Reach, file: &'r str) -> Vec<&'r str> {
     match reach.language {
-        "java" => reach.sources.get(file).map_or_else(Vec::new, |source| source.space.split('.').collect()),
+        "java" => reach
+            .sources
+            .get(file)
+            .map_or_else(Vec::new, |source| source.space.split('.').collect()),
         _ => folders(file),
     }
 }

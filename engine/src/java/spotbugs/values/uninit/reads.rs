@@ -25,14 +25,25 @@ fn through_own_this(context: &Context, own: &str, object: Node) -> bool {
         return enclosing_class(context, object) == Some(own);
     }
     if object.kind() == "field_access" {
-        return object.child_by_field_name("field").is_some_and(|field| field.kind() == "this")
+        return object
+            .child_by_field_name("field")
+            .is_some_and(|field| field.kind() == "this")
             && enclosing_class(context, object) == Some(own)
-            && context.resolver.type_of(object).is_some_and(|kind| kind.erased().name() == own);
+            && context
+                .resolver
+                .type_of(object)
+                .is_some_and(|kind| kind.erased().name() == own);
     }
     object.kind() == "cast_expression"
-        && object.child_by_field_name("value").map(unwrap).is_some_and(|value| value.kind() == "this")
+        && object
+            .child_by_field_name("value")
+            .map(unwrap)
+            .is_some_and(|value| value.kind() == "this")
         && enclosing_class(context, object) == Some(own)
-        && context.resolver.type_of(object).is_some_and(|kind| kind.erased().name() == own)
+        && context
+            .resolver
+            .type_of(object)
+            .is_some_and(|kind| kind.erased().name() == own)
 }
 
 fn accesses_field(context: &Context, own: &str, field_name: &str, node: Node) -> Option<bool> {
@@ -42,8 +53,10 @@ fn accesses_field(context: &Context, own: &str, field_name: &str, node: Node) ->
                 return None;
             }
             if parent(node).is_some_and(|holder| {
-                (holder.kind() == "field_access" && holder.child_by_field_name("field").is_some_and(|f| f.id() == node.id()))
-                    || (holder.kind() == "method_invocation" && holder.child_by_field_name("name").is_some_and(|n| n.id() == node.id()))
+                (holder.kind() == "field_access"
+                    && holder.child_by_field_name("field").is_some_and(|f| f.id() == node.id()))
+                    || (holder.kind() == "method_invocation"
+                        && holder.child_by_field_name("name").is_some_and(|n| n.id() == node.id()))
                     || (matches!(
                         holder.kind(),
                         "variable_declarator"
@@ -64,7 +77,8 @@ fn accesses_field(context: &Context, own: &str, field_name: &str, node: Node) ->
                             | "scoped_identifier"
                             | "scoped_type_identifier"
                     ) && holder.child_by_field_name("name").is_none_or(|n| n.id() == node.id()))
-                    || (holder.kind() == "instanceof_expression" && holder.child_by_field_name("name").is_some_and(|n| n.id() == node.id()))
+                    || (holder.kind() == "instanceof_expression"
+                        && holder.child_by_field_name("name").is_some_and(|n| n.id() == node.id()))
             }) {
                 return None;
             }
@@ -102,9 +116,15 @@ fn is_plain_lhs(context: &Context, node: Node) -> bool {
     while let Some(holder) = parent(at).filter(|holder| holder.kind() == "parenthesized_expression") {
         at = holder;
     }
-    let Some(assign) = parent(at).filter(|holder| holder.kind() == "assignment_expression") else { return false };
-    let plain = assign.child_by_field_name("operator").is_some_and(|op| context.text(op) == "=");
-    let is_left = assign.child_by_field_name("left").is_some_and(|left| left.id() == at.id());
+    let Some(assign) = parent(at).filter(|holder| holder.kind() == "assignment_expression") else {
+        return false;
+    };
+    let plain = assign
+        .child_by_field_name("operator")
+        .is_some_and(|op| context.text(op) == "=");
+    let is_left = assign
+        .child_by_field_name("left")
+        .is_some_and(|left| left.id() == at.id());
     plain && is_left
 }
 
@@ -115,14 +135,23 @@ fn is_self_assignment(context: &Context, own: &str, field_name: &str, node: Node
     while let Some(holder) = parent(at).filter(|holder| holder.kind() == "parenthesized_expression") {
         at = holder;
     }
-    let Some(assign) = parent(at).filter(|holder| holder.kind() == "assignment_expression") else { return false };
-    let plain = assign.child_by_field_name("operator").is_some_and(|op| context.text(op) == "=");
-    let is_right = assign.child_by_field_name("right").is_some_and(|right| right.id() == at.id());
-    let discarded = parent(assign).is_some_and(|holder| matches!(holder.kind(), "expression_statement" | "for_statement"));
+    let Some(assign) = parent(at).filter(|holder| holder.kind() == "assignment_expression") else {
+        return false;
+    };
+    let plain = assign
+        .child_by_field_name("operator")
+        .is_some_and(|op| context.text(op) == "=");
+    let is_right = assign
+        .child_by_field_name("right")
+        .is_some_and(|right| right.id() == at.id());
+    let discarded =
+        parent(assign).is_some_and(|holder| matches!(holder.kind(), "expression_statement" | "for_statement"));
     if !plain || !is_right || !discarded {
         return false;
     }
-    let Some(left) = assign.child_by_field_name("left").map(unwrap) else { return false };
+    let Some(left) = assign.child_by_field_name("left").map(unwrap) else {
+        return false;
+    };
     accesses_field(context, own, field_name, left) == Some(true)
         && accesses_field(context, own, field_name, node) == Some(true)
 }

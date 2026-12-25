@@ -40,12 +40,15 @@ fn limits_time(view: &View) -> bool {
     });
     const IDLE: &[&str] = &["pool_idle_timeout", "http2_keep_alive_timeout", "tcp_user_timeout"];
     raced
-        || view.all().filter(|node| view.kind(*node) == "call_expression").any(|call| {
-            callee(view, call).is_some_and(|name| {
-                let limit = name.starts_with("timeout") || name.ends_with("_timeout");
-                limit && !IDLE.contains(&name)
+        || view
+            .all()
+            .filter(|node| view.kind(*node) == "call_expression")
+            .any(|call| {
+                callee(view, call).is_some_and(|name| {
+                    let limit = name.starts_with("timeout") || name.ends_with("_timeout");
+                    limit && !IDLE.contains(&name)
+                })
             })
-        })
 }
 
 /// The canonical path of the node, when it starts in `std` or in a dependency of the file's package.
@@ -63,7 +66,10 @@ fn built(view: &View, call: u32) -> bool {
         let Some(access) = view.parent(at).filter(|outer| view.kind(*outer) == "field_expression") else {
             return false;
         };
-        let Some(next) = view.parent(access).filter(|outer| view.kind(*outer) == "call_expression") else {
+        let Some(next) = view
+            .parent(access)
+            .filter(|outer| view.kind(*outer) == "call_expression")
+        else {
             return false;
         };
         if callee(view, next) == Some("build") {

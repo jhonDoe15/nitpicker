@@ -70,7 +70,8 @@ fn method(module: &Module, class: &Class, member: &str, left: usize) -> Option<O
         }
         _ => None,
     });
-    own.map(Origin::Here).or_else(|| origin_within(module, &class.heritage.as_ref()?.expression, Some(member), left))
+    own.map(Origin::Here)
+        .or_else(|| origin_within(module, &class.heritage.as_ref()?.expression, Some(member), left))
 }
 
 fn origin_within(module: &Module, value: &Expression, member: Option<&str>, left: usize) -> Option<Origin> {
@@ -96,7 +97,12 @@ fn origin_within(module: &Module, value: &Expression, member: Option<&str>, left
 
 fn local(module: &Module, name: &str, member: Option<&str>) -> Option<Origin> {
     let scoping = module.semantic.scoping();
-    named(module, scoping.get_binding(scoping.root_scope_id(), name.into())?, member, MAX_STEPS)
+    named(
+        module,
+        scoping.get_binding(scoping.root_scope_id(), name.into())?,
+        member,
+        MAX_STEPS,
+    )
 }
 
 /// `module.exports = value` as `*`, `module.exports.name = value` and `exports.name = value` as the name.
@@ -159,7 +165,13 @@ fn origin(module: &Module, name: &str, member: Option<&str>) -> Option<Origin> {
                     .map(|(each, source)| elsewhere(source, each.local.name(), member))
             }
             Statement::ExportAllDeclaration(export) if export.exported.is_none() => {
-                stars.extend(export.source.value.as_str().map(|source| (source.to_string(), name.to_string())));
+                stars.extend(
+                    export
+                        .source
+                        .value
+                        .as_str()
+                        .map(|source| (source.to_string(), name.to_string())),
+                );
                 None
             }
             Statement::ExportAllDeclaration(export) => {
@@ -174,7 +186,9 @@ fn origin(module: &Module, name: &str, member: Option<&str>) -> Option<Origin> {
                 (ExportDefaultDeclarationKind::ClassDeclaration(class), Some(member)) => {
                     method(module, class, member, MAX_STEPS)
                 }
-                (other, _) => other.as_expression().and_then(|value| origin_within(module, value, member, MAX_STEPS)),
+                (other, _) => other
+                    .as_expression()
+                    .and_then(|value| origin_within(module, value, member, MAX_STEPS)),
             },
             other => from_common(module, other, name, member),
         };
@@ -200,7 +214,9 @@ fn exported(file: &Path, name: &str, member: Option<&str>, left: usize) -> Optio
         Origin::Here(start) => Some((file.to_path_buf(), start)),
         Origin::Elsewhere(sources, member) => {
             let left = left.checked_sub(1)?;
-            sources.iter().find_map(|(source, name)| followed(source, name, member.as_deref(), file, left))
+            sources
+                .iter()
+                .find_map(|(source, name)| followed(source, name, member.as_deref(), file, left))
         }
     }
 }
@@ -236,9 +252,9 @@ impl Exports {
     pub fn function_of(&self, module: &Module, value: &Expression, member: Option<&str>) -> Option<Place> {
         match origin_within(module, value, member, MAX_STEPS)? {
             Origin::Here(start) => Some((module.file.clone(), start)),
-            Origin::Elsewhere(sources, member) => {
-                sources.iter().find_map(|(source, name)| self.found(source, name, member.as_deref(), &module.file))
-            }
+            Origin::Elsewhere(sources, member) => sources
+                .iter()
+                .find_map(|(source, name)| self.found(source, name, member.as_deref(), &module.file)),
         }
     }
 }

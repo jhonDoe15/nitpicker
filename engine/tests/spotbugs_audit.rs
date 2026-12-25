@@ -25,7 +25,8 @@ fn classes_that_name_inherited_member_types_or_get_bridge_methods_match_their_cl
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
     let rewritten: Vec<String> = report["findings"]
         .as_array()

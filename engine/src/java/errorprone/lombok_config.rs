@@ -27,15 +27,24 @@ fn read(file: &Path) -> Option<Option<File>> {
     if !file.is_file() {
         return None;
     }
-    let Ok(text) = std::fs::read_to_string(file) else { return Some(None) };
-    let mut found = File { settings: Vec::new(), stop: false, imports: false };
+    let Ok(text) = std::fs::read_to_string(file) else {
+        return Some(None);
+    };
+    let mut found = File {
+        settings: Vec::new(),
+        stop: false,
+        imports: false,
+    };
     for line in text.lines().map(str::trim) {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
         if line.starts_with("import ") || line.starts_with("import\t") {
             found.imports = true;
-        } else if let Some(cleared) = line.strip_prefix("clear").filter(|rest| rest.starts_with(char::is_whitespace)) {
+        } else if let Some(cleared) = line
+            .strip_prefix("clear")
+            .filter(|rest| rest.starts_with(char::is_whitespace))
+        {
             let key = cleared.trim().to_ascii_lowercase();
             if key == "config.stopbubbling" {
                 found.stop = false;
@@ -93,7 +102,10 @@ fn value(source: &str, key: &str) -> Result<Option<String>, ()> {
     let folder = absolute.parent().ok_or(())?.to_path_buf();
     let mut cache = CACHE.lock().map_err(|_| ())?;
     let known = cache.entry(folder.clone()).or_insert_with(|| settings(&folder));
-    known.as_ref().map(|values| values.get(&key.to_ascii_lowercase()).cloned()).ok_or(())
+    known
+        .as_ref()
+        .map(|values| values.get(&key.to_ascii_lowercase()).cloned())
+        .ok_or(())
 }
 
 /// Lombok's enum parsing: the name as written, else camel case turned into upper snake case.
@@ -110,7 +122,9 @@ fn enum_value(value: &str) -> String {
 
 /// The null check Lombok writes for the source file (`lombok.nonNull.exceptionType`); none when unknown.
 pub fn null_check(source: &str) -> Option<NullCheck> {
-    let Some(value) = value(source, "lombok.nonNull.exceptionType").ok()? else { return Some(NullCheck::Throw) };
+    let Some(value) = value(source, "lombok.nonNull.exceptionType").ok()? else {
+        return Some(NullCheck::Throw);
+    };
     let named = |name: &str| value == name || enum_value(&value) == name;
     if named("NULL_POINTER_EXCEPTION") || named("ILLEGAL_ARGUMENT_EXCEPTION") {
         Some(NullCheck::Throw)

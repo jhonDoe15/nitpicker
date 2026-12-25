@@ -83,5 +83,8 @@ pub fn member_name(member: Node) -> Option<String> {
     if member.flag("computed") {
         return string_value(Some(property));
     }
-    property.is("Identifier").then(|| property.name().map(|name| name.into_owned())).flatten()
+    property
+        .is("Identifier")
+        .then(|| property.name().map(|name| name.into_owned()))
+        .flatten()
 }

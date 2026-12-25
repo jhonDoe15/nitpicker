@@ -24,7 +24,9 @@ type Reached = BTreeMap<(String, u32), Vec<String>>;
 
 /// A lock, or a value kept only for what dropping it does (`let _guard = env_guard();`).
 fn holds_lock(view: &View, function: u32) -> bool {
-    let mut calls = view.below(function).filter(|node| view.kind(*node) == "call_expression");
+    let mut calls = view
+        .below(function)
+        .filter(|node| view.kind(*node) == "call_expression");
     let locks = calls.any(|call| {
         callee(view, call).is_some_and(|name| name.split('_').any(|word| matches!(word, "lock" | "guard")))
     });
@@ -34,7 +36,9 @@ fn holds_lock(view: &View, function: u32) -> bool {
                 && view
                     .field(node, "pattern")
                     .is_some_and(|pattern| view.text(pattern).len() > 1 && view.text(pattern).starts_with('_'))
-                && view.field(node, "value").is_some_and(|value| view.kind(value) == "call_expression")
+                && view
+                    .field(node, "value")
+                    .is_some_and(|value| view.kind(value) == "call_expression")
         })
 }
 
@@ -44,7 +48,9 @@ fn system_temp(view: &View, on: u32) -> bool {
         "std::env::temp_dir()" | "env::temp_dir()" => true,
         "temp_dir()" => !view.all().any(|node| {
             view.kind(node) == "function_item"
-                && view.field(node, "name").is_some_and(|name| view.text(name) == "temp_dir")
+                && view
+                    .field(node, "name")
+                    .is_some_and(|name| view.text(name) == "temp_dir")
         }),
         _ => false,
     }
@@ -55,8 +61,9 @@ fn conditions(view: &View, function: u32) -> Vec<String> {
     let mut found = Vec::new();
     let mut at = Some(function);
     while let Some(node) = at {
-        let marks =
-            attributes(view, node).into_iter().filter(|mark| mark.starts_with("#[cfg(") && *mark != "#[cfg(test)]");
+        let marks = attributes(view, node)
+            .into_iter()
+            .filter(|mark| mark.starts_with("#[cfg(") && *mark != "#[cfg(test)]");
         found.extend(marks.map(str::to_string));
         at = view.parent(node);
     }
@@ -72,7 +79,10 @@ fn runs_once(view: &View, node: u32) -> bool {
     while let Some(outer) = view.parent(at) {
         if view.kind(outer) == "closure_expression" {
             let call = view.parent(outer).and_then(|list| view.parent(list));
-            if call.and_then(|call| callee(view, call)).is_some_and(|name| ONCE.contains(&name)) {
+            if call
+                .and_then(|call| callee(view, call))
+                .is_some_and(|name| ONCE.contains(&name))
+            {
                 return true;
             }
         }
@@ -88,11 +98,16 @@ fn temp_paths(view: &View, function: u32) -> Vec<u32> {
             && callee(view, *node) == Some("join")
             && receiver(view, *node).is_some_and(|on| system_temp(view, on))
     });
-    joins.filter(|join| !runs_once(view, *join) && removed(view, function, *join)).collect()
+    joins
+        .filter(|join| !runs_once(view, *join) && removed(view, function, *join))
+        .collect()
 }
 
 fn removed(view: &View, function: u32, join: u32) -> bool {
-    let Some(holder) = view.parent(join).filter(|parent| view.kind(*parent) == "let_declaration") else {
+    let Some(holder) = view
+        .parent(join)
+        .filter(|parent| view.kind(*parent) == "let_declaration")
+    else {
         return false;
     };
     let Some(name) = view.field(holder, "pattern").map(|pattern| view.text(pattern)) else {
@@ -121,15 +136,18 @@ impl Walk<'_, '_, '_> {
     /// Follows the calls of `function`, run by `test` with `bound` parameters, to the temp paths it reaches.
     fn visit(&mut self, test: &str, function: u32, bound: &Bound, depth: usize) {
         let view = self.names.view;
-        let mut values: Vec<(String, String)> =
-            bound.iter().map(|(name, value)| (name.clone(), value.clone())).collect();
+        let mut values: Vec<(String, String)> = bound
+            .iter()
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect();
         values.sort();
         if depth > DEPTH || !self.seen.insert((function, values)) || holds_lock(view, function) {
             return;
         }
         for join in temp_paths(view, function) {
-            let Some(name) =
-                arguments(view, join).first().and_then(|first| self.names.read(function, *first, bound, 0))
+            let Some(name) = arguments(view, join)
+                .first()
+                .and_then(|first| self.names.read(function, *first, bound, 0))
             else {
                 continue;
             };
@@ -140,7 +158,9 @@ impl Walk<'_, '_, '_> {
         }
         let plain = |call: &u32| {
             view.kind(*call) == "call_expression"
-                && view.field(*call, "function").is_some_and(|named| view.kind(named) == "identifier")
+                && view
+                    .field(*call, "function")
+                    .is_some_and(|named| view.kind(named) == "identifier")
         };
         for call in view.below(function).filter(plain) {
             let Some(item) = callee(view, call)
@@ -153,12 +173,18 @@ impl Walk<'_, '_, '_> {
             let Some(parameters) = view.field(item, "parameters") else {
                 continue;
             };
-            let patterns = view.children(parameters).iter().filter_map(|parameter| view.field(*parameter, "pattern"));
+            let patterns = view
+                .children(parameters)
+                .iter()
+                .filter_map(|parameter| view.field(*parameter, "pattern"));
             let values = arguments(view, call);
             let next: Bound = patterns
                 .zip(values)
                 .filter_map(|(pattern, value)| {
-                    Some((view.text(pattern).to_string(), self.names.read(function, value, bound, 0)?))
+                    Some((
+                        view.text(pattern).to_string(),
+                        self.names.read(function, value, bound, 0)?,
+                    ))
                 })
                 .collect();
             self.visit(test, item, &next, depth + 1);
@@ -176,13 +202,23 @@ impl crate::engine::FileRule for SharedTempPath {
         }
         let view = View::of(file);
         let names = Names::new(&view);
-        let mut walk = Walk { names: &names, reached: Reached::new(), seen: BTreeSet::new() };
+        let mut walk = Walk {
+            names: &names,
+            reached: Reached::new(),
+            seen: BTreeSet::new(),
+        };
         let mut built = BTreeMap::new();
         for function in view.all().filter(|node| view.kind(*node) == "function_item") {
-            let marks: Vec<&str> =
-                attributes(&view, function).into_iter().filter(|mark| !mark.starts_with("#[cfg")).collect();
+            let marks: Vec<&str> = attributes(&view, function)
+                .into_iter()
+                .filter(|mark| !mark.starts_with("#[cfg"))
+                .collect();
             let serial = marks.iter().any(|mark| {
-                let path = mark.trim_start_matches("#[").split(['(', ']']).next().unwrap_or_default();
+                let path = mark
+                    .trim_start_matches("#[")
+                    .split(['(', ']'])
+                    .next()
+                    .unwrap_or_default();
                 matches!(path.rsplit("::").next(), Some("serial" | "file_serial"))
             });
             if let Some(name) = view.field(function, "name").filter(|_| is_test(&marks) && !serial) {
@@ -194,7 +230,9 @@ impl crate::engine::FileRule for SharedTempPath {
         let mut reported = Vec::new();
         for ((_, join), tests) in &walk.reached {
             let together = tests.iter().enumerate().find_map(|(at, first)| {
-                let second = tests[at + 1..].iter().find(|second| built.get(*second) == built.get(first))?;
+                let second = tests[at + 1..]
+                    .iter()
+                    .find(|second| built.get(*second) == built.get(first))?;
                 Some((first, second))
             });
             let Some((first, second)) = together.filter(|_| !reported.contains(join)) else {

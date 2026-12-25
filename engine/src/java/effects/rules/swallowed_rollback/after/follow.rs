@@ -69,7 +69,12 @@ pub struct Follower<'a> {
 impl<'a> Follower<'a> {
     pub fn new(facts: Rc<Facts<'a>>) -> Follower<'a> {
         let paths = Paths::new(facts.program, facts.bodies.clone());
-        Follower { facts, paths, known: RefCell::default(), before: RefCell::default() }
+        Follower {
+            facts,
+            paths,
+            known: RefCell::default(),
+            before: RefCell::default(),
+        }
     }
 
     fn before(&self, flow: &MethodFlow) -> Rc<Vec<Option<Locals>>> {
@@ -83,7 +88,10 @@ impl<'a> Follower<'a> {
 
     /// Whether some `catch` around the node lets the method go on.
     pub fn can_go_on(&self, flow: &MethodFlow, at: usize) -> bool {
-        let mut around = blocks(flow).iter().filter(|block| block.kind.is_some() && covers(block, at)).peekable();
+        let mut around = blocks(flow)
+            .iter()
+            .filter(|block| block.kind.is_some() && covers(block, at))
+            .peekable();
         if around.peek().is_none() {
             return false;
         }
@@ -110,7 +118,14 @@ impl<'a> Follower<'a> {
     }
 
     pub fn follow(&self, flow: &MethodFlow, at: usize, exc: &Exc) -> Rc<Followed> {
-        let key = (flow.id, at, exc.kind.clone(), exc.known.clone(), exc.direct, exc.marked.is_some());
+        let key = (
+            flow.id,
+            at,
+            exc.kind.clone(),
+            exc.known.clone(),
+            exc.direct,
+            exc.marked.is_some(),
+        );
         if let Some(known) = self.known.borrow().get(&key) {
             return known.clone();
         }
@@ -128,10 +143,18 @@ impl<'a> Follower<'a> {
             let handler = handler(flow, position);
             let effects = Effects::of_handler(self.facts.program, flow, at, handler);
             let locals = into_handler(&self.before(flow), at);
-            let start = Start { at: handler, locals, made: Vec::new() };
+            let start = Start {
+                at: handler,
+                locals,
+                made: Vec::new(),
+            };
             let ends = self.paths.ends(flow, start, &effects, Some(exc));
             if !ends.returns.is_empty() {
-                found.goes_on.push(Swallowed { position, from: at, returns: ends.returns });
+                found.goes_on.push(Swallowed {
+                    position,
+                    from: at,
+                    returns: ends.returns,
+                });
             }
             if depth >= DEPTH {
                 continue;
@@ -142,7 +165,16 @@ impl<'a> Follower<'a> {
                     false => Some(Exc::at_least(exceptions::RUNTIME)),
                 };
                 if let Some(next) = next {
-                    self.step(flow, node, &Exc { marked: exc.marked.clone(), ..next }, depth + 1, found);
+                    self.step(
+                        flow,
+                        node,
+                        &Exc {
+                            marked: exc.marked.clone(),
+                            ..next
+                        },
+                        depth + 1,
+                        found,
+                    );
                 }
             }
         }
@@ -160,7 +192,11 @@ impl<'a> Follower<'a> {
     pub fn after_call(&self, flow: &MethodFlow, at: usize, value: Value, changed: Changed) -> Ends {
         let effects = Effects::of_call(flow, at, changed);
         let locals = into_handler(&self.before(flow), at);
-        let start = Start { at: at + 1, locals, made: vec![(at as u32, value)] };
+        let start = Start {
+            at: at + 1,
+            locals,
+            made: vec![(at as u32, value)],
+        };
         self.paths.ends(flow, start, &effects, None)
     }
 }

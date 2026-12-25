@@ -11,7 +11,11 @@ pub struct Test {
 impl Test {
     /// A check for a missing value: it names nothing and may stand among the others.
     pub fn absent(subject: String) -> Test {
-        Test { subject, named: Vec::new(), owner: None }
+        Test {
+            subject,
+            named: Vec::new(),
+            owner: None,
+        }
     }
 
     /// Both sides of `||`, when they compare the same value.
@@ -60,7 +64,9 @@ pub fn runs(statements: &[Option<Arm>]) -> Vec<(usize, usize, Test)> {
         }
         let looks = |(index, arm): (usize, &Option<Arm>)| {
             !(at..end).contains(&index)
-                && arm.as_ref().is_some_and(|arm| super::model::mentions(&arm.conditions, &test.subject))
+                && arm
+                    .as_ref()
+                    .is_some_and(|arm| super::model::mentions(&arm.conditions, &test.subject))
         };
         if !test.named.is_empty() && !statements.iter().enumerate().any(looks) {
             found.push((at, end, test));

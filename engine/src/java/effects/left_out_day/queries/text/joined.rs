@@ -52,15 +52,27 @@ mod tests {
     #[test]
     fn comparisons_that_hold_together() {
         assert_eq!(groups("where p.at >= :a and p.at <= :b"), [0, 0]);
-        assert_eq!(groups("where (:a is null or p.at >= :a) and (:b is null or p.at <= :b)"), [0, 0]);
-        assert_eq!(groups("where p.at >= :a and (p.kind = 1 or p.kind = 2) and p.at <= :b"), [0, 0]);
+        assert_eq!(
+            groups("where (:a is null or p.at >= :a) and (:b is null or p.at <= :b)"),
+            [0, 0]
+        );
+        assert_eq!(
+            groups("where p.at >= :a and (p.kind = 1 or p.kind = 2) and p.at <= :b"),
+            [0, 0]
+        );
     }
 
     #[test]
     fn comparisons_of_other_rows_or_of_either_side() {
         assert_eq!(groups("where p.at >= :a or p.at <= :b"), [0, 1]);
         assert_eq!(groups("where (p.at >= :a) or (p.at <= :b)"), [0, 1]);
-        assert_eq!(groups("where c.at < :a and p.id not in (select d.id from Clean d where d.at > :a)"), [0, 1]);
-        assert_eq!(groups("where (p.at between :a and :b) or (p.at between :c and :d)"), [0, 0, 1, 1]);
+        assert_eq!(
+            groups("where c.at < :a and p.id not in (select d.id from Clean d where d.at > :a)"),
+            [0, 1]
+        );
+        assert_eq!(
+            groups("where (p.at between :a and :b) or (p.at between :c and :d)"),
+            [0, 0, 1, 1]
+        );
     }
 }

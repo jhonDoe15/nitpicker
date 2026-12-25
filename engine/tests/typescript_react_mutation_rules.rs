@@ -18,11 +18,21 @@ fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
 
 #[test]
 fn react_mutation_rule_reports_what_the_eslint_rule_reports() {
-    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("typescript-react-mutations");
-    let lines: Vec<String> = FILES.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("typescript-react-mutations");
+    let lines: Vec<String> = FILES
+        .iter()
+        .map(|name| format!("{}\t{name}", fixtures.join(name).display()))
+        .collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-react-mutations-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["typescript-lint", "--rules", RULES, "--files"])
+        .arg(&list)
+        .output()
+        .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let mut found: Vec<Row> = lint_rows::rows(&output.stdout);
@@ -32,7 +42,11 @@ fn react_mutation_rule_reports_what_the_eslint_rule_reports() {
         assert_eq!(row.get(7), Some(&condition), "{row:?}");
         row.truncate(7);
     }
-    let expected_file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("expected").join("typescript-react-mutations.json");
-    let expected: Vec<Row> = sorted(serde_json::from_str(&std::fs::read_to_string(expected_file).expect("rows")).expect("json"));
+    let expected_file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("expected")
+        .join("typescript-react-mutations.json");
+    let expected: Vec<Row> =
+        sorted(serde_json::from_str(&std::fs::read_to_string(expected_file).expect("rows")).expect("json"));
     assert_eq!(sorted(found), expected);
 }

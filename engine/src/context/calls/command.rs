@@ -15,7 +15,10 @@ fn usage(reason: &str) -> ! {
 
 fn listed(file: &str) -> Vec<String> {
     let text = crate::cli::args::read(file);
-    text.lines().filter(|line| !line.trim().is_empty()).map(|line| line.replace('\\', "/")).collect()
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.replace('\\', "/"))
+        .collect()
 }
 
 #[derive(Default)]
@@ -93,7 +96,14 @@ fn typescript_facts(project: &Path, files: Vec<String>, given: Given) -> (Facts,
         let request = crate::cli::args::read(&file);
         serde_json::from_str(&request).unwrap_or_else(|problem| usage(&format!("{file}: {problem}")))
     });
-    calls::facts(&Request { project, files, packages, tests: given.tests, entries: given.entries, callers: given.callers })
+    calls::facts(&Request {
+        project,
+        files,
+        packages,
+        tests: given.tests,
+        entries: given.entries,
+        callers: given.callers,
+    })
 }
 
 pub fn run(args: &[String]) {
@@ -102,7 +112,11 @@ pub fn run(args: &[String]) {
     let project = arguments.required(given.project.take(), "--project");
     let files = listed(&arguments.required(given.files.take(), "--files"));
     let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
-    let language = if given.language.is_empty() { "typescript" } else { given.language };
+    let language = if given.language.is_empty() {
+        "typescript"
+    } else {
+        given.language
+    };
     let tests = given.tests.clone();
     let (facts, hand_backs) = match language {
         "java" => java_facts(&project, files, given),
@@ -111,7 +125,11 @@ pub fn run(args: &[String]) {
     };
     let tests = tests.iter().map(String::as_str).collect();
     let unused = unused::results(&facts.functions, &tests);
-    let functions = if language == "typescript" { facts.functions.as_slice() } else { &[] };
+    let functions = if language == "typescript" {
+        facts.functions.as_slice()
+    } else {
+        &[]
+    };
     let needless = needless::parameters(functions, &tests);
     let repeated = repeated::steps(functions, &tests);
     let unread = unread::fields(functions, &tests);

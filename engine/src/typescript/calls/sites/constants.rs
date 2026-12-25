@@ -42,9 +42,13 @@ impl<'a> Site<'_, 'a> {
             }
             Expression::UnaryExpression(it) if it.operator == UnaryOperator::UnaryNegation => {
                 let inner = self.constant_within(&it.argument, depth + 1)?;
-                inner.starts_with(|first: char| first.is_ascii_digit()).then(|| format!("-{inner}").into())
+                inner
+                    .starts_with(|first: char| first.is_ascii_digit())
+                    .then(|| format!("-{inner}").into())
             }
-            Expression::UnaryExpression(it) if it.operator == UnaryOperator::Void => Some("undefined".to_string().into()),
+            Expression::UnaryExpression(it) if it.operator == UnaryOperator::Void => {
+                Some("undefined".to_string().into())
+            }
             Expression::Identifier(id) => self.named(expression, &id.name, depth),
             Expression::StaticMemberExpression(member) => {
                 let object = self.symbol(&member.object)?;
@@ -53,13 +57,18 @@ impl<'a> Site<'_, 'a> {
                     return Some(format!("{IMPORTED}{source}{IMPORTED}{name}{IMPORTED}{property}").into());
                 }
                 let declaration = self.semantic.scoping().symbol_declaration(object);
-                let AstKind::TSEnumDeclaration(listed) = self.kind(declaration) else { return None };
+                let AstKind::TSEnumDeclaration(listed) = self.kind(declaration) else {
+                    return None;
+                };
                 let scoping = self.semantic.scoping();
                 let declared = match scoping.symbol_scope_id(object) == scoping.root_scope_id() {
                     true => self.relative.to_string(),
                     false => format!("{}:{}", self.relative, listed.span.start),
                 };
-                Some(Constant::member(format!("{}.{}", listed.id.name, member.property.name), declared))
+                Some(Constant::member(
+                    format!("{}.{}", listed.id.name, member.property.name),
+                    declared,
+                ))
             }
             _ => None,
         }
@@ -68,9 +77,13 @@ impl<'a> Site<'_, 'a> {
     /// What a `const` that the expression names was given.
     pub fn given(&self, expression: &Expression<'a>) -> Option<&Expression<'a>> {
         let declaration = self.semantic.scoping().symbol_declaration(self.symbol(expression)?);
-        let AstKind::VariableDeclarator(declarator) = self.kind(declaration) else { return None };
+        let AstKind::VariableDeclarator(declarator) = self.kind(declaration) else {
+            return None;
+        };
         let parent = self.kind(self.semantic.nodes().parent_id(declaration));
-        let AstKind::VariableDeclaration(variables) = parent else { return None };
+        let AstKind::VariableDeclaration(variables) = parent else {
+            return None;
+        };
         let fixed = variables.kind.is_const() && matches!(declarator.id, BindingPattern::BindingIdentifier(_));
         declarator.init.as_ref().filter(|_| fixed)
     }

@@ -5,15 +5,25 @@
 use std::process::Command;
 
 fn lines(rule: &str, case: &str, file: &str, source: &str, flags: &[&str]) -> Vec<u64> {
-    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-comparators-reads-{case}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "nitpicker-spotbugs-comparators-reads-{case}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     let path = dir.join(file);
     std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
     std::fs::write(path, source).expect("write");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).args(flags).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&dir)
+        .args(["--rules", "_SpotBugs", "--out"])
+        .arg(&out)
+        .args(flags)
+        .status()
+        .expect("engine runs");
     assert!(status.success());
-    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let report: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let mut found: Vec<u64> = report["findings"]
         .as_array()
@@ -71,7 +81,16 @@ public class Ranker {
 
 #[test]
 fn an_inner_comparator_that_keeps_its_outer_instance_is_not_reported() {
-    assert_eq!(lines("SE_COMPARATOR_SHOULD_BE_SERIALIZABLE", "comparators", "c/Ranker.java", RANKER, &[]), vec![18, 24]);
+    assert_eq!(
+        lines(
+            "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE",
+            "comparators",
+            "c/Ranker.java",
+            RANKER,
+            &[]
+        ),
+        vec![18, 24]
+    );
 }
 
 const READER: &str = "package s;
@@ -156,8 +175,17 @@ public class Reader {
 /// the buffer, gives the length argument or is not used by the read at all; asked only after the read, it stays 2.
 #[test]
 fn a_read_into_a_buffer_as_long_as_the_stream_says_is_low_priority() {
-    assert_eq!(lines("RR_NOT_CHECKED", "reads", "s/Reader.java", READER, &[]), vec![26, 32, 38, 68, 74]);
-    let low = lines("RR_NOT_CHECKED", "reads-low", "s/Reader.java", READER, &["--spotbugs-low-priority"]);
+    assert_eq!(
+        lines("RR_NOT_CHECKED", "reads", "s/Reader.java", READER, &[]),
+        vec![26, 32, 38, 68, 74]
+    );
+    let low = lines(
+        "RR_NOT_CHECKED",
+        "reads-low",
+        "s/Reader.java",
+        READER,
+        &["--spotbugs-low-priority"],
+    );
     assert_eq!(low, vec![12, 19, 26, 32, 38, 44, 50, 56, 63, 68, 74]);
 }
 
@@ -222,8 +250,17 @@ public class Taps {
 /// is 3.
 #[test]
 fn available_asked_by_a_lambda_or_an_inner_class_leaves_the_read_at_normal_priority() {
-    assert_eq!(lines("RR_NOT_CHECKED", "taps", "creek/Taps.java", TAPS, &[]), vec![17, 33]);
-    let low = lines("RR_NOT_CHECKED", "taps-low", "creek/Taps.java", TAPS, &["--spotbugs-low-priority"]);
+    assert_eq!(
+        lines("RR_NOT_CHECKED", "taps", "creek/Taps.java", TAPS, &[]),
+        vec![17, 33]
+    );
+    let low = lines(
+        "RR_NOT_CHECKED",
+        "taps-low",
+        "creek/Taps.java",
+        TAPS,
+        &["--spotbugs-low-priority"],
+    );
     assert_eq!(low, vec![17, 33, 40, 47]);
 }
 
@@ -259,6 +296,18 @@ public class Loops {
 /// update (14, priority 3), as in the body before a read there (22, priority 3).
 #[test]
 fn available_asked_in_a_for_update_counts_in_compiled_order() {
-    assert_eq!(lines("RR_NOT_CHECKED", "loops", "drift/Loops.java", LOOPS, &[]), vec![9]);
-    assert_eq!(lines("RR_NOT_CHECKED", "loops-low", "drift/Loops.java", LOOPS, &["--spotbugs-low-priority"]), vec![9, 14, 22]);
+    assert_eq!(
+        lines("RR_NOT_CHECKED", "loops", "drift/Loops.java", LOOPS, &[]),
+        vec![9]
+    );
+    assert_eq!(
+        lines(
+            "RR_NOT_CHECKED",
+            "loops-low",
+            "drift/Loops.java",
+            LOOPS,
+            &["--spotbugs-low-priority"]
+        ),
+        vec![9, 14, 22]
+    );
 }

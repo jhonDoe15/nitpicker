@@ -44,7 +44,9 @@ fn unwraps(view: &View, call: u32) -> bool {
 fn unwrapped_again(view: &View, call: u32) -> bool {
     let start = view.nodes[call as usize].start;
     let outer = std::iter::successors(view.parent(call), |inner| view.parent(*inner));
-    outer.take_while(|outer| view.nodes[*outer as usize].start == start).any(|outer| unwraps(view, outer))
+    outer
+        .take_while(|outer| view.nodes[*outer as usize].start == start)
+        .any(|outer| unwraps(view, outer))
 }
 
 /// The file with the statics of `lazy_static!` and `thread_local!` as plain items at their places, if it has any.
@@ -52,17 +54,31 @@ fn opened(file: &SourceFile) -> Option<SourceFile> {
     let view = View::of(file);
     let mut text = file.text.clone().into_bytes();
     let named = |node: &u32| {
-        let name = view.field(*node, "macro").map(|name| view.text(name)).unwrap_or_default();
+        let name = view
+            .field(*node, "macro")
+            .map(|name| view.text(name))
+            .unwrap_or_default();
         LAZY.contains(&name.rsplit("::").next().unwrap_or_default())
     };
     let mut found = false;
-    for call in view.all().filter(|node| view.kind(*node) == "macro_invocation").filter(named) {
+    for call in view
+        .all()
+        .filter(|node| view.kind(*node) == "macro_invocation")
+        .filter(named)
+    {
         let (start, end) = (view.nodes[call as usize].start, view.nodes[call as usize].end);
         let whole = &file.text[start..end];
-        let (Some(open), Some(close)) = (whole.find('{'), whole.rfind('}')) else { continue };
+        let (Some(open), Some(close)) = (whole.find('{'), whole.rfind('}')) else {
+            continue;
+        };
         let refs = whole.match_indices("static ref ").map(|(at, _)| at + "static ".len());
-        let blanks = (0..=open).chain(refs.flat_map(|at| at..at + "ref".len())).chain(close..whole.len());
-        for at in blanks.map(|at| start + at).filter(|at| file.text.as_bytes()[*at] != b'\n') {
+        let blanks = (0..=open)
+            .chain(refs.flat_map(|at| at..at + "ref".len()))
+            .chain(close..whole.len());
+        for at in blanks
+            .map(|at| start + at)
+            .filter(|at| file.text.as_bytes()[*at] != b'\n')
+        {
             text[at] = b' ';
         }
         found = true;
@@ -91,7 +107,9 @@ impl CertainResult {
         }
         let mut waiting = Vec::new();
         let compiled = file.text.contains("egex");
-        let calls = view.all().filter(|node| compiled && view.kind(*node) == "call_expression");
+        let calls = view
+            .all()
+            .filter(|node| compiled && view.kind(*node) == "call_expression");
         for call in calls.filter(|call| last(*call)) {
             if let Some(pattern) = receiver(&view, call).and_then(|made| Pattern::of(&view, made)) {
                 let mut found = Vec::new();
@@ -120,9 +138,19 @@ impl FileRule for CertainResult {
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let facts = self.0.lock().map(|mut facts| std::mem::take(&mut *facts)).unwrap_or_default();
+        let facts = self
+            .0
+            .lock()
+            .map(|mut facts| std::mem::take(&mut *facts))
+            .unwrap_or_default();
         let compiles = |waiting: &Waiting| waiting.pattern.compiles(&facts.constants);
-        out.extend(facts.waiting.into_iter().filter(compiles).map(|waiting| waiting.finding));
+        out.extend(
+            facts
+                .waiting
+                .into_iter()
+                .filter(compiles)
+                .map(|waiting| waiting.finding),
+        );
     }
 }
 

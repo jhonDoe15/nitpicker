@@ -7,7 +7,9 @@ mod walk_up;
 use crate::typescript::rules::support::view::{Node, Value};
 
 pub fn name(node: Option<Node>) -> String {
-    node.and_then(|node| node.name()).map(|name| name.into_owned()).unwrap_or_default()
+    node.and_then(|node| node.name())
+        .map(|name| name.into_owned())
+        .unwrap_or_default()
 }
 
 /// `stringValue`: a string literal or a template without placeholders.

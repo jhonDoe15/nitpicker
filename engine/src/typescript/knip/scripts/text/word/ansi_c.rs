@@ -35,9 +35,15 @@ pub(super) fn quoted(chars: &[char], start: usize) -> Option<(String, usize)> {
             'c' => at = control(chars, at, &mut value)?,
             'x' | 'u' | 'U' => at = code_point(chars, at, escaped, &mut value)?,
             '0'..='7' => {
-                let digits = chars[at..].iter().take(2).take_while(|c| matches!(c, '0'..='7')).count();
+                let digits = chars[at..]
+                    .iter()
+                    .take(2)
+                    .take_while(|c| matches!(c, '0'..='7'))
+                    .count();
                 let text: String = chars[at - 1..at + digits].iter().collect();
-                value.push(char::from(u8::try_from(u32::from_str_radix(&text, 8).ok()? & 0xff).ok()?));
+                value.push(char::from(
+                    u8::try_from(u32::from_str_radix(&text, 8).ok()? & 0xff).ok()?,
+                ));
                 at += digits;
             }
             _ if !super::quoted_plain(escaped) => return None,
@@ -61,7 +67,9 @@ fn control(chars: &[char], at: usize, value: &mut String) -> Option<usize> {
         if chars.get(at + 1) == Some(&'\\') {
             return Some(at + 2);
         }
-        let Some(&next) = chars.get(at + 1) else { return Some(at + 1) };
+        let Some(&next) = chars.get(at + 1) else {
+            return Some(at + 1);
+        };
         if !super::quoted_plain(next) || u32::from(next) > 0xffff {
             return None;
         }
@@ -83,7 +91,11 @@ fn code_point(chars: &[char], at: usize, escaped: char, value: &mut String) -> O
         'u' => 4,
         _ => 8,
     };
-    let digits = chars[at..].iter().take(most).take_while(|c| c.is_ascii_hexdigit()).count();
+    let digits = chars[at..]
+        .iter()
+        .take(most)
+        .take_while(|c| c.is_ascii_hexdigit())
+        .count();
     if digits == 0 {
         value.extend(['\\', escaped]);
         return Some(at);

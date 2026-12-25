@@ -11,7 +11,9 @@ impl Analysis<'_> {
     /// `getLengthRange` of a list of alternatives.
     pub fn length_range_of(&self, alternatives: &[Id]) -> (f64, f64) {
         let ranges = alternatives.iter().map(|alternative| self.length_range(*alternative));
-        ranges.fold((f64::INFINITY, 0.0), |(low, high), (min, max)| (low.min(min), high.max(max)))
+        ranges.fold((f64::INFINITY, 0.0), |(low, high), (min, max)| {
+            (low.min(min), high.max(max))
+        })
     }
 
     fn set_length(&self, id: Id) -> (f64, f64) {
@@ -48,7 +50,11 @@ impl Analysis<'_> {
                     return ZERO;
                 }
                 let (min, max) = self.length_range(node.children[0]);
-                if max == 0.0 { ZERO } else { (min * node.min, max * node.max) }
+                if max == 0.0 {
+                    ZERO
+                } else {
+                    (min * node.min, max * node.max)
+                }
             }
             Kind::Alternative => node
                 .children
@@ -61,7 +67,11 @@ impl Analysis<'_> {
                     return ZERO;
                 }
                 let (min, max) = self.length_range(node.resolved[0]);
-                if min > 0.0 && !is_strict_backreference(pattern, id) { (0.0, max) } else { (min, max) }
+                if min > 0.0 && !is_strict_backreference(pattern, id) {
+                    (0.0, max)
+                } else {
+                    (min, max)
+                }
             }
             Kind::Pattern => self.length_range_of(&node.children),
         }
@@ -83,8 +93,11 @@ impl Analysis<'_> {
                 let set = self.set(id);
                 sets.push(set.chars.clone());
                 if !set.words.is_empty() {
-                    let chars =
-                        set.word_sets().into_iter().flatten().fold(self.empty(), |union, set| union.union(&set));
+                    let chars = set
+                        .word_sets()
+                        .into_iter()
+                        .flatten()
+                        .fold(self.empty(), |union, set| union.union(&set));
                     sets.push(chars);
                 }
                 *exact = *exact && !set.is_empty();

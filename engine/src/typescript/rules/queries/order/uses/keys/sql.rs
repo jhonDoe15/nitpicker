@@ -6,20 +6,27 @@ use regex::{Regex, RegexBuilder};
 use std::sync::LazyLock;
 
 fn pattern(source: &str) -> Regex {
-    let spelled = source.replace("{s}", r"[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]").replace("{w}", "[0-9A-Za-z_]").replace("{b}", r"(?-u:\b)");
-    RegexBuilder::new(&spelled).dot_matches_new_line(true).build().expect("pattern")
+    let spelled = source
+        .replace("{s}", r"[\t\n\x0B\x0C\r\p{Z}\x{FEFF}]")
+        .replace("{w}", "[0-9A-Za-z_]")
+        .replace("{b}", r"(?-u:\b)");
+    RegexBuilder::new(&spelled)
+        .dot_matches_new_line(true)
+        .build()
+        .expect("pattern")
 }
 
-static NAMED_TEXT: LazyLock<Regex> = LazyLock::new(|| pattern(r"^{s}*(?:({w}+)\.)?({w}+){s}*={s}*(?::{w}+|\?|\$[0-9]+|'[^']*'|[0-9]+){s}*$"));
+static NAMED_TEXT: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"^{s}*(?:({w}+)\.)?({w}+){s}*={s}*(?::{w}+|\?|\$[0-9]+|'[^']*'|[0-9]+){s}*$"));
 static UNCLEAR_TEXT: LazyLock<Regex> = LazyLock::new(|| pattern("(?i){b}(?:case|or){b}"));
 static WORD_OR_BRACKET: LazyLock<Regex> = LazyLock::new(|| pattern("(?i)'[^']*'|[()]|{b}(?:and|between){b}"));
 static IN_BRACKETS: LazyLock<Regex> = LazyLock::new(|| pattern(r"^{s}*\(([^()]*)\){s}*$"));
 static SQL_PART: LazyLock<Regex> = LazyLock::new(|| pattern(r#"^(\{[0-9]+\}|"?{w}+"?)([^0-9A-Za-z_].*)?$"#));
-static SQL_TEST: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"(?i)^(?<operator>=|<>|!=|is{s}+(?:not{s}+)?null{b}|(?:not{s}+)?in{b})(?<operand>.*)$")
+static SQL_TEST: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"(?i)^(?<operator>=|<>|!=|is{s}+(?:not{s}+)?null{b}|(?:not{s}+)?in{b})(?<operand>.*)$"));
+static SQL_VALUE: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(r"(?i)^{s}*(?:'(?<text>[^']*)'|(?<plain>true|false|[0-9]+)|\{(?<index>[0-9]+)\})(?:::{w}+)?{s}*$")
 });
-static SQL_VALUE: LazyLock<Regex> =
-    LazyLock::new(|| pattern(r"(?i)^{s}*(?:'(?<text>[^']*)'|(?<plain>true|false|[0-9]+)|\{(?<index>[0-9]+)\})(?:::{w}+)?{s}*$"));
 
 /// `conditionTexts`: the text between the ANDs that stand in no brackets and belong to no BETWEEN.
 fn condition_texts(text: &str) -> Vec<&str> {
@@ -84,11 +91,15 @@ impl<'s> Sql<'_, '_, '_, 's> {
     fn texts(&self, text: &str) -> Option<Vec<String>> {
         let found = SQL_VALUE.captures(text)?;
         if let Some(index) = found.name("index") {
-            let expression = self.expression(index.as_str()).filter(|expression| self.tables.is_value(Some(*expression)))?;
+            let expression = self
+                .expression(index.as_str())
+                .filter(|expression| self.tables.is_value(Some(*expression)))?;
             return Some(self.tables.value_texts(Some(expression)));
         }
         let written = found.name("text").map(|text| text.as_str().to_string());
-        Some(vec![written.or_else(|| found.name("plain").map(|plain| plain.as_str().to_ascii_lowercase()))?])
+        Some(vec![written.or_else(|| {
+            found.name("plain").map(|plain| plain.as_str().to_ascii_lowercase())
+        })?])
     }
 
     fn list_texts(&self, list: &str) -> Option<Vec<String>> {
@@ -100,9 +111,17 @@ impl<'s> Sql<'_, '_, '_, 's> {
         let part = SQL_PART.captures(part.trim())?;
         let column = self.column(&part[1])?;
         let found = SQL_TEST.captures(part.get(2).map_or("= true", |test| test.as_str().trim()))?;
-        let words: Vec<String> = found["operator"].split(is_space).filter(|word| !word.is_empty()).map(str::to_ascii_lowercase).collect();
+        let words: Vec<String> = found["operator"]
+            .split(is_space)
+            .filter(|word| !word.is_empty())
+            .map(str::to_ascii_lowercase)
+            .collect();
         let kind = sql_kind(&words.join(" "));
-        Some(Fact { column, kind, texts: self.operand_texts(&words, &found["operand"])? })
+        Some(Fact {
+            column,
+            kind,
+            texts: self.operand_texts(&words, &found["operand"])?,
+        })
     }
 
     /// `operandTexts`.
@@ -121,16 +140,33 @@ pub fn sql_facts<'s>(tables: &Tables<'_, '_, 's>, template: Node<'s>) -> Parts {
         .nodes("quasis")
         .into_iter()
         .enumerate()
-        .map(|(index, quasi)| if index == 0 { cooked(quasi) } else { format!("{{{}}}{}", index - 1, cooked(quasi)) })
+        .map(|(index, quasi)| {
+            if index == 0 {
+                cooked(quasi)
+            } else {
+                format!("{{{}}}{}", index - 1, cooked(quasi))
+            }
+        })
         .collect();
-    let text = IN_BRACKETS.captures(&written).map_or(written.as_str(), |found| found.get(1).map_or("", |inner| inner.as_str()));
+    let text = IN_BRACKETS.captures(&written).map_or(written.as_str(), |found| {
+        found.get(1).map_or("", |inner| inner.as_str())
+    });
     if UNCLEAR_TEXT.is_match(text) {
-        return Parts { facts: Vec::new(), whole: false };
+        return Parts {
+            facts: Vec::new(),
+            whole: false,
+        };
     }
-    let sql = Sql { tables, expressions: template.nodes("expressions") };
+    let sql = Sql {
+        tables,
+        expressions: template.nodes("expressions"),
+    };
     let read: Vec<Option<Fact>> = condition_texts(text).into_iter().map(|part| sql.fact(part)).collect();
     let whole = read.iter().all(Option::is_some);
-    Parts { facts: read.into_iter().flatten().collect(), whole }
+    Parts {
+        facts: read.into_iter().flatten().collect(),
+        whole,
+    }
 }
 
 /// `textFacts`: `u.code = :code AND ...`.
@@ -138,7 +174,14 @@ pub fn text_facts(tables: &Tables, text: &str) -> Vec<Fact> {
     if UNCLEAR_TEXT.is_match(text) {
         return Vec::new();
     }
-    let parts = condition_texts(text).into_iter().filter_map(|part| NAMED_TEXT.captures(part));
+    let parts = condition_texts(text)
+        .into_iter()
+        .filter_map(|part| NAMED_TEXT.captures(part));
     let own = parts.filter(|found| is_owned_by(found.get(1).map(|owner| owner.as_str()), tables.wanted.as_deref()));
-    own.map(|found| Fact { column: column_key(&found[2]), kind: Kind::Value, texts: Vec::new() }).collect()
+    own.map(|found| Fact {
+        column: column_key(&found[2]),
+        kind: Kind::Value,
+        texts: Vec::new(),
+    })
+    .collect()
 }

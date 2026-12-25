@@ -48,7 +48,10 @@ pub fn counters(view: &View) -> Value {
 
 fn compiled_sources<'a>(view: &View<'a>) -> BTreeSet<&'a Path> {
     let types = view.index.modules.values().flat_map(|module| &module.types);
-    types.filter_map(|found| found.source.as_deref()).filter(|source| source.extension().is_some_and(|kind| kind == "java")).collect()
+    types
+        .filter_map(|found| found.source.as_deref())
+        .filter(|source| source.extension().is_some_and(|kind| kind == "java"))
+        .collect()
 }
 
 fn text<'a>(index: &'a Index, symbols: &[Symbol]) -> Vec<&'a str> {
@@ -69,7 +72,14 @@ fn symbol(view: &View, name: Symbol) -> Value {
     let users = shown(view.users(name), |users| {
         users
             .iter()
-            .map(|user| json!(format!("{:?} {:?} {}", user.kind, user.role, index.names.text(user.from))))
+            .map(|user| {
+                json!(format!(
+                    "{:?} {:?} {}",
+                    user.kind,
+                    user.role,
+                    index.names.text(user.from)
+                ))
+            })
             .collect()
     });
     let mut line = json!({
@@ -90,7 +100,11 @@ fn symbol(view: &View, name: Symbol) -> Value {
 pub fn answers(view: &View) -> String {
     let index = view.index;
     let mut lines = Vec::new();
-    for (module, found) in index.modules.iter().flat_map(|(id, module)| module.types.iter().map(move |found| (id, found))) {
+    for (module, found) in index
+        .modules
+        .iter()
+        .flat_map(|(id, module)| module.types.iter().map(move |found| (id, found)))
+    {
         let mut line = symbol(view, found.name);
         line["module"] = json!(module);
         line["role"] = json!(format!("{:?}", found.role));

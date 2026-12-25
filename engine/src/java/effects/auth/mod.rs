@@ -12,8 +12,10 @@ use std::rc::Rc;
 pub const RULE: &str = "HandlerWithoutAuth";
 const MIN_HANDLERS: usize = 10;
 const SHARE: usize = 90;
-const CONTROLLERS: &[&str] =
-    &["Lorg/springframework/web/bind/annotation/RestController;", "Lorg/springframework/stereotype/Controller;"];
+const CONTROLLERS: &[&str] = &[
+    "Lorg/springframework/web/bind/annotation/RestController;",
+    "Lorg/springframework/stereotype/Controller;",
+];
 const MAPPINGS: &[&str] = &[
     "Lorg/springframework/web/bind/annotation/RequestMapping;",
     "Lorg/springframework/web/bind/annotation/GetMapping;",
@@ -32,8 +34,15 @@ const SECURITY: &[&str] = &[
     "Ljavax/annotation/security/PermitAll;",
     "Ljakarta/annotation/security/DenyAll;",
 ];
-const PUBLIC_MARKS: &[&str] =
-    &["Public", "Anonymous", "AllowAnonymous", "Unauthenticated", "NoAuth", "NoAuthentication", "PermitAll"];
+const PUBLIC_MARKS: &[&str] = &[
+    "Public",
+    "Anonymous",
+    "AllowAnonymous",
+    "Unauthenticated",
+    "NoAuth",
+    "NoAuthentication",
+    "PermitAll",
+];
 
 /// The type of an annotation descriptor (`Lp/Name;` gives `p/Name`).
 fn type_of(desc: &str) -> &str {
@@ -69,16 +78,27 @@ fn declares(program: &Program, desc: &str) -> Option<String> {
         return Some(name.to_string());
     }
     let header = program.index.header(type_of(desc));
-    SECURITY.iter().any(|security| header.annotated(security)).then(|| name.to_string())
+    SECURITY
+        .iter()
+        .any(|security| header.annotated(security))
+        .then(|| name.to_string())
 }
 
 fn shape(program: &Program, node: &ClassFile, method: &Method) -> Option<String> {
     let mut found: Vec<&Annotation> = method.annotations().chain(node.annotations()).collect();
     let ancestors = program.index.ancestors(&node.name);
-    let parents: Vec<_> = ancestors.order.iter().filter_map(|ancestor| program.index.node(ancestor)).collect();
+    let parents: Vec<_> = ancestors
+        .order
+        .iter()
+        .filter_map(|ancestor| program.index.node(ancestor))
+        .collect();
     for parent in &parents {
         found.extend(parent.class.annotations());
-        let inherited = parent.class.methods.iter().filter(|it| it.name == method.name && it.desc == method.desc);
+        let inherited = parent
+            .class
+            .methods
+            .iter()
+            .filter(|it| it.name == method.name && it.desc == method.desc);
         inherited.for_each(|it| found.extend(it.annotations()));
     }
     found.iter().find_map(|annotation| declares(program, &annotation.desc))
@@ -120,8 +140,11 @@ pub fn run(program: &Program, report: &mut Report) {
         while first + 1 < flow.len() && flow.line(first) <= 0 {
             first += 1;
         }
-        let extra =
-            vec![("shape", format!("@{usual}").into()), ("declared", declared.into()), ("total", handlers.into())];
+        let extra = vec![
+            ("shape", format!("@{usual}").into()),
+            ("declared", declared.into()),
+            ("total", handlers.into()),
+        ];
         report.add(RULE, flow, first, flow.name.clone(), extra);
     }
 }

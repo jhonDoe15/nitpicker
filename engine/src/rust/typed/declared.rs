@@ -40,13 +40,20 @@ pub fn held<'f>(file: &'f SourceFile, model: &Model<'f>, node: Node<'f>) -> Opti
                 return resolved(node, base);
             }
             let arguments = node.child_by_field_name("type_arguments")?;
-            let first = named_children(arguments).into_iter().find(|argument| argument.kind() != "lifetime")?;
+            let first = named_children(arguments)
+                .into_iter()
+                .find(|argument| argument.kind() != "lifetime")?;
             let inner = held(file, model, first)?;
-            Some(Held { wraps: inner.wraps + usize::from(maybe), ..inner })
+            Some(Held {
+                wraps: inner.wraps + usize::from(maybe),
+                ..inner
+            })
         }
-        "type_identifier" if file.text_of(node) == SELF => {
-            held(file, model, ancestor(node, &["impl_item"])?.child_by_field_name("type")?)
-        }
+        "type_identifier" if file.text_of(node) == SELF => held(
+            file,
+            model,
+            ancestor(node, &["impl_item"])?.child_by_field_name("type")?,
+        ),
         "type_identifier" if generic(file, node, file.text_of(node)) => None,
         "type_identifier" | "scoped_type_identifier" => resolved(node, node),
         _ => None,
@@ -72,7 +79,12 @@ struct Reader<'r, 'f> {
 
 pub fn of(opened: &Opened) -> Found {
     let Opened { file, shown, model, .. } = opened;
-    let mut reader = Reader { file, shown, model, found: Found::default() };
+    let mut reader = Reader {
+        file,
+        shown,
+        model,
+        found: Found::default(),
+    };
     reader.items(file.tree.root_node());
     reader.found
 }
@@ -101,9 +113,13 @@ impl<'f> Reader<'_, 'f> {
     }
 
     fn shape(&mut self, item: Node<'f>) {
-        let Some(name) = item.child_by_field_name("name") else { return };
+        let Some(name) = item.child_by_field_name("name") else {
+            return;
+        };
         let written = self.file.text_of(name);
-        let Some(id) = self.model.resolve_type(name, written) else { return };
+        let Some(id) = self.model.resolve_type(name, written) else {
+            return;
+        };
         let body = item.child_by_field_name("body");
         let fields = body
             .into_iter()
@@ -137,7 +153,9 @@ impl<'f> Reader<'_, 'f> {
     }
 
     fn behaviour(&mut self, item: Node<'f>) {
-        let (Some(id), Some(body)) = (self.named(item), item.child_by_field_name("body")) else { return };
+        let (Some(id), Some(body)) = (self.named(item), item.child_by_field_name("body")) else {
+            return;
+        };
         let changing = named_children(body)
             .into_iter()
             .filter(|member| matches!(member.kind(), "function_item" | "function_signature_item"))
@@ -145,17 +163,25 @@ impl<'f> Reader<'_, 'f> {
             .filter_map(|member| member.child_by_field_name("name"))
             .map(|name| self.file.text_of(name).to_string())
             .collect();
-        self.found.traits.push(Trait { id, reach: reach(self.file, item), changing });
+        self.found.traits.push(Trait {
+            id,
+            reach: reach(self.file, item),
+            changing,
+        });
     }
 
     fn function(&mut self, item: Node<'f>) {
         let Some(path) = self.named(item) else { return };
-        let returns = item.child_by_field_name("return_type").and_then(|kind| held(self.file, self.model, kind));
+        let returns = item
+            .child_by_field_name("return_type")
+            .and_then(|kind| held(self.file, self.model, kind));
         self.found.functions.push((path, returns));
     }
 
     fn implementation(&mut self, item: Node<'f>) {
-        let owner = item.child_by_field_name("type").and_then(|kind| held(self.file, self.model, kind));
+        let owner = item
+            .child_by_field_name("type")
+            .and_then(|kind| held(self.file, self.model, kind));
         let (Some(owner), Some(body)) = (owner.filter(|owner| owner.wraps == 0), item.child_by_field_name("body"))
         else {
             return;
@@ -166,11 +192,16 @@ impl<'f> Reader<'_, 'f> {
             Some(READS_THROUGH) => self.found.read_through.push(owner.id.clone()),
             _ => {}
         }
-        for method in named_children(body).into_iter().filter(|member| member.kind() == "function_item") {
+        for method in named_children(body)
+            .into_iter()
+            .filter(|member| member.kind() == "function_item")
+        {
             if is_test(&attributes(self.file, method)) {
                 continue;
             }
-            let Some(name) = method.child_by_field_name("name") else { continue };
+            let Some(name) = method.child_by_field_name("name") else {
+                continue;
+            };
             let receiver = self.receiver(method);
             let returns = method.child_by_field_name("return_type");
             let written = Method {
@@ -188,16 +219,28 @@ impl<'f> Reader<'_, 'f> {
     }
 
     fn receiver(&self, method: Node<'f>) -> Receiver {
-        let parameters = method.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+        let parameters = method
+            .child_by_field_name("parameters")
+            .map(named_children)
+            .unwrap_or_default();
         let written = parameters.into_iter().find_map(|parameter| match parameter.kind() {
             "self_parameter" => Some(self.file.text_of(parameter)),
             "parameter" => {
-                let own = parameter.child_by_field_name("pattern").is_some_and(|name| name.kind() == "self");
-                own.then(|| parameter.child_by_field_name("type").map(|kind| self.file.text_of(kind))).flatten()
+                let own = parameter
+                    .child_by_field_name("pattern")
+                    .is_some_and(|name| name.kind() == "self");
+                own.then(|| {
+                    parameter
+                        .child_by_field_name("type")
+                        .map(|kind| self.file.text_of(kind))
+                })
+                .flatten()
             }
             _ => None,
         });
-        let Some(written) = written else { return Receiver::Shared };
+        let Some(written) = written else {
+            return Receiver::Shared;
+        };
         let borrowed = written.contains('&');
         let counted = ["Arc", "Rc"].iter().any(|name| written.contains(&format!("{name}<")));
         let mutable = written.split(|c: char| !c.is_alphanumeric()).any(|word| word == "mut");

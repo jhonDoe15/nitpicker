@@ -4,7 +4,8 @@ use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 
 fn is_assignment_left(node: Node) -> bool {
-    node.parent().is_some_and(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(node))
+    node.parent()
+        .is_some_and(|parent| parent.is("AssignmentExpression") && parent.node("left") == Some(node))
 }
 
 fn pattern_step(current: Node) -> Option<(Node, Option<Node>)> {
@@ -15,9 +16,16 @@ fn pattern_step(current: Node) -> Option<(Node, Option<Node>)> {
         "ArrayPattern" => Some((parent, None)),
         "ObjectPattern" if current.is("RestElement") => Some((parent, None)),
         "TSParameterProperty" => Some((parent, None)),
-        "TSAsExpression" | "TSNonNullExpression" | "TSTypeAssertion" if parent.node("expression") == Some(current) => Some((parent, None)),
-        "TSSatisfiesExpression" if parent.node("expression") == Some(current) && !is_assignment_left(parent) => Some((parent, None)),
-        "Property" if parent.node("value") == Some(current) || (parent.flag("shorthand") && parent.node("key") == Some(current)) => {
+        "TSAsExpression" | "TSNonNullExpression" | "TSTypeAssertion" if parent.node("expression") == Some(current) => {
+            Some((parent, None))
+        }
+        "TSSatisfiesExpression" if parent.node("expression") == Some(current) && !is_assignment_left(parent) => {
+            Some((parent, None))
+        }
+        "Property"
+            if parent.node("value") == Some(current)
+                || (parent.flag("shorthand") && parent.node("key") == Some(current)) =>
+        {
             let object = parent.parent().filter(|object| object.is("ObjectPattern"))?;
             Some((object, None))
         }
@@ -33,10 +41,14 @@ fn root_write<'v>(root: Node<'v>) -> Option<Node<'v>> {
                 return Some(init);
             }
             let declaration = parent.parent()?;
-            let looped = declaration.parent().filter(|looped| matches!(looped.kind(), "ForInStatement" | "ForOfStatement") && looped.node("left") == Some(declaration))?;
+            let looped = declaration.parent().filter(|looped| {
+                matches!(looped.kind(), "ForInStatement" | "ForOfStatement") && looped.node("left") == Some(declaration)
+            })?;
             looped.node("right")
         }
-        "AssignmentExpression" | "ForInStatement" | "ForOfStatement" if parent.node("left") == Some(root) => parent.node("right"),
+        "AssignmentExpression" | "ForInStatement" | "ForOfStatement" if parent.node("left") == Some(root) => {
+            parent.node("right")
+        }
         _ => None,
     }
 }
@@ -61,7 +73,12 @@ pub fn write_exprs<'v>(scopes: &Scopes<'_, 'v>, symbol: SymbolId) -> Vec<Node<'v
     let names: Vec<Node> = defs.iter().map(|definition| definition.name).collect();
     let mut found: Vec<(u32, Vec<Node<'v>>)> = defs
         .iter()
-        .filter(|definition| matches!(definition.kind, DefKind::Variable | DefKind::Parameter | DefKind::CatchClause))
+        .filter(|definition| {
+            matches!(
+                definition.kind,
+                DefKind::Variable | DefKind::Parameter | DefKind::CatchClause
+            )
+        })
         .map(|definition| (definition.name.start(), pattern_writes(definition.name)))
         .collect();
     for reference in scopes.references(symbol) {

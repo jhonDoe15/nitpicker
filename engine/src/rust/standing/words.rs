@@ -7,7 +7,12 @@ use std::ops::Range;
 use std::rc::Rc;
 use tree_sitter::Node;
 
-const PATHS: &[&str] = &["identifier", "type_identifier", "scoped_identifier", "scoped_type_identifier"];
+const PATHS: &[&str] = &[
+    "identifier",
+    "type_identifier",
+    "scoped_identifier",
+    "scoped_type_identifier",
+];
 const WHOLE: &[&str] = &[
     "token_tree",
     "macro_invocation",
@@ -103,7 +108,11 @@ impl<'f> Reader<'f> {
     }
 
     pub fn placed(&self, node: Node) -> Option<Node<'f>> {
-        let mut at = self.file.tree.root_node().descendant_for_byte_range(node.start_byte(), node.end_byte())?;
+        let mut at = self
+            .file
+            .tree
+            .root_node()
+            .descendant_for_byte_range(node.start_byte(), node.end_byte())?;
         while at.kind_id() != node.kind_id() {
             at = parent(at).filter(|outer| outer.byte_range() == node.byte_range())?;
         }
@@ -117,15 +126,24 @@ impl<'f> Reader<'f> {
     }
 
     pub fn binds(&self, node: Node<'f>, name: &str) -> bool {
-        let Some(function) = ancestor(node, &["function_item"]) else { return false };
+        let Some(function) = ancestor(node, &["function_item"]) else {
+            return false;
+        };
         let mut known = self.bindings.borrow_mut();
-        let bound = known.entry(function.start_byte()).or_insert_with(|| Rc::new(bindings(self.file, function)));
-        bound.iter().any(|(scope, bound)| *bound == name && scope.contains(&node.start_byte()))
+        let bound = known
+            .entry(function.start_byte())
+            .or_insert_with(|| Rc::new(bindings(self.file, function)));
+        bound
+            .iter()
+            .any(|(scope, bound)| *bound == name && scope.contains(&node.start_byte()))
     }
 
     fn raw(&self, node: Node, words: &mut Vec<Word>) {
         let parts = self.file.text_of(node).split_whitespace();
-        words.extend(parts.map(|part| Word { spelled: part.to_string(), meaning: Meaning::Raw }));
+        words.extend(parts.map(|part| Word {
+            spelled: part.to_string(),
+            meaning: Meaning::Raw,
+        }));
     }
 
     fn read(&self, node: Node<'f>, bound: Bound<'_, 'f>, words: &mut Vec<Word>) {
@@ -145,14 +163,21 @@ impl<'f> Reader<'f> {
         } else {
             let name = node.child_by_field_name("name").filter(|_| kind.starts_with("scoped_"));
             for kid in kids {
-                if Some(kid) == name { self.raw(kid, words) } else { self.read(kid, bound, words) }
+                if Some(kid) == name {
+                    self.raw(kid, words)
+                } else {
+                    self.read(kid, bound, words)
+                }
             }
         }
     }
 
     fn path(&self, node: Node<'f>, bound: Bound<'_, 'f>, words: &mut Vec<Word>) {
         let written = self.file.text_of(node);
-        if let Some(chosen) = written.strip_prefix(OF_ITSELF).and_then(|name| self.associated(node, name)) {
+        if let Some(chosen) = written
+            .strip_prefix(OF_ITSELF)
+            .and_then(|name| self.associated(node, name))
+        {
             return self.read(chosen, bound, words);
         }
         if node.kind() == "identifier" && bound(node, written) {
@@ -161,7 +186,10 @@ impl<'f> Reader<'f> {
         let mut arguments = Vec::new();
         type_arguments(node, &mut arguments);
         let spelled = crate::rust::crates::segments(written).unwrap_or_default().join("::");
-        words.push(Word { spelled, meaning: self.meaning(node, written) });
+        words.push(Word {
+            spelled,
+            meaning: self.meaning(node, written),
+        });
         for list in arguments {
             self.read(list, bound, words);
         }
@@ -171,11 +199,19 @@ impl<'f> Reader<'f> {
         if let Some(name) = written.strip_prefix(OF_ITSELF) {
             return self.member(node, name).unwrap_or(Meaning::Unplaced);
         }
-        let Some(scope) = self.model.scope_around(node, written) else { return Meaning::Unplaced };
-        let known = self.places.borrow().get(&(scope.start_byte(), written.to_string())).cloned();
+        let Some(scope) = self.model.scope_around(node, written) else {
+            return Meaning::Unplaced;
+        };
+        let known = self
+            .places
+            .borrow()
+            .get(&(scope.start_byte(), written.to_string()))
+            .cloned();
         let meaning = known.unwrap_or_else(|| {
             let found = self.stands_for(scope, written);
-            self.places.borrow_mut().insert((scope.start_byte(), written.to_string()), found.clone());
+            self.places
+                .borrow_mut()
+                .insert((scope.start_byte(), written.to_string()), found.clone());
             found
         });
         let recursive = match &meaning {
@@ -204,14 +240,23 @@ impl<'f> Reader<'f> {
             holder = parent(holder)?;
         }
         let items = named_children(holder.child_by_field_name("body")?);
-        let named = |item: &Node| item.child_by_field_name("name").is_some_and(|found| self.file.text_of(found) == name);
-        items.into_iter().find(|item| item.kind() == "type_item" && named(item))?.child_by_field_name("type")
+        let named = |item: &Node| {
+            item.child_by_field_name("name")
+                .is_some_and(|found| self.file.text_of(found) == name)
+        };
+        items
+            .into_iter()
+            .find(|item| item.kind() == "type_item" && named(item))?
+            .child_by_field_name("type")
     }
 
     pub(in crate::rust) fn is_around(&self, node: Node<'f>, site: Option<&Site>) -> bool {
-        let Some(function) = site.and_then(|site| self.enclosing(node, &site.name)) else { return false };
+        let Some(function) = site.and_then(|site| self.enclosing(node, &site.name)) else {
+            return false;
+        };
         let modules = self.model.modules_around(function);
-        let method = ancestor(function, &["impl_item", "trait_item", "mod_item"]).filter(|block| block.kind() == "impl_item");
+        let method =
+            ancestor(function, &["impl_item", "trait_item", "mod_item"]).filter(|block| block.kind() == "impl_item");
         let owner = method.and_then(|block| declared::implemented(self.file, block));
         let here = crate::rust::crates::normal(self.file.path.as_ref());
         site.is_some_and(|site| {
@@ -223,7 +268,9 @@ impl<'f> Reader<'f> {
     fn enclosing(&self, node: Node<'f>, name: &str) -> Option<Node<'f>> {
         let mut function = ancestor(node, &["function_item"]);
         while let Some(found) = function {
-            let named = found.child_by_field_name("name").map(|found| crate::rust::crates::plain(self.file.text_of(found)));
+            let named = found
+                .child_by_field_name("name")
+                .map(|found| crate::rust::crates::plain(self.file.text_of(found)));
             if named.as_deref() == Some(name) {
                 return Some(found);
             }

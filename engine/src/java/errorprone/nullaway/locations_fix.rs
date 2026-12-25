@@ -59,13 +59,19 @@ impl Location {
     }
 
     pub(super) fn covers_nested(self) -> bool {
-        matches!(self, Location::Receiver | Location::Pattern | Location::InstanceOf | Location::AnnotationMember)
+        matches!(
+            self,
+            Location::Receiver | Location::Pattern | Location::InstanceOf | Location::AnnotationMember
+        )
     }
 }
 
 /// The named children of a node without its comments, as javac's tree has none.
 pub(super) fn parts(node: Node) -> Vec<Node> {
-    named_children(node).into_iter().filter(|part| !matches!(part.kind(), "line_comment" | "block_comment")).collect()
+    named_children(node)
+        .into_iter()
+        .filter(|part| !matches!(part.kind(), "line_comment" | "block_comment"))
+        .collect()
 }
 
 /// An annotation's name as written, without the comments between its parts.
@@ -75,7 +81,11 @@ pub(super) fn without_comments(written: &str) -> String {
     while let Some(at) = rest.find("/*").into_iter().chain(rest.find("//")).min() {
         kept.push_str(&rest[..at]);
         let block = rest[at..].starts_with("/*");
-        let end = if block { rest[at..].find("*/").map(|end| at + end + 2) } else { rest[at..].find('\n').map(|end| at + end) };
+        let end = if block {
+            rest[at..].find("*/").map(|end| at + end + 2)
+        } else {
+            rest[at..].find('\n').map(|end| at + end)
+        };
         rest = end.map_or("", |end| &rest[end..]);
     }
     kept.push_str(rest);
@@ -93,12 +103,25 @@ pub(super) struct Moving<'t> {
 impl<'t> Moving<'t> {
     pub(super) fn of(context: &Context, annotation: Node<'t>) -> Option<Self> {
         let name = annotation.child_by_field_name("name")?;
-        Some(Moving { scope: annotation, start: annotation.start_byte(), end: annotation.end_byte(), written: context.text(name).to_string() })
+        Some(Moving {
+            scope: annotation,
+            start: annotation.start_byte(),
+            end: annotation.end_byte(),
+            written: context.text(name).to_string(),
+        })
     }
 
     pub(super) fn written(context: &Context, scope: Node<'t>, written: &Written) -> Self {
-        let name: String = context.file.text[written.name.0..written.name.1].chars().filter(|character| !character.is_whitespace()).collect();
-        Moving { scope, start: written.start, end: written.end, written: name }
+        let name: String = context.file.text[written.name.0..written.name.1]
+            .chars()
+            .filter(|character| !character.is_whitespace())
+            .collect();
+        Moving {
+            scope,
+            start: written.start,
+            end: written.end,
+            written: name,
+        }
     }
 }
 
@@ -110,7 +133,9 @@ pub(super) fn fix(context: &Context, moving: &Moving, location: Location, anchor
     }
     let removed = Fix::new().delete(moving.start, end);
     let source = &text[moving.start..moving.end];
-    let Some(anchor) = anchor.filter(|_| count == 1) else { return removed };
+    let Some(anchor) = anchor.filter(|_| count == 1) else {
+        return removed;
+    };
     let moved = match location {
         Location::Wildcard => wildcard(context, anchor, moving, source),
         Location::TypeParameter => type_parameter(context, anchor, moving, source),
@@ -129,7 +154,10 @@ fn wildcard(context: &Context, wildcard: Node, moving: &Moving, source: &str) ->
         return None;
     }
     if parts.iter().any(|part| part.kind() == "extends") {
-        let bound = parts.iter().rev().find(|part| part.is_named() && !is_annotation(**part) && !part.kind().ends_with("comment"))?;
+        let bound = parts
+            .iter()
+            .rev()
+            .find(|part| part.is_named() && !is_annotation(**part) && !part.kind().ends_with("comment"))?;
         return bound_fix(context, *bound, moving, source);
     }
     Some(Fix::new().insert(wildcard.end_byte(), format!(" extends {source} Object")))
@@ -152,13 +180,19 @@ fn bound_fix(context: &Context, bound: Node, moving: &Moving, source: &str) -> O
         core = parts(core).into_iter().find(|part| !is_annotation(*part))?;
     }
     if core.kind() == "array_type" {
-        let first = core.child_by_field_name("dimensions").and_then(|dimensions| first_bracket(context, dimensions));
+        let first = core
+            .child_by_field_name("dimensions")
+            .and_then(|dimensions| first_bracket(context, dimensions));
         if first.unwrap_or(false) {
             return None;
         }
         let mut element = core;
         while matches!(element.kind(), "array_type" | "annotated_type") {
-            element = if element.kind() == "array_type" { element.child_by_field_name("element")? } else { parts(element).into_iter().find(|part| !is_annotation(*part))? };
+            element = if element.kind() == "array_type" {
+                element.child_by_field_name("element")?
+            } else {
+                parts(element).into_iter().find(|part| !is_annotation(*part))?
+            };
         }
         return Some(Fix::new().insert(element.end_byte(), format!(" {source}")));
     }
@@ -178,7 +212,8 @@ fn first_bracket(context: &Context, dimensions: Node) -> Option<bool> {
         if part.kind() == "[" {
             return Some(found);
         }
-        found |= is_annotation(part) && Moving::of(context, part).is_some_and(|written| is_nullness(context, part, &written.written));
+        found |= is_annotation(part)
+            && Moving::of(context, part).is_some_and(|written| is_nullness(context, part, &written.written));
     }
     None
 }
@@ -199,7 +234,12 @@ pub(super) fn selected_name(node: Node) -> Option<Node> {
             "annotated_type" => parts(core).into_iter().find(|part| !is_annotation(*part))?,
             "array_type" => core.child_by_field_name("element")?,
             "generic_type" => parts(core).into_iter().next()?,
-            "scoped_type_identifier" => return parts(core).into_iter().rev().find(|part| part.kind() == "type_identifier"),
+            "scoped_type_identifier" => {
+                return parts(core)
+                    .into_iter()
+                    .rev()
+                    .find(|part| part.kind() == "type_identifier");
+            }
             _ => return None,
         };
     }
@@ -214,10 +254,19 @@ fn inner(node: Node) -> Option<Node> {
 
 fn occupied(context: &Context, node: Node, moving: &Moving, landing: &[Node]) -> bool {
     let nullness = |annotations: &[Node]| -> Option<bool> {
-        if annotations.iter().any(|annotation| annotation.start_byte() == moving.start) {
+        if annotations
+            .iter()
+            .any(|annotation| annotation.start_byte() == moving.start)
+        {
             return Some(false);
         }
-        annotations.iter().any(|annotation| Moving::of(context, *annotation).is_some_and(|written| is_nullness(context, *annotation, &written.written))).then_some(true)
+        annotations
+            .iter()
+            .any(|annotation| {
+                Moving::of(context, *annotation)
+                    .is_some_and(|written| is_nullness(context, *annotation, &written.written))
+            })
+            .then_some(true)
     };
     match node.kind() {
         "annotated_type" => {
@@ -225,7 +274,9 @@ fn occupied(context: &Context, node: Node, moving: &Moving, landing: &[Node]) ->
             leading.extend_from_slice(landing);
             inner(node).is_some_and(|core| occupied(context, core, moving, &leading))
         }
-        "array_type" => node.child_by_field_name("element").is_some_and(|element| occupied(context, element, moving, landing)),
+        "array_type" => node
+            .child_by_field_name("element")
+            .is_some_and(|element| occupied(context, element, moving, landing)),
         "generic_type" => inner(node).is_some_and(|base| occupied(context, base, moving, landing)),
         "scoped_type_identifier" => {
             let own: Vec<Node> = parts(node).into_iter().filter(|part| is_annotation(*part)).collect();

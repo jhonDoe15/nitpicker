@@ -18,12 +18,16 @@ pub(super) struct Facts {
 
 fn holds(bytes: &[u8], needle: &str) -> bool {
     let needle = needle.as_bytes();
-    bytes.windows(needle.len()).any(|window| window[0] == needle[0] && window == needle)
+    bytes
+        .windows(needle.len())
+        .any(|window| window[0] == needle[0] && window == needle)
 }
 
 fn type_of(annotation: &Annotation) -> &str {
     let desc: &str = &annotation.desc;
-    desc.strip_prefix('L').and_then(|inner| inner.strip_suffix(';')).unwrap_or(desc)
+    desc.strip_prefix('L')
+        .and_then(|inner| inner.strip_suffix(';'))
+        .unwrap_or(desc)
 }
 
 fn texts(element: &Element, found: &mut Vec<String>) {
@@ -36,13 +40,22 @@ fn texts(element: &Element, found: &mut Vec<String>) {
 
 fn strings(annotation: &Annotation, element: &str) -> Vec<String> {
     let mut found = Vec::new();
-    annotation.values.iter().filter(|(name, _)| &**name == element).for_each(|(_, value)| texts(value, &mut found));
+    annotation
+        .values
+        .iter()
+        .filter(|(name, _)| &**name == element)
+        .for_each(|(_, value)| texts(value, &mut found));
     found
 }
 
 fn members(class: &ClassFile) -> impl Iterator<Item = &Annotation> {
     let fields = class.fields.iter().flat_map(|field| &field.visible_annotations);
-    let methods = class.methods.iter().flat_map(|method| method.visible_annotations.iter().chain(method.visible_parameter_annotations.iter().flatten()));
+    let methods = class.methods.iter().flat_map(|method| {
+        method
+            .visible_annotations
+            .iter()
+            .chain(method.visible_parameter_annotations.iter().flatten())
+    });
     fields.chain(methods)
 }
 
@@ -51,7 +64,15 @@ impl Facts {
         if !holds(bytes, ANNOTATION_MARK) {
             return Some(());
         }
-        let class = ClassFile::read(bytes, Options { skip_code: true, skip_debug: true, skip_frames: true }).ok()?;
+        let class = ClassFile::read(
+            bytes,
+            Options {
+                skip_code: true,
+                skip_debug: true,
+                skip_frames: true,
+            },
+        )
+        .ok()?;
         if class.access & ANNOTATION_FLAG != 0 && !class.visible_annotations.is_empty() {
             let types: Vec<&str> = class.visible_annotations.iter().map(type_of).collect();
             self.metas.insert(class.name.to_string(), json!(types));
@@ -65,7 +86,9 @@ impl Facts {
     }
 
     fn is_exact(&self) -> bool {
-        let metas = self.metas.iter().flat_map(|(name, types)| std::iter::once(name.as_str()).chain(types.as_array().into_iter().flatten().filter_map(Value::as_str)));
+        let metas = self.metas.iter().flat_map(|(name, types)| {
+            std::iter::once(name.as_str()).chain(types.as_array().into_iter().flatten().filter_map(Value::as_str))
+        });
         let conditions = self.conditions.iter().map(Value::to_string);
         let mut keys = self.values.iter().chain(&self.prefixes).map(String::as_str);
         let lossy = |text: &str| text.contains('\u{FFFD}');

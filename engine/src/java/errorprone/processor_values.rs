@@ -42,7 +42,12 @@ pub fn names_match(written: &str, compiled: &str) -> bool {
 
 /// The annotation nodes a declaration's modifiers carry (and, for a method, the ones after its type parameters).
 pub fn annotation_nodes<'t>(declaration: Node<'t>) -> Vec<Node<'t>> {
-    let mut found: Vec<Node<'t>> = modifiers(declaration).map(children).unwrap_or_default().into_iter().filter(is_annotation).collect();
+    let mut found: Vec<Node<'t>> = modifiers(declaration)
+        .map(children)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(is_annotation)
+        .collect();
     if declaration.kind() == "method_declaration" {
         found.extend(named_children(declaration).into_iter().filter(is_annotation));
     }
@@ -56,11 +61,17 @@ fn is_annotation(node: &Node) -> bool {
 /// The first annotation among `nodes` whose element values differ from the class file's, or whose repeated form
 /// holds another number of annotations, as `annotation Name value` or `annotation Name count`.
 pub fn value_difference(file: &SourceFile, nodes: &[Node], compiled: &[Annotation]) -> Option<String> {
-    let written: Vec<Written> = nodes.iter().filter_map(|node| written_annotation(file, *node)).collect();
+    let written: Vec<Written> = nodes
+        .iter()
+        .filter_map(|node| written_annotation(file, *node))
+        .collect();
     let mut used = vec![false; compiled.len()];
     let mut unmatched: Vec<&Written> = Vec::new();
     for annotation in &written {
-        let at = compiled.iter().enumerate().position(|(at, found)| !used[at] && names_match(&annotation.name, &found.name));
+        let at = compiled
+            .iter()
+            .enumerate()
+            .position(|(at, found)| !used[at] && names_match(&annotation.name, &found.name));
         match at {
             Some(at) => {
                 used[at] = true;
@@ -72,10 +83,27 @@ pub fn value_difference(file: &SourceFile, nodes: &[Node], compiled: &[Annotatio
         }
     }
     // Repeated annotations javac wrapped in their container: `@Rep("a") @Rep("b")` is `@Reps({@Rep("a"), @Rep("b")})`.
-    for container in compiled.iter().zip(&used).filter(|(_, used)| !**used).map(|(container, _)| container) {
-        let Some(Value::Array(items)) = container.elements.iter().find(|(name, _)| name == "value").map(|(_, value)| value) else { continue };
-        let Some(Value::Annotation(first)) = items.first() else { continue };
-        let own: Vec<&&Written> = unmatched.iter().filter(|annotation| names_match(&annotation.name, &first.name)).collect();
+    for container in compiled
+        .iter()
+        .zip(&used)
+        .filter(|(_, used)| !**used)
+        .map(|(container, _)| container)
+    {
+        let Some(Value::Array(items)) = container
+            .elements
+            .iter()
+            .find(|(name, _)| name == "value")
+            .map(|(_, value)| value)
+        else {
+            continue;
+        };
+        let Some(Value::Annotation(first)) = items.first() else {
+            continue;
+        };
+        let own: Vec<&&Written> = unmatched
+            .iter()
+            .filter(|annotation| names_match(&annotation.name, &first.name))
+            .collect();
         if own.is_empty() {
             continue;
         }
@@ -95,15 +123,25 @@ pub fn value_difference(file: &SourceFile, nodes: &[Node], compiled: &[Annotatio
 
 /// Every element the source lists is in the class file with the same value, and the class file lists no other.
 fn same_annotation(written: &Written, compiled: &Annotation) -> bool {
-    written.elements.iter().all(|(name, lit)| compiled.elements.iter().find(|(found, _)| found == name).is_some_and(|(_, value)| agrees(lit, value)))
-        && compiled.elements.iter().all(|(name, _)| written.elements.iter().any(|(found, _)| found == name))
+    written.elements.iter().all(|(name, lit)| {
+        compiled
+            .elements
+            .iter()
+            .find(|(found, _)| found == name)
+            .is_some_and(|(_, value)| agrees(lit, value))
+    }) && compiled
+        .elements
+        .iter()
+        .all(|(name, _)| written.elements.iter().any(|(found, _)| found == name))
 }
 
 /// Whether a written value and a class-file value are the same, or the written one is out of the engine's reach.
 fn agrees(lit: &Lit, value: &Value) -> bool {
     match (lit, value) {
         (Lit::Unknown, _) => true,
-        (Lit::Array(items), Value::Array(values)) => items.len() == values.len() && items.iter().zip(values).all(|(item, found)| agrees(item, found)),
+        (Lit::Array(items), Value::Array(values)) => {
+            items.len() == values.len() && items.iter().zip(values).all(|(item, found)| agrees(item, found))
+        }
         (Lit::Array(_), _) => false,
         // A single value written for an array element.
         (_, Value::Array(values)) => values.len() == 1 && agrees(lit, &values[0]),
@@ -113,21 +151,34 @@ fn agrees(lit: &Lit, value: &Value) -> bool {
         (Lit::Float(number), Value::Float(found)) => number == found,
         (Lit::Bool(flag), Value::Boolean(found)) => flag == found,
         (Lit::Bool(flag), Value::Int(found)) => i64::from(*flag) == *found,
-        (Lit::Class(written), Value::Class(found)) => written.split_whitespace().collect::<String>() == *found || found.replace('$', ".").ends_with(&format!(".{written}")),
+        (Lit::Class(written), Value::Class(found)) => {
+            written.split_whitespace().collect::<String>() == *found
+                || found.replace('$', ".").ends_with(&format!(".{written}"))
+        }
         (Lit::Name(name), Value::Enum(_, constant)) => name == constant,
         (Lit::Name(_), Value::Text(_) | Value::Int(_) | Value::Float(_) | Value::Boolean(_)) => true,
-        (Lit::Annotation(written), Value::Annotation(found)) => names_match(&written.name, &found.name) && same_annotation(written, found),
+        (Lit::Annotation(written), Value::Annotation(found)) => {
+            names_match(&written.name, &found.name) && same_annotation(written, found)
+        }
         _ => false,
     }
 }
 
 fn written_annotation(file: &SourceFile, node: Node) -> Option<Written> {
-    let name: String = file.text_of(node.child_by_field_name("name")?).split_whitespace().collect();
+    let name: String = file
+        .text_of(node.child_by_field_name("name")?)
+        .split_whitespace()
+        .collect();
     let mut elements = Vec::new();
     let listed = node.child_by_field_name("arguments").map(children).unwrap_or_default();
-    for part in listed.into_iter().filter(|part| part.is_named() && !part.kind().ends_with("comment")) {
+    for part in listed
+        .into_iter()
+        .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
+    {
         if part.kind() == "element_value_pair" {
-            let (Some(key), Some(value)) = (part.child_by_field_name("key"), part.child_by_field_name("value")) else { continue };
+            let (Some(key), Some(value)) = (part.child_by_field_name("key"), part.child_by_field_name("value")) else {
+                continue;
+            };
             elements.push((file.text_of(key).to_string(), literal(file, value)));
         } else {
             elements.push(("value".to_string(), literal(file, part)));
@@ -143,22 +194,41 @@ fn literal(file: &SourceFile, node: Node) -> Lit {
         "string_literal" => string_value(text).map_or(Lit::Unknown, Lit::Text),
         "character_literal" => {
             let letters = string_value(&format!("\"{}\"", text.trim_matches('\'')));
-            letters.and_then(|letters| letters.chars().next().filter(|_| letters.chars().count() == 1)).map_or(Lit::Unknown, |letter| Lit::Int(i64::from(u32::from(letter))))
+            letters
+                .and_then(|letters| letters.chars().next().filter(|_| letters.chars().count() == 1))
+                .map_or(Lit::Unknown, |letter| Lit::Int(i64::from(u32::from(letter))))
         }
         "true" => Lit::Bool(true),
         "false" => Lit::Bool(false),
-        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => integer(text).map_or(Lit::Unknown, Lit::Int),
+        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => {
+            integer(text).map_or(Lit::Unknown, Lit::Int)
+        }
         "decimal_floating_point_literal" => float(text).map_or(Lit::Unknown, Lit::Float),
-        "unary_expression" => match (node.child_by_field_name("operator").map(|operator| file.text_of(operator)), node.child_by_field_name("operand").map(|operand| literal(file, operand))) {
+        "unary_expression" => match (
+            node.child_by_field_name("operator")
+                .map(|operator| file.text_of(operator)),
+            node.child_by_field_name("operand")
+                .map(|operand| literal(file, operand)),
+        ) {
             (Some("-"), Some(Lit::Int(number))) => Lit::Int(number.wrapping_neg()),
             (Some("-"), Some(Lit::Float(number))) => Lit::Float(-number),
             (Some("+"), Some(number @ (Lit::Int(_) | Lit::Float(_)))) => number,
             _ => Lit::Unknown,
         },
-        "class_literal" => node.named_child(0).map_or(Lit::Unknown, |kind| Lit::Class(file.text_of(kind).split_whitespace().collect())),
+        "class_literal" => node.named_child(0).map_or(Lit::Unknown, |kind| {
+            Lit::Class(file.text_of(kind).split_whitespace().collect())
+        }),
         "identifier" => Lit::Name(text.to_string()),
-        "field_access" => node.child_by_field_name("field").map_or(Lit::Unknown, |field| Lit::Name(file.text_of(field).to_string())),
-        "element_value_array_initializer" => Lit::Array(named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).map(|part| literal(file, part)).collect()),
+        "field_access" => node
+            .child_by_field_name("field")
+            .map_or(Lit::Unknown, |field| Lit::Name(file.text_of(field).to_string())),
+        "element_value_array_initializer" => Lit::Array(
+            named_children(node)
+                .into_iter()
+                .filter(|part| !part.kind().ends_with("comment"))
+                .map(|part| literal(file, part))
+                .collect(),
+        ),
         "annotation" | "marker_annotation" => written_annotation(file, node).map_or(Lit::Unknown, Lit::Annotation),
         _ => Lit::Unknown,
     }
@@ -166,7 +236,10 @@ fn literal(file: &SourceFile, node: Node) -> Lit {
 
 /// The value of a string literal's text, quotes included; none for a text block or an escape it does not read.
 fn string_value(text: &str) -> Option<String> {
-    let inner = text.strip_prefix('"')?.strip_suffix('"').filter(|_| !text.starts_with("\"\"\""))?;
+    let inner = text
+        .strip_prefix('"')?
+        .strip_suffix('"')
+        .filter(|_| !text.starts_with("\"\"\""))?;
     let mut units: Vec<u16> = Vec::new();
     let mut letters = inner.chars().peekable();
     while let Some(letter) = letters.next() {
@@ -259,7 +332,12 @@ pub fn type_surplus(file: &SourceFile, declaration: Node, body: &[Node], compile
     let mut names = Vec::new();
     collect(file, declaration, body, &mut names);
     let extra = surplus(&names, compiled)?;
-    let end = body.iter().map(|node| node.start_byte()).min().unwrap_or(declaration.end_byte()).max(declaration.start_byte());
+    let end = body
+        .iter()
+        .map(|node| node.start_byte())
+        .min()
+        .unwrap_or(declaration.end_byte())
+        .max(declaration.start_byte());
     let header = &file.text_of(declaration)[..end - declaration.start_byte()];
     let simple = extra.rsplit('.').next().unwrap_or(&extra);
     (!header.contains(&format!("@{simple}")) && !header.contains(&format!("@{extra}"))).then_some(extra)
@@ -270,7 +348,10 @@ fn collect(file: &SourceFile, node: Node, body: &[Node], names: &mut Vec<String>
         return;
     }
     if is_annotation(&node) {
-        names.extend(node.child_by_field_name("name").map(|name| file.text_of(name).split_whitespace().collect::<String>()));
+        names.extend(
+            node.child_by_field_name("name")
+                .map(|name| file.text_of(name).split_whitespace().collect::<String>()),
+        );
         return;
     }
     for part in children(node) {
@@ -296,7 +377,10 @@ pub fn parameter_difference(
         // An attribute may list fewer parameters than the method has (javac leaves out the synthetic ones): it counts from the end.
         let mut found: Vec<&Annotation> = Vec::new();
         for attribute in &method.parameter_attributes {
-            if let Some(held) = (at + attribute.len()).checked_sub(count).and_then(|from| attribute.get(from)) {
+            if let Some(held) = (at + attribute.len())
+                .checked_sub(count)
+                .and_then(|from| attribute.get(from))
+            {
                 found.extend(held);
             }
         }
@@ -328,10 +412,19 @@ pub fn throws_differ(source: &[Type], compiled: &[String]) -> bool {
 
 /// The expected `ConstantValue` of a field: a literal initializer of a `final` field (or an interface's) of a primitive
 /// or `String` type. None where the compiler would write none, or where the engine cannot fold the initializer.
-pub fn constant_difference(file: &SourceFile, declaration: Node, declarator: Node, descriptor: &str, value: Option<&Value>, in_interface: bool) -> bool {
+pub fn constant_difference(
+    file: &SourceFile,
+    declaration: Node,
+    declarator: Node,
+    descriptor: &str,
+    value: Option<&Value>,
+    in_interface: bool,
+) -> bool {
     let fixed = in_interface || has_modifier(declaration, "final");
     let simple = descriptor.len() == 1 && !matches!(descriptor, "[" | "V") || descriptor == "Ljava/lang/String;";
-    let Some(initial) = declarator.child_by_field_name("value").filter(|_| fixed && simple) else { return false };
+    let Some(initial) = declarator.child_by_field_name("value").filter(|_| fixed && simple) else {
+        return false;
+    };
     match literal(file, initial) {
         Lit::Unknown | Lit::Name(_) | Lit::Array(_) | Lit::Class(_) | Lit::Annotation(_) => false,
         lit => value.is_none_or(|found| !agrees(&lit, found)),

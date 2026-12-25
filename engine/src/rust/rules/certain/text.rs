@@ -89,7 +89,10 @@ fn pieces(inside: &str) -> Option<Vec<Piece>> {
 
 impl<'v, 'f> Reader<'v, 'f> {
     pub fn new(view: &'v View<'f>) -> Reader<'v, 'f> {
-        Reader { view, left: Cell::new(STEPS) }
+        Reader {
+            view,
+            left: Cell::new(STEPS),
+        }
     }
 
     /// The text of an expression, `None` when it is not all in the source.
@@ -117,18 +120,33 @@ impl<'v, 'f> Reader<'v, 'f> {
     fn held(&self, holder: u32, name: u32) -> Option<Text> {
         let view = self.view;
         let whole = view.kind(holder) == "let_declaration" && view.field(holder, "pattern") == Some(name);
-        let fixed = view.children(holder).iter().all(|part| view.kind(*part) != "mutable_specifier");
+        let fixed = view
+            .children(holder)
+            .iter()
+            .all(|part| view.kind(*part) != "mutable_specifier");
         self.read(view.field(holder, "value").filter(|_| whole && fixed)?)
     }
 
     fn expanded(&self, node: u32) -> Option<Text> {
         let view = self.view;
         let name = view.text(view.field(node, "macro")?);
-        let list = view.children(node).iter().copied().find(|part| view.kind(*part) == "token_tree")?;
+        let list = view
+            .children(node)
+            .iter()
+            .copied()
+            .find(|part| view.kind(*part) == "token_tree")?;
         match name.rsplit("::").next()? {
             "concat" => {
-                let literal = |part: &u32| unquoted(view.text(*part)).filter(|_| self.is_literal(*part)).map(Text::Known);
-                view.children(list).iter().map(literal).collect::<Option<_>>().map(Text::Joined)
+                let literal = |part: &u32| {
+                    unquoted(view.text(*part))
+                        .filter(|_| self.is_literal(*part))
+                        .map(Text::Known)
+                };
+                view.children(list)
+                    .iter()
+                    .map(literal)
+                    .collect::<Option<_>>()
+                    .map(Text::Joined)
             }
             "format" => self.formatted(view.children(list)),
             _ => None,
@@ -157,7 +175,8 @@ impl<'v, 'f> Reader<'v, 'f> {
                 Piece::Place(from, to) => {
                     let name = &inside[from..to];
                     let named = given.iter().filter(is_named).find(|field| {
-                        view.field(**field, "name").is_some_and(|given| view.text(given) == name)
+                        view.field(**field, "name")
+                            .is_some_and(|given| view.text(given) == name)
                     });
                     match named {
                         Some(field) => self.read(view.field(*field, "value")?)?,

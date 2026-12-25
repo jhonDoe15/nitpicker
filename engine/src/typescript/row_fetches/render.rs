@@ -1,7 +1,7 @@
 //! What a component renders: the elements a row brings with it, and the lists that make rows.
+use super::find::{Body, Callable, Module, resolve};
 use super::value::{Bound, Env, Value, eval};
 use super::walk::{Frame, Hit, Site, Walk, bind_parameters};
-use super::find::{Body, Callable, Module, resolve};
 use oxc_ast::ast::{
     Argument, ArrayExpression, ArrayExpressionElement, CallExpression, ChainElement, Expression, JSXAttributeItem,
     JSXAttributeValue, JSXChild, JSXElement, JSXElementName, JSXExpressionContainer, LogicalOperator,
@@ -14,10 +14,35 @@ const LISTS: [&str; 2] = ["map", "flatMap"];
 const FEW: f64 = 5.0;
 /// Words in the names of wrappers that may not render what they are given until later.
 const DEFERRED: [&str; 29] = [
-    "modal", "dialog", "drawer", "popover", "tooltip", "hover", "dropdown", "menu", "collapse", "collapsible",
-    "collapsed", "accordion", "tab", "tabs", "lazy", "expand", "expandable", "disclosure", "sheet", "overlay", "popup",
-    "popper", "when", "gate", "guard", "select", "transition",
-    "activity", "if",
+    "modal",
+    "dialog",
+    "drawer",
+    "popover",
+    "tooltip",
+    "hover",
+    "dropdown",
+    "menu",
+    "collapse",
+    "collapsible",
+    "collapsed",
+    "accordion",
+    "tab",
+    "tabs",
+    "lazy",
+    "expand",
+    "expandable",
+    "disclosure",
+    "sheet",
+    "overlay",
+    "popup",
+    "popper",
+    "when",
+    "gate",
+    "guard",
+    "select",
+    "transition",
+    "activity",
+    "if",
 ];
 /// Words that hide what they wrap only when they name the wrapper itself, as `Feature` does and `FeatureCard` not.
 const DEFERRED_LAST: [&str; 5] = ["details", "detail", "feature", "access", "permission"];
@@ -29,7 +54,9 @@ fn words(name: &str) -> Vec<String> {
         if character == '.' || character.is_ascii_uppercase() {
             words.push(String::new());
         }
-        if character != '.' && let Some(word) = words.last_mut() {
+        if character != '.'
+            && let Some(word) = words.last_mut()
+        {
             word.push(character.to_ascii_lowercase());
         }
     }
@@ -62,7 +89,10 @@ fn passes_on(frame: &Frame, name: &str) -> bool {
 
 /// An array literal is a list written in the code, whatever its entries are worked out from.
 pub fn written(array: &ArrayExpression) -> bool {
-    !array.elements.iter().any(|element| matches!(element, ArrayExpressionElement::SpreadElement(_)))
+    !array
+        .elements
+        .iter()
+        .any(|element| matches!(element, ArrayExpressionElement::SpreadElement(_)))
 }
 
 fn number(module: Module, expression: &Expression) -> Option<f64> {
@@ -86,9 +116,13 @@ fn chained<'b, 'a>(expression: &'b Expression<'a>) -> Option<&'b CallExpression<
 
 pub fn few(module: Module, list: &Expression) -> bool {
     let Some(call) = chained(list) else { return false };
-    let Expression::StaticMemberExpression(member) = &call.callee else { return false };
+    let Expression::StaticMemberExpression(member) = &call.callee else {
+        return false;
+    };
     let end = call.arguments.get(1).and_then(Argument::as_expression);
-    let short = end.and_then(|end| number(module, end)).is_some_and(|end| end > 0.0 && end <= FEW);
+    let short = end
+        .and_then(|end| number(module, end))
+        .is_some_and(|end| end > 0.0 && end <= FEW);
     member.property.name == "slice" && short || few(module, &member.object)
 }
 
@@ -138,7 +172,10 @@ impl Walk {
                     Some(expression) => Body::Expression(expression),
                     None => Body::Block(arrow.get_function_body()?),
                 };
-                Some(Callable { params: &arrow.params, body })
+                Some(Callable {
+                    params: &arrow.params,
+                    body,
+                })
             }
             _ => None,
         });
@@ -148,7 +185,9 @@ impl Walk {
             }
             return;
         }
-        let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else { return };
+        let Expression::StaticMemberExpression(member) = call.callee.get_inner_expression() else {
+            return;
+        };
         self.expression(frame, &member.object);
         let Some(callback) = callback else { return };
         if LISTS.contains(&member.property.name.as_str()) {
@@ -165,7 +204,11 @@ impl Walk {
             return;
         }
         let name = list.span().source_text(frame.module.text).to_string();
-        let entry = callback.params.items.first().and_then(|first| first.pattern.get_binding_identifier());
+        let entry = callback
+            .params
+            .items
+            .first()
+            .and_then(|first| first.pattern.get_binding_identifier());
         let path = entry.map_or_else(|| "item".to_string(), |entry| entry.name.to_string());
         let mut env: Env = frame.env.clone();
         let runtime = value.other || value.data || value.item.is_some();
@@ -237,7 +280,11 @@ impl Walk {
             let props = self.attributes(frame, element);
             let (hit, _) = self.function(frame.module, component, &[props], true);
             let at = element.span.start;
-            frame.found(hit.map(|hit| Hit { row: component.to_string(), at, ..hit }));
+            frame.found(hit.map(|hit| Hit {
+                row: component.to_string(),
+                at,
+                ..hit
+            }));
             if frame.hit.as_ref().is_some_and(|hit| hit.at == at) || !passes_on(frame, component) {
                 return;
             }

@@ -34,12 +34,23 @@ fn module_of(view: &View, file: &str, item: u32) -> Option<String> {
 
 impl Constants {
     pub fn read(&mut self, view: &View) {
-        let Some(file) = module_name(Path::new(&view.file.path)) else { return };
-        for item in view.all().filter(|node| matches!(view.kind(*node), "const_item" | "static_item")) {
+        let Some(file) = module_name(Path::new(&view.file.path)) else {
+            return;
+        };
+        for item in view
+            .all()
+            .filter(|node| matches!(view.kind(*node), "const_item" | "static_item"))
+        {
             let named = module_of(view, &file, item).zip(view.field(item, "name"));
             let Some((module, name)) = named else { continue };
-            let fixed = view.children(item).iter().all(|part| view.kind(*part) != "mutable_specifier");
-            let text = view.field(item, "value").filter(|_| fixed).and_then(|value| Reader::new(view).read(value));
+            let fixed = view
+                .children(item)
+                .iter()
+                .all(|part| view.kind(*part) != "mutable_specifier");
+            let text = view
+                .field(item, "value")
+                .filter(|_| fixed)
+                .and_then(|value| Reader::new(view).read(value));
             let path = format!("{module}::{}", view.text(name));
             let twice = self.0.contains_key(&path);
             self.0.insert(path, text.filter(|_| !twice));

@@ -1,10 +1,28 @@
-const THROWABLE: [&str; 5] = ["fillInStackTrace", "initCause", "printStackTrace", "readResolve", "writeReplace"];
+const THROWABLE: [&str; 5] = [
+    "fillInStackTrace",
+    "initCause",
+    "printStackTrace",
+    "readResolve",
+    "writeReplace",
+];
 const PARENTS: [(&str, &[&str]); 21] = [
-    ("java/lang/Object", &["equals", "hashCode", "toString", "clone", "finalize"]),
+    (
+        "java/lang/Object",
+        &["equals", "hashCode", "toString", "clone", "finalize"],
+    ),
     ("java/lang/Record", &[]),
     ("java/lang/Enum", &[]),
     ("java/lang/Cloneable", &[]),
-    ("java/io/Serializable", &["readObject", "writeObject", "readObjectNoData", "readResolve", "writeReplace"]),
+    (
+        "java/io/Serializable",
+        &[
+            "readObject",
+            "writeObject",
+            "readObjectNoData",
+            "readResolve",
+            "writeReplace",
+        ],
+    ),
     ("java/lang/Exception", &THROWABLE),
     ("java/lang/RuntimeException", &THROWABLE),
     ("java/lang/Comparable", &["compareTo"]),
@@ -17,9 +35,15 @@ const PARENTS: [(&str, &[&str]); 21] = [
     ("java/util/function/Function", &["apply", "andThen", "compose"]),
     ("java/util/function/Supplier", &["get"]),
     ("java/util/function/Consumer", &["accept", "andThen"]),
-    ("org/springframework/beans/factory/InitializingBean", &["afterPropertiesSet"]),
+    (
+        "org/springframework/beans/factory/InitializingBean",
+        &["afterPropertiesSet"],
+    ),
     ("org/springframework/beans/factory/DisposableBean", &["destroy"]),
-    ("org/springframework/context/ApplicationContextAware", &["setApplicationContext"]),
+    (
+        "org/springframework/context/ApplicationContextAware",
+        &["setApplicationContext"],
+    ),
     ("org/springframework/context/EnvironmentAware", &["setEnvironment"]),
 ];
 const CALLED_BY_NAME: [&str; 16] = [
@@ -100,7 +124,10 @@ pub fn harmless_on_method(annotation: &str) -> bool {
 }
 
 pub fn may_declare(parent: &str, method: &str) -> bool {
-    PARENTS.iter().find(|(name, _)| *name == parent).is_none_or(|(_, declared)| declared.contains(&method))
+    PARENTS
+        .iter()
+        .find(|(name, _)| *name == parent)
+        .is_none_or(|(_, declared)| declared.contains(&method))
 }
 
 pub fn calls_by_reflection(outside: &str) -> bool {
@@ -118,7 +145,9 @@ pub fn called_by_name(method: &str, parameters: usize, has_field: impl Fn(&str) 
     };
     let copies = |rest: &str| {
         let mut letters = rest.chars();
-        letters.next().is_some_and(|first| has_field(&format!("{}{}", first.to_lowercase(), letters.as_str())))
+        letters
+            .next()
+            .is_some_and(|first| has_field(&format!("{}{}", first.to_lowercase(), letters.as_str())))
     };
     CALLED_BY_NAME.contains(&method)
         || (parameters == 0 && (property("get") || property("is")))

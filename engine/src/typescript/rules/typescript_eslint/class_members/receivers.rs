@@ -13,8 +13,13 @@ const VALUES: [&str; 7] = [
     "FunctionExpression",
     "BinaryExpression",
 ];
-const OPEN_TYPES: [&str; 5] =
-    ["TSAnyKeyword", "TSUnknownKeyword", "TSObjectKeyword", "TSThisType", "TSConditionalType"];
+const OPEN_TYPES: [&str; 5] = [
+    "TSAnyKeyword",
+    "TSUnknownKeyword",
+    "TSObjectKeyword",
+    "TSThisType",
+    "TSConditionalType",
+];
 const LINKS: usize = 16;
 
 pub struct Receivers<'r, 'a, 'v> {
@@ -34,12 +39,22 @@ fn field_type<'v>(node: Node<'v>, field: &str) -> Option<Node<'v>> {
         if member.is("PropertyDefinition") {
             return named(member.node("key")).and_then(|_| annotation_of(member));
         }
-        let parameters =
-            member.node("value").filter(|_| member.text("kind").as_deref() == Some("constructor"))?.nodes("params");
-        parameters.into_iter().filter(|parameter| parameter.is("TSParameterProperty")).find_map(|parameter| {
-            let inner = parameter.node("parameter")?;
-            named(if inner.is("AssignmentPattern") { inner.node("left") } else { Some(inner) }).and_then(annotation_of)
-        })
+        let parameters = member
+            .node("value")
+            .filter(|_| member.text("kind").as_deref() == Some("constructor"))?
+            .nodes("params");
+        parameters
+            .into_iter()
+            .filter(|parameter| parameter.is("TSParameterProperty"))
+            .find_map(|parameter| {
+                let inner = parameter.node("parameter")?;
+                named(if inner.is("AssignmentPattern") {
+                    inner.node("left")
+                } else {
+                    Some(inner)
+                })
+                .and_then(annotation_of)
+            })
     })
 }
 
@@ -54,7 +69,9 @@ impl<'v> Receivers<'_, '_, 'v> {
                     None => return false,
                 },
                 "TSAsExpression" | "TSTypeAssertion" => {
-                    return at.node("typeAnnotation").is_some_and(|kind| self.is_other_type(kind, classes, 0));
+                    return at
+                        .node("typeAnnotation")
+                        .is_some_and(|kind| self.is_other_type(kind, classes, 0));
                 }
                 "NewExpression" => {
                     return at
@@ -72,8 +89,12 @@ impl<'v> Receivers<'_, '_, 'v> {
                     if classes.contains(&&*at.name().unwrap_or_default()) {
                         return false;
                     }
-                    let Some(variable) = self.names.variable_named(at) else { return true };
-                    let Some(first) = self.names.defs(variable).into_iter().next() else { return true };
+                    let Some(variable) = self.names.variable_named(at) else {
+                        return true;
+                    };
+                    let Some(first) = self.names.defs(variable).into_iter().next() else {
+                        return true;
+                    };
                     if first.kind == DefKind::ImportBinding || first.kind == DefKind::FunctionName {
                         return true;
                     }
@@ -97,8 +118,12 @@ impl<'v> Receivers<'_, '_, 'v> {
 
     /// A pattern takes names from the value on its other side, or from a parameter of the type it is given.
     pub fn is_other_source(&self, pattern: Node<'v>, classes: &[&str]) -> bool {
-        let inside =
-            |node: &Node<'v>| matches!(node.kind(), "Property" | "ObjectPattern" | "ArrayPattern" | "RestElement");
+        let inside = |node: &Node<'v>| {
+            matches!(
+                node.kind(),
+                "Property" | "ObjectPattern" | "ArrayPattern" | "RestElement"
+            )
+        };
         let mut outer = pattern;
         while let Some(parent) = outer.parent().filter(inside) {
             outer = parent;
@@ -119,17 +144,24 @@ impl<'v> Receivers<'_, '_, 'v> {
         if classes.contains(&&*text) || depth > LINKS {
             return false;
         }
-        let Some(declared) = self.names.variable_by_name(&text, name.start()) else { return true };
-        self.names.defs(declared).iter().all(|definition| match definition.node.kind() {
-            "TSTypeParameter" => {
-                definition.node.node("constraint").is_some_and(|bound| self.is_other_type(bound, classes, depth + 1))
-            }
-            "TSTypeAliasDeclaration" => {
-                definition.node.node("typeAnnotation").is_some_and(|kind| self.is_other_type(kind, classes, depth + 1))
-            }
-            "ClassDeclaration" | "ClassExpression" => definition.node.node("superClass").is_none(),
-            _ => true,
-        })
+        let Some(declared) = self.names.variable_by_name(&text, name.start()) else {
+            return true;
+        };
+        self.names
+            .defs(declared)
+            .iter()
+            .all(|definition| match definition.node.kind() {
+                "TSTypeParameter" => definition
+                    .node
+                    .node("constraint")
+                    .is_some_and(|bound| self.is_other_type(bound, classes, depth + 1)),
+                "TSTypeAliasDeclaration" => definition
+                    .node
+                    .node("typeAnnotation")
+                    .is_some_and(|kind| self.is_other_type(kind, classes, depth + 1)),
+                "ClassDeclaration" | "ClassExpression" => definition.node.node("superClass").is_none(),
+                _ => true,
+            })
     }
 
     fn is_other_type(&self, kind: Node<'v>, classes: &[&str], depth: usize) -> bool {
@@ -137,9 +169,10 @@ impl<'v> Receivers<'_, '_, 'v> {
             return false;
         }
         match kind.kind() {
-            "TSUnionType" | "TSIntersectionType" => {
-                kind.nodes("types").into_iter().all(|part| self.is_other_type(part, classes, depth + 1))
-            }
+            "TSUnionType" | "TSIntersectionType" => kind
+                .nodes("types")
+                .into_iter()
+                .all(|part| self.is_other_type(part, classes, depth + 1)),
             "TSTypeReference" => match kind.node("typeName") {
                 Some(name) if name.is("Identifier") => self.is_other_name(name, classes, depth + 1),
                 _ => true,

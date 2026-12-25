@@ -21,14 +21,26 @@ pub struct Sources<'a> {
 
 impl<'a> Sources<'a> {
     pub fn of(view: &View, names: HashSet<&'a str>) -> Sources<'a> {
-        let classes = if names.is_empty() { HashMap::new() } else { classes_by_source(view) };
-        Sources { names, classes, places: HashMap::new(), calls: HashMap::new() }
+        let classes = if names.is_empty() {
+            HashMap::new()
+        } else {
+            classes_by_source(view)
+        };
+        Sources {
+            names,
+            classes,
+            places: HashMap::new(),
+            calls: HashMap::new(),
+        }
     }
 
     pub fn unused_at(&mut self, view: &View, method: &Candidate, is_tested: bool) -> Option<usize> {
         let source = method.owner.source.as_deref()?;
         let owner = view.index.names.text(method.owner.name);
-        let places = self.places.entry(source.to_path_buf()).or_insert_with(|| Places::read(source));
+        let places = self
+            .places
+            .entry(source.to_path_buf())
+            .or_insert_with(|| Places::read(source));
         let line = places.as_ref()?.line(owner, &method.signature, is_tested)?;
         let implementers = method.implementers.iter().map(|name| view.index.names.text(*name));
         let naming: BTreeSet<&str> = std::iter::once(owner)
@@ -41,13 +53,21 @@ impl<'a> Sources<'a> {
     }
 
     fn may_call(&mut self, file: &Path, signature: &Signature) -> bool {
-        let Some(classes) = self.classes.get(file).filter(|_| file.extension().is_some_and(|kind| kind == "java"))
+        let Some(classes) = self
+            .classes
+            .get(file)
+            .filter(|_| file.extension().is_some_and(|kind| kind == "java"))
         else {
             return false;
         };
         let names = &self.names;
-        let calls = self.calls.entry(file.to_path_buf()).or_insert_with(|| read(file, names));
-        let Some(Calls { written, compiled }) = calls else { return true };
+        let calls = self
+            .calls
+            .entry(file.to_path_buf())
+            .or_insert_with(|| read(file, names));
+        let Some(Calls { written, compiled }) = calls else {
+            return true;
+        };
         if !written.names(signature.name) {
             return false;
         }
@@ -58,5 +78,8 @@ impl<'a> Sources<'a> {
 
 fn read(file: &Path, names: &HashSet<&str>) -> Option<Calls> {
     let source = crate::engine::runner::parse(&file.to_path_buf(), &crate::java::Java)?;
-    Some(Calls { written: WrittenCalls::read(&source, |name| names.contains(name)), compiled: None })
+    Some(Calls {
+        written: WrittenCalls::read(&source, |name| names.contains(name)),
+        compiled: None,
+    })
 }

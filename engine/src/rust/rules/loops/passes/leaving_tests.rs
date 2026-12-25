@@ -108,10 +108,17 @@ fn from_itself(mut rows: Vec<Row>) {
 
 #[test]
 fn a_shift_that_ends_its_loop_or_moves_on_to_another_list_is_left_alone() {
-    assert!(lines(&VecFrontShift, "src/a.rs", ONCE).is_empty(), "{:?}", lines(&VecFrontShift, "src/a.rs", ONCE));
+    assert!(
+        lines(&VecFrontShift, "src/a.rs", ONCE).is_empty(),
+        "{:?}",
+        lines(&VecFrontShift, "src/a.rs", ONCE)
+    );
 }
 
 #[test]
 fn a_shift_that_can_run_again_is_reported() {
-    assert_eq!(lines(&VecFrontShift, "src/a.rs", AGAIN), [4, 8, 14, 19, 25, 29, 33, 38, 42]);
+    assert_eq!(
+        lines(&VecFrontShift, "src/a.rs", AGAIN),
+        [4, 8, 14, 19, 25, 29, 33, 38, 42]
+    );
 }

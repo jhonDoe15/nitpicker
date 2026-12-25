@@ -65,7 +65,9 @@ fn resolve_with(binary: &str, plugin: &PluginArgs, words: &[Arg], context: &Cont
             Some(digest) => hooks::config_path(&plugin.plugin, digest, path)?,
             None => path.to_string(),
         };
-        inputs.push(located(json!({ "type": "config", "specifier": specifier, "pluginName": plugin.plugin })));
+        inputs.push(located(
+            json!({ "type": "config", "specifier": specifier, "pluginName": plugin.plugin }),
+        ));
     }
     if let Some(digest) = &plugin.resolve_inputs {
         inputs.extend(hooks::resolve_inputs(&plugin.plugin, digest, &parsed, context)?);
@@ -107,7 +109,9 @@ fn config_keys(config: &Value) -> Vec<(String, Option<String>)> {
                 Value::String(key) => Some((key.clone(), None)),
                 Value::Array(pair) => {
                     let digest = pair.get(1).and_then(Value::as_str).unwrap_or_default().to_string();
-                    pair.first().and_then(Value::as_str).map(|key| (key.to_string(), Some(digest)))
+                    pair.first()
+                        .and_then(Value::as_str)
+                        .map(|key| (key.to_string(), Some(digest)))
                 }
                 _ => None,
             })
@@ -125,7 +129,10 @@ fn options(plugin: &PluginArgs) -> Owned {
         string.push("config".to_string());
     }
     string.extend(plugin.string.iter().cloned());
-    let mut boolean: Vec<String> = ["quiet", "verbose", "watch"].iter().map(|name| (*name).to_string()).collect();
+    let mut boolean: Vec<String> = ["quiet", "verbose", "watch"]
+        .iter()
+        .map(|name| (*name).to_string())
+        .collect();
     boolean.extend(plugin.boolean.iter().cloned());
     let mut alias: Vec<(String, Vec<String>)> = Vec::new();
     let mut add = |key: &str, names: Vec<String>| match alias.iter_mut().find(|(existing, _)| existing == key) {
@@ -142,7 +149,12 @@ fn options(plugin: &PluginArgs) -> Owned {
     for (key, names) in &plugin.alias {
         add(key, names.clone());
     }
-    Owned { string, boolean, alias, double_dash: true }
+    Owned {
+        string,
+        boolean,
+        alias,
+        double_dash: true,
+    }
 }
 
 fn is_glob_like(id: &str) -> bool {

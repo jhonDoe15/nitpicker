@@ -28,7 +28,11 @@ fn resolved(folder: &Path, part: &str) -> Option<PathBuf> {
     if part.contains([':', '%', '?', '#', '\\']) {
         return None;
     }
-    let joined = if part.starts_with('/') { PathBuf::from(part) } else { folder.join(part) };
+    let joined = if part.starts_with('/') {
+        PathBuf::from(part)
+    } else {
+        folder.join(part)
+    };
     let mut folded = PathBuf::new();
     for component in joined.components() {
         match component {
@@ -45,11 +49,18 @@ fn resolved(folder: &Path, part: &str) -> Option<PathBuf> {
 /// Whether javac adds an entry to the class path from the manifest of the jar at `jar`.
 pub fn names_more_entries(jar: &Path, manifest: &[u8]) -> bool {
     let text = String::from_utf8_lossy(manifest);
-    let folder = std::path::absolute(jar).ok().and_then(|jar| jar.parent().map(Path::to_path_buf)).unwrap_or_default();
+    let folder = std::path::absolute(jar)
+        .ok()
+        .and_then(|jar| jar.parent().map(Path::to_path_buf))
+        .unwrap_or_default();
     main_attributes(&text)
         .into_iter()
         .filter(|(name, _)| name.eq_ignore_ascii_case("Class-Path"))
-        .any(|(_, value)| value.split_whitespace().any(|part| resolved(&folder, part).is_none_or(|path| path.exists())))
+        .any(|(_, value)| {
+            value
+                .split_whitespace()
+                .any(|part| resolved(&folder, part).is_none_or(|path| path.exists()))
+        })
 }
 
 #[cfg(test)]
@@ -66,9 +77,18 @@ mod tests {
     #[test]
     fn missing_parts_name_nothing() {
         let jar = folder("missing").join("main.jar");
-        assert!(!names_more_entries(&jar, b"Manifest-Version: 1.0\r\nClass-Path: absent.jar lib/also-absent.jar\r\n"));
-        assert!(!names_more_entries(&jar, b"Manifest-Version: 1.0\nBoot-Class-Path: lib/present.jar\n"));
-        assert!(!names_more_entries(&jar, b"Manifest-Version: 1.0\n\nName: x\nClass-Path: lib/present.jar\n"));
+        assert!(!names_more_entries(
+            &jar,
+            b"Manifest-Version: 1.0\r\nClass-Path: absent.jar lib/also-absent.jar\r\n"
+        ));
+        assert!(!names_more_entries(
+            &jar,
+            b"Manifest-Version: 1.0\nBoot-Class-Path: lib/present.jar\n"
+        ));
+        assert!(!names_more_entries(
+            &jar,
+            b"Manifest-Version: 1.0\n\nName: x\nClass-Path: lib/present.jar\n"
+        ));
         assert!(!names_more_entries(&jar, b"Class-Path: \n"));
         let _ = std::fs::remove_dir_all(jar.parent().unwrap());
     }
@@ -82,7 +102,10 @@ mod tests {
         assert!(names_more_entries(&jar, b"Class-Path: lib/\n"));
         assert!(names_more_entries(&jar, b"Class-Path: file:/elsewhere.jar\n"));
         assert!(names_more_entries(&jar, b"Class-Path: a%20b.jar\n"));
-        assert!(names_more_entries(&jar, b"Class-Path: absent.jar\nClass-Path: lib/present.jar\n"));
+        assert!(names_more_entries(
+            &jar,
+            b"Class-Path: absent.jar\nClass-Path: lib/present.jar\n"
+        ));
         let _ = std::fs::remove_dir_all(jar.parent().unwrap());
     }
 }

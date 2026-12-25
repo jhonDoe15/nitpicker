@@ -43,15 +43,22 @@ fn emitted(node: Node) -> Vec<Node> {
         "for_statement" => {
             let updates: HashSet<usize> = {
                 let mut cursor = node.walk();
-                node.children_by_field_name("update", &mut cursor).map(|update| update.id()).collect()
+                node.children_by_field_name("update", &mut cursor)
+                    .map(|update| update.id())
+                    .collect()
             };
-            let (updates, rest): (Vec<Node>, Vec<Node>) = parts.into_iter().partition(|part| updates.contains(&part.id()));
+            let (updates, rest): (Vec<Node>, Vec<Node>) =
+                parts.into_iter().partition(|part| updates.contains(&part.id()));
             parts = rest;
             parts.extend(updates);
         }
         "try_statement" | "try_with_resources_statement" => {
-            let (finals, rest): (Vec<Node>, Vec<Node>) = parts.into_iter().partition(|part| part.kind() == "finally_clause");
-            let at = rest.iter().position(|part| part.kind() == "catch_clause").unwrap_or(rest.len());
+            let (finals, rest): (Vec<Node>, Vec<Node>) =
+                parts.into_iter().partition(|part| part.kind() == "finally_clause");
+            let at = rest
+                .iter()
+                .position(|part| part.kind() == "catch_clause")
+                .unwrap_or(rest.len());
             parts = rest;
             parts.splice(at..at, finals);
         }
