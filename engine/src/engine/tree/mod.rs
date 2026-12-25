@@ -49,6 +49,8 @@ struct Nodes {
     entries: Vec<Entry>,
     /// The byte at which each row starts.
     rows: Vec<u32>,
+    /// How many levels the deepest node lies below the root.
+    depth: usize,
     grammar: &'static Grammar,
 }
 
@@ -63,6 +65,16 @@ impl Tree {
 
     pub fn walk(&self) -> TreeCursor<'_> {
         self.root_node().walk()
+    }
+
+    /// How many levels the deepest node lies below the root.
+    pub fn depth(&self) -> usize {
+        self.0.depth
+    }
+
+    /// Whether both are the tree of one parse.
+    pub fn shares_nodes(&self, other: &Tree) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
     }
 }
 

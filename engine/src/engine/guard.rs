@@ -82,25 +82,9 @@ pub fn stopped_too_deep(walk: impl FnOnce()) -> bool {
     }
 }
 
-/// Whether a tree-sitter tree is at most `NESTING_LIMIT` levels deep, counted without recursion.
+/// Whether a syntax tree is at most `NESTING_LIMIT` levels deep.
 pub fn within_limit(tree: &tree_sitter::Tree) -> bool {
-    let mut cursor = tree.walk();
-    let mut depth = 0usize;
-    loop {
-        if cursor.goto_first_child() {
-            depth += 1;
-            if depth > NESTING_LIMIT {
-                return false;
-            }
-            continue;
-        }
-        while !cursor.goto_next_sibling() {
-            if !cursor.goto_parent() {
-                return true;
-            }
-            depth -= 1;
-        }
-    }
+    tree.depth() <= NESTING_LIMIT
 }
 
 pub(super) fn reason(payload: &(dyn std::any::Any + Send)) -> String {

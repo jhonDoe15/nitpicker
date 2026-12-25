@@ -22,6 +22,7 @@ pub fn flat(tree: &tree_sitter_library::Tree, text: &[u8], grammar: &'static Gra
     let mut nodes = Nodes {
         entries: Vec::with_capacity(root.descendant_count()),
         rows: rows_of(text),
+        depth: 0,
         grammar,
     };
     let mut cursor = root.walk();
@@ -39,6 +40,7 @@ pub fn flat(tree: &tree_sitter_library::Tree, text: &[u8], grammar: &'static Gra
         }
         row = row_at(&nodes.rows, row, start);
         let at = nodes.entries.len() as u32;
+        nodes.depth = nodes.depth.max(open.len());
         let parent = open.last().copied().unwrap_or(at);
         if field != 0 && nodes.entries[parent as usize].kind != ERROR {
             nodes.entries[parent as usize].flags |= FIELDS;

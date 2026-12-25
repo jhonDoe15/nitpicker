@@ -244,11 +244,18 @@ impl RustTree {
     pub fn shared(file: &SourceFile) -> Rc<RustTree> {
         LAST.with(|last| {
             let mut last = last.borrow_mut();
-            if let Some((_, tree)) = last.as_ref().filter(|(text, _)| *text == file.text) {
-                return tree.clone();
+            let kept = last
+                .as_ref()
+                .filter(|kept| kept.parsed.shares_nodes(&file.tree) || kept.text == file.text);
+            if let Some(kept) = kept {
+                return kept.tree.clone();
             }
             let tree = Rc::new(RustTree::of(file));
-            *last = Some((file.text.clone(), tree.clone()));
+            *last = Some(Kept {
+                parsed: file.tree.clone(),
+                text: file.text.clone(),
+                tree: tree.clone(),
+            });
             tree
         })
     }
@@ -285,7 +292,14 @@ impl RustTree {
     }
 }
 
+/// The tree built last, with the parse and the text it was built from. The parse is kept so that no other one takes its
+/// place in memory and is mistaken for it; another parse of the same text shares the tree too.
+struct Kept {
+    parsed: tree_sitter::Tree,
+    text: String,
+    tree: Rc<RustTree>,
+}
+
 thread_local! {
-    /// The text of the file whose tree was built last on this thread, with that tree.
-    static LAST: RefCell<Option<(String, Rc<RustTree>)>> = const { RefCell::new(None) };
+    static LAST: RefCell<Option<Kept>> = const { RefCell::new(None) };
 }
