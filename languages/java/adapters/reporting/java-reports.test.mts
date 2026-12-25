@@ -435,13 +435,13 @@ describe('readJavaFindings with the effects engine running beside it', () => {
     writeFileSync(serial.report, DEGRADED);
     const beside = effectsProject();
     const joins: number[] = [];
-    function awaitEffects(): void {
+    function awaitEngineReports(): void {
       joins.push(joins.length);
       writeFileSync(beside.report, DEGRADED);
     }
 
     const before = readJavaFindings(serial.root).findings;
-    const after = readJavaFindings(beside.root, { awaitEffects }).findings;
+    const after = readJavaFindings(beside.root, { awaitEngineReports }).findings;
 
     expect(after).toEqual(before);
     expect(joins).toEqual([0]);

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { engineEnvironment } from '../../../../shared/engine/engine-environment.config.mts';
 import { type EngineEnvironment, type EngineHooks } from '../../../../shared/engine/engine-run.mts';
+import { once } from '../../../../shared/values/caching/memoized.mts';
 import {
   type Fields,
   fieldOf,
@@ -14,7 +15,6 @@ import {
 import {
   type EffectsJoin,
   type EffectsModuleRun,
-  once,
   startEffectsOnEngine,
   writeUnavailable,
 } from './effects-engine.mts';

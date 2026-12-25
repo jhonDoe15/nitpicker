@@ -1,9 +1,14 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { signalChildProcess } from '../../../../core/diff/execution/processes/children.mts';
+import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../shared/processes/run-folder/run-folder.mts';
+import { removeQuietly } from '../../../../shared/values/cleanup/remove-quietly.mts';
 import { collectEngineNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { withFrozenListings } from '../../../../shared/project-files/scope/frozen-checks.mts';
+import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
 import { computeAheadPart } from './reuse-ahead-compute.mts';
 import {
   HEARTBEAT_FILE,
@@ -17,6 +22,8 @@ import { sourceStamps } from './reuse-request.mts';
 import { plannedRunRequest } from './planned/planned-request.mts';
 
 const COMPUTE = 'compute';
+const PLAIN_WARNING = 'Warning';
+const STOP_SIGNALS: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
 function writeText(file: string, text: string): void {
   const partial = `${file}.partial`;
@@ -41,7 +48,13 @@ function requestIn(folder: string): string {
   return planned;
 }
 
-function compute(folder: string): void {
+async function compute(folder: string): Promise<void> {
+  const warnings: string[] = [];
+  process.on('warning', ({ name, message }) => {
+    if (name === PLAIN_WARNING) {
+      warnings.push(message);
+    }
+  });
   const request = requestIn(folder);
   const result = withFrozenListings(() => {
     const stamps = sourceStamps(request);
@@ -49,7 +62,8 @@ function compute(folder: string): void {
     const { value: part, notices } = collectEngineNotices(() => computeAheadPart(request));
     return { stamps, part, notices };
   });
-  writeWhole(path.join(folder, RESULT_FILE), result);
+  await setImmediate();
+  writeWhole(path.join(folder, RESULT_FILE), { ...result, warnings });
 }
 
 function isAlive(pid: number): boolean {
@@ -65,18 +79,26 @@ function supervise(parent: number, folder: string): void {
   const child = spawn(
     process.execPath,
     [fileURLToPath(import.meta.url), String(parent), folder, COMPUTE],
-    { stdio: 'ignore' },
+    {
+      stdio: 'ignore',
+      detached: process.platform !== 'win32',
+      env: { [SHARED_BUILD_DIRECTORY_ENVIRONMENT]: folder, ...runnerEnvironment() },
+    },
   );
   const beat = path.join(folder, HEARTBEAT_FILE);
+  function endChild(): void {
+    signalChildProcess(child, 'SIGKILL');
+    removeQuietly(folder);
+  }
   function stopChild(): void {
-    child.kill();
+    endChild();
     process.exit(1);
   }
   function heartbeat(): void {
     try {
       writeFileSync(beat, '');
     } catch (error) {
-      child.kill();
+      endChild();
       throw new Error('The folder of the reuse facts run is gone', { cause: error });
     }
   }
@@ -97,12 +119,14 @@ function supervise(parent: number, folder: string): void {
   child.on('exit', (code) => {
     finish(code === 0);
   });
-  process.on('SIGTERM', stopChild);
+  for (const signal of STOP_SIGNALS) {
+    process.on(signal, stopChild);
+  }
 }
 
 const [parent = '0', folder = '', mode] = process.argv.slice(2);
 if (mode === COMPUTE) {
-  compute(folder);
+  await compute(folder);
 } else {
   supervise(Number(parent), folder);
 }

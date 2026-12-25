@@ -1,6 +1,7 @@
 import { ChildProcess } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withEngineNoticesSync } from '../../../../shared/engine/notices/notice-scope.mts';
 import {
@@ -182,6 +183,27 @@ describe('the engine notices of reuse facts computed ahead', () => {
     expect(ahead).toEqual(inProcess);
     expect(ahead.runNotes.map(({ tool }) => tool)).toEqual(['structure', 'structure']);
     expect(ahead.failures).toEqual([]);
+  });
+});
+
+describe('the warnings of a part computed ahead', () => {
+  const WARNS_WHEN_HEARD = `process.on('newListener', (name) => {
+  if (name === 'warning') process.emitWarning('jscpd fell back');
+});
+`;
+
+  it('are given by the run, since its process has no output', () => {
+    const emitted = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    const root = project({ [RULES_FILE]: RULES, 'warns.mjs': WARNS_WHEN_HEARD });
+    const request = requestFor(root);
+    const preload = pathToFileURL(path.join(root, 'warns.mjs')).href;
+    const environment = { ...process.env, NODE_OPTIONS: `--import=${preload}` };
+
+    startReuseAhead(request, (folder) => launchReuseProcess(folder, environment));
+
+    expect(takeReuseAhead(request)).toBeDefined();
+    expect(emitted.mock.calls).toEqual([['jscpd fell back']]);
+    emitted.mockRestore();
   });
 });
 

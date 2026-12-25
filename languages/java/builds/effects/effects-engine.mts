@@ -10,6 +10,7 @@ import {
   type EngineLaunch,
 } from '../../../../shared/engine/engine-run.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
+import { once } from '../../../../shared/values/caching/memoized.mts';
 import { messageOf, parseJson } from '../../../../shared/values/readers.mts';
 
 export type EffectsModuleRun = {
@@ -110,16 +111,6 @@ type Call = {
   readonly environment: EngineEnvironment;
   readonly launch: EngineLaunch;
 };
-
-export function once(join: EffectsJoin): EffectsJoin {
-  let joined = false;
-  return () => {
-    if (!joined) {
-      joined = true;
-      join();
-    }
-  };
-}
 
 function launched(modules: readonly EffectsModuleRun[], call: Call): EffectsJoin {
   const { binary, javaHome, environment, launch } = call;

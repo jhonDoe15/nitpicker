@@ -35,7 +35,7 @@ export type EngineLaunch = (
 export type EngineLog = { write(text: string): unknown };
 /** `launch` replaces how a call starts (tests); `run` makes every call block until it ends. */
 export type EngineHooks = {
-  readonly run?: EngineStart | undefined;
+  readonly run?: EngineStart;
   readonly launch?: EngineLaunch;
   readonly log?: EngineLog;
 };

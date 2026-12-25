@@ -19,6 +19,7 @@ import {
   textOf,
   optionalText,
 } from '../../../../shared/values/readers.mts';
+import { joinedPart } from './after-build/joined-part.mts';
 import { type JavaFinding, callUntyped, findingsOf } from '../typed/java-values.mts';
 
 type ModuleFindings = { readonly findings: JavaFinding[]; readonly imports: unknown };
@@ -75,12 +76,6 @@ function withReactorFormat(
   return findingsOf(withoutRefutedFormat([() => findings], { modules, options }));
 }
 
-function joinDuplicates({ awaitDuplicates }: ReportOptions): void {
-  if (typeof awaitDuplicates === 'function') {
-    callUntyped(awaitDuplicates);
-  }
-}
-
 export function readModuleReport(
   projectRoot: string,
   moduleDirs: readonly string[],
@@ -114,7 +109,7 @@ export function readModuleReport(
     policy: options,
     classUses: options['classUses'],
   });
-  joinDuplicates(options);
+  joinedPart(options, 'awaitDuplicates');
   const duplicates = callUntyped(
     readProjectDuplicateFindings,
     path.join(projectRoot, options.reportDirectory),

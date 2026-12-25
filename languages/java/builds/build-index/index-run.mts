@@ -4,12 +4,13 @@ import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   engineLaunch,
-  type EngineHooks,
   type EngineEnvironment,
   type EngineHandle,
+  type EngineLaunch,
 } from '../../../../shared/engine/engine-run.mts';
 import { sessionsTurnedOff } from '../../../../shared/engine/module/session/build-sessions.mts';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
+import { once } from '../../../../shared/values/caching/memoized.mts';
 import { messageOf } from '../../../../shared/values/readers.mts';
 
 export const INDEX_REPORT = 'build-index.json';
@@ -61,16 +62,23 @@ function writeInbox(folder: string, { planned, modules, report }: BuildIndex): v
   writeFileSync(path.join(folder, 'finish'), `${JSON.stringify(plan)}\n`);
 }
 
-export function warnOnFailure(index: () => void): void {
+export type IndexJoin = () => void;
+
+function orWarning<Value>(step: () => Value): Value | undefined {
   try {
-    index();
+    return step();
   } catch (error) {
     process.emitWarning(`the build index was not written: ${messageOf(error)}`);
+    return undefined;
   }
 }
 
-export type Runner = NonNullable<EngineHooks['run']>;
-export type IndexJoin = () => void;
+export function startedOrWarned(start: () => IndexJoin): IndexJoin {
+  const join = orWarning(start);
+  return once(() => {
+    orWarning(() => join?.());
+  });
+}
 
 function joined(folder: string, wait: EngineHandle): IndexJoin {
   return () => {
@@ -88,7 +96,7 @@ function joined(folder: string, wait: EngineHandle): IndexJoin {
 export function startIndexBuild(
   build: BuildIndex,
   environment: EngineEnvironment,
-  engine?: Runner,
+  launch: EngineLaunch = engineLaunch({}, 'detached'),
 ): IndexJoin {
   rmSync(build.report, { force: true });
   const binary = findEngine(environment);
@@ -99,7 +107,6 @@ export function startIndexBuild(
   try {
     mkdirSync(path.dirname(build.report), { recursive: true });
     writeInbox(folder, build);
-    const launch = engineLaunch({ run: engine }, 'detached');
     return joined(folder, launch(['session', '--inbox', folder], { binary, environment }));
   } catch (error) {
     rmSync(folder, { recursive: true, force: true });

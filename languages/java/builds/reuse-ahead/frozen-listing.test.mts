@@ -54,6 +54,7 @@ describe('the listing of a review process', () => {
       stamps: {},
       part: [['src/First.java'], ['src/First.java']],
       notices: [],
+      warnings: [],
     });
   });
 });

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { temporaryRootMaker } from '../../../../core/test-support/temporary-roots.mts';
+import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { HEARTBEAT_FILE, HEARTBEAT_MS, STATUS_FILE } from './reuse-files.mts';
 
 const child = vi.hoisted(() => ({ spawn: vi.fn() }));
@@ -15,11 +16,13 @@ vi.mock('node:child_process', async (importOriginal) => ({
 
 const temporary = temporaryRootMaker('nitpicker-reuse-process-');
 const PARENT = 4242;
+const CHILD = 4343;
 const argv = process.argv;
-const listeners = process.listeners('SIGTERM');
+const SIGNALS: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+const listeners = new Map(SIGNALS.map((signal) => [signal, process.listeners(signal)]));
 
 async function supervising(folder: string): Promise<EventEmitter & { kill: () => void }> {
-  const spawned = Object.assign(new EventEmitter(), { kill: vi.fn() });
+  const spawned = Object.assign(new EventEmitter(), { kill: vi.fn(), pid: CHILD });
   child.spawn.mockReturnValue(spawned);
   const program = path.join(import.meta.dirname, 'reuse-ahead-process.mts');
   process.argv = [process.execPath, program, String(PARENT), folder];
@@ -47,8 +50,10 @@ beforeEach(() => {
 
 afterEach(() => {
   process.argv = argv;
-  for (const listener of process.listeners('SIGTERM')) {
-    if (!listeners.includes(listener)) process.off('SIGTERM', listener);
+  for (const [signal, known] of listeners) {
+    for (const listener of process.listeners(signal)) {
+      if (!known.includes(listener)) process.off(signal, listener);
+    }
   }
   vi.clearAllTimers();
   vi.useRealTimers();
@@ -87,14 +92,43 @@ describe('the supervisor of a reuse facts run', () => {
     expect(spawned.kill).not.toHaveBeenCalled();
   });
 
+  it('gives the computing process a group of its own and the folder for its files', async () => {
+    vi.stubEnv(SHARED_BUILD_DIRECTORY_ENVIRONMENT, undefined);
+    const folder = temporary();
+
+    await supervising(folder);
+
+    expect(child.spawn).toHaveBeenLastCalledWith(
+      process.execPath,
+      expect.arrayContaining([folder]),
+      expect.objectContaining({
+        detached: true,
+        env: expect.objectContaining({ [SHARED_BUILD_DIRECTORY_ENVIRONMENT]: folder }) as unknown,
+      }),
+    );
+    vi.unstubAllEnvs();
+  });
+
+  it.each(SIGNALS)('ends the computing process and what it started on %s', async (signal) => {
+    const folder = temporary();
+    await supervising(folder);
+    parentAnswers('ESRCH');
+
+    expect(() => process.emit(signal)).toThrow('exited');
+    expect(process.kill).toHaveBeenCalledWith(-CHILD, 'SIGKILL');
+    expect(existsSync(folder)).toBe(false);
+  });
+
   it('stops the computing process once the parent is gone', async () => {
-    const spawned = await supervising(temporary());
+    const folder = temporary();
+    await supervising(folder);
     parentAnswers('ESRCH');
 
     expect(() => {
       vi.advanceTimersByTime(HEARTBEAT_MS);
     }).toThrow('exited');
-    expect(spawned.kill).toHaveBeenCalledWith();
+    expect(process.kill).toHaveBeenCalledWith(-CHILD, 'SIGKILL');
+    expect(existsSync(folder)).toBe(false);
   });
 
   it('stops the computing process when the folder of the run is removed', async () => {
@@ -106,6 +140,6 @@ describe('the supervisor of a reuse facts run', () => {
     expect(() => {
       vi.advanceTimersByTime(HEARTBEAT_MS);
     }).toThrow('The folder of the reuse facts run is gone');
-    expect(spawned.kill).toHaveBeenCalledWith();
+    expect(spawned.kill).toHaveBeenCalledWith('SIGKILL');
   });
 });

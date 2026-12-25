@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readKotlinDuplicateFindings } from '../../../adapters/kotlin/kotlin-duplicates.mts';
@@ -6,27 +7,22 @@ import {
   JAVA_ROOT,
 } from '../../../adapters/reuse/test-support/reuse-projects.mts';
 import { callUntyped, findingsOf } from '../../../adapters/typed/java-values.mts';
-import type * as ReuseAhead from '../reuse-ahead.mts';
 import { computeAheadPart } from '../reuse-ahead-compute.mts';
+import { stopReuseAhead } from '../reuse-ahead.mts';
+import { started, STATUS_FILE } from '../reuse-files.mts';
+import { partOf } from '../reuse-request.mts';
 import { afterBuildRun, startAfterBuild } from './after-build.mts';
 
-const ahead = vi.hoisted(() => ({ takeAhead: vi.fn<(request: string) => unknown>() }));
-
-vi.mock('../reuse-ahead.mts', async (importOriginal) => {
-  const actual = await importOriginal<typeof ReuseAhead>();
-  ahead.takeAhead.mockImplementation(actual.takeAhead);
-  return { ...actual, takeAhead: ahead.takeAhead };
-});
+const addRun = vi.spyOn(started, 'add');
 
 const { project } = createReuseProjects();
-const { stopReuseAhead } = await import('../reuse-ahead.mts');
 const KOTLIN_ROOT = 'src/main/kotlin';
 const RESOURCES = 'src/main/resources';
 const OPTIONS = { resourceRoots: [RESOURCES], sourceRoots: [JAVA_ROOT] };
 
 afterEach(() => {
   stopReuseAhead();
-  ahead.takeAhead.mockClear();
+  addRun.mockClear();
 });
 
 function springProject(): string {
@@ -36,48 +32,68 @@ function springProject(): string {
   });
 }
 
-function rulesIn(findings: unknown): unknown {
+function asWritten(findings: unknown): unknown {
   return JSON.parse(JSON.stringify(findings));
+}
+
+function rulesIn(findings: unknown): string[] {
+  return findingsOf(findings).map(({ tool, rule }) => `${tool}/${rule}`);
+}
+
+function partsAside(): string[] {
+  return addRun.mock.calls.map(([request]) => partOf(request));
 }
 
 describe('a part of the report computed after the build', () => {
   it('gives in a process of its own what it gives in this one', () => {
     const inputs = { projectRoot: springProject(), options: OPTIONS };
     const here = startAfterBuild('spring', inputs)();
-    expect(ahead.takeAhead).not.toHaveBeenCalled();
+    expect(partsAside()).toEqual([]);
 
     const aside = startAfterBuild('spring', inputs, { aside: true })();
 
-    expect(ahead.takeAhead).toHaveReturnedWith({ value: rulesIn(here) });
-    expect(aside).toEqual(rulesIn(here));
-    expect(aside).toMatchObject([{ tool: 'spring', rule: 'datasource-without-timeout' }]);
+    expect(partsAside()).toEqual(['spring']);
+    expect(aside).toEqual(asWritten(here));
+    expect(rulesIn(aside)).toEqual(['spring/datasource-without-timeout']);
   });
 
   it('is computed from its written request the way it is computed here', () => {
     const inputs = { projectRoot: springProject(), options: OPTIONS };
+    const here = startAfterBuild('spring', inputs)();
 
     const answer = computeAheadPart(JSON.stringify({ part: 'spring', inputs }));
 
-    expect(answer).toEqual({ value: startAfterBuild('spring', inputs)() });
-    expect(answer).toMatchObject({ value: [{ rule: 'datasource-without-timeout' }] });
+    expect(answer).toEqual({ value: here });
+    expect(rulesIn(here)).toEqual(['spring/datasource-without-timeout']);
   });
 
-  it('is computed here once when its process gave nothing', () => {
-    ahead.takeAhead.mockReturnValueOnce(undefined);
+  it('is computed here once when its process failed', () => {
     const inputs = { projectRoot: springProject(), options: OPTIONS };
     const join = startAfterBuild('spring', inputs, { aside: true });
+    const folder = String(addRun.mock.lastCall?.[1].folder);
+    writeFileSync(path.join(folder, STATUS_FILE), JSON.stringify({ passed: false }));
 
-    expect(join()).toMatchObject([{ tool: 'spring', rule: 'datasource-without-timeout' }]);
+    expect(rulesIn(join())).toEqual(['spring/datasource-without-timeout']);
     expect(join()).toBe(join());
-    expect(ahead.takeAhead).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a design part to its own process unless the caller hands in how to start programs', () => {
+    const projectRoot = springProject();
+    const reportBase = path.join(projectRoot, 'build/nitpicker');
+    const inputs = { projectRoot, policy: undefined, modules: [], reportBase };
+
+    startAfterBuild('gradle-design', inputs, { aside: true, spawn: vi.fn() });
+    expect(partsAside()).toEqual([]);
+    startAfterBuild('gradle-design', inputs, { aside: true });
+    expect(partsAside()).toEqual(['gradle-design']);
   });
 
   it('stays here when an input cannot be written down', () => {
     const inputs = { projectRoot: springProject(), options: { ...OPTIONS, extra: () => 1 } };
 
-    startAfterBuild('spring', inputs, { aside: true })();
+    startAfterBuild('spring', inputs, { aside: true });
 
-    expect(ahead.takeAhead).not.toHaveBeenCalled();
+    expect(partsAside()).toEqual([]);
   });
 
   it('looks for duplicates in the Kotlin sources of the Kotlin preset', () => {

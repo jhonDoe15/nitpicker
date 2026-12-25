@@ -1,15 +1,14 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
+import type { EngineEnvironment, EngineLaunch } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import {
   INDEX_REPORT,
   startIndexBuild,
-  warnOnFailure,
+  startedOrWarned,
   type IndexJoin,
   type IndexModule,
   type IndexSet,
-  type Runner,
 } from './index-run.mts';
 
 const PLAN_FILE = 'index-plan.json';
@@ -63,7 +62,7 @@ function compiled({ id, needs, report }: Planned): IndexModule[] {
 function sendGradleBuild(
   reportBase: string,
   environment: EngineEnvironment,
-  engine: Runner | undefined,
+  launch: EngineLaunch | undefined,
 ): IndexJoin {
   const plan = path.join(reportBase, PLAN_FILE);
   if (!existsSync(plan)) {
@@ -73,21 +72,17 @@ function sendGradleBuild(
   return startIndexBuild(
     { planned, modules: planned.flatMap(compiled), report: path.join(reportBase, INDEX_REPORT) },
     environment,
-    engine,
+    launch,
   );
 }
 
 export function startGradleIndex(
   reportBase: string,
   environment: EngineEnvironment,
-  engine?: Runner,
+  launch?: EngineLaunch,
 ): IndexJoin {
-  let join: IndexJoin = () => undefined;
-  warnOnFailure(() => {
+  return startedOrWarned(() => {
     rmSync(path.join(reportBase, INDEX_REPORT), { force: true });
-    join = sendGradleBuild(reportBase, environment, engine);
+    return sendGradleBuild(reportBase, environment, launch);
   });
-  return () => {
-    warnOnFailure(join);
-  };
 }

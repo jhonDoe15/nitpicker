@@ -55,7 +55,7 @@ function namedInCode(
   const imported = new Set(firstGroups(code, WILDCARD));
   imported.delete(own);
   const words = new Set(imported.size === 0 ? [] : wordsIn(code));
-  const literals = firstGroups(named, LITERAL);
+  const literals = [...new Set(firstGroups(named, LITERAL))];
   const handedOut = new Set([
     ...firstGroups(code, CLASS_LITERAL),
     ...literals.map((literal) => lastOf(literal.split('.'), literal)),

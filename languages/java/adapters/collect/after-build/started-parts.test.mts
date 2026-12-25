@@ -1,8 +1,9 @@
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as ReuseAhead from '../../../builds/reuse-ahead/reuse-ahead.mts';
-import { partOf } from '../../../builds/reuse-ahead/reuse-request.mts';
+import { stopReuseAhead } from '../../../builds/reuse-ahead/reuse-ahead.mts';
+import { started } from '../../../builds/reuse-ahead/reuse-files.mts';
+import { REUSE_PART, REVIEW_PART } from '../../../builds/reuse-ahead/reuse-request.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -19,18 +20,12 @@ import { reportBaseOf, rootReports } from '../../test-support/report-base.mts';
 import { buildFindings } from '../build-findings.mts';
 import { startParts } from './started-parts.mts';
 
-const ahead = vi.hoisted(() => ({ startReuseAhead: vi.fn<(request: string) => void>() }));
-
-vi.mock('../../../builds/reuse-ahead/reuse-ahead.mts', async (importOriginal) => ({
-  ...(await importOriginal<typeof ReuseAhead>()),
-  startReuseAhead: ahead.startReuseAhead,
-}));
-
+const addRun = vi.spyOn(started, 'add');
 const SOURCES = 'src/main/java/demo';
 const REPORT_PREFIX = '-Pnitpicker.reportDir=';
 
 function startedParts(): string[] {
-  return ahead.startReuseAhead.mock.calls.map(([request]) => partOf(request)).toSorted();
+  return [...new Set(addRun.mock.calls.map(([, { part }]) => part))].toSorted();
 }
 
 function largeProject(): string {
@@ -53,10 +48,11 @@ function reportDirFrom(options: unknown): string {
 }
 
 beforeEach(() => {
-  ahead.startReuseAhead.mockClear();
+  addRun.mockClear();
 });
 
 afterEach(() => {
+  stopReuseAhead();
   removeTemporaryReportProjects();
 });
 
@@ -74,7 +70,7 @@ describe('the parts of the report that run side by side after the build', () => 
       },
     });
 
-    expect(startedParts()).toEqual(['class-uses', 'duplicates', 'reuse', 'review', 'spring']);
+    expect(startedParts()).toEqual(['class-uses', 'duplicates', REUSE_PART, REVIEW_PART, 'spring']);
   });
 
   it('start with the Maven report', () => {
@@ -95,12 +91,13 @@ describe('the parts of the report that run side by side after the build', () => 
           notAffected: [],
           unseenModules: false,
           buildIndexReport: 'absent.json',
+          awaitBuildIndex: () => undefined,
         }),
         startParts,
         readModuleReport: () => ({ findings: [], imports: undefined }),
       },
     );
 
-    expect(startedParts()).toEqual(['class-uses', 'duplicates', 'maven-design', 'review']);
+    expect(startedParts()).toEqual(['class-uses', 'duplicates', 'maven-design', REVIEW_PART]);
   });
 });

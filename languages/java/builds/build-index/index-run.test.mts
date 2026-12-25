@@ -2,16 +2,21 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
+import type { EngineLaunch } from '../../../../shared/engine/engine-run.mts';
 import { parseJson } from '../../../../shared/values/readers.mts';
 import { startGradleIndex } from './gradle-index.mts';
-import { indexMavenBuild } from './maven-index.mts';
+import { startMavenIndex } from './maven-index.mts';
 import { settledByIndex } from './settle.mts';
-import { INDEX_REPORT, startIndexBuild, type Runner } from './index-run.mts';
+import { INDEX_REPORT, startIndexBuild } from './index-run.mts';
 
-type Sent = { readonly runs: { requests: string[]; plan: string }[]; status: number };
-const sent: Sent = { runs: [], status: 0 };
+type Sent = {
+  readonly runs: { requests: string[]; plan: string }[];
+  status: number;
+  waits: number;
+};
+const sent: Sent = { runs: [], status: 0, waits: 0 };
 
-const engine: Runner = (argumentList) => {
+const engine: EngineLaunch = (argumentList) => {
   const inbox = argumentList.at(-1) ?? '';
   const names = readdirSync(inbox).sort();
   sent.runs.push({
@@ -20,7 +25,10 @@ const engine: Runner = (argumentList) => {
       .map((name) => readFileSync(path.join(inbox, name), 'utf8')),
     plan: readFileSync(path.join(inbox, 'finish'), 'utf8'),
   });
-  return { status: sent.status, stdout: '', stderr: 'broken' };
+  return () => {
+    sent.waits += 1;
+    return { status: sent.status, stdout: '', stderr: 'broken' };
+  };
 };
 
 const projectWith = useTempProjects('nitpicker-build-index-');
@@ -35,6 +43,7 @@ const sentPlans = (): unknown[] => sent.runs.map((run) => parseJson(run.plan));
 beforeEach(() => {
   sent.runs.length = 0;
   sent.status = 0;
+  sent.waits = 0;
 });
 
 describe('startIndexBuild', () => {
@@ -143,8 +152,12 @@ describe('startGradleIndex', () => {
     ];
     writeFileSync(path.join(root, 'index-plan.json'), JSON.stringify({ modules: plan }));
 
-    startGradleIndex(root, environmentIn(root), engine)();
+    const join = startGradleIndex(root, environmentIn(root), engine);
 
+    expect(sent).toMatchObject({ runs: [{}], waits: 0 });
+    join();
+    join();
+    expect(sent.waits).toBe(1);
     expect(sentRequests()).toEqual([{ id: ':lib', needs: [], ...written }]);
     expect(sentPlans()).toEqual([
       {
@@ -163,7 +176,7 @@ describe('startGradleIndex', () => {
   });
 });
 
-describe('indexMavenBuild', () => {
+describe('startMavenIndex', () => {
   const moduleIn = (root: string, name: string, extra: Record<string, unknown> = {}) => ({
     coordinates: `demo:${name}`,
     packaging: 'jar',
@@ -198,11 +211,15 @@ describe('indexMavenBuild', () => {
       kotlin: { sourceRoots: [path.join(root, 'app/src/main/kotlin')], testSourceRoots: [] },
     });
 
-    indexMavenBuild(
+    const { awaitBuildIndex } = startMavenIndex(
       { mavenRoot: root, reactor: [lib, app], built: [lib, app], checked: [app] },
       environmentIn(root),
       engine,
     );
+
+    expect(sent).toMatchObject({ runs: [{}], waits: 0 });
+    awaitBuildIndex();
+    expect(sent.waits).toBe(1);
 
     const annotations = path.join(root, 'app/target/generated-sources/annotations');
     expect(sentRequests()).toEqual([

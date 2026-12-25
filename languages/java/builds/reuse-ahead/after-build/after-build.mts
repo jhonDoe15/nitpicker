@@ -1,5 +1,5 @@
-import { once } from '../../../adapters/kotlin/review-rules/spring/typed/memoized.mts';
 import type { JavaRunOptions } from '../../../adapters/typed/java-run-options.mts';
+import { once } from '../../../../../shared/values/caching/memoized.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { launchReuseProcess, startReuseAhead, takeAhead } from '../reuse-ahead.mts';
 import { survivesJson } from '../reuse-request.mts';
@@ -13,7 +13,7 @@ import {
 
 export type AfterBuildRun = Surroundings & { readonly aside: boolean };
 
-const SPAWNING: readonly AfterBuildPart[] = ['gradle-design', 'maven-design'];
+const USES_INJECTED_SPAWN: readonly AfterBuildPart[] = ['gradle-design', 'maven-design'];
 const IN_PROCESS: AfterBuildRun = { aside: false };
 
 export function afterBuildRun(
@@ -33,10 +33,12 @@ export function startAfterBuild<Part extends AfterBuildPart>(
   inputs: AfterBuildInputs[Part],
   { aside, ...surroundings }: AfterBuildRun = IN_PROCESS,
 ): () => unknown {
-  const compute = (): unknown => AFTER_BUILD_PARTS[part](inputs, surroundings);
+  function compute(): unknown {
+    return AFTER_BUILD_PARTS[part](inputs, surroundings);
+  }
   const request = { part, inputs };
-  const spawnsHere = surroundings.spawn !== undefined && SPAWNING.includes(part);
-  if (!aside || spawnsHere || !survivesJson(request)) {
+  const needsThisProcess = surroundings.spawn !== undefined && USES_INJECTED_SPAWN.includes(part);
+  if (!aside || needsThisProcess || !survivesJson(request)) {
     return once(compute);
   }
   const written = JSON.stringify(request);

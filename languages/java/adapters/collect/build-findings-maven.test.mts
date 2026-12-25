@@ -22,6 +22,7 @@ const FINISHED_MAVEN_RUN = {
   notAffected: [],
   unseenModules: false,
   buildIndexReport: 'absent.json',
+  awaitBuildIndex: () => undefined,
 };
 
 const IDLE_PARTS = {

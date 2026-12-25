@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { once } from '../../../../../shared/values/caching/memoized.mts';
 import { blankComments, blankLiterals, pathInside, sourceFilesUnder } from '../java-sources.mts';
 import {
   parseSource,
@@ -79,14 +80,6 @@ function textsOf(projectRoot: string, projects: readonly ReadProject[]): Project
     };
   });
   return [...resources, ...code];
-}
-
-function once<Value>(read: () => Value): () => Value {
-  let kept: { readonly value: Value } | undefined;
-  return () => {
-    kept ??= { value: read() };
-    return kept.value;
-  };
 }
 
 export function wholeBuild(projectRoot: string, projects: readonly ReadProject[]): WholeBuild {

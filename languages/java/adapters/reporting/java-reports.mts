@@ -40,6 +40,7 @@ import {
   findingsFrom,
   ifTested,
 } from './test-coverage/coverage-findings.mts';
+import { isJoin, joinedPart } from '../collect/after-build/joined-part.mts';
 import { withJavaCountRatchets } from './counts/java-counts.mts';
 import {
   CHECKSTYLE_SKIPPED,
@@ -202,11 +203,6 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
   return () => listOf(withModuleIdentity(withoutMainMethodFindings(finish(), readSource), module));
 }
 
-function startedElsewhere(options: Options, name: string): unknown {
-  const join = options[name];
-  return typeof join === 'function' ? callUntyped(join) : undefined;
-}
-
 function reportRun(projectRoot: string): ReportRun {
   return {
     kotlinBuild: buildViews(),
@@ -229,7 +225,7 @@ function wideReport(projectRoot: string, run: ModuleRun, reportBase: string): Ja
     policy: run.options,
     classUses: run.options['classUses'],
   });
-  startedElsewhere(run.options, 'awaitDuplicates');
+  joinedPart(run.options, 'awaitDuplicates');
   const duplicates = callUntyped(readProjectDuplicateFindings, reportBase, {
     preset: textOf(run.options['preset'] ?? 'java'),
     projectRoot,
@@ -255,6 +251,13 @@ function moduleRunOf(
   return { manifest, modules, options, nullFacts, startup, ...reportRun(projectRoot) };
 }
 
+function springFindingsOf(projectRoot: string, run: ModuleRun): () => Findings {
+  const started = run.options['springFindings'];
+  return isJoin(started)
+    ? () => listOf(callUntyped(started))
+    : startSpringFindings(projectRoot, run);
+}
+
 export function readJavaFindings(projectRoot: string, options: Options = {}): JavaReadout {
   const reportBase = textOf(options['reportBase']);
   const preset = textOf(options['preset'] ?? 'java');
@@ -265,21 +268,20 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
     requireKotlinManifest(manifest);
   }
   const run = moduleRunOf(projectRoot, { manifest, modules, options });
-  const spring = startSpringFindings(projectRoot, { manifest, options, modules });
+  const spring = springFindingsOf(projectRoot, run);
   const moduleFinishes = modules
     .filter((module) => !isEmptyModule(projectRoot, module))
     .map((module) => moduleContextFindings(projectRoot, module, run));
   const wide = wideReport(projectRoot, run, reportBase);
-  startedElsewhere(options, 'awaitEffects');
-  const moduleFindings = withoutRefutedFormat(moduleFinishes, run);
+  joinedPart(options, 'awaitEngineReports');
   const findings: unknown = callUntyped(
     applyRuleMessages,
     [
-      ...moduleFindings,
+      ...withoutRefutedFormat(moduleFinishes, run),
       ...listOf(wide.findings),
       ...listOf(readInlineSuppressionFindings(projectRoot, lintedRoots(manifest))),
       ...listOf(readCommentFindings(projectRoot, lintedRoots(manifest))),
-      ...listOf(startedElsewhere(options, 'springFindings') ?? spring()),
+      ...spring(),
     ],
     { preset, javaStyle: options['javaStyle'] },
   );
