@@ -52,11 +52,3 @@
         users.forEach(user -> text[0] += user.name()); // reported
         return text[0];
     }
-## each piece put at the front of a builder
-    String path(User start, Map<String, User> parents) {
-        StringBuilder path = new StringBuilder();
-        for (User user = start; user != null; user = parents.get(user.id())) {
-            path.insert(0, user.name()); // reported
-        }
-        return path.toString();
-    }
