@@ -31,9 +31,12 @@ afterEach(() => {
 
 describe('a top build without a Java project', () => {
   it('is a note when only its folders made it a project', () => {
-    expect(unbuiltTopBuildNote(NO_TASK, project({}), 'java')?.message).toMatch(
-      'The top Gradle build was not checked',
-    );
+    expect(unbuiltTopBuildNote(NO_TASK, project({}), 'java')).toEqual({
+      tool: 'java',
+      message:
+        'The top Gradle build was not checked: no project of it applies a Java or Kotlin plugin ' +
+        'nitpicker can check. Java or Kotlin files outside its included builds are not checked.',
+    });
   });
 
   it.each([

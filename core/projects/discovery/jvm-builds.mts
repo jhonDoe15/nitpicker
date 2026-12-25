@@ -117,17 +117,17 @@ function insideRoot(folder: string): boolean {
 }
 
 function writtenBuilds(root: string): string[] {
-  const found = ['.'];
+  const found = new Set(['.']);
   for (const folder of found) {
     const full = path.resolve(root, folder);
     for (const written of includedBuilds(full)) {
       const relative = path.posix.join(folder, written.replaceAll('\\', '/')).replace(/\/+$/u, '');
-      if (insideRoot(relative) && !found.includes(relative)) {
-        found.push(relative);
+      if (insideRoot(relative)) {
+        found.add(relative);
       }
     }
   }
-  return found.slice(1);
+  return [...found].slice(1);
 }
 
 function topBuildSources(root: string, files: readonly string[]): string[] {

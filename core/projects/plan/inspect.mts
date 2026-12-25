@@ -117,7 +117,7 @@ export function inspectRepository({
 }): Inspection {
   const submodules = submodulesUnder(root, repositoryRoot);
   const found = entriesOf({ root, files, repositoryRoot, submodules });
-  const chosen = found.source === 'declared' || ('optedOut' in found && found.optedOut === true);
+  const chosen = found.source === 'declared' || 'optedOut' in found;
   const unchecked = chosen ? [] : uncheckedGradleCode(root, files);
   if (found.entries === undefined) {
     if (found.optedOut === true) {
