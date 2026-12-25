@@ -14,7 +14,7 @@ pub fn variable_of(scopes: &Scopes, identifier: Node) -> Option<SymbolId> {
     scopes.declared_named(identifier)
 }
 
-fn runs_once(function: Node) -> bool {
+pub fn runs_once(function: Node) -> bool {
     let Some(parent) = function.parent() else { return false };
     (parent.is("MethodDefinition") && parent.text("kind").as_deref() == Some("constructor"))
         || (parent.is("CallExpression")
@@ -79,12 +79,12 @@ fn is_iife(function: Node) -> bool {
     function.parent().is_some_and(|parent| parent.is("CallExpression") && parent.node("callee") == Some(function))
 }
 
-fn enclosing_function(node: Node) -> Option<Node> {
+pub fn enclosing_function(node: Node) -> Option<Node> {
     let place = node.ancestors().find(|ancestor| matches!(ancestor.kind(), "PropertyDefinition" | "StaticBlock") || (is_function(*ancestor) && !is_iife(*ancestor)))?;
     is_function(place).then_some(place)
 }
 
-fn in_catch(node: Node, function: Node) -> bool {
+pub fn in_catch(node: Node, function: Node) -> bool {
     node.ancestors().take_while(|ancestor| *ancestor != function).any(|ancestor| ancestor.is("CatchClause"))
 }
 
