@@ -1,4 +1,5 @@
 //! The files the engine hands back for `RedundantNullCheck`, a check it runs.
+mod handed;
 use std::path::Path;
 use std::process::Command;
 
@@ -36,7 +37,6 @@ fn redundant_null_run(source: &Path, classes: &Path, lombok: bool) -> (Vec<(Stri
     // One report file per class folder: the tests run in parallel in one process.
     let out = classes.with_extension("json");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["--format", "legacy"]);
     command.arg(source).args(["--rules", "_ErrorProne", "--classpath"]).arg(classes);
     if lombok {
         command.arg("--lombok");
@@ -53,12 +53,7 @@ fn redundant_null_run(source: &Path, classes: &Path, lombok: bool) -> (Vec<(Stri
         .map(|finding| (relative(finding), finding["line"].as_u64().expect("line"), finding["column"].as_u64().expect("column")))
         .collect();
     rows.sort();
-    let mut handed: Vec<String> = findings
-        .iter()
-        .filter(|finding| finding["rule"] == "_HandBack" && finding["message"].as_str().is_some_and(|checks| checks.split(',').any(|check| check == "RedundantNullCheck")))
-        .map(relative)
-        .collect();
-    handed.sort();
+    let handed = handed::handed_back(&report, &prefix).into_iter().filter(|(_, check)| check == "RedundantNullCheck").map(|(file, _)| file).collect();
     (rows, handed)
 }
 

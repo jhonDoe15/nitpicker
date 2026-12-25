@@ -1,6 +1,7 @@
 //! Cases of rules that reported correct code, against the findings of the ESLint rules
 //! (`parity/typescript-lint-expected.mts` and `parity/typescript-typed-rule-expected.mts`, with
 //! `NITPICKER_PARITY_FIXES=1`), and `no-copied-constant`, which only the engine runs.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -72,12 +73,12 @@ fn lint(folder: &str, files: &[&str], rules: &str, compiler: Option<&Path>) -> V
     let lines: Vec<String> = files.iter().map(|file| line(file)).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.args(["typescript-lint", "--format", "legacy", "--rules", rules, "--files"]).arg(&list).arg("--out").arg(&out);
+    command.args(["typescript-lint", "--rules", rules, "--files"]).arg(&list).arg("--out").arg(&out);
     if let Some(compiler) = compiler {
         command.arg("--compiler").arg(compiler).arg("--project").arg(root.join("tsconfig.json"));
     }
     assert!(command.status().expect("engine runs").success());
-    let rows = serde_json::from_str(&std::fs::read_to_string(&out).expect("rows")).expect("json");
+    let rows = lint_rows::rows(std::fs::read_to_string(&out).expect("rows"));
     let _ = std::fs::remove_file(&list);
     let _ = std::fs::remove_file(&out);
     sorted(rows)

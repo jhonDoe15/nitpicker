@@ -4,6 +4,7 @@
 //! where the engine hands the throwing rules back with a `_HandBack` row. `typescript-jsx-a11y-differences.json` lists
 //! the plugin's rows the engine leaves out on purpose: the known differences of `docs/typescript-strict-preset/react.md`,
 //! each with a `differences-*.tsx` fixture that keeps the reported twin.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -44,11 +45,11 @@ fn engine_rows(files: &[&str]) -> Vec<Row> {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-jsx-a11y-{}-{}.tsv", files.join("-"), std::process::id()));
     let lines: Vec<String> = files.iter().map(|name| format!("{}\t{name}", fixtures.join(name).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let arguments = ["typescript-lint", "--format", "legacy", "--rules", &rules().join(","), "--files"];
+    let arguments = ["typescript-lint", "--rules", &rules().join(","), "--files"];
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(arguments).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    serde_json::from_slice(&output.stdout).expect("json")
+    lint_rows::rows(&output.stdout)
 }
 
 fn read(name: &str) -> Vec<Row> {

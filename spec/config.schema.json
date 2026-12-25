@@ -3125,6 +3125,7 @@
                             "effects/AsyncReadBeforeCommit",
                             "effects/SwallowedRollback",
                             "effects/LostUpdate",
+                            "effects/LastDayLeftOut",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
