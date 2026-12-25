@@ -90,7 +90,9 @@ describe('the plan of the base', () => {
     const result = basePlanOf({ repositoryRoot: root, prefix: '.', mergeBaseSha: baseSha });
 
     expect(result.plan).toBe(undefined);
-    expect(result.problem).toContain('gone');
+    expect(result.problem).toBe(
+      'nitpicker.config.json: "projects" lists gone, which is not a folder under the base',
+    );
   });
 });
 

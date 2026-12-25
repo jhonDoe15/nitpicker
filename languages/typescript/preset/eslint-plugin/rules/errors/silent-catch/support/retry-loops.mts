@@ -23,7 +23,8 @@ type Flag = { readonly name: string; readonly value: boolean };
 function assigned(
   statement: TSESTree.Statement | undefined,
 ): TSESTree.AssignmentExpression | undefined {
-  const set = statement?.type === AST_NODE_TYPES.ExpressionStatement ? statement.expression : null;
+  const set =
+    statement?.type === AST_NODE_TYPES.ExpressionStatement ? statement.expression : undefined;
   return set?.type === AST_NODE_TYPES.AssignmentExpression && set.operator === '='
     ? set
     : undefined;

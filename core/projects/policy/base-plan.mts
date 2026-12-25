@@ -33,7 +33,8 @@ function inspectedPlan(inspection: {
   try {
     return { plan: inspectRepository(inspection).plan };
   } catch (error) {
-    return { plan: undefined, problem: textOf(withoutTroubleshooting(messageOf(error))) };
+    const reason = textOf(withoutTroubleshooting(messageOf(error)));
+    return { plan: undefined, problem: reason.replaceAll(inspection.repositoryRoot, 'the base') };
   }
 }
 

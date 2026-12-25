@@ -116,8 +116,9 @@ describe('a base whose project plan cannot be read', () => {
     warnOfBasePlan(comparison, stderr);
     warnOfBasePlan({ changed: [] }, stderr);
 
-    expect(written).toEqual([expect.stringContaining('gone')]);
-    expect(written[0]).toContain('the base is analysed with the head config.');
+    expect(written).toEqual([
+      'nitpicker: The base\'s project plan cannot be read (nitpicker.config.json: "projects" lists gone, which is not a folder under the base); the base is analysed with the head config.\n',
+    ]);
   });
 
   it('is not read when the change cannot touch the plan', () => {
