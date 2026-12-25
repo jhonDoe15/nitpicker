@@ -360,13 +360,32 @@ export class ReadsAskedAgain {
 
   async load(id: string) {
     let page = this.pages.get(id);
-    if (page && !(await page.catch(() => undefined))) {
-      page = undefined;
+    if (page) {
+      const found = await page.catch(() => undefined);
+      if (!found) {
+        page = undefined;
+      }
     }
     if (!page) {
       page = fetchPage(id);
       this.pages.set(id, page);
     }
     return await page;
+  }
+}
+
+export class ReadsRefreshed {
+  private readonly pages = new Map<string, Promise<Page>>();
+
+  load(id: string, isForced: boolean) {
+    let page = this.pages.get(id);
+    if (isForced) {
+      page = undefined;
+    }
+    if (!page) {
+      page = fetchPage(id);
+      this.pages.set(id, page);
+    }
+    return page;
   }
 }

@@ -3,7 +3,8 @@ import { blockTail, type SourceCode } from '../../../typed/node-views.mts';
 import { chainOf } from '../../../../../../../../shared/traversal.mts';
 import { ancestorsOf } from '../../../analysis/ancestry/ancestry.mts';
 import { unwrapExpression, type FunctionNode } from '../../scope/close-scopes.mts';
-import { entryAsked, isNothing, valueOf, type FunctionReads } from './entries/function-reads.mts';
+import { entryAsked, type FunctionReads } from './entries/function-reads.mts';
+import { isNothing, valueOf } from './entries/values.mts';
 
 export type Lookup = {
   readonly reads: FunctionReads;

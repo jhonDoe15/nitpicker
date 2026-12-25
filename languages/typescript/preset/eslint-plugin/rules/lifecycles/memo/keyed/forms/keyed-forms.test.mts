@@ -60,6 +60,34 @@ const FAILING_VALUES = [
 const OWN_METHOD = `${PRELUDE}export class Users { private readonly users = new Map<string, Promise<User>>(); static { report("loaded"); } private async read(id: string) { return await fetchUser(id); } load(id: string) { const cached = this.users.get(id); if (cached) { return cached; } const user = this.read(id); this.users.set(id, user); return user; } }`;
 
 const DISPOSE = `const cached = this.users.get(id); if (cached) { return cached; } const user = fetchUser(id); this.users.set(id, user); try { return await user; } finally { this.users.delete(id); }`;
+const RELOAD = 'if (!user) { user = fetchUser(id); users.set(id, user); } return await user;';
+const CAUGHT = 'const found = await user.catch(() => undefined);';
+const retried = (test: string) =>
+  inAsync(
+    `let user = users.get(id); if (user) { ${CAUGHT} if (${test}) { user = undefined; } } ${RELOAD}`,
+  );
+const RETRIED = [
+  retried('!found'),
+  retried('found === undefined'),
+  retried('found == null || known(found)'),
+  retried('known(found) || !found'),
+  retried('!(await user.catch(() => undefined))'),
+];
+const CLEARED_FOR_ANOTHER_REASON = [
+  ...[
+    'id',
+    '!id',
+    'found !== undefined',
+    'id === undefined',
+    'found === id',
+    '!found && known(id)',
+  ].map(retried),
+  ...[
+    'if (id) { user = undefined; }',
+    'user = undefined;',
+    `if (id) { const found = await user?.catch(() => undefined); if (!found) { user = undefined; } }`,
+  ].map((cleared) => inAsync(`let user = users.get(id); ${cleared} ${RELOAD}`)),
+];
 const REMOVED_WHERE_STORED = [
   inClass('private readonly users', 'users').replace(
     /load\(id: string\) \{.*\} {2}\}$/u,
@@ -72,9 +100,6 @@ const REMOVED_WHERE_STORED = [
 ];
 
 const SILENT_HITS = [
-  inAsync(
-    `let user = users.get(id); if (user) { const found = await user.catch(() => undefined); if (!found) { user = undefined; } } if (!user) { user = fetchUser(id); users.set(id, user); } return await user;`,
-  ),
   inModule(`const cached = users.get(id); if (cached && id !== 'new') { return cached; } ${STORE}`),
   inModule(`const cached = users.get(id); if (id === 'first') { return cached; } ${STORE}`),
   inModule(`const cached = users.get(id); if (cached! > undefined!) { return cached; } ${STORE}`),
@@ -111,8 +136,8 @@ const UNNAMED_MAKERS = [
 
 tester.run('no-cached-rejection: other forms of one promise per key', rule, {
   valid: [
-    ...[...REMOVED_WHERE_STORED, ...SILENT_HITS, ...SILENT_VALUES, ...SILENT_MAPS].map((code) =>
-      typed(code),
+    ...[...REMOVED_WHERE_STORED, ...RETRIED, ...SILENT_HITS, ...SILENT_VALUES, ...SILENT_MAPS].map(
+      (code) => typed(code),
     ),
     ...UNTYPED.map((code) => typed(code, undefined, 'js')),
   ],
@@ -122,6 +147,7 @@ tester.run('no-cached-rejection: other forms of one promise per key', rule, {
       ...HIT_FORMS,
       ...SERVED_FORMS,
       ...FAILING_VALUES,
+      ...CLEARED_FOR_ANOTHER_REASON,
       ...UNNAMED_MAKERS,
     ].map((code) => typed(code, 'users')),
     typed(

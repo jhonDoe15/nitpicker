@@ -3211,6 +3211,15 @@
  ],
  [
   "src/memo/made_elsewhere.ts",
+  "nitpicker/no-cached-rejection",
+  387,
+  7,
+  "this.pages keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); this.pages.set(key, attempt); try { return await attempt; } catch (error) { this.pages.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered.",
+  387,
+  31
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
   "nitpicker/no-mutating-method-in-domain",
   13,
   5,
@@ -3446,10 +3455,19 @@
  [
   "src/memo/made_elsewhere.ts",
   "nitpicker/no-mutating-method-in-domain",
-  368,
+  371,
   7,
   "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
-  368,
+  371,
+  21
+ ],
+ [
+  "src/memo/made_elsewhere.ts",
+  "nitpicker/no-mutating-method-in-domain",
+  387,
+  7,
+  "domain/ code does not mutate values, and Map.set changes the value it is called on: build a new value instead, e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta).",
+  387,
   21
  ],
  [

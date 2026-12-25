@@ -3,6 +3,8 @@ import { nameOf, staticMethod, type SourceCode } from '../../../../typed/node-vi
 import { depthFirst } from '../../../../../../../../../shared/traversal.mts';
 import { unwrapExpression, type FunctionNode } from '../../../scope/close-scopes.mts';
 import { ownNodes, returnedFrom } from '../makers.mts';
+import { retriedName } from './retried-names.mts';
+import { valueOf } from './values.mts';
 
 export type FunctionReads = {
   readonly asked: ReadonlySet<string>;
@@ -19,11 +21,6 @@ const DROPPING = new Set<string>([
   AST_NODE_TYPES.ExpressionStatement,
   AST_NODE_TYPES.UnaryExpression,
 ]);
-
-export function valueOf(node: TSESTree.Node): TSESTree.Node {
-  const inner = unwrapExpression(node);
-  return inner.type === AST_NODE_TYPES.AwaitExpression ? unwrapExpression(inner.argument) : inner;
-}
 
 export function entryName(map: string, key: string): string {
   return JSON.stringify([map, key]);
@@ -95,20 +92,6 @@ function handledApart(node: TSESTree.Node): string | undefined {
     : undefined;
 }
 
-export function isNothing(node: TSESTree.Node): boolean {
-  return (
-    (node.type === AST_NODE_TYPES.Identifier && node.name === 'undefined') ||
-    (node.type === AST_NODE_TYPES.Literal && node.value === null) ||
-    (node.type === AST_NODE_TYPES.UnaryExpression && node.operator === 'void')
-  );
-}
-
-function clearedName(node: TSESTree.Node): string | undefined {
-  return node.type === AST_NODE_TYPES.AssignmentExpression && isNothing(node.right)
-    ? nameOf(node.left)
-    : undefined;
-}
-
 function known(values: readonly (string | undefined)[]): Set<string> {
   return new Set(values.filter((value) => value !== undefined));
 }
@@ -134,6 +117,6 @@ export function functionReads(sourceCode: SourceCode, fn: FunctionNode): Functio
     ),
     servedEntries: known(served.map((value) => entryAsked(sourceCode, value, 'get'))),
     handledApart: known(nodes.map(handledApart)),
-    clearedNames: known(nodes.map(clearedName)),
+    clearedNames: known(nodes.map((node) => retriedName(node, fn))),
   };
 }
