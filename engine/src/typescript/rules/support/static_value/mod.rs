@@ -111,8 +111,8 @@ fn template(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
     };
     let mut text = cooked(0).map(|text| text.into_owned()).unwrap_or_else(|| "undefined".to_string());
     for (index, expression) in expressions.iter().enumerate() {
-        text.push_str(&string_of(&primitive(expression)?)?);
-        text.push_str(&cooked(index + 1).map(|text| text.into_owned()).unwrap_or_else(|| "undefined".to_string()));
+        text = calls::joined(text, &string_of(&primitive(expression)?)?)?;
+        text = calls::joined(text, &cooked(index + 1).map(|text| text.into_owned()).unwrap_or_else(|| "undefined".to_string()))?;
     }
     Some(Js::Str(text))
 }
@@ -216,7 +216,7 @@ fn binary(operator: &str, left: &Js, right: &Js) -> Option<Js> {
         "+" => {
             let (left, right) = (primitive(left)?, primitive(right)?);
             if matches!(left, Js::Str(_)) || matches!(right, Js::Str(_)) {
-                Js::Str(format!("{}{}", string_of(&left)?, string_of(&right)?))
+                Js::Str(calls::joined(string_of(&left)?, &string_of(&right)?)?)
             } else {
                 Js::Num(number_of(&left)? + number_of(&right)?)
             }
@@ -309,11 +309,11 @@ fn identifier(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
     if definition.kind != DefKind::Variable || !constant || !definition.node.node("id").is_some_and(|id| id.is("Identifier")) {
         return None;
     }
-    let init = evaluate(scopes, definition.node.node("init")?, depth + 1)?.0;
-    if matches!(init, Js::Array(_) | Js::Object(_)) && mutated_in_property(scopes, symbol, depth) {
-        return None;
-    }
-    Some(init)
+    let init = definition.node.node("init")?;
+    scopes.evaluated.value(symbol, (symbol, depth), || {
+        let found = evaluate(scopes, init, depth + 1)?.0;
+        (!matches!(found, Js::Array(_) | Js::Object(_)) || !mutated_in_property(scopes, symbol, depth)).then_some(found)
+    })
 }
 
 /// `isEffectivelyConst`: one initializing write and only reads besides it.
