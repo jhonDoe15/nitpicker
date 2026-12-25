@@ -1,0 +1,204 @@
+[
+  {
+    "name": "nothing names the library",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "unknown",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\n\n"
+    }
+  },
+  {
+    "name": "the requirement answers without a lock file",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "holds",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = \"5.1\"\n"
+    }
+  },
+  {
+    "name": "the lock file wins over an open requirement",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "holds",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = \">=1\"\n",
+      "Cargo.lock": "[[package]]\nname = \"lib\"\nversion = \"5.2.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"
+    }
+  },
+  {
+    "name": "the lock file holds another version",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "differs",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = \">=1\"\n",
+      "Cargo.lock": "[[package]]\nname = \"lib\"\nversion = \"6.2.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"
+    }
+  },
+  {
+    "name": "the locked version that the requirement accepts counts",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "holds",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = \"5\"\n",
+      "Cargo.lock": "[[package]]\nname = \"lib\"\nversion = \"6.2.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n[[package]]\nname = \"lib\"\nversion = \"5.2.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"
+    }
+  },
+  {
+    "name": "two locked versions are accepted and disagree",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "unknown",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = \">=5\"\n",
+      "Cargo.lock": "[[package]]\nname = \"lib\"\nversion = \"6.2.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n[[package]]\nname = \"lib\"\nversion = \"5.2.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"
+    }
+  },
+  {
+    "name": "a lock file older than the requirement",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "unknown",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = \"5\"\n",
+      "Cargo.lock": "[[package]]\nname = \"lib\"\nversion = \"4.0.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"
+    }
+  },
+  {
+    "name": "a crate that only another crate uses is read from the lock file",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "holds",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nclient = \"1\"\n",
+      "Cargo.lock": "[[package]]\nname = \"lib\"\nversion = \"5.2.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"
+    }
+  },
+  {
+    "name": "a Git dependency",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "unknown",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = { git = \"https://example.com/lib\" }\n"
+    }
+  },
+  {
+    "name": "a Git dependency with a version",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "unknown",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = { git = \"https://example.com/lib\", version = \"5\" }\n"
+    }
+  },
+  {
+    "name": "a folder",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "unknown",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = { path = \"../lib\", version = \"5\" }\n"
+    }
+  },
+  {
+    "name": "a lock file entry from Git",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "unknown",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = \"5\"\n",
+      "Cargo.lock": "[[package]]\nname = \"lib\"\nversion = \"5.2.0\"\nsource = \"git+https://example.com/lib#abc\"\n"
+    }
+  },
+  {
+    "name": "another source is patched in",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "unknown",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = \"5\"\n[patch.crates-io]\nlib = { path = \"../lib\" }\n",
+      "Cargo.lock": "[[package]]\nname = \"lib\"\nversion = \"5.2.0\"\n\n"
+    }
+  },
+  {
+    "name": "a renamed dependency",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "holds",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nother = { package = \"lib\", version = \"5.1\" }\n"
+    }
+  },
+  {
+    "name": "the name of a renamed dependency is another package",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "unknown",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = { package = \"other\", version = \"5.1\" }\n"
+    }
+  },
+  {
+    "name": "two versions under two names that disagree",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "unknown",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = \"5.1\"\nold = { package = \"lib\", version = \"4\" }\n"
+    }
+  },
+  {
+    "name": "two versions under two names that agree",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "holds",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = \"5.1\"\nold = { package = \"lib\", version = \"1\" }\n"
+    }
+  },
+  {
+    "name": "a member takes the version of the workspace",
+    "library": "lib",
+    "source": "crates/app/src/a.rs",
+    "answer": "holds",
+    "files": {
+      "Cargo.toml": "[workspace]\nmembers = [\"crates/*\"]\n[workspace.dependencies]\nlib = \"5.1\"\n",
+      "crates/app/Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = { workspace = true }\n"
+    }
+  },
+  {
+    "name": "a member uses the lock file of the workspace",
+    "library": "lib",
+    "source": "crates/app/src/a.rs",
+    "answer": "differs",
+    "files": {
+      "Cargo.toml": "[workspace]\nmembers = [\"crates/*\"]\n[workspace.dependencies]\nlib = \">=5\"\n",
+      "Cargo.lock": "[[package]]\nname = \"lib\"\nversion = \"6.0.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n",
+      "crates/app/Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = { workspace = true }\n"
+    }
+  },
+  {
+    "name": "a package outside the workspace does not use its lock file",
+    "library": "lib",
+    "source": "tools/app/src/a.rs",
+    "answer": "unknown",
+    "files": {
+      "Cargo.toml": "[workspace]\nmembers = [\"crates/*\"]\n[workspace.dependencies]\nlib = \"5.1\"\n",
+      "Cargo.lock": "[[package]]\nname = \"lib\"\nversion = \"5.2.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n",
+      "tools/app/Cargo.toml": "[package]\nname = \"app\"\nedition = \"2021\"\n[dependencies]\nlib = \">=5\"\n"
+    }
+  },
+  {
+    "name": "no manifest",
+    "library": "lib",
+    "source": "src/a.rs",
+    "answer": "unknown",
+    "files": {
+      "README.md": "text"
+    }
+  }
+]

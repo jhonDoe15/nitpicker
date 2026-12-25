@@ -1,4 +1,5 @@
 //! `keys/filter-facts.mts`: the columns that the conditions of a filter compare with values.
+use super::branches::chosen;
 use super::helper::read_helper;
 use super::sql::{sql_facts, text_facts};
 use super::{Fact, Kind, Tables, column_key};
@@ -104,7 +105,8 @@ impl<'s> Tables<'_, '_, 's> {
         let key = property.node("key").filter(|key| property.flag("computed") || !key.is("Identifier"));
         let column = self.own_column(key).or_else(|| static_key(property).map(|key| column_key(&key)))?;
         let value = property.node("value").and_then(compared_value);
-        if self.is_value(value) { Some(Fact { column, kind: Kind::Value, texts: self.value_texts(value) }) } else { None }
+        let fixed = self.is_value(value) && !value.is_some_and(|value| self.is_optional(value));
+        if fixed { Some(Fact { column, kind: Kind::Value, texts: self.value_texts(value) }) } else { None }
     }
 
     fn object_reading(&self, object: Node<'s>) -> Reading<'s> {
@@ -119,6 +121,12 @@ impl<'s> Tables<'_, '_, 's> {
         }
     }
 
+    /// `flagFacts`: a boolean column by itself.
+    fn flag_fact(&self, target: Node) -> Option<Fact> {
+        let column = self.column_of(Some(target)).filter(|column| column.owner.is_some() && column.owner == self.wanted)?;
+        Some(Fact { column: column_key(&column.name?), kind: Kind::Value, texts: vec!["true".to_string()] })
+    }
+
     fn template_reading(&self, target: Node<'s>) -> Reading<'s> {
         let named = target.node("tag").and_then(|tag| tag.name()).as_deref() == Some("sql");
         let Some(template) = target.node("quasi").filter(|_| named) else { return of_facts(Vec::new()) };
@@ -128,9 +136,9 @@ impl<'s> Tables<'_, '_, 's> {
 
     fn reading(&self, node: Node<'s>) -> Reading<'s> {
         if let Some(argument) = node.node("argument").filter(|_| node.is("SpreadElement")) {
-            return of_parts(listed(self.resolved(argument)));
+            return of_parts(chosen(self, argument).map(listed).unwrap_or_default());
         }
-        let target = self.resolved(node);
+        let Some(target) = chosen(self, node) else { return of_parts(Vec::new()) };
         if let Some(text) = string_value(Some(target)) {
             return of_facts(text_facts(self, &text));
         }
@@ -145,7 +153,7 @@ impl<'s> Tables<'_, '_, 's> {
                 Some(Conditions { facts, whole }) => Reading { facts, parts: Vec::new(), whole },
                 None => of_facts(self.named_facts(target)),
             },
-            _ => of_facts(Vec::new()),
+            _ => of_facts(self.flag_fact(target).into_iter().collect()),
         }
     }
 }

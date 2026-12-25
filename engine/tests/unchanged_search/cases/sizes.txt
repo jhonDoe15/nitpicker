@@ -1,0 +1,78 @@
+=== a_loop_with_a_few_fixed_turns
+--- kinds.ts
+export const KINDS = ['task', 'note', 'group'];
+--- use.ts
+import { KINDS } from './kinds';
+import { below, type Graph } from './graph';
+const COLUMNS = { title: 'Title', kind: 'Kind' } as const;
+enum Level { Low, High }
+const TRIES = 3;
+export function few(graph: Graph, root: string) {
+  const sizes: number[] = [];
+  for (const kind of ['task', 'note']) sizes.push(kind.length + below(graph, root).size);
+  for (const kind of KINDS) sizes.push(kind.length + below(graph, root).size);
+  for (const key of Object.keys(COLUMNS)) sizes.push(key.length + below(graph, root).size);
+  for (const key in Level) sizes.push(key.length + below(graph, root).size);
+  for (let at = 0; at < 3; at++) sizes.push(at + below(graph, root).size);
+  for (let at = 0; at < TRIES; at++) sizes.push(at + below(graph, root).size);
+  graph.items.slice(0, 5).forEach((item) => sizes.push(item.children.length + below(graph, root).size));
+  Array.from({ length: 4 }, (_, at) => sizes.push(at + below(graph, root).size));
+  return sizes;
+}
+=== a_written_list_with_more_elements_from_outside
+--- use.ts
+import { below, type Graph } from './graph';
+export function sizes(graph: Graph, root: string, more: string[]) {
+  const ids = ['first', ...more];
+  return ids.filter((id) => «below(graph, root).has(id)); //~ below
+}
+=== a_graph_written_out_in_the_code
+--- menu.ts
+import type { Item } from './graph';
+export const MENU: Item = {
+  id: 'menu', title: 'Menu', kind: 'group',
+  children: [{ id: 'open', title: 'Open', kind: 'task', children: [] }],
+};
+--- use.ts
+import { MENU } from './menu';
+import { below, type Graph, type Item } from './graph';
+const count = (item: Item): number => item.children.reduce((sum, child) => sum + count(child), 1);
+const STEPS: Graph = { items: [], edges: [{ from: 'start', to: 'middle' }, { from: 'middle', to: 'end' }] };
+export const rows = (items: Item[]) =>
+  items.filter((item) => below(STEPS, 'start').has(item.id) || item.children.length > count(MENU));
+=== lists_made_from_a_few_fixed_elements
+--- use.tsx
+import { useMemo } from 'react';
+import { below, type Graph, type Item } from './graph';
+const KINDS = ['task', 'note', 'group'];
+type Props = { graph: Graph; root: string; left?: Item; right?: Item; item: Item; sides: ('in' | 'out')[] };
+export function Panel({ graph, root, left, right, item, sides }: Props) {
+  const tabs = useMemo(() => [{ id: 'all' }, { id: 'open' }], []);
+  const sizes = [
+    [...Array(3)].map((_, at) => at + below(graph, root).size),
+    Array(5).fill(0).map((_, at) => at + below(graph, root).size),
+    tabs.map((tab) => tab.id.length + below(graph, root).size),
+    [left, right].filter(Boolean).map(() => below(graph, root).size),
+    KINDS.filter((kind) => kind !== 'note').map((kind) => kind.length + below(graph, root).size),
+    Object.keys(item).map((key) => key.length + below(graph, root).size),
+    sides.map((side) => side.length + below(graph, root).size),
+  ];
+  return <p>{sizes.flat().join(', ')}</p>;
+}
+=== a_function_that_holds_the_written_graph_itself
+--- use.ts
+import type { Item } from './graph';
+const MENU: Item = {
+  id: 'menu', title: 'Menu', kind: 'group',
+  children: [{ id: 'open', title: 'Open', kind: 'task', children: [] }],
+};
+function find(item: Item, id: string): Item | undefined {
+  if (item.id === id) return item;
+  for (const child of item.children) {
+    const found = find(child, id);
+    if (found) return found;
+  }
+  return undefined;
+}
+const titleOf = (id: string) => find(MENU, id)?.title ?? '';
+export const rows = (items: Item[], active: string) => items.map((item) => item.title + titleOf(active));
