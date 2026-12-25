@@ -61,12 +61,12 @@ function chosenShape(
 
 function builtInShape(
   candidate: Candidate,
-  {
-    name,
-    of,
-    value,
-  }: { name: string | undefined; of: TSESTree.TypeNode; value: TSESTree.TypeNode },
+  name: string | undefined,
+  [of, value]: readonly TSESTree.TypeNode[],
 ): Shape | undefined {
+  if (of === undefined || value === undefined) {
+    return undefined;
+  }
   if (name === 'Record') {
     const [step, ...steps] = candidate.steps;
     return step === undefined ? OTHER : shapeOf(candidate, value, steps);
@@ -82,15 +82,14 @@ function referenceShape(
 ): Shape {
   const name = nameOf(typeName);
   const given = typeArguments?.params ?? [];
-  const [of, value] = given;
+  const [of] = given;
   if (LIST_TYPE_NAMES.has(name)) {
     return listShape(candidate, given);
   }
   if (of !== undefined && isSameValue(candidate, name, given.length)) {
     return shapeOf(candidate, of);
   }
-  const builtIn = value && of && builtInShape(candidate, { name, of, value });
-  return builtIn ?? namedType(candidate, typeName);
+  return builtInShape(candidate, name, given) ?? namedType(candidate, typeName);
 }
 
 function statedMembers(node: ObjectType): readonly TSESTree.TypeElement[] {
