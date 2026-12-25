@@ -143,6 +143,11 @@ fn a_search_that_is_not_repeated_over_the_same_list_is_left() {
             for id in ids { user(all, *id); all.swap(0, 1); } }",
         ),
         (
+            "walked",
+            "pub fn last(all: &[User], ids: &[u64]) { let mut below = all;
+            for id in ids { below = user(below, *id).map_or(below, |one| &one.team); } }",
+        ),
+        (
             "unknown",
             "pub fn mails(ids: &[u64]) { let users = load(); for id in ids { send(users.by_id(*id)); } }",
         ),

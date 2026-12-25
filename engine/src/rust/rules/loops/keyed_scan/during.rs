@@ -64,8 +64,10 @@ pub fn changed(view: &View, pass: &Pass) -> Vec<String> {
         .below(pass.body)
         .filter(|node| view.kind(*node) == "assignment_expression");
     let assigned = assigned.filter_map(|node| view.field(node, "left"));
-    let assigned = assigned.filter(|left| view.kind(*left) == "index_expression");
-    let assigned = assigned.filter_map(|left| view.children(left).first().copied());
+    let assigned = assigned.filter_map(|left| match view.kind(left) {
+        "index_expression" => view.children(left).first().copied(),
+        _ => Some(left),
+    });
     let changed = changes.filter_map(|call| receiver(view, call)).chain(assigned);
     changed.map(|on| last_name(view.text(on)).to_string()).collect()
 }
