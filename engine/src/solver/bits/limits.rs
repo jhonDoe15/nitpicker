@@ -159,8 +159,8 @@ impl Circuit<'_> {
             }
             Some(Source::Bit { .. } | Source::Both(..)) => from_zero(BigInt::from(1)),
             None => {
+                let limits = around(BigInt::from(1) << self.reach?);
                 self.is_narrowed = true;
-                let limits = around(BigInt::from(1) << self.reach);
                 self.sources.insert(unknown, Source::Free(limits.clone()));
                 limits
             }

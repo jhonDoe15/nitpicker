@@ -7,6 +7,7 @@ import {
 } from './processes/children.mts';
 import { openOutputFile } from '../../tooling/output-file/output-file.mts';
 import { withoutHostCiOutputs } from '../../tooling/host-environment.mts';
+import { type CrashLog, openCrashLog } from '../../../shared/engine/notices/crashes/crash-log.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import { withCompileCache } from '../../../shared/processes/environment.mts';
 import { withNodeHeap } from '../../../shared/processes/memory/node-heap.mts';
@@ -65,6 +66,7 @@ const HOSTED_TASK_MAX_MEGABYTES = 600;
 function analyzerEnvironment(
   environment: NodeJS.ProcessEnv,
   task: AnalyzerTask,
+  crashes: CrashLog,
 ): NodeJS.ProcessEnv {
   const base = withoutHostCiOutputs(withCompileCache(environment));
   return {
@@ -72,6 +74,7 @@ function analyzerEnvironment(
       ? withNodeHeap(base, { admittedMegabytes: task.memoryMegabytes ?? 0 })
       : base),
     ...taskLimitEnvironment(task, FITTED_ANALYZER_STDOUT_BYTES),
+    ...crashes.environment,
     [TASK_MEMORY_VARIABLE]: String(task.admittedMegabytes ?? 0),
     ...(task.memoryLeases === undefined ? {} : { [MEMORY_BROKER_VARIABLE]: task.memoryLeases }),
   };
@@ -144,11 +147,11 @@ export type TaskRunOptions = {
 function startTask(
   task: AnalyzerTask,
   stdoutFile: OutputFile,
-  environment: NodeJS.ProcessEnv,
+  { environment, crashes }: { environment: NodeJS.ProcessEnv; crashes: CrashLog },
 ): RunningTask {
   const invocation = {
     ...task.invocation,
-    env: analyzerEnvironment(task.invocation.env ?? environment, task),
+    env: analyzerEnvironment(task.invocation.env ?? environment, task, crashes),
   };
   return isHosted(task)
     ? startHostedTask(invocation, stdoutFile.file)
@@ -234,20 +237,33 @@ export async function executeAnalyzerTask(
   options: TaskRunOptions = {},
 ): Promise<AnalyzerReport> {
   const stdoutFile = openOutputFile(isHosted(task) ? 'shared' : 'private');
+  const crashes = openCrashLog();
   try {
-    return await runAnalyzerChild(task, stdoutFile, options);
+    const report = await runAnalyzerChild(task, stdoutFile, { ...options, crashes });
+    const crashed = crashes.findings(
+      task.name,
+      task.projectRoot ?? task.invocation.cwd ?? process.cwd(),
+    );
+    return crashed.length === 0
+      ? report
+      : { ...report, findings: [...report.findings, ...crashed] };
   } finally {
     stdoutFile.remove();
+    crashes.remove();
   }
 }
 
 function runAnalyzerChild(
   task: AnalyzerTask,
   stdoutFile: OutputFile,
-  { environment = process.env, signal: stopSignal }: TaskRunOptions,
+  {
+    environment = process.env,
+    signal: stopSignal,
+    crashes,
+  }: TaskRunOptions & { crashes: CrashLog },
 ): Promise<AnalyzerReport> {
   return new Promise((resolve, reject) => {
-    const run = startTask(task, stdoutFile, environment);
+    const run = startTask(task, stdoutFile, { environment, crashes });
     const controller = createTaskController(run, task);
     function stop(): void {
       controller.terminate(stoppedError(task));

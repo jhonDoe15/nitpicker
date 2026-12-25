@@ -1,3 +1,4 @@
+import { engineCrashedOn } from '../../engine/notices/crashes/crash-log.mts';
 import { acceptedBy } from '../../project-rules/families/rule-choices.mts';
 import { exceptionMatcher } from '../../rules/exceptions.mts';
 import { type FindingAnchor, hash, ruleFindingFactory } from '../../rules/finding-parts.mts';
@@ -84,9 +85,9 @@ function engineRows(
     noteFailedEngine(step, command.join(' '), ended);
     return [];
   }
-  const unread = listOf(fieldOf(output, 'handBacks')).map((entry) =>
-    textOf(fieldOf(entry, 'file')),
-  );
+  const unread = listOf(fieldOf(output, 'handBacks'))
+    .map((entry) => textOf(fieldOf(entry, 'file')))
+    .filter((file) => !engineCrashedOn(file));
   if (unread.length > 0) {
     noteEngineFailure(step, `the engine could not read ${unread.join(', ')}`);
   }
