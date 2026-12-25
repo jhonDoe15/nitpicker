@@ -1,0 +1,1 @@
+export function f(from: number, to: number, all: number[], text: string) { const cuts = all.filter((at) => text[at] === ","); return [from - 1, ...cuts].map((cut, index) => ({ from: cut + 1, to: cuts[index] ?? to })); }

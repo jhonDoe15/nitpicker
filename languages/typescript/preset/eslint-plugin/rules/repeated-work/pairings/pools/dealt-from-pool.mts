@@ -3,13 +3,9 @@ import { calledMember } from '../../../collections/costly-forms/repeated-runs.mt
 import { endsByLeaving } from '../../../support/flow/guard-forms.mts';
 import type { SourceCode } from '../../../typed/node-views.mts';
 import { variableNamed } from '../../../analysis/ancestry/ancestry.mts';
-import {
-  filterOf,
-  isFixedTable,
-  mayChange,
-  statementsBefore,
-  type Lists,
-} from '../filtered-lists.mts';
+import { filterOf, isFixedTable } from '../filtered-lists.mts';
+import { statementsBefore } from '../guards/statements.mts';
+import { mayChange, type Lists } from '../guards/unchanged-lists.mts';
 
 function rulesOutShorter(
   sourceCode: SourceCode,

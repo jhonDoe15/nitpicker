@@ -4,7 +4,14 @@ import { propertyName, type SourceCode } from '../../typed/node-views.mts';
 import { contains, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
 import { isFixedTable } from './filtered-lists.mts';
+import { startsEmpty } from './filled/empty-lists.mts';
 import { isPlainPath, pathRoot } from '../support/plain-paths.mts';
+
+type Counted = {
+  readonly index: string;
+  readonly bound: TSESTree.Node;
+  readonly isFromStart: boolean;
+};
 
 function isOuterPartner(
   sourceCode: SourceCode,
@@ -18,7 +25,7 @@ function isOuterPartner(
     read.parent.type === AST_NODE_TYPES.AssignmentExpression && read.parent.left === read;
   return (
     !written &&
-    !isFixedTable(sourceCode, read.object) &&
+    (startsEmpty(sourceCode, read.object) || !isFixedTable(sourceCode, read.object)) &&
     (definition === undefined || !contains(area, definition.name))
   );
 }
@@ -55,7 +62,7 @@ function lengthOwner(node: TSESTree.Node): TSESTree.Node | undefined {
 
 function lengthBound(
   test: TSESTree.ForStatement['test'],
-  index: string | undefined,
+  index: string,
 ): TSESTree.Node | undefined {
   return test?.type === AST_NODE_TYPES.BinaryExpression &&
     test.operator === '<' &&
@@ -65,12 +72,16 @@ function lengthBound(
     : undefined;
 }
 
-export function countedLoop(
-  loop: TSESTree.ForStatement,
-): { readonly index: string; readonly bound: TSESTree.Node } | undefined {
-  const { init, test } = loop;
+function startsAtZero({ init }: TSESTree.VariableDeclarator): boolean {
+  return init?.type === AST_NODE_TYPES.Literal && init.value === 0;
+}
+
+export function countedLoop({ init, test }: TSESTree.ForStatement): Counted | undefined {
   const [declarator] = init?.type === AST_NODE_TYPES.VariableDeclaration ? init.declarations : [];
-  const index = declarator?.id.type === AST_NODE_TYPES.Identifier ? declarator.id.name : undefined;
+  if (declarator?.id.type !== AST_NODE_TYPES.Identifier) {
+    return undefined;
+  }
+  const index = declarator.id.name;
   const bound = lengthBound(test, index);
-  return index === undefined || bound === undefined ? undefined : { index, bound };
+  return bound && { index, bound, isFromStart: startsAtZero(declarator) };
 }
