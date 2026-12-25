@@ -4,6 +4,7 @@
 //! functions; an expression whose value is anything else, such as another global object, has no static value here.
 pub mod calls;
 pub mod coerce;
+mod size;
 #[cfg(test)] mod tests;
 
 use super::scope::{DefKind, Scopes};
@@ -11,6 +12,7 @@ use super::view::{Node, Value};
 use crate::typescript::rules::runtime::globals::is_built_in_value;
 pub(crate) use coerce::{less_than, string_of, type_of};
 use coerce::{int32, loosely_equal, number_of, primitive, strictly_equal, truthy};
+use size::{Room, bounded};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Js {
@@ -44,6 +46,11 @@ pub fn static_string(scopes: &Scopes, node: Node) -> Option<String> {
 type Found = (Js, bool);
 
 fn evaluate(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
+    let (value, optional) = evaluate_node(scopes, node, depth)?;
+    bounded(value, optional)
+}
+
+fn evaluate_node(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
     if depth > MAX_DEPTH {
         return calls::unsure();
     }
@@ -119,7 +126,9 @@ fn template(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
 
 fn elements(scopes: &Scopes, items: &[Option<Node>], depth: usize) -> Option<Vec<Js>> {
     let mut found = Vec::new();
+    let mut room = Room::new();
     for item in items {
+        let gathered = found.len();
         match item {
             None => found.push(Js::Undefined),
             Some(spread) if spread.is("SpreadElement") => match evaluate(scopes, spread.node("argument")?, depth + 1)?.0 {
@@ -129,6 +138,7 @@ fn elements(scopes: &Scopes, items: &[Option<Node>], depth: usize) -> Option<Vec
             },
             Some(item) => found.push(evaluate(scopes, *item, depth + 1)?.0),
         }
+        found[gathered..].iter().try_for_each(|value| room.take(value))?;
     }
     Some(found)
 }
@@ -152,10 +162,16 @@ fn object(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
         Some(field) => field.1 = value,
         None => fields.push((key, value)),
     };
+    let mut room = Room::new();
     for property in node.nodes("properties") {
         if property.is("SpreadElement") {
             match evaluate(scopes, property.node("argument")?, depth + 1)?.0 {
-                Js::Object(spread) => spread.into_iter().for_each(|(key, value)| set(&mut fields, key, value)),
+                Js::Object(spread) => {
+                    for (key, value) in spread {
+                        room.take(&value)?;
+                        set(&mut fields, key, value);
+                    }
+                }
                 Js::Undefined | Js::Null | Js::Bool(_) | Js::Num(_) => {}
                 _ => return calls::unsure(),
             }
@@ -169,6 +185,7 @@ fn object(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
             return calls::unsure();
         }
         let value = evaluate(scopes, property.node("value")?, depth + 1)?.0;
+        room.take(&value)?;
         set(&mut fields, key, value);
     }
     Some(Js::Object(fields))

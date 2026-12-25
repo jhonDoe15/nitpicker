@@ -34,8 +34,9 @@ fn ends(case: &str, file: &str, source: &str) {
     assert!(status.success(), "{case}");
 }
 
-fn doubled(seed: &str) -> String {
-    let steps: String = (1..=40).map(|step| format!("const a{step} = a{} + a{};\n", step - 1, step - 1)).collect();
+/// 40 constants, each made by `step` from two uses of the one before, which `step` writes `$`.
+fn doubled(seed: &str, step: &str) -> String {
+    let steps: String = (1..=40).map(|at| format!("const a{at} = {};\n", step.replace('$', &format!("a{}", at - 1)))).collect();
     format!("const a0 = {seed};\n{steps}export const found = new RegExp(a40);\n")
 }
 
@@ -52,6 +53,22 @@ fn a_pattern_built_from_a_variable_that_reads_itself_ends() {
 fn variables_built_from_each_other_are_worked_out_once() {
     let pair = "export function C() { var X = new Y(X); var Y = X; return <X key=\"a\" value={X} />; }\n";
     ends("element", "e.tsx", pair);
-    ends("texts", "f.ts", &doubled("\"a\""));
-    ends("numbers", "g.ts", &doubled("1"));
+    ends("texts", "f.ts", &doubled("\"a\"", "$ + $"));
+    ends("numbers", "g.ts", &doubled("1", "$ + $"));
+}
+
+#[test]
+fn values_that_double_with_every_step_end() {
+    let shapes = [
+        ("list", "[\"a\"]", "[$, $]"),
+        ("spread", "[\"a\"]", "[...$, ...$]"),
+        ("object", "{ k: 1 }", "{ l: $, r: $ }"),
+        ("list-concat", "[\"a\"]", "$.concat($)"),
+        ("text-concat", "\"a\"", "$.concat($)"),
+        ("raw", "\"a\"", "String.raw`${$}${$}`"),
+        ("joined", "\"a\"", "[$, $].join(\"\")"),
+    ];
+    for (case, seed, step) in shapes {
+        ends(case, "h.ts", &doubled(seed, step));
+    }
 }
