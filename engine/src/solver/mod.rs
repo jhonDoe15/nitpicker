@@ -248,11 +248,10 @@ fn by_sums(
         if holds_when_recomputed(encoding, &lowering, &mut recomputed, &search.assigned, &roots) {
             return found(recomputed);
         }
-        if round == 0 && !encoding.has_vectors() {
-            roots.extend(agreeing(&mut lowering));
-        }
         if round == 0 {
             roots.extend(standing(&mut lowering, &mut seen));
+        } else if !encoding.has_vectors() {
+            roots.extend(agreeing(&mut lowering, &model));
         }
         for definition in wrong {
             roots.extend(refined(&mut lowering, definition, &model, &constraints, &mut seen));

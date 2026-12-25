@@ -2,10 +2,7 @@
 use super::formula::lower::{Definition, Lowering, Nnf};
 use super::numbers::Rational;
 use super::theory::{Constraint, Relation};
-use std::collections::HashSet;
-
-/// How many of the products after it each product is compared with.
-const MOST_COMPARED: usize = 16;
+use std::collections::{HashMap, HashSet};
 
 pub type Seen = HashSet<(Definition, Rational, Rational)>;
 
@@ -17,13 +14,16 @@ fn tangents(lowering: &mut Lowering, definition: Definition, point: (Rational, R
     }
 }
 
-/// For every two products near each other: equal factors make equal products.
-pub fn agreeing(lowering: &mut Lowering) -> Vec<Nnf> {
-    let definitions = lowering.definitions.clone();
+/// Equal factors make equal products, said of the products for which the numbers just found break it.
+pub fn agreeing(lowering: &mut Lowering, model: &[Rational]) -> Vec<Nnf> {
+    let mut first_of = HashMap::new();
     let mut lemmas = Vec::new();
-    for (index, one) in definitions.iter().enumerate() {
-        for other in definitions[index + 1..].iter().take(MOST_COMPARED) {
-            lemmas.extend(lowering.agreement_lemmas(*one, *other));
+    for definition in lowering.definitions.clone() {
+        let (left, right) = (&model[definition.left], &model[definition.right]);
+        let factors = if right < left { (right, left) } else { (left, right) };
+        let first: Definition = *first_of.entry(factors).or_insert(definition);
+        if model[first.product] != model[definition.product] {
+            lemmas.extend(lowering.agreement_lemmas(first, definition));
         }
     }
     lemmas

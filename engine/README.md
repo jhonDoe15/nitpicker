@@ -1621,7 +1621,8 @@ An operation on operands it has met before has the result it had then (`vectors/
 is one question about one remainder. The operands are compared as they are encoded, so a call that may change its
 result is a new operand each time. For two operations of one kind on different operands the bits are first asked with
 the fact that equal operands give equal results, then without it; products of plain numbers get it as a rule of the
-search (`formula/products.rs`).
+search (`formula/products.rs`), from its second round on and only for two products for which the numbers just found
+break it, because more facts than needed use up its budget.
 
 These definitions hold for every operand, so their facts hold globally. When the search finds numbers whose
 products are wrong, each added unknown is worked out again from the values it comes from (`vectors/derived.rs`)
