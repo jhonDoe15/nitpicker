@@ -54,14 +54,21 @@ const PROCESS = fileURLToPath(
   checkoutModuleUrl(new URL('reuse-ahead-process.mjs', import.meta.url)),
 );
 const POLL_MS = 50;
-export function launchReuseProcess(folder: string): ChildProcess {
+export function launchReuseProcess(
+  folder: string,
+  environment: NodeJS.ProcessEnv = process.env,
+): ChildProcess {
   return spawn(process.execPath, [PROCESS, String(process.pid), folder], {
     stdio: 'ignore',
+    env: environment,
   });
 }
 
 /** Starts an ahead run for a request; it replaces any other ahead run of the same part. */
-export function startReuseAhead(request: string, launch: Launch = launchReuseProcess): void {
+export function startReuseAhead(
+  request: string,
+  launch: Launch = (folder) => launchReuseProcess(folder),
+): void {
   if (started.has(request)) {
     return;
   }
@@ -96,7 +103,7 @@ function readResult(folder: string, request: string): Result | undefined {
   return { part: fieldOf(result, 'part'), notices: fieldOf(result, 'notices') };
 }
 
-function takeAhead(request: string): unknown {
+export function takeAhead(request: string): unknown {
   const run = started.take(request);
   stopReuseAhead(partOf(request));
   if (run === undefined) {

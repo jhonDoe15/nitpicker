@@ -67,13 +67,12 @@ function javaFilesUnder(projectRoot: string, sourceRoot: string): string[] {
 
 export function designSourceFiles(projectRoot: string, modules: readonly DesignModule[]): string[] {
   const files = new Set(
-    modules.flatMap((module) =>
-      module.sourceRoots.flatMap((root) =>
-        javaFilesUnder(projectRoot, root).filter(
-          ownFilesOf(projectRoot, root, module.testSourceRoots ?? []),
-        ),
-      ),
-    ),
+    modules.flatMap((module) => {
+      const ownFiles = ownFilesOf(projectRoot, module.testSourceRoots ?? []);
+      return module.sourceRoots.flatMap((root) =>
+        javaFilesUnder(projectRoot, root).filter(ownFiles(root)),
+      );
+    }),
   );
   return [...files].filter((file) => !isGeneratedJvm(projectRoot, file)).toSorted(byText);
 }

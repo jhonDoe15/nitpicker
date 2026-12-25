@@ -14,49 +14,77 @@ function prefixesOf(dotted: string): string[] {
   return parts.map((_, index) => parts.slice(0, index + 1).join('.'));
 }
 
-function composes(literal: string, packageName: string): boolean {
-  const prefix = literal.endsWith('.') && literal.length > 1;
-  return literal === packageName || (prefix && `${packageName}.`.startsWith(literal));
+type TypeNames = {
+  readonly byClass: ReadonlyMap<string, TypeName>;
+  readonly bySimple: ReadonlyMap<string, readonly TypeName[]>;
+  readonly byPackage: ReadonlyMap<string, readonly TypeName[]>;
+  readonly byPrefix: ReadonlyMap<string, readonly TypeName[]>;
+};
+
+function namesOf(byClass: ReadonlyMap<string, TypeName>): TypeNames {
+  const byPackage = Map.groupBy(byClass.values(), ({ packageName }) => packageName);
+  const prefixed = [...byPackage].flatMap(([packageName, types]) =>
+    packageName === ''
+      ? []
+      : prefixesOf(packageName).map((prefix) => ({ prefix: `${prefix}.`, types })),
+  );
+  const byPrefix = Map.groupBy(prefixed, ({ prefix }) => prefix);
+  return {
+    byClass,
+    bySimple: Map.groupBy(byClass.values(), ({ simpleName }) => simpleName),
+    byPackage,
+    byPrefix: new Map(
+      [...byPrefix].map(([prefix, found]) => [prefix, found.flatMap(({ types }) => types)]),
+    ),
+  };
+}
+
+function listed(
+  types: ReadonlyMap<string, readonly TypeName[]>,
+  keys: Iterable<string>,
+): TypeName[] {
+  return [...keys].flatMap((key) => types.get(key) ?? []);
 }
 
 function namedInCode(
   { named, code }: { readonly named: string; readonly code: string },
-  types: ReadonlyMap<string, TypeName>,
+  types: TypeNames,
 ): string[] {
   const own = packageOf(code);
   const spelled = (code.match(DOTTED) ?? []).flatMap(prefixesOf);
   const imported = new Set(firstGroups(code, WILDCARD));
+  imported.delete(own);
   const words = new Set(imported.size === 0 ? [] : wordsIn(code));
   const literals = firstGroups(named, LITERAL);
   const handedOut = new Set([
     ...firstGroups(code, CLASS_LITERAL),
     ...literals.map((literal) => lastOf(literal.split('.'), literal)),
   ]);
-  const spelledInText = new Set(
-    literals.flatMap((literal) => (literal.match(DOTTED) ?? []).flatMap(prefixesOf)),
+  const spelledInText = literals.flatMap((literal) =>
+    (literal.match(DOTTED) ?? []).flatMap(prefixesOf),
   );
-  return [...types.values()]
-    .filter(
-      ({ className, packageName, simpleName }) =>
-        handedOut.has(simpleName) ||
-        spelledInText.has(className) ||
-        literals.some((literal) => composes(literal, packageName)) ||
-        (packageName !== own && imported.has(packageName) && words.has(simpleName)),
-    )
+  return [
+    ...listed(types.bySimple, handedOut),
+    ...listed(types.byPackage, literals),
+    ...listed(types.byPrefix, literals),
+    ...listed(types.byPackage, imported).filter(({ simpleName }) => words.has(simpleName)),
+  ]
     .map(({ className }) => className)
-    .concat(spelled.filter((name) => types.has(name) && types.get(name)?.packageName !== own));
+    .concat(spelledInText.filter((name) => types.byClass.has(name)))
+    .concat(spelled.filter((name) => (types.byClass.get(name)?.packageName ?? own) !== own));
 }
 
 export function namedOutside(
   texts: readonly ProjectText[],
   types: ReadonlyMap<string, TypeName>,
 ): Set<string> {
+  const names = namesOf(types);
   const resourceWords = new Set(
     texts.flatMap(({ code, named }) => (code === undefined ? wordsIn(named) : [])),
   );
   const found = new Set(
     texts.flatMap(({ code, named }) =>
-      code === undefined ? [] : namedInCode({ named, code }, types),
+      code === undefined ? [] : namedInCode({ named, code }, names),
     ),
   );
   for (const { className, simpleName } of types.values()) {

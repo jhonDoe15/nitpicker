@@ -4,8 +4,9 @@ import type { EngineEnvironment } from '../../../../shared/engine/engine-run.mts
 import { fieldOf, listOf, parseJson, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import {
   INDEX_REPORT,
-  indexBuild,
+  startIndexBuild,
   warnOnFailure,
+  type IndexJoin,
   type IndexModule,
   type IndexSet,
   type Runner,
@@ -63,26 +64,30 @@ function sendGradleBuild(
   reportBase: string,
   environment: EngineEnvironment,
   engine: Runner | undefined,
-): void {
+): IndexJoin {
   const plan = path.join(reportBase, PLAN_FILE);
   if (!existsSync(plan)) {
-    return;
+    return () => undefined;
   }
   const planned = listOf(fieldOf(jsonIn(plan), 'modules')).map(plannedOf);
-  indexBuild(
+  return startIndexBuild(
     { planned, modules: planned.flatMap(compiled), report: path.join(reportBase, INDEX_REPORT) },
     environment,
     engine,
   );
 }
 
-export function indexGradleBuild(
+export function startGradleIndex(
   reportBase: string,
   environment: EngineEnvironment,
   engine?: Runner,
-): void {
+): IndexJoin {
+  let join: IndexJoin = () => undefined;
   warnOnFailure(() => {
     rmSync(path.join(reportBase, INDEX_REPORT), { force: true });
-    sendGradleBuild(reportBase, environment, engine);
+    join = sendGradleBuild(reportBase, environment, engine);
   });
+  return () => {
+    warnOnFailure(join);
+  };
 }

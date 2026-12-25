@@ -1,6 +1,4 @@
 import path from 'node:path';
-import { runJavaDuplicates } from '../metrics/java-duplicates.mts';
-import { runKotlinDuplicates } from '../kotlin/kotlin-duplicates.mts';
 import { readOptions } from '../options/java-read-options.mts';
 import { toolConfigChoices } from '../tool-config/tool-config-choices.mts';
 import { readJavaFindings } from '../reporting/java-reports.mts';
@@ -9,12 +7,16 @@ import { runMavenPreset } from '../../maven/maven-build.mts';
 import { failedModuleFindings } from '../../maven/reactor/failed-modules.mts';
 import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
 import { detectJavaBuild } from '../../catalog/java-build.mts';
-import { mergedRoots } from '../../builds/java-modules.mts';
+import { mavenReportProjects, mergedRoots } from '../../builds/java-modules.mts';
+import { reportModuleProjects } from '../../builds/project-wide.mts';
+import { startAfterBuild } from '../../builds/reuse-ahead/after-build/after-build.mts';
 import { readModuleReport } from './module-report.mts';
 import { resolveKotlinRun } from '../kotlin/kotlin-run.mts';
 import { type failingTestsUnlessStopped, withRootSourceRoots } from '../red-base/tests-failed.mts';
-import { gradleDesignFindings, mavenDesignFindings } from '../design/design-modules.mts';
-import { callUntyped, findingsOf } from '../typed/java-values.mts';
+import { gradleDesignModules } from '../design/design-modules.mts';
+import { findingsOf } from '../typed/java-values.mts';
+import { startSpringFindings } from '../reporting/spring-config/spring-config-findings.mts';
+import { startParts } from './after-build/started-parts.mts';
 import type { JavaReport, JavaRunOptions } from '../typed/java-run-options.mts';
 import { fieldOf, optionalText } from '../../../../shared/values/readers.mts';
 import { stopReuseAhead } from '../../builds/reuse-ahead/reuse-ahead.mts';
@@ -32,10 +34,11 @@ import {
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { checkedModules, isWholeBuild, missesModules } from './checked-modules.mts';
 import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
-import { indexGradleBuild } from '../../builds/build-index/gradle-index.mts';
+import { startGradleIndex } from '../../builds/build-index/gradle-index.mts';
 import { INDEX_REPORT } from '../../builds/build-index/index-run.mts';
 import { settledByIndex } from '../../builds/build-index/settle.mts';
 import { buildIndexFindings } from '../../builds/build-index/rows/index-rows.mts';
+import { once } from '../../builds/effects/effects-engine.mts';
 import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { javaEngineFailures, javaRunNotes } from '../../builds/paths/outside-roots.mts';
@@ -43,24 +46,6 @@ import { engineSettingOf } from '../../../../shared/engine/setting/engine-settin
 import { withEngineNoticesSync } from '../../../../shared/engine/notices/notice-scope.mts';
 import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
 import { testsFailuresOrStopped } from './gradle-run/gradle-preset.mts';
-
-function runDuplicates(
-  projectRoot: string,
-  options: JavaRunOptions,
-  { reportRoot, manifest }: { readonly reportRoot: string; readonly manifest: unknown },
-): void {
-  const duplicates = {
-    reportRoot,
-    manifest,
-    skippedFolders: options.policy?.duplicateSkippedFolders,
-    analyzeGeneratedSources: options.policy?.analyzeGeneratedSources === true,
-    environment: options.environment,
-  };
-  callUntyped(runJavaDuplicates, projectRoot, duplicates);
-  if (options.policy?.preset === 'kotlin') {
-    runKotlinDuplicates(projectRoot, duplicates);
-  }
-}
 
 type FinishedGradle = {
   readonly reportBase: string;
@@ -78,32 +63,49 @@ function reportsAfterGradleExited(
   const preset = options.policy?.preset ?? 'java';
   const report = checkedModules(failedTools, { reportBase, preset, projectRoot });
   const reportRoots = report.modules.map((module) => module.reportRoot);
-  const awaitEffects = startGradleEffects(reportRoots, { environment: options.environment ?? {} });
+  const joinEffects = startGradleEffects(reportRoots, { environment: options.environment ?? {} });
+  const joinIndex = startGradleIndex(reportBase, options.environment ?? runnerEnvironment());
+  const awaitEffects = once(() => {
+    joinEffects();
+    joinIndex();
+  });
   try {
     startGradleReuse(projectRoot, report, { policy: options.policy, planned: plannedReview });
-    indexGradleBuild(reportBase, options.environment ?? runnerEnvironment());
-    runDuplicates(projectRoot, options, {
+    const { modules, manifest } = report;
+    const unseenModules = missesModules(report, failedTools, projectRoot);
+    const { run, joins } = startParts(projectRoot, options, {
       reportRoot: reportBase,
-      manifest: fieldOf(report, 'manifest'),
+      manifest,
+      projects: reportModuleProjects(modules, 'root'),
+      unseenModules,
     });
+    const readingOptions = readOptions(options.policy);
+    const spring = { manifest, options: readingOptions, modules };
+    const springFindings = startSpringFindings(projectRoot, spring, run);
+    const design = startAfterBuild(
+      'gradle-design',
+      { projectRoot, policy: options.policy, modules: gradleDesignModules(report), reportBase },
+      run,
+    );
     const buildIndex = path.join(reportBase, INDEX_REPORT);
     const read = readJavaFindings(projectRoot, {
-      ...readOptions(options.policy),
+      ...readingOptions,
+      ...joins,
+      springFindings,
       formatAdvice: fieldOf(kotlinRun, 'advice'),
       reportBase,
       report,
       completeBuild: isWholeBuild(report, failedTools, projectRoot),
-      unseenModules: missesModules(report, failedTools, projectRoot),
+      unseenModules,
       awaitEffects,
       buildIndex,
     });
     const index = { projectRoot, report: buildIndex };
-    const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
     return {
       findings: [
         ...settledByIndex(findingsOf(read.findings), index),
         ...buildIndexFindings(index),
-        ...design,
+        ...findingsOf(design()),
         ...keptModuleFindings(report.modules, failedTools),
         ...javaEngineFailures(report.modules),
         ...skippedModuleFindings(report.skipped, failedTools),
@@ -153,10 +155,10 @@ function withGradleReports(projectRoot: string, options: JavaRunOptions): JavaRe
 type MavenSteps = {
   readonly runMavenPreset: typeof runMavenPreset;
   readonly readModuleReport: typeof readModuleReport;
-  readonly runDuplicates: typeof runDuplicates;
+  readonly startParts: typeof startParts;
 };
 
-const MAVEN_STEPS: MavenSteps = { runMavenPreset, readModuleReport, runDuplicates };
+const MAVEN_STEPS: MavenSteps = { runMavenPreset, readModuleReport, startParts };
 
 function mavenFindings(
   projectRoot: string,
@@ -186,12 +188,20 @@ function reportsAfterMavenExited(
   const { moduleDirs } = run;
   startMavenReview(projectRoot, moduleDirs, options.policy);
   const manifest = mergedRoots(projectRoot, moduleDirs, MAVEN_REPORT_DIRECTORY);
-  steps.runDuplicates(projectRoot, options, {
+  const { run: aside, joins } = steps.startParts(projectRoot, options, {
     reportRoot: path.join(projectRoot, MAVEN_REPORT_DIRECTORY),
     manifest,
+    projects: mavenReportProjects(projectRoot, moduleDirs, MAVEN_REPORT_DIRECTORY),
+    unseenModules: run.unseenModules,
   });
+  const design = startAfterBuild(
+    'maven-design',
+    { projectRoot, policy: options.policy, moduleDirs },
+    aside,
+  );
   const read = steps.readModuleReport(projectRoot, moduleDirs, {
     ...readOptions(options.policy),
+    ...joins,
     formatAdvice: run.formatAdvice,
     reportDirectory: MAVEN_REPORT_DIRECTORY,
     completeBuild: run.complete,
@@ -199,7 +209,6 @@ function reportsAfterMavenExited(
     buildIndex: run.buildIndexReport,
   });
   const index = { projectRoot, report: run.buildIndexReport };
-  const design = mavenDesignFindings(projectRoot, moduleDirs, options);
   const reported = moduleDirs.map((moduleDir) => ({
     dir: path.relative(projectRoot, moduleDir),
     reportRoot: path.join(moduleDir, MAVEN_REPORT_DIRECTORY),
@@ -208,7 +217,7 @@ function reportsAfterMavenExited(
     findings: [
       ...settledByIndex(read.findings, index),
       ...buildIndexFindings(index),
-      ...design,
+      ...findingsOf(design()),
       ...failedModuleFindings(run.failedModules, projectRoot),
       ...javaEngineFailures(reported),
     ],

@@ -24,6 +24,11 @@ const FINISHED_MAVEN_RUN = {
   buildIndexReport: 'absent.json',
 };
 
+const IDLE_PARTS = {
+  run: { aside: false },
+  joins: { awaitDuplicates: () => undefined, classUses: () => undefined },
+};
+
 function noticeStep(step: string, unchecked: string) {
   return { step, tool: 'design', label: 'Design', unchecked };
 }
@@ -39,7 +44,7 @@ describe('buildFindings project listing of a Maven build', () => {
       {},
       {
         runMavenPreset: () => FINISHED_MAVEN_RUN,
-        runDuplicates: () => undefined,
+        startParts: () => IDLE_PARTS,
         readModuleReport: (checkout) => {
           seen.push(projectFilePaths(checkout));
           writeFileSync(path.join(checkout, 'Late.java'), '');
@@ -62,7 +67,7 @@ describe('buildFindings engine notices of a Maven build', () => {
       {},
       {
         runMavenPreset: () => FINISHED_MAVEN_RUN,
-        runDuplicates: () => undefined,
+        startParts: () => IDLE_PARTS,
         readModuleReport: () => {
           noteMissingEngine(noticeStep('left-out', 'Left-out rows'));
           noteFailedEngine(noticeStep('broken', 'Broken rows'), 'nitpicker-engine', {
@@ -109,7 +114,7 @@ describe('buildFindings engine setting', () => {
         { environment },
         {
           runMavenPreset: () => FINISHED_MAVEN_RUN,
-          runDuplicates: () => undefined,
+          startParts: () => IDLE_PARTS,
           readModuleReport: (_checkout, _run, options) => {
             seen.push(options['engineSetting']);
             return { findings: [], imports: undefined };

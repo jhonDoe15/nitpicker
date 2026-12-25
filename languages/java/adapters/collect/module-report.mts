@@ -75,6 +75,12 @@ function withReactorFormat(
   return findingsOf(withoutRefutedFormat([() => findings], { modules, options }));
 }
 
+function joinDuplicates({ awaitDuplicates }: ReportOptions): void {
+  if (typeof awaitDuplicates === 'function') {
+    callUntyped(awaitDuplicates);
+  }
+}
+
 export function readModuleReport(
   projectRoot: string,
   moduleDirs: readonly string[],
@@ -106,7 +112,9 @@ export function readModuleReport(
     manifest: merged,
     kotlin: options['preset'] === 'kotlin',
     policy: options,
+    classUses: options['classUses'],
   });
+  joinDuplicates(options);
   const duplicates = callUntyped(
     readProjectDuplicateFindings,
     path.join(projectRoot, options.reportDirectory),

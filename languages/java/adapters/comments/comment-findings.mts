@@ -75,10 +75,11 @@ export function readCommentFindings(
   projectRoot: string,
   sourceRoots: readonly string[],
 ): InlineFinding[] {
+  const ownFiles = ownFilesOf(projectRoot, sourceRoots);
   return sourceRoots.flatMap((sourceRoot) =>
     projectFilesUnder(path.join(projectRoot, sourceRoot))
       .filter((file) => file.endsWith('.java'))
-      .filter(ownFilesOf(projectRoot, sourceRoot, sourceRoots))
+      .filter(ownFiles(sourceRoot))
       .sort()
       .flatMap((file) =>
         commentFindings(

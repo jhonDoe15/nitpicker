@@ -63,9 +63,10 @@ export function readInlineSuppressionFindings(
   projectRoot: string,
   sourceRoots: readonly string[],
 ): InlineFinding[] {
+  const ownFiles = ownFilesOf(projectRoot, sourceRoots);
   return sourceRoots.flatMap((sourceRoot) =>
     javaFiles(path.join(projectRoot, sourceRoot))
-      .filter(ownFilesOf(projectRoot, sourceRoot, sourceRoots))
+      .filter(ownFiles(sourceRoot))
       .flatMap((file) =>
         fileFindings(
           readFileSync(file, 'utf8'),

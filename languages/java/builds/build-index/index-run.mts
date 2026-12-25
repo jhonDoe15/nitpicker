@@ -2,7 +2,12 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import path from 'node:path';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
-import { runEngineSync, type EngineEnvironment } from '../../../../shared/engine/engine-run.mts';
+import {
+  engineLaunch,
+  runEngineSync,
+  type EngineEnvironment,
+  type EngineHandle,
+} from '../../../../shared/engine/engine-run.mts';
 import { sessionsTurnedOff } from '../../../../shared/engine/module/session/build-sessions.mts';
 import { insideFolder } from '../../../../shared/paths/contained-path.mts';
 import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
@@ -66,30 +71,48 @@ export function warnOnFailure(index: () => void): void {
 }
 
 export type Runner = typeof runEngineSync;
+export type IndexJoin = () => void;
 
-export function indexBuild(
+function joined(folder: string, wait: EngineHandle): IndexJoin {
+  return () => {
+    try {
+      const run = wait();
+      if (run.status !== 0) {
+        process.emitWarning(`the build index was not written: ${run.stderr.trim()}`);
+      }
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  };
+}
+
+export function startIndexBuild(
   build: BuildIndex,
   environment: EngineEnvironment,
-  engine: Runner = runEngineSync,
-): void {
+  engine?: Runner,
+): IndexJoin {
   rmSync(build.report, { force: true });
   const binary = findEngine(environment);
   if (binary === undefined || sessionsTurnedOff(environment) || build.modules.length === 0) {
-    return;
+    return () => undefined;
   }
   const folder = mkdtempSync(path.join(runTemporaryFolder(), 'nitpicker-build-index-'));
   try {
     mkdirSync(path.dirname(build.report), { recursive: true });
     writeInbox(folder, build);
-    const run = engine(['session', '--inbox', folder], {
-      binary,
-      environment,
-      timeoutMs: TOOL_RUN_CEILING_MS,
-    });
-    if (run.status !== 0) {
-      process.emitWarning(`the build index was not written: ${run.stderr.trim()}`);
-    }
-  } finally {
+    const launch = engineLaunch(engine === undefined ? {} : { run: engine }, 'detached');
+    return joined(folder, launch(['session', '--inbox', folder], { binary, environment }));
+  } catch (error) {
     rmSync(folder, { recursive: true, force: true });
+    throw error;
   }
+}
+
+export function indexBuild(
+  build: BuildIndex,
+  environment: EngineEnvironment,
+  engine: Runner = (argumentList, options) =>
+    runEngineSync(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS }),
+): void {
+  startIndexBuild(build, environment, engine)();
 }

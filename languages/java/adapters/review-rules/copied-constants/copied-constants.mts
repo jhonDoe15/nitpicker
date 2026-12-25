@@ -46,11 +46,12 @@ function parsedSources(
   }: { others: readonly string[]; kotlin: boolean; excluded: readonly Matcher[] },
 ): JvmSource[] {
   const extensions = kotlin ? ['.java', '.kt'] : ['.java'];
+  const ownFiles = ownFilesOf(projectRoot, others);
   const files = [...new Set(roots)]
     .flatMap((root) =>
       sourceFilesUnder(pathInside(projectRoot, root), extensions)
         .map((full) => path.relative(projectRoot, full).replaceAll('\\', '/'))
-        .filter(ownFilesOf(projectRoot, root, others)),
+        .filter(ownFiles(root)),
     )
     .filter((file) => !excluded.some((matcher) => matcher.test(file)));
   return [...new Set(files)].map((file) => ({

@@ -13,6 +13,7 @@ import {
 } from '../gradle-reports/report-modules.mts';
 import { readErrorProneFindings } from '../errorprone/java-errorprone.mts';
 import type { DeclarationCache } from '../errorprone/fluent/fluent-returns.mts';
+import type { SourceLists } from '../errorprone/lombok/source-text.mts';
 import { readCommentFindings } from '../comments/comment-findings.mts';
 import { readInlineSuppressionFindings } from '../suppressions/java-suppressions.mts';
 import { readGuardFindings } from '../../guards/index.mts';
@@ -55,7 +56,11 @@ import { withoutOutsideAccess } from './field-findings/outside-access.mts';
 import { moduleStartupFacts, withoutStartupOnlyState } from './startup-state/startup-state.mts';
 import type { StartupFacts } from './startup-state/startup-only.mts';
 export { lazyStartupFacts } from './startup-state/startup-only.mts';
-import { listsOf, SOURCE_ROOTS, springFindings } from './spring-config/spring-config-findings.mts';
+import {
+  listsOf,
+  SOURCE_ROOTS,
+  startSpringFindings,
+} from './spring-config/spring-config-findings.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, listOf, textOf, textsOf, fieldsOf } from '../../../../shared/values/readers.mts';
 
@@ -65,6 +70,7 @@ type ReportRun = {
   readonly foreignKeys: unknown;
   readonly sequenceIds: unknown;
   readonly declarations: DeclarationCache;
+  readonly sourceLists: SourceLists;
 };
 type ModuleRun = ReportRun & {
   manifest: unknown;
@@ -196,11 +202,9 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
   return () => listOf(withModuleIdentity(withoutMainMethodFindings(finish(), readSource), module));
 }
 
-function awaitEffectsOf(options: Options): void {
-  const awaitEffects = options['awaitEffects'];
-  if (typeof awaitEffects === 'function') {
-    callUntyped(awaitEffects);
-  }
+function startedElsewhere(options: Options, name: string): unknown {
+  const join = options[name];
+  return typeof join === 'function' ? callUntyped(join) : undefined;
 }
 
 function reportRun(projectRoot: string): ReportRun {
@@ -209,6 +213,7 @@ function reportRun(projectRoot: string): ReportRun {
     foreignKeys: foreignKeyGate(projectRoot),
     sequenceIds: sequenceGate(projectRoot),
     declarations: new Map(),
+    sourceLists: new Map(),
   };
 }
 
@@ -216,13 +221,15 @@ function wideReport(projectRoot: string, run: ModuleRun, reportBase: string): Ja
   if (run.options['projectWide'] === false) {
     return { findings: [], imports: undefined };
   }
-  const wide = callUntyped(projectWideReport, projectRoot, {
+  const wide: unknown = callUntyped(projectWideReport, projectRoot, {
     projects: callUntyped(reportModuleProjects, run.modules, 'root'),
     mergedRoot: path.join(reportBase, 'project'),
     manifest: run.manifest,
     kotlin: run.options['preset'] === KOTLIN,
     policy: run.options,
+    classUses: run.options['classUses'],
   });
+  startedElsewhere(run.options, 'awaitDuplicates');
   const duplicates = callUntyped(readProjectDuplicateFindings, reportBase, {
     preset: textOf(run.options['preset'] ?? 'java'),
     projectRoot,
@@ -258,11 +265,12 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
     requireKotlinManifest(manifest);
   }
   const run = moduleRunOf(projectRoot, { manifest, modules, options });
+  const spring = startSpringFindings(projectRoot, { manifest, options, modules });
   const moduleFinishes = modules
     .filter((module) => !isEmptyModule(projectRoot, module))
     .map((module) => moduleContextFindings(projectRoot, module, run));
   const wide = wideReport(projectRoot, run, reportBase);
-  awaitEffectsOf(options);
+  startedElsewhere(options, 'awaitEffects');
   const moduleFindings = withoutRefutedFormat(moduleFinishes, run);
   const findings: unknown = callUntyped(
     applyRuleMessages,
@@ -271,7 +279,7 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
       ...listOf(wide.findings),
       ...listOf(readInlineSuppressionFindings(projectRoot, lintedRoots(manifest))),
       ...listOf(readCommentFindings(projectRoot, lintedRoots(manifest))),
-      ...springFindings(projectRoot, { manifest, options, modules }),
+      ...listOf(startedElsewhere(options, 'springFindings') ?? spring()),
     ],
     { preset, javaStyle: options['javaStyle'] },
   );

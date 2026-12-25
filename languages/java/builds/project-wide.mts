@@ -24,7 +24,7 @@ import {
   kotlinNodesOf,
   outerClassOf,
   roundTripFindings,
-  classUseFindings,
+  classUsesOf,
   testRuntimeFindings,
   type Cycles,
   type CouplingRun,
@@ -254,7 +254,7 @@ export function reviewRuleFindings(
 
 export function projectWideReport(
   projectRoot: string,
-  { projects, mergedRoot, manifest, kotlin, policy }: WideRun,
+  { projects, mergedRoot, manifest, kotlin, policy, classUses }: WideRun,
 ): { findings: JavaFinding[]; imports: unknown } {
   const features = featureGraphOf(projectRoot, {
     projects,
@@ -281,7 +281,7 @@ export function projectWideReport(
       layout: features.layout,
       features: withClassFiles(features.cycles),
     }),
-    ...classUseFindings(projectRoot, { projects, unseenModules: policy['unseenModules'] === true }),
+    ...classUsesOf(projectRoot, { projects, policy, classUses }),
     ...testRuntimeFindings(projectRoot, { projects }),
   ];
   const review = { projects, kotlin, policy };

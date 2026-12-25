@@ -3,7 +3,7 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { parseJson } from '../../../../shared/values/readers.mts';
-import { indexGradleBuild } from './gradle-index.mts';
+import { startGradleIndex } from './gradle-index.mts';
 import { indexMavenBuild } from './maven-index.mts';
 import { settledByIndex } from './settle.mts';
 import { INDEX_REPORT, indexBuild, type Runner } from './index-run.mts';
@@ -116,12 +116,12 @@ describe('indexBuild', () => {
   });
 });
 
-describe('indexGradleBuild', () => {
+describe('startGradleIndex', () => {
   it('warns instead of failing the run on a plan it cannot read', () => {
     const root = projectWith({ engine: '', 'index-plan.json': 'no json' });
     const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
 
-    indexGradleBuild(root, environmentIn(root), engine);
+    startGradleIndex(root, environmentIn(root), engine)();
 
     expect(warning).toHaveBeenCalledOnce();
     warning.mockRestore();
@@ -143,7 +143,7 @@ describe('indexGradleBuild', () => {
     ];
     writeFileSync(path.join(root, 'index-plan.json'), JSON.stringify({ modules: plan }));
 
-    indexGradleBuild(root, environmentIn(root), engine);
+    startGradleIndex(root, environmentIn(root), engine)();
 
     expect(sentRequests()).toEqual([{ id: ':lib', needs: [], ...written }]);
     expect(sentPlans()).toEqual([
@@ -157,7 +157,7 @@ describe('indexGradleBuild', () => {
   it('does nothing for a build that wrote no plan', () => {
     const root = projectWith({ engine: '' });
 
-    indexGradleBuild(root, environmentIn(root), engine);
+    startGradleIndex(root, environmentIn(root), engine)();
 
     expect(sent.runs).toEqual([]);
   });

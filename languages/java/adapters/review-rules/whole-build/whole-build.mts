@@ -42,13 +42,10 @@ function relativeTo(projectRoot: string, file: string): string {
 }
 
 function sourcesOf(projectRoot: string, project: ReadProject): Source[] {
+  const ownFiles = ownFilesOf(projectRoot, testRootsOf(project));
   return project.sourceRoots
     .filter((root) => !GENERATED.test(root))
-    .flatMap((root) =>
-      codeFilesUnder(pathInside(projectRoot, root)).filter(
-        ownFilesOf(projectRoot, root, testRootsOf(project)),
-      ),
-    )
+    .flatMap((root) => codeFilesUnder(pathInside(projectRoot, root)).filter(ownFiles(root)))
     .filter((file) => file.endsWith(JAVA))
     .map((file) => {
       const text = readFileSync(file, 'utf8');

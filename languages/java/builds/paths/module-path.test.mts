@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import {
   inModule,
@@ -88,6 +89,9 @@ describe('liesInProject', () => {
 
 describe('ownFilesOf', () => {
   const project = useTempProjects('nitpicker-own-files-');
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it.each([
     { root: '', file: 'demo/A.java', own: true },
@@ -99,7 +103,19 @@ describe('ownFilesOf', () => {
     { root: 'app', file: 'app/target/G.java', own: false },
     { root: 'app', file: 'app/targets/T.java', own: true },
   ])('is $own for $file under "$root"', ({ root, file, own }) => {
-    const isOwn = ownFilesOf(project({ 'app/pom.xml': '' }), root, ['tests', 'src/test', '']);
+    const isOwn = ownFilesOf(project({ 'app/pom.xml': '' }), ['tests', 'src/test', ''])(root);
     expect(isOwn(file)).toBe(own);
+  });
+
+  it('resolves each root of a large build a fixed number of times', () => {
+    const roots = Array.from({ length: 300 }, (_, at) => `module-${String(at)}/src/main/java`);
+    const resolved = vi.spyOn(path, 'resolve');
+    const related = vi.spyOn(path, 'relative');
+
+    const ownFiles = ownFilesOf(project({}), roots);
+    const own = roots.filter((root) => ownFiles(root)(`${root}/A.java`));
+
+    expect(own).toHaveLength(roots.length);
+    expect(resolved.mock.calls.length + related.mock.calls.length).toBeLessThan(5 * roots.length);
   });
 });
