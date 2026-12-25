@@ -5,6 +5,7 @@ import tokenize
 from near_duplicate_units import near_duplicate_units
 from python_docs import doc_comments, is_script
 from python_references import attribute_uses, fetched_names, references_of
+from walking.kept import kept_per_node
 
 SKIPPED_TOKENS = {
     tokenize.COMMENT,
@@ -141,6 +142,7 @@ def import_bindings(tree):
     return bindings
 
 
+@kept_per_node
 def loaded_names(node):
     return {
         child.id

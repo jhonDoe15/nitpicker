@@ -3,6 +3,7 @@ import ast
 from checks.common import last_name
 from signatures.annotations import members_of, parameters_of
 from truthiness.numbers import bound_names
+from walking.kept import kept_per_node
 
 SEQUENCE_DISPLAYS = (
     ast.Tuple,
@@ -60,10 +61,11 @@ def is_plural(name):
     )
 
 
-def tuple_returners(context):
+@kept_per_node
+def tuple_returners(tree):
     return {
         node.name
-        for node in ast.walk(context.tree)
+        for node in ast.walk(tree)
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         and set(members_of(node.returns)) & {"tuple", "Tuple"}
     }

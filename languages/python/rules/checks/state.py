@@ -8,6 +8,7 @@ from checks.common import (
     parameter_names,
 )
 from index.tables import assigned_pairs, tables_of
+from walking.kept import kept_per_node
 
 MUTATING_METHODS = {
     "append",
@@ -52,6 +53,7 @@ def strip_subscripts(node):
     return node
 
 
+@kept_per_node
 def alias_targets(scope):
     values, methods = {}, {}
     for node in ast.walk(scope):
@@ -189,6 +191,7 @@ def mutated_state(project):
     return project.memo("mutated-module-state", build)
 
 
+@kept_per_node
 def instance_attributes(owner):
     return {
         target.attr

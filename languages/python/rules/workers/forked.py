@@ -1,4 +1,5 @@
 import ctypes
+import gc
 import multiprocessing
 import os
 import re
@@ -9,6 +10,7 @@ from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import TypeVar
 
 from walking.kept import kept_walks
@@ -48,6 +50,16 @@ def the_same_depth_in_every_process() -> Iterator[None]:
         sys.setrecursionlimit(before)
 
 
+@contextmanager
+def built_to_stay() -> Iterator[None]:
+    gc.disable()
+    try:
+        yield
+    finally:
+        gc.freeze()
+        gc.enable()
+
+
 def start_worker(task: Callable[[int], Checked], parent: int) -> None:
     ctypes.CDLL(None).prctl(PARENT_DEATH_SIGNAL, signal.SIGKILL)
     if os.getppid() != parent:
@@ -73,17 +85,35 @@ def started_pool(
         return error
 
 
+@dataclass(frozen=True)
+class Sharing:
+    limit: str | None
+    before_forking: frozenset[int] = frozenset()
+
+
+def map_in_workers(
+    task: Callable[[int], Checked], indexes: Sequence[int], workers: int
+) -> list[Checked]:
+    gc.freeze()
+    pool = started_pool(workers, task)
+    if isinstance(pool, Exception):
+        return [task(index) for index in indexes]
+    with pool:
+        return list(pool.map(run_one, indexes))
+
+
 def forked_map(
-    work: Callable[[Item], Checked], items: Sequence[Item], limit: str | None
+    work: Callable[[Item], Checked], items: Sequence[Item], sharing: Sharing
 ) -> list[Checked]:
     def task(index: int) -> Checked:
         with the_same_depth_in_every_process(), kept_walks():
             return work(items[index])
 
     indexes = range(len(items))
-    workers = worker_count(len(items), limit)
-    pool = None if workers == 1 else started_pool(workers, task)
-    if pool is None or isinstance(pool, Exception):
+    workers = worker_count(len(items), sharing.limit)
+    if workers == 1:
         return [task(index) for index in indexes]
-    with pool:
-        return list(pool.map(run_one, indexes))
+    checked = {index: task(index) for index in sorted(sharing.before_forking)}
+    rest = [index for index in indexes if index not in checked]
+    checked.update(zip(rest, map_in_workers(task, rest, workers)))
+    return [checked[index] for index in indexes]

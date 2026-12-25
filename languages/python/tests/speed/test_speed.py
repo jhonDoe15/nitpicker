@@ -1,5 +1,6 @@
 import ast
 import copy
+import gc
 import importlib
 import json
 import os
@@ -48,10 +49,13 @@ class Named:
 
 class Killed:
     __name__ = "killed"
+    started_in = os.getpid()
 
-    @staticmethod
-    def check(_context: object) -> list[dict[str, object]]:
-        os._exit(0)
+    @classmethod
+    def check(cls, _context: object) -> list[dict[str, object]]:
+        if os.getpid() != cls.started_in:
+            os._exit(0)
+        return []
 
 
 def written(root: str) -> list[str]:
@@ -71,6 +75,16 @@ def checked_paths(module: type, limit: str) -> tuple[list[str], list[str]]:
     return [item["path"] for item in found if item["rule"] == "named"], paths[:2]
 
 
+class FailsOnce(list[ast.stmt]):
+    failed = False
+
+    def __iter__(self) -> Iterator[ast.stmt]:
+        if not self.failed:
+            self.failed = True
+            raise RecursionError
+        return super().__iter__()
+
+
 @contextmanager
 def linux_with_cores(cores: int) -> Iterator[None]:
     pinned = set(range(cores))
@@ -86,6 +100,10 @@ def walked_and_children(tree: ast.AST) -> Walk:
 
 def nested(depth: int) -> str:
     return "def f(x):\n    return " + "+".join(["x"] * depth) + "\n"
+
+
+def checked_in(item: str) -> Checked:
+    return [[item, os.getpid()]], []
 
 
 def unparsed(item: str | int) -> Checked:
@@ -162,6 +180,14 @@ class CheckAllTest(unittest.TestCase):
         self.assertEqual([item for item in found if item["line"] == 0], [])
 
 
+class LongestTest(unittest.TestCase):
+    def test_the_longest_production_file_and_the_longest_test_file(self) -> None:
+        files = [(False, "aa"), (True, "a"), (False, "aaa"), (True, "aaaa")]
+        contexts = [SimpleNamespace(tests=tests, text=text) for tests, text in files]
+        longest = nitpicker_rules.longest_of_each_kind(contexts)
+        self.assertEqual(longest, {2, 3})
+
+
 class WorkerTest(unittest.TestCase):
     def test_two_workers_unless_the_run_sets_a_limit(self) -> None:
         limits = (None, "1", "6", "4.0", "1e1", "0x4", "", "inf", "0", "-1")
@@ -189,9 +215,29 @@ class WorkerTest(unittest.TestCase):
     def test_a_deep_file_reads_the_same_in_one_or_two_processes(self) -> None:
         items = [nested(depth) for depth in range(290, 345, 2)]
         with linux_with_cores(2):
-            alone = forked.forked_map(unparsed, items, "1")
-            shared = forked.forked_map(unparsed, items, "2")
+            alone = forked.forked_map(unparsed, items, forked.Sharing("1"))
+            shared = forked.forked_map(unparsed, items, forked.Sharing("2"))
         self.assertEqual(alone, shared)
+
+    def test_items_named_to_come_first_are_checked_before_the_workers_start(
+        self,
+    ) -> None:
+        items = ["a", "b", "c", "d"]
+        with linux_with_cores(2):
+            checked = forked.forked_map(
+                checked_in, items, forked.Sharing("2", frozenset({2}))
+            )
+        here = [
+            found == [[item, os.getpid()]] for item, (found, _) in zip(items, checked)
+        ]
+        named = [found[0][0] for found, _ in checked]
+        self.assertEqual((named, here), (items, [False, False, True, False]))
+
+    def test_the_collector_runs_again_after_the_project_is_read(self) -> None:
+        with forked.built_to_stay():
+            paused = gc.isenabled()
+        self.addCleanup(gc.unfreeze)
+        self.assertEqual((paused, gc.isenabled()), (False, True))
 
 
 class KeptWalksTest(unittest.TestCase):
@@ -222,15 +268,40 @@ class KeptWalksTest(unittest.TestCase):
     def test_a_walk_that_failed_part_way_is_not_kept(self) -> None:
         tree = ast.parse(TREE)
         total = len(list(ast.walk(tree)))
-        plain = ast.iter_child_nodes
-        failing = mock.patch(
-            "ast.iter_child_nodes", side_effect=[plain(tree), RecursionError]
-        )
-        with failing as children, kept.kept_walks():
+        tree.body = FailsOnce(tree.body)
+        with kept.kept_walks():
             with self.assertRaises(RecursionError):
                 list(ast.walk(tree))
-            children.side_effect = plain
             self.assertEqual(len(list(ast.walk(tree))), total)
+
+    def test_children_asked_before_any_walk_are_the_standard_ones(self) -> None:
+        tree = ast.parse(TREE)
+        with kept.kept_walks():
+            children = [list(ast.iter_child_nodes(tree)) for _ in range(2)]
+        self.assertEqual(children, [tree.body, tree.body])
+
+    def test_an_answer_about_a_node_is_kept_until_the_file_is_done(self) -> None:
+        tree = ast.parse("a = 1\n")
+        build = mock.Mock(side_effect=lambda node: len(node.body), __name__="size")
+        size = kept.kept_per_node(build)
+        answers = [(size(tree), size(tree)) for _ in kept.each_file(["one", "two"])]
+        self.assertEqual((answers, build.call_count), ([(1, 1), (1, 1)], 2))
+
+    def test_an_answer_is_worked_out_again_where_no_file_is_open(self) -> None:
+        tree = ast.parse("a = 1\n")
+        build = mock.Mock(return_value=1, __name__="size")
+        size = kept.kept_per_node(build)
+        self.assertEqual((size(tree), size(tree), build.call_count), (1, 1, 2))
+
+    def test_an_answer_that_failed_is_not_kept(self) -> None:
+        tree = ast.parse("a = 1\n")
+        size = kept.kept_per_node(
+            mock.Mock(side_effect=[RecursionError, 1], __name__="size")
+        )
+        with kept.kept_walks():
+            with self.assertRaises(RecursionError):
+                size(tree)
+            self.assertEqual(size(tree), 1)
 
     def test_the_standard_functions_come_back_after_a_failure(self) -> None:
         standard = (ast.walk, ast.iter_child_nodes)
