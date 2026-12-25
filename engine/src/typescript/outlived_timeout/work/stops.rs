@@ -76,7 +76,7 @@ impl<'w> World<'w> {
             if is_left_out(call, wait) {
                 return false;
             }
-            if asks_to_stop(call.called()) {
+            if asks_to_stop(call.called()) || kills_query(call) {
                 return true;
             }
             let is_member = call.callee().is_some_and(|callee| callee.member().is_some());
@@ -206,6 +206,16 @@ fn asks_to_stop(name: &str) -> bool {
         Regex::new(&pattern).expect("pattern")
     });
     ASKS.is_match(name)
+}
+
+/// `other.query('KILL QUERY 12')` and `select pg_cancel_backend($1)`: the database ends what another connection runs.
+fn kills_query(call: At) -> bool {
+    static KILLS: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)^\W*(?:kill\s+(?:query|connection)?|select\s+pg_(?:cancel|terminate)_backend)\b")
+            .expect("pattern")
+    });
+    matches!(call.called(), "query" | "execute" | "raw")
+        && call.argument(0).is_some_and(|text| KILLS.is_match(text.text()))
 }
 
 /// `const arms = [work, limit]` and `Promise.race(arms)`: the list is part of the wait.

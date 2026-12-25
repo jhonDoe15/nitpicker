@@ -64,6 +64,9 @@ fn takes_first(call: At, around: At) -> bool {
     static TRIES: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)attempt|retr[iy]|\btries\b|provider|model|fallback|candidate").expect("pattern")
     });
+    /// The list of who else may be asked.
+    static OTHERS: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)(?:provider|model|fallback|candidate)s\b").expect("pattern"));
     let is_exit = |at: &At| matches!(at.kind(), AstKind::ReturnStatement(_) | AstKind::BreakStatement(_));
     let is_plain = |at: At| {
         at.ancestors().take_while(|above| *above != around).all(|above| {
@@ -82,12 +85,15 @@ fn takes_first(call: At, around: At) -> bool {
     if exits.is_empty() {
         return false;
     }
+    let head = around.text().split('{').next().unwrap_or_default();
+    if matches!(around.kind(), AstKind::ForOfStatement(_) | AstKind::ForStatement(_)) && OTHERS.is_match(head) {
+        return true;
+    }
     let is_next = |at: At| matches!(at.kind(), AstKind::ContinueStatement(_)) && at.span().start > call.span().end;
     let is_failure =
         |at: At| at.ancestors().any(|above| matches!(above.kind(), AstKind::CatchClause(_)) && around.holds(above));
     if around.own().any(|at| is_next(at) && !is_failure(at)) {
         return false;
     }
-    let head = around.text().split('{').next().unwrap_or_default();
     TRIES.is_match(head) || exits.into_iter().any(|exit| exit.holds(call) || is_plain(exit))
 }

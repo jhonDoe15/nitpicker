@@ -90,7 +90,9 @@ fn prisma<'w>(world: &World<'w>, names: &[&str], call: At<'w>) -> Option<Act> {
     match *method {
         "create"
             if shown("data").and_then(|data| world.object(data)).is_some_and(|data| {
-                world.has_own_id(data, call) || is_account(model) && world.property(data, "email").is_some()
+                world.has_own_id(data, call)
+                    || is_account(model) && world.property(data, "email").is_some()
+                    || world.repeats_key(model, data, call)
             }) =>
         {
             row(Power::Same)

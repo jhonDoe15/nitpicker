@@ -84,6 +84,9 @@ cases! {
     the_helper_calls_back_to_stop_the_work
     p_timeout_cancels_work_that_can_be_cancelled
     a_function_that_calls_itself_after_some_errors
+    a_query_that_another_connection_kills
+    a_row_that_a_prisma_schema_keeps_unique
+    a_provider_that_is_asked_after_a_bad_answer
 }
 
 cases! {

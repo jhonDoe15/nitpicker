@@ -178,3 +178,95 @@ export async function sendAgain(text: string, retry = true): Promise<boolean> {
     return false;
   }
 }
+=== a_query_that_another_connection_kills
+--- src/app.ts
+import { createPool } from 'mysql2/promise';
+const pool = createPool({ uri: process.env.DATABASE_URL });
+export async function read(sql: string) {
+  const conn = await pool.getConnection();
+  const [ids] = await conn.query('select connection_id() as id');
+  const limit = new Promise((_, reject) => {
+    setTimeout(async () => {
+      const other = await pool.getConnection();
+      await other.query(`KILL QUERY ${ids[0].id}`);
+      other.release();
+      reject(new Error('late'));
+    }, 5_000);
+  });
+  try {
+    return await Promise.race([conn.execute(sql), limit]);
+  } finally {
+    conn.release();
+  }
+}
+export async function readOn(sql: string) {
+  const conn = await pool.getConnection();
+  const limit = new Promise((_, reject) => {
+    setTimeout(async () => {
+      await pool.query('insert into misses (at) values (now())');
+      reject(new Error('late'));
+    }, 5_000);
+  });
+  try {
+    return await Promise.race([conn.execute(sql), limit]); //~ taken-away conn.execute
+  } finally {
+    conn.release();
+  }
+}
+=== a_row_that_a_prisma_schema_keeps_unique
+--- prisma/schema.prisma
+model MatchResult {
+  id          String @id @default(cuid())
+  candidateId String
+  jobId       String
+  score       Float
+  @@unique([candidateId, jobId])
+}
+model Seat {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
+}
+model Visit {
+  id          String @id @default(cuid())
+  candidateId String
+}
+--- src/app.ts
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+async function again<T>(work: () => Promise<T>) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withTimeout(work(), 5_000);
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+}
+export const match = (candidateId: string, jobId: string, score: number) =>
+  again(() => prisma.matchResult.create({ data: { candidateId, jobId, score } }));
+export const sit = (id: string) => again(() => prisma.seat.create({ data: { user: { connect: { id } } } }));
+export const visit = (candidateId: string) =>
+  again(() => prisma.visit.create({ data: { candidateId } })); //~ done-twice prisma.visit.create
+=== a_provider_that_is_asked_after_a_bad_answer
+--- src/app.ts
+import OpenAI from 'openai';
+import { withTimeout } from './timeout';
+const client = new OpenAI();
+const bad: string[] = [];
+async function complete(models: string[], content: string) {
+  for (const model of models) {
+    try {
+      const answer = await client.chat.completions.create({ model, messages: [{ role: 'user', content }] });
+      if (!answer.choices[0]?.message.content) {
+        bad.push(model);
+        continue;
+      }
+      return answer;
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+  throw new Error('nobody answered');
+}
+export const answer = (models: string[], content: string) => withTimeout(complete(models, content), 30_000);
