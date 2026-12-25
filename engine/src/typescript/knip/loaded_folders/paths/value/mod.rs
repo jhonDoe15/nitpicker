@@ -1,6 +1,7 @@
 //! What a path expression may be. A list stands for its entries, so a value is every text that the expression, or one
 //! entry of it, can be.
 mod calls;
+mod entries;
 mod many;
 mod names;
 mod objects;
@@ -27,11 +28,13 @@ pub struct Reader<'m, 'b> {
     pub root: &'m Path,
     state: State,
     fields: OnceCell<Fields<'b>>,
+    /// How many modules led to this one, by the constants that they import.
+    modules: usize,
 }
 
 impl<'m, 'b> Reader<'m, 'b> {
     pub fn of(module: &'m Module<'b>, root: &'m Path) -> Reader<'m, 'b> {
-        Reader { module, root, state: State::new(), fields: OnceCell::new() }
+        Reader { module, root, state: State::new(), fields: OnceCell::new(), modules: 0 }
     }
 
     pub fn texts(&self, expression: &'b Expression<'b>) -> Texts {
@@ -84,22 +87,25 @@ impl<'m, 'b> Reader<'m, 'b> {
                 }
             }
             Expression::StaticMemberExpression(member) => self.member(member, depth),
+            Expression::ComputedMemberExpression(member) => self.picked(member, depth),
             Expression::PrivateFieldExpression(member) => {
                 self.field(&member.object, &format!("#{}", member.field.name), depth)
             }
             Expression::ChainExpression(chain) => match &chain.expression {
                 ChainElement::CallExpression(call) => self.call(call, depth),
                 ChainElement::StaticMemberExpression(member) => self.member(member, depth),
+                ChainElement::ComputedMemberExpression(member) => self.picked(member, depth),
                 _ => unknown(),
             },
             Expression::CallExpression(call) => self.call(call, depth),
             Expression::NewExpression(new) => {
                 let arguments: Vec<&'b Expression<'b>> =
                     new.arguments.iter().filter_map(Argument::as_expression).collect();
-                let is_url = matches!(&new.callee, Expression::Identifier(callee) if callee.name == "URL");
+                let is_new = |name: &str| matches!(&new.callee, Expression::Identifier(callee) if callee.name == name);
+                let is_url = is_new("URL");
                 match arguments.as_slice() {
                     [relative, base] if is_url => each(next(relative), &next(base), Text::against),
-                    [whole] if is_url => next(whole),
+                    [whole] if is_url || is_new("Set") => next(whole),
                     _ => unknown(),
                 }
             }

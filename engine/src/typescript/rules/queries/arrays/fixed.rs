@@ -1,5 +1,6 @@
 //! `concurrency/collections/fixed-collections.mts`: collections whose size the code fixes, such as literals,
 //! enums, windows of a constant size and the chunks of a chunking helper.
+use crate::typescript::rules::lookups::fixed::explicit_size;
 use crate::typescript::rules::security_values::{defs, member_name, resolve_constant, unwrapped};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
@@ -7,7 +8,6 @@ use crate::typescript::rules::support::view::{Node, Value};
 const CHUNKERS: [&str; 8] = ["chunk", "chunked", "chunks", "splitEvery", "cluster", "batch", "batches", "inGroupsOf"];
 const KEEPS_SIZE: [&str; 9] = ["filter", "map", "sort", "toSorted", "reverse", "toReversed", "flat", "fill", "keys"];
 const OBJECT_VIEWS: [&str; 3] = ["keys", "values", "entries"];
-const SIZES: [&str; 2] = ["length", "size"];
 const ARRAY: &str = "Array";
 const MAX_DEPTH: usize = 6;
 
@@ -52,10 +52,6 @@ fn numeric<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
         pending.extend(parts.into_iter().map(|part| (part, depth + 1)));
     }
     true
-}
-
-fn explicit_size(node: Node) -> bool {
-    !node.descendants().into_iter().any(|child| child.is("MemberExpression") && member_name(child).is_some_and(|name| SIZES.contains(&name.as_str())))
 }
 
 fn resolved_value<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Option<Node<'s>> {

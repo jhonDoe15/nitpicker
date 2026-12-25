@@ -52,7 +52,9 @@ describe('shared policy', () => {
     );
     expect(
       renderMessage(MESSAGES.functionControlNesting, { name: 'shippingFor', value: 3, limit: 2 }),
-    ).toBe('shippingFor nests control flow 3 deep (limit 2). Return early instead of nesting.');
+    ).toBe(
+      'shippingFor nests control flow 3 deep (limit 2). Return early instead of nesting; where the deepest level already does, move the inner loop or callback into a named function, or flatten the lists first.',
+    );
     expect(
       renderMessage(MESSAGES.changedBranchCoverage, {
         percent: '50.00',

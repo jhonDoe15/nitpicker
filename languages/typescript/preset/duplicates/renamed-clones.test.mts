@@ -122,6 +122,14 @@ function tableTest(prefix: string): string {
   return `const CASES = [\n${rows}\n];\n\nexport const ${prefix}Cases = CASES;\n`;
 }
 
+function caseTable(prefix: string, names: readonly string[]): string {
+  const rows = names.map(
+    (name) =>
+      `  { name: '${name}', code: \`\${${prefix}} ${name}()\`, errors: ${prefix}Errors('${name}') },`,
+  );
+  return `import { ${prefix}, ${prefix}Errors, run } from './${prefix}.js';\n\nrun([\n${rows.join('\n')}\n]);\n`;
+}
+
 function importList(names: readonly string[]): string {
   const lines = names.map(
     (name) => `import { ${name}One, ${name}Two, ${name}Three } from './${name}.js';`,
@@ -258,6 +266,8 @@ const FILES = {
   ]),
   'test/tables/first.test.ts': tableTest('alpha'),
   'test/tables/second.test.ts': tableTest('beta'),
+  'test/cases/first.test.ts': caseTable('drizzle', SHAPE_NAMES),
+  'test/cases/second.test.ts': caseTable('kysely', OTHER_NAMES),
   'test/helpers/first.test.ts': `import { it } from 'vitest';\n\n${grading(ORIGINAL, ['90', '50', '60', '3'])}\nit('works', () => {});\n`,
   'test/helpers/second.test.ts': `import { it } from 'vitest';\n\n${grading(RENAMED, ['80', '40', '70', '9'])}\nit('works', () => {});\n`,
 };

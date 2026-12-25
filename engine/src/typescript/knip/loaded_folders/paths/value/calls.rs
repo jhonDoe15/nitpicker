@@ -91,6 +91,8 @@ impl<'b> Reader<'_, 'b> {
             ("Promise", "all" | "allSettled") | ("Array", "from") | ("url", "fileURLToPath" | "pathToFileURL") => {
                 first.map_or_else(unknown, |first| self.read(first, depth + 1))
             }
+            ("Object", name @ ("keys" | "values")) => self.listed_table(call, name, depth),
+            ("Object", "freeze") => first.map_or_else(unknown, |first| self.read(first, depth + 1)),
             (_, name) if READ_FOLDER.contains(&name) => vec![listed(call)],
             (_, "map" | "flatMap") => first.map_or_else(unknown, |callback| self.mapped(callback, object, depth)),
             (_, "filter") => {

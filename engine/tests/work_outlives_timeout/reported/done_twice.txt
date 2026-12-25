@@ -1,0 +1,172 @@
+=== a_mail_is_sent_again_on_each_try
+--- src/app.ts
+import { Resend } from 'resend';
+import { withTimeout } from './timeout';
+const resend = new Resend(process.env.RESEND_KEY);
+export async function sendReceipt(order: Order) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return await withTimeout(
+        resend.emails.send({ from: 'shop@example.com', to: order.email, subject: 'Receipt' }), //~ done-twice resend.emails.send
+        5_000,
+      );
+    } catch (error) {
+      console.warn('receipt failed, trying again', error);
+    }
+  }
+}
+=== a_customer_is_charged_again_on_each_try
+--- src/app.ts
+import Stripe from 'stripe';
+import { withTimeout } from './timeout';
+const stripe = new Stripe(process.env.STRIPE_KEY!);
+export async function charge(order: Order) {
+  let tries = 0;
+  while (true) {
+    try {
+      return await withTimeout(
+        stripe.paymentIntents.create({ amount: order.total, currency: 'eur', confirm: true, customer: order.user }), //~ done-twice stripe.paymentIntents.create
+        10_000,
+      );
+    } catch (error) {
+      if (++tries === 3) throw error;
+    }
+  }
+}
+=== a_row_is_inserted_again_on_each_try
+--- src/app.ts
+import { pool } from './db';
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+export async function record(user: string) {
+  for (const pause of [100, 500, 1_000]) {
+    try {
+      await withTimeout(pool.query('INSERT INTO visits (user_id) VALUES ($1)', [user]), 2_000); //~ done-twice pool.query
+      await withTimeout(prisma.credit.create({ data: { user, amount: 5 } }), 2_000); //~ done-twice prisma.credit.create
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
+  }
+}
+=== a_job_is_queued_again_and_a_counter_goes_up_again
+--- src/app.ts
+import { Queue } from 'bullmq';
+import Redis from 'ioredis';
+import { withTimeout } from './timeout';
+const exportsQueue = new Queue('exports');
+const redis = new Redis();
+export async function start(user: string, tries = 3): Promise<void> {
+  try {
+    await withTimeout(exportsQueue.add('export', { user }), 1_000); //~ done-twice exportsQueue.add
+    await withTimeout(redis.incrby(`used:${user}`, 1), 1_000); //~ done-twice redis.incrby
+  } catch (error) {
+    if (tries === 0) throw error;
+    return start(user, tries - 1);
+  }
+}
+=== the_caller_in_another_file_tries_again
+--- src/retry.ts
+export async function retry<T>(run: () => Promise<T>, times: number): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < times; i++) {
+    try {
+      return await run();
+    } catch (error) {
+      last = error;
+    }
+  }
+  throw last;
+}
+--- src/mail.ts
+import nodemailer from 'nodemailer';
+import { withTimeout } from './timeout';
+const transporter = nodemailer.createTransport(process.env.SMTP_URL);
+export async function sendInvite(to: string) {
+  await withTimeout(transporter.sendMail({ to, subject: 'You are invited' }), 5_000); //~ done-twice transporter.sendMail
+}
+--- src/app.ts
+import { retry } from './retry';
+import { sendInvite } from './mail';
+export const invite = (to: string) => retry(() => sendInvite(to), 3);
+=== a_retry_package_tries_again
+--- src/app.ts
+import pRetry from 'p-retry';
+import pTimeout from 'p-timeout';
+import twilio from 'twilio';
+const sms = twilio(process.env.TWILIO_SID, process.env.TWILIO_TOKEN);
+export const sendCode = (to: string, body: string) =>
+  pRetry(
+    () => pTimeout(sms.messages.create({ to, body }), { milliseconds: 3_000 }), //~ done-twice sms.messages.create
+    { retries: 2 },
+  );
+=== the_timeout_becomes_an_answer_that_the_caller_tries_again
+--- src/provider.ts
+import { Resend } from 'resend';
+import { withTimeout } from './timeout';
+export class ResendProvider {
+  private readonly client = new Resend(process.env.RESEND_KEY);
+  async send(mail: Mail) {
+    try {
+      const { data } = await withTimeout(this.client.emails.send(mail), 8_000); //~ done-twice this.client.emails.send
+      return { ok: true as const, id: data?.id };
+    } catch (error) {
+      return { ok: false as const, retryable: true };
+    }
+  }
+}
+--- src/app.ts
+import { ResendProvider } from './provider';
+const provider = new ResendProvider();
+export async function deliver(mail: Mail) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const result = await provider.send(mail);
+    if (result.ok) return result.id;
+    if (!result.retryable) break;
+  }
+  throw new Error('mail not sent');
+}
+=== the_same_mail_goes_out_through_a_second_provider
+--- src/app.ts
+import sendgrid from '@sendgrid/mail';
+import { Resend } from 'resend';
+import { withTimeout } from './timeout';
+const resend = new Resend(process.env.RESEND_KEY);
+export async function send(mail: any) {
+  try {
+    await withTimeout(resend.emails.send(mail), 5_000); //~ done-twice resend.emails.send
+  } catch {
+    await sendgrid.send(mail);
+  }
+}
+=== a_key_that_is_new_on_each_try_protects_nothing
+--- src/app.ts
+import { randomUUID } from 'node:crypto';
+import Stripe from 'stripe';
+import { withTimeout } from './timeout';
+const stripe = new Stripe(process.env.STRIPE_KEY!);
+export async function refund(charge: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withTimeout(
+        stripe.refunds.create({ charge, amount: 500 }, { idempotencyKey: randomUUID() }), //~ done-twice stripe.refunds.create
+        5_000,
+      );
+    } catch {}
+  }
+}
+=== a_helper_that_tries_again_under_another_name
+--- src/patient.ts
+export async function patiently<T>(run: () => Promise<T>): Promise<T | undefined> {
+  let left = 3;
+  while (left-- > 0) {
+    const [answer] = await Promise.allSettled([run()]);
+    if (answer.status === 'fulfilled') return answer.value;
+  }
+}
+--- src/app.ts
+import { patiently } from './patient';
+import { prisma } from './prisma';
+import { withTimeout } from './timeout';
+export const credit = (user: string) =>
+  patiently(() => withTimeout(prisma.credit.create({ data: { user } }), 1_000)); //~ done-twice prisma.credit.create

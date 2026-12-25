@@ -6,7 +6,14 @@ import { calleeName, TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mt
 import { chainStart, inputsSoFar, outerCalls, type Call } from '../builders/chain-execution.mts';
 import { isConsumingCall } from '../repeats/loop-names.mts';
 import { intoFunctions } from '../repeats/polling-loops.mts';
-import { descendants, isTestedLoop, type LoopNode } from '../shapes/loop-shapes.mts';
+import {
+  descendants,
+  isTestedLoop,
+  type LoopNode,
+  type TestedLoop,
+} from '../shapes/loop-shapes.mts';
+import { isOpenLoop } from '../paging-calls.mts';
+import { endsByLeaving } from '../../support/flow/guard-forms.mts';
 import { readsChanging, unsteadyNames } from './steady-names.mts';
 
 const wordsOf: (name: string) => string[] = untypedWordsOf;
@@ -111,11 +118,34 @@ function takesSomethingNew(call: Call, loop: LoopNode, context: Context): boolea
     );
 }
 
-export function isWorkerCall(call: Call, loop: LoopNode | undefined, context: Context): boolean {
+function endsLoop(statement: TSESTree.Statement): boolean {
+  const skips =
+    statement.type === AST_NODE_TYPES.ContinueStatement ||
+    (statement.type === AST_NODE_TYPES.BlockStatement &&
+      statement.body.at(-1)?.type === AST_NODE_TYPES.ContinueStatement);
+  return !skips && endsByLeaving(statement);
+}
+
+function stopsFromBody({ body }: TestedLoop): boolean {
   return (
-    isTestedLoop(loop) &&
-    loop.test !== null &&
-    testsOnlyStopFlags(loop.test) &&
-    !takesSomethingNew(call, loop, context)
+    body.type === AST_NODE_TYPES.BlockStatement &&
+    body.body.some(
+      (statement) =>
+        statement.type === AST_NODE_TYPES.IfStatement &&
+        statement.alternate === null &&
+        endsLoop(statement.consequent) &&
+        testsOnlyStopFlags(statement.test),
+    )
   );
+}
+
+function endsOnStop(loop: TestedLoop): boolean {
+  if (isOpenLoop(loop)) {
+    return stopsFromBody(loop);
+  }
+  return loop.test !== null && testsOnlyStopFlags(loop.test);
+}
+
+export function isWorkerCall(call: Call, loop: LoopNode | undefined, context: Context): boolean {
+  return isTestedLoop(loop) && endsOnStop(loop) && !takesSomethingNew(call, loop, context);
 }
