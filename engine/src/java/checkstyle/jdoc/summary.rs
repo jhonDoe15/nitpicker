@@ -95,23 +95,6 @@ fn summary_text(nodes: &[&JNode], out: &mut String) {
     }
 }
 
-fn element_name(element: &JNode) -> &str {
-    let Some(start) = element.children.first() else {
-        return "";
-    };
-    let start = if start.kind == "VOID_ELEMENT" {
-        start.children.first().unwrap_or(start)
-    } else {
-        start
-    };
-    let tag = if start.kind == "HTML_TAG_START" {
-        start
-    } else {
-        start
-    };
-    tag.first("TAG_NAME").map_or("", |name| name.text.as_str())
-}
-
 fn sentence_end(text: &str) -> Option<usize> {
     let mut chars = text.char_indices().peekable();
     while let Some((at, c)) = chars.next() {

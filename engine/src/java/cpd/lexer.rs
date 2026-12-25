@@ -32,8 +32,6 @@ pub struct Comment {
 pub struct Lexed {
     pub tokens: Vec<Token>,
     pub comments: Vec<Comment>,
-    /// The comments after the last token.
-    pub trailing: std::ops::Range<usize>,
 }
 
 /// Where PMD's lexer stops: `fail` is the first character no token can take (the text length when the file ends
@@ -127,7 +125,7 @@ pub fn lex(text: &[u16]) -> Result<Lexed, Box<Stopped>> {
             let Some(close) = (at + 2..text.len()).find(|&end| is(text, end, "*/")) else {
                 let end = text.len();
                 let stop = Stop { fail: end, token: end, attempt: end, state: comment_state(text, at) };
-                return Err(stopped(tokens, comments, first_comment, stop));
+                return Err(stopped(tokens, comments, stop));
             };
             comments.push(Comment { start: at, end: close + 2, single_line: false });
             at = close + 2;
@@ -135,17 +133,17 @@ pub fn lex(text: &[u16]) -> Result<Lexed, Box<Stopped>> {
         }
         let (kind, length, next) = match token_at(text, at) {
             Ok(found) => found,
-            Err(stop) => return Err(stopped(tokens, comments, first_comment, stop)),
+            Err(stop) => return Err(stopped(tokens, comments, stop)),
         };
         tokens.push(Token { kind, start: at, end: at + length, comments: first_comment..comments.len() });
         first_comment = comments.len();
         at = next;
     }
-    Ok(Lexed { tokens, trailing: first_comment..comments.len(), comments })
+    Ok(Lexed { tokens, comments })
 }
 
-fn stopped(tokens: Vec<Token>, comments: Vec<Comment>, first_comment: usize, stop: Stop) -> Box<Stopped> {
-    Box::new(Stopped { before: Lexed { tokens, trailing: first_comment..comments.len(), comments }, stop })
+fn stopped(tokens: Vec<Token>, comments: Vec<Comment>, stop: Stop) -> Box<Stopped> {
+    Box::new(Stopped { before: Lexed { tokens, comments }, stop })
 }
 
 fn token_at(text: &[u16], at: usize) -> Result<(Kind, usize, usize), Stop> {

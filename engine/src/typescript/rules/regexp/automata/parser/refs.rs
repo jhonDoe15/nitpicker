@@ -1,7 +1,7 @@
 //! Backreferences in refa's parser: a backreference to a group that only matches one word becomes that word, and a
 //! group with at most 100 words whose backreferences always follow it becomes one alternative per word.
 use super::words::{LogicalChar, Source, Word, at_most};
-use super::{Backreferences, Context, Made, Parser, disabled, joined};
+use super::{Backreferences, Context, Made, Parser, joined};
 use crate::typescript::rules::regexp::analysis::chars::CharSet;
 use crate::typescript::rules::regexp::analysis::matches_backward;
 use crate::typescript::rules::regexp::ast::{Id, Kind};
@@ -30,7 +30,6 @@ impl Parser<'_> {
         match context.backreferences {
             Backreferences::Throw => Err(Fail::Thrown),
             Backreferences::Unknown => self.unknown(id, context),
-            Backreferences::Disable => disabled(context, self.span(id)),
         }
     }
 

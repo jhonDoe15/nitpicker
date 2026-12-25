@@ -9,7 +9,6 @@ use super::tree::{Concat, Element, Expression, Span};
 use crate::typescript::rules::regexp::analysis::chars::env::{self, Env};
 use crate::typescript::rules::regexp::analysis::{Flags, matches_backward};
 use crate::typescript::rules::regexp::ast::{Id, Kind, Pattern};
-use made::disabled;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -17,7 +16,6 @@ use words::Word;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Backreferences {
-    Disable,
     Throw,
     Unknown,
 }
@@ -25,10 +23,7 @@ pub enum Backreferences {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Assertions {
     Parse,
-    Disable,
-    Ignore,
     Throw,
-    Unknown,
 }
 
 /// `ParseOptions`.

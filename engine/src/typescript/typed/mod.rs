@@ -101,12 +101,6 @@ pub fn dump_trees(compiler: &Path, tsconfig: &str) -> Result<String, String> {
     Ok(out)
 }
 
-/// Runs the named checks against one session. An error means the compiler's types are not available here.
-pub fn run(compiler: &Path, tsconfig: &str, checks: &[String], options: &Options) -> Result<Value, String> {
-    let mut session = Session::open(compiler, tsconfig)?;
-    run_on(&mut session, tsconfig, checks, options)
-}
-
 /// Runs the named checks against a session that is open already.
 pub fn run_on(session: &mut Session, tsconfig: &str, checks: &[String], options: &Options) -> Result<Value, String> {
     let sources = Sources::of(session);

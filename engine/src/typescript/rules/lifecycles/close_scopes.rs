@@ -1,6 +1,4 @@
-use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
-use oxc_semantic::SymbolId;
 
 const CLOSE_NAMES: [&str; 11] = [
     "close", "dispose", "destroy", "shutdown", "stop", "teardown", "disconnect", "end", "onModuleDestroy", "onApplicationShutdown",
@@ -68,13 +66,6 @@ pub fn function_name(function: Node) -> Option<String> {
 
 pub fn is_close_name(name: Option<&str>) -> bool {
     name.is_some_and(|name| CLOSE_NAMES.contains(&name))
-}
-
-pub fn long_lived_variable(scopes: &Scopes, at: Node) -> Option<SymbolId> {
-    let variable = scopes.variable_named(at)?;
-    let declared = scopes.defs(variable).iter().all(|definition| definition.kind == DefKind::Variable);
-    let long = matches!(scopes.scope_of(variable)?.0, ScopeKind::Function | ScopeKind::Module | ScopeKind::Global);
-    (declared && long).then_some(variable)
 }
 
 fn container_of(function: Node) -> Option<Node> {
