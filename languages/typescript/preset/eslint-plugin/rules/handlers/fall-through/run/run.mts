@@ -169,7 +169,7 @@ export function split(
   at: { readonly statement: TSESTree.Node; readonly test: TSESTree.Node },
   states: States,
 ): { readonly held: States; readonly failed: States } {
-  const { file, met } = run;
+  const { file, answer, met } = run;
   const sides = states.map((state) => {
     const verdict = verdictOf(file, at.test, state);
     if (verdict !== 'unknown' && run.isCounting) {
@@ -180,8 +180,10 @@ export function split(
   const held = sides.filter(({ verdict }) => verdict !== 'fails');
   const failed = sides.filter(({ verdict }) => verdict !== 'holds');
   return {
-    held: settled(held.map(({ state }) => assume(file, at.test, { holds: true, state }))),
-    failed: settled(failed.map(({ state }) => assume(file, at.test, { holds: false, state }))),
+    held: settled(held.map(({ state }) => assume(file, at.test, { holds: true, state, answer }))),
+    failed: settled(
+      failed.map(({ state }) => assume(file, at.test, { holds: false, state, answer })),
+    ),
   };
 }
 

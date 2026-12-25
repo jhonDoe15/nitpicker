@@ -4,6 +4,7 @@ mod quiet;
 use super::File;
 use super::answers::{Answer, Channel, continuation, is_any_answer, response, settles};
 use super::conditions::{Conditions, bare, plain_text};
+use super::empty;
 use super::run::state::State;
 use crate::typescript::rules::handlers::walk::{any_inside, is_function, named_member};
 use crate::typescript::rules::support::scope::DefKind;
@@ -97,7 +98,7 @@ impl<'l, 'a: 'l, 's> Look<'l, 'a, 's> {
                 _ => self.any_argument_works(call),
             };
         }
-        if self.ends_the_step(call) {
+        if self.ends_the_step(call) || empty::is_over_nothing(self.file, call, self.state) {
             return false;
         }
         if quiet::is_quiet(self.file, call) {

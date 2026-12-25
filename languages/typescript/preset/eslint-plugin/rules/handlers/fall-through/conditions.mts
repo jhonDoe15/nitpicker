@@ -40,7 +40,7 @@ function literal(value: string): Term {
   return term('literal', value);
 }
 
-function atom(text: string): Term {
+export function atom(text: string): Term {
   return term('name', text);
 }
 

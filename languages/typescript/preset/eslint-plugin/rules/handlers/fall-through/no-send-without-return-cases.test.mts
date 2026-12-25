@@ -18,6 +18,8 @@ const CASE_FILES = [
   'conditions',
   'statements',
   'real_places',
+  'review_places',
+  'review_misses',
 ];
 const MARK = ' //~ ';
 

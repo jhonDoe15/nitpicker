@@ -3,6 +3,7 @@
 mod answers;
 mod branches;
 mod conditions;
+mod empty;
 mod flags;
 mod run;
 mod work;
@@ -192,7 +193,8 @@ fn is_meant_for_others(file: &File, answer: &Answer, branch: Branch, met: &Met) 
     };
     let is_optional = || {
         !met.answers_again
-            && (flags::is_too_late_check(file, branch, answer) || flags::stays_in_failure(branch, answer, &met.works))
+            && (flags::is_too_late_check(file, branch, answer)
+                || flags::stays_in_failure(file, branch, answer, &met.works))
     };
     if met.works.is_empty() || on_purpose || is_optional() {
         return false;

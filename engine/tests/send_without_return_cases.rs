@@ -377,3 +377,43 @@ handler_cases! {
     a_client_that_goes_back_to_its_pool,
     a_last_step_beside_another_value,
 }
+
+handler_cases! {
+    review_places:
+    a_client_that_is_closed_for_every_run,
+    a_record_that_is_destroyed_is_work,
+    nobody_gave_a_callback,
+    a_destroyed_response_is_an_answer,
+    a_guard_that_is_set_to_null,
+    uploads_are_cleaned_for_every_run,
+    a_node_red_status_after_done,
+    a_loop_over_an_empty_list_does_nothing,
+    every_task_of_an_empty_list,
+    a_client_that_disconnects_for_every_run,
+    a_client_record_that_is_destroyed_with_a_filter,
+    a_guard_that_the_condition_does_not_ask,
+    a_status_of_something_else,
+    a_missing_list_is_not_an_empty_one,
+    a_list_that_is_missing_or_empty,
+    another_list_than_the_empty_one,
+    an_empty_list_that_is_filled_again,
+    somebody_gave_a_callback,
+}
+
+handler_cases! {
+    review_misses:
+    a_text_put_together_says_what_failed,
+    an_object_with_an_error_code,
+    the_error_is_the_answer,
+    a_request_without_a_token_goes_on_twice,
+    a_server_that_is_not_ready_still_saves,
+    a_message_to_a_closed_socket,
+    a_plain_done_of_a_node_stays_silent,
+    a_kind_of_failure_is_no_option,
+    an_exception_by_a_short_name,
+    an_object_without_an_error,
+    another_answer_with_a_status,
+    an_option_that_is_no_part_of_the_failure,
+    a_number_put_together,
+    the_client_may_have_left,
+}

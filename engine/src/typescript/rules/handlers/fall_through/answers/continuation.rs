@@ -41,31 +41,62 @@ pub fn owner<'s>(file: &File<'_, '_, 's>, identifier: Node<'s>) -> Option<Node<'
 
 pub fn is_error_name(name: &str) -> bool {
     let name = name.trim_start_matches('_').to_ascii_lowercase();
-    name == "e" || name.ends_with("err") || name.ends_with("error") || name.ends_with("exception")
+    matches!(name.as_str(), "e" | "er" | "ex")
+        || ["err", "error", "exception", "failure"].iter().any(|ending| name.ends_with(ending))
 }
 
-fn is_error<'s>(file: &File<'_, '_, 's>, value: Node<'s>) -> bool {
+/// `{ errorCode: 2, text }`: an object with a filled entry that is named after an error.
+fn describes_error(object: Node) -> bool {
+    object.nodes("properties").into_iter().any(|property| {
+        let key = property.node("key").filter(|_| property.is("Property"));
+        let name = key.and_then(|key| key.name().or_else(|| key.text("value"))).unwrap_or_default();
+        let is_filled = property.node("value").is_some_and(|value| {
+            !is_nullish(value)
+                && !(value.is("ArrayExpression") && value.nodes("elements").is_empty())
+                && !(value.is("Literal") && value.text("raw").as_deref() == Some("false"))
+        });
+        is_filled && (name == "err" || name.to_ascii_lowercase().contains("error"))
+    })
+}
+
+/// Whether a value is an error by what it holds or by its name: `error`, `result.error`, a caught one.
+pub fn names_error<'s>(file: &File<'_, '_, 's>, value: Node<'s>) -> bool {
     match value.kind() {
-        "NewExpression" => true,
         "Identifier" => {
             let caught = file.definition(value).is_some_and(|definition| definition.kind == DefKind::CatchClause);
             caught || value.name().is_some_and(|name| is_error_name(&name))
         }
         "MemberExpression" => named_member(value).is_some_and(|name| is_error_name(&name)),
-        "CallExpression" => value
-            .node("callee")
-            .and_then(|callee| named_member(callee).or(callee.name().map(|name| name.into_owned())))
-            .is_some_and(|name| is_error_name(&name)),
         _ => false,
     }
 }
 
-fn is_literal(value: Node) -> bool {
-    value.is("Literal") || value.is("TemplateLiteral") || is_nullish(value)
+fn is_error<'s>(file: &File<'_, '_, 's>, value: Node<'s>) -> bool {
+    match value.kind() {
+        "NewExpression" => true,
+        "ObjectExpression" => describes_error(value),
+        "CallExpression" => value
+            .node("callee")
+            .and_then(|callee| named_member(callee).or(callee.name().map(|name| name.into_owned())))
+            .is_some_and(|name| is_error_name(&name)),
+        _ => names_error(file, value),
+    }
 }
 
-/// Whether the function keeps the callback for later calls: a listener, a timer or an entry of a list.
+/// A text or another plain value, also a text put together with `+`.
+fn is_literal(value: Node) -> bool {
+    let is_joined = value.is("BinaryExpression")
+        && value.text("operator").as_deref() == Some("+")
+        && [value.node("left"), value.node("right")].into_iter().flatten().any(is_literal);
+    is_joined || value.is("Literal") || value.is("TemplateLiteral") || is_nullish(value)
+}
+
+/// Whether the function keeps the callback for later calls: a listener, a timer or an entry of a list. The `next` of a
+/// middleware has one answer to give, also where a listener calls it.
 fn is_kept<'s>(function: Node<'s>, name: &str) -> bool {
+    if name == "next" {
+        return false;
+    }
     let keeps = |call: &Node<'s>| {
         let Some(callee) = call.node("callee").filter(|_| call.is("CallExpression")) else { return false };
         match named_member(callee) {

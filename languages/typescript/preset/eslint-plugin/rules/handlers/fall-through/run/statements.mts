@@ -25,6 +25,7 @@ import {
   takeBack,
   type Run,
 } from './run.mts';
+import { hasNoRounds } from '../work/empty.mts';
 import { settled, type State } from './state.mts';
 
 type States = readonly State[];
@@ -105,7 +106,11 @@ function startLoop(run: Run, statement: Loop, states: States): States {
 
 function runLoop(run: Run, statement: Loop, before: States): Flow {
   const written = writtenIn(run.file, statement);
-  const states = forgetAll(startLoop(run, statement, before), written);
+  const started = Map.groupBy(startLoop(run, statement, before), (state) =>
+    hasNoRounds(run.file, statement, state),
+  );
+  const idle = started.get(true) ?? [];
+  const states = forgetAll(started.get(false) ?? [], written);
   const isLate = statement.type === AST_NODE_TYPES.DoWhileStatement;
   const test = 'test' in statement && !isLate ? (statement.test ?? undefined) : undefined;
   const { held, failed } =
@@ -113,7 +118,7 @@ function runLoop(run: Run, statement: Loop, before: States): Flow {
       ? { held: states, failed: isLate ? [] : states }
       : split(run, { statement, test }, states);
   const flow = runArm(run, statement.body, held);
-  return afterLoop(run, statement, { ...flow, next: [...flow.next, ...failed] });
+  return afterLoop(run, statement, { ...flow, next: [...flow.next, ...failed, ...idle] });
 }
 
 export function afterSwitch(statement: TSESTree.SwitchStatement, flow: Flow): Flow {

@@ -14,7 +14,7 @@ const OPEN_CHECKS: [&str; 5] = ["headersSent", "writableEnded", "writableFinishe
 const MOST_USED: usize = 12;
 /// A longer condition is not compared with what the run knows.
 const LONGEST: u32 = 300;
-const COUNTS: [&str; 2] = [".length", ".size"];
+pub const COUNTS: [&str; 2] = [".length", ".size"];
 
 /// The text of an expression without spaces, optional chaining and non-null marks.
 pub fn plain_text(text: &str, node: Node) -> String {
@@ -54,7 +54,7 @@ fn literal(value: &str) -> Term {
     Term::new("literal", Some(value), Vec::new())
 }
 
-fn atom(text: &str) -> Term {
+pub fn atom(text: &str) -> Term {
     Term::new("name", Some(text), Vec::new())
 }
 

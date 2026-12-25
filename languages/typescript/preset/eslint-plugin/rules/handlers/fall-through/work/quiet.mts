@@ -36,6 +36,9 @@ const CLEAN_UPS = new Set([
 ]);
 const CLEAN_UP =
   /^(?:cleanup|clean_up|teardown|dispose|release|releaselock|releaseconnection|releaseclient|unlock)$/iu;
+const CLEANS = /^clean(?:$|[A-Z_])/u;
+const CONNECTIONS = /(?:client|agent|server|pool|conn|connection|db|mongoose)$/u;
+const LABELLED = new Set<string | undefined>(['node', 'self']);
 const TIMER_ENDS = new Set<string | undefined>(['clearTimeout', 'clearInterval', 'clearImmediate']);
 const DROPPED = /^(?:req|res|conn)$|(?:request|response|socket|stream|connection)$/u;
 const REMOVERS = new Set<string | undefined>(['unlink', 'unlinkSync', 'rm', 'rmSync', 'remove']);
@@ -92,6 +95,29 @@ function isUpload(file: File, path: TSESTree.Node | undefined): boolean {
   return UPLOAD.test(init) || (isPicked && UPLOAD.test(`${init}.${shownText(file, root)}`));
 }
 
+function isCleanUp(name: string): boolean {
+  return CLEAN_UP.test(name) || CLEANS.test(name);
+}
+
+function letsGo(
+  call: TSESTree.CallExpression,
+  method: string,
+  [nearest = '']: readonly string[],
+): boolean {
+  if (method !== 'destroy' && method !== 'disconnect') {
+    return false;
+  }
+  const isWhole = method === 'disconnect' || call.arguments.length === 0;
+  return DROPPED.test(nearest) || (isWhole && CONNECTIONS.test(nearest));
+}
+
+function showsStatus({ callee, arguments: [label] }: TSESTree.CallExpression): boolean {
+  const object = objectOf(bare(callee));
+  const node = object && bare(object);
+  const isNode = node?.type === AST_NODE_TYPES.ThisExpression || LABELLED.has(nameOf(node));
+  return isNode && label?.type === AST_NODE_TYPES.ObjectExpression;
+}
+
 function isQuietFunction(
   file: File,
   call: TSESTree.CallExpression,
@@ -100,7 +126,7 @@ function isQuietFunction(
   return (
     LOGGERS.has(name) ||
     TIMER_ENDS.has(name) ||
-    CLEAN_UP.test(name ?? '') ||
+    isCleanUp(name ?? '') ||
     (REMOVERS.has(name) && isUpload(file, call.arguments[0]))
   );
 }
@@ -113,9 +139,10 @@ function isQuietMethod(
   return (
     RECORDERS.has(method) ||
     CLEAN_UPS.has(method) ||
-    CLEAN_UP.test(method) ||
+    isCleanUp(method) ||
     objects.some((name) => METRIC_OBJECTS.has(name)) ||
-    (method === 'destroy' && objects.slice(0, 1).some((name) => DROPPED.test(name))) ||
+    letsGo(call, method, objects) ||
+    (method === 'status' && showsStatus(call)) ||
     (REMOVERS.has(method) && isUpload(file, call.arguments[0]))
   );
 }

@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf } from '../../../typed/node-views.mts';
+import { isIdentifierNamed, nameOf } from '../../../typed/node-views.mts';
 import type { FunctionNode } from '../../../typed/syntax-views.mts';
-import { isErrorName } from '../answers/continuation.mts';
+import { isErrorName } from '../answers/errors.mts';
 import { saysAnswered } from '../answers/flags.mts';
 import { conditionFact, matchFact, settledBy, verdictOf } from '../conditions.mts';
 import {
@@ -14,7 +14,7 @@ import {
   writtenIn,
   type File,
 } from '../file-view.mts';
-import { triesToAnswer } from '../answers/answers.mts';
+import { triesToAnswer, type Answer } from '../answers/answers.mts';
 import { forget, handed, learn, opposite, type State } from './state.mts';
 
 type States = readonly State[];
@@ -71,19 +71,36 @@ function withoutResults(file: File, state: State, error: TSESTree.Identifier): S
     : { ...state, missing, absent: new Set([...state.absent, ...beside]) };
 }
 
+function hasNoCallback(
+  file: File,
+  test: TSESTree.Node,
+  { state, answer }: { readonly state: State; readonly answer: Answer },
+): boolean {
+  return (
+    answer.channel === 'continuation' &&
+    subtree(test).some(
+      (node) =>
+        isIdentifierNamed(node, answer.name) &&
+        parameterOf(file, node) !== undefined &&
+        verdictOf(file, node, state) === 'fails',
+    )
+  );
+}
+
 export function assume(
   file: File,
   test: TSESTree.Node,
-  known: { readonly holds: boolean; readonly state: State },
+  known: { readonly holds: boolean; readonly state: State; readonly answer: Answer },
 ): State {
   const errors = subtree(test).flatMap((node) =>
     node.type === AST_NODE_TYPES.Identifier && isErrorName(node.name) ? [node] : [],
   );
   const learned = learn(known.state, conditionFact(file, test, known));
   const isGone = learned.stage === 'open' && saysAnswered(file, test, known.holds);
+  const isDone = isGone || hasNoCallback(file, test, { state: learned, answer: known.answer });
   return errors.reduce(
     (state, error) => withoutResults(file, state, error),
-    isGone ? { ...learned, stage: 'answered' } : learned,
+    isDone ? { ...learned, stage: 'answered' } : learned,
   );
 }
 

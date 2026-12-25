@@ -10,6 +10,7 @@ import {
   shownText,
   type File,
 } from '../file-view.mts';
+import { namesError } from './errors.mts';
 
 const STATUS = 'status';
 const WRITE_HEAD = 'writeHead';
@@ -103,6 +104,11 @@ export function onlyCloses(file: File, call: TSESTree.CallExpression): boolean {
   return link?.method === 'end' && call.arguments.length === 0 && isResponse(file, link.receiver);
 }
 
+export function breaksOff(file: File, call: TSESTree.Node): boolean {
+  const link = linkOf(call);
+  return link?.method === 'destroy' && isResponse(file, link.receiver);
+}
+
 export function prepares(file: File, expression: TSESTree.Node): boolean {
   const receiver = linkOf(callOf(expression) ?? expression)?.receiver;
   return receiver !== undefined && isResponse(file, chainEnd(receiver, chainedObject));
@@ -169,6 +175,10 @@ function earlierStatus(call: TSESTree.Node, name: string): TSESTree.Node | undef
 }
 
 export function responseWeight(file: File, call: TSESTree.Node, name: string): Weight {
+  const [sent] = call.type === AST_NODE_TYPES.CallExpression ? call.arguments : [];
+  if (sent !== undefined && namesError(file, bare(sent))) {
+    return 'refusal';
+  }
   const status = sentStatus(call) ?? earlierStatus(call, name);
   return status === undefined ? 'plain' : statusWeight(file, status);
 }

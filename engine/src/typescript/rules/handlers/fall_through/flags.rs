@@ -1,24 +1,35 @@
 //! Conditions that say whether to answer at all: a flag that remembers that the answer was given, a flag that a listener
 //! switches once the moment is over, and an option to pass a failure on.
 use super::File;
-use super::answers::{Answer, answer_of};
+use super::answers::{Answer, Weight, answer_of};
 use super::branches::{Branch, Kind};
-use super::conditions::{Conditions, bare, plain_text};
+use super::conditions::{Conditions, bare, is_nullish, plain_text};
 use crate::typescript::rules::handlers::walk::{is_function, named_member};
 use crate::typescript::rules::support::nodes::is_identifier;
-use crate::typescript::rules::support::scope::DefKind;
+use crate::typescript::rules::support::scope::{Def, DefKind};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
 /// Methods that call the function they get before they return.
-const AT_ONCE: [&str; 9] = ["forEach", "map", "filter", "some", "every", "find", "reduce", "flatMap", "each"];
+pub const AT_ONCE: [&str; 9] = ["forEach", "map", "filter", "some", "every", "find", "reduce", "flatMap", "each"];
+
+/// Whether the block only runs while the variable holds something: `if (pending) { pending = null; done(); }`.
+fn is_asked_by<'s>(file: &File<'_, '_, 's>, block: Node<'s>, variable: &Def<'s>) -> bool {
+    let holder = block.parent().filter(|parent| parent.is("IfStatement") && parent.node("consequent") == Some(block));
+    holder.and_then(|holder| holder.node("test")).is_some_and(|test| {
+        needed(test, true).into_iter().any(|(part, value)| {
+            value && file.definition(part).is_some_and(|asked| asked.node.index == variable.node.index)
+        })
+    })
+}
 
 /// The variables that are switched right next to an answer, with the name that answers: `sent = true; done(error);`.
 fn flags<'s>(file: &File<'_, '_, 's>, root: Node<'s>) -> HashSet<(u32, String)> {
     let mut found = HashSet::new();
     for node in root.subtree().filter(|node| node.is("AssignmentExpression")) {
-        let is_switch =
-            node.node("right").is_some_and(|right| matches!(plain_text(file.text, right).as_str(), "true" | "false"));
+        let is_switch = node.node("right").is_some_and(|right| {
+            matches!(plain_text(file.text, right).as_str(), "true" | "false") || is_nullish(right)
+        });
         let block =
             node.parent().and_then(|parent| parent.parent()).filter(|block| is_switch && block.is("BlockStatement"));
         let variable = node.node("left").filter(|left| left.is("Identifier")).and_then(|left| file.definition(left));
@@ -26,6 +37,9 @@ fn flags<'s>(file: &File<'_, '_, 's>, root: Node<'s>) -> HashSet<(u32, String)> 
         else {
             continue;
         };
+        if node.node("right").is_some_and(is_nullish) && !is_asked_by(file, block, &variable) {
+            continue;
+        }
         for statement in block.nodes("body") {
             let given = match statement.kind() {
                 "ExpressionStatement" => statement.node("expression"),
@@ -98,28 +112,41 @@ fn is_unswitched<'s>(file: &File<'_, '_, 's>, flag: Node<'s>, value: bool) -> bo
     init.as_deref() == Some(if value { "true" } else { "false" }) && file.function_around(variable.name).is_some()
 }
 
+/// Whether the function asks for the flag again after the statement, so that what follows knows both values.
+fn is_read_after<'s>(file: &File<'_, '_, 's>, statement: Node<'s>, flag: Node<'s>) -> bool {
+    let shown = plain_text(file.text, flag);
+    let function = file.function_around(statement).unwrap_or(statement);
+    function
+        .subtree()
+        .any(|node| node.start() >= statement.end() && node.is(flag.kind()) && plain_text(file.text, node) == shown)
+}
+
 /// Whether the branch only answers while a flag says that it is not too late: a listener switches the flag, and what
-/// follows is there for both.
+/// follows is there for both. A function that refuses its own request has nothing left to do for it, unless it asks
+/// for the flag again.
 pub fn is_too_late_check<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, answer: &Answer) -> bool {
     let test = branch.node.node("test").filter(|_| branch.kind == Kind::If);
     let is_own = file.function_around(branch.node).is_some_and(|function| {
         function.nodes("params").into_iter().any(|param| is_identifier(Some(param), &answer.name))
     });
+    let refuses_its_own = is_own && answer.weight == Weight::Refusal;
     let is_flag = |(flag, value): (Node<'s>, bool)| {
         let known = match flag.kind() {
             "Identifier" => is_unswitched(file, flag, value),
             "MemberExpression" => !is_own && flag.node("object").is_some_and(|object| object.is("ThisExpression")),
             _ => false,
         };
-        known && is_switched_elsewhere(file, flag, value)
+        let knows_both = || !refuses_its_own || is_read_after(file, branch.node, flag);
+        known && knows_both() && is_switched_elsewhere(file, flag, value)
     };
     test.filter(|_| branch.node.node("consequent") == Some(branch.arm))
         .is_some_and(|test| needed(test, true).into_iter().any(is_flag))
 }
 
 /// Whether the branch only decides if a failure is passed on, and all that follows still deals with that failure:
-/// `if (error) { if (options.report) done(error); connection.end(); return; }`.
-pub fn stays_in_failure<'s>(branch: Branch<'s>, answer: &Answer, works: &[u32]) -> bool {
+/// `if (error) { if (options.report) done(error); connection.end(); return; }`. What is worked out from the failure is
+/// no option.
+pub fn stays_in_failure<'s>(file: &File<'_, '_, 's>, branch: Branch<'s>, answer: &Answer, works: &[u32]) -> bool {
     let Some(error) = answer.error.as_deref().filter(|_| branch.kind == Kind::If) else { return false };
     let mentions = |node: Option<Node<'s>>| {
         node.is_some_and(|node| {
@@ -128,7 +155,18 @@ pub fn stays_in_failure<'s>(branch: Branch<'s>, answer: &Answer, works: &[u32]) 
     };
     let test = branch.node.node("test").map(bare);
     let is_option = test.is_some_and(|test| test.is("Identifier") || test.is("MemberExpression"));
-    if !is_option || mentions(test) {
+    let shown = test.map(|test| plain_text(file.text, test)).unwrap_or_default();
+    let is_worked_out = file.function_around(branch.node).is_some_and(|function| {
+        function.subtree().any(|write| {
+            let (target, value) = match write.kind() {
+                "VariableDeclarator" => (write.node("id"), write.node("init")),
+                "AssignmentExpression" => (write.node("left"), write.node("right")),
+                _ => return false,
+            };
+            target.is_some_and(|target| plain_text(file.text, target) == shown) && mentions(value)
+        })
+    });
+    if !is_option || is_worked_out || mentions(test) {
         return false;
     }
     let mut link = branch.node;

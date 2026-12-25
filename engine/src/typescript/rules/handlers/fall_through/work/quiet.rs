@@ -3,6 +3,7 @@ use super::super::File;
 use super::super::answers::response;
 use super::super::conditions::{bare, is_nullish, plain_text};
 use crate::typescript::rules::handlers::walk::named_member;
+use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 
@@ -22,6 +23,9 @@ const CLEAN_UP_NAMES: [&str; 9] = [
     "releaseclient",
     "unlock",
 ];
+/// What holds a connection: closing it is clean-up, while `user.destroy()` removes a record.
+const CONNECTIONS: [&str; 8] = ["client", "agent", "server", "pool", "conn", "connection", "db", "mongoose"];
+const LABELLED: [&str; 2] = ["node", "self"];
 const TIMER_ENDS: [&str; 3] = ["clearTimeout", "clearInterval", "clearImmediate"];
 const DROPPED: [&str; 7] = ["req", "res", "conn", "request", "response", "socket", "stream"];
 const REMOVERS: [&str; 5] = ["unlink", "unlinkSync", "rm", "rmSync", "remove"];
@@ -51,7 +55,30 @@ fn is_logging(callee: Node) -> bool {
 }
 
 fn is_clean_up(name: &str) -> bool {
-    CLEAN_UP_NAMES.contains(&name.to_ascii_lowercase().as_str())
+    let cleans = name.strip_prefix("clean").is_some_and(|rest| {
+        rest.is_empty() || rest.starts_with(|first: char| first == '_' || first.is_ascii_uppercase())
+    });
+    cleans || CLEAN_UP_NAMES.contains(&name.to_ascii_lowercase().as_str())
+}
+
+/// `client.destroy()`, `db.disconnect()`: a call that lets go of a connection.
+fn lets_go(method: &str, objects: &[String], call: Node) -> bool {
+    let is_connection =
+        || objects.first().is_some_and(|name| CONNECTIONS.iter().any(|connection| name.ends_with(connection)));
+    match method {
+        "destroy" => drops_connection(objects) || (call.nodes("arguments").is_empty() && is_connection()),
+        "disconnect" => drops_connection(objects) || is_connection(),
+        _ => false,
+    }
+}
+
+/// The label under a Node-RED node: `node.status({ fill: 'red' })`.
+fn shows_status(callee: Node, call: Node) -> bool {
+    let is_node = callee.node("object").map(bare).is_some_and(|object| {
+        object.is("ThisExpression") || LABELLED.iter().any(|name| is_identifier(Some(object), name))
+    });
+    let is_label = call.nodes("arguments").first().is_some_and(|first| first.is("ObjectExpression"));
+    is_node && is_label
 }
 
 fn drops_connection(objects: &[String]) -> bool {
@@ -106,7 +133,8 @@ pub fn is_quiet<'s>(file: &File<'_, '_, 's>, call: Node<'s>) -> bool {
         || method == "log"
         || CLEAN_UPS.contains(&method.as_str())
         || is_clean_up(&method)
-        || (method == "destroy" && drops_connection(&objects))
+        || lets_go(&method, &objects, call)
+        || (method == "status" && shows_status(callee, call))
         || (REMOVERS.contains(&method.as_str()) && first.is_some_and(|path| is_upload(file, path)))
 }
 

@@ -1,6 +1,7 @@
 //! Answers on a response: `res.json(..)`, also behind `status(..)` and the other calls that give the response back.
 use super::super::conditions::{bare, plain_text};
 use super::super::{File, enclosing_statement};
+use super::continuation::names_error;
 use super::{Weight, call_of};
 use crate::typescript::rules::handlers::walk::{chain_of, named_member};
 use crate::typescript::rules::support::view::Node;
@@ -46,6 +47,15 @@ pub fn sent_by<'s>(file: &File<'_, '_, 's>, call: Node<'s>, wide: bool) -> Optio
 pub fn only_closes<'s>(file: &File<'_, '_, 's>, call: Node<'s>) -> bool {
     method(call).as_deref() == Some("end")
         && call.nodes("arguments").is_empty()
+        && call
+            .node("callee")
+            .and_then(|callee| callee.node("object"))
+            .is_some_and(|object| file.is_response(bare(object)))
+}
+
+/// `res.destroy()` ends the response without an answer.
+pub fn breaks_off<'s>(file: &File<'_, '_, 's>, call: Node<'s>) -> bool {
+    method(call).as_deref() == Some("destroy")
         && call
             .node("callee")
             .and_then(|callee| callee.node("object"))
@@ -110,5 +120,8 @@ pub fn weight<'s>(file: &File<'_, '_, 's>, call: Node<'s>, name: &str) -> Weight
         let before = block.nodes("body").into_iter().take_while(|sibling| *sibling != statement);
         before.filter_map(|sibling| set_status(file, sibling, name)).last()
     };
+    if call.nodes("arguments").first().is_some_and(|sent| names_error(file, bare(*sent))) {
+        return Weight::Refusal;
+    }
     chain_status(call).or_else(earlier).map_or(Weight::Plain, |status| status_weight(file, status))
 }

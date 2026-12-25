@@ -16,6 +16,7 @@ import {
   type File,
 } from '../file-view.mts';
 import type { State } from '../run/state.mts';
+import { isOverNothing } from './empty.mts';
 import { isQuiet, isValue } from './quiet.mts';
 
 const { DefinitionType } = TSESLint.Scope;
@@ -136,7 +137,7 @@ function callWorks(look: Look, call: TSESTree.CallExpression): boolean {
       ? given.some((argument) => throwsOnMissing(look, argument))
       : given.some((argument) => hasWork(look, argument));
   }
-  if (endsStep(look, call)) {
+  if (endsStep(look, call) || isOverNothing(file, call, look.state)) {
     return false;
   }
   if (isQuiet(file, call)) {

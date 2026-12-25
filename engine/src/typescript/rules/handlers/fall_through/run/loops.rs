@@ -1,11 +1,14 @@
 //! The ways through loops, `switch` and labels, and what a condition tells the way that passes it.
 use super::super::File;
+use super::super::answers::Channel;
 use super::super::answers::continuation::is_error_name;
 use super::super::conditions::{bare, is_open_check, plain_text};
+use super::super::empty;
 use super::super::work;
 use super::state::{Stage, State, settled};
 use super::{Flow, Jump, Run};
 use crate::typescript::rules::handlers::walk::named_member;
+use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 
@@ -45,8 +48,14 @@ impl<'s> Run<'_, '_, 's> {
         if after.stage == Stage::Open && says_answered(self.file, test, holds) {
             after.stage = Stage::Answered;
         }
-        let nodes = std::iter::once(test).chain(test.subtree());
-        for error in nodes.filter(|node| node.is("Identifier") && node.name().is_some_and(|name| is_error_name(&name)))
+        let nodes = || std::iter::once(test).chain(test.subtree());
+        if self.answer.channel == Channel::Continuation
+            && nodes().any(|node| self.is_own_callback(node) && conditions.verdict(node, &after) == Some(false))
+        {
+            after.stage = Stage::Answered;
+        }
+        for error in
+            nodes().filter(|node| node.is("Identifier") && node.name().is_some_and(|name| is_error_name(&name)))
         {
             let beside = self.beside(error);
             if beside.is_empty() || conditions.verdict(error, &after) != Some(true) {
@@ -59,6 +68,11 @@ impl<'s> Run<'_, '_, 's> {
             }
         }
         after
+    }
+
+    /// Whether the name is the callback that the branch answers with; a run that got none has nothing to answer.
+    fn is_own_callback(&self, node: Node<'s>) -> bool {
+        is_identifier(Some(node), &self.answer.name) && self.file.parameter_of(node).is_some()
     }
 
     /// The results that stand beside an error: `(err, rows)`, `{ data, error }`, `[error, data]`.
@@ -142,6 +156,8 @@ impl<'s> Run<'_, '_, 's> {
         if let Some(over) = statement.node("right").filter(|_| !statement.is("ForStatement")) {
             states = self.evaluate(statement, over, states);
         }
+        let (idle, mut states): (Vec<State>, Vec<State>) =
+            states.into_iter().partition(|state| empty::has_no_rounds(self.file, statement, state));
         let written = self.file.written(statement);
         states.iter_mut().for_each(|state| state.forget(&written));
         let tested = statement.node("test").filter(|_| !statement.is("DoWhileStatement"));
@@ -152,6 +168,7 @@ impl<'s> Run<'_, '_, 's> {
         let mut flow = Flow::default();
         let mut ended = self.arm(statement.node("body"), entered, &mut flow);
         ended.extend(skipped);
+        ended.extend(idle);
         flow.next = self.after_loop(statement, &mut flow, ended);
         flow
     }

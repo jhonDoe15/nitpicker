@@ -1,19 +1,17 @@
-import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isLoop } from '../../../decided/statement-flow.mts';
 import { ancestorsOf, isIdentifierNamed, nameOf } from '../../../typed/node-views.mts';
 import { enclosingFunction, type FunctionNode } from '../../../typed/syntax-views.mts';
 import {
-  definitionOf,
   enclosingStatement,
-  isNullish,
   namedMember,
   parameterOf,
   subtree,
   type File,
 } from '../file-view.mts';
+import { isError, isPlain } from './errors.mts';
 import type { Weight } from './response.mts';
 
-const { DefinitionType } = TSESLint.Scope;
 const STEPS = new Set(['next', 'done']);
 const CALLBACKS = new Set(['callback', 'cb']);
 const KEEPERS = new Set([
@@ -62,32 +60,6 @@ export function continuationOwner(file: File, node: TSESTree.Identifier): Functi
   return isGivingBack ? undefined : place.fn;
 }
 
-export function isErrorName(name: string | undefined): boolean {
-  return name !== undefined && /^_*e$|(?:err|error|exception)$/iu.test(name);
-}
-
-function isError(file: File, value: TSESTree.Node): boolean {
-  if (value.type === AST_NODE_TYPES.NewExpression) {
-    return true;
-  }
-  if (value.type === AST_NODE_TYPES.Identifier) {
-    const isCaught = definitionOf(file, value)?.type === DefinitionType.CatchClause;
-    return isCaught || isErrorName(value.name);
-  }
-  if (value.type === AST_NODE_TYPES.CallExpression) {
-    return isErrorName(namedMember(value.callee) ?? nameOf(value.callee));
-  }
-  return isErrorName(namedMember(value));
-}
-
-function isPlain(value: TSESTree.Node): boolean {
-  return (
-    value.type === AST_NODE_TYPES.Literal ||
-    value.type === AST_NODE_TYPES.TemplateLiteral ||
-    isNullish(value)
-  );
-}
-
 function isKept(fn: FunctionNode, name: string): boolean {
   return subtree(fn).some((call) => {
     if (call.type !== AST_NODE_TYPES.CallExpression) {
@@ -107,7 +79,7 @@ function isKept(fn: FunctionNode, name: string): boolean {
 function goesOnLater(call: TSESTree.CallExpression, name: string, fn: FunctionNode): boolean {
   const isWaitedFor =
     call.arguments.length === 0 && call.parent.type === AST_NODE_TYPES.AwaitExpression;
-  return isWaitedFor || enclosingFunction(call) !== fn || isKept(fn, name);
+  return isWaitedFor || enclosingFunction(call) !== fn || (name !== 'next' && isKept(fn, name));
 }
 
 function leaves(statement: TSESTree.Node): boolean {

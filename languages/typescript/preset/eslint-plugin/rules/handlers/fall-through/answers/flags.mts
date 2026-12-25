@@ -3,6 +3,7 @@ import { chainOf, nameOf } from '../../../typed/node-views.mts';
 import {
   bare,
   definitionOf,
+  isNullish,
   isResponse,
   namedMember,
   RESPONSES,
@@ -45,6 +46,24 @@ export function saysAnswered(file: File, condition: TSESTree.Node, holds: boolea
   return holds === isPlain && tests.slice(-1).some((test) => isOpenCheck(file, test));
 }
 
+export type Needed = { readonly flag: TSESTree.Node; readonly value: boolean };
+
+export function neededParts(test: TSESTree.Node): Needed[] {
+  const needed: Needed[] = [];
+  const pending: Needed[] = [{ flag: test, value: true }];
+  for (const { flag: part, value } of pending) {
+    const flag = bare(part);
+    if (flag.type === AST_NODE_TYPES.UnaryExpression && flag.operator === '!') {
+      pending.push({ flag: flag.argument, value: !value });
+    } else if (value && flag.type === AST_NODE_TYPES.LogicalExpression && flag.operator === '&&') {
+      pending.push({ flag: flag.left, value }, { flag: flag.right, value });
+    } else {
+      needed.push({ flag, value });
+    }
+  }
+  return needed;
+}
+
 function givenBy(statement: TSESTree.Node): TSESTree.Node | undefined {
   if (statement.type === AST_NODE_TYPES.ReturnStatement) {
     return statement.argument ?? undefined;
@@ -58,14 +77,30 @@ function namesAnswering(file: File, block: TSESTree.BlockStatement): string[] {
     .flatMap((given) => answerOf(file, given)?.name ?? []);
 }
 
-function answersBeside(file: File, { parent }: TSESTree.Node): string[] {
-  if (
-    parent?.type !== AST_NODE_TYPES.AssignmentExpression ||
-    !SWITCHED.has(shownText(file, parent.right))
-  ) {
+function isAskedBy(file: File, block: TSESTree.Node | undefined, flag: TSESTree.Node): boolean {
+  const holder = block?.parent;
+  const variable = definitionOf(file, flag)?.node;
+  return (
+    holder?.type === AST_NODE_TYPES.IfStatement &&
+    holder.consequent === block &&
+    neededParts(holder.test).some(
+      (part) => part.value && definitionOf(file, part.flag)?.node === variable,
+    )
+  );
+}
+
+function answersBeside(file: File, flag: TSESTree.Node): string[] {
+  const { parent } = flag;
+  if (parent?.type !== AST_NODE_TYPES.AssignmentExpression) {
     return [];
   }
   const block = parent.parent.parent;
+  const isSwitch =
+    SWITCHED.has(shownText(file, parent.right)) ||
+    (isNullish(parent.right) && isAskedBy(file, block, flag));
+  if (!isSwitch) {
+    return [];
+  }
   return block?.type === AST_NODE_TYPES.BlockStatement ? namesAnswering(file, block) : [];
 }
 

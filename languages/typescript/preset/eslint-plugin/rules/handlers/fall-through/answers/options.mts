@@ -13,39 +13,14 @@ import {
   subtree,
   type File,
 } from '../file-view.mts';
+import { AT_ONCE } from '../work/empty.mts';
 import type { Answer } from './answers.mts';
+import { neededParts, type Needed } from './flags.mts';
 
 const { DefinitionType } = TSESLint.Scope;
-const AT_ONCE = new Set<string | undefined>([
-  'forEach',
-  'map',
-  'filter',
-  'some',
-  'every',
-  'find',
-  'reduce',
-  'flatMap',
-  'each',
-]);
-
-type Needed = { readonly flag: TSESTree.Node; readonly value: boolean };
-
-function neededParts(test: TSESTree.Node): Needed[] {
-  const needed: Needed[] = [];
-  const pending: Needed[] = [{ flag: test, value: true }];
-  for (const { flag: part, value } of pending) {
-    const flag = bare(part);
-    if (flag.type === AST_NODE_TYPES.UnaryExpression && flag.operator === '!') {
-      pending.push({ flag: flag.argument, value: !value });
-    } else if (value && flag.type === AST_NODE_TYPES.LogicalExpression && flag.operator === '&&') {
-      pending.push({ flag: flag.left, value }, { flag: flag.right, value });
-    } else {
-      needed.push({ flag, value });
-    }
-  }
-  return needed;
-}
-
+type Read = { readonly statement: TSESTree.Node; readonly flag: TSESTree.Node };
+type Given = { readonly shown: string; readonly error: string };
+type Outcome = { readonly answer: Answer; readonly works: ReadonlySet<TSESTree.Node> };
 function runsLater(write: TSESTree.Node, flag: TSESTree.Node): boolean {
   const writer = enclosingFunction(write);
   return (
@@ -81,15 +56,34 @@ function isUnswitched(file: File, { flag, value }: Needed): boolean {
   );
 }
 
-function isTooLateCheck(file: File, { kind, node, arm }: Branch, { name }: Answer): boolean {
+function isReadAfter(file: File, fn: TSESTree.Node, { statement, flag }: Read): boolean {
+  const shown = shownText(file, flag);
+  return subtree(fn).some(
+    (node) =>
+      node.range[0] >= statement.range[1] &&
+      node.type === flag.type &&
+      shownText(file, node) === shown,
+  );
+}
+
+function isTooLateCheck(
+  file: File,
+  { kind, node, arm }: Branch,
+  { name, weight }: Answer,
+): boolean {
   if (kind !== 'if' || node.type !== AST_NODE_TYPES.IfStatement || node.consequent !== arm) {
     return false;
   }
-  const isOwn = enclosingFunction(node)?.params.some((param) => isIdentifierNamed(param, name));
+  const fn = enclosingFunction(node);
+  const own = fn?.params.some((param) => isIdentifierNamed(param, name)) === true ? fn : undefined;
   return neededParts(node.test).some((needed) => {
     const isOfObject = objectOf(needed.flag)?.type === AST_NODE_TYPES.ThisExpression;
-    const isKnown = isOfObject ? isOwn !== true : isUnswitched(file, needed);
-    return isKnown && isSwitchedElsewhere(file, needed);
+    const isKnown = isOfObject ? own === undefined : isUnswitched(file, needed);
+    const isForBoth =
+      own === undefined ||
+      weight !== 'refusal' ||
+      isReadAfter(file, own, { statement: node, flag: needed.flag });
+    return isKnown && isForBoth && isSwitchedElsewhere(file, needed);
   });
 }
 
@@ -119,15 +113,34 @@ function isOption(test: TSESTree.Node, error: string): boolean {
   );
 }
 
+function isGivenBy(file: File, write: TSESTree.Node, given: Given): boolean {
+  if (write.type === AST_NODE_TYPES.VariableDeclarator) {
+    return (
+      shownText(file, write.id) === given.shown && mentions(write.init ?? undefined, given.error)
+    );
+  }
+  return (
+    write.type === AST_NODE_TYPES.AssignmentExpression &&
+    shownText(file, write.left) === given.shown &&
+    mentions(write.right, given.error)
+  );
+}
+
+function isWorkedOut(file: File, test: TSESTree.Node, error: string): boolean {
+  const given = { shown: shownText(file, bare(test)), error };
+  return subtree(enclosingFunction(test) ?? test).some((write) => isGivenBy(file, write, given));
+}
+
 function staysInFailure(
+  file: File,
   { node }: Branch,
-  { error }: Answer,
-  works: ReadonlySet<TSESTree.Node>,
+  { answer: { error }, works }: Outcome,
 ): boolean {
   if (
     error === undefined ||
     node.type !== AST_NODE_TYPES.IfStatement ||
-    !isOption(node.test, error)
+    !isOption(node.test, error) ||
+    isWorkedOut(file, node.test, error)
   ) {
     return false;
   }
@@ -140,7 +153,7 @@ export function isOptional(
   { branch, answer }: { readonly branch: Branch; readonly answer: Answer },
   works: ReadonlySet<TSESTree.Node>,
 ): boolean {
-  return isTooLateCheck(file, branch, answer) || staysInFailure(branch, answer, works);
+  return isTooLateCheck(file, branch, answer) || staysInFailure(file, branch, { answer, works });
 }
 
 export function isPosition(file: File, { node }: Branch, expression: TSESTree.Node): boolean {

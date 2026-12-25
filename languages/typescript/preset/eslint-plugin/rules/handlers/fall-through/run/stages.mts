@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { syntaxChildren } from '../../../decided/syntax.mts';
 import { isCall, isFunction, type CallLike } from '../../../typed/syntax-views.mts';
 import { handsOn, isAnyAnswer } from '../answers/answers.mts';
+import { breaksOff } from '../answers/response.mts';
 import { namedMember, type File, type Stage } from '../file-view.mts';
 
 type Stages = readonly Stage[];
@@ -19,7 +20,7 @@ function argumentsWithoutFailure(call: CallLike): readonly TSESTree.Node[] {
 }
 
 function throughCall(file: File, call: CallLike, below: Stages): Stages {
-  if (isAnyAnswer(file, call)) {
+  if (isAnyAnswer(file, call) || breaksOff(file, call)) {
     return ['answered'];
   }
   const hands = argumentsWithoutFailure(call).some((argument) => handsOn(file, argument));
