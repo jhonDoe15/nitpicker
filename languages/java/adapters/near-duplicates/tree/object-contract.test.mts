@@ -148,6 +148,7 @@ describe('equals methods of unrelated classes', () => {
       { fields: ['this.process'], read: ['process'] },
     ],
     ['the components of a record', { ...build, isRecord: true }, { ...wrapper, isRecord: true }],
+    ['a class and a record', build, { ...wrapper, isRecord: true }],
     ['a cast to a generic type', { ...build, body: GENERIC }, { ...wrapper, body: GENERIC }],
     ['an inferred local', { ...build, body: VARIABLE }, { ...wrapper, body: VARIABLE }],
     [
@@ -173,6 +174,11 @@ describe('equals methods of unrelated classes', () => {
     [
       'compare a record component with another one of the argument',
       { fields: ['assignment', 'agent'], isRecord: true },
+      { fields: ['process', 'agent'], read: ['agent', 'agent'], isRecord: true },
+    ],
+    [
+      'compare a record component with another one, and the other is a class',
+      { fields: ['assignment', 'agent'] },
       { fields: ['process', 'agent'], read: ['agent', 'agent'], isRecord: true },
     ],
     [

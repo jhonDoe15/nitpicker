@@ -39,6 +39,10 @@ function plainName({ kind, binding, value }: TreeNode): string | undefined {
     : undefined;
 }
 
+function ownName(node: TreeNode, contract: Contract): string | undefined {
+  return ownMember(node, contract) ?? plainName(node);
+}
+
 function isOwnType(node: TreeNode, { owner }: Contract): boolean {
   return node.kind === 'type' && simpleName(node.value ?? node.text ?? '') === owner;
 }
@@ -67,7 +71,7 @@ function pairOf(left: string | undefined, right: string | undefined): string | u
 function isSameFieldOfArgument({ a, b }: NearHole, sides: Sides): boolean {
   const { left, right, ownPairs, argumentPairs } = sides;
   const read = pairOf(argumentMember(a, left), argumentMember(b, right));
-  const named = pairOf(plainName(a), plainName(b));
+  const named = pairOf(ownName(a, left), ownName(b, right));
   return (
     (read !== undefined && ownPairs.has(read)) || (named !== undefined && argumentPairs.has(named))
   );
@@ -108,7 +112,7 @@ function sidesOf(holes: readonly NearHole[], left: Contract, right: Contract): S
       holes.map(({ b }) => b),
       right,
     ),
-    ownPairs: new Set([...pairsOf(ownMember), ...pairsOf(plainName)]),
+    ownPairs: pairsOf(ownName),
     argumentPairs: pairsOf(argumentMember),
   };
 }
