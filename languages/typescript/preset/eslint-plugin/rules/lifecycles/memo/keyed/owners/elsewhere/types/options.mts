@@ -16,7 +16,7 @@ export function nameInside(
   value: Node,
   { name }: TypeScript.ParameterDeclaration,
 ): TypeScript.BindingName {
-  if (!isOption(value) || !ts.isObjectBindingPattern(name)) {
+  if (!(isOption(value) && ts.isObjectBindingPattern(name))) {
     return name;
   }
   const key = value.name?.getText();

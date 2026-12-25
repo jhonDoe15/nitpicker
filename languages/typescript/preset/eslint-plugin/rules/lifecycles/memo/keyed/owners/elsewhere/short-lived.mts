@@ -1,4 +1,5 @@
 import type TypeScript from 'typescript';
+import { holdsForAll } from '../../../../../analysis/ancestry/holds-for-all.mts';
 import { placesOf } from './creation-sites.mts';
 import { holdersOf } from './value-paths.mts';
 
@@ -18,15 +19,5 @@ function makersOf(
 }
 
 export function isMadePerOperation(program: TypeScript.Program, owner: TypeScript.Node): boolean {
-  const makers = new Set([owner]);
-  for (const maker of makers) {
-    const next = makersOf(program, maker);
-    if (next === undefined) {
-      return false;
-    }
-    for (const each of next) {
-      makers.add(each);
-    }
-  }
-  return true;
+  return holdsForAll(owner, (maker) => makersOf(program, maker));
 }

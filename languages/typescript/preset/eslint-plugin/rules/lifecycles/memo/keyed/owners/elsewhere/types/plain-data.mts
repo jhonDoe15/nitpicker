@@ -30,28 +30,32 @@ function isBuiltIn(type: Type): boolean {
   return declarations.some((each) => each.getSourceFile().isDeclarationFile);
 }
 
-function innerTypes(checker: Checker, type: Type): readonly Type[] | undefined {
-  if (type.isUnionOrIntersection()) {
-    return type.types;
-  }
-  const name = type.getSymbol()?.name ?? '';
-  const isObject = (type.flags & ts.TypeFlags.Object) !== 0;
-  if (isObject && isBuiltIn(type) && CONTAINERS.has(name)) {
-    return checker.getTypeArguments(type as TypeScript.TypeReference);
-  }
-  if (isObject && isBuiltIn(type) && VALUES.has(name)) {
-    return [];
-  }
-  if (checker.isTupleType(type)) {
-    return checker.getTypeArguments(type as TypeScript.TypeReference);
-  }
+function isReference(type: Type): type is TypeScript.TypeReference {
+  return 'target' in type;
+}
+
+function memberTypes(checker: Checker, type: Type): readonly Type[] | undefined {
   const signatures = [...type.getCallSignatures(), ...type.getConstructSignatures()];
-  return !isObject || signatures.length > 0
+  return signatures.length > 0
     ? undefined
     : [
         ...checker.getPropertiesOfType(type).map((each) => checker.getTypeOfSymbol(each)),
         ...checker.getIndexInfosOfType(type).map((each) => each.type),
       ];
+}
+
+function innerTypes(checker: Checker, type: Type): readonly Type[] | undefined {
+  if (type.isUnionOrIntersection()) {
+    return type.types;
+  }
+  if ((type.flags & ts.TypeFlags.Object) === 0) {
+    return undefined;
+  }
+  const builtIn = isBuiltIn(type) ? type.symbol.name : '';
+  if (isReference(type) && (CONTAINERS.has(builtIn) || checker.isTupleType(type))) {
+    return checker.getTypeArguments(type);
+  }
+  return VALUES.has(builtIn) ? [] : memberTypes(checker, type);
 }
 
 type Contents = { readonly types: ReadonlySet<Type>; readonly isPlain: boolean };

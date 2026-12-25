@@ -102,7 +102,7 @@ function isHandedOn(name: TypeScript.Node, maker: TypeScript.Node): boolean {
 }
 
 function subclassBy({ parent }: TypeScript.Node): TypeScript.Node | undefined {
-  if (!ts.isExpressionWithTypeArguments(parent) || !ts.isHeritageClause(parent.parent)) {
+  if (!(ts.isExpressionWithTypeArguments(parent) && ts.isHeritageClause(parent.parent))) {
     return undefined;
   }
   const { token, parent: heir } = parent.parent;

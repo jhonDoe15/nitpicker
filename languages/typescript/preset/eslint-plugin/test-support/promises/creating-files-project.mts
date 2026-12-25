@@ -38,7 +38,7 @@ function creatingFile({ creates, owner = CLASS }: Case, index: number): string {
   const file = `./case-${String(index + 1)}`;
   const isImported = creates.includes('OWNER');
   const name = owner.includes('createLoader') ? 'createLoader' : 'Users';
-  return `${isImported ? '' : `import { ${name} } from '${file}';\n`}${creates.replaceAll('OWNER', file)}`;
+  return `${isImported ? '' : `import { ${name} } from ${JSON.stringify(file)};\n`}${creates.replaceAll('OWNER', file)}`;
 }
 
 function creatingFiles(each: Case, index: number): [string, string][] {
