@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { HOSTS_OFF_VARIABLE, HOSTS_VARIABLE, hostEnvironment } from './host-environment.config.mts';
 import {
+  GRADLE_HOSTED_TOOLS,
   HOSTED_TOOLS,
   HOST_CONFIG_FILE,
   PLAIN_TOOL,
@@ -60,6 +61,15 @@ describe('hostedTool', () => {
     ['edu.umd.cs.findbugs.FindBugs2'],
   ])('does not host %s', (mainClass) => {
     expect(hostedTool(mainClass)).toBeUndefined();
+  });
+
+  it('runs ktlint, which only a Gradle build hosts, in the JVMs of detekt', () => {
+    const ktlint = hostedTool('com.pinterest.ktlint.Main', GRADLE_HOSTED_TOOLS);
+    const detekt = hostedTool('io.gitlab.arturbosch.detekt.cli.Main', GRADLE_HOSTED_TOOLS);
+
+    expect(ktlint).toEqual(detekt);
+    expect(ktlint?.jvmSharedAs).toBeDefined();
+    expect(hostedTool('com.pinterest.ktlint.Main')).toBeUndefined();
   });
 
   it('takes the tools a caller allows', () => {

@@ -104,6 +104,10 @@ describe.skipIf(!enabled)('a shared tool JVM', () => {
     expect(host().run(['pool'])?.stdout).toBe('true\n');
   });
 
+  it('lets a loader that the tool opens without a parent find the classes of the tool', () => {
+    expect(host().run(['own-loader'])?.stdout).toBe('true\n');
+  });
+
   it('gives the tool the working directory and starts a separate host for other JVM flags', () => {
     const flagged = host().run(['properties'], undefined, ['-Dprobe.flag=on']);
     const plain = host().run(['properties']);

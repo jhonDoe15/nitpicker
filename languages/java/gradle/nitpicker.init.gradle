@@ -660,7 +660,7 @@ allprojects {
     }
     plugins.withId('java') {
         project.ext.nitpickerPinned = pinned
-        // ASM for the shared tool JVM (tasks/tool-host.gradle), whose ExitRewriter rewrites System.exit.
+        // ASM for the shared tool JVM (tasks/tool-host.gradle), whose ToolRewriter rewrites System.exit.
         configurations { nitpickerToolHost { canBeConsumed = false } }
         dependencies { nitpickerToolHost "org.ow2.asm:asm:${pinned.asm}" }
         configurations.nitpickerToolHost.incoming.beforeResolve {

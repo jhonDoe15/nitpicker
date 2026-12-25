@@ -119,7 +119,7 @@
         "gradle/host/ToolHost.java",
         "gradle/host/job/JdkTools.java",
         "gradle/host/job/MainThread.java",
-        "gradle/host/load/ExitRewriter.java",
+        "gradle/host/load/ToolRewriter.java",
         "gradle/host/load/HostLoader.java",
         "gradle/host/load/OpenJars.java"
       ],
@@ -142,7 +142,7 @@
     },
     {
       "rule": "pmd/AvoidCatchingGenericException",
-      "paths": ["gradle/host/ToolHost.java", "gradle/host/load/ExitRewriter.java"],
+      "paths": ["gradle/host/ToolHost.java", "gradle/host/load/ToolRewriter.java"],
       "reason": "A tool may fail in any way and a class file may be malformed in any way. The client still needs an answer, and an unreadable class goes to the JVM as it is."
     },
     {

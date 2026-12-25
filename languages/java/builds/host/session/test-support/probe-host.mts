@@ -45,6 +45,11 @@ public final class Probe {
       case "pool" -> java.util.concurrent.CompletableFuture.runAsync(() -> System.out.println(
           Thread.currentThread().getContextClassLoader() == Probe.class.getClassLoader()
               && Thread.currentThread().getContextClassLoader().getResource("probe/Probe.class") != null)).join();
+      case "own-loader" -> {
+        try (var own = new java.net.URLClassLoader(new java.net.URL[0])) {
+          System.out.println(own.loadClass("probe.Probe") == Probe.class);
+        }
+      }
       case "fill" -> held = new byte[Integer.parseInt(args[1])][1 << 20];
       case "collections" -> {
         held = null;

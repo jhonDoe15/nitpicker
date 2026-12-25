@@ -261,7 +261,7 @@ export function hostedRun(
   return dispatchToHost({
     java: run.java,
     jvmArgs: run.jvmArgs ?? [],
-    identity: [classpath, tool.loader === 'fresh', ...place.identity],
+    identity: [tool.jvmSharedAs ?? classpath, tool.loader === 'fresh', ...place.identity],
     cwd: run.cwd,
     request: [
       'run',

@@ -1,4 +1,12 @@
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  appendFileSync,
+  mkdirSync,
+  writeFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -46,6 +54,7 @@ const KOTLIN_TOOLS = [
   'io.gitlab.arturbosch.detekt.cli.Main',
   'nitpicker.kotlinpsi.KotlinPsi',
   'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler',
+  'com.pinterest.ktlint.Main',
 ];
 const KOTLIN_MODULES = 2;
 const base = mkdtempSync(path.join(tmpdir(), 'nitpicker-gradle-hosts-'));
@@ -64,6 +73,11 @@ function kotlinProject(): string {
     path.join(root, 'lib', 'build.gradle.kts'),
     '\nkotlin {\n    jvmToolchain(11)\n}\n',
   );
+  const sources = path.join(root, 'lib', 'src', 'main', 'kotlin', 'demo [x]');
+  mkdirSync(sources, { recursive: true });
+  for (const [index, name] of ['zz', 'aa', '.hidden', 'b c'].entries()) {
+    writeFileSync(path.join(sources, `${name}.kt`), `package demo\n\nfun  bad${index}( ) {  }\n`);
+  }
   return root;
 }
 

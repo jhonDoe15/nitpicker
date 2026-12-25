@@ -4,7 +4,7 @@ import { text } from 'node:stream/consumers';
 import { fieldOf, optionalText, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { hostedRun } from '../client/host-client.mts';
 import { hostedToolRun } from '../client/host-tools.mts';
-import { hostsDirectory } from '../config/host-config.mts';
+import { GRADLE_HOSTED_TOOLS, hostsDirectory } from '../config/host-config.mts';
 import { prepareGradleHosts, readPendingHosts } from './gradle-hosts.mts';
 
 type Reply =
@@ -41,6 +41,7 @@ function runJob(job: unknown, directory: string): Reply {
         cwd: textOf(fieldOf(job, 'cwd')),
       },
       timeoutOf(directory),
+      GRADLE_HOSTED_TOOLS,
     ),
   );
 }

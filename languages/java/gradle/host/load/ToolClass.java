@@ -49,7 +49,7 @@ record ToolClass(ByteBuffer code, Manifest manifest, CodeSource origin) {
   private static ToolClass read(InputStream in, Manifest manifest, URL location)
       throws IOException {
     return new ToolClass(
-        ByteBuffer.wrap(ExitRewriter.rewrite(in.readAllBytes())),
+        ByteBuffer.wrap(ToolRewriter.rewrite(in.readAllBytes())),
         manifest,
         new CodeSource(location, (Certificate[]) null));
   }

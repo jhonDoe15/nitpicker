@@ -220,24 +220,30 @@ gradle.ext.nitpickerToolHost = [
     // Lets a JavaExec task try a warm JVM first. finish(status, stdout, stderr) writes what the
     // task's own actions write after a forked run. Call it before the task adds its own doFirst
     // actions, so that they have set the arguments when this one reads them.
-    exec       : { task, Closure finish, List<Integer> accepted ->
+    exec       : { task, Closure finish, List<Integer> accepted, Closure hostedArguments = null ->
         task.doFirst {
             def own = task.javaLauncher.orNull
             def current = new File(System.getProperty('java.home'), 'bin/java').absolutePath
             def launcher = own != null && own.metadata.languageVersion.asInt() < 17 && JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)
                 ? current
                 : own?.executablePath?.asFile?.absolutePath
-            def reply = launcher == null ? null : hosted('run', task.project, [
+            def arguments = hostedArguments == null ? task.args : hostedArguments(task)
+            def reply = launcher == null || arguments == null ? null : hosted('run', task.project, [
                 java     : launcher,
                 jvmArgs  : ((task.jvmArgs ?: []) + task.allJvmArgs).collect { it.toString() }.unique(),
                 classpath: task.classpath.files*.absolutePath,
                 mainClass: task.mainClass.get(),
-                args     : task.args.collect { it.toString() },
+                args     : arguments.collect { it.toString() },
                 cwd      : task.workingDir.absolutePath,
             ])
             if (reply != null && (reply.status as int) in accepted) {
-                finish(reply.status as int, reply.stdout.toString(), reply.stderr.toString())
-                throw new StopExecutionException()
+                if (finish(reply.status as int, reply.stdout.toString(), reply.stderr.toString()) != false) {
+                    throw new StopExecutionException()
+                }
+                def trace = System.getenv('NITPICKER_TOOL_HOSTS_TRACE')
+                if (trace) {
+                    new File(trace).append("refused ${task.mainClass.get()}\n")
+                }
             }
         }
     },

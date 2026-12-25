@@ -64,6 +64,66 @@ tasks.register('nitpickerKotlinStyleWorkspace') {
     }
 }
 
+def ktlintFilesInWalkOrder = { File workspace ->
+    def roots = kotlinLintedDirs().collect { relative(it) + '/' }
+    def root = workspace.toPath()
+    def found = []
+    java.nio.file.Files.walkFileTree(root, new java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+        java.nio.file.FileVisitResult preVisitDirectory(java.nio.file.Path dir, java.nio.file.attribute.BasicFileAttributes unused) {
+            dir != root && dir.fileName.toString().startsWith('.')
+                ? java.nio.file.FileVisitResult.SKIP_SUBTREE
+                : java.nio.file.FileVisitResult.CONTINUE
+        }
+
+        java.nio.file.FileVisitResult visitFile(java.nio.file.Path file, java.nio.file.attribute.BasicFileAttributes unused) {
+            def path = root.relativize(file).toString()
+            if (path.endsWith('.kt') && roots.any { path.startsWith(it) }) {
+                found << file.toFile()
+            }
+            java.nio.file.FileVisitResult.CONTINUE
+        }
+    })
+    found
+}
+def sharedKtlintArguments = { File workspace, File aside, List<String> arguments ->
+    def files = ktlintFilesInWalkOrder(workspace).collect { it.absolutePath }
+    if (files.isEmpty() || files.any { it.contains('*') || it.contains('?') }) {
+        return null
+    }
+    arguments.findAll { it.startsWith('--') && it != '--relative' && !it.startsWith('--reporter=') } +
+        ["--reporter=sarif,output=${aside.absolutePath}".toString()] + files
+}
+def completeKtlintReport = { int status, String text ->
+    try {
+        def results = new groovy.json.JsonSlurper().parseText(text).runs.first().results
+        status == 0 || !results.isEmpty()
+    } catch (Exception unreadable) {
+        false
+    }
+}
+def moveSharedKtlintReport = { File workspace, File aside, File report, int status, String output ->
+    if (output.contains('No files matched') || !aside.exists()) {
+        return false
+    }
+    def root = workspace.toPath().toAbsolutePath().normalize()
+    def home = java.nio.file.Paths.get(System.getProperty('user.home'))
+    def outside = false
+    def written = aside.getText('UTF-8')
+    if (!completeKtlintReport(status, written)) {
+        return false
+    }
+    def text = written.replaceAll(/"uri": "(?!file:)((?:\\.|[^"\\])*)"/) { match, uri ->
+        def file = home.resolve(uri).normalize()
+        outside = outside || !file.startsWith(root)
+        file.startsWith(root) ? "\"uri\": \"${root.relativize(file)}\"" : match
+    }
+    if (!outside) {
+        report.setText(text, 'UTF-8')
+    }
+    aside.delete()
+    !outside
+}
+
 tasks.register('nitpickerKtlint', JavaExec) {
     group = 'nitpicker'
     classpath = configurations.nitpickerKtlint
@@ -73,6 +133,14 @@ tasks.register('nitpickerKtlint', JavaExec) {
     def report = reportDir.map { it.file('ktlint.sarif') }
     dependsOn 'nitpickerKotlinStyleWorkspace'
     onlyIf { kotlinFormatter() == 'ktlint' && !kotlinLintedFiles().isEmpty() }
+    def aside = new File(temporaryDir, 'ktlint-shared.sarif')
+    def ktlintTask = it
+    gradle.ext.nitpickerToolHost.exec(it, { int status, String output, String errors ->
+        moveSharedKtlintReport(ktlintTask.workingDir, aside, report.get().asFile, status, output + errors)
+    }, [0, 1], { task ->
+        aside.delete()
+        sharedKtlintArguments(task.workingDir, aside, task.args.collect { it.toString() })
+    })
     doFirst {
         reportDir.get().asFile.mkdirs()
         standardOutput = log
