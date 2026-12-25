@@ -76,15 +76,3 @@ export const i18nRules = {
 export const i18nRuleNames = Object.keys(i18nRules);
 
 export const i18nRuleIds = i18nRuleNames.map((name) => `formatjs/${name}`);
-
-export const i18nOffRules = [
-  'blocklist-elements',
-  'enforce-id',
-  'enforce-message-types',
-  'enforce-plural-rules',
-  'no-camel-case',
-  'no-emoji',
-  'no-id',
-  'no-literal-string-in-object',
-  'prefer-formatted-message',
-];

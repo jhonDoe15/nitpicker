@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../../../shared/test-support/scratch-trees.mts';
-import { testOptions } from '../../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../../test-runners/test-support/test-options.mts';
 import { COVERAGE_REPORT_PATH } from '../../reporting/source-files/coverage-report.mts';
 import { runCoverage, runCrap } from '../tests.mts';
 

@@ -5,7 +5,7 @@ import {
   RUN_HOSTS_VARIABLE,
   runOnRunHost,
 } from '../../../../../../../shared/processes/run-hosts/run-host-client.mts';
-import { testOptions } from '../../../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../../../test-runners/test-support/test-options.mts';
 import { runNodeTool } from '../../../typed/tooling.mts';
 import { type KnipOutcome, knipReports } from '../../knip-run.mts';
 

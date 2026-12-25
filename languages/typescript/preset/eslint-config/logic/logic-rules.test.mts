@@ -9,8 +9,9 @@ import {
   createProject,
   lintProject,
 } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
-import { logicRuleHints, logicRuleIds } from './logic-rule-hints.mts';
+import { logicRuleHints } from './logic-rule-hints.mts';
 
+const logicRuleIds = Object.keys(logicRuleHints);
 const checkoutModuleUrl: (url: URL) => URL = untypedCheckoutModuleUrl;
 
 type Findings = ReturnType<typeof normalizeEslintResults>;

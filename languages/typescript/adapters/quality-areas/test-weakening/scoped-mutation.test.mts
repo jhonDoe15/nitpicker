@@ -7,7 +7,7 @@ import {
 } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { TESTS_FAILED_SKIPPED_RULE } from '../../../../../shared/rules/finding-parts.mts';
 import { defaultResolvedLayout as layout } from '../../../preset/layout.mts';
-import { testOptions } from '../../test-runners/typed/test-options.mts';
+import { testOptions } from '../../test-runners/test-support/test-options.mts';
 import type { QualityAreaOptions } from '../typed/area-types.mts';
 import type { Mutant, MutationOutcome } from '../typed/mutation.mts';
 import { runScopedMutation } from './scoped-mutation.mts';

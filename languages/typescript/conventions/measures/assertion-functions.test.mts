@@ -4,7 +4,7 @@ import {
   validateConventions,
 } from '../../../../shared/conventions/settings.mts';
 import { conventionChoices } from '../../../../shared/conventions/detect.mts';
-import { detectedFor } from '../typed/convention-views.mts';
+import { detectedFor } from './test-support/convention-lookup.mts';
 import { ASSERTION_HELPERS_CONVENTION, assertionFunctionNames } from './assertion-functions.mts';
 
 function evidence(text: string): unknown {

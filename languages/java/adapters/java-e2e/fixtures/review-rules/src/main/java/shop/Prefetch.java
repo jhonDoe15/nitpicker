@@ -21,6 +21,8 @@ import java.util.stream.IntStream;
 
 public final class Prefetch {
   private static final List<String> MIRRORS = List.of("https://a.example", "https://b.example");
+  private static final int MAX_PAGES = 20;
+  private static final int HIGH_PAGES = 5000;
   private final HttpClient client;
   private final ExecutorService workers = Executors.newFixedThreadPool(8);
   private final ExecutorService everyone = Executors.newCachedThreadPool(); // violation: UnboundedThreadPool
@@ -147,6 +149,31 @@ public final class Prefetch {
 
   public void literalArray() {
     for (String url : new String[] {"https://a.example", "https://b.example"}) {
+      CompletableFuture.supplyAsync(() -> body(url));
+    }
+  }
+
+  public List<CompletableFuture<String>> capped(List<String> urls) {
+    if (urls.size() > MAX_PAGES) {
+      throw new IllegalArgumentException("Too many pages");
+    }
+    return urls.stream().map(url -> CompletableFuture.supplyAsync(() -> body(url))).toList();
+  }
+
+  public void cappedArray(String... urls) {
+    if (urls.length > MAX_PAGES) {
+      return;
+    }
+    for (String url : urls) {
+      CompletableFuture.supplyAsync(() -> body(url));
+    }
+  }
+
+  public void cappedHigh(List<String> urls) {
+    if (urls.size() > HIGH_PAGES) {
+      return;
+    }
+    for (String url : urls) { // violation: UnboundedFanOut
       CompletableFuture.supplyAsync(() -> body(url));
     }
   }

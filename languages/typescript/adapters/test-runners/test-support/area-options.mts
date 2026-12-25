@@ -1,6 +1,6 @@
-import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
-import { parseArguments } from '../quality-areas/arguments.mts';
-import type { QualityAreaOptions } from '../quality-areas/typed/area-types.mts';
+import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
+import { parseArguments } from '../../quality-areas/arguments.mts';
+import type { QualityAreaOptions } from '../../quality-areas/typed/area-types.mts';
 
 export type PickLanguage = {
   readonly extension: string;
@@ -8,7 +8,7 @@ export type PickLanguage = {
   readonly config: Readonly<Record<string, unknown>>;
 };
 
-export { compareFindings } from '../../../../core/diff/comparison/compare.mts';
+export { compareFindings } from '../../../../../core/diff/comparison/compare.mts';
 
 export function areaOptions(
   kind: string,
