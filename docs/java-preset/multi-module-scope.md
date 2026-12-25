@@ -1,10 +1,9 @@
 # Multi-module builds: affected modules and a project in a module
 
-Part of the [Java preset guide](../java-preset.md).
+Part of the [Java preset guide](../java-preset.md) and the [Kotlin preset guide](../kotlin-preset.md).
 
 A Gradle multi-project build or a Maven reactor is not always gated whole. Two layouts narrow a
-run to the modules that matter; the [Kotlin preset](../kotlin-preset/multi-module-scope.md) follows
-the same rules.
+run to the modules that matter, with the same rules in both presets.
 
 ## A comparison gates the affected modules
 

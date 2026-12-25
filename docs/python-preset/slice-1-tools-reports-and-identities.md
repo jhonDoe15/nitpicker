@@ -70,8 +70,8 @@ directory>` or `test-runs/unittest_timings.py <report> discover` (unittest's own
   coverage.py 7.6 or newer is needed for the per-function data.
 - **Coverage findings.** The JSON report is ingested by `languages/python/ingest/coverage-reports/coverage-json.mts`:
   `line-coverage` per file (a metric, as for JaCoCo and lcov) and `uncovered-function` for each
-  function none of whose statements ran. Both are descriptive; PY3 turns the same report into CRAP
-  and PY4 into changed-branch coverage (slice 4 below). The JSON also carries the per-line branch data
+  function none of whose statements ran. Both are descriptive; slice 3 turns the same report into CRAP
+  and slice 4 into changed-branch coverage. The JSON also carries the per-line branch data
   (`executed_branches`, `missing_branches`) those slices need, which is why it was chosen over lcov.
   Paths are made project-relative.
 - **Tool failures.** Anything that goes wrong on either snapshot becomes a `tool-error` finding with
