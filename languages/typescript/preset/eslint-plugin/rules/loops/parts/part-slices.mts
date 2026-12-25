@@ -79,7 +79,7 @@ function movesAlong(slice: Slice, found: EnclosingLoop, context: Context): boole
       [...referencedNames(bound, visitorKeys)].some(
         (name) => !sourceNames.has(name) && ((position === 0 && walked) || changing.has(name)),
       ) &&
-      (range || !measuresItem(bound, source, found, context)),
+      (range || !measuresItem(bound, source, { found, context })),
   );
   if (!moves) {
     return false;

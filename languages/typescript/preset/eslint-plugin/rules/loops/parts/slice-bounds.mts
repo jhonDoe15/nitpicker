@@ -14,6 +14,7 @@ import {
 } from '../repeats/picked-items.mts';
 import { descendants, type EnclosingLoop, type VisitorKeys } from '../shapes/loop-shapes.mts';
 
+type LoopPass = { readonly found: EnclosingLoop; readonly context: Context };
 type Found = (node: TSESTree.Node) => boolean;
 
 const CONVERSIONS = new Set(['Number', 'parseInt', 'parseFloat', 'get']);
@@ -128,8 +129,7 @@ export function isRange(
 export function measuresItem(
   bound: TSESTree.Node,
   source: TSESTree.Node,
-  found: EnclosingLoop,
-  context: Context,
+  { found, context }: LoopPass,
 ): boolean {
   const { visitorKeys } = context.sourceCode;
   const nodes = passNodes(found, visitorKeys);
