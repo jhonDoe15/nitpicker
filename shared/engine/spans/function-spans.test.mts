@@ -14,7 +14,7 @@ const FILES = {
   'src/shop/Cart.java':
     'package shop;\n\nclass Cart {\n  int total(int price) {\n    return price;\n  }\n}\n',
   'src/cart.rs': 'pub fn total(price: u32) -> u32 {\n    price\n}\n',
-  'src/cart.py': 'def total(price):\n    return price\n',
+  'src/cart.rb': 'def total(price)\n  price\nend\n',
 };
 
 function spansWith(environment: Readonly<Record<string, string | undefined>>) {
@@ -58,6 +58,32 @@ describe('functionSpans without a working engine', () => {
     ['writes nothing', '/bin/true'],
   ])('finds none when the engine %s', (_, engine) => {
     expect(spansWith({ NITPICKER_ENGINE: engine }).size).toBe(0);
+  });
+});
+
+describe('functionSpans of a language that reads its own files', () => {
+  const request = { root: '.', environment: {} };
+
+  it('hands the reader the files with its extensions', () => {
+    const read = ({ files }: { readonly files: readonly string[] }) =>
+      files.map((file) => ({ file, name: 'total', start: 1, end: 3 }));
+
+    expect([
+      ...functionSpans(['a.go', 'b.ts'], {
+        ...request,
+        commands: [{ extensions: ['.go'], read }],
+      }),
+    ]).toEqual([['a.go', [{ name: 'total', startLine: 1, endLine: 3 }]]]);
+  });
+
+  it('finds none when the reader fails', () => {
+    const read = () => {
+      throw new Error('no grammar');
+    };
+
+    expect(
+      functionSpans(['a.go'], { ...request, commands: [{ extensions: ['.go'], read }] }).size,
+    ).toBe(0);
   });
 });
 

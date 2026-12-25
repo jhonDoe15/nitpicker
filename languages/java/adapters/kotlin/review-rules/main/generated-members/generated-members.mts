@@ -97,10 +97,10 @@ function ownFunctions(entry: EntryLike): FunctionFact[] {
 }
 
 function declaresAll(entry: EntryLike, declared: [string, number][]): boolean {
-  const functions = ownFunctions(entry);
-  return declared.every(([name, count]) =>
-    functions.some((fn) => fn.name === name && fn.parameters.length === count),
+  const own = new Set(
+    ownFunctions(entry).map(({ name, parameters }) => `${name}/${String(parameters.length)}`),
   );
+  return declared.every(([name, count]) => own.has(`${name}/${String(count)}`));
 }
 
 function generatedFor(classes: ClassIndex, kind: MemberKind): ClassIndex {
