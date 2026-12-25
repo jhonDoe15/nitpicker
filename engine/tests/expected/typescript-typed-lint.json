@@ -511,6 +511,15 @@
  [
   "src/arguments/calls.ts",
   "nitpicker/no-swapped-arguments",
+  47,
+  10,
+  "`inner` is passed as `outer` and `outer` as `inner`; did you swap them? Pass the arguments in the order of the parameters.",
+  47,
+  29
+ ],
+ [
+  "src/arguments/calls.ts",
+  "nitpicker/no-swapped-arguments",
   25,
   5,
   "`target` is passed as `source` and `source` as `target`; did you swap them? Pass the arguments in the order of the parameters.",

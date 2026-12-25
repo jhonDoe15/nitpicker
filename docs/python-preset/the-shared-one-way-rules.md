@@ -1706,9 +1706,12 @@ x.key == value)` and `any(x.key == value for x in xs)` inside a loop, comprehens
   that were not given are not reported. Single-letter names (`swap(a, b)`), names that differ only by a
   number or a letter suffix (`x1`/`x2`, `point_a`/`point_b`) and the pairs `left`/`right` and `lhs`/`rhs`
   are interchangeable and stay quiet; `max` passed into `min` is reported. A pair is reported when the two
-  arguments are exchanged (`clamp(value, max, min)`), or when a name moved to a later slot and the argument in
-  its own slot is not named like any parameter (`_pipe(pipe, docs, kwargs)`); a name that moved to an earlier
-  slot (`step(cur, next)` for `step(prev, cur)`) and a recursive call (`walk(child, node)`) are not reported.
+  arguments are exchanged (`clamp(value, max, min)`), or when a name moved to a later slot, the argument in
+  its own slot is not named like any parameter (`_pipe(pipe, docs, kwargs)`) and the two parameters take
+  different things: their annotations differ, or the function calls one of them and not the other. A name that
+  moved to an earlier slot (`step(cur, next)` for `step(prev, cur)`), a moved constant (`OPTIONS`), a recursive
+  call (`walk(child, node)`) and a question that the same function also asks the other way round (`references(a, b) and references(b, a)`, both
+  as conditions) are not reported.
   A called name that is a parameter of or assigned in an enclosing function is not the project function. The
   first parameter is skipped only for a method called through `self` or `cls` (not a `staticmethod`). One report per swapped pair. The allowed form is the arguments in the order of the parameters, or passed by keyword. The same form
   runs as `nitpicker/no-swapped-arguments` (TypeScript and JavaScript) and Error Prone
