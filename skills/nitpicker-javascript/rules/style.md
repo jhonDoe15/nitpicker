@@ -364,7 +364,10 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - A worklist that can add several items per turn keeps a `Set` of the items already expanded; a depth limit alone
   does not bound how many paths reach an item (`nitpicker/no-depth-only-worklist`).
 - A stream is decoded and searched as a whole, not chunk by chunk: collect the chunks and decode once, pass
-  `{ stream: true }` to a `TextDecoder`, or search an accumulated buffer (`nitpicker/no-chunkwise-stream-text`).
+  `{ stream: true }` to a `TextDecoder`, or search each new chunk with the end of the one before (`nitpicker/no-chunkwise-stream-text`).
+- A message that arrives in chunks is searched only in the new chunk: keep the parts in a list and join them once when
+  it is complete, and keep arriving bytes in a list until there are enough (`structure/rescanned-stream-text`,
+  report-only).
 - A pino, bunyan or winston call keeps every value it is given: the values go in the fields object first
   (`log.info({ config }, 'loaded config')`) or one per placeholder, and a winston logger fills placeholders only
   with `format.splat()` (`nitpicker/no-dropped-log-arguments`).
@@ -514,6 +517,11 @@ Part of the [nitpicker-javascript](../SKILL.md) skill. Write these forms from th
 - An explicit key and a spread of an object that can carry the same key are ordered on purpose: the explicit
   value goes last when it must win (`{ ...data, id: idOrSelector }`, `<Button {...props} disabled={loading} />`),
   and a caller default goes first or is read as `options.mode ?? 'detailed'` (`nitpicker/no-shadowed-spread-key`).
+- Two optional spreads never set the two halves of one condition under the same key, because only the last is left:
+  write `...((from || to) && { at: { ...(from && { gte: from }), ...(to && { lte: to }) } })`
+  (`structure/overwritten-optional-spread`, report-only).
+- A value made from `options.headers` or `props.className` goes after `...options` or `{...props}`, or the spread
+  replaces it with the value of the caller alone (`structure/overwritten-merge`, report-only).
 - An option read from an options or config object is defaulted with `??`, not `||`: `options.ipv6Subnet ?? 64`,
   `options.forceObject ?? config.forceObject`, so an explicit `false`, `0` or `''` from the caller stays
   (`nitpicker/no-falsy-default`).

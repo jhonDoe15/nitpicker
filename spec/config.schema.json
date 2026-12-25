@@ -563,6 +563,12 @@
                         "structure/stale-prop-copy",
                         "lossy-json-type",
                         "structure/lossy-json-type",
+                        "rescanned-stream-text",
+                        "structure/rescanned-stream-text",
+                        "overwritten-optional-spread",
+                        "structure/overwritten-optional-spread",
+                        "overwritten-merge",
+                        "structure/overwritten-merge",
                         "no-imported-state-change",
                         "skipped-request-validation",
                         "structure/skipped-request-validation"
@@ -1827,6 +1833,9 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
+                    "rescanned-stream-text",
+                    "overwritten-optional-spread",
+                    "overwritten-merge",
                     "no-imported-state-change",
                     "skipped-request-validation"
                   ]
@@ -2136,6 +2145,9 @@
                     "server-action-without-auth",
                     "stale-prop-copy",
                     "lossy-json-type",
+                    "rescanned-stream-text",
+                    "overwritten-optional-spread",
+                    "overwritten-merge",
                     "no-imported-state-change",
                     "skipped-request-validation"
                   ]
@@ -2295,6 +2307,12 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "rescanned-stream-text",
+                          "structure/rescanned-stream-text",
+                          "overwritten-optional-spread",
+                          "structure/overwritten-optional-spread",
+                          "overwritten-merge",
+                          "structure/overwritten-merge",
                           "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
@@ -2710,6 +2728,12 @@
                           "structure/stale-prop-copy",
                           "lossy-json-type",
                           "structure/lossy-json-type",
+                          "rescanned-stream-text",
+                          "structure/rescanned-stream-text",
+                          "overwritten-optional-spread",
+                          "structure/overwritten-optional-spread",
+                          "overwritten-merge",
+                          "structure/overwritten-merge",
                           "no-imported-state-change",
                           "skipped-request-validation",
                           "structure/skipped-request-validation"
@@ -4273,6 +4297,12 @@
         "structure/stale-prop-copy",
         "lossy-json-type",
         "structure/lossy-json-type",
+        "rescanned-stream-text",
+        "structure/rescanned-stream-text",
+        "overwritten-optional-spread",
+        "structure/overwritten-optional-spread",
+        "overwritten-merge",
+        "structure/overwritten-merge",
         "no-imported-state-change",
         "skipped-request-validation",
         "structure/skipped-request-validation"
