@@ -120,6 +120,13 @@ pub fn type_parameter<'t>(file: &SourceFile, at: Node<'t>, name: &str) -> Option
     None
 }
 
+fn unannotated(node: Node) -> Node {
+    match node.kind() {
+        "annotated_type" => crate::engine::source::named_children(node).pop().unwrap_or(node),
+        _ => node,
+    }
+}
+
 pub struct Resolver<'a> {
     pub index: &'a TypeIndex,
     pub file: &'a SourceFile,
@@ -415,12 +422,12 @@ impl<'a> Resolver<'a> {
     /// The bound of a type parameter. Several bounds become one class type named `A&B`.
     pub fn bound(&self, parameter: Node) -> Type {
         let list = children(parameter).into_iter().find(|child| child.kind() == "type_bound");
-        let written: Vec<Node> = list.map(crate::engine::source::named_children).unwrap_or_default();
+        let written: Vec<Node> = list.map(crate::engine::source::named_children).unwrap_or_default().into_iter().map(unannotated).collect();
         // A lone bound with type arguments keeps one wildcard each, so that it does not read as a raw type.
         if let [only] = written.as_slice() {
             let given = only.child_by_field_name("type_arguments").or_else(|| only.named_child(1)).filter(|_| only.kind() == "generic_type");
             let count = given.map_or(0, |given| crate::engine::source::named_children(given).len());
-            if let (true, Some(Type::Class(name, _))) = (count > 0, only.named_child(0).and_then(|named| self.written(named, false))) {
+            if let Some(Type::Class(name, _)) = only.named_child(0).filter(|_| count > 0).and_then(|named| self.written(named, false)) {
                 return Type::Class(name, vec![Type::Wildcard; count]);
             }
         }

@@ -280,3 +280,22 @@ fn a_static_import_brings_in_a_member_type_the_named_class_inherits() {
         assert_eq!(named(&format!("import static q.Sub.{name};"), name), Some(format!("w.{name}")));
     }
 }
+
+const SELF_BOUNDED: &str = "abstract class Scanner<E, I extends Scanner<E, I>.Base, J extends @Named Comparable<J>> {
+  abstract class Base { E entry; }
+  I iterator;
+  J other;
+  void read() {
+    iterator.entry.hashCode();
+    other.hashCode();
+  }
+}
+@interface Named {}
+";
+
+#[test]
+fn a_bound_that_names_its_own_variable_through_an_inner_class_or_an_annotation_ends() {
+    for symbolic in [false, true] {
+        assert_eq!(picked(SELF_BOUNDED, symbolic).len(), 2, "symbolic: {symbolic}");
+    }
+}
