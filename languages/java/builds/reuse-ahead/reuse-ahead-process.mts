@@ -10,10 +10,11 @@ import {
   HEARTBEAT_MS,
   REQUEST_FILE,
   RESULT_FILE,
+  STAMPS_FILE,
   STATUS_FILE,
 } from './reuse-files.mts';
 import { sourceStamps } from './reuse-request.mts';
-import { plannedReviewRequest } from './planned/planned-request.mts';
+import { plannedRunRequest } from './planned/planned-request.mts';
 
 const COMPUTE = 'compute';
 
@@ -32,7 +33,7 @@ function requestIn(folder: string): string {
   if (existsSync(file)) {
     return readFileSync(file, 'utf8');
   }
-  const planned = plannedReviewRequest(folder);
+  const planned = plannedRunRequest(folder);
   if (planned === undefined) {
     process.exit(1);
   }
@@ -44,6 +45,7 @@ function compute(folder: string): void {
   const request = requestIn(folder);
   const result = withFrozenListings(() => {
     const stamps = sourceStamps(request);
+    writeWhole(path.join(folder, STAMPS_FILE), stamps);
     const { value: part, notices } = collectEngineNotices(() => computeAheadPart(request));
     return { stamps, part, notices };
   });
