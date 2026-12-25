@@ -1,17 +1,23 @@
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import type { NodeTestReport, ReporterEvent } from './node-test-report-types.mts';
 import nodeTestReporter from './node-test-reporter.mts';
+import { fieldOf, parseJson } from '../../../../../shared/values/readers.mts';
 
 const file = path.resolve('test/a.test.ts');
 
-async function* streamed(events: readonly ReporterEvent[]): AsyncGenerator<ReporterEvent> {
-  yield* events;
+function isReport(value: unknown): value is NodeTestReport {
+  return Array.isArray(fieldOf(value, 'testResults'));
 }
 
 async function reportFromEvents(events: readonly ReporterEvent[]): Promise<NodeTestReport> {
-  const written = await Array.fromAsync(nodeTestReporter(streamed(events)));
-  return JSON.parse(written.join(''));
+  const written = await Array.fromAsync(nodeTestReporter(Readable.from(events)));
+  const report = parseJson(written.join(''));
+  if (!isReport(report)) {
+    throw new TypeError('the reporter wrote no report');
+  }
+  return report;
 }
 
 function event(

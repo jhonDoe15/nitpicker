@@ -9,7 +9,9 @@ describe('finding priority', () => {
     const kinds = KIND_LABELS.map(([label]) => label);
     const targeted = kinds.filter((kind) => kind !== 'style');
 
-    expect(targeted.map((kind) => priorityRank([kind])).toSorted()).toEqual([...targeted.keys()]);
+    const ranks = targeted.map((kind) => priorityRank([kind]));
+
+    expect(ranks.toSorted((a, b) => a - b)).toEqual([...targeted.keys()]);
     expect(priorityRank(['bug'])).toBe(0);
     expect(Math.max(...kinds.map((kind) => priorityRank([kind])))).toBe(priorityRank(['style']));
   });

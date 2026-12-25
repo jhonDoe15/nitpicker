@@ -19,14 +19,20 @@ import { withModelDepth } from './model/model-facts.mts';
 
 type Request = { projectRoot: string; configPath: string; environment: NodeJS.ProcessEnv };
 
-export function modelInputs(request: Request) {
+type ModelInputs = Request & {
+  layout: ReturnType<typeof readLayout>;
+  packagesInfo: ReturnType<typeof loadPackages>;
+  frameworks: ReturnType<typeof readHeadPolicy>['frameworks'];
+};
+
+export function modelInputs(request: Request): ModelInputs {
   const layout = readLayout(request.environment);
   const packagesInfo = loadPackages(request.projectRoot, layout);
   const { frameworks } = readHeadPolicy(request.environment);
   return { ...request, layout, packagesInfo, frameworks };
 }
 
-export function designFactsPlan(inputs: ReturnType<typeof modelInputs>): TypedPlan<DesignFacts> {
+export function designFactsPlan(inputs: ModelInputs): TypedPlan<DesignFacts> {
   const { projectRoot, configPath, packagesInfo, layout, frameworks } = inputs;
   const request = { projectRoot, configPath, packagesInfo, layout };
   const engine = engineDesignPart(inputs);

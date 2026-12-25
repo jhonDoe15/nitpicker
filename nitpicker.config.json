@@ -437,6 +437,16 @@
     },
     {
       "rule": "no-production-runtime",
+      "paths": ["core/languages/language-closure.test.mts"],
+      "reason": "The code under test is the import graph of core/cli.mts, read as text; the test runs no production module."
+    },
+    {
+      "rule": "nitpicker/test-must-use-production-runtime",
+      "paths": ["core/languages/language-closure.test.mts"],
+      "reason": "The code under test is the import graph of core/cli.mts, read as text; the test runs no production module."
+    },
+    {
+      "rule": "no-production-runtime",
       "paths": ["scripts/ci/workflow-test-paths.test.mts"],
       "reason": "The code under test is the workflow files and package.json, read as text; no TypeScript production module takes part."
     },
