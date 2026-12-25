@@ -186,6 +186,8 @@ nitpicker-engine no-imported-state-change --out <file> --project <folder> --file
 nitpicker-engine lossy-json-type --out <file> --project <folder> --files <list>"),
     internal("failed-read-as-empty", "reads whose failure looks like nothing found, and a change relies on it", "\
 nitpicker-engine failed-read-as-empty --out <file> --project <folder> --files <list>"),
+    internal("rescanned-stream-text", "messages of a stream that are searched or copied again for every chunk", "\
+nitpicker-engine rescanned-stream-text --out <file> --project <folder> --files <list>"),
     internal("overwritten-merge", "merged values that the options spread after them replace", "\
 nitpicker-engine overwritten-merge --out <file> --project <folder> --files <list>"),
     internal("overwritten-optional-spread", "optional filters of which only the last one counts", "\

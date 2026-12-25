@@ -19,7 +19,7 @@ type Probe = {
 };
 type ProbeProject = {
   readonly sources: Record<string, string>;
-  readonly release: number;
+  readonly release: string;
 };
 type ProbeOptions = {
   readonly environment: NodeJS.ProcessEnv;
@@ -43,8 +43,8 @@ const CHARSET_SOURCES = new Set([
   'src/main/java/probe/C6Encoding.java',
   'src/main/java/probe/Encodings.java',
 ]);
-const CHARSET_RELEASE = 17;
-const SLEEP_OVERLOAD_RELEASE = 21;
+const CHARSET_RELEASE = '17';
+const SLEEP_OVERLOAD_RELEASE = '21';
 const MAVEN_RELEASE = /(<maven\.compiler\.release>)\d+/u;
 const GRADLE_BUILD = 'build.gradle';
 const GRADLE_FILES = [GRADLE_BUILD, 'settings.gradle'];
@@ -94,7 +94,7 @@ function withDependencies(text: string, opening: string, lines: readonly string[
   return text.replace(opening, () => `${opening}${lines.join('\n')}\n`);
 }
 
-function writeBuild(root: string, build: string, release: number): void {
+function writeBuild(root: string, build: string, release: string): void {
   if (build === 'maven') {
     for (const name of GRADLE_FILES) {
       rmSync(path.join(root, name));

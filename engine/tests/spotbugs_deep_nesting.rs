@@ -1,5 +1,5 @@
 //! A method with a long `else if` chain and one with deeply nested `if`s must not make the statement patterns
-//! slow: finding a node's parent in tree-sitter walks down from the root, so the patterns ask the parent table.
+//! slow: they climb to the parents of many nodes, so a step up must not cost more the deeper the node lies.
 use std::process::Command;
 use std::time::{Duration, Instant};
 

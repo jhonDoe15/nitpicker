@@ -39,6 +39,12 @@ const CHECKS = [
     reads: SCRIPTS,
   },
   {
+    rule: PROJECT_CHECK_RULE_IDS.rescannedStreamText,
+    label: 'the check for messages that are read again for every chunk',
+    unchecked: 'Streamed messages that are searched or copied again for every chunk',
+    reads: SCRIPTS,
+  },
+  {
     rule: PROJECT_CHECK_RULE_IDS.overwrittenOptionalSpread,
     label: 'the check for optional values that replace each other',
     unchecked: 'Optional values that replace each other',

@@ -2242,6 +2242,8 @@ remove it. The same rules run on every preset whose column in the
   value, where later code takes that for "nothing found": it skips a removal and claims success, makes a second row,
   or replaces what is stored. Throwing on, an answer that says it failed, stopping the work and a typed result are
   all fine; a log line alone is not.
+- `rescanned-stream-text` (TypeScript and JavaScript): a message of a child process, socket or file that is
+  searched, copied or parsed again from its start for every chunk, so one long message takes quadratic time.
 - `skipped-request-validation` (TypeScript): class-validator rules on a NestJS request class that never
   run, because a nested field lacks `@ValidateNested` or `@Type`, a handler takes a list of the class or a type that
   is gone in the compiled code, or no pipe reaches the handler or the message in its application. JavaScript has no written types to start from.
