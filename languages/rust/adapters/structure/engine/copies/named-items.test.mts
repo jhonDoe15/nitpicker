@@ -120,17 +120,6 @@ pub fn ${name}(id: i64, connection: &mut Connection) -> usize {
     expect(copiedPairs(files)).toEqual([]);
   });
 
-  const REVIEW = `
-pub fn review(connection: &mut Connection) -> usize {
-    let started = Instant::now();
-    let changed = update(report_combined::table)
-        .set(report_combined::reviewed.eq(true))
-        .execute(connection)
-        .expect("Error updating rows");
-    record("update", started.elapsed());
-    changed
-}
-`;
   const lookup = (name: string, column: string) => `
 pub async fn ${name}(id: ReportId, pool: &mut Pool, person: &Person) -> Result<Self> {
     let connection = &mut get_connection(pool).await?;
@@ -140,17 +129,56 @@ pub async fn ${name}(id: ReportId, pool: &mut Pool, person: &Person) -> Result<S
 }
 `;
 
-  it.each([
-    ['in another function', REVIEW],
-    ['nowhere', ''],
-  ])('compares columns of a table the project names %s', (_, elsewhere) => {
+  it('leaves out queries on two columns of a table that no function names', () => {
+    const views = `${lookup('read_comment', 'reports::comment_id')}${lookup('read_post', 'reports::post_id')}`;
     const files = {
-      'src/lib.rs': `pub mod schema;\npub mod views;\nuse schema::report_combined;\n${elsewhere}`,
-      'src/schema.rs': 'diesel::table! { report_combined (id) { id -> Int8, } }\n',
+      'src/lib.rs': 'pub mod schema;\npub mod views;\n',
+      'src/schema.rs': 'diesel::table! { reports (id) { id -> Int8, } }\n',
+      'src/views.rs': `use crate::schema::reports;\n${views}`,
     };
-    const views = `use crate::schema::report_combined;\n${lookup('read_comment', 'report_combined::comment_id')}${lookup('read_post', 'report_combined::post_id')}`;
 
-    expect(copiedPairs({ ...files, 'src/views.rs': views })).toHaveLength(elsewhere ? 0 : 1);
+    expect(copiedPairs(files)).toEqual([]);
+  });
+
+  const show = (name: string, { width, table }: Readonly<Record<'width' | 'table', string>>) => `
+pub fn ${name}(rows: &[Row], out: &mut Output) -> usize {
+    let mut shown = 0;
+    for row in rows.iter().filter(|row| !row.hidden) {
+        let line = row.cells.join(" ");
+        out.write(&line, ${width});
+        shown += line.len();
+    }
+    out.write_all(rows.iter().map(${table}));
+    out.flush();
+    shown
+}
+`;
+  const RENDER = `pub const WIDE: usize = 80;
+pub const NARROW: usize = 40;
+
+pub fn table(row: &Row) -> String {
+    row.name.clone()
+}
+`;
+
+  it.each([
+    [
+      'module',
+      {
+        'src/lib.rs': `pub mod render;\n${show('wide', { width: 'render::WIDE', table: 'render::table' })}${show('narrow', { width: 'render::NARROW', table: 'render::table' })}`,
+        'src/render.rs': RENDER,
+      },
+    ],
+    [
+      'crate root',
+      {
+        'src/lib.rs': `${RENDER}${show('wide', { width: 'crate::WIDE', table: 'crate::table' })}${show('narrow', { width: 'crate::NARROW', table: 'crate::table' })}`,
+      },
+    ],
+  ])('reports copies that differ in a constant beside a function `table` of the %s', (_, files) => {
+    expect(copiedPairs(files)).toEqual([
+      expect.stringMatching(/^src\/lib\.rs wide = src\/lib\.rs:\d+ narrow$/u),
+    ]);
   });
 
   it('reports only equal lines of methods whose associated type is another one in each', () => {

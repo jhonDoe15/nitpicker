@@ -6,7 +6,7 @@ import { listNames } from '../../messages/messages.mts';
 import { reuseFinding } from '../reuse/reuse-finding.mts';
 import { isObjectContractBoilerplate } from './object-contract.mts';
 import { isPlatformVariant } from './platform-variants.mts';
-import { withoutSeparateRustPairs } from './rust/separate-items.mts';
+import { isSeparateRustPair } from './rust/separate-items.mts';
 import { isTypeSpecialized } from './type-families.mts';
 import { shortText } from '../../near-duplicates/unit-parts.mts';
 import { present } from '../../near-duplicates/tree/nodes.mts';
@@ -259,7 +259,7 @@ export function nearDuplicateMatches(
     withoutEngine: options.withoutEngine ?? 'javascript',
   });
   warnOfSkipped(failed);
-  const matches = findings
+  return findings
     .map((finding) => ({ finding, pair: sides(finding, byId) }))
     .filter(
       ({ finding, pair }) => exactCopies === 'reported' || !isLeftToCloneAnalyzer(finding, pair),
@@ -267,8 +267,8 @@ export function nearDuplicateMatches(
     .filter(({ finding, pair }) => !isTypeSpecialized(finding, pair))
     .filter(({ finding, pair }) => !isObjectContractBoilerplate(finding, pair))
     .filter(({ pair }) => !isPlatformVariant(pair))
-    .filter(({ pair }) => !pair.some(({ file }) => isExcepted(rule, file)));
-  return withoutSeparateRustPairs(matches, units);
+    .filter(({ pair }) => !pair.some(({ file }) => isExcepted(rule, file)))
+    .filter((match) => !isSeparateRustPair(match));
 }
 
 export function nearDuplicateFindings(

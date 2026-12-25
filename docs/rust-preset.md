@@ -315,8 +315,8 @@ or a macro is compared by its spelling, and so is a method of a trait. These pai
 
 - Functions that use one name for different items, or whose signatures do. Equal lines around such a
   use are still reported when they are long enough on their own.
-- Queries on two tables, or on two columns of one table, of a `table!` schema module. A module counts
-  as a table when any function of the project names its `table`.
+- Queries on two tables, or on two columns of one table, of a `table!` schema module. For a
+  schema the engine cannot read, one of the two functions has to name the `table` of the module.
 - `From`, `TryFrom` and `Into` methods that convert different types. Two conversions from one type
   into types of the project are still compared.
 - Functions that only hand their arguments on to another function, or only copy or convert the

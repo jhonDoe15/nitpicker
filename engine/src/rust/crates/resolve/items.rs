@@ -6,6 +6,18 @@ use std::rc::Rc;
 use tree_sitter::Node;
 
 const PATH_SEPARATOR: &str = "::";
+const TABLE_MARK: &str = "!";
+const UNDECLARED_MARK: &str = "~";
+
+fn mark(scope: &scope::Scope, name: &str) -> &'static str {
+    if scope.tables.contains(name) {
+        TABLE_MARK
+    } else if scope.items.contains(name) {
+        ""
+    } else {
+        UNDECLARED_MARK
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::rust) struct Site {
@@ -43,11 +55,13 @@ fn declared_at(home: &Home, path: &[String]) -> Option<Standing> {
     let Some((name, rest)) = path[depth..].split_first() else {
         return Some(Standing { id: format!("{prefix}{}", joined(path)), rest: Vec::new(), site: None });
     };
-    let file = root.module(&path[..depth])?.file.clone();
+    let module = root.module(&path[..depth])?;
+    let file = module.file.clone();
+    let mark = mark(&module.scope, name);
     let holds = |depth: &usize| root.module(&path[..*depth]).is_some_and(|module| module.file == file);
     let outermost = (0..=depth).rev().take_while(holds).last().unwrap_or(depth);
     let site = Site { file, within: path[outermost..depth].to_vec(), owner: None, name: name.clone() };
-    Some(Standing { id: format!("{prefix}{}", joined(&path[..=depth])), rest: rest.to_vec(), site: Some(site) })
+    Some(Standing { id: format!("{prefix}{}{mark}", joined(&path[..=depth])), rest: rest.to_vec(), site: Some(site) })
 }
 
 impl<'f> Model<'f> {
