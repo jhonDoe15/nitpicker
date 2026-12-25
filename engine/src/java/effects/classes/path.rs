@@ -41,6 +41,16 @@ impl ClassPath {
         &self.store
     }
 
+    /// The manifest of the jar the class is read from; `None` for a class of a folder or of the JDK.
+    pub fn manifest(&self, internal_name: &str) -> Option<String> {
+        let resource = format!("{internal_name}.class");
+        if self.directories.iter().any(|directory| directory.join(&resource).is_file()) {
+            return None;
+        }
+        let jar = self.archives.iter().chain(&self.behind_archives).find(|archive| archive.has(&resource))?;
+        String::from_utf8(jar.read("META-INF/MANIFEST.MF")?).ok()
+    }
+
     /// `ClassPath.read`: the bytes of the class and a name for the file they come from.
     pub fn read(&self, internal_name: &str) -> Option<(String, Vec<u8>)> {
         let resource = format!("{internal_name}.class");

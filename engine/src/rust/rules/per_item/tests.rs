@@ -1,7 +1,8 @@
 use crate::engine::FileRule;
 use crate::engine::finding::Finding;
-use crate::engine::source::SourceFile;
+use crate::rust::context::Listed;
 use crate::rust::rules::per_item::regex::RegexPerCall;
+use crate::rust::test_modules::TestModules;
 use std::path::PathBuf;
 
 pub fn run(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &str)]) -> Vec<(String, usize)> {
@@ -22,14 +23,11 @@ fn findings(rule: &dyn FileRule, name: &str, manifest: &str, sources: &[(&str, &
         std::fs::create_dir_all(root.join(path).parent().expect("parent")).expect("folder");
         std::fs::write(root.join(path), text).expect("source");
     }
+    let listed: Vec<Listed> = sources.iter().map(|(path, _)| Listed::new(root.join(path), path.to_string())).collect();
+    let tests = TestModules::of(&listed);
     let mut found: Vec<Finding> = Vec::new();
-    for (path, text) in sources {
-        let path = root.join(path);
-        let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
-        let shown = path.to_string_lossy().into_owned();
-        let (names, lone_returns) = Default::default();
-        let file = SourceFile { path: shown, text: text.to_string(), tree, names, lone_returns, above: Default::default(), patterns: Default::default() };
-        rule.check(&file, &mut found);
+    for one in listed.iter().filter(|one| !tests.holds(&one.path)) {
+        rule.check(one.file().expect("tree"), &mut found);
     }
     let project: Box<crate::engine::Project> = Box::new(());
     rule.finish(project.as_ref(), &mut found);

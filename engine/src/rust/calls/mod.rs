@@ -9,10 +9,11 @@ use crate::engine::report::{Reason, fact_hand_back};
 use crate::engine::source::SourceFile;
 use crate::engine::{self, Language};
 use crate::rust::Rust;
+use crate::rust::context::Listed;
 use crate::rust::test_modules::TestModules;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const PASS: &str = "call-sites";
 
@@ -27,7 +28,7 @@ pub struct Request<'a> {
 
 pub struct Unit {
     pub relative: String,
-    pub path: PathBuf,
+    pub source: Listed,
     pub module: Option<String>,
     pub root: Option<String>,
     pub test: bool,
@@ -37,10 +38,8 @@ fn lossy(path: &Path) -> String {
     String::from_utf8_lossy(&crate::cli::args::read_bytes(&path.to_string_lossy())).into_owned()
 }
 
-fn parse(path: &PathBuf) -> Option<SourceFile> {
-    engine::runner::parse(path, &Rust)
-        .filter(|file| engine::guard::within_limit(&file.tree))
-        .filter(|file| !Rust.broken(file))
+fn whole(source: &Listed) -> Option<&SourceFile> {
+    source.file().filter(|file| engine::guard::within_limit(&file.tree)).filter(|file| !Rust.broken(file))
 }
 
 fn module_of(path: &Path) -> (Option<String>, Option<String>) {
@@ -52,17 +51,17 @@ fn module_of(path: &Path) -> (Option<String>, Option<String>) {
 }
 
 fn units(request: &Request) -> Vec<Unit> {
-    let paths: Vec<PathBuf> = request.files.iter().map(|file| request.project.join(file)).collect();
-    let tested = TestModules::of(&paths);
+    let sources: Vec<Listed> = request.files.iter().map(|file| Listed::new(request.project.join(file), file.clone())).collect();
+    let tested = TestModules::of(&sources);
     let listed: HashSet<&str> = request.tests.iter().map(String::as_str).collect();
     request
         .files
         .par_iter()
-        .zip(paths)
-        .map(|(relative, path)| {
-            let (module, root) = module_of(&path);
-            let test = listed.contains(relative.as_str()) || tested.holds(&path);
-            Unit { relative: relative.clone(), module, root, test, path }
+        .zip(sources)
+        .map(|(relative, source)| {
+            let (module, root) = module_of(&source.path);
+            let test = listed.contains(relative.as_str()) || tested.holds(&source.path);
+            Unit { relative: relative.clone(), module, root, test, source }
         })
         .collect()
 }
@@ -76,7 +75,7 @@ pub fn facts(request: &Request) -> (Facts, Vec<serde_json::Value>) {
     let read: Vec<Option<declared::Items>> = units
         .par_iter()
         .map(|unit| {
-            let found = || parse(&unit.path).map(|file| declared::of(request, unit, &file));
+            let found = || whole(&unit.source).map(|file| declared::of(request, unit, file));
             engine::guard::file(PASS, &unit.relative, found).ok().flatten()
         })
         .collect();
@@ -87,7 +86,7 @@ pub fn facts(request: &Request) -> (Facts, Vec<serde_json::Value>) {
         .enumerate()
         .filter(|(at, _)| !lost.contains(at))
         .map(|(at, unit)| {
-            let found = || parse(&unit.path).map(|file| sites::of(unit, &file, &table));
+            let found = || whole(&unit.source).map(|file| sites::of(unit, file, &table));
             (at, engine::guard::file(PASS, &unit.relative, found).ok().flatten())
         })
         .collect();
@@ -108,7 +107,7 @@ pub fn facts(request: &Request) -> (Facts, Vec<serde_json::Value>) {
         mentioned.extend(words(&text).map(|word| (word.to_string(), "named in another file")));
     }
     for at in &lost {
-        let text = lossy(&units[*at].path);
+        let text = lossy(&units[*at].source.path);
         mentioned.extend(words(&text).map(|word| (word.to_string(), "named by a file that was not read")));
     }
     let hand_backs = lost.iter().map(|at| fact_hand_back(&units[*at].relative, Reason::Unparsed, None)).collect();

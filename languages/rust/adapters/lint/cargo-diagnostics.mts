@@ -119,10 +119,15 @@ function diagnosticOf(
 export function cargoDiagnostics(
   output: string,
   roots: { workspaceRoot: string; projectRoot: string },
+  compiles?: (manifestPath: string, targetKinds: readonly string[]) => boolean,
 ): Diagnostic[] {
   return output.split(/\r?\n/u).flatMap((line) => {
     const entry = parseLine(line);
     if (textOf(fieldOf(entry, 'reason') ?? '') !== COMPILER_MESSAGE) {
+      return [];
+    }
+    const manifest = textOf(fieldOf(entry, 'manifest_path') ?? '');
+    if (compiles !== undefined && !compiles(manifest, targetOf(entry).kinds)) {
       return [];
     }
     const diagnostic = diagnosticOf(entry, roots);

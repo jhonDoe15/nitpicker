@@ -1,0 +1,118 @@
+{
+  "id": "swallowed-rollback",
+  "comparedWith": "the other effects rules",
+  "status": "supported",
+  "reasons": [],
+  "counts": {
+    "true": 6,
+    "false": 0,
+    "debatable": 0,
+    "same": 0,
+    "unrelated": 0,
+    "other": 0,
+    "unjudged": 0
+  },
+  "missed": [],
+  "cases": [
+    {
+      "name": "letispos-register-verification",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "0d36e42f8e00",
+          "rule": "SwallowedRollback",
+          "file": "backend/auth-service/src/main/java/io/smartpos/auth/application/RegisterUserUseCase.java",
+          "line": 125,
+          "message": "RegisterUserUseCase.register|SendVerificationUseCase.send()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "steam5-guess-race",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "0a2092c7ad1f",
+          "rule": "SwallowedRollback",
+          "file": "backend/src/main/java/org/steam5/service/ReviewGameStateService.java",
+          "line": 236,
+          "message": "ReviewGameStateService.validateAppOrExclude|SteamAppDetailsFetcher.fetchForAppId()>SteamAppDetailService.upsertFromJson()",
+          "verdict": "true"
+        },
+        {
+          "key": "39e0f7e6b067",
+          "rule": "SwallowedRollback",
+          "file": "backend/src/main/java/org/steam5/web/ReviewGameStateController.java",
+          "line": 481,
+          "message": "ReviewGameStateController.submitGuessAuthenticated|GuessRepository.save()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "courier-distance-fallback",
+      "kind": "fix",
+      "total": 1,
+      "findings": [
+        {
+          "key": "c000bccf78a7",
+          "rule": "SwallowedRollback",
+          "file": "src/main/java/com/courier/modules/freight/application/FreightFactorServiceImpl.java",
+          "line": 197,
+          "message": "FreightFactorServiceImpl.tryCalculate|FreightFactorServiceImpl.resolveDistanceOnly()>AddressDistanceService.resolveBranchDistance()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    },
+    {
+      "name": "identity-auto-enrollment",
+      "kind": "fix",
+      "total": 2,
+      "findings": [
+        {
+          "key": "3154d31eab6d",
+          "rule": "SwallowedRollback",
+          "file": "src/main/java/com/fivucsas/identity/application/service/WebAuthnCredentialService.java",
+          "line": 126,
+          "message": "WebAuthnCredentialService.autoCompleteWebAuthnEnrollment|ManageEnrollmentUseCase.completeEnrollment()",
+          "verdict": "true"
+        },
+        {
+          "key": "70c9a6527366",
+          "rule": "SwallowedRollback",
+          "file": "src/main/java/com/fivucsas/identity/application/service/WebAuthnCredentialService.java",
+          "line": 150,
+          "message": "WebAuthnCredentialService.revokeWebAuthnEnrollmentIfNeeded|ManageEnrollmentUseCase.revokeEnrollment()",
+          "verdict": "true"
+        }
+      ],
+      "after": [],
+      "today": [],
+      "caught": "yes",
+      "newVsToday": "yes",
+      "silentAfterFix": "yes",
+      "unread": []
+    }
+  ]
+}

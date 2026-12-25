@@ -17,6 +17,15 @@
     "source": "JEP 400; Charset.defaultCharset() on JDK 21 with LC_ALL=POSIX prints UTF-8",
     "rules": ["errorprone/DefaultCharset", "spotbugs/DM_DEFAULT_ENCODING"]
   },
+  "spring-tx/transactional-on-non-public-methods": {
+    "ecosystem": "maven",
+    "library": "org.springframework:spring-tx",
+    "versions": ">=6.0.0",
+    "behaviour": "@Transactional on a protected or package-private method of a class opens or joins a transaction",
+    "otherwise": "up to 5.3 only public methods have one, and the annotation on any other is ignored",
+    "source": "an application with one transaction manager run on 5.3.31 and 6.2.1",
+    "rules": ["effects/SwallowedRollback"]
+  },
   "torch/load-unpickles-by-default": {
     "ecosystem": "pypi",
     "library": "torch",
