@@ -6,7 +6,7 @@ import type { NearHole, NearMatch } from '../near-types.mts';
 const UNCHANGED = '-';
 const HOLE_KIND = /^\w+:/u;
 
-type Place = { readonly path: string; readonly hole: NearHole; readonly index: string };
+export type Place = { readonly path: string; readonly hole: NearHole; readonly index: string };
 type Shared = { readonly hole: NearHole; readonly uses: string };
 
 export type SharedForm = {
@@ -32,7 +32,7 @@ export function holesFromFirst({ finding, pair }: NearMatch): NearHole[] {
   );
 }
 
-function placesOf(match: NearMatch): Place[] {
+export function placesOf(match: NearMatch): Map<string, Place> {
   const holes = holesFromFirst(match);
   const pending = [{ node: match.finding.template, path: '' }];
   for (const { node, path } of pending) {
@@ -40,7 +40,8 @@ function placesOf(match: NearMatch): Place[] {
       pending.push({ node: child, path: `${path}.${String(index)}` });
     }
   }
-  return pending.flatMap(({ node, path }) => placeAt(node, path, holes));
+  const places = pending.flatMap(({ node, path }) => placeAt(node, path, holes));
+  return new Map(places.map((place) => [place.path, place]));
 }
 
 function distinctUses({ places }: SharedForm): Map<string, NearHole> {
@@ -51,8 +52,10 @@ export function parametersOf(form: SharedForm): NearHole[] {
   return [...distinctUses(form).values()];
 }
 
-export function joinedForm(form: SharedForm, match: NearMatch): SharedForm | undefined {
-  const added = new Map(placesOf(match).map((place) => [place.path, place]));
+export function joinedForm(
+  form: SharedForm,
+  added: ReadonlyMap<string, Place>,
+): SharedForm | undefined {
   const before = UNCHANGED.repeat(form.size);
   const places = new Map<string, Shared>();
   for (const [path, { hole, uses }] of form.places) {

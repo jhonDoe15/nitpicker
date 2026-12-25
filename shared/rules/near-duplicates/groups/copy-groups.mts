@@ -1,11 +1,20 @@
 import { compareText } from '../../../near-duplicates/tree/keys.mts';
 import type { CopyGroup, NearMatch } from '../near-types.mts';
-import { SAME_FORM, holesFromFirst, joinedForm, parametersOf, type SharedForm } from './places.mts';
+import {
+  SAME_FORM,
+  holesFromFirst,
+  joinedForm,
+  parametersOf,
+  placesOf,
+  type Place,
+  type SharedForm,
+} from './places.mts';
 
 export type CopyCheck = (first: string, other: string) => NearMatch | undefined;
 
 type Links = Map<string, Map<string, NearMatch>>;
 type Copy = { readonly unit: string; readonly match: NearMatch; readonly isLinked: boolean };
+type Places = ReadonlyMap<string, Place>;
 type Family = { form: SharedForm; readonly copies: Copy[] };
 
 function linksOf(links: Links, unit: string): Map<string, NearMatch> {
@@ -51,8 +60,8 @@ function byDifferences(left: Copy, right: Copy): number {
   );
 }
 
-function joins(family: Family, copy: Copy): boolean {
-  const form = joinedForm(family.form, copy.match);
+function joins(family: Family, copy: Copy, places: Places): boolean {
+  const form = joinedForm(family.form, places);
   if (form === undefined) {
     return false;
   }
@@ -64,9 +73,10 @@ function joins(family: Family, copy: Copy): boolean {
 function familiesOf(copies: readonly Copy[]): Family[] {
   const families: Family[] = [];
   for (const copy of copies.toSorted(byDifferences)) {
-    if (!families.some((family) => joins(family, copy))) {
+    const places = placesOf(copy.match);
+    if (!families.some((family) => joins(family, copy, places))) {
       const family = { form: SAME_FORM, copies: [] };
-      joins(family, copy);
+      joins(family, copy, places);
       families.push(family);
     }
   }
