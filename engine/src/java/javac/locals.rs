@@ -19,10 +19,18 @@ const CLOSED: &[&str] = &["lambda_expression", "class_body", "method_declaration
 
 /// The pattern variables and the local variable declarators of a file, by name, so that a lookup does not
 /// walk the statements of a block again for every name in it.
+#[derive(Default)]
 pub struct Scopes<'t> {
     /// `o instanceof String s`, `case Point(int x, var y)`.
     patterns: HashMap<String, Vec<Node<'t>>>,
     declared: HashMap<String, Vec<Node<'t>>>,
+    /// Identifiers, type names and field accesses (by the field they select), in the order of the tree.
+    uses: HashMap<String, Vec<Node<'t>>>,
+    methods: HashMap<String, Vec<Node<'t>>>,
+    constructors: Vec<Node<'t>>,
+    field_declarations: Vec<Node<'t>>,
+    /// The first field of each name written directly in a body.
+    fields: HashMap<usize, HashMap<String, Node<'t>>>,
 }
 
 #[cfg(test)]
@@ -35,8 +43,9 @@ impl<'t> Scopes<'t> {
     pub fn of(file: &SourceFile, root: Node<'t>) -> Scopes<'t> {
         #[cfg(test)]
         BUILT.with(|built| built.set(built.get() + 1));
-        let mut scopes = Scopes { patterns: HashMap::new(), declared: HashMap::new() };
+        let mut scopes = Scopes::default();
         crate::engine::source::walk(root, |node| {
+            scopes.list(file, node);
             let name = match node.kind() {
                 "instanceof_expression" => node.child_by_field_name("name"),
                 "type_pattern" | "record_pattern_component" => children(node).into_iter().filter(|part| part.kind() == "identifier").last(),
@@ -55,6 +64,59 @@ impl<'t> Scopes<'t> {
             }
         });
         scopes
+    }
+
+    fn list(&mut self, file: &SourceFile, node: Node<'t>) {
+        let (by_name, name) = match node.kind() {
+            "identifier" | "type_identifier" => (&mut self.uses, Some(node)),
+            "field_access" => (&mut self.uses, node.child_by_field_name("field")),
+            "method_declaration" => (&mut self.methods, node.child_by_field_name("name")),
+            "constructor_declaration" => return self.constructors.push(node),
+            "field_declaration" | "constant_declaration" => return self.list_fields(file, node),
+            _ => return,
+        };
+        let Some(name) = name.map(|name| file.text_of(name)) else { return };
+        match by_name.get_mut(name) {
+            Some(listed) => listed.push(node),
+            None => {
+                by_name.insert(name.to_string(), vec![node]);
+            }
+        }
+    }
+
+    fn list_fields(&mut self, file: &SourceFile, declaration: Node<'t>) {
+        self.field_declarations.push(declaration);
+        let Some(body) = parent(declaration) else { return };
+        let fields = self.fields.entry(body.id()).or_default();
+        for declarator in declarators(declaration) {
+            if let Some(name) = declarator.child_by_field_name("name") {
+                fields.entry(file.text_of(name).to_string()).or_insert(declarator);
+            }
+        }
+    }
+
+    pub fn uses(&self, name: &str) -> &[Node<'t>] {
+        self.uses.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn patterns(&self, name: &str) -> &[Node<'t>] {
+        self.patterns.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn methods(&self, name: &str) -> &[Node<'t>] {
+        self.methods.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn constructors(&self) -> &[Node<'t>] {
+        &self.constructors
+    }
+
+    pub fn field_declarations(&self) -> &[Node<'t>] {
+        &self.field_declarations
+    }
+
+    pub fn field(&self, body: Node, name: &str) -> Option<Node<'t>> {
+        self.fields.get(&body.id())?.get(name).copied()
     }
 
     /// The declarator of `name` among the statements of `block` that come before `inner`.

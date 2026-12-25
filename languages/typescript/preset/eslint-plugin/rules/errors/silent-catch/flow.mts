@@ -4,7 +4,7 @@ import { chainEnd } from '../../lifecycles/scope/close-scopes.mts';
 import { TYPE_WRAPPERS } from '../../typed/syntax-views.mts';
 import { branchesLog, CONVERTER, isLog } from './logs.mts';
 import { SHAPE_MEMBERS } from './kinds.mts';
-import { lastName, memberName, patternNames, subtree, unwrap } from './support/names.mts';
+import { lastName, memberName, subtree, unwrap } from './support/names.mts';
 import { collectsLocally, localVariable, variableOf } from './support/scope.mts';
 import type { SourceCode } from '../../typed/node-views.mts';
 
@@ -132,7 +132,8 @@ function isFlag(node: TSESTree.Node): boolean {
 }
 
 function readsFlag(flow: Flow, test: TSESTree.Node): boolean {
-  const caught = new Set(patternNames(flow.handler.param));
+  const declared = flow.sourceCode.getDeclaredVariables(flow.handler);
+  const caught = new Set(declared.map(({ name }) => name));
   return subtree(test).some(
     (node) =>
       node.type === AST_NODE_TYPES.MemberExpression &&

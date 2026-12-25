@@ -1,4 +1,5 @@
 //! `keys/filter-facts.mts`: the columns that the conditions of a filter compare with values.
+use super::helper::read_helper;
 use super::sql::{sql_facts, text_facts};
 use super::{Fact, Kind, Tables, column_key};
 use crate::typescript::rules::queries::in_memory::rows::returned_expression;
@@ -28,6 +29,11 @@ fn of_parts(parts: Vec<Node>) -> Reading {
     Reading { facts: Vec::new(), whole: !parts.is_empty(), parts }
 }
 
+/// `excludedFacts`.
+fn excluded(fact: Fact) -> Fact {
+    Fact { kind: Kind::NoneOf, ..fact }
+}
+
 fn listed(node: Node) -> Vec<Node> {
     let target = unwrapped(node);
     if target.is("ArrayExpression") { target.nodes("elements") } else { vec![target] }
@@ -46,12 +52,12 @@ fn compared_value(value: Node) -> Option<Node> {
 }
 
 /// `comparisonFacts`: `(column, '=', value)`.
-pub fn comparison_facts<'s>(tables: &Tables<'_, '_, '_, 's>, arguments: &[Node<'s>]) -> Option<Fact> {
+pub fn comparison_facts<'s>(tables: &Tables<'_, '_, 's>, arguments: &[Node<'s>]) -> Option<Fact> {
     let [column, operator, value] = arguments else { return None };
     if is_text_in(Some(*operator), &["=", "=="]) { tables.value_fact(Some(*column), Some(*value)) } else { None }
 }
 
-impl<'s> Tables<'_, '_, '_, 's> {
+impl<'s> Tables<'_, '_, 's> {
     fn equality_facts(&self, arguments: &[Node<'s>]) -> Vec<Fact> {
         let (left, right) = (arguments.first().copied(), arguments.get(1).copied());
         let sides = [(left, right), (right, left)].into_iter();
@@ -72,6 +78,12 @@ impl<'s> Tables<'_, '_, '_, 's> {
         Some(Fact { column: name, kind: Kind::Listed, texts: if texts.len() == elements.len() { texts } else { Vec::new() } })
     }
 
+    /// `hasElement`: an empty list leaves nothing out, not even null.
+    fn has_element(&self, arguments: &[Node<'s>]) -> bool {
+        let list = arguments.get(1).map(|list| self.resolved(*list));
+        list.is_some_and(|list| list.nodes("elements").iter().any(|element| !element.is("SpreadElement")))
+    }
+
     fn named_facts(&self, call: Node<'s>) -> Vec<Fact> {
         let name = call_name(call);
         let arguments = call.nodes("arguments");
@@ -81,13 +93,16 @@ impl<'s> Tables<'_, '_, '_, 's> {
             Some("isNull") => nullity(Kind::Null),
             Some("isNotNull") => nullity(Kind::Set),
             Some("inArray") => self.list_fact(&arguments),
+            Some("notInArray") => self.list_fact(&arguments).filter(|_| self.has_element(&arguments)).map(excluded),
+            Some("ne") => self.value_fact(arguments.first().copied(), arguments.get(1).copied()).map(excluded),
             _ => comparison_facts(self, &arguments),
         };
         fact.into_iter().collect()
     }
 
     fn property_fact(&self, property: Node<'s>) -> Option<Fact> {
-        let column = self.own_column(property.node("key")).or_else(|| static_key(property).map(|key| column_key(&key)))?;
+        let key = property.node("key").filter(|key| property.flag("computed") || !key.is("Identifier"));
+        let column = self.own_column(key).or_else(|| static_key(property).map(|key| column_key(&key)))?;
         let value = property.node("value").and_then(compared_value);
         if self.is_value(value) { Some(Fact { column, kind: Kind::Value, texts: self.value_texts(value) }) } else { None }
     }
@@ -126,14 +141,17 @@ impl<'s> Tables<'_, '_, '_, 's> {
             "TaggedTemplateExpression" => self.template_reading(target),
             "ObjectExpression" => self.object_reading(target),
             "CallExpression" if call_name(target).as_deref() == Some("and") => of_parts(target.nodes("arguments").into_iter().flat_map(listed).collect()),
-            "CallExpression" => of_facts(self.named_facts(target)),
+            "CallExpression" => match read_helper(self, target, |inside, returned| condition_facts(inside, Some(returned))) {
+                Some(Conditions { facts, whole }) => Reading { facts, parts: Vec::new(), whole },
+                None => of_facts(self.named_facts(target)),
+            },
             _ => of_facts(Vec::new()),
         }
     }
 }
 
 /// `conditionFacts`.
-pub fn condition_facts<'s>(tables: &Tables<'_, '_, '_, 's>, condition: Option<Node<'s>>) -> Conditions {
+pub fn condition_facts<'s>(tables: &Tables<'_, '_, 's>, condition: Option<Node<'s>>) -> Conditions {
     let mut pending: Vec<Node> = condition.into_iter().collect();
     let mut found = Conditions { facts: Vec::new(), whole: true };
     let mut next = 0;
