@@ -32,8 +32,10 @@ export function featuresIn(output: string, members: ReadonlySet<string>): Featur
   return new Map([...found].map(([name, own]) => [name, [...own].toSorted().join(',')]));
 }
 
-function sameAlone(alone: Features, together: Features): boolean {
-  return [...alone].every(([name, features]) => together.get(name) === features);
+type Alone = { readonly name: string; readonly features: Features };
+
+function sameAlone({ features }: Alone, together: Features): boolean {
+  return [...features].every(([name, own]) => together.get(name) === own);
 }
 
 export function groupOf(
@@ -41,23 +43,25 @@ export function groupOf(
   names: readonly string[],
   featuresOf: (selection: readonly string[]) => Features,
 ): readonly string[] {
-  const alone = new Map(names.map((name) => [name, featuresOf([name])]));
-  const size = (name: string) => alone.get(name)?.size ?? 0;
-  const groups: string[][] = [];
-  const bySize = names.toSorted(
-    (left, right) => size(right) - size(left) || (left < right ? -1 : 1),
-  );
-  for (const name of bySize) {
+  const groups: Alone[][] = [];
+  const bySize = names
+    .map((name) => ({ name, features: featuresOf([name]) }))
+    .toSorted((left, right) => right.features.size - left.features.size);
+  for (const crate of bySize) {
     const fitting = groups.find((group) => {
-      const selection = [...group, name];
-      const together = featuresOf(selection.toSorted());
-      return selection.every((member) => sameAlone(alone.get(member) ?? new Map(), together));
+      const members = [...group, crate];
+      const together = featuresOf(members.map(({ name }) => name).toSorted());
+      return members.every((member) => sameAlone(member, together));
     });
     if (fitting === undefined) {
-      groups.push([name]);
+      groups.push([crate]);
     } else {
-      fitting.push(name);
+      fitting.push(crate);
     }
   }
-  return (groups.find((group) => group.includes(mine)) ?? [mine]).toSorted();
+  return groups
+    .map((group) => group.map(({ name }) => name))
+    .filter((group) => group.includes(mine))
+    .flat()
+    .toSorted();
 }

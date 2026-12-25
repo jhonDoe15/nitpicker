@@ -32,7 +32,16 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-type Replies = { readonly clippy: ProcessResult; readonly alone?: ProcessResult };
+type Replies = {
+  readonly clippy: ProcessResult;
+  readonly alone?: ProcessResult;
+  readonly tree?: (selected: readonly string[]) => ProcessResult;
+};
+
+function listed(selected: readonly string[]): ProcessResult {
+  const stdout = selected.map((member) => `${member} v0.1.0\t`).join('\n');
+  return { status: 0, stdout, stderr: '' };
+}
 
 function contextOf(
   name: string,
@@ -47,8 +56,7 @@ function contextOf(
       calls.push(args);
       if (args[0] === 'tree') {
         const selected = args.flatMap((arg, at) => (args[at - 1] === '-p' ? [arg] : []));
-        const stdout = selected.map((member) => `${member} v0.1.0\t`).join('\n');
-        return { status: 0, stdout, stderr: '' };
+        return (replies.tree ?? listed)(selected);
       }
       return args.includes('-p') ? replies.clippy : (replies.alone ?? replies.clippy);
     },
@@ -113,6 +121,37 @@ describe('a run over several crates of a workspace', () => {
     const { context } = contextOf(name, { environment, replies: { clippy: passed } });
 
     expect(sharedInvocation(context, workspace)).toBeUndefined();
+  });
+});
+
+describe('the features of the crates', () => {
+  it.each([
+    ['cargo cannot list them', () => ({ status: 101, stdout: '', stderr: 'no lock file' })],
+    [
+      'no other crate builds them alike',
+      (selected: readonly string[]) => ({
+        status: 0,
+        stdout: selected.map((member) => `${member} v0.1.0\t${selected.join(',')}`).join('\n'),
+        stderr: '',
+      }),
+    ],
+  ])('leave a crate to its own run when %s', (_case, tree) => {
+    const environment = runProjectsEnvironment(names.map(folder));
+    const { context } = contextOf('app', { environment, replies: { clippy: passed, tree } });
+
+    expect(sharedInvocation(context, workspace)).toBeUndefined();
+  });
+
+  it('are asked again when cargo did not finish the first time', () => {
+    const environment = runProjectsEnvironment(names.map(folder));
+    const stopped = () => ({ status: null, stdout: '', stderr: '' });
+    const first = contextOf('app', { environment, replies: { clippy: passed, tree: stopped } });
+    const second = contextOf('app', { environment, replies: { clippy: passed } });
+
+    sharedInvocation(first.context, workspace);
+
+    expect(sharedInvocation(second.context, workspace)).toBeDefined();
+    expect(second.calls.length).toBeGreaterThan(0);
   });
 });
 
