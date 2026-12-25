@@ -2,7 +2,6 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runTemporaryFolder } from '../../../../../shared/processes/run-folder/run-folder.mts';
 import { pause } from '../../../../../shared/engine/module/session/session-launch.mts';
-import { fieldOf, optionalText } from '../../../../../shared/values/readers.mts';
 import { launchReuseProcess } from '../reuse-ahead.mts';
 import {
   GRADLE_PLAN_FILE,
@@ -31,10 +30,14 @@ function reuseKey(key: string): string {
   return `${REUSE_PART}:${key}`;
 }
 
-function launchPlanned(folder: string, planned: Planned, launch: Launch): Started {
+function launchPlanned(
+  folder: string,
+  planned: Planned & { readonly part: string; readonly planFile: string },
+  launch: Launch,
+): Started {
   writeFileSync(path.join(folder, PLANNED_FILE), JSON.stringify(planned));
-  const part = String(planned['part']);
-  return { folder, child: launchIn(folder, launch), since: Date.now(), part };
+  const { part, planFile } = planned;
+  return { folder, child: launchIn(folder, launch), since: Date.now(), part, planFile };
 }
 
 function plannedFolder(part: string): string {
@@ -68,18 +71,8 @@ export function startPlannedReuse(
   started.add(reuseKey(key), run);
 }
 
-function planFileOf(folder: string): string | undefined {
-  try {
-    const planned: unknown = JSON.parse(readFileSync(path.join(folder, PLANNED_FILE), 'utf8'));
-    return optionalText(fieldOf(planned, 'planFile'));
-  } catch {
-    return undefined;
-  }
-}
-
 function plannedRequest(run: Started): string | undefined {
-  const planFile = planFileOf(run.folder);
-  if (planFile === undefined || !existsSync(planFile)) {
+  if (run.planFile === undefined || !existsSync(run.planFile)) {
     return undefined;
   }
   const request = path.join(run.folder, REQUEST_FILE);

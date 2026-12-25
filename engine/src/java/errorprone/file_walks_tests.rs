@@ -1,4 +1,5 @@
-//! No check walks the whole file for one member: a class of 24,000 generated lines took 265 s that way.
+//! The checks this sample reaches must not walk the whole file for one member: that way a class of 24,000 generated
+//! lines took 265 s.
 use super::ErrorProne;
 use crate::engine::source::FILE_WALKS;
 use crate::java::test_run::run;

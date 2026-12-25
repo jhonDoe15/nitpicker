@@ -51,6 +51,7 @@ export type Started = {
   readonly child: ChildProcess;
   readonly since: number;
   readonly part: string;
+  readonly planFile?: string;
 };
 
 function startedRuns() {
