@@ -8,6 +8,7 @@ export const PROJECT_CHECK_RULE_IDS = {
   lossyJsonType: 'lossy-json-type',
   failedReadAsEmpty: 'failed-read-as-empty',
   skippedRequestValidation: 'skipped-request-validation',
+  importedStateChange: 'no-imported-state-change',
 };
 
 const SCRIPTS = {
@@ -61,6 +62,12 @@ export function projectCheckRules(ids: RuleKeys<typeof PROJECT_CHECK_RULE_IDS>):
       ...IN_SCRIPTS,
       limit:
         'report-only: a read whose failure becomes an empty value (`[]`, `{}`, `null`, `undefined`, `false`), and code that acts on "nothing found" there or in a caller of the helper that hands it on: a removal that is skipped before a success is claimed, a second thing that is made, or a stored value that is replaced; a value that is only shown, a failure that is thrown on, answered as a failure or told apart by a typed result, caches, files, browser storage, clean-ups that run again and stores that refuse a second one are left alone, and a log line alone does not excuse it',
+    },
+    {
+      id: ids.importedStateChange,
+      ...IN_SCRIPTS,
+      limit:
+        'report-only: a function that assigns, counts, deletes, merges or calls an array, `Map` or `Set` method on an object or array literal, an instance of a class of the project or such a class that another module of the same package exports; libraries, other workspace packages, factory results, setters, own methods, watched stores, own copies, holders whose only property is `current` or `value`, decorated and `$state` fields, elements reached through a loop, start-up files (by their default names), stories, tests, test helpers and mocks are left alone',
     },
     {
       id: ids.skippedRequestValidation,

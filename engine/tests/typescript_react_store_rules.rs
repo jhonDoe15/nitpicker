@@ -8,9 +8,10 @@ use std::process::Command;
 type Row = Vec<serde_json::Value>;
 
 const RULES: &str = "react-no-unstable-memo-props,react-no-unstable-selector-result,react-no-unstable-store-subscribe";
-const FILES: [&str; 6] = [
+const FILES: [&str; 7] = [
     "app/src/state/rows.tsx",
     "app/src/state/stores.ts",
+    "app/src/ui/derived.tsx",
     "app/src/ui/list.tsx",
     "app/src/ui/panel.tsx",
     "app/src/ui/subscribe.tsx",

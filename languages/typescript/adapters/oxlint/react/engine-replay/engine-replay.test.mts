@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { familyLine, replayRuns, ruleIdsOf } from './engine-replay.mts';
+import { familyLine, replayRuns, ruleIdsOf } from './test-support/engine-replay.mts';
 
 const calls: string[] = [];
 

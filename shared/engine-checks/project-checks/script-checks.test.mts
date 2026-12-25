@@ -30,6 +30,7 @@ describe('scriptCheckFindings', () => {
     'lossy-json-type',
     'failed-read-as-empty',
     'skipped-request-validation',
+    'no-imported-state-change',
   ])('reports %s', (rule) => {
     const found = scriptCheckFindings(REQUEST, answering({ findings: [{ ...ROW, rule }] }));
     expect(found.map((finding) => finding.rule)).toEqual([rule]);
@@ -57,7 +58,12 @@ describe('scriptCheckFindings', () => {
   it.each([
     [
       ['src/env.js'],
-      ['undefined-client-env', 'failed-read-as-empty', 'skipped-request-validation'],
+      [
+        'undefined-client-env',
+        'failed-read-as-empty',
+        'no-imported-state-change',
+        'skipped-request-validation',
+      ],
     ],
     [
       ['src/api.ts', 'src/api.mts'],
@@ -65,6 +71,7 @@ describe('scriptCheckFindings', () => {
         'undefined-client-env',
         'lossy-json-type',
         'failed-read-as-empty',
+        'no-imported-state-change',
         'skipped-request-validation',
       ],
     ],
@@ -75,6 +82,7 @@ describe('scriptCheckFindings', () => {
         'undefined-client-env',
         'stale-prop-copy',
         'failed-read-as-empty',
+        'no-imported-state-change',
         'skipped-request-validation',
       ],
     ],

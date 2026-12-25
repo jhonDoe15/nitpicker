@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { IngestedFinding } from '../../../../ingest/typed/ingest-types.mts';
-import { createProjects, rowsOf } from './run-project.mts';
+import { createProjects, rowsOf } from './test-support/run-project.mts';
 
 const enabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
 const { analyse, cleanup } = createProjects();
