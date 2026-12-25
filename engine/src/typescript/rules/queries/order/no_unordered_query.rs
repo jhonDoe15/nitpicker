@@ -141,7 +141,7 @@ fn check_call<'s>(tracker: &mut Tracker<'_, '_, 's>, node: Node<'s>) {
     if is_json_array_from(&tracker.scope.module, node) && unordered_subquery(node.nodes("arguments").first().copied()) {
         tracker.report(node, Message::Aggregate, "jsonArrayFrom(...)".to_string());
     }
-    for page in unordered_option_pages(&tracker.scope, node) {
+    for page in unordered_option_pages(&tracker.scope, tracker.path, node) {
         let form = String::from_utf16_lossy(&tracker.source(page).encode_utf16().take(FORM_LENGTH).collect::<Vec<u16>>());
         tracker.report(page, Message::Page, form);
     }

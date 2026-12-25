@@ -2,24 +2,35 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { appendAll } from '../../../../../../../../../shared/lists/lists.mts';
 import { stringValue } from '../../../../analysis/constant-resolution.mts';
 import { callName, memberName, unwrapped } from '../../../../security/security-values.mts';
+import type { FileContext } from '../../../../typed/node-views.mts';
 
 type MaybeNode = TSESTree.Node | undefined;
 export const VALUE = 'value';
 export const ONE_OF = 'one-of';
 export const NULL = 'null';
 export const NOT_NULL = 'not-null';
+export const NONE_OF = 'none-of';
 export type Fact = {
   readonly column: string;
-  readonly kind: typeof VALUE | typeof ONE_OF | typeof NULL | typeof NOT_NULL;
+  readonly kind: typeof VALUE | typeof ONE_OF | typeof NULL | typeof NOT_NULL | typeof NONE_OF;
+  readonly texts: readonly string[];
+};
+export type Column = { readonly owner: string | undefined; readonly name: string | undefined };
+export type Passed = {
+  readonly label: string;
+  readonly column: Column | undefined;
+  readonly isValue: boolean;
   readonly texts: readonly string[];
 };
 export type Tables = {
+  readonly module: FileContext | undefined;
+  readonly passed: ReadonlyMap<string, Passed>;
+  readonly depth: number;
   readonly textOf: (node: TSESTree.Node) => string;
   readonly resolve: (node: TSESTree.Node) => TSESTree.Node;
   readonly wanted: string | undefined;
   readonly known: readonly (string | undefined)[];
 };
-export type Column = { readonly owner: string | undefined; readonly name: string | undefined };
 
 const NO_VALUE_CALLS = new Set<string | undefined>([
   'all',
@@ -50,7 +61,11 @@ export function columnKey(name: string): string {
   return name.replaceAll(WORD_START, (_, first: string) => first.toUpperCase());
 }
 
-export function columnOf({ textOf }: Tables, node: MaybeNode): Column | undefined {
+function passedAs({ passed }: Tables, node: MaybeNode): Passed | undefined {
+  return node?.type === AST_NODE_TYPES.Identifier ? passed.get(node.name) : undefined;
+}
+
+export function columnOf(tables: Tables, node: MaybeNode): Column | undefined {
   const target = unwrapped(node);
   const text = stringValue(target);
   if (text !== undefined) {
@@ -58,8 +73,8 @@ export function columnOf({ textOf }: Tables, node: MaybeNode): Column | undefine
     return found && { owner: found['owner'], name: found['name'] };
   }
   return target?.type === AST_NODE_TYPES.MemberExpression
-    ? { owner: textOf(unwrapped(target.object)), name: memberName(target) }
-    : undefined;
+    ? { owner: tables.textOf(unwrapped(target.object)), name: memberName(target) }
+    : passedAs(tables, target)?.column;
 }
 
 export function isOwnedBy(owner: string | undefined, wanted: string | undefined): boolean {
@@ -73,15 +88,22 @@ export function ownColumn(tables: Tables, node: MaybeNode): string | undefined {
     : undefined;
 }
 
-function isOpenColumn({ textOf, known }: Tables, node: TSESTree.Node): boolean {
+function isOpen(tables: Tables, node: TSESTree.Node): boolean {
+  const owner = node.type === AST_NODE_TYPES.MemberExpression ? unwrapped(node.object) : undefined;
   return (
-    node.type === AST_NODE_TYPES.MemberExpression && known.includes(textOf(unwrapped(node.object)))
+    passedAs(tables, owner ?? node)?.isValue === false ||
+    (owner !== undefined && tables.known.includes(tables.textOf(owner)))
   );
 }
 
 function valueParts(node: TSESTree.Node): readonly TSESTree.Node[] | undefined {
   if (node.type === AST_NODE_TYPES.CallExpression) {
     return NO_VALUE_CALLS.has(callName(node)?.toLowerCase()) ? undefined : node.arguments;
+  }
+  if (node.type === AST_NODE_TYPES.ObjectExpression) {
+    return node.properties.flatMap((property) =>
+      property.type === AST_NODE_TYPES.Property ? [property.value] : [],
+    );
   }
   if (node.type !== AST_NODE_TYPES.TaggedTemplateExpression) {
     return [];
@@ -97,7 +119,7 @@ export function isValue(tables: Tables, node: MaybeNode): boolean {
   }
   const pending: TSESTree.Node[] = [target];
   for (const current of pending) {
-    const parts = isOpenColumn(tables, current) ? undefined : valueParts(current);
+    const parts = isOpen(tables, current) ? undefined : valueParts(current);
     if (parts === undefined) {
       return false;
     }
@@ -110,16 +132,17 @@ export function isValue(tables: Tables, node: MaybeNode): boolean {
   return true;
 }
 
-export function valueTexts({ resolve }: Tables, node: MaybeNode): string[] {
-  const target = node && unwrapped(resolve(node));
-  const text = stringValue(target);
-  if (text !== undefined) {
-    return [text];
-  }
-  return target?.type === AST_NODE_TYPES.Literal &&
-    (typeof target.value === 'boolean' || typeof target.value === 'number')
-    ? [String(target.value)]
-    : [];
+function literalText(node: MaybeNode): string | undefined {
+  return node?.type === AST_NODE_TYPES.Literal &&
+    (typeof node.value === 'boolean' || typeof node.value === 'number')
+    ? String(node.value)
+    : stringValue(node);
+}
+
+export function valueTexts(tables: Tables, node: MaybeNode): readonly string[] {
+  const target = node && unwrapped(tables.resolve(node));
+  const text = literalText(target);
+  return text === undefined ? (passedAs(tables, target)?.texts ?? []) : [text];
 }
 
 export function valueFact(tables: Tables, column: MaybeNode, value: MaybeNode): Fact[] {
