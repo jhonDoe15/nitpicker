@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../analysis/constant-resolution.mts';
-import { contains } from '../../typed/node-views.mts';
+import { contains } from '../../analysis/ancestry/ancestry.mts';
 import { openRepeat, type Repeat } from '../support/loop-invariance.mts';
 
 type Node = TSESTree.Node;

@@ -2,14 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { file, fn, klass } from '../../test-support/facts.mts';
 import { mockProject } from './test-support/mock-project.mts';
 import { routedMessage } from './test-support/routed-message.mts';
-import {
-  staticMessage as untypedStaticMessage,
-  subjectMessage as untypedSubjectMessage,
-  subjectMockFindings,
-} from './subject-mocks.mts';
+import { staticMessage, subjectMessage, subjectMockFindings } from './subject-mocks.mts';
 
-const staticMessage: (call: string, target: string) => string = untypedStaticMessage;
-const subjectMessage: (type: string) => string = untypedSubjectMessage;
 const TEST_FILE = 'src/test/kotlin/demo/OrderServiceTest.kt';
 const HEAD = `package demo
 

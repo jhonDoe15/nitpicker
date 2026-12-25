@@ -6,7 +6,8 @@ import {
   resolveFunction,
 } from '../analysis/constant-resolution.mts';
 import { isHandedOn } from '../analysis/mutations/changed-uses.mts';
-import { depthFirst, nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import { compositeParts } from './key-shapes.mts';
 

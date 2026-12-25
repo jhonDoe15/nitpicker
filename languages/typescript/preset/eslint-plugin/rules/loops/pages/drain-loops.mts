@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../analysis/constant-resolution.mts';
 import type { Context } from '../../security/security-values.mts';
-import { contains, nameOf, identifierName } from '../../typed/node-views.mts';
+import { nameOf, identifierName } from '../../typed/node-views.mts';
+import { contains } from '../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import { cachedValue } from '../../../../../../../shared/values/caching/cached-value.mts';
 import { chainArguments, type Call } from '../builders/chain-execution.mts';

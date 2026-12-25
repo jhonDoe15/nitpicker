@@ -25,9 +25,9 @@ const COMPARISON_HEADER =
   'Showing the last comparison: base comparison-base, head <sha>, run at <time>\n';
 const SNAPSHOT_HEADER = 'Showing the last --all run: head <sha>, run at <time>\n';
 const DIAGNOSTICS = 'Full diagnostics: <report>\n';
-const BILLING = `  fake-quality-analyzer/billing-rule: ${LONG_MESSAGE}\n    src/main/billing/first.ts:1:4\n`;
+const BILLING = `  src/main/billing/first.ts\n    line 1: ${LONG_MESSAGE} [fake-quality-analyzer/billing-rule]\n`;
 const ORDERS =
-  '  fake-quality-analyzer/orders-rule: Fixture finding\n    src/main/orders/second.ts:1:4\n';
+  '  src/main/orders/second.ts\n    line 1: Fixture finding [fake-quality-analyzer/orders-rule]\n';
 const TWO_VIOLATIONS = `Quality gate summary\n✖ 2 new enforceable violations\n${BILLING}${ORDERS}`;
 const BY_ANALYZER = 'By analyzer:\n  fake-quality-analyzer: 2 enforceable, 0 descriptive\n';
 const HELP_TEXT = [
@@ -155,6 +155,25 @@ describe('nitpicker show after a failing comparison', () => {
         `Quality gate summary\n✖ 1 new enforceable violation\n${ORDERS}${DIAGNOSTICS}`,
     );
     expect(normalized(file.stdout)).toBe(
+      `${COMPARISON_HEADER}Filtered by --path ${FIRST}.\n\n` +
+        `Quality gate summary\n✖ 1 new enforceable violation\n${BILLING}${DIAGNOSTICS}`,
+    );
+  });
+
+  it('takes the path a summary prints from a folder inside the project too', async () => {
+    const { repository, outputRoot } = await runThenShow();
+    const output = captureOutput();
+
+    runShowCommand({
+      arguments_: ['--output', outputRoot, '--path', FIRST],
+      currentProjectRoot: repository.root,
+      workingDirectory: path.join(repository.root, 'src/main'),
+      environment: {},
+      stdout: output.stdout,
+      stderr: output.stderr,
+    });
+
+    expect(normalized(output.stdoutText)).toBe(
       `${COMPARISON_HEADER}Filtered by --path ${FIRST}.\n\n` +
         `Quality gate summary\n✖ 1 new enforceable violation\n${BILLING}${DIAGNOSTICS}`,
     );
@@ -383,6 +402,38 @@ describe('nitpicker show of a report that records little about its run', () => {
       0,
       'Showing the last --all run\nFiltered by --rule none.\nNo findings match the filters.\n',
     ]);
+  });
+});
+
+describe('nitpicker show of a report that is too long for one summary', () => {
+  it('leaves findings out, and prints them all with --path or --rule', () => {
+    const outputRoot = makeOutputRoot();
+    const findings = Array.from({ length: 40 }, (_, index) =>
+      finding({
+        path: FIRST,
+        identity: String(index),
+        message: `${String(index)} ${'x'.repeat(400)}`,
+      }),
+    );
+    writeFiles(outputRoot, {
+      'summary.json': '{}',
+      'findings.json': JSON.stringify(findings),
+    });
+    const printed = (filters: readonly string[]) => {
+      const output = captureOutput();
+      runShowCommand({
+        arguments_: ['--all', '--output', outputRoot, ...filters],
+        currentProjectRoot: outputRoot,
+        environment: {},
+        stdout: output.stdout,
+        stderr: output.stderr,
+      });
+      return output.stdoutText.split('x'.repeat(400)).length - 1;
+    };
+
+    expect(printed([])).toBeLessThan(20);
+    expect(printed(['--path', path.join(outputRoot, 'src')])).toBe(40);
+    expect(printed(['--rule', 'fixture-rule'])).toBe(40);
   });
 });
 

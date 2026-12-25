@@ -1,20 +1,13 @@
 //! ObjectsHashCodePrimitive, LogicalAssignment, ArrayAsKeyOfSetOrMap and ComputeIfAbsentAmbiguousReference.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::{arguments, name_text};
 use super::fixes::Fix;
 use super::inference::created_arguments;
 use super::nodes::{position, token};
 use super::Context;
-use crate::engine::source::{children, named_children};
+use crate::engine::source::children;
 use crate::java::types::model::{OBJECT, Type};
 use tree_sitter::Node;
-
-fn arguments(call: Node) -> Vec<Node> {
-    call.child_by_field_name("arguments").map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect()
-}
-
-fn call_name<'a>(context: &'a Context, call: Node) -> &'a str {
-    call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default()
-}
 
 fn boxed_simple(kind: &Type) -> Option<&'static str> {
     match kind {
@@ -31,7 +24,7 @@ fn boxed_simple(kind: &Type) -> Option<&'static str> {
 }
 
 pub fn objects_hash_code_primitive(context: &Context, node: Node) {
-    if node.tag() != "method_invocation" || call_name(context, node) != "hashCode" {
+    if node.tag() != "method_invocation" || name_text(context, node) != "hashCode" {
         return;
     }
     let Some(call) = context.resolver.resolve_call(node) else { return };
@@ -105,7 +98,7 @@ pub fn array_as_key_of_set_or_map(context: &Context, node: Node) {
             }
         }
         "method_invocation" => {
-            let name = call_name(context, node);
+            let name = name_text(context, node);
             if !FACTORIES.iter().any(|(_, method)| *method == name) {
                 return;
             }
@@ -136,7 +129,7 @@ fn constructors(context: &Context, class: &str) -> Option<Vec<Vec<String>>> {
 }
 
 pub fn compute_if_absent_ambiguous_reference(context: &Context, node: Node) {
-    if node.tag() != "method_invocation" || call_name(context, node) != "computeIfAbsent" {
+    if node.tag() != "method_invocation" || name_text(context, node) != "computeIfAbsent" {
         return;
     }
     let all = arguments(node);

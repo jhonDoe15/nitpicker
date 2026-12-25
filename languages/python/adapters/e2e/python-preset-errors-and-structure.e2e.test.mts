@@ -9,7 +9,8 @@ import {
   useRepositories,
 } from './test-support/python-e2e-support.mts';
 import type { GateResult } from './test-support/python-e2e-types.mts';
-import { anyString, linkSentence, stringMatching } from './test-support/python-gate-support.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
+import { anyString, stringMatching } from './test-support/python-gate-support.mts';
 import { loadLanguages } from '../../../../core/languages/language-table.mts';
 
 await loadLanguages(['python']);
@@ -190,6 +191,7 @@ describe.skipIf(!pythonE2eEnabled)(
             classification: 'enforceable',
             anchor: { key: stringMatching(/^function:\w+:text:/u) },
             location: { line: 1 },
+            enclosingFunction: { name: 'wide', startLine: 1, endLine: 2 },
             ratchet: {
               key: 'function:wide:occurrence:1:parameters',
               declarationKey: stringMatching(/:declaration:/u),
@@ -228,6 +230,7 @@ describe.skipIf(!pythonE2eEnabled)(
             classification: 'enforceable',
             anchor: { key: stringMatching(/^function:\w+:text:/u) },
             location: { line: 2, endLine: 12 },
+            enclosingFunction: { name: 'pipeline', startLine: 1, endLine: 13 },
             ratchet: {
               key: 'function:pipeline.score:crap',
               declarationKey: stringMatching(/:declaration:/u),
@@ -266,6 +269,7 @@ describe.skipIf(!pythonE2eEnabled)(
             classification: 'enforceable',
             anchor: { key: stringMatching(/^function:\w+:text:/u) },
             location: { line: 1, endLine: 8 },
+            enclosingFunction: { name: 'pick', startLine: 1, endLine: 8 },
             ratchet: {
               key: 'function:pick:crap',
               declarationKey: stringMatching(/:declaration:/u),

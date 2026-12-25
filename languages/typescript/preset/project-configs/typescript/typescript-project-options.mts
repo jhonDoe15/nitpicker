@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fieldOf, hasField, isPlainObject, textOf } from '../../../../../shared/values/readers.mts';
+import { isRealPathInside } from '../../../../../shared/conventions/read-inside.mts';
 import {
-  isRealPathInside,
   missingProjectConfig,
-  picked,
   precedenceLayers,
-} from '../../project-tools/typed/shared-views.mts';
+} from '../../../../../shared/conventions/tool-precedence.mts';
+import { picked } from '../../../../../shared/config.mts';
 import type { ToolSettings } from '../../project-tools/typed/tool-types.mts';
 import type { ProjectTsconfig, SolutionChoice, SolutionLayout } from '../project-config-types.mts';
 import { JAVASCRIPT_COMPILER_OPTIONS } from '../../../../javascript/preset/javascript-preset.mts';

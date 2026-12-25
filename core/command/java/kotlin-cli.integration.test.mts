@@ -4,11 +4,8 @@ import type { PresetRun } from '../test-support/fixture-types.mts';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import { runCli as nitpickerCli } from '../../cli.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
-import {
-  exceptionHint,
-  kotlinConfig,
-  useGradleFixtures,
-} from './test-support/java-cli-harness.mts';
+import { kotlinConfig, useGradleFixtures } from './test-support/java-cli-harness.mts';
+import { exceptionHint } from '../../../shared/rules/exceptions.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
 
@@ -142,6 +139,7 @@ describe('nitpicker with "preset": "kotlin"', () => {
         classification: 'enforceable',
         anchor: { key: 'branch:branch-source:ba1af4e1a45c346d', requireUnchangedLine: true },
         location: { line: 5 },
+        enclosingFunction: { name: 'surcharge', startLine: 5, endLine: 5 },
       },
     ]);
   });
@@ -197,6 +195,7 @@ describe('nitpicker with "preset": "kotlin"', () => {
           requireUnchangedLine: true,
         },
         location: { line: 3 },
+        enclosingFunction: { name: 'fee', startLine: 3, endLine: 3 },
       },
     ]);
   });

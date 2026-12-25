@@ -1,4 +1,5 @@
-import { DEFAULT_EXPORT, resolvedFile } from './copied-constants-views.mts';
+import { resolvedFile } from './copied-constants-views.mts';
+import { DEFAULT_EXPORT } from '../../../syntax/exported-components.mts';
 import {
   MAX_REEXPORT_DEPTH,
   isProductionModule,

@@ -604,7 +604,9 @@
                         "unrounded-cents",
                         "structure/unrounded-cents",
                         "ignored-falsy-value",
-                        "structure/ignored-falsy-value"
+                        "structure/ignored-falsy-value",
+                        "payment-amount-from-request",
+                        "structure/payment-amount-from-request"
                       ]
                     }
                   }
@@ -1876,7 +1878,8 @@
                     "no-imported-state-change",
                     "skipped-request-validation",
                     "unrounded-cents",
-                    "ignored-falsy-value"
+                    "ignored-falsy-value",
+                    "payment-amount-from-request"
                   ]
                 }
               }
@@ -2194,7 +2197,8 @@
                     "no-imported-state-change",
                     "skipped-request-validation",
                     "unrounded-cents",
-                    "ignored-falsy-value"
+                    "ignored-falsy-value",
+                    "payment-amount-from-request"
                   ]
                 }
               }
@@ -2370,7 +2374,9 @@
                           "unrounded-cents",
                           "structure/unrounded-cents",
                           "ignored-falsy-value",
-                          "structure/ignored-falsy-value"
+                          "structure/ignored-falsy-value",
+                          "payment-amount-from-request",
+                          "structure/payment-amount-from-request"
                         ]
                       },
                       "anyOf": [
@@ -2806,7 +2812,9 @@
                           "unrounded-cents",
                           "structure/unrounded-cents",
                           "ignored-falsy-value",
-                          "structure/ignored-falsy-value"
+                          "structure/ignored-falsy-value",
+                          "payment-amount-from-request",
+                          "structure/payment-amount-from-request"
                         ]
                       },
                       "anyOf": [
@@ -3117,6 +3125,7 @@
                             "effects/AsyncReadBeforeCommit",
                             "effects/SwallowedRollback",
                             "effects/LostUpdate",
+                            "effects/LastDayLeftOut",
                             "kotlinc/deprecation",
                             "kotlinc/unchecked",
                             "kotlinc/cast",
@@ -4394,7 +4403,9 @@
         "unrounded-cents",
         "structure/unrounded-cents",
         "ignored-falsy-value",
-        "structure/ignored-falsy-value"
+        "structure/ignored-falsy-value",
+        "payment-amount-from-request",
+        "structure/payment-amount-from-request"
       ]
     }
   }

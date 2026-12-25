@@ -12,6 +12,14 @@ use tree_sitter::Node;
 
 pub type ChangingMethods = std::sync::Mutex<std::collections::HashMap<(String, String, usize, bool), bool>>;
 
+/// What the run's files store into fields, by declaring class (`?` for one the store does not tell) and name: the
+/// files that do, and the fields stored into outside constructors and initializers.
+#[derive(Default)]
+pub struct FieldStores {
+    pub writers: HashMap<(String, String), HashSet<String>>,
+    pub rewritten: HashSet<(String, String)>,
+}
+
 #[derive(Default)]
 pub struct JavaProject {
     pub index: TypeIndex,
@@ -29,11 +37,9 @@ pub struct JavaProject {
     pub null_finals: HashSet<(String, String)>,
     /// Integer constants the project declares, by field name; `None` when two declarations disagree.
     pub numbers: HashMap<String, Option<i64>>,
-    /// Names of the fields the code stores into outside constructors and initializers, read when first asked.
-    pub rewritten: std::sync::OnceLock<HashSet<(String, String)>>,
     pub changing: ChangingMethods,
-    /// The source files that store into each field (`?` for a class the store does not tell), read when first asked.
-    pub writers: std::sync::OnceLock<HashMap<(String, String), HashSet<String>>>,
+    /// Filled before the first file is checked when a selected SpotBugs pattern may ask, else when first asked.
+    pub stores: std::sync::OnceLock<FieldStores>,
     /// The one string value every store of each field gives, as SpotBugs sums them up, read when first asked.
     pub string_fields: std::sync::OnceLock<HashMap<(String, String), Option<String>>>,
     /// The classes some class of the sources extends.
@@ -85,7 +91,7 @@ pub(crate) fn jdk_modules() -> Vec<PathBuf> {
         return vec![image];
     }
     if modules.is_empty() {
-        eprintln!("nitpicker-engine: no jmods folder or lib/modules under NITPICKER_JDK or JAVA_HOME; JDK types are unknown");
+        eprintln!("nitpicker-engine: no jmods folder or lib/modules under --jdk or JAVA_HOME; JDK types are unknown");
     }
     modules
 }
@@ -325,9 +331,8 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         audit_classes: java.audit_calls.clone(),
         request: options.request.clone(),
         run: crate::engine::request::cache::next_number(),
-        rewritten: Default::default(),
         changing: Default::default(),
-        writers: Default::default(),
+        stores: Default::default(),
         string_fields: Default::default(),
     }
 }

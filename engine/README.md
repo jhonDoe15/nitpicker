@@ -79,8 +79,8 @@ The settings that differ between the source sets of one build are values of the 
 (`src/engine/request/`, `PER_REQUEST`): `--errorprone-only`, `--errorprone-may-report`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-only`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`,
 `--xpath-only`, `--main-roots`, `--main-classpath`, `--checkreturnvalue-packages`, `--nullaway-packages`,
-`--errorprone-quiet-generated`, `--xpath-rules` and `--suppress-marker` (parsed rule files are kept by path, and read
-again when their length or modification time changes), with the group members `--rules` names and the
+`--errorprone-quiet-generated`, `--xpath-rules` and `--suppress-marker` (a rule file is read for every
+request, and parsed only when its text is new), with the group members `--rules` names and the
 custom Java rules (`--custom-rules-root` is an argument of the call, not a setting). The command line fills them from the same flags; they travel in `Options::request` and the
 project keeps them, so one process can answer several Java requests, each with its own values. `settings` refuses
 to answer for them, and a test fails on any source that reads one from it. Caches kept across files on a thread are
@@ -92,11 +92,9 @@ keyed by the request (`JavaProject::run`, the id of the compiled XPath and custo
 (`{"xpath-rules": "rules.json", "lombok": true, "custom-rules": ["a.yaml", "b.yaml"]}`); it may stand anywhere among
 the flags (`src/engine/run_file.rs`).
 
-The environment variables that carried these settings (`NP_XPATH_RULES`, `NP_SUPPRESS_MARKER`, `NITPICKER_JDK`,
-`NP_EP_MAY_REPORT`, `NP_DBG`, `NITPICKER_ENGINE_TRACE`, ...) are still read for one release when no flag gives the
-setting, each with a line `nitpicker-engine: <variable> is deprecated; use <flag>` on stderr. `JAVA_HOME` stays the
-default of `--jdk`. Variables read only by `cargo test` (`NP_UPDATE_VOUCHED`, `NP_DOC_TREES`, ...) are not run
-settings and stay.
+`JAVA_HOME` is the default of `--jdk`. With `NITPICKER_ENGINE_TRACE` set, nitpicker passes
+`--debug trace` to its lint and typed check runs. Variables read only by `cargo test` (`NP_UPDATE_VOUCHED`, `NP_DOC_TREES`, ...)
+are not run settings.
 
 ## Command line
 
@@ -130,10 +128,6 @@ an XPath rule runs its group narrowed to the names given, a group named whole ru
 exits 2 (`src/java/selection.rs`). A name that is both an engine rule and a check (`ParameterName`) runs the engine
 rule; `--errorprone-only ParameterName` runs the check. The SpotBugs patterns the engine reports are listed in
 `src/java/spotbugs/patterns.txt`; a nitpicker test checks that every pattern nitpicker hands the engine is there.
-
-`structure --language <id>` and `reuse --language <id>` run the structure facts and the near-duplicate units of
-`java`, `rust` or `typescript`; the other flags and the output are those of the language's own command, which keeps
-its older name (`java-structure`, `rust-reuse`, `typescript-reuse`...).
 
 ### Findings report
 
@@ -184,9 +178,9 @@ in the same format, so nothing that reads them changes.
 The `java` families are lenses over one visit: each file of their union is outlined once for every lens that needs a
 project and parsed once for every lens's rules, and the first `java-structure` family takes its facts from the same
 tree (a file the lenses do not list is parsed for it alone). Each lens keeps its own rules, settings, class path and
-project, built from the outlines of its own files in its own order, so its findings are those of its own call. As in
-`java-requests`, each class path entry is listed and read once for all the lenses that name it
-(`types::index::entries`), and each lens builds its own index over the listings in its own order. Lenses
+project, built from the outlines of its own files in its own order, so its findings are those of its own call. Each
+class path entry is listed and read once for all the lenses that name it (`types::index::entries`), and each lens
+builds its own index over the listings in its own order. Lenses
 share a visit only when they read files in the same character set; `java-structure` reads UTF-8, so it joins the
 lenses without `--encoding`. Thread caches keep as many requests as a visit has lenses (at least `request::cache::KEPT`),
 so lenses that interleave on a thread do not refill each other's. `cpd` (its own lexer), `java-reuse` (the tree of the raw text),
@@ -920,34 +914,6 @@ parsed again for its rules and dropped when they are done, so the peak does not 
 whole project. Class files are listed at start and read on first use. A Rust call is the exception: its passes
 share one tree per file, kept until the call ends.
 
-### Several Java calls in one process (`java-requests`)
-
-`nitpicker-engine [settings] java-requests --requests <file|-> [--rules <a,b>] [--custom-rules <path>]...` answers
-several Java calls in one process. Each non-empty line of the request file is the JSON array of one call's own
-arguments, as `java` takes them: the sources or `--files`, `--out` (required), `--classpath`, `--module-path`,
-`--spotbugs-classpath`, `--classes`, `--release`, `--source`, `--encoding`, `--lombok`, `--lombok-version`,
-`--android-compatible`, `--test-only` and `--duplicates`, and the settings of a request (`PER_REQUEST`, see above)
-and `--rules`. A line's request settings come on top of the command line's, as if the flag were given once more; a
-line's `--rules` replaces the command line's, which hold for the lines that name none. The other settings, the debug
-switches and `--custom-rules` hold for the whole process and go on the command line once; a line that names one is
-refused with exit status 2, as is `--audit-calls`. Every line is read and checked before the first request runs: its JSON,
-its flags, `--out`, and that its `--files` list or its source folders exist. After each
-request, one JSON line goes to stdout: `{request, out, files, findings, ms, peakMb}` (`peakMb`: the process's peak
-resident memory so far, `null` off Linux). Each request's report is the one a `java` call with the same arguments
-writes.
-
-Each class path entry (a class folder, jar or jmod, the JDK's `lib/modules`, `ct.sym` for a release) is listed once,
-keyed by its canonical path, size and modification time, and each of its class files is read, parsed and scanned
-once, for all the requests that name the entry (`src/java/types/entries.rs`). Each request still builds its own index
-over those listings in the order of its own class path and module path, so two requests whose class paths hold the
-same class in a different order each find their own copy. The JDK's class names are indexed once for the process and
-looked up after the request's own (`src/java/types/class_names.rs`). The SpotBugs view, the ancestor and nullness caches
-stay per request. An entry is dropped after the last request that names it; the JDK's entries stay until the process
-ends. Each request runs on a worker pool of its own, so nothing a request's workers kept on their threads reaches the
-next request. On stderr, the last line gives the store's totals: entries listed, listings reused, entries dropped and
-kept, and the peak memory. The `custom-stats` debug file is written after each request with the sums of the
-requests so far.
-
 ## Speed rules for engine code
 
 - `use tree_sitter::Node` names the engine's own node (`src/engine/tree/`), not the parser library's. Right after
@@ -977,6 +943,19 @@ x86_64-unknown-linux-musl`), whose C library is slower than glibc at allocating,
   the long way (`predicates.rs`), and so does a rule whose reads are recorded (`vouched.rs`), so the record stays
   complete. A query that would fail on a node after its first hit no longer fails, and of two predicates that both
   fail another one may be named.
+- Answer a question about all files of a run before the first file is checked, in `FileRule::prepare`, with all
+  threads. Asked inside the check of one file, it reads every file on one thread while the others wait. What SpotBugs
+  asks about stores into fields is one such pass (`src/java/spotbugs/stored_anywhere.rs`); a question about one other
+  file goes through `nulls::Elsewhere::within`, which keeps the files a thread parsed last.
+- XPath rules are prepared once for all requests of a process that ask for the same list and selection; the last two
+  such sets are kept (`src/java/pmd/rules/prepared.rs`). Threads do not share the parsed queries, since they would all count
+  references on the same memory: each borrows a copy, and the copy of a thread that ends goes to the next one. At
+  most one idle copy per core stays, since a copy of a full list takes megabytes.
+- What depends on the selected checks and not on the file is worked out once and kept for the process, such as the table
+  of the Error Prone checks that read each kind of node (`src/java/errorprone/plan.rs`). The scans of a text that need
+  to know which bytes are code share one answer (`src/java/grammar/code.rs`).
+- The caches of the name resolver and the class lineages use `rustc_hash`. Use it for a new map on a hot path: with the
+  standard hash, hashing was 12% of a profile of the SpotBugs checks and 8% of the Error Prone checks.
 
 ## Context facts for XPath rules
 
@@ -1362,9 +1341,8 @@ new language is in [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-language).
   `names` or `broken` where the grammar falls short, and `outline` and `project` for rules that need the whole
   project. Settings only this language reads go in `Options::language`. TypeScript is the exception: it parses with
   oxc and does not implement the trait.
-- **Commands.** A `cli` module for the language's subcommands, their dispatch in `src/main.rs`, their help in
-  `src/cli/help.rs`, and the language in the `STRUCTURE` and `REUSE` tables of `src/cli/facts.rs`, so that
-  `structure --language` and `reuse --language` take it.
+- **Commands.** A `cli` module for the language's subcommands, their dispatch in `src/main.rs` and their help in
+  `src/cli/help.rs`.
 - **Units.** A `Grammar` table and, for what a table cannot describe, `Hooks` (see "Near-duplicate units").
 - **Code model** (optional): for the design rules that read it, fill the model of "Code model" from the language's tree,
   as `src/java/context/units.rs` does. Java, Rust and TypeScript fill it (`src/rust/context/`, `src/typescript/context/`).
@@ -1393,7 +1371,6 @@ the TypeScript version its tables were generated from (`src/typescript/types/com
 nitpicker-engine typescript-typed --compiler <tsc of TypeScript 7> --project <tsconfig.json> --checks <name,name>
     [--input <check>=<json file>] [--all-reads] [--out <file>] [--server <address>]
 nitpicker-engine typescript-typed-serve
-nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json>
 ```
 
 | Check              | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -1504,9 +1481,6 @@ JavaScript compiler in its own process. When the engine is off (`NITPICKER_ENGIN
 missing or stops in any other way, the checks report nothing and an engine notice instead (docs/internals/presets/java.md, Engine
 notices); `NITPICKER_TYPED_ENGINE=required` fails instead when the engine or the compiler is missing or the engine stops
 in any other way.
-
-`typescript-type-replay` asks the compiler the questions `parity/typescript-type-questions.mts` recorded from
-the plugin rules and counts matching answers; `--kinds` is the compiler's `SyntaxKind` table as JSON.
 
 In a JavaScript file TypeScript 7 turns documentation comments into syntax (a parameter's type from `@param`,
 a type alias from `@typedef`). The JavaScript compiler's tree has no such nodes, so the tree reader leaves
@@ -4890,12 +4864,22 @@ them, and `parity/javac/run.sh` writes it again. `--rules _JavacNames` lists the
 javac keeps on by default from the type index instead of a second compile (#2430), without honoring
 `@SuppressWarnings`, and hands a file back for the categories it cannot settle. It matches javac 17, 21 and 25, the
 major of the `--jdk` JDK: javac 25 names the value-based lock category `identity` instead of `synchronization`, and
-javac 25 also checks the type of the `var` in `for (var row : rows)` for raw types, and
+javac 25 also checks the type of the `var` in `for (var row : rows)` for raw types and prints the type annotations of a
+compiled method's parameter types, and
 javac 17 does not take `? extends Object` as `?` when it checks whether a type is reifiable (a cast to a class type
-still does). `tests/javac_lint.rs` compares it with the warnings each of those javacs gives for
-`tests/fixtures/javac-lint`, with the JDK of `NITPICKER_JDK_<major>`, `JAVA_HOME_<major>_X64` or `JAVA_HOME` (a
-major with no JDK is skipped, and fails the test under `CI`); `parity/javac/lint.sh` writes
-`tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json` again with the javac of `JAVA_HOME`.
+still does). JDK 22 and later also report the deprecated classes in the types javac works out for lambda parameters and
+for such a `var`, where older ones name no file (#6617). Such a declaration is handed back for `deprecation` and
+`removal` when the engine does not know its type or the type is an inner class of a generic one, and, when the type
+holds a deprecated class, when it also holds a wildcard or a type variable, when the declaration spans lines or when
+the message would print type annotations. The annotations of a package are checked in its `package-info.java`: it is
+handed back unless each is an annotation without arguments whose type, with the classes around it, is known and not
+deprecated (#6591). A file is also handed back for both when the bound of a type variable in it names a deprecated
+class as a type argument (`T extends List<Gone>`), since the engine drops these arguments. Known difference: where
+such a bound stands in another file, the row for a type inferred from it is missed (#6748). `tests/javac_lint.rs`
+compares it with the warnings each of those javacs gives for `tests/fixtures/javac-lint`, with the JDK of
+`NITPICKER_JDK_<major>`, `JAVA_HOME_<major>_X64` or `JAVA_HOME` (a major with no JDK is skipped, and fails the test
+under `CI`); `parity/javac/lint.sh` writes `tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json`
+again with the javac of `JAVA_HOME`.
 
 Known differences from javac:
 

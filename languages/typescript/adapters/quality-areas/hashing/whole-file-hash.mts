@@ -1,8 +1,6 @@
 import path from 'node:path';
 import { hash } from '../../../../../shared/rules/finding-parts.mts';
-import { scriptStem as untypedScriptStem } from '../../../../../shared/paths/script-stem.mts';
-
-const scriptStem: (file: string) => string = untypedScriptStem;
+import { scriptStem } from '../../../../../shared/paths/script-stem.mts';
 
 const MODULE_SPECIFIER =
   /(\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)(['"`])(\.{1,2}(?:\/[^'"`\r\n]*)?)\2/gu;

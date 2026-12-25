@@ -1,97 +1,10 @@
-import { exceptionHint as untypedExceptionHintSource } from '../../../../shared/rules/exceptions.mts';
-import { branchCoverageFindings as untypedBranchCoverageFindings } from '../../../../shared/rules/test-quality/branch-coverage.mts';
-import { hashIdentity as untypedHashIdentity } from '../../../../shared/ingest/report-records.mts';
-import { formatAgnosticText as untypedFormatAgnosticText } from '../../../../shared/source-text/format-tokens.mts';
-import {
-  buildCouplingReport as untypedBuildCouplingReport,
-  evaluateCoupling as untypedEvaluateCoupling,
-} from '../../../../shared/rules/coupling/coupling.mts';
-import {
-  adapterMessage as untypedAdapterMessage,
-  domainFinding as untypedDomainFinding,
-  libraryMessage as untypedLibraryMessage,
-} from '../../../../shared/rules/domain/domain-messages.mts';
-import { listed as untypedListed } from '../../../../shared/rules/features/feature-boundaries.mts';
-import { registeredFactRules as untypedRegisteredFactRules } from '../../../../shared/project-rules/fact-rules.mts';
 import { structureFindings as untypedStructureFindings } from '../../../../shared/function-reports/structure-report.mts';
-import { collectFileLimitFindings as untypedCollectFileLimitFindings } from '../../../../shared/rules/file-limits.mts';
-import { classLimitFindings as untypedClassLimitFindings } from '../../../../shared/rules/size/class-limits.mts';
-import {
-  classifyTestRuntime as untypedClassifyTestRuntime,
-  testRuntimeReport as untypedTestRuntimeReport,
-} from '../../../../shared/rules/test-runtime/classify.mts';
-import { evaluateTestRuntime as untypedEvaluateTestRuntime } from '../../../../shared/rules/test-runtime/evaluate.mts';
-import {
-  hash as untypedHash,
-  occurrenceCounter as untypedOccurrenceCounter,
-} from '../../../../shared/rules/finding-parts.mts';
-import {
-  slowTestBudget as untypedSlowTestBudget,
-  slowTestFindings as untypedSlowTestFindings,
-} from '../../../../shared/rules/slow-tests/slow-test-finding.mts';
+import { testRuntimeReport as untypedTestRuntimeReport } from '../../../../shared/rules/test-runtime/classify.mts';
+import { slowTestFindings as untypedSlowTestFindings } from '../../../../shared/rules/slow-tests/slow-test-finding.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import type { FindingRow } from '../go-types.mts';
 
 type Fields = { readonly [field: string]: unknown };
-type Exceptions = readonly unknown[];
-
-const branchCoverageFindings: (
-  branches: readonly object[],
-  options: { tool: string; identify: (key: string, occurrence: number) => string },
-) => FindingRow[] = untypedBranchCoverageFindings;
-const hashIdentity: (prefix: string, parts: readonly string[]) => string = untypedHashIdentity;
-const formatAgnosticText: (text: string, filePath: string) => string = untypedFormatAgnosticText;
-const buildCouplingReport: (input: {
-  modules: readonly string[];
-  edges: readonly { source: string; target: string }[];
-  packageOf: (unit: string) => string;
-  fileOf: (unit: string) => string | undefined;
-  roleOf: undefined;
-}) => { stabilityDirection: readonly { source: string; target: string }[] } =
-  untypedBuildCouplingReport;
-const evaluateCoupling: (report: object, analyzerName: string) => FindingRow[] =
-  untypedEvaluateCoupling;
-const domainFinding: (
-  entry: { rule: string; file: string; identity: string },
-  message: string,
-) => FindingRow = untypedDomainFinding;
-const adapterMessage: (values: { owner: string; used: string; packageName: string }) => string =
-  untypedAdapterMessage;
-const libraryMessage: (
-  rule: string,
-  values: { owner: string; used: string; first: string },
-) => string = untypedLibraryMessage;
-const listed: (items: readonly string[]) => string = untypedListed;
-const registeredFactRules: (language: string) => string[] = untypedRegisteredFactRules;
-const collectFileLimitFindings: (
-  projectRoot: string,
-  entries: readonly object[],
-  options: { analyzerName: string; thresholds: object; exceptions: Exceptions },
-) => FindingRow[] = untypedCollectFileLimitFindings;
-const classLimitFindings: (
-  classes: readonly object[],
-  options: {
-    analyzerName: string;
-    messageKeys: Fields;
-    thresholds: object;
-    exceptions: Exceptions;
-  },
-) => FindingRow[] = untypedClassLimitFindings;
-const classifyTestRuntime: (
-  file: string,
-  options: {
-    edges: ReadonlyMap<string, readonly object[]>;
-    isProduction: (node: string) => boolean;
-  },
-) => object = untypedClassifyTestRuntime;
-const slowTestBudget: (limits: unknown) => {
-  unitTestSeconds: number;
-  integrationTestSeconds: number;
-} = untypedSlowTestBudget;
-const evaluateTestRuntime: (report: object, analyzer: string) => FindingRow[] =
-  untypedEvaluateTestRuntime;
-const hash: (text: string) => string = untypedHash;
-const occurrenceCounter: () => (key: string) => number = untypedOccurrenceCounter;
 export type RuntimeReport = {
   readonly summary: { readonly discoveredTests: number };
   readonly findings: readonly { readonly test: string }[];
@@ -140,27 +53,4 @@ function slowTestFindings(input: Fields): FindingRow[] {
   return rowsOf(Reflect.apply(untypedSlowTestFindings, undefined, [input]));
 }
 
-export {
-  adapterMessage,
-  branchCoverageFindings,
-  buildCouplingReport,
-  classLimitFindings,
-  classifyTestRuntime,
-  collectFileLimitFindings,
-  domainFinding,
-  evaluateCoupling,
-  evaluateTestRuntime,
-  formatAgnosticText,
-  hash,
-  hashIdentity,
-  libraryMessage,
-  listed,
-  occurrenceCounter,
-  registeredFactRules,
-  slowTestBudget,
-  slowTestFindings,
-  structureFindings,
-  testRuntimeReport,
-};
-
-export const exceptionHint: (rule: string, path: string) => string = untypedExceptionHintSource;
+export { slowTestFindings, structureFindings, testRuntimeReport };

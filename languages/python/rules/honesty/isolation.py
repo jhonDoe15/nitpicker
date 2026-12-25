@@ -1,6 +1,6 @@
 import ast
 
-from checks.common import call_name, dotted_name, finding, overlap_sites
+from checks.common import call_name, finding, overlap_sites
 from honesty.fakes import CLOCK, NETWORK, RANDOM, SLEEP, fakes_of
 from honesty.sleeps import star_modules, starred_name, wall_clock_waits
 

@@ -1,7 +1,7 @@
 import { present } from '../../../../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 import {
-  convertedUnit as untypedConvertedUnit,
-  unitOfName as untypedUnitOfName,
+  convertedUnit,
+  unitOfName,
 } from '../../../../../../../shared/naming/time-units/unit-names.mts';
 import {
   at,
@@ -17,9 +17,6 @@ import { callValue, namedValue, selectorValue } from './unit-selectors.mts';
 import type { Parser, UnitArgument, UnitToken, UnitValue } from './unit-shapes.mts';
 import { drawnItems } from '../../../../../../../shared/traversal.mts';
 
-const convertedUnit: (unit: string, factor: number, operator: string) => string | undefined =
-  untypedConvertedUnit;
-const unitOfName: (name: string) => string | undefined = untypedUnitOfName;
 type Step = 'selector' | 'assertion' | 'index' | 'cast';
 
 export const MAX_DEPTH = 3;

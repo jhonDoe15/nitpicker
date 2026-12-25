@@ -3,7 +3,7 @@ import { resolveConstant, stringValue } from '../analysis/constant-resolution.mt
 import { unwrapped, type Context } from '../security/security-values.mts';
 import { plainName } from '../encoding/plain-names.mts';
 import { decodedSource, type DecodedSource } from './decoded-sources.mts';
-import { ancestorsOf, outermostWrapper } from '../typed/node-views.mts';
+import { ancestorsOf, outermostWrapper } from '../analysis/ancestry/ancestry.mts';
 
 type MessageId = 'decoder' | 'file';
 

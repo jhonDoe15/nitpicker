@@ -1,7 +1,7 @@
 //! The function a name stands for, followed through imports and re-exports of project files, and whether what it
 //! returns is new on every call.
+use crate::typescript::rules::support::nodes::is_hook_name;
 use super::freshness::{Kind, Want, returned};
-use super::is_hook_name;
 use super::returns::{self, Callable};
 use crate::typescript::ParsedFile;
 use crate::typescript::resolve::{Modules, note_unread, with_side_parsed};
@@ -107,7 +107,7 @@ fn from_file(module: Module, source: &str, name: &str, want: &Want, depth: usize
     if !seen.insert((path.clone(), name.to_string())) {
         return None;
     }
-    let Ok(text) = std::fs::read_to_string(&file) else {
+    let Ok(text) = crate::engine::encoding::read_typescript(&file) else {
         note_unread(&file);
         return None;
     };

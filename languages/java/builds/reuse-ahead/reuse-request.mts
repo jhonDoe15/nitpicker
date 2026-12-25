@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
-  pathInside as untypedPathInside,
+  pathInside,
   projectSourceFiles as untypedProjectSourceFiles,
 } from '../../adapters/review-rules/java-sources.mts';
 import { publishedOf } from '../../adapters/reuse/jvm-reuse-facts.mts';
@@ -39,8 +39,6 @@ export type ReviewInputs = WideInputs & { readonly projectRoot: string };
 
 export const REUSE_PART = 'reuse';
 export const REVIEW_PART = 'review';
-
-const pathInside: (root: string, file: string) => string = untypedPathInside;
 
 function reuseProject(project: unknown, kotlin: boolean): ReuseProject {
   const published = fieldOf(project, 'published');
@@ -119,7 +117,7 @@ function partsOf(value: unknown): Pending[] {
     : [];
 }
 
-function survivesJson(value: unknown): boolean {
+export function survivesJson(value: unknown): boolean {
   const pending: Pending[] = [{ value, inArray: false }];
   for (const next of pending) {
     if (!readsBackAlone(next)) {
@@ -167,7 +165,7 @@ export function reviewInputsOf(request: string): ReviewInputs | undefined {
 
 /** The part a request computes, which keys which runs replace each other. */
 export function partOf(request: string): string {
-  return reviewInputsOf(request) === undefined ? REUSE_PART : REVIEW_PART;
+  return textOf(fieldOf(JSON.parse(request), 'part'));
 }
 
 export function requestOf(request: string): ReuseRequest {
@@ -205,9 +203,13 @@ function sourceFiles(
 
 /**
  * A hash of each source an ahead run read, to drop a result whose sources changed after it ran:
- * the main sources, and for the review part the test sources and the Spring config files too.
+ * the main sources, and for the review part the test sources and the Spring config files too. A part
+ * that starts after the build has none, since nothing writes sources any more.
  */
 export function sourceStamps(request: string): Record<string, string> {
+  if (![REUSE_PART, REVIEW_PART].includes(partOf(request))) {
+    return {};
+  }
   const review = reviewInputsOf(request);
   const inputs = review ?? requestOf(request);
   const { projectRoot } = inputs;

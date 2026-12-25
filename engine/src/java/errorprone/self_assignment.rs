@@ -1,4 +1,5 @@
 //! SelfAssignment: a variable assigned to itself.
+use crate::java::helpers::edit_distance;
 use crate::engine::nodes::java_kinds::Tag;
 use super::Context;
 use super::fixes::Fix;
@@ -45,10 +46,6 @@ fn skip_cast(node: Node) -> Node {
             None => return node,
         }
     }
-}
-
-fn edit_distance(from: &str, to: &str) -> usize {
-    super::javadoc::edit_distance(from, to)
 }
 
 /// The candidates at the smallest edit distance from `base`, in order.

@@ -1,6 +1,6 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../../rules/analysis/constant-resolution.mts';
-import { ancestorsOf } from '../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../rules/analysis/ancestry/ancestry.mts';
 import { isNestedTest, testCallback } from '../../test-quality/test-calls.mts';
 import { isInsideCompletedPromise, isInsideScheduler } from './completion.mts';
 import { fileBindings, hostOf, type Host } from './hosts.mts';

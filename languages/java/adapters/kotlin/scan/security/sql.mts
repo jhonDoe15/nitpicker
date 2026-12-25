@@ -1,6 +1,6 @@
 import { textOf } from '../../../../../../shared/values/readers.mts';
 import { SQL_STRING_BUILDING } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
-import { escapeRegExp } from '../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
 import {
   DYNAMIC,
   FRAGMENT_BEFORE_VALUE,
@@ -8,7 +8,8 @@ import {
   STRONG_STATEMENT,
 } from '../../../../../../shared/rules/security/sql-text.mts';
 import { closingIndex, enclosingOpen, literalAt, splitArguments } from '../kotlin-source.mts';
-import { classifiedPieces, templatePieces } from './sql-values.mts';
+import { classifiedPieces } from './sql-values.mts';
+import { templatePieces } from './sql-templates.mts';
 import type { Literal, Scanned } from '../typed/scan-shapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
 import type {

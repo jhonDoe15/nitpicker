@@ -1,5 +1,6 @@
 //! The tree walks a lookup can sit in: lint listeners on broad selectors, visitor callbacks and `for...of` loops.
 //! Ported from `type-lookups/walk-contexts.mts`.
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::view::Node;
 
 pub struct Walk<'v> {
@@ -14,10 +15,6 @@ const BROAD_SELECTORS: [&str; 12] = [
     "VariableDeclarator", "ImportSpecifier", "ExportSpecifier",
 ];
 const CHILD_WALKERS: [&str; 2] = ["forEachChild", "visitEachChild"];
-
-pub fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "ArrowFunctionExpression" | "FunctionExpression" | "FunctionDeclaration")
-}
 
 fn key_name(property: Node) -> Option<String> {
     let key = property.node("key")?;

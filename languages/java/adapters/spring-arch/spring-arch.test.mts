@@ -1,22 +1,14 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseAnalyzerReport as parseUntyped } from '../../../../core/diff/comparison/finding-schema.mts';
+import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
 import { withoutRouteFields } from '../../../../core/exceptions/test-support/route-check.mts';
-import { SPRING_ARCH_REPORT } from './spring-arch.mts';
-import {
-  type ArchFinding,
-  readSpringArchFindings,
-} from '../spring/__tests__/spring-arch-project.mts';
+import { SPRING_ARCH_REPORT, readSpringArchFindings } from './spring-arch.mts';
+import type { ArchFinding } from './spring-arch-types.mts';
 import { type Excepted, ROOT, read, violation } from './__tests__/arch-read.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 
 const { temporaryRoot } = useGitFixtures();
-
-const parseAnalyzerReport: (
-  report: object,
-  language: string,
-) => { findings: Record<string, unknown>[] } = parseUntyped;
 
 describe('readSpringArchFindings findings', () => {
   it('reports one enforceable archunit finding per rule, class and detail at the class source file', () => {

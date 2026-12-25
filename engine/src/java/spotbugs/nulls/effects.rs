@@ -1,5 +1,6 @@
 //! What each step of a body does to the values it works with: dereferences, stores, tests, and calls that can
 //! change the fields of the object the method runs on.
+use crate::java::helpers::arguments;
 use super::super::Context;
 use super::forget::{self, Forget};
 use super::paths::{Finder, strip};
@@ -191,17 +192,6 @@ fn empty_try_resource<'a>(resource: Node<'a>) -> Option<Node<'a>> {
     try_stmt
         .child_by_field_name("body")
         .filter(|body| empty_block(*body))
-}
-
-pub fn arguments<'a>(call: Node<'a>) -> Vec<Node<'a>> {
-    let listed = call
-        .child_by_field_name("arguments")
-        .map(named_children)
-        .unwrap_or_default();
-    listed
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .collect()
 }
 
 impl<'c, 'a> Shared<'c, 'a> {

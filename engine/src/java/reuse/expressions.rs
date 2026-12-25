@@ -105,6 +105,9 @@ impl Context<'_> {
             "this" => at("this", node, Vec::new()),
             "super" => self.name("super", node),
             "field_access" => {
+                if let Some(qualified) = self.names.qualified_type(text) {
+                    return Some(self.name(&qualified, node));
+                }
                 let name = self.text(required(node, "field"));
                 TreeNode { unstable: self.names.is_unstable(name).then_some(true), ..valued("member", name, node, vec![self.get(required(node, "object"))]) }
             }

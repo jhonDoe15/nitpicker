@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../../../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../../../../../../shared/paths/checkout-module.mts';
 import type TypeScript from 'typescript';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import type {
@@ -10,7 +10,8 @@ import type {
   ProjectPlan,
   ReplaceEdit,
 } from '../../typed/project-types.mts';
-import { productionScope, verifyEdits, withProject } from '../../typed/project-views.mts';
+import { productionScope, withProject } from '../../model/project-model.mts';
+import { verifyEdits } from '../../edits/verify-edits.mts';
 import {
   extractEnv,
   type Candidate,
@@ -24,7 +25,6 @@ import { nearDuplicateMatches } from '../../../../../../shared/rules/near-duplic
 import type { FactUnit } from '../../../../../../shared/rules/facts/typed/fact-types.mts';
 
 const require = createRequire(import.meta.url);
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 
 type ReuseModules = {
   readonly units: {

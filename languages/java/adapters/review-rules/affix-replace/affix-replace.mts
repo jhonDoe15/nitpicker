@@ -10,7 +10,8 @@ import {
   textOf,
 } from '../token-calls/calls.mts';
 import type { TokenCall } from '../token-calls/calls.mts';
-import { isDirectoryName, isStringCall, wordsOf } from '../affix-boundaries/names.mts';
+import { isDirectoryName, isStringCall } from '../affix-boundaries/names.mts';
+import { wordsOf } from '../../../../../shared/naming/name-words.mts';
 import { literalText } from '../affix-boundaries/boundaries.mts';
 import type { BareSource, SourceFile, Span } from '../max-value-sums/sum-types.mts';
 import type { MinedItem, MinedRule } from '../review-types.mts';

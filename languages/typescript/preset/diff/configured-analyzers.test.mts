@@ -2,14 +2,11 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { importClosure as untypedImportClosure } from '../../../../shared/import-closure.mts';
+import { importClosure } from '../../../../shared/import-closure.mts';
 import { configuredAnalyzers, javascriptAnalyzers } from './configured-analyzers.mts';
 import { applyCustomRules } from './custom-rules.mts';
 import type { PackageAnalyzer as Analyzer } from './typed/analyzer-types.mts';
 import type { HeadPolicyFile } from '../typed/head-policy-types.mts';
-
-const importClosure: (files: readonly string[], root: string) => Map<string, unknown> =
-  untypedImportClosure;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../..');
 

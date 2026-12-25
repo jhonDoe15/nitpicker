@@ -1,12 +1,9 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { checkoutModuleUrl as untypedCheckoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { cachedValue } from '../../../../../shared/values/caching/cached-value.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 
 export type Measure = (text: string, file: string) => string[];
-
-export const checkoutModuleUrl: (url: URL) => URL = untypedCheckoutModuleUrl;
 const load = createRequire(import.meta.url);
 const measures = new Map<string, Measure>();
 

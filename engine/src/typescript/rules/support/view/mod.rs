@@ -53,6 +53,7 @@ impl View {
     }
 
     /// The view of compact ESTree JSON as oxc writes it: no white space between tokens.
+    #[cfg(test)]
     pub fn of_json(json: String, halves: Halves) -> View {
         View::finished(json::read(json), halves)
     }

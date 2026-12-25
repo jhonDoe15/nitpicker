@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isLiteral } from '../typed/syntax-views.mts';
-import { ancestorsOf, depthFirst } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import {
   escapeText as escapeRegExp,
   leaves,

@@ -80,6 +80,10 @@ export type LostUpdateFact = Method & {
     | { readonly reason: 'ownCall'; readonly level: string }
     | { readonly reason: 'joined'; readonly level: string; readonly outer: string }
   );
+export type LeftOutDayFact = Method & {
+  readonly value: string;
+  readonly reason: 'picked' | 'lastDay' | 'sameDay';
+};
 export type CheckThenWriteFact = Method & { readonly read: string; readonly write: string };
 export type ReloadedFact = Method & {
   readonly form: 'shared' | 'callback' | 'apart';

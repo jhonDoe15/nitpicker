@@ -71,6 +71,8 @@ fn a_name_carries_the_item_it_stands_for() {
         ("pub fn run() -> u8 { own_helper() }\nfn own_helper() -> u8 { 1 }", "own_helper", "src/lib.rs::own_helper"),
         ("use std::cmp::max;\npub fn run() -> u8 { max(1, 2) }", "max", "std::cmp::max"),
         ("use std::cmp::max as larger;\npub fn run() -> u8 { larger(1, 2) }", "larger", "std::cmp::max"),
+        ("pub fn run() { go(core::any::TypeId::of::<u8>()) }", "core::any::TypeId::of", "std::any::TypeId::of"),
+        ("use alloc::sync::Arc;\nextern crate alloc;\npub fn run() { go(Arc::new(1)) }", "Arc::new", "std::sync::Arc::new"),
         ("mod text { pub fn lower() {} }\npub fn run() { text::lower() }", "text::lower", "src/lib.rs::text::lower"),
         ("enum Way { Up }\npub fn run() { go(Way::Up) }", "Way::Up", "src/lib.rs::Way::Up"),
         ("const LIMIT: u8 = 1;\npub fn run() -> u8 { LIMIT }", "LIMIT", "src/lib.rs::LIMIT"),

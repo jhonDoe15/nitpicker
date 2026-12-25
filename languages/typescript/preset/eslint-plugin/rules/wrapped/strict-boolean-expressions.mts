@@ -5,7 +5,7 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import tseslint from 'typescript-eslint';
-import { ancestorsOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { calleeName } from '../typed/syntax-views.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { pluginRule, reportedNode, withReportFilter, type Context } from './report-filter.mts';

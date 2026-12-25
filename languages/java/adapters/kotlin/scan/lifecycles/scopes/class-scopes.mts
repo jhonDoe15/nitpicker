@@ -1,5 +1,5 @@
 import { textOf } from '../../../../../../../shared/values/readers.mts';
-import { escapeRegExp } from '../../typed/typed-scan.mts';
+import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import { braceDepths } from '../../kotlin-source.mts';
 import {
   type Member,

@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, stringValue } from '../analysis/constant-resolution.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
+import { wordsOf } from '../../../../../../shared/naming/secret-words.mts';
 import { ormSite } from '../support/orm/sites.mts';
 import { callChain, rootNode } from '../support/orm/chains.mts';
 import { nameOf, type FileContext } from '../typed/node-views.mts';
@@ -35,7 +35,6 @@ const GUARD_WORDS = new Set([
   'guard',
   'acl',
 ]);
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 const READ_METHODS = new Set(['GET', 'HEAD']);
 const TRANSACTION_CLIENT =
   /^(?:tx|trx|txn|t|manager|em|runner|queryRunner|entityManager)$|transaction/iu;

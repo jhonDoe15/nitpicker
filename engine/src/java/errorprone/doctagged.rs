@@ -1,7 +1,8 @@
 //! Doc comment checks about tags written inside the text: EscapedEntity, InvalidInlineTag.
 use super::doc::{Kind, Tree};
 use super::fixes::Fix;
-use super::javadoc::{Documented, Element, edit_distance, parameter_names};
+use super::javadoc::{Documented, Element, parameter_names};
+use crate::java::helpers::edit_distance;
 use regex::Regex;
 use std::sync::LazyLock;
 use tree_sitter::Node;

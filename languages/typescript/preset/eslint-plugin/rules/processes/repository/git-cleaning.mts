@@ -6,7 +6,8 @@ import {
   resolveFunction,
   type SourceContext,
 } from '../../analysis/constant-resolution.mts';
-import { depthFirst, nameOf, nodeChildren } from '../../typed/node-views.mts';
+import { nameOf, nodeChildren } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { isProcessMember } from '../process-members.mts';
 
 const HANDLES_GIT_VARIABLES =

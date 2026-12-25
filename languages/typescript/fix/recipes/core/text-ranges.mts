@@ -16,10 +16,8 @@ export function isInStatementList(node: TSESTree.Node): boolean {
   return node.parent !== undefined && STATEMENT_LISTS.has(node.parent.type);
 }
 
-const ownLines: (text: string, span: TextSpan) => TextSpan | undefined = wholeLines;
-
 export function withOwnLines(text: string, span: TextSpan): TextSpan {
-  return ownLines(text, span) ?? span;
+  return wholeLines(text, span) ?? span;
 }
 
 export function hasComment(sourceCode: SourceCode, { start, end }: TextSpan): boolean {

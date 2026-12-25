@@ -1,12 +1,11 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
 import { fieldOf, moduleExporting } from '../../../../../shared/values/readers.mts';
 import type { FixContext } from '../typed/project-types.mts';
 import type { ToolFinding } from '../typed/reuse-views.mts';
 
 const require = createRequire(import.meta.url);
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 
 type ReuseFindings = (
   settings: { readonly projectRoot: string; readonly analyzerName: string },

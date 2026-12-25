@@ -1,6 +1,7 @@
 //! `render/key-generators.mts`: which calls generate a value that changes on every render, and which exports of an
 //! imported file return one.
 use crate::typescript::rules::react::string_of;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::resolve::{note_unread, with_side_parsed};
 use std::collections::{HashMap, HashSet};
@@ -59,10 +60,6 @@ pub fn generator_call(names: &[String], binding: &Binding) -> Option<String> {
 fn is_function_like(node: Node) -> bool {
     FUNCTION_LIKE.contains(&node.kind())
         || (node.is("Property") && (node.flag("method") || matches!(node.text("kind").as_deref(), Some("get" | "set"))))
-}
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 /// `chainNames`: the names of a plain `a.b.c` chain.
@@ -212,7 +209,7 @@ fn generates_in(expression: Node, bindings: &HashMap<String, Binding>, text: &st
 
 /// The names, `Some(None)` when the file does not parse cleanly, `None` when it cannot be read.
 fn generating_exports(file: &Path) -> Option<Option<HashSet<String>>> {
-    let text = String::from_utf8_lossy(&std::fs::read(file).ok()?).into_owned();
+    let text = crate::engine::encoding::typescript_lossy(&std::fs::read(file).ok()?);
     let found = with_side_parsed(&file.to_string_lossy(), &text, |parsed| {
         let view = View::of(parsed.program, parsed.halves);
         let statements = view.program().nodes("body");

@@ -1,7 +1,7 @@
 import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { messageOf } from '../../../../../shared/values/readers.mts';
 import { readConfigInChild } from '../read-environment.mts';
-import { loadInChild, loaderScript } from '../typed/child-views.mts';
+import { loadInChild, loaderScript } from '../../project-configs/config-module.mts';
 import type { ConfigOutcome } from '../typed/environment-types.mts';
 
 type ViteRequest = {

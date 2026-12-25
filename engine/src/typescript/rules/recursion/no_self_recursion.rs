@@ -1,4 +1,6 @@
+use super::bounded::without_bounded;
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{DefKind, Def, Scopes};
 use crate::typescript::rules::support::view::{Node, View};
 use oxc_semantic::SymbolId;
@@ -6,7 +8,6 @@ use std::collections::HashSet;
 
 const RULE: &str = "no-self-recursion";
 const EXCEPTION_ROUTE: &str = " An exception fits only when the recursion is bounded and deliberate.";
-const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 const ITERATION_METHODS: [&str; 12] =
     ["map", "flatMap", "forEach", "filter", "reduce", "reduceRight", "some", "every", "find", "findIndex", "toSorted", "sort"];
 const DEFERRING_CALLEES: [&str; 13] = [
@@ -15,14 +16,10 @@ const DEFERRING_CALLEES: [&str; 13] = [
 ];
 
 #[derive(Clone, Copy)]
-struct Edge {
-    source: u32,
-    target: u32,
-    node: u32,
-}
-
-fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
+pub struct Edge {
+    pub source: u32,
+    pub target: u32,
+    pub node: u32,
 }
 
 fn bound_function<'v>(definition: &Def<'v>) -> Option<Node<'v>> {
@@ -92,7 +89,7 @@ fn edges_to(scopes: &Scopes, symbol: SymbolId) -> Vec<Edge> {
         .collect()
 }
 
-fn reachable_from(start: u32, edges: &[Edge]) -> Vec<u32> {
+pub fn reachable_from(start: u32, edges: &[Edge]) -> Vec<u32> {
     let mut seen = vec![start];
     let mut index = 0;
     while index < seen.len() {
@@ -165,6 +162,7 @@ pub fn check(context: &mut Context) {
     let symbols: Vec<SymbolId> = context.semantic.scoping().symbol_ids().collect();
     let mut seen = HashSet::new();
     let edges: Vec<Edge> = symbols.into_iter().flat_map(|symbol| edges_to(scopes, symbol)).filter(|edge| seen.insert(edge.node)).collect();
+    let edges = without_bounded(view, scopes, edges);
     let found: Vec<(u32, u32, String)> = edges
         .iter()
         .filter_map(|edge| report_of(view, *edge, &edges, domain).map(|message| (view.at(edge.node).start(), view.at(edge.node).end(), message)))

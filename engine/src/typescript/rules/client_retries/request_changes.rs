@@ -1,8 +1,8 @@
 //! Whether every attempt sends the same request through the same client.
+use crate::typescript::rules::support::nodes::is_function;
 use super::File;
 use super::built_clients::{
-    PICKS_NEXT, RETRY_OPTIONS, called_name, is_empty_value, is_function, is_own_field, method_of, own_methods,
-    resolve_function,
+    PICKS_NEXT, RETRY_OPTIONS, called_name, is_empty_value, is_own_field, method_of, own_methods, resolve_function,
 };
 use super::failures::read_names::{is_defined_in, names_read_by};
 use super::outer_retries::OuterRetry;

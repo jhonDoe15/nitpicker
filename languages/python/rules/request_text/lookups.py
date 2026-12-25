@@ -1,5 +1,6 @@
 import ast
 import re
+from nodes.enclosing import ancestors
 
 IDENTIFIER = re.compile(
     r"(?:^|_)(?:id|ids|uuid|guid|key|token|code|slug|hash|status|type|role|kind|"
@@ -63,13 +64,6 @@ def climbed(node, context):
         if not passes:
             return current
         current = context.parents[id(parent)] if isinstance(parent, ast.Attribute) else parent
-
-
-def ancestors(node, context):
-    parent = context.parents.get(id(node))
-    while parent is not None:
-        yield parent
-        parent = context.parents.get(id(parent))
 
 
 def is_method_call(call, names):

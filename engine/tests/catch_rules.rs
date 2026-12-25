@@ -5,7 +5,6 @@ fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(root.join("fixtures").join(fixture))
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)

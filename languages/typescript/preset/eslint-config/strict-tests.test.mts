@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { failureMessagesFor } from '../failure-messages/test-support/typed/lint-fixture.mts';
+import { failureMessagesFor } from '../failure-messages/test-support/harness.mts';
 import { TEST_TIMEOUT_CEILING_MS } from '../eslint-plugin/rules/test-runtime/assertions/no-raised-test-timeout.mts';
 import tseslint from 'typescript-eslint';
 import { testTimeouts } from '../../adapters/test-runners/test-run.mts';
@@ -8,12 +8,8 @@ import { resolveLayout } from '../layout.mts';
 import { defaultTestFiles } from '../test-runner/test-files/test-file-patterns.mts';
 import { isTypescriptStrictRule } from '../strict-rules.mts';
 import { strictPresetConfig } from './strict.mts';
-import {
-  strictTestConfigFor,
-  strictTestHelperRules,
-  strictTestRules,
-  strictTestsConfig,
-} from './strict-tests.mts';
+import { strictTestConfigFor, strictTestHelperRules, strictTestRules } from './strict-tests.mts';
+import { strictTestsConfig } from './test-support/strict-scopes.mts';
 
 const raisedTimeout = "it('slow', () => {}, 60_000);";
 const loopMessage =
@@ -28,7 +24,7 @@ const angleMessage =
   'Do not assert with `<Type>value`. Narrow the value (a discriminated union check or a zod parse) or give it the correct type at its source.';
 const moduleLevelArgv = 'export const [root] = process.argv.slice(2);';
 
-function messages(code: string, filename: string, config: readonly object[] = strictTestsConfig()) {
+function messages(code: string, filename: string, config: readonly object[] = strictTestsConfig) {
   return failureMessagesFor({ config, filename, code });
 }
 
@@ -125,7 +121,7 @@ describe('strict test rules', () => {
   it('follow the layout test roots', () => {
     const layout = resolveLayout({ testRoots: ['spec'] });
     const config = [
-      { languageOptions: fieldOf(strictTestsConfig()[0], 'languageOptions') },
+      { languageOptions: fieldOf(strictTestsConfig[0], 'languageOptions') },
       ...strictTestConfigFor(layout),
     ];
     expect(messages(raisedTimeout, 'spec/a.test.ts', config)).toHaveLength(1);

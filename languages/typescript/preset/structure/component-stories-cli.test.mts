@@ -1,14 +1,12 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { docsUrl as untypedDocsUrl } from '../../../../shared/messages/docs-url.mts';
+import { docsUrl } from '../../../../shared/messages/docs-url.mts';
 import {
   readReport,
   runNitpicker,
   useCleanProjects,
 } from '../clean-projects/test-support/clean-project.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
-
-const docsUrl: (page: string, anchor: string) => string | undefined = untypedDocsUrl;
 
 const fixtureRoot = path.join(import.meta.dirname, 'fixtures/storybook-project');
 
@@ -35,6 +33,7 @@ describe('component-story-missing through the CLI', () => {
         path: 'src/Table.tsx',
         identity: 'component-story-missing:Table',
         location: { line: 1 },
+        enclosingFunction: { name: 'Table', startLine: 1, endLine: 13 },
         message:
           'Most components in this project have a story. Add src/Table.stories.tsx for Table. If this is intended, add {"rule":"component-story-missing","paths":["src/Table.tsx"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
         allowedForm: 'Add src/Table.stories.tsx for Table.',

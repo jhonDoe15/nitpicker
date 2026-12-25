@@ -1,7 +1,7 @@
 import ast
 import os
 
-from checks.common import dotted_name, finding
+from checks.common import dotted_name, finding, string_value
 
 RULE = "shell-command"
 SHELLS = {
@@ -37,12 +37,6 @@ SHELL_FLAG_CALLS = {
 SHELL_CALLS = {"asyncio.create_subprocess_shell"}
 
 
-def constant_text(node):
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
-    return None
-
-
 def is_shell_name(text):
     base = os.path.basename(text.replace("\\", "/")).lower()
     return (base[:-4] if base.endswith(".exe") else base) in SHELLS
@@ -60,10 +54,10 @@ def runs_through_shell(texts):
 
 
 def argument_sequences(call):
-    sequences = [[constant_text(a) for a in call.args]]
+    sequences = [[string_value(a) for a in call.args]]
     for argument in call.args:
         if isinstance(argument, (ast.List, ast.Tuple)):
-            sequences.append([constant_text(e) for e in argument.elts])
+            sequences.append([string_value(e) for e in argument.elts])
     return sequences
 
 
@@ -75,7 +69,7 @@ def shell_flag(call):
             return not literal
         if keyword.arg is None and isinstance(keyword.value, ast.Dict):
             for key, value in zip(keyword.value.keys, keyword.value.values):
-                if constant_text(key) == "shell" and not (
+                if string_value(key) == "shell" and not (
                     isinstance(value, ast.Constant) and value.value is False
                 ):
                     return True

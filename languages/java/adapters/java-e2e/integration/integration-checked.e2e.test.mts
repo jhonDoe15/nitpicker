@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { exceptionHint as exceptionHintUntyped } from '../../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../../shared/rules/exceptions.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { collectJavaFindings } from '../../java-diff.mts';
 import type { JavaFinding } from '../../typed/java-values.mts';
@@ -25,8 +25,6 @@ const maven = process.env['NITPICKER_MAVEN'];
 const policy = INTEGRATION_POLICY;
 const fixtures = INTEGRATION_FIXTURES;
 const projectOf = useIntegrationProjects();
-
-const exceptionHint: (rule: string, file: string) => string = exceptionHintUntyped;
 const LAYER_TEST = 'src/integrationTest/java/demo/LayerArchTest.java';
 
 describe.skipIf(!enabled)('integration tests wired to check on Gradle and Maven', () => {

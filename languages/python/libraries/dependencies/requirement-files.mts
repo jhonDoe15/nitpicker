@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { isFile as untypedIsFile } from '../../../../shared/filesystem.mts';
+import { isFile } from '../../../../shared/filesystem.mts';
 import { readProjectText } from '../project-files.mts';
 import type { RequirementLines } from '../typed/dependency-types.mts';
 import { isDevelopmentGroup } from './requirement-names.mts';
@@ -16,8 +16,6 @@ const DIRECT = /(?:^|\s)-r\s*\S/u;
 
 type Entry = { line: string; via: string };
 type Pending = { file: string; development: boolean };
-
-const isFile: (file: string) => boolean = untypedIsFile;
 
 function listed(directory: string, pattern: RegExp): string[] {
   return readdirSync(directory)

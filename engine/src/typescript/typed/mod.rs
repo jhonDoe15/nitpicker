@@ -3,7 +3,6 @@
 pub mod design;
 pub mod plan;
 pub mod public_contracts;
-pub mod replay;
 pub mod report_types;
 pub mod serve;
 pub mod sources;
@@ -29,7 +28,7 @@ pub struct Options {
 }
 
 fn read_input<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, String> {
-    let text = std::fs::read_to_string(path).map_err(|error| format!("cannot read {path}: {error}"))?;
+    let text = crate::engine::encoding::read_typescript(path).map_err(|error| format!("cannot read {path}: {error}"))?;
     serde_json::from_str(&text).map_err(|error| format!("cannot read {path}: {error}"))
 }
 

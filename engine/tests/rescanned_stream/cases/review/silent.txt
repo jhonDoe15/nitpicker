@@ -307,7 +307,7 @@ export function run(receive: (m: Event) => void) {
     for (const line of lines) receive(JSON.parse(line) as Event);
   });
 }
-=== m20_a_byte_limit_checked_with_byteLength_of_Buffer
+=== m20_a_byte_limit_checked_with_byte_length_of_buffer
 --- src/a.ts
 import { spawn } from 'node:child_process';
 export function run(receive: (m: unknown) => void) {

@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { ts } from '../../../../typescript-api/typescript-api.mts';
-import { hash as hashText } from '../../../../../../shared/rules/finding-parts.mts';
+import { hash } from '../../../../../../shared/rules/finding-parts.mts';
 import { importEntries } from './import-entries.mts';
 import { declaredNames, referencedNames } from '../../../syntax/references.mts';
 import { leafTexts, normalizedTexts } from './tokens.mts';
@@ -11,8 +11,6 @@ import type {
   NamedStatement,
   PartsNode,
 } from '../typed/syntax-types.mts';
-
-const hash: (value: string) => string = hashText;
 
 export function declarationParts(node: PartsNode): TypeScript.Node[] {
   return [

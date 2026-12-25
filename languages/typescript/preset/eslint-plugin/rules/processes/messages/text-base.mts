@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, nameOf } from '../../typed/node-views.mts';
+import { nameOf } from '../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../shared/traversal.mts';
 import { outermostOf, unwrapOf } from '../../typed/syntax-views.mts';
 
 const TEXT_STEPS = new Set(['toString', 'trim', 'trimEnd', 'trimStart']);

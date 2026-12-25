@@ -1,11 +1,10 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PACKAGE_ROOT as packageRoot } from '../../../tooling/tool-resolution.mts';
+import { PACKAGE_ROOT } from '../../../tooling/tool-resolution.mts';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { prepareShared } from './dependencies.mts';
 
-const PACKAGE_ROOT: string = packageRoot;
 const project = useTempProjects('nitpicker-shared-dependencies-');
 
 describe('prepareShared', () => {

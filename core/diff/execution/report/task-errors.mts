@@ -8,9 +8,6 @@ import type { AnalyzerTask } from '../tasks.mts';
 
 type NamedTask = Pick<AnalyzerTask, 'name' | 'timeoutMs'>;
 
-const timeoutKey: string = ANALYZER_TIMEOUT_KEY;
-const configFile: string = CONFIG_FILE_NAME;
-
 export function outputLimitError(task: NamedTask): Error {
   return troubleshootingError(
     `${task.name} exceeded the analyzer output limit`,
@@ -21,7 +18,7 @@ export function outputLimitError(task: NamedTask): Error {
 export function timeoutError(task: NamedTask): Error {
   return troubleshootingError(
     `${task.name} timed out after ${String(task.timeoutMs)} ms. To give it more time, set ` +
-      `"${timeoutKey}": { "${task.name}": <minutes> } in ${configFile}`,
+      `"${ANALYZER_TIMEOUT_KEY}": { "${task.name}": <minutes> } in ${CONFIG_FILE_NAME}`,
     TROUBLESHOOTING_ANCHORS.analyzerTimeout,
   );
 }

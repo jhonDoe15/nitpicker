@@ -46,6 +46,7 @@ mod serial;
 pub mod place;
 mod observed;
 mod statements;
+mod stored_anywhere;
 mod stores;
 mod suppression;
 mod tail;
@@ -271,8 +272,13 @@ impl FileRule for SpotBugs {
     fn needs_project(&self) -> bool {
         true
     }
+    fn prepare(&self, project: &Project) {
+        if let Some(project) = project.downcast_ref::<JavaProject>() {
+            stored_anywhere::prepare(project, &self.elsewhere);
+        }
+    }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
-    /// Files under `NP_SB_CONTEXT_ROOTS` (generated sources) are what SpotBugs reads as aux classes: parsed, typed
+    /// Files under `--spotbugs-context-roots` (generated sources) are what SpotBugs reads as aux classes: parsed, typed
     /// and summarized for what their methods do, but not checked and not counted as reads or writes of fields.
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };

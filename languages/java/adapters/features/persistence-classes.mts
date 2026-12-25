@@ -1,9 +1,6 @@
 import { readFileSync } from 'node:fs';
-import {
-  blankLiterals as blankLiteralsUntyped,
-  pathInside as pathInsideUntyped,
-} from '../review-rules/java-sources.mts';
-import { escapeRegExp as escapeRegExpUntyped } from '../../../../shared/paths/glob.mts';
+import { blankLiterals, pathInside } from '../review-rules/java-sources.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import type { ClassGraph } from '../domain/domain-types.mts';
 import { present } from '../../../../shared/near-duplicates/tree-sitter/shape-nodes.mts';
 
@@ -11,10 +8,6 @@ const ENTITY = 'entity';
 
 type Evidence = 'read-model' | typeof ENTITY | 'data-access';
 type Headers = (file: string) => string;
-
-const blankLiterals: (text: string) => string = blankLiteralsUntyped;
-const escapeRegExp: (value: string) => string = escapeRegExpUntyped;
-const pathInside: (base: string, relative: string) => string = pathInsideUntyped;
 
 const ENTITY_ANNOTATIONS = new Set([
   'jakarta.persistence.Entity',

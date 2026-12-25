@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { memberName, unwrapped } from '../../security/security-values.mts';
-import { chainOf, depthFirst, nodeChildren } from '../../typed/node-views.mts';
+import { nodeChildren } from '../../typed/node-views.mts';
+import { chainOf, depthFirst } from '../../../../../../../shared/traversal.mts';
 
 const LOCK_METHODS = new Set([
   'setLock',

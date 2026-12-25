@@ -1,5 +1,6 @@
 //! AssertSameIncompatible: `assertSame` and `isSameInstanceAs` on types that cannot be the same object.
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::errorprone::parts::name_text;
 use super::Context;
 use super::call_match::static_on_class;
 use super::argsel::{ASSERT_CLASSES, Invocation, argument_name, find_changes_with};
@@ -17,15 +18,11 @@ use tree_sitter::Node;
 
 const JUNIT: [&str; 3] = ["org.junit.Assert", "junit.framework.Assert", "junit.framework.TestCase"];
 
-fn name_of<'f>(context: &'f Context, call: Node) -> &'f str {
-    call.child_by_field_name("name").map_or("", |name| context.text(name))
-}
-
 pub fn assert_same_incompatible(context: &Context, call: Node) {
     if call.tag() != "method_invocation" {
         return;
     }
-    let name = name_of(context, call);
+    let name = name_text(context, call);
     let list = arguments(call);
     let (expected, actual, inverted) = if matches!(name, "assertSame" | "assertNotSame") && JUNIT.iter().any(|class| static_on_class(context, call, class, &[name])) {
         if list.len() < 2 {
@@ -33,7 +30,7 @@ pub fn assert_same_incompatible(context: &Context, call: Node) {
         }
         (list[list.len() - 2], list[list.len() - 1], name == "assertNotSame")
     } else if matches!(name, "isSameInstanceAs" | "isNotSameInstanceAs") && truth_subject(context, call) {
-        let Some(assert_that) = call.child_by_field_name("object").filter(|object| object.kind() == "method_invocation" && name_of(context, *object) == "assertThat") else { return };
+        let Some(assert_that) = call.child_by_field_name("object").filter(|object| object.kind() == "method_invocation" && name_text(context, *object) == "assertThat") else { return };
         let inner = arguments(assert_that);
         if inner.len() != 1 || list.is_empty() {
             return;

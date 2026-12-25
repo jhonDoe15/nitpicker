@@ -2,7 +2,7 @@ import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import path from 'node:path';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { RunTaskOptions } from '../../../diff/execution/progress.mts';
-import { linkSentence } from '../../test-support/report-readers.mts';
+import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import type {
   GradleFixtures,
   MavenFixtures,
@@ -18,11 +18,9 @@ import {
 import { runTasksInProcess } from '../../../diff/execution/test-support/in-process-analyzers.mts';
 import { usePresetFixtures } from '../../test-support/preset-fixtures.mts';
 import { readCatalog as readRuleCatalog } from '../../../../languages/java/messages/rule-messages.mts';
-import { exceptionHint as renderExceptionHint } from '../../../../shared/rules/exceptions.mts';
+import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
 import { fakeJdkTools } from './fake-jdk.mts';
 import { fakeMavenRun, spawnFakeMaven } from './in-process-maven.mts';
-
-export const exceptionHint: (rule: string, file: string) => string = renderExceptionHint;
 
 function unusedFieldFix(): string {
   return readRuleCatalog('pmd')['UnusedPrivateField']?.fix ?? '';
@@ -216,8 +214,8 @@ export function unusedFieldFields(file = SOURCE_FILE): UnusedFieldFields {
 export function unusedFieldConsoleEntry(name: string, line: number, file = SOURCE_FILE): string {
   const fix = unusedFieldFix();
   return [
-    `  pmd/UnusedPrivateField: Avoid unused field: ${name}. ${fix}`,
-    `    ${file}:${String(line)}`,
-    `    ${exceptionHint(UNUSED_FIELD_RULE, file)}`,
+    `  ${file}`,
+    `    line ${String(line)}: Avoid unused field: ${name}. ${fix} [pmd/UnusedPrivateField]`,
+    '  If a finding is right as it is, the full diagnostics hold the exception to add, after "If this is intended".',
   ].join('\n');
 }

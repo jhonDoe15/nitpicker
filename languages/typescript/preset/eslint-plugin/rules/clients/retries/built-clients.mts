@@ -3,7 +3,7 @@ import { findVariable, resolveFunction } from '../../analysis/constant-resolutio
 import { descendants } from '../../loops/shapes/loop-shapes.mts';
 import { importedBindings } from '../../security/imported-names.mts';
 import { memberName, staticKey, unwrapped, type Context } from '../../security/security-values.mts';
-import { ancestorsOf } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 
 export type ClientKind = 'aws' | 'model';

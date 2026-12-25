@@ -1,6 +1,6 @@
 import { calleeName } from '../analysis/node/call-text.mts';
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, outermostWrapper } from '../typed/node-views.mts';
+import { ancestorsOf, outermostWrapper } from '../analysis/ancestry/ancestry.mts';
 import {
   compositionRootOptionsSchema,
   isCompositionRootFile,

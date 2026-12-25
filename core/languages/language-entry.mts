@@ -1,6 +1,7 @@
 import type { Analyzer } from '../../shared/values/analyzers.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import type { Environment } from '../../shared/processes/environment.mts';
+import type { SpanCommand } from '../../shared/engine/spans/function-spans.mts';
 import type { Convention } from '../../shared/conventions/convention-types.mts';
 import type { ConventionDefinition, StyleFactory } from '../conventions/typed/convention-types.mts';
 import type { CheckCli } from '../cli-context.mts';
@@ -50,6 +51,7 @@ export type LanguageDescriptor = {
   readonly isTouchedRule?: (rule: string, finding?: { readonly tool?: string }) => boolean;
   readonly isBroadRule?: (tool: string, rule: string) => boolean;
   readonly lintTools?: readonly string[];
+  readonly spanCommands?: readonly SpanCommand[];
   readonly fixers?: readonly PresetRule[];
   readonly layoutRoots?: (head: {
     readonly headPolicy: unknown;

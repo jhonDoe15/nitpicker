@@ -4,6 +4,7 @@
 //! conditions are the merged fix `[start, end, text]` and the suggestions, in ESLint's units. The typed rules run on
 //! the project `fixtures/typescript-typed-fix-rules` against a TypeScript 7 compiler when one is installed:
 //! `NITPICKER_PARITY_FIXES=1 node parity/typescript-typed-rule-expected.mts <tsconfig> <list> <out> <rule>` per rule.
+mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -68,10 +69,10 @@ fn fixes_are_the_fixes_eslint_prints() {
     listed(&root.join("fixtures").join("typescript-fix-rules"), "", &mut lines);
     let list = std::env::temp_dir().join(format!("nitpicker-engine-fix-rules-{}.tsv", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", RULES, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
+    let found: Vec<Row> = lint_rows::rows(&output.stdout);
     let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("typescript-fix-rules.json")).expect("expected")).expect("json");
     assert!(expected.iter().any(|row| row.len() > 8), "the fixtures offer fixes");
     assert_eq!(sorted(found), sorted(expected));
@@ -91,7 +92,7 @@ fn typed_fixes_are_the_fixes_eslint_prints() {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-typed-fix-rules-{}.json", std::process::id()));
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--format", "legacy", "--rules", TYPED_RULES, "--files"])
+        .args(["typescript-lint", "--rules", TYPED_RULES, "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -102,7 +103,7 @@ fn typed_fixes_are_the_fixes_eslint_prints() {
         .status()
         .expect("engine runs");
     assert!(status.success());
-    let found: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(&out).expect("rows")).expect("json");
+    let found: Vec<Row> = lint_rows::rows(std::fs::read_to_string(&out).expect("rows"));
     let _ = std::fs::remove_file(&list);
     let _ = std::fs::remove_file(&out);
     let expected: Vec<Row> =

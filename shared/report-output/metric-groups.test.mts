@@ -1,17 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import {
-  compactMetricFindings as untypedCompact,
-  expandMetricFindings as untypedExpand,
-} from './metric-groups.mts';
+import { compactMetricFindings, expandMetricFindings } from './metric-groups.mts';
 import { fieldOf, listOf, parseJson } from '../values/readers.mts';
-import { evaluateStructure as untypedEvaluateStructure } from '../rules/structure.mts';
+import { evaluateStructure } from '../rules/structure.mts';
 
 type Entry = Readonly<Record<string, unknown>>;
-
-const compact: (findings: readonly unknown[]) => unknown[] = untypedCompact;
-const expand: (entries: readonly unknown[]) => unknown[] = untypedExpand;
-const evaluateStructure: (report: object, analyzerName: string) => Entry[] =
-  untypedEvaluateStructure;
 
 const metric = (name: string, value: number, overrides: Entry = {}) => ({
   tool: 'structure',
@@ -35,13 +27,13 @@ const fn = (overrides: Entry) => ({
 });
 
 const roundTrip = (findings: readonly unknown[]) =>
-  expand(listOf(parseJson(JSON.stringify(compact(findings)))));
+  expandMetricFindings(listOf(parseJson(JSON.stringify(compactMetricFindings(findings)))));
 
 describe('metric groups', () => {
   it('writes the metrics of one function as one entry and reads them back in order', () => {
     const findings = [metric('lines', 12), metric('statements', 4), metric('parameters', 2)];
 
-    expect(compact(findings)).toEqual([
+    expect(compactMetricFindings(findings)).toEqual([
       {
         tool: 'structure',
         rule: 'function-structure',
@@ -72,10 +64,12 @@ describe('metric groups', () => {
 
     expect(roundTrip(findings)).toEqual(findings);
     expect(
-      compact(findings).filter((entry) => fieldOf(entry, 'classification') === 'enforceable'),
+      compactMetricFindings(findings).filter(
+        (entry) => fieldOf(entry, 'classification') === 'enforceable',
+      ),
     ).toEqual(findings.filter((finding) => finding['classification'] === 'enforceable'));
     const metrics = findings.filter((finding) => finding['rule'] === 'function-structure');
-    expect(JSON.stringify(compact(metrics)).length).toBeLessThan(
+    expect(JSON.stringify(compactMetricFindings(metrics)).length).toBeLessThan(
       JSON.stringify(metrics).length * 0.4,
     );
   });
@@ -98,7 +92,9 @@ describe('metric groups', () => {
     ];
 
     expect(
-      compact(findings).map((entry) => fieldOf(entry, 'metrics') ?? fieldOf(entry, 'rule')),
+      compactMetricFindings(findings).map(
+        (entry) => fieldOf(entry, 'metrics') ?? fieldOf(entry, 'rule'),
+      ),
     ).toEqual([
       { lines: 1 },
       { lines: 2 },
@@ -124,7 +120,7 @@ describe('metric groups', () => {
       { ...metric('lines', 1), symbol: undefined },
     ];
 
-    expect(compact(findings)).toEqual(findings);
+    expect(compactMetricFindings(findings)).toEqual(findings);
   });
 
   it('passes entries that are not metric groups through unchanged', () => {
@@ -135,6 +131,6 @@ describe('metric groups', () => {
       7,
     ];
 
-    expect(expand(entries)).toEqual(entries);
+    expect(expandMetricFindings(entries)).toEqual(entries);
   });
 });

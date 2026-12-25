@@ -1,9 +1,18 @@
 import path from 'node:path';
-import { readSpringConfigFindings } from '../../spring/java-spring.mts';
 import { runsJpa } from '../../spring/spring-config-files.mts';
 import type { JpaRoots } from '../../spring/typed/spring-types.mts';
-import { type Findings, findingsFrom } from '../test-coverage/coverage-findings.mts';
-import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../../shared/values/readers.mts';
+import type { Findings } from '../test-coverage/coverage-findings.mts';
+import {
+  type AfterBuildRun,
+  startAfterBuild,
+} from '../../../builds/reuse-ahead/after-build/after-build.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  listOf,
+  textOf,
+  textsOf,
+} from '../../../../../shared/values/readers.mts';
 
 type Options = Readonly<Record<string, unknown>>;
 
@@ -34,7 +43,7 @@ export function jpaModules(modules: readonly unknown[]): JpaRoots | undefined {
       };
 }
 
-export function springFindings(
+export function startSpringFindings(
   projectRoot: string,
   {
     manifest,
@@ -45,13 +54,17 @@ export function springFindings(
     readonly options: Options;
     readonly modules?: readonly unknown[];
   },
-): Findings {
-  return fieldOf(manifest, 'spring') === true
-    ? findingsFrom(readSpringConfigFindings, projectRoot, {
-        ...fieldsOf(manifest),
-        sourceRoots: [...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots'))],
-        baselineRoot: baselineRootOf(options),
-        jpaModules: jpaModules(modules),
-      })
-    : [];
+  run?: AfterBuildRun,
+): () => Findings {
+  if (fieldOf(manifest, 'spring') !== true) {
+    return () => [];
+  }
+  const given = {
+    ...fieldsOf(manifest),
+    sourceRoots: [...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots'))],
+    baselineRoot: baselineRootOf(options),
+    jpaModules: jpaModules(modules),
+  };
+  const read = startAfterBuild('spring', { projectRoot, options: given }, run);
+  return () => listOf(read());
 }

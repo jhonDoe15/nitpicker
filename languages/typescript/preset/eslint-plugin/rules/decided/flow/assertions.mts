@@ -5,9 +5,10 @@ import {
   type TSESTree,
 } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { term } from '../../analysis/logic/term-views.mts';
 import { toTerm } from '../../analysis/logic/estree-terms.mts';
-import { scopeChain, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { term } from '../../../../../../../shared/logic/terms.mts';
+import { scopeChain } from '../../analysis/ancestry/ancestry.mts';
 import { ts } from '../../typed/typescript-views.mts';
 import type { FlowContext } from '../effects.mts';
 import { fact, factOfTerm, type Fact } from '../facts.mts';

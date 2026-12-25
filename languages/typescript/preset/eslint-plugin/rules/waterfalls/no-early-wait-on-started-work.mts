@@ -1,10 +1,9 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { typeCheckedRule } from '../lifecycles/shared/type-checked-rule.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../shared/naming/secret-words.mts';
+import { wordsOf } from '../../../../../../shared/naming/secret-words.mts';
 import { earlyWaits } from './started-work.mts';
 
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 const SYNCHRONIZING = new Set([
   'lock',
   'mutex',

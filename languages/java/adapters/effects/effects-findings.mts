@@ -2,10 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createIdentityCounter } from '../../../../shared/ingest/report-records.mts';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
-import {
-  sourceFileOf as untypedSourceFileOf,
-  sourceLocator,
-} from '../source-locator/source-locator.mts';
+import { sourceFileOf, sourceLocator } from '../source-locator/source-locator.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import {
   fieldOf,
@@ -15,14 +12,13 @@ import {
   textsOf,
 } from '../../../../shared/values/readers.mts';
 import { callUntyped, type JavaFinding } from '../typed/java-values.mts';
-import { LOST_UPDATE } from '../../catalog/rules/effects-rule-names.mts';
+import { LAST_DAY_LEFT_OUT, LOST_UPDATE } from '../../catalog/rules/effects-rule-names.mts';
 import { EFFECTS_MESSAGES } from './effects-messages.mts';
 import { EFFECTS_TOOL, noticesOf } from './effects-notices.mts';
 import { reportOf, type EffectsReport, type LocatedFact } from './effects-types.mts';
 import { addToGroup } from '../../../../shared/lists/lists.mts';
 import { settledBodies } from '../../builds/build-index/bodies/open-bodies.mts';
 
-type Locator = (packageDirectory: string, fileName: string) => string | undefined;
 type Resolve = (className: string, fileName: string | undefined) => string | undefined;
 type ReadOptions = { resolvePath: Resolve; kotlin?: true | false };
 type Spans = Map<string, { first: number; last: number }[]>;
@@ -34,16 +30,10 @@ type EffectsContext = {
   readonly kotlin: boolean;
   readonly buildIndex?: unknown;
 };
-
-const sourceFileOf: (
-  locate: Locator,
-  className: string,
-  fileName: string | undefined,
-) => string | undefined = untypedSourceFileOf;
 const messageFor: Readonly<Record<string, unknown>> = EFFECTS_MESSAGES;
 
 const EFFECTS_REPORT = 'effects.json';
-const REPORT_ONLY_RULES: ReadonlySet<string> = new Set([LOST_UPDATE]);
+const REPORT_ONLY_RULES: ReadonlySet<string> = new Set([LOST_UPDATE, LAST_DAY_LEFT_OUT]);
 const LOOP_RULE = 'IoCallInLoop';
 const REACTIVE_RULE = 'ReactiveLookupPerElement';
 const REACTIVE_FAN_OUT_RULES = new Set(['UnboundedReactiveFanOut']);

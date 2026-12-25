@@ -1,15 +1,13 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
-import { ancestorsOf, nameOf, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { DOMAIN_FOLDER_PATH } from '../../../../../../shared/patterns/file-patterns.mts';
+import { reachable } from '../../../../../../shared/lists/cycles/counted-cycles.mts';
+import { withoutBounded, type Edge } from './recursion/bounded-cycles.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
 type MessageId = 'recursion' | 'domainRecursion' | 'mutualRecursion';
-type Edge = {
-  readonly source: TSESTree.Node;
-  readonly target: TSESTree.Node;
-  readonly node: TSESTree.Node;
-};
 
 const { DefinitionType } = TSESLint.Scope;
 const EXCEPTION_ROUTE = ' An exception fits only when the recursion is bounded and deliberate.';
@@ -123,16 +121,6 @@ function callGraph(sourceCode: SourceCode): Edge[] {
   return scopes.flatMap((scope) => scope.variables).flatMap(edgesTo);
 }
 
-function reachableFrom(start: TSESTree.Node, edges: readonly Edge[]): Set<TSESTree.Node> {
-  const seen = new Set<TSESTree.Node>([start]);
-  for (const current of seen) {
-    for (const edge of edges.filter(({ source }) => source === current)) {
-      seen.add(edge.target);
-    }
-  }
-  return seen;
-}
-
 function idName(node: TSESTree.Node | undefined): string | undefined {
   return nameOf(Reflect.get(Object(node), 'id'));
 }
@@ -148,11 +136,11 @@ function callsBack(source: TSESTree.Node, target: TSESTree.Node, edges: readonly
 function startsCycle({ source, target }: Edge, edges: readonly Edge[]): boolean {
   const closedByNestedCall =
     ancestorsOf(target).includes(source) && callsBack(source, target, edges);
-  if (closedByNestedCall || !reachableFrom(target, edges).has(source)) {
+  if (closedByNestedCall || !reachable(target, edges).has(source)) {
     return false;
   }
-  const members = [...reachableFrom(source, edges)].filter((member) =>
-    reachableFrom(member, edges).has(source),
+  const members = [...reachable(source, edges)].filter((member) =>
+    reachable(member, edges).has(source),
   );
   return members.every((member) => source.range[0] <= member.range[0]);
 }
@@ -166,7 +154,7 @@ function recursionReport(
   if (source === target) {
     return { node, messageId, data: { name: functionName(source) } };
   }
-  if (ancestorsOf(source).includes(target) && reachableFrom(target, edges).has(source)) {
+  if (ancestorsOf(source).includes(target) && reachable(target, edges).has(source)) {
     return { node, messageId, data: { name: functionName(target) } };
   }
   if (!startsCycle(edge, edges)) {
@@ -201,7 +189,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
 
     return {
       'Program:exit'() {
-        const edges = callGraph(context.sourceCode);
+        const edges = withoutBounded(context, callGraph(context.sourceCode));
         for (const edge of edges) {
           const report = recursionReport(edge, edges, messageId);
           if (report !== undefined) {

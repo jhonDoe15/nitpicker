@@ -5,6 +5,7 @@ mod observers;
 mod timers;
 mod values;
 
+use crate::typescript::rules::support::nodes::is_function;
 use super::react_x::{callee_name, unwrap};
 use super::support::static_value::calls::take_unsure;
 use super::support::view::Node;
@@ -86,9 +87,9 @@ fn is_setup(node: Option<Node>) -> bool {
 /// `isUseEffectCleanupCallback`.
 fn is_cleanup(node: Node) -> bool {
     let expression = unwrap(node);
-    let enclosing = expression.ancestors().find(|ancestor| values::is_function(*ancestor));
+    let enclosing = expression.ancestors().find(|ancestor| is_function(*ancestor));
     let returned = expression.ancestors().find(|ancestor| ancestor.is("ReturnStatement"));
-    if enclosing != returned.and_then(|statement| statement.ancestors().find(|ancestor| values::is_function(*ancestor))) {
+    if enclosing != returned.and_then(|statement| statement.ancestors().find(|ancestor| is_function(*ancestor))) {
         return false;
     }
     is_setup(enclosing)
@@ -103,7 +104,7 @@ enum Phase {
 /// The closest function around the node that is an effect's setup or cleanup callback, with which it is: the last
 /// entry of the plugin's function stack that is not `"other"`.
 fn phase_of(node: Node) -> Option<(Phase, Node)> {
-    node.ancestors().filter(|ancestor| values::is_function(*ancestor)).find_map(|function| {
+    node.ancestors().filter(|ancestor| is_function(*ancestor)).find_map(|function| {
         if is_setup(Some(function)) {
             Some((Phase::Setup, function))
         } else {

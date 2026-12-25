@@ -1,19 +1,17 @@
-import { fixSpawn } from '../../../core/fix/tool-steps/commands/fix-command.mts';
+import { fixSpawn, attemptFixStep } from '../../../core/fix/tool-steps/commands/fix-command.mts';
 import { toolPrecedenceOf } from '../../../core/fix/tool-steps/tool-precedence.mts';
 import { failure, run } from '../adapters/execution/go-process.mts';
 import { formatterCommand } from '../adapters/formatting/go-format.mts';
 import { createGoContext } from '../adapters/go-steps.mts';
 import {
-  attemptFixStep,
   collectFixFiles,
-  containedPath,
   excludedBy,
-  formatNotes,
-  linkNote,
   readBytes,
-  rewriteFormatted,
   rewrittenPaths,
-} from '../../../core/fix/typed/views/fix-views.mts';
+} from '../../../core/fix/tool-steps/fix-files.mts';
+import { containedPath } from '../../../core/fix/tool-steps/paths/contained-path.mts';
+import { formatNotes, linkNote } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { rewriteFormatted } from '../../../core/fix/tool-steps/format-rewrite.mts';
 import { inCheckedModule } from './checked-files.mts';
 import { isGeneratedGo } from '../adapters/structure/go-generated.mts';
 import { fieldOf, fieldsOf, textsOf } from '../../../shared/values/readers.mts';

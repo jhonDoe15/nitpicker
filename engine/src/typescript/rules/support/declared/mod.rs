@@ -21,13 +21,20 @@ use std::path::{Path, PathBuf};
 const MAX_HOPS: usize = 8;
 const DEFAULT: &str = "default";
 
-/// A file a declaration is looked up in. The ESLint rules read an imported file without parent links, so nothing
-/// that starts from a name inside a pattern is followed there.
+/// A file a declaration is looked up in.
 #[derive(Clone, Copy)]
 pub struct Module<'c, 'a, 's> {
     pub scopes: &'c Scopes<'a, 's>,
     pub path: &'c Path,
     pub imported: bool,
+}
+
+impl<'a, 's> std::ops::Deref for Module<'_, 'a, 's> {
+    type Target = Scopes<'a, 's>;
+
+    fn deref(&self) -> &Scopes<'a, 's> {
+        self.scopes
+    }
 }
 
 pub enum Declared<'d, 'c, 'a, 's> {
@@ -183,7 +190,7 @@ fn exported(module: Module, view: &View, (name, side): (&str, Side), read: Reade
 
 /// Reads an imported file, or notes that it cannot be read.
 fn read_module<T>(file: &Path, read: impl FnOnce(Module, &View) -> T) -> Option<T> {
-    let text = std::fs::read(file).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).ok()?;
+    let text = std::fs::read(file).map(|bytes| crate::engine::encoding::typescript_lossy(&bytes)).ok()?;
     let answer = with_side_parsed(&file.to_string_lossy(), &text, |parsed| {
         let semantic = SemanticBuilder::new().with_build_nodes(true).build(parsed.program).semantic;
         let view = View::of(parsed.program, parsed.halves);

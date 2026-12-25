@@ -8,6 +8,7 @@
     "sourceRoots": ["core", "languages", "shared", "scripts"],
     "entryPoints": [
       "core/diff/cache/http-cache-worker.mts",
+      "core/tooling/tree-sitter/spans/tree-spans-process.mts",
       "shared/logic/sync/decide-worker.mts",
       "languages/java/adapters/near-duplicates/jvm-trees-process.mts",
       "languages/go/adapters/near-duplicates/go-trees-process.mts",
@@ -113,12 +114,12 @@
   "exceptions": [
     {
       "rule": "nitpicker/no-unsafe-path-join",
-      "paths": ["languages/typescript/preset/structure/limits/forms/limit-cases.mts"],
+      "paths": ["languages/typescript/preset/structure/limits/forms/test-support/limit-cases.mts"],
       "reason": "Test support: the joined name is one of the case file names written in the tests beside it."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
-      "paths": ["languages/typescript/preset/structure/limits/forms/limit-cases.mts"],
+      "paths": ["languages/typescript/preset/structure/limits/forms/test-support/limit-cases.mts"],
       "reason": "Test support: each reader is chosen by handing the analysis the environment of the test process, which has no composition root."
     },
     {
@@ -284,6 +285,14 @@
     },
     {
       "rule": "nitpicker/no-silent-catch",
+      "paths": [
+        "core/tooling/tree-sitter/spans/spans-request.mts",
+        "shared/engine/spans/function-spans.mts"
+      ],
+      "reason": "The function spans only group findings in the report. When a file or its parser fails, its findings are still reported, listed by file and line instead of under a function."
+    },
+    {
+      "rule": "nitpicker/no-silent-catch",
       "paths": ["languages/typescript/adapters/typecheck/globals/global-diagnostics.mts"],
       "reason": "A file that cannot be read or parsed counts as one that declares `using`, so the type check asks for global diagnostics, which is the safe answer."
     },
@@ -405,8 +414,7 @@
       "rule": "nitpicker/no-self-recursion",
       "paths": [
         "languages/typescript/preset/eslint-plugin/rules/clients/retries/built-clients.mts",
-        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts",
-        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/service-failures.mts"
+        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts"
       ],
       "reason": "Conditions, constants and nested literals are read as the engine reads them, one inside the other; the step, call and nesting limits in these files bound the depth."
     },
@@ -434,6 +442,16 @@
       "rule": "nitpicker/test-must-use-production-runtime",
       "paths": ["languages/java/builds/gradle-scripts/publish-plugins.test.mts"],
       "reason": "The code under test is the Gradle scripts, read as text; no TypeScript production module takes part."
+    },
+    {
+      "rule": "no-production-runtime",
+      "paths": ["core/languages/language-closure.test.mts"],
+      "reason": "The code under test is the import graph of core/cli.mts, read as text; the test runs no production module."
+    },
+    {
+      "rule": "nitpicker/test-must-use-production-runtime",
+      "paths": ["core/languages/language-closure.test.mts"],
+      "reason": "The code under test is the import graph of core/cli.mts, read as text; the test runs no production module."
     },
     {
       "rule": "no-production-runtime",
@@ -479,6 +497,11 @@
       "rule": "nitpicker/no-node-process-per-test",
       "paths": ["languages/java/builds/write-rules/write-rules.test.mts"],
       "reason": "The test checks the process boundary itself: the Gradle init script reads the first stdout line of write-rules.mts to learn that SpotBugs may start while the engine still runs."
+    },
+    {
+      "rule": "nitpicker/no-node-process-per-test",
+      "paths": ["languages/java/builds/reuse-ahead/reuse-ahead.integration.test.mts"],
+      "reason": "The test kills the process group of a run and checks that its helper processes end and remove their folder, which only a real process with a group of its own can show."
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",
@@ -1375,26 +1398,8 @@
     },
     {
       "rule": "nitpicker/no-costly-collection-form",
-      "paths": [
-        "core/reference/generate.mts",
-        "languages/java/adapters/kotlin/review-rules/main/generated-members/generated-members.mts",
-        "languages/java/adapters/near-duplicates/extract/cross/group.mts",
-        "languages/java/messages/generated-members/lombok-members.mts",
-        "languages/typescript/preset/eslint-plugin/rules/signatures/aliases/shallow-copies.mts"
-      ],
-      "reason": "One side is a constant table, a pair or the parameters of one function, so a Map or Set saves nothing. Remove this when the rule knows lists that are short by construction (#6594)."
-    },
-    {
-      "rule": "nitpicker/no-costly-collection-form",
       "paths": ["core/fix/lines/edit-lines.mts", "core/reference/render.mts"],
-      "reason": "The lists hold the few findings one fix solves and the few facts the rules of one page share, which their types cannot show (#6594)."
-    },
-    {
-      "rule": "nitpicker/no-accumulating-spread",
-      "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/wrapped/require-atomic-updates.mts"
-      ],
-      "reason": "The copied list has one key per level of a destructuring pattern. Remove this when the rule knows lists that grow only with nesting depth (#6594)."
+      "reason": "The lists hold the few findings one fix solves and the few facts the rules of one page share. Neither the code nor its types say so, which is what an exception is for."
     }
   ],
   "analyzerTimeoutMinutes": {

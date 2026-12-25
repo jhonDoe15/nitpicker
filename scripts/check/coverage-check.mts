@@ -3,6 +3,7 @@ import { readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mts';
 import { recordedResults } from './check-steps.mts';
+import { ENGINE_WARNINGS_CHECK, buildsTheEngine } from './engine-warnings.mts';
 import { TOOL_RUN_CEILING_MS } from '../../shared/processes/deadlines.mts';
 import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
@@ -12,6 +13,11 @@ const RESULTS = `${OUTPUT}/results`;
 const MEASURED = /^(?:core|shared|languages|scripts)\/.*\.[cm]?[jt]s$/u;
 const UNMEASURED = /\.d\.[cm]?ts$|\/fixtures\//u;
 const TEST_FILE = /\.test\.[cm]?[jt]s$/u;
+const GENERATED_FILE_CHECKS = [
+  ['scripts/reference/gen-rules.mjs', '--data'],
+  ['scripts/reference/gen-rules.mjs', '--check'],
+  ['scripts/gen-checks.mts', '--check'],
+];
 const GIT_TIMEOUT_MS = 60_000;
 
 export type CoverageCheckEffects = {
@@ -70,16 +76,55 @@ function gateArguments(base: string): string[] {
   ];
 }
 
+function upfrontProblem(
+  environment: NodeJS.ProcessEnv,
+  passes: CoverageCheckEffects['passes'],
+  changed: () => readonly string[],
+): string | undefined {
+  const stale = GENERATED_FILE_CHECKS.filter((args) => !passes(args, environment));
+  if (stale.length > 0) {
+    return 'generated files are out of date';
+  }
+  return changed().some(buildsTheEngine) && !passes(ENGINE_WARNINGS_CHECK, environment)
+    ? 'the engine does not build without warnings'
+    : undefined;
+}
+
 export function coverageCheckExitCode(
   [base = DEFAULT_BASE, ...moreTests]: readonly string[],
   environment: NodeJS.ProcessEnv,
-  { changed, filesIn, clear, passes, stderr }: CoverageCheckEffects,
+  effects: CoverageCheckEffects,
 ): number {
+  const { changed, passes, stderr } = effects;
+  const problem = upfrontProblem(environment, passes, () => changed(base));
+  if (problem !== undefined) {
+    stderr.write(`coverage check failed: ${problem}\n`);
+    return 1;
+  }
   const files = changed(base).filter((file) => MEASURED.test(file) && !UNMEASURED.test(file));
   if (files.length === 0) {
-    stderr.write('coverage check: no TypeScript or JavaScript code changed, nothing was checked\n');
+    stderr.write(
+      'coverage check: no TypeScript or JavaScript code changed, no coverage was judged\n',
+    );
     return 0;
   }
+  return testedExitCode({ base, files, moreTests, environment }, effects);
+}
+
+function testedExitCode(
+  {
+    base,
+    files,
+    moreTests,
+    environment,
+  }: {
+    readonly base: string;
+    readonly files: readonly string[];
+    readonly moreTests: readonly string[];
+    readonly environment: NodeJS.ProcessEnv;
+  },
+  { filesIn, clear, passes, stderr }: CoverageCheckEffects,
+): number {
   const sources = files.filter((file) => !TEST_FILE.test(file));
   const changedTests = files.filter((file) => TEST_FILE.test(file));
   const tests = [...new Set([...testsBeside(sources, filesIn), ...changedTests, ...moreTests])];

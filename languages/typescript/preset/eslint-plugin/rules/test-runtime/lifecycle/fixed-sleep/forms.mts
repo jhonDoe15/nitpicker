@@ -8,7 +8,8 @@ import {
 } from '../../../analysis/constant-resolution.mts';
 import { memberName } from '../../../analysis/test-code-analysis.mts';
 import type { ModuleBindings } from '../../../analysis/subprocess-calls.mts';
-import { chainOf, functionBinding, nameOf } from '../../../typed/node-views.mts';
+import { functionBinding, nameOf } from '../../../typed/node-views.mts';
+import { chainOf } from '../../../../../../../../shared/traversal.mts';
 import { lastOf } from '../../../../../../../../shared/lists/lists.mts';
 import { enclosingFunction, isTestFunctionChain } from '../../../../test-quality/test-calls.mts';
 import { ancestorsOf, descendantsOf, handedOver, referencesTo, rootName } from './flow.mts';

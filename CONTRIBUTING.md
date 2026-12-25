@@ -147,7 +147,7 @@ build its per-language objects). Other lists of presets and file extensions are 
 
 The descriptor holds static data and cheap functions. All fields are optional: `validate` (checks of the config),
 `conventions`, `labels` (of findings from the language's own tools), `isTouchedRule`, `isBroadRule`, `lintTools`,
-`fixers` and `layoutRoots`. Existing descriptors also carry named data, such as `settings.exceptionRules`, that core
+`fixers`, `spanCommands` (the engine command, or the reader, that lists the functions of the language's files) and `layoutRoots`. Existing descriptors also carry named data, such as `settings.exceptionRules`, that core
 reads as `DESCRIPTORS.<language>`; #4827 tracks replacing that with hooks, so don't add more of it.
 
 The entry holds the code. `analyzers`, `configureAnalyzer` and `fix` are required. `notices`, `conventions`,
@@ -156,7 +156,7 @@ preset in `core/languages/language-commands.mts`. `nitpicker init` does not find
 `core/init/detection/detect-project.mts` names the languages it describes.
 
 Keep the descriptor light: what it imports loads on every run. Add the language to `LAZY_LANGUAGE` in
-`core/languages/closure/language-closure.mts`, so that a test fails when core starts to import the rest of it
+`core/languages/test-support/language-closure.mts`, so that a test fails when core starts to import the rest of it
 eagerly. `LOADERS` is a partial table and that pattern is a list, so neither the type check nor a test notices when
 you leave the language out.
 
@@ -197,7 +197,7 @@ is a tool error of its own part, so the other parts still report. Static checks 
     `config-schema.mts`. It reads `settings.exceptionRules` and `settings.lintTools` of the descriptor, so follow
     that until #4827.
   - Precedence: a precedence or an exemption reason for every tool, in
-    `core/configuration/precedence/precedence-exempt-tools.mts`. List the preset's outside tools in `EXTERNAL_TOOLS`
+    `core/configuration/precedence/test-support/precedence-exempt-tools.mts`. List the preset's outside tools in `EXTERNAL_TOOLS`
     of `precedence-coverage.test.mts`, and name every exempt tool in `docs/usage.md`.
   - Then run `npm run gen:schema`.
 - **Reports.** New formatter, type and lint tool names go into
@@ -331,7 +331,8 @@ above, builds it several times faster than the release profile does): without it
 an engine notice instead of their findings, and the tests that expect those findings fail or skip. Many tests pass
 their own environment and look only in `engine/bin/<platform>-<arch>/` and `engine/target/release/`, so
 `NITPICKER_ENGINE` or a debug build alone is not enough for them. A test run warns before and after its results when it
-finds no binary there, or one older than a file it was built from (`scripts/test-engine/`). The `typescript`
+finds no binary there, or one older than a file it was built from (`scripts/test-engine/`). The `engine` workflow
+fails on any compiler warning, such as unused code. The `typescript`
 workflow builds it once per run in its `engine` job. Every workflow that needs the binary gets it from the
 `.github/actions/engine` action, which reuses the stored binary when nothing it is built from changed and otherwise
 builds and stores it. Its key hashes those files, so a file that the engine embeds from another folder must be in that
@@ -339,15 +340,16 @@ list; `scripts/ci/engine-key/engine-key.test.mts` fails when one is missing. The
 shipped binaries are built with the `dist` profile of `engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses
 because fat LTO takes about three times as long.
 
-`npm run check` runs the full test suite with coverage, recording its results in
+`npm run check` first checks the engine for compiler warnings (`cargo check` with the workflow's `-D warnings`),
+then runs the full test suite with coverage, recording its results in
 `reports/test-results`, and then the self-gate (nitpicker checks your change against the remote's
 default branch), which reads coverage and CRAP from those results instead of running the suite
 again ([Test results recorded by your test jobs](docs/usage.md#test-results-recorded-by-your-test-jobs)).
-It fails if either fails. Arguments after `--` go to vitest, so `npm run check -- --shard=2/3` runs
-only what one CI test shard runs; the self-gate then runs with `--quick`, without coverage and CRAP.
+It fails if any of them fails. Arguments after `--` go to vitest, so `npm run check -- --shard=2/3` runs
+only what one CI test shard runs, without the engine check; the self-gate then runs with `--quick`, without coverage and CRAP.
 A plain `node core/cli.mts` without recorded results runs the whole suite on both the base and the
 head for coverage; use `npm run check`, or `--quick` for the fast checks alone. It needs Node.js 22.18 or newer (CI
-uses 24) and Java 21 for the structure-metrics test. It checks your working tree, uncommitted and
+uses 24), Java 21 for the structure-metrics test, and for `npm run check` the Rust toolchain named above. It checks your working tree, uncommitted and
 untracked files included, while CI checks the pull request merged into its target branch, so commit
 everything and merge or rebase on the latest `main` before the final run. A change to a language's
 end-to-end behaviour also needs that language's suite (`npm run test:java`, `test:kotlin` or
@@ -437,11 +439,14 @@ branches that CI knows are run. The required `self-gate` check also fails
 when `self-gate-tests` failed. Mutation testing stays off until it fits a CI budget (#2375, #2376).
 
 Before a pull request merges into `integration`, `npm run check:coverage` checks its branch coverage
-and CRAP locally. It runs the tests in the folders of the changed source files, plus the changed
-tests, then judges what the change adds or edits, which takes a minute or two on four cores. As in
+and CRAP locally. It first fails when a file that `npm run gen:rules` or `npm run gen:checks` writes
+is out of date, so merge `integration` before you run it, and run it for a rule or workflow change in
+any file type. When the change touches Rust code or a cargo file of the engine, it next fails on any compiler
+warning there, as the `engine` workflow does. It then runs the tests in the folders of the changed source files, plus the changed tests, and
+judges what the change adds or edits, which takes a minute or two on four cores. As in
 CI, an unrun line that adds no branch is not a finding. A branch that only other tests reach reads as
 uncovered: test it beside the code, in the cheapest layer that works, or name those test files after
-the base: `npm run check:coverage -- origin/integration <test files>`. It covers TypeScript and
+the base: `npm run check:coverage -- origin/integration <test files>`. Coverage is for TypeScript and
 JavaScript only, and does not see what deleting tests leaves uncovered. Build the engine first, as
 for `npm run check`.
 

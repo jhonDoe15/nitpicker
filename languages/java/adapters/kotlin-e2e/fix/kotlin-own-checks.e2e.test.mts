@@ -3,28 +3,16 @@ import { useFixProject } from './test-support/kotlin-fix-views.mts';
 import type { FixResult } from './test-support/kotlin-fix-views.mts';
 import { KOTLIN_BUILDS } from '../../java-e2e/test-support/own-checks/own-check-kotlin-builds.mts';
 import {
-  ALL_RULES as untypedAllRules,
-  expectedOutcome as untypedExpectedOutcome,
-  outcomeOf as untypedOutcomeOf,
-  ownCheckRepository as untypedOwnCheckRepository,
+  ALL_RULES,
+  expectedOutcome,
+  outcomeOf,
+  ownCheckRepository,
 } from '../../java-e2e/test-support/own-checks/own-check-projects.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
 
 await loadLanguages(['java']);
 
 type BuildTool = 'gradle' | 'maven';
-type OwnCheckRepository = {
-  readonly committed: Readonly<Record<string, string>>;
-  readonly changed: Readonly<Record<string, string>>;
-};
-
-const ALL_RULES: string[] = untypedAllRules;
-const expectedOutcome: (options: { withReview: boolean }) => unknown = untypedExpectedOutcome;
-const outcomeOf: (result: FixResult) => unknown = untypedOutcomeOf;
-const ownCheckRepository: (options: {
-  build: Readonly<Record<string, string>>;
-  config: Readonly<Record<string, unknown>>;
-}) => OwnCheckRepository = untypedOwnCheckRepository;
 
 const enabled = process.env['NITPICKER_KOTLIN_E2E'] === '1';
 const { fix } = useFixProject();

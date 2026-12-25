@@ -1,4 +1,4 @@
-import type { CallView } from '../call-views.mts';
+import type { CallView } from '../views/call-shapes.mts';
 
 const DRIZZLE_OPERATORS = new Set<string | undefined>([
   'eq',

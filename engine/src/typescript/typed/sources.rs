@@ -38,5 +38,5 @@ impl Sources {
 /// The text of a file the engine can parse, or `None` for other files of the program (JSON modules).
 pub fn text_of(path: &str) -> Option<String> {
     let known = path.rsplit('.').next().is_some_and(|extension| EXTENSIONS.contains(&extension));
-    if known { std::fs::read_to_string(path).ok() } else { None }
+    if known { crate::engine::encoding::read_typescript(path).ok() } else { None }
 }

@@ -1,13 +1,10 @@
 //! Ported from `shared/scopes.mts`: the function, class and method around a node, loops, calls and React components.
+pub use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::view::Node;
 
 const LOOPS: &[&str] = &["ForStatement", "ForInStatement", "ForOfStatement", "WhileStatement", "DoWhileStatement"];
 const ITERATORS: &[&str] = &["forEach", "map", "flatMap", "filter", "reduce", "some", "every"];
-
-pub fn is_function(node: Node) -> bool {
-    matches!(node.kind(), "FunctionDeclaration" | "FunctionExpression" | "ArrowFunctionExpression")
-}
 
 /// `depthFirst(root, childrenOf)`: the children of a program are its statements.
 pub fn all_nodes(root: Node) -> Vec<Node> {

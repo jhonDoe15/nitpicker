@@ -1,6 +1,6 @@
 import type { Node } from 'web-tree-sitter';
 import type { Attempt, Edit, ImportedName, QualifiedUse } from '../../../extract-types.mts';
-import { escapeRegExp } from '../../../jvm-views.mts';
+import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import { present } from '../../syntax.mts';
 import { IMPORT, IMPORT_NODE, NOISE, nestedTypes, unusedImports } from './imports.mts';
 

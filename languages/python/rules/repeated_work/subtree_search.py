@@ -1,8 +1,9 @@
 import ast
 
 from checks.common import dotted_name, finding
-from checks.loop_scope import FUNCTIONS, ancestors
+from checks.loop_scope import FUNCTIONS, chain_from
 from containers.scope import contains, is_iterating_lambda
+from nodes.names import is_name
 from repeated_work.scope_helpers import reads_memo, reads_name, short_text
 
 RULE = "subtree-search-per-ancestor"
@@ -76,20 +77,16 @@ ITERATING_BUILTINS = {
 LIST_SEARCH_METHODS = {"count", "index"}
 
 
-def is_level(node, name):
-    return isinstance(node, ast.Name) and node.id == name
-
-
 def is_parent_of(value, name):
     if isinstance(value, ast.Attribute):
-        return value.attr in PARENT_LINKS and is_level(value.value, name)
+        return value.attr in PARENT_LINKS and is_name(value.value, name)
     if (
         isinstance(value, ast.Call)
         and not value.args
         and not value.keywords
         and isinstance(value.func, ast.Attribute)
     ):
-        return value.func.attr in PARENT_CALLS and is_level(value.func.value, name)
+        return value.func.attr in PARENT_CALLS and is_name(value.func.value, name)
     return False
 
 
@@ -124,14 +121,14 @@ def climbing_step(loop):
 
 def is_child_list(node, name):
     if isinstance(node, ast.Attribute):
-        return node.attr in CHILD_LISTS and is_level(node.value, name)
+        return node.attr in CHILD_LISTS and is_name(node.value, name)
     if (
         isinstance(node, ast.Call)
         and not node.args
         and not node.keywords
         and isinstance(node.func, ast.Attribute)
     ):
-        return node.func.attr in CHILD_CALLS and is_level(node.func.value, name)
+        return node.func.attr in CHILD_CALLS and is_name(node.func.value, name)
     return False
 
 
@@ -141,14 +138,14 @@ def is_subtree_call(node, name, aliases):
     if (
         isinstance(node.func, ast.Attribute)
         and node.func.attr in SUBTREE_CALLS
-        and is_level(node.func.value, name)
+        and is_name(node.func.value, name)
     ):
         return True
     dotted = dotted_name(node.func, aliases) or ""
     return (
         dotted in STANDALONE_SUBTREE_CALLS
         and bool(node.args)
-        and is_level(node.args[0], name)
+        and is_name(node.args[0], name)
     )
 
 
@@ -203,7 +200,7 @@ def header_narrows(loop, name, walrus_step):
     for node in ast.walk(loop.test):
         if walrus_step is not None and contains(walrus_step, node):
             continue
-        if isinstance(node, ast.Attribute) and is_level(node.value, name):
+        if isinstance(node, ast.Attribute) and is_name(node.value, name):
             return True
     return False
 
@@ -234,7 +231,7 @@ def is_narrowed(loop, search, name, walrus_step):
 
 
 def in_nested_function(search, loop, parents):
-    chain = ancestors(search, parents)
+    chain = chain_from(search, parents)
     stop = chain.index(loop) if loop in chain else len(chain)
     return any(
         isinstance(node, FUNCTIONS) and not is_iterating_lambda(node, parents)

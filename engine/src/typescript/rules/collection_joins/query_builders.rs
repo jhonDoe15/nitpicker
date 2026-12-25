@@ -1,5 +1,6 @@
 //! `query-builders.mts`: the relations a TypeORM `createQueryBuilder` chain joins with `leftJoinAndSelect` or
 //! `innerJoinAndSelect`, followed through aliases and through a builder held in a variable of the same block.
+use crate::typescript::rules::support::nodes::chained_call;
 use super::relation_types::{Joined, declared_in_package, instance_of, relation_named, type_argument_of};
 use super::{JoinSite, Joins, Orm};
 use crate::typescript::rules::security_values::{member_name, string_value, variable_of};
@@ -16,12 +17,6 @@ const JOIN_SELECTS: [&str; 2] = ["leftJoinAndSelect", "innerJoinAndSelect"];
 struct Alias {
     key: String,
     kind: Option<Type>,
-}
-
-/// `chainedCall`: the call of a member access whose object is the node.
-fn chained_call(node: Node) -> Option<Node> {
-    let member = node.parent().filter(|member| member.is("MemberExpression") && member.node("object") == Some(node))?;
-    member.parent().filter(|call| call.is("CallExpression") && call.node("callee") == Some(member))
 }
 
 fn calls_after(node: Node) -> Vec<Node> {

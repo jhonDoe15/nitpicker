@@ -8,7 +8,7 @@ import { valueOr } from '../spring-config-files.mts';
 import { closingIndex, stringLiterals } from './classes/source-structure.mts';
 import { alternatives, declaredIn } from './constants/declared-constants.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
-import { escapeRegExp } from '../typed/shared-views.mts';
+import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import type {
   ReferenceKeys,
   ReferencedInput,

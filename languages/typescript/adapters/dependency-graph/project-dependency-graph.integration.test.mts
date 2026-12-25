@@ -5,19 +5,12 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { analyzeCoupling } from '../../preset/coupling/analyze.mts';
-import { EXCLUDED_PATH_PATTERN } from '../../preset/layout.mts';
-import { analyzeEntryPoints as untypedAnalyzeEntryPoints } from '../../preset/entry-points/analyze.mts';
-import { defaultResolvedLayout } from '../../preset/layout.mts';
+import { EXCLUDED_PATH_PATTERN, defaultResolvedLayout } from '../../preset/layout.mts';
+import { analyzeEntryPoints } from '../../preset/entry-points/analyze.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { writeFileTree } from '../test-support/file-tree.mts';
 import { realDirectoryMaker } from '../test-support/temporary-roots.mts';
 import { type CruiseReport, loadDependencyGraph } from './project-dependency-graph.mts';
-
-const analyzeEntryPoints: (
-  graph: CruiseReport,
-  sourceRoot: string,
-  options: { readonly layout: typeof defaultResolvedLayout },
-) => { readonly summary: Readonly<Record<string, number>> } = untypedAnalyzeEntryPoints;
 
 const ALL_SOURCES = ['src/a.ts', 'src/b.ts', 'src/leaky.ts', 'test/a.test.ts', 'test/fixture.ts'];
 const temporaryDirectory = realDirectoryMaker(afterEach);
@@ -79,6 +72,7 @@ const arrive = () => {
 };
 import(workerData.module).catch((error) => {
   arrive();
+
   throw error;
 }).then(async ({ loadDependencyGraph }) => {
   arrive();

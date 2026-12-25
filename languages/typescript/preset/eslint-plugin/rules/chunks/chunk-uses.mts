@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, ASTUtils, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { contains, scopeChain, isFirstArgumentOfMethod } from '../typed/node-views.mts';
+import { isFirstArgumentOfMethod } from '../typed/node-views.mts';
+import { contains, scopeChain } from '../analysis/ancestry/ancestry.mts';
 import { ASSERTION_WRAPPERS, unwrapOf } from '../typed/syntax-views.mts';
 import type { Chunk } from './chunk-sources.mts';
 

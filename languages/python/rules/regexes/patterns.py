@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import dotted_name, finding
+from nodes.values import is_text, sum_operands
 
 RULE = "regex-unescaped-value"
 MODULES = ("re", "regex")
@@ -36,16 +37,6 @@ def pattern_of(call):
     return next((k.value for k in call.keywords if k.arg == "pattern"), None)
 
 
-def is_text(node):
-    return isinstance(node, ast.Constant) and isinstance(node.value, str)
-
-
-def concatenation(node):
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        return concatenation(node.left) + concatenation(node.right)
-    return [node]
-
-
 def built_values(pattern):
     if isinstance(pattern, ast.JoinedStr):
         return [part.value for part in pattern.values if isinstance(part, ast.FormattedValue)]
@@ -53,7 +44,7 @@ def built_values(pattern):
         right = pattern.right
         return list(right.elts) if isinstance(right, ast.Tuple) else [right]
     if isinstance(pattern, ast.BinOp) and isinstance(pattern.op, ast.Add):
-        parts = concatenation(pattern)
+        parts = sum_operands(pattern)
         return [part for part in parts if not is_text(part)] if any(map(is_text, parts)) else []
     func = pattern.func if isinstance(pattern, ast.Call) else None
     if isinstance(func, ast.Attribute) and func.attr == "format" and is_text(func.value):

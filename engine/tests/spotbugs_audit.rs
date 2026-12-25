@@ -17,7 +17,6 @@ fn fixtures() -> PathBuf {
 fn classes_that_name_inherited_member_types_or_get_bridge_methods_match_their_class_files() {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-spotbugs-audit-{}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(fixtures().join("spotbugs-audit"))
         .args(["--rules", "_SpotBugs", "--spotbugs-audit-classes"])
         .arg(fixtures().join("spotbugs-audit-classes"))

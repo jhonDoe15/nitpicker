@@ -1,11 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
-import {
-  loadTypeScript,
-  preEmitDiagnostics,
-} from '../../../adapters/typecheck/typescript-program.mts';
-import { layoutTransformFor, resolveHeadPolicy, resolveLayoutFor } from './policy-views.mts';
+import { loadTypeScript, preEmitResult } from '../../../adapters/typecheck/typescript-program.mts';
+import { layoutTransformFor } from './policy-views.mts';
+import { resolveHeadPolicy } from '../../head-policy.mts';
+import { resolveLayoutFor } from '../../layout.mts';
 
 export function json(value: unknown): string {
   return JSON.stringify(value);
@@ -89,7 +88,7 @@ export async function diagnostics(
   root: string,
   config: Record<string, unknown> = {},
 ): Promise<{ code: number; file: string }[]> {
-  const found = await preEmitDiagnostics({
+  const { diagnostics: found } = await preEmitResult({
     ts: loadTypeScript(PACKAGE_ROOT),
     engine: 'project',
     configPath: stagedConfig(root, config),

@@ -32,6 +32,14 @@ pub(super) fn unsure<T>() -> Option<T> {
 
 pub(super) const STRING_RANGE: usize = 1 << 20;
 
+/// Two texts in a row; no value, marked unsure, past `STRING_RANGE`, so constants that double each other end.
+pub fn joined(left: String, right: &str) -> Option<String> {
+    if left.len() + right.len() > STRING_RANGE {
+        return unsure();
+    }
+    Some(left + right)
+}
+
 const CALLABLE: [&str; 17] = [
     "BigInt", "Date", "Map", "Object", "RegExp", "Set", "decodeURI", "decodeURIComponent", "encodeURI",
     "encodeURIComponent", "escape", "isFinite", "isNaN", "isPrototypeOf", "parseFloat", "parseInt", "unescape",

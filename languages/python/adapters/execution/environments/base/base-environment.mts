@@ -3,7 +3,7 @@ import { insideProject } from '../../../../libraries/project-files.mts';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import {
-  trackTemporaryPath as untypedTrack,
+  trackTemporaryPath,
   untrackTemporaryPath,
 } from '../../../../../../core/tooling/temporary-files.mts';
 import { execute } from '../../processes/python-process.mts';
@@ -32,7 +32,6 @@ import type {
 import { TROUBLESHOOTING_ANCHORS } from '../../../../../../shared/messages/troubleshooting.mts';
 import { writeLines } from '../../../../../../shared/filesystem.mts';
 
-const trackTemporaryPath: (target: string) => string = untypedTrack;
 const INSTALL_TIMEOUT_MS = 20 * 60 * 1000;
 const MESSAGE_TAIL = 1500;
 const DIRECT_LAUNCHER: Launcher = {

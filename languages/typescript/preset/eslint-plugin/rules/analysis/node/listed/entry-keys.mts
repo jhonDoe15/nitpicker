@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { variableNamed } from '../../../typed/node-views.mts';
+import { variableNamed } from '../../ancestry/ancestry.mts';
 import { inner } from '../listing/helper-listings.mts';
 import { hasUnsafeObjectReferences, type ListingScope } from '../listed-entry-sources.mts';
 

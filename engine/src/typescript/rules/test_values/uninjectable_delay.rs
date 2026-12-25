@@ -1,9 +1,12 @@
 //! `no-uninjectable-delay`: an exported function that waits a module constant of 500 ms or more with no parameter
 //! that could carry a shorter delay.
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
-use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, imported_callee_name, module_bindings};
+use crate::typescript::rules::test_assertions::unowned_async::nodes::{
+    ModuleBindings, imported_callee_name, module_bindings,
+};
 use crate::typescript::rules::test_checks::fixed_sleep::numbers::constant_number;
 use crate::typescript::rules::writes::syntax::js_number;
 use regex::Regex;
@@ -24,10 +27,6 @@ struct TopLevel<'v> {
     function: Node<'v>,
     name: Option<String>,
     host: Node<'v>,
-}
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 fn exported_local_names(program: Node) -> HashSet<String> {

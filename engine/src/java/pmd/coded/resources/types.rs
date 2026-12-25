@@ -1,5 +1,6 @@
 //! What CloseResource asks of types and variables: whether a node has a resource type, PMD's runtime type of a
 //! variable, and the type name its message prints.
+use crate::java::helpers::simple_name;
 use crate::java::pmd::coded::ctx::Ctx;
 use crate::java::pmd::coded::message::written_type;
 use crate::java::types::model::Type;
@@ -22,7 +23,7 @@ impl Settings {
             "types",
             &["java.lang.AutoCloseable", "java.sql.Connection", "java.sql.Statement", "java.sql.ResultSet"],
         );
-        let simple_types = types.iter().map(|name| simple(name).to_string()).collect();
+        let simple_types = types.iter().map(|name| simple_name(name).to_string()).collect();
         let allowed = ctx.property_list(
             "allowedResourceTypes",
             &[
@@ -44,10 +45,6 @@ impl Settings {
             close_not_in_finally: ctx.property_flag("closeNotInFinally", false),
         }
     }
-}
-
-fn simple(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
 }
 
 /// The symbol of a node's type as PMD sees it: none, resolved, or unresolved with its simple name.
@@ -199,7 +196,7 @@ pub fn type_name(ctx: &Ctx, variable: u32, kind: Option<u32>) -> Option<String> 
         return Some(out);
     }
     match symbol(ctx, kind) {
-        Some(Symbol::Resolved(found)) => Some(simple_name(&found)),
+        Some(Symbol::Resolved(found)) => Some(shown_name(&found)),
         Some(Symbol::Unresolved(name)) => Some(name),
         None => {
             let local = ctx.enclosing(variable, &["LocalVariableDeclaration"]);
@@ -214,9 +211,9 @@ pub fn type_name(ctx: &Ctx, variable: u32, kind: Option<u32>) -> Option<String> 
     }
 }
 
-fn simple_name(kind: &Type) -> String {
+fn shown_name(kind: &Type) -> String {
     match kind {
-        Type::Array(element) => format!("{}[]", simple_name(element)),
+        Type::Array(element) => format!("{}[]", shown_name(element)),
         Type::Class(name, _) => {
             let erased = name.split('&').next().unwrap_or(name);
             erased.rsplit(['.', '$']).next().unwrap_or(erased).trim_start_matches(|c: char| c.is_ascii_digit()).to_string()

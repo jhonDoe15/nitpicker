@@ -2,9 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { TYPESCRIPT_CONFIG_ENVIRONMENT } from './cruise.mts';
 import { EXCLUDED_PATH_PATTERN, codeExtensionNames } from '../layout.mts';
-import { readLayout as untypedReadLayout } from '../head-policy.mts';
-
-const readLayout: () => { readonly excludePattern: string | undefined } = untypedReadLayout;
+import { readLayout } from '../head-policy.mts';
 
 const { excludePattern } = readLayout();
 

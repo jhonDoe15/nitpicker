@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { chainOf, depthFirst } from '../../../../../shared/traversal.mts';
-import { syntaxChildren as untypedSyntaxChildren } from '../../syntax/children.mts';
 
 const api = typescriptApi();
 
@@ -14,8 +13,6 @@ export function chainEnd<Item extends object>(
 ): Item {
   return chainOf(start, next).reduce((_, item) => item, start);
 }
-
-export const syntaxChildren: (node: TypeScript.Node) => TypeScript.Node[] = untypedSyntaxChildren;
 
 function apiResult(name: string, node: TypeScript.Node): unknown {
   const method: unknown = Reflect.get(api, name);

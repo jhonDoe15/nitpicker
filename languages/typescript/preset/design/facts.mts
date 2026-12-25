@@ -3,7 +3,7 @@ import { ts } from './syntax/typed.mts';
 import { callableFact } from './callables/callable-facts.mts';
 import { constantNamesOf, moduleReferences } from './callables/calls/references.mts';
 import { collectCallbackSites, collectNamedSites } from './callables/sites.mts';
-import { globMatcher } from '../unused-api/test-only/typed/layout-views.mts';
+import { globMatcher } from '../layout.mts';
 import { moduleFacts, ownedFiles } from './project.mts';
 import { type PublicSurface, publicSurface } from './publication.mts';
 import { collectTypes, typeFact } from './types/declarations.mts';

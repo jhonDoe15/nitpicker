@@ -28,7 +28,7 @@ fn found_findings(case: &Path, name: &str, key: &str) -> Vec<(Row, Vec<String>)>
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-spotbugs-{name}-{key}-{}-{run}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(case)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
@@ -49,8 +49,9 @@ fn found_findings(case: &Path, name: &str, key: &str) -> Vec<(Row, Vec<String>)>
         .map(|finding| {
             let file = text(finding, "file");
             let file = format!("{name}/{}", file.strip_prefix(&prefix).unwrap_or(&file));
-            let listed = finding["arguments"].as_array().map(|listed| listed.iter().filter_map(|argument| argument.as_str().map(String::from)).collect());
-            let shown = finding[key].as_str().map(String::from).or_else(|| finding[key].as_u64().map(|number| number.to_string()));
+            let listed = finding["data"]["arguments"].as_array().map(|listed| listed.iter().filter_map(|argument| argument.as_str().map(String::from)).collect());
+            let value = if key == "message" { &finding[key] } else { &finding["data"][key] };
+            let shown = value.as_str().map(String::from).or_else(|| value.as_u64().map(|number| number.to_string()));
             ((file, text(finding, "rule"), finding["line"].as_u64().expect("line"), shown.unwrap_or_default()), listed.unwrap_or_default())
         })
         .collect()

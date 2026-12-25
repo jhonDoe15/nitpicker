@@ -58,7 +58,7 @@ fn a_call_or_field_sourced_comparison_names_the_place_spotbugs_names() {
     std::fs::create_dir_all(dir.join("dial")).expect("dir");
     std::fs::write(dir.join("dial").join("Gauge.java"), GAUGE).expect("write");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"]).arg(&dir).args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"]).arg(&out).status();
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"]).arg(&out).status();
     assert!(status.expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
@@ -68,7 +68,7 @@ fn a_call_or_field_sourced_comparison_names_the_place_spotbugs_names() {
         .iter()
         .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.starts_with("INT_")))
         .map(|finding| {
-            let place = finding["symbol"].as_str().unwrap_or_default().split(['|', '@']).next().unwrap_or_default().to_string();
+            let place = finding["data"]["symbol"].as_str().unwrap_or_default().split(['|', '@']).next().unwrap_or_default().to_string();
             (finding["line"].as_u64().expect("line"), finding["rule"].as_str().unwrap_or_default().to_string(), place)
         })
         .collect();

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { projectFilePaths as untypedProjectFilePaths } from '../../../../../shared/project-files/project-files.mts';
+import { projectFilePaths } from '../../../../../shared/project-files/project-files.mts';
 import {
   fieldsOf,
   fieldOf,
@@ -8,7 +8,7 @@ import {
   listOf,
   parseJson,
 } from '../../../../../shared/values/readers.mts';
-import { globMatcher as untypedGlobMatcher } from '../../layout.mts';
+import { globMatcher } from '../../layout.mts';
 import { isPackageReportFolder } from '../../layout/code-files/report-folders.mts';
 import { pnpmPackagePatterns } from './pnpm-workspace.mts';
 import { sharedWithin } from '../inputs/shared-inputs.mts';
@@ -22,15 +22,6 @@ type Manifest = {
   readonly workspaces?: unknown;
   readonly [field: string]: unknown;
 };
-
-const projectFilePaths: (
-  root: string,
-  options: {
-    readonly skipDirectory: (absolute: string) => boolean;
-    readonly keepFile: (relative: string) => boolean;
-  },
-) => string[] = untypedProjectFilePaths;
-const globMatcher: (glob: string) => { test(value: string): boolean } = untypedGlobMatcher;
 
 const PNPM_WORKSPACE = 'pnpm-workspace.yaml';
 const MANIFEST = 'package.json';

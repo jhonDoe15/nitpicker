@@ -35,6 +35,10 @@ const KEYWORD_NAMES: ReadonlyMap<string, (source: Node) => PlacedNode> = new Map
 const SIMPLE_TEMPLATE = /\$([A-Za-z_]\w*)/gu;
 
 function navigationOf(source: Node, context: KotlinContext): PlacedNode {
+  const type = context.qualified(source.text);
+  if (type !== undefined) {
+    return at(context.name(type, source), source);
+  }
   const [receiver, found] = codeChildren(source);
   const from = present(receiver);
   const member = present(found);

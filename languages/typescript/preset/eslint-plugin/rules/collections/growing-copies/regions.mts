@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, contains, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import type { FileContext, SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, contains, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../../typed/syntax-views.mts';
 import {
   calledMember,
@@ -148,26 +149,26 @@ function isStartedAgain(
 }
 
 function isBounded(
-  sourceCode: SourceCode,
+  context: FileContext,
   site: TSESTree.AssignmentExpression,
   { region, boundary }: Held,
 ): boolean {
   return (
-    staysShort(sourceCode, region, site) ||
-    addsNothingNew(sourceCode, region, site) ||
+    staysShort(context.sourceCode, region, site) ||
+    addsNothingNew(context.sourceCode, region, site) ||
     runsOnce(site, boundary) ||
-    onlyFixedRepeats(sourceCode, site, boundary)
+    onlyFixedRepeats(context, site, boundary)
   );
 }
 
-export function growsEveryPass(sourceCode: SourceCode, { site, listeners }: Rewrite): boolean {
+export function growsEveryPass(context: FileContext, { site, listeners }: Rewrite): boolean {
   const region = repeatedRegion(site, listeners);
   const root = targetRoot(site.left);
-  if (region === undefined || root === undefined || isLiveGlobal(sourceCode, root)) {
+  if (region === undefined || root === undefined || isLiveGlobal(context.sourceCode, root)) {
     return false;
   }
-  const held = { region, boundary: boundaryOf(sourceCode, root), listeners };
-  return !(isStartedAgain(sourceCode, site, held) || isBounded(sourceCode, site, held));
+  const held = { region, boundary: boundaryOf(context.sourceCode, root), listeners };
+  return !(isStartedAgain(context.sourceCode, site, held) || isBounded(context, site, held));
 }
 
 export function assignedFrom(value: TSESTree.Node): TSESTree.AssignmentExpression | undefined {

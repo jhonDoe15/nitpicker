@@ -1,5 +1,3 @@
-import { withLegacyInventory } from '../../../../shared/inventory/legacy-inventory.mts';
-
 export type ToolSettings = Readonly<
   Record<string, { readonly precedence: readonly string[] } | undefined>
 >;
@@ -56,6 +54,3 @@ export type LanguageConfiguration<Options extends ConfigureOptions> = {
   readonly declaredDigest?: (tools: ToolSettings) => ((policyRoot: string) => string) | undefined;
   readonly movesArguments?: (analyzer: RunnerAnalyzer, context: InvocationContext) => string[];
 };
-
-export const withInventory: (analyzer: RunnerAnalyzer, legacyInventory: string) => RunnerAnalyzer =
-  withLegacyInventory;

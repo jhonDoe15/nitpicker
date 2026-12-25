@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { modelDepth } from '../../../../../shared/engine/model/model-depth.mts';
-import { globMatcher, toPosix } from '../../unused-api/test-only/typed/layout-views.mts';
+import { globMatcher, toPosix } from '../../layout.mts';
 import { publicEntryGlobs } from '../../unused-api/workspace/entries.mts';
 import type { PackagesInfo } from '../../unused-api/workspace/workspace-types.mts';
 import type { DesignFacts } from '../design-types.mts';

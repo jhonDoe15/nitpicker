@@ -3,6 +3,8 @@
 pub(crate) mod bounds;
 mod flags;
 mod patterns;
+
+pub use patterns::{callee_name, is_leaving_call, throwing_names};
 mod preconditions;
 mod prototype_keys;
 mod url_parse;

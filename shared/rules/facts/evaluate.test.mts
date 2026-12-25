@@ -1,16 +1,17 @@
-import { enforcementOf } from '../../project-rules/fact-rules.mts';
-import { describe, expect, it } from 'vitest';
-import { LANGUAGES, RULES } from '../../policy.mts';
-import { DESIGN_RULES, MODEL_DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
-import { exceptionHint } from '../exceptions.mts';
-import { sharedFactFindings } from './evaluate.mts';
 import {
+  enforcementOf,
   FACT_RULE_LANGUAGES,
   FACT_RULE_LISTS,
   OWN_TOOL,
   registeredFactRules,
   sharedFactExceptionRules,
 } from '../../project-rules/fact-rules.mts';
+import { describe, expect, it } from 'vitest';
+import { RULES } from '../../policy.mts';
+import { PRESET_IDS } from '../../languages/presets.mts';
+import { DESIGN_RULES, MODEL_DESIGN_RULES } from '../../project-rules/design/design-rules.mts';
+import { exceptionHint } from '../exceptions.mts';
+import { sharedFactFindings } from './evaluate.mts';
 import {
   exception,
   firstOf,
@@ -46,7 +47,7 @@ describe('the shared fact rules', () => {
     const registered = Object.entries(FACT_RULE_LANGUAGES);
     expect(
       registered.map(([rule, languages]) => [rule, Object.keys(languages).toSorted()]),
-    ).toEqual(registered.map(([rule]) => [rule, LANGUAGES.toSorted()]));
+    ).toEqual(registered.map(([rule]) => [rule, PRESET_IDS.toSorted()]));
     expect(
       registered.map(([rule]) => [rule, RULES.find(({ id }) => id === rule)?.enforcedBy]),
     ).toEqual(

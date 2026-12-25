@@ -1,7 +1,8 @@
 import type { RecipeFix } from '../../../../../../core/fix/typed/fix-types.mts';
 import { TEST_DECLARATION } from '../../../../adapters/test-runtime/test-markers.mts';
 import { isAbstract } from '../../../../adapters/test-runtime/test-sources.mts';
-import { escapeRegExp, scanKotlinSource } from '../shared/kotlin-scan.mts';
+import { escapeRegExp } from '../../../../../../shared/paths/glob.mts';
+import { scanKotlinSource } from '../../../../adapters/kotlin/scan/kotlin-source.mts';
 import { projectRecipe, wordPattern } from '../shims/source-index.mts';
 import type { Source } from '../shims/source-index.mts';
 

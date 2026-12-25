@@ -17,8 +17,6 @@ type Member = {
 };
 type Group = { scope: string; members: Member[] };
 
-const pluralsFor: (name: string) => string[] = pluralsOf;
-
 const MESSAGE = `A member and its plural (tag and tags) are two ways to pass the same data. Keep the plural and pass one item as a one-element list.`;
 const CONFIGURATION_PROPERTIES = new Set(['ConfigurationProperties']);
 const PERSISTENT = new Set(['Entity', 'Embeddable', 'MappedSuperclass']);
@@ -108,7 +106,7 @@ function pluralFindings(members: Member[]): Member[] {
         (other) =>
           other !== plural &&
           !other.vararg &&
-          pluralsFor(other.name).includes(plural.name) &&
+          pluralsOf(other.name).includes(plural.name) &&
           bareType(other.type) === elementOf(plural.type),
       ),
     );

@@ -51,7 +51,7 @@ function plannedFolder(part: string): string {
  */
 export function startPlannedReview(
   planned: Planned,
-  launch: Launch = launchReuseProcess,
+  launch: Launch = (folder) => launchReuseProcess(folder),
 ): PlannedReview {
   const folder = plannedFolder(REVIEW_PART);
   const planFile = path.join(folder, GRADLE_PLAN_FILE);
@@ -64,7 +64,7 @@ export function startPlannedReview(
 export function startPlannedReuse(
   { key, planFile }: PlannedReview,
   planned: Planned,
-  launch: Launch = launchReuseProcess,
+  launch: Launch = (folder) => launchReuseProcess(folder),
 ): void {
   const folder = plannedFolder(REUSE_PART);
   const run = launchPlanned(folder, { ...planned, part: REUSE_PART, planFile }, launch);

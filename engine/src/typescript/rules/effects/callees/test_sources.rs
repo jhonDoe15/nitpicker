@@ -13,7 +13,6 @@ static TEST_PATH: LazyLock<Regex> =
 #[derive(Default)]
 pub struct TestSources {
     directory: String,
-    by_path: bool,
     verdicts: HashMap<String, bool>,
 }
 
@@ -28,18 +27,12 @@ fn relative(from: &str, to: &str) -> String {
 
 impl TestSources {
     pub fn read(path: &str) -> Option<TestSources> {
-        let text = std::fs::read_to_string(path).ok()?;
+        let text = crate::engine::encoding::read_typescript(path).ok()?;
         let mut lines = text.lines();
         let directory = lines.next()?.trim_end_matches('/');
         let directory = if directory.is_empty() { "/" } else { directory }.to_string();
         let verdicts = lines.filter_map(|line| line.split_once('\t')).map(|(verdict, file)| (file.to_string(), verdict == "1")).collect();
-        Some(TestSources { directory, verdicts, by_path: false })
-    }
-
-    /// For a run without a listing: a file is a test source when its path says so.
-    pub fn by_path() -> TestSources {
-        let here = std::env::current_dir().map(|here| here.to_string_lossy().replace('\\', "/"));
-        TestSources { directory: here.unwrap_or_else(|_| "/".to_string()), by_path: true, verdicts: HashMap::new() }
+        Some(TestSources { directory, verdicts })
     }
 
     /// `isTestSource`; `None` when the file is outside the listing and its path does not settle it.
@@ -51,7 +44,7 @@ impl TestSources {
             return Some(*known);
         }
         let matched = TEST_PATH.is_match(&relative(&self.directory, file));
-        (matched || self.by_path).then_some(matched)
+        matched.then_some(true)
     }
 }
 

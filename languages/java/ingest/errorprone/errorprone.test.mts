@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseAnalyzerReport } from '../../../../core/diff/comparison/finding-schema.mts';
-import { hashIdentity as untypedHashIdentity } from '../../../../shared/ingest/report-records.mts';
+import { hashIdentity } from '../../../../shared/ingest/report-records.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -13,8 +13,6 @@ import {
 } from '../../../../shared/values/readers.mts';
 import { withoutLineReferences } from '../../../../shared/ingest/line-references.mts';
 import { ingestErrorProne } from './errorprone.mts';
-
-const hashIdentity: (prefix: string, parts: readonly string[]) => string = untypedHashIdentity;
 
 function diagnostics(): Readonly<Record<string, unknown>>[] {
   return listOf(parseJson(REPORT)).map(fieldsOf);

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import type {
   DetectedLibraries,
@@ -13,13 +13,6 @@ import type {
 import { readManifest } from '../eslint-config/scope-support.mts';
 import { LOGGER_LIBRARIES } from './logger-libraries.mts';
 import { VALIDATION_LIBRARIES } from './validation-libraries.mts';
-
-type SkipDirectory = {
-  skipDirectory: (absolute: string, entry: { readonly name: string }) => boolean;
-};
-
-const projectFilesUnder: (root: string, options: SkipDirectory) => string[] =
-  untypedProjectFilesUnder;
 
 const DEFAULT_VALIDATION = VALIDATION_LIBRARIES[0];
 

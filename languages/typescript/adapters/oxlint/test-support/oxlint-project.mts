@@ -26,7 +26,10 @@ export function presetModule(file: string): string {
   return JSON.stringify(checkoutModulePath(`${PRESET}/${file}`));
 }
 
-export function createProject(prefix: string, files: Readonly<Record<string, string>>): string {
+export function createProject(
+  prefix: string,
+  files: Readonly<Record<string, string | Buffer>>,
+): string {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
   for (const [relativePath, text] of Object.entries(files)) {
     const target = path.resolve(root, relativePath);

@@ -7,7 +7,8 @@ import {
   stringValue,
   type SourceContext,
 } from '../analysis/constant-resolution.mts';
-import { depthFirst, functionBinding, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { functionBinding, nameOf, nodeChildren } from '../typed/node-views.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { onlySpread } from '../typed/syntax-views.mts';
 
 type Node = TSESTree.Node;

@@ -14,10 +14,6 @@ export const SHOW_USAGE =
 
 const SHOW_OPTIONS = ['--all', '--rule', '--path', '--details', '--output', '--help'];
 
-const unknown: (argument: string, candidates: readonly string[], guidance: string) => Error =
-  unknownArgumentError;
-const valueAfter: (remaining: Iterator<string>, argument: string) => string = takeOptionValue;
-
 type Draft = {
   all: boolean;
   details: boolean;
@@ -26,7 +22,7 @@ type Draft = {
   readonly ruleFilters: string[];
 };
 
-type Take = (draft: Draft, remaining: Iterator<string>, argument: string) => void;
+type Take = (draft: Draft, remaining: Iterator<string, undefined>, argument: string) => void;
 
 const HANDLERS: Readonly<Record<string, Take>> = {
   '--all': (draft) => {
@@ -36,13 +32,13 @@ const HANDLERS: Readonly<Record<string, Take>> = {
     draft.details = true;
   },
   '--rule': (draft, remaining, argument) => {
-    draft.ruleFilters.push(valueAfter(remaining, argument));
+    draft.ruleFilters.push(takeOptionValue(remaining, argument));
   },
   '--path': (draft, remaining, argument) => {
-    draft.path = valueAfter(remaining, argument);
+    draft.path = takeOptionValue(remaining, argument);
   },
   '--output': (draft, remaining, argument) => {
-    draft.outputRoot = valueAfter(remaining, argument);
+    draft.outputRoot = takeOptionValue(remaining, argument);
   },
 };
 
@@ -52,7 +48,7 @@ export function parseShowArguments(commandArguments: readonly string[]): ShowOpt
   for (const argument of remaining) {
     const take = Object.hasOwn(HANDLERS, argument) ? HANDLERS[argument] : undefined;
     if (take === undefined) {
-      throw unknown(argument, SHOW_OPTIONS, SHOW_USAGE);
+      throw unknownArgumentError(argument, SHOW_OPTIONS, SHOW_USAGE);
     }
     take(draft, remaining, argument);
   }

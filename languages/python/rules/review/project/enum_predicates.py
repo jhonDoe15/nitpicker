@@ -1,10 +1,10 @@
 import ast
 
+from checks.common import last_name
 from review.common import (
     FUNCTION_TYPES,
     every_parameter,
     finding,
-    last_segment,
     parts_of,
     scoped_definitions,
     unwrapped,
@@ -22,7 +22,7 @@ VALUE_SLOTS = (ast.Return, ast.Assign, ast.AnnAssign, ast.AugAssign)
 
 
 def literal_values(node):
-    if not (isinstance(node, ast.Subscript) and last_segment(node.value) == "Literal"):
+    if not (isinstance(node, ast.Subscript) and last_name(node.value) == "Literal"):
         return None
     parts = parts_of(node)
     values = [part.value for part in parts if isinstance(part, ast.Constant)]
@@ -101,7 +101,7 @@ class EnumPredicates:
     def enum_kind(self, path, node, depth=0):
         kinds = set()
         for base in node.bases:
-            name = last_segment(base)
+            name = last_name(base)
             if name in FLAG_BASES:
                 kinds.add("flag")
             elif name in ENUM_BASES:
@@ -253,8 +253,7 @@ def parameter_annotations(fn):
 def returns_type_guard(fn):
     returns = fn.returns
     return (
-        isinstance(returns, ast.Subscript)
-        and last_segment(returns.value) in TYPE_GUARDS
+        isinstance(returns, ast.Subscript) and last_name(returns.value) in TYPE_GUARDS
     )
 
 

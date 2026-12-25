@@ -1,13 +1,13 @@
 import {
-  fixtureGit as untypedFixtureGit,
+  fixtureGit,
   useGitFixtures as untypedUseGitFixtures,
 } from '../../diff/git/test-support/git-repository.mts';
-import { writeFiles as untypedWriteFiles } from '../../diff/git/test-support/fixture-files.mts';
+import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import {
   fixReport as untypedFixReport,
   useFixProject as untypedUseFixProject,
 } from './fix-project.mts';
-import { linkSentence as untypedLinkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import type { FixOptions } from '../run-fix.mts';
 
@@ -34,9 +34,6 @@ type RequiredOptions = Pick<
   FixOptions,
   'repositoryRoot' | 'projectRoot' | 'executeFixCommand' | 'headPolicy' | 'config'
 >;
-
-const fixtureGit: (root: string, arguments_: readonly string[]) => string = untypedFixtureGit;
-const writeFiles: (root: string, files: Files) => void = untypedWriteFiles;
 
 function methodOf(value: unknown, name: string): (...args: unknown[]) => unknown {
   const method = fieldOf(value, name);
@@ -93,10 +90,6 @@ function useFixProject(): { fix: (input: FixProjectInput) => Promise<FixProjectR
 
 function fixReport(stdout: string): string {
   return textOf(untypedFixReport(stdout));
-}
-
-function linkSentence(key: string): string {
-  return textOf(untypedLinkSentence(key));
 }
 
 function fixOptions(input: RequiredOptions & Partial<FixOptions>): FixOptions {

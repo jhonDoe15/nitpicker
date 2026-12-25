@@ -8,7 +8,8 @@ import {
 import { resolveHeadPolicy } from '../../../shared/head-policy.mts';
 import { describeConfigOverrides, readConfigFile } from '../../configuration/config.mts';
 import { baseConfigCoveringHead } from '../base-config/base-coverage.mts';
-import { configureAll, presetAnalyzers } from '../../configuration/preset-analyzers.mts';
+import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
+import { configureAnalyzers } from '../../configuration/configure-analyzers.mts';
 import { DEFAULT_PRESET, presetReady } from '../../languages/language-table.mts';
 import { applyRunProfile, withoutTestRun } from '../../quick/profile.mts';
 import { withoutTroubleshooting } from '../../../shared/messages/troubleshooting.mts';
@@ -68,9 +69,6 @@ function withBaseTestRunner(setup: object, context: BaseRunnerContext): object {
   const result: unknown = callUntyped(typescriptRuntime.withBaseTestRunner, setup, context);
   return present(objectOf(result));
 }
-
-const configuredTimeout: (analyzer: Analyzer, timeouts: object | undefined) => Analyzer =
-  withConfiguredTimeout;
 
 function readBaseConfig(
   baseProjectRoot: string,
@@ -192,7 +190,7 @@ function measuredBase({
   );
   const configured = new Map(
     applyRunProfile(
-      configureAll(presetAnalyzers(measured, injectedAnalyzers, environment), measured, {
+      configureAnalyzers(presetAnalyzers(measured, injectedAnalyzers, environment), measured, {
         headPolicy: baseHeadPolicy,
         environment,
       }),
@@ -205,7 +203,7 @@ function measuredBase({
       const found = configured.get(analyzer.name);
       return found === undefined
         ? analyzer
-        : configuredTimeout(sameMode(found, analyzer), timeouts);
+        : withConfiguredTimeout(sameMode(found, analyzer), timeouts);
     }),
     headPolicy: baseHeadPolicy,
     configOverrides: describeConfigOverrides(measured),

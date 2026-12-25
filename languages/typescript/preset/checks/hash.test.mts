@@ -2,16 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { hashFiles as untypedHashFiles } from './hash.mts';
+import { hashFiles } from './hash.mts';
 import { importClosure } from '../../../../shared/import-closure.mts';
 
 type Closure = (files: readonly string[], root: string) => Map<string, string>;
-const closure: Closure = importClosure;
-const hashFiles: (
-  files: string[],
-  extra: string[],
-  options?: { root?: string; closureOf?: Closure },
-) => string = untypedHashFiles;
 
 const roots: string[] = [];
 afterEach(() => {
@@ -83,7 +77,7 @@ it('walks the package files of an analyzer once and still tells configurations a
   const walked: string[] = [];
   const closureOf: Closure = (paths, root) => {
     walked.push(root);
-    return closure(paths, root);
+    return importClosure(paths, root);
   };
   const first = hashFiles(files, ['a'], { closureOf });
 

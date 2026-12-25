@@ -2,7 +2,8 @@ import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/util
 import { findVariable, resolveConstant, stringValue } from '../analysis/constant-resolution.mts';
 import { importedCalleeName, moduleBindings } from '../analysis/subprocess-calls.mts';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
-import { chainOf, nameOf, type SourceCode } from '../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { DEPTHS, memberName, staticKey, unwrapped, type Context } from './security-values.mts';
 
 export type ModuleBindings = {

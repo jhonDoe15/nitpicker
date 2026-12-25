@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { javaDocComments as untypedJavaDocComments } from './java-doc-comments.mts';
-
-const javaDocComments: (source: string) => {
-  line: number;
-  qualifier: string;
-  lines: readonly string[];
-  detailed: unknown;
-  kind?: string | undefined;
-}[] = untypedJavaDocComments;
+import { javaDocComments } from './java-doc-comments.mts';
 
 function declared(source: string) {
   return javaDocComments(source).map(({ line, qualifier }) => [line, qualifier]);

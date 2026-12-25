@@ -1,11 +1,16 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, contains, type Ranged } from '../typed/node-views.mts';
+import type { Ranged } from '../typed/node-views.mts';
+import { ancestorsOf, contains } from '../analysis/ancestry/ancestry.mts';
 
 const EXITS = new Set<string>([AST_NODE_TYPES.ReturnStatement, AST_NODE_TYPES.ThrowStatement]);
 
-export function endsInExit(branch: TSESTree.Node | undefined): boolean {
+export function endsIn(branch: TSESTree.Node | undefined, kinds: ReadonlySet<string>): boolean {
   const last = branch?.type === AST_NODE_TYPES.BlockStatement ? branch.body.at(-1) : branch;
-  return last !== undefined && EXITS.has(last.type);
+  return last !== undefined && kinds.has(last.type);
+}
+
+export function endsInExit(branch: TSESTree.Node | undefined): boolean {
+  return endsIn(branch, EXITS);
 }
 
 function branchesOf(node: TSESTree.Node): (TSESTree.Node | undefined)[] {

@@ -3,6 +3,7 @@
 use crate::typescript::rules::patterns::syntax::{callee_name_of, operands_of};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::{quasi_text, string_value};
+use crate::typescript::strings::is_space;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -28,13 +29,8 @@ pub struct Fragment<'s> {
     pub parts: Vec<Part<'s>>,
 }
 
-/// `\s` of a JavaScript regular expression, which `trim` removes too.
-pub fn is_js_space(character: char) -> bool {
-    matches!(character, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
-}
-
 pub fn js_trim(text: &str) -> &str {
-    text.trim_matches(is_js_space)
+    text.trim_matches(is_space)
 }
 
 fn is_ascii_word(character: char) -> bool {
@@ -42,7 +38,7 @@ fn is_ascii_word(character: char) -> bool {
 }
 
 fn ends_tag(rest: &str) -> bool {
-    rest.chars().next().is_none_or(|character| is_js_space(character) || character == '>' || character == '/')
+    rest.chars().next().is_none_or(|character| is_space(character) || character == '>' || character == '/')
 }
 
 /// `/(?<![\w)\]])<\/?(?:a|abbr|...)(?=[\s>/]|$)/u`.

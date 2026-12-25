@@ -4,7 +4,11 @@ import {
   reactMajorFrom,
   upgradeNote,
 } from '../../../../dependency-versions/upgrade-note.mts';
-import { reactProject, reactProjectReports, removeReactProject } from './react-project-lint.mts';
+import {
+  reactProject,
+  reactProjectReports,
+  removeReactProject,
+} from './test-support/react-project-lint.mts';
 
 const roots = [17, 18, 19].map((major) => ({
   major,

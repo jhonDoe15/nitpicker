@@ -1,12 +1,8 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { unwrapped } from '../security/security-values.mts';
-import {
-  ancestorsOf,
-  memberRoot,
-  depthFirst,
-  nodeChildren,
-  type SourceCode,
-} from '../typed/node-views.mts';
+import { memberRoot, nodeChildren, type SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../shared/traversal.mts';
 import {
   enclosingFunction,
   isCalleeUse,

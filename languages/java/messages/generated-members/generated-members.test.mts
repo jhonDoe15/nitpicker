@@ -5,10 +5,9 @@ import {
   GENERIC_EXCLUDE,
   GENERIC_MEMBERS,
   GENERIC_SUPERCLASS,
-  MEMBER_CYCLE_RULE,
-  SKIPPED_SUPER_RULE,
   withGeneratedMembers,
 } from './generated-members.mts';
+import { MEMBER_CYCLE_RULE, SKIPPED_SUPER_RULE } from '../../catalog/rules/review-rule-names.mts';
 import { temporaryProjectMaker } from '../../../../core/test-support/temporary-roots.mts';
 
 type Candidate = {

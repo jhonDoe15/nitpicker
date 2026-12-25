@@ -2,8 +2,9 @@ import {
   MAX_VALUE_RULE,
   MAX_VALUE_EXCEPTION_RULE,
 } from '../../catalog/rules/review-rule-names.mts';
-import { counterpartsOf, ruleEntry } from '../typed/entry-views.mts';
-import type { RuleEntry } from '../typed/entry-views.mts';
+import { counterpartsOf } from '../../../../shared/reference/counterparts.mts';
+import { ruleEntry } from '../../../../shared/reference/entry.mts';
+import type { RuleEntry } from '../../../../shared/reference/typed/entry-types.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from '../catalog-rules.mts';
 import { MAX_VALUE_ALLOWED } from '../../adapters/review-rules/max-value-sums/max-value-sums.mts';
 

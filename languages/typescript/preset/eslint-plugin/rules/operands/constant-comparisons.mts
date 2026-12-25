@@ -1,11 +1,11 @@
 import type { Term } from '../analysis/logic/estree-terms.mts';
-import { key } from '../analysis/logic/term-views.mts';
 import {
-  conjunctionVerdict as untypedConjunctionVerdict,
-  disjunctionVerdict as untypedDisjunctionVerdict,
-  numberSamples as untypedNumberSamples,
-  isRelation as untypedIsRelation,
+  conjunctionVerdict,
+  disjunctionVerdict,
+  numberSamples,
+  isRelation,
 } from '../../../../../../shared/logic/comparisons/constant-verdicts.mts';
+import { key } from '../../../../../../shared/logic/terms.mts';
 import { isStable } from './operand-terms.mts';
 
 type Constant =
@@ -20,16 +20,6 @@ export type Verdict<Compared> =
   | (Decided<Compared> & { readonly verdict: 'implied' })
   | (Decided<Compared> & { readonly verdict: 'covered' });
 type UntypedVerdict = { readonly verdict: string; readonly redundant?: unknown } | undefined;
-type Combine = (
-  samples: readonly Sample[],
-  first: Comparison,
-  second: Comparison,
-) => UntypedVerdict;
-
-const isRelation: (operator: string) => boolean = untypedIsRelation;
-const numberSamples: (first: number, second: number) => Sample[] = untypedNumberSamples;
-const conjunctionVerdict: Combine = untypedConjunctionVerdict;
-const disjunctionVerdict: Combine = untypedDisjunctionVerdict;
 
 function typedVerdict<Compared>(
   untyped: UntypedVerdict,

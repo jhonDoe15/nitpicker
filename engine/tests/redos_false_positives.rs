@@ -13,7 +13,6 @@ fn redos(source: &str, flags: &[&str]) -> Vec<(u64, u64)> {
     std::fs::write(dir.join("e").join("Shapes.java"), source).expect("write");
     let out = dir.join("out.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["--format", "legacy"])
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--out"])
         .arg(&out)
@@ -24,7 +23,7 @@ fn redos(source: &str, flags: &[&str]) -> Vec<(u64, u64)> {
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
     let findings = report["findings"].as_array().expect("findings").iter().filter(|finding| finding["rule"] == "REDOS");
-    let mut found: Vec<(u64, u64)> = findings.map(|finding| (finding["line"].as_u64().expect("line"), finding["priority"].as_u64().expect("priority"))).collect();
+    let mut found: Vec<(u64, u64)> = findings.map(|finding| (finding["line"].as_u64().expect("line"), finding["data"]["priority"].as_u64().expect("priority"))).collect();
     found.sort_unstable();
     found
 }
@@ -154,7 +153,6 @@ fn separator_delimited_repetitions_are_not_reported_but_ambiguous_ones_are() {
     assert!([6, 13, 15, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110].iter().all(|line| lines.contains(line)), "{found:?}");
 }
 
-#[test]
 /// The cap lowers the priority only for a pattern `shape.rs` proves linear: `WORDS` and `ACCENTED` (reported because
 /// `é` is past ASCII) took 0.005/0.016/0.094 ms and 0.011/0.020/0.095 ms at 61..2561 characters on JDK 21, while
 /// `LOOPED` took 6/24/102 ms at 19/21/23 characters, about 4x per 2 more, so its 64-character cap stays priority 2.

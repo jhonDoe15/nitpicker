@@ -1,15 +1,12 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { resolveModuleSpecifier as untypedResolveModuleSpecifier } from '../../../../modules/module-resolution.mts';
-import { nameOf, variableNamed, type SourceCode, isUndeclared } from '../../typed/node-views.mts';
+import { resolveModuleSpecifier } from '../../../../modules/module-resolution.mts';
+import { nameOf, type SourceCode, isUndeclared } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { isFunction, TYPE_ASSERTIONS, unwrapOf } from '../../typed/syntax-views.mts';
 import { exportIsAsyncFunction } from './async-exports.mts';
 
 type Definition = TSESLint.Scope.Definition;
-type ModuleResolution = { readonly kind: string; readonly path?: string };
 export type Lookup = { readonly sourceCode: SourceCode; readonly filename: string };
-
-const resolveModuleSpecifier: (written: string, containingFile: string) => ModuleResolution =
-  untypedResolveModuleSpecifier;
 const { DefinitionType } = TSESLint.Scope;
 const COMBINATORS = new Set<string | undefined>(['all', 'allSettled', 'race', 'any']);
 const CHAIN_METHODS = new Set<string | undefined>(['then', 'catch', 'finally']);

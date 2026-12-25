@@ -3,7 +3,8 @@ mod imports;
 mod published;
 mod unused;
 
-use super::dependency_issues;
+use super::{Manifest, issues_in};
+use crate::typescript::knip::unused_files::analysed;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
@@ -21,7 +22,8 @@ pub(super) fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
 
 pub(super) fn answer(name: &str, config: &Value, files: &[(&str, &str)]) -> Value {
     let dir = workspace(name, files);
-    let found = dependency_issues(&dir, config);
+    let read = Manifest::read(&dir).and_then(|_| issues_in(&dir, &analysed(&dir, config)?, config));
+    let found = read.map_or_else(|reasons| json!({ "handBack": reasons }), |issues| json!({ "issues": issues }));
     std::fs::remove_dir_all(&dir).expect("clean");
     found
 }

@@ -41,6 +41,7 @@ import {
   parseJson,
   textsOf,
 } from '../../../../shared/values/readers.mts';
+
 type KotlinContext = Readonly<Record<string, unknown>> & {
   readonly reportRoot: string;
   readonly projectRoot: string;
@@ -69,7 +70,6 @@ export function jacocoSourceRoots({
     ? [...new Set([...sourceRoots, ...textsOf(fieldOf(manifest, 'kotlinSourceRoots'))])]
     : sourceRoots;
 }
-const generatedFilter: (facts: unknown) => GeneratedFilter = createGeneratedFilter;
 export function kotlinGeneratedFilter({ reportRoot }: { reportRoot: string }): GeneratedFilter {
   const name = KOTLIN_REPORTS.mutationFacts;
   const report = path.join(reportRoot, name);
@@ -83,7 +83,7 @@ export function kotlinGeneratedFilter({ reportRoot }: { reportRoot: string }): G
     );
   }
   try {
-    return generatedFilter(parseJson(readFileSync(report, 'utf8')));
+    return createGeneratedFilter(parseJson(readFileSync(report, 'utf8')));
   } catch (error) {
     throw new Error(
       `${name} in ${reportRoot} is unusable (${messageOf(error)}); run the kotlin-psi program again`,
@@ -200,4 +200,3 @@ function withoutTransactionFindings(findings: unknown, options: Record<string, u
     options,
   );
 }
-export { ktfmtMessage, ktlintAdvice } from './kotlin-format-reports.mts';

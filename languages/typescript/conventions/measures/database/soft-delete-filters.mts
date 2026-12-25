@@ -4,7 +4,8 @@ import {
 } from '../../../preset/eslint-plugin/rules/queries/soft-delete/columns.mts';
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { automaticTables } from './automatic-filters.mts';
-import { checkoutModuleUrl, lazyMeasure } from '../parsing/lazy-measure.mts';
+import { lazyMeasure } from '../parsing/lazy-measure.mts';
+import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import type { readEvidence as ReadEvidence } from './read-evidence.mts';
 
 const MIN_READS = 5;

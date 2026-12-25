@@ -1,5 +1,5 @@
 import type { DependencyType } from 'dependency-cruiser';
-import { outsideRootsRule as untypedOutsideRootsRule } from '../outside-roots/outside-roots.mts';
+import { outsideRootsRule as rule } from '../outside-roots/outside-roots.mts';
 
 export type ProductionSource = {
   readonly path: string;
@@ -12,14 +12,6 @@ export type OutsideRootsOptions = {
   readonly gatedElsewhere?: string;
 };
 
-type OutsideRootsRequest = {
-  readonly productionSource: ProductionSource;
-  readonly roots: readonly string[];
-  readonly excludePattern: string | undefined;
-  readonly generatedFilePattern: string | undefined;
-  readonly gatedElsewhere: string | undefined;
-};
-
 type OutsideRootsRule = {
   readonly name: string;
   readonly severity: 'error';
@@ -28,28 +20,16 @@ type OutsideRootsRule = {
   readonly to: { readonly pathNot: string; readonly dependencyTypesNot: DependencyType[] };
 };
 
-const rule: (request: OutsideRootsRequest) => unknown = untypedOutsideRootsRule;
-
-function isOutsideRootsRule(value: unknown): value is OutsideRootsRule {
-  return (
-    typeof value === 'object' && value !== null && 'severity' in value && value.severity === 'error'
-  );
-}
-
 export function outsideRootsRule(
   productionSource: ProductionSource,
   roots: readonly string[],
   { excludePattern, generatedFilePattern, gatedElsewhere }: OutsideRootsOptions = {},
 ): OutsideRootsRule {
-  const built = rule({
+  return rule({
     productionSource,
     roots,
     excludePattern,
     generatedFilePattern,
     gatedElsewhere,
   });
-  if (!isOutsideRootsRule(built)) {
-    throw new TypeError('outsideRootsRule returned an unexpected shape');
-  }
-  return built;
 }

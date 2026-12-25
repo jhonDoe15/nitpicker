@@ -1,6 +1,6 @@
 import { addToGroup } from '../../../../shared/lists/lists.mts';
 import { failingHeadTests } from '../failing-tests/failing-tests.mts';
-import { escapeRegExp as untypedEscape } from '../../../../shared/paths/glob.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import {
   toolErrorHelpLine,
   troubleshootingLinkOf,
@@ -25,13 +25,6 @@ type ErrorGroup = {
 
 type SummaryOptions = { readonly color: boolean; readonly projectRoot?: string | undefined };
 
-const oneLine: (value: unknown) => string = singleLine;
-const helpLineOf: (messages: readonly unknown[]) => string | undefined = toolErrorHelpLine;
-const linkOf: (message: string) => string | undefined = troubleshootingLinkOf;
-const escapeRegExp: (text: string) => string = untypedEscape;
-const testsFailedRule: unknown = TESTS_FAILED_RULE;
-const testsSkippedRule: unknown = TESTS_FAILED_SKIPPED_RULE;
-
 const ERROR_HEADLINE_LIMIT = 300;
 const ERROR_LINE_PATTERN = /error TS\d+|Error:|ERR_|Cannot find|not found|ENOENT/u;
 const DEPENDENCY_SKIP = /^(?<skipped>\S+) skipped: (?<cause>\S+) failed \(see above\)$/u;
@@ -51,16 +44,16 @@ export function splitToolErrors(toolErrors: readonly ReportEntry[]): {
 
 export function withoutSkipNotices<T extends ReportEntry>(toolErrors: readonly T[]): T[] {
   const listedSnapshots = new Set(
-    toolErrors.filter(({ rule }) => rule === testsFailedRule).map(({ snapshot }) => snapshot),
+    toolErrors.filter(({ rule }) => rule === TESTS_FAILED_RULE).map(({ snapshot }) => snapshot),
   );
   return toolErrors.filter(
-    ({ rule, snapshot }) => rule !== testsSkippedRule || !listedSnapshots.has(snapshot),
+    ({ rule, snapshot }) => rule !== TESTS_FAILED_SKIPPED_RULE || !listedSnapshots.has(snapshot),
   );
 }
 
 export function errorHeadline(message: unknown): string {
-  const link = linkOf(String(message));
-  const text = oneLine(String(message).replace(link ?? '', ''));
+  const link = troubleshootingLinkOf(String(message));
+  const text = singleLine(String(message).replace(link ?? '', ''));
   const start = Math.max(text.search(ERROR_LINE_PATTERN), 0);
   const headline = text.slice(start, start + ERROR_HEADLINE_LIMIT).trimEnd();
   const shown =
@@ -198,7 +191,7 @@ export function toolErrorSummaryLines(
     message: relativeToRoot(String(error.message), projectRoot),
   }));
   const groups = groupErrors(relative);
-  const help = helpLineOf(shown.map(({ message }) => message));
+  const help = toolErrorHelpLine(shown.map(({ message }) => message));
   return [
     toolErrorHeading(shown, groups, color),
     ...groups.flatMap((group) => groupLines(group, color)),

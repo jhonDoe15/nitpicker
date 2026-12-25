@@ -1,6 +1,7 @@
 //! `no-whole-list-json-text`: a list that grows with the input turned into one JSON or text string to be written, or
 //! read back whole from a file. Ported from `no-whole-list-json-text.mts`.
-use super::{is_list_word, is_unbounded_list, name_of, references_of};
+use crate::typescript::rules::support::nodes::name_of;
+use super::{is_list_word, is_unbounded_list, references_of};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::patterns::syntax::operands_of;
 use crate::typescript::rules::security_values::resolve_constant;

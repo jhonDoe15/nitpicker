@@ -35,7 +35,7 @@ func isHostValue(info *types.Info, expr ast.Expr) bool {
 		return false
 	}
 	selector, isSelector := call.Fun.(*ast.SelectorExpr)
-	name, isConst := constString(info, call.Args[0])
+	name, isConst := support.ConstString(info, call.Args[0])
 	return isSelector && selector.Sel.Name == "Get" && isConst && hostHeader.MatchString(name) &&
 		isString(info, call)
 }
@@ -45,7 +45,7 @@ func splitsOnColon(info *types.Info, call *ast.CallExpr) bool {
 		if !support.IsFunc(info, call, "strings", name) || len(call.Args) < 2 {
 			continue
 		}
-		separator, ok := constString(info, call.Args[1])
+		separator, ok := support.ConstString(info, call.Args[1])
 		return ok && separator == ":" && isHostValue(info, call.Args[0])
 	}
 	return false

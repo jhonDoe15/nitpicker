@@ -9,7 +9,7 @@ fn nan_rows(source: &str) -> BTreeSet<(u64, String, u64)> {
     std::fs::create_dir_all(dir.join("p")).expect("create temp dir");
     std::fs::write(dir.join("p/Case.java"), source).expect("write java file");
     let out = dir.with_extension("json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
@@ -24,7 +24,7 @@ fn nan_rows(source: &str) -> BTreeSet<(u64, String, u64)> {
         .expect("findings")
         .iter()
         .filter(|finding| finding["rule"] == "FE_TEST_IF_EQUAL_TO_NOT_A_NUMBER")
-        .map(|finding| (finding["line"].as_u64().expect("line"), finding["message"].as_str().expect("message").to_string(), finding["priority"].as_u64().expect("priority")))
+        .map(|finding| (finding["line"].as_u64().expect("line"), finding["message"].as_str().expect("message").to_string(), finding["data"]["priority"].as_u64().expect("priority")))
         .collect()
 }
 

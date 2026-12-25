@@ -6,20 +6,20 @@ import { temporaryTrees } from '../../test-support/temporary-trees.mts';
 import { moduleManifest } from '../manifest/maven-manifest.mts';
 import { familyTasks, spotbugsTask } from './maven-module.mts';
 import { buildAndTest } from '../quick/maven-test-phase.mts';
-import { type ModuleDescription, reactorModules } from '../test-support/module-description.mts';
+import type { ReactorModule } from '../maven-project.mts';
+import { readReactor } from '../maven-project.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
+import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
 const trees = temporaryTrees('nitpicker-maven-manifest-');
 
 afterEach(trees.cleanup);
 
-function singleModule(): ModuleDescription {
+function singleModule(): ReactorModule {
   const root = trees.tree({
     'pom.xml': '<project><groupId>demo</groupId><artifactId>shop</artifactId></project>',
   });
-  const [module] = reactorModules(
+  const [module] = readReactor(
     root,
     `<?xml version="1.0"?>
 <project>
@@ -183,7 +183,7 @@ describe('spotbugsTask', () => {
 });
 
 describe('buildAndTest', () => {
-  function mavenArguments(module: ModuleDescription): readonly string[] {
+  function mavenArguments(module: ReactorModule): readonly string[] {
     const calls: (readonly string[])[] = [];
     buildAndTest({
       projectRoot: '/repo',
@@ -224,7 +224,7 @@ describe('buildAndTest', () => {
   );
 
   it('skips Spring AOT processing unless the tests run in AOT mode', () => {
-    const aotArguments = (module: Partial<ModuleDescription>): string[] =>
+    const aotArguments = (module: Partial<ReactorModule>): string[] =>
       mavenArguments({ ...singleModule(), ...module }).filter((arg: string) => arg.includes('aot'));
 
     expect([

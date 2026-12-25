@@ -3,12 +3,8 @@ import { runCli as nitpickerCli } from '../../cli.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { LEGACY_VIOLATION, usePythonFixtures } from './test-support/python-cli-harness.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
-import {
-  linkSentence,
-  pickFields,
-  stringMatching,
-  toolNames,
-} from '../test-support/report-readers.mts';
+import { pickFields, stringMatching, toolNames } from '../test-support/report-readers.mts';
+import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
 import type { PresetRun } from '../test-support/fixture-types.mts';
 import { fieldOf, listOf } from '../../../shared/values/readers.mts';
 import { loadLanguages } from '../../languages/language-table.mts';
@@ -63,6 +59,7 @@ describe('nitpicker with "preset": "python" and mutation testing', () => {
         symbol: 'value',
         anchor: { key: stringMatching(/^mutant:/u), requireUnchangedLine: true },
         location: { line: 5 },
+        enclosingFunction: { name: 'value', startLine: 4, endLine: 5 },
       },
     ]);
   });
@@ -94,6 +91,7 @@ describe('nitpicker with "preset": "python" and mutation testing', () => {
         symbol: 'value',
         anchor: { key: stringMatching(/^mutant:/u), requireUnchangedLine: true },
         location: { line: 5 },
+        enclosingFunction: { name: 'value', startLine: 4, endLine: 5 },
       },
     ]);
   });

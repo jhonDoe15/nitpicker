@@ -25,37 +25,12 @@ use enable::{Enabled, Workspace, dependencies_of, enabled};
 use serde_json::{Value, json};
 use std::path::Path;
 
-/// `typescript-knip-plugins --dir <workspace> [--config <knip config JSON file>] [--production]`: one JSON object
-/// with `enabled` (plugin names in knip's order), `undecided` (plugins whose check needs the scripts parsed),
-/// `plugins` (per enabled plugin its `inputs` and what is still `pending`), `scripts` (what the manifest scripts add)
-/// and the workspace-wide `pending`.
-pub fn run(args: &[String]) {
-    let mut arguments = crate::cli::Args::new("typescript-knip-plugins", args);
-    let mut dir = None;
-    let mut config = Value::Object(Default::default());
-    let mut production = false;
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--dir" => dir = Some(arguments.value("--dir")),
-            "--config" => {
-                let file = arguments.value("--config");
-                config = serde_json::from_str(&crate::cli::args::read(&file))
-                    .unwrap_or_else(|problem| crate::cli::fail(&format!("typescript-knip-plugins: {file} is not JSON: {problem}")));
-            }
-            "--production" => production = true,
-            other => arguments.unknown(other),
-        }
-    }
-    let dir = arguments.required(dir, "--dir");
-    println!("{}", workspace_plugins(Path::new(&dir), &config, production));
-}
-
 /// What knip's `runPlugins` answers for the workspace `dir` (knip's only workspace): `inputs` is the whole list, in
 /// knip's order, from the scripts, every plugin run and the config files they name; `configInputs` are the config
 /// inputs that were followed; `plugins` shows each enabled plugin's first run. When `pending` (here or in a plugin)
 /// is not empty, the answer is incomplete.
 pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value {
-    let text = std::fs::read_to_string(dir.join("package.json")).unwrap_or_default();
+    let text = crate::engine::encoding::read_typescript(dir.join("package.json")).unwrap_or_default();
     let parsed: Option<Value> = serde_json::from_str(&text).ok().filter(Value::is_object);
     let manifest = parsed.clone().unwrap_or(json!({}));
     let workspace = Workspace { dir, manifest: &manifest, dependencies: dependencies_of(&manifest), config };

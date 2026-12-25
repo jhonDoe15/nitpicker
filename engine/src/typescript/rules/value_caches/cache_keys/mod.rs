@@ -6,6 +6,7 @@ mod query_keys;
 mod scope_names;
 mod writes;
 
+use crate::typescript::rules::support::nodes::enclosing_function;
 use crate::typescript::rules::Context;
 
 const RULE: &str = "no-incomplete-cache-key";
@@ -31,7 +32,7 @@ pub fn no_incomplete_cache_key(context: &mut Context) {
     for node in view.nodes() {
         if node.is("ObjectExpression") && query_library {
             let Some(parts) = query_keys::query_parts(node) else { continue };
-            let Some(owner) = scope_names::enclosing_function(node) else { continue };
+            let Some(owner) = enclosing_function(node) else { continue };
             let names = query_keys::missing_query_inputs(scopes, &parts, owner);
             if !names.is_empty() {
                 found.push((parts.key, query_message(&backticked(&names))));

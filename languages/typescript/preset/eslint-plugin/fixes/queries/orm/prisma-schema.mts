@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { appendAll } from '../../../../../../../shared/lists/lists.mts';
-import { readStamped, type StampedCache } from '../../../rules/contracts/prisma-client.mts';
+import type { StampedCache } from '../../../rules/contracts/prisma-client.mts';
+import { readStamped } from '../../../../modules/stamped-file-cache.mts';
 import { readFileText } from '../../support/project/read-file.mts';
 
 type PrismaRelation = {

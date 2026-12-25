@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Context } from '../../rules/security/security-values.mts';
-import { ancestorsOf } from '../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../rules/analysis/ancestry/ancestry.mts';
 import { containsNode } from '../support/nodes.mts';
 import { hasCommentIn, replacing, type FixPlan } from '../support/ranges.mts';
 import { isGlobalName } from './support/globals.mts';

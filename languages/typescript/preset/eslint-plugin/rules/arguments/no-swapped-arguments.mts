@@ -2,12 +2,18 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import type TypeScript from 'typescript';
 import { typedScopeOf } from '../promises/cannot-reject.mts';
 import { ts } from '../typed/typescript-views.mts';
-import { findSwaps, type Parameter } from './swapped-names.mts';
+import { findSwaps, type Parameter, type Swap } from './swapped-names.mts';
+import { isFunctionNode } from '../analysis/constant-resolution.mts';
+import { descendants } from '../recursion/graph/file-calls.mts';
+import type { SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { isProjectFile } from '../analysis/mutation/caller-objects.mts';
 
 type Docs = { readonly requiresTypeChecking: boolean };
 type MessageIds = 'swappedArguments';
 type CallLike = TSESTree.CallExpression | TSESTree.NewExpression;
+
+const COMPARING = new Set(['===', '!==', '==', '!=', '<', '<=', '>', '>=']);
 
 function argumentName(node: TSESTree.CallExpressionArgument): string | undefined {
   if (node.type === AST_NODE_TYPES.Identifier) {
@@ -30,6 +36,52 @@ function givenNames(call: CallLike): (string | undefined)[] {
     names.push(argumentName(argument));
   }
   return names;
+}
+
+function isTested(parent: TSESTree.Node, node: TSESTree.Node): boolean {
+  return (
+    (parent.type === AST_NODE_TYPES.IfStatement ||
+      parent.type === AST_NODE_TYPES.ConditionalExpression ||
+      parent.type === AST_NODE_TYPES.WhileStatement) &&
+    parent.test === node
+  );
+}
+
+function isOperand(parent: TSESTree.Node): boolean {
+  return (
+    parent.type === AST_NODE_TYPES.LogicalExpression ||
+    (parent.type === AST_NODE_TYPES.UnaryExpression && parent.operator === '!') ||
+    (parent.type === AST_NODE_TYPES.BinaryExpression && COMPARING.has(parent.operator))
+  );
+}
+
+function isQuestion(node: TSESTree.Node): boolean {
+  const { parent } = node;
+  return parent !== undefined && (isOperand(parent) || isTested(parent, node));
+}
+
+function scopeAround(node: TSESTree.Node): TSESTree.Node | undefined {
+  return ancestorsOf(node).find(isFunctionNode);
+}
+
+function isAskedBothWays(sourceCode: SourceCode, call: CallLike, { index, other }: Swap): boolean {
+  if (!isQuestion(call)) {
+    return false;
+  }
+  const given = givenNames(call);
+  const callee = sourceCode.getText(call.callee);
+  const around = scopeAround(call);
+  return descendants(around ?? sourceCode.ast).some((node) => {
+    if (node.type !== call.type || !isQuestion(node) || scopeAround(node) !== around) {
+      return false;
+    }
+    const names = givenNames(node);
+    return (
+      sourceCode.getText(node.callee) === callee &&
+      names[index] === given[other] &&
+      names[other] === given[index]
+    );
+  });
 }
 
 function isProjectSource(program: TypeScript.Program, file: TypeScript.SourceFile): boolean {
@@ -107,6 +159,9 @@ export const rule: TSESLint.RuleModule<MessageIds, [], Docs> = {
         .getAncestors(call)
         .some((ancestor) => services.esTreeNodeToTSNodeMap.get(ancestor) === callee.declaration);
       for (const swap of findSwaps(parameters, given, recursive)) {
+        if (isAskedBothWays(context.sourceCode, call, swap)) {
+          continue;
+        }
         context.report({
           node: call,
           messageId: 'swappedArguments',

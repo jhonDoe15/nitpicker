@@ -1,8 +1,7 @@
-import { ownerName, type CallView } from '../call-views.mts';
+import { ownerName } from '../call-views.mts';
+import type { CallView } from '../views/call-shapes.mts';
 import { REPLACERS, STRING_STEPS } from './text-receivers.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../../../shared/naming/secret-words.mts';
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
+import { wordsOf } from '../../../../../../../../shared/naming/secret-words.mts';
 
 const SOCKETS = new Set(['connection', 'socket', 'ws', 'websocket', 'peer']);
 const DRIVER_HELPERS = new Set(['createParameter', 'createGeneratedMap']);

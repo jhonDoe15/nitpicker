@@ -1,20 +1,14 @@
 import path from 'node:path';
 import { lintRecipe, type PlanRequest } from '../plan/lint-recipe.mts';
 import type { FixContext, Planned, Project } from '../typed/project-types.mts';
-import {
-  existingRoots,
-  globMatcher,
-  pathBelowRoot,
-  helperName,
-  testAreaGlobsFor,
-} from '../typed/preset-views.mts';
-import {
-  declined,
-  isCodeFile,
-  layoutOf,
-  moduleReferences,
-  planFileMove,
-} from '../typed/project-views.mts';
+import { existingRoots, globMatcher } from '../../../preset/layout.mts';
+import { pathBelowRoot } from '../../../preset/layout/source-root/root-paths.mts';
+import { helperName } from '../../../preset/eslint-plugin/test-placement/no-test-helpers-in-source.mts';
+import { testAreaGlobsFor } from '../../../preset/eslint-config/strict-tests.mts';
+import { declined } from '../edits/text-edits.mts';
+import { isCodeFile, layoutOf } from '../model/project-model.mts';
+import { moduleReferences } from '../model/module-references.mts';
+import { planFileMove } from '../edits/file-move.mts';
 
 const SUPPORT_DIRECTORY = 'test-support';
 const RUNNABLE_EXTENSION = /(\.[cm]?[jt]sx?)$/u;

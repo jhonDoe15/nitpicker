@@ -16,7 +16,8 @@ import type {
   TypeSources,
 } from '../../extract-types.mts';
 import type { WriteEdit } from '../../../../../../shared/fix/recipes/hygiene/typed/hygiene-types.mts';
-import { outcomeOf, withLineEndingOf } from '../../jvm-views.mts';
+import { outcomeOf } from '../../../../../../shared/fix/recipes/extract/outcomes.mts';
+import { withLineEndingOf } from '../../../../../../shared/fix/recipes/extract/text.mts';
 import { indentUnit } from '../java-extract.mts';
 import {
   holesOf,

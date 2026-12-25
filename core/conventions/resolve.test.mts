@@ -7,7 +7,7 @@ import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { describeConfigOverrides } from '../configuration/config.mts';
 import { validateConfig } from '../configuration/validate.mts';
 import { resolveComparison } from '../diff/git/repository/git.mts';
-import { resolveHeadPolicy as untypedHeadPolicy } from '../../languages/typescript/preset/head-policy.mts';
+import { resolveHeadPolicy } from '../../languages/typescript/preset/head-policy.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import { comparisonPolicy, publishHeadPolicy, snapshotPolicy } from './resolve.mts';
 import { loadLanguages } from '../languages/language-table.mts';
@@ -18,8 +18,6 @@ const { createGitRepository } = useGitFixtures();
 
 const twoSpaces = 'class A {\n  void a() {\n    run();\n  }\n}\n';
 const fourSpaces = 'class B {\n    void b() {\n        run();\n    }\n}\n';
-
-const resolveHeadPolicy: (config: NitpickerConfig, root: string) => unknown = untypedHeadPolicy;
 
 // Files with no wrapped call give no formatter vote and no width: no formatter, and 120 columns.
 const NO_FORMATTER = { 'java.formatter': 'none', 'java.lineLength': '120' };

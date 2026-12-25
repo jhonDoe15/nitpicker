@@ -1,6 +1,6 @@
 import {
-  missingProjectConfig as untypedMissing,
-  precedenceLayers as untypedLayers,
+  missingProjectConfig,
+  precedenceLayers,
 } from '../../../../shared/conventions/tool-precedence.mts';
 import { PYTHON_SETTING_IDS } from '../../catalog/python-conventions.mts';
 import { fieldsOf, textOf } from '../../../../shared/values/readers.mts';
@@ -14,12 +14,6 @@ import type {
   RuffConfig,
   SettingKey,
 } from './format-types.mts';
-
-const missingProjectConfig: (tool: string, looked: string) => string = untypedMissing;
-const precedenceLayers: (precedence: string[] | undefined) => {
-  usesProject: boolean;
-  nitpickerFirst: boolean;
-} = untypedLayers;
 
 const DOUBLE = 'double';
 const DEFAULTS: Readonly<Record<SettingKey, string>> = {

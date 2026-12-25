@@ -1,7 +1,11 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FRAMEWORK_BRIDGE } from '../../../../../shared/rules/test-runtime/classify.mts';
+import {
+  FRAMEWORK_BRIDGE,
+  classifyTestRuntime,
+  testRuntimeReport,
+} from '../../../../../shared/rules/test-runtime/classify.mts';
 import { hash } from '../../../../../shared/rules/finding-parts.mts';
 import {
   TEST_RUNTIME_ANALYZER,
@@ -23,11 +27,7 @@ import type { TestFileSettings } from '../../configuration/typed/config-types.mt
 import type { RootsContext, StdoutRun } from '../typed/coupling-types.mts';
 import type { ImportsByFile, OtherModule, PythonModule } from '../typed/python-graph-types.mts';
 import { literalsOf, type TestRuntimeReport } from './typed/runtime-types.mts';
-import {
-  classifyTestRuntime,
-  evaluateTestRuntime,
-  testRuntimeReport,
-} from './typed/runtime-views.mts';
+import { evaluateTestRuntime } from '../../../../../shared/rules/test-runtime/evaluate.mts';
 
 type RuntimeRequest = {
   modules: readonly PythonModule[];

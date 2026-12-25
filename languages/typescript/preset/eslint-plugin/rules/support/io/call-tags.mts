@@ -1,13 +1,10 @@
-import { LOOSE_STATEMENT as untypedLooseStatement } from '../../../../../../../shared/rules/security/sql-text.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
-import type { CallArgument, CallView } from './call-views.mts';
+import { LOOSE_STATEMENT } from '../../../../../../../shared/rules/security/sql-text.mts';
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import type { CallArgument, CallView } from './views/call-shapes.mts';
 import { isPlainCall } from './names/plain-calls.mts';
 import { isCachePackage, type IoKind } from './packages/packages.mts';
 
 export type Effects = Map<string, string[]>;
-
-const LOOSE_STATEMENT: RegExp = untypedLooseStatement;
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 
 const DATABASE = 'database';
 const REMOTE = 'remote';

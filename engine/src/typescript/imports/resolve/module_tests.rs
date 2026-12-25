@@ -90,4 +90,7 @@ fn matches_stars_like_tsconfig_paths() {
     assert_eq!(super::modules::match_star_for_tests("a*b", "axxb"), Some("xxb".to_string()), "keeps the suffix");
     assert_eq!(super::modules::match_star_for_tests("a*", "b"), None);
     assert_eq!(super::modules::match_star_for_tests("abc", "abc"), None, "exact keys are matched by the caller");
+    assert_eq!(super::modules::match_star_for_tests("x*é", "xabé"), Some("abé".to_string()), "cuts where JavaScript does");
+    assert_eq!(super::modules::match_star_for_tests("x*yz", "xabyz"), Some("aby".to_string()), "a plain ASCII suffix is cut as before");
+    assert_eq!(super::modules::match_star_for_tests("é*", "éa"), Some("a".to_string()));
 }

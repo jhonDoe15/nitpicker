@@ -1,13 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { syntaxChildren } from '../../decided/syntax.mts';
-import {
-  contains,
-  depthFirst,
-  nameOf,
-  valueIdentifiersIn,
-  variableNamed,
-  type SourceCode,
-} from '../../typed/node-views.mts';
+import { nameOf, valueIdentifiersIn, type SourceCode } from '../../typed/node-views.mts';
+import { contains, variableNamed } from '../../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { signalsInScope, type Signals } from './signal-scope.mts';
 
 type Context = Readonly<TSESLint.RuleContext<'notForwarded' | 'loopIgnoresSignal', readonly []>>;

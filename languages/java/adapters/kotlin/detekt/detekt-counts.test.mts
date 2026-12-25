@@ -5,7 +5,7 @@ import { compareFindings as compareFindingsUntyped } from '../../../../../core/d
 import { fieldOf, fieldsOf, textOf } from '../../../../../shared/values/readers.mts';
 import { callUntyped, findingsOf, type JavaFinding as Finding } from '../../typed/java-values.mts';
 import {
-  kotlinFindings as untypedKotlinFindings,
+  kotlinFindings,
   projectWithKotlinReports,
   removeTemporaryProjects,
   rootReports,
@@ -25,8 +25,6 @@ type Comparison = {
   unchangedFindings: Finding[];
   resolvedFindings: Finding[];
 };
-
-const kotlinFindings: (root: string, tool: string) => Finding[] = untypedKotlinFindings;
 function compareWith(input: {
   baseFindings: Finding[];
   headFindings: Finding[];

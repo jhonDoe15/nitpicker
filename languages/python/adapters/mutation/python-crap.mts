@@ -1,16 +1,7 @@
 import { ingestPythonCrap } from '../../ingest/crap.mts';
 import type { IngestedFinding } from '../../ingest/typed/ingest-types.mts';
 import type { PythonFunctionEntry, Roots } from '../../ingest/typed/coverage-types.mts';
-import {
-  functionText as untypedFunctionText,
-  testFileMatcher,
-} from '../analysis/python-sources.mts';
-
-const functionText: (
-  sources: Map<string, string[]>,
-  projectRoot: string,
-  range: { file: string; start: number; end: number },
-) => string = untypedFunctionText;
+import { functionText, testFileMatcher } from '../analysis/python-sources.mts';
 
 type CrapRequest = {
   readonly functions: readonly PythonFunctionEntry[];

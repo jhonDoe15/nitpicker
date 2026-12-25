@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { compiledSources, projectSources, sourceReader } from './source-text.mts';
+import { compiledSources, projectSources, sourceReader, type SourceLists } from './source-text.mts';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -94,6 +94,19 @@ describe('projectSources', () => {
     const { keyOf } = projectSources([reportRootWith({ 'main.args': ['-encoding'] })]);
 
     expect(keyOf('A.java')).toBe('\0A.java');
+  });
+
+  it('reads the source list of each report root once for all modules of a run', () => {
+    const [first, second] = ['/a/A.java', '/b/B.java'].map((file) =>
+      reportRootWith({ 'main.args': ['--sources', file] }),
+    );
+    const lists: SourceLists = new Map();
+    const reportRoots = [String(first), String(second)];
+    const { sources } = projectSources(reportRoots, lists);
+    for (const root of reportRoots) rmSync(root, { recursive: true });
+
+    expect(projectSources(reportRoots.toReversed(), lists).sources).toEqual(sources.toReversed());
+    expect(projectSources(reportRoots).sources).toEqual([]);
   });
 });
 

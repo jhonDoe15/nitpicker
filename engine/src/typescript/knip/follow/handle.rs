@@ -1,6 +1,7 @@
 //! knip's `handleInput` for a `config` input: the config file it names, as an absolute path, when knip goes on to
 //! read it. A package name that the workspace lists, or that names no local file, ends there; whatever needs the
 //! dependency bookkeeping or a resolution this port cannot repeat is `Pending`.
+use crate::typescript::knip::configs::truthy;
 use super::ignored::may_be_ignored;
 use crate::typescript::knip::scripts::text_join;
 use oxc_resolver::{ResolveOptions, Resolver, TsconfigDiscovery};
@@ -97,7 +98,7 @@ fn may_have_host(cwd: &str, manifest: &Value, name: &str) -> bool {
     Path::new(cwd).ancestors().any(|dir| {
         listed.iter().any(|package| {
             let file = dir.join("node_modules").join(package.as_str()).join("package.json");
-            let Ok(text) = std::fs::read_to_string(&file) else { return file.exists() };
+            let Ok(text) = crate::engine::encoding::read_typescript(&file) else { return file.exists() };
             match serde_json::from_str::<Value>(&text) {
                 Ok(installed) => installed
                     .get("peerDependencies")
@@ -162,16 +163,6 @@ pub fn is_listed(manifest: &Value, name: &str) -> bool {
         |field: &&str| manifest.get(*field).and_then(Value::as_object).is_some_and(|names| names.contains_key(name));
     let engine = manifest.get("engines").and_then(|engines| engines.get(name));
     DEPENDENCY_LISTS.iter().any(listed) || engine.is_some_and(truthy)
-}
-
-fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(value) => *value,
-        Value::Number(number) => number.as_f64().is_some_and(|n| n != 0.0),
-        Value::String(text) => !text.is_empty(),
-        _ => true,
-    }
 }
 
 /// knip's `_resolveModuleSync`: oxc-resolver with its options, then its fallback options on an error.

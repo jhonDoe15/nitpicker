@@ -1,9 +1,9 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { hasKind } from '../../../syntax/kinds/node-kinds.mts';
 import {
-  descriptionLines as untypedDescriptionLines,
-  docCommentProblem as untypedDocCommentProblem,
-  tagsHaveContent as untypedTagsHaveContent,
+  descriptionLines,
+  docCommentProblem,
+  tagsHaveContent,
 } from '../../../../../../shared/rules/doc-comments/doc-comments.mts';
 
 type MessageId = 'restatingDocComment' | 'longDocComment';
@@ -11,8 +11,6 @@ type DocCommentReport = {
   readonly messageId: MessageId;
   readonly data: Readonly<Record<string, unknown>>;
 };
-type Problem = { readonly kind: string; readonly [field: string]: unknown };
-type JsdocPatterns = { readonly blockTag: RegExp; readonly marker: RegExp };
 export type CommentSource = {
   readonly getTokenAfter: (comment: TSESTree.Comment) => TSESTree.Token | undefined;
   readonly getNodeByRangeIndex: (
@@ -21,16 +19,6 @@ export type CommentSource = {
   readonly getAncestors: (node: TSESTree.Node) => TSESTree.Node[];
 };
 type Member = TSESTree.TSPropertySignature | TSESTree.TSMethodSignature;
-
-const descriptionLines: (text: string, patterns: JsdocPatterns) => string[] =
-  untypedDescriptionLines;
-const tagsHaveContent: (text: string, patterns: JsdocPatterns) => boolean = untypedTagsHaveContent;
-const docCommentProblem: (input: {
-  readonly name: string | undefined;
-  readonly lines: readonly string[];
-  readonly detailed: boolean;
-  readonly kind?: 'type' | 'member';
-}) => Problem | undefined = untypedDocCommentProblem;
 
 const MEMBER_TYPES = new Set<string>(['TSPropertySignature', 'TSMethodSignature']);
 const EXPORT_DECLARATIONS = new Set<string>(['ExportNamedDeclaration', 'ExportDefaultDeclaration']);

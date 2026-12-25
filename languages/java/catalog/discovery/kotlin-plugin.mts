@@ -1,9 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import {
-  filesUnder as untypedFilesUnder,
-  pathInside as untypedPathInside,
-} from '../../../../shared/filesystem.mts';
+import { filesUnder, pathInside } from '../../../../shared/filesystem.mts';
 import { fieldOf, fieldsOf, textOf } from '../../../../shared/values/readers.mts';
 import { parseWithModule } from '../../../../shared/values/parse-module.mts';
 
@@ -13,14 +10,6 @@ type PluginEntry = {
   readonly id: string | undefined;
   readonly error?: unknown;
 };
-
-const filesUnder: (
-  root: string,
-  options: {
-    readonly skipDirectory: (absolute: string, entry: { readonly name: string }) => boolean;
-  },
-) => Iterable<string> = untypedFilesUnder;
-const pathInside: (root: string, relative: string) => string | undefined = untypedPathInside;
 
 export const BUILD_LOGIC_FOLDERS = ['buildSrc', 'build-logic'];
 const PLUGIN_IDS = new Set([

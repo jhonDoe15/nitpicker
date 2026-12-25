@@ -4,7 +4,7 @@ import { runGit } from '../../diff/git/repository/command.mts';
 import { inspectRepository } from '../plan/inspect.mts';
 import { withoutTroubleshooting } from '../../../shared/messages/troubleshooting.mts';
 import { messageOf, textOf } from '../../../shared/values/readers.mts';
-import { canChangePlan, isPlanInput, withBaseTree as untypedWithBaseTree } from './base-tree.mts';
+import { canChangePlan, isPlanInput, withBaseTree } from './base-tree.mts';
 import type { MonorepoPlan } from '../project-types.mts';
 
 type BaseQuery = {
@@ -13,17 +13,10 @@ type BaseQuery = {
   readonly mergeBaseSha: string;
 };
 
-type BaseTree = { readonly root: string; readonly files: readonly string[] };
-
 export type BasePlanResult = {
   readonly plan: MonorepoPlan | undefined;
   readonly problem?: string;
 };
-
-const withBaseTree: <Result>(
-  query: { readonly repositoryRoot: string; readonly mergeBaseSha: string },
-  operation: (tree: BaseTree) => Result,
-) => Result = untypedWithBaseTree;
 
 function inspectedPlan(inspection: {
   readonly root: string;

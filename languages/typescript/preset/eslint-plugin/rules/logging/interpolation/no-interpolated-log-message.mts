@@ -3,7 +3,7 @@ import { perPolicyRule, type LibraryChoices } from '../../typed/policy-views.mts
 import { unwrapped } from '../../security/security-values.mts';
 import { isObjectArgument } from '../argument-kinds.mts';
 import type { Logger } from '../origins/logger-origins.mts';
-import { expandsFully as untypedExpandsFully } from '../../../../../../../shared/traversal.mts';
+import { expandsFully } from '../../../../../../../shared/traversal.mts';
 import { logReceiver, presentLibraries, presentLogger } from '../logger-calls.mts';
 
 type MessageId = 'structuredFields' | 'trailingFields';
@@ -20,11 +20,6 @@ function staticParts(node: TSESTree.Node): readonly TSESTree.Node[] | undefined 
   }
   return inner.type === AST_NODE_TYPES.Literal ? [] : undefined;
 }
-
-const expandsFully: (
-  root: TSESTree.Node,
-  children: (node: TSESTree.Node) => readonly TSESTree.Node[] | undefined,
-) => boolean = untypedExpandsFully;
 
 function isStatic(node: TSESTree.Node): boolean {
   return expandsFully(node, staticParts);

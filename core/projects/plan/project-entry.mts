@@ -2,31 +2,20 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { posixRelative } from '../../../shared/project-files/tree-walk.mts';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
-import { presetToDeclare as untypedPresetToDeclare } from '../../configuration/project-checks/preset-detection.mts';
+import { presetToDeclare } from '../../configuration/project-checks/preset-detection.mts';
 import { parseConfigFile } from '../../configuration/layers/layers.mts';
 import { fieldOf, isPlainObject, messageOf } from '../../../shared/values/readers.mts';
 import type { PlanContext, PlanProject, ProjectEntry } from '../project-types.mts';
 import type { NitpickerConfig, ProjectOverlay } from '../../../shared/values/config-types.mts';
 import { readLayeredConfig } from '../../configuration/layers/read-layered.mts';
 import { sharedConfigFiles } from '../../configuration/layers/shared-files.mts';
-import { isInside as untypedIsInside } from '../discovery/repository-files.mts';
-import { containedPath as untypedContainedPath } from '../../../shared/paths/contained-path.mts';
+import { isInside } from '../discovery/repository-files.mts';
+import { containedPath } from '../../../shared/paths/contained-path.mts';
 import { derivedSourceRoots } from './layout/derived-roots.mts';
 import { isTestPackage, setsTestRoots } from './layout/test-package.mts';
 import { DESCRIPTORS } from '../../languages/descriptors.mts';
 
 const { configuredJavaBuildTool } = DESCRIPTORS.java.discovery;
-
-const presetToDeclare: (
-  config: NitpickerConfig,
-  projectRoot: string,
-) => { readonly preset?: string } | undefined = untypedPresetToDeclare;
-const containedPath: (
-  root: string,
-  relative: string,
-  options: { readonly outside: (folder: string) => string },
-) => string = untypedContainedPath;
-const isInside: (directory: string, parent: string) => boolean = untypedIsInside;
 
 const ROOT_REPORT_FOLDER = '_root';
 

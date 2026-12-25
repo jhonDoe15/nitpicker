@@ -82,7 +82,8 @@ impl Visitor for LoopIo<'_> {
             }
             return;
         }
-        if ctx.element && !self.chunked(flow, index, call) && !self.stepped(flow, index) {
+        let batched = || self.chunked(flow, index, call) || self.stepped(flow, index) || self.paged_walk(flow, index);
+        if ctx.element && !batched() {
             self.check(flow, index, call, ctx);
         } else if ctx.later {
             if let Some(direct) = runs::direct(self.program, &call.owner, &call.name, &call.desc) {
@@ -135,6 +136,12 @@ impl LoopIo<'_> {
         lambda.consumer.filter(|at| flow.analyzed() && flow.calls_one_of(*at, &steps)).is_some_and(|at| {
             slices::partitions::partitioned(flow, &Origins::new(flow), flow.receiver(at))
         })
+    }
+
+    /// Whether the one loop around the call walks counted pages and the call asks for the page.
+    fn paged_walk(&self, flow: &MethodFlow, index: usize) -> bool {
+        let origins = Origins::new(flow);
+        flow.analyzed() && self.repeat(flow, &origins, index).is_some_and(|repeat| repeat.walks_pages(index))
     }
 
     fn only_handled(&mut self, flow: &MethodFlow, index: usize) -> bool {

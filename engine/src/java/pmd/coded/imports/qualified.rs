@@ -1,6 +1,7 @@
 //! PMD's `UnnecessaryFullyQualifiedName`: a package or class written before a name that already means the same
 //! thing without it.
-use super::chain::{self, Imports, Tag, last_segment};
+use crate::java::helpers::simple_name;
+use super::chain::{self, Imports, Tag};
 use crate::java::pmd::coded::ctx::{Ctx, Hit, TYPE_DECLARATIONS};
 use crate::java::pmd::coded::hit_with;
 use crate::java::types::expr::Binding;
@@ -72,7 +73,7 @@ fn first_variable(ctx: &Ctx, imports: &Imports, at: u32, name: &str) -> Option<(
                     .map(|(class, _)| class.name.clone())
                     .collect()
             };
-            let single = imports.single_static.iter().filter(|(_, imported)| last_segment(imported) == name).map(|(_, imported)| chain::owner_of(imported)).collect();
+            let single = imports.single_static.iter().filter(|(_, imported)| simple_name(imported) == name).map(|(_, imported)| chain::owner_of(imported)).collect();
             let single = fields(single);
             if !single.is_empty() {
                 return Some((Tag::Single, single));
@@ -85,7 +86,7 @@ fn first_variable(ctx: &Ctx, imports: &Imports, at: u32, name: &str) -> Option<(
 /// PMD's `typeMeansSame`: why the simple name of a class type means the same class here.
 fn type_means_same(ctx: &Ctx, imports: &Imports, node: u32) -> Option<Tag> {
     let class = class_of(ctx, imports, node)?;
-    let simple = last_segment(&class).to_string();
+    let simple = simple_name(&class).to_string();
     if first_variable(ctx, imports, node, &simple).is_some() {
         return None;
     }
@@ -134,7 +135,7 @@ fn accessible_methods(ctx: &Ctx, imports: &Imports, call: u32, name: &str) -> Ve
             .map(|(class, _)| class.name.clone())
             .collect()
     };
-    let single: Vec<&str> = imports.single_static.iter().filter(|(_, imported)| last_segment(imported) == name).map(|(_, imported)| chain::owner_of(imported)).collect();
+    let single: Vec<&str> = imports.single_static.iter().filter(|(_, imported)| simple_name(imported) == name).map(|(_, imported)| chain::owner_of(imported)).collect();
     let mut owners: Vec<String> = found.into_iter().map(|(owner, _, _)| owner).collect();
     owners.extend(statics(single));
     if owners.is_empty() {
@@ -195,7 +196,7 @@ fn field_means_same(ctx: &Ctx, imports: &Imports, access: u32, class: &str) -> O
 }
 
 fn member_name(declaring: &str, qualifier: &str, name: &str) -> String {
-    if declaring != qualifier { format!("{}::{name}", last_segment(declaring)) } else { name.to_string() }
+    if declaring != qualifier { format!("{}::{name}", simple_name(declaring)) } else { name.to_string() }
 }
 
 fn written_qualifier(ctx: &Ctx, imports: &Imports, deepest: u32, next: u32, last: bool) -> String {

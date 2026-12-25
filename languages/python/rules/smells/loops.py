@@ -1,56 +1,21 @@
 import ast
 
 from checks.common import finding
+from checks.loop_scope import COMPREHENSIONS, enclosing_loop
 from dual_write.relays import is_relay_mark
 from effect_kinds.concurrency import is_concurrent, map_is_concurrent
 from effect_kinds.tables import DATABASE, REMOTE
 from kinds.index import io_scope
 from kinds.names import chain_names
+from nodes.names import names_in
 from retries.scopes import attempt_loops
 from smells.chunks import is_chunked
 from smells.leaving import leaves_loops
 
-COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
-FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 PAGING_PASSES = 3
 RULE = "io-in-loop"
 GUARDED = True
 EXITS = (ast.Raise, ast.Return, ast.Break)
-
-
-def ancestors(node, parents):
-    chain = [node]
-    while id(chain[-1]) in parents:
-        chain.append(parents[id(chain[-1])])
-    return chain
-
-
-def in_loop_body(parent, child):
-    if isinstance(parent, (ast.For, ast.AsyncFor)):
-        return child in parent.body
-    return isinstance(parent, ast.While) and (
-        child in parent.body or child is parent.test
-    )
-
-
-def is_evaluated_once(comprehension, chain, index):
-    first = comprehension.generators[0]
-    return chain[index - 1] is first and index >= 2 and chain[index - 2] is first.iter
-
-
-def enclosing_loop(node, parents):
-    chain = ancestors(node, parents)
-    for index in range(1, len(chain)):
-        child, parent = chain[index - 1], chain[index]
-        if isinstance(parent, FUNCTIONS):
-            return None
-        if in_loop_body(parent, child):
-            return parent
-        if isinstance(parent, COMPREHENSIONS) and not is_evaluated_once(
-            parent, chain, index
-        ):
-            return parent
-    return None
 
 
 def assigned_pairs(loop):
@@ -59,10 +24,6 @@ def assigned_pairs(loop):
             yield node.targets, node.value
         elif isinstance(node, (ast.AugAssign, ast.AnnAssign)) and node.value:
             yield [node.target], node.value
-
-
-def names_in(node):
-    return {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
 
 
 def input_output_names(loop, scope):
@@ -239,7 +200,7 @@ def skipped_loop(call, loop, scope, context, verdicts):
         or runs_each_item(call, loop)
         or (
             not isinstance(loop, COMPREHENSIONS)
-            and leaves_loops(call, context.parents, context.aliases)
+            and leaves_loops(call, context)
         )
         or (
             enclosing_loop(loop, context.parents) is None

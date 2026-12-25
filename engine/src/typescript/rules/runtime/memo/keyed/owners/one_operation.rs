@@ -1,5 +1,5 @@
 //! Ported from `keyed/owners/one-operation.mts`: whether what a maker is given names one request or operation.
-use crate::typescript::rules::lifecycles::close_scopes::{is_function, name_of};
+use crate::typescript::rules::support::nodes::{is_function, name_of};
 use crate::typescript::rules::runtime::lifecycles::scopes::source_of;
 use crate::typescript::rules::runtime::walk::without_nested;
 use crate::typescript::rules::support::view::Node;

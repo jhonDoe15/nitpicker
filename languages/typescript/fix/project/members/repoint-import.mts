@@ -10,7 +10,7 @@ import type {
   ProjectEdit,
   ReplaceEdit,
 } from '../typed/project-types.mts';
-import { declined, replaceEdit } from '../typed/project-views.mts';
+import { declined, replaceEdit } from '../edits/text-edits.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 import { quoted } from '../../recipes/core/expressions/string-literals.mts';

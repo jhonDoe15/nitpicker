@@ -1,19 +1,8 @@
 //! The walks and shapes the handler rules share: ESLint's `inside`, `chainOf` and named members.
+pub use crate::typescript::rules::support::nodes::{enclosing_function, is_function};
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::{Def, Scopes};
 use crate::typescript::rules::support::view::Node;
-
-const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
-
-/// `isFunction`.
-pub fn is_function(node: Node) -> bool {
-    FUNCTIONS.contains(&node.kind())
-}
-
-/// The function around a node, the node itself left out.
-pub fn enclosing_function(node: Node) -> Option<Node> {
-    node.ancestors().find(|ancestor| is_function(*ancestor))
-}
 
 /// Whether `root` or a node below it passes `test`, without going below the nodes `stop` holds back.
 pub fn any_below<'v>(root: Node<'v>, stop: impl Fn(Node<'v>) -> bool, test: impl Fn(Node<'v>) -> bool) -> bool {
@@ -47,10 +36,6 @@ pub fn chain_of<'v>(start: Option<Node<'v>>, next: impl Fn(Node<'v>) -> Option<N
 pub fn named_member(node: Node) -> Option<String> {
     let property = node.node("property").filter(|property| property.is("Identifier"))?;
     (node.is("MemberExpression") && !node.flag("computed")).then(|| property.name().map(|name| name.into_owned())).flatten()
-}
-
-pub fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 /// `findVariable(getScope(identifier), identifier)?.defs[0]`.

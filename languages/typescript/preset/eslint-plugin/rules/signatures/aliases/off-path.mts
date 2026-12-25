@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, type Ranged } from '../../typed/node-views.mts';
-import { contains } from '../../analysis/ancestry/ancestry.mts';
+import type { Ranged } from '../../typed/node-views.mts';
+import { contains, ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 
 const LOOPS = new Set<string>([
   AST_NODE_TYPES.ForStatement,

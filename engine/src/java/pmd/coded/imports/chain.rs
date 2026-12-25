@@ -1,5 +1,6 @@
 //! PMD's shadow chain for type names: the scopes a simple type name is looked up in, innermost first, each with
 //! the classes it gives for the name.
+use crate::java::helpers::simple_name;
 use crate::java::pmd::coded::ctx::{Ctx, TYPE_DECLARATIONS};
 use crate::java::types::model::flag;
 
@@ -51,10 +52,6 @@ impl Imports {
         }
         imports
     }
-}
-
-pub fn last_segment(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
 }
 
 pub fn owner_of(name: &str) -> &str {
@@ -188,11 +185,11 @@ pub fn file_types(ctx: &Ctx, imports: &Imports, name: &str, groups: &mut Vec<Gro
     let statics = imports
         .single_static
         .iter()
-        .filter(|(_, imported)| last_segment(imported) == name)
+        .filter(|(_, imported)| simple_name(imported) == name)
         .filter_map(|(_, imported)| member_type(ctx, owner_of(imported), name))
         .collect();
     push(groups, Tag::Single, statics);
-    let singles = imports.single.iter().filter(|(_, imported)| last_segment(imported) == name).map(|(_, imported)| imported.clone()).collect();
+    let singles = imports.single.iter().filter(|(_, imported)| simple_name(imported) == name).map(|(_, imported)| imported.clone()).collect();
     push(groups, Tag::Single, singles);
     let local = if imports.package.is_empty() { name.to_string() } else { format!("{}.{name}", imports.package) };
     push(groups, Tag::SamePackage, if index.has(&local) { vec![local] } else { Vec::new() });

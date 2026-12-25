@@ -10,12 +10,13 @@
 //!   `resetToStrict` given no mocks, or `new Object[0]` written in the call; priority 2, once per method and call.
 //!
 //! Every call is reported, also twice in one method.
+use crate::java::helpers::arguments;
 use super::super::super::idioms::called;
 use super::super::super::Context;
 use super::super::found::{Found, Findings};
 use super::super::numbers::source::{called_place, placed, source};
 use super::super::numbers::values::{local_value, primitive, whole};
-use super::randoms::{arguments, call_line};
+use super::randoms::call_line;
 use crate::engine::source::{children, named_children};
 use crate::java::types::expr::{Receiver, unwrap};
 use crate::java::types::model::Type;

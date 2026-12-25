@@ -1,6 +1,7 @@
 //! `path-keys.mts`: a key that adds one step to the path kept in a property (`` `${owner.key}.${field}` `` kept as
 //! `key` again) in a collection whose keys the file splits on the same delimiter.
 use crate::typescript::rules::security_values::{defs, is_text, resolve_constant, variable_of};
+use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
@@ -14,10 +15,6 @@ struct Extension {
 
 fn plain_member(node: Option<Node>) -> Option<Node> {
     node.filter(|node| node.is("MemberExpression") && !node.flag("computed"))
-}
-
-fn name_of(node: Option<Node>) -> Option<String> {
-    node.and_then(|node| node.name()).map(|name| name.into_owned())
 }
 
 fn cooked(quasi: Node) -> Option<String> {

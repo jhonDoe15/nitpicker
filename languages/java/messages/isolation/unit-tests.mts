@@ -7,20 +7,13 @@ import {
   readJavaSource,
 } from '../../adapters/review-rules/java-sources.mts';
 import {
-  isIntegrationTest as untypedIsIntegrationTest,
-  isSpringBootTest as untypedIsSpringBootTest,
+  isIntegrationTest,
+  isSpringBootTest,
 } from '../../adapters/test-times/integration-tests.mts';
 import { dropClearedPmdFindings } from './cleared-findings.mts';
 
 type Locate = (directory: string, fileName: string) => string | undefined;
 type IsolationFinding = { readonly tool: string; readonly rule: string; readonly path: string };
-
-const isIntegrationTest: (input: { className: string; unitSource: boolean }) => boolean =
-  untypedIsIntegrationTest;
-const isSpringBootTest: (
-  text: string,
-  context: { locate: Locate; projectRoot: string },
-) => boolean = untypedIsSpringBootTest;
 
 const PACKAGE = /^\s*package\s+([\w.]+)/mu;
 const DECLARED_CLASS = /\bclass\s+([A-Z]\w*)/gu;

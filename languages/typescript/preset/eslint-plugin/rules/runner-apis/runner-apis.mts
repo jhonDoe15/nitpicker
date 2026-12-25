@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, requiredLiteral } from '../typed/node-views.mts';
+import { requiredLiteral } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { memberName } from '../analysis/test-code-analysis.mts';
 
 type ImportSpec = {

@@ -1,24 +1,14 @@
-import { trimmed as untypedTrimmed } from '../../../../../adapters/kotlin/scan/templates/plus-operands.mts';
+import { trimmed } from '../../../../../adapters/kotlin/scan/templates/plus-operands.mts';
 import {
-  literalText as untypedLiteralText,
-  singlePatternSites as untypedSinglePatternSites,
+  literalText,
+  singlePatternSites,
 } from '../../../../../adapters/kotlin/scan/regexes/regex-values.mts';
 import { kotlinRecipe } from '../../shared/kotlin-recipe.mts';
-import { splitArguments } from '../../shared/kotlin-scan.mts';
-import type { KotlinFound, ScannedKotlin, Span } from '../../shared/kotlin-scan.mts';
+import { splitArguments } from '../../../../../adapters/kotlin/scan/kotlin-source.mts';
+import type { KotlinFound, ScannedKotlin } from '../../shared/kotlin-scan.mts';
+import type { Span } from '../../../../../adapters/near-duplicates/extract-types.mts';
 import { receiverKind } from './receiver-kind.mts';
 import { captured } from '../../shared/captured.mts';
-
-type RegexSite = {
-  readonly part: Span | undefined;
-  readonly start: number;
-  readonly end: number;
-};
-
-const singlePatternSites: (scanned: ScannedKotlin) => (span: Span) => RegexSite | undefined =
-  untypedSinglePatternSites;
-const literalText: (scanned: ScannedKotlin, part: Span) => string | undefined = untypedLiteralText;
-const trimmed: (code: string, span: Span) => Span = untypedTrimmed;
 
 const PLAIN_USE = /\.\s*(replace|replaceFirst|split|contains)\s*\(/gu;
 const TRAILING_LAMBDA = /^[ \t]*\{/u;

@@ -8,6 +8,7 @@ use super::costly_forms::scans::repetition::runs_once;
 use kept::{adds_nothing_new, rewrites, stays_short};
 use crate::typescript::rules::repeated_runs::{callback_role, is_function, member_chain, member_name, outer_of, Role};
 use crate::typescript::rules::repeated_work::first_def;
+use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
@@ -71,23 +72,23 @@ fn boundary_of<'v>(scopes: &Scopes<'_, 'v>, root: Node<'v>) -> Node<'v> {
 }
 
 /// `growsEveryPass`: the target lives outside the repeat and nothing starts it again.
-pub fn grows_every_pass<'v>(scopes: &Scopes<'_, 'v>, text: &str, site: Node<'v>, listeners: bool) -> bool {
+pub fn grows_every_pass<'v>(module: &Module<'_, '_, 'v>, text: &str, site: Node<'v>, listeners: bool) -> bool {
     let Some(region) = repeated_region(site, listeners) else { return false };
     let Some(root) = site.node("left").and_then(target_root) else { return false };
-    let live = root.is("Identifier") && root.name().is_some_and(|name| GLOBALS.contains(&name.as_ref())) && first_def(scopes, root).is_none();
-    let boundary = boundary_of(scopes, root);
+    let live = root.is("Identifier") && root.name().is_some_and(|name| GLOBALS.contains(&name.as_ref())) && first_def(module, root).is_none();
+    let boundary = boundary_of(module, root);
     let listening = listeners && is_function(region) && is_data_listener(region);
     let file = site.ancestors().last().unwrap_or(region);
     let same_holder =
-        |node: Node<'v>| target_root(node).is_some_and(|other| boundary_of(scopes, other) == boundary) && !sets_up(node, region);
+        |node: Node<'v>| target_root(node).is_some_and(|other| boundary_of(module, other) == boundary) && !sets_up(node, region);
     !live
         && !region.contains(boundary)
         && !rewrites(text, region, site, &|_| true)
         && !(listening && rewrites(text, file, site, &same_holder))
         && !stays_short(text, region, site)
-        && !adds_nothing_new(scopes, region, site)
+        && !adds_nothing_new(module, region, site)
         && !runs_once(site, boundary)
-        && !only_fixed_repeats(scopes, site, boundary)
+        && !only_fixed_repeats(module, site, boundary)
 }
 
 /// `assignedFrom`: the plain assignment whose value this is.

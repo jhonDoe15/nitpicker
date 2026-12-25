@@ -1,7 +1,7 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
 import { inReactTestFilesOnly } from '../../eslint-plugin/rules/react-tests/react-test-files.mts';
-import { projectRunnerVocabulary } from '../../test-runner/vocabulary/typed-vocabulary.mts';
+import { projectRunnerVocabulary } from '../../test-runner/vocabulary/runner-vocabulary.mts';
 import { engineCovers, replayedByEngine } from '../../eslint-plugin/replay/engine-replay.mts';
 import { isTypedReactXRule } from './rules/react-x/react-x-engine.mts';
 import { accessibilityRuleNames, testingLibraryHintsFor } from './react-rules.mts';
@@ -13,7 +13,8 @@ import { reactDomHints, reactWebApiHints, reactXHints } from './rules/third-part
 import { reactMajorFrom } from '../../dependency-versions/upgrade-note.mts';
 import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
+import { ruleNamed } from '../typed/rule-views.mts';
+import { withHint, withoutFixes } from '../rule-hints.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
 import { hooksRule } from './rules/hooks-engine.mts';
 import { reactXRuleSource } from './rules/engine/unstable-values.mts';

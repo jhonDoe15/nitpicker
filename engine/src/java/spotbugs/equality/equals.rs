@@ -43,23 +43,18 @@ enum Above<'i> {
     Declared(&'i ClassInfo, &'i Method, &'i ClassInfo),
 }
 
-fn above<'i>(index: &'i TypeIndex, own: &str) -> Above<'i> {
-    walk(index, own, false)
-}
-
-/// `above` as SpotBugs sees the class path: a hidden superclass ends the chain with no `equals` above it.
+/// The `equals` above a class as SpotBugs sees the class path: a hidden superclass ends the chain with none above it.
 fn above_seen<'i>(index: &'i TypeIndex, own: &str) -> Above<'i> {
-    walk(index, own, true)
-}
-
-fn walk<'i>(index: &'i TypeIndex, own: &str, view: bool) -> Above<'i> {
-    let get = |name: &str| if view { index.get_seen(name) } else { index.get(name) };
-    let Some(start) = get(own) else { return Above::Unknown };
+    let Some(start) = index.get_seen(own) else { return Above::Unknown };
     let mut below = start;
+    let mut passed = std::collections::HashSet::from([own.to_string()]);
     let mut next = start.superclass.clone();
     while let Some(name) = next.filter(|name| name != OBJECT) {
-        let Some(info) = get(&name) else {
-            return if view && index.get(&name).is_some() { Above::Object } else { Above::Unknown };
+        if !passed.insert(name.clone()) {
+            return Above::Unknown;
+        }
+        let Some(info) = index.get_seen(&name) else {
+            return if index.get(&name).is_some() { Above::Object } else { Above::Unknown };
         };
         let equals = info.methods.iter().find(|method| method.name == "equals" && takes(&method.parameters, OBJECT));
         if let Some(method) = equals {

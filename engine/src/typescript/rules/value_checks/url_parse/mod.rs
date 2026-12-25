@@ -6,8 +6,12 @@ mod handled;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::Context;
-use forms::{is_can_parse, is_constant_text, is_decoder, is_encoded, is_module_base, is_safe_text, is_url_constructor, unwrapped};
-use handled::{function_of, is_inside_try, is_percent_test, is_promise_caught};
+use forms::{
+    is_can_parse, is_constant_text, is_decoder, is_encoded, is_module_base, is_safe_text, is_url_constructor,
+    unwrapped,
+};
+use crate::typescript::rules::support::nodes::is_inside_try;
+use handled::{function_of, is_percent_test, is_promise_caught};
 use oxc_span::Span;
 
 const RULE: &str = "no-unhandled-url-parse";
