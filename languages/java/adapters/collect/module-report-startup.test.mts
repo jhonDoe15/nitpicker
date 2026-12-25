@@ -5,7 +5,7 @@ import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repos
 import { readJavaFindings } from '../reporting/java-reports.mts';
 import { findingsOf } from '../typed/java-values.mts';
 import { readingFrom, reportBaseOf, writeModules } from '../test-support/report-base.mts';
-import { readModuleFindings } from './module-report.mts';
+import { readModuleReport } from './module-report.mts';
 
 /**
  * The startup fact through the report pipeline: it drops a startup-only collection only for a run
@@ -113,7 +113,7 @@ function mavenRun(web: string, { home, completeBuild }: { home: string; complete
   }
   const modules = [home, 'web'].map((module) => path.join(root, module));
   const options = { reportDirectory: 'target/nitpicker', quick: true, completeBuild };
-  return collectionLines(readModuleFindings(root, modules, options));
+  return collectionLines(readModuleReport(root, modules, options).findings);
 }
 
 describe('the startup fact in the report pipeline', () => {

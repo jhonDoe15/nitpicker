@@ -50,6 +50,14 @@ export function leads(users: User[]) {
 }`,
     ),
     silent(
+      'the callback of the search does more than compare',
+      `export function known(ids: string[], seen: Trace) {
+  const names = [];
+  for (const id of ids) names.push(id);
+  return ids.filter((id) => names.some((name) => { seen.push(name); return name === id; }));
+}`,
+    ),
+    silent(
       'the search runs once, because the loop ends with it',
       `export function firstOpen(orders: Order[], users: User[]) {
   for (const order of orders) {

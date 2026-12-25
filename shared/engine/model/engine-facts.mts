@@ -47,14 +47,6 @@ export function engineAnswer(
   }
 }
 
-export function engineFacts(
-  command: readonly string[],
-  request: EngineFactsRequest,
-  hooks: EngineHooks = {},
-): unknown {
-  return engineAnswer(command, request, hooks).value;
-}
-
 export function notedFacts(
   {
     step,

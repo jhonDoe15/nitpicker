@@ -2,7 +2,7 @@ use super::super::{Run, Unit};
 use crate::engine::source::parent;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
-use crate::java::types::scope::{FileScope, Resolver, enclosing_types};
+use crate::java::types::scope::{FileScope, Resolver};
 use std::collections::BTreeMap;
 use tree_sitter::Node;
 

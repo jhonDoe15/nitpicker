@@ -30,7 +30,7 @@ import {
   type GeneratedPlan,
 } from './processors/spotbugs-generated.mts';
 import { spotbugsArgumentsFor, spotbugsDroppedArguments } from './detectors/spotbugs-detectors.mts';
-import { spotbugsArgumentsLeft, spotbugsLeft } from './detectors/spotbugs-plan.mts';
+import { spotbugsLeft } from './detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from './spotbugs-patterns.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 import {
@@ -221,33 +221,6 @@ function reported(
     }
     return failed(plan, error, log);
   }
-}
-
-export function spotbugsOnEngine(
-  plan: SpotbugsEnginePlan,
-  environment: Environment,
-  hooks: EngineHooks = {},
-): string[] {
-  const prepared = preparedFor(plan, environment, hooks.log);
-  if (prepared === undefined) {
-    return [];
-  }
-  const { binary, lombok, patterns } = prepared;
-  if (binary !== undefined) {
-    try {
-      const collect = startReport(plan, lombok, {
-        binary,
-        environment,
-        launch: buildCallLaunch(engineLaunch(hooks, 'blocking'), hooks.log),
-      });
-      if (!reported(plan, { patterns, collect }, hooks.log)) {
-        return spotbugsDroppedArguments(plan.reportDir);
-      }
-    } catch (error) {
-      failed(plan, error, hooks.log);
-    }
-  }
-  return spotbugsArgumentsLeft(plan.reportDir, patterns, environment);
 }
 
 /**

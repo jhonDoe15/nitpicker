@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { fieldOf, listOf, textOf, textsOf } from '../../../../../../shared/values/readers.mts';
-import { kotlinDesignBundle, kotlinDesignFindings } from './kotlin-design.mts';
-import { jsonFile } from '../../../../../../shared/values/json/json-file.mts';
+import { fieldOf, listOf, textOf, textsOf } from '../../../../../../../shared/values/readers.mts';
+import { kotlinDesignBundle, kotlinDesignFindings } from '../kotlin-design.mts';
+import { jsonFile } from '../../../../../../../shared/values/json/json-file.mts';
 
 export type Item = {
   id?: string;
@@ -43,7 +43,7 @@ function isFinding(value: unknown): value is DesignFinding {
   return typeof fieldOf(value, 'rule') === 'string';
 }
 
-const FIXTURES = path.resolve(import.meta.dirname, '../../../fixtures');
+const FIXTURES = path.resolve(import.meta.dirname, '../../../../fixtures');
 const RECORDED_FILES = {
   'kotlin-design': path.join(FIXTURES, 'kotlin-design/design-facts.json'),
   'kotlin-design-published': path.join(FIXTURES, 'kotlin-design-published/design-facts.json'),

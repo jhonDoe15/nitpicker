@@ -11,7 +11,8 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runSpringArch } from './maven-spring-arch.mts';
+import { springArchTask } from './maven-spring-arch.mts';
+import { runSteps } from '../../../../shared/engine/module/engine-steps.mts';
 
 const roots: string[] = [];
 let savedCache: string | undefined;
@@ -56,16 +57,18 @@ afterEach(() => {
   }
 });
 
-describe('runSpringArch', () => {
+describe('springArchTask', () => {
   it('does nothing for a module that runs no architecture rules', () => {
     const { module, reportDir } = moduleIn(temporary());
 
-    runSpringArch({
-      module,
-      reportDir,
-      archRules: false,
-      environment: { NITPICKER_ENGINE: 'off' },
-    });
+    runSteps(
+      springArchTask({
+        module,
+        reportDir,
+        archRules: false,
+        environment: { NITPICKER_ENGINE: 'off' },
+      }),
+    );
 
     expect(readdirSync(reportDir)).toEqual([]);
   });
@@ -74,12 +77,14 @@ describe('runSpringArch', () => {
     const { module, reportDir } = moduleIn(temporary());
     writeFileSync(path.join(reportDir, 'spring-arch.json'), 'stale');
 
-    runSpringArch({
-      module,
-      reportDir,
-      archRules: true,
-      environment: { JAVA_HOME: jdkWithModules(), NITPICKER_ENGINE: 'off' },
-    });
+    runSteps(
+      springArchTask({
+        module,
+        reportDir,
+        archRules: true,
+        environment: { JAVA_HOME: jdkWithModules(), NITPICKER_ENGINE: 'off' },
+      }),
+    );
 
     expect(readFileSync(path.join(reportDir, 'spring-arch.json'), 'utf8')).toBe(
       '{"root":"","violations":[]}\n',
@@ -97,14 +102,16 @@ describe('runSpringArch', () => {
     );
     chmodSync(engine, 0o755);
 
-    runSpringArch({
-      module: scope.module,
-      reportDir: scope.reportDir,
-      archRules: true,
-      springRoles: 'roles.txt',
-      timeoutMs: 20_000,
-      environment: { JAVA_HOME: jdkWithModules(), NITPICKER_ENGINE: engine },
-    });
+    runSteps(
+      springArchTask({
+        module: scope.module,
+        reportDir: scope.reportDir,
+        archRules: true,
+        springRoles: 'roles.txt',
+        timeoutMs: 20_000,
+        environment: { JAVA_HOME: jdkWithModules(), NITPICKER_ENGINE: engine },
+      }),
+    );
 
     expect(readFileSync(path.join(scope.reportDir, 'spring-arch.json'), 'utf8')).toBe('engine');
     expect(readdirSync(String(process.env['XDG_CACHE_HOME']))).toEqual([]);

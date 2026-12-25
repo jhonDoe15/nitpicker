@@ -31,7 +31,6 @@ use crate::engine::nodes::sitter::code_children;
 
 pub const BAD_PRACTICE: &str = "RV_RETURN_VALUE_IGNORED_BAD_PRACTICE";
 pub const NO_SIDE_EFFECT: &str = "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT";
-pub const PATTERNS: &[&str] = &[BAD_PRACTICE, NO_SIDE_EFFECT, boxes::PATTERN];
 /// Where javac writes the method around a dropped call in its class: declared methods and constructors in source
 /// order (instance initializers run inside the first constructor, a default one comes first), then the bodies of
 /// lambdas, then the static initializer. The class body it belongs to tells the classes apart.

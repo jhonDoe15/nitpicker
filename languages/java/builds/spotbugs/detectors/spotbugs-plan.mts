@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { EngineEnvironment as Environment } from '../../../../../shared/engine/engine-run.mts';
-import { omittedDetectorNames, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
+import { omittedDetectorNames } from './spotbugs-detectors.mts';
 
 export const SPOTBUGS_SARIF = 'spotbugs.sarif';
 const SPOTBUGS_DETECTORS_VARIABLE = 'NITPICKER_SPOTBUGS_DETECTORS';
@@ -163,22 +163,4 @@ export function spotbugsLeft(patterns: readonly string[], environment: Environme
 export function writtenEmptySpotbugsReport(reportDir: string): void {
   mkdirSync(reportDir, { recursive: true });
   writeFileSync(path.join(reportDir, SPOTBUGS_SARIF), EMPTY_SPOTBUGS_SARIF);
-}
-
-/**
- * The arguments that keep SpotBugs off what the engine reported. `NITPICKER_SPOTBUGS_DETECTORS`
- * narrows the enabled detectors to a comma list, for tests. When nothing is left for SpotBugs
- * it writes an empty SpotBugs report instead and returns no arguments: the build sees the report
- * and does not start SpotBugs.
- */
-export function spotbugsArgumentsLeft(
-  reportDir: string,
-  patterns: readonly string[],
-  environment: Environment,
-): string[] {
-  if (spotbugsLeft(patterns, environment)) {
-    return spotbugsArgumentsFor(reportDir, patterns);
-  }
-  writtenEmptySpotbugsReport(reportDir);
-  return [];
 }

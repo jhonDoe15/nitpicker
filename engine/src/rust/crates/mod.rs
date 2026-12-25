@@ -25,7 +25,7 @@ mod tests;
 
 pub use scope::plain as plain_name;
 pub use lock::stated;
-pub use manifest::{Dependency, Package};
+pub use manifest::Package;
 pub use resolve::{Import, Model};
 pub use scope::plain;
 

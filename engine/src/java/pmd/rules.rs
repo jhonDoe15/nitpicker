@@ -268,7 +268,7 @@ impl FileRule for XPathRules {
                 local.push((1, started.elapsed().as_nanos(), found, suppress_trouble));
                 continue;
             }
-            let mut trouble = None;
+            let trouble;
             *machine.seen.borrow_mut() = watching.then(Seen::default);
             match &rule.query {
                 Err(problem) => trouble = Some(format!("not parsed: {problem}")),

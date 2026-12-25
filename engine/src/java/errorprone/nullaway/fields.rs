@@ -535,7 +535,7 @@ impl<'c, 't> Entities<'c, 't> {
                         blame(*constructor, at);
                     }
                 }
-                for (line, lacking) in generated.iter().filter(|(_, lacking)| lacking.contains(&at)) {
+                for (line, _) in generated.iter().filter(|(_, lacking)| lacking.contains(&at)) {
                     match blamed_generated.iter_mut().find(|entry| entry.0 == *line) {
                         Some(entry) => entry.1.push(at),
                         None => blamed_generated.push((*line, vec![at])),

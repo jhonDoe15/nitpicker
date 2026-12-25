@@ -12,6 +12,7 @@ const TRIALS: usize = 20_000;
 const WORK: usize = 4_000_000;
 const SEED: u64 = 0x9e37_79b9_7f4a_7c15;
 const SMALL: [i64; 14] = [0, 1, -1, 2, -2, 3, 4, 5, 7, 8, 10, 16, 100, 1000];
+const SIMPLE: [i64; 7] = [0, 1, -1, 2, -2, 10, -10];
 const EDGES: [u32; 4] = [8, 16, 32, 64];
 
 struct Dice(u64);
@@ -85,7 +86,7 @@ fn pool(facts: &[Rc<Bool>], asked: &Bool) -> Vec<BigInt> {
     pool
 }
 
-fn question(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Bool) -> Question {
+fn named(encoding: &Encoding) -> (Vec<Free>, Vec<usize>) {
     let (mut numbers, mut flags) = (Vec::new(), Vec::new());
     for (id, index) in &encoding.atoms {
         if let Some((unknown, width)) = encoding.vectors.get(id) {
@@ -96,9 +97,15 @@ fn question(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Bool) -> Question {
             flags.push(*index);
         }
     }
-    numbers.extend(encoding.literal_unknowns().map(|unknown| Free { unknown, width: None }));
     numbers.sort_by_key(|free| free.unknown);
     flags.sort_unstable();
+    (numbers, flags)
+}
+
+fn question(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Bool) -> Question {
+    let (mut numbers, flags) = named(encoding);
+    numbers.extend(encoding.literal_unknowns().map(|unknown| Free { unknown, width: None }));
+    numbers.sort_by_key(|free| free.unknown);
     Question { numbers, flags, pool: pool(facts, asked) }
 }
 
@@ -145,4 +152,36 @@ pub fn sampled(outcome: Outcome, encoding: &Encoding, facts: &[Rc<Bool>], asked:
     let question = question(encoding, facts, asked);
     let mut dice = Dice(SEED);
     (0..trials).filter_map(|_| tried(encoding, &question, &mut dice)).find(|model| refutes(model, facts, asked))
+}
+
+fn simple_values(width: Option<Width>) -> Vec<BigInt> {
+    let small = SIMPLE.into_iter().map(BigInt::from);
+    let Some(width) = width else { return small.collect() };
+    let half = BigInt::from(1) << (width.bits - 1);
+    let edges = [half.clone(), half - 1, BigInt::from(-1)].map(|edge| width.wrapped(&edge));
+    small.filter(|value| width.wrapped(value) == *value).chain(edges).collect()
+}
+
+fn with_value(encoding: &Encoding, model: &Model, unknown: usize, value: &Rational) -> Option<Model> {
+    let mut numbers = model.numbers.clone();
+    *numbers.get_mut(unknown)? = value.clone();
+    let flag = |flag: usize| model.flags.get(flag).copied().unwrap_or(false);
+    let mut values = Values { numbers: &mut numbers, flag: &flag };
+    encoding.derived.iter().try_for_each(|derived| values.derive(derived))?;
+    Some(Model { numbers, flags: model.flags.clone() })
+}
+
+/// The same counterexample with each named number, in turn, as simple as it can be: the first of a few small values
+/// and the ends of its width that still breaks the claim, or the number the search found.
+pub fn simplified(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Bool, found: Model) -> Model {
+    let (numbers, _) = named(encoding);
+    numbers.iter().fold(found, |model, free| {
+        let simpler = simple_values(free.width)
+            .into_iter()
+            .map(Rational::of_integer)
+            .take_while(|value| model.numbers.get(free.unknown) != Some(value))
+            .filter_map(|value| with_value(encoding, &model, free.unknown, &value))
+            .find(|simpler| refutes(simpler, facts, asked));
+        simpler.unwrap_or(model)
+    })
 }

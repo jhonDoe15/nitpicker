@@ -24,11 +24,6 @@ pub fn can_fall_through(context: &Context, case: Node) -> bool {
     case_statements(case).last().is_none_or(|last| can_complete_normally(context, *last))
 }
 
-/// Where javac's case tree ends: its last statement, its rule body, or its label.
-pub fn case_end(case: Node) -> usize {
-    case.end_byte()
-}
-
 /// `SwitchUtils.hasContinueOutOfTree`: a `continue` inside the switch whose loop encloses the switch.
 pub fn continues_out_of(context: &Context, switch: Node) -> bool {
     let mut enclosing = HashSet::new();

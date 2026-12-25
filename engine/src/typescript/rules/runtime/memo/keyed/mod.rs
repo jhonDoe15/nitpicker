@@ -1,0 +1,71 @@
+//! A promise kept per key in a map that outlives the call, which nothing removes when it rejects.
+mod failing_values;
+mod function_reads;
+mod hits;
+mod kept_maps;
+mod makers;
+mod owners;
+use crate::typescript::rules::runtime::lifecycles::close::unwrap_expression;
+use crate::typescript::rules::runtime::lifecycles::scopes::{is_function, source_of};
+use crate::typescript::rules::runtime::walk::name_of;
+use crate::typescript::rules::support::scope::Scopes;
+use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::typed::types::Types;
+use failing_values::Failures;
+use function_reads::{FunctionReads, entry_of};
+use hits::Lookup;
+use kept_maps::{KnownMaps, found_map, place_of};
+use makers::{is_stored_after_return, static_method};
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+pub struct KeyedCaches<'c, 'a, 'v> {
+    pub source: &'c str,
+    pub scopes: &'c Scopes<'a, 'v>,
+    pub types: &'c RefCell<Types>,
+    reads: HashMap<u32, FunctionReads>,
+    maps: KnownMaps,
+}
+
+impl<'c, 'a, 'v> KeyedCaches<'c, 'a, 'v> {
+    pub fn new(source: &'c str, scopes: &'c Scopes<'a, 'v>, types: &'c RefCell<Types>) -> Self {
+        KeyedCaches { source, scopes, types, reads: HashMap::new(), maps: KnownMaps::new() }
+    }
+
+    fn is_stored_once_and_served(&mut self, call: Node<'v>, function: Node<'v>, (map, key): (Node<'v>, Node<'v>)) -> bool {
+        let source = self.source;
+        let reads = self.reads.entry(function.index).or_insert_with(|| FunctionReads::of(source, function));
+        Lookup { source, function, entry: entry_of(source, map, key), reads }.is_stored_once_and_served(call)
+    }
+
+    fn is_kept(&mut self, call: Node<'v>, receiver: Node<'v>) -> bool {
+        let (source, scopes) = (self.source, self.scopes);
+        let Some(place) = place_of(scopes, unwrap_expression(receiver)) else {
+            return false;
+        };
+        let found = self.maps.entry((place.container.index, place.name.clone())).or_insert_with(|| found_map(source, scopes, &place));
+        found.kept && is_stored_after_return(call, place.container, &found.handed_out)
+    }
+
+    /// `keptFailureOf`: the map a call stores a promise in that keeps a rejection.
+    pub fn kept_failure(&mut self, call: Node<'v>) -> Option<String> {
+        let (name, receiver) = static_method(call)?;
+        let arguments = call.nodes("arguments");
+        let (key, value) = (*arguments.first()?, *arguments.get(1)?);
+        if name != "set" {
+            return None;
+        }
+        let function = call.ancestors().find(|ancestor| is_function(*ancestor))?;
+        if !self.is_stored_once_and_served(call, function, (receiver, key)) || !self.is_kept(call, receiver) {
+            return None;
+        }
+        let value_name = name_of(Some(unwrap_expression(value)));
+        let handled = |reads: &FunctionReads| value_name.is_some_and(|name| reads.handled_apart.contains(&name));
+        if self.reads.get(&function.index).is_some_and(handled) {
+            return None;
+        }
+        let map = source_of(self.source, unwrap_expression(receiver));
+        let mut failures = Failures::new(self.source, self.scopes, self.types, map);
+        (failures.holds_promise(value) && failures.can_store_failure(value)).then(|| map.to_string())
+    }
+}

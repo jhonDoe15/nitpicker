@@ -4,7 +4,7 @@ use super::writes::write_expressions;
 use super::writes::resolve_constant;
 use crate::typescript::rules::support::changed_uses::is_changed;
 use crate::typescript::rules::patterns::syntax::string_value;
-use crate::typescript::rules::security_values::{defs, variable_of};
+use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
