@@ -4,12 +4,8 @@ import {
   kindOfObject,
   propertyName,
 } from '../../rules/runner-apis/runner-apis.mts';
-import {
-  memberRoot,
-  contains,
-  variableNamed,
-  type SourceCode,
-} from '../../rules/typed/node-views.mts';
+import { memberRoot, type SourceCode } from '../../rules/typed/node-views.mts';
+import { contains, variableNamed } from '../../rules/analysis/ancestry/ancestry.mts';
 
 const WORKER_CALLS = new Map([
   ['useFakeTimers', 'fake timers'],

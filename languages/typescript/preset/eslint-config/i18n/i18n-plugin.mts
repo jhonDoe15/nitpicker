@@ -1,11 +1,6 @@
 import type { Rule } from 'eslint';
-import {
-  type ReportFilter,
-  ruleNamed,
-  withHint,
-  withoutFixes,
-  withReportFilter,
-} from '../typed/rule-views.mts';
+import { ruleNamed } from '../typed/rule-views.mts';
+import { type ReportFilter, withHint, withoutFixes, withReportFilter } from '../rule-hints.mts';
 import { dropParseErrors, reportOncePerNode } from './i18n-filters.mts';
 import { i18nRules } from './i18n-rules.mts';
 import { policyPlugin } from '../registry/policy-plugins.mts';

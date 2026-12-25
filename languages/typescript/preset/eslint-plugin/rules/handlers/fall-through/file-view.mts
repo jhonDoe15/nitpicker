@@ -1,8 +1,9 @@
 import { AST_NODE_TYPES, ASTUtils, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { chainEnd } from '../../../../../../../shared/traversal.mts';
+import { chainEnd, depthFirst } from '../../../../../../../shared/traversal.mts';
 import type { Definition } from '../../../../libraries/typed/library-types.mts';
 import { syntaxChildren } from '../../decided/syntax.mts';
-import { ancestorsOf, depthFirst, nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { nameOf, type SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf } from '../../analysis/ancestry/ancestry.mts';
 import { enclosingFunction, isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 
 const { DefinitionType } = TSESLint.Scope;

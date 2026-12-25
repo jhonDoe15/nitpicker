@@ -10,7 +10,8 @@ import {
 import { capitalized } from '../../../../../../../../../shared/naming/name-words.mts';
 import { isDeclared } from '../../../../../fixes/support/scope.mts';
 import type { Context } from '../../../../security/security-values.mts';
-import { variableNamed, type SourceCode } from '../../../../typed/node-views.mts';
+import type { SourceCode } from '../../../../typed/node-views.mts';
+import { variableNamed } from '../../../../analysis/ancestry/ancestry.mts';
 import { isExported } from '../../../../typed/syntax-views.mts';
 import { isAssignmentTarget } from '../../receivers/read-only-uses.mts';
 import { memberName, someNode } from '../../repeated-runs.mts';

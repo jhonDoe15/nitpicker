@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { someNode } from '../../collections/costly-forms/repeated-runs.mts';
 import { readsOnlyFixed } from '../support/loop-invariance.mts';
 

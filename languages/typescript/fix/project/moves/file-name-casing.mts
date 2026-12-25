@@ -1,8 +1,15 @@
 import path from 'node:path';
 import { lintRecipe, type PlanRequest } from '../plan/lint-recipe.mts';
-import { fileNameComplies, fileNameParts, fileNameRuleOptions } from '../typed/preset-views.mts';
+import {
+  fileNameComplies,
+  fileNameParts,
+  fileNameRuleOptions,
+} from '../../../conventions/file-name-casing.mts';
 import type { FixContext, Planned } from '../typed/project-types.mts';
-import { declined, inCasing, isCodeFile, layoutOf, planFileMove } from '../typed/project-views.mts';
+import { declined } from '../edits/text-edits.mts';
+import { inCasing } from '../model/names.mts';
+import { isCodeFile, layoutOf } from '../model/project-model.mts';
+import { planFileMove } from '../edits/file-move.mts';
 
 const CASING = /^File name "[^"]+" is not ([\w-]+),/u;
 

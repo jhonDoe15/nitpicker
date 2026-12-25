@@ -3,12 +3,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
-import { importClosure as untypedImportClosure } from '../../../../../shared/import-closure.mts';
+import { importClosure } from '../../../../../shared/import-closure.mts';
 import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
 import { PLUGIN_RULE_FILES } from '../plugin-rules/plugin-rule-files.mts';
-
-const importClosure: (files: readonly string[], root: string) => Map<string, string> =
-  untypedImportClosure;
 
 const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
 

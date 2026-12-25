@@ -10,16 +10,16 @@ import type { Finding } from './static-checks/shared.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import { runPrettier } from './static-checks/prettier.mts';
 import { runTypecheck } from './static-checks/typescript.mts';
-import { readLayout } from './typed/head-policy.mts';
 import {
   type CruiseReport,
   type CruiseSummary,
   type CruiseViolation,
-  existingRoots,
   loadDependencyGraph,
   sharedReachPath,
 } from './typed/checks/static-checks.mts';
-import { type AdapterOutput } from './typed/output/adapter-output.mts';
+import { readLayout } from '../preset/head-policy.mts';
+import { existingRoots } from '../preset/layout.mts';
+import type { AdapterOutput } from './typed/output/adapter-output.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import { withTypeScriptHint } from './hints/tool-failure-hint.mts';
 import { REACH_THROUGH_SHARED_RULE } from '../preset/architecture/strict-boundary-rules.mts';

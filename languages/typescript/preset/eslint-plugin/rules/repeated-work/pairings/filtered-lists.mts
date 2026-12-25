@@ -7,13 +7,9 @@ import {
 } from '../../collections/costly-forms/repeated-runs.mts';
 import { isWrittenMember } from '../../analysis/mutations/changed-uses.mts';
 import { endsByLeaving } from '../../support/flow/guard-forms.mts';
-import {
-  ancestorsOf,
-  depthFirst,
-  outermostWrapper,
-  variableNamed,
-  type SourceCode,
-} from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { ancestorsOf, outermostWrapper, variableNamed } from '../../analysis/ancestry/ancestry.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { calleeNameOf, enclosingFunction, unwrapped } from '../../typed/syntax-views.mts';
 
 const KEEPING_STEPS = new Set(['map', 'slice', 'toReversed', 'toSorted']);

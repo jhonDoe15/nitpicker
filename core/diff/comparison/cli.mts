@@ -14,12 +14,6 @@ export type DrillDownOptions = {
   readonly remainingArguments: readonly string[];
 };
 
-const closestSuggestion: (
-  argument: string,
-  candidates: readonly string[],
-  quote: string,
-) => string = didYouMean;
-
 const VALUE_OPTIONS = new Set([
   '--analyzer',
   '--rule',
@@ -38,7 +32,7 @@ export function unknownArgumentError(
   candidates: readonly string[],
   guidance: string,
 ): Error {
-  const suggestion = closestSuggestion(argument, candidates, '');
+  const suggestion = didYouMean(argument, candidates, '');
   return new Error(
     `Unknown argument: ${argument}${suggestion === '' ? '.' : suggestion} ${guidance}`,
   );

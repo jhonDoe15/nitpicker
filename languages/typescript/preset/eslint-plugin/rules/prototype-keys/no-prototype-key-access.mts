@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { resolveConstant } from '../analysis/constant-resolution.mts';
 import { ASSERTION_FORMS, isFunction, unwrapOf } from '../typed/syntax-views.mts';
-import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { descendants, guardsTarget } from './key-guards.mts';
 import { loopOf, type KeyLoop, type LoopCandidate } from './loop-keys.mts';
 import { inLookup } from './in-lookups.mts';

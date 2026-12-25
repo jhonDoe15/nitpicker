@@ -2,10 +2,11 @@
 
 import ast
 
-from checks.common import dotted_name, last_name, own_nodes
+from checks.common import dotted_name, last_name, own_nodes, parameter_names
 from kinds.receivers import located_callee
+from nodes.enclosing import enclosing_class
 from security.resolve.classes import subclass_index
-from security.resolve.scopes import FUNCTIONS, definition, enclosing_class, where_of
+from security.resolve.scopes import FUNCTIONS, definition, where_of
 
 EXIT_CALLS = {"sys.exit", "exit", "quit", "os._exit", "os.abort"}
 NEVER = {f"{module}.{name}" for module in ("typing", "typing_extensions") for name in ("NoReturn", "Never")}
@@ -67,12 +68,6 @@ def may_swallow(statement, context):
     return any(definition(call.func, where_of(call, context), kinds) for call in calls)
 
 
-def names_given(function):
-    arguments = function.args
-    every = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, arguments.vararg, arguments.kwarg]
-    return {argument.arg for argument in every if argument is not None}
-
-
 def names_bound(scope):
     for node in own_nodes(scope):
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
@@ -88,7 +83,7 @@ def nearest_scope(name, node, context):
     parent = context.parents.get(id(node))
     while parent is not None:
         if isinstance(parent, (*FUNCTIONS, ast.Module)):
-            given = names_given(parent) if isinstance(parent, FUNCTIONS) else set()
+            given = parameter_names(parent) if isinstance(parent, FUNCTIONS) else set()
             count = (name in given) + list(names_bound(parent)).count(name)
             if count:
                 return parent, count

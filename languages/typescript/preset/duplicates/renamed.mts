@@ -2,16 +2,15 @@ import { realpathSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { jscpdIgnoreGlobs } from '../layout/source-root/root-paths.mts';
-import { trackTemporaryPath, untrackTemporaryPath } from '../../adapters/typed/tooling.mts';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import {
-  RENAMED_SETTINGS,
-  codeExtensionNames,
-  existingRoots,
-  renamedJscpdSettings,
-  sourceFilesUnder,
-  withNormalizedTree,
-} from './typed.mts';
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../core/tooling/temporary-files.mts';
+import { RENAMED_SETTINGS, withNormalizedTree } from '../../../../shared/renamed-clones/tree.mts';
+import { codeExtensionNames, existingRoots } from '../layout.mts';
+import { renamedJscpdSettings } from '../../../../core/tooling/jscpd/config.mts';
+import { sourceFilesUnder } from '../../../../shared/renamed-clones/files.mts';
 
 const EXTENSIONS = codeExtensionNames.map((name) => `.${name}`);
 

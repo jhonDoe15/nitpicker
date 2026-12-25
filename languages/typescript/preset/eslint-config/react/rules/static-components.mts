@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
 import { fieldOf } from '../../../../../../shared/values/readers.mts';
-import { withReportFilter } from '../../typed/rule-views.mts';
+import { withReportFilter } from '../../rule-hints.mts';
 import { nodesOutsideNestedFunctions } from '../../../eslint-plugin/rules/react/react-effects.mts';
 import { isNode } from '../../../eslint-plugin/rules/typed/node-views.mts';
 import {

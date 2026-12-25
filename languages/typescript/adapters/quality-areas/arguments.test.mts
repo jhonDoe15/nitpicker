@@ -2,14 +2,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseArguments } from './arguments.mts';
-import { TRUSTED_TOOL_ROOT } from './runners/tool-process/tooling.mts';
+import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 
 const VALID: Readonly<Record<string, string>> = {
   '--analyzer-name': 'duplicates',
   '--kind': 'duplicates',
-  '--project-root': TRUSTED_TOOL_ROOT,
-  '--policy-root': TRUSTED_TOOL_ROOT,
-  '--tool-root': TRUSTED_TOOL_ROOT,
+  '--project-root': PACKAGE_ROOT,
+  '--policy-root': PACKAGE_ROOT,
+  '--tool-root': PACKAGE_ROOT,
   '--snapshot': 'head',
 };
 
@@ -25,9 +25,9 @@ describe('the arguments of a quality area that are refused', () => {
       { '--tool-root': tmpdir() },
       '--tool-root must be the project checkout containing this adapter',
     ],
-    [{ '--baseline-moves-file': TRUSTED_TOOL_ROOT }, '--baseline-moves-file must be a file'],
+    [{ '--baseline-moves-file': PACKAGE_ROOT }, '--baseline-moves-file must be a file'],
     [
-      { '--project-policy-root': path.join(TRUSTED_TOOL_ROOT, 'package.json') },
+      { '--project-policy-root': path.join(PACKAGE_ROOT, 'package.json') },
       '--project-policy-root must be a directory',
     ],
     [{ '--analyzer-name': '' }, '--analyzer-name must be a non-empty string'],

@@ -1,19 +1,14 @@
 import path from 'node:path';
 import { staticChecks } from '../preset/quality-checks.mts';
-import { usesLayeredPrettier as untypedUsesLayeredPrettier } from '../preset/head-policy.mts';
+import { usesLayeredPrettier } from '../preset/head-policy.mts';
 import { fileURLToPath } from 'node:url';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
 import { fieldOf, textOf, parseJson } from '../../../shared/values/readers.mts';
 import type { FixFile, FixSettings, FixStep } from '../../../core/fix/typed/fix-types.mts';
-import {
-  fixerError,
-  formatNotes,
-  rewriteFormatted,
-  runFixCommand,
-} from '../../../core/fix/typed/views/fix-views.mts';
-
-const usesLayeredPrettier: (environment: NodeJS.ProcessEnv) => boolean = untypedUsesLayeredPrettier;
+import { fixerError, runFixCommand } from '../../../core/fix/tool-steps/commands/fix-command.mts';
+import { formatNotes } from '../../../core/fix/tool-steps/fix-notes.mts';
+import { rewriteFormatted } from '../../../core/fix/tool-steps/format-rewrite.mts';
 
 type PrettierSettings = Pick<
   FixSettings,

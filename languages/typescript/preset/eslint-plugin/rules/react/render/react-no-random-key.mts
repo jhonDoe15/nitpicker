@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { resolveModuleSpecifier as untypedResolveModuleSpecifier } from '../../../../modules/module-resolution.mts';
-import { nameOf, nodeChildren, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import { resolveModuleSpecifier } from '../../../../modules/module-resolution.mts';
+import { nameOf, nodeChildren, type SourceCode } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { isFunctionNode, type FunctionNode } from '../react-effects.mts';
 import { attributeNamed, inKeyAttribute } from '../jsx.mts';
 import {
@@ -13,10 +14,6 @@ import { appendAll } from '../../../../../../../shared/lists/lists.mts';
 
 type ImportBindingDefinition = TSESLint.Scope.Definitions.ImportBindingDefinition;
 type CallLike = TSESTree.CallExpression | TSESTree.NewExpression;
-type ModuleResolution = { readonly kind: string; readonly path?: string };
-
-const resolveModuleSpecifier: (written: string, containingFile: string) => ModuleResolution =
-  untypedResolveModuleSpecifier;
 
 function memberChain(
   node: TSESTree.Node,

@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf, variableNamed, type FileContext } from '../../typed/node-views.mts';
+import { nameOf, type FileContext } from '../../typed/node-views.mts';
+import { variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { moduleValueOf } from '../module-values/bound-values.mts';
 import {
   calleeBinding,

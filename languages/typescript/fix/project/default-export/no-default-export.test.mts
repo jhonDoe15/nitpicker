@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type FixedProject, useFixtureProjects } from '../test-support/fixture-project.mts';
 import { remainingFindings } from '../test-support/remaining-findings.mts';
-import { defaultExportSelectors } from '../typed/policy-views.mts';
+import { defaultExportSelectors } from '../../../preset/eslint-config/strict/strict-declarations.mts';
 import { noDefaultExportRecipe as recipe } from './no-default-export.mts';
 
 const projects = useFixtureProjects();

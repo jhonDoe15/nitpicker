@@ -8,8 +8,7 @@ import { containedPath } from '../../core/fix/tool-steps/paths/contained-path.mt
 import { checkoutModulePath } from '../../shared/paths/checkout-module.mts';
 import { whenInvoked } from '../../shared/entry/when-invoked.mjs';
 
-const sourcePath: (file: string) => string = checkoutModulePath;
-const CLI = sourcePath(path.join(REPOSITORY_ROOT, 'core/cli.mjs'));
+const CLI = checkoutModulePath(path.join(REPOSITORY_ROOT, 'core/cli.mjs'));
 const RUN_TIMEOUT_MS = 60 * 60 * 1000;
 const RUNTIMES: Readonly<Record<string, (node: string) => readonly [string, ...string[]]>> = {
   node: (node) => [node],

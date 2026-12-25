@@ -1,7 +1,8 @@
 import ast
 
-from checks.common import words_of
+from checks.common import last_name, words_of
 from kinds.receivers import callee_of
+from nodes.values import parsed_annotation
 from soft_delete.fields import SOFT_FIELDS
 from soft_delete.models import base_names, lineage, project_classes
 
@@ -62,30 +63,13 @@ def item_types(project):
     return project.memo("deleted-item-types", build)
 
 
-def parsed(annotation):
-    if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
-        try:
-            return ast.parse(annotation.value, mode="eval").body
-        except SyntaxError:
-            return None
-    return annotation
-
-
-def simple_name(node):
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return None
-
-
 def element_type(annotation):
-    node = parsed(annotation)
+    node = parsed_annotation(annotation)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
         return element_type(node.left) or element_type(node.right)
     if not isinstance(node, ast.Subscript):
         return None
-    base = simple_name(node.value)
+    base = last_name(node.value)
     inner = node.slice
     if base in UNWRAPPED:
         if isinstance(inner, ast.Tuple):
@@ -100,9 +84,9 @@ def element_type(annotation):
 
 def narrowing(element):
     if isinstance(element, ast.Subscript):
-        base = simple_name(element.value) or ""
+        base = last_name(element.value) or ""
         if set(words_of(base)) & NARROWING_WORDS or base.lower() in NARROWING_WORDS:
-            return base, simple_name(element.slice)
+            return base, last_name(element.slice)
     return None
 
 
@@ -113,7 +97,7 @@ def typed_item(annotation, types):
     narrowed = narrowing(element)
     if narrowed is not None and narrowed[1] in types:
         return narrowed[1], narrowed[0]
-    name = simple_name(element)
+    name = last_name(element)
     return (name, None) if name in types else None
 
 

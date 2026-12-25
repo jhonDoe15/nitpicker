@@ -1,14 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { parsedJsonc as untypedParsedJsonc } from '../../../../shared/jsonc/jsonc.mts';
-import { resolveInside as untypedResolveInside } from '../../../../shared/conventions/read-inside.mts';
+import { parsedJsonc } from '../../../../shared/jsonc/jsonc.mts';
+import { resolveInside } from '../../../../shared/conventions/read-inside.mts';
 import { fieldOf, isPlainObject, stringsIn } from '../../../../shared/values/readers.mts';
 import { typescriptRuntime } from '../../../languages/typescript-runtime.mts';
-
-type ParsedJsonc = { readonly kind: string; readonly value?: unknown };
-
-const parsedJsonc: (text: string) => ParsedJsonc = untypedParsedJsonc;
-const resolveInside: (root: string, relative: string) => string | undefined = untypedResolveInside;
 
 export const PROJECT_ROOT: string = typescriptRuntime.PROJECT_ROOT;
 

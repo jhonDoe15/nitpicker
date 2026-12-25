@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
-import { escapeRegExp } from '../typed/tooling.mts';
+import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 import { lazy } from '../../../../shared/rules/finding-parts.mts';
 

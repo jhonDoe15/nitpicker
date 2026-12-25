@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { defaultResolvedLayout } from '../../layout.mts';
 import { usePresetConfig } from '../../test-support/preset-config-import.mts';
-import { lintFixture } from '../../failure-messages/test-support/typed/lint-fixture.mts';
+import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import {
   booleanCastScopeConfigFor,
   isServerProject,

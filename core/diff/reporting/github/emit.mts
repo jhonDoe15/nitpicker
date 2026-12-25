@@ -26,8 +26,6 @@ type GithubOutput = GithubReport & {
 
 export type OutputPlan = { readonly summaryPath: string | undefined; readonly annotate: boolean };
 
-const gitOutput: (root: string, args: readonly string[]) => string = runGit;
-
 function setting(environment: Environment, name: string): string | undefined {
   const value = environment[name];
   return typeof value === 'string' && value !== '' ? value : undefined;
@@ -55,7 +53,7 @@ function linkBase(environment: Environment): string | undefined {
 
 function projectPrefixOf(projectRoot: string): string {
   try {
-    return gitOutput(projectRoot, ['rev-parse', '--show-prefix']).trim();
+    return runGit(projectRoot, ['rev-parse', '--show-prefix']).trim();
   } catch (error) {
     if (error instanceof GitCommandError) {
       return '';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { layeredKnipConfig, withoutTemporaryFiles, writtenKnipConfig } from './knip-layers.mts';
-import type { KnipConfig } from '../typed/policy.mts';
+import type { KnipConfig } from '../../../preset/unused-api/test-only/typed/knip-types.mts';
 
 const NITPICKER = {
   $schema: 'nitpicker',

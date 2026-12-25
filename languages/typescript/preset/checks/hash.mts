@@ -5,7 +5,6 @@ import { importClosure, unchangingImportClosure } from '../../../../shared/impor
 const packageRoot = path.resolve(import.meta.dirname, '../../../..');
 
 type ClosureOf = (relativePaths: readonly string[], root: string) => Map<string, string>;
-const importClosureOf: ClosureOf = importClosure;
 
 function onceByKey<Value>(): (key: string, create: () => Value) => Value {
   const known = new Map<string, Value>();
@@ -34,7 +33,7 @@ function closureContents(
   if (root !== packageRoot) {
     return closureOf(relativePaths, root);
   }
-  const read = closureOf === importClosureOf ? packageFilesOf : closureOf;
+  const read = closureOf === importClosure ? packageFilesOf : closureOf;
   return packageClosure(relativePaths.join('\0'), () => read(relativePaths, root));
 }
 
@@ -43,12 +42,9 @@ const packageHashes = onceByKey<string>();
 export function hashFiles(
   relativePaths: readonly string[],
   configurationValues: readonly string[] = [],
-  {
-    root = packageRoot,
-    closureOf = importClosureOf,
-  }: { root?: string; closureOf?: ClosureOf } = {},
+  { root = packageRoot, closureOf = importClosure }: { root?: string; closureOf?: ClosureOf } = {},
 ): string {
-  if (root !== packageRoot || closureOf !== importClosureOf) {
+  if (root !== packageRoot || closureOf !== importClosure) {
     return hashContents(closureContents(relativePaths, root, closureOf), configurationValues);
   }
   const key = JSON.stringify([relativePaths, configurationValues]);

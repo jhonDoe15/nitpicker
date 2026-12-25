@@ -1,6 +1,7 @@
 import ast
 
 from checks.common import last_name
+from nodes.values import keyword_value
 from persistence.memory.models import located_class
 
 DJANGO_SIGNALS = {"pre_save", "post_save"}
@@ -83,10 +84,6 @@ def sender_name(node):
 def signal_names(node):
     items = node.elts if isinstance(node, (ast.List, ast.Tuple)) else [node]
     return {last_name(item) for item in items}
-
-
-def keyword_value(call, name):
-    return next((item.value for item in call.keywords if item.arg == name), None)
 
 
 def django_hook(call):

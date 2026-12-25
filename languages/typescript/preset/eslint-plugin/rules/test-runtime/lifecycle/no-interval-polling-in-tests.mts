@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint } from '@typescript-eslint/utils';
-import { readLayout } from '../../typed/policy-views.mts';
+import { readLayout } from '../../../../head-policy.mts';
 import { RUNNER_OPTION_SCHEMA, vocabularyOf } from '../../runner-apis/runner-option.mts';
 
 export const rule: TSESLint.RuleModule<'intervalPolling'> = {

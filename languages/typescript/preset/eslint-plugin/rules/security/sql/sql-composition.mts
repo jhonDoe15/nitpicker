@@ -7,7 +7,7 @@ import {
   VALUE_POSITION,
 } from '../../../../../../../shared/rules/security/sql-text.mts';
 import { stringValue } from '../../analysis/constant-resolution.mts';
-import { depthFirst } from '../../typed/node-views.mts';
+import { depthFirst } from '../../../../../../../shared/traversal.mts';
 import { memberName, unwrapped, type Context } from '../security-values.mts';
 import { classify, type Piece } from './sql-inert.mts';
 

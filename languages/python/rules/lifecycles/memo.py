@@ -2,6 +2,7 @@ import ast
 
 from checks.common import dotted_name, finding
 from lifecycles.scopes import FUNCTIONS, self_attribute
+from nodes.names import called_name
 
 RULE = "cached-rejection"
 CACHES = {"functools.cache", "functools.lru_cache", "functools.cached_property"}
@@ -21,18 +22,13 @@ def cached_async_functions(context):
                     yield node
 
 
-def factory_name(call):
-    func = call.func
-    return func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
-
-
 def stored_attempts(cls):
     stored = {}
     for node in ast.walk(cls):
         if (
             isinstance(node, ast.Assign)
             and isinstance(node.value, ast.Call)
-            and factory_name(node.value) in TASK_FACTORIES
+            and called_name(node.value) in TASK_FACTORIES
         ):
             for target in node.targets:
                 name = self_attribute(target)

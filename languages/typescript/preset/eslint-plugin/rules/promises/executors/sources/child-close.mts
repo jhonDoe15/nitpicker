@@ -1,7 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable, type SourceContext } from '../../../analysis/constant-resolution.mts';
 import { memberName } from '../../../analysis/test-code-analysis.mts';
-import { constantInitializer } from '../../../typed/node-views.mts';
+import { constantInitializer } from '../../../analysis/ancestry/ancestry.mts';
 
 const PROCESS_MODULES = new Set(['child_process', 'node:child_process']);
 const STARTERS = new Set(['execFile', 'fork', 'spawn']);

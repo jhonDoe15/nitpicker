@@ -1,6 +1,6 @@
 import { ts } from './syntax/typed.mts';
 import type TypeScript from 'typescript';
-import { toPosix } from '../unused-api/test-only/typed/layout-views.mts';
+import { toPosix } from '../layout.mts';
 import type { PackagesInfo } from '../unused-api/workspace/workspace-types.mts';
 import type { DesignLayout } from './typed/views.mts';
 import { codeFilesUnder } from '../unused-api/program.mts';

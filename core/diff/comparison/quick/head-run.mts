@@ -11,7 +11,7 @@ import {
 import { PACKAGE_ROOT } from '../../../tooling/tool-resolution.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { scopeToTouchedFiles } from './scope.mts';
-import { unlessSkipped } from '../snapshots/skips.mts';
+import { runUnlessSkipped } from '../../skipping/apply.mts';
 import { baselineOf } from '../snapshots/new-project/new-project.mts';
 import type { RunSettings, SkipPlan, SnapshotRoots } from '../snapshots/run-types.mts';
 import type { Checkpoints } from '../../execution/tasks.mts';
@@ -37,11 +37,6 @@ type HeadContext = {
   readonly headPolicyFile: unknown;
   readonly skipPlan: SkipPlan;
 };
-
-const gitOutput: (repositoryRoot: string, args: readonly string[]) => unknown = runGit;
-const toolRoot: string = PACKAGE_ROOT;
-
-export { toolRoot };
 
 export function quickScoped(
   settings: RunSettings,
@@ -78,7 +73,7 @@ export function runCached({
 
 function headTree(settings: RunSettings, comparison: HeadContext['comparison']): string {
   return textOf(
-    gitOutput(settings.repositoryRoot, ['rev-parse', `${comparison.headSha}^{tree}`]),
+    runGit(settings.repositoryRoot, ['rev-parse', `${comparison.headSha}^{tree}`]),
   ).trim();
 }
 
@@ -163,12 +158,12 @@ export function runHeadAnalyzers(
 ): Promise<ComparisonRun> {
   const { settings, roots, headPolicyFile } = context;
   return runQuickHead(context, (scoped, checkpoints) =>
-    unlessSkipped(scoped, context.skipPlan, (analyzers) =>
+    runUnlessSkipped(scoped, context.skipPlan, (analyzers) =>
       runAnalyzers({
         analyzers,
         projectRoot: roots.headSnapshotRoot,
         policyRoot: roots.headSnapshotRoot,
-        toolRoot,
+        toolRoot: PACKAGE_ROOT,
         liveProjectRoot: settings.headProjectRoot,
         headPolicyFile,
         snapshot: 'head',

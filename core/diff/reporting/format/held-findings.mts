@@ -12,8 +12,6 @@ type HeldOptions = {
   readonly diagnosticsPath: string;
 };
 
-const oneLine: (value: unknown) => string = singleLine;
-
 const MAX_HELD_LINES = 10;
 const FINDING = 'finding';
 
@@ -41,12 +39,12 @@ export function heldLine(finding: ReportEntry): string {
     const value = fieldOf(ratchet, 'value');
     const counts =
       value === heldAtBase ? `${base} at base and now` : `${base} at base, ${String(value)} now`;
-    return `${prefix} ${oneLine(finding.message)} (${counts}; any increase fails)`;
+    return `${prefix} ${singleLine(finding.message)} (${counts}; any increase fails)`;
   }
   const heldMessage = fieldOf(ratchet, 'heldMessage');
   const note =
     heldMessage === undefined
-      ? `${oneLine(finding.message)} (allowed because base was ${base}; any increase fails)`
+      ? `${singleLine(finding.message)} (allowed because base was ${base}; any increase fails)`
       : textOf(heldMessage).replaceAll('{base}', () => base);
   return `${prefix} ${note}`;
 }

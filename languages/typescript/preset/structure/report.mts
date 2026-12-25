@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { printLine, writeReport } from '../../../../shared/report-output/report-output.mts';
 import { analyzeProductionFiles } from './analyze.mts';
-import { readLayout } from './typed/rule-views.mts';
+import { readLayout } from '../head-policy.mts';
 import { rankingLines } from './report-lines/ranking-lines.mts';
 
 const output = process.stdout;

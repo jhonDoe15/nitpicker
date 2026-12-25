@@ -1,5 +1,6 @@
 import type TypeScript from 'typescript';
-import { parentOf, ts, withoutParentheses } from '../typed/typescript-views.mts';
+import { ts, withoutParentheses } from '../typed/typescript-views.mts';
+import { parentOf } from '../../../../adapters/typed/typescript-program.mts';
 import { isHelperName } from '../queries/soft-delete/columns.mts';
 import { assignsFlag, destructuresFlag, flagOf, mentionsFlag, type Flag } from './flags.mts';
 import {

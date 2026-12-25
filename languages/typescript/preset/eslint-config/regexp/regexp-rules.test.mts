@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { eslintMessageWithHint } from '../../../adapters/hints/test-support/hint-input.mts';
-import { regexpRuleHints } from '../../../adapters/hints/eslint-routes.mts';
 import { defaultResolvedLayout } from '../../layout.mts';
 import { isTypescriptStrictRule } from '../../strict-rules.mts';
 import { productionPolicyConfigFor } from '../policy/production-policy.mts';
-import { lintFixture } from '../../failure-messages/test-support/typed/lint-fixture.mts';
-import { regexpRuleIds, regexpRules } from '../typed/hints/regexp-views.mts';
+import { regexpRuleIds } from '../typed/hints/regexp-views.mts';
+import { regexpRuleHints, regexpRules } from './regexp-rules.mts';
+import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { regexpRuleCases } from './test-support/regexp-cases.mts';
 
 const config = productionPolicyConfigFor(defaultResolvedLayout);

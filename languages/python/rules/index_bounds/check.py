@@ -1,12 +1,12 @@
 import ast
 
 from checks.common import finding
+from nodes.enclosing import following
 
 GUARDED = True
 RULE = "index-bound-off-by-one"
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 LEAVING = (ast.Return, ast.Raise, ast.Continue, ast.Break)
-BODY_FIELDS = ("body", "orelse", "finalbody")
 
 
 def length_owner(node):
@@ -68,15 +68,6 @@ def strict_checked(function, index, owner):
             if node.target.id == index:
                 return True
     return False
-
-
-def following(statement, parents):
-    parent = parents.get(id(statement))
-    for field in BODY_FIELDS:
-        statements = getattr(parent, field, None)
-        if isinstance(statements, list) and statement in statements:
-            return statements[statements.index(statement) + 1 :]
-    return []
 
 
 def enclosing_function(node, parents):

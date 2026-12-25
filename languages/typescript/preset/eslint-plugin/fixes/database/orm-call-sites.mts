@@ -10,7 +10,7 @@ import {
 } from '../../rules/database/orm/orm-modules.mts';
 import { PRISMA } from '../../rules/queries/receivers/orm-callee.mts';
 import { unwrapped } from '../../rules/security/security-values.mts';
-import { ancestorsOf } from '../../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../rules/analysis/ancestry/ancestry.mts';
 
 type Family = typeof TYPEORM | typeof SEQUELIZE | typeof MIKRO_ORM | typeof DRIZZLE | typeof PRISMA;
 

@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { contains, nameOf, type VisitorKeys } from '../typed/node-views.mts';
+import { nameOf, type VisitorKeys } from '../typed/node-views.mts';
+import { contains } from '../analysis/ancestry/ancestry.mts';
 import { isFunction } from '../typed/syntax-views.mts';
 import { pageOffsets } from './pages/page-reads.mts';
 import { namesIn } from './repeats/loop-names.mts';

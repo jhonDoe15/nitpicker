@@ -2,6 +2,7 @@ import ast
 import copy
 
 from checks.common import finding
+from nodes.functions import body_without_docstring
 
 RULE = "copy-pasted-tests"
 MIN_COPIES = 3
@@ -31,21 +32,11 @@ def is_parameterized(node):
     )
 
 
-def without_docstring(body):
-    first = body[0] if body else None
-    is_text = (
-        isinstance(first, ast.Expr)
-        and isinstance(first.value, ast.Constant)
-        and isinstance(first.value.value, str)
-    )
-    return body[1:] if is_text else body
-
-
 def shape_of(node):
     marks = [ast.dump(Literals().visit(copy.deepcopy(item))) for item in node.decorator_list]
     parts = marks + [ast.dump(node.args)] + [
         ast.dump(Literals().visit(copy.deepcopy(statement)))
-        for statement in without_docstring(node.body)
+        for statement in body_without_docstring(node.body)
     ]
     return "\n".join(parts)
 

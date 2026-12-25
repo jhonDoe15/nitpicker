@@ -1,12 +1,11 @@
 import { parseAnalyzerReport, parseFinding } from '../finding-schema.mts';
-import { expandMetricEntries, isRecord } from './values.mts';
+import { isRecord } from './values.mts';
 import type { ParsedReport, TrackedFinding } from '../model/finding-types.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
-  withTroubleshooting as untypedWithTroubleshooting,
+  withTroubleshooting,
 } from '../../../../shared/messages/troubleshooting.mts';
-
-const withTroubleshooting: (message: string, anchor: string) => string = untypedWithTroubleshooting;
+import { expandMetricFindings } from '../../../../shared/report-output/metric-groups.mts';
 
 const INVALID_RULE = 'invalid-finding';
 
@@ -72,7 +71,7 @@ export function parseAnalyzerReportKeepingValid(
   }
   const report = parseAnalyzerReport({ ...value, findings: [] }, analyzerName);
   const problems: Problems = new Map();
-  const findings = expandMetricEntries(value['findings']).flatMap(
+  const findings = expandMetricFindings(value['findings']).flatMap(
     (finding: unknown, index: number) =>
       parsedOrProblem(finding, {
         context: `${analyzerName} findings[${String(index)}]`,

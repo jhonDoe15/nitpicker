@@ -2,6 +2,8 @@ import ast
 import re
 
 from checks.common import finding, shown
+from nodes.enclosing import enclosing_scope
+from nodes.values import sum_operands
 
 GUARDED = True
 RULE = "unescaped-html-value"
@@ -116,14 +118,8 @@ def percent_values(node, scope):
     ]
 
 
-def operands(node):
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        return operands(node.left) + operands(node.right)
-    return [node]
-
-
 def concat_values(node, scope):
-    parts = operands(node)
+    parts = sum_operands(node)
     texts = [part.value for part in parts if isinstance(part, ast.Constant) and isinstance(part.value, str)]
     if len(parts) < 2 or not any(has_markup(text) for text in texts):
         return []
@@ -175,15 +171,6 @@ def unsafe_values(node, scope):
         marked = isinstance(owner, ast.Constant) and isinstance(owner.value, str) and has_markup(owner.value)
         return format_values(node, scope) if marked else []
     return []
-
-
-def enclosing_scope(node, parents):
-    current = parents.get(id(node))
-    while current is not None and not isinstance(
-        current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Module)
-    ):
-        current = parents.get(id(current))
-    return current
 
 
 def assigned_safe(name, scope, depth):

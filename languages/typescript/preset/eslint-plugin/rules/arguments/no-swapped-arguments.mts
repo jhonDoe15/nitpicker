@@ -5,7 +5,8 @@ import { ts } from '../typed/typescript-views.mts';
 import { findSwaps, type Parameter, type Swap } from './swapped-names.mts';
 import { isFunctionNode } from '../analysis/constant-resolution.mts';
 import { descendants } from '../recursion/graph/file-calls.mts';
-import { ancestorsOf, type SourceCode } from '../typed/node-views.mts';
+import type { SourceCode } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import { isProjectFile } from '../analysis/mutation/caller-objects.mts';
 
 type Docs = { readonly requiresTypeChecking: boolean };

@@ -1,8 +1,8 @@
 import ast
 
 from checks.common import dotted_name, last_name, own_nodes
-from orm.models import class_assignments, constant, keyword
-from review.common import is_none
+from nodes.values import constant_value, is_none, keyword_value
+from orm.models import class_assignments
 
 METHOD_FIELD = "SerializerMethodField"
 EXTENSION = "extend_schema_field"
@@ -19,7 +19,7 @@ def method_fields(cls, context):
 
 
 def method_named(cls, name, call):
-    given = constant(keyword(call, "method_name"))
+    given = constant_value(keyword_value(call, "method_name"))
     wanted = given if isinstance(given, str) else f"get_{name}"
     for statement in cls.body:
         if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):

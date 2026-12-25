@@ -4,7 +4,8 @@ import {
   memberName,
   someNode,
 } from '../../collections/costly-forms/repeated-runs.mts';
-import { contains, variableNamed, type SourceCode } from '../../typed/node-views.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
+import { contains, variableNamed } from '../../analysis/ancestry/ancestry.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
 import { invariantIn, writtenInside } from '../support/loop-invariance.mts';
 

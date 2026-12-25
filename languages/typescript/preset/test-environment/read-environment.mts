@@ -8,7 +8,8 @@ import {
   parseJson,
   textOf,
 } from '../../../../shared/values/readers.mts';
-import { chainOf, loadInChild, loaderScript, parentDirectory } from './typed/child-views.mts';
+import { chainOf, parentDirectory } from '../../../../shared/traversal.mts';
+import { loadInChild, loaderScript } from '../project-configs/config-module.mts';
 import type { EnvironmentRead, ReadRequest } from './typed/environment-types.mts';
 import { aliasesFromConfig } from './aliases.mts';
 import { environmentsFromConfig, testFilesFromConfig } from './files/environments.mts';

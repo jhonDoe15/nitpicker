@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lazyTypeScriptApi } from '../../typed/lazy-typescript-api.mts';
+import { lazyTypeScriptApi } from '../../../typescript-api/lazy-typescript-api.mts';
 import { inMemory } from '../test-support/memory-project.mts';
 import { lintRule } from './lint-rule.mts';
 import { moduleReferences, referencesTo } from './module-references.mts';

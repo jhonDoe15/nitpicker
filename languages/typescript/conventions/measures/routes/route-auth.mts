@@ -1,5 +1,6 @@
 import { fieldOf, textsOf } from '../../../../../shared/values/readers.mts';
-import { checkoutModuleUrl, lazyMeasure } from '../parsing/lazy-measure.mts';
+import { lazyMeasure } from '../parsing/lazy-measure.mts';
+import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import type { authEvidence as AuthEvidence } from './route-evidence.mts';
 
 type Counts = Readonly<Record<string, number>>;

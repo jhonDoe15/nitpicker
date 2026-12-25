@@ -1,8 +1,6 @@
 import path from 'node:path';
 import { readFileText, parseJsonText } from '../support/project/read-file.mts';
-import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../../shared/filesystem.mts';
-
-const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
+import { ancestorDirectories } from '../../../../../../shared/filesystem.mts';
 
 const SCRIPT_SIGNAL = /migration|drizzle-kit\s+(?:generate|migrate)|schema:log/u;
 const CONFIG_SIGNAL = /\bmigrations\w*\s*:|\bmigrations\w*\s*[,}]|synchronize\s*:\s*false/u;

@@ -1,9 +1,6 @@
 import { appendAll, lastOf } from '../../../../../../shared/lists/lists.mts';
 import type TypeScript from 'typescript';
-import { parentOf } from '../../../../adapters/typed/typescript-program.mts';
-import { lazyTypeScriptApi as untypedLazyTypeScriptApi } from '../../../../typescript-api/lazy-typescript-api.mts';
-
-const lazyTypeScriptApi: () => typeof TypeScript = untypedLazyTypeScriptApi;
+import { lazyTypeScriptApi } from '../../../../typescript-api/lazy-typescript-api.mts';
 
 export const ts = lazyTypeScriptApi();
 
@@ -13,8 +10,6 @@ export function variableNames(statement: TypeScript.VariableStatement): string[]
     .filter(ts.isIdentifier)
     .map(({ text }) => text);
 }
-
-export { parentOf };
 
 export function aliasedSymbolAt(
   checker: TypeScript.TypeChecker,

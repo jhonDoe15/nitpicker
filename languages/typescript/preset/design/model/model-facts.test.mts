@@ -5,7 +5,7 @@ import type { PackagesInfo } from '../../unused-api/workspace/workspace-types.mt
 import { fieldOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
 import { loadPackages } from '../../unused-api/workspace/packages.mts';
 import { createProject, removeProject } from '../test-support/project.mts';
-import { readLayout } from '../typed/views.mts';
+import { readLayout } from '../../head-policy.mts';
 import { withModelDepth } from './model-facts.mts';
 
 const folders: string[] = [];

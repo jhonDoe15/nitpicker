@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { readLayout } from '../../../typed/head-policy.mts';
+import { readLayout } from '../../../../preset/head-policy.mts';
 import type { CoverageReport } from '../../typed/reporting.mts';
 
 export function sourceFilesCoverage(report: CoverageReport, projectRoot: string): CoverageReport {

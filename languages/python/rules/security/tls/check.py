@@ -1,13 +1,8 @@
 import ast
 
-from checks.common import dotted_name, finding
+from checks.common import dotted_name, finding, string_value
 from security.resolve.booleans import can_be_false
-from security.resolve.calls import (
-    dict_entries,
-    keyword_entries,
-    partial_target,
-    text_of,
-)
+from security.resolve.calls import dict_entries, keyword_entries, partial_target
 from security.resolve.scopes import where_of
 from security.support import exempt
 from security.tls.flags import reaches_program
@@ -80,7 +75,7 @@ def pair_problem(call, where):
     index = PAIR_SETTERS.get(last)
     if index is None or len(call.args) != index + 2:
         return None
-    key = text_of(call.args[index])
+    key = string_value(call.args[index])
     if key and disables(key, call.args[index + 1], where):
         return None if is_server_context(call.args[0], where) and index else key
     return None
@@ -105,7 +100,7 @@ def is_server_dict(node, where):
 def dict_problem(node, where):
     server = None
     for key, value in zip(node.keys, node.values):
-        name = text_of(key)
+        name = string_value(key)
         if name is None:
             continue
         if environment_value(key, value):
@@ -121,7 +116,7 @@ def subscript_problem(target, value, where):
     owner = dotted_name(target.value, where.context.aliases)
     if owner == "os.environ" and environment_value(target.slice, value):
         return "os.environ"
-    key = text_of(target.slice)
+    key = string_value(target.slice)
     if key and disables(key, value, where):
         if key in CERT_KEYS and is_server_dict(target.value, where):
             return None
@@ -169,7 +164,7 @@ def static_texts(node, context):
 
 
 def text_problem(node, context):
-    text = text_of(node)
+    text = string_value(node)
     parent = context.parents.get(id(node))
     if text is None or isinstance(parent, ast.Expr):
         return None

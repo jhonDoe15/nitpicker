@@ -9,7 +9,7 @@ import { withEngineNotices } from '../../../../shared/engine/notices/notice-scop
 import { fixesOnEngine } from '../../preset/eslint-plugin/engine/engine-requests.mts';
 import { type FixOffer, fixPlanner } from './fix-plan.mts';
 import { selectedRulesOf } from './fix-selection.mts';
-import { isRuleSelected } from '../suggestions/typed/suggestion-views.mts';
+import { isRuleSelected } from '../suggestions/suggestion-rules.mts';
 
 export type FixReplay = (
   files: readonly string[],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lazyTypeScriptApi } from '../typed/lazy-typescript-api.mts';
+import { lazyTypeScriptApi } from '../../typescript-api/lazy-typescript-api.mts';
 import { unusedDeclarationDeclined } from './fix-guards.mts';
 
 const ts = lazyTypeScriptApi();

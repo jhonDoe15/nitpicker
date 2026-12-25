@@ -1,4 +1,5 @@
 import ast
+from nodes.names import decorator_name
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 CLOSE_NAMES = {
@@ -42,13 +43,6 @@ FIXTURE_NAMES = {"fixture", "yield_fixture"}
 
 def is_close_function(function):
     return function.name in CLOSE_NAMES or function.name in TEST_TEARDOWNS
-
-
-def decorator_name(decorator):
-    node = decorator.func if isinstance(decorator, ast.Call) else decorator
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return node.id if isinstance(node, ast.Name) else None
 
 
 def is_fixture(function):

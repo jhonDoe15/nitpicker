@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { chainOf, type SourceCode } from '../../rules/typed/node-views.mts';
+import type { SourceCode } from '../../rules/typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { inserting, type FixPlan } from '../support/ranges.mts';
 import { isDeclared } from '../support/scope.mts';
 

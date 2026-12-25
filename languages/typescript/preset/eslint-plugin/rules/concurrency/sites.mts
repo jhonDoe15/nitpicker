@@ -6,7 +6,9 @@ import {
   resolveFunction,
 } from '../analysis/constant-resolution.mts';
 import { memberName, staticKey, type Context } from '../security/security-values.mts';
-import { ancestorsOf, chainOf, isUndeclared } from '../typed/node-views.mts';
+import { isUndeclared } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { descendants, skipped } from './io-origin.mts';
 import { flushCheck } from './limits/flushed-lists.mts';
 import type { Invocation } from './origins/origin-types.mts';

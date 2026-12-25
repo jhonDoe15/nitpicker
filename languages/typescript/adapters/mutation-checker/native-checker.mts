@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs';
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { trackTemporaryPath, untrackTemporaryPath } from '../typed/tooling.mts';
-import { typecheckEngine } from '../typed/head-policy.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../core/tooling/temporary-files.mts';
+import { typecheckEngine } from '../../preset/head-policy.mts';
 import { typescriptApi } from '../typed/typescript-program.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import {

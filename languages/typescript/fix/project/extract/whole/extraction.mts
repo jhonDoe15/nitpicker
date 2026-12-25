@@ -30,13 +30,13 @@ import {
   type UnitNode,
   type WholeInput,
 } from '../typed/extract-types.mts';
+import { withWidened } from '../typed/typed-views.mts';
 import {
   dedentedToLeast,
-  helperNameFor,
   indentOf,
   withLineEndingOf,
-  withWidened,
-} from '../typed/typed-views.mts';
+} from '../../../../../../shared/fix/recipes/extract/text.mts';
+import { helperNameFor } from '../../../../../../shared/fix/recipes/extract/names.mts';
 import { isAsync, lostComments, unitProblem } from './unit-check.mts';
 import { writesOf } from '../writes.mts';
 

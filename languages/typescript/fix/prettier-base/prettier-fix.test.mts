@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { parseResults, prettierCheck, prettierFixStep } from '../prettier-fix.mts';
-import { directWriter } from '../test-support/fix-test-support.mts';
+import { directWriter } from '../../../../core/fix/engine/writer.mts';
 
 const { temporaryRoot } = useGitFixtures();
 

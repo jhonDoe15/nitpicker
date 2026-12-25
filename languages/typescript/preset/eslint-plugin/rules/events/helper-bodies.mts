@@ -1,6 +1,6 @@
 import type { ParserServicesWithTypeInformation, TSESTree } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
-import { chainOf } from '../typed/node-views.mts';
+import { chainOf } from '../../../../../../shared/traversal.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { appendAll, lastOf } from '../../../../../../shared/lists/lists.mts';
 import { moduleOfFile } from './emitter-creations.mts';

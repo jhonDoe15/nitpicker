@@ -1,16 +1,11 @@
 import path from 'node:path';
 import type { Finding } from '../../../adapters/static-checks/shared.mts';
-import {
-  MESSAGES,
-  RULE_IDS,
-  codeExtensionNames,
-  exceptionMatcher,
-  exceptionText,
-  isJavascriptPolicy,
-  messageFields,
-  projectFilesUnder,
-  projectTsconfigs,
-} from '../typed/rule-views.mts';
+import { MESSAGES, RULE_IDS, messageFields } from '../../../../../shared/policy.mts';
+import { codeExtensionNames } from '../../layout.mts';
+import { exceptionMatcher, exceptionText } from '../../../../../shared/rules/exceptions.mts';
+import { isJavascriptPolicy } from '../../../../javascript/preset/javascript-preset.mts';
+import { projectFilesUnder } from '../../../../../shared/project-files/project-files.mts';
+import { projectTsconfigs } from '../../modules/tsconfig-files.mts';
 import type { StructureLayout, StructurePolicy } from '../typed/structure-types.mts';
 
 const RULE = RULE_IDS.javascriptInTypescriptProject;

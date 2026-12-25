@@ -1,9 +1,10 @@
 import ast
-from collections import namedtuple
 
-from checks.common import dotted_name
+from checks.common import dotted_name, last_name
+from collections import namedtuple
 from design.resolve.lookup import entity_of
 from design.resolve.symbols import Klass, LiteralAlias
+from nodes.values import is_none
 
 Place = namedtuple("Place", "index module owner", defaults=(None,))
 
@@ -26,12 +27,6 @@ BUILTIN_GENERICS = {
 }
 
 
-def base_name(node):
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return node.id if isinstance(node, ast.Name) else None
-
-
 def parse_string(node):
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         try:
@@ -51,17 +46,13 @@ def union_members(node):
     return members
 
 
-def is_none(node):
-    return isinstance(node, ast.Constant) and node.value is None
-
-
 def subscript_arguments(node):
     inner = node.slice
     return list(inner.elts) if isinstance(inner, ast.Tuple) else [inner]
 
 
 def present_members(node):
-    if isinstance(node, ast.Subscript) and base_name(node.value) == "Union":
+    if isinstance(node, ast.Subscript) and last_name(node.value) == "Union":
         members = subscript_arguments(node)
     else:
         members = union_members(node)
@@ -69,7 +60,7 @@ def present_members(node):
 
 
 def unwrap_once(node):
-    name = base_name(node.value) if isinstance(node, ast.Subscript) else None
+    name = last_name(node.value) if isinstance(node, ast.Subscript) else None
     if name in WRAPPERS or name == "Optional":
         return subscript_arguments(node)[0]
     if name == "Union" or isinstance(node, ast.BinOp):
@@ -92,7 +83,7 @@ def project_type(place, node):
     node = unwrap(node)
     if isinstance(node, ast.Name) and node.id == "Self" and place.owner is not None:
         return place.owner
-    if isinstance(node, ast.Subscript) and base_name(node.value) in {"type", "Type"}:
+    if isinstance(node, ast.Subscript) and last_name(node.value) in {"type", "Type"}:
         return None
     entity = entity_of(place.index, place.module, node)
     return entity if isinstance(entity, (Klass, LiteralAlias)) else None
@@ -135,7 +126,7 @@ def named_text(index, module, node):
 
 
 def subscript_text(index, module, node):
-    name = base_name(node.value)
+    name = last_name(node.value)
     arguments = subscript_arguments(node)
     if name == "Optional":
         return f"{type_text(index, module, arguments[0])}|None"

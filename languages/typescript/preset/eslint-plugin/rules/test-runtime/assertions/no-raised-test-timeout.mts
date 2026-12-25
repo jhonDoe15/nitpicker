@@ -7,7 +7,7 @@ import {
   isTestFactoryMember,
   isTestFunctionName,
 } from '../../analysis/test-code-analysis.mts';
-import { isIntegrationTestFor as untypedIsIntegrationTestFor } from '../../../../layout/end-to-end-tests.mts';
+import { isIntegrationTestFor } from '../../../../layout/end-to-end-tests.mts';
 import { isNamedMember } from '../../typed/syntax-views.mts';
 import { suggestible } from '../../../fixes/support/descriptors.mts';
 import { raisedTimeoutFix } from '../../../fixes/tests/raised-timeout-fix.mts';
@@ -27,11 +27,6 @@ type MessageId = 'raisedTimeout' | 'unknownTimeout' | 'dropTimeout';
 type Context = Readonly<TSESLint.RuleContext<MessageId, []>>;
 type TimeoutNode = { readonly node: TSESTree.Node; readonly hook: boolean };
 type TimeoutProperty = TSESTree.Property & { readonly key: TSESTree.Identifier };
-
-export const isIntegrationTestFor: (
-  file: string,
-  policy: Readonly<Record<string, unknown>>,
-) => boolean = untypedIsIntegrationTestFor;
 
 export { TEST_TIMEOUT_CEILING_MS } from '../../../../../../../shared/test-timeouts/resolve.mts';
 

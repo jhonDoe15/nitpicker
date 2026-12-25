@@ -1,5 +1,6 @@
 import { TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { scopeChain, type SourceCode } from '../../rules/typed/node-views.mts';
+import type { SourceCode } from '../../rules/typed/node-views.mts';
+import { scopeChain } from '../../rules/analysis/ancestry/ancestry.mts';
 
 const { DefinitionType } = TSESLint.Scope;
 

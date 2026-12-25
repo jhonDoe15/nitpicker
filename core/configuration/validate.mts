@@ -6,11 +6,12 @@ import {
   validateDuplicates,
   validateProjectRelativePath,
   validateFactRuleSettings,
+  isNonEmptyString,
 } from '../../shared/config.mts';
 import { LANGUAGE_PRESETS, validateLanguageSettings } from '../languages/descriptors.mts';
 import { validateAnalyzerTimeouts } from '../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { validateTools } from './tool-settings.mts';
-import { fieldOf, textOf, textsOf } from '../../shared/values/readers.mts';
+import { fieldOf, textOf, textsOf, isPlainObject } from '../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import { rejectHeadBase } from './project-checks/project-config.mts';
 import { conventionDefinitions } from '../conventions/definitions.mts';
@@ -19,18 +20,11 @@ import { validateScope, validateTestConsole } from './scopes/scope-settings.mts'
 import { validateHistory } from './scopes/history-settings.mts';
 import { validateProtocols } from './scopes/protocols/protocol-settings.mts';
 import { TYPESCRIPT_PRESETS, validateLayout } from './scopes/layout-settings.mts';
-import { isPlainObject } from './views/config-views.mts';
-import {
-  canonicalRule,
-  didYouMean,
-  i18nRuleIds,
-  isNonEmptyString,
-  RULES,
-  stylingApproaches,
-  suggestionOrAllowed,
-  validateEntries,
-  validateExceptions,
-} from './views/validation-views.mts';
+import { i18nRuleIds, stylingApproaches, validateEntries } from './views/validation-views.mts';
+import { canonicalRule } from '../../shared/exceptions/rule-names.mts';
+import { didYouMean, suggestionOrAllowed } from '../../shared/messages/closest-match.mts';
+import { RULES } from '../../shared/policy.mts';
+import { validateExceptions } from '../../shared/exceptions/validation.mts';
 import { validateExtends, validateProjects } from './layers/settings.mts';
 import { validateRules } from './scopes/rules/rule-settings.mts';
 import { validateCustomRules } from '../../shared/custom-rules/settings.mts';

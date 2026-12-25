@@ -1,9 +1,9 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '../../analysis/constant-resolution.mts';
-import { wordsOf as untypedWordsOf } from '../../../../../../../shared/naming/secret-words.mts';
+import { wordsOf } from '../../../../../../../shared/naming/secret-words.mts';
 import type { Context } from '../../security/security-values.mts';
 import { calleeOrigin } from '../io-effects.mts';
-import type { CallView } from '../io/call-views.mts';
+import type { CallView } from '../io/views/call-shapes.mts';
 import { isDatabasePackage } from '../io/packages/packages.mts';
 import type { CalleeOrigin } from '../io/typed-calls.mts';
 
@@ -12,8 +12,6 @@ export type OwnedSite = {
   readonly view: CallView;
   readonly role?: string | undefined;
 };
-
-const wordsOf: (name: string) => string[] = untypedWordsOf;
 const { DefinitionType } = TSESLint.Scope;
 
 const LOCK_OWNERS = new Set(['lock', 'locks', 'mutex', 'redlock']);

@@ -1,7 +1,6 @@
 import ast
 
-from checks.common import last_name, parameter_names, words_of
-from kinds.index import functions_of
+from checks.common import parameter_names, words_of
 from kinds.names import chain_names
 from soft_delete.learned.reads import is_assigned, is_counted, project_reads
 from soft_delete.majority import MINIMUM, THRESHOLD, Majority

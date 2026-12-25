@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import type { Variable } from '../caches/scope-names.mts';
-import { nameOf, scopeChain } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { scopeChain } from '../analysis/ancestry/ancestry.mts';
 import { unwrapOf } from '../typed/syntax-views.mts';
 
 const { DefinitionType } = TSESLint.Scope;

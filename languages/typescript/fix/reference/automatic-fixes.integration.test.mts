@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readReferenceEntries as untypedReadReferenceEntries } from '../../../../shared/reference/store.mts';
+import { readReferenceEntries } from '../../../../shared/reference/store.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
 import { useGitFixtures } from '../test-support/fix-test-support.mts';
 import { AUTOMATIC_SAMPLES } from './test-support/automatic-samples.mts';
@@ -9,8 +9,6 @@ import { DEFAULT_PRESET, loadLanguages } from '../../../../core/languages/langua
 await loadLanguages([DEFAULT_PRESET]);
 
 const { createGitRepository } = useGitFixtures();
-
-const readReferenceEntries: () => readonly unknown[] = untypedReadReferenceEntries;
 
 const LABELS = new Set(['maintainability', 'simplification']);
 

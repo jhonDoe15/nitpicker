@@ -5,7 +5,8 @@ import { childrenOf } from '../loops/shapes/loop-shapes.mts';
 import type { Context } from '../security/security-values.mts';
 import { estreeRunsWithCaller } from '../support/flow/sync-callbacks.mts';
 import { callChain, rootNode } from '../support/orm/chains.mts';
-import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+import { nameOf } from '../typed/node-views.mts';
+import { ancestorsOf } from '../analysis/ancestry/ancestry.mts';
 import type { FunctionNode } from '../typed/syntax-views.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 

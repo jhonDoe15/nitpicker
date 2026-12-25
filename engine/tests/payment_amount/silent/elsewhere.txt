@@ -1,0 +1,97 @@
+=== a seller adds a product with its price
+--- app/actions.ts
+'use server';
+import { stripe } from '../lib/stripe';
+export async function addProduct(form: FormData) {
+  const product = await stripe.products.create({ name: String(form.get('productName')) });
+  const price = Number(form.get('price'));
+  await stripe.prices.create({ product: product.id, currency: 'usd', unit_amount: Math.round(price * 100) });
+}
+=== money that goes back to the buyer or on to a seller
+--- server/refunds.ts
+import { stripe } from './stripe';
+export async function settle(req, res) {
+  const { orderId, price, account } = req.body;
+  await stripe.refunds.create({ payment_intent: orderId, amount: price });
+  await stripe.transfers.create({ amount: price, currency: 'usd', destination: account });
+  await stripe.coupons.create({ amount_off: price, currency: 'usd' });
+  res.sendStatus(204);
+}
+=== an order of the shop itself is no payment
+--- server/orders.ts
+import { db } from './db';
+import { shop } from './shop';
+export async function order(req, res) {
+  const { productId, amount, price } = req.body;
+  await db.orders.create({ data: { productId, amount, price } });
+  await shop.orders.create({ amount: price, currency: 'usd' });
+  res.sendStatus(201);
+}
+=== a page asks its own server for a payment
+--- components/pay-button.tsx
+'use client';
+export function PayButton({ productId, price }: { productId: string; price: number }) {
+  const pay = () =>
+    fetch('/api/pay', { method: 'POST', body: JSON.stringify({ productId, amount: price * 100, currency: 'usd' }) });
+  return <button onClick={pay}>Pay</button>;
+}
+=== a payment that the browser makes itself has no request
+--- components/paypal.tsx
+'use client';
+import { PayPalButtons } from '@paypal/react-paypal-js';
+export function PayPal({ total }: { total: string }) {
+  return (
+    <PayPalButtons
+      createOrder={(data, actions) =>
+        actions.order.create({
+          intent: 'CAPTURE',
+          purchase_units: [{ amount: { currency_code: 'USD', value: total } }],
+        })
+      }
+    />
+  );
+}
+=== a test of a route
+--- app/api/pay/route.test.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, price } = await request.json();
+  await stripe.paymentIntents.create({ amount: price, currency: 'usd', metadata: { productId } });
+}
+=== the request sets everything but the price
+--- app/api/pay/route.ts
+import { stripe } from '../../../lib/stripe';
+export async function POST(request: Request) {
+  const { productId, total, email, currency } = await request.json();
+  await stripe.paymentIntents.create({
+    amount: 4900,
+    currency,
+    receipt_email: email,
+    metadata: { productId, amount: total },
+  });
+  return new Response(null, { status: 204 });
+}
+=== a PayPal refund over HTTP
+--- server/refund.ts
+import { accessToken, base } from './paypal-session';
+export async function refund(req, res) {
+  const { orderId, captureId, total } = req.body;
+  await fetch(`${base}/v2/payments/captures/${captureId}/refund`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await accessToken()}` },
+    body: JSON.stringify({ amount: { currency_code: 'USD', value: total }, invoice_id: orderId }),
+  });
+  res.sendStatus(204);
+}
+=== refunds of Razorpay and Mercado Pago
+--- server/refund.ts
+import { MercadoPagoConfig, PaymentRefund } from 'mercadopago';
+import Razorpay from 'razorpay';
+const razorpay = new Razorpay({ key_id: process.env.KEY_ID!, key_secret: process.env.KEY_SECRET! });
+const refunds = new PaymentRefund(new MercadoPagoConfig({ accessToken: process.env.MP_ACCESS_TOKEN! }));
+export async function refund(req, res) {
+  const { paymentId, price } = req.body;
+  await razorpay.payments.refund(paymentId, { amount: price });
+  await refunds.create({ payment_id: paymentId, body: { amount: price } });
+  res.sendStatus(204);
+}
