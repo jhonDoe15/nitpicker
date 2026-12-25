@@ -977,6 +977,10 @@ requests so far.
   the long way (`predicates.rs`), and so does a rule whose reads are recorded (`vouched.rs`), so the record stays
   complete. A query that would fail on a node after its first hit no longer fails, and of two predicates that both
   fail another one may be named.
+- A question about all files of a run is answered before the first file is checked, in `FileRule::prepare`, with all
+  threads. Asked inside the check of one file, it reads every file on one thread while the others wait. What SpotBugs
+  asks about stores into fields is one such pass (`src/java/spotbugs/stored_anywhere.rs`); a question about one other
+  file goes through `nulls::Elsewhere::within`, which keeps the files a thread parsed last.
 
 ## Context facts for XPath rules
 

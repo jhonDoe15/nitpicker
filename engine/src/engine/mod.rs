@@ -36,6 +36,8 @@ pub trait FileRule: Sync + Send {
     fn selected(&self, only: Option<&[String]>) -> bool {
         only.map_or(!self.id().starts_with('_'), |ids| ids.iter().any(|id| id == self.id()))
     }
+    /// Called once before any file is checked, outside the work of a file, so it may share its work among the threads.
+    fn prepare(&self, _project: &Project) {}
     /// Called once after every file was checked, for findings that hang on what other files hold.
     fn finish(&self, _project: &Project, _out: &mut Vec<Finding>) {}
 }
