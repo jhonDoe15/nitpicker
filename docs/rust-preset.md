@@ -3,8 +3,7 @@
 The Rust preset checks a Cargo package or workspace and fails a change only for the problems it adds.
 It runs the build, the format check, clippy, the tests with coverage and mutation testing, the
 dependency checks and [nitpicker's own rules](#rules-of-its-own) on the commit your branch started from
-and on your change, and compares the two reports. What is still to come is under
-[Remaining slices](#remaining-slices).
+and on your change, and compares the two reports.
 
 Rust already settles a lot: rustfmt fixes the layout, the compiler rejects most unsafe sharing and
 unhandled cases, and clippy ships with the toolchain. What is left open is which of several
@@ -530,14 +529,9 @@ The preset reads `thresholds` (`fileLines`, `testFileLines`, `lineLength`, `fold
 `featureRoots`, for the [feature boundary rules](#feature-boundaries). Its other keys, `react` and
 `i18n` are errors with `"preset": "rust"`.
 
-## Remaining slices
-
-Each is a ticket of the Rust plan (#3384):
-
-- The shared guard and design rules for Rust: #3383.
-
 ## Known limits
 
+- The shared guard and design rules do not run for Rust yet (#3383).
 - A workspace member outside the workspace folder (`members = ["../shared"]`) is not a project, and a
   folder that is both a member and a package with TypeScript or JavaScript sources runs as the
   latter. List such a folder in `projects` with `"preset": "rust"`.

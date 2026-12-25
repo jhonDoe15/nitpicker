@@ -884,8 +884,11 @@
     },
     {
       "rule": "nitpicker/no-module-level-mutable-state",
-      "paths": ["shared/project-files/listing-cache.mts"],
-      "reason": "Deliberate per-process singleton: the repository listing is cached once per process and every file question in that process reads it, checked against the folder, ignore-file and index times on each use."
+      "paths": [
+        "shared/project-files/listing-cache.mts",
+        "shared/project-files/scope/frozen-checks.mts"
+      ],
+      "reason": "Deliberate per-process singleton: the repository listing is cached once per process and every file question in that process reads it, checked against the folder, ignore-file and index times on each use, or once per folder while a phase freezes it."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",

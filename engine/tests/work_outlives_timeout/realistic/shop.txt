@@ -1,0 +1,90 @@
+=== a_shop_mixes_work_that_may_and_may_not_go_on
+--- src/server/checkout.service.ts
+import { Injectable, Logger } from '@nestjs/common';
+import Stripe from 'stripe';
+import { Resend } from 'resend';
+import { PrismaClient } from '@prisma/client';
+import { withTimeout } from '../timeout';
+import { loadCart, reserveStock } from './stock';
+
+const PAYMENT_LIMIT = 8_000;
+
+@Injectable()
+export class CheckoutService {
+  private readonly logger = new Logger(CheckoutService.name);
+  private readonly stripe = new Stripe(process.env.STRIPE_KEY!);
+  private readonly resend = new Resend(process.env.RESEND_KEY);
+  private readonly prisma = new PrismaClient();
+
+  async checkout(cartId: string) {
+    const cart = await withTimeout(loadCart(cartId), 2_000);
+    await withTimeout(reserveStock(cart), 3_000);
+    const payment = await this.pay(cart);
+    const order = await this.prisma.order.create({ data: { cart: cart.id, payment: payment.id } });
+    await this.tellWarehouse(order);
+    return order;
+  }
+
+  private async pay(cart: any) {
+    let last: unknown;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        return await withTimeout(
+          this.stripe.paymentIntents.create(
+            { amount: cart.total, currency: 'eur', confirm: true },
+            { idempotencyKey: `cart-${cart.id}` },
+          ),
+          PAYMENT_LIMIT,
+        );
+      } catch (error) {
+        last = error;
+        this.logger.warn(`payment attempt ${attempt} failed`);
+      }
+    }
+    throw last;
+  }
+
+  async sendReceipt(order: any) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        await withTimeout(
+          this.resend.emails.send({ from: 'shop@example.com', to: order.email, subject: 'Receipt' }), //~ done-twice this.resend.emails.send
+          PAYMENT_LIMIT,
+        );
+        return true;
+      } catch {
+        this.logger.warn(`receipt attempt ${attempt} failed`);
+      }
+    }
+    return false;
+  }
+
+  private async tellWarehouse(order: any) {
+    const work = this.announce(order);
+    await withTimeout(work, 1_000).catch((error) => this.logger.warn(`warehouse is slow: ${error}`));
+  }
+
+  private async announce(order: any) {
+    const lines = await this.prisma.line.findMany({ where: { order: order.id } });
+    await this.prisma.shipment.create({ data: { order: order.id, lines: lines.length } });
+  }
+
+  async healthy() {
+    const slow = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 500));
+    return Promise.race([this.prisma.$queryRaw`select 1`.then(() => true), slow]);
+  }
+}
+--- src/server/stock.ts
+import { prisma } from '../prisma';
+export async function loadCart(id: string) {
+  const cart = await prisma.cart.findUniqueOrThrow({ where: { id } });
+  const items = await prisma.item.findMany({ where: { cart: id } });
+  return { ...cart, items };
+}
+export async function reserveStock(cart: any) {
+  for (const item of cart.items) {
+    const left = await prisma.stock.findUniqueOrThrow({ where: { id: item.sku } });
+    if (left.count < item.count) throw new Error(`${item.sku} is sold out`);
+    await prisma.stock.update({ where: { id: item.sku }, data: { count: { decrement: item.count } } });
+  }
+}
