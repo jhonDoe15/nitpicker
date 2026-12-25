@@ -158,6 +158,11 @@ pub fn status(flags: u32, annotations: &[String]) -> Option<bool> {
     deprecated.then_some(removal)
 }
 
+/// A class and the names around it.
+pub fn outward(class: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(class), |name| name.rsplit_once('.').map(|(outer, _)| outer))
+}
+
 /// The line of the `.` right before a node, or of the node when it has none.
 pub fn dot_line(node: Node) -> usize {
     let mut current = node.prev_sibling();

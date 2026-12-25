@@ -2,7 +2,8 @@
 //! inner class (`Box.Inner`); a method as `<T>name(Type,Type...)`; a constructor by its class's simple name, or as
 //! `Box.Inner(..)` for an inner class.
 use crate::java::types::index::TypeIndex;
-use crate::java::types::model::{ClassInfo, Method, Type, flag};
+use crate::java::types::model::{ClassInfo, Method, Type, flag, target};
+use crate::java::types::project::jdk_major;
 
 pub fn class_shown(index: &TypeIndex, class: &str) -> String {
     let simple = |name: &str| name.rsplit('.').next().unwrap_or(name).to_string();
@@ -71,6 +72,16 @@ pub fn method_shown(index: &TypeIndex, declaring: &str, method: &Method, extra: 
         _ => method.name.clone(),
     };
     Some(format!("{prefix}{name}({})", simple_names(index, &method.shown)))
+}
+
+/// Whether javac prints a parameter type of a method with annotations: those of a method of the sources, and from JDK
+/// 22 on those in a class file.
+pub fn annotated_parameters(index: &TypeIndex, declaring: &str, method: &Method) -> bool {
+    if !index.from_source(declaring) {
+        return method.detail.parameter_marks && jdk_major() >= 22;
+    }
+    let of_type = |name: &String| index.get(name).and_then(|info| info.targets).is_some_and(|bits| bits & target::bit("TYPE_USE") != 0);
+    method.detail.parameter_marks || method.detail.parameter_annotations.iter().flatten().any(of_type)
 }
 
 /// The qualified names of a printed type list turned into the names javac prints.

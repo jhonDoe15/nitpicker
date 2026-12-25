@@ -107,6 +107,7 @@ export type WideRun = {
   readonly manifest: Manifest;
   readonly kotlin: boolean;
   readonly policy: JavaPolicy;
+  readonly classUses?: (() => unknown) | undefined;
 };
 
 export const inModuleOf: (modulePath: string | undefined, relativePath: string) => string =
@@ -138,6 +139,15 @@ export function classUseFindings(
     ...readUnusedClassFindings(build, options),
     ...readDuplicateClassFindings(projectRoot, read),
   ];
+}
+export function classUsesOf(
+  projectRoot: string,
+  { projects, policy, classUses }: Pick<WideRun, 'projects' | 'policy' | 'classUses'>,
+): JavaFinding[] {
+  const unseenModules = policy['unseenModules'] === true;
+  return classUses === undefined
+    ? classUseFindings(projectRoot, { projects, unseenModules })
+    : findingsOf(classUses());
 }
 export const testRuntimeFindings: (
   projectRoot: string,

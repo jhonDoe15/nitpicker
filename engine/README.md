@@ -4854,12 +4854,22 @@ them, and `parity/javac/run.sh` writes it again. `--rules _JavacNames` lists the
 javac keeps on by default from the type index instead of a second compile (#2430), without honoring
 `@SuppressWarnings`, and hands a file back for the categories it cannot settle. It matches javac 17, 21 and 25, the
 major of the `--jdk` JDK: javac 25 names the value-based lock category `identity` instead of `synchronization`, and
-javac 25 also checks the type of the `var` in `for (var row : rows)` for raw types, and
+javac 25 also checks the type of the `var` in `for (var row : rows)` for raw types and prints the type annotations of a
+compiled method's parameter types, and
 javac 17 does not take `? extends Object` as `?` when it checks whether a type is reifiable (a cast to a class type
-still does). `tests/javac_lint.rs` compares it with the warnings each of those javacs gives for
-`tests/fixtures/javac-lint`, with the JDK of `NITPICKER_JDK_<major>`, `JAVA_HOME_<major>_X64` or `JAVA_HOME` (a
-major with no JDK is skipped, and fails the test under `CI`); `parity/javac/lint.sh` writes
-`tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json` again with the javac of `JAVA_HOME`.
+still does). JDK 22 and later also report the deprecated classes in the types javac works out for lambda parameters and
+for such a `var`, where older ones name no file (#6617). Such a declaration is handed back for `deprecation` and
+`removal` when the engine does not know its type or the type is an inner class of a generic one, and, when the type
+holds a deprecated class, when it also holds a wildcard or a type variable, when the declaration spans lines or when
+the message would print type annotations. The annotations of a package are checked in its `package-info.java`: it is
+handed back unless each is an annotation without arguments whose type, with the classes around it, is known and not
+deprecated (#6591). A file is also handed back for both when the bound of a type variable in it names a deprecated
+class as a type argument (`T extends List<Gone>`), since the engine drops these arguments. Known difference: where
+such a bound stands in another file, the row for a type inferred from it is missed (#6748). `tests/javac_lint.rs`
+compares it with the warnings each of those javacs gives for `tests/fixtures/javac-lint`, with the JDK of
+`NITPICKER_JDK_<major>`, `JAVA_HOME_<major>_X64` or `JAVA_HOME` (a major with no JDK is skipped, and fails the test
+under `CI`); `parity/javac/lint.sh` writes `tests/expected/javac-lint.json` (javac 21) or `javac-lint-<major>.json`
+again with the javac of `JAVA_HOME`.
 
 Known differences from javac:
 
