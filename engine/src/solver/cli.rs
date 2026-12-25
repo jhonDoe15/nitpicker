@@ -21,16 +21,14 @@ fn arguments(args: &[String]) -> (String, String) {
     (arguments.required(input, "--in"), arguments.required(out, "--out"))
 }
 
-/// The question on one line, however deeply its terms nest; `None` when a text in it cannot be read exactly.
-fn question(line: &str) -> Result<Option<Value>, serde_json::Error> {
-    let Some(line) = mapped_surrogates(line) else {
-        return Ok(None);
-    };
+/// The question on one line, however deeply its terms nest.
+fn question(line: &str) -> Result<Value, serde_json::Error> {
+    let line = mapped_surrogates(line);
     let mut input = serde_json::Deserializer::from_str(&line);
     input.disable_recursion_limit();
     let row = Value::deserialize(&mut input)?;
     input.end()?;
-    Ok(Some(row))
+    Ok(row)
 }
 
 fn answer(row: &Value) -> String {
@@ -62,7 +60,7 @@ pub fn run(args: &[String]) {
             Err(problem) => crate::cli::fail(&format!("logic-decide input: {problem}")),
         }
     }
-    let answers: Vec<String> = rows.par_iter().map(|row| row.as_ref().map_or_else(|| "open".to_string(), answer)).collect();
+    let answers: Vec<String> = rows.par_iter().map(answer).collect();
     let mut sink = crate::cli::args::sink(Some(&out));
     for answer in answers {
         let mut text = String::new();
